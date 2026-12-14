@@ -6,13 +6,14 @@ use fforest_core::{
         wide::{DEFAULT_WORK_LIMIT, WideFrac, WideInt, WorkBudget},
     },
     units::{
-        Basis, BasisTag, ExactQty, MassGreen, MassOvenDry, MeasUnit, MeasurandId, MerchSpecId,
-        QuantityKind, Ratio, RuleEditionId, UnitRegistry,
+        Basis, BasisTag, ExactQty, MassGreen, MassOvenDry, MeasUnit, MeasurandId, MeasuredQty,
+        MerchSpecId, QuantityKind, Ratio, RuleEditionId, UnitRegistry,
     },
 };
 use fforest_market::market::{
     ClearOutcome, ClearResult, MAX_CURVE_KNOTS, MarketContext, MarketError, NotCalibrated,
     PiecewiseCurve, PriceBasis, RoundedClearOutcome, WorldConditionId, partial_eq,
+    partial_eq_with_capacity,
 };
 
 const TONNE: MeasUnit = MeasUnit(4);
@@ -173,6 +174,86 @@ fn crossing(value: &ClearResult) -> (&WideFrac, &WideFrac) {
         ClearOutcome::Cleared { q, p } => (q.fraction(), p.fraction()),
         other => panic!("expected crossing: {other:?}"),
     }
+}
+
+#[test]
+fn external_limit_clips_the_domain_without_moving_knots() {
+    let f = Fixture::new();
+    let s = f.curve(&[(0, 1000), (25, 1250), (150, 2500)]);
+    let d = f.curve(&[(0, 4000), (60, 2800), (150, 1000)]);
+    let uncapped = f.clear(&s, &d);
+    for q in [0, 1, 25, 26, 60, 99, 100, 101, 150, 1000] {
+        let cap =
+            MeasuredQty::from_fraction(WideFrac::integer(q), TONNE, f.measurand(), &f.quantities)
+                .unwrap();
+        let result =
+            partial_eq_with_capacity(&s, &d, &cap, f.condition, &f.context(), DEFAULT_WORK_LIMIT)
+                .unwrap();
+        assert_eq!(result.capacity(), Some(&cap));
+        assert_eq!((result.supply(), result.demand()), (&s, &d));
+        if q >= 100 {
+            assert_eq!(result.outcome(), uncapped.outcome());
+        } else {
+            let ClearOutcome::CapacityBound {
+                q_max,
+                band: (lo, hi),
+            } = result.outcome()
+            else {
+                panic!("expected a capacity bound at {q}");
+            };
+            assert_eq!(q_max, &cap);
+            assert_eq!(lo.fraction(), &fraction(100 + q as i64, 10));
+            assert_eq!(hi.fraction(), &fraction(200 - q as i64, 5));
+        }
+    }
+    assert_eq!(uncapped.capacity(), None);
+}
+
+#[test]
+fn external_limit_validates_before_no_trade_and_respects_nonmonotone_curves() {
+    let f = Fixture::new();
+    let s = f.curve(&[(0, 400), (2, 0), (3, 400)]);
+    let d = f.curve(&[(0, 300), (3, 300)]);
+    let clear = |q: &MeasuredQty| {
+        partial_eq_with_capacity(&s, &d, q, f.condition, &f.context(), DEFAULT_WORK_LIMIT)
+    };
+    let cap =
+        |n, m| MeasuredQty::from_fraction(WideFrac::integer(n), TONNE, m, &f.quantities).unwrap();
+    assert_eq!(code(clear(&cap(-1, f.measurand())).unwrap_err()), 210);
+    let other = MeasurandId::new(
+        QuantityKind::Mass,
+        MethodEditionId::new("other-scale").unwrap(),
+        MassGreen::tags(),
+    )
+    .unwrap();
+    assert_eq!(code(clear(&cap(2, other)).unwrap_err()), 109);
+    let float = MeasuredQty::from_f64(
+        2.,
+        TONNE,
+        f.measurand(),
+        &f.quantities,
+        &mut WorkBudget::default(),
+    )
+    .unwrap();
+    assert_eq!(code(clear(&float).unwrap_err()), 121);
+    assert!(matches!(
+        clear(&cap(2, f.measurand())).unwrap().outcome(),
+        ClearOutcome::NoTrade { .. }
+    ));
+    let limit =
+        MeasuredQty::from_fraction(fraction(3, 2), TONNE, f.measurand(), &f.quantities).unwrap();
+    let result = partial_eq_with_capacity(
+        &d,
+        &s,
+        &limit,
+        f.condition,
+        &f.context(),
+        DEFAULT_WORK_LIMIT,
+    )
+    .unwrap();
+    assert_eq!(crossing(&result), (&fraction(1, 2), &WideFrac::integer(3)));
+    let truncated = partial_eq_with_capacity(&d, &s, &limit, f.condition, &f.context(), 1);
+    assert_eq!(code(truncated.unwrap_err()), 242);
 }
 
 #[test]

@@ -11,7 +11,7 @@ use fforest_core::{
         wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
     },
     time::ForestTime,
-    units::{EvidenceClass, MeasUnit, MeasuredQty, Ratio, RuleEditionId},
+    units::{EvidenceClass, ExactQty, MeasUnit, MeasuredQty, Ratio, RuleEditionId},
 };
 use fforest_growth::{
     cycle::{CycleClock, DatedStepContext},
@@ -47,7 +47,7 @@ pub(crate) fn settle_all_lots(run: &mut Run) {
 /// Each delivered lot has a separate measured contract. Only the optional
 /// payment events supply actual cash.
 pub(super) fn sell_lots(run: &mut Run, cents_per_tonne: u32, payment_days: [Option<u16>; 2]) {
-    sell_up_to(run, cents_per_tonne, payment_days, None, None).unwrap();
+    sell_up_to(run, cents_per_tonne, payment_days, DeliveryLimit::All, None).unwrap();
 }
 
 pub(super) fn tonnes(
@@ -68,6 +68,16 @@ pub(super) struct Pickup<'a> {
     pub capacity: &'a TruckCapacity,
     pub paid: Option<u16>,
     pub pine_degrade: bool,
+}
+
+pub(super) enum DeliveryLimit<'a> {
+    All,
+    Fleet(&'a TruckCapacity),
+    /// Quantity exported once by the market, in thousandths of a green tonne.
+    Cleared {
+        fleet: &'a TruckCapacity,
+        kg: i128,
+    },
 }
 
 pub(super) struct ReturnStock {
@@ -161,12 +171,12 @@ fn ship(
     opening: &CustodyState,
     when: ForestTime,
     through: ForestTime,
-    mut remaining: i128,
+    mut remaining: ExactQty,
 ) -> Result<CustodyState, Box<dyn std::error::Error>> {
     let world = run.endpoint.basis.world.clone();
     let mut delivery_events = Vec::new();
     for (index, lot) in lots.iter().enumerate() {
-        if remaining == 0 {
+        if remaining.mantissa == 0 {
             break;
         }
         let Some(active) = opening
@@ -177,14 +187,35 @@ fn ship(
             continue;
         };
         let n = delivery_base(index, when == day(1));
-        let stock = tonnes(&run.market, active.quantity())?;
-        let shipped = stock.min(remaining);
+        let quantity = active.quantity();
+        if quantity.unit() != remaining.unit || quantity.measurand() != &run.market.measure {
+            return Err("expected the original green tonne coordinate".into());
+        }
+        let mut work = WorkBudget::default();
+        let stock = quantity
+            .to_exact(remaining.scale, None, &run.market.units, &mut work)?
+            .0
+            .value()
+            .mantissa;
+        let shipped = stock.min(remaining.mantissa);
         let delivered = if shipped == stock {
             active.id()
         } else {
             let LotId(Digest32(parent)) = active.id();
             let mut key = parent.to_vec();
+            // Preserve the original whole-tonne split identifiers.
+            if remaining.scale != 0 {
+                key.push(remaining.scale);
+            }
             key.extend_from_slice(&shipped.to_be_bytes());
+            let mut share = |amount| {
+                MeasuredQty::from_exact(
+                    ExactQty::new(amount, remaining.scale, remaining.unit),
+                    run.market.measure.clone(),
+                    &run.market.units,
+                    &mut work,
+                )
+            };
             let load = LotId(Digest32::derive("episode-cash/load", &key));
             let rest = LotId(Digest32::derive("episode-cash/remainder", &key));
             delivery_events.push(CustodyEvent {
@@ -196,8 +227,8 @@ fn ship(
                 action: CustodyAction::Split {
                     lot: active.id(),
                     children: vec![
-                        LotShare::new(load, run.market.quantity(shipped)),
-                        LotShare::new(rest, run.market.quantity(stock - shipped)),
+                        LotShare::new(load, share(shipped)?),
+                        LotShare::new(rest, share(stock - shipped)?),
                     ],
                 },
             });
@@ -220,7 +251,7 @@ fn ship(
                 acceptance: haul_proof(n + 2),
             },
         });
-        remaining -= shipped;
+        remaining.mantissa -= shipped;
     }
     Ok(replay_custody(
         opening,
@@ -242,7 +273,7 @@ pub(super) fn sell_up_to(
     run: &mut Run,
     cents_per_tonne: u32,
     payment_days: [Option<u16>; 2],
-    fleet: Option<&TruckCapacity>,
+    limit: DeliveryLimit<'_>,
     pickup: Option<Pickup<'_>>,
 ) -> Result<Option<ReturnStock>, Box<dyn std::error::Error>> {
     if run.ingresses.is_empty() {
@@ -260,10 +291,35 @@ pub(super) fn sell_up_to(
         return Err("expected two lots for the same mill".into());
     }
     let world = run.endpoint.basis.world.clone();
-    let limit = tonnes(
-        &run.market,
-        fleet.map_or(ingress.commercial_quantity(), TruckCapacity::total_capacity),
-    )?;
+    let unit = ingress.commercial_quantity().unit();
+    let dispatch = match limit {
+        DeliveryLimit::All => {
+            ExactQty::new(tonnes(&run.market, ingress.commercial_quantity())?, 0, unit)
+        }
+        DeliveryLimit::Fleet(cap) => {
+            ExactQty::new(tonnes(&run.market, cap.total_capacity())?, 0, unit)
+        }
+        DeliveryLimit::Cleared { fleet, kg } => {
+            let stock = tonnes(&run.market, ingress.commercial_quantity())?;
+            let room = tonnes(&run.market, fleet.total_capacity())?;
+            if kg < 0
+                || kg
+                    > stock
+                        .min(room)
+                        .checked_mul(1000)
+                        .ok_or("quantity overflow")?
+                || pickup.is_some()
+                || (kg > 0 && cents_per_tonne == 0)
+            {
+                return Err("invalid cleared shipment for this cut and shift".into());
+            }
+            if kg % 1000 == 0 {
+                ExactQty::new(kg / 1000, 0, unit)
+            } else {
+                ExactQty::new(kg, 3, unit)
+            }
+        }
+    };
     let horizon = at(2031);
     let first = ship(
         run,
@@ -271,7 +327,7 @@ pub(super) fn sell_up_to(
         ingress.state(),
         day(1),
         if pickup.is_some() { day(1) } else { horizon },
-        limit,
+        dispatch,
     )?;
     let (custody, intermediate) = if let Some(next) = &pickup {
         let when = day(i64::from(next.day));
@@ -299,7 +355,14 @@ pub(super) fn sell_up_to(
         if pine.as_ref().is_some_and(|p| p.cents_per_tonne.is_none()) {
             limit = 0;
         }
-        let final_state = ship(run, lots, &first, when, horizon, limit)?;
+        let final_state = ship(
+            run,
+            lots,
+            &first,
+            when,
+            horizon,
+            ExactQty::new(limit, 0, unit),
+        )?;
         final_state.check_replay_extension(&first, DEFAULT_WORK_LIMIT)?;
         (final_state, Some(ReturnStock { first, pine }))
     } else {
@@ -310,7 +373,7 @@ pub(super) fn sell_up_to(
         || accepted
             .iter()
             .any(|e| e.kind() != CustodyExitKind::Delivered)
-        || (fleet.is_none() && !custody.active_lots().is_empty())
+        || (matches!(limit, DeliveryLimit::All) && !custody.active_lots().is_empty())
     {
         return Err("expected only the scheduled deliveries from this harvest".into());
     }

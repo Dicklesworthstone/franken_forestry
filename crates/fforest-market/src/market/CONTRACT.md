@@ -23,6 +23,13 @@ If S(0) > D(0), it returns NoTrade with [D(0), S(0)]. Otherwise equality at zero
 the least quantity. Without a crossing, the shorter curve ends at CapacityBound with [S(q_max), D(q_max)].
 The algorithm merges knot grids and solves each intervening linear gap exactly, with no extrapolation.
 
+`partial_eq_with_capacity` additionally accepts a nonnegative measured limit on the same
+admitted coordinate. The result retains this limit even when slack. The scan stops at the
+least of the three ceilings, interpolating the original segments at that quantity. Neither
+price schedule moves. The opening no-trade and equality rules still apply. With zero capacity
+and positive excess willingness to pay, the band is evaluated at zero and nothing trades.
+An input with binary64 lineage needs its own logged export before admission.
+
 `response::own_impact` evaluates p = max(0, p0*(1-eta*delta_share)) for every explicitly supplied member,
 where delta_share = (total_flow-baseline_flow)/basket_volume. The baseline is subtracted exactly once.
 Baseline price/flow and total flow are nonnegative; basket volume is positive. Lower flow can increase

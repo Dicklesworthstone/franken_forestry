@@ -304,6 +304,18 @@ the same measured harvest supplies the extra green tonnes for each §19.7 price 
 Each positive whole-cent quote settles the two measured invoices on the supplied schedule.
 A zero quote gives `no_positive_quote` and a null comparison.
 
+In `--clear` mode the two asks span zero to the actual commercial cut. The two bids
+span zero to the supplied mill tonnage. These linear curves are nondecreasing and
+nonincreasing respectively. A single truck shift limits the domain. Output retains
+the exact green tonnes and USD/tonne fractions alongside the world condition and
+`calibration: none`. The example exports the quantity to green kilograms and the
+contract rate to cents per tonne using HalfEven. A positive capacity bound replays
+both price endpoints from the original cut. A zero shipment leaves the cut in custody
+with no sale price or invoices. Only accepted deliveries enter measured invoicing.
+Each invoice rounds separately. The two dates refer to the original lot order.
+An incomplete comparison leaves `ranking_reversal` null. This supplied scenario
+has no additional freight costs, dispatch authority or market calibration.
+
 In `--fleet` mode, the example shares one assumed day of whole-trip capacity
 across both lots in ingress order. `haul` reports green tonnes, the truck
 schedule and capacity digest, ingress and custody digests, and on-hand cut

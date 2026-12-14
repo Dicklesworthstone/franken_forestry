@@ -42,7 +42,7 @@ impl Shift {
         })
     }
 
-    fn capacity(self, run: &fixture::Run) -> Result<TruckCapacity, Box<dyn Error>> {
+    pub(super) fn capacity(self, run: &fixture::Run) -> Result<TruckCapacity, Box<dyn Error>> {
         let assumed = |n| HaulEvidence {
             source: EvidenceRef {
                 digest: fixture::id(n),
@@ -253,7 +253,13 @@ pub(super) fn deliver(
         paid: p.paid,
         pine_degrade: p.pine_degrade,
     });
-    let intermediate = guarded::sell_up_to(run, price, days, Some(&capacity), next)?;
+    let intermediate = guarded::sell_up_to(
+        run,
+        price,
+        days,
+        guarded::DeliveryLimit::Fleet(&capacity),
+        next,
+    )?;
     let [ingress] = run.ingresses.as_slice() else {
         return Err("expected one harvest".into());
     };

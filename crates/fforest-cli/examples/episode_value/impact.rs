@@ -15,7 +15,7 @@ use fforest_market::market::{
 };
 use std::{error::Error, num::NonZeroU32};
 
-fn fraction(value: &WideFrac) -> Result<Value, Box<dyn Error>> {
+pub(super) fn fraction(value: &WideFrac) -> Result<Value, Box<dyn Error>> {
     Ok(Value::str(format!(
         "{}/{}",
         value.numerator().to_i128()?,
@@ -132,7 +132,13 @@ pub(super) fn evaluate(
             (Value::Null, "no_positive_quote")
         } else {
             guarded::sell_lots(&mut harvest.cash, cents, days);
-            report(&harvest, hold, frozen, cents, Some(bps))?
+            report(
+                &harvest,
+                hold,
+                frozen,
+                super::Quote::Fixed(cents),
+                Some(bps),
+            )?
         };
         outcomes.push(outcome);
         rows.push(obj([

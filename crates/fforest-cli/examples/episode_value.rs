@@ -1,5 +1,7 @@
 //! Reprice the two measured deliveries while keeping the physical decisions,
 //! requirements and exogenous continuation table fixed across quotes.
+#[path = "episode_value/clearing.rs"]
+mod clearing;
 #[path = "../../fforest-gym/examples/episode_cash/fixture.rs"]
 mod fixture;
 #[path = "episode_value/fleet.rs"]
@@ -29,6 +31,7 @@ use std::{error::Error, num::NonZeroU32};
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
+episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
                       [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
@@ -39,6 +42,9 @@ These three modes use zero discount. Paid invoices settle on day 61.
 --schedule plants on time and discounts at 0 to 10000 annual basis points (ACT/365 fixed).
 --impact applies the same schedule at five assumed market responses to the cut.
 Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
+--clear offers the cut on a linear nondecreasing ask against a linear nonincreasing mill bid.
+Give positive endpoint prices in cents/tonne and positive mill tonnes. Truck terms match --fleet.
+Both capacity-bound prices are scenarios. Sales and landing balances in this mode use green kg.
 --fleet shares one 8-hour shift across the two lots in order. Give a nonnegative whole
 truck count and mill queue minutes per trip (both up to 4294967295). Each trip carries
 25 green tonnes, with 120 minutes driving and 30 loading. Unshipped wood stays in custody.
@@ -74,6 +80,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 enum Sale {
     Fixed,
     Impact(NonZeroU32),
+    Clearing(clearing::Offer),
     Fleet {
         first: fleet::Shift,
         pickup: Option<fleet::Return>,
@@ -107,6 +114,7 @@ fn parse(args: &[String]) -> Option<Request> {
     let [mode, price, rest @ ..] = args else {
         return None;
     };
+    let price = price.parse::<NonZeroU32>().ok()?;
     let case = match (mode.as_str(), rest) {
         ("--settled", []) => Case::Settled,
         ("--unpaid", []) => Case::Unpaid,
@@ -115,6 +123,10 @@ fn parse(args: &[String]) -> Option<Request> {
             let (sale, terms) = match (mode.as_str(), rest) {
                 ("--schedule", _) => (Sale::Fixed, rest),
                 ("--impact", [volume, terms @ ..]) => (Sale::Impact(volume.parse().ok()?), terms),
+                ("--clear", _) => {
+                    let (offer, terms) = rest.split_at_checked(6)?;
+                    (Sale::Clearing(clearing::Offer::parse(price, offer)?), terms)
+                }
                 ("--fleet", [trucks, queue, terms @ ..]) => {
                     let first = fleet::Shift::parse(1, trucks, queue)?;
                     let (terms, extra) = terms.split_at_checked(3)?;
@@ -153,10 +165,7 @@ fn parse(args: &[String]) -> Option<Request> {
             }
         }
     };
-    Some(Request {
-        case,
-        price: price.parse().ok()?,
-    })
+    Some(Request { case, price })
 }
 
 fn bounds(interval: &ScoreEnclosure) -> Value {
@@ -202,9 +211,14 @@ fn arm(value: &EpisodeValueReport, compliant: bool) -> Value {
     ])
 }
 
+enum Quote {
+    Fixed(u32),
+    Clearing(Option<u32>),
+}
+
 // Report the accepted quantity and actual settlement from the contract replay.
 // A due date is never a substitute for payment.
-fn sales(run: &GuardedRun) -> Result<Value, Box<dyn Error>> {
+fn sales(run: &GuardedRun, quote: &Quote) -> Result<Value, Box<dyn Error>> {
     let mut rows = Vec::new();
     for contract in &run.cash.cash {
         let [invoice] = contract.invoices() else {
@@ -213,9 +227,19 @@ fn sales(run: &GuardedRun) -> Result<Value, Box<dyn Error>> {
         let InvoiceBasis::Measured { quantity, .. } = invoice.basis() else {
             return Err("expected a measured delivery".into());
         };
-        if quantity.fraction().denominator().to_i128()? != 1 {
-            return Err("the example requires whole tonnes".into());
-        }
+        let (label, scale) = match quote {
+            Quote::Fixed(_) => ("tonnes", 0),
+            Quote::Clearing(_) => ("kg", 3),
+        };
+        let amount = quantity
+            .to_exact(
+                scale,
+                None,
+                &run.cash.market.units,
+                &mut WorkBudget::default(),
+            )?
+            .0
+            .value();
         let paid_at = match contract.receipts() {
             [] => Value::Null,
             [payment] => payment.cash().settlement_at.to_value(),
@@ -223,10 +247,7 @@ fn sales(run: &GuardedRun) -> Result<Value, Box<dyn Error>> {
         };
         rows.push(obj([
             ("invoice", invoice.invoice().to_value()),
-            (
-                "tonnes",
-                Value::Int(quantity.fraction().numerator().to_i128()?),
-            ),
+            (label, Value::Int(amount.mantissa)),
             ("invoiced_cents", Value::Int(invoice.gross().mantissa)),
             (
                 "received_cents",
@@ -296,23 +317,26 @@ fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let hold = GuardedRun::with_sale(false, false, deadline, price, [None; 2], rate);
     let frozen = hold.frozen(true);
     let mut harvest = GuardedRun::before_sale(true, !pending, deadline, rate);
+    if let (Sale::Clearing(offer), Some(bps)) = (sale, annual_bps) {
+        return offer.evaluate(harvest, &hold, &frozen, bps, days);
+    }
     if let Sale::Fleet { first, pickup } = sale {
         let haul = fleet::deliver(&mut harvest.cash, price, days, first, pickup)?;
-        let (comparison, _) = report(&harvest, &hold, &frozen, price, annual_bps)?;
+        let (comparison, _) = report(&harvest, &hold, &frozen, Quote::Fixed(price), annual_bps)?;
         return Ok(obj([("haul", haul), ("comparison", comparison)]));
     }
     guarded::sell_lots(&mut harvest.cash, price, days);
     if let (Sale::Impact(volume), Some(bps)) = (sale, annual_bps) {
         return impact::evaluate(harvest, &hold, &frozen, price, volume, bps, days);
     }
-    Ok(report(&harvest, &hold, &frozen, price, annual_bps)?.0)
+    Ok(report(&harvest, &hold, &frozen, Quote::Fixed(price), annual_bps)?.0)
 }
 
 fn report(
     harvest: &GuardedRun,
     hold: &GuardedRun,
     frozen: &FrozenEpisodeValuation,
-    price: u32,
+    quote: Quote,
     annual_bps: Option<u16>,
 ) -> Result<(Value, &'static str), Box<dyn Error>> {
     let pair = guarded_pair(harvest, hold, frozen)?;
@@ -331,9 +355,13 @@ fn report(
         None if !a.is_compliant() || !b.is_compliant() => "requirements_unresolved",
         None => "value_incomplete",
     };
+    let price = match quote {
+        Quote::Fixed(n) | Quote::Clearing(Some(n)) => Value::Int(i128::from(n)),
+        Quote::Clearing(None) => Value::Null,
+    };
     let mut fields = vec![
-        ("cents_per_tonne", Value::Int(i128::from(price))),
-        ("sales", sales(harvest)?),
+        ("cents_per_tonne", price),
+        ("sales", sales(harvest, &quote)?),
         ("harvest", arm(pair.candidate(), a.is_compliant())),
         ("hold", arm(pair.comparator(), b.is_compliant())),
         ("operating_difference_cents", bounds(&operating)),

@@ -3,6 +3,33 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Clear the cut against mill demand and fleet capacity, 2026-12-14
+
+- [x] Recheck `fb624f6`, zero ready, no cycles, one registered local host
+  and the remaining capture, milestone and publication dependencies.
+- [x] Start **ff-wp-07-i05.7** after .3 and .4. Record acceptance,
+  explain the standalone example and verify all 725 B3 rows.
+- [x] Add an exact physical limit to the single-market scan. Preserve
+  curve slopes, support, units, first crossing, work bound and original API.
+- [ ] Test a cap between unequal knots, zero capacity, ties exactly at
+  the cut, nonbinding limits, invalid quantities and unchanged results.
+- [x] Build supply from commercial sawlogs after the policy, demand
+  from the mill offer and transport from the existing whole-trip shift.
+- [x] Show exact quantities and price bands. Export once at thousandths
+  of a tonne and cents per tonne with half-even rounding.
+- [x] Split and retain measured lots. Match each original payment slot
+  to the accepted part. Conserve mass at the landing and after delivery.
+- [ ] Account for zero sales, unpaid invoices and unsold wood. Keep
+  incomplete comparisons unranked. Replay both band endpoints separately.
+- [ ] Exercise CLI parsing, crossed schedules, zero, marginal and full
+  loads, partial lots, invoices, late payments and treatment reversals.
+- [ ] Reconcile compiled output with independent calculations and the
+  existing fleet and schedule modes. Check the original guarded tests.
+- [ ] Run formatting, market, gym and CLI tests, strict Clippy, static
+  checks and a fresh verification pass. Investigate every failure.
+- [ ] Document the example and limitations. Retain verified results,
+  update Beads, recheck hashes, dependencies and close reasons.
+
 ## Is an opening volume check worth its cost? 2026-12-14
 
 - [x] Recheck `aca9f10`, zero ready tasks, the missing build host and

@@ -12,7 +12,7 @@ pub mod response;
 
 pub use clearing::{
     ClearExport, ClearOutcome, ClearResult, CurveKnot, MAX_CURVE_KNOTS, PiecewiseCurve,
-    RoundedClearOutcome, partial_eq,
+    RoundedClearOutcome, partial_eq, partial_eq_with_capacity,
 };
 pub use response::{
     ImpactElasticityFamily, ImpactPrice, ImpactResult, MAX_IMPACT_MEMBERS, OwnImpact, own_impact,

@@ -167,6 +167,7 @@ pub struct ClearResult {
     calibration: NotCalibrated,
     supply: PiecewiseCurve,
     demand: PiecewiseCurve,
+    capacity: Option<MeasuredQty>,
     outcome: ClearOutcome,
     work_used: u64,
 }
@@ -186,6 +187,10 @@ impl ClearResult {
     }
     pub fn demand(&self) -> &PiecewiseCurve {
         &self.demand
+    }
+    /// External quantity limit, even when the curves cross before it binds.
+    pub fn capacity(&self) -> Option<&MeasuredQty> {
+        self.capacity.as_ref()
     }
     pub fn work_used(&self) -> u64 {
         self.work_used
@@ -317,6 +322,7 @@ fn price(curve: &PiecewiseCurve, condition: WorldConditionId, value: WideFrac) -
 fn result(
     supply: &PiecewiseCurve,
     demand: &PiecewiseCurve,
+    capacity: Option<&MeasuredQty>,
     condition: WorldConditionId,
     outcome: ClearOutcome,
     work: &WorkBudget,
@@ -326,6 +332,7 @@ fn result(
         calibration: NotCalibrated,
         supply: supply.clone(),
         demand: demand.clone(),
+        capacity: capacity.cloned(),
         outcome,
         work_used: work.used(),
     }
@@ -342,11 +349,69 @@ pub fn partial_eq(
     context: &MarketContext<'_>,
     work_limit: u64,
 ) -> Result<ClearResult, MarketError> {
+    scan(supply, demand, None, condition, context, work_limit)
+}
+
+/// Intersect the original curves with an additional physical ceiling, such
+/// as the output of truck_capacity. It limits the quantity domain without
+/// moving either curve's knots. Equality at the limit is still a crossing.
+pub fn partial_eq_with_capacity(
+    supply: &PiecewiseCurve,
+    demand: &PiecewiseCurve,
+    capacity: &MeasuredQty,
+    condition: WorldConditionId,
+    context: &MarketContext<'_>,
+    work_limit: u64,
+) -> Result<ClearResult, MarketError> {
+    scan(
+        supply,
+        demand,
+        Some(capacity),
+        condition,
+        context,
+        work_limit,
+    )
+}
+
+fn scan(
+    supply: &PiecewiseCurve,
+    demand: &PiecewiseCurve,
+    capacity: Option<&MeasuredQty>,
+    condition: WorldConditionId,
+    context: &MarketContext<'_>,
+    work_limit: u64,
+) -> Result<ClearResult, MarketError> {
     supply.check_context(context)?;
     demand.check_context(context)?;
     supply.basis.compatible(&demand.basis)?;
     supply.money.compatible(&demand.money)?;
     let mut work = WorkBudget::new(work_limit)?;
+    if let Some(limit) = capacity {
+        if limit.fraction().is_negative() {
+            return Err(MarketError::at(
+                refusal::code(210),
+                "market.capacity",
+                "external quantity limit must be nonnegative",
+            ));
+        }
+        if limit.has_binary64_origin() {
+            return Err(MarketError::at(
+                refusal::code(121),
+                "market.capacity",
+                "export the physical limit to an exact quantity first",
+            ));
+        }
+        let admitted = supply
+            .basis
+            .fraction_quantity(limit.fraction().clone(), context.quantities)?;
+        if limit != &admitted {
+            return Err(MarketError::at(
+                refusal::code(109),
+                "market.capacity",
+                "external quantity limit must use the complete curve coordinate",
+            ));
+        }
+    }
     let mut left = WideFrac::integer(0);
     let mut supply_left = supply.prices[0].clone();
     let demand_left = demand.prices[0].clone();
@@ -355,6 +420,7 @@ pub fn partial_eq(
         return Ok(result(
             supply,
             demand,
+            capacity,
             condition,
             ClearOutcome::NoTrade {
                 band: (
@@ -369,6 +435,7 @@ pub fn partial_eq(
         return Ok(result(
             supply,
             demand,
+            capacity,
             condition,
             ClearOutcome::Cleared {
                 q: supply.basis.fraction_quantity(left, context.quantities)?,
@@ -389,21 +456,29 @@ pub fn partial_eq(
         .expect("checked curve")
         .quantity
         .fraction();
-    let q_max = if supply_max.cmp(demand_max, &mut work)? == Ordering::Greater {
+    let mut q_max = if supply_max.cmp(demand_max, &mut work)? == Ordering::Greater {
         demand_max
     } else {
         supply_max
     };
+    if let Some(limit) = capacity
+        && limit.fraction().cmp(q_max, &mut work)?.is_lt()
+    {
+        q_max = limit.fraction();
+    }
     let mut si = 0;
     let mut di = 0;
     loop {
         let supply_next = supply.knots[si + 1].quantity.fraction();
         let demand_next = demand.knots[di + 1].quantity.fraction();
-        let right = if supply_next.cmp(demand_next, &mut work)? == Ordering::Greater {
+        let mut right = if supply_next.cmp(demand_next, &mut work)? == Ordering::Greater {
             demand_next
         } else {
             supply_next
         };
+        if capacity.is_some() && right.cmp(q_max, &mut work)?.is_gt() {
+            right = q_max;
+        }
         let supply_right = supply.at_segment(si, right, &mut work)?;
         let demand_right = demand.at_segment(di, right, &mut work)?;
         let next_gap = supply_right.sub(&demand_right, &mut work)?;
@@ -426,6 +501,7 @@ pub fn partial_eq(
             return Ok(result(
                 supply,
                 demand,
+                capacity,
                 condition,
                 ClearOutcome::Cleared {
                     q: supply.basis.fraction_quantity(q, context.quantities)?,
@@ -438,6 +514,7 @@ pub fn partial_eq(
             return Ok(result(
                 supply,
                 demand,
+                capacity,
                 condition,
                 ClearOutcome::CapacityBound {
                     q_max: supply

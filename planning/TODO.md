@@ -39,6 +39,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   canonical codec. Keep the price assertions and also check belief,
   posterior history, calibration, validity and the entire volume row.
 - [ ] Rerun that regression and both suites on the corrected commit.
+- [x] Inspect the strict Clippy failure at `regime/rows.rs:250` on
+  `199866e`. Collapse the pre-existing nested check, preserving
+  short-circuiting, tie handling and the comparison budget.
+- [ ] Include the three normally ignored synthetic regime cases in
+  the repeat run as tests only, without creating gate records.
 - [ ] Run both all-target suites, the growth assimilation regression
   and strict Clippy. Inspect RCH terminal results, inputs, resource
   releases and any failed attempts.

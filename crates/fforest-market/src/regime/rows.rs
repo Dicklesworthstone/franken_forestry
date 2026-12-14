@@ -247,10 +247,10 @@ impl Search<'_, '_> {
             return Err(SearchError::Limit);
         }
         self.visited += 1;
-        if let Some(best) = &self.winner {
-            if !upper.cmp(&best.checked.value, self.work)?.is_gt() {
-                return Ok(());
-            }
+        if let Some(best) = &self.winner
+            && !upper.cmp(&best.checked.value, self.work)?.is_gt()
+        {
+            return Ok(());
         }
         let i = self.path.len();
         let remaining = self.order.len() - i;

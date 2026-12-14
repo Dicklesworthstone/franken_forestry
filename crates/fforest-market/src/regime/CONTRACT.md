@@ -135,6 +135,43 @@ The report describes the supplied ensemble, with no field calibration or authori
 `cargo test -p fforest-market --test posterior_inventory` covers a cruise straddling a
 product boundary, zero posterior mass, draw identity, timing, budget and cancellation.
 
+### Posterior supplied regime projections (§14.7, §15.4)
+
+`compile::project_posterior_regime` projects each original inventory list through the
+supplied physical regime compiler. `PosteriorRegimeRequest` supplies the common stand
+metadata, class, climate, regime and legality receipt; `CompileContext` supplies the
+calendar, validity, member and rates. Every original world and all eight particles,
+including zero-mass lists, retain their identity, conditional mass and complete column.
+Each list is isolated before compilation so the existing first-list convenience path
+cannot substitute another particle. The observation cut, original physical digest,
+spec and frozen realization set stay bound to the result. A failed path withholds the
+entire report.
+
+`RegimeProduction` measures terminal stock, all committed removals, and their sum once
+per complete path, in cubic feet per acre and the six-product order. Trees per acre and
+basal area describe terminal stock only. Per-world means and pooled marginal bands use
+the original posterior masses and equal world masses. Zero-mass paths remain visible
+but contribute no probability. Total percentiles are computed from complete paths;
+adding separate product percentiles is not a valid total.
+
+This bounded API accepts one Sim stand, cubic physical currency, horizons of 1–200
+years, and a common supplied diameter-growth member. It reports inventory uncertainty
+under those supplied rates and site assumptions; it does not interpret draw parameter
+vectors as calibrated growth laws, price the output, or authorize management. The
+growth boundary must equal the observation cut. Its numerical guarantee is
+`DeterministicPerIsa`, matching the supplied physical compiler; stronger requests
+refuse 218, foreign rosters refuse 703, future cuts refuse 108 and non-Sim worlds
+refuse 146.
+
+Reconstruction and all path work share one meter. Before each compilation the meter
+charges one stand-year per list-year and `(opening records + Plant actions + regime
+steps + 1) × (horizon + 1) + 23` iterations for bounded record/action work and measured
+quantities. Cancellation is polled at path boundaries and before publication. Budget
+exhaustion and cancellation return no partial projection and do not mutate the
+posterior. `cargo test -p fforest-market --test posterior_regime` checks all original
+identities and weights, unchanged inventory, supplied growth, harvest conservation,
+total versus product bands, scope and timing refusals, exact budgets and cancellation.
+
 ### §15.4 regime comparison, flip thresholds, and `CompiledRegimeArm` (`BD-184`)
 
 `compare` defines §15.4 `RegimeComparison`, `ContrastVerdict` (`Certified { sign }` rejecting `Sign::Zero`,

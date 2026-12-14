@@ -9,9 +9,14 @@
 //! with zero filesystem/env I/O and zero bare-float public parameters (`INV-UNIT-1`).
 
 mod inventory;
+mod posterior;
 pub use inventory::{
     InventoryBand, InventoryDraw, InventoryStock, PosteriorInventory, WeightedStock,
     posterior_inventory,
+};
+pub use posterior::{
+    PosteriorRegimeDraw, PosteriorRegimeProjection, PosteriorRegimeRequest, RegimeProduction,
+    WeightedRegimeColumn, project_posterior_regime,
 };
 
 use super::admission::action_treatment_kind;

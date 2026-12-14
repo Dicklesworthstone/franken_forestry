@@ -19,7 +19,7 @@ pub struct InventoryStock<T> {
 }
 
 impl<T> InventoryStock<T> {
-    fn reduce(mut field: impl FnMut(&dyn Fn(&InventoryStock<f64>) -> f64) -> T) -> Self {
+    pub(super) fn reduce(mut field: impl FnMut(&dyn Fn(&InventoryStock<f64>) -> f64) -> T) -> Self {
         Self {
             trees_per_acre: field(&|s| s.trees_per_acre),
             basal_area_ft2_ac: field(&|s| s.basal_area_ft2_ac),
@@ -71,20 +71,20 @@ pub struct PosteriorInventory {
 // Stable probability accumulation matters at an exact CDF boundary such as
 // two equally likely world outcomes on opposite sides of a DBH threshold.
 #[derive(Default)]
-struct Sum {
+pub(super) struct Sum {
     total: f64,
     correction: f64,
 }
 
 impl Sum {
-    fn add(&mut self, term: f64) {
+    pub(super) fn add(&mut self, term: f64) {
         let y = term - self.correction;
         let next = self.total + y;
         self.correction = (next - self.total) - y;
         self.total = next;
     }
 
-    fn of(terms: impl Iterator<Item = f64>) -> f64 {
+    pub(super) fn of(terms: impl Iterator<Item = f64>) -> f64 {
         let mut sum = Self::default();
         for term in terms {
             sum.add(term);
@@ -106,6 +106,15 @@ fn band(
             }
         }
     }
+    weighted_band(
+        atoms,
+        Sum::of(draws.iter().map(|draw| field(&draw.mean))) / draws.len() as f64,
+    )
+}
+
+/// Each caller supplies the positive-mass atoms of complete lists or paths.
+/// Pool the measured total directly, never the marginal product percentiles.
+pub(super) fn weighted_band(atoms: &mut [(f64, f64)], mean: f64) -> InventoryBand {
     atoms.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mass = Sum::of(atoms.iter().map(|&(_, weight)| weight));
     let mut cdf = Sum::default();
@@ -118,7 +127,7 @@ fn band(
         atoms[next - 1].0
     });
     InventoryBand {
-        mean: Sum::of(draws.iter().map(|draw| field(&draw.mean))) / draws.len() as f64,
+        mean,
         p05,
         p50,
         p95,

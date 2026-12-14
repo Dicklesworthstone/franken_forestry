@@ -15,6 +15,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
 > possible forests through both decisions and measures how often each earns more.
+> It also shows [which sawlog offer changes the decision](#what-sawlog-offer-would-change-the-decision).
 > You can also [price a volume check](#what-is-a-volume-check-worth-before-harvest)
 > by asking how often its result would change that decision and at what gain.
 > The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
@@ -1708,6 +1709,59 @@ All growth boundaries in this example fall within the supplied limits.
 The error rates, prices and growth assumptions remain hypothetical.
 The check has no delay, does not change the forest and writes nothing
 to the store.
+
+### What sawlog offer would change the decision?
+
+Keep the stocked stand, two observations and sale terms from the
+[volume check](#what-is-a-volume-check-worth-before-harvest). Compare
+harvest (`a`) and hold (`b`) before buying any additional information.
+Vary the sawlog sale price from $60 to $68 per CCF in whole cents.
+Leave the standing sawlogs at $61 per CCF.
+
+```bash
+store=./sim-stocked
+harvest=$(jq -r .harvest "$store/regimes.json")
+hold=$(jq -r .hold "$store/regimes.json")
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+  --price-range Sawlog 6000 6800 | jq '.price_range.bands'
+```
+
+Holding has the higher mean through **$65.89 per CCF**. Harvesting
+takes the lead at **$65.90**. The chance of winning is the same at
+both quotes. What changes is how much the owner earns on the stands
+where harvesting pays more.
+
+| Sawlog offer per CCF | Mean harvest minus hold per acre | Harvest wins | Hold wins |
+| ---: | ---: | ---: | ---: |
+| $60.00 | −$70.56 | 0% | 100% |
+| $65.89 | −$0.08 | 50% | 50% |
+| $65.90 | +$0.04 | 50% | 50% |
+| $68.00 | +$25.17 | 50% | 50% |
+
+Each band includes both endpoints. `higher_mean_pv` compares the exact
+weighted sums of the 512 paired outcomes after each path settles to
+discounted cents per acre. The displayed mean difference rounds to
+whole cents, so a zero there can still have a winner. `at_low` and
+`at_high` give the mean difference and the probabilities of each
+result at those two prices. Win probabilities can vary within a band.
+`comparison` still shows the original prices from the file.
+
+To see what the second observation changes, create a fresh stocked
+store with `--posterior --with-regimes --stocked` and repeat the
+comparison using its regime IDs. With just the 12-inch observation,
+harvesting wins on 58.59% of the weighted paths at **$64.45** and
+still trails by $0.14 per acre on average. At **$64.46** its mean
+pulls ahead by less than half a cent. The report shows `a` and a
+displayed difference of `"0"`.
+
+Use `--stock-price-range` and read `.stock_price_range.bands` to vary
+only the standing price. Use `--shared-price-range` and read
+`.shared_price_range.bands` to set both prices to the same quote.
+Supply one range per run. If both values move too closely for the
+search to resolve the ordering in 256 price evaluations, it refuses
+with code 242. Narrow the range and retry. These are hypothetical
+quotes on the same physical paths.
 
 ### Follow the stand through two final harvests
 

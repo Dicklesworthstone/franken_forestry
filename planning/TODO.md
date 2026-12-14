@@ -25,15 +25,33 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Add tests for stale cash, a changed opening and substituted trees.
 - [x] Verify 21 static checks and strict Clippy on `46a48e6`.
   Repeat both with these added checks before closure.
-- [ ] Test pointwise agreement, reversed arms, ties, sub-cent choices,
+- [x] Test pointwise agreement, reversed arms, ties, sub-cent choices,
   mismatched projections, malformed schedules and search bounds.
-- [ ] Exercise the compiled example against separate arithmetic on a
+- [x] Run all five focused tests, strict Clippy and 21 structural checks
+  on `c56630d`. The static job verified 3,738 tracked files against
+  the matching 729-row export and found all 1,145 scanned inputs.
+- [x] Check the first revision's 1,359 package tests, 10 ranges and
+  two legacy stdout hashes. Use the revised result for closure.
+- [x] Exercise the compiled example against separate arithmetic on a
   stocked Sim cruise. Check store and base output stability.
-- [ ] Document the runnable comparison, assumptions and limitations.
-- [ ] Verify affected package tests, strict lint, formatting and
+- [x] Document the runnable comparison, assumptions and limitations.
+- [x] Verify affected package tests, strict lint, formatting and
   structural checks. Retain evidence and close only on success.
-- [ ] Verify final metadata, artifact hashes, static checks and local
-  mirrors. Keep the full gate and owner-dependent beads outstanding.
+- [x] Verify the closed tracker under B3, all 129 artifact digests,
+  both local source refs and the original 728 rows. Keep the full
+  gate and owner-dependent beads outstanding.
+- [x] RCH jobs `30152259505490792` and `30152259505490793` on
+  `c56630d` returned zero with ACK and release. All 1,360 tests
+  passed (720 market, 178 CLI, 462 gym). The five focused tests
+  and 22 repeat tests are outside that total.
+- [x] Verify all 3,650 quotes across 10 ranges, six input refusals,
+  both previous fixed-price stdout hashes and unchanged stores.
+  The two observations moved the first winning sawlog offer from
+  $64.46 to $65.90 per CCF. Check the README against both runs.
+- [x] Close with the [replay and results](../docs/delivery/artifacts/d4a8889c8a1bc61dd1a7655bbc427aff5523da8e3930fcaf05305a1638e27881).
+  Solo Sim verification only. Zero ready tasks or cycles. Of 597
+  remaining tasks, 592 depend on BD-021. The Week-1, M1 and R6
+  decisions remain open.
 
 ## Who keeps a freight saving? 2026-12-14
 

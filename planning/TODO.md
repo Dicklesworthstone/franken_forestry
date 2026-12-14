@@ -8,9 +8,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] At `6a0426b`, reconcile zero ready tasks against active blockers.
   Resume **ff-wp-08-w8c.14**. Trace §14.7 from the command to the
   single-list opening and compare it with `574502e`. Start **ff-wp-05-5uf.24**.
-- [ ] Recover terminal results and releases on the linked forecast suite,
-  doctests and both process scripts. Verify all six link cases against
-  the earlier five failures, lane selection, stable heads and reopening.
+- [x] Recover the pinned run at `6a0426b`. Job `30152259505487895`
+  passed 389 ledger and 148 CLI tests in 32 targets, with only
+  `labruntime::protocol_seeds_0_999` filtered. All six link cases
+  passed, including the five earlier failures. Verified exit, ACK,
+  source and pair release and tree retirement.
+- [ ] Run the ledger doctests and both forecast process scripts.
+  Check all 11 witness steps and 67 forecast steps, including lane
+  selection, stable heads and reopening. Verify terminal releases.
 - [x] Bind a Sim stand to one verified journal record and its retained
   tally. Check world, cut, footprint, design, coverage and supersession.
 - [x] Parse an explicit assumed observation law and exactly 64 ordered
@@ -22,7 +27,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   sources, unsupported joint aggregation and single-list projections.
 - [x] Write the shared 12-inch example and process tests. Document the
   two kinds of cut and the storage requirement. Confirm B3 across 720
-  issues and zero active cycles. Candidate source only until execution.
+  issues and zero active cycles. Source committed in `0110619`.
+- [x] Check all six edited Rust files with rustfmt. Calculate the
+  12-inch case independently before comparing executable results.
+  The expected sawlog mean is 618.507718 ft³/ac. The expected total
+  drops from 1046.516985 to 1042.756667 with the smaller observation.
 - [ ] Exercise retained evidence and changed observations in new processes.
   Check replay bytes, read-only failures, bad rosters, missing models,
   stale records and numerical answers. Provide a runnable Sim example.
@@ -70,7 +79,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `30151538806621883` and `30151538806622100`. All four received
   RCH-E330 before Cargo started and released their sources. Further
   attempts encountered a busy worker or registry lock.
-- [ ] Exercise the repaired readers after reopening and on retries.
+- [x] Exercise the repaired readers after reopening and on retries.
   Check lane filtering, separate pairs, repeated IDs, changed order
   with and without an intervening witness, and unchanged heads.
 - [ ] Complete the package suites, documentation tests and the

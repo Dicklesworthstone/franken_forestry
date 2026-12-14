@@ -1,0 +1,172 @@
+ff-wp-01-bcd.2. The core listing itself is unchanged. One public re-export added to the stale embedded slice. This tests the API listing and negative controls only. No WP-01 exit qualification.
+Source commit 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+Reproduce by bundling the specified HEAD with git bundle create code.bundle HEAD. Copy verify.sh below, write sha256sum verify.sh code.bundle > inputs, and run bash verify.sh via RCH. The mismatch checks modify only a separate temporary checkout.
+RCH 30152259505491065 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+e6e9f85a9df53811aff4b16cf686fef84e2885a53e281c79c0f4952c29da94a6  verify.sh
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  code.bundle
+
+Raw combined log SHA-256 d2df38b9c2c50d7dc25074fb3523afa579b7ae0b5baefe9f67976fb72895e56e
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q code.bundle source
+cd source
+test "$(git rev-parse HEAD)" = '7ae26b4784e0b78c5deea106f994a20ef9bf1ad6'
+test -z "$(git status --porcelain)"
+git show HEAD:.beads/issues.jsonl|cmp - .beads/issues.jsonl
+echo "FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6"
+rustc --version
+export CARGO_TARGET_DIR="$PWD/target/ci/tests-main" CARGO_BUILD_BUILD_DIR="{workspace-root}/target/ci/tests-main"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+mkdir -p ../tmp
+export TMPDIR="$(cd ../tmp && pwd)"
+rc=0
+bash e2e/workspace_skeleton.sh || rc=$?
+cat target/e2e/build_main.log |tail -6
+cat target/e2e/build_ingest.log |tail -6
+echo "FORESTRY skeleton $rc"
+cargo test -j 2 --locked -p xtask --lib -- --show-output || rc=$?
+cargo test -j 2 --locked -p xtask --test gate_sub_02_e2e --test api_listing_e2e --test check_names_e2e --test registry_corpus --test schedule_e2e --test skeleton --test substrate_probe_e2e --test verbs_static_e2e --test wp14_asks_e2e --no-fail-fast -- --show-output || rc=$?
+"$CARGO_TARGET_DIR/debug/xtask" api-listing --check || rc=$?
+git clone -q ../code.bundle ../mismatch
+(
+ cd ../mismatch
+ test "$(grep -c '^active = "M0"$' registries/allowlist.toml)" = 1
+ sed -i 's/^active = "M0"$/active = "M1"/' registries/allowlist.toml
+ git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "Fixture with mismatched milestone" -- registries/allowlist.toml
+ code=0
+ "$CARGO_TARGET_DIR/debug/xtask" gate record GATE-LIFT-01 --milestone M0 --scope repo --bead BD-446 --repo "$PWD" -- xtask check-lifts >../negative.log 2>&1 || code=$?
+ cat ../negative.log
+ test "$code" = 8
+ grep -q 'FFOREST-REF-240.*requested M0 but check-lifts measures active M1' ../negative.log
+ test -z "$(git status --porcelain)"
+ echo "FORESTRY mismatch refusal exit $code"
+)
+(
+ cd ../mismatch
+ sed -i '/bin/,$s/^name = "fforest-ingest"$/name = "extra-ingest"/' ingest/crates/fforest-ingest/Cargo.toml
+ grep -q '^name = "extra-ingest"' ingest/crates/fforest-ingest/Cargo.toml
+ bad=0
+ "$CARGO_TARGET_DIR/debug/xtask" check-names --root "$PWD" >../bad.log 2>&1 || bad=$?
+ grep 'FFOREST-REF-523.*extra-ingest' ../bad.log
+ test "$bad" = 8
+ echo "FORESTRY wrong target exit $bad"
+)
+git diff --exit-code
+git diff --cached --exit-code
+echo FORESTRY END "$rc"
+exit "$rc"
+
+Ordinary xtask library and nine integration test targets. Passed, failed, ignored, filtered (1170, 0, 0, 0)
+FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+FORESTRY skeleton 0
+test result: ok. 1159 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.84s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.51s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
+FORESTRY mismatch refusal exit 8
+FORESTRY wrong target exit 8
+FORESTRY END 0
+RCH 30152259505491090 vmi1227854 exit 0, recovered, ACK, sources and pair released, tree retired
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  sequence-snapshot.bundle
+c21e168ff937db5a3b6e477a5ba3449b92aec9ec5173846ce66ab36152add246  sequence-snapshot.jsonl
+985737475d97b46d3c03a48e4d681415fc852a7eabd8eb6e6a9013a705dc7315  sequence-snapshot.py
+0f0c908af64043782ddaa8927df81f6d39aca9105c959841afd2db130e9aaef4  test.sh
+
+Raw combined log SHA-256 00c7d60c560c3d6782e06b970232ca707bf302f3745c06a5d2cfcb5e90f3fafb
+Verified archive 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6 and tracker
+History 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+tracker matches commit
+INDEX 3742 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 736 rows, 113 closed: 113 pass, 0 failures; 623 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Failure on 803aa1a. The two full CI runs stopped after the WP-01 integration mismatch.
+RCH 30152259505490923 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+ciFull partial workspace stdout SHA256 5babd1d1875555bd99ba09b638d459ffedadc03a29f0b42958ec63da2209574d
+thread 'wp01_api_listing_check_passes_and_negative_controls_fail' (3982092) panicked at crates/xtask/tests/api_listing_e2e.rs:139:13:
+assertion `left == right` failed
+  left: "903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04"
+ right: "43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58"
+RCH 30152259505490924 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+wpFull partial workspace stdout SHA256 6ce73c90965514e68000032be94b85bb93bfb24c01eaa464fe87df660d0373ed
+thread 'wp01_api_listing_check_passes_and_negative_controls_fail' (4057485) panicked at crates/xtask/tests/api_listing_e2e.rs:139:13:
+assertion `left == right` failed
+  left: "903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04"
+ right: "43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58"
+Independent comparison from repository root using python3 -I api-cmp.py
+from pathlib import Path
+import hashlib,subprocess,re
+path="crates/fforest-core/"
+def frozen(rev,mod):
+ data=subprocess.check_output(["git","show",rev+":"+path+mod+"CONTRACT.md"]) if rev else Path(path+mod+"CONTRACT.md").read_bytes()
+ body=data.split(b'```api-listing\n')[1].split(b'```')[0]
+ return body,re.search(rb"api-listing fforest-core sha256:([0-9a-f]{64})",data)[1].decode()
+def describe(rev):
+ body,d=frozen(rev,'')
+ sub,parent=frozen(rev,'src/authz/')
+ lines=body.splitlines(keepends=True)
+ auth=b''.join(l for l in lines if l.split(b' ')[1]==b'fforest_core::authz' or l.split(b' ')[1].startswith(b'fforest_core::authz::'))
+ print(rev,len(lines),d,parent,hashlib.sha256(sub).hexdigest(),len(sub.splitlines()),sub==auth)
+ assert d==hashlib.sha256(body).hexdigest()
+ return set(lines),sub,auth
+old,a,orig=describe('684e823')
+new,b,cur=describe('803aa1a')
+print(len(new-old),'additions',len(old-new),'removals',len(a),len(cur))
+print('auth differences',len(set(cur.splitlines())-set(b.splitlines())),len(set(b.splitlines())-set(cur.splitlines())))
+print(sorted(set(cur.splitlines())-set(b.splitlines()))[:4])
+added=b"fn fforest_core::authz::LicenceJoinError::code const fn(&self) -> fforest_core::refusal::RefusalCode"
+assert a==b==orig and set(cur.splitlines())-set(b.splitlines())=={added}
+assert set(b.splitlines())<=set(cur.splitlines()) and len(cur.splitlines())==109
+then,_=frozen("326201b","")
+assert added in then.splitlines()
+body,d=frozen("","")
+sub,p=frozen("","src/authz/")
+assert sub==cur and p==d and set(body.splitlines(keepends=True))==new
+assert hashlib.sha256(sub).hexdigest() in Path(path+"src/authz/CONTRACT.md").read_text()
+print("All 108 previous entries retained. Exactly the existing 326201b re-export added. Parent matches current core.",d,hashlib.sha256(sub).hexdigest())
+
+684e823 1860 903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04 903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04 90822df17391fbd31690df41b1527d2f279faeed9fb06c7a47b81061ebd8c744 108 True
+803aa1a 2212 43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58 903a32eabaeb242bc550281adffc1a6969a028f105b9e2ccb7ee44efbe173e04 90822df17391fbd31690df41b1527d2f279faeed9fb06c7a47b81061ebd8c744 108 False
+352 additions 0 removals 16163 16264
+auth differences 1 0
+[b'fn fforest_core::authz::LicenceJoinError::code const fn(&self) -> fforest_core::refusal::RefusalCode']
+All 108 previous entries retained. Exactly the existing 326201b re-export added. Parent matches current core. 43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58 2e830231ebad7b9123d422ca07a20e5785acb225d021f439107a9b08ce977d5f
+
+test api_listing::tests::api_listing_check_detects_mismatch ... ok
+test api_listing::tests::api_listing_deterministic_and_reorder_invariant ... ok
+test api_listing::tests::api_listing_line_format ... ok
+test api_listing::tests::api_listing_private_items_absent ... ok
+test api_listing::tests::api_listing_sha256_fips ... ok
+test api_listing::tests::api_listing_sorted_lf ... ok
+test api_listing::tests::authz_freeze_checks_parent_slice_and_exact_module_paths ... ok
+api-listing fforest-core sha256:43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58
+api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e
+test wp01_api_listing_check_passes_and_negative_controls_fail ... ok
+test wp01_exit_checks_and_all_six_negative_controls ... ok

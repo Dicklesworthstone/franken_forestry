@@ -1,0 +1,146 @@
+ff-wp-00-a5b.9. The M0 package, target and source in Cargo metadata match the already listed target. No registry edits. No claim of a complete CI run or milestone.
+Source commit 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+Reproduce by bundling the specified HEAD with git bundle create code.bundle HEAD. Copy verify.sh below, write sha256sum verify.sh code.bundle > inputs, and run bash verify.sh via RCH. The mismatch checks modify only a separate temporary checkout.
+RCH 30152259505491065 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+e6e9f85a9df53811aff4b16cf686fef84e2885a53e281c79c0f4952c29da94a6  verify.sh
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  code.bundle
+
+Raw combined log SHA-256 d2df38b9c2c50d7dc25074fb3523afa579b7ae0b5baefe9f67976fb72895e56e
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q code.bundle source
+cd source
+test "$(git rev-parse HEAD)" = '7ae26b4784e0b78c5deea106f994a20ef9bf1ad6'
+test -z "$(git status --porcelain)"
+git show HEAD:.beads/issues.jsonl|cmp - .beads/issues.jsonl
+echo "FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6"
+rustc --version
+export CARGO_TARGET_DIR="$PWD/target/ci/tests-main" CARGO_BUILD_BUILD_DIR="{workspace-root}/target/ci/tests-main"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+mkdir -p ../tmp
+export TMPDIR="$(cd ../tmp && pwd)"
+rc=0
+bash e2e/workspace_skeleton.sh || rc=$?
+cat target/e2e/build_main.log |tail -6
+cat target/e2e/build_ingest.log |tail -6
+echo "FORESTRY skeleton $rc"
+cargo test -j 2 --locked -p xtask --lib -- --show-output || rc=$?
+cargo test -j 2 --locked -p xtask --test gate_sub_02_e2e --test api_listing_e2e --test check_names_e2e --test registry_corpus --test schedule_e2e --test skeleton --test substrate_probe_e2e --test verbs_static_e2e --test wp14_asks_e2e --no-fail-fast -- --show-output || rc=$?
+"$CARGO_TARGET_DIR/debug/xtask" api-listing --check || rc=$?
+git clone -q ../code.bundle ../mismatch
+(
+ cd ../mismatch
+ test "$(grep -c '^active = "M0"$' registries/allowlist.toml)" = 1
+ sed -i 's/^active = "M0"$/active = "M1"/' registries/allowlist.toml
+ git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "Fixture with mismatched milestone" -- registries/allowlist.toml
+ code=0
+ "$CARGO_TARGET_DIR/debug/xtask" gate record GATE-LIFT-01 --milestone M0 --scope repo --bead BD-446 --repo "$PWD" -- xtask check-lifts >../negative.log 2>&1 || code=$?
+ cat ../negative.log
+ test "$code" = 8
+ grep -q 'FFOREST-REF-240.*requested M0 but check-lifts measures active M1' ../negative.log
+ test -z "$(git status --porcelain)"
+ echo "FORESTRY mismatch refusal exit $code"
+)
+(
+ cd ../mismatch
+ sed -i '/bin/,$s/^name = "fforest-ingest"$/name = "extra-ingest"/' ingest/crates/fforest-ingest/Cargo.toml
+ grep -q '^name = "extra-ingest"' ingest/crates/fforest-ingest/Cargo.toml
+ bad=0
+ "$CARGO_TARGET_DIR/debug/xtask" check-names --root "$PWD" >../bad.log 2>&1 || bad=$?
+ grep 'FFOREST-REF-523.*extra-ingest' ../bad.log
+ test "$bad" = 8
+ echo "FORESTRY wrong target exit $bad"
+)
+git diff --exit-code
+git diff --cached --exit-code
+echo FORESTRY END "$rc"
+exit "$rc"
+
+Ordinary xtask library and nine integration test targets. Passed, failed, ignored, filtered (1170, 0, 0, 0)
+FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+FORESTRY skeleton 0
+test result: ok. 1159 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.84s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.51s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
+FORESTRY mismatch refusal exit 8
+FORESTRY wrong target exit 8
+FORESTRY END 0
+RCH 30152259505491090 vmi1227854 exit 0, recovered, ACK, sources and pair released, tree retired
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  sequence-snapshot.bundle
+c21e168ff937db5a3b6e477a5ba3449b92aec9ec5173846ce66ab36152add246  sequence-snapshot.jsonl
+985737475d97b46d3c03a48e4d681415fc852a7eabd8eb6e6a9013a705dc7315  sequence-snapshot.py
+0f0c908af64043782ddaa8927df81f6d39aca9105c959841afd2db130e9aaef4  test.sh
+
+Raw combined log SHA-256 00c7d60c560c3d6782e06b970232ca707bf302f3745c06a5d2cfcb5e90f3fafb
+Verified archive 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6 and tracker
+History 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+tracker matches commit
+INDEX 3742 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 736 rows, 113 closed: 113 pass, 0 failures; 623 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Previous failures on 399efdd (shared build, stopped after failure) and 0dc0c06 (10 tests passed, layout failed)
+RCH 30152259505490974 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+NAMES-E2E {"ts":"2026-12-14T18:03:04Z","bead":"BD-002","step":"ingest_bin_at_m0","input_sha256":"6dfa3a7d60d47f1f386180c1ebe26263da3fa12c42b472ed605700eab426ce08","expected":"exit 0, `check-names: ok`","observed":"","verdict":"fail","exit_code":5}
+  found duplicate binary name fforest-ingest, but all binary targets must have a unique name
+RCH 30152259505491031 ts1 exit 101, recovered, ACK, sources and pair released, tree retired
+test workspace_layout ... FAILED
+thread 'workspace_layout' (666055) panicked at crates/xtask/tests/skeleton.rs:337:9:
+assertion `left == right` failed: fforest-ingest: permitted binaries
+  left: ["fforest-ingest"]
+ right: []
+test workspace_layout ... ok
+test main_runs ... ok
+test check_names_e2e ... ok
+NAMES-E2E {"ts":"2026-12-14T18:32:55Z","bead":"BD-002","step":"clean_tree","input_sha256":"6f88556357621ae3f1ac7c7aec0d8acf59d35062394faa43bf518576b131d03a","expected":"exit 0, `check-names: ok`","observed":"check-names: ok: 13 packages, 4 bins, 1146 files scanned","verdict":"pass","exit_code":0}
+NAMES-E2E {"ts":"2026-12-14T18:32:57Z","bead":"BD-002","step":"retired_prefix_crate","input_sha256":"ee0ffcb6fae6d22ac93b9821fe4327c27694578e68e6445016f350ba6297373e","expected":"exit 8, FFOREST-REF-523 `crates/ffor-growth/Cargo.toml:2: package `ffor-growth``…`lacks the `fforest-` prefix`","observed":"FFOREST-REF-523 NotOnAllowlist: crates/ffor-growth/Cargo.toml:2: package `ffor-growth` (no listed kind) lacks the `fforest-` prefix (§6.1)","verdict":"pass","exit_code":8}
+NAMES-E2E {"ts":"2026-12-14T18:32:58Z","bead":"BD-002","step":"retired_refusal_code_string","input_sha256":"3ac4eeb7937d73fae271913ae352511d12c076bcd023edf20aea8b494e8a09f7","expected":"exit 8, FFOREST-REF-523 `crates/fforest-core/src/lib.rs:27: retired name `FFOR-REF-601``","observed":"FFOREST-REF-523 NotOnAllowlist: crates/fforest-core/src/lib.rs:27: retired name `FFOR-REF-601` (crates are `fforest-*` and refusal codes `FFOREST-REF-nnn`; ADR-NAME-01)","verdict":"pass","exit_code":8}
+NAMES-E2E {"ts":"2026-12-14T18:33:00Z","bead":"BD-002","step":"unlisted_bin","input_sha256":"d055b3a7815d846d1d77912cbc438f6c15a4c5a248640ef872854e63b63cd5be","expected":"exit 8, FFOREST-REF-523 `bin `fforest-tool` of `fforest-cli` (Main closure) is not allowlisted at M0`","observed":"FFOREST-REF-523 NotOnAllowlist: crates/fforest-cli/Cargo.toml:8: bin `fforest-tool` of `fforest-cli` (Main closure) is not allowlisted at M0 (`bins` lists [crate, bin] pairs per milestone, §31.8)","verdict":"pass","exit_code":8}
+NAMES-E2E {"ts":"2026-12-14T18:33:02Z","bead":"BD-002","step":"second_tooling_package","input_sha256":"2b3c24bc9868ac1bbbd1c0f6dd7882008be415d90d4677abcb6ad29be6e43225","expected":"exit 8, FFOREST-REF-523 `Tooling package `xtask2`: the only Tooling package is `xtask``","observed":"FFOREST-REF-523 NotOnAllowlist: crates/xtask2/Cargo.toml:2: Tooling package `xtask2`: the only Tooling package is `xtask` (§6.1)","verdict":"pass","exit_code":8}
+NAMES-E2E {"ts":"2026-12-14T18:33:03Z","bead":"BD-002","step":"m2_bin_under_m0","input_sha256":"978cb219978c22e4b508324cb4e0bb4dd72113c53f539756ec906def3cc944f3","expected":"exit 8, FFOREST-REF-523 `bin `fforest-fsim-worker` of `fforest-fsim-worker` (WorkerFsim closure) is not allowlisted at M0`","observed":"FFOREST-REF-523 NotOnAllowlist: worker-fsim/crates/fforest-fsim-worker/Cargo.toml:2: bin `fforest-fsim-worker` of `fforest-fsim-worker` (WorkerFsim closure) is not allowlisted at M0 (`bins` lists [crate, bin] pairs per milestone, §31.8)","verdict":"pass","exit_code":8}
+NAMES-E2E {"ts":"2026-12-14T18:33:04Z","bead":"BD-002","step":"planning_and_docs_strings_ignored","input_sha256":"79aa080ad99caa9ea7b1bdae5f76ef9122facfc46a20dafd421dda8df5fadaeb","expected":"exit 0, `check-names: ok`","observed":"check-names: ok: 13 packages, 4 bins, 1146 files scanned","verdict":"pass","exit_code":0}
+NAMES-E2E {"ts":"2026-12-14T18:33:05Z","bead":"BD-002","step":"ingest_bin_at_m0","input_sha256":"6f2510535596548f2bcdbc446194696db4c6f9ce669611f41be8b3279286bc98","expected":"exit 0, `check-names: ok`","observed":"check-names: ok: 13 packages, 4 bins, 1146 files scanned","verdict":"pass","exit_code":0}
+NAMES-E2E {"ts":"2026-12-14T18:33:06Z","bead":"BD-002","step":"worker_bin_at_m2","input_sha256":"35212082a810d296ae932d69f0f20f5ec3d60bebeeeab114d2c98eeb27a2afb7","expected":"exit 0, `check-names: ok`","observed":"check-names: ok: 14 packages, 5 bins, 1149 files scanned","verdict":"pass","exit_code":0}
+{"ts": "2026-12-14T18:26:47Z", "bead": "BD-001", "step": "members_main", "input_sha256": "fa33bd5bbf26c44ff197999281dc40f70c19d74f6c7925e538e94986a15c5581", "expected": 11, "observed": 11, "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:26:47Z", "bead": "BD-001", "step": "members_ingest", "input_sha256": "aea8d993e5cdb9b7c96e167ec00078b7c9e508a32970a93a7f891747ed257af7", "expected": 2, "observed": 2, "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:26:47Z", "bead": "BD-001", "step": "member_names_main", "input_sha256": "fa33bd5bbf26c44ff197999281dc40f70c19d74f6c7925e538e94986a15c5581", "expected": ["fforest-claim", "fforest-cli", "fforest-core", "fforest-growth", "fforest-gym", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-runtime", "fforest-verify", "xtask"], "observed": ["fforest-claim", "fforest-cli", "fforest-core", "fforest-growth", "fforest-gym", "fforest-landbase", "fforest-ledger", "fforest-market", "fforest-runtime", "fforest-verify", "xtask"], "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:26:48Z", "bead": "BD-001", "step": "toolchain_main", "input_sha256": "6303ba625c5cfc3c47fe7757d5291ec60308e3fc1630b59a67606ee5d9096071", "expected": "nightly-2026-08-31", "observed": "nightly-2026-08-31", "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:26:48Z", "bead": "BD-001", "step": "toolchain_ingest", "input_sha256": "6303ba625c5cfc3c47fe7757d5291ec60308e3fc1630b59a67606ee5d9096071", "expected": "nightly-2026-08-31", "observed": "nightly-2026-08-31", "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:26:48Z", "bead": "BD-001", "step": "exclude_list", "input_sha256": "fa33bd5bbf26c44ff197999281dc40f70c19d74f6c7925e538e94986a15c5581", "expected": ["ingest", "worker-fsim", "mcp", "experimental"], "observed": ["ingest", "worker-fsim", "mcp", "experimental"], "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:47Z", "bead": "BD-001", "step": "build_main", "input_sha256": "f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9", "expected": 0, "observed": 0, "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:47Z", "bead": "BD-001", "step": "build_ingest", "input_sha256": "f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01", "expected": 0, "observed": 0, "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:47Z", "bead": "BD-001", "step": "no_deps", "input_sha256": "f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9", "expected": [], "observed": [], "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:48Z", "bead": "BD-001", "step": "manifest_values", "input_sha256": "fa33bd5bbf26c44ff197999281dc40f70c19d74f6c7925e538e94986a15c5581", "expected": [], "observed": [], "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:48Z", "bead": "BD-001", "step": "toolchain_components", "input_sha256": "6303ba625c5cfc3c47fe7757d5291ec60308e3fc1630b59a67606ee5d9096071", "expected": [], "observed": [], "verdict": "pass", "exit_code": 0}
+{"ts": "2026-12-14T18:29:48Z", "bead": "BD-001", "step": "placeholders", "input_sha256": "d70cb4a4227d6f518c6866f2f60db88d44961b708c96bec4afa3811d674174f3", "expected": {"violations": [], "bins": ["fforest-cli/fforest", "fforest-gym/fforest-sealer", "xtask/xtask"], "ingest_bins": [["fforest-ingest", "fforest-ingest", "src/main.rs"]]}, "observed": {"violations": [], "bins": ["fforest-cli/fforest", "fforest-gym/fforest-sealer", "xtask/xtask"], "ingest_bins": [["fforest-ingest", "fforest-ingest", "src/main.rs"]]}, "verdict": "pass", "exit_code": 0}
+M0 renamed target 8 FFOREST-REF-523 NotOnAllowlist: ingest/crates/fforest-ingest/Cargo.toml:8: bin `extra-ingest` of `fforest-ingest` (Ingest closure) is not allowlisted at M0 (`bins` lists [crate, bin] pairs per milestone, §31.8)
+M0 names restored
+FFOREST-REF-523 NotOnAllowlist: ingest/crates/fforest-ingest/Cargo.toml:8: bin `extra-ingest` of `fforest-ingest` (Ingest closure) is not allowlisted at M1 (`bins` lists [crate, bin] pairs per milestone, §31.8)

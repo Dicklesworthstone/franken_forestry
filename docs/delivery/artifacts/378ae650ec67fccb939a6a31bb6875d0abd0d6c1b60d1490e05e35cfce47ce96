@@ -1,0 +1,126 @@
+In the test excerpts $RUN denotes the temporary worker directory. Raw log hashes precede path substitution.
+ff-wp-00-a5b.10. Synthetic gate checkout. No actual RePin, registration or host approval.
+Source commit 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+Reproduce by bundling the specified HEAD with git bundle create code.bundle HEAD. Copy verify.sh below, write sha256sum verify.sh code.bundle > inputs, and run bash verify.sh via RCH. The mismatch checks modify only a separate temporary checkout.
+RCH 30152259505491065 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+e6e9f85a9df53811aff4b16cf686fef84e2885a53e281c79c0f4952c29da94a6  verify.sh
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  code.bundle
+
+Raw combined log SHA-256 d2df38b9c2c50d7dc25074fb3523afa579b7ae0b5baefe9f67976fb72895e56e
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q code.bundle source
+cd source
+test "$(git rev-parse HEAD)" = '7ae26b4784e0b78c5deea106f994a20ef9bf1ad6'
+test -z "$(git status --porcelain)"
+git show HEAD:.beads/issues.jsonl|cmp - .beads/issues.jsonl
+echo "FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6"
+rustc --version
+export CARGO_TARGET_DIR="$PWD/target/ci/tests-main" CARGO_BUILD_BUILD_DIR="{workspace-root}/target/ci/tests-main"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+mkdir -p ../tmp
+export TMPDIR="$(cd ../tmp && pwd)"
+rc=0
+bash e2e/workspace_skeleton.sh || rc=$?
+cat target/e2e/build_main.log |tail -6
+cat target/e2e/build_ingest.log |tail -6
+echo "FORESTRY skeleton $rc"
+cargo test -j 2 --locked -p xtask --lib -- --show-output || rc=$?
+cargo test -j 2 --locked -p xtask --test gate_sub_02_e2e --test api_listing_e2e --test check_names_e2e --test registry_corpus --test schedule_e2e --test skeleton --test substrate_probe_e2e --test verbs_static_e2e --test wp14_asks_e2e --no-fail-fast -- --show-output || rc=$?
+"$CARGO_TARGET_DIR/debug/xtask" api-listing --check || rc=$?
+git clone -q ../code.bundle ../mismatch
+(
+ cd ../mismatch
+ test "$(grep -c '^active = "M0"$' registries/allowlist.toml)" = 1
+ sed -i 's/^active = "M0"$/active = "M1"/' registries/allowlist.toml
+ git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm "Fixture with mismatched milestone" -- registries/allowlist.toml
+ code=0
+ "$CARGO_TARGET_DIR/debug/xtask" gate record GATE-LIFT-01 --milestone M0 --scope repo --bead BD-446 --repo "$PWD" -- xtask check-lifts >../negative.log 2>&1 || code=$?
+ cat ../negative.log
+ test "$code" = 8
+ grep -q 'FFOREST-REF-240.*requested M0 but check-lifts measures active M1' ../negative.log
+ test -z "$(git status --porcelain)"
+ echo "FORESTRY mismatch refusal exit $code"
+)
+(
+ cd ../mismatch
+ sed -i '/bin/,$s/^name = "fforest-ingest"$/name = "extra-ingest"/' ingest/crates/fforest-ingest/Cargo.toml
+ grep -q '^name = "extra-ingest"' ingest/crates/fforest-ingest/Cargo.toml
+ bad=0
+ "$CARGO_TARGET_DIR/debug/xtask" check-names --root "$PWD" >../bad.log 2>&1 || bad=$?
+ grep 'FFOREST-REF-523.*extra-ingest' ../bad.log
+ test "$bad" = 8
+ echo "FORESTRY wrong target exit $bad"
+)
+git diff --exit-code
+git diff --cached --exit-code
+echo FORESTRY END "$rc"
+exit "$rc"
+
+Ordinary xtask library and nine integration test targets. Passed, failed, ignored, filtered (1170, 0, 0, 0)
+FORESTRY source 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+FORESTRY skeleton 0
+test result: ok. 1159 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 116.84s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.51s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.17s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
+FORESTRY mismatch refusal exit 8
+FORESTRY wrong target exit 8
+FORESTRY END 0
+RCH 30152259505491090 vmi1227854 exit 0, recovered, ACK, sources and pair released, tree retired
+2d1643c688a3b8b0a2319dd615574446dd4499f8e7c5b17bfd140c0fa7af20e9  sequence-snapshot.bundle
+c21e168ff937db5a3b6e477a5ba3449b92aec9ec5173846ce66ab36152add246  sequence-snapshot.jsonl
+985737475d97b46d3c03a48e4d681415fc852a7eabd8eb6e6a9013a705dc7315  sequence-snapshot.py
+0f0c908af64043782ddaa8927df81f6d39aca9105c959841afd2db130e9aaef4  test.sh
+
+Raw combined log SHA-256 00c7d60c560c3d6782e06b970232ca707bf302f3745c06a5d2cfcb5e90f3fafb
+Verified archive 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6 and tracker
+History 7ae26b4784e0b78c5deea106f994a20ef9bf1ad6
+tracker matches commit
+INDEX 3742 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 736 rows, 113 closed: 113 pass, 0 failures; 623 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+Failure on 399efdd before the real allowlist input was supplied
+RCH 30152259505490974 ts1 exit 120, recovered, ACK, sources and pair released, tree retired
+assertion `left == right` failed: GATE-LIFT-01: FFOREST-REF-240 GateRecordRejected: lift milestone `registries/allowlist.toml`: No such file or directory (os error 2)
+test gate_sub_02_e2e ... ok
+GATE02-E2E {"ts":"2026-12-14T18:33:06Z","bead":"BD-027","step":"gate_row_seeded_and_scope_frozen","input_sha256":"f943c3d69304928222cf3c96bc341dd8cfa8350f05fbd624c5a7a90f0ae10c1d","expected":"GATE-SUB-02: Discipline, owner 30.11, runs [(M0, quarterly)]","observed":"exit 0; stdout: ; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:07Z","bead":"BD-027","step":"first_record_quarter_1","input_sha256":"25d778d08c78c5a5ef75631e3727f255b9d4e2caca123f55a3b6acd34c076ea9","expected":"exit 0, run 1 Pass, one quarter-1 drift record, measurement binds quarter 1 and the record's RFC 3339 `at`","observed":"exit 0; stdout: gate record: GATE-SUB-02 run 1 Pass c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596 ($RUN/tmp/ffgate02-e2e-1161379-1797273186724184703/forest/docs/delivery/gates/GATE-SUB-02/c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596.json); stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:07Z","bead":"BD-027","step":"probe_rederives_unchanged_revisions","input_sha256":"3dd6ce876de3e8d1d94e419d952878a00b164364e7020c82be8ec0c83bf52736","expected":"the read verb's probe equals the recorded probe, and the measurement's probe result is met","observed":"exit 0; stdout: substrate-probe: host fixture-host, toolchain nightly-2026-08-31, quarter 1 at 2026-12-14T18:33:07Z, 2 of 2 stack rows probed, history none, baseline docs/delivery/drift/1/b99e303c36d383c051980d32923bccf3f87077ad2dc5fc0796a8639f8f9f8183.json | move FF-FA-00 NewTag from a800d3568d38042c21ac7d55a96f9d553a2c230c to 674b3b622e666404fbcc540e0e194b5ce16587c5 at target/xtask/origins/franken_fa.git refs/tags/v1.1.0; touches FF-FA-00; in baseline | move FF-SIM-00 NewTag from a800d3568d38042c21ac7d55a96f9d553a2c230c to 674b3b622e666404fbcc540e0e194b5ce16587c5 at target/xtask/origins/frankensim.git refs/tags/v1.1.0; touches FF-SIM-00; in baseline; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:07Z","bead":"BD-027","step":"duplicate_preserves_drift_record_and_gate_record","input_sha256":"25d778d08c78c5a5ef75631e3727f255b9d4e2caca123f55a3b6acd34c076ea9","expected":"exit 0, existing GateRecordId printed, drift SHA-256 unchanged, no new file","observed":"exit 0; stdout: gate record: GATE-SUB-02 duplicate of exported record c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596 ($RUN/tmp/ffgate02-e2e-1161379-1797273186724184703/forest/docs/delivery/gates/GATE-SUB-02/c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596.json); nothing written; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:07Z","bead":"BD-027","step":"newtag_and_retargetedtag_full_ids_decision_reason","input_sha256":"afe067d931fb5b6ffcb68d260c28ce1d04f66fc89a42074d9b77173a6f885891","expected":"NewTag A->B and RetargetedTag A->C with full 40-hex ids, each NoOp with a non-empty reason","observed":"exit 0; stdout: {\"at\":\"2026-12-14T18:33:07Z\",\"moves\":[{\"anchor\":\"target/xtask/origins/franken_fa.git refs/tags/v1.1.0\",\"decision\":{\"NoOp\":{\"reason\":\"hold: no admitted GATE-SUB-01, GATE-LIFT-01, GATE-CARD-01a record for FF-FA-00 at 674b3b622e666404fbcc540e0e194b5ce16587c5 (P-6: RePin needs admitted gates)\"}},\"from\":\"a800d3568d38042c21ac7d55a96f9d553a2c230c\",\"kind\":\"NewTag\",\"row\":\"FF-FA-00\",\"to\":\"674b3b622e666404fbcc540e0e194b5ce16587c5\"},{\"anchor\":\"target/xtask/origins/frankensim.git refs/tags/v1.1.0\",\"decision\":{\"NoOp\":{\"reason\":\"hold: no admitted GATE-SUB-01, GATE-LIFT-01, GATE-CARD-01a record for FF-SIM-00 at 674b3b622e666404fbcc540e0e194b5ce16587c5 (P-6: RePin needs admitted gates)\"}},\"from\":\"a800d3568d38042c21ac7d55a96f9d553a2c230c\",\"kind\":\"NewTag\",\"row\":\"FF-SIM-00\",\"to\":\"674b3b622e666404fbcc540e0e194b5ce16587c5\"},{\"anchor\":\"target/xtask/origins/frankensim.git refs/tags/v1.0.0\",\"decision\":{\"NoOp\":{\"reason\":\"hold: no admitted GATE-SUB-01, GATE-LIFT-01, GATE-CARD-01a record for FF-SIM-00 at 674b3b622e666404fbcc540e0e194b5ce16587c5 (P-6: RePin needs admitted gates)\"}},\"from\":\"a800d3568d38042c21ac7d55a96f9d553a2c230c\",\"kind\":\"RetargetedTag\",\"row\":\"FF-SIM-00\",\"to\":\"7872269a0ea29246da42ded697fcb503f06229c3\"}],\"probe\":\"c8432a570f8c13dfa0a2f2a1738747f410ec65a4cce79a6ca4cac26047eb0869\",\"quarter\":1}; stderr: substrate-probe --record: dry run, nothing written for docs/delivery/drift/1/c8432a570f8c13dfa0a2f2a1738747f410ec65a4cce79a6ca4cac26047eb0869.json (3 moves, 0 RePin, probe c8432a570f8c13dfa0a2f2a1738747f410ec65a4cce79a6ca4cac26047eb0869)","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:07Z","bead":"BD-027","step":"repin_with_three_verified_gates","input_sha256":"d10b1cc949dbd7e888026a73f7433bb6ab6148b6a589a48d53076e4819b952fb","expected":"every move RePin citing the three GateRecordIds in SUB-01, LIFT-01, CARD-01a order","observed":"exit 0; stdout: ; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:08Z","bead":"BD-027","step":"repin_missing_one_gate_becomes_noop","input_sha256":"fcae61c6e158724d60391bf3f2c7eb93e3671f9932e80cb47aaace03fc34af3a","expected":"for each missing gate, every move NoOp naming exactly that gate","observed":"exit 0; stdout: GATE-SUB-01 missing: NoOp; GATE-LIFT-01 missing: NoOp; GATE-CARD-01a missing: NoOp; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:08Z","bead":"BD-027","step":"moves_sorted_and_probe_derive_key","input_sha256":"3dd6ce876de3e8d1d94e419d952878a00b164364e7020c82be8ec0c83bf52736","expected":"verify(record, probe) finds no defect; derive_key(\"FMT-DRIFT-1/probe\", probe JSON) = record.probe","observed":"exit 0; stdout: ; stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:08Z","bead":"BD-027","step":"missing_measure_doc_refuses_240","input_sha256":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b","expected":"nonzero exit, FFOREST-REF-240, still one export","observed":"exit 8; stdout: ; stderr: FFOREST-REF-240 GateRecordRejected: the check wrote no measurement document at $FFOREST_GATE_MEASURE; nothing written (the check exited 0)","verdict":"pass","exit_code":8}
+GATE02-E2E {"ts":"2026-12-14T18:33:08Z","bead":"BD-027","step":"gate_verify_passes","input_sha256":"4201c654efd15f1622906b634f09b74f761b4ceb6d1e7205209dc31883132ee1","expected":"exit 0","observed":"exit 0; stdout: gate verify: ok: GATE-SUB-02 M0 run 1 Pass ($RUN/tmp/ffgate02-e2e-1161379-1797273186724184703/forest/docs/delivery/gates/GATE-SUB-02/c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596.json); stderr: ","verdict":"pass","exit_code":0}
+GATE02-E2E {"ts":"2026-12-14T18:33:08Z","bead":"BD-027","step":"close_reason_accepted","input_sha256":"095ae142f9f4f4f37984c0405c357730db965e3d89403f98a7ab8b787ca33e42","expected":"exit 0 for BD-027's gate=<id> close; the same reason on BD-019's row refuses FFOREST-REF-240","observed":"exit 0; stdout: check-close-reasons: pass ff-bd-027-72b (BD-027): gate GATE-SUB-02 M0 quarterly run 1 Pass | check-close-reasons: 1 rows, 1 closed: 1 pass, 0 failures; 0 open rows unchecked | other row: exit 8; stderr: check-close-reasons: FFOREST-REF-240 GateRecordRejected: ff-bd-019-rnv (BD-019): gate=c668aa0f85d4e2d0b77b791d0b88f76bae4503ca46b587d17bd6a4f69582c596: the record is bead BD-027's evidence, not this row's BD-019","verdict":"pass","exit_code":0}
+FFOREST-REF-240 GateRecordRejected: GATE-LIFT-01 requested M0 but check-lifts measures active M1

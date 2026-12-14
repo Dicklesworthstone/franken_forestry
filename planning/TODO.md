@@ -65,9 +65,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Verify the module block, its own digest and the parent in
   `xtask api-listing --check`. Exercise changed and missing blocks,
   wrong hashes, lookalike modules and references in other signatures.
-- [ ] Run the real integration test plus all regular xtask tests
-  without fail-fast. Check the live toolchain listings and static gates.
-- [ ] Retain verified outputs, check the tracker and rerun both fixtures.
+- [x] The broad runs exposed the fixture failures below. Rerun both
+  WP-01 controls, all seven listing unit tests and the live toolchain
+  checks on `7ae26b4`. [Close .2 with evidence](../docs/delivery/artifacts/99d3bb1069c38a4d8ec2bb65003fad4fd2556c7b874ecf6cc84e52183b8421b3).
+- [ ] Complete all other ordinary xtask targets in the workspace run.
 
 ## Isolate Cargo fixtures and check the existing M0 binary
 
@@ -91,12 +92,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Bind the planted fixture and lift-control build directories to
   their own targets, including verifier dependencies. Keep reusable
   outputs out of the disposable planted checkout.
-- [ ] Run the corrected layout and build script and all ordinary
+- [x] Run the corrected layout and build script and all ordinary
   focused cases. Check a wrong target, stored paths and all refusals.
-- [ ] Finish the broad xtask runs. Keep temporary Git repositories
-  outside the source checkout to avoid inheriting its history.
-- [ ] Retain verified evidence, update the corresponding Beads and
-  check the tracker and artifact hashes.
+- [x] Keep temporary test repositories outside the source checkout.
+  On `9cc3839`, all 22 lift-gate steps passed. Retired this run
+  after confirming the two remaining lift fixture failures below.
+  Job `30152259505490990` had no complete suite result.
+- [x] In job `30152259505491050` a scratch substitution missed the
+  binary declaration. Correct that extra negative probe and repeat.
+  Job `30152259505491065` on `7ae26b4` passed all 1,159 library tests,
+  11 tests in nine integration targets, 12 layout steps and the M1
+  wrong-target refusal. Job `30152259505491090` passed 21 static checks,
+  refused the renamed binary at M0 and accepted the restored target.
+  Both jobs acknowledged and released. [Close .9 with evidence](../docs/delivery/artifacts/b09ee3384ec6a775e5bb62b5f0cac490804f476f27f6a8123ea9d08927283480).
+- [x] Check 736 tracker records and 134 artifact hashes after .2,
+  .9 and .10. No ready work or cycles. No edge changes.
 
 ## Restore the drift fixture's M0 inputs
 
@@ -108,7 +118,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] On `0dc0c06` check all three GateRecordIds, each omission, repeat behavior,
   drift ordering and refusal controls. Verify milestone mismatch
   still refuses. The explicit mismatch returned 8 with REF-240.
-- [ ] Retain evidence and close on passing results.
+- [x] Retain [all 11 cases and the separate milestone refusal](../docs/delivery/artifacts/378ae650ec67fccb939a6a31bb6875d0abd0d6c1b60d1490e05e35cfce47ce96). Close .10.
 - [x] Retry static checks after the hz4 queue timeout on `9cc3839`.
   Job `30152259505491014` passed 21/21 on `433bea2` with release.
   The queued full CI retry on `9cc3839` also expired before admission.

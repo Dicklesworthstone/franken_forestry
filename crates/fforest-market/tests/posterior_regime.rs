@@ -652,6 +652,41 @@ mod pricing {
     }
 
     #[test]
+    fn posterior_range_and_fixed_comparison_reject_stale_column_evidence() {
+        let (a, mut b, terms) = pair();
+        let reject = |b: &PosteriorRegimeProjection| {
+            assert_eq!(
+                compare_posterior(&a, b, &terms).unwrap_err().code(),
+                REF_703
+            );
+            let quote = MappedQuote::Removal(Sawlog);
+            assert_eq!(
+                posterior_price_bands(&a, b, &terms, quote, 6000, 6500)
+                    .unwrap_err()
+                    .code(),
+                REF_703
+            );
+        };
+        let original = b.draws[0].particles[0].column.clone();
+        b.draws[0].particles[0].column.step_witnesses[0].opening.0[1] += 1.;
+        reject(&b);
+        b.draws[0].particles[0].column = original.clone();
+        b.draws[0].particles[0].column.cash.clear();
+        reject(&b);
+        b.draws[0].particles[0].column = original.clone();
+        b.draws[0].particles[0].column.terminal_slab =
+            a.draws[0].particles[0].column.terminal_slab.clone();
+        reject(&b);
+        b.draws[0].particles[0].column = original;
+        b.draws[0].particles[0]
+            .column
+            .terminal_meta
+            .site
+            .slope_permille += 1;
+        reject(&b);
+    }
+
+    #[test]
     fn posterior_range_refuses_missing_quotes_mismatched_paths_and_unresolved_ties() {
         use fforest_core::refusal::{REF_110, REF_242};
         use fforest_core::units::ProductClass::Pelletwood;

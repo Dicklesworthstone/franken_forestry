@@ -4,7 +4,6 @@
 use super::*;
 use crate::regime::compile::PosteriorRegimeProjection;
 use fforest_core::money::wide::WideInt;
-use fforest_growth::state::StepWitness;
 use posterior::rounded;
 use std::cmp::Ordering;
 
@@ -123,14 +122,8 @@ impl Trial {
         })
     }
 
-    pub(super) fn opening(&self, a: &[StepWitness], b: &[StepWitness]) -> Result<f64, DcfError> {
-        let (Some(a), Some(b)) = (a.first(), b.first()) else {
-            return Err(invalid(703, "missing opening volume witness"));
-        };
-        if a.opening != b.opening || a.opening.0.iter().any(|v| !v.is_finite() || *v < 0.) {
-            return Err(invalid(703, "expected identical valid opening volumes"));
-        }
-        Ok(a.opening.0[self.index])
+    pub(super) fn opening(&self, volume: ProductVec) -> f64 {
+        volume.0[self.index]
     }
 
     pub(super) fn record(

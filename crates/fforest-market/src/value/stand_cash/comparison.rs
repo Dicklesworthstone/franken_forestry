@@ -1,6 +1,8 @@
 //! Pair the two decisions before reducing inventory uncertainty.
 use super::*;
-use crate::regime::compile::{PosteriorRegimeProjection, WeightedRegimeColumn, slab_product_vec};
+use crate::regime::compile::{
+    PosteriorRegimeProjection, REGIME_COLUMN_BODY_DOMAIN, WeightedRegimeColumn, slab_product_vec,
+};
 use fforest_core::money::wide::WideInt;
 use posterior::{conditional, distribution, mass, rounded};
 use volume_check::Trial;
@@ -62,6 +64,20 @@ fn path(
         || col.regime != projection.regime
     {
         return Err(invalid(703, "posterior column does not match its path"));
+    }
+    // These fields are public. Rebind both the cash schedule and the
+    // separately supplied terminal snapshot before trusting the column ID.
+    let body = col
+        .to_p8_bytes()
+        .map_err(|_| invalid(218, "invalid regime column"))?;
+    if col.column_ref.0 != Digest32::derive(REGIME_COLUMN_BODY_DOMAIN, &body)
+        || col.terminal_meta.try_digest().ok() != Some(col.terminal_state.stand_meta)
+        || col.terminal_slab.slice_digest(0).ok() != Some(col.terminal_state.slice)
+    {
+        return Err(invalid(
+            703,
+            "posterior cash or closing inventory differs from the compiled column",
+        ));
     }
     let path = StandPath {
         column: col.column_ref.0,
@@ -184,10 +200,16 @@ pub(super) fn compare(
                     "posterior weights differ across prescriptions",
                 ));
             }
-            let opening = trial
-                .as_ref()
-                .map(|t| t.opening(&ap.column.step_witnesses, &bp.column.step_witnesses))
-                .transpose()?;
+            let (Some(ax), Some(bx)) = (
+                ap.column.step_witnesses.first(),
+                bp.column.step_witnesses.first(),
+            ) else {
+                return Err(invalid(703, "missing opening volume witness"));
+            };
+            if ax.opening != bx.opening || ax.opening.0.iter().any(|v| !v.is_finite() || *v < 0.) {
+                return Err(invalid(703, "expected identical valid opening volumes"));
+            }
+            let opening = trial.as_ref().map(|t| t.opening(ax.opening));
             let (x, xc) = path(a, r, j, ap)?;
             let (y, yc) = path(b, r, j, bp)?;
             if weight.is_zero() {

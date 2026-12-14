@@ -20,6 +20,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   probabilities at both ends. Preserve the original fixed result.
 - [x] Extend the forest_stand argument parser and usage. Reject mixed
   flags and malformed inputs. Keep the volume check unchanged.
+- [x] Require identical opening volumes in every comparison. Recompute
+  the column, closing stand metadata and terminal tree list digests.
+  Add tests for stale cash, a changed opening and substituted trees.
+- [x] Verify 21 static checks and strict Clippy on `46a48e6`.
+  Repeat both with these added checks before closure.
 - [ ] Test pointwise agreement, reversed arms, ties, sub-cent choices,
   mismatched projections, malformed schedules and search bounds.
 - [ ] Exercise the compiled example against separate arithmetic on a

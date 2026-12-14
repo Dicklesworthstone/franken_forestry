@@ -105,6 +105,15 @@ skipping interior prices. Otherwise subdivide, keeping ties and repeated changes
 order. More than 256 paired evaluations refuses with 242. These conditional results
 give no joint robustness or certification verdict.
 
+`posterior_price_bands` uses the same search on one pair of Sim prescriptions.
+Each trial changes one product's removal price, closing mark or both. On each
+matched tree list, settle the products and discount each prescription to cents
+per acre before applying its conditional mass and equal draw weight. The sign
+of the exact weighted difference determines the band. A displayed mean of
+zero cents can have a strict winner. The win and tie probabilities apply to
+the reported endpoints only. All comparisons require matching opening volumes
+and check the column body and terminal digests before pricing.
+
 Haul rates preserve quantity/method/money context; per-quantity legs enter fixed costs, distance-denominated legs
 enter variable costs, and explicit Backhaul legs are credits. Net distance cost must be positive. Reach is exported
 once to exact millimetres, with the exact remaining margin retained. Actual path distance is checked against the

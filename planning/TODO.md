@@ -40,8 +40,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   18 names again.
 - [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
   fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
-- [ ] Verify all five gate exports, closure and the pre-receive
-  controls. Require all 14 steps and the named CI exception before
+- [x] The attempted WP-00 dispatch on `7ae26b4` expired before
+  admission. No worker, build ID or source transfer. RCH deferred
+  acknowledgement on the original request. On the updated tracker at
+  `b377503`, job `30152259505491127` verified all five exports and
+  closure. Job `30152259505491062` passed CI steps 1–22 on `7ae26b4`.
+- [ ] Verify the pre-receive controls. Require all 14 steps and the
+  named CI exception before
   changing any blocked state.
 - [ ] Inspect the local and build fixture roles, canonical rebuild,
   clean receipts, forged and missing notes and planted failures.
@@ -132,10 +137,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Handle whitespace before the path and keep the existing core
   test build. Use the locked main workspace for the verifier, applying
   all fixture patches after copying the sources.
-- [ ] Exercise all five M0 cases, the three Random123 vectors, replay,
+- [x] Exercise all five M0 cases, the three Random123 vectors, replay,
   Bernoulli, drift and unverified-pin cases. Keep L-05 separate.
-- [ ] Recheck static gates and B3. Bind the actual test results to
-  their inputs, archive evidence and verify closure.
+- [x] On `0dc0c06` job `30152259505491038` passed all 83 cases with
+  the same step names, including all four failing cases on `9cc3839`.
+  All 12 check-lifts and 22 gate controls passed. L-05 remained ignored.
+  Recovered and released. Check 736 B3 records and 135 artifact hashes.
+  [Close .11 with evidence](../docs/delivery/artifacts/ede63e001e84498287641d7787942e1616f6a2ab71ea667f9f184032852df35e).
 
 ## Growth recovery runtime on 2026-12-14
 

@@ -34,18 +34,34 @@ done only with evidence: a commit, test output or bead close. When the list is e
   12-inch case independently before comparing executable results.
   The expected sawlog mean is 618.507718 ft³/ac. The expected total
   drops from 1046.516985 to 1042.756667 with the smaller observation.
-- [ ] Exercise retained evidence and changed observations in new processes.
+- [x] Exercise retained evidence and changed observations in new processes.
   Check replay bytes, read-only failures, bad rosters, missing models,
-  stale records and numerical answers. Provide a runnable Sim example.
+  stale records and numerical answers. Run the example with the real
+  executable in a disposable Sim store and compare the README table.
 - [x] Reproduce the missing landbase dependency on `0110619` (20/21).
   Add the actual FMT-LB-1 producer in `39bb669`. Job `30152259505488024`
   matched all 3,713 tracked files and passed 21/21 remotely. RCH
   returned 102 during Linux-to-Mac binary retrieval after remote
   exit 0. Confirmed the transfer refusal and resource release.
-- [ ] Check the CLI suite and the market inventory tests. Exercise
-  concentrated priors and confirm stable reads of the sample store.
-- [ ] Recheck retained artifacts, B3, dependencies, export, all static
-  checks and local main and master after closure. Keep unmet work open.
+- [x] After forecast closure, correct the missing FMT-VERBS-1
+  declaration. Job `30152259505488121` passed all 21 checks on
+  `d607570`, including 101/101 close reasons. Verified release.
+- [x] On `0110619`, job `30152259505488118` passed 151 CLI tests
+  and three market tests. Both new process tests passed again in
+  isolation. The 12-inch case matched all nine calculated quantities.
+  No file changed on read. All 64 draws resampled under the concentrated
+  prior. Restoring the original prior reproduced the original bytes.
+- [x] Recover both inventory jobs. The duplicate trj compile was
+  stopped before tests after the other worker finished. No credit for
+  that run. Close **ff-wp-05-5uf.24** with the
+  [stand output and commands](../docs/delivery/artifacts/0437461094c91a8a2f32e2e69a13c64a3b75eb36935826355f50b013ff5f9374).
+- [x] Verify the export with both closures. All 121 evidence hashes
+  matched. B3 found no problems in 720 issues. No active cycles or
+  ready tasks. The other 718 original issues are byte-identical.
+- [x] Keep BD-021, BD-115 and BD-444 in progress and R6 blocked.
+  They require registered CI hosts, real capture access and terms,
+  milestone activation and an owner decision on the dated pins,
+  respectively. No gate or field evidence claimed here.
 
 ## Linked forecast registrations on 2026-12-13
 

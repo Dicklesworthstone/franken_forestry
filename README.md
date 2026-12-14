@@ -1313,9 +1313,20 @@ cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest inventory show
 ```
 
 Read `value` as the mean and `quantiles` as the 5th, 50th and 95th
-percentiles under the supplied model. Total volume is measured on each
-complete tree list before pooling. Avoid adding product percentiles.
-The upper estimates for Sawlog and ChipNSaw can come from different lists.
+percentiles under the supplied model. For the 12-inch observation, the
+example gives these volumes in cubic feet per acre.
+
+| Volume | Mean | 5th | Median | 95th |
+| --- | ---: | ---: | ---: | ---: |
+| Sawlog | 618.51 | 0.00 | 791.68 | 1,319.47 |
+| ChipNSaw | 428.01 | 0.00 | 0.00 | 1,292.12 |
+| Total | 1,046.52 | 775.27 | 791.68 | 1,319.47 |
+
+The means add. Each list in this example contains only one product, so
+either product can have zero volume while the total stays positive.
+The command computes total percentiles from whole lists.
+Adding the two product 95th percentiles would give
+2,611.59 ft³/ac, more than any list contains.
 
 The [stand input](crates/fforest-cli/examples/forest_stand/posterior.rs)
 in `forest/stands/S1.json` names one active record at the selected cut.

@@ -1,0 +1,138 @@
+ff-wp-05-5uf.24 Retained cruise to weighted stock on 0110619f985cd8d54f1c89c9d1e43f5eb32efc4f.
+RCH ovh-a job 30152259505488118 exit 0. Same-job recovery confirmed terminal ACK, sources and pair released, tree retired.
+All 1619 SHA-256 entries checked before compilation. Check file SHA-256 aca80dc7dbe4c01b37c6a24ac436bd10c68f8220b0dd2890f2523bb40b661513.
+The supplied prior has four lists at each diameter, 11.875 and 12 inches. The relative likelihood is exp(-0.5 * (0.125 / 0.15)^2). Conditional mass on sawlog for a 12-inch observation is 1/(1+relative). The CLI process checks the converse weighting on an 11.875-inch observation with identical draw IDs. It checks the new cut after supersession and reopens the old one.
+Numerical expectations calculated before execution, in CLI units, with revised for the second observation
+{"fraction": 0.5859438133645545, "ess": 7.770420168133488, "tpa": 45, "ba": 35.03963120547978, "vol": 1046.516985336996, "sawlog": 618.507717906111, "chipnsaw": 428.00926743088513, "p05": 775.273890197403, "p50": 791.6813487046279, "p95": 1319.4689145077132, "revised": 1042.7566665323784}
+The sample harness runs the forest_stand example in an isolated test store with a fixed test clock and test storage marker. It checks all 15 store file hashes before and after fresh fforest reads. It also moves seven of eight lists in each draw to an 8-inch diameter and restores the original prior. Output digests are SHA-256 on stdout.
+SAMPLE original f7e4aa8d17a049009b046d903fda9033f9920905708612b39b061556f0fed757 15 {'tpa': 45, 'ba': 35.03963120547978, 'vol': 1046.516985336996, 'sawlog': 618.507717906111, 'chipnsaw': 428.0092674308851, 'ess': 7.770420168133499, 'p05': 775.2738901974031, 'p50': 791.6813487046278, 'p95': 1319.4689145077132}
+SAMPLE concentrated d5459d51e4982954e7941022cf9c971ae35d39200fbe43e9a2a7b6a37ff32441 64 1 1060.6149203855232
+SAMPLE replay after original prior restored, no store changes during reads
+151 CLI tests in 7 targets. Three additional market tests. Two process tests repeated in isolation, excluded from the first count. Selected terminal output follows.
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test cruise::process_posterior_weights_product_stock_and_reopens_without_writes ... ok
+test cruise::process_posterior_requires_exact_prior_model_and_active_cruise ... ok
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.96s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+test posterior_example_reopens_the_retained_cruise ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+test cruise_weights_drive_stock_quantiles_and_the_sawlog_split ... ok
+test opening_and_measurement_share_one_budget_and_stop_before_publication ... ok
+test stock_requires_the_original_draws_and_a_visible_cut ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test cruise::process_posterior_requires_exact_prior_model_and_active_cruise ... ok
+test cruise::process_posterior_weights_product_stock_and_reopens_without_writes ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 1.11s
+DEMO_END 0
+[RCH] exec done: exit=0 in 203461ms
+The two process runs returned identical 12-inch stand bytes
+Sim stock with 12-inch observation {"as_of":1767225600000000,"belief":{"cut":"0f19a9d8c2deea76be0a7a829d9f659e1f73e4d9787fd220cfa66dcaa22a1097","set":"32ca5d921b6151641cdf50b99731cb7e601d547b79722106ef32dd4129c287ac","spec":"c00997f075aa4c39d45d218c082d2109805580b6539e0fe63c5888ca0ce234fc","stand":"S1"},"measurements":[{"quantiles":{"p05":40,"p50":40,"p95":50},"quantity":"tpa","unit":"trees/ac","value":45},{"quantiles":{"p05":30.76483691259536,"p50":31.41592653589793,"p95":39.269908169872416},"quantity":"ba","unit":"ft2/ac","value":35.03963120547978},{"by_product":[{"product":"Sawlog","quantiles":{"p05":0,"p50":791.6813487046278,"p95":1319.4689145077132},"value":618.507717906111},{"product":"ChipNSaw","quantiles":{"p05":0,"p50":0,"p95":1292.123150329005},"value":428.0092674308851},{"product":"Panelwood","quantiles":{"p05":0,"p50":0,"p95":0},"value":0},{"product":"Pulpwood","quantiles":{"p05":0,"p50":0,"p95":0},"value":0},{"product":"Pelletwood","quantiles":{"p05":0,"p50":0,"p95":0},"value":0},{"product":"Biomass","quantiles":{"p05":0,"p50":0,"p95":0},"value":0}],"quantiles":{"p05":775.2738901974031,"p50":791.6813487046278,"p95":1319.4689145077132},"quantity":"vol","unit":"ft3/ac","value":1046.516985336996}],"posterior":{"assumed_model":{"id":"246c1d01abe598a5ca17884f64379a78fb1116665d142cd4a8de1054a0096ae3","params":"a57cfd450a95f494860b48da7dcf409fafc3ee60891b09845155ab495237a474","stress":null},"design":{"Cruise":{"plot_ac":0.05000000074505806,"points":1,"prism_baf":null}},"draw_count":64,"observation_cut":"0f19a9d8c2deea76be0a7a829d9f659e1f73e4d9787fd220cfa66dcaa22a1097","particles_per_draw":8,"prior":"491b52abf4cc95196f01d8f07e8a66d3d4a0f81aad8da8537e568af0df0ee58f","projection":"7ac9c88dd0b7039410aa2d7a761a1a75348bb9ab4ede8f17de68729a1b43682b","record":"b8d07a866289227d5489fa87f0c5d96592ae93e3f497ec6b9f89e1ed102ab901","resampled_draws":0,"tally_digest":"518e815efb973b4c03fc7b8507c688fed6bcdef298db519a143352585f4de105"},"stand":"S1"}
+
+Commands in the remote test job
+#!/bin/bash
+set -euo pipefail
+tar -xf landbase-inputs.tar
+sha256sum --quiet -c demo.sha256
+wc -l demo.sha256
+rustc --version
+args=(-j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false)
+status=0
+cargo build "${args[@]}" -p fforest-cli --bin fforest --example forest_stand
+mkdir -p target
+python3 -I check-example.py "${CARGO_TARGET_DIR:-$PWD/target}/debug" || status=$?
+cargo test "${args[@]}" -p fforest-cli --all-targets --no-fail-fast -- --test-threads 2 --nocapture || status=$?
+cargo test "${args[@]}" -p fforest-market --test posterior_inventory -- --test-threads 2 || status=$?
+cargo test "${args[@]}" -p fforest-cli --test forest_verbs -- process_posterior --test-threads 1 --nocapture || status=$?
+echo DEMO_END "$status"
+exit "$status"
+Test-only check-example.py
+"""Sim example integration test. Fixed test clock, test ledger marker, disposable stores."""
+import hashlib, json, math, os, pathlib, re, subprocess, sys, tempfile
+from pathlib import Path
+target=Path(sys.argv[1]).absolute()
+def snapshot(base):
+ return {p.relative_to(base):hashlib.sha256(p.read_bytes()).hexdigest() for p in base.rglob('*') if p.is_file()}
+def read(base):
+ before=snapshot(base)
+ args=[target/'fforest','forest','inventory','show','--store',str(base),'--world','sim:W-'+'1'*64,'--stand','S1','--support','stand','--quantity','tpa,ba,vol','--json']
+ out=subprocess.run(args,stdout=subprocess.PIPE)
+ if out.returncode: print(out.stdout[:1400],flush=True)
+ out.check_returncode()
+ assert before==snapshot(base)
+ return out.stdout
+with tempfile.TemporaryDirectory(dir=Path.cwd()/'target') as root:
+ b=Path(root)/'sim'
+ e=subprocess.run([target/'examples/forest_stand',str(b),'--posterior'],env=dict(os.environ,FFOREST_LEDGER_CLOCK_US='1767225601000000',FFOREST_STORAGE_EVIDENCE='ee'*32),stdout=subprocess.PIPE)
+ if e.returncode: print(e.stdout[:1400],flush=True)
+ e.check_returncode()
+ m=read(b)
+ assert m==read(b)==e.stdout and m.rstrip(b'\n')==(b/'example.json').read_bytes()
+ o=json.loads(m)
+ stand=o['payload']['target']['stands'][0]
+ tpa,ba,v=stand['measurements']
+ got=dict(tpa=tpa['value'],ba=ba['value'],vol=v['value'],sawlog=v['by_product'][0]['value'],chipnsaw=v['by_product'][1]['value'],ess=o['ess']['mean_before_resampling'],**v['quantiles'])
+ expected=json.loads(Path('expected.json').read_bytes())
+ assert len(got)==9
+ for k,n in got.items(): assert abs(n-expected[k])<1e-9,(k,n,expected[k])
+ print('SAMPLE original',hashlib.sha256(m).hexdigest(),len(snapshot(b)),got,flush=True)
+ p=b/'forest/stands/S1.json'
+ # In every draw keep one 12-inch list. Move seven lists outside the observed range.
+ data=p.read_bytes()
+ i=iter(range(512))
+ d,n=re.subn(rb'"dbh_in":(?:11\.875|12(?:\.0)?)\b',lambda a: a[0] if next(i)%8==7 else b'"dbh_in":8',data)
+ assert n==512
+ p.write_bytes(d)
+ new=read(b)
+ assert new==read(b)
+ q=json.loads(new)
+ alt=q['payload']['target']['stands'][0]
+ assert alt['posterior']['resampled_draws']==64
+ assert len(q['ess']['by_draw'])==64 and q['ess']['mean_before_resampling']==1
+ assert o['realization_set']!=q['realization_set'] and o['evidence_cut']==q['evidence_cut']
+ assert alt['posterior']['observation_cut']==stand['posterior']['observation_cut']
+ print('SAMPLE concentrated',hashlib.sha256(new).hexdigest(),alt['posterior']['resampled_draws'],q['ess']['mean_before_resampling'],alt['measurements'][2]['value'],flush=True)
+ p.write_bytes(data)
+ assert read(b)==m
+ print('SAMPLE replay after original prior restored, no store changes during reads',flush=True)
+
+CLI, witness and forecast checks at 0110619f985cd8d54f1c89c9d1e43f5eb32efc4f.
+RCH vmi1152480 job 30152259505488003 exit 0. Same-job recovery confirmed terminal ACK, sources and pair released, tree retired.
+The initial export omitted two landbase sources under coverage/. The corrected export restored both from the same Git archive. All 1616 SHA-256 entries passed before Cargo, including every crate file and both scripts. Check file SHA-256 a50109952dda34a5e60af7b07b8e92854b29acafbfbcb2edfc41f2869d2736b2.
+cargo clippy -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-deps -- -D warnings
+    Finished `dev` profile [unoptimized] target(s) in 5m 29s
+FORESTRY_END 0
+[RCH] exec done: exit=0 in 868791ms
+After the initial artifact failure and the linked-forecast label correction, all 21 static checks at d6075700340ef0ef5a5b8cd2cabfd93a389694bc passed.
+RCH vmi1149989 job 30152259505488121 exit 0. Same-job recovery confirmed terminal ACK, sources and pair released, tree retired.
+Verified archive d6075700340ef0ef5a5b8cd2cabfd93a389694bc and tracker
+History d6075700340ef0ef5a5b8cd2cabfd93a389694bc
+tracker matches commit
+INDEX 3714 1129 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 720 rows, 101 closed: 101 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+No changes to the implementation after 0110619 in this comparison. Explicit Sim assumptions only. One selected record, one stand. No claim of fitted error scales, ownership-level distribution, growth, valuation, field evidence or gate qualification.
+The earlier duplicate CLI build on trj (30152259505487957) was cancelled during compilation after more than 15 minutes without fresh progress, following the complete ovh-a run. No test results there. The wrapper returned 137 and same-job recovery recorded delivery 120, terminal ACK, sources and pair released, tree retired. No credit for that attempt.

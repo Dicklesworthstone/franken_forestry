@@ -21,7 +21,9 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > applies those prices across all mapped stands and reports the difference in total cents.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
-> at a supplied price, including both payments and the ending forest. Calibrated growth,
+> at a supplied price, including both payments and the ending forest. You can
+> [clear the cut against a mill bid](#how-much-of-the-cut-will-the-mill-buy)
+> and see which loads sell under a truck limit. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
 > [delivery review](planning/TODO.md#delivery-review-2026-12-11) for the evidence and limits. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
@@ -635,6 +637,55 @@ fits, `comparison` matches `--schedule` at the same price, rate and dates.
 Payment days follow the original lot order. Use `open` for an unpaid invoice.
 An undelivered lot generates no invoice. If no trip fits, even one truck
 cannot finish a turn and `minimum_trucks_for_cut` is null.
+
+### How much of the cut will the mill buy?
+
+A truck can deliver a load only if the mill will take it. In this
+example the owner asks $1 per green tonne for the first wood and $2 at
+the full 3,200-tonne cut. The mill bids $4 at zero and $3 at its limit of
+3,200 tonnes. Both schedules are linear. The same 43 trucks and 10-minute
+queue as above can move 3,225 tonnes. The cut and the mill limit bind first.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --clear 100 200 400 300 3200 43 10 0 61 61
+```
+
+Give the two asks and two bids in cents per tonne, followed by mill tonnes,
+trucks, queue minutes, annual discount in basis points and the two payment
+days. Use `open` for either unpaid delivery.
+
+At 3,200 tonnes the buyer still offers more than the seller asks. The
+curves leave room to negotiate. The example settles the same cut twice,
+once at each end of the price range. Each row is a separate possible sale.
+
+| Price per tonne | Total paid | Harvest minus hold, including ending forest | Better decision |
+|---|---:|---:|---|
+| $2.00 | $6,400 | −$3,030 to −$2,382 | Hold |
+| $3.00 | $9,600 | +$170 to +$818 | Harvest |
+
+Here `ranking_reversal` is true. Even with identical deliveries, the
+negotiated price can change the decision. Increase the queue to 11 minutes
+and only 2,150 tonnes fit. The truck limit leaves the original curves in
+place. The unpriced 1,050 tonnes still at the landing prevent a ranking.
+
+Now lower the mill bids to $3 and $1. Leave the second invoice unpaid.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --clear 100 200 300 100 3200 43 11 0 61 open
+```
+
+The curves meet at 6,400/3 tonnes and $5/3 per tonne. Rounding ties to
+even gives 2,133,333 kg at $1.67 per tonne. The first lot earns $2,672.
+The buyer owes $890.67 on the 533,333 kg accepted from the second lot.
+The other 1,066,667 kg remain at the landing. The example reports the
+cash and receivable separately and leaves the guarded difference null.
+
+`exact_tonnes` and `exact_usd_per_tonne` retain the fractions before
+rounding. A zero shipment issues no invoices. This is a supplied
+single-mill simulation with fixed costs. It has no fitted demand,
+incremental freight charge or authority to dispatch trucks.
 
 ### What if the trucks come back?
 

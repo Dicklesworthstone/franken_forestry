@@ -11,7 +11,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   explain the standalone example and verify all 725 B3 rows.
 - [x] Add an exact physical limit to the single-market scan. Preserve
   curve slopes, support, units, first crossing, work bound and original API.
-- [ ] Test a cap between unequal knots, zero capacity, ties exactly at
+- [x] Test a cap between unequal knots, zero capacity, ties exactly at
   the cut, nonbinding limits, invalid quantities and unchanged results.
 - [x] Build supply from commercial sawlogs after the policy, demand
   from the mill offer and transport from the existing whole-trip shift.
@@ -19,9 +19,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   of a tonne and cents per tonne with half-even rounding.
 - [x] Split and retain measured lots. Match each original payment slot
   to the accepted part. Conserve mass at the landing and after delivery.
-- [ ] Account for zero sales, unpaid invoices and unsold wood. Keep
+- [x] Account for zero sales, unpaid invoices and unsold wood. Keep
   incomplete comparisons unranked. Replay both band endpoints separately.
-- [ ] Exercise CLI parsing, crossed schedules, zero, marginal and full
+- [x] Exercise CLI parsing, crossed schedules, zero, marginal and full
   loads, partial lots, invoices, late payments and treatment reversals.
 - [ ] Reconcile compiled output with independent calculations and the
   existing fleet and schedule modes. Check the original guarded tests.

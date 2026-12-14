@@ -61,10 +61,10 @@ impl Controller for Script {
         _: &[DecisionTier],
     ) -> Result<ControllerDecision, ControllerFailure> {
         if let Some(cash) = frame.observations.iter().find_map(|o| {
-            if o.channel.0 == "available_cash" {
-                if let Some(Scalar::Money(m)) = &o.value {
-                    return Some(m.mantissa);
-                }
+            if o.channel.0 == "available_cash"
+                && let Some(Scalar::Money(m)) = &o.value
+            {
+                return Some(m.mantissa);
             }
             None
         }) {
@@ -181,7 +181,7 @@ fn observe_commerce(
     let mut frame = observe(slab, clock, stands)?;
     frame.observations.push(ActorObservation {
         channel: ChannelId("available_cash".into()),
-        claim: frame.observations[0].claim.clone(),
+        claim: frame.observations[0].claim,
         available_at: frame.at,
         value: Some(Scalar::Money(state.balance().clone())),
     });
@@ -1150,7 +1150,7 @@ fn feedback_frame(state: ObservationState<'_>) -> Result<ActorFrame, ControllerF
     let mut frame = observe_commerce(state.slab(), state.clock(), state.stands(), commerce)?;
     frame.observations.push(ActorObservation {
         channel: ChannelId("can_treat_south".into()),
-        claim: frame.observations[0].claim.clone(),
+        claim: frame.observations[0].claim,
         available_at: frame.at,
         value: Some(Scalar::Bool(allowed)),
     });

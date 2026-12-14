@@ -40,6 +40,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Box only the failed step inside `GuardedStepError`. Document the
   field type change. Recover the original step by value and recheck
   both unapplied actions before dropping it in the lifetime test.
+- [x] Recheck `7d231da` with all 21 static checks. Strict Clippy now
+  reached the annual commerce tests. Remove two redundant copies
+  and simplify the cash observation lookup. Keep all assertions.
 - [ ] Recheck the new code, including all prior scenario output hashes.
 - [ ] Run formatting, market, gym and CLI tests, strict Clippy, static
   checks and a fresh verification pass. Investigate every failure.

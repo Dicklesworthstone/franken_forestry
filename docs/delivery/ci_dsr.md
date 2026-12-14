@@ -57,6 +57,13 @@ its Cargo.lock.
 Each run keeps the stdout and stderr of every step, plus its receipt, under `target/ci/<commit>/run-<n>-<host>/`
 (`n` counts the receipts already in the commit's note).
 
+The main workspace test step sets both `CARGO_TARGET_DIR` and
+`CARGO_BUILD_BUILD_DIR` to the checkout's `target/ci/tests-main`.
+Cargo creates temporary integration test stores under the build directory.
+On a worker with a separate build cache, put the checkout on storage that
+the ledger admits. An unsupported filesystem still fails with 245.
+The canonical xtask, ingest and planted fixtures keep their own build paths.
+
 ## The xtask digest: canonical build and re-derivation
 
 Every receipt binds the SHA-256 of the xtask binary that ran its steps, and `compare` treats it as a bound field.

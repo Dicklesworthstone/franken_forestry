@@ -24,9 +24,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   forest verbs including the 18 original failures. Their test paths
   are on ext4. Job `30152259505490848` passed 21/21 static and 40/40
   CI unit tests and released the worker.
-- [ ] Run the repaired CI step on the same worker. Match all 18
-  failing names and the workspace totals. Test the CI module and
-  check the full tracker before closing the repair.
+- [x] In both jobs all 18 failures passed by name, with no 245.
+  Both 1,000-seed ledger crash protocols passed. The workspace
+  then failed one of 1,157 xtask tests. Stopped both failed runs.
+  Recovery confirmed release of both jobs.
+- [x] Resolve `wp00_declarations_clean` by declaring the two new
+  internal build changes as `artifacts:none` in the tracker. Neither
+  produces nor consumes a plan format. Keep the test unchanged.
+- [ ] Check the real tracker with the WP-00 coverage test. Run the
+  main workspace to completion and compare the 18 names again.
 - [x] Mark **ff-bd-029-lw9** in progress for the companion WP-00
   fixture, retaining its BD-021 dependency. Run both on `e10c8b2`.
 - [ ] Verify all five gate exports, closure and the pre-receive

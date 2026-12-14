@@ -1393,6 +1393,11 @@ pub(crate) fn run_growth_project(args: &Invocation) -> Result<Value, Failure> {
     let cut = EvidenceCutId(parse_digest(raw.strip_prefix("CUT-").unwrap_or(raw))?);
     let horizon = parse_horizon_years(args.required("--horizon")?)?;
     let currency = parse_physical_currency(args.required("--currency")?)?;
+    if let Some(projected) =
+        physical::project_posterior(args, &base, &world, cut, horizon, currency)?
+    {
+        return Ok(projected);
+    }
     let run = physical::run(args, &base, world, cut, Some((horizon, currency)))?;
     let c = &run.column;
     let payload = obj([

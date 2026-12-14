@@ -1,5 +1,6 @@
 //! Apply retained Sim cruises to one stand at one instant. Record IDs select
 //! the observations. The growth kernel conditions on the actual evidence.
+mod project;
 use super::*;
 use fforest_core::data_contract::{PackedDamage, SpeciesCode};
 use fforest_core::ids::{CoverageRef, ObsModelRef, PriorSetRef};
@@ -17,6 +18,7 @@ use fforest_market::regime::compile::{
     InventoryBand, InventoryStock, PosteriorInventory, posterior_inventory,
 };
 use fforest_market::value::stand_cash::value_posterior;
+pub(crate) use project::project;
 
 struct RetainedTally(TallyRef, Vec<u8>);
 
@@ -176,11 +178,37 @@ pub(super) fn compute(
     doc: &Value,
     world: &WorldKind,
     stand: &StandId,
-    (cut, events): &(EvidenceCut, CutEvents),
+    snapshot: &(EvidenceCut, CutEvents),
     landbase: &fforest_landbase::Landbase,
     quantities: &[Value],
 ) -> Result<(GrowthEnvelope, PosteriorInventory), Failure> {
-    canonical::require_fields(doc, &["world", "stand", "cut", "posterior"]).map_err(bad)?;
+    let (env, stock, _, _) = replay(base, doc, world, stand, snapshot, landbase, quantities)?;
+    Ok((env, stock))
+}
+
+fn replay(
+    base: &Path,
+    doc: &Value,
+    world: &WorldKind,
+    stand: &StandId,
+    (cut, events): &(EvidenceCut, CutEvents),
+    landbase: &fforest_landbase::Landbase,
+    quantities: &[Value],
+) -> Result<
+    (
+        GrowthEnvelope,
+        PosteriorInventory,
+        RealizationSet,
+        R8Posterior,
+    ),
+    Failure,
+> {
+    let fields: &[&str] = if doc.get("projection").is_some() {
+        &["world", "stand", "cut", "posterior", "projection"]
+    } else {
+        &["world", "stand", "cut", "posterior"]
+    };
+    canonical::require_fields(doc, fields).map_err(bad)?;
     if read::<WorldKind>(doc, "world")? != *world {
         return Err(Failure::refused(308, 7, "stand world mismatch"));
     }
@@ -189,6 +217,9 @@ pub(super) fn compute(
     }
     if read::<StandId>(doc, "stand")? != *stand {
         return Err(bad("stand prior belongs to a different stand"));
+    }
+    if read::<EvidenceCutId>(doc, "cut")? != cut.id {
+        return Err(bad("stand prior belongs to a different evidence cut"));
     }
     if !matches!(landbase.stand_footprint(stand.clone()), Known::Is(_)) {
         return Err(Failure::refused(
@@ -388,7 +419,7 @@ pub(super) fn compute(
             ),
         ),
     ]);
-    Ok((env, stock))
+    Ok((env, stock, set, posterior))
 }
 
 /// Read a verified Sim posterior and value the same complete lists before

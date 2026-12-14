@@ -20,6 +20,7 @@ use fforest_market::regime::{
     AnnualGrowthRates, CompileContext, LegalityReceipt, RegimeColumn, RegimeCurrency, RegimeSpec,
     StandBeliefRef, StandCompileInput, compile_regime_columns,
 };
+pub(super) use posterior::project as project_posterior;
 pub use posterior::sim_posterior_value;
 
 fn bad(why: impl std::fmt::Display) -> Failure {
@@ -101,7 +102,17 @@ pub(super) fn stand_doc(base: &Path, id: &StandId) -> Result<Value, Failure> {
     if let Value::Object(fields) = &doc {
         for (k, v) in fields {
             guard_agent_settable_key(k)?;
-            if !matches!(k.as_str(), "meta" | "validity") {
+            if k == "projection" {
+                let Value::Object(settings) = v else {
+                    return Err(bad("expected projection settings"));
+                };
+                for (key, value) in settings {
+                    guard_agent_settable_key(key)?;
+                    if !matches!(key.as_str(), "meta" | "validity") {
+                        guard_agent_settable_value(value)?;
+                    }
+                }
+            } else if !matches!(k.as_str(), "meta" | "validity") {
                 guard_agent_settable_value(v)?;
             }
         }

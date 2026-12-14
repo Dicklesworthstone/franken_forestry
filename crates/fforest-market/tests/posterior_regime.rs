@@ -4,13 +4,13 @@ mod fixture;
 
 use fforest_core::data_contract::{DbhProtocol, EcoUnitCode, FvsSnEcoUnit, SpeciesCode};
 use fforest_core::ids::{
-    ClaimId, ClaimRef, Digest32, LandbaseId, MemberId, RealizationIdx, RegionId, RuleEditionId,
-    SupportRef, WorldKind,
+    ClaimId, ClaimRef, Digest32, LandbaseId, MemberId, RealizationIdx, RegionId, SupportRef,
+    WorldKind,
 };
 use fforest_core::kernelctl::{CancelProbe, DeterminismClass, KernelCtl, KernelStop};
 use fforest_core::refusal::{REF_108, REF_146, REF_218, REF_703, RefusalCode};
 use fforest_core::time::{DayOfYear, GrowthCalendar};
-use fforest_core::units::{EvidenceClass, Interval, Known};
+use fforest_core::units::{EvidenceClass, Interval, Known, RuleEditionId};
 use fforest_growth::cards::{
     CardSet, ClimateClassSet, GrowthValidity, RegimeClassSet, ReleaseSupport,
 };

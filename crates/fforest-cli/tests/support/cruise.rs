@@ -892,6 +892,8 @@ fn process_cruise_ownership_checks_each_assignment_at_the_later_boundary() {
 
 #[path = "../../examples/forest_stand/posterior.rs"]
 mod posterior;
+#[path = "posterior_project.rs"]
+mod posterior_project;
 
 fn setup_posterior(dir: &TestDir) -> Value {
     setup_store(dir);

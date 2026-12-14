@@ -1344,6 +1344,46 @@ lists and weights. Use the original cut for historical replay and the
 replacement record at a corrected cut. Repeating a measurement under
 another record ID is refused.
 
+### Project the conditional inventory through a regime
+
+`forest growth project` also accepts the posterior stand document. Add a
+`projection` object containing the supplied-opening fields `meta`, `calendar`,
+`class_key`, `climate_class`, `member`, `supports_counterfactual_covariates`,
+`rates`, `validity` and `survival`. The [process fixture](crates/fforest-cli/tests/support/posterior_project.rs)
+shows a complete example. The cut must fall on that calendar's growth boundary,
+the metadata must use the same instant and site claim, and every draw must use
+the supplied diameter-growth member. These assumptions are retained in the result.
+
+For that stand and a retained cubic regime, use the same evidence cut:
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --bin fforest -- forest growth project \
+  --store "$store" --world "$world" --stand S1 --cut "$cut" \
+  --regime "$regime" --horizon 5y --currency cubic --json \
+  | jq '.payload | {production, assumptions, receipt_digest}'
+```
+
+The read projects all 64 draws and eight conditional lists per draw separately.
+`payload.draws` keeps their original IDs, weights, terminal quantities, removals,
+events and volume-balance witnesses. `payload.production` reports means and
+5th, 50th and 95th percentiles in ft³/ac. Production is terminal stock plus
+removals on each complete path; total percentiles are computed from those path
+totals, not from sums of product percentiles. Zero-weight paths remain visible
+and do not contribute to the distribution.
+
+This is inventory uncertainty under common supplied Sim growth rates. It does
+not fit a growth law or price the projection. Observed regime triggers receive
+no future measurements and defer according to the existing compiler rules.
+The command accepts horizons of 1–200 years and refuses the complete read if
+any path fails or the work budget is exhausted. It does not write columns or
+evidence. The envelope's validity share counts compiled particle boundaries;
+it is not a posterior probability or an ownership-area share.
+
+```bash
+cargo test -j 2 --locked -p fforest-market --test posterior_regime
+cargo test -j 2 --locked -p fforest-cli --test forest_verbs process_posterior_project -- --nocapture
+```
+
 ### What is the standing timber worth under those assumptions?
 
 Add a second measurement at 11.875 inches in a new Sim store. The two

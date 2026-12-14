@@ -132,7 +132,7 @@ area in cm² and nominal mapped acres. Its `measurements` are null on partial
 coverage. A visited empty stand contributes its full area and zero trees.
 
 For a stand-only Sim posterior, `forest inventory show` accepts a separate
-document with exactly `world`, `stand`, `cut` and `posterior`. Select either a
+document with `world`, `stand`, `cut`, `posterior` and optional `projection` settings. Select either a
 single `record` or a nonempty `records` array in journal order. Every selected
 record must be an active CruisePlot with a retained, digest-verified tally in
 the selected journal cut. The supplied FMT-MEAS-1 text must have a complete,
@@ -157,6 +157,32 @@ set and effective sample size before resampling. Each `value` is the mean
 across equally weighted draws using conditional particle weights. Quantiles
 are marginal for each quantity and each product. No ownership aggregation,
 valuation or single-list projection consumes these means.
+
+### Conditional inventory through a supplied Sim regime
+
+`forest growth project` accepts this same posterior document with explicit `projection` settings:
+`meta`, `calendar`, `class_key`, `climate_class`, `member`,
+`supports_counterfactual_covariates`, `rates`, `validity` and `survival`, using the supplied-opening
+field types. The command requires the document's exact journal cut, cubic currency, a 1–200 year
+horizon, and metadata at that cut on the calendar's opening boundary. The metadata's site claim
+must match the prior, and every draw's diameter-growth member must match the supplied member.
+These are common assumed Sim growth rates; draw parameter vectors are not interpreted as fitted
+growth laws. Inventory and valuation reads continue to accept documents without these settings.
+
+The read replays the same retained cruise sequence, then projects every original `(r, particle)`
+tree list through the regime before reduction. It preserves conditional weights, including zero
+mass paths for inspection. Each particle returns terminal quantities, cumulative removals, production,
+column and state references, validity, events, unpriced cash quantities, obligations and balanced
+step witnesses. Production is terminal stock plus committed removals exactly once. The common
+assumptions, opening inventory, work charges and a content-derived receipt digest are included.
+`production` contains equally weighted-world means and marginal 5th, 50th and 95th percentiles
+computed from complete path totals; product percentiles must not be added to obtain a total.
+
+The envelope validity share counts compiled particle boundaries, including zero-mass paths; it is
+neither posterior probability nor GIS area. All paths must succeed before any result is returned.
+Work is bounded at 102,400 stand-years and 2,000,000 solver units for this command; cancellation or
+exhaustion exits 4 without a partial projection. Projection is read-only and stores no columns or
+new evidence. It preserves the six false no-claim flags and does not enable another milestone.
 
 The read-only `sim_posterior_value` helper used by the `forest_stand` example
 passes the complete conditional inventory from this same calculation into

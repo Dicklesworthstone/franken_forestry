@@ -87,6 +87,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Retain verified evidence, update the corresponding Beads and
   check the tracker and artifact hashes.
 
+## Restore the drift fixture's M0 inputs
+
+- [x] Start **ff-wp-00-a5b.10** after `30152259505490971` stopped
+  the RePin case with REF-240. Confirm the recorder checks the active
+  milestone before recording the lift gate.
+- [x] Commit the M0 allowlist with the fixture's gates and stack.
+  Keep the real checkout, gate code and every expected result intact.
+- [ ] Check all three GateRecordIds, each omission, repeat behavior,
+  drift ordering and refusal controls. Verify milestone mismatch
+  still refuses. Retain evidence and close on passing results.
+- [ ] Retry static checks after the hz4 queue timeout on `9cc3839`.
+  No local fallback.
+
 ## Growth recovery runtime on 2026-12-14
 
 - [x] Mark **ff-wp-00-a5b.8** in progress. Identify the two slow

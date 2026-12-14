@@ -16,7 +16,7 @@ use std::process::Command;
 use xtask::drift::{self, DriftDecision};
 use xtask::gates::{self, ClaimType, GateDef, GateRun, Milestone};
 use xtask::stack::{self, ClosureId, FoundationRow, GitPin, Pin, Posture, Retrieval, StackLock};
-use xtask::{blake3, lifts, p8, sha256, toml};
+use xtask::{allowlist, blake3, lifts, p8, sha256, toml};
 
 const BIN: &str = env!("CARGO_BIN_EXE_xtask");
 const HOST: &str = "fixture-host";
@@ -163,6 +163,14 @@ fn forest(dir: &Path, rows: &[FoundationRow], mut defs: Vec<GateDef>) {
     );
     defs.sort_by(|x, y| x.id.cmp(&y.id));
     put(dir, gates::GATES_TOML, gates::to_toml(&defs));
+    // The RePin gates use M0 even when the real workspace advances.
+    // GATE-LIFT-01 checks this against the committed fixture's active row.
+    let path = allowlist::ALLOWLIST_TOML;
+    let mut scope =
+        allowlist::parse_allowlist(path, include_bytes!("../../../registries/allowlist.toml"))
+            .expect("fixture allowlist");
+    scope.active = Milestone::M0;
+    put(dir, path, allowlist::to_toml(&scope));
     put(
         dir,
         lifts::REGISTRY,

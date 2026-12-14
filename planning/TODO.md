@@ -43,11 +43,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Recheck `7d231da` with all 21 static checks. Strict Clippy now
   reached the annual commerce tests. Remove two redundant copies
   and simplify the cash observation lookup. Keep all assertions.
-- [ ] Recheck the new code, including all prior scenario output hashes.
-- [ ] Run formatting, market, gym and CLI tests, strict Clippy, static
-  checks and a fresh verification pass. Investigate every failure.
-- [ ] Document the example and limitations. Retain verified results,
-  update Beads, recheck hashes, dependencies and close reasons.
+- [x] Verify all 14 changed Rust files with rustfmt. At `428c8cb`
+  RCH `30152259505489515` passed strict all-target Clippy and the
+  full CLI, market and gym suites. Repeat on `5ea80c8` after the
+  registry repair. Exclude the interrupted run on hz3.
+- [x] On `5ea80c8`, job `30152259505489597` passed strict Clippy,
+  167 CLI, 712 market and 462 gym tests. No skips. Match the original
+  test names and the new lifetime test. Count neither the seven
+  focused tests nor the 44 repeats twice.
+- [x] Match all 24 executable report hashes across five revisions.
+  Reconcile quantities, invoices and present values independently.
+  Check one replay and eight invalid calls. Document the
+  [worked example](../README.md#how-much-of-the-cut-will-the-mill-buy).
+  Close **ff-wp-07-i05.7** with [commands and results](../docs/delivery/artifacts/d87d3181a9eaa8ba6b5c8ceabd65741c46471acaec6498e9b51c2793a413e57f).
+  Single supplied mill only. No calibration, real orders, network
+  clearing, independent review or sealed confirmation.
 
 ## Restore the command registry round trip, 2026-12-14
 
@@ -58,9 +68,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   caveats. Match the existing writer, preserve all 71 parsed rows,
   including 13 refusals on this command, and keep the 57 dispatched
   commands and the generated table unchanged.
-- [ ] Rerun the full xtask library, static checks, embedded verb readers
-  and M0 inventory. Preserve the failed and repaired results.
-- [ ] Verify B3, both close reasons and all retained artifact hashes.
+- [x] On `5ea80c8`, job `30152259505489533` passed all 21 static
+  checks and all 1,156 xtask library tests, including 39 CI tests.
+  Verify the round trip was the only changed result. Pass all ten
+  inventory tests and 24 focused registry and refusal tests across
+  core, claim and ledger. Close **ff-wp-00-a5b.6** with the
+  [comparison and rerun](../docs/delivery/artifacts/d062f3c21ed62248eca9054809296ff88e96195c145abc160e7811ad68a72edc).
+- [x] Read both close reasons back. Check all 126 artifact hashes and
+  all 726 rows under B3. Preserve the 724 original rows byte for byte.
+  Zero cycles or ready tasks. Of 618 unfinished issues, 21 are epics.
+  The remaining 597 tasks reach BD-021 (592), BD-115 (479), BD-444
+  (246) or the R6 publication decision (2). Counts overlap. No host
+  was registered, source admitted or milestone advanced.
 
 ## Is an opening volume check worth its cost? 2026-12-14
 

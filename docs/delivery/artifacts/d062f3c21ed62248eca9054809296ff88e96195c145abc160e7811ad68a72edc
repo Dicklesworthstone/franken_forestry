@@ -1,0 +1,255 @@
+ff-wp-00-a5b.6
+Source 5ea80c826d367bc991e35f341179863e9a623f3f
+RCH 30152259505489542 hz3 exit 255, recovered, ACK, sources and pair released, tree retired. Disk monitor timeout during tests, wrapper exit 1. A follow-up query returned E504 before same-ID recovery confirmed the terminal state. None of its results count. The complete run on ts1 used the same input hashes.
+Earlier rejection on 7d231da
+RCH 30152259505489504 ts1 exit 101, recovered, ACK, sources and pair released, tree retired
+XTASK_SUMMARY 21 21 []
+test verbs::tests::seven_staged_rows_present_and_valid ... FAILED
+thread 'verbs::tests::seven_staged_rows_present_and_valid' (1585909) panicked at crates/xtask/src/verbs/tests.rs:676:5:
+assertion `left == right` failed: the file is HEADER + its canonical rows
+test result: FAILED. 1155 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 184.06s
+The five inventory assimilation strings were in a multiline array with one literal string. Re-encoding these strings alone produced the exact canonical bytes. Every name, schema, refusal, caveat and value in the parsed file is unchanged.
+Both arrays are retained exactly as the indicated Git blobs. This is their entire difference.
+--- 7d231da/registries/verbs.toml
++++ 5ea80c826d367bc991e35f341179863e9a623f3f/registries/verbs.toml
+@@ -1075,9 +1075,3 @@
+ worlds = ["sim", "replay", "shadow", "real"]
+-caveats = [
+-  "Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.",
+-  "In Sim, CruisePlot.tally can be a canonical array of points. A commit retains the points by digest. Use the returned record and cohort_year in the stand's cruise object. Digest-only inputs still work.",
+-  'To correct an observation, supply {"kind":"Supersede","replacement":<evidence>,"supersedes":"<record digest>"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.',
+-  "One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).",
+-  "This command records evidence only. The ess object is empty. It does not regenerate projections.",
+-]
++caveats = ["Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.", "In Sim, CruisePlot.tally can be a canonical array of points. A commit retains the points by digest. Use the returned record and cohort_year in the stand's cruise object. Digest-only inputs still work.", "To correct an observation, supply {\"kind\":\"Supersede\",\"replacement\":<evidence>,\"supersedes\":\"<record digest>\"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.", "One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).", "This command records evidence only. The ess object is empty. It does not regenerate projections."]
+ input_schema = "forest.inventory.assimilate.input"
+
+Compare baseline and final revisions against both byte arrays in the failed test output. Verify all generated dispatch bytes and M0 inventory.
+python3 -I diffverbs.py stepStaticB.log inventory
+from pathlib import Path
+import json,tomllib,subprocess,hashlib
+import sys
+s=Path(sys.argv[1]).read_text()
+a,b=[bytes(json.loads(line.split(': ',1)[1])) for line in s.splitlines() if line.strip().startswith(('left: [','right: ['))]
+def version(ref,name):
+    return subprocess.check_output(['git','show',ref+':'+name])
+def doc(x):return tomllib.loads(x.decode())
+ref='registries/verbs.toml'
+assert a==version('7d231da',ref)==version('428c8cb',ref)
+assert doc(a)==doc(b)
+[v]=[v for v in doc(a)['verb'] if v['name']=='forest inventory assimilate']
+assert len(v['caveats'])==5
+start=a.index(b'caveats = [\n',a.index(b'name = "forest inventory assimilate"'))
+end=a.index(b'\ninput_schema =',start)
+rewrite=a[:start]+b'caveats = '+json.dumps(v['caveats'],ensure_ascii=False).encode()+a[end:]
+assert rewrite==b
+print('parsed equality',len(doc(a)['verb']),'rows',sum(v['milestone']=='M0' for v in doc(a)['verb']),'M0')
+print('caveats',len(v['caveats']),'refusals',len(v['refusals']))
+for data in (a,b):
+    print(len(data),'bytes SHA-256',hashlib.sha256(data).hexdigest())
+tip='5ea80c826d367bc991e35f341179863e9a623f3f'
+assert b==Path(ref).read_bytes()==version(tip,ref)
+for path in ('crates/fforest-cli/src/verbs/generated/table.rs','crates/xtask/src/verbs.rs','crates/xtask/src/verbs/tests.rs'):
+    raw=version(tip,path)
+    assert raw==version('7d231da',path)==Path(path).read_bytes()
+    print('unchanged',path,hashlib.sha256(raw).hexdigest())
+assert subprocess.check_output(['git','diff','--name-only','428c8cb',tip],text=True).splitlines()==['.beads/issues.jsonl','planning/TODO.md','registries/verbs.toml']
+inv=subprocess.check_output(['python3','-I','planning/tools/m0_inventory.py'])
+assert inv==Path(sys.argv[2]).read_bytes()
+assert json.loads(inv)['commands']['dispatch']==57
+print('identical M0 inventory',hashlib.sha256(inv).hexdigest(),json.loads(inv)['commands']['dispatch'],'dispatched commands')
+
+
+parsed equality 71 rows 59 M0
+caveats 5 refusals 13
+92480 bytes SHA-256 51b6a5930af216d3984effbdfeb0fbef54a335d1e2765e0432413b32a57942eb
+92477 bytes SHA-256 ae898bfe8a8f562a175360704bfe0e6e5e8faa21ee53b6ee96908f4b0368c307
+unchanged crates/fforest-cli/src/verbs/generated/table.rs 0d4b7f1205d052764150af2aa1a8e4ba554b49f55b79cac0658880e9af5b1d04
+unchanged crates/xtask/src/verbs.rs c09f81bf3a29075706ad7d53f0a5f6ffae69238288fc6e58b99e9723c96cd34e
+unchanged crates/xtask/src/verbs/tests.rs 60dccf7bb62108df5a3d40afdfd1c4a763c10f25363cc72899a5b224323ad1ef
+identical M0 inventory 5b55919b2a67c4832b98f80adccc84b3e431a8b1bb1bf5a5650deedd7608fce5 57 dispatched commands
+
+python3 -I planning/tools/test_m0_inventory.py -v
+test_duplicate_exit_rejected (__main__.InventoryTest.test_duplicate_exit_rejected) ... ok
+test_duplicate_or_invalid_run_rejected (__main__.InventoryTest.test_duplicate_or_invalid_run_rejected) ... ok
+test_foreign_gate_owner_or_scope_rejected (__main__.InventoryTest.test_foreign_gate_owner_or_scope_rejected) ... ok
+test_latest_run_by_scope_instead_of_filename_or_verdict (__main__.InventoryTest.test_latest_run_by_scope_instead_of_filename_or_verdict) ... ok
+test_locked_names_and_future_commands_are_excluded (__main__.InventoryTest.test_locked_names_and_future_commands_are_excluded) ... ok
+test_locked_notice_has_no_runnable_effects (__main__.InventoryTest.test_locked_notice_has_no_runnable_effects) ... ok
+test_missing_duplicate_and_contradictory_placement_rejected (__main__.InventoryTest.test_missing_duplicate_and_contradictory_placement_rejected) ... ok
+test_pending_definition_later_slot_and_absent_export (__main__.InventoryTest.test_pending_definition_later_slot_and_absent_export) ... ok
+test_ingest_effects_match_adapters_and_notice_writer (__main__.RepositoryTest.test_ingest_effects_match_adapters_and_notice_writer) ... ok
+test_plan_and_generated_handlers_match_repeatable_cli (__main__.RepositoryTest.test_plan_and_generated_handlers_match_repeatable_cli) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.196s
+
+OK
+{"case": "ingest", "commands": ["data corpus audit", "data corpus build", "data license-check", "data mirror", "data notice", "data quarantine", "data resolver snapshot", "data verify"], "files": ["NOTICE.txt", "attribution.json"]}
+{"case": "repository", "dispatch": 57, "identical_bytes": true, "inputs_unchanged": true, "plan": 24}
+
+The same 1156 test names ran again. Every prior pass remained a pass. The failing round trip passed.
+RCH 30152259505489533 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+Verified archive 5ea80c826d367bc991e35f341179863e9a623f3f and tracker
+    Finished `dev` profile [unoptimized] target(s) in 11.25s
+History 5ea80c826d367bc991e35f341179863e9a623f3f
+tracker matches commit
+INDEX 3727 1138 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 726 rows, 106 closed: 106 pass, 0 failures; 620 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.34s
+test verbs::tests::seven_staged_rows_present_and_valid ... ok
+test result: ok. 1156 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 176.41s
+RCH 30152259505489597 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+Focused embedded registry and refusal readers, passed and filtered by crate
+[('fforest-claim', 'unittests src/lib.rs', 1, 577), ('fforest-core', 'unittests src/lib.rs', 22, 645), ('fforest-ledger', 'unittests src/lib.rs', 1, 370)]
+test data::exchange::tests::verbs_rows_promote_withdraw ... ok
+test data::tests::verbs_rows_all_ten ... ok
+test data::tests::verbs_rows_resolver_leaves ... ok
+test read::tests::verbs_rows_claim ... ok
+test forecast_registry::verbs::tests::verbs_rows_m0_valid ... ok
+test read::tests::verbs_rows_claim ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 577 filtered out; finished in 0.00s
+test refusal::tests::caller_placeholders_are_preserved_with_ordered_input_needs ... ok
+test refusal::tests::command_admission_checks_milestone_kind_flag_and_longest_verb ... ok
+test refusal::tests::data_codes_exit_from_row ... ok
+test refusal::tests::ensemble_space_mismatch_244_and_domain_range_edge_210_roundtrip ... ok
+test refusal::tests::envelope_decoder_rejects_tampered_catalogue_fields_and_shapes ... ok
+test refusal::tests::existing_core_errors_have_safe_structured_conversions ... ok
+test refusal::tests::frozen_exits_and_every_live_envelope_round_trip ... ok
+test refusal::tests::catalogue_parser_rejects_missing_fields_wrong_exits_and_duplicate_codes ... ok
+test refusal::tests::held_ids_are_explicit_single_tokens_and_template_literals_cannot_change ... ok
+test refusal::tests::malformed_scalar_wrappers_fail_in_both_directions ... ok
+test refusal::tests::malformed_templates_are_rejected_without_shell_parsing ... ok
+test refusal::tests::missing_verbs_and_missing_held_ids_get_specific_teaching_hints ... ok
+test refusal::tests::no_unknown_incomplete_or_retired_envelope_can_be_emitted ... ok
+test refusal::tests::read_move_refusals_roundtrip ... ok
+test refusal::tests::role_need_is_explicit_and_stale_evidence_preserves_digests ... ok
+test refusal::tests::specialized_growth_conservation_rows_are_complete_and_remain_distinct ... ok
+test refusal::tests::support_guards_keep_lawful_recovery_without_unbuilt_commands ... ok
+test refusal::tests::transposition_typos_are_nonmutating_and_ambiguous_repairs_are_suppressed ... ok
+test refusal::tests::verb_view_rejects_ambiguous_names_bad_flags_and_invalid_milestones ... ok
+test refusal::tests::woodflow_owner_refusals_have_checked_runtime_rows ... ok
+test refusal::tests::writer_fence_golden_bytes_preserve_the_wire_contract ... ok
+test refusal::tests::generated_rows_equal_the_checked_catalogue ... ok
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 645 filtered out; finished in 0.02s
+test forecast_registry::verbs::tests::verbs_rows_m0_valid ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 370 filtered out; finished in 0.00s
+FORESTRY END 0
+Build and run scripts, with input SHA-256. The full market suite and independent settlement results are retained under ff-wp-07-i05.7.
+fc6205859467ef5d7303b33d59023a746b8520bbc435cdd661650f226ec2801e  sequence-verb.bundle
+a883b4a1ecfd630ba76acb8d8def7cf4b5a61c323abb3482030fddede7b0fcbc  sequence-verb.jsonl
+1b0a4e656c3d173aec472a8d567497643cddb57426a4563333ed839416e913d8  sequence-verb.py
+9f4f7cb358ae1b5bd9bdd451542af45b446667c50fbead1229044259af317cb8  test.sh
+
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir -p source
+git clone -q --bare sequence-verb.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = '5ea80c826d367bc991e35f341179863e9a623f3f'
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+cmp .beads/issues.jsonl ../sequence-verb.jsonl
+echo 'Verified archive 5ea80c826d367bc991e35f341179863e9a623f3f and tracker'
+cargo run -j 1 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false --config 'target.x86_64-unknown-linux-gnu.runner=["python3","-I","../sequence-verb.py"]' -p xtask -- check-close-reasons
+cargo test -j 2 --locked --config profile.dev.package.xtask.opt-level=0 --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask --lib -- --include-ignored --test-threads 2
+
+"""Run repo checks against the isolated source export with its own verified history."""
+import os, sys, subprocess, tempfile
+from pathlib import Path
+bundle = Path(__file__).resolve().with_suffix('.bundle')
+issues = bundle.with_suffix('.jsonl')
+with tempfile.TemporaryDirectory(prefix='ff-tracker-') as tmp:
+    subprocess.run(['git','clone','-q','--bare',str(bundle),tmp],check=True)
+    env=dict(os.environ,GIT_DIR=tmp,GIT_WORK_TREE=str(Path.cwd()))
+    head=subprocess.check_output(['git','rev-parse','HEAD'],text=True,env=env).strip()
+    if head!='5ea80c826d367bc991e35f341179863e9a623f3f':
+        sys.exit('unexpected base revision')
+    print('History',head,flush=True)
+    if issues.read_bytes()!=subprocess.check_output(['git','show','HEAD:.beads/issues.jsonl'],env=env):
+        sys.exit('tracker differs from commit')
+    print('tracker matches commit',flush=True)
+    env["GIT_INDEX_FILE"]=str(Path(tmp)/"review.index")
+    subprocess.run(["git","read-tree","HEAD"],env=env,check=True)
+    tracked=subprocess.check_output(["git","ls-files","-z"],env=env,text=True).strip("\0").split("\0")
+    scan=[k for k in tracked if not k.startswith(("planning/","tests/planted/")) and (Path(k).name in ("CONTRACT.md","Cargo.toml") or k.endswith(".rs") or Path(k).parent==Path("registries") and k.endswith(".toml") or k.endswith(".cargo/config.toml"))]
+    missing=[k for k in scan if not Path(k).is_file()]
+    print("INDEX",len(tracked),len(scan),"missing",len(missing),missing[:3],flush=True)
+    fail=[] if len(scan)==1138 and not missing else ["tracked inputs"]
+    names='artifacts close-reasons allowlist caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs claims partners programs'.split()
+    for name in names:
+        args=[sys.argv[1],'check-'+name]
+        if name in ('artifacts','close-reasons'):args+=['--issues',str(issues)]
+        if name=='verbs':args+=['--static']
+        try:
+            p=subprocess.run(args,env=env if name in ("names","close-reasons") else None,text=True,capture_output=True,timeout=160)
+            print('XTASK',name,p.returncode,flush=True)
+            print(p.stdout[-5500:],p.stderr[-5500:],flush=True)
+            if p.returncode:fail.append(name)
+        except subprocess.TimeoutExpired:
+            print('XTASK',name,'timeout',flush=True)
+            fail.append(name)
+    print('XTASK_SUMMARY',len(names)-len(fail),len(names),fail,flush=True)
+    sys.exit(8 if fail else 0)
+
+acda9fe0887431b1323e2b4249789e97a0341977650153f81374ccf741309c83  check.py
+e3856267aec1a8771d34840a885f6f581c299b899244e6676376f726bf9fc105  verify.sh
+fc6205859467ef5d7303b33d59023a746b8520bbc435cdd661650f226ec2801e  code.bundle
+
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = '5ea80c826d367bc991e35f341179863e9a623f3f'
+mkdir -p source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+echo 'FORESTRY source 5ea80c826d367bc991e35f341179863e9a623f3f'
+rustc --version
+echo FORESTRY source-volume; findmnt -n -o FSTYPE -T "$PWD"
+if [ -d /data/build/cargo ]; then echo FORESTRY external-build-volume; findmnt -n -o FSTYPE -T /data/build/cargo; fi
+args=(-j 2 --target-dir "$PWD/target" --config "build.build-dir='$PWD/target'" --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false)
+status=0
+echo 'FORESTRY clippy'
+cargo clippy --keep-going "${args[@]}" -p fforest-market -p fforest-cli -p fforest-gym --all-targets --no-deps -- -D warnings || status=$?
+echo 'FORESTRY focused'
+cargo test "${args[@]}" -p fforest-market --test clearing -- external_limit --test-threads 2 || status=$?
+cargo test "${args[@]}" -p fforest-cli --example episode_value -- clearing:: --test-threads 2 || status=$?
+echo 'FORESTRY all tests'
+cargo test "${args[@]}" -p fforest-cli -p fforest-market -p fforest-gym --all-targets --no-fail-fast -- --include-ignored --test-threads 2 || status=$?
+echo 'FORESTRY separate executable'
+cargo build "${args[@]}" -p fforest-cli --example episode_value
+python3 -I ../check.py "$PWD/target/debug/examples/episode_value"
+echo 'FORESTRY repeat tests'
+cargo test "${args[@]}" -p fforest-cli --example episode_value -- --include-ignored --test-threads 2 || status=$?
+cargo test "${args[@]}" -p fforest-market --test clearing -- --include-ignored --test-threads 2 || status=$?
+echo 'FORESTRY verb readers'
+cargo test "${args[@]}" -p fforest-ledger -p fforest-claim -p fforest-core --lib --no-fail-fast -- verbs_rows refusal:: --include-ignored --test-threads 2 || status=$?
+echo FORESTRY END "$status"
+exit "$status"
+
+No change to the formatter, test, generated dispatcher, command behavior or active milestone. This does not certify dsr, the complete workspace, live calls, gate receipt agreement or release eligibility.

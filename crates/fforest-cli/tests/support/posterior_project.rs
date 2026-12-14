@@ -10,7 +10,8 @@ fn edit<'a>(value: &'a mut Value, key: &str) -> &'a mut Value {
 }
 
 fn projected_document(cut: &Value, record: &Value) -> Value {
-    let mut doc = posterior::with_projection(posterior::document(cut, record), cut);
+    let at = ForestTime::from_civil(CivilDate::new(2026, 1, 1).unwrap(), 0).unwrap();
+    let mut doc = posterior::with_projection(cut, std::slice::from_ref(record), at);
     let rates = edit(edit(&mut doc, "projection"), "rates");
     for key in [
         "dds_in2_5y",

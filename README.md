@@ -13,6 +13,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
+> The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
+> possible forests through both decisions and measures how often each earns more.
 > The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
 > applies those prices across all mapped stands and reports the difference in total cents.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
@@ -1421,6 +1423,56 @@ converts the reported cents to dollars.
 The paired example has four equally likely list values. The median is the
 first value whose cumulative probability reaches 50%, so it lands on the
 second of the four.
+
+### How often does harvesting beat holding?
+
+Compare a harvest at age 18 with holding the trees through the same two
+years. Both decisions start from the same cruise observations. Each possible
+stand gets its own pair of discounted cash flows, so you can see which
+decision wins on that stand and by how much.
+
+Use a fresh directory on a Linux host configured for ledger writes.
+The example keeps the original cruise times and takes a new evidence cut
+at the first January 1 boundary on or after recording. It supplies a
+16-year-old stand at that boundary. The hypothetical measurements describe
+that opening, with no intervening growth inferred from the recording date.
+
+This example is a sensitivity exercise. Its sparse stands start below the
+growth model's lower limit of 40 ft² of basal area per acre. Check
+`source.validity` before interpreting the numbers. The example holds
+diameter fixed, so trees on either side of the 12-inch product threshold
+stay in their original class.
+
+```bash
+cat > sim-terms.json <<'JSON'
+{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}
+JSON
+
+for mode in posterior posterior-pair; do
+  store="./decision-$mode"
+  cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+    "$store" "--$mode" --with-regimes > /dev/null
+  harvest=$(jq -r .harvest "$store/regimes.json")
+  hold=$(jq -r .hold "$store/regimes.json")
+  cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+    --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+    | jq '{validity: .source.validity, comparison: (.comparison | del(.positive_mass_pairs))}'
+done
+```
+
+The sale pays $65 per CCF for sawlogs and $28 for chip-n-saw. Remaining
+timber is marked at $61 and $33 respectively. Both alternatives pay $1
+per acre each year and use a 5% annual discount rate. All other supplied
+costs and the non-timber residual are zero. Values are nominal, before
+taxes and financing. The horizon ends at harvest, before regeneration.
+
+The comparison reports discounted cents per acre as decimal strings.
+`a_minus_b` summarizes the differences on matched paths. Each of 64 draws
+has equal weight, with eight conditional tree lists per draw. The three
+`*_ppm` fields give the probabilities of either decision winning or a tie,
+rounded independently to parts per million. Read `positive_mass_pairs`
+for individual outcomes, weights, column IDs and validity. The comparison
+leaves the store unchanged. Reversing the regime IDs reverses each difference.
 
 ### Follow the stand through two final harvests
 

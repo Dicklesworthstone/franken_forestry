@@ -61,7 +61,7 @@ pub fn cruise(dbh: &str) -> Value {
     )])
 }
 
-fn realization(i: u32) -> Value {
+fn realization(i: u32, cohort_year: i32) -> Value {
     let draw = WorldDraw {
         r: RealizationIdx(5 + 2 * i),
         members: AxisSelection::new(vec![(
@@ -89,7 +89,7 @@ fn realization(i: u32) -> Value {
             ("rec_id", Value::Int(1)),
             ("species", Value::Int(131)),
             ("origin", Value::str("Planted")),
-            ("cohort_year", Value::Int(2010)),
+            ("cohort_year", cohort_year.to_value()),
             ("dbh_in", dbh.to_value()),
             ("ht_ft", Value::Int(height)),
             ("tpa", Value::Int(density)),
@@ -105,14 +105,14 @@ fn realization(i: u32) -> Value {
 }
 
 pub fn document(cut: &Value, record: &Value) -> Value {
-    with_selection(cut, ("record", record.clone()))
+    with_selection(cut, ("record", record.clone()), 2010)
 }
 
 pub fn sequence(cut: &Value, records: &[Value]) -> Value {
-    with_selection(cut, ("records", Value::Array(records.to_vec())))
+    with_selection(cut, ("records", Value::Array(records.to_vec())), 2010)
 }
 
-fn with_selection(cut: &Value, selection: (&str, Value)) -> Value {
+fn with_selection(cut: &Value, selection: (&str, Value), cohort_year: i32) -> Value {
     let site = ClaimRef {
         id: ClaimId(Digest32([77; 32])),
         assessment: None,
@@ -124,7 +124,10 @@ fn with_selection(cut: &Value, selection: (&str, Value)) -> Value {
         ("kernel_word", Value::Int(7)),
         ("family", GrowthFamilyId(Digest32([1; 32])).to_value()),
         ("site_claim", site.to_value()),
-        ("draws", Value::Array((0..64).map(realization).collect())),
+        (
+            "draws",
+            Value::Array((0..64).map(|i| realization(i, cohort_year)).collect()),
+        ),
     ]);
     obj([
         ("world", fixture::sim_world_obj().to_value()),
@@ -136,7 +139,17 @@ fn with_selection(cut: &Value, selection: (&str, Value)) -> Value {
 
 /// Project the same supplied inventory on both decisions. Keep diameter
 /// fixed so both sides of the product threshold remain represented.
-pub fn with_projection(doc: Value, cut: &Value) -> Value {
+pub fn with_projection(
+    cut: &Value,
+    records: &[Value],
+    at: fforest_core::time::ForestTime,
+) -> Value {
+    let selection = match records {
+        [one] => ("record", one.clone()),
+        many => ("records", Value::Array(many.to_vec())),
+    };
+    // This Sim prior always represents a sixteen-year-old opening.
+    let doc = with_selection(cut, selection, at.to_civil().0.year() - 16);
     let ordinary = fixture::stand(cut, CLASS, 10.0, 2);
     let mut settings = Vec::new();
     for key in [
@@ -150,7 +163,11 @@ pub fn with_projection(doc: Value, cut: &Value) -> Value {
         "survival",
     ] {
         let mut value = ordinary.get(key).unwrap().clone();
-        if key == "rates" {
+        if key == "meta" {
+            let mut meta = fforest_growth::state::StandMeta::from_value(&value).unwrap();
+            meta.at = at;
+            value = meta.to_value();
+        } else if key == "rates" {
             let Value::Object(rates) = &mut value else {
                 unreachable!()
             };

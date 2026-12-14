@@ -16,6 +16,30 @@ fn main() -> Result<(), String> {
     execute(&args)
 }
 
+/// The journal clock can fall between growth boundaries. Create a new
+/// inclusive cut for the first January boundary on or after the append.
+fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::ForestTime, String> {
+    use fforest_core::{
+        ids::EvidenceCutId,
+        time::{CivilDate, ForestTime},
+    };
+    use fforest_growth::inventory::belief::{EvidenceCut, fmt_belief};
+
+    let id = EvidenceCutId::from_value(cut).map_err(|e| e.to_string())?;
+    let path = root
+        .join("forest/cuts")
+        .join(format!("{}.json", id.0.to_hex()));
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let saved = fmt_belief::decode::<EvidenceCut>(&bytes).map_err(|e| e.to_string())?;
+    if saved.id != id {
+        return Err("cruise cut identity mismatch".into());
+    }
+    let (day, micros) = saved.as_of.to_civil();
+    let year = day.year() + i32::from(day.day_of_year() != 1 || micros != 0);
+    let january = CivilDate::new(year, 1, 1).map_err(|e| e.to_string())?;
+    ForestTime::from_civil(january, 0).ok_or("growth boundary outside the calendar".into())
+}
+
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
        forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes]
@@ -147,12 +171,15 @@ fn execute(args: &[String]) -> Result<(), String> {
             .and_then(Value::as_array)
             .ok_or("missing cruise records")?;
         let cut = committed.get("evidence_cut").ok_or("missing cruise cut")?;
-        let prior = match records {
-            [record] if !pair => posterior::document(cut, record),
-            [_, _] if pair => posterior::sequence(cut, records),
-            _ => return Err("unexpected cruise record count".into()),
-        };
+        if records.len() != 1 + usize::from(pair) {
+            return Err("unexpected cruise record count".into());
+        }
         let prior = if with_regimes {
+            let at = projection_time(root, cut)?;
+            let boundary = command(&["inventory", "cut", "--as-of", &at.as_micros().to_string()])?;
+            let cut = boundary
+                .get("evidence_cut")
+                .ok_or("missing projection cut")?;
             let mut regimes = Vec::new();
             for (name, spec) in [
                 ("harvest", posterior::harvest()),
@@ -174,9 +201,11 @@ fn execute(args: &[String]) -> Result<(), String> {
                 regimes.push((name, id.clone()));
             }
             write("regimes.json", &obj(regimes))?;
-            posterior::with_projection(prior, cut)
+            posterior::with_projection(cut, records, at)
+        } else if pair {
+            posterior::sequence(cut, records)
         } else {
-            prior
+            posterior::document(cut, &records[0])
         };
         write("forest/stands/S1.json", &prior)?;
         let report = command(&[
@@ -972,6 +1001,24 @@ fn compare_retained_prescriptions_with_one_common_posterior() {
     let report = canonical::decode(&bytes).unwrap();
     let opening = canonical::decode(&fs::read(root.join("example.json")).unwrap()).unwrap();
     let source = report.get("source").unwrap();
+    // A cruise at 00:00:01 has missed the 2026 boundary. Keep its actual
+    // timestamp in the ledger and project the next opening, 2027-01-01.
+    let cut = source.get("evidence_cut").unwrap();
+    let at = projection_time(&root, cut).unwrap();
+    assert_eq!(at.as_micros(), 1_798_761_600_000_000);
+    let meta = source
+        .get("payload")
+        .unwrap()
+        .get("assumptions")
+        .unwrap()
+        .get("meta")
+        .unwrap();
+    assert_eq!(
+        fforest_growth::state::StandMeta::from_value(meta)
+            .unwrap()
+            .at,
+        at
+    );
     for key in [
         "evidence_cut",
         "realization_set",

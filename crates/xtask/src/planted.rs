@@ -923,26 +923,38 @@ fn fixture_touches_pins_or_lifts(fx: &Fixture) -> bool {
 }
 
 fn fixture_touches_lift_crates(fx: &Fixture) -> bool {
-    files_under(&fx.dir).iter().any(|rel| {
-        let in_lift_crate = |prefix: &str| {
-            rel.strip_prefix(prefix).is_some_and(|rest| {
-                rest.starts_with("src/")
-                    || rest.starts_with("Cargo.toml")
-                    || rest.starts_with("tests/golden/")
-            })
-        };
-        // The verifier's library tests also compile its path dependencies.
-        // An edited dependency must not populate the clean lift cache.
-        in_lift_crate("crates/fforest-core/")
-            || in_lift_crate("crates/fforest-verify/")
-            || in_lift_crate("crates/fforest-claim/")
-            || in_lift_crate("crates/fforest-landbase/")
-            || in_lift_crate("crates/fforest-ledger/")
-            || in_lift_crate("crates/fforest-runtime/")
-            || in_lift_crate("crates/xtask/")
-            || rel.starts_with("Cargo.lock.")
-            || rel.starts_with("rust-toolchain.toml")
-    })
+    files_under(&fx.dir).iter().any(|rel| lift_build_input(rel))
+}
+
+fn lift_build_input(rel: &str) -> bool {
+    // check-lifts replays every row, including L-05 in the ingest
+    // workspace. Its unlock milestone only gates the contract citation.
+    // The verifier's library tests also compile its path dependencies.
+    let in_lift_crate = |prefix: &str| {
+        rel.strip_prefix(prefix).is_some_and(|rest| {
+            rest.starts_with("src/")
+                || rest.starts_with("Cargo.toml")
+                || rest.starts_with("build.rs.")
+                || rest.starts_with("tests/golden/")
+        })
+    };
+    in_lift_crate("crates/fforest-core/")
+        || in_lift_crate("crates/fforest-verify/")
+        || in_lift_crate("crates/fforest-claim/")
+        || in_lift_crate("crates/fforest-landbase/")
+        || in_lift_crate("crates/fforest-ledger/")
+        || in_lift_crate("crates/fforest-runtime/")
+        || in_lift_crate("crates/xtask/")
+        || in_lift_crate("ingest/crates/fforest-geo/")
+        || rel.starts_with("tests/golden/")
+        || workspace_build_input(rel.strip_prefix("ingest/").unwrap_or(rel))
+}
+
+fn workspace_build_input(rel: &str) -> bool {
+    rel.starts_with("Cargo.lock.")
+        || rel.starts_with("Cargo.toml.")
+        || rel.starts_with(".cargo/config.")
+        || rel.starts_with("rust-toolchain.")
 }
 
 fn copy_tree_raw(from: &Path, to: &Path) -> Result<(), String> {

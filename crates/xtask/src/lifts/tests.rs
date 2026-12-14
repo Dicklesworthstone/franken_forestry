@@ -825,6 +825,28 @@ fn golden_via(cargo: &Path) -> Result<String, Check> {
 }
 
 #[test]
+fn golden_build_limits_optimization_overrides_to_the_test_and_its_dependencies() {
+    let core = "profile.test.package.fforest-core.opt-level=0";
+    let verify = "profile.test.package.fforest-verify.opt-level=0";
+    let xtask = "profile.dev.package.xtask.opt-level=0";
+    for (krate, profiles) in [
+        ("fforest-core", vec![core]),
+        ("fforest-verify", vec![core, verify]),
+        ("xtask", vec![xtask]),
+        ("fforest-geo", vec![]),
+        ("fixture-lift", vec![]),
+    ] {
+        let mut cmd = Command::new("cargo");
+        golden_build(&mut cmd, krate);
+        let mut want = vec!["test", "-j", "2"];
+        for profile in profiles {
+            want.extend(["--config", profile]);
+        }
+        assert_eq!(cmd.get_args().collect::<Vec<_>>(), want, "{krate}");
+    }
+}
+
+#[test]
 fn golden_build_runner_refusal_is_unchecked_not_drift() {
     // The rch refusal observed on mac-arm64-01 on 2026-12-03, which check-lifts used to report as 519 LiftDrift.
     let rch = stand_in_cargo(

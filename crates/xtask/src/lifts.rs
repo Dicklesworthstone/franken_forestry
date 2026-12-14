@@ -1387,6 +1387,28 @@ pub fn cargo_failed(code: Option<i32>, msg: String) -> Check {
     }
 }
 
+/// The lift checks build short-lived test binaries in isolated trees. Avoid
+/// optimizing an entire crate for a handful of exact golden cases. Apply the
+/// same settings to both the direct build and the Cargo runner fallback.
+fn golden_build(cmd: &mut Command, krate: &str) {
+    cmd.args(["test", "-j", "2"])
+        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+        .env("CARGO_INCREMENTAL", "0");
+    if krate == "xtask" {
+        cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
+    }
+    if matches!(krate, "fforest-core" | "fforest-verify") {
+        // The verifier also links core as a path dependency.
+        cmd.args(["--config", "profile.test.package.fforest-core.opt-level=0"]);
+    }
+    if krate == "fforest-verify" {
+        cmd.args([
+            "--config",
+            "profile.test.package.fforest-verify.opt-level=0",
+        ]);
+    }
+}
+
 /// The real golden: `cargo test --lib -p <crate> --locked --manifest-path <ws> -- --exact <golden> --show-output <extra…>`,
 /// falling back to all crate targets if `--lib` compiles cleanly with 0 matching tests.
 /// `cargo` is resolved on PATH, never from `$CARGO` (an absolute toolchain path): on a workstation that is the rch
@@ -1416,19 +1438,14 @@ pub fn cargo_golden_via(
 ) -> Result<String, Check> {
     let run = |lib_only: bool| -> Result<(Option<i32>, String), Check> {
         let mut cmd = Command::new(cargo);
-        cmd.args(["test", "-j", "2"]);
+        golden_build(&mut cmd, krate);
         if lib_only {
             cmd.arg("--lib");
-        }
-        if krate == "xtask" {
-            cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
         }
         cmd.args(["-p", krate, "--locked", "--manifest-path"])
             .arg(manifest)
             .args(["--", "--exact", golden, "--show-output"])
-            .args(extra)
-            .env("CARGO_PROFILE_DEV_DEBUG", "0")
-            .env("CARGO_INCREMENTAL", "0");
+            .args(extra);
         run_with_deadline(cmd, GOLDEN_DEADLINE)
             .map_err(|e| Check::Unchecked(format!("cargo test for the golden: {e}")))
     };
@@ -2802,20 +2819,17 @@ type ExeCache = std::cell::RefCell<BTreeMap<(PathBuf, String), Option<(PathBuf, 
 /// Cargo's JSON output yields no lib test artifact, in which case callers fall back to [`cargo_golden`]).
 fn build_lib_test_exe(manifest: &Path, krate: &str) -> Result<Option<(PathBuf, PathBuf)>, Check> {
     let mut cmd = Command::new("cargo");
-    cmd.args(["test", "-j", "2", "--lib", "--no-run"]);
-    if krate == "xtask" {
-        cmd.args(["--config", "profile.dev.package.xtask.opt-level=0"]);
-    }
+    golden_build(&mut cmd, krate);
     cmd.args([
+        "--lib",
+        "--no-run",
         "-p",
         krate,
         "--locked",
         "--message-format=json",
         "--manifest-path",
     ])
-    .arg(manifest)
-    .env("CARGO_PROFILE_DEV_DEBUG", "0")
-    .env("CARGO_INCREMENTAL", "0");
+    .arg(manifest);
     let (code, output) = run_with_deadline(cmd, GOLDEN_DEADLINE)
         .map_err(|e| Check::Unchecked(format!("cargo test --no-run for the golden: {e}")))?;
     if code != Some(0) {

@@ -457,6 +457,23 @@ fn fixture_build_isolates_verifier_dependencies_and_both_cargo_directories() {
 }
 
 #[test]
+fn lift_cache_excludes_both_workspaces_and_embedded_golden_inputs() {
+    for rel in [
+        "Cargo.toml.edit",
+        ".cargo/config.toml.plant",
+        "ingest/Cargo.toml.edit",
+        "ingest/Cargo.lock.plant",
+        "ingest/crates/fforest-geo/src/vector/golden.rs.edit",
+        "ingest/crates/fforest-geo/tests/golden/lift/L-05/origin.json.edit",
+        "crates/fforest-core/build.rs.plant",
+        "tests/golden/assessment/assessment_full.json.edit",
+    ] {
+        assert!(lift_build_input(rel), "{rel}");
+    }
+    assert!(!lift_build_input("crates/fforest-market/src/lib.rs.edit"));
+}
+
+#[test]
 fn every_listed_negative_has_a_fixture() {
     let all = fixtures();
     for (id, owner, check, code, pending) in LISTED {

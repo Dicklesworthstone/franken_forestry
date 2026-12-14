@@ -50,9 +50,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   acknowledgement on the original request. On the updated tracker at
   `b377503`, job `30152259505491127` verified all five exports and
   closure. Job `30152259505491062` passed CI steps 1–22 on `7ae26b4`.
+- [x] Recover both jobs after RCH-E330. On ts1, the first passed
+  24 of 25 steps and 17 active fixtures in the last step before its
+  monitor became unavailable. Wrapper 137, recovered 120. The second
+  reached the protected disk floor during the final fault campaign,
+  with 2 of 14 outer steps complete. Recovered 137. Both acknowledged
+  and released. No receipt accepted. Updated both original beads.
 - [ ] Verify the pre-receive controls. Require all 14 steps and the
-  named CI exception before
-  changing any blocked state.
+  named CI exception before changing any blocked state.
 - [ ] Inspect the local and build fixture roles, canonical rebuild,
   clean receipts, forged and missing notes and planted failures.
   Verify all 20 steps or diagnose and correct failures at source.
@@ -63,6 +68,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
   evidence. Preserve the BD-029 receipt lineage and BD-330 freeze.
 - [ ] Check the new ready queue, execute eligible work in order, and
   validate touched code, retained evidence and final branch state.
+
+## Repeated compilation in the isolated lift checks
+
+- [x] Start **ff-wp-00-a5b.12**. Identify 7,683 and 7,692 seconds
+  in the two first planted campaigns. Confirm check-lifts takes over
+  200 seconds in individual cases on ts1, mostly on cold targets.
+- [x] Keep per-fixture isolation. Cover the ingest workspace and
+  embedded golden inputs. L-05 also runs in ordinary check-lifts,
+  independently of the active gate milestone. Correct the queued
+  comparison's expected count to seven before running it.
+- [x] Use the same compilation options for Cargo and the test
+  executable path. Leave the workspace and release profiles alone.
+- [x] Initial offline comparison failed in `30152259505492125`.
+  The partial clone had only fetched L-08. Fetch all 13 pinned
+  blobs before starting either measurement. Job `30152259505492147`
+  passed on vmi1149989. Cold builds and execution took 549.892 s
+  before and 412.933 s after, 24.9% less on this pair. All seven
+  lifts verified and both reports matched byte for byte.
+- [ ] Verify all xtask library tests, the real drift, wrong golden
+  and clean cases, full planted and static checks. Retain the results.
 
 ## Authorization API on 2026-12-14
 

@@ -99,6 +99,13 @@ Natural methods refuse 700 under OPEN-REG-2. No field validation follows from a 
 
 ### Shared harvest rows (§16.3)
 
+`StandMenu` and `Selection::from_menus` accept a nonempty, variable-sized
+prescription menu for each stand, including singleton mandatory actions.
+The two-column `StandChoice` entry point uses the same checker and search.
+Exact value followed by offered order fixes each stand's priority before
+capacities are applied. Coupled search also caps the total offered columns
+at 65,536. An empty menu refuses rather than inserting a hold prescription.
+
 `rows::Selection` checks one full-horizon column from each ordered stand
 pair against inclusive additive resource bands on one supplied scenario.
 It accepts a feasible independent optimum, otherwise uses exact branch

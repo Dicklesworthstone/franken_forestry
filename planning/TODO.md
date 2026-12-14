@@ -8,16 +8,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Check main at `23cd031`, zero ready issues and the four existing
   prerequisites. Start **ff-wp-05-5uf.27** after .25 and .26. Verify
   all 723 issues with the B3 check.
-- [ ] Reuse one retained stand, evidence cut, belief, roster, calendar,
+- [x] Reuse one retained stand, evidence cut, belief, roster, calendar,
   member, rates and response cards for both physical projections.
-- [ ] Match all 64 draws and eight conditional particles by identity.
+- [x] Match all 64 draws and eight conditional particles by identity.
   Reject different openings, unordered lists, bad mass and missing paths.
-- [ ] Price each positive pair through the existing dated cash, residual
+- [x] Price each positive pair through the existing dated cash, residual
   stock and discount code. Keep removals separate from standing inventory.
-- [ ] Compute each signed difference before the mean and quantiles.
+- [x] Compute each signed difference before the mean and quantiles.
   Report the mass of A wins, ties and B wins under the cruise assumptions.
-- [ ] Supply a runnable early harvest and deferred harvest example.
+- [x] Supply a runnable early harvest and deferred harvest example.
   Preserve the existing physical and opening reports.
+- [x] At `5db681f`, verify the archive, tracker and all 1,136 scanned
+  inputs on job `30152259505488880`. All 21 checks passed, including
+  104 existing close reasons. The first market attempt hit worker
+  disk limits before compilation. Its retry timed out in the queue.
+- [x] Review money encoding. Preserve numeric opening percentiles and
+  encode every discounted amount as a signed decimal string. Compare
+  both saved and fresh reports through the canonical reader. Require
+  the example to retain its out-of-range growth warning.
 - [ ] Test the ordering, reversal, tie, rejection, support and rounding
   cases. Compare separate process runs against independent calculations.
   Check store contents before and after successful and refused reads.

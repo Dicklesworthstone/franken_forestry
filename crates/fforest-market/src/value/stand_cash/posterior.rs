@@ -90,9 +90,9 @@ pub fn value_posterior(
         ("cents_per_ccf", quote_table(prices)),
         ("positive_mass_lists", Value::Int(atoms.len() as i128)),
         ("mean_cents", Value::Int(mean)),
-        ("p05_cents", marks[0].to_value()),
-        ("p50_cents", marks[1].to_value()),
-        ("p95_cents", marks[2].to_value()),
+        ("p05_cents", Value::Int(marks[0])),
+        ("p50_cents", Value::Int(marks[1])),
+        ("p95_cents", Value::Int(marks[2])),
     ]))
 }
 

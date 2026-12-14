@@ -968,12 +968,29 @@ fn compare_retained_prescriptions_with_one_common_posterior() {
         name("harvest"),
         name("hold"),
     ];
-    let report = compare(&args).unwrap();
+    let bytes = canonical::encode(&compare(&args).unwrap()).unwrap();
+    let report = canonical::decode(&bytes).unwrap();
     let opening = canonical::decode(&fs::read(root.join("example.json")).unwrap()).unwrap();
     let source = report.get("source").unwrap();
-    for key in ["evidence_cut", "realization_set", "spec_hash", "ess"] {
-        assert_eq!(source.get(key), opening.get(key));
+    for key in [
+        "evidence_cut",
+        "realization_set",
+        "spec_hash",
+        "ess",
+        "flags",
+        "calibration_flag",
+    ] {
+        assert_eq!(source.get(key).unwrap(), opening.get(key).unwrap(), "{key}");
     }
+    assert_eq!(
+        source.get("payload").unwrap().get("opening").unwrap(),
+        opening.get("payload").unwrap().get("target").unwrap()
+    );
+    // These low-density lists fall below the supplied basal-area range.
+    assert_eq!(
+        source.get("validity").unwrap().get("in"),
+        Some(&Value::Bool(false))
+    );
     let c = report.get("comparison").unwrap();
     assert_eq!(
         c.get("positive_mass_pairs")
@@ -986,8 +1003,8 @@ fn compare_retained_prescriptions_with_one_common_posterior() {
     assert_eq!(c.get("a_higher_ppm"), Some(&Value::Int(500_000)));
     assert_eq!(c.get("b_higher_ppm"), Some(&Value::Int(500_000)));
     let spread = c.get("a_minus_b").unwrap();
-    assert!(spread.get("p05_cents").unwrap().as_int().unwrap() < 0);
-    assert!(spread.get("p95_cents").unwrap().as_int().unwrap() > 0);
+    assert!(i128::from_value(spread.get("p05_cents").unwrap()).unwrap() < 0);
+    assert!(i128::from_value(spread.get("p95_cents").unwrap()).unwrap() > 0);
     args[2] = "1y".into();
     let before = compare(&args).unwrap();
     assert_eq!(

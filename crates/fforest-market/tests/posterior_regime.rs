@@ -463,7 +463,7 @@ fn supplied_context_requires_complete_original_identity_and_physical_scope() {
 
 mod pricing {
     use super::*;
-    use fforest_core::canonical::Value;
+    use fforest_core::canonical::{Canonical, Value};
     use fforest_core::units::ProductClass::{ChipNSaw, Sawlog};
     use fforest_market::value::stand_cash::{AnnualCarry, StockTerms, compare_posterior};
 
@@ -496,7 +496,12 @@ mod pricing {
     }
 
     fn int(v: &Value, key: &str) -> i128 {
-        v.get(key).unwrap().as_int().unwrap()
+        let field = v.get(key).unwrap();
+        if key.ends_with("_cents") {
+            i128::from_value(field).unwrap()
+        } else {
+            field.as_int().unwrap()
+        }
     }
 
     #[test]

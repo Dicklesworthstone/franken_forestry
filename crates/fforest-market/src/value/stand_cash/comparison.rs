@@ -87,10 +87,10 @@ fn summary(
 ) -> Result<Value, DcfError> {
     let (mean, [low, median, high]) = distribution(atoms, total, work)?;
     Ok(obj([
-        ("mean_cents", Value::Int(mean)),
-        ("p05_cents", Value::Int(low)),
-        ("p50_cents", Value::Int(median)),
-        ("p95_cents", Value::Int(high)),
+        ("mean_cents", mean.to_value()),
+        ("p05_cents", low.to_value()),
+        ("p50_cents", median.to_value()),
+        ("p95_cents", high.to_value()),
     ]))
 }
 
@@ -198,7 +198,7 @@ pub fn compare_posterior(
                 ("conditional_weight", ap.weight.to_value()),
                 ("a", arm(ap, av)),
                 ("b", arm(bp, bv)),
-                ("a_minus_b_cents", Value::Int(diff)),
+                ("a_minus_b_cents", diff.to_value()),
             ]));
         }
     }

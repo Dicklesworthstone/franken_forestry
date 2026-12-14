@@ -327,6 +327,8 @@ the same mass rule as `value_posterior`. On each positive pair, mark the
 terminal slabs at the supplied closing quotes and settle dated activities
 at the separate removal quotes and costs. Compute A minus B on the two
 settled total present values before taking the mean or any percentile.
+Encode the signed 128-bit cent amounts as decimal strings, including the
+summary statistics. The existing opening inventory mark keeps numeric cents.
 Report A wins, ties and B wins independently rounded half-even to the
 nearest part per million. A refusal withholds the entire comparison.
 

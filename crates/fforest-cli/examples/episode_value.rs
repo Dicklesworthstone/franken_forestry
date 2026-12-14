@@ -35,6 +35,7 @@ episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --mills TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
+                      [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
                       [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
@@ -52,6 +53,9 @@ Both capacity-bound prices are scenarios. Sales and landing balances in this mod
 Use distinct alphanumeric names, positive whole bids (cents/tonne), road km and freight,
 nonnegative whole green tonnes and a payment day or open. Allocate by bid less freight
 then name, before discounting. Each route assumes the same truck cycle as --fleet.
+--capture holds the original loads fixed. Give a lower positive freight rate, one nonnegative
+day-zero cost for delivered sales, a positive standing total and a positive pay-as-cut price.
+The two fixed contracts share one payment day or open. Only delivered sales pass on freight savings.
 --fleet shares one 8-hour shift across the two lots in order. Give a nonnegative whole
 truck count and mill queue minutes per trip (both up to 4294967295). Each trip carries
 25 green tonnes, with 120 minutes driving and 30 loading. Unshipped wood stays in custody.

@@ -19,7 +19,7 @@ pub(super) fn ship(
     bids: &[Bid],
     quotes: &[Quote],
     terms: Digest32,
-) -> Result<()> {
+) -> Result<Vec<DeliveryTerms>> {
     let ingress = &run.ingresses[0];
     let allocation = plan.digest()?;
     let world = run.endpoint.basis.world.clone();
@@ -147,7 +147,8 @@ pub(super) fn ship(
         DEFAULT_WORK_LIMIT,
     )?
     .into_next_state();
-    settle_deliveries(run, closing, &sales)
+    settle_deliveries(run, closing, &sales)?;
+    Ok(sales)
 }
 
 #[derive(Default)]

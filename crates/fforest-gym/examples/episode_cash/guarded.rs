@@ -446,6 +446,24 @@ pub(super) fn settle_deliveries(
     custody: CustodyState,
     sales: &[DeliveryTerms],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let replay = replay_deliveries(run, &custody, sales)?;
+    run.custody = custody;
+    run.invoicing = replay.invoicing;
+    run.cash = replay.cash;
+    Ok(())
+}
+
+pub(super) struct DeliveryReplay {
+    invoicing: Vec<DeliveryInvoicingReport>,
+    pub cash: Vec<CashReport>,
+}
+
+/// Reprice an existing delivery history without changing the guarded run.
+pub(super) fn replay_deliveries(
+    run: &Run,
+    custody: &CustodyState,
+    sales: &[DeliveryTerms],
+) -> Result<DeliveryReplay, Box<dyn std::error::Error>> {
     if custody.exits().len() != sales.len() {
         return Err("expected exactly one contract per delivery".into());
     }
@@ -485,7 +503,7 @@ pub(super) fn settle_deliveries(
         };
         let billed = invoice_deliveries(
             &DeliveryInvoicingRequest {
-                custody: &custody,
+                custody,
                 terms: &terms,
                 outlet: &sale.outlet,
                 outlet_evidence: &contract_proof(n + 3),
@@ -534,10 +552,7 @@ pub(super) fn settle_deliveries(
         invoicing.push(billed);
         cash.push(paid);
     }
-    run.custody = custody;
-    run.invoicing = invoicing;
-    run.cash = cash;
-    Ok(())
+    Ok(DeliveryReplay { invoicing, cash })
 }
 
 /// Replay the existing physical/cash fixture through real guarded decisions.

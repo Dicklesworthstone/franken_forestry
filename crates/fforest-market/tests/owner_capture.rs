@@ -155,6 +155,126 @@ fn supplied<'a>(
     }
 }
 
+fn delivery(
+    c: &Case,
+    n: u32,
+    tons: i128,
+    payment: Option<(u32, i128)>,
+) -> fforest_market::contracts::CashReport {
+    let mut terms = c.f.terms();
+    terms.contract = fforest_core::ids::ContractId::new(format!("sale-{n}")).unwrap();
+    let mut events = vec![c.f.invoice(n, 0, 100 + n, tons, 0)];
+    if let Some((event, amount)) = payment {
+        events.push(c.f.event(
+            event,
+            60,
+            ContractAction::Payment {
+                invoice: id(100 + n),
+                principal: c.f.money(amount),
+                holdback_release: c.f.money(0),
+            },
+        ));
+    }
+    c.f.replay(&terms, &events).unwrap()
+}
+
+#[test]
+fn matched_deliveries_sum_actual_cash_once_and_ignore_roster_order() {
+    let c = Case::new();
+    let world = c.f.terms().world;
+    let amount = c.f.money(240);
+    let cost = costs(&c.f, 50);
+    let mut before = [delivery(&c, 1, 3, Some((11, 10))), delivery(&c, 2, 4, None)];
+    let after = [
+        delivery(&c, 2, 4, Some((12, 70))),
+        delivery(&c, 1, 3, Some((11, 100))),
+    ];
+    let value = |baseline: &[_]| {
+        let mut req = supplied(&c, &world, &amount, &cost);
+        req.cash = OwnerCash::MatchedDeliveries {
+            baseline,
+            alternative: &after,
+        };
+        capture_value(&req, &c.context(), &c.rounding, DEFAULT_WORK_LIMIT).unwrap()
+    };
+    let checked = value(&before);
+    assert_eq!(checked.bridge().owner_cash(), &c.f.money(160));
+    assert_eq!(checked.bridge().net_after_costs_and_risk(), &c.f.money(110));
+    before.reverse();
+    assert_eq!(checked, value(&before));
+}
+
+#[test]
+fn matched_deliveries_require_identical_sources_and_unique_payments() {
+    use fforest_market::contracts::CashReport;
+    let c = Case::new();
+    let world = c.f.terms().world;
+    let amount = c.f.money(200);
+    let cost = costs(&c.f, 0);
+    let before = [delivery(&c, 1, 2, None), delivery(&c, 2, 2, None)];
+    let code = |after: &[CashReport]| {
+        let mut req = supplied(&c, &world, &amount, &cost);
+        req.cash = OwnerCash::MatchedDeliveries {
+            baseline: &before,
+            alternative: after,
+        };
+        capture_value(&req, &c.context(), &c.rounding, DEFAULT_WORK_LIMIT)
+            .unwrap_err()
+            .code()
+            .0
+    };
+    assert_eq!(code(&before[..1]), 218);
+    assert_eq!(code(&[before[0].clone(), before[0].clone()]), 101);
+    assert_eq!(code(&[before[0].clone(), delivery(&c, 3, 2, None)]), 218);
+    assert_eq!(code(&[before[0].clone(), delivery(&c, 2, 3, None)]), 218);
+    assert_eq!(
+        code(&[
+            delivery(&c, 1, 2, Some((9, 10))),
+            delivery(&c, 2, 2, Some((9, 10)))
+        ]),
+        101
+    );
+    let mut other = c.f.terms();
+    other.contract = fforest_core::ids::ContractId::new("sale-2").unwrap();
+    let repeat = c.f.replay(&other, &[c.f.invoice(1, 0, 102, 2, 0)]).unwrap();
+    assert_eq!(code(&[before[0].clone(), repeat]), 101);
+}
+
+#[test]
+fn matched_deliveries_validate_history_cutoffs_and_empty_supply() {
+    let c = Case::new();
+    let world = c.f.terms().world;
+    let amount = c.f.money(10);
+    let zero = c.f.money(0);
+    let cost = costs(&c.f, 5);
+    let one = [delivery(&c, 1, 2, None)];
+    let mut req = supplied(&c, &world, &amount, &cost);
+    req.cash = OwnerCash::MatchedDeliveries {
+        baseline: &one,
+        alternative: &one,
+    };
+    let code = |r: &CaptureRequest<'_>| {
+        capture_value(r, &c.context(), &c.rounding, DEFAULT_WORK_LIMIT)
+            .unwrap_err()
+            .code()
+            .0
+    };
+    req.as_known_at = at(364);
+    assert_eq!(code(&req), 108);
+    req.as_known_at = at(365);
+    req.through = at(364);
+    assert_eq!(code(&req), 118);
+    req.through = at(365);
+    req.cash = OwnerCash::MatchedDeliveries {
+        baseline: &[],
+        alternative: &[],
+    };
+    assert_eq!(code(&req), 218);
+    req.surplus = CaptureSurplus::Supplied(&zero);
+    let r = capture_value(&req, &c.context(), &c.rounding, DEFAULT_WORK_LIMIT).unwrap();
+    assert_eq!(r.bridge().net_after_costs_and_risk(), &c.f.money(-5));
+}
+
 #[test]
 fn physical_denominator_and_aggregate_rounding_precede_one_residual_allocation() {
     let c = Case::new();

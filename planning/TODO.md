@@ -3,6 +3,34 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Who keeps a freight saving? 2026-12-14
+
+- [x] Recheck `014699c`, zero ready work, zero cycles, the missing
+  build host and dsr registration. Start **ff-wp-07-i05.9** after .8.
+- [ ] Verify the parent, dependency and acceptance under B3. Preserve
+  the original 727 rows and the plan table.
+- [ ] Match contract cash across several deliveries in the market
+  kernel. Reject reused bills, payments and wood, missed contracts,
+  changed measurements, wrong worlds, dates and money coordinates.
+- [ ] Prove input order independence, actual payments versus principal,
+  single-cost accounting and failure on mismatches in market tests.
+- [ ] Parse the lower freight rate, owner implementation cost, fixed
+  standing total, cut price and independent stumpage payment day.
+- [ ] Invoice closing once. Scale the actual cut net of waste once.
+  Keep both stumpage agreements fixed as freight changes.
+- [ ] Reassess the original roads. Hold every assignment, original
+  delivery, buyer and payment date constant in each closure scenario.
+- [ ] Reprice actual deliveries. Reconcile savings to tonnes and km.
+  Report the owner and buyer shares, nominal cash, open balances,
+  costs and the discounted effect of actual payments separately.
+- [ ] Verify no load, partial and split sales, late and absent cash,
+  zero margin, alternate routes, malformed terms and input binding.
+- [ ] Check the compiled example with separate arithmetic. Compare
+  previous output bytes. Document the runnable case and its limits.
+- [ ] Verify affected packages, strict lint, formatting and static
+  checks. Retain the command evidence, close only on success and
+  verify the final tracker, checks, hashes and local mirrors.
+
 ## Where can this cut go if a mill closes? 2026-12-14
 
 - [x] Recheck `b70e154`, zero ready tasks, no cycles and the missing

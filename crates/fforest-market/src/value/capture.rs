@@ -5,6 +5,7 @@
 //! does not establish that multiple levers have nonoverlapping headroom.
 
 use super::{CashBasis, ValuationError, evidence, record};
+mod deliveries;
 use crate::{
     contracts::{CashReport, ContractError},
     market::{
@@ -81,6 +82,14 @@ pub enum OwnerCash<'a> {
     ContractDifference {
         baseline: &'a CashReport,
         alternative: &'a CashReport,
+    },
+    /// Same delivered sales under two sets of terms, one accepted-delivery
+    /// invoice per contract. Match by contract, never by array position.
+    /// Both histories may be empty only when the physical surplus is zero.
+    /// The caller supplies the complete roster and physical claim.
+    MatchedDeliveries {
+        baseline: &'a [CashReport],
+        alternative: &'a [CashReport],
     },
 }
 
@@ -200,6 +209,49 @@ fn admit(m: &Money, template: &Money, ctx: &MarketContext<'_>) -> Result<(), Val
     template.cmp_value(m, ctx.money_bases, ctx.currency_units)?;
     Ok(())
 }
+fn admit_history(
+    req: &CaptureRequest<'_>,
+    report: &CashReport,
+    template: &Money,
+    ctx: &MarketContext<'_>,
+) -> Result<(), ValuationError> {
+    if req.cash_basis.per.is_some() {
+        return Err(error(
+            102,
+            "capture.cash_basis",
+            "contract totals cannot be relabeled per acre or per another denominator",
+        ));
+    }
+
+    report
+        .check_money_context(ctx.money_bases, ctx.currency_units)
+        .map_err(contract_error)?;
+    if report.world() != req.world {
+        return Err(error(
+            115,
+            "capture.cash.world",
+            "contract replay and capture world differ",
+        ));
+    }
+    if report.through() != req.through {
+        return Err(error(
+            118,
+            "capture.cash.through",
+            "both actual cash histories must end on the declared common through date",
+        ));
+    }
+    if report.as_of() > req.as_known_at {
+        return Err(error(
+            108,
+            "capture.cash.as_of",
+            "contract replay was unavailable at the knowledge date",
+        ));
+    }
+    admit(&report.totals().actual_cash, template, ctx)?;
+
+    Ok(())
+}
+
 fn bounded(value: &Value) -> Result<Vec<u8>, ValuationError> {
     let bytes = canonical::encode(value)?;
     if bytes.len() > MAX_RECORD_BYTES {
@@ -430,44 +482,16 @@ pub fn capture_value(
                 ),
             )
         }
+        OwnerCash::MatchedDeliveries {
+            baseline,
+            alternative,
+        } => deliveries::difference(req, baseline, alternative, &surplus, ctx, &mut work)?,
         OwnerCash::ContractDifference {
             baseline,
             alternative,
         } => {
-            if req.cash_basis.per.is_some() {
-                return Err(error(
-                    102,
-                    "capture.cash_basis",
-                    "contract totals cannot be relabeled per acre or per another denominator",
-                ));
-            }
-            for report in [baseline, alternative] {
-                report
-                    .check_money_context(ctx.money_bases, ctx.currency_units)
-                    .map_err(contract_error)?;
-                if report.world() != req.world {
-                    return Err(error(
-                        115,
-                        "capture.cash.world",
-                        "contract replay and capture world differ",
-                    ));
-                }
-                if report.through() != req.through {
-                    return Err(error(
-                        118,
-                        "capture.cash.through",
-                        "both actual cash histories must end on the declared common through date",
-                    ));
-                }
-                if report.as_of() > req.as_known_at {
-                    return Err(error(
-                        108,
-                        "capture.cash.as_of",
-                        "contract replay was unavailable at the knowledge date",
-                    ));
-                }
-                admit(&report.totals().actual_cash, template, ctx)?;
-            }
+            admit_history(req, baseline, template, ctx)?;
+            admit_history(req, alternative, template, ctx)?;
             let amount = alternative.totals().actual_cash.checked_sub(
                 &baseline.totals().actual_cash,
                 ctx.money_bases,

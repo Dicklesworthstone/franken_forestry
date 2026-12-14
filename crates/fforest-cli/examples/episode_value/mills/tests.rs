@@ -144,6 +144,124 @@ fn no_payment_is_invented_for_zero_netback_and_losses_do_not_ship() {
 }
 
 #[test]
+fn capture_charges_once_and_only_delivered_sales_pass_on_freight() {
+    let args = "43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61";
+    let original = run(args);
+    let repriced = run(&format!("{args} --capture 1 70000 910000 250 1"));
+    assert_eq!(original.get("terms"), repriced.get("terms"));
+    for ((case, old), gain) in rows(&repriced, "cases")
+        .iter()
+        .zip(rows(&original, "cases"))
+        .zip([96000, 120000, 56000, 96000])
+    {
+        for (key, value) in old.as_object().unwrap() {
+            assert_eq!(case.get(key), Some(value));
+        }
+        let capture = case.get("capture").unwrap();
+        assert_eq!(amount(capture, "total_surplus_cents"), gain);
+        for (form, price) in [("lump_sum", 910000), ("pay_as_cut", 800000)] {
+            let fixed = capture.get(form).unwrap();
+            assert_eq!(
+                amount(fixed.get("baseline").unwrap(), "received_cents"),
+                price
+            );
+            assert_eq!(fixed.get("baseline"), fixed.get("alternative"));
+            assert_eq!(amount(fixed, "owner_cash_change_cents"), 0);
+            assert_eq!(amount(fixed, "buyer_allocation_cents"), gain);
+            assert_eq!(amount(fixed, "net_change_cents"), 0);
+        }
+        let owner = capture.get("delivered").unwrap();
+        assert_eq!(amount(owner, "buyer_allocation_cents"), 0);
+        assert_eq!(amount(owner, "owner_cash_change_cents"), gain);
+        assert_eq!(amount(owner, "net_change_cents"), gain - 70000);
+        assert_eq!(
+            amount(owner.get("net_change_pv_cents").unwrap(), "lower"),
+            gain - 70000
+        );
+    }
+}
+
+#[test]
+fn capture_splits_actual_cash_from_open_principal_and_stranded_wood() {
+    let report = run(
+        "43 10 0 2 A:370:10:1000:61 B:400:50:1500:open C:200:25:1000:61 --capture 1 30000 910000 250 open",
+    );
+    let cases = rows(&report, "cases");
+    let base = cases[0].get("capture").unwrap();
+    assert_eq!(rows(base, "loads").len(), 4);
+    let owner = base.get("delivered").unwrap();
+    assert_eq!(amount(owner, "owner_allocation_cents"), 102500);
+    assert_eq!(amount(owner, "owner_cash_change_cents"), 27500);
+    assert_eq!(amount(owner, "net_change_cents"), -2500);
+    assert_eq!(
+        amount(owner.get("alternative").unwrap(), "open_cents"),
+        525000
+    );
+    let without_b = cases[2].get("capture").unwrap();
+    assert_eq!(amount(without_b, "total_surplus_cents"), 35000);
+    assert_eq!(
+        amount(without_b.get("delivered").unwrap(), "net_change_cents"),
+        5000
+    );
+    let fixed = without_b
+        .get("pay_as_cut")
+        .unwrap()
+        .get("baseline")
+        .unwrap();
+    assert_eq!(amount(fixed, "open_cents"), 800000);
+    assert!(rows(fixed, "receipts").is_empty());
+}
+
+#[test]
+fn capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs() {
+    let args = "43 10 1000 2 A:20:10:3200:730 --capture 1";
+    let result = run(&format!("{args} 30000 910000 250 61"));
+    let changed = run(&format!("{args} 30001 910000 250 61"));
+    let before = rows(&result, "cases")[0].get("capture").unwrap();
+    let after = rows(&changed, "cases")[0].get("capture").unwrap();
+    assert_eq!(before.get("physical"), after.get("physical"));
+    assert_eq!(before.get("pay_as_cut"), after.get("pay_as_cut"));
+    let delivered = before.get("delivered").unwrap();
+    assert_ne!(
+        delivered.get("capture_report"),
+        after.get("delivered").unwrap().get("capture_report")
+    );
+    assert_eq!(amount(delivered, "net_change_cents"), 2000);
+    let pv = delivered.get("net_change_pv_cents").unwrap();
+    assert_eq!(amount(pv, "lower"), -3554);
+    assert_eq!(amount(pv, "upper"), -3553);
+    let closed = rows(&result, "cases")[1].get("capture").unwrap();
+    assert_eq!(amount(closed, "total_surplus_cents"), 0);
+    assert_eq!(
+        amount(closed.get("delivered").unwrap(), "net_change_cents"),
+        -30000
+    );
+}
+
+#[test]
+fn capture_rejects_missing_costs_and_non_improvements() {
+    for suffix in [
+        "",
+        "0 1 1 1 1",
+        "2 1 1 1 1",
+        "3 1 1 1 1",
+        "1 -1 1 1 1",
+        "1 1 0 1 1",
+        "1 1 1 0 1",
+        "1 1 1 1 0",
+        "1 1 1 1 731",
+        "1 1 1 1 1 extra",
+    ] {
+        assert!(
+            parse(&args(&format!(
+                "--mills 1 10 0 2 A:100:1:1:1 --capture {suffix}"
+            )))
+            .is_none()
+        );
+    }
+}
+
+#[test]
 fn malformed_or_ambiguous_bids_are_refused() {
     for offers in [
         "",

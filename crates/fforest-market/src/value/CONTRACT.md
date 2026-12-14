@@ -107,6 +107,16 @@ knowledge time. Physical evidence remains separate from capture/cash/cost eviden
 meet with a Derived ceiling. The record retains all assumptions, source identities, admitted money/quantity
 definitions and rounding inputs. Costs are signed changes against the baseline, including explicit savings.
 
+`OwnerCash::MatchedDeliveries` compares two complete supplied rosters by contract ID.
+Each side allows up to 256 contracts and 4,096 receipts in total, one measured
+accepted-delivery invoice per contract, no advances. Invoice, event, source,
+issue date, product, quantity and lot identities must match across sides.
+Within each side, repeated contracts, invoices, lots, operational sources
+and settlement events or sources refuse. Empty sides require zero surplus.
+The caller establishes completeness and physical savings. Actual cash differences
+sum before the single owner cost deduction. The capture digest binds both
+sets of replay digests in contract order.
+
 This is a bounded conditional calculation, not source authentication, a payment or an admitted contract.
 It does not certify nonoverlapping headroom across different levers or claim to complete BD-700/203.
 Tests: `cargo test -p fforest-market --test owner_capture`. Example: `owner_capture_probe`.

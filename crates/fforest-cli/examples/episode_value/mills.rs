@@ -1,4 +1,6 @@
 //! Compare competing delivered bids and the loss of each individual outlet.
+#[path = "mills/capture.rs"]
+mod capture;
 #[path = "mills/routes.rs"]
 mod routes;
 #[path = "mills/settlement.rs"]
@@ -79,12 +81,21 @@ pub(super) struct Market {
     bps: u16,
     freight: u32,
     bids: Vec<Bid>,
+    capture: Option<capture::Terms>,
 }
 
 impl Market {
     pub(super) fn parse(args: &[String]) -> Option<Self> {
         let [trucks, queue, rate, freight, offers @ ..] = args else {
             return None;
+        };
+        let freight = positive(freight)?;
+        let (offers, capture) = match offers.iter().position(|a| a == "--capture") {
+            Some(i) => (
+                &offers[..i],
+                Some(capture::Terms::parse(&offers[i + 1..], freight)?),
+            ),
+            None => (offers, None),
         };
         if !(1..=5).contains(&offers.len()) {
             return None;
@@ -100,8 +111,9 @@ impl Market {
         Some(Self {
             shift: fleet::Shift::parse(1, trucks, queue)?,
             bps: rate.parse().ok().filter(|v| *v <= 10000)?,
-            freight: positive(freight)?,
+            freight,
             bids,
+            capture,
         })
     }
 
@@ -172,6 +184,10 @@ impl Market {
             .iter()
             .map(|b| routes::assess(b, self.freight, f, &scope, season, &network))
             .collect::<Result<Vec<_>>>()?;
+        let sensitivity = self
+            .capture
+            .map(|terms| terms.prepare(&harvest.cash, &self.bids, &scope, season, &network))
+            .transpose()?;
         let routes = quotes
             .iter()
             .map(|q| AllocationRoute {
@@ -226,7 +242,7 @@ impl Market {
             )?;
             // Each replay starts at the immutable ingress. Replace all prior
             // exits and cash together before asking the paired scorer.
-            settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
+            let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
             let balances = settlement::reconcile(&harvest.cash, &plan, &self.bids, &quotes)?;
             let shipped = plan.total_allocated().value().mantissa;
             let stranded = plan.total_stranded().value().mantissa;
@@ -243,7 +259,7 @@ impl Market {
                 (preferred, outcome),
                 ("hold", "harvest") | ("harvest", "hold")
             );
-            cases.push(obj([
+            let mut fields = vec![
                 (
                     "closed",
                     closed.map_or(Value::Null, |n| Value::str(n.as_str())),
@@ -265,9 +281,16 @@ impl Market {
                 ),
                 ("ranking_reversal", Value::Bool(reversal)),
                 ("comparison", comparison),
-            ]));
+            ];
+            if let Some(sensitivity) = &sensitivity {
+                fields.push((
+                    "capture",
+                    sensitivity.compare(&harvest.cash, sales, &self.bids, terms)?,
+                ));
+            }
+            cases.push(obj(fields));
         }
-        Ok(obj([
+        let mut output = vec![
             (
                 "scope",
                 Value::str(
@@ -277,6 +300,10 @@ impl Market {
             ("inputs", inputs),
             ("terms", terms.to_value()),
             ("cases", Value::Array(cases)),
-        ]))
+        ];
+        if let Some(sensitivity) = sensitivity {
+            output.push(("capture_terms", sensitivity.inputs));
+        }
+        Ok(obj(output))
     }
 }

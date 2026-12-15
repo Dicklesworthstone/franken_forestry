@@ -388,6 +388,18 @@ Payment terms determine due dates independently of actual settlement dates. Actu
 core discount routine. This is a supplied-history calculation; full contract state machines, legal acceptance,
 tax treatment, refunds and financial postings remain unfinished.
 
+To see the original events alongside each invoice and receipt, run
+`rch exec -- cargo run -j 2 --locked -p fforest-market --example contract_cash_probe -- --json`.
+The supplied example bills $150,000 and receives $55,000. It still has $85,000 of open principal
+and $10,000 held back. The $30,000 advance is fully applied across the two invoices.
+
+`rch exec --job -- python3 -I e2e/stand_cash_fa.py --contract-controls` checks this example
+against the pinned FrankenAccounting reference crate in a separate temporary source export.
+It compares both gross sides of the advance even though the remaining credit is zero.
+It also checks the source dates and invoice assignments, which can change without moving
+a single column total. These are synthetic controls. No book is opened and no journal entry
+is proposed.
+
 `invoice_deliveries` connects accepted custody exits to that replay. It reads each delivered lot's exact product,
 quantity and date from the immutable custody state, checks the supplied contract/outlet association, and generates
 invoice events. Prior delivery invoices must join accepted exits in the same retained history; a parent lot

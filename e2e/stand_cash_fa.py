@@ -1,6 +1,7 @@
 """Reprice Sim stand payments with the pinned FA library in a separate process.
 
 Run with `rch exec --job -- python3 -I e2e/stand_cash_fa.py`.
+Add --contract-controls to check the supplied contract against fa-reference instead.
 Uses no account, book, installed FA binary or sibling edits.
 """
 from fractions import Fraction
@@ -10,6 +11,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,13 +25,13 @@ def build(root, target, package, example):
     env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_BUILD_DIR=str(target),
                CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0")
     command = ["cargo", "build", "-j", "2", "--locked", "-p", package, "--example", example]
-    if package == "fa-money":
+    if package in ("fa-money", "fa-reference"):
         command += ["--config", 'profile.dev.package."*".opt-level=0']
     subprocess.run(command, cwd=root, env=env, check=True)
     return target / "debug/examples" / example
 
 
-def oracle(scratch):
+def oracle(scratch, contracts=False):
     # Fetch the exact Git object. Never build an arbitrary checkout or fall
     # forward to a moving branch if the requested object is unavailable.
     subprocess.run(["git", "init", "-q", "--bare", scratch / "objects"], check=True)
@@ -45,10 +47,12 @@ def oracle(scratch):
         original = (source / "registries" / table).read_bytes()
         if original != (ROOT / "crates/fforest-core/tests/golden/money" / table).read_bytes():
             raise ValueError(f"FA {table} differs at {PIN}")
-    examples = source / "crates/fa-money/examples"
+    package, example, filename = (("fa-reference", "contract_columns", "columns.rs") if contracts else
+                                  ("fa-money", "stand_oracle", "oracle.rs"))
+    examples = source / "crates" / package / "examples"
     examples.mkdir(exist_ok=True)
-    shutil.copyfile(ROOT / "e2e/stand_cash_fa/oracle.rs", examples / "stand_oracle.rs")
-    return build(source, scratch / "native", "fa-money", "stand_oracle")
+    shutil.copyfile(ROOT / "e2e/stand_cash_fa" / filename, examples / f"{example}.rs")
+    return build(source, scratch / "native", package, example)
 
 
 def price(payment, terms):
@@ -261,13 +265,194 @@ def check(exe, native, root):
     print("FA-CASH PASS", PIN, json.dumps(counts, sort_keys=True))
 
 
+# Synthetic reconciliation buckets, not a chart of accounts or posting policy.
+CASH, ADVANCE, PRINCIPAL, HELD, BILLED = range(1, 6)
+DAY = 86_400_000_000
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def contract_detail(report):
+    """Join the six declared example events to outputs before any aggregation."""
+    data = report["input_data"]
+    coordinate = data["money"]
+    require(report["certification"] == "NotCertified" and "Sim" in report["world"]
+            and report["world"] == data["terms"]["world"] and report["money"] == coordinate
+            and coordinate["unit"] == {"code": "USD", "version": 0}
+            and coordinate["scale"] == 2, "unexpected scope or currency")
+
+    def cents(money):
+        require(money["unit"] == coordinate["unit"] and money["basis"] == coordinate["basis"],
+                "incompatible money")
+        return int(money["mantissa"])
+
+    # Expected day offsets, allocations and amounts are from the example's
+    # supplied scenario, independent of the emitted invoices and payment legs.
+    events = data["events"]
+    expected = [(0, "Advance"), (1, "IssueInvoice"), (1, "Recognize"),
+                (2, "IssueInvoice"), (2, "Recognize"), (30, "Payment")]
+    start = data["terms"]["valid_from"]
+    require(len(events) == len(expected) and len({e["id"] for e in events}) == len(events)
+            and len({e["source_id"] for e in events}) == len(events), "source population")
+    for event, (day, action) in zip(events, expected, strict=True):
+        require(event["at"] == start + DAY * day and list(event["action"]) == [action],
+                "unexpected source event")
+    advance, first, rec1, second, rec2, payment = events
+    invoices = {i["event"]: i for i in report["invoices"]}
+    require(len(invoices) == len(report["invoices"]) == len(report["cash_receipts"])
+            == len(report["recognitions"]) == 2, "missing or duplicate occurrence")
+    detail = []
+
+    def leg(event, invoice, account, side, amount):
+        # Each digest binds one side of one source, including event time.
+        source = [report["contract"], event["source_id"], event["id"], event["at"],
+                  invoice, account, side, "USD@v0", str(amount)]
+        key = hashlib.sha256(json.dumps(source, separators=(",", ":")).encode()).hexdigest()
+        detail.append((key, account, 0, side, amount))  # USD@v0 is unit 0 at PIN.
+
+    for event, recognition, posted, gross, offset in (
+            (first, rec1, report["recognitions"][0], 10_000_000, 2_000_000),
+            (second, rec2, report["recognitions"][1], 5_000_000, 1_000_000)):
+        issue = event["action"]["IssueInvoice"]
+        invoice = issue["invoice"]
+        row = invoices[event["id"]]
+        require(row["invoice"] == invoice and row["issued_at"] == event["at"]
+                and row["operational_source"] == event["source_id"]
+                and row["basis"] == issue["basis"]
+                and cents(row["gross"]) == gross and cents(row["holdback"]) == gross // 10
+                and cents(row["advance_offset"]) == cents(issue["advance_offset"]) == offset,
+                "invoice mismatch")
+        instruction = recognition["action"]["Recognize"]
+        require(posted["invoice"] == instruction["invoice"] == invoice
+                and posted["event"] == recognition["id"] and posted["at"] == recognition["at"]
+                and posted["source_id"] == recognition["source_id"]
+                and cents(posted["amount"]) == cents(instruction["amount"]) == gross,
+                "recognition mismatch")
+        # Recognition has no cash leg. Keep billed amounts separate from revenue.
+        held = cents(row["holdback"])
+        leg(event, invoice, PRINCIPAL, "D", gross - held - offset)
+        leg(event, invoice, HELD, "D", held)
+        leg(event, invoice, ADVANCE, "D", offset)
+        leg(event, invoice, BILLED, "C", gross)
+
+    deposit, receipt = report["cash_receipts"]
+    for event, row in ((advance, deposit), (payment, receipt)):
+        require(row["event"] == event["id"] and row["source_id"] == event["source_id"]
+                and row["paid_at"] == event["at"], "receipt date or identity")
+        leg(event, row["invoice"], CASH, "D", cents(row["cash"]))
+    require(deposit["kind"] == "Advance" and deposit["invoice"] is None
+            and cents(deposit["cash"]) == cents(advance["action"]["Advance"]["cash"]) == 3_000_000,
+            "advance mismatch")
+    leg(advance, None, ADVANCE, "C", cents(deposit["cash"]))
+    paid = payment["action"]["Payment"]
+    invoice = first["action"]["IssueInvoice"]["invoice"]
+    require(receipt["kind"] == "InvoicePayment" and receipt["invoice"] == paid["invoice"] == invoice
+            and receipt["operational_source"] == first["source_id"], "payment allocation")
+    require(cents(receipt["principal"]) == cents(paid["principal"]) == 2_000_000
+            and cents(receipt["holdback_release"]) == cents(paid["holdback_release"]) == 500_000
+            and cents(receipt["cash"]) == 2_500_000, "payment amount")
+    leg(payment, invoice, PRINCIPAL, "C", cents(receipt["principal"]))
+    leg(payment, invoice, HELD, "C", cents(receipt["holdback_release"]))
+    for event, principal, held in ((first, 5_000_000, 500_000), (second, 3_500_000, 500_000)):
+        row = invoices[event["id"]]
+        require((cents(row["open_principal"]), cents(row["held"])) == (principal, held),
+                "invoice residual")
+    return sorted(detail), {k: cents(v) for k, v in report["totals"].items()}
+
+
+def check_contracts(exe, native):
+    import copy
+
+    raw = subprocess.check_output([exe, "--json"])
+    require(raw == subprocess.check_output([exe, "--json"]), "unstable replay")
+    require(b"$85,000 principal + $10,000 held" in subprocess.check_output([exe]), "legacy output")
+    report = json.loads(raw)
+    detail, totals = contract_detail(report)
+    require(len(detail) == 13, "source leg count")
+    expected = {(CASH, "D"): 5_500_000, (ADVANCE, "C"): 3_000_000, (ADVANCE, "D"): 3_000_000,
+                (PRINCIPAL, "D"): 10_500_000, (PRINCIPAL, "C"): 2_000_000,
+                (HELD, "D"): 1_500_000, (HELD, "C"): 500_000, (BILLED, "C"): 15_000_000}
+
+    def record(case, want, got):
+        print(json.dumps(dict(case=case, expected=want, observed=got, pin=PIN,
+                              input_sha256=hashlib.sha256(raw).hexdigest(), scope="Sim, not booked",
+                              verdict="pass" if want == got else "fail"), sort_keys=True))
+        require(want == got, case)
+
+    def fold(rows, refusal=None):
+        wire = "".join(" ".join(map(str, row)) + "\n" for row in rows)
+        result = subprocess.run([native], input=wire, capture_output=True, text=True)
+        if refusal:
+            require(result.returncode == 2 and not result.stdout, "unexpected oracle response")
+            record(refusal, "noncanonical source row", result.stderr.strip())
+            return
+        result.check_returncode()
+        columns = {}
+        for line in result.stdout.splitlines():
+            account, unit, side, amount = line.split()
+            key = (int(account), side)
+            require(unit == "0" and key not in columns, "unexpected or duplicate FA column")
+            columns[key] = int(amount)
+        return columns
+
+    def gross(columns):
+        return sorted([account, side, n] for (account, side), n in columns.items())
+
+    columns = fold(detail)
+    record("gross-sides", gross(expected), gross(columns))
+    for account, name, sign in ((CASH, "actual_cash", 1), (PRINCIPAL, "open_principal", 1),
+                                (HELD, "held", 1), (BILLED, "invoiced_gross", -1),
+                                (ADVANCE, "unapplied_advance", -1)):
+        net = columns.get((account, "D"), 0) - columns.get((account, "C"), 0)
+        record(name, totals[name], sign * net)
+    record("recognition-separate", 15_000_000, totals["recognized"])
+    fold([detail[0], *detail], "duplicate-source")
+    fold(detail[::-1], "unordered")
+    fold([(*detail[0][:-1], 0), *detail[1:]], "zero-amount")
+    netted = fold([row for row in detail if row[1] != ADVANCE])
+    record("missing-zero-net-sides", [ADVANCE, ADVANCE],
+           sorted(k[0] for k in set(expected) - set(netted)))
+    for case, reason in (("missing", "missing or duplicate occurrence"),
+                         ("mistimed", "receipt date or identity"), ("substituted", "payment allocation"),
+                         ("one-cent", "payment amount"), ("currency", "incompatible money")):
+        changed = copy.deepcopy(report)
+        receipts = changed["cash_receipts"]
+        if case == "missing":
+            receipts.pop()
+        elif case == "mistimed":
+            receipts[1]["paid_at"] += DAY
+        elif case == "substituted":
+            receipts[1]["invoice"] = changed["input_data"]["events"][3]["action"]["IssueInvoice"]["invoice"]
+        elif case == "one-cent":
+            receipts[1]["cash"]["mantissa"] = "2500001"
+        else:
+            receipts[1]["cash"]["unit"]["version"] = 1
+        try:
+            contract_detail(changed)
+        except ValueError as error:
+            record(case, reason, str(error))
+        else:
+            raise ValueError(f"missed negative control: {case}")
+    print("FA-CONTRACT PASS", PIN, "13 detail rows, 8 gross columns, 5 balances, 9 planted discrepancies")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] not in ([], ["--contract-controls"]):
+        raise SystemExit("usage: stand_cash_fa.py [--contract-controls]")
     # The simulation store uses Forestry's checkout volume. FA has a private
     # temporary tree outside the Forestry workspace and its own toolchain.
     target = ROOT / "target"
     target.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="stand-", dir=target) as tree, \
          tempfile.TemporaryDirectory(prefix="fa-oracle-") as independent:
-        native = oracle(Path(independent))
-        exe = build(ROOT, Path(tree) / "build", "fforest-cli", "forest_stand")
-        check(exe, native, Path(tree))
+        if sys.argv[1:]:
+            native = oracle(Path(independent), contracts=True)
+            exe = build(ROOT, Path(tree) / "build", "fforest-market", "contract_cash_probe")
+            check_contracts(exe, native)
+        else:
+            native = oracle(Path(independent))
+            exe = build(ROOT, Path(tree) / "build", "fforest-cli", "forest_stand")
+            check(exe, native, Path(tree))

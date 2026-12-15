@@ -1,0 +1,173 @@
+ff-wp-00-a5b.13    Offline replay with a partial Git mirror
+Code 31c28a12e64ab1613a8a9144953b39d77ed0a7cb. Only .12 closure evidence, TODO and tracker changed through 45b8217ef54a74415e80e3630512bdf9a6b85515.
+Reproduce in a private directory on an RCH Linux builder with the project toolchain.
+From the clean named revision, run git bundle create /path/to/empty-dir/code.bundle HEAD.
+Save the script below in that directory, run sha256sum verify.sh code.bundle >inputs and run bash verify.sh through RCH.
+Use a fresh source tree with no populated lift cache. This is a partial-origin test, not a cold build benchmark.
+All test builds use two slots. The verifier test executable is compiled in the same new tree before the all-lift run.
+First trial at 31c28a1 passed library and partial checks but was interrupted during the full run. No full result counted.
+RCH 30152259505492703 vmi1227854 exit 137, recovered, ACK, sources and pair released, tree retired
+
+RCH 30152259505492971 hz4 exit 0, recovered, ACK, sources and pair released, tree retired
+d94a0d4e86956732642f0c006df9866dfd4c1a3c66e11ef144d6b2e8c0e5d3da  verify.sh
+d7996c7939f8474d0fd1b134e7cf25b9bf795a7f34651d2a63da9fbf84017d57  code.bundle
+
+Raw combined log SHA-256 7b72996817d6cc3ff72565eaeb560d9d6c8cfb5ef798e3e6863e5d78f7e6939a
+
+verify.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q code.bundle source
+cd source
+test "$(git rev-parse HEAD)" = "45b8217ef54a74415e80e3630512bdf9a6b85515"
+git show HEAD:.beads/issues.jsonl | cmp - .beads/issues.jsonl
+test -z "$(git status --porcelain)"
+echo "FORESTRY source 45b8217ef54a74415e80e3630512bdf9a6b85515"
+rustc --version
+cargo --version
+export CARGO_TARGET_DIR="$PWD/target/e2e-build/main" CARGO_BUILD_BUILD_DIR="{workspace-root}/target/e2e-build/main"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+mkdir -p ../tmp
+export TMPDIR="$(cd ../tmp && pwd)"
+cargo test -j 2 --locked -p xtask --lib -- --show-output
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+bin="$CARGO_TARGET_DIR/debug/xtask"
+"$bin" check-lifts --lift L-08
+status=0
+"$bin" check-lifts --offline --json >../partial || status=$?
+echo FORESTRY partial "$status"
+cat ../partial
+test "$status" = 5
+cargo test -j 2 --lib --no-run --config profile.test.package.fforest-core.opt-level=0 --config profile.test.package.fforest-verify.opt-level=0 -p fforest-verify --locked
+"$bin" check-lifts --json | tee ../online
+"$bin" check-lifts --offline --json | tee ../complete
+cmp ../online ../complete
+sha256sum ../online ../complete
+python3 -I - <<'PY'
+import json
+from pathlib import Path
+partial,complete=(json.loads(Path('../'+file).read_text()) for file in ['partial','complete'])
+assert partial['status']=='unchecked' and not partial['findings']
+assert {row['id'] for row in partial['lifts'] if row['status']=='unchecked'}=={'L-03','L-02','L-04','L-05','L-06'}
+assert len(complete['lifts'])==7 and all(r['status']=='verified' for r in complete['lifts']) and not complete['findings']
+print('FORESTRY complete offline matched online')
+PY
+cargo test -j 2 --locked -p xtask --test check_lifts_e2e --test gate_lift_01_e2e --no-fail-fast -- --show-output
+echo FORESTRY accounting
+cargo test -j 2 --locked -p fforest-core --lib money::fa_laws::
+cargo test -j 2 --locked -p xtask --test gate_fa_02_e2e -- --show-output
+echo FORESTRY END 0
+
+Test results
+FORESTRY source 45b8217ef54a74415e80e3630512bdf9a6b85515
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+test lifts::tests::partial_mirror_offline_requires_both_source_and_licence_and_preserves_drift ... ok
+test result: ok. 1162 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 201.06s
+FORESTRY partial 5
+5b6be946d14aa5f11fcb4f3f3761dd4a1d70413e155a4f98d56681a1df366a1f  ../online
+5b6be946d14aa5f11fcb4f3f3761dd4a1d70413e155a4f98d56681a1df366a1f  ../complete
+FORESTRY complete offline matched online
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.80s
+test lift_l05_e2e ... ignored, real origin fetch and seven golden suites, run by e2e/wp14_lift_l05.sh
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 381.64s
+FORESTRY accounting
+test money::fa_laws::tests::basis_nominal_golden_matches_p8_and_digest ... ok
+test money::fa_laws::tests::day_count_default_and_kats ... ok
+test money::fa_laws::tests::rounding_rule_ids_and_fa_table_digests_and_conversion_laws ... ok
+test money::fa_laws::tests::cross_isa_cent_kat_matches_golden ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 663 filtered out; finished in 0.00s
+test gate_fa_02_e2e ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 54.21s
+FORESTRY END 0
+
+Partial offline before filling the cache
+{"analogues":5,"check":"check-lifts","findings":[],"lifts":[{"id":"L-08","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `blake3_b3sum::golden_l08` agree","status":"verified","target":"xtask::blake3"},{"id":"L-01","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l01_blake3_matches_origin` agree","status":"verified","target":"fforest-core::lift::hash"},{"id":"L-03","note":"L-03 `crates/fs-rand/src/philox.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob bff6d92486d892cf35346bdbeb8404bcc4dfb853 (fatal: transport 'https' not allowed\nfatal: could not fetch bff6d92486d892cf35346bdbeb8404bcc4dfb853 from promisor remote)","status":"unchecked","target":"fforest-core::lift::philox"},{"id":"L-02","note":"L-02 `crates/fs-math/src/det.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob ce83aeb66d3402b14f0c6ec810b4ff37b5621609 (fatal: transport 'https' not allowed\nfatal: could not fetch ce83aeb66d3402b14f0c6ec810b4ff37b5621609 from promisor remote)\nL-02 `crates/fs-math/src/det/extended.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob dff073dc98fb5df9205cc4e3b44363c5ba560e65 (fatal: transport 'https' not allowed\nfatal: could not fetch dff073dc98fb5df9205cc4e3b44363c5ba560e65 from promisor remote)\nL-02 `crates/fs-math/src/dd.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 641afff00e01a304311c39b9fc26379c61f39b04 (fatal: transport 'https' not allowed\nfatal: could not fetch 641afff00e01a304311c39b9fc26379c61f39b04 from promisor remote)\nL-02 `crates/fs-math/src/eft.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 0f537e784003ecbb73c8f0b33f610f34434ea27f (fatal: transport 'https' not allowed\nfatal: could not fetch 0f537e784003ecbb73c8f0b33f610f34434ea27f from promisor remote)\nL-02 `crates/fs-math/src/payne.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 4773254f5c49dcdb4f2a2d2aaf120b647664e3f5 (fatal: transport 'https' not allowed\nfatal: could not fetch 4773254f5c49dcdb4f2a2d2aaf120b647664e3f5 from promisor remote)","status":"unchecked","target":"fforest-core::lift::det"},{"id":"L-04","note":"L-04 `crates/fs-eproc/src/lib.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 05a630024cd72edc8518f0e1ae3fbf572be6dbff (fatal: transport 'https' not allowed\nfatal: could not fetch 05a630024cd72edc8518f0e1ae3fbf572be6dbff from promisor remote)\nL-04 `crates/fs-eproc/src/bernoulli.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 8d30fec41cbd572f3dcd17802b7cfc8ab660494b (fatal: transport 'https' not allowed\nfatal: could not fetch 8d30fec41cbd572f3dcd17802b7cfc8ab660494b from promisor remote)\nL-04 `crates/fs-eproc/src/hardening.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob fc50a17d49d8c539261206ecf4694c2e1816855c (fatal: transport 'https' not allowed\nfatal: could not fetch fc50a17d49d8c539261206ecf4694c2e1816855c from promisor remote)","status":"unchecked","target":"fforest-verify::monitors::eproc"},{"id":"L-06","note":"L-06 `crates/fs-rand/src/qmc.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 85b397a29245f21ffc314961024bb3fd81645f30 (fatal: transport 'https' not allowed\nfatal: could not fetch 85b397a29245f21ffc314961024bb3fd81645f30 from promisor remote)","status":"unchecked","target":"fforest-core::lift::qmc"},{"id":"L-05","note":"L-05 `crates/fs-ivl/src/expansion.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 7122e62394bc54c55ad9d987901c1eb4a33bdfdc (fatal: transport 'https' not allowed\nfatal: could not fetch 7122e62394bc54c55ad9d987901c1eb4a33bdfdc from promisor remote)\nL-05 `crates/fs-ivl/src/predicates.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: cannot read blob 1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea (fatal: transport 'https' not allowed\nfatal: could not fetch 1ff2cf9b5b7231f0b07cd7036ca53cb0785b0aea from promisor remote)","status":"unchecked","target":"fforest-geo::vector::predicates"}],"notes":["lift L-08 xtask::blake3 unlock M0: cited in crates/xtask/CONTRACT.md","lift L-01 fforest-core::lift::hash unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-03 fforest-core::lift::philox unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-02 fforest-core::lift::det unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-04 fforest-verify::monitors::eproc unlock M0: cited in crates/fforest-verify/CONTRACT.md","lift L-06 fforest-core::lift::qmc unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-05 fforest-geo::vector::predicates unlock M1: not yet unlocked (active M0)","analogue A-01 fforest-claim::claim unlock M0: cited in crates/fforest-claim/CONTRACT.md","analogue A-02 fforest-hazard::contrast unlock M2: not yet unlocked (active M0)","analogue A-03 fforest-growth::inventory unlock M0: cited in crates/fforest-growth/src/inventory/CONTRACT.md","analogue A-04 fforest-market::value unlock M0: cited in crates/fforest-market/src/value/CONTRACT.md","analogue A-05 none unlock none: not built"],"patches":25,"results":[["L-01/origin_generator","b5f4c508dec000b8901a2b4a2726b08def8431b8ad6b6865159440fe54129fd9",true],["L-03/origin_generator","ef8b26023171f00077a0ad378517ac5e560477a80dc6ce708cf9ce0033b630ec",true],["L-02/origin_generator","9835c626a5efca7d825932c389020707a29a3bb6ad1507788e79a3d50bcd7924",true],["L-04/origin_generator","6d65b5bfd17763b8568a08db414918b7d13aa2552884d5db4760a9a970f7f564",true],["L-06/origin_generator","08b748c29ffffef16f101e03559b1146b791d07b27302ebd196b17298a515b8e",true],["L-05/origin_generator","4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0",true]],"status":"unchecked"}
+Full online and identical complete offline
+{"analogues":5,"check":"check-lifts","findings":[],"lifts":[{"id":"L-08","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `blake3_b3sum::golden_l08` agree","status":"verified","target":"xtask::blake3"},{"id":"L-01","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l01_blake3_matches_origin` agree","status":"verified","target":"fforest-core::lift::hash"},{"id":"L-03","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l03_philox_matches_origin` agree","status":"verified","target":"fforest-core::lift::philox"},{"id":"L-02","note":"FF-SIM-00 retrievable; replayed 5 files, header and golden `lift::golden::l02_det_matches_origin` agree","status":"verified","target":"fforest-core::lift::det"},{"id":"L-04","note":"FF-SIM-00 retrievable; replayed 3 files, header and golden `monitors::eproc_golden::l04_paths_match_origin` agree","status":"verified","target":"fforest-verify::monitors::eproc"},{"id":"L-06","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l06_sobol_matches_origin` agree","status":"verified","target":"fforest-core::lift::qmc"},{"id":"L-05","note":"FF-SIM-00 retrievable; replayed 2 files, header and golden `vector::golden::l05_predicates_match_origin` agree","status":"verified","target":"fforest-geo::vector::predicates"}],"notes":["lift L-08 xtask::blake3 unlock M0: cited in crates/xtask/CONTRACT.md","lift L-01 fforest-core::lift::hash unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-03 fforest-core::lift::philox unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-02 fforest-core::lift::det unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-04 fforest-verify::monitors::eproc unlock M0: cited in crates/fforest-verify/CONTRACT.md","lift L-06 fforest-core::lift::qmc unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-05 fforest-geo::vector::predicates unlock M1: not yet unlocked (active M0)","analogue A-01 fforest-claim::claim unlock M0: cited in crates/fforest-claim/CONTRACT.md","analogue A-02 fforest-hazard::contrast unlock M2: not yet unlocked (active M0)","analogue A-03 fforest-growth::inventory unlock M0: cited in crates/fforest-growth/src/inventory/CONTRACT.md","analogue A-04 fforest-market::value unlock M0: cited in crates/fforest-market/src/value/CONTRACT.md","analogue A-05 none unlock none: not built"],"patches":25,"results":[["L-01/origin_generator","b5f4c508dec000b8901a2b4a2726b08def8431b8ad6b6865159440fe54129fd9",true],["L-03/origin_generator","ef8b26023171f00077a0ad378517ac5e560477a80dc6ce708cf9ce0033b630ec",true],["L-02/origin_generator","9835c626a5efca7d825932c389020707a29a3bb6ad1507788e79a3d50bcd7924",true],["L-04/origin_generator","6d65b5bfd17763b8568a08db414918b7d13aa2552884d5db4760a9a970f7f564",true],["L-06/origin_generator","08b748c29ffffef16f101e03559b1146b791d07b27302ebd196b17298a515b8e",true],["L-05/origin_generator","4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0",true]],"status":"ok"}
+
+LIFTS-E2E steps, verdict and exit
+real_tree_lifts pass 0
+real_tree_contracts pass 0
+clean_fixture_verified pass 0
+golden_failure_519 pass 8
+changed_origin_byte_519 pass 8
+changed_target_byte_519 pass 8
+renamed_patch_519 pass 8
+header_edit_519 pass 8
+planted_blake3_byte_519 pass 8
+unverified_origin_candidate pass 0
+dangling_l99_525 pass 8
+a03_uncited_525 pass 8
+
+LIFT01-E2E steps, verdict and exit
+row_registered pass 0
+register_refusals_240 pass 0
+clean_record_pass pass 0
+check_lifts_measure pass 0
+control_one_byte_drift_l01_observes_519 pass 0
+control_one_byte_drift_l02_observes_519 pass 0
+control_one_byte_drift_l03_observes_519 pass 0
+control_one_byte_drift_l04_observes_519 pass 0
+control_one_byte_drift_l06_observes_519 pass 0
+control_one_byte_drift_l08_observes_519 pass 0
+control_altered_blob_observes_519 pass 0
+control_excluded_line_observes_519 pass 0
+control_header_edit_observes_519 pass 0
+control_failed_golden_observes_519 pass 0
+verify_export pass 0
+missing_measure_doc_refuses_240 pass 8
+rerun_same_commit_not_rewritten pass 0
+close_reason_accepted pass 0
+close_reason_wrong_bead_refuses_240 pass 8
+m0_record_verifies_after_later_slot pass 0
+late_register_refuses_240 pass 0
+unverified_pin_records_fail_529 pass 0
+
+FA02-E2E steps, verdict and exit
+gate_row_and_slot_registered pass 0
+clean_tree_check_runtime_ids pass 0
+gate_record_m0_pass pass 0
+planted_controls_563_and_digests pass 0
+duplicate_rerecord_idempotent pass 0
+gate_verify_pass pass 0
+close_reason_accepts_bd500_refuses_other pass 0
+
+Static checks on the implementing revision before the .12 close
+RCH 30152259505492705 vmi1153651 exit 0, recovered and acknowledged per retained same-ID recovery
+c4a791398596b1bda8157c8ca0c0cd357e5a214f1fb560d20fe6343539eca753  sequence-network.bundle
+1461eb2e72a81eb584b5cd3b3111bcf92f4268dc126714df58fb702d28a69f84  sequence-network.jsonl
+7405d878112939b2fa1ccd1ec96d10d8ffe5dbf9fdf7f354b56de17e9d5c7e8e  sequence-network.py
+696e67136cfff1d72bb09080ac02d4cb3631b2581f0cb23c53cae7e86341e3ad  test.sh
+
+Raw combined log SHA-256 84d7a275616a01524e82fa9d7ccda04ef8a28af2875392201fcc053f6104a7e0
+Verified archive 31c28a12e64ab1613a8a9144953b39d77ed0a7cb and tracker
+History 31c28a12e64ab1613a8a9144953b39d77ed0a7cb
+tracker matches commit
+INDEX 3747 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 738 rows, 118 closed: 118 pass, 0 failures; 620 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+
+Scope restricted to these checks. The separate M1 L-05 integration is ignored. The FA check is a fixture, with no real book or registered gate. No full CI, WP exit, host enrollment, independent review or milestone claim.

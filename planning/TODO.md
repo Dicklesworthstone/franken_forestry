@@ -73,8 +73,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   require the owner's host configuration regardless of fixture results.
 - [ ] Apply the recorded dependency decision only with its qualifying
   evidence. Preserve the BD-029 receipt lineage and BD-330 freeze.
-- [ ] Check the new ready queue, execute eligible work in order, and
-  validate touched code, retained evidence and final branch state.
+- [x] Recheck after all nine repairs. B3 passed on 738 rows with
+  120 closed and 618 unfinished, including four in progress and one
+  blocked. Zero ready and no cycles. All 138 artifact hashes matched.
+  The 727 unchanged original rows match `e10c8b2` byte for byte.
+- [ ] After the host, data, M1 or R6 decisions change, recheck ready
+  work. Of 597 unfinished non-epic tasks, 592 depend on BD-021.
 
 ## Repeated compilation in the isolated lift checks
 
@@ -129,8 +133,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Add a filtered Git clone regression for both missing blobs,
   a mismatched blob id with incomplete contents, blocked measurement
   and offline success once both objects have been fetched.
-- [ ] Verify against real partial and complete mirrors, run the library,
-  replay and gate controls and static checks, and retain the proof.
+- [x] RCH job `30152259505492703` verified the library and partial
+  mirror. Its full replay stopped during the verifier build. Prebuild
+  the same locked verifier target in the new checkout before replay.
+- [x] On `45b8217` job `30152259505492971` passed 1,162 library tests
+  and returned exit 5 with five unchecked and two verified. Fill
+  the cache and compare online and offline reports. All seven verified
+  and the reports matched byte for byte. All 12 replay and 22 gate
+  steps passed. The M1 L-05 test remains ignored.
+- [x] Confirm all four money tests and seven GATE-FA-02 fixture steps
+  passed in the same run. No registered BD-500 receipt. Verify
+  acknowledgement and release. On `31c28a1` all 21 static checks
+  passed. [Close .13 with evidence](../docs/delivery/artifacts/25d5efd6b2f6edb9af68718a40cf84154d7e21c8f46eccf8f0d34079574b8a8d).
 
 ## Authorization API on 2026-12-14
 

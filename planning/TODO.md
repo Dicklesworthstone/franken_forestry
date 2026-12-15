@@ -11,7 +11,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   choices in the [settlement analysis](capital/settlement/MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md).
 - [x] **ff-wp-06-fyq.3** exposes the source events and checks native FA gross
   columns, both sides of applied advances, unpaid principal, held amounts,
-  wrong dates and invoice swaps. [Retained run](../docs/delivery/artifacts/316924063157c704311757f7ae8848c9cc47778ad05d4400f5f73d152437f1ba).
+  wrong dates and invoice swaps. [Final native rerun](../docs/delivery/artifacts/3e46fad96b29a967c543c27e5301f67d95ec0001f2091031bb5f6c26573a7e58)
+  and [stand regression](../docs/delivery/artifacts/316924063157c704311757f7ae8848c9cc47778ad05d4400f5f73d152437f1ba).
 - [x] **ff-wp-07-i05.11** applies supplied debtor caps before custody and scoring.
   With all mills open, shared exposure changed harvest to hold. Collection before
   delivery restored harvest. [Retained run](../docs/delivery/artifacts/806df364f2da1e0e6f3853d9cda89a616c01a8ec04a83fcf92002e3060b6edfb).

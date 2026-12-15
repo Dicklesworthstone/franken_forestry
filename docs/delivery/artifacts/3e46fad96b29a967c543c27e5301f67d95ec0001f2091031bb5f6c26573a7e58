@@ -1,0 +1,107 @@
+ff-wp-06-fyq.3 | The independent gross controls and 49 contract tests passed after separating the diagnostic examples. The 13 supplied contributions matched eight gross FA columns and five balances. Nine planted discrepancies were rejected.
+
+The source change at e933f54 separates JSON and text examples. The earlier combined example passed native replay but the first static run at dd904c9 rejected its environment read and two missing artifact declarations. Native FA control calculations use a private export at b91345bc593669140b3b748cac98781b3ece8c92. The earlier default stand regression and initial probe evidence are retained in docs/delivery/artifacts/316924063157c704311757f7ae8848c9cc47778ad05d4400f5f73d152437f1ba. This is synthetic evidence only. No book, receipt authentication, source completeness, bridge admission or production qualification.
+
+Repeat each run in an empty directory. Run git archive --format=tar.gz --output=code.tar.gz REVISION in the indicated Forestry checkout. Copy code.tar.gz into the directory, save the exact verify.sh below and copy both digest lines to inputs. Run rch exec --job -- bash verify.sh. For a different Git compression version, verify the extracted file tree against the revision before regenerating the archive checksum. Terminal cases below omit dependency progress.
+
+Forestry e933f540b7b8637639edb39aef353e6ab2974566 | RCH 30152259505493916 | exit 0, recovered, acknowledged, source and pair released, tree retired
+
+inputs
+1dc9dd187183c0801dc501a6f0a997daea9db8acc0c563cae2791ab90e94c53a  code.tar.gz
+7278393e368c52f78b341a76bc18fe896990719dbb47b5117b4441a56f5790d8  verify.sh
+
+verify.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir source
+tar -xzf code.tar.gz -C source
+cd source
+echo "Forestry e933f540b7b8637639edb39aef353e6ab2974566"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0
+cargo test -j 2 --locked -p fforest-market --test contracts --test contract_cash_extension --test contract_continuation_extension
+python3 -I e2e/stand_cash_fa.py --contract-controls
+
+Results
+code.tar.gz: OK
+verify.sh: OK
+code.tar.gz: OK
+verify.sh: OK
+Forestry e933f540b7b8637639edb39aef353e6ab2974566
+running 20 tests
+test a_late_payment_uses_actual_settlement_after_the_contract_operational_window ... ok
+test original_handoff_payment_is_excluded_while_later_actual_payment_is_retained ... ok
+test partial_principal_and_holdback_releases_conserve_every_receipt ... ok
+test ordinary_unextended_replays_and_merges_retain_their_original_record_shape ... ok
+test identical_replay_extension_has_zero_rows_and_retains_its_explicit_ancestry ... ok
+test distinct_receipts_can_share_documentary_evidence_and_equal_amounts ... ok
+test genuine_future_installments_enter_once_with_original_occurrence_ids_and_dates ... ok
+test extension_provenance_survives_nested_flattening_and_direct_dcf ... ok
+test a_duplicate_source_occurrence_never_becomes_a_checked_later_report ... ok
+test a_replayed_currency_change_cannot_extend_the_original_report ... ok
+test even_unused_product_registry_declarations_cannot_change_across_the_prefix ... ok
+test an_empty_extension_retains_later_knowledge_and_weakest_replay_evidence ... ok
+test original_full_replay_and_any_same_contract_extension_remain_exclusive ... ok
+test changed_currency_scales_are_refused_at_construction_merge_and_dcf ... ok
+test changed_old_evidence_or_same_time_event_order_also_breaks_the_exact_prefix ... ok
+test a_new_replay_cannot_replace_original_terms_or_contract_identity ... ok
+test extension_admission_budget_accounts_for_input_and_proof_bytes_exactly ... ok
+test cumulative_through_and_knowledge_times_must_both_be_monotone ... ok
+test newly_introduced_backdated_or_exact_cutoff_receipts_cannot_be_tail_revenue ... ok
+test changed_or_omitted_old_events_are_not_a_replay_extension ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 8 tests
+test post_horizon_invoices_recognition_and_actual_payment_extend_one_contract ... ok
+test unchanged_history_may_advance_through_time_without_creating_cash ... ok
+test backward_report_boundaries_still_refuse ... ok
+test original_boundary_events_are_retained_and_later_payment_is_admitted_once ... ok
+test changed_old_invoice_and_receipt_history_cannot_be_replaced_by_matching_totals ... ok
+test exact_work_budget_is_enforced_before_history_decoding ... ok
+test noncash_recognition_cannot_be_backfilled_across_the_closed_horizon ... ok
+test new_invoice_at_or_before_closed_horizon_is_not_a_continuation ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 21 tests
+test gross_is_rounded_once_and_holdback_uses_the_invoiced_gross ... ok
+test accepted_and_invoiced_quantity_does_not_invent_recognition_or_cash ... ok
+test price_denominator_is_an_exact_quantity_not_an_assumed_single_unit ... ok
+test supplied_recognition_is_source_joined_and_still_not_cash ... ok
+test one_shared_advance_is_applied_once_across_invoices_with_partial_cash_and_holdback ... ok
+test unapplied_advance_is_cash_and_credit_not_extra_invoiced_revenue ... ok
+test complete_input_evidence_and_event_order_are_bound_into_reproducible_receipts ... ok
+test equal_time_events_follow_supplied_order_without_digest_sorting ... ok
+test net_day_overflow_is_refused_instead_of_inventing_a_due_date ... ok
+test a_valid_source_can_be_billed_later_but_source_dates_cannot_escape_the_contract ... ok
+test lump_sum_needs_no_fabricated_product_and_cannot_be_invoiced_per_load_or_twice ... ok
+test zero_quantity_cannot_bypass_unit_method_or_product_matching ... ok
+test future_evidence_late_events_and_backwards_time_fail_atomically ... ok
+test event_source_and_invoice_ids_each_block_duplicate_application ... ok
+test overpayment_excess_holdback_and_negative_cash_are_refused ... ok
+test plan_net_zero_and_net_sixty_have_equal_accrual_but_actual_date_cash_pv_differs ... ok
+test recognition_is_bounded_and_requires_an_existing_invoice ... ok
+test advance_credit_cannot_be_reused_or_applied_to_a_holdback ... ok
+test zero_and_unapplied_money_still_require_full_economic_context ... ok
+test sale_forms_require_their_actual_supplied_billing_basis ... ok
+test resource_limits_and_late_overflow_produce_no_partial_cash_report ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Finished `test` profile [unoptimized] target(s) in 57.28s
+    Finished `dev` profile [unoptimized] target(s) in 17.03s
+    Finished `dev` profile [unoptimized] target(s) in 34.96s
+    Finished `dev` profile [unoptimized] target(s) in 0.33s
+{"case": "gross-sides", "expected": [[1, "D", 5500000], [2, "C", 3000000], [2, "D", 3000000], [3, "C", 2000000], [3, "D", 10500000], [4, "C", 500000], [4, "D", 1500000], [5, "C", 15000000]], "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": [[1, "D", 5500000], [2, "C", 3000000], [2, "D", 3000000], [3, "C", 2000000], [3, "D", 10500000], [4, "C", 500000], [4, "D", 1500000], [5, "C", 15000000]], "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "actual_cash", "expected": 5500000, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 5500000, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "open_principal", "expected": 8500000, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 8500000, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "held", "expected": 1000000, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 1000000, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "invoiced_gross", "expected": 15000000, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 15000000, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "unapplied_advance", "expected": 0, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 0, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "recognition-separate", "expected": 15000000, "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": 15000000, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "duplicate-source", "expected": "noncanonical source row", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "noncanonical source row", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "unordered", "expected": "noncanonical source row", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "noncanonical source row", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "zero-amount", "expected": "noncanonical source row", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "noncanonical source row", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "missing-zero-net-sides", "expected": [2, 2], "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": [2, 2], "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "missing", "expected": "missing or duplicate occurrence", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "missing or duplicate occurrence", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "mistimed", "expected": "receipt date or identity", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "receipt date or identity", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "substituted", "expected": "payment allocation", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "payment allocation", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "one-cent", "expected": "payment amount", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "payment amount", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "currency", "expected": "incompatible money", "input_sha256": "69708b061b1b34df528219ad9467b29f1b9fbb345ea602eaf12cc3153ef379af", "observed": "incompatible money", "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "scope": "Sim, not booked", "verdict": "pass"}
+FA-CONTRACT PASS b91345bc593669140b3b748cac98781b3ece8c92 13 detail rows, 8 gross columns, 5 balances, 9 planted discrepancies
+[RCH] exec done: exit=0 in 115764ms

@@ -15,12 +15,32 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Compare both arms under the same draw weights. Report the
   expected shortage, 95th percentile and worst required reserve,
   exposure on either or both arms and any risk below one displayed ppm.
-- [ ] Add --cash-reserve to both stand commands. Check legacy output,
+- [x] Add --cash-reserve to both stand commands. Check legacy output,
   malformed inputs, exact boundaries, empty flows and terminal marks.
-- [ ] Cross-check the executable results with FA arithmetic outside
+- [x] Cross-check the executable results with FA arithmetic outside
   both Forestry workspaces. Verify store hashes and retain the evidence.
-- [ ] Document an executable example. Run tests, lint, static and
-  tracker checks. Close on retained results only.
+- [x] At `f475599` native FA `b91345bc` matched all 42 payment and
+  35 date comparisons across seven cash amounts and two alternatives.
+  Job `30152259505493184` detected the planted one-cent change and
+  preserved the store. The [example](../README.md#can-i-pay-the-thinning-crew-before-the-buyer-pays-me)
+  needs $80/ac for thinning or $24/ac to hold when costs are due first.
+- [x] Correct the temporary posterior verifier after a capture header
+  caused a syntax error in job `30152259505493209`. Preflight the
+  parser. Job `30152259505493267` matched 512 positive-mass pairs for
+  each of two Sim cruises and seven opening amounts including the
+  one-cent boundary. Ten invalid requests refused. Store hashes matched.
+- [x] Verify the whole test harness and product at `f475599` with 21
+  static checks in job `30152259505493196`. No FA package in the graph.
+- [x] Job `30152259505493156` passed the Rust tests then caught a
+  changed diagnostic for conflicting price ranges in the executable.
+  Restore the old diagnostic and add an exact regression in `5c54269`.
+- [x] Job `30152259505493358` passed strict Clippy, all 1,368 tests
+  across market, CLI and gym, 19 repeats and four focused checks.
+  Reuse the original verification script unchanged. Both legacy
+  reports, 3,650 price checks and survey calculations matched.
+- [x] [Retain results and close .31](../docs/delivery/artifacts/5fb4c9eb5a5d17e70d139b758e7fad2d1ffa81546005b464804a4d3b17fea472).
+  All 139 hashes matched. B3 passed with 739 rows, 121 closed, none
+  ready and no cycles. Sim only. No real book or executable admission.
 
 ## Unblock the first development dependencies, 2026-12-14
 

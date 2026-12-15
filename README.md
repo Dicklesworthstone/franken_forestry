@@ -1949,6 +1949,52 @@ for the product volumes and amounts and `terms.terminal_cents_per_acre` for
 the two resulting marks.
 These figures illustrate a single simulated stand under supplied assumptions.
 
+### Can I pay the thinning crew before the buyer pays me?
+
+Reuse the two-year [thinning example](#project-a-stand-and-replay-a-thinning).
+Set the opening reserve to $24 per acre, in cents.
+
+```bash
+terms=crates/fforest-cli/examples/forest_stand/stock_terms.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-thinning-demo "$terms" --cash-reserve 2400 \
+  | jq '.cash_reserve'
+```
+
+| Per acre | Thin (`a`) | Leave unthinned (`b`) |
+|---|---:|---:|
+| Opening cash needed if costs are due first | $80.00 | $24.00 |
+| Opening cash needed if receipts settle against costs that day | $0.00 | $24.00 |
+| Largest shortfall with $24 available and costs due first | $56.00 | $0.00 |
+| Cash left after two years, including the opening $24 | $358.39 | $0.00 |
+
+Thinning earns $438.39 at the opening boundary. Paying the $80 crew bill
+first takes the balance to −$56 before the receipt arrives. Both paths
+then pay $12 a year for two years. A negative balance shows an uncovered
+payment. The example assumes no loan or financing charge. Unsold timber
+and the terminal land value cannot pay a bill.
+
+The `settlements` rows show each date's outflows, inflows and balances.
+The cent amounts are decimal strings. `first_shortfall_at` uses the same
+microsecond clock as `payments`. Costs omitted from the terms are outside
+the calculation.
+
+For a [Sim cruise](#what-is-a-volume-check-worth-before-harvest), pass
+`--cash-reserve CENTS_AC` as the final option to `--compare-posterior`.
+Read `.comparison.cash_reserve` for each prescription's chance of a shortfall,
+mean gap across all outcomes, and 95th percentile and worst opening needs.
+`joint` shows how often both alternatives run short on the same draws.
+Check `any_shortfall` even when the probability rounds to zero parts per million.
+
+The [cross-project test](e2e/stand_cash_fa.py) independently reprices the
+saved example with FrankenAccounting's native `fa-money`. It fetches the
+pinned source, compares the three tables, builds in a temporary directory
+and checks both sides of each reserve threshold. It never opens a book.
+
+```bash
+rch exec --job -- python3 -I e2e/stand_cash_fa.py
+```
+
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,
@@ -2100,9 +2146,9 @@ may claim, so nothing is announced ahead of the evidence that would support it.
 
 ### Does a simulated harvest reach the company books?
 
-No. Today, Forestry calculates cash locally. It identifies currency by code and version, checks the scale and
-keeps the money basis (price level, tax and financing) with each amount. The
-[money tests](crates/fforest-core/src/money/fa_laws.rs) check rounding and conversion rules against
+No. Today, Forestry calculates cash locally. [Stand pricing](crates/fforest-market/src/value/stand_cash.rs)
+looks up the USD version 0 scale and keeps the money basis (price level, tax and financing) with each amount.
+Before the first valuation it [checks the digests, rounding laws and currency scales](crates/fforest-core/src/money/fa_laws.rs) against
 [three tables copied from FrankenAccounting](crates/fforest-core/tests/golden/money/fa_tables.sha256) at
 `b91345bc`. The [dependency check](crates/xtask/src/runtime_ids.rs) rejects FA packages in both workspaces.
 

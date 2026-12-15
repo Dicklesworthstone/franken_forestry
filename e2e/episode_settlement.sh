@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Run on RCH with --case buyer_room. Synthetic data only.
+# Run on RCH with --case buyer_room or --case source_coverage. Synthetic data only.
 set -euo pipefail
-if [[ "$#" != 2 || "$1" != --case || "$2" != buyer_room ]]; then
-    echo "usage: episode_settlement.sh --case buyer_room" >&2
+if [[ "$#" != 2 || "$1" != --case || ( "$2" != buyer_room && "$2" != source_coverage ) ]]; then
+    echo "usage: episode_settlement.sh --case buyer_room|source_coverage" >&2
     exit 2
 fi
 cd "$(dirname "$0")/.."
@@ -12,6 +12,9 @@ export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 args=(-j 2 --locked -p fforest-cli --example episode_value)
 cargo test "${args[@]}"
 cargo build "${args[@]}"
+if [[ "$2" == source_coverage ]]; then
+    exec python3 -I e2e/source_coverage.py "$CARGO_TARGET_DIR/debug/examples/episode_value"
+fi
 python3 -I - "$CARGO_TARGET_DIR/debug/examples/episode_value" <<'PY'
 import hashlib
 import json

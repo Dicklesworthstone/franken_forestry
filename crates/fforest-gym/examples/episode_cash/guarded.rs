@@ -165,7 +165,7 @@ fn delivery_base(index: usize, first: bool) -> u8 {
 
 /// Walk original destinations in order, drawing only from current stock.
 /// Split and accept in that order at the same instant.
-fn ship(
+pub(super) fn ship(
     run: &Run,
     lots: &[HarvestCustodyLot],
     opening: &CustodyState,

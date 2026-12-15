@@ -781,6 +781,42 @@ B pays the same $9,600 on day 61. Harvesting wins. In both cases
 `lost_receipts_cents` is zero. Read `comparison.guarded_difference_cents`
 to see the effect on present value.
 
+### Can an omitted haul bill make the next job look affordable?
+
+Use the two-load Sim example to check a carrier's work against actual
+custody exits. The [carrier schedule](crates/fforest-cli/examples/episode_value/haul.json)
+sets the first bill to $1 and the second to 1¢. With $1.01 available
+before reservations, paying both leaves zero for a new 1¢ job.
+
+```bash
+haul=crates/fforest-cli/examples/episode_value/haul.json
+cargo run -q -j 2 --locked -p fforest-cli --example episode_value -- \
+  --source-coverage "$haul" > roster.json
+jq -cS '{
+  roster_sha256,
+  groups: [{group:"trip",owner:"woodlot",recipient:"carrier",unit:"USD@v0",
+            at:.roster.exits[0].at,role:"haul",signed_cents:-101}],
+  parts: [.roster.exits[] as $e | $e.components[] |
+          {source,lot:$e.lot,group:"trip",part:1,of:1,signed_cents:(.signed_cents|tonumber)}]
+}' roster.json > haul-report.json
+cargo run -q -j 2 --locked -p fforest-cli --example episode_value -- \
+  --source-coverage "$haul" haul-report.json \
+  | jq '{status, reason, reserved_cents, additional_cents, remaining_cents, job_funded}'
+```
+
+The command rebuilds custody before invoicing on each run. Supply the
+original carrier terms separately from the report. The example above
+constructs a matching workpaper for demonstration. A real coverage check
+needs independent detail and a separately frozen source population.
+
+Number split parts from 1 through `of`. Keep reversals in separate
+groups. A reversal alone cannot supply cash. A prior reservation counts
+once against the gross opening. An explicit zero charge remains visible.
+Missing terms, mismatched lots, stale evidence or missing detail put
+the job on hold with no funding verdict. This example changes no book.
+Run `rch exec --job -- bash e2e/episode_settlement.sh --case source_coverage`
+for all 16 combinations of declared and submitted charges.
+
 ### Who keeps the freight saving?
 
 Suppose hauling gets cheaper. The buyer deducts 1 cent per tonne-km
@@ -2256,6 +2292,16 @@ A missing match, a changed report or a cutoff later than the inventory
 cut stops the comparison. The verified report records the cutoff and the
 hashes of the rules, publication index and selected settlements. The
 caller still supplies the trusted index. Neither input sets the budget.
+
+For an independent check, run
+`rch exec --job -- python3 -I e2e/stand_cash_fa.py --case funded_oracle`.
+The test builds the pinned FrankenAccounting money library separately,
+parses the signed amounts and enumerates all four choices on the two
+mapped stands. It checks the original plan, the same plan at revised
+prices and the best funded alternative. It also reports separately on
+injected paths for a one-cent loss, restoration and a search limit.
+These checks cover synthetic planning only. They cannot certify a
+company balance or authorize a posting.
 
 ### Inspect retained stores, claims, units, and substrate registries
 

@@ -2,6 +2,8 @@
 //! requirements and exogenous continuation table fixed across quotes.
 #[path = "episode_value/clearing.rs"]
 mod clearing;
+#[path = "episode_value/coverage.rs"]
+mod coverage;
 #[path = "../../fforest-gym/examples/episode_cash/fixture.rs"]
 mod fixture;
 #[path = "episode_value/fleet.rs"]
@@ -31,6 +33,9 @@ use guarded::{GuardedRun, guarded_pair};
 use std::{error::Error, num::NonZeroU32};
 
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
+episode_value --source-coverage HAUL.json [REPORT.json]
+Without REPORT, freeze the two Sim custody exits and supplied haul obligations before invoicing.
+With REPORT, reconcile summary and detail before testing the proposed job. No ledger writes.
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
@@ -80,11 +85,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{USAGE}");
         return Ok(());
     }
-    let Some(request) = parse(&args) else {
-        eprintln!("{USAGE}");
-        std::process::exit(2);
+    let result = if let [flag, policy, rest @ ..] = args.as_slice()
+        && flag == "--source-coverage"
+        && rest.len() <= 1
+    {
+        coverage::run(policy, rest.first().map(String::as_str))?
+    } else {
+        let Some(request) = parse(&args) else {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        };
+        compare(request)?
     };
-    let result = compare(request)?;
     println!(
         "{}",
         String::from_utf8(fforest_core::canonical::encode(&result)?)?

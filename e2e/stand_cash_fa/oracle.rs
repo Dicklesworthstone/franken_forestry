@@ -1,6 +1,7 @@
 //! Built solely as an example of fa-money inside a temporary export of FA.
-//! One stand per invocation. Input is a date and exact signed rational cents
-//! per activity. No Forestry balances or discounted values cross this boundary.
+//! Normal mode takes a date and exact signed rational cents per activity.
+//! --pool takes signed cents and physical quantity for each prior settlement.
+//! No Forestry balances or discounted values cross this boundary.
 use fa_money::{Amount, RoundingLaw, UnitRegistry};
 use std::{collections::BTreeMap, env, io};
 
@@ -8,7 +9,29 @@ fn main() {
     let registry = UnitRegistry::embedded().unwrap();
     let usd = registry.lookup("USD@v0").unwrap();
     assert_eq!(registry.get(usd).unwrap().scale, 2);
-    let opening = env::args().nth(1).unwrap().parse::<u64>().unwrap();
+    let mode = env::args().nth(1).unwrap();
+    if mode == "--pool" {
+        let units = env::args().nth(2).unwrap().parse::<u128>().unwrap();
+        let mut total = Amount::new(usd, 0);
+        let mut quantity = 0_u128;
+        for row in io::stdin().lines() {
+            let row = row.unwrap();
+            let (cents, count) = row.split_once(' ').unwrap();
+            let amount = Amount::new(usd, cents.parse().unwrap());
+            let rendered = amount.try_render(&registry).unwrap();
+            assert_eq!(Amount::parse(&rendered, &registry).unwrap(), amount);
+            println!("{rendered}");
+            total = total.checked_add(amount).unwrap();
+            quantity = quantity.checked_add(count.parse().unwrap()).unwrap();
+        }
+        let n = total.mantissa.unsigned_abs().checked_mul(units).unwrap();
+        let rate = RoundingLaw::HalfEven
+            .apply_magnitude(n / quantity, n % quantity, quantity, false)
+            .unwrap();
+        println!("{} {rate}", total.mantissa);
+        return;
+    }
+    let opening = mode.parse::<u64>().unwrap();
     let mut balance = Amount::new(usd, i128::from(opening));
     let mut low = balance;
     let mut net_low = balance;

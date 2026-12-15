@@ -43,10 +43,12 @@ fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::Fores
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
        forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes [--stocked]]
-       forest_stand --value STORE TERMS.json [RANGE|--cash-reserve CENTS_AC] [COL-A COL-B]
+       forest_stand --value STORE TERMS.json [RANGE|FUNDING] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK|--cash-reserve CENTS_AC]
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK|FUNDING]
+       FUNDING = --cash-reserve CENTS_AC | --settlement-feedback SETTLEMENTS.json CENTS_AC
+       --settlement-feedback compares original and revised rates at the same opening reserve using prior Sim amounts
        --cash-reserve tests opening USD cents per acre, costs first, without borrowing against terminal stock
        CHECK = --check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]

@@ -94,6 +94,73 @@ def snapshot(root):
     return {p: hashlib.sha256(p.read_bytes()).digest() for p in root.rglob("*") if p.is_file()}
 
 
+def feedback(exe, native, store, root, terms):
+    """Native FA render -> grouped rates -> both Sim arms -> native cash."""
+    samples = dict(scope="Sim", fa_revision=PIN, fa_unit="USD@v0", rows=[])
+    expected = {}
+
+    def pool(kind, unit, term, entries, **extra):
+        rows = "".join(f"{amount} {qty}\n" for _, amount, qty in entries)
+        scale = 100 if unit == "ft3" else 1
+        output = subprocess.check_output([native, "--pool", str(scale)], input=rows, text=True)
+        *renderings, summary = output.splitlines()
+        for (key, _, qty), rendered in zip(entries, renderings, strict=True):
+            samples["rows"].append(dict(id=key, kind=kind, amount=rendered, **{unit: qty}, **extra))
+        total, rate = summary.split()
+        expected[term] = (total, int(rate))
+
+    pool("thin", "acres", "thin_cents_per_acre", [("crew-1", -16000, 2), ("crew-2", -44000, 8)])
+    pool("stumpage", "ft3", "cents_per_ccf.ChipNSaw",
+         [("load-1", 10000, 100), ("load-2", 45000, 900)], product="ChipNSaw")
+    if samples != json.loads(TERMS.with_name("settlements.json").read_bytes()):
+        raise ValueError("example settlements differ from FA rendering")
+    observed, revised = root / "observed.json", root / "revised.json"
+    args = [exe, "--value", store]
+
+    def compare(opening):
+        observed.write_text(json.dumps(samples, sort_keys=True, separators=(",", ":")))
+        result = json.loads(subprocess.check_output(
+            [*args, TERMS, "--settlement-feedback", observed, str(opening)]))
+        actual = {p["term"]: (p["settled_cents"], p["new_rate_cents"]) for p in result["pools"]}
+        if actual != expected or result["original_terms"] != terms:
+            raise ValueError(f"pool mismatch {actual} vs {expected}")
+        new = result["updated_terms"]
+        revised.write_text(json.dumps(new, sort_keys=True, separators=(",", ":")))
+        if new["terminal_stock"] != terms["terminal_stock"]:
+            raise ValueError("sale changed stock quotes")
+        for scenario, file, prices in (("baseline", TERMS, terms), ("repriced", revised, new)):
+            report = result[scenario]
+            direct = subprocess.check_output([*args, file, "--cash-reserve", str(opening)])
+            if report != json.loads(direct):
+                raise ValueError(f"{scenario} replay changed")
+            for arm in ("a", "b"):
+                verify(native, prices, report[arm]["payments"], opening, report["cash_reserve"][arm])
+        return result
+
+    report = compare(6000)
+    if (report["leader_before"], report["leader_after"]) != ("b", "a"):
+        raise ValueError("expected the observed rates to reverse the PV ranking")
+    gaps = [report[s]["cash_reserve"]["a"]["shortfall_cents"] for s in ("baseline", "repriced")]
+    # Changing the common terms also changes B's DCF provenance digest.
+    held = ("column", "payments", "operating_pv_cents_per_acre", "terminal_pv_cents_per_acre",
+            "total_pv_cents_per_acre")
+    if gaps != ["2000", "0"] or any(report["baseline"]["b"][k] != report["repriced"]["b"][k]
+                                     for k in held):
+        raise ValueError("unexpected change to funding or hold")
+    print("FA-FEEDBACK", json.dumps(report["pools"], sort_keys=True))
+    print("FA-FEEDBACK pv", report["before_cents"], report["after_cents"],
+          "change", report["change_cents"], "gaps", *gaps)
+    # Half cents in opposite directions. Verify the actual rates and the
+    # effect on B's two years of carry using the independent native process.
+    pool("carry", "acre_years", "annual_carry_cents_per_acre", [("tax-1", -201, 2)])
+    pool("plant", "trees", "plant_cents_per_tree", [("trees-1", -203, 2)])
+    tied = compare(199)
+    hold = tied["repriced"]["cash_reserve"]["b"]
+    if hold["required_cents"] != "200" or hold["shortfall_cents"] != "1":
+        raise ValueError("carry was not repriced at the one-cent boundary")
+    print("FA-FEEDBACK PASS", PIN, "6 observations, 4 pools, 2 ties, 4 replays, 8 arms", expected)
+
+
 def check(exe, native, root):
     store = root / "sim"
     subprocess.run([exe, store], check=True, stdout=subprocess.DEVNULL,
@@ -139,6 +206,7 @@ def check(exe, native, root):
         print("FA-CASH rejected one-cent discrepancy")
     else:
         raise ValueError("accepted a changed balance")
+    feedback(exe, native, store, root, terms)
     if snapshot(store) != before:
         raise ValueError("stand store changed during comparison")
     print("FA-CASH PASS", PIN, json.dumps(counts, sort_keys=True))

@@ -1,5 +1,6 @@
 //! Read-only values from public Sim verbs. Use inventory for the current
 //! opening, saved explanations for a stand, and live projections for the property.
+mod feedback;
 use super::{Path, fs, run};
 use fforest_core::{
     canonical::{self, Canonical, Value, obj, require_fields},
@@ -364,6 +365,10 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
     if flag != "--stand" {
         return Err("expected --stand ID".into());
     }
+    let (feedback, rest) = feedback::split(rest)?;
+    if feedback.is_some() && !rest.is_empty() {
+        return Err("expected --settlement-feedback SETTLEMENTS.json CENTS_AC alone".into());
+    }
     let analysis = analysis(rest)?;
     let assumptions = document(Path::new(file))?;
     let Terms::Stock(prices) = parse_terms(&assumptions)? else {
@@ -375,6 +380,22 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         fforest_cli::forest::sim_posterior_pair(root, &sim_world(root)?, &stand, horizon, [a, b])
             .map_err(|e| e.detail)?;
     let [left, right] = &pair.projections;
+    if let Some(request) = feedback {
+        return request.compare(&assumptions, |terms, reserve| {
+            let Terms::Stock(prices) = parse_terms(terms)? else {
+                return Err("posterior comparisons require terminal_stock quotes".into());
+            };
+            let result = reserve
+                .compare_posterior(left, right, &prices)
+                .map_err(|e| e.to_string())?;
+            Ok(posterior_report(
+                pair.source.clone(),
+                terms.clone(),
+                result,
+                None,
+            ))
+        });
+    }
     let mut bands = None;
     let comparison = match analysis {
         Comparison::Fixed => compare_posterior(left, right, &prices),
@@ -390,19 +411,33 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         }
     }
     .map_err(|e| e.to_string())?;
-    Ok(obj([
+    Ok(posterior_report(
+        pair.source,
+        assumptions,
+        comparison,
+        bands,
+    ))
+}
+
+fn posterior_report(
+    source: Value,
+    assumptions: Value,
+    comparison: Value,
+    bands: Option<(&'static str, Value)>,
+) -> Value {
+    obj([
         (
             "basis",
             Value::str(
                 "Sim nominal USD per acre before tax and financing, annual 30/360 discounting",
             ),
         ),
-        ("source", pair.source),
+        ("source", source),
         ("terms", assumptions),
         ("comparison", comparison),
     ]
     .into_iter()
-    .chain(bands)))
+    .chain(bands))
 }
 
 struct ProjectedStand {
@@ -885,7 +920,9 @@ fn price_range(
 }
 
 pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
+    let (feedback, args) = feedback::split(args)?;
     let (range, funding, columns) = match args {
+        _ if feedback.is_some() => (None, None, args),
         [flag, amount, rest @ ..] if flag == "--cash-reserve" => {
             (None, Some(reserve(amount)?), rest)
         }
@@ -913,10 +950,26 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
     if left_stand.basis != right_stand.basis {
         return Err("incompatible projection bases".into());
     }
+    let assumptions = document(Path::new(file))?;
+    if let Some(request) = feedback {
+        return request.compare(&assumptions, |prices, reserve| {
+            saved_report(&left_stand, &right_stand, prices, Some(reserve), None)
+        });
+    }
+    saved_report(&left_stand, &right_stand, &assumptions, funding, range)
+}
+
+fn saved_report(
+    left_stand: &ProjectedStand,
+    right_stand: &ProjectedStand,
+    assumptions: &Value,
+    funding: Option<CashReserve>,
+    range: Option<PriceRange>,
+) -> Result<Value, String> {
     let a = &left_stand.path;
     let b = &right_stand.path;
     let (terms, stock) = terms(
-        &document(Path::new(file))?,
+        assumptions,
         [
             (a.column, left_stand.closing),
             (b.column, right_stand.closing),
@@ -947,10 +1000,10 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
             "scenario",
             Value::str("Assumed Sim stumpage, nominal pre-tax unlevered USD per acre"),
         ),
-        ("basis", left_stand.basis),
+        ("basis", left_stand.basis.clone()),
         ("terms", terms.declaration()),
-        ("a", report(a, left, left_stand.validity)?),
-        ("b", report(b, right, right_stand.validity)?),
+        ("a", report(a, left, left_stand.validity.clone())?),
+        ("b", report(b, right, right_stand.validity.clone())?),
         ("a_minus_b_pv_cents_per_acre", diff.to_value()),
     ];
     fields.extend(reserve_report);

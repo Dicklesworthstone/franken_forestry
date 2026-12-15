@@ -1,0 +1,495 @@
+//! Reprice a Sim comparison with prior, caller-selected settlements.
+//! Only observed operating rates can change. No stock or ledger writes.
+use super::{CashReserve, document, field, parse_terms, read, reserve};
+use fforest_core::{
+    canonical::{Canonical, Value, obj, require_fields},
+    money::{
+        RoundingRule,
+        fa_laws::FA_PIN_REVISION,
+        wide::{WideFrac, WideInt, WorkBudget},
+    },
+    units::ProductClass,
+};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+pub(super) struct Feedback {
+    observations: Value,
+    reserve: CashReserve,
+}
+
+pub(super) fn split(args: &[String]) -> Result<(Option<Feedback>, &[String]), String> {
+    match args {
+        [flag, file, opening, rest @ ..] if flag == "--settlement-feedback" => {
+            let reserve = reserve(opening)?;
+            Ok((
+                Some(Feedback {
+                    observations: document(Path::new(file))?,
+                    reserve,
+                }),
+                rest,
+            ))
+        }
+        [flag, ..] if flag == "--settlement-feedback" => {
+            Err("expected --settlement-feedback SETTLEMENTS.json CENTS_AC".into())
+        }
+        _ => Ok((None, args)),
+    }
+}
+
+// Accept only the signed, scale-two form emitted by the pinned FA
+// Amount::try_render. No trimming, decimal rescaling or floating point.
+fn cents(text: &str) -> Result<i128, String> {
+    let invalid = "expected a nonzero FA amount such as -12.34 USD";
+    let amount = text.strip_suffix(" USD").ok_or(invalid)?;
+    let unsigned = amount.strip_prefix('-').unwrap_or(amount);
+    let (whole, fraction) = unsigned.split_once('.').ok_or(invalid)?;
+    if whole.is_empty()
+        || (whole.len() > 1 && whole.starts_with('0'))
+        || fraction.len() != 2
+        || !whole
+            .bytes()
+            .chain(fraction.bytes())
+            .all(|b| b.is_ascii_digit())
+    {
+        return Err(invalid.into());
+    }
+    amount
+        .replace('.', "")
+        .parse::<i128>()
+        .ok()
+        .filter(|n| *n != 0)
+        .ok_or_else(|| invalid.into())
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Activity {
+    Thin,
+    Plant,
+    Carry,
+    Stumpage(String),
+}
+
+impl Activity {
+    fn parse(row: &Value) -> Result<Self, String> {
+        let kind = match field(row, "kind")?.as_str() {
+            Some("thin") => Self::Thin,
+            Some("plant") => Self::Plant,
+            Some("carry") => Self::Carry,
+            Some("stumpage") => {
+                read::<ProductClass>(row, "product")?;
+                Self::Stumpage(read(row, "product")?)
+            }
+            _ => return Err("expected thin, plant, carry or stumpage".into()),
+        };
+        let mut keys = vec!["id", "kind", "amount", kind.unit()];
+        if matches!(kind, Self::Stumpage(_)) {
+            keys.push("product");
+        }
+        require_fields(row, &keys).map_err(|e| e.to_string())?;
+        Ok(kind)
+    }
+
+    fn unit(&self) -> &'static str {
+        match self {
+            Self::Thin => "acres",
+            Self::Plant => "trees",
+            Self::Carry => "acre_years",
+            Self::Stumpage(_) => "ft3",
+        }
+    }
+
+    fn rate<'a>(&self, terms: &'a mut Value) -> Result<(&'a mut Value, String), String> {
+        let key = match self {
+            Self::Thin => "thin_cents_per_acre",
+            Self::Plant => "plant_cents_per_tree",
+            Self::Carry => "annual_carry_cents_per_acre",
+            Self::Stumpage(product) => {
+                let quotes = entry(terms, "cents_per_ccf")?;
+                return Ok((entry(quotes, product)?, format!("cents_per_ccf.{product}")));
+            }
+        };
+        Ok((entry(terms, key)?, key.into()))
+    }
+}
+
+fn entry<'a>(v: &'a mut Value, key: &str) -> Result<&'a mut Value, String> {
+    let Value::Object(fields) = v else {
+        return Err("expected terms object".into());
+    };
+    fields
+        .iter_mut()
+        .find(|(k, _)| k == key)
+        .map(|(_, value)| value)
+        .ok_or_else(|| format!("missing operating quote for {key}"))
+}
+
+#[derive(Default)]
+struct Pool {
+    exposure: i128,
+    settled: i128,
+    ids: BTreeSet<String>,
+}
+
+fn pools(input: &Value) -> Result<BTreeMap<Activity, Pool>, String> {
+    require_fields(input, &["scope", "fa_revision", "fa_unit", "rows"])
+        .map_err(|e| e.to_string())?;
+    if field(input, "scope")?.as_str() != Some("Sim")
+        || field(input, "fa_revision")?.as_str() != Some(FA_PIN_REVISION)
+        || field(input, "fa_unit")?.as_str() != Some("USD@v0")
+    {
+        return Err("expected Sim settlements in USD@v0 at the pinned FA revision".into());
+    }
+    let rows = field(input, "rows")?
+        .as_array()
+        .filter(|r| (1..=4096).contains(&r.len()))
+        .ok_or("expected 1 to 4096 settlements")?;
+    let mut ids = BTreeSet::new();
+    let mut groups = BTreeMap::<Activity, Pool>::new();
+    for row in rows {
+        let id = field(row, "id")?.as_str().ok_or("expected settlement id")?;
+        if id.is_empty()
+            || id.len() > 128
+            || id.trim() != id
+            || id.chars().any(char::is_control)
+            || !ids.insert(id)
+        {
+            return Err("invalid or duplicate settlement id".into());
+        }
+        let activity = Activity::parse(row).map_err(|e| format!("{id}: {e}"))?;
+        let amount = cents(
+            field(row, "amount")?
+                .as_str()
+                .ok_or("expected FA amount text")?,
+        )
+        .map_err(|e| format!("{id}: {e}"))?;
+        if (amount > 0) != matches!(activity, Activity::Stumpage(_)) {
+            return Err(format!(
+                "{id}: expected a positive sale or negative expense"
+            ));
+        }
+        let quantity = read::<u64>(row, activity.unit())?;
+        if quantity == 0 {
+            return Err(format!("{id}: expected positive {}", activity.unit()));
+        }
+        let pool = groups.entry(activity).or_default();
+        // At most 4096 positive u64 quantities fit comfortably in i128.
+        pool.exposure += i128::from(quantity);
+        pool.settled = pool
+            .settled
+            .checked_add(amount)
+            .ok_or("settlement total overflow")?;
+        pool.ids.insert(id.to_owned());
+    }
+    Ok(groups)
+}
+
+// Keep the multiply wide even when the final cent amount fits in i128.
+fn rounded(a: i128, b: i128, denominator: i128) -> Result<i128, String> {
+    let mut work = WorkBudget::default();
+    WideInt::from_i128(a)
+        .mul(&WideInt::from_i128(b), &mut work)
+        .and_then(|n| WideFrac::new(n, WideInt::from_i128(denominator), &mut work))
+        .and_then(|v| v.round(RoundingRule::HalfEven, &mut work))
+        .map_err(|e| e.to_string())
+}
+
+fn update(terms: &Value, input: &Value) -> Result<(Value, Value), String> {
+    parse_terms(terms)?;
+    let mut updated = terms.clone();
+    let mut changes = Vec::new();
+    for (activity, pool) in pools(input)? {
+        let (rate, name) = activity.rate(&mut updated)?;
+        let old = u64::from_value(rate).map_err(|_| format!("{name} needs an explicit rate"))?;
+        // Quotes are positive costs per unit or proceeds per 100 ft³.
+        // Compare like exposures, rounding once per group in both directions.
+        let factor = if matches!(activity, Activity::Stumpage(_)) {
+            100
+        } else {
+            -1
+        };
+        let forecast = rounded(i128::from(old), pool.exposure, factor)?;
+        let new = u64::try_from(rounded(pool.settled, factor, pool.exposure)?)
+            .map_err(|_| format!("{name} outside the rate range"))?;
+        *rate = new.to_value();
+        changes.push(obj([
+            ("term", Value::str(name)),
+            (
+                "ids",
+                Value::Array(pool.ids.into_iter().map(Value::str).collect()),
+            ),
+            ("unit", Value::str(activity.unit())),
+            ("quantity", pool.exposure.to_value()),
+            ("forecast_cents", forecast.to_value()),
+            ("settled_cents", pool.settled.to_value()),
+            (
+                "variance_cents",
+                pool.settled
+                    .checked_sub(forecast)
+                    .ok_or("variance overflow")?
+                    .to_value(),
+            ),
+            ("old_rate_cents", old.to_value()),
+            ("new_rate_cents", new.to_value()),
+        ]));
+    }
+    Ok((updated, Value::Array(changes)))
+}
+
+impl Feedback {
+    pub(super) fn compare(
+        self,
+        terms: &Value,
+        value: impl Fn(&Value, CashReserve) -> Result<Value, String>,
+    ) -> Result<Value, String> {
+        let (updated, changes) = update(terms, &self.observations)?;
+        let baseline = value(terms, self.reserve)?;
+        let repriced = value(&updated, self.reserve)?;
+        // Posterior comparisons expose rounded means. Never infer an exact
+        // probability of winning from a difference of displayed means.
+        let difference = |result: &Value| -> Result<i128, String> {
+            if let Some(pair) = result.get("comparison") {
+                read(field(pair, "a_minus_b")?, "mean_cents")
+            } else {
+                read(result, "a_minus_b_pv_cents_per_acre")
+            }
+        };
+        let before = difference(&baseline)?;
+        let after = difference(&repriced)?;
+        let leader = |d: i128| {
+            Value::str(if d > 0 {
+                "a"
+            } else if d < 0 {
+                "b"
+            } else {
+                "tie"
+            })
+        };
+        Ok(obj([
+            (
+                "basis",
+                Value::str(
+                    "Sim sensitivity only, caller-selected prior settlements, pooled HalfEven rates",
+                ),
+            ),
+            (
+                "measure",
+                Value::str(if baseline.get("comparison").is_some() {
+                    "rounded mean A minus B PV cents/ac"
+                } else {
+                    "A minus B PV cents/ac"
+                }),
+            ),
+            ("before_cents", before.to_value()),
+            ("after_cents", after.to_value()),
+            (
+                "change_cents",
+                after
+                    .checked_sub(before)
+                    .ok_or("change overflow")?
+                    .to_value(),
+            ),
+            ("leader_before", leader(before)),
+            ("leader_after", leader(after)),
+            ("pools", changes),
+            ("original_terms", terms.clone()),
+            ("updated_terms", updated),
+            ("baseline", baseline),
+            ("repriced", repriced),
+        ]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fforest_core::canonical;
+
+    const SAMPLE: &str = include_str!("../settlements.json");
+
+    fn decode(s: &str) -> Value {
+        canonical::decode(s.trim_end().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn feedback_groups_by_exposure_and_preserves_every_other_assumption() {
+        for original in [
+            include_str!("../stock_terms.json"),
+            include_str!("../terms.json"),
+        ] {
+            let mut sample = decode(SAMPLE);
+            let terms = decode(original);
+            let (new, changes) = update(&terms, &sample).unwrap();
+            let mut expected = terms.clone();
+            *entry(&mut expected, "thin_cents_per_acre").unwrap() = Value::Int(6000);
+            *entry(entry(&mut expected, "cents_per_ccf").unwrap(), "ChipNSaw").unwrap() =
+                Value::Int(5500);
+            assert_eq!(new, expected);
+            assert_eq!(terms, decode(original));
+            let groups = changes.as_array().unwrap();
+            assert_eq!(groups.len(), 2);
+            for (group, old, settled, variance) in [
+                (&groups[0], -80000, -60000, 20000),
+                (&groups[1], 45000, 55000, 10000),
+            ] {
+                assert_eq!(read::<i128>(group, "forecast_cents").unwrap(), old);
+                assert_eq!(read::<i128>(group, "settled_cents").unwrap(), settled);
+                assert_eq!(read::<i128>(group, "variance_cents").unwrap(), variance);
+            }
+            let Value::Array(rows) = entry(&mut sample, "rows").unwrap() else {
+                unreachable!()
+            };
+            rows.reverse();
+            assert_eq!(update(&terms, &sample).unwrap(), (new, changes));
+        }
+    }
+
+    #[test]
+    fn feedback_rejects_malformed_or_ambiguous_settlements() {
+        let terms = decode(include_str!("../stock_terms.json"));
+        for (key, replacement) in [
+            ("Sim", "Real"),
+            (FA_PIN_REVISION, "latest"),
+            ("USD@v0", "USD@v1"),
+            ("crew-1", "load-2"),
+            ("crew-1", ""),
+            ("crew-1", " crew-1"),
+            ("thin", "carry"),
+            ("thin", "unknown"),
+            ("ChipNSaw", "Unknown"),
+            ("ChipNSaw", "Biomass"),
+            ("\"acres\":2", "\"acres\":0"),
+            ("\"acres\":2", "\"acres\":-2"),
+            ("\"ft3\":100", "\"ft3\":100,\"grade\":1"),
+            ("-160.00", "160.00"),
+            ("100.00 USD", "-100.00 USD"),
+            ("-160.00", "-1701411834604692317316873037158841057.28"),
+            ("-160.00", "-18446744073709551616.00"),
+            ("\"-160.00 USD\"", "16000"),
+        ] {
+            let bad = SAMPLE.replace(key, replacement);
+            assert_ne!(bad, SAMPLE);
+            assert!(update(&terms, &decode(&bad)).is_err(), "{bad}");
+        }
+        for invalid in [
+            "-0.00 USD",
+            "0.00 USD",
+            "1 USD",
+            ".01 USD",
+            "01.20 USD",
+            "1.2 USD",
+            "1.111 USD",
+            "+1.00 USD",
+            "1.00 USD ",
+            "1e2.00 USD",
+            "1.00 EUR",
+            "1.00 USD@v0",
+        ] {
+            assert!(cents(invalid).is_err(), "{invalid}");
+        }
+        let mut empty = decode(SAMPLE);
+        *entry(&mut empty, "rows").unwrap() = Value::Array(Vec::new());
+        assert!(update(&terms, &empty).is_err());
+        assert!(split(&["--settlement-feedback".into()]).is_err());
+        assert!(split(&["--settlement-feedback".into(), "file".into(), "-1".into()]).is_err());
+    }
+
+    #[test]
+    fn feedback_pools_before_rounding_and_keeps_products_separate() {
+        let mut terms = decode(include_str!("../stock_terms.json"));
+        let mut sample = decode(SAMPLE);
+        let rows = decode(
+            r#"[{"acre_years":2,"amount":"-2.01 USD","id":"c","kind":"carry"},{"amount":"-2.03 USD","id":"p","kind":"plant","trees":2},{"amount":"0.01 USD","ft3":160,"id":"x","kind":"stumpage","product":"Sawlog"},{"amount":"0.02 USD","ft3":40,"id":"y","kind":"stumpage","product":"Sawlog"},{"amount":"5.05 USD","ft3":25,"id":"z","kind":"stumpage","product":"ChipNSaw"}]"#,
+        );
+        *entry(&mut sample, "rows").unwrap() = rows;
+        let (new, _) = update(&terms, &sample).unwrap();
+        assert_eq!(
+            read::<u64>(&new, "annual_carry_cents_per_acre").unwrap(),
+            100
+        );
+        assert_eq!(read::<u64>(&new, "plant_cents_per_tree").unwrap(), 102);
+        let prices = field(&new, "cents_per_ccf").unwrap();
+        assert_eq!(read::<u64>(prices, "Sawlog").unwrap(), 2);
+        assert_eq!(read::<u64>(prices, "ChipNSaw").unwrap(), 2020);
+        *entry(&mut terms, "annual_carry_cents_per_acre").unwrap() = Value::str("excluded");
+        assert!(update(&terms, &sample).is_err());
+        assert_eq!(rounded(i128::MAX, 100, 100).unwrap(), i128::MAX);
+    }
+
+    #[test]
+    fn feedback_replays_matched_posterior_and_changes_the_hold_shortfall() {
+        let scratch = crate::support::TestDir::new("feedback");
+        let root = scratch.path().join("forest-store");
+        let terms = scratch.path().join("terms.json");
+        let options = crate::stocked_comparison(&root, &terms);
+        let original = std::fs::read(&terms).unwrap();
+        let samples = scratch.path().join("sample.json");
+        let mut input = decode(SAMPLE);
+        let Value::Array(rows) = entry(&mut input, "rows").unwrap() else {
+            unreachable!()
+        };
+        rows.push(decode(
+            r#"{"acre_years":10,"amount":"-9.90 USD","id":"annual","kind":"carry"}"#,
+        ));
+        std::fs::write(&samples, canonical::encode(&input).unwrap()).unwrap();
+        let run = |path: &Path, extra: &[&str]| {
+            let mut args = options.to_vec();
+            args.extend(extra.iter().map(|s| s.to_string()));
+            super::super::posterior_comparison(
+                root.to_str().unwrap(),
+                path.to_str().unwrap(),
+                &args,
+            )
+        };
+        let file = samples.to_str().unwrap();
+        assert!(
+            run(
+                &terms,
+                &[
+                    "--settlement-feedback",
+                    file,
+                    "199",
+                    "--cash-reserve",
+                    "100"
+                ]
+            )
+            .is_err()
+        );
+        let report = run(&terms, &["--settlement-feedback", file, "199"]).unwrap();
+        let replay = scratch.path().join("replay.json");
+        std::fs::write(
+            &replay,
+            canonical::encode(field(&report, "updated_terms").unwrap()).unwrap(),
+        )
+        .unwrap();
+        let mut draws = Vec::new();
+        for (scenario, file, risk) in [("baseline", &terms, 1_000_000), ("repriced", &replay, 0)] {
+            let result = field(&report, scenario).unwrap();
+            let direct = run(file, &["--cash-reserve", "199"]).unwrap();
+            assert_eq!(
+                canonical::encode(result).unwrap(),
+                canonical::encode(&direct).unwrap()
+            );
+            let comparison = field(result, "comparison").unwrap();
+            let b = field(field(comparison, "cash_reserve").unwrap(), "b").unwrap();
+            assert_eq!(read::<u32>(b, "shortfall_ppm").unwrap(), risk);
+            let pairs = field(comparison, "positive_mass_pairs")
+                .unwrap()
+                .as_array()
+                .unwrap();
+            assert_eq!(pairs.len(), 512);
+            draws.push(
+                pairs
+                    .iter()
+                    .map(|p| ["r", "particle", "conditional_weight"].map(|k| p.get(k).unwrap()))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        assert_eq!(draws[0], draws[1]);
+        assert_ne!(read::<i128>(&report, "change_cents").unwrap(), 0);
+        assert_eq!(std::fs::read(terms).unwrap(), original);
+        assert!(!root.join("forest/columns").exists());
+    }
+}

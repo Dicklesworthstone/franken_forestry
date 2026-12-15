@@ -222,6 +222,19 @@ on each date. Saved comparisons show dated balances. Posterior
 comparisons retain each positive-mass pair and add weighted shortages
 and joint coverage. No balance is booked or written to the store.
 
+`--settlement-feedback SETTLEMENTS.json CENTS_AC` runs that same
+analysis twice on the same projections. The example accepts 1–4096
+prior Sim observations tagged with the pinned FA revision and USD@v0.
+Each unique ID supplies a nonzero signed FA amount and a positive
+whole exposure. Pool thinning per acre, planting per tree and carry
+per acre-year as expenses, and receipts by product per 100 ft³.
+The report compares the aggregate forecast and settlement at that
+exposure. Rates round once to cents with ties to even. Only existing,
+explicit operating rates can change. Reuse `updated_terms` for a new
+comparison. Posterior leaders use the displayed mean paired difference.
+The caller chooses the samples. The example authenticates no source
+and grants no accounting or calibration authority.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

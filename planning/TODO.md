@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Reprice the next stand using settled amounts, 2026-12-14
+
+- [x] Verify the dependency graph, read the money and Sim boundaries
+  and start **ff-wp-05-5uf.32** after .31.
+- [x] Check scoped observations against FA revision, unit, canonical
+  amount, unique IDs, direction, activity, quantity and product.
+- [x] Pool by physical exposure. Show forecast at the old rate,
+  settled amount, difference and once-rounded rate per activity.
+- [x] Revalue both saved alternatives and both matched posterior arms.
+  Compare cash needs and rankings, preserving stock marks and weights.
+- [ ] Exercise malformed files, rounding, uneven exposures, order,
+  overflow, output replay, unchanged files and legacy invocations.
+- [ ] Run native pinned FA in isolation to supply the observations,
+  check pooled rates and reconcile the new settlements and reserve.
+- [ ] Run lint, tests, executable regressions and static checks. Document
+  a reproducible example, retain results and verify tracker and hashes.
+
 ## Cash available before harvest, 2026-12-14
 
 - [x] Start **ff-wp-05-5uf.31**. Trace saved and posterior pricing,

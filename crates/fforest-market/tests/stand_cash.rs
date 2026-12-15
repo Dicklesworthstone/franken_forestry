@@ -883,7 +883,9 @@ fn feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits() {
         products: vec![],
     };
     let mut prior = plan_mapped(&offers(&terms), &limits, 100).unwrap();
-    let reprice = |prior, limits| replan_mapped(&offers(&revised), limits, prior, 100);
+    let reprice = |prior: &HarvestPlan, limits: &HarvestLimits| {
+        replan_mapped(&offers(&revised), limits, prior, 100)
+    };
     let (plan, held) = reprice(&prior, &limits).unwrap();
     let [thin, hold] = plan.comparison.totals_cents;
     assert_eq!(held, Some(thin));

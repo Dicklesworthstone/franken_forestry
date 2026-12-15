@@ -24,6 +24,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   where changing is impossible and no gain claim when infeasible.
 - [ ] Run lint, tests, executable regressions and static checks. Document
   a reproducible example, retain results and verify tracker and hashes.
+- [x] At `7191278` job `30152259505493481` passed the four focused
+  stand tests and job `30152259505493491` passed 21 static checks.
+- [x] At `a111de4` job `30152259505493505` found a borrow spanning
+  mutations in the new market test. Scope the test closure parameters
+  to each call. Add a reverse price shock and force the old mix with a
+  product floor as an independent check of the two effects.
 
 ## Cash available before harvest, 2026-12-14
 

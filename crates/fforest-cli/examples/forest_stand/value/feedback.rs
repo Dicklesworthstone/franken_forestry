@@ -493,6 +493,80 @@ mod tests {
     }
 
     #[test]
+    fn feedback_replanning_separates_a_rate_loss_from_recoverable_value() {
+        let scratch = crate::support::TestDir::new("feedback-property");
+        let root = scratch.path().join("property");
+        let base = root.to_str().unwrap();
+        crate::execute(&[base.to_owned(), "--two-stands".into()]).unwrap();
+        let original = document(&root.join("example.json")).unwrap();
+        let a = read::<String>(&original, "regime").unwrap();
+        let b = read::<String>(field(&original, "unthinned").unwrap(), "regime").unwrap();
+        let terms = decode(include_str!("../stock_terms.json"));
+        let (expensive, _) = update(&terms, &decode(SAMPLE)).unwrap();
+        let write = |name: &str, v: &Value| {
+            let path = scratch.path().join(name);
+            std::fs::write(&path, canonical::encode(v).unwrap()).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        let old = write("higher.json", &expensive);
+        let new = write("original.json", &terms);
+        let sample = write(
+            "lower.json",
+            &decode(
+                &SAMPLE
+                    .replace("-440.00", "-640.00")
+                    .replace("450.00", "350.00"),
+            ),
+        );
+        let run = |file: &str, extra: &[&str]| {
+            let mut options = vec!["2y".to_owned(), a.clone(), b.clone()];
+            options.extend(extra.iter().map(|s| s.to_string()));
+            super::super::compare_ownership(base, file, &options)
+        };
+        let feedback = "--settlement-feedback";
+        let cap = "--annual-cap-ft3";
+        assert!(run(&old, &[feedback, &sample]).is_err());
+        let report = run(&old, &[feedback, &sample, cap, "300"]).unwrap();
+        let change = field(&report, "settlement_feedback").unwrap();
+        assert_eq!(field(change, "updated_terms").unwrap(), &terms);
+        let effect = field(change, "effect").unwrap();
+        assert_eq!(
+            field(effect, "changed_stands").unwrap(),
+            &Value::Array(vec![Value::str("S1")])
+        );
+        // A ChipNSaw minimum forces the old mixed schedule at the new rates.
+        let forced = run(
+            &new,
+            &[cap, "300", "--flow-ft3", "0", "ChipNSaw", "1", "300"],
+        )
+        .unwrap();
+        let chosen = |v: &Value| {
+            field(field(v, "harvest_plan").unwrap(), "selected")
+                .unwrap()
+                .clone()
+        };
+        let first = chosen(&report);
+        let fixed = chosen(&forced);
+        assert_eq!(field(&first, "assignments"), field(&fixed, "assignments"));
+        let held = read::<i128>(&fixed, "pv_cents").unwrap();
+        let before = read::<i128>(&first, "pv_cents").unwrap();
+        let after = read::<i128>(&chosen(&run(&new, &[cap, "300"]).unwrap()), "pv_cents").unwrap();
+        assert!(held < after && after < before);
+        assert_eq!(
+            read::<i128>(effect, "original_plan_updated_pv_cents").unwrap(),
+            held
+        );
+        assert_eq!(
+            read::<i128>(effect, "rate_change_cents").unwrap(),
+            held - before
+        );
+        assert_eq!(
+            read::<i128>(effect, "replanning_gain_cents").unwrap(),
+            after - held
+        );
+    }
+
+    #[test]
     fn feedback_replays_matched_posterior_and_changes_the_hold_shortfall() {
         let scratch = crate::support::TestDir::new("feedback");
         let root = scratch.path().join("forest-store");

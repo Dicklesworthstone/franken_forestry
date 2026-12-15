@@ -1,0 +1,214 @@
+#[path = "support/property.rs"]
+mod property;
+use fforest_core::{
+    canonical::{self, Canonical, Value, obj},
+    units::{ExactQty, ProductClass},
+};
+use fforest_landbase::UNIT_SQUARE_METRE;
+use fforest_market::value::stand_cash::*;
+use property::*;
+
+fn limits(cap: u64, minimum: u64) -> HarvestLimits {
+    HarvestLimits {
+        annual_capacity_ft3: cap,
+        products: vec![ProductFlow {
+            year: 1,
+            product: ProductClass::Sawlog,
+            minimum_ft3: minimum,
+            maximum_ft3: cap,
+        }],
+    }
+}
+
+fn emit(step: &str, search: FundedHarvest, expected: Option<i128>) {
+    let selected = search.plan.selected.as_ref();
+    let pv = selected.map(|r| r.allocation.pv_cents);
+    assert_eq!(pv, expected, "{step}");
+    let assignment = selected.map_or(Value::Null, |r| {
+        Value::Array(
+            r.assignments
+                .iter()
+                .map(|(s, regime, column)| {
+                    obj([
+                        ("stand", s.to_value()),
+                        ("regime", regime.to_value()),
+                        ("column", column.to_value()),
+                    ])
+                })
+                .collect(),
+        )
+    });
+    let report = obj([
+        ("pv", pv.to_value()),
+        ("assignment", assignment),
+        ("nodes", search.plan.search_nodes.to_value()),
+        ("cash", search.cash.map_or(Value::Null, |c| c.report)),
+        ("impossible_at", search.impossible_at.to_value()),
+    ]);
+    println!(
+        "PROPERTY {step} {}",
+        String::from_utf8(canonical::encode(&report).unwrap()).unwrap()
+    );
+}
+
+#[test]
+fn capacity_winner_affordable_alternative_idle_and_binding_minimum() {
+    let mut x = Parcel::new(1, 2026, 2027, 18);
+    x.a.events.push(x.a.events[1].clone());
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let physical = plan_mapped(&pairs, &limits(18, 0), 30).unwrap();
+    assert_eq!(physical.selected.as_ref().unwrap().allocation.pv_cents, 10);
+    let solve = |opening, minimum| {
+        plan_funded_mapped(&pairs, &limits(18, minimum), funds(opening, 0), 30).unwrap()
+    };
+    for (name, opening, want) in [("four", 4, 7), ("three", 3, 0), ("eight", 8, 10)] {
+        let got = solve(opening, 0);
+        let winner = got.plan.selected.as_ref().unwrap();
+        assert_eq!(
+            winner.assignments,
+            [x.choose(want == 10), y.choose(want == 7)]
+        );
+        assert_eq!(
+            got.cash.as_ref().unwrap().required_cents,
+            if want == 0 { 0 } else { opening.into() }
+        );
+        emit(name, got, Some(want));
+    }
+    let blocked = solve(4, 11); // Even 11 ft³/ac on the smaller-than-acre parcel falls short.
+    assert_eq!(blocked.impossible_at, None);
+    emit("minimum", blocked, None);
+    assert_eq!(solve(u64::MAX, 0).plan.selected, physical.selected);
+    assert_eq!(
+        plan_funded_mapped(&pairs, &limits(18, 0), funds(4, 0), 0)
+            .err()
+            .unwrap()
+            .code()
+            .0,
+        242
+    );
+    assert!(plan_funded_mapped(&[], &limits(18, 0), funds(4, 0), 100).is_err());
+}
+
+#[test]
+fn moving_a_receipt_removes_funding_but_keeps_total_value() {
+    for (step, year, value) in [("prior", 2027, 11), ("together", 2028, 7)] {
+        let x = Parcel::new(1, 2026, year, 8);
+        let y = Parcel::new(2, 2028, 2029, 11);
+        let pairs = [x.offer(), y.offer()];
+        let physical = plan_mapped(&pairs, &limits(20, 0), 30)
+            .unwrap()
+            .selected
+            .unwrap();
+        assert_eq!(physical.allocation.pv_cents, 11);
+        let got = plan_funded_mapped(&pairs, &limits(20, 0), funds(4, 0), 30).unwrap();
+        emit(step, got, Some(value));
+    }
+}
+
+#[test]
+fn unavoidable_costs_early_surpluses_and_checked_limits() {
+    let mut x = Parcel::new(1, 2026, 2027, 11);
+    x.b.events.push(x.a.events[1].clone());
+    let solve = |x: &Parcel, n, f| plan_funded_mapped(&[x.offer()], &limits(20, 0), funds(n, f), 0);
+    for (opening, floor) in [(3, 0), (0, 1)] {
+        let blocked = solve(&x, opening, floor).unwrap();
+        assert_eq!(blocked.impossible_at, Some(at(2026)));
+        assert!(!blocked.plan.all_a_feasible && !blocked.plan.all_b_feasible);
+        assert_eq!(blocked.plan.search_nodes, 0);
+        assert!(blocked.plan.selected.is_none() && blocked.cash.is_none());
+    }
+    // Both arms produce a surplus before the final two dates. Keep both
+    // physical flows, with a true tie ordered by the first offered column.
+    x.b.events = x.a.events.clone();
+    x.b.removals = x.a.removals.clone();
+    let plan = solve(&x, 4, 0).unwrap();
+    assert!(plan.plan.all_a_feasible && plan.plan.all_b_feasible);
+    assert_eq!(plan.plan.selected.unwrap().assignments, [x.choose(true)]);
+    x.area = ExactQty::new(i128::MAX, 4, UNIT_SQUARE_METRE);
+    assert!(solve(&x, u64::MAX, 0).is_err());
+}
+
+// Brute force uses the fixture's declared activities, no solver, pooled
+// helper or DCF. At zero interest the final change in cash is exact PV.
+#[test]
+fn compare_every_assignment_on_small_signed_schedules() {
+    const ACRE: i128 = 316_160_658 * 10_000;
+    let mut checked = 0;
+    for seed in 0..12usize {
+        let mut parcels = Vec::new();
+        let mut data = Vec::new();
+        for i in 0..3 {
+            let expense = (seed + i * 2) % 3;
+            let sale = expense + (seed * 3 + i) % (4 - expense);
+            let quantity = 4 + ((seed * 5 + i * 3) % 11) as i128;
+            let mut p = Parcel::new(
+                1 + i as u8,
+                2026 + expense as i32,
+                2026 + sale as i32,
+                quantity as u32,
+            );
+            if seed % 2 == 0 {
+                p.area = ExactQty::new([9_000_000, 17_000_001, 1][i], 4, UNIT_SQUARE_METRE);
+            }
+            data.push((expense, sale, quantity, p.area.mantissa * 78_125));
+            parcels.push(p);
+        }
+        let pairs: Vec<_> = parcels.iter().map(Parcel::offer).collect();
+        for opening in [0u64, 1, 3, 5, 9, 13] {
+            for minimum in [0, 2] {
+                let cap = 8 + (seed % 6) as u64;
+                let mut winner = None;
+                for mask in 0..8usize {
+                    let mut payments = [0i128; 4];
+                    let mut sales = [0i128; 4];
+                    for (i, &(expense, sale, volume, area)) in data.iter().enumerate() {
+                        if mask & (4 >> i) != 0 {
+                            payments[expense] += 4 * area;
+                            sales[sale] += volume * area;
+                        }
+                    }
+                    let initial = i128::from(opening) * ACRE;
+                    let mut balance = initial;
+                    let mut valid = balance >= ACRE && sales[1] >= i128::from(minimum) * ACRE;
+                    for t in 0..4 {
+                        balance -= payments[t];
+                        valid &= balance >= ACRE && sales[t] <= i128::from(cap) * ACRE;
+                        balance += sales[t];
+                    }
+                    // Here every active offer has nonnegative net value,
+                    // and the most significant bit is the earliest stand.
+                    if valid {
+                        winner = winner.max(Some((balance - initial, mask)));
+                    }
+                    checked += 1;
+                }
+                let result =
+                    plan_funded_mapped(&pairs, &limits(cap, minimum), funds(opening, 1), 100)
+                        .unwrap();
+                let got = result
+                    .plan
+                    .selected
+                    .map(|s| (s.allocation.pv_cents, s.assignments));
+                let expected = winner.map(|(pv, mask)| {
+                    let (whole, frac) = (pv / ACRE, pv % ACRE);
+                    let cents =
+                        whole + i128::from(frac * 2 > ACRE || (frac * 2 == ACRE && whole % 2 == 1));
+                    (
+                        cents,
+                        parcels
+                            .iter()
+                            .enumerate()
+                            .map(|(i, p)| p.choose(mask & (4 >> i) != 0))
+                            .collect(),
+                    )
+                });
+                assert_eq!(
+                    got, expected,
+                    "seed {seed}, opening {opening}, minimum {minimum}"
+                );
+            }
+        }
+    }
+    assert_eq!(checked, 1152);
+}

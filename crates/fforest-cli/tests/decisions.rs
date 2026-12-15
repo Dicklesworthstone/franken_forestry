@@ -210,6 +210,47 @@ fn shared_capacity_changes_the_selected_stands() {
             assert_eq!(field(row, "regime").as_str(), Some(regime));
         }
     }
+    // One cent decides whether to thin S1. Both prescriptions meet
+    // the physical cap. The terminal value cannot pay the opening bill.
+    let budget = scratch.path().join("budget.json");
+    let mut command = args("0", "1000")[..6].to_vec();
+    command.extend([
+        "--annual-cap-ft3",
+        "300",
+        "--property-funding",
+        budget.to_str().unwrap(),
+    ]);
+    let funding = include_str!("../examples/forest_stand/funding.json");
+    for (opening, pv, allowed) in [("1879", "121416", false), ("1880", "129591", true)] {
+        fs::write(&budget, funding.replace("2000", opening)).unwrap();
+        let v = read("forest_stand", &command);
+        assert_eq!(
+            field(&v, "physical_plan_cash.funded").as_bool(),
+            Some(allowed)
+        );
+        assert_eq!(
+            field(&v, "harvest_plan.selected.pv_cents").as_str(),
+            Some("129591")
+        );
+        assert_eq!(
+            field(&v, "funded_harvest.plan.selected.pv_cents").as_str(),
+            Some(pv)
+        );
+        assert_eq!(
+            field(&v, "funded_harvest.cash.funded").as_bool(),
+            Some(true)
+        );
+    }
+    for invalid in [
+        funding.replace("USD@v0", "EUR@v0"),
+        funding.replace("2000", "-1"),
+        funding.replace("Sim property", "per acre"),
+    ] {
+        fs::write(&budget, invalid).unwrap();
+        let refused = run("forest_stand", &command);
+        assert_eq!(refused.exit_code, Some(1));
+        assert!(refused.stdout.is_empty());
+    }
     assert_eq!(snapshot(&root), saved);
 }
 

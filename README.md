@@ -1415,7 +1415,7 @@ reserve. The file specifies both amounts in whole USD cents.
 funding=crates/fforest-cli/examples/forest_stand/funding.json
 cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
   --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
-  --annual-cap-ft3 300 --property-funding "$funding" | jq '.physical_plan_cash'
+  --annual-cap-ft3 300 --property-funding "$funding" | jq '{physical_plan_cash, funded_harvest}'
 ```
 
 `physical_plan_cash` replays the capacity winner. Each stand contributes
@@ -1430,6 +1430,14 @@ Use `first_gap_at` to find the first shortfall and `settlements` to see
 which stands caused it. For sub-cent differences, divide signed units by
 `units_per_cent`. A displayed zero can hide a small deficit. These are
 Sim projections and make no changes to a ledger.
+
+`funded_harvest.plan` searches all the offered pairs under that budget,
+including the original capacity limits and any product minima. Its
+`selected` field is null if every combination fails. For a winner,
+`funded_harvest.cash` shows the actual schedule and the dates on which
+cash reaches the floor. With the doubled harvest prices below, 300 ft³
+of capacity and a $1 floor, $18.79 buys only the two holds. One more
+cent allows thinning S1 and raises simulated PV from $1,214.16 to $1,295.91.
 
 ### How much additional harvest capacity is worth paying for?
 

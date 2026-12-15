@@ -212,6 +212,26 @@ impl<'a> Selection<'a> {
         })
     }
 
+    /// The adapter can still report the relaxed value and physical totals
+    /// when a separate funding bound already rules out every assignment.
+    pub(crate) fn independent(
+        &self,
+        work: &mut WorkBudget,
+    ) -> Result<(Vec<Digest32>, RowCheck), SearchError> {
+        let mut selected = Vec::with_capacity(self.choices.len());
+        for (_, alternatives) in self.choices.iter() {
+            let mut best = &alternatives[0];
+            for column in &alternatives[1..] {
+                if column.value.cmp(&best.value, work)?.is_gt() {
+                    best = column;
+                }
+            }
+            selected.push(best.id);
+        }
+        let independent = self.check(&selected, work)?;
+        Ok((selected, independent))
+    }
+
     /// Try the separable upper bound first. Otherwise search preferred
     /// columns first, breaking exact value ties in offered order. Complete
     /// plan ties favor the first differing stand's ranked prescription.
@@ -228,17 +248,7 @@ impl<'a> Selection<'a> {
         // Only a linear scan is needed for the common separable case. Do
         // not sort whole menus or allocate a suffix matrix unless a row
         // actually couples the independently preferred prescriptions.
-        let mut selected = Vec::with_capacity(self.choices.len());
-        for (_, alternatives) in self.choices.iter() {
-            let mut best = &alternatives[0];
-            for column in &alternatives[1..] {
-                if column.value.cmp(&best.value, work)?.is_gt() {
-                    best = column;
-                }
-            }
-            selected.push(best.id);
-        }
-        let independent = self.check(&selected, work)?;
+        let (selected, independent) = self.independent(work)?;
         if independent.violations.is_empty() {
             return Ok(SearchReport {
                 optimum: Some(Solution {

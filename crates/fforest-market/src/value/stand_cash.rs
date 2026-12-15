@@ -2,6 +2,7 @@
 //! removal quantities are standing cubic feet per acre. They are neither
 //! mill deliveries nor observations of realized revenue.
 mod comparison;
+mod funded;
 mod harvest;
 mod pooled;
 mod posterior;
@@ -10,8 +11,8 @@ mod sensitivity;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
-    CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
-    ProductFlow, capacity_bands, plan_mapped, replan_mapped,
+    CapacityBand, FlowCheck, FundedHarvest, HarvestAllocation, HarvestLimits, HarvestPlan,
+    HarvestSelection, ProductFlow, capacity_bands, plan_funded_mapped, plan_mapped, replan_mapped,
 };
 pub use pooled::{PooledCash, PropertyFunding, pooled_cash};
 pub use posterior::value_posterior;

@@ -21,6 +21,8 @@ pub struct PooledCash {
     pub first_gap_at: Option<ForestTime>,
     pub first_gap_units: i128,
     pub ending_units: i128,
+    // In boundary order, including dates without activity.
+    pub(super) before_receipts: Vec<i128>,
     pub report: Value,
 }
 
@@ -140,15 +142,17 @@ pub(super) fn replay(
     let mut first = (opening < floor).then_some((boundaries[0], floor - opening));
     let mut trace = Vec::new();
     let mut binding = Vec::new();
-    for group in lines.chunk_by_mut(|a, b| a.0 == b.0) {
-        let at = group[0].0;
+    let mut before_receipts = Vec::with_capacity(boundaries.len());
+    let mut lines = lines.into_iter().peekable();
+    for at in boundaries {
         let mut before = balance;
-        let mut sources = Vec::with_capacity(group.len());
-        for (_, amount, source) in group {
-            balance = balance.checked_add(*amount).ok_or_else(overflow)?;
+        let mut sources = Vec::new();
+        while let Some((_, amount, source)) = lines.next_if(|row| row.0 == at) {
+            balance = balance.checked_add(amount).ok_or_else(overflow)?;
             before = before.min(balance);
-            sources.push(std::mem::replace(source, Value::Null));
+            sources.push(source);
         }
+        before_receipts.push(before);
         if before < floor && first.is_none() {
             first = Some((at, floor.checked_sub(before).ok_or_else(overflow)?));
         }
@@ -157,6 +161,9 @@ pub(super) fn replay(
         }
         low = low.min(before);
         net_low = net_low.min(balance);
+        if sources.is_empty() {
+            continue;
+        }
         trace.push(obj([
             ("at", at.to_value()),
             ("sources", Value::Array(sources)),
@@ -235,6 +242,7 @@ pub(super) fn replay(
         first_gap_at,
         first_gap_units,
         ending_units: balance,
+        before_receipts,
         report,
     })
 }

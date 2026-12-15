@@ -15,8 +15,8 @@ use fforest_market::value::stand_cash::{
     AnnualCarry, CashReserve, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair,
     MappedQuote, OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue,
     StockMarks, StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped,
-    compare_posterior, mapped_price_bands, plan_mapped, posterior_price_bands, stand_price_bands,
-    value_opening, value_stand_pair,
+    compare_posterior, mapped_price_bands, plan_funded_mapped, plan_mapped, posterior_price_bands,
+    stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -796,6 +796,18 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 })
                 .transpose()?;
             fields.push(("physical_plan_cash", replay.unwrap_or(Value::Null)));
+            let funded =
+                plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?;
+            fields.push((
+                "funded_harvest",
+                obj([
+                    ("plan", plan_report(&funded.plan)?),
+                    ("cash", funded.cash.map_or(Value::Null, |cash| cash.report)),
+                    ("impossible_at", funded.impossible_at.to_value()),
+                    ("opening_cents", i128::from(budget.opening_cents).to_value()),
+                    ("floor_cents", i128::from(budget.floor_cents).to_value()),
+                ]),
+            ));
         }
         fields.push(("harvest_plan", plan_report(&plan)?));
         plan.comparison

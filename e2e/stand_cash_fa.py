@@ -7,6 +7,7 @@ Uses no account, book, installed FA binary or sibling edits.
 from fractions import Fraction
 from datetime import datetime, timezone
 from math import ceil
+from itertools import product
 from pathlib import Path
 import hashlib
 import json
@@ -119,12 +120,12 @@ def fixture_reports(target, case):
     return rows
 
 
-def record(log, bead, step, inputs, expected, observed, before, after, **fields):
+def record(log, bead, step, inputs, expected, observed, before, after, exit_code=0, **fields):
     ok = expected == observed and before == after
     row = dict(ts=datetime.now(timezone.utc).isoformat(), bead="ff-wp-05-5uf." + bead,
                step=step, input_sha256=hashlib.sha256(inputs).hexdigest(),
                expected=expected, observed=observed, before=before, after=after,
-               verdict="pass" if ok else "fail", exit_code=0,
+               verdict="pass" if ok else "fail", exit_code=exit_code,
                reason=None if ok else "cash, assignment or store mismatch", **fields)
     print(json.dumps(row, sort_keys=True), file=log, flush=True)
     if not ok:
@@ -207,14 +208,14 @@ def settlement_cut(exe, root):
         record(log, "34", "missing_void", snapshot_path.read_bytes()+rules_path.read_bytes(),
                [1, True, True], [refused.returncode, not refused.stdout,
                b"incomplete or changed publication index" in refused.stderr], before,
-               store_digest(store), source_cut=10, refusal="incomplete publication index")
+               store_digest(store), source_cut=10, refusal="incomplete publication index",
+               exit_code=refused.returncode)
     if len(out.read_text().splitlines()) != 3:
         raise ValueError("incomplete cutoff verification")
     print("SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused")
 
 
-def pooled_cash(exe, root):
-    """Reconstruct the same plan from the unmodified per-acre command output."""
+def saved_property(exe, root):
     store = root / "ownership"
     subprocess.run([exe, store, "--two-stands"], check=True, stdout=subprocess.PIPE)
     before = store_digest(store)
@@ -229,6 +230,83 @@ def pooled_cash(exe, root):
     choices = plain["harvest_plan"]["selected"]["assignments"]
     if [c["regime"] for c in choices] != [thin, hold]:
         raise ValueError("expected a mixed physical plan")
+    return store, before, thin, hold, cmd, plain
+
+
+def funded_search(exe, root):
+    """Enumerate signed prefixes directly. No adjusted capacities in this oracle."""
+    store, before, thin, hold, cmd, plain = saved_property(exe, root)
+    runs = fixture_reports(root / "build", "funded_search")
+    acre = Fraction(316160658, 78125)
+    area = Fraction(40468564, 10000) / acre
+    out = ROOT / "e2e/logs/funded_search.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    main = [(0, 8, 1, 18), (0, 4, 1, 11)]
+    cases = {"four": (4, 18, 0, main), "three": (3, 18, 0, main),
+             "eight": (8, 18, 0, main), "minimum": (4, 18, 11, main),
+             "prior": (4, 20, 0, [(0, 4, 1, 8), (2, 4, 3, 11)]),
+             "together": (4, 20, 0, [(0, 4, 2, 8), (2, 4, 3, 11)])}
+    if runs.keys() != cases.keys():
+        raise ValueError("missing funded search outcome")
+    with out.open("w") as log:
+        for step, (opening, cap, minimum, paths) in cases.items():
+            feasible = []
+            for bits in product([True, False], repeat=2):
+                cash, valid = opening, True
+                for year in range(4):
+                    active = [p for p, chosen in zip(paths, bits) if chosen]
+                    cash -= sum(n*area for t, n, _, _ in active if t == year)
+                    volume = sum(q*area for _, _, t, q in active if t == year)
+                    valid &= cash >= 0 and volume <= cap and (year != 1 or volume >= minimum)
+                    cash += volume
+                if valid:
+                    feasible.append((cash-opening, bits))
+            expected = None
+            if feasible:
+                pv, bits = max(feasible)
+                expected = [round(pv), list(bits), True]
+            got = runs[step]
+            observed = None
+            if got["assignment"] is not None:
+                observed = [int(got["pv"]), [a["regime"] == "d9"*32 for a in got["assignment"]],
+                            got["cash"]["funded"]]
+            elif got["cash"] is not None or got["pv"] is not None:
+                raise ValueError("fabricated infeasible assignment")
+            record(log, "35", step, compact(cases[step]), expected, observed, before,
+                   store_digest(store), source_cut="d6"*32, search=got,
+                   enumerated=[[round(pv), bits] for pv, bits in feasible])
+        budget = root / "funding.json"
+        for opening, pv in [(99, None), (1879, 121416), (1880, 129591)]:
+            budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                            opening_cents=opening, floor_cents=100)))
+            args = [*cmd, "--property-funding", budget]
+            raw = subprocess.check_output(args)
+            if raw != subprocess.check_output(args):
+                raise ValueError("funded winner changed across processes")
+            doc = json.loads(raw)
+            funded = doc.pop("funded_harvest")
+            doc.pop("physical_plan_cash")
+            if doc != plain:
+                raise ValueError("physical baseline changed")
+            winner = funded["plan"]["selected"]
+            expected = ([pv, [thin if opening == 1880 else hold, hold], True] if pv else
+                        ["infeasible_for_offered_pairs", None, True])
+            observed = ([int(winner["pv_cents"]), [a["regime"] for a in winner["assignments"]],
+                         funded["cash"]["funded"]] if winner else
+                        [funded["plan"]["status"], funded["cash"], funded["impossible_at"] is not None])
+            record(log, "35", f"saved_{opening}", budget.read_bytes()+before.encode()+cmd[3].read_bytes(),
+                   expected, observed, before, store_digest(store), source_cut=doc["evidence_cut"],
+                   assignment=winner and winner["assignments"], cash=funded["cash"])
+    if len(out.read_text().splitlines()) != 9:
+        raise ValueError("incomplete funded search verification")
+    print("FUNDED SEARCH PASS 9/9, signed enumeration, product minimum, delayed receipt and saved property")
+
+
+def pooled_cash(exe, root):
+    """Reconstruct the same plan from the unmodified per-acre command output."""
+    store, before, thin, hold, cmd, plain = saved_property(exe, root)
+    terms_file = cmd[3]
+    choices = plain["harvest_plan"]["selected"]["assignments"]
     # Independent acre ratio from the exact SI definition in registries/units.toml.
     acre = Fraction(316160658, 78125)
     flows = {}
@@ -266,6 +344,10 @@ def pooled_cash(exe, root):
                 raise ValueError("replay changed across processes")
             replay = json.loads(raw)
             cash = replay.pop("physical_plan_cash")
+            funded = replay.pop("funded_harvest")
+            if cash["funded"] and (funded["cash"] != cash or
+                                   funded["plan"]["selected"]["assignments"] != choices):
+                raise ValueError("funded search lost a feasible physical winner")
             if plain != replay or cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0":
                 raise ValueError("legacy output or cash basis changed")
             den = int(cash["units_per_cent"])
@@ -652,7 +734,8 @@ def check_contracts(exe, console, native):
 
 
 if __name__ == "__main__":
-    cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut}
+    cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
+             "funded_search": funded_search}
     if len(sys.argv) == 3 and sys.argv[1] == "--case" and sys.argv[2] in cases:
         (ROOT / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree:

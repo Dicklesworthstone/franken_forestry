@@ -1,6 +1,8 @@
 //! Stand-specific assignment over an actual mapped Sim comparison.
 use super::*;
-use crate::regime::rows::{Band, Column, Method, RowCheck, SearchError, Selection, StandChoice};
+use crate::regime::rows::{
+    Band, Column, Method, RowCheck, SearchError, SearchReport, Selection, StandChoice,
+};
 
 /// Bounds on a product's standing removals, in solid ft³ across the property.
 /// Year zero is the opening boundary, and the terminal boundary is included.
@@ -54,6 +56,38 @@ pub struct HarvestPlan {
     pub selected: Option<HarvestSelection>,
 }
 
+pub struct FundedHarvest {
+    pub plan: HarvestPlan,
+    /// Present exactly when the funded problem has a winner.
+    pub cash: Option<PooledCash>,
+    /// The opening or a dated funding bound alone rules out every offer.
+    /// Infeasibility can also arise from the combination of rows.
+    pub impossible_at: Option<ForestTime>,
+}
+
+/// Optimize the original exact objective subject to physical and dated cash
+/// limits together. Search exhaustion is an error, never a certified block.
+pub fn plan_funded_mapped(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    max_nodes: u64,
+) -> Result<FundedHarvest, DcfError> {
+    let solved = solve(
+        pairs,
+        limits,
+        limits.annual_capacity_ft3,
+        max_nodes,
+        None,
+        Some(funding),
+    )?;
+    Ok(FundedHarvest {
+        plan: solved.plan,
+        cash: solved.cash,
+        impossible_at: solved.impossible_at,
+    })
+}
+
 fn search_error(e: SearchError) -> DcfError {
     match e {
         SearchError::Invalid(msg) => invalid(218, msg),
@@ -96,7 +130,7 @@ pub fn capacity_bands(
     low: u64,
     max_nodes: u64,
 ) -> Result<(HarvestPlan, Vec<CapacityBand>), DcfError> {
-    let result = solve(pairs, limits, low, max_nodes, None)?;
+    let result = solve(pairs, limits, low, max_nodes, None, None)?;
     Ok((result.plan, result.intervals))
 }
 
@@ -116,6 +150,7 @@ pub fn replan_mapped(
         limits.annual_capacity_ft3,
         max_nodes,
         previous.selected.as_ref(),
+        None,
     )?;
     if result.plan.selected.is_some() != previous.selected.is_some() {
         return Err(invalid(703, "repricing changed harvest feasibility"));
@@ -125,6 +160,8 @@ pub fn replan_mapped(
 
 struct Solved {
     plan: HarvestPlan,
+    cash: Option<PooledCash>,
+    impossible_at: Option<ForestTime>,
     intervals: Vec<CapacityBand>,
     previous_cents: Option<i128>,
 }
@@ -135,6 +172,7 @@ fn solve(
     low: u64,
     max_nodes: u64,
     previous: Option<&HarvestSelection>,
+    funding: Option<PropertyFunding>,
 ) -> Result<Solved, DcfError> {
     if low > limits.annual_capacity_ft3 {
         return Err(invalid(110, "reversed harvest capacity range"));
@@ -144,10 +182,9 @@ fn solve(
         .ok_or_else(|| invalid(110, "no mapped stands"))?;
     let times = dates(first.a)?;
     if limits.products.len() > times.len() * PRODUCTS.len()
-        || pairs
-            .len()
-            .saturating_mul(times.len() + limits.products.len())
-            > 262_144
+        || pairs.len().saturating_mul(
+            times.len() * if funding.is_some() { 2 } else { 1 } + limits.products.len(),
+        ) > 262_144
     {
         return Err(invalid(242, "too many harvest coefficients"));
     }
@@ -209,6 +246,11 @@ fn solve(
             maximum: WideFrac::integer(i128::from(max)),
         })
         .collect();
+    let impossible_at = if let Some(budget) = funding {
+        funded::append(pairs, &times, budget, &mut choices, &mut bands, &mut work)?
+    } else {
+        None
+    };
     let problem = Selection::new(&choices, &bands, &mut work).map_err(search_error)?;
     let mut uniform = |arm: usize| -> Result<bool, DcfError> {
         let ids: Vec<_> = choices.iter().map(|s| s.alternatives[arm].id).collect();
@@ -218,9 +260,17 @@ fn solve(
             .violations
             .is_empty())
     };
-    let all_a_feasible = uniform(0)?;
-    let all_b_feasible = uniform(1)?;
-    let report = problem.solve(max_nodes, &mut work).map_err(search_error)?;
+    let all_a_feasible = impossible_at.is_none() && uniform(0)?;
+    let all_b_feasible = impossible_at.is_none() && uniform(1)?;
+    let report = if impossible_at.is_some() {
+        SearchReport {
+            independent: problem.independent(&mut work).map_err(search_error)?.1,
+            visited: 0,
+            optimum: None,
+        }
+    } else {
+        problem.solve(max_nodes, &mut work).map_err(search_error)?
+    };
     let cents = |value: &WideFrac, work: &mut WorkBudget| -> Result<i128, DcfError> {
         Ok(value
             .mul(&WideFrac::integer(100), work)?
@@ -332,8 +382,19 @@ fn solve(
         None
     };
     let independent = allocation(report.independent)?;
+    let mut cash = None;
     let selected = if let Some(best) = report.optimum {
         let assignments = assign(&best.selected);
+        if let Some(budget) = funding {
+            cash = Some(funded::verify(
+                pairs,
+                &assignments,
+                budget,
+                &bands[rows.len()..],
+                &best.checked,
+                limits,
+            )?);
+        }
         Some(HarvestSelection {
             method: best.method,
             assignments,
@@ -343,6 +404,8 @@ fn solve(
         None
     };
     Ok(Solved {
+        cash,
+        impossible_at,
         plan: HarvestPlan {
             comparison,
             independent,

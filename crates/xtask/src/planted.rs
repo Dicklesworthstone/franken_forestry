@@ -27,9 +27,11 @@
 //! declared with a refusal line carrying its code (and needle). A positive control passes iff every step exits 0.
 //! A pending fixture is reported `pending` and never run; once its owner bead is closed in `.beads/issues.jsonl`
 //! (matched by `external_ref`) it is a `fail`. One P-8 line per fixture goes to `target/planted/results.ndjson`
-//! and stdout; `xtask planted` exits 0 iff no line is a `fail`, else 8. Scratch trees and per-fixture step logs
-//! (`<id>.log`) are left in place. Files of at least [`LINK_MIN`] bytes other than manifests and locks are
-//! hard-linked into the scratch tree (falling back to a copy); the runner never writes a scratch file in place.
+//! and stdout; `xtask planted` exits 0 iff no line is a `fail`, else 8. Only the per-fixture step logs
+//! (`<id>.log`) survive a completed run. Source files other than manifests and locks can be hard-linked into
+//! the scratch tree. Cargo gets a private target per fixture, seeded only with copies of registry dependencies.
+
+mod registry;
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -935,7 +937,7 @@ fn lift_build_input(rel: &str) -> bool {
             rest.starts_with("src/")
                 || rest.starts_with("Cargo.toml")
                 || rest.starts_with("build.rs.")
-                || rest.starts_with("tests/golden/")
+                || rest.starts_with("tests/")
         })
     };
     in_lift_crate("crates/fforest-core/")
@@ -947,6 +949,8 @@ fn lift_build_input(rel: &str) -> bool {
         || in_lift_crate("crates/xtask/")
         || in_lift_crate("ingest/crates/fforest-geo/")
         || rel.starts_with("tests/golden/")
+        || rel.starts_with("registries/")
+        || rel.starts_with("LICENSE.")
         || workspace_build_input(rel.strip_prefix("ingest/").unwrap_or(rel))
 }
 
@@ -975,7 +979,6 @@ impl Runner {
     /// Run one step in `tree`. A cargo step builds into `target` (the fixture's own directory under the scratch
     /// run): cargo gives a workspace package the same artifact hash in every checkout, so a planted tree built into
     /// the caller's target or build directory would leave its artifacts fresh-looking there for the clean tree.
-    /// Keep the reusable lift cache outside the disposable _work tree.
     fn execute(&self, step: &Step, tree: &Path, cargo_home: Option<&Path>, target: &Path) -> Ran {
         let mut cmd = match step {
             Step::Xtask(argv) => {
@@ -988,7 +991,8 @@ impl Runner {
             }
             Step::CargoTest(args) => {
                 let mut c = Command::new(&self.cargo);
-                c.args(["test", "--locked", "--offline"]).args(args);
+                c.args(["test", "-j", "2", "--locked", "--offline"])
+                    .args(args);
                 fixture_build(&mut c, target);
                 c
             }
@@ -1021,14 +1025,7 @@ impl Runner {
 
     /// Prepare a fixture's scratch tree; returns (tree, CARGO_HOME, substitutions).
     pub fn prepare(&self, fx: &Fixture) -> Result<(PathBuf, Option<PathBuf>, Subst), String> {
-        let reuse_work = !fixture_touches_lift_crates(fx) && fx.expect.relock.is_empty();
-        let tree = if reuse_work {
-            let w = self.scratch.join("_work");
-            let _ = fs::remove_dir_all(&w);
-            w
-        } else {
-            self.scratch.join(&fx.id)
-        };
+        let tree = self.scratch.join(&fx.id);
         copy_tree(&self.root, &tree)?;
         let same =
             fs::canonicalize(&self.beads).ok() == fs::canonicalize(self.root.join(BEADS)).ok();
@@ -1080,23 +1077,20 @@ impl Runner {
             }
         };
         let target = self.scratch.join(format!("{}.target", fx.id));
-        let lifts_target = if fixture_touches_lift_crates(fx) || !fx.expect.relock.is_empty() {
-            target.clone()
-        } else {
-            self.scratch.join("_lifts_target")
-        };
+        let seed = self.scratch.join(registry::DIR);
+        let can_seed = home.is_none() && registry::eligible(fx);
         let mut runs = Vec::new();
         let mut timings: Vec<(String, u128)> = Vec::new();
         let mut log = String::new();
         for s in plan(&fx.expect, &subst) {
-            let step_target = match &s {
-                Step::Xtask(argv) if argv.first().map(String::as_str) == Some("check-lifts") => {
-                    &lifts_target
-                }
-                _ => &target,
-            };
             let t0 = std::time::Instant::now();
-            let r = self.execute(&s, &tree, home.as_deref(), step_target);
+            if can_seed
+                && !target.exists()
+                && matches!(&s, Step::Xtask(a) if a.first().is_some_and(|c| c == "check-lifts"))
+            {
+                registry::restore(&seed, &tree, &target);
+            }
+            let r = self.execute(&s, &tree, home.as_deref(), &target);
             let ms = t0.elapsed().as_millis();
             timings.push((r.step.label(), ms));
             log.push_str(&format!(
@@ -1131,6 +1125,14 @@ impl Runner {
             });
             if lifts_ok && !run_origins.is_dir() && tree_origins.is_dir() {
                 let _ = copy_tree_raw(&tree_origins, &run_origins);
+            }
+            if lifts_ok
+                && can_seed
+                && !seed.exists()
+                && fx.expect.relock.is_empty()
+                && !fixture_touches_lift_crates(fx)
+            {
+                registry::capture(&seed, &tree, &target);
             }
         }
         let outcome = judge(fx, &runs);
@@ -1173,7 +1175,7 @@ pub fn run_all(
             o
         })
         .collect();
-    let _ = fs::remove_dir_all(runner.scratch.join("_lifts_target"));
+    let _ = fs::remove_dir_all(runner.scratch.join(registry::DIR));
     let _ = fs::remove_dir_all(runner.scratch.join("_lift_origins"));
     out
 }

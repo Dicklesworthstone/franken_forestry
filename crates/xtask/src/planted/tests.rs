@@ -368,13 +368,7 @@ const LISTED: [Listed; 65] = [
         Some(563),
         None,
     ),
-    (
-        "det-f64-sin",
-        "BD-066",
-        "check-det",
-        Some(246),
-        None,
-    ),
+    ("det-f64-sin", "BD-066", "check-det", Some(246), None),
     (
         "det-undeclared-kernel",
         "BD-066",
@@ -466,11 +460,104 @@ fn lift_cache_excludes_both_workspaces_and_embedded_golden_inputs() {
         "ingest/crates/fforest-geo/src/vector/golden.rs.edit",
         "ingest/crates/fforest-geo/tests/golden/lift/L-05/origin.json.edit",
         "crates/fforest-core/build.rs.plant",
+        "crates/fforest-core/tests/fixtures/gate_time_01/calendar_oracle_1900_2200.json.edit",
+        "registries/gates.toml.edit",
+        "registries/lifts.toml.edit",
         "tests/golden/assessment/assessment_full.json.edit",
     ] {
         assert!(lift_build_input(rel), "{rel}");
     }
     assert!(!lift_build_input("crates/fforest-market/src/lib.rs.edit"));
+}
+
+#[test]
+fn a_changed_build_environment_bypasses_registry_copies() {
+    for path in [
+        ".cargo/config.plant",
+        "ingest/.cargo/config.toml.edit",
+        "rust-toolchain.toml.edit",
+        "crates/fforest-core/build.rs.plant",
+        "franken-stack.lock.edit",
+    ] {
+        let mut fx = fixture("clean-tree");
+        fx.dir = temp("config");
+        write(&fx.dir.join(path), "changed");
+        assert!(!registry::eligible(&fx), "{path}");
+        fs::remove_dir_all(fx.dir).unwrap();
+    }
+    assert!(registry::eligible(&fixture("lift-failed-golden")));
+}
+
+#[test]
+fn registry_copies_are_private_and_never_supply_a_workspace_package() {
+    let root = temp("registry");
+    let seed = root.join(registry::DIR);
+    let source = root.join("clean");
+    let target = root.join("target");
+    let lock = fs::read_to_string(repo().join("Cargo.lock")).unwrap();
+    let ingest = fs::read_to_string(repo().join("ingest/Cargo.lock")).unwrap();
+    write(&source.join("Cargo.lock"), &lock);
+    write(&source.join("ingest/Cargo.lock"), &ingest);
+    let dep = "debug/build/asupersync/hash/out/dep";
+    let local = "debug/build/fforest-core/hash/out/bin";
+    let unknown = "debug/build/unlisted/hash/out/bin";
+    for path in [dep, local, unknown] {
+        write(&target.join(path), "source");
+    }
+    registry::capture(&seed, &source, &target);
+    assert!(seed.join(dep).exists());
+    assert!(!seed.join(local).exists() && !seed.join(unknown).exists());
+    for id in [
+        "lift-failed-golden",
+        "clean-tree",
+        "lift-drift-l05-expansion",
+    ] {
+        let private = root.join(format!("{id}.target"));
+        registry::restore(&seed, &source, &private);
+        assert!(!private.join(local).exists() && !private.join(unknown).exists());
+        assert_eq!(fs::read_to_string(private.join(dep)).unwrap(), "source");
+        write(&private.join(dep), id);
+        write(&private.join(local), id);
+        assert_eq!(fs::read_to_string(seed.join(dep)).unwrap(), "source");
+    }
+    let cold = root.join("cold.target");
+    write(&source.join("ingest/Cargo.lock"), "unreadable lock");
+    registry::restore(&seed, &source, &cold);
+    assert!(!cold.exists());
+    write(&source.join("ingest/Cargo.lock"), &ingest);
+    let changed = lock.replacen("version = \"0.7.0\"", "version = \"0.7.1\"", 1);
+    assert_ne!(lock, changed);
+    write(&source.join("Cargo.lock"), &changed);
+    registry::restore(&seed, &source, &cold);
+    assert!(!cold.exists());
+    for name in ["added-path", "asupersync"] {
+        let changed = format!("{lock}\n[[package]]\nname = \"{name}\"\nversion = \"1.0.0\"\n");
+        write(&source.join("Cargo.lock"), &changed);
+        let private = root.join(format!("{name}.target"));
+        registry::restore(&seed, &source, &private);
+        assert_eq!(private.join(dep).exists(), name == "added-path");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_incomplete_registry_copy_is_discarded_before_cargo_runs() {
+    let root = temp("incomplete");
+    let seed = root.join(registry::DIR);
+    let target = root.join("private.target");
+    for lock in ["Cargo.lock", "ingest/Cargo.lock"] {
+        write(
+            &seed.join(lock),
+            &fs::read_to_string(repo().join(lock)).unwrap(),
+        );
+    }
+    let dir = seed.join("debug/build/asupersync");
+    write(&dir.join("partial"), "not enough");
+    std::os::unix::fs::symlink("partial", dir.join("link")).unwrap();
+    registry::restore(&seed, &repo(), &target);
+    assert!(!target.exists() && !target.with_extension("seeding").exists());
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

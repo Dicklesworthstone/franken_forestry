@@ -857,6 +857,55 @@ fn price_bands_refuse_incomplete_coverage_and_support_singletons() {
 }
 
 #[test]
+fn feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits() {
+    use fforest_landbase::UNIT_SQUARE_METRE;
+    let (a, b, mut terms) = pair();
+    let stock = StockMarks::new(
+        [(a.column, ProductVec::ZERO), (b.column, ProductVec::ZERO)],
+        &[],
+        0,
+    )
+    .unwrap();
+    terms.terminal_cents_per_acre = stock.amounts();
+    let mut revised = terms.clone();
+    revised.thin_cents_per_acre = 12_000;
+    let offers = |prices| {
+        [MappedPair {
+            area: ExactQty::new(9_000_000, 4, UNIT_SQUARE_METRE),
+            a: &a,
+            b: &b,
+            terms: prices,
+            stock: &stock,
+        }]
+    };
+    let limits = HarvestLimits {
+        annual_capacity_ft3: 23,
+        products: vec![],
+    };
+    let mut prior = plan_mapped(&offers(&terms), &limits, 100).unwrap();
+    let reprice = |prior, limits| replan_mapped(&offers(&revised), limits, prior, 100);
+    let (plan, held) = reprice(&prior, &limits).unwrap();
+    let [thin, hold] = plan.comparison.totals_cents;
+    assert_eq!(held, Some(thin));
+    assert!(thin < hold);
+    assert_eq!(plan.selected.unwrap().allocation.pv_cents, hold);
+    let changed = HarvestLimits {
+        annual_capacity_ft3: 24,
+        products: vec![],
+    };
+    assert!(reprice(&prior, &changed).is_err());
+    let old = prior.selected.as_mut().unwrap();
+    old.allocation.pv_cents = i128::MAX;
+    assert_eq!(reprice(&prior, &limits).unwrap().1, held);
+    prior.selected.as_mut().unwrap().assignments[0].1 = b.regime;
+    assert!(reprice(&prior, &limits).is_err());
+    prior.selected.as_mut().unwrap().assignments[0].2 = Digest32([88; 32]);
+    assert!(reprice(&prior, &limits).is_err());
+    prior.selected = None;
+    assert!(reprice(&prior, &limits).is_err());
+}
+
+#[test]
 fn mapped_schedule_respects_exact_areas_timing_and_product_floors() {
     use fforest_landbase::UNIT_SQUARE_METRE;
     use fforest_market::regime::rows::Method;

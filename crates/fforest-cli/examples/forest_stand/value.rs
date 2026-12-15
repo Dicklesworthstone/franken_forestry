@@ -620,6 +620,18 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
     };
+    let (observations, options) = match options {
+        [flag, file, rest @ ..]
+            if flag == "--settlement-feedback"
+                && rest.first().is_some_and(|s| s == "--annual-cap-ft3") =>
+        {
+            (Some(document(Path::new(file))?), rest)
+        }
+        [flag, ..] if flag == "--settlement-feedback" => {
+            return Err("expected --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N".into());
+        }
+        _ => (None, options),
+    };
     let scheduling = options
         .first()
         .is_some_and(|s| matches!(s.as_str(), "--annual-cap-ft3" | "--capacity-range-ft3"));
@@ -724,6 +736,12 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         } else {
             plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?
         };
+        if let Some(input) = observations {
+            fields.push((
+                "settlement_feedback",
+                feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,
+            ));
+        }
         fields.push(("harvest_plan", plan_report(&plan)?));
         plan.comparison
     } else if let Some(range) = range {

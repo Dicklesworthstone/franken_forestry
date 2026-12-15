@@ -302,6 +302,80 @@ impl Feedback {
     }
 }
 
+// Use the identical projections and marks for both solves. Keep all
+// monetary effects at property scale, after the planner's one rounding.
+pub(super) fn replan(
+    pairs: &[super::MappedPair<'_>],
+    limits: &super::HarvestLimits,
+    prior: &super::HarvestPlan,
+    terms: &Value,
+    observations: &Value,
+) -> Result<Value, String> {
+    let (updated, changes) = update(terms, observations)?;
+    let super::Terms::Stock(prices) = parse_terms(&updated)? else {
+        return Err("expected terminal_stock".into());
+    };
+    let revised: Vec<_> = pairs
+        .iter()
+        .map(|p| super::StandTerms {
+            cents_per_ccf: prices.cents_per_ccf.clone(),
+            thin_cents_per_acre: prices.thin_cents_per_acre,
+            plant_cents_per_tree: prices.plant_cents_per_tree,
+            carry: prices.carry,
+            ..p.terms.clone()
+        })
+        .collect();
+    let offers: Vec<_> = pairs
+        .iter()
+        .zip(&revised)
+        .map(|(p, terms)| super::MappedPair { terms, ..*p })
+        .collect();
+    let (plan, held) =
+        fforest_market::value::stand_cash::replan_mapped(&offers, limits, prior, 100_000)
+            .map_err(|e| e.to_string())?;
+    let effect = match (&prior.selected, held, &plan.selected) {
+        (None, None, None) => Value::Null,
+        (Some(old), Some(fixed), Some(new)) => {
+            let gain = new
+                .allocation
+                .pv_cents
+                .checked_sub(fixed)
+                .filter(|n| *n >= 0)
+                .ok_or("invalid replanning gain")?;
+            let changed = old
+                .assignments
+                .iter()
+                .zip(&new.assignments)
+                .filter(|(a, b)| a.2 != b.2)
+                .map(|(a, _)| a.0.to_value())
+                .collect();
+            obj([
+                ("changed_stands", Value::Array(changed)),
+                ("original_plan_updated_pv_cents", fixed.to_value()),
+                (
+                    "rate_change_cents",
+                    fixed
+                        .checked_sub(old.allocation.pv_cents)
+                        .ok_or("rate change overflow")?
+                        .to_value(),
+                ),
+                ("replanning_gain_cents", gain.to_value()),
+            ])
+        }
+        _ => return Err("price update changed feasibility".into()),
+    };
+    Ok(obj([
+        (
+            "basis",
+            Value::str("Sim sensitivity only, whole-property PV in USD cents"),
+        ),
+        ("pools", changes),
+        ("updated_terms", updated),
+        ("updated_harvest_plan", super::plan_report(&plan)?),
+        ("effect", effect),
+    ]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

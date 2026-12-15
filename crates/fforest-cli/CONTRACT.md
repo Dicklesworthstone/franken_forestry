@@ -253,6 +253,15 @@ Each reported column ID identifies the projected result. This read
 does not persist columns. Missing coverage, a projection refusal or
 an incompatible opening stops the comparison without partial results.
 
+For one annual cap, insert `--settlement-feedback SETTLEMENTS.json`
+before `--annual-cap-ft3`. The original property plan stays in
+`harvest_plan`. Under `settlement_feedback`, the example repeats the
+search using the updated operating rates and the original physical
+constraints. The rate effect holds the old assignment fixed. The
+replanning gain compares both assignments at the new rates. Both
+are differences of rounded property PVs in cents. An infeasible set
+gives a null effect. This mode makes no property funding assumption.
+
 With `--annual-cap-ft3 N`, `harvest_plan` selects one of the two projections
 per stand and enforces the shared limit at each annual boundary. Repeat
 `--flow-ft3 YEAR PRODUCT MIN MAX` for additional product-specific bands.

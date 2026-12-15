@@ -17,6 +17,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   overflow, output replay, unchanged files and legacy invocations.
 - [ ] Run native pinned FA in isolation to supply the observations,
   check pooled rates and reconcile the new settlements and reserve.
+- [x] Feed the updated rates into shared harvest capacity planning.
+  Price the prior mix and the optimal new mix at the same updated rates.
+  Hold paths, stock and product limits fixed. Reject stale assignments.
+- [ ] Prove a changed prescription with a binding cap, an unchanged mix
+  where changing is impossible and no gain claim when infeasible.
 - [ ] Run lint, tests, executable regressions and static checks. Document
   a reproducible example, retain results and verify tracker and hashes.
 

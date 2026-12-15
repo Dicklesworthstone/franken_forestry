@@ -96,6 +96,46 @@ pub fn capacity_bands(
     low: u64,
     max_nodes: u64,
 ) -> Result<(HarvestPlan, Vec<CapacityBand>), DcfError> {
+    let result = solve(pairs, limits, low, max_nodes, None)?;
+    Ok((result.plan, result.intervals))
+}
+
+/// Reoptimize at revised prices. Check the original assignment against
+/// the same physical choices and limits and price it in the new solve.
+/// The second result is its revised whole-property PV in cents, absent
+/// only when neither solve has a feasible selection.
+pub fn replan_mapped(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    previous: &HarvestPlan,
+    max_nodes: u64,
+) -> Result<(HarvestPlan, Option<i128>), DcfError> {
+    let result = solve(
+        pairs,
+        limits,
+        limits.annual_capacity_ft3,
+        max_nodes,
+        previous.selected.as_ref(),
+    )?;
+    if result.plan.selected.is_some() != previous.selected.is_some() {
+        return Err(invalid(703, "repricing changed harvest feasibility"));
+    }
+    Ok((result.plan, result.previous_cents))
+}
+
+struct Solved {
+    plan: HarvestPlan,
+    intervals: Vec<CapacityBand>,
+    previous_cents: Option<i128>,
+}
+
+fn solve(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    low: u64,
+    max_nodes: u64,
+    previous: Option<&HarvestSelection>,
+) -> Result<Solved, DcfError> {
     if low > limits.annual_capacity_ft3 {
         return Err(invalid(110, "reversed harvest capacity range"));
     }
@@ -196,6 +236,21 @@ pub fn capacity_bands(
             })
             .collect()
     };
+    // Check by column, stand and regime. Never add rounded per-acre
+    // values or reuse an objective cached under the old price schedule.
+    let prior = if let Some(old) = previous {
+        let ids: Vec<_> = old.assignments.iter().map(|row| row.2).collect();
+        let checked = problem.check(&ids, &mut work).map_err(search_error)?;
+        if !checked.violations.is_empty() || assign(&ids) != old.assignments {
+            return Err(invalid(
+                703,
+                "previous harvest does not match these choices and limits",
+            ));
+        }
+        Some((old, checked))
+    } else {
+        None
+    };
     let mut intervals = Vec::new();
     let mut last = limits.annual_capacity_ft3;
     let mut visited = report.visited;
@@ -264,6 +319,18 @@ pub fn capacity_bands(
             .collect();
         Ok(HarvestAllocation { pv_cents, flows })
     };
+    let previous_cents = if let Some((old, checked)) = prior {
+        let revised = allocation(checked)?;
+        if revised.flows != old.allocation.flows {
+            return Err(invalid(
+                703,
+                "repricing changed physical harvest flows or limits",
+            ));
+        }
+        Some(revised.pv_cents)
+    } else {
+        None
+    };
     let independent = allocation(report.independent)?;
     let selected = if let Some(best) = report.optimum {
         let assignments = assign(&best.selected);
@@ -275,8 +342,8 @@ pub fn capacity_bands(
     } else {
         None
     };
-    Ok((
-        HarvestPlan {
+    Ok(Solved {
+        plan: HarvestPlan {
             comparison,
             independent,
             all_a_feasible,
@@ -285,5 +352,6 @@ pub fn capacity_bands(
             selected,
         },
         intervals,
-    ))
+        previous_cents,
+    })
 }

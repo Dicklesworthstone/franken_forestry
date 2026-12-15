@@ -94,6 +94,54 @@ def snapshot(root):
     return {p: hashlib.sha256(p.read_bytes()).digest() for p in root.rglob("*") if p.is_file()}
 
 
+def property_plan(exe, root, observed, revised):
+    """Apply the same FA amounts to shared physical harvest limits."""
+    store = root / "property"
+    subprocess.run([exe, store, "--two-stands"], check=True, stdout=subprocess.DEVNULL,
+                   env=dict(os.environ, FFOREST_LEDGER_CLOCK_US="1767225601000000",
+                            FFOREST_STORAGE_EVIDENCE="ee" * 32))
+    before = snapshot(store)
+    names = json.loads((store / "example.json").read_bytes())
+    thin, hold = names["regime"], names["unthinned"]["regime"]
+
+    def run(file, cap, *limits, sample=None):
+        args = [exe, "--compare-ownership", store, file, "2y", thin, hold]
+        if sample is not None:
+            args += ["--settlement-feedback", sample]
+        return json.loads(subprocess.check_output([*args, "--annual-cap-ft3", str(cap), *limits]))
+
+    for cap, limits in [(300, []), (0, []), (300, ["--flow-ft3", "0", "Sawlog", "1", "200"])]:
+        baseline = run(TERMS, cap, *limits, sample=observed)
+        change = baseline.pop("settlement_feedback")
+        new = run(revised, cap, *limits)
+        if baseline != run(TERMS, cap, *limits) or change["updated_harvest_plan"] != new["harvest_plan"]:
+            raise ValueError("property plan differs from direct comparison")
+        old = baseline["harvest_plan"]["selected"]
+        chosen = new["harvest_plan"]["selected"]
+        effect = change["effect"]
+        if limits:
+            if not (old is None and chosen is None and effect is None):
+                raise ValueError("claimed a benefit from infeasible plans")
+        else:
+            # The original schedule holds both stands. At 300 ft³ S1 fits
+            # and S2 does not. A zero cap must keep both holds.
+            desired = [thin if cap else hold, hold]
+            gain = int(chosen["pv_cents"]) - int(new["b_pv_cents"])
+            if ([r["regime"] for r in old["assignments"]] != [hold, hold]
+                    or [r["regime"] for r in chosen["assignments"]] != desired
+                    or effect["changed_stands"] != (["S1"] if cap else [])
+                    or effect["original_plan_updated_pv_cents"] != new["b_pv_cents"]
+                    or effect["rate_change_cents"] != "0"
+                    or int(effect["replanning_gain_cents"]) != gain
+                    or (gain > 0) != bool(cap)):
+                raise ValueError(f"wrong assignment or gain at {cap}: {effect}")
+        print("FA-PROPERTY", cap, limits, "before", old and old["pv_cents"],
+              "after", chosen and chosen["pv_cents"], "effect", effect)
+    if snapshot(store) != before:
+        raise ValueError("property store changed")
+    print("FA-PROPERTY PASS 3 capacity and product cases, unchanged store")
+
+
 def feedback(exe, native, store, root, terms):
     """Native FA render -> grouped rates -> both Sim arms -> native cash."""
     samples = dict(scope="Sim", fa_revision=PIN, fa_unit="USD@v0", rows=[])
@@ -150,6 +198,7 @@ def feedback(exe, native, store, root, terms):
     print("FA-FEEDBACK", json.dumps(report["pools"], sort_keys=True))
     print("FA-FEEDBACK pv", report["before_cents"], report["after_cents"],
           "change", report["change_cents"], "gaps", *gaps)
+    property_plan(exe, root, observed, revised)
     # Half cents in opposite directions. Verify the actual rates and the
     # effect on B's two years of carry using the independent native process.
     pool("carry", "acre_years", "annual_carry_cents_per_acre", [("tax-1", -201, 2)])

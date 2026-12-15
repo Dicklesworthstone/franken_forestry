@@ -10,7 +10,7 @@ mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
     CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
-    ProductFlow, capacity_bands, plan_mapped,
+    ProductFlow, capacity_bands, plan_mapped, replan_mapped,
 };
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;

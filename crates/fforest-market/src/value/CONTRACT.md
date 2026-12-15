@@ -286,6 +286,13 @@ at each boundary. Product floors and ceilings apply to the same unrounded
 quantities. The winning ownership DCF rounds once to nominal USD cents.
 An infeasible pair set has no selection. A resource refusal yields no optimum.
 
+`replan_mapped` repeats that solve at updated prices. Recheck each
+prior column, stand and regime against the offered choices and the exact
+flows against the prior limits. Reprice the prior assignment from the
+revised DCF coefficients. Its cached PV plays no part in the new price.
+Both plans must agree on feasibility. Two infeasible plans have no PV
+comparison. Callers supply the same projections, areas and limits.
+
 `capacity_bands` keeps all product limits fixed, solves the largest
 remaining cap and computes the ceiling of the maximum exact withdrawal
 of that winner. Its assignment is optimal through that lower endpoint

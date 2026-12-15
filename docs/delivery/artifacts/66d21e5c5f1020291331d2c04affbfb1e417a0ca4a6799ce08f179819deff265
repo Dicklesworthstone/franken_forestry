@@ -1,0 +1,296 @@
+ff-wp-05-5uf.32    Reprice stand, posterior and constrained ownership decisions from prior Sim settlements
+Forestry 81613e859fe8d48e3f6f7879729167800043cfbe with FA money at b91345bc593669140b3b748cac98781b3ece8c92. The native job used a111de4d4fba63480b6f3cbcc815215b8f967374 with identical runtime, sample and native harness. The later change affects only Rust tests and TODO.
+Sim only. Native FA produced exact amount strings and independently priced the resulting cash lines. Neither a book, authenticated data nor a qualified FA binary. No M0 gate, M1 probe, M4 posting, independent host or release claim.
+To replay each run, use a fresh directory with the shown verify.sh. With HEAD at the indicated revision use git bundle create /path/to/dir/code.bundle HEAD, and write inputs using sha256sum of the named files. Bundle bytes may vary. Run bash verify.sh on a Linux RCH worker with two slots, installed toolchains and source access.
+For the three-package suite copy check.py from lines 309 through 543 inclusive of docs/delivery/artifacts/8bc8d78caab92e228c463316a5aaab4b832a52bc953f1ca29dfecdcf34487551. Verify the SHA-256 below.
+Pre-execution disk admission refusals, excluded from all results. One additional routing request to hz2 was unavailable before a job was admitted.
+RCH 30152259505493483 hz4 exit 120, recovered, ACK, sources and pair released, tree retired
+RCH 30152259505493488 vmi1149989 exit 120, recovered, ACK, sources and pair released, tree retired
+RCH 30152259505493501 vmi1153651 exit 120, recovered, ACK, sources and pair released, tree retired
+RCH 30152259505493508 hz3 exit 120, recovered, ACK, sources and pair released, tree retired
+
+Early stand implementation 71912789063de90caeb6bfc04a76cc3aeee2192e, before property planning. RCH 30152259505493481 ts1 exit 0, recovered, ACK, sources and pair released, tree retired; 1372 all-target tests. RCH 30152259505493491 ts1 exit 0, recovered, ACK, sources and pair released, tree retired; 21 checks.
+
+1. Native FA rendering, rounding, repricing, direct replay, property selection and cash reconciliation.
+Run the script on its own with rch exec --job -- python3 -I e2e/stand_cash_fa.py. No FA changes in either working checkout or dependency closure.
+RCH 30152259505493500 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+b34908fe35d050e1b210361620070a95c77b2d0e8b40a19137e9df37a1893623  verify.sh
+939ddd32532e31e3852660b4163be3f151170f44f870561fd0189681d951933b  code.bundle
+
+Raw combined log SHA-256 d755ed7548bb62843f8236c1d3396f438e867f5432700ce496dbd2f929218505
+verify.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = 'a111de4d4fba63480b6f3cbcc815215b8f967374'
+mkdir -p source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+echo 'FORESTRY source a111de4d4fba63480b6f3cbcc815215b8f967374'
+rustc --version
+echo FORESTRY source-volume; findmnt -n -o FSTYPE -T "$PWD"
+if [ -d /data/build/cargo ]; then echo FORESTRY external-build-volume; findmnt -n -o FSTYPE -T /data/build/cargo; fi
+export GIT_TERMINAL_PROMPT=0
+python3 -I e2e/stand_cash_fa.py
+echo FORESTRY END 0
+
+FORESTRY source a111de4d4fba63480b6f3cbcc815215b8f967374
+rustc 1.100.0-nightly (908501772 2026-08-30)
+FORESTRY source-volume
+FORESTRY external-build-volume
+FA-CASH 0 a need 8000 netted 0 first_gap 1767225600000000 ending 33439
+FA-CASH 0 b need 2400 netted 2400 first_gap 1798761600000000 ending -2400
+FA-CASH 2399 a need 8000 netted 0 first_gap 1767225600000000 ending 35838
+FA-CASH 2399 b need 2400 netted 2400 first_gap 1830297600000000 ending -1
+FA-CASH 2400 a need 8000 netted 0 first_gap 1767225600000000 ending 35839
+FA-CASH 2400 b need 2400 netted 2400 first_gap None ending 0
+FA-CASH 2401 a need 8000 netted 0 first_gap 1767225600000000 ending 35840
+FA-CASH 2401 b need 2400 netted 2400 first_gap None ending 1
+FA-CASH 7999 a need 8000 netted 0 first_gap 1767225600000000 ending 41438
+FA-CASH 7999 b need 2400 netted 2400 first_gap None ending 5599
+FA-CASH 8000 a need 8000 netted 0 first_gap None ending 41439
+FA-CASH 8000 b need 2400 netted 2400 first_gap None ending 5600
+FA-CASH 8001 a need 8000 netted 0 first_gap None ending 41440
+FA-CASH 8001 b need 2400 netted 2400 first_gap None ending 5601
+FA-CASH rejected one-cent discrepancy
+FA-FEEDBACK [{"forecast_cents": "-80000", "ids": ["crew-1", "crew-2"], "new_rate_cents": 6000, "old_rate_cents": 8000, "quantity": "10", "settled_cents": "-60000", "term": "thin_cents_per_acre", "unit": "acres", "variance_cents": "20000"}, {"forecast_cents": "45000", "ids": ["load-1", "load-2"], "new_rate_cents": 5500, "old_rate_cents": 4500, "quantity": "1000", "settled_cents": "55000", "term": "cents_per_ccf.ChipNSaw", "unit": "ft3", "variance_cents": "10000"}]
+FA-FEEDBACK pv -7079 4662 change 11741 gaps 2000 0
+FA-PROPERTY 300 [] before 121416 after 122453 effect {'changed_stands': ['S1'], 'original_plan_updated_pv_cents': '121416', 'rate_change_cents': '0', 'replanning_gain_cents': '1037'}
+FA-PROPERTY 0 [] before 121416 after 121416 effect {'changed_stands': [], 'original_plan_updated_pv_cents': '121416', 'rate_change_cents': '0', 'replanning_gain_cents': '0'}
+FA-PROPERTY 300 ['--flow-ft3', '0', 'Sawlog', '1', '200'] before None after None effect None
+FA-PROPERTY PASS 3 capacity and product cases, unchanged store
+FA-FEEDBACK PASS b91345bc593669140b3b748cac98781b3ece8c92 6 observations, 4 pools, 2 ties, 4 replays, 8 arms {'thin_cents_per_acre': ('-60000', 6000), 'cents_per_ccf.ChipNSaw': ('55000', 5500), 'annual_carry_cents_per_acre': ('-201', 100), 'plant_cents_per_tree': ('-203', 102)}
+FA-CASH PASS b91345bc593669140b3b748cac98781b3ece8c92 {"arms": 14, "dates": 35, "payments": 42}
+FORESTRY END 0
+
+2. Static checks on 81613e859fe8d48e3f6f7879729167800043cfbe with in-progress issue and no changes to previous rows.
+RCH 30152259505493522 vmi1227854 exit 0, recovered, ACK, sources and pair released, tree retired
+38a8fe8c0fb7f970e259a359cfaa6873e3179af4860e86ec30465c86971daf83  sequence-finance.bundle
+816207342da94c09df89d55f9f2ff979bd2e07c451b94a5f893d824393f3b9b2  sequence-finance.jsonl
+f9992cb8548ca10397333d8009ea4ee95e9c6e7861e3151aa18e5d10efc79262  sequence-finance.py
+351a9e018873aefceb5ef8afe66a7cf55d2da06c29c5575e4c24ee2d56194548  test.sh
+
+Raw combined log SHA-256 6cb19830efae3e36291d30a97368aac496b770752f99e04fcabc90066b470cd3
+Verified archive 81613e859fe8d48e3f6f7879729167800043cfbe and tracker
+History 81613e859fe8d48e3f6f7879729167800043cfbe
+tracker matches commit
+INDEX 3755 1149 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 740 rows, 121 closed: 121 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []
+
+3. Three-package suite and legacy executable regression checks.
+The first planner run failed to compile the market test because a test helper held an immutable borrow during mutations. RCH 30152259505493505 hz4 exit 101, recovered, ACK, sources and pair released, tree retired
+error[E0502]: cannot borrow `prior.selected` as mutable because it is also borrowed as immutable
+81613e8 scoped the test helper borrows and added a reverse mixed-assignment test using a binding product floor. No changes to the runtime or native program. The corrected suite follows.
+RCH 30152259505493527 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+d8fe328df4f5c5deb577accf5e3c98bfe803b19675c9c1599eb6ea5867be4f27  verify.sh
+aaca06e80cdb814a9f266c4adc812e7cc6e9901cbd52eeda17c21fedf29705f2  code.bundle
+e7240337041b5d69a45ed5241fbe241af3b8eab5deaa7b607d7ad803ef7e7ab6  check.py
+
+Raw combined log SHA-256 57e48fa7332991e9f7faf7adc36bb0c534bfb615a3abbd78a0921879a826a49b
+verify.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = '81613e859fe8d48e3f6f7879729167800043cfbe'
+mkdir -p source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+test "$(git --git-dir=../history.git ls-tree -r HEAD | wc -l)" = "$(find . -type f |wc -l)"
+echo 'FORESTRY source 81613e859fe8d48e3f6f7879729167800043cfbe'
+rustc --version
+echo FORESTRY source-volume; findmnt -n -o FSTYPE -T "$PWD"
+if [ -d /data/build/cargo ]; then echo FORESTRY external-build-volume; findmnt -n -o FSTYPE -T /data/build/cargo; fi
+args=(-j 2 --target-dir "$PWD/target" --config "build.build-dir='$PWD/target'" --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.incremental=false)
+status=0
+echo 'FORESTRY clippy'
+cargo clippy --keep-going "${args[@]}" -p fforest-market -p fforest-cli -p fforest-gym --all-targets --no-deps -- -D warnings || status=$?
+echo 'FORESTRY focused'
+cargo test "${args[@]}" -p fforest-market --lib --test stand_cash -- feedback --test-threads 2 || status=$?
+cargo test "${args[@]}" -p fforest-cli --example forest_stand -- feedback --test-threads 2 || status=$?
+echo 'FORESTRY all tests'
+cargo test "${args[@]}" -p fforest-cli -p fforest-market -p fforest-gym --all-targets --no-fail-fast -- --include-ignored --test-threads 2 || status=$?
+echo 'FORESTRY separate executable'
+cargo build "${args[@]}" -p fforest-cli --example forest_stand --bin fforest
+python3 -I ../check.py "$PWD/target/debug"
+echo 'FORESTRY repeat tests'
+cargo test "${args[@]}" -p fforest-cli --example forest_stand -- --include-ignored --test-threads 2 || status=$?
+cargo test "${args[@]}" -p fforest-market --lib -- value::stand_cash::volume_check:: --include-ignored --test-threads 2 || status=$?
+echo FORESTRY END "$status"
+exit "$status"
+
+FORESTRY source 81613e859fe8d48e3f6f7879729167800043cfbe
+FORESTRY source-volume
+FORESTRY clippy
+FORESTRY focused
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+FORESTRY all tests
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+FORESTRY separate executable
+FORESTRY survey calculation PASS
+FORESTRY posterior calculation PASS
+FORESTRY repeat tests
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+FORESTRY END 0
+All targets counts (pass, fail, ignored, filtered) (1374, 0, 0, 0)
+Focused repeats separate (6, 0, 0, 144)
+Final repeats separate (24, 0, 0, 103)
+fforest-cli unittests src/lib.rs 53
+fforest-cli unittests src/main.rs 0
+fforest-cli tests/forest_verbs.rs 56
+fforest-cli tests/m0_verbs.rs 7
+fforest-cli tests/read_surface.rs 15
+fforest-cli unittests examples/episode_value.rs 37
+fforest-cli unittests examples/forest_stand/main.rs 18
+fforest-gym unittests src/lib.rs 72
+fforest-gym unittests src/bin/fforest-sealer.rs 0
+fforest-gym tests/advance_funding_history.rs 7
+fforest-gym tests/annual_commerce.rs 23
+fforest-gym tests/annual_env.rs 20
+fforest-gym tests/bounded_comparison.rs 18
+fforest-gym tests/commercial_episode_cash.rs 7
+fforest-gym tests/continuation.rs 18
+fforest-gym tests/continuation_execution.rs 18
+fforest-gym tests/continuation_requirements.rs 10
+fforest-gym tests/continued_advances.rs 8
+fforest-gym tests/continued_episode_value.rs 21
+fforest-gym tests/continued_harvest_resources.rs 4
+fforest-gym tests/continued_inventory.rs 8
+fforest-gym tests/continued_inventory_contract.rs 10
+fforest-gym tests/continued_inventory_harvest.rs 9
+fforest-gym tests/continued_receivables.rs 15
+fforest-gym tests/discounted_enclosure.rs 7
+fforest-gym tests/episode_cash.rs 17
+fforest-gym tests/episode_value.rs 16
+fforest-gym tests/fuzz_sealer_wire_decode.rs 1
+fforest-gym tests/guarded_episode_value.rs 8
+fforest-gym tests/harvest_requirements.rs 16
+fforest-gym tests/harvest_resource_value.rs 6
+fforest-gym tests/harvest_resources.rs 14
+fforest-gym tests/micro_basket.rs 7
+fforest-gym tests/paired_continued_value.rs 27
+fforest-gym tests/paired_episode_value.rs 25
+fforest-gym tests/policy.rs 43
+fforest-gym tests/resource_feedback.rs 6
+fforest-gym unittests examples/annual_policy.rs 0
+fforest-gym unittests examples/bounded_comparison_probe.rs 0
+fforest-gym unittests examples/episode_cash.rs 0
+fforest-gym unittests examples/micro_basket.rs 0
+fforest-gym unittests examples/policy_probe.rs 0
+fforest-gym unittests examples/wire_probe.rs 1
+fforest-market unittests src/lib.rs 109
+fforest-market tests/allocation.rs 20
+fforest-market tests/allocation_custody.rs 14
+fforest-market tests/basket.rs 27
+fforest-market tests/bucking.rs 29
+fforest-market tests/bucking_quota.rs 25
+fforest-market tests/cash_merge.rs 16
+fforest-market tests/clearing.rs 17
+fforest-market tests/contract_cash_extension.rs 20
+fforest-market tests/contract_continuation_extension.rs 8
+fforest-market tests/contracts.rs 21
+fforest-market tests/custody.rs 24
+fforest-market tests/custody_extension.rs 6
+fforest-market tests/dated_dcf.rs 21
+fforest-market tests/degrade.rs 18
+fforest-market tests/delivery_invoicing.rs 20
+fforest-market tests/fleet_allocation.rs 18
+fforest-market tests/gate_reg_ka_01.rs 17
+fforest-market tests/gate_reg_search_01.rs 12
+fforest-market tests/harvest_bucking.rs 18
+fforest-market tests/harvest_custody.rs 17
+fforest-market tests/harvest_path.rs 12
+fforest-market tests/harvest_rows.rs 9
+fforest-market tests/harvest_stock.rs 20
+fforest-market tests/haul.rs 21
+fforest-market tests/lev.rs 18
+fforest-market tests/merchandising.rs 12
+fforest-market tests/own_impact.rs 11
+fforest-market tests/owner_capture.rs 13
+fforest-market tests/physical_cash.rs 16
+fforest-market tests/physical_regime.rs 19
+fforest-market tests/posterior_inventory.rs 6
+fforest-market tests/posterior_regime.rs 12
+fforest-market tests/price_replay.rs 19
+fforest-market tests/product_qualification.rs 15
+fforest-market tests/stand_cash.rs 23
+fforest-market tests/timing.rs 13
+fforest-market tests/truck_capacity.rs 10
+fforest-market unittests examples/allocation_custody_probe.rs 0
+fforest-market unittests examples/allocation_probe.rs 0
+fforest-market unittests examples/basket_probe.rs 0
+fforest-market unittests examples/bucking_probe.rs 0
+fforest-market unittests examples/bucking_quota_probe.rs 0
+fforest-market unittests examples/contract_cash_probe.rs 0
+fforest-market unittests examples/custody_probe.rs 0
+fforest-market unittests examples/dated_dcf_probe.rs 0
+fforest-market unittests examples/degrade_probe.rs 0
+fforest-market unittests examples/harvest_bucking_probe.rs 0
+fforest-market unittests examples/harvest_cash_probe.rs 0
+fforest-market unittests examples/harvest_path_probe.rs 0
+fforest-market unittests examples/harvest_stock_probe.rs 0
+fforest-market unittests examples/haul_probe.rs 0
+fforest-market unittests examples/lev_probe.rs 0
+fforest-market unittests examples/market_clearing_probe.rs 0
+fforest-market unittests examples/owner_capture_probe.rs 0
+fforest-market unittests examples/physical_cash_probe.rs 0
+fforest-market unittests examples/physical_rotation.rs 0
+fforest-market unittests examples/price_policy_replay.rs 0
+fforest-market unittests examples/price_process_probe.rs 0
+fforest-market unittests examples/regime_legal_probe.rs 0
+fforest-market unittests examples/timing_probe.rs 0
+FORESTRY legacy stocked output --posterior-pair 8f11cfd42e4c2886a7e3502d93405ad6194ebfcb91887e23f7706e19b747bab2 512 paths 26 store files
+PRICES --posterior-pair --price-range Sawlog 6000 6800 forward checked 801 828eeb7abaab0bc8a9d96d4e03b13cc80616fbf8c09050acf0bca9bb543e5346 [{"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-8"}, "at_low": {"a_higher_ppm": 0, "b_higher_ppm": 1000000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-7056"}, "high_cents_per_ccf": 6589, "higher_mean_pv": "b", "low_cents_per_ccf": 6000}, {"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "2517"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "4"}, "high_cents_per_ccf": 6800, "higher_mean_pv": "a", "low_cents_per_ccf": 6590}]
+PRICES --posterior-pair --stock-price-range Sawlog 5800 6500 forward checked 701 a95b78076a1a3ab3f8434f4ef96f16b99740714860c888e98b74d12864a9b244 [{"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "4"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "2517"}, "high_cents_per_ccf": 6010, "higher_mean_pv": "a", "low_cents_per_ccf": 5800}, {"at_high": {"a_higher_ppm": 0, "b_higher_ppm": 500000, "equal_ppm": 500000, "mean_a_minus_b_cents_per_acre": "-5859"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-8"}, "high_cents_per_ccf": 6500, "higher_mean_pv": "b", "low_cents_per_ccf": 6011}]
+PRICES --posterior-pair --shared-price-range ChipNSaw 3100 3120 forward checked 21 d300566f385dcf64c31378577ea467f6c15df69c76b03d195a6a0fa687030a5e [{"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 0, "equal_ppm": 500000, "mean_a_minus_b_cents_per_acre": "4786"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 0, "equal_ppm": 500000, "mean_a_minus_b_cents_per_acre": "4786"}, "high_cents_per_ccf": 3120, "higher_mean_pv": "a", "low_cents_per_ccf": 3100}]
+PRICES --posterior-pair --shared-price-range Sawlog 6100 6100 forward checked 1 9eade5db9ebbd58769b6eae30cfac44c826e8d6d8905eba3ad0ae80810099abd [{"at_high": {"a_higher_ppm": 0, "b_higher_ppm": 500000, "equal_ppm": 500000, "mean_a_minus_b_cents_per_acre": "-5859"}, "at_low": {"a_higher_ppm": 0, "b_higher_ppm": 500000, "equal_ppm": 500000, "mean_a_minus_b_cents_per_acre": "-5859"}, "high_cents_per_ccf": 6100, "higher_mean_pv": "b", "low_cents_per_ccf": 6100}]
+PRICES --posterior-pair --price-range Sawlog 6500 6800 reverse checked 301 c945d0359d991d6f0687a7837a76f38cd7da38212d4505c39c4f93cc48ed4715 [{"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "8"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "1073"}, "high_cents_per_ccf": 6589, "higher_mean_pv": "a", "low_cents_per_ccf": 6500}, {"at_high": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-2517"}, "at_low": {"a_higher_ppm": 500000, "b_higher_ppm": 500000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-4"}, "high_cents_per_ccf": 6800, "higher_mean_pv": "b", "low_cents_per_ccf": 6590}]
+FORESTRY price refusals PASS --posterior-pair 3, stores unchanged
+FORESTRY single-test legacy bytes PASS
+FORESTRY legacy stocked output --posterior b1551cf9ff6caf0fee1765fd404ceeb065e7b342e3ce214bdb0301b941d3aa52 512 paths 23 store files
+PRICES --posterior --price-range Sawlog 6000 6800 forward checked 801 c4e9edadfd9982f77d26dcf10bc039936fcecb1f18307d2a96897df216cbcd97 [{"at_high": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-14"}, "at_low": {"a_higher_ppm": 0, "b_higher_ppm": 1000000, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-6255"}, "high_cents_per_ccf": 6445, "higher_mean_pv": "b", "low_cents_per_ccf": 6000}, {"at_high": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "4964"}, "at_low": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "0"}, "high_cents_per_ccf": 6800, "higher_mean_pv": "a", "low_cents_per_ccf": 6446}]
+PRICES --posterior --stock-price-range Sawlog 5800 6500 forward checked 701 18ef18964b8f9f7c6098f99d35f046057bf1b08221f9066b3107118977009360 [{"at_high": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "14"}, "at_low": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "4964"}, "high_cents_per_ccf": 6153, "higher_mean_pv": "a", "low_cents_per_ccf": 5800}, {"at_high": {"a_higher_ppm": 0, "b_higher_ppm": 414056, "equal_ppm": 585944, "mean_a_minus_b_cents_per_acre": "-4852"}, "at_low": {"a_higher_ppm": 585944, "b_higher_ppm": 414056, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "0"}, "high_cents_per_ccf": 6500, "higher_mean_pv": "b", "low_cents_per_ccf": 6154}]
+PRICES --posterior --shared-price-range ChipNSaw 3100 3120 forward checked 21 1a68bc67820f56f1365d9753423f48a8c5cbc3fe2794d30b2d268daeb7bd2981 [{"at_high": {"a_higher_ppm": 585944, "b_higher_ppm": 0, "equal_ppm": 414056, "mean_a_minus_b_cents_per_acre": "5609"}, "at_low": {"a_higher_ppm": 585944, "b_higher_ppm": 0, "equal_ppm": 414056, "mean_a_minus_b_cents_per_acre": "5609"}, "high_cents_per_ccf": 3120, "higher_mean_pv": "a", "low_cents_per_ccf": 3100}]
+PRICES --posterior --shared-price-range Sawlog 6100 6100 forward checked 1 03d7730c721fe4e08a8923fc3181d46b3aa700d4bbd1da3b02a53b4b00d296cc [{"at_high": {"a_higher_ppm": 0, "b_higher_ppm": 414056, "equal_ppm": 585944, "mean_a_minus_b_cents_per_acre": "-4852"}, "at_low": {"a_higher_ppm": 0, "b_higher_ppm": 414056, "equal_ppm": 585944, "mean_a_minus_b_cents_per_acre": "-4852"}, "high_cents_per_ccf": 6100, "higher_mean_pv": "b", "low_cents_per_ccf": 6100}]
+PRICES --posterior --price-range Sawlog 6500 6800 reverse checked 301 e734f6cd98dba50825b61a8db52a18122a1b333ee65e84c4aed8961c21ac7bc1 [{"at_high": {"a_higher_ppm": 414056, "b_higher_ppm": 585944, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-4964"}, "at_low": {"a_higher_ppm": 414056, "b_higher_ppm": 585944, "equal_ppm": 0, "mean_a_minus_b_cents_per_acre": "-757"}, "high_cents_per_ccf": 6800, "higher_mean_pv": "b", "low_cents_per_ccf": 6500}]
+FORESTRY price refusals PASS --posterior 3, stores unchanged
+
+Final documentation 3b7837f. Only source delta after 81613e8 is rustfmt wrapping the error for missing annual cap. Verified by git show 81613e8:crates/fforest-cli/examples/forest_stand/value.rs | rustfmt --edition 2024 --config skip_children=true --emit stdout | cmp - crates/fforest-cli/examples/forest_stand/value.rs and unchanged remaining crates and e2e paths.

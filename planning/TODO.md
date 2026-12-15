@@ -22,7 +22,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Hold paths, stock and product limits fixed. Reject stale assignments.
 - [x] Prove a changed prescription with a binding cap, an unchanged mix
   where changing is impossible and no gain claim when infeasible.
-- [ ] Run lint, tests, executable regressions and static checks. Document
+- [x] Run lint, tests, executable regressions and static checks. Document
   a reproducible example, retain results and verify tracker and hashes.
 - [x] At `7191278` job `30152259505493481` passed the four focused
   stand tests and job `30152259505493491` passed 21 static checks.
@@ -40,6 +40,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
   checks. Job `30152259505493527` passed strict Clippy and the six
   focused feedback tests. Verify the final line wrap of the CLI usage
   diagnostic matches rustfmt output for that tested source byte for byte.
+- [x] [Retain the executable results](../docs/delivery/artifacts/66d21e5c5f1020291331d2c04affbfb1e417a0ca4a6799ce08f179819deff265)
+  after job `30152259505493527` passed 1,374 all-target tests
+  (186 CLI, 462 gym, 726 market), six focused and 24 repeated tests.
+  Verify the six new cases by name because a broad feedback search
+  also matches an existing gym test. Both old reports, 3,650 prices
+  and survey checks matched. Recovered all admitted jobs, including
+  four disk refusals. No local Cargo fallback.
+- [x] Close .32. B3 passed with 740 rows, 122 closed, no cycles,
+  no other ready tasks and all 739 earlier rows unchanged. All 140
+  artifact hashes match. Sim sensitivity only. The M1 FA executable
+  probe and M4 company bridge still require their own evidence.
 
 ## Cash available before harvest, 2026-12-14
 

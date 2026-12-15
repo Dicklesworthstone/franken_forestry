@@ -1,0 +1,47 @@
+ff-wp-05-5uf.34. Sim publications, two frozen cuts, hand-selected feedback controls and a removed void. No external authority, native FA binary or real book verified.
+Code at 38069e4e8d63cd2291f9e9ee3c298d1087f3a73a, compared 1638 crate, Cargo and driver files byte for byte to the RCH input archive.
+RCH ts1 build 30154346339500185 exit 0, terminal acknowledged, source and pair released, tree retired.
+The records give the driver exit code. The missing-void observation includes the expected command refusal (exit 1, no decision bytes).
+e8fe66bc0e3767847258da0e6240f6e46b7205a6baa84b9de04a8c34261d5e4d  source.tgz
+dfaaeadff370e5de02d7402ad0e43eff9d2f4f3a3b95f3ecda74c2824e5b0f5c  test.sh
+
+#!/usr/bin/env bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir source
+tar -xzf source.tgz -C source
+cd source
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target"
+rustc --version
+cargo test -j 2 --locked -p fforest-cli --example forest_stand
+python3 -I e2e/stand_cash_fa.py --case settlement_cut
+cat e2e/logs/settlement_cut.ndjson
+
+rustc 1.100.0-nightly (908501772 2026-08-30)
+test cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting ... ok
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test paired_cruises_reprice_complete_lists ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test posterior_example_reopens_the_retained_cruise ... ok
+test posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value ... ok
+test value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis ... ok
+test value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test volume_plan_buys_confirmation_only_after_a_positive_screen ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.38s
+SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused
+{"after": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "bead": "ff-wp-05-5uf.34", "before": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "coverage": [{"effective_at": 2, "history": ["94b1e41a5a89af3b68dbf9a1769ac8d3721e67ba2ac99f8b50f731477c9bd68b"], "occurrence": "a", "reason": "included", "revision": "94b1e41a5a89af3b68dbf9a1769ac8d3721e67ba2ac99f8b50f731477c9bd68b", "visible_at": 4}, {"effective_at": 2, "history": ["7f2043620076964d369410e32a9f0b6f1acadb1d4094adda3ace89425086ddcf"], "occurrence": "b", "reason": "included", "revision": "7f2043620076964d369410e32a9f0b6f1acadb1d4094adda3ace89425086ddcf", "visible_at": 5}, {"effective_at": 2, "history": ["8014357d7c43da2fd1e81ee8f2535a4498c1b981744c08c734dbd994fdc8bffa"], "occurrence": "c", "reason": "other_geography", "revision": "8014357d7c43da2fd1e81ee8f2535a4498c1b981744c08c734dbd994fdc8bffa", "visible_at": 4}], "exit_code": 0, "expected": [8000, {"included": 2, "other_geography": 1}, ["94b1e41a5a89af3b68dbf9a1769ac8d3721e67ba2ac99f8b50f731477c9bd68b", "7f2043620076964d369410e32a9f0b6f1acadb1d4094adda3ace89425086ddcf"], "b5a111d1cfef30d2d738c3210452e4325914717e7132ec97b46d61981b5cbb78", 3, 2], "input_sha256": "7f32ff59e23dfd68f79768a2e4d340e9964e2ac4a109738eaa8b912e213fd42e", "observed": [8000, {"included": 2, "other_geography": 1}, ["94b1e41a5a89af3b68dbf9a1769ac8d3721e67ba2ac99f8b50f731477c9bd68b", "7f2043620076964d369410e32a9f0b6f1acadb1d4094adda3ace89425086ddcf"], "b5a111d1cfef30d2d738c3210452e4325914717e7132ec97b46d61981b5cbb78", 3, 2], "reason": null, "source_cut": 5, "step": "cut_5", "ts": "2026-12-15T18:35:30.801001+00:00", "verdict": "pass"}
+{"after": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "bead": "ff-wp-05-5uf.34", "before": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "coverage": [{"effective_at": 2, "history": ["94b1e41a5a89af3b68dbf9a1769ac8d3721e67ba2ac99f8b50f731477c9bd68b", "096ea68cc07321e67b177e0f312617c54ff3bd2651602cd2e853cd6ca68c643a"], "occurrence": "a", "reason": "included", "revision": "096ea68cc07321e67b177e0f312617c54ff3bd2651602cd2e853cd6ca68c643a", "visible_at": 9}, {"effective_at": 2, "history": ["7f2043620076964d369410e32a9f0b6f1acadb1d4094adda3ace89425086ddcf", "28d4024da5f335f55779f1584fab13a13963ec9d0737b43b8e2a8e9a2061ca8e"], "occurrence": "b", "reason": "void", "revision": "28d4024da5f335f55779f1584fab13a13963ec9d0737b43b8e2a8e9a2061ca8e", "visible_at": 10}, {"effective_at": 2, "history": ["8014357d7c43da2fd1e81ee8f2535a4498c1b981744c08c734dbd994fdc8bffa"], "occurrence": "c", "reason": "other_geography", "revision": "8014357d7c43da2fd1e81ee8f2535a4498c1b981744c08c734dbd994fdc8bffa", "visible_at": 4}], "exit_code": 0, "expected": [6000, {"included": 1, "other_geography": 1, "void": 1}, ["096ea68cc07321e67b177e0f312617c54ff3bd2651602cd2e853cd6ca68c643a"], "03d5594e15b09bec662dab239fee160757ad0b9b9002f2df858e36c789be04ed", 3, 1], "input_sha256": "4e6525e460174902e8de81f7ea9862780362b557098f57a4e63c0aaff03ce84c", "observed": [6000, {"included": 1, "other_geography": 1, "void": 1}, ["096ea68cc07321e67b177e0f312617c54ff3bd2651602cd2e853cd6ca68c643a"], "03d5594e15b09bec662dab239fee160757ad0b9b9002f2df858e36c789be04ed", 3, 1], "reason": null, "source_cut": 10, "step": "cut_10", "ts": "2026-12-15T18:35:30.830304+00:00", "verdict": "pass"}
+{"after": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "bead": "ff-wp-05-5uf.34", "before": "53b92888ee839d756bc8a15bd1e24647ff71ffefb0e6b442705033523f6be017", "exit_code": 0, "expected": [1, true, true], "input_sha256": "de0ef8515fcfa26cb8b88894022b64a4c0949cc0f74e10815bb675385e3e2ae2", "observed": [1, true, true], "reason": null, "refusal": "incomplete publication index", "source_cut": 10, "step": "missing_void", "ts": "2026-12-15T18:35:30.833483+00:00", "verdict": "pass"}
+[RCH] exec done: exit=0 in 352682ms

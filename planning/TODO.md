@@ -56,6 +56,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   reached the protected disk floor during the final fault campaign,
   with 2 of 14 outer steps complete. Recovered 137. Both acknowledged
   and released. No receipt accepted. Updated both original beads.
+- [x] Try the revised tree at `08bbecd` on separate ext4 workers.
+  Both passed 1,161 library tests and the two ledger protocols,
+  then RCH stopped them at its output scan deadline. CI had passed
+  22 steps in `30152259505492216`. WP-00 had passed 2 outer steps
+  in `30152259505492265`. More than 78 GiB free on each worker,
+  more than 86,000 entries in each temporary tree. Recovered both
+  exit 137, acknowledged and released. No fixture pass or re-edge.
 - [ ] Verify the pre-receive controls. Require all 14 steps and the
   named CI exception before changing any blocked state.
 - [ ] Inspect the local and build fixture roles, canonical rebuild,
@@ -88,6 +95,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   lifts verified and both reports matched byte for byte.
 - [ ] Verify all xtask library tests, the real drift, wrong golden
   and clean cases, full planted and static checks. Retain the results.
+
+## Offline checks of partially cached origins
+
+- [x] Start **ff-wp-00-a5b.13**. Reproduce 519 on a blocked Git
+  network read after an online L-08 check populated a partial mirror.
+- [x] Distinguish failed network reads from observed changes at
+  revision, blob and LICENSE lookup. Leave local errors, pinned id
+  conflicts, patch mismatches and known drift as refusals.
+- [x] Add a filtered Git clone regression for both missing blobs,
+  a mismatched blob id with incomplete contents, blocked measurement
+  and offline success once both objects have been fetched.
+- [ ] Verify against real partial and complete mirrors, run the library,
+  replay and gate controls and static checks, and retain the proof.
 
 ## Authorization API on 2026-12-14
 

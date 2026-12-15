@@ -477,6 +477,73 @@ fn clean_replay_passes() {
 }
 
 #[test]
+fn partial_mirror_offline_requires_both_source_and_licence_and_preserves_drift() {
+    let url = "https://example.invalid/fixture.git";
+    let mut t = tree(|_| Retrieval::RemoteRef {
+        remote: url.into(),
+        refname: "refs/heads/main".into(),
+    });
+    // Real filtered fetch over a local transport. Point the promisor at
+    // the blocked transport only when exercising the offline checker.
+    git(
+        &t.origin.bare,
+        &["config", "uploadpack.allowFilter", "true"],
+    );
+    let local = format!("file://{}", t.origin.bare.display());
+    let mirror = t.root.join(ORIGINS).join("frankensim.git");
+    git(
+        &t.root,
+        &[
+            "clone",
+            "--quiet",
+            "--bare",
+            "--branch",
+            "main",
+            "--filter=blob:none",
+            &local,
+            mirror.to_str().unwrap(),
+        ],
+    );
+    let never = |_: &Path, _: &str, _: &str, _: &[&str]| -> Result<String, Check> {
+        panic!("must not run a golden when replay is incomplete")
+    };
+    for (path, detail) in [
+        (PATH_A, "cannot read blob"),
+        ("LICENSE", "cannot read LICENSE"),
+    ] {
+        git(&mirror, &["remote", "set-url", "origin", url]);
+        let o = run(&t, &never);
+        assert_eq!(o.exit(), 5, "{o:?}");
+        assert!(o.findings.is_empty());
+        assert_eq!(o.lifts[0].status, "unchecked");
+        assert!(o.lifts[0].note.contains(detail), "{o:?}");
+        assert!(
+            gate_measure(
+                &t.root,
+                &o,
+                Milestone::M0,
+                &opts(&never, None),
+                &[],
+                &in_process(&never)
+            )
+            .unwrap_err()
+            .contains("L-01 unchecked")
+        );
+        // Even with missing bytes we can see a wrong blob id in the tree.
+        let saved = t.reg.lifts[0].files[0].blob;
+        t.reg.lifts[0].files[0].blob = full_id(&t.origin.blob("LICENSE")).unwrap();
+        let wrong = run(&t, &never);
+        assert_eq!(wrong.exit(), 8);
+        has(&wrong, 519, "an origin byte changed");
+        t.reg.lifts[0].files[0].blob = saved;
+        git(&mirror, &["remote", "set-url", "origin", &local]);
+        git(&mirror, &["cat-file", "blob", &t.origin.blob(path)]);
+    }
+    git(&mirror, &["remote", "set-url", "origin", url]);
+    assert_eq!(run(&t, &ok_golden).exit(), 0);
+}
+
+#[test]
 fn changed_origin_byte_refuses_519() {
     let mut t = tree(remote);
     let old_blob = t.origin.blob(PATH_A);

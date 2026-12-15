@@ -1578,17 +1578,21 @@ fn file_skeleton(root: &Path, f: &LiftFile) -> FileMeasure {
     }
 }
 
-/// Replay one file of `row` from `objects`; the findings (519) of any difference, and what each check observed.
+/// Replay one file from the mirror. A filtered fetch can leave the commit
+/// available but a tree, source blob or LICENSE on the remote. Return Err
+/// for a failed network read, keeping actual differences as 519 findings.
 fn replay_file(
     root: &Path,
     objects: &Path,
     git: &Git,
+    remote: Option<&str>,
     row: &LiftRow,
     f: &LiftFile,
-) -> (Vec<Finding>, FileMeasure) {
+) -> Result<(Vec<Finding>, FileMeasure), String> {
     let rev = pins::hex_id(&row.rev);
     let at = format!("{} `{}` @ {rev}", row.id, f.path);
     let drift = |m: String| vec![finding(LIFT_DRIFT, &at, m)];
+    let unreachable = |err: &str| remote.is_some_and(|url| pins::network_failure(url, err));
     let mut m = file_skeleton(root, f);
     let blob = match git_text(
         git,
@@ -1601,12 +1605,13 @@ fn replay_file(
         ],
     ) {
         Ok(b) => b,
+        Err(e) if unreachable(&e) => return Err(format!("{at}: cannot resolve source ({e})")),
         Err(_) => {
             let d = drift(format!(
                 "`{}` does not resolve at {rev} (a repository-root path, B3D-WP-14-01)",
                 f.path
             ));
-            return (d, m);
+            return Ok((d, m));
         }
     };
     m.blob = Some(blob.clone());
@@ -1615,12 +1620,13 @@ fn replay_file(
         let d = drift(format!(
             "the origin file is blob {blob} at the pin, the row says {want}: an origin byte changed"
         ));
-        return (d, m);
+        return Ok((d, m));
     }
     m.blob_ok = true;
     let origin = match git_bytes(git, objects, &["cat-file", "blob", &blob]) {
         Ok(b) => b,
-        Err(e) => return (drift(format!("cannot read blob {blob}: {e}")), m),
+        Err(e) if unreachable(&e) => return Err(format!("{at}: cannot read blob {blob} ({e})")),
+        Err(e) => return Ok((drift(format!("cannot read blob {blob}: {e}")), m)),
     };
     let licence = match git_bytes(
         git,
@@ -1628,7 +1634,8 @@ fn replay_file(
         &["cat-file", "blob", &format!("{rev}:LICENSE")],
     ) {
         Ok(b) => sha256::hex(&b),
-        Err(_) => return (drift(format!("the origin has no LICENSE at {rev}")), m),
+        Err(e) if unreachable(&e) => return Err(format!("{at}: cannot read LICENSE ({e})")),
+        Err(_) => return Ok((drift(format!("the origin has no LICENSE at {rev}")), m)),
     };
     let mut patches = Vec::new();
     for e in &f.edits {
@@ -1640,24 +1647,24 @@ fn replay_file(
                     "patch `{PATCHES}/{e}.patch` has SHA-256 {}: its bytes do not hash to its name",
                     sha256::hex(&b)
                 ));
-                return (d, m);
+                return Ok((d, m));
             }
             Err(err) => {
                 let d = drift(format!(
                     "patch `{PATCHES}/{e}.patch` cannot be read ({err})"
                 ));
-                return (d, m);
+                return Ok((d, m));
             }
         }
     }
     let (target, lines) = match replay_lines(&origin, &patches) {
         Ok(x) => x,
-        Err(e) => return (drift(e), m),
+        Err(e) => return Ok((drift(e), m)),
     };
     let survivors = surviving(&lines, &f.excluded_ranges);
     m.survivors = Some(survivors.len());
     if let Some(n) = survivors.first() {
-        return (drift(survivor_message(*n)), m);
+        return Ok((drift(survivor_message(*n)), m));
     }
     let bytes: Vec<u8> = lines.into_iter().flat_map(|(l, _)| l).collect();
     let mut out = Vec::new();
@@ -1706,7 +1713,7 @@ fn replay_file(
             format!("target file `{target}` cannot be read ({e})"),
         )),
     }
-    (out, m)
+    Ok((out, m))
 }
 
 /// The Retrieval kind of a pin, as FMT-STACK-1 spells it.
@@ -1742,6 +1749,7 @@ fn judge_lift(
         files: row.files.iter().map(|f| file_skeleton(root, f)).collect(),
         golden_run: None,
     };
+    let mut remote = None;
     let (base, objects, mut note): (&'static str, Option<PathBuf>, String) = match origin_pin(
         rows,
         &row.origin,
@@ -1792,6 +1800,9 @@ fn judge_lift(
             match fill_mirror(&opts.git, root, &mirror, pin) {
                 Ok(()) => {
                     measured.pin_ok = true;
+                    if let Retrieval::RemoteRef { remote: url, .. } = &pin.retrieval {
+                        remote = Some(url.as_str());
+                    }
                     ("verified", Some(mirror), format!("{} retrievable", r.id))
                 }
                 Err(Check::Unchecked(m)) => {
@@ -1815,15 +1826,27 @@ fn judge_lift(
         return (status(base, note), vec![], measured);
     };
     let mut findings = Vec::new();
+    let mut unavailable = Vec::new();
     for (k, f) in row.files.iter().enumerate() {
-        let (found, m) = replay_file(root, &objects, &opts.git, row, f);
-        findings.extend(found);
-        measured.files[k] = m;
+        match replay_file(root, &objects, &opts.git, remote, row, f) {
+            Ok((found, m)) => {
+                findings.extend(found);
+                measured.files[k] = m;
+            }
+            Err(e) => unavailable.push(e),
+        }
     }
     if !findings.is_empty() {
         return (
             status("refused", "bytes drifted; golden not run".into()),
             findings,
+            measured,
+        );
+    }
+    if !unavailable.is_empty() {
+        return (
+            status("unchecked", unavailable.join("\n")),
+            vec![],
             measured,
         );
     }

@@ -5,6 +5,8 @@ Add --contract-controls to check the supplied contract against fa-reference inst
 Uses no account, book, installed FA binary or sibling edits.
 """
 from fractions import Fraction
+from datetime import datetime, timezone
+from math import ceil
 from pathlib import Path
 import hashlib
 import json
@@ -96,6 +98,140 @@ def verify(binary, terms, payments, opening, report):
 
 def snapshot(root):
     return {p: hashlib.sha256(p.read_bytes()).digest() for p in root.rglob("*") if p.is_file()}
+
+
+def fixture_reports(target, case):
+    """Run the tiny hand-priced paths through the same library as the CLI."""
+    env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_BUILD_DIR=str(target),
+               CARGO_INCREMENTAL="0", CARGO_PROFILE_TEST_DEBUG="0")
+    result = subprocess.check_output(
+        ["cargo", "test", "-j", "2", "--locked", "-p", "fforest-market", "--test", case,
+         "--", "--nocapture", "--test-threads=1"], cwd=ROOT, env=env, text=True)
+    rows = {}
+    for line in result.splitlines():
+        if "PROPERTY " in line:
+            name, raw = line.split("PROPERTY ", 1)[1].split(" ", 1)
+            if name in rows:
+                raise ValueError(f"duplicate fixture {name}")
+            rows[name] = json.loads(raw)
+    if not rows or "0 failed; 0 ignored" not in result:
+        raise ValueError(f"no complete {case} test run")
+    return rows
+
+
+def record(log, bead, step, inputs, expected, observed, before, after, **fields):
+    ok = expected == observed and before == after
+    row = dict(ts=datetime.now(timezone.utc).isoformat(), bead="ff-wp-05-5uf." + bead,
+               step=step, input_sha256=hashlib.sha256(inputs).hexdigest(),
+               expected=expected, observed=observed, before=before, after=after,
+               verdict="pass" if ok else "fail", exit_code=0,
+               reason=None if ok else "cash, assignment or store mismatch", **fields)
+    print(json.dumps(row, sort_keys=True), file=log, flush=True)
+    if not ok:
+        raise ValueError(f"{step} failed, see {log.name}")
+
+
+def store_digest(root):
+    state = snapshot(root)
+    return hashlib.sha256(b"".join(str(p.relative_to(root)).encode() + state[p]
+                                   for p in sorted(state))).hexdigest()
+
+
+def pooled_cash(exe, root):
+    """Reconstruct the same plan from the unmodified per-acre command output."""
+    store = root / "ownership"
+    subprocess.run([exe, store, "--two-stands"], check=True, stdout=subprocess.PIPE)
+    before = store_digest(store)
+    names = json.loads((store / "example.json").read_bytes())
+    thin, hold = names["regime"], names["unthinned"]["regime"]
+    terms = json.loads(TERMS.read_bytes())
+    terms["cents_per_ccf"] = {k: 2 * n for k, n in terms["cents_per_ccf"].items()}
+    terms_file = root / "sale.json"
+    terms_file.write_text(json.dumps(terms, sort_keys=True, separators=(",", ":")))
+    cmd = [exe, "--compare-ownership", store, terms_file, "2y", thin, hold, "--annual-cap-ft3", "300"]
+    plain = json.loads(subprocess.check_output(cmd))
+    choices = plain["harvest_plan"]["selected"]["assignments"]
+    if [c["regime"] for c in choices] != [thin, hold]:
+        raise ValueError("expected a mixed physical plan")
+    # Independent acre ratio from the exact SI definition in registries/units.toml.
+    acre = Fraction(316160658, 78125)
+    flows = {}
+    for stand, choice in zip(plain["stands"], choices, strict=True):
+        arm = stand["a" if choice["regime"] == thin else "b"]
+        if stand["gis_area_cm2"] != 9_000_000 or stand["stand"] != choice["stand"]:
+            raise ValueError("unexpected stand or polygon")
+        for p in arm["payments"]:
+            cents = int(p["cents_per_acre"])
+            value = cents * Fraction(900, 1) / acre
+            flows.setdefault(p["at"], []).append((choice, p["item"], value))
+    low = net_low = balance = 0
+    checkpoints = {}
+    for at, rows in sorted(flows.items()):
+        before_in = balance + sum(min(v, 0) for _, _, v in rows)
+        balance = before_in + sum(max(v, 0) for _, _, v in rows)
+        low, net_low = min(low, before_in), min(net_low, balance)
+        checkpoints[at] = before_in, balance
+    floor = 100
+    need, net = ceil(floor - low), ceil(floor - net_low)
+    if not floor <= net < need:
+        raise ValueError("fixture must distinguish intraday ordering")
+    budget = root / "funding.json"
+    out = ROOT / "e2e/logs/pooled_cash.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    def write_spec(n):
+        spec = dict(version=1, unit="USD@v0", scope="Sim property", floor_cents=floor, opening_cents=n)
+        budget.write_text(json.dumps(spec, sort_keys=True, separators=(",", ":")))
+    args = [*cmd, "--property-funding", budget]
+    with out.open("w") as log:
+        for step, opening in [("netting", net), ("short", need-1), ("funded", need)]:
+            write_spec(opening)
+            raw = subprocess.check_output(args)
+            if raw != subprocess.check_output(args):
+                raise ValueError("replay changed across processes")
+            replay = json.loads(raw)
+            cash = replay.pop("physical_plan_cash")
+            if plain != replay or cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0":
+                raise ValueError("legacy output or cash basis changed")
+            den = int(cash["units_per_cent"])
+            if den <= 0 or not checkpoints:
+                raise ValueError("missing exact funding rows")
+            first = next((t for t, (v, _) in checkpoints.items() if opening + v < floor), None)
+            expected = [need, net, opening >= need, first, round(opening + balance)]
+            observed = [int(cash["required_cents"]), int(cash["required_if_netted_cents"]),
+                        cash["funded"], cash["first_gap_at"], int(cash["ending_cents"])]
+            for row, (at, (trough, close)) in zip(cash["settlements"], checkpoints.items(), strict=True):
+                if (row["at"] != at or int(row["before_receipts_units"]) != (opening + trough)*den
+                        or int(row["closing_units"]) != (opening + close)*den):
+                    raise ValueError(f"wrong cash prefix at {at}")
+                ordered = sorted(flows[at], key=lambda r: r[2] > 0)
+                for src, (choice, item, v) in zip(row["sources"], ordered, strict=True):
+                    if (any(src[k] != choice[k] for k in choice) or src["item"] != item
+                            or int(src["signed_units"]) != v * den):
+                        raise ValueError(f"wrong source at {at}")
+            record(log, "33", step, terms_file.read_bytes() + budget.read_bytes() + before.encode(),
+                   expected, observed, before, store_digest(store), assignment=choices,
+                   source_cut=plain["evidence_cut"], opening_cents=opening,
+                   settlements=cash["settlements"])
+        # The saved treatment fixes its date. For an isolated timing change
+        # use two hand-priced paths, each with a four-cent outlay and sale.
+        rows = fixture_reports(root / "build", "pooled_cash")
+        if set(rows) != {"early", "same_day"}:
+            raise ValueError("missing receipt-timing control")
+        for step, year, required in [("early", 2027, 5), ("same_day", 2028, 9)]:
+            cash = rows[step]
+            inputs = dict(opening=5, floor=1, area_cm2=40468564, flows=[
+                [2026, -4], [year, 4], [2028, -4], [2029, 4]])
+            expected = [required, 5, year == 2027, 5]
+            observed = [int(cash["required_cents"]), int(cash["required_if_netted_cents"]),
+                        cash["funded"], int(cash["ending_cents"])]
+            sources = [s for r in cash["settlements"] for s in r["sources"]]
+            ids = sorted({(s["stand"], s["regime"], s["column"]) for s in sources})
+            record(log, "33", step, json.dumps(inputs, sort_keys=True).encode(),
+                   expected, observed, before, store_digest(store), assignment=ids,
+                   source_cut=cash["source_cut"], settlements=cash["settlements"])
+    if len(out.read_text().splitlines()) != 5:
+        raise ValueError("incomplete property replay")
+    print(f"POOLED CASH PASS 5/5, costs first {need}, netted {net}, floor {floor} cents")
 
 
 def property_plan(exe, root, observed, revised):
@@ -440,8 +576,14 @@ def check_contracts(exe, console, native):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--case", "pooled_cash"]:
+        (ROOT / "target").mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree:
+            root = Path(tree)
+            pooled_cash(build(ROOT, root / "build", "fforest-cli", "forest_stand"), root)
+        sys.exit(0)
     if sys.argv[1:] not in ([], ["--contract-controls"]):
-        raise SystemExit("usage: stand_cash_fa.py [--contract-controls]")
+        raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case pooled_cash]")
     # The simulation store uses Forestry's checkout volume. FA has a private
     # temporary tree outside the Forestry workspace and its own toolchain.
     target = ROOT / "target"

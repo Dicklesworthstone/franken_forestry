@@ -3,6 +3,7 @@
 //! mill deliveries nor observations of realized revenue.
 mod comparison;
 mod harvest;
+mod pooled;
 mod posterior;
 mod reserve;
 mod sensitivity;
@@ -12,6 +13,7 @@ pub use harvest::{
     CapacityBand, FlowCheck, HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection,
     ProductFlow, capacity_bands, plan_mapped, replan_mapped,
 };
+pub use pooled::{PooledCash, PropertyFunding, pooled_cash};
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;
 pub use sensitivity::posterior_price_bands;

@@ -616,9 +616,45 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
     ]))
 }
 
+fn property_funding(
+    file: &str,
+) -> Result<fforest_market::value::stand_cash::PropertyFunding, String> {
+    let v = document(Path::new(file))?;
+    require_fields(
+        &v,
+        &["version", "unit", "scope", "opening_cents", "floor_cents"],
+    )
+    .map_err(|e| e.to_string())?;
+    if field(&v, "version")?.as_int() != Some(1)
+        || field(&v, "unit")?.as_str() != Some("USD@v0")
+        || field(&v, "scope")?.as_str() != Some("Sim property")
+    {
+        return Err("expected version 1 Sim property funding in USD@v0 cents".into());
+    }
+    let cents = |key| {
+        field(&v, key)?
+            .as_int()
+            .and_then(|n| u64::try_from(n).ok())
+            .ok_or_else(|| format!("{key} must be whole nonnegative property cents"))
+    };
+    Ok(fforest_market::value::stand_cash::PropertyFunding {
+        opening_cents: cents("opening_cents")?,
+        floor_cents: cents("floor_cents")?,
+    })
+}
+
 pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
+    };
+    let (funding, options) = match options {
+        [rest @ .., flag, path]
+            if flag == "--property-funding"
+                && rest.first().is_some_and(|s| s == "--annual-cap-ft3") =>
+        {
+            (Some(property_funding(path)?), rest)
+        }
+        _ => (None, options),
     };
     let (observations, options) = match options {
         [flag, file, rest @ ..]
@@ -743,6 +779,22 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 "settlement_feedback",
                 feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,
             ));
+        }
+        if let Some(budget) = funding {
+            let replay = plan
+                .selected
+                .as_ref()
+                .map(|winner| {
+                    fforest_market::value::stand_cash::pooled_cash(
+                        &pairs,
+                        &winner.assignments,
+                        budget,
+                    )
+                    .map(|cash| cash.report)
+                    .map_err(|e| e.to_string())
+                })
+                .transpose()?;
+            fields.push(("physical_plan_cash", replay.unwrap_or(Value::Null)));
         }
         fields.push(("harvest_plan", plan_report(&plan)?));
         plan.comparison

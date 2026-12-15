@@ -1405,6 +1405,32 @@ that exceeds its work limit returns an error. This fixed-price Sim
 calculation covers only the two offered prescriptions per stand. It
 doesn't check adjacency rules, truck availability or operating authority.
 
+### Can the property pay for that harvest?
+
+Append `--property-funding FILE` after the annual capacity and any product
+limits. The example starts the whole property with $20 and keeps $1 in
+reserve. The file specifies both amounts in whole USD cents.
+
+```bash
+funding=crates/fforest-cli/examples/forest_stand/funding.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$terms" 2y "$a" "$b" \
+  --annual-cap-ft3 300 --property-funding "$funding" | jq '.physical_plan_cash'
+```
+
+`physical_plan_cash` replays the capacity winner. Each stand contributes
+its projected payments scaled by the exact mapped area. On each date the
+property pays **all costs before receiving any proceeds**. Only receipts
+from earlier dates can fund those costs. Timber left standing contributes
+to present value but cannot pay a bill.
+
+`required_cents` is the smallest whole-cent opening that preserves the
+floor. Compare it with the less conservative `required_if_netted_cents`.
+Use `first_gap_at` to find the first shortfall and `settlements` to see
+which stands caused it. For sub-cent differences, divide signed units by
+`units_per_cent`. A displayed zero can hide a small deficit. These are
+Sim projections and make no changes to a ledger.
+
 ### How much additional harvest capacity is worth paying for?
 
 Use `--capacity-range-ft3 LOW HIGH` to see every change in the selected

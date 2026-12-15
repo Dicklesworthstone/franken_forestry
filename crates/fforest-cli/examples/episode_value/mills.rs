@@ -1,6 +1,8 @@
 //! Compare competing delivered bids and the loss of each individual outlet.
 #[path = "mills/capture.rs"]
 mod capture;
+#[path = "mills/debtors.rs"]
+mod debtors;
 #[path = "mills/routes.rs"]
 mod routes;
 #[path = "mills/settlement.rs"]
@@ -82,6 +84,7 @@ pub(super) struct Market {
     freight: u32,
     bids: Vec<Bid>,
     capture: Option<capture::Terms>,
+    debtors: Option<debtors::Limits>,
 }
 
 impl Market {
@@ -90,12 +93,17 @@ impl Market {
             return None;
         };
         let freight = positive(freight)?;
-        let (offers, capture) = match offers.iter().position(|a| a == "--capture") {
-            Some(i) => (
+        let (offers, capture, limits) = match offers
+            .iter()
+            .position(|a| a == "--capture" || a == "--debtors")
+        {
+            Some(i) if offers[i] == "--capture" => (
                 &offers[..i],
                 Some(capture::Terms::parse(&offers[i + 1..], freight)?),
+                None,
             ),
-            None => (offers, None),
+            Some(i) => (&offers[..i], None, Some(&offers[i + 1..])),
+            None => (offers, None, None),
         };
         if !(1..=5).contains(&offers.len()) {
             return None;
@@ -108,12 +116,17 @@ impl Market {
         if bids.windows(2).any(|w| w[0].node == w[1].node) {
             return None;
         }
+        let debtors = match limits {
+            None => None,
+            Some(rows) => Some(debtors::Limits::parse(rows, &bids)?),
+        };
         Some(Self {
             shift: fleet::Shift::parse(1, trucks, queue)?,
             bps: rate.parse().ok().filter(|v| *v <= 10000)?,
             freight,
             bids,
             capture,
+            debtors,
         })
     }
 
@@ -158,7 +171,7 @@ impl Market {
         }
         let capacity = self.shift.capacity(&harvest.cash)?;
         let limit = guarded::tonnes(f, capacity.total_capacity())?;
-        let inputs = obj([
+        let mut inputs = vec![
             ("ingress", ingress.digest().to_value()),
             ("cut_tonnes", Value::Int(cut)),
             ("fleet", capacity.digest()?.to_value()),
@@ -176,7 +189,11 @@ impl Market {
                 "bids",
                 Value::Array(self.bids.iter().map(Bid::terms).collect()),
             ),
-        ]);
+        ];
+        if let Some(limits) = &self.debtors {
+            inputs.push(("debtor_limits", limits.inputs()));
+        }
+        let inputs = obj(inputs);
         let terms = Digest32::derive("episode-mills/terms-v1", &encode(&inputs)?);
         let network = routes::compile(&self.bids, season)?;
         let quotes = self
@@ -206,7 +223,7 @@ impl Market {
         let mut baseline = None;
         for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
             let f = &harvest.cash.market;
-            let outlets = self
+            let mut outlets = self
                 .bids
                 .iter()
                 .map(|bid| OutletHeadroom {
@@ -227,19 +244,52 @@ impl Market {
                     evidence: proof("supplied-volume"),
                 })
                 .collect::<Vec<_>>();
-            let plan = allocate_fixed_with_fleet(
-                &AllocationRequest {
-                    scope: &scope,
-                    stocks: &stocks,
-                    outlets: &outlets,
-                    routes: &routes,
-                },
-                &fleet,
-                &f.units,
-                &f.bases,
-                &f.currencies,
-                DEFAULT_WORK_LIMIT,
-            )?;
+            let allocate = |outlets: &[OutletHeadroom]| {
+                allocate_fixed_with_fleet(
+                    &AllocationRequest {
+                        scope: &scope,
+                        stocks: &stocks,
+                        outlets,
+                        routes: &routes,
+                    },
+                    &fleet,
+                    &f.units,
+                    &f.bases,
+                    &f.currencies,
+                    DEFAULT_WORK_LIMIT,
+                )
+            };
+            let mut plan = allocate(&outlets)?;
+            let mut exposure = None;
+            if let Some(limits) = &self.debtors {
+                let (tonnes, buyers) = limits.select(&self.bids, &quotes, &plan)?;
+                // Let the original allocator divide the selected quantities
+                // between actual lots, verifying fleet and route eligibility.
+                let physical = plan.digest()?;
+                for (outlet, &n) in outlets.iter_mut().zip(&tonnes) {
+                    outlet.quantity = f.quantity(n);
+                    outlet.evidence = proof("simulated-buyer-limit");
+                }
+                plan = allocate(&outlets)?;
+                for (bid, &n) in self.bids.iter().zip(&tonnes) {
+                    if !plan
+                        .headrooms()
+                        .iter()
+                        .any(|r| r.node == bid.node && r.allocated.value().mantissa == n)
+                    {
+                        return Err("buyer selection and physical replay differ".into());
+                    }
+                }
+                exposure = Some(obj([
+                    ("status", Value::str("Sim, not booked")),
+                    (
+                        "timing",
+                        Value::str("day 1 invoices before same-day collections"),
+                    ),
+                    ("unconstrained_allocation", physical.to_value()),
+                    ("buyers", buyers),
+                ]));
+            }
             // Each replay starts at the immutable ingress. Replace all prior
             // exits and cash together before asking the paired scorer.
             let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
@@ -282,6 +332,9 @@ impl Market {
                 ("ranking_reversal", Value::Bool(reversal)),
                 ("comparison", comparison),
             ];
+            if let Some(value) = exposure {
+                fields.push(("exposure", value));
+            }
             if let Some(sensitivity) = &sensitivity {
                 fields.push((
                     "capture",

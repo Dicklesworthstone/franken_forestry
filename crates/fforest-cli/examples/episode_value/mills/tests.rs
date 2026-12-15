@@ -23,6 +23,84 @@ fn outcome(case: &Value) -> &str {
 }
 
 #[test]
+fn a_shared_limit_can_bind_while_both_mills_are_open() {
+    let offers = "43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61";
+    for (day, cents, preferred) in [
+        (0, 1_040_000, "harvest"),
+        (1, 800_000, "hold"),
+        (61, 800_000, "hold"),
+    ] {
+        let result = run(&format!(
+            "{offers} --debtors P:1040000:400000:80000:400000:80000:{day}:A+B Q:240000:0:0:0:0:0:C"
+        ));
+        let cases = rows(&result, "cases");
+        assert_eq!(cases.len(), 4);
+        let case = &cases[0];
+        assert_eq!(amount(case, "received_cents"), cents);
+        assert_eq!(amount(case, "shipped_tonnes"), 3200);
+        assert_eq!(outcome(case), preferred);
+        let p = &rows(case.get("exposure").unwrap(), "buyers")[0];
+        assert_eq!(
+            amount(p, "original_shortfall_cents"),
+            if day == 0 { 0 } else { 480_000 }
+        );
+        assert_eq!(amount(p, "room_after_delivery_cents"), 0);
+        assert_eq!(
+            amount(
+                rows(p, "subsequent_collections").last().unwrap(),
+                "open_cents"
+            ),
+            0
+        );
+        for c in &cases[1..] {
+            let closed = c.get("closed").unwrap();
+            let mill = rows(c, "mills")
+                .iter()
+                .find(|m| m.get("mill") == Some(closed))
+                .unwrap();
+            assert_eq!(amount(mill, "assigned_tonnes"), 0);
+        }
+    }
+}
+
+#[test]
+fn buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit() {
+    let a = run("43 10 0 2 A:320:10:3200:open B:400:50:3200:61 --debtors P:300:0:0:0:0:0:A+B");
+    let b = run("43 10 0 2 B:400:50:3200:61 A:320:10:3200:open --debtors P:300:0:0:0:0:0:B+A");
+    assert_eq!(encode(&a).unwrap(), encode(&b).unwrap());
+    let case = &rows(&a, "cases")[0];
+    assert_eq!(amount(&rows(case, "mills")[0], "assigned_tonnes"), 1);
+    assert_eq!(amount(case, "open_cents"), 300);
+    assert_eq!(amount(case, "received_cents"), 0);
+    assert_eq!(amount(case, "stranded_tonnes"), 3199);
+    let exhausted = run("43 10 0 2 A:320:10:3200:61 --debtors P:299:0:0:0:0:0:A");
+    assert_eq!(amount(&rows(&exhausted, "cases")[0], "shipped_tonnes"), 0);
+    let zero = run("0 10 0 2 A:320:10:3200:61 --debtors P:1000000:0:0:0:0:0:A");
+    assert_eq!(amount(&rows(&zero, "cases")[0], "shipped_tonnes"), 0);
+}
+
+#[test]
+fn debtor_map_must_cover_each_mill_once_with_supported_balances() {
+    for limits in [
+        "",
+        "P:100:0:0:0:0:0:A",
+        "P:100:0:0:0:0:0:A+C",
+        "P:100:0:0:0:0:0:A+A+B",
+        "P:100:0:0:0:0:0:A+B Q:100:0:0:0:0:0:B",
+        "P:100:0:0:0:0:0:A P:100:0:0:0:0:0:B",
+        "P:100:1:0:2:0:0:A+B",
+        "P:100:1:0:0:1:0:A+B",
+        "P:100:1:0:0:0:731:A+B",
+        "P:100:100:1:1:0:1:A+B",
+        "P:18446744073709551616:0:0:0:0:0:A+B",
+    ] {
+        let command = format!("--mills 1 10 0 1 A:2:1:1:1 B:2:1:1:1 --debtors {limits}");
+        assert!(parse(&args(&command)).is_none(), "{command}");
+    }
+    assert!(parse(&args("--mills 1 10 0 1 A:2:1:1:1 B:2:1:1:1 C:2:1:1:1 D:2:1:1:1 --debtors P:100:0:0:0:0:0:A+B+C+D")).is_none());
+}
+
+#[test]
 fn nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut() {
     let report = run("43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61");
     let cases = rows(&report, "cases");

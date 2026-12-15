@@ -36,6 +36,7 @@ episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY S
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --mills TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
                       [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
+                      [--debtors NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL ...]
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
                       [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
@@ -53,6 +54,10 @@ Both capacity-bound prices are scenarios. Sales and landing balances in this mod
 Use distinct alphanumeric names, positive whole bids (cents/tonne), road km and freight,
 nonnegative whole green tonnes and a payment day or open. Allocate by bid less freight
 then name, before discounting. Each route assumes the same truck cycle as --fleet.
+--debtors instead of --capture groups up to three mills by supplied debtor. Cover each mill
+exactly once. Use USD cents for the limit, prior principal, held, paid and released amounts.
+Day 0 collections free room before delivery. Days 1 to 730 follow day 1 invoicing.
+Old payments affect room only. These are assumed Sim terms, never booked balances.
 --capture holds the original loads fixed. Give a lower positive freight rate, one nonnegative
 day-zero cost for delivered sales, a positive standing total and a positive pay-as-cut price.
 The two fixed contracts share one payment day or open. Only delivered sales pass on freight savings.

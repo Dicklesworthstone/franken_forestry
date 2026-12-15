@@ -729,6 +729,33 @@ harvest case.
 | B | A and C | $8,000 | −$1,430 to −$782 | Hold |
 | C | A and B | $10,400 | +$970 to +$1,618 | Harvest |
 
+**What if two mills owe through the same buyer?** Keep every mill open.
+Give A and B a combined $10,400 ceiling with $4,800 still outstanding.
+The remaining $5,600 covers A's 1,600 tonnes. C can take the other 1,600
+for $2,400. The comparison reruns the fleet, custody, invoicing and
+decision calculations with those quantities.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61 \
+  --debtors P:1040000:480000:0:0:0:0:A+B Q:240000:0:0:0:0:0:C
+```
+
+Use `NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL` for each
+assumed debtor. Give amounts in whole USD cents and cover every outlet
+once. Try `P:1040000:480000:0:480000:0:0:A+B` to collect the old
+principal before delivery. Change the final day from 0 to 1 to collect
+after invoicing. Only day 0 frees room for day 1 shipments. Prior cash
+stays outside the harvest score. Each case shows the original assignment's
+shortfall, new invoices and remaining room by debtor and collection day.
+
+This optional Sim mode searches whole tonnes on one common shift with up
+to three mills and 3,200 tonnes. It maximizes net invoice value before
+discounting. Equal values favor higher netback then mill name. Remaining
+timber stays at the landing. Use `--capture` separately for freight changes.
+Run `rch exec --job -- bash e2e/episode_settlement.sh --case buyer_room`
+to compare the example with independent enumeration.
+
 Change C's capacity to 1,000 tonnes. Losing A or B now strands 600 tonnes
 at the landing. The comparison stays unranked when wood lacks a sale or a
 buyer still owes money. `lost_receipts_cents` measures the change in actual

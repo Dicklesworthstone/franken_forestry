@@ -1,0 +1,248 @@
+//! Supplied Sim exposure limits. The shift issues all new invoices before
+//! any day-one receipts. Old collections affect room, never the cut's score.
+use super::{AllocationReport, Bid, Result, Value, obj, routes::Quote};
+use std::collections::{BTreeMap, BTreeSet};
+
+struct Buyer {
+    name: String,
+    limit: i128,
+    principal: i128,
+    held: i128,
+    paid: i128,
+    released: i128,
+    day: u16,
+    mills: BTreeSet<String>,
+}
+
+impl Buyer {
+    fn parse(input: &str) -> Option<Self> {
+        let fields = input.split(':').collect::<Vec<_>>();
+        let &[name, cap, open, held, paid, released, day, mills] = fields.as_slice() else {
+            return None;
+        };
+        if name.is_empty() || name.len() > 32 || !name.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let cents = |s: &str| s.parse::<u64>().ok().map(i128::from);
+        let mut names = BTreeSet::new();
+        for mill in mills.split('+') {
+            if mill.is_empty() || !names.insert(mill.to_owned()) {
+                return None;
+            }
+        }
+        let buyer = Self {
+            name: name.to_owned(),
+            limit: cents(cap)?,
+            principal: cents(open)?,
+            held: cents(held)?,
+            paid: cents(paid)?,
+            released: cents(released)?,
+            day: day.parse().ok().filter(|d| *d <= 730)?,
+            mills: names,
+        };
+        (buyer.paid <= buyer.principal
+            && buyer.released <= buyer.held
+            && buyer.principal + buyer.held <= i128::from(u64::MAX)
+            && buyer.room() >= 0)
+            .then_some(buyer)
+    }
+
+    fn room(&self) -> i128 {
+        self.limit - self.principal - self.held
+            + if self.day == 0 {
+                self.paid + self.released
+            } else {
+                0
+            }
+    }
+}
+
+pub(super) struct Limits {
+    buyers: Vec<Buyer>,
+    owner: Vec<usize>,
+}
+
+impl Limits {
+    pub(super) fn parse(input: &[String], bids: &[Bid]) -> Option<Self> {
+        if bids.len() > 3 || input.is_empty() || input.len() > bids.len() {
+            return None;
+        }
+        let mut buyers = input
+            .iter()
+            .map(|s| Buyer::parse(s))
+            .collect::<Option<Vec<_>>>()?;
+        buyers.sort_by(|a, b| a.name.cmp(&b.name));
+        if buyers.windows(2).any(|w| w[0].name == w[1].name) {
+            return None;
+        }
+        let mut links = BTreeMap::new();
+        for (i, buyer) in buyers.iter().enumerate() {
+            for mill in &buyer.mills {
+                if links.insert(mill.as_str(), i).is_some() {
+                    return None;
+                }
+            }
+        }
+        if links.len() != bids.len() {
+            return None;
+        }
+        let owner = bids
+            .iter()
+            .map(|b| links.get(b.node.as_str()).copied())
+            .collect::<Option<_>>()?;
+        Some(Self { buyers, owner })
+    }
+
+    pub(super) fn inputs(&self) -> Value {
+        Value::Array(
+            self.buyers
+                .iter()
+                .map(|b| {
+                    obj([
+                        ("debtor", Value::str(&b.name)),
+                        (
+                            "mills",
+                            Value::Array(b.mills.iter().map(Value::str).collect()),
+                        ),
+                        ("limit_cents", Value::Int(b.limit)),
+                        ("principal_cents", Value::Int(b.principal)),
+                        ("held_cents", Value::Int(b.held)),
+                        ("principal_paid_cents", Value::Int(b.paid)),
+                        ("released_cents", Value::Int(b.released)),
+                        ("collection_day", Value::Int(b.day.into())),
+                    ])
+                })
+                .collect(),
+        )
+    }
+
+    pub(super) fn select(
+        &self,
+        bids: &[Bid],
+        quotes: &[Quote],
+        physical: &AllocationReport,
+    ) -> Result<(Vec<i128>, Value)> {
+        // This example has one product, one common shift and divisible
+        // whole tonnes. The physical solve already applied every closure.
+        let supply = physical.total_allocated().value().mantissa;
+        if !(0..=3200).contains(&supply) {
+            return Err("buyer comparison exceeds the 3200 tonne search bound".into());
+        }
+        let mut offers = vec![];
+        let mut original = vec![0; self.buyers.len()];
+        for (i, (bid, quote)) in bids.iter().zip(quotes).enumerate() {
+            let row = physical
+                .headrooms()
+                .iter()
+                .find(|r| r.node == bid.node)
+                .ok_or("missing physical outlet")?;
+            let buyer = self.owner[i];
+            original[buyer] += row.allocated.value().mantissa * quote.net;
+            if quote.net >= 0 {
+                offers.push(Offer {
+                    index: i,
+                    buyer,
+                    price: quote.net,
+                    tonnes: row.rounded_headroom.value().mantissa,
+                });
+            }
+        }
+        // Bids are already ordered by mill ID. Stable price order makes ties
+        // prefer tonnes at the earliest outlet in the ordinary netback order.
+        offers.sort_by_key(|o| std::cmp::Reverse(o.price));
+        let mut room = self.buyers.iter().map(Buyer::room).collect::<Vec<_>>();
+        let mut selected = vec![0; bids.len()];
+        choose(&offers, supply, &mut room, &mut selected);
+        let mut rows = Vec::new();
+        for (id, b) in self.buyers.iter().enumerate() {
+            let mut added = 0;
+            let mut payments = BTreeMap::<u16, i128>::new();
+            if b.day != 0 && b.paid + b.released > 0 {
+                payments.insert(b.day, b.paid + b.released);
+            }
+            for (i, bid) in bids
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| self.owner[*i] == id)
+            {
+                let invoice = selected[i] * quotes[i].net;
+                added += invoice;
+                if let Some(day) = bid.paid.filter(|_| invoice > 0) {
+                    *payments.entry(day).or_default() += invoice;
+                }
+            }
+            let mut outstanding = b.limit - b.room() + added;
+            if outstanding > b.limit {
+                return Err("assigned loads breach the buyer limit".into());
+            }
+            let mut dates = Vec::new();
+            for (day, cash) in payments {
+                outstanding -= cash;
+                if outstanding < 0 {
+                    return Err("payment exceeds the amount owed".into());
+                }
+                dates.push(obj([
+                    ("day", Value::Int(day.into())),
+                    ("collection_cents", Value::Int(cash)),
+                    ("open_cents", Value::Int(outstanding)),
+                    ("room_cents", Value::Int(b.limit - outstanding)),
+                ]));
+            }
+            let gap = (original[id] - b.room()).max(0);
+            rows.push(obj([
+                ("debtor", Value::str(&b.name)),
+                ("room_before_delivery_cents", Value::Int(b.room())),
+                ("original_invoice_cents", Value::Int(original[id])),
+                ("new_invoice_cents", Value::Int(added)),
+                ("room_after_delivery_cents", Value::Int(b.room() - added)),
+                ("original_shortfall_cents", Value::Int(gap)),
+                (
+                    "prior_collection_can_restore",
+                    Value::Bool(original[id] <= b.limit),
+                ),
+                ("subsequent_collections", Value::Array(dates)),
+            ]));
+        }
+        Ok((selected, Value::Array(rows)))
+    }
+}
+
+struct Offer {
+    index: usize,
+    buyer: usize,
+    price: i128,
+    tonnes: i128,
+}
+
+// Exact search over up to three outlets. Once the earlier amounts are
+// fixed, saturating the last nonnegative bid is optimal. At most 5,124,801
+// pairs of first and second quantities fit a 3,200 tonne shift.
+fn choose(offers: &[Offer], supply: i128, room: &mut [i128], selected: &mut [i128]) -> i128 {
+    let Some((o, rest)) = offers.split_first() else {
+        return 0;
+    };
+    let mut maximum = supply.min(o.tonnes);
+    if o.price > 0 {
+        maximum = maximum.min(room[o.buyer] / o.price);
+    }
+    if rest.is_empty() {
+        selected[o.index] = maximum;
+        return maximum * o.price;
+    }
+    let mut best = -1;
+    let mut trial = [0; 3];
+    for n in (0..=maximum).rev() {
+        let amount = n * o.price;
+        room[o.buyer] -= amount;
+        let value = amount + choose(rest, supply - n, room, &mut trial);
+        room[o.buyer] += amount;
+        if value > best {
+            best = value;
+            selected[o.index] = n;
+            for later in rest {
+                selected[later.index] = trial[later.index];
+            }
+        }
+    }
+    best
+}

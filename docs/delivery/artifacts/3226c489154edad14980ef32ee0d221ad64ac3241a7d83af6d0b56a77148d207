@@ -1,0 +1,318 @@
+ff-wp-00-a5b.15. Full planted fixture comparison
+command=["bash","test.sh"] on ts1 with RCH, two slots, 21600-second job deadline.
+Original 3cb17907c7a572e70b9a004d99ecfda4e476ad81 and the same base plus the exact diff of c9e04ea70e6977a31f4387c9f17f2cca8498401f.
+Both git diff comparisons against changes.patch passed. The separate Sim opening ranges and tracker update were absent from both timed runs.
+Fresh checkout of the same Git bundle on main, empty build and lift-origin directories. Shared host, Cargo home and external origin load were not controlled.
+Baseline RCH 30154346339500532 and candidate 30154346339500658 exited 0. Both acknowledged and released.
+CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+CARGO_TARGET_DIR and CARGO_BUILD_BUILD_DIR under target/tests-main. Disk is du -sk target/planted, sampled at 5 s waits plus sampling cost. Instantaneous peaks may be higher.
+One worker pair, no extrapolation to CI or release. 4245.096 s exceeds the one-hour target by 645.096 s. Clean fixtures pay to recompile workspace code. No test invocations removed.
+Inputs and logs (SHA-256)
+902389d0b6356b45e89a7c51860f26a6dbac9a1561c5467488ea8850f5f8a26c  candidate.bundle
+b1ab6e1c3e105fb4941db2a1c974203b313bdc92657e1e386e6b33f7402c8e6d  changes.patch
+b20f9bd47eae1d7f75e4f73531df7966a410f034ced2353a275b414b401339db  measure.py
+601f79edcd30a14ffbda2e21cca23d2451bd823672bdba06b5384b1d54d31e9b  test.sh
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01  ingest/Cargo.lock
+de2ecbbdc24a303eee3a63ab769745e2d06826b27631c79078511ace074aabe2  franken-stack.lock
+829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927  registries/lifts.toml
+78e7f94bb7fe77dce971c976caabeb8cdbcf59cfeeed76fad9ead709b478f5c4  .beads/issues.jsonl
+baseline15
+{"argv": ["cargo", "test", "-j", "2", "--locked", "-p", "xtask", "--test", "planted_e2e", "--", "--nocapture"], "seconds": 6474.920339636505, "peak_sampled_KiB": 2023428, "exit": 0}
+223e2d43a73d8af2d6e77b7b5973162b8716f48cc93ae7116b0439db4a1de737  disk.tsv
+2a8437190481f9d6f6a0ca2887188922a744a55d8e0c15fb88c6509979376126  measure.json
+9354f034b114de5937b6e7edcdae5cdafdee0eb30b9a78d46cabb20b46cd3fb2  planted.log
+969f3965dad8317809bc54c190489a4eaaf31339eea02efc6dff81631c61d852  results.ndjson
+e738b25984c424e004027e914c68755c019cb5de9f06b274915bc65616273acd  timings.txt
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6440.31s
+results_one_line_per_fixture pass 68 lines; fail: []
+pending_set pass BD-750 x2, BD-117 x1, BD-077 x2, 5 in all
+every_active_negative_refused_run_nonzero pass 61 active negatives; not so: []
+clean_run_zero_planted_failures pass clean-tree Some(("pass", Some(0))); xtask-tooling-bin Some(("pass", Some(0)))
+closed_bd117_fails_exit_8 pass exit 8; [("unlisted-exchange-format", "fail", "BD-117 is closed in .beads/issues.jsonl, but the fixture is still pending: activate it")]
+afterC15
+{"argv": ["cargo", "test", "-j", "2", "--locked", "-p", "xtask", "--test", "planted_e2e", "--", "--nocapture"], "seconds": 4245.095909697935, "peak_sampled_KiB": 1879324, "exit": 0}
+32839520b2b42917f2e867b66a12eace4a8d869e05600a911c40c15029499f73  disk.tsv
+6461f734c017f7554d0ee27c2757f3a67121abc84d802c918ac089789745cfa2  measure.json
+d0ae123939ea4ccdf62620e888b2de5d30eced21aac86e1fe5ca326febf3ca4c  planted.log
+f7b1691b3a74a370420a0d29439d70a3b1a6eb5bb6c028a0b66d46245407ac60  results.ndjson
+1b46578dcf37d60d90e77535ac752c3cf4cf27043a3c08d4e1a04b86e15674d4  timings.txt
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4211.26s
+results_one_line_per_fixture pass 68 lines; fail: []
+pending_set pass BD-750 x2, BD-117 x1, BD-077 x2, 5 in all
+every_active_negative_refused_run_nonzero pass 61 active negatives; not so: []
+clean_run_zero_planted_failures pass clean-tree Some(("pass", Some(0))); xtask-tooling-bin Some(("pass", Some(0)))
+closed_bd117_fails_exit_8 pass exit 8; [("unlisted-exchange-format", "fail", "BD-117 is closed in .beads/issues.jsonl, but the fixture is still pending: activate it")]
+
+All 68 fixtures match on ID, owner, check, expectation, status, exit and ordered refusal codes. All 74 harness verdicts, inputs and exit codes and every one of the 1407 step labels and exits match.
+The nine non-identical observation strings include scratch path, truncated diagnostic or git commit differences in fa-repo-source, layer-alias-reexport, layer-cargo-cycle, layer-qualified-back-edge, slot-13, unauthorized-slot-12, unreachable-pin, unrowed-rider-crate, unskipped-duplicate.
+Step key, calls, elapsed milliseconds before and after, argv label
+0 63 2639 2628 check-allowlist
+1 63 27427 27016 check-layers
+2 63 1494 1478 check-contracts
+3 63 7492 7771 check-names
+4 63 256 264 check-refusals
+5 63 2330 2343 check-registries
+6 63 12121 12139 check-close-reasons
+7 63 66 64 check-stack
+8 63 13204 11701 check-runtime-ids
+9 63 95923 91021 check-pins
+10 63 11114 11185 check-features
+11 63 61357 60232 check-caps
+12 63 102298 102268 check-deny
+13 63 104230 104291 check-licences
+14 63 27846 27392 check-crossings
+15 63 25288 24543 check-formats
+16 63 5714943 3489402 check-lifts
+17 63 2440 2456 check-verbs --static
+18 63 13056 12630 check-claims
+19 63 4424 4426 check-partners
+20 63 4825 4845 check-artifacts
+21 63 4592 4599 check-programs
+22 2 38 36 check-lifts --lift L-08
+23 1 55076 54427 cargo test --locked --offline -p xtask --lib -- blake3_b3sum::golden_l08 --exact
+24 2 635 633 check-det --root .
+25 1 2 2 check-runtime-ids --metadata-dir planted-meta
+26 3 141 149 check-layers --full-graph crates/xtask/tests/fixtures/layers/full_graph
+27 3 459 462 check-lifts --lift L-03
+28 2 44 43 check-lifts --lift L-01
+29 1 46 45 check-lifts --lift L-02
+30 2 61 65 check-lifts --lift L-04
+31 2 49 49 check-lifts --lift L-05
+32 1 18 19 check-lifts --lift L-06
+33 1 10 2 check-licences --artifact release/fforest-0.1.0.tar --target planted-target
+
+Each row carries the common fields and tuples [step key, exit, before ms, after ms] in execution order.
+{"check":"check-pins","exit":8,"expected":"check-pins refuses FFOREST-REF-529 with `is abbreviated` (exit 8); run exit nonzero","fixture":"abbreviated-pin","owner_bead":"BD-012","status":"pass","refusals":["FFOREST-REF-529","FFOREST-REF-529","FFOREST-REF-529","FFOREST-REF-529","FFOREST-REF-518","FFOREST-REF-529"],"steps":[[0,0,41,41],[1,0,430,426],[2,0,23,23],[3,0,120,119],[4,0,4,4],[5,0,36,37],[6,0,192,188],[7,8,1,1],[8,5,1,1],[9,8,26,35],[10,0,172,173],[11,5,35,33],[12,8,3,2],[13,8,1,1],[14,5,5,5],[15,0,404,385],[16,8,2,2],[17,0,32,32],[18,0,187,182],[19,0,69,68],[20,0,77,73],[21,0,74,75]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-515 with `main resolves no asupersync id` (exit 8); run exit nonzero","fixture":"admitted-ff-as-00-zero-main-ids","owner_bead":"BD-011","status":"pass","refusals":["FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-519"],"steps":[[0,0,42,40],[1,0,433,418],[2,0,23,23],[3,0,118,120],[4,0,4,4],[5,0,37,35],[6,0,192,189],[7,8,1,1],[8,8,32,30],[9,0,1741,1459],[10,0,173,175],[11,0,984,966],[12,8,18,18],[13,0,265,276],[14,0,447,434],[15,0,397,385],[16,8,49276,49282],[17,0,39,34],[18,0,195,181],[19,0,67,67],[20,0,72,74],[21,0,72,72]]}
+{"check":"check-crossings","exit":8,"expected":"check-crossings refuses FFOREST-REF-522 with `fs_exec::Cx` (exit 8); run exit nonzero","fixture":"aliased-never-named-522","owner_bead":"BD-076","status":"pass","refusals":["FFOREST-REF-522","FFOREST-REF-522"],"steps":[[0,0,40,41],[1,0,437,427],[2,0,23,23],[3,0,118,121],[4,0,4,4],[5,0,37,37],[6,0,189,192],[7,0,1,1],[8,0,287,233],[9,0,2235,1420],[10,0,172,174],[11,0,993,970],[12,0,1903,1939],[13,0,1813,1794],[14,8,448,435],[15,0,398,385],[16,0,183282,181617],[17,0,41,34],[18,0,256,182],[19,0,76,68],[20,0,79,74],[21,0,73,72]]}
+{"check":"check-caps","exit":8,"expected":"check-caps refuses FFOREST-REF-516 with `asupersync::Cx::current` (exit 8); run exit nonzero","fixture":"asupersync-cx-in-market","owner_bead":"BD-013","status":"pass","refusals":["FFOREST-REF-516","FFOREST-REF-523","FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-516","FFOREST-REF-518"],"steps":[[0,8,42,40],[1,0,435,457],[2,0,24,25],[3,0,118,123],[4,0,4,4],[5,0,37,36],[6,0,195,200],[7,0,1,1],[8,8,121,119],[9,8,1397,1436],[10,0,177,177],[11,8,988,978],[12,8,1908,1901],[13,0,1822,1835],[14,0,451,439],[15,0,402,392],[16,0,181622,151899],[17,0,58,37],[18,0,263,184],[19,0,74,67],[20,0,77,76],[21,0,75,74]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/xtask/src/blake3.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"changed-lift-byte","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,41],[1,0,450,435],[2,0,24,23],[3,0,118,124],[4,0,4,4],[5,0,39,38],[6,0,196,192],[7,0,1,1],[8,0,304,190],[9,0,1421,1415],[10,0,174,174],[11,0,983,965],[12,0,1906,1886],[13,0,1814,1804],[14,0,455,436],[15,0,403,383],[16,8,171607,40210],[17,0,43,37],[18,0,260,184],[19,0,73,69],[20,0,78,75],[21,0,73,73],[22,8,19,18],[23,101,55076,54427]]}
+{"check":"ci","exit":0,"expected":"every step exits 0","fixture":"clean-tree","owner_bead":"BD-020","status":"pass","refusals":[],"steps":[[0,0,55,48],[1,0,432,430],[2,0,24,24],[3,0,137,123],[4,0,4,4],[5,0,38,37],[6,0,194,194],[7,0,1,1],[8,0,256,123],[9,0,1436,1404],[10,0,194,177],[11,0,1005,970],[12,0,1968,1849],[13,0,1807,1814],[14,0,449,441],[15,0,407,384],[16,0,7151,50988],[17,0,36,33],[18,0,188,187],[19,0,68,69],[20,0,79,75],[21,0,71,73]]}
+{"check":"check-contracts","exit":8,"expected":"check-contracts refuses FFOREST-REF-525 with `crates/fforest-market/src/regime/CONTRACT.md: missing heading `## No claims`` (exit 8); run exit nonzero","fixture":"contract-missing-heading","owner_bead":"BD-003","status":"pass","refusals":["FFOREST-REF-525","FFOREST-REF-525"],"steps":[[0,0,41,41],[1,0,435,426],[2,8,24,24],[3,0,115,120],[4,0,4,4],[5,0,36,37],[6,0,189,188],[7,0,1,1],[8,0,112,163],[9,0,1400,1534],[10,0,172,174],[11,0,969,967],[12,0,1839,1895],[13,0,1802,1802],[14,0,444,439],[15,0,399,387],[16,0,7140,51959],[17,0,39,36],[18,0,188,182],[19,0,66,68],[20,0,75,75],[21,0,71,74]]}
+{"check":"check-contracts","exit":8,"expected":"check-contracts refuses FFOREST-REF-525 with `dangling refusal citation `FFOREST-REF-999`` (exit 8); run exit nonzero","fixture":"contract-unknown-refusal","owner_bead":"BD-003","status":"pass","refusals":["FFOREST-REF-525","FFOREST-REF-999","FFOREST-REF-525","FFOREST-REF-999"],"steps":[[0,0,45,40],[1,0,428,426],[2,8,23,24],[3,0,122,119],[4,0,4,4],[5,0,37,36],[6,0,187,188],[7,0,2,1],[8,0,163,164],[9,0,1535,1365],[10,0,218,175],[11,0,984,987],[12,0,2043,1903],[13,0,1811,1808],[14,0,544,436],[15,0,408,389],[16,0,185755,51807],[17,0,45,35],[18,0,278,185],[19,0,73,69],[20,0,81,76],[21,0,72,76]]}
+{"check":"check-det","exit":8,"expected":"check-det refuses FFOREST-REF-246 with `f64::sin` (exit 8); run exit nonzero","fixture":"det-f64-sin","owner_bead":"BD-066","status":"pass","refusals":["FFOREST-REF-246","FFOREST-REF-246"],"steps":[[0,0,45,41],[1,0,514,430],[2,0,26,24],[3,0,137,122],[4,0,4,4],[5,0,37,36],[6,0,227,189],[7,0,1,1],[8,0,321,125],[9,0,1432,1362],[10,0,173,177],[11,0,984,980],[12,0,1915,1878],[13,0,1834,1812],[14,0,468,436],[15,0,400,386],[16,0,183850,51537],[17,0,44,41],[18,0,257,184],[19,0,75,69],[20,0,79,75],[21,0,72,71],[24,8,458,453]]}
+{"check":"check-det","exit":8,"expected":"check-det refuses FFOREST-REF-246 with `unlisted-planted-kernel` (exit 8); run exit nonzero","fixture":"det-undeclared-kernel","owner_bead":"BD-066","status":"pass","refusals":["FFOREST-REF-246","FFOREST-REF-246"],"steps":[[0,0,43,41],[1,0,452,421],[2,0,25,24],[3,0,118,126],[4,0,4,4],[5,0,38,38],[6,0,191,199],[7,0,1,1],[8,0,306,157],[9,0,1479,1369],[10,0,178,180],[11,0,978,968],[12,0,1911,1849],[13,0,1819,1810],[14,0,448,443],[15,0,405,394],[16,0,178808,51679],[17,0,36,33],[18,0,194,186],[19,0,68,71],[20,0,73,77],[21,0,73,74],[24,8,177,180]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `bin target `fforest-authd`` (exit 8); run exit nonzero","fixture":"early-authd","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-523"],"steps":[[0,8,40,42],[1,0,425,427],[2,0,24,24],[3,8,118,119],[4,0,4,4],[5,0,37,36],[6,0,188,191],[7,0,2,1],[8,0,125,130],[9,0,1411,1521],[10,0,174,174],[11,0,971,967],[12,0,1877,1836],[13,0,1804,1811],[14,0,447,443],[15,0,391,386],[16,0,176799,51725],[17,0,36,37],[18,0,192,181],[19,0,68,69],[20,0,73,75],[21,0,73,74]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `fforest-carbon` (exit 8); run exit nonzero","fixture":"early-carbon","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523"],"steps":[[0,8,41,39],[1,0,430,425],[2,0,25,23],[3,0,116,121],[4,0,4,4],[5,0,36,37],[6,0,189,191],[7,0,1,1],[8,0,334,180],[9,0,1470,1912],[10,0,171,175],[11,0,993,967],[12,0,2015,1842],[13,0,1813,1795],[14,0,450,439],[15,0,419,386],[16,0,7341,50722],[17,0,33,32],[18,0,191,185],[19,0,69,68],[20,0,76,76],[21,0,72,73]]}
+{"check":"check-caps","exit":8,"expected":"check-caps refuses FFOREST-REF-516 with `std::env::var` (exit 8); run exit nonzero","fixture":"env-var-in-growth-families","owner_bead":"BD-013","status":"pass","refusals":["FFOREST-REF-516","FFOREST-REF-516"],"steps":[[0,0,42,40],[1,0,440,419],[2,0,24,22],[3,0,119,120],[4,0,5,5],[5,0,37,37],[6,0,191,191],[7,0,1,1],[8,0,127,116],[9,0,1510,1370],[10,0,176,175],[11,8,991,960],[12,0,1871,1841],[13,0,1806,1795],[14,0,451,431],[15,0,404,385],[16,0,6940,50909],[17,0,32,32],[18,0,189,185],[19,0,67,71],[20,0,82,75],[21,0,72,73]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `fa-core` (exit 8); run exit nonzero","fixture":"fa-dash-in-market","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563","FFOREST-REF-563"],"steps":[[0,8,47,42],[1,0,434,422],[2,0,24,24],[3,0,119,124],[4,0,4,4],[5,0,37,36],[6,0,193,189],[7,0,1,1],[8,8,126,118],[9,0,1686,1370],[10,0,174,175],[11,0,987,979],[12,0,1847,1845],[13,0,1812,1815],[14,8,443,436],[15,0,400,393],[16,0,176420,50515],[17,0,51,32],[18,0,251,190],[19,0,76,70],[20,0,78,75],[21,0,72,71]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `fa 0.1.0` (exit 8); run exit nonzero","fixture":"fa-exact-name","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563","FFOREST-REF-563"],"steps":[[0,8,43,42],[1,0,453,422],[2,0,35,22],[3,0,117,121],[4,0,4,5],[5,0,38,36],[6,0,195,190],[7,0,1,1],[8,8,185,116],[9,0,2047,1394],[10,0,174,177],[11,0,976,967],[12,0,1960,1847],[13,0,1801,1801],[14,8,443,433],[15,0,396,388],[16,0,175437,51506],[17,0,58,33],[18,0,246,180],[19,0,74,69],[20,0,78,78],[21,0,73,73]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `fa-sync` (exit 8); run exit nonzero","fixture":"fa-in-ingest-lock","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563","FFOREST-REF-563"],"steps":[[0,8,42,42],[1,0,438,420],[2,0,32,23],[3,0,120,124],[4,0,4,5],[5,0,46,37],[6,0,192,191],[7,0,1,1],[8,8,277,135],[9,0,1530,1392],[10,0,174,178],[11,0,986,975],[12,0,1890,1836],[13,0,1808,1801],[14,8,442,435],[15,0,401,388],[16,0,175040,50876],[17,0,65,37],[18,0,247,183],[19,0,74,68],[20,0,79,76],[21,0,73,73]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `from the FA repository` (exit 8); run exit nonzero","fixture":"fa-repo-source","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-518","FFOREST-REF-518","FFOREST-REF-519","FFOREST-REF-563"],"steps":[[0,0,41,39],[1,0,436,428],[2,0,24,23],[3,0,120,121],[4,0,4,4],[5,0,37,36],[6,0,197,189],[7,8,1,1],[8,5,100,74],[9,8,2633,2755],[10,0,172,175],[11,0,982,978],[12,5,48,45],[13,5,312,307],[14,0,445,438],[15,0,400,391],[16,8,12167,12467],[17,0,35,32],[18,0,189,181],[19,0,69,71],[20,0,79,76],[21,0,77,74],[25,8,2,2]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `fa-util` (exit 8); run exit nonzero","fixture":"fa-transitive","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563","FFOREST-REF-563"],"steps":[[0,8,40,40],[1,0,432,424],[2,0,24,23],[3,0,117,121],[4,0,4,4],[5,0,37,37],[6,0,189,191],[7,0,1,1],[8,8,118,126],[9,0,1827,1453],[10,0,177,174],[11,0,997,978],[12,0,1885,1839],[13,0,1829,1805],[14,8,448,434],[15,0,397,386],[16,0,175429,51112],[17,0,52,33],[18,0,234,185],[19,0,73,68],[20,0,78,74],[21,0,72,71]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `fa_core` (exit 8); run exit nonzero","fixture":"fa-underscore-name","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563"],"steps":[[0,8,41,41],[1,0,430,429],[2,0,23,23],[3,0,117,121],[4,0,4,4],[5,0,36,36],[6,0,195,191],[7,0,1,1],[8,8,117,115],[9,0,1763,1362],[10,0,207,175],[11,0,1001,970],[12,0,1946,1846],[13,0,1872,1802],[14,0,473,435],[15,0,399,385],[16,0,175630,51113],[17,0,40,36],[18,0,239,182],[19,0,75,71],[20,0,79,75],[21,0,71,74]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-563 with `FA-core` (exit 8); run exit nonzero","fixture":"fa-uppercase-name","owner_bead":"BD-500","status":"pass","refusals":["FFOREST-REF-563","FFOREST-REF-523","FFOREST-REF-563"],"steps":[[0,8,42,40],[1,0,430,423],[2,0,24,23],[3,0,121,121],[4,0,4,5],[5,0,37,36],[6,0,190,188],[7,0,1,1],[8,8,116,119],[9,0,1428,1440],[10,0,178,178],[11,0,988,973],[12,0,1887,1846],[13,0,1809,1810],[14,0,443,436],[15,0,406,386],[16,0,176802,51508],[17,0,38,41],[18,0,186,184],[19,0,69,67],[20,0,75,75],[21,0,74,74]]}
+{"check":"check-features","exit":8,"expected":"check-features refuses FFOREST-REF-517 with `crates/fforest-growth/src/lib.rs:2` (exit 8); run exit nonzero","fixture":"feature-in-growth","owner_bead":"BD-012","status":"pass","refusals":["FFOREST-REF-517","FFOREST-REF-517"],"steps":[[0,0,41,41],[1,0,436,426],[2,0,23,23],[3,0,120,120],[4,0,4,4],[5,0,36,37],[6,0,190,195],[7,0,1,1],[8,0,173,181],[9,0,1461,1383],[10,8,176,175],[11,0,985,972],[12,0,1844,1858],[13,0,1819,1810],[14,0,445,437],[15,0,403,392],[16,0,7136,51724],[17,0,33,34],[18,0,190,184],[19,0,68,68],[20,0,73,78],[21,0,71,72]]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-515 with `brings its own runtime` (exit 8); run exit nonzero","fixture":"fsqlite-in-main","owner_bead":"BD-011","status":"pass","refusals":["FFOREST-REF-515","FFOREST-REF-523","FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-522"],"steps":[[0,8,41,41],[1,0,433,427],[2,0,24,23],[3,0,116,120],[4,0,4,5],[5,0,36,37],[6,0,192,189],[7,0,1,1],[8,8,122,128],[9,0,1428,1465],[10,0,172,173],[11,0,982,964],[12,8,1861,1849],[13,0,1816,1799],[14,8,445,435],[15,0,400,390],[16,0,177809,152149],[17,0,35,51],[18,0,190,253],[19,0,69,77],[20,0,75,77],[21,0,71,72]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `.github/workflows/ci.yml` (exit 8); run exit nonzero","fixture":"github-workflows","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523"],"steps":[[0,8,42,42],[1,0,433,424],[2,0,22,24],[3,0,119,123],[4,0,4,4],[5,0,38,37],[6,0,188,193],[7,0,1,1],[8,0,126,240],[9,0,1368,1449],[10,0,173,178],[11,0,983,966],[12,0,1847,1898],[13,0,1816,1806],[14,0,446,436],[15,0,401,384],[16,0,7345,53667],[17,0,38,37],[18,0,188,186],[19,0,70,69],[20,0,76,97],[21,0,73,76]]}
+{"check":"check-crossings","exit":8,"expected":"check-crossings refuses FFOREST-REF-522 with `fsqlite_types::cx::Cx` (exit 8); run exit nonzero","fixture":"ingest-fsqlite-cx-522","owner_bead":"BD-076","status":"pass","refusals":["FFOREST-REF-522","FFOREST-REF-522"],"steps":[[0,0,43,41],[1,0,429,434],[2,0,24,24],[3,0,118,122],[4,0,4,4],[5,0,37,37],[6,0,189,190],[7,0,1,1],[8,0,117,248],[9,0,1475,1529],[10,0,173,177],[11,0,989,962],[12,0,1848,1874],[13,0,1809,1818],[14,8,441,439],[15,0,404,386],[16,0,7133,52406],[17,0,32,36],[18,0,189,184],[19,0,67,68],[20,0,74,76],[21,0,72,74]]}
+{"check":"check-caps","exit":8,"expected":"check-caps refuses FFOREST-REF-516 with `asupersync::Cx::current` (exit 8); run exit nonzero","fixture":"kernel-asupersync-import-516","owner_bead":"BD-076","status":"pass","refusals":["FFOREST-REF-516","FFOREST-REF-523","FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-516","FFOREST-REF-518"],"steps":[[0,8,42,41],[1,0,433,424],[2,0,23,23],[3,0,118,123],[4,0,4,4],[5,0,36,38],[6,0,191,192],[7,0,1,1],[8,8,118,120],[9,8,1625,1545],[10,0,174,179],[11,8,984,977],[12,8,1857,1908],[13,0,1805,1807],[14,0,445,441],[15,0,398,392],[16,0,176409,153820],[17,0,38,73],[18,0,185,319],[19,0,69,80],[20,0,75,86],[21,0,73,73]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with `(S1) via alias` (exit 8); run exit nonzero","fixture":"layer-alias-reexport","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524","FFOREST-REF-519"],"steps":[[0,0,41,43],[1,8,441,428],[2,0,24,23],[3,0,121,123],[4,0,4,4],[5,0,37,38],[6,0,191,199],[7,0,1,1],[8,5,76,113],[9,0,1374,1485],[10,0,176,184],[11,0,990,975],[12,5,44,46],[13,0,1813,1989],[14,0,445,454],[15,0,394,393],[16,8,2337,9801],[17,0,32,35],[18,0,188,184],[19,0,70,68],[20,0,76,74],[21,0,74,72]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with `dev dependency `fforest-core` (S0) → `fforest-claim` (K0)` (exit 8); run exit nonzero","fixture":"layer-cargo-cycle","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524","FFOREST-REF-519"],"steps":[[0,0,41,43],[1,8,429,433],[2,0,23,24],[3,0,117,126],[4,0,4,4],[5,0,35,36],[6,0,189,189],[7,0,1,1],[8,5,46,62],[9,0,1422,1457],[10,0,174,181],[11,0,990,976],[12,5,48,50],[13,0,1808,1856],[14,0,444,438],[15,0,400,393],[16,8,7941,9060],[17,0,32,38],[18,0,185,193],[19,0,67,67],[20,0,75,76],[21,0,72,72]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with ``fforest-growth` (K1) imports `fforest-ledger::ledger::LedgerRecord` (S1) via path` (exit 8); run exit nonzero","fixture":"layer-qualified-back-edge","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524","FFOREST-REF-519"],"steps":[[0,0,42,41],[1,8,426,432],[2,0,24,24],[3,0,116,127],[4,0,4,4],[5,0,36,36],[6,0,189,192],[7,0,1,1],[8,5,45,44],[9,0,1328,1401],[10,0,171,175],[11,0,976,979],[12,5,43,45],[13,0,1804,1855],[14,0,445,442],[15,0,396,400],[16,8,2128,8405],[17,0,34,34],[18,0,186,184],[19,0,67,69],[20,0,73,77],[21,0,73,74]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with ``fforest-market::regime` (K2) imports `fforest-schedule::Schedule` (K3) via use` (exit 8); run exit nonzero","fixture":"layer-reverse-regime-schedule","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524"],"steps":[[0,0,41,42],[1,0,428,427],[2,0,23,23],[3,0,117,122],[4,0,4,4],[5,0,36,36],[6,0,186,190],[7,0,1,1],[8,0,146,169],[9,0,1354,1394],[10,0,173,177],[11,0,1000,972],[12,0,1842,1859],[13,0,1819,1798],[14,0,443,441],[15,0,399,390],[16,0,6938,51728],[17,0,32,32],[18,0,189,181],[19,0,68,67],[20,0,75,75],[21,0,72,73],[26,8,47,44]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with ``fforest-schedule` (K3) imports `fforest-value::Value` (K4) via use` (exit 8); run exit nonzero","fixture":"layer-reverse-schedule-value","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524"],"steps":[[0,0,39,42],[1,0,430,435],[2,0,23,23],[3,0,116,125],[4,0,4,4],[5,0,36,37],[6,0,190,193],[7,0,1,1],[8,0,116,130],[9,0,1793,1371],[10,0,171,177],[11,0,985,962],[12,0,1864,1847],[13,0,1813,1802],[14,0,445,439],[15,0,398,393],[16,0,7134,51108],[17,0,32,34],[18,0,187,184],[19,0,67,68],[20,0,75,75],[21,0,71,71],[26,8,47,50]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with ``fforest-woodflow` (K2) imports `fforest-capital::Capital` (K4) via use` (exit 8); run exit nonzero","fixture":"layer-reverse-woodflow-capital","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524"],"steps":[[0,0,41,41],[1,0,434,432],[2,0,23,25],[3,0,118,125],[4,0,4,4],[5,0,36,37],[6,0,190,192],[7,0,1,1],[8,0,118,232],[9,0,1471,1545],[10,0,179,181],[11,0,978,977],[12,0,1848,1897],[13,0,1821,1794],[14,0,443,437],[15,0,401,390],[16,0,7134,52423],[17,0,31,50],[18,0,191,189],[19,0,68,68],[20,0,76,77],[21,0,73,75],[26,8,47,55]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with `the row says bff6d92486d892cf35346bdbeb8404bcc4dfb854: an origin byte changed` (exit 8); run exit nonzero","fixture":"lift-altered-origin-blob","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,42,42],[1,0,438,449],[2,0,23,24],[3,0,120,126],[4,0,4,4],[5,0,38,38],[6,0,192,194],[7,0,1,1],[8,0,123,248],[9,0,1349,1422],[10,0,177,176],[11,0,981,984],[12,0,1870,1908],[13,0,1806,1811],[14,0,438,439],[15,0,400,397],[16,8,20664,56060],[17,0,38,35],[18,0,188,221],[19,0,68,74],[20,0,74,77],[21,0,73,77],[27,8,14,14]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/hash.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l01","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,42],[1,0,434,431],[2,0,25,24],[3,0,119,126],[4,0,4,5],[5,0,38,36],[6,0,190,194],[7,0,1,1],[8,0,121,196],[9,0,1384,1558],[10,0,172,177],[11,0,983,978],[12,0,1848,1915],[13,0,1808,1818],[14,0,448,442],[15,0,405,393],[16,8,177298,53162],[17,0,32,34],[18,0,187,182],[19,0,66,67],[20,0,72,75],[21,0,73,74],[28,8,21,20]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/det.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l02","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,41],[1,0,428,437],[2,0,23,23],[3,0,116,123],[4,0,4,4],[5,0,36,37],[6,0,190,192],[7,0,1,1],[8,0,115,123],[9,0,1395,1441],[10,0,172,177],[11,0,986,975],[12,0,1840,1883],[13,0,1817,1808],[14,0,445,439],[15,0,397,389],[16,8,180021,55598],[17,0,33,32],[18,0,190,181],[19,0,68,67],[20,0,75,74],[21,0,72,72],[29,8,46,45]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/philox.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l03","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,45,41],[1,0,430,426],[2,0,23,24],[3,0,121,126],[4,0,4,4],[5,0,37,36],[6,0,191,190],[7,0,1,1],[8,0,179,113],[9,0,2245,1341],[10,0,175,171],[11,0,979,967],[12,0,1867,1841],[13,0,1815,1804],[14,0,474,442],[15,0,399,393],[16,8,178083,51886],[17,0,36,34],[18,0,192,187],[19,0,69,67],[20,0,75,75],[21,0,73,72],[27,8,18,17]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-verify/src/monitors/eproc.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l04","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,45],[1,0,437,429],[2,0,24,24],[3,0,117,122],[4,0,4,4],[5,0,36,37],[6,0,197,190],[7,0,1,1],[8,0,188,151],[9,0,1556,1552],[10,0,171,179],[11,0,976,971],[12,0,1846,1848],[13,0,1817,1801],[14,0,443,436],[15,0,401,387],[16,8,39897,40680],[17,0,31,32],[18,0,186,185],[19,0,68,68],[20,0,73,76],[21,0,71,72],[30,8,30,31]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates/expansion.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l05-expansion","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,43,41],[1,0,440,434],[2,0,24,23],[3,0,119,122],[4,0,4,4],[5,0,36,36],[6,0,194,191],[7,0,1,1],[8,0,114,146],[9,0,1446,1351],[10,0,175,175],[11,0,990,981],[12,0,1847,1842],[13,0,1805,1812],[14,0,449,437],[15,0,398,393],[16,8,174182,48674],[17,0,32,36],[18,0,190,185],[19,0,69,70],[20,0,76,76],[21,0,74,76],[31,8,25,24]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l05-predicates","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,42,41],[1,0,431,435],[2,0,24,23],[3,0,118,121],[4,0,4,4],[5,0,36,36],[6,0,190,190],[7,0,1,1],[8,0,211,420],[9,0,2048,1409],[10,0,172,187],[11,0,971,968],[12,0,1838,2018],[13,0,1815,1796],[14,0,441,436],[15,0,397,391],[16,8,175323,50042],[17,0,58,40],[18,0,242,183],[19,0,74,71],[20,0,77,80],[21,0,73,72],[31,8,24,25]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/qmc.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l06","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,46],[1,0,436,431],[2,0,23,26],[3,0,118,123],[4,0,4,4],[5,0,37,36],[6,0,194,189],[7,0,1,1],[8,0,319,165],[9,0,1368,1372],[10,0,177,179],[11,0,988,972],[12,0,1898,1885],[13,0,1812,1805],[14,0,450,441],[15,0,404,390],[16,8,181440,54790],[17,0,38,32],[18,0,189,195],[19,0,73,70],[20,0,79,75],[21,0,75,73],[32,8,18,19]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/xtask/src/blake3.rs` differs from the replayed origin` (exit 8); run exit nonzero","fixture":"lift-drift-l08","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,42,42],[1,0,445,429],[2,0,24,25],[3,0,119,128],[4,0,4,4],[5,0,36,37],[6,0,198,191],[7,0,1,1],[8,0,265,141],[9,0,1402,1532],[10,0,174,177],[11,0,978,964],[12,0,1884,1846],[13,0,1805,1806],[14,0,442,437],[15,0,397,391],[16,8,166247,40375],[17,0,44,38],[18,0,242,189],[19,0,74,68],[20,0,77,77],[21,0,73,72],[22,8,19,18]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with `origin line 506 lies in an excluded range but survives the patches` (exit 8); run exit nonzero","fixture":"lift-excluded-line-survives","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,42,43],[1,0,429,428],[2,0,24,24],[3,0,119,125],[4,0,4,4],[5,0,36,37],[6,0,193,218],[7,0,1,1],[8,0,746,164],[9,0,1564,1407],[10,0,176,175],[11,0,982,962],[12,0,1990,1930],[13,0,1815,1817],[14,0,447,443],[15,0,400,389],[16,8,20410,41121],[17,0,36,45],[18,0,190,251],[19,0,70,74],[20,0,79,80],[21,0,72,72],[30,8,31,34]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with `L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed` (exit 8); run exit nonzero","fixture":"lift-failed-golden","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,40,42],[1,0,432,431],[2,0,23,23],[3,0,119,122],[4,0,4,4],[5,0,38,44],[6,0,190,193],[7,0,1,1],[8,0,224,320],[9,0,1376,1382],[10,0,173,172],[11,0,987,977],[12,0,1891,1885],[13,0,1809,1829],[14,0,443,457],[15,0,400,394],[16,8,179321,59453],[17,0,38,50],[18,0,227,255],[19,0,74,74],[20,0,78,79],[21,0,73,75],[27,8,427,431]]}
+{"check":"check-lifts","exit":8,"expected":"check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/hash.rs` header line 3 is` (exit 8); run exit nonzero","fixture":"lift-header-edit","owner_bead":"BD-017","status":"pass","refusals":["FFOREST-REF-519","FFOREST-REF-519","FFOREST-REF-519"],"steps":[[0,0,41,41],[1,0,431,425],[2,0,23,23],[3,0,117,121],[4,0,4,4],[5,0,37,37],[6,0,195,191],[7,0,1,1],[8,0,216,196],[9,0,1667,1358],[10,0,178,178],[11,0,989,987],[12,0,1908,1879],[13,0,1811,1798],[14,0,443,457],[15,0,400,385],[16,8,181127,76203],[17,0,41,45],[18,0,247,247],[19,0,74,75],[20,0,77,78],[21,0,73,73],[28,8,23,23]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `verb `carbon render` (M3, ceiling M0) built` (exit 8); run exit nonzero","fixture":"m3-verb-handler","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-218"],"steps":[[0,8,42,40],[1,0,441,421],[2,5,6,6],[3,0,116,124],[4,0,5,4],[5,0,37,36],[6,0,195,192],[7,0,1,1],[8,0,306,247],[9,0,1413,1409],[10,0,176,176],[11,0,982,963],[12,0,1926,1885],[13,0,1812,1801],[14,0,446,444],[15,0,396,393],[16,0,36154,51500],[17,8,6,5],[18,0,187,183],[19,0,68,68],[20,0,75,79],[21,0,73,72]]}
+{"check":"admit-probe","exit":null,"expected":"admit-probe refuses FFOREST-REF-518 (exit 8); run exit nonzero","fixture":"metadata-only-admission","owner_bead":"BD-750","status":"pending","refusals":[],"steps":[]}
+{"check":"check-crossings","exit":8,"expected":"check-crossings refuses FFOREST-REF-522 with `fs_exec::Cx` (exit 8); run exit nonzero","fixture":"never-named-path-522","owner_bead":"BD-076","status":"pass","refusals":["FFOREST-REF-522","FFOREST-REF-522"],"steps":[[0,0,43,41],[1,0,427,421],[2,0,26,24],[3,0,120,121],[4,0,4,4],[5,0,36,36],[6,0,194,189],[7,0,1,1],[8,0,120,133],[9,0,1390,1444],[10,0,173,172],[11,0,984,972],[12,0,1856,1878],[13,0,1811,1798],[14,8,441,438],[15,0,402,387],[16,0,7136,50985],[17,0,33,50],[18,0,188,228],[19,0,68,74],[20,0,76,78],[21,0,73,70]]}
+{"check":"check-substrate","exit":null,"expected":"check-substrate refuses, exit 8 (its code is fixed when BD-077 activates the fixture)","fixture":"p7-goldens-fsci","owner_bead":"BD-077","status":"pending","refusals":[],"steps":[]}
+{"check":"check-substrate","exit":null,"expected":"check-substrate refuses, exit 8 (its code is fixed when BD-077 activates the fixture)","fixture":"p7-replay-threads","owner_bead":"BD-077","status":"pending","refusals":[],"steps":[]}
+{"check":"check-registries","exit":8,"expected":"check-registries refuses FFOREST-REF-528 with `§36 gate `GATE-REG-01` (milestone` (exit 8); run exit nonzero","fixture":"reg-gate-missing-past-milestone","owner_bead":"BD-008","status":"pass","refusals":["FFOREST-REF-528","FFOREST-REF-523","FFOREST-REF-525","FFOREST-REF-528","FFOREST-REF-240"],"steps":[[0,8,44,42],[1,0,432,427],[2,8,23,23],[3,0,116,124],[4,0,4,4],[5,8,36,38],[6,8,189,193],[7,0,1,1],[8,0,114,251],[9,0,1692,1429],[10,0,176,209],[11,0,984,967],[12,0,1844,1901],[13,0,1822,1848],[14,0,450,483],[15,0,393,386],[16,0,30548,51821],[17,0,33,49],[18,0,188,193],[19,0,68,68],[20,0,74,80],[21,0,71,72]]}
+{"check":"check-registries","exit":8,"expected":"check-registries refuses FFOREST-REF-528 with ``GATE-NOPE-01` is a row of registries/gates.toml but not a gate of the §36 register` (exit 8); run exit nonzero","fixture":"reg-gate-row-without-section-36-gate","owner_bead":"BD-008","status":"pass","refusals":["FFOREST-REF-528","FFOREST-REF-528"],"steps":[[0,0,42,42],[1,0,434,426],[2,0,23,24],[3,0,118,123],[4,0,4,5],[5,8,36,37],[6,0,190,192],[7,0,1,1],[8,0,118,278],[9,0,1409,1372],[10,0,174,178],[11,0,985,965],[12,0,1885,1875],[13,0,1808,1814],[14,0,442,445],[15,0,406,390],[16,0,16741,51784],[17,0,33,50],[18,0,193,225],[19,0,73,73],[20,0,79,79],[21,0,73,71]]}
+{"check":"check-registries","exit":8,"expected":"check-registries refuses FFOREST-REF-528 with `registries/refusals.toml against App. I of COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md: FFOREST-REF-599` (exit 8); run exit nonzero","fixture":"reg-plan-row-without-registry-row","owner_bead":"BD-008","status":"pass","refusals":["FFOREST-REF-528","FFOREST-REF-599","FFOREST-REF-528","FFOREST-REF-599"],"steps":[[0,0,41,43],[1,0,433,434],[2,0,24,24],[3,0,118,136],[4,0,4,4],[5,8,38,39],[6,0,191,193],[7,0,1,1],[8,0,122,226],[9,0,1404,1437],[10,0,177,197],[11,0,996,987],[12,0,1859,1971],[13,0,1825,1803],[14,0,448,458],[15,0,402,393],[16,0,7139,56071],[17,0,31,65],[18,0,191,273],[19,0,68,76],[20,0,75,78],[21,0,75,71]]}
+{"check":"check-registries","exit":8,"expected":"check-registries refuses FFOREST-REF-528 with ``registries/tasks.toml` is not cited in its owner section §27.4` (exit 8); run exit nonzero","fixture":"reg-registry-row-without-citation","owner_bead":"BD-008","status":"pass","refusals":["FFOREST-REF-528","FFOREST-REF-528"],"steps":[[0,0,42,41],[1,0,433,432],[2,0,24,24],[3,0,119,122],[4,0,4,4],[5,8,36,37],[6,0,195,190],[7,0,1,1],[8,0,124,255],[9,0,1664,1501],[10,0,176,175],[11,0,986,986],[12,0,1842,1879],[13,0,1813,1794],[14,0,450,454],[15,0,412,403],[16,0,7134,53905],[17,0,33,51],[18,0,189,241],[19,0,69,75],[20,0,77,80],[21,0,74,74]]}
+{"check":"check-registries","exit":8,"expected":"check-registries refuses FFOREST-REF-528 with ``registries/unknown.toml` has no App. H.1 row` (exit 8); run exit nonzero","fixture":"reg-uncited-literal-path","owner_bead":"BD-008","status":"pass","refusals":["FFOREST-REF-528","FFOREST-REF-528"],"steps":[[0,0,41,39],[1,0,436,435],[2,0,25,23],[3,0,122,122],[4,0,4,4],[5,8,38,37],[6,0,193,196],[7,0,1,1],[8,0,119,270],[9,0,1451,1489],[10,0,173,182],[11,0,994,975],[12,0,1863,2029],[13,0,1827,1815],[14,0,450,453],[15,0,405,393],[16,0,7134,55124],[17,0,38,56],[18,0,186,238],[19,0,69,76],[20,0,74,81],[21,0,73,74]]}
+{"check":"check-names","exit":8,"expected":"check-names refuses FFOREST-REF-523 with `ffor-` (exit 8); run exit nonzero","fixture":"retired-crate-prefix","owner_bead":"BD-002","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-519"],"steps":[[0,0,41,43],[1,0,426,434],[2,0,23,23],[3,8,118,121],[4,0,4,4],[5,0,35,37],[6,0,189,193],[7,0,1,1],[8,0,126,132],[9,0,1443,1369],[10,0,174,178],[11,0,987,973],[12,0,1866,1871],[13,0,1818,1799],[14,0,451,442],[15,0,400,391],[16,8,56952,44007],[17,0,38,34],[18,0,188,185],[19,0,69,72],[20,0,76,75],[21,0,75,73]]}
+{"check":"check-names","exit":8,"expected":"check-names refuses FFOREST-REF-523 with `FFOR-REF-` (exit 8); run exit nonzero","fixture":"retired-refusal-prefix","owner_bead":"BD-002","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-519"],"steps":[[0,0,41,43],[1,0,436,427],[2,0,23,23],[3,8,118,126],[4,0,4,4],[5,0,37,36],[6,0,190,190],[7,0,1,1],[8,0,120,155],[9,0,1431,1355],[10,0,172,177],[11,0,986,975],[12,0,1850,1852],[13,0,1816,1821],[14,0,443,457],[15,0,408,389],[16,8,59554,41713],[17,0,40,34],[18,0,189,182],[19,0,67,68],[20,0,75,75],[21,0,72,75]]}
+{"check":"check-licences","exit":7,"expected":"check-licences refuses FFOREST-REF-269 with `missing rider` (exit 7); run exit nonzero","fixture":"riderless-release","owner_bead":"BD-015","status":"pass","refusals":["FFOREST-REF-269","FFOREST-REF-269"],"steps":[[0,0,41,41],[1,0,431,425],[2,0,23,23],[3,0,116,122],[4,0,4,4],[5,0,36,37],[6,0,188,192],[7,0,1,1],[8,0,199,364],[9,0,1491,1364],[10,0,170,178],[11,0,981,967],[12,0,1837,2007],[13,0,1797,1803],[14,0,445,441],[15,0,396,386],[16,0,21140,52162],[17,0,36,41],[18,0,189,183],[19,0,69,68],[20,0,76,75],[21,0,72,73],[33,7,10,2]]}
+{"check":"check-layers","exit":8,"expected":"check-layers refuses FFOREST-REF-524 with `fforest-runtime` (exit 8); run exit nonzero","fixture":"runtime-import-in-growth","owner_bead":"BD-005","status":"pass","refusals":["FFOREST-REF-524","FFOREST-REF-524"],"steps":[[0,0,44,41],[1,8,439,428],[2,0,24,24],[3,0,123,123],[4,0,4,4],[5,0,35,37],[6,0,197,196],[7,0,1,1],[8,0,129,119],[9,0,1790,1413],[10,0,176,177],[11,0,990,960],[12,0,1853,1867],[13,0,1811,1794],[14,0,448,440],[15,0,400,387],[16,0,179603,51768],[17,0,33,50],[18,0,188,284],[19,0,67,74],[20,0,75,78],[21,0,73,72]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `13 main crates on the M1 row exceed max_main_crates = 12` (exit 8); run exit nonzero","fixture":"slot-13","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-524","FFOREST-REF-525","FFOREST-REF-528","FFOREST-REF-519"],"steps":[[0,8,41,41],[1,8,433,423],[2,8,23,24],[3,0,119,122],[4,0,4,4],[5,8,37,37],[6,0,191,194],[7,0,2,1],[8,0,116,118],[9,0,1351,1590],[10,0,175,180],[11,0,985,969],[12,0,1853,1909],[13,0,1814,1802],[14,0,446,437],[15,0,406,403],[16,0,179405,52205],[17,5,38,40],[18,0,189,189],[19,0,69,70],[20,0,79,80],[21,0,73,72]]}
+{"check":"check-caps","exit":8,"expected":"check-caps refuses FFOREST-REF-516 with `std::time::SystemTime::now` (exit 8); run exit nonzero","fixture":"systemtime-in-ingest-sources","owner_bead":"BD-013","status":"pass","refusals":["FFOREST-REF-516","FFOREST-REF-516"],"steps":[[0,0,41,45],[1,0,424,428],[2,0,24,26],[3,0,114,143],[4,0,5,5],[5,0,37,38],[6,0,193,219],[7,0,1,1],[8,0,348,219],[9,0,1415,1419],[10,0,178,176],[11,8,984,956],[12,0,1928,1890],[13,0,1812,1796],[14,0,447,440],[15,0,402,395],[16,0,7146,50799],[17,0,45,49],[18,0,192,228],[19,0,69,73],[20,0,81,76],[21,0,73,70]]}
+{"check":"admit-probe","exit":null,"expected":"admit-probe refuses FFOREST-REF-518 (exit 8); run exit nonzero","fixture":"test-edge-forbidden-feature","owner_bead":"BD-750","status":"pending","refusals":[],"steps":[]}
+{"check":"check-runtime-ids","exit":8,"expected":"check-runtime-ids refuses FFOREST-REF-515 with `2 asupersync package ids` (exit 8); run exit nonzero","fixture":"two-asupersync-ids-in-closure","owner_bead":"BD-011","status":"pass","refusals":["FFOREST-REF-515","FFOREST-REF-523","FFOREST-REF-515","FFOREST-REF-518","FFOREST-REF-518","FFOREST-REF-519"],"steps":[[0,8,41,45],[1,0,432,434],[2,0,23,24],[3,0,120,125],[4,0,4,4],[5,0,45,42],[6,0,192,195],[7,0,1,2],[8,8,34,33],[9,8,1447,1543],[10,0,176,177],[11,0,995,964],[12,8,20,19],[13,0,271,268],[14,0,451,441],[15,0,404,383],[16,8,44962,44377],[17,0,37,40],[18,0,197,195],[19,0,69,68],[20,0,76,77],[21,0,78,70]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `main slot 12 on the M1 row is used without an owner-ratified` (exit 8); run exit nonzero","fixture":"unauthorized-slot-12","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-524","FFOREST-REF-525","FFOREST-REF-528","FFOREST-REF-519"],"steps":[[0,8,40,46],[1,8,432,459],[2,8,23,26],[3,0,118,122],[4,0,4,7],[5,8,36,40],[6,0,190,199],[7,0,1,1],[8,0,122,123],[9,0,1505,1553],[10,0,177,177],[11,0,986,965],[12,0,1991,2217],[13,0,1819,1953],[14,0,455,471],[15,0,397,387],[16,0,176076,52315],[17,5,78,42],[18,0,355,252],[19,0,83,75],[20,0,86,79],[21,0,74,72]]}
+{"check":"check-allowlist","exit":8,"expected":"check-allowlist refuses FFOREST-REF-523 with `bin target `fforest-extra`` (exit 8); run exit nonzero","fixture":"unlisted-bin","owner_bead":"BD-004","status":"pass","refusals":["FFOREST-REF-523","FFOREST-REF-523","FFOREST-REF-523"],"steps":[[0,8,41,40],[1,0,434,426],[2,0,24,23],[3,8,119,123],[4,0,4,4],[5,0,36,37],[6,0,209,190],[7,0,1,1],[8,0,284,239],[9,0,1442,1432],[10,0,176,177],[11,0,981,952],[12,0,1886,1903],[13,0,1804,1819],[14,0,454,459],[15,0,406,387],[16,0,176627,51406],[17,0,54,46],[18,0,276,186],[19,0,76,74],[20,0,78,76],[21,0,73,80]]}
+{"check":"check-crossings","exit":null,"expected":"check-crossings refuses FFOREST-REF-522 (exit 8); run exit nonzero","fixture":"unlisted-exchange-format","owner_bead":"BD-117","status":"pending","refusals":[],"steps":[]}
+{"check":"check-pins","exit":8,"expected":"check-pins refuses FFOREST-REF-529 with `is not reachable from` (exit 8); run exit nonzero","fixture":"unreachable-pin","owner_bead":"BD-012","status":"pass","refusals":["FFOREST-REF-529","FFOREST-REF-518","FFOREST-REF-529"],"steps":[[0,0,41,41],[1,0,436,422],[2,0,27,32],[3,0,117,125],[4,0,5,4],[5,0,37,46],[6,0,192,195],[7,8,1,1],[8,0,275,213],[9,8,1485,1487],[10,0,178,176],[11,0,985,969],[12,0,2057,1870],[13,0,1806,1810],[14,0,448,435],[15,0,399,391],[16,0,11621,180433],[17,0,32,42],[18,0,186,244],[19,0,68,75],[20,0,74,78],[21,0,71,72]]}
+{"check":"check-deny","exit":5,"expected":"check-deny refuses FFOREST-REF-518 with `has no [[archive_licence]] row` (exit 8); run exit nonzero","fixture":"unrowed-rider-crate","owner_bead":"BD-014","status":"pass","refusals":["FFOREST-REF-518","FFOREST-REF-518","FFOREST-REF-519"],"steps":[[0,0,41,45],[1,0,437,426],[2,0,23,24],[3,0,122,129],[4,0,4,5],[5,0,37,38],[6,0,192,195],[7,0,1,1],[8,5,1390,786],[9,0,1408,1430],[10,0,196,178],[11,0,1119,961],[12,8,1,2],[13,5,2,2],[14,0,456,436],[15,0,415,388],[16,8,9743,8941],[17,0,33,38],[18,0,186,181],[19,0,68,68],[20,0,78,76],[21,0,73,73]]}
+{"check":"check-deny","exit":5,"expected":"check-deny refuses FFOREST-REF-518 with `unskipped duplicate `foo`` (exit 8); run exit nonzero","fixture":"unskipped-duplicate","owner_bead":"BD-014","status":"pass","refusals":["FFOREST-REF-518","FFOREST-REF-518","FFOREST-REF-519"],"steps":[[0,0,41,41],[1,0,439,421],[2,0,23,23],[3,0,117,122],[4,0,4,4],[5,0,37,37],[6,0,191,188],[7,0,1,1],[8,5,1269,655],[9,0,1468,1425],[10,0,174,178],[11,0,984,962],[12,8,1,2],[13,5,2,1],[14,0,440,434],[15,0,404,384],[16,8,10345,9343],[17,0,32,32],[18,0,189,183],[19,0,72,70],[20,0,81,75],[21,0,75,74]]}
+{"check":"check-allowlist","exit":0,"expected":"check-allowlist exits 0 with `check-allowlist: ok`; every step exits 0","fixture":"xtask-tooling-bin","owner_bead":"BD-004","status":"pass","refusals":[],"steps":[[0,0,41,42],[1,0,435,425],[2,0,23,23],[3,0,119,125],[4,0,4,4],[5,0,38,37],[6,0,190,190],[7,0,1,1],[8,0,217,301],[9,0,1518,1643],[10,0,183,175],[11,0,1076,978],[12,0,1967,1887],[13,0,1808,1813],[14,0,441,435],[15,0,407,388],[16,0,179828,50975],[17,0,58,38],[18,0,242,182],[19,0,75,70],[20,0,78,75],[21,0,73,71]]}
+
+Probes used compiler-artifact events for --lib --no-run. Elapsed seconds per build.
+ts1 30154346339500546. Only registry directories copied to a private build.
+cold fforest-verify 146.479 Counter({('registry', 'rebuilt'): 163, ('workspace', 'rebuilt'): 7})
+warm fforest-verify 0.197 Counter({('registry', 'fresh'): 163, ('workspace', 'fresh'): 7})
+copied 2.847 b'709964\t/data/projects/.ff-stand-check.bCaBDInJ/source/target/private\n'
+registry fforest-verify 16.061 Counter({('registry', 'fresh'): 163, ('workspace', 'rebuilt'): 7})
+vmi1153651 30154346339500540. Same target cold then warm trace.
+cold xtask 130.132 Counter({('workspace', 'rebuilt'): 1})
+cold fforest-core 67.886 Counter({('workspace', 'rebuilt'): 1})
+cold fforest-verify 1027.906 Counter({('registry', 'rebuilt'): 163, ('workspace', 'rebuilt'): 7})
+cold fforest-geo 22.451 Counter({('workspace', 'rebuilt'): 2})
+warm xtask 0.817 Counter({('workspace', 'fresh'): 1})
+warm fforest-core 0.137 Counter({('workspace', 'fresh'): 1})
+warm fforest-verify 1.245 Counter({('registry', 'fresh'): 163, ('workspace', 'fresh'): 7})
+warm fforest-geo 0.087 Counter({('workspace', 'fresh'): 2})
+
+Order test 30154346339500660 ovh-a. A clean warmup supplied a registry seed before each order. Both controls and all negatives passed.
+The first diagnostic probe 30154346339500651 exited 101 because it looked for a filename outside the captured four-line Cargo error. The rerun requires both the planted token and parser error. Project checks and patch did not change.
+forward clean-tree ci pass exit=0 every step exits 0
+forward abbreviated-pin check-pins pass exit=8 check-pins refuses FFOREST-REF-529 with `is abbreviated` (exit 8); run exit nonzero
+forward det-f64-sin check-det pass exit=8 check-det refuses FFOREST-REF-246 with `f64::sin` (exit 8); run exit nonzero
+forward fa-exact-name check-runtime-ids pass exit=8 check-runtime-ids refuses FFOREST-REF-563 with `fa 0.1.0` (exit 8); run exit nonzero
+forward lift-altered-origin-blob check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `the row says bff6d92486d892cf35346bdbeb8404bcc4dfb854: an origin byte changed` (exit 8); run exit nonzero
+forward lift-drift-l05-predicates check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates.rs` differs from the replayed origin` (exit 8); run exit nonzero
+forward lift-failed-golden check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed` (exit 8); run exit nonzero
+forward geo-bad-golden check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-05 golden` (exit 8); run exit nonzero
+forward verify-bad-dep check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-04 golden` (exit 8); run exit nonzero
+forward bad-cargo-config check-lifts pass exit=5 check-lifts refuses FFOREST-REF-519 with `L-03 golden` (exit 8); run exit nonzero
+forward xtask-tooling-bin check-allowlist pass exit=0 check-allowlist exits 0 with `check-allowlist: ok`; every step exits 0
+reverse xtask-tooling-bin check-allowlist pass exit=0 check-allowlist exits 0 with `check-allowlist: ok`; every step exits 0
+reverse bad-cargo-config check-lifts pass exit=5 check-lifts refuses FFOREST-REF-519 with `L-03 golden` (exit 8); run exit nonzero
+reverse verify-bad-dep check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-04 golden` (exit 8); run exit nonzero
+reverse geo-bad-golden check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-05 golden` (exit 8); run exit nonzero
+reverse lift-failed-golden check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed` (exit 8); run exit nonzero
+reverse lift-drift-l05-predicates check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates.rs` differs from the replayed origin` (exit 8); run exit nonzero
+reverse lift-altered-origin-blob check-lifts pass exit=8 check-lifts refuses FFOREST-REF-519 with `the row says bff6d92486d892cf35346bdbeb8404bcc4dfb854: an origin byte changed` (exit 8); run exit nonzero
+reverse fa-exact-name check-runtime-ids pass exit=8 check-runtime-ids refuses FFOREST-REF-563 with `fa 0.1.0` (exit 8); run exit nonzero
+reverse det-f64-sin check-det pass exit=8 check-det refuses FFOREST-REF-246 with `f64::sin` (exit 8); run exit nonzero
+reverse abbreviated-pin check-pins pass exit=8 check-pins refuses FFOREST-REF-529 with `is abbreviated` (exit 8); run exit nonzero
+reverse clean-tree ci pass exit=0 every step exits 0
+ORDER PASS 22/22
+FAULT geo-bad-golden check-lifts: FFOREST-REF-519 LiftDrift: L-05 golden `vector::golden::l05_predicates_match_origin`: the golden failed: test vector::golden::l05_predicates_match_origin ... FAILED
+FAULT verify-bad-dep check-lifts: FFOREST-REF-519 LiftDrift: L-04 golden `monitors::eproc_golden::l04_paths_match_origin`: cargo test failed before the golden ran:  --> crates/fforest-ledger/src/lib.rs:1:1 |   | | 1 | compile_error!("verifier_dependency_changed"); |   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FAULT bad-cargo-config check-lifts: FFOREST-REF-519 LiftDrift: L-08 golden `blake3_b3sum::golden_l08`: cargo test failed before the golden ran:     | |   1 | [invalid |     |         ^ |   unclosed table, expected `]`
+
+Order driver and overlays
+use std::{env,fs,path::Path};
+use xtask::planted::*;
+fn main(){
+ let root=env::current_dir().unwrap();
+ let xtask=std::path::PathBuf::from(env::args().nth(1).unwrap());
+ let closed=closed_beads(BEADS,&fs::read_to_string(BEADS).unwrap()).unwrap();
+ let mut ids=vec!["clean-tree","abbreviated-pin","det-f64-sin","fa-exact-name","lift-altered-origin-blob",
+                  "lift-drift-l05-predicates","lift-failed-golden","geo-bad-golden","verify-bad-dep","bad-cargo-config","xtask-tooling-bin"];
+ let mut ok=true;
+ for order in ["forward","reverse"]{
+  let scratch=root.join(SCRATCH).join(order);
+  let runner=Runner{root:root.clone(),xtask:xtask.clone(),cargo:"cargo".into(),scratch:scratch.clone(),beads:root.join(BEADS)};
+  let warm=load_fixture_dir(&Path::new(DIR).join("clean-tree"), "warmup").unwrap();
+  let result=runner.run_fixture(&warm);
+  assert_eq!(result.status,Status::Pass);
+  assert!(scratch.join("_lift_registry/debug/build/asupersync").is_dir());
+  let fixtures=ids.iter().map(|&id|{
+    let path=Path::new(DIR).join(id);
+    let dir=if path.exists(){path}else{Path::new("../extra").join(id)};
+    Ok(load_fixture_dir(&dir,id).unwrap())
+  }).collect();
+  let outcomes=run_all(&runner,fixtures,&closed);
+  assert_eq!(outcomes.len(),ids.len());
+  for row in outcomes{
+   println!("ORDER {order} {}",String::from_utf8(line(&row)).unwrap());
+   ok &= row.status==Status::Pass;
+   let log=fs::read_to_string(scratch.join(format!("{}.log",row.fixture))).unwrap();
+   let lifts=log.split("==== check-lifts").skip(1).map(|s|s.split("==== ").next().unwrap()).collect::<Vec<_>>().join("\n");
+   if ["geo-bad-golden","verify-bad-dep","bad-cargo-config"].contains(&row.fixture.as_str()) {
+     for line in lifts.lines().filter(|s|s.contains("FFOREST-REF-519")).take(8) {println!("FAULT {} {}",row.fixture,line.chars().take(480).collect::<String>());}
+   }
+   println!("LIFT {order} {} {}",row.fixture,lifts.lines().next().unwrap());
+   if row.fixture=="geo-bad-golden" {ok &= lifts.contains("L-05 golden") && lifts.contains("the golden failed");}
+   if row.fixture=="verify-bad-dep" {ok &= lifts.contains("L-04 golden") && lifts.contains("verifier_dependency_changed");}
+   if row.fixture=="bad-cargo-config" {ok &= lifts.contains("[invalid") && lifts.contains("unclosed table") && lifts.contains("cargo test failed");}
+   if row.fixture=="clean-tree" || row.fixture=="xtask-tooling-bin"{ok &= row.exit==Some(0) && lifts.contains("exit 0");}
+  }
+  assert!(fs::read_dir(&scratch).unwrap().all(|e|e.unwrap().path().extension().is_some_and(|s|s=="log")));
+  ids.reverse();
+ }
+ assert!(ok);
+ println!("ORDER PASS 22/22");
+}
+from pathlib import Path
+def overlay(name,lift,target,data):
+ d=Path('../extra')/name
+ p=d/target
+ p.parent.mkdir(parents=True)
+ p.write_text(data)
+ (d/'expect.toml').write_text(f'''description = "prove invalidation of {name}"
+owner_bead = "BD-017"
+check = "check-lifts"
+code = 519
+exit = 8
+needle = "{lift} golden"
+args = ["--lift", "{lift}"]
+''')
+old=next(l for l in Path('ingest/crates/fforest-geo/src/vector/golden.rs').read_text().splitlines() if l.startswith('const L05_ORIGIN_B3:'))
+new=old.replace('4dd4abf9','5dd4abf9')
+assert old!=new
+overlay('geo-bad-golden','L-05','ingest/crates/fforest-geo/src/vector/golden.rs.edit',f'@@ old\n{old}\n@@ new\n{new}\n@@ end\n')
+overlay('verify-bad-dep','L-04','crates/fforest-ledger/src/lib.rs.plant','compile_error!("verifier_dependency_changed");\n')
+overlay('bad-cargo-config','L-03','.cargo/config.toml.plant','[invalid\n')
+
+RCH 30154346339500647 vmi1153651. Static gates at 2fadc5c plus the measured patch.
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 769 beads (146 declared, 623 undeclared open), 22 check-table rows, 210 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 929 files, 205528 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1080 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 922 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3428 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22792 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1162 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 769 rows, 134 closed: 134 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3970 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+test result: ok. 1165 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 133.57s
+
+RCH 30154346339500667 vmi1153651. Commit c9e04ea, exit 0 acknowledged and released.
+cargo test -j 2 --locked -p xtask --lib (120 lifts and 24 planted tests included)
+test planted::tests::a_changed_build_environment_bypasses_registry_copies ... ok
+test planted::tests::an_incomplete_registry_copy_is_discarded_before_cargo_runs ... ok
+test planted::tests::both_515_arms_planted ... ok
+test planted::tests::codes_in_order_of_first_appearance ... ok
+test planted::tests::edit_grammar ... ok
+test planted::tests::every_fixture_applies_to_the_clean_tree ... ok
+test planted::tests::every_listed_negative_has_a_fixture ... ok
+test planted::tests::expect_toml_parses ... ok
+test planted::tests::fixture_build_isolates_verifier_dependencies_and_both_cargo_directories ... ok
+test planted::tests::forbidden_feature_fixture_enables_nightly_outcome_try ... ok
+test planted::tests::lift_cache_excludes_both_workspaces_and_embedded_golden_inputs ... ok
+test planted::tests::nonzero_exit_is_first_failing_step ... ok
+test planted::tests::origin_ids_are_deterministic ... ok
+test planted::tests::owning_code_asserted ... ok
+test planted::tests::pending_never_counts_as_pass ... ok
+test planted::tests::pending_with_closed_owner_fails_exit_8 ... ok
+test planted::tests::pending_with_open_owner_reports_pending ... ok
+test planted::tests::plants_decode_as_intended ... ok
+test planted::tests::positive_controls_need_every_step_zero ... ok
+test planted::tests::registry_copies_are_private_and_never_supply_a_workspace_package ... ok
+test planted::tests::results_ndjson_line_per_fixture ... ok
+test planted::tests::runs_ci_steps_1_2_and_owning_workspace_tests ... ok
+test planted::tests::scratch_copy_is_the_clean_tree_less_archives ... ok
+test planted::tests::scratch_files_are_replaced_never_written_through ... ok
+test result: ok. 1165 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 161.16s
+[RCH] exec done: exit=0 in 377803ms

@@ -26,6 +26,34 @@ The 79 additions used 84.0 seconds in total. These include 74 existing tests ena
 
 The most expensive test was `planted_e2e` at 7,325.7 seconds. It spent 6,513.5 seconds in `check-lifts`. Follow-up `ff-wp-00-a5b.15` covers reducing repeated builds while isolating fixture sources. The ledger sweep ran 1,000 seeds in one accumulating journal twice on the same host. Both summaries matched byte for byte with zero lost checkpoints, leaked scopes, partial outputs or replay mismatches. The runs took 706.8 and 811.0 seconds. Splitting the journal would lose accumulated recovery history.
 
+## Planted fixture timing after the review
+
+On the same two-slot RCH worker, the full locked `planted_e2e` command
+fell from **107m 55s to 70m 45s**. The input was `3cb1790` with and
+without the three-file change from `c9e04ea`. Both runs started with
+empty build and lift-origin directories. These are single runs on a
+shared worker. They still need a deadline longer than one hour.
+
+| Measured on ts1 | Before | After |
+| --- | ---: | ---: |
+| Full command, seconds | 6,474.920 | 4,245.096 |
+| All 76 check-lifts calls, seconds | 5,715.658 | 3,490.121 |
+| Peak target/planted, KiB sampled every five seconds | 2,023,428 | 1,879,324 |
+
+All 1,407 step exits matched, as did the owners, checks, expected
+refusals, statuses and exits of all 68 fixtures. Both runs rejected
+the tracker copy with BD-117 closed. The raw logs include different
+scratch paths and Git object IDs.
+
+Each fixture now gets a fresh workspace build. The first successful
+unmodified lift build can supply **only crates.io dependencies** to
+later fixtures in that run. The runner checks both locks, copies the
+eligible packages into a private directory and leaves freshness checks
+to Cargo. Clean controls therefore take longer individually. A
+separate verifier run reused 163 registry artifacts and rebuilt all
+seven workspace artifacts. Two fixture orders caught changes to the
+ingest golden, verifier dependency and Cargo configuration.
+
 ## What failures the tests catch
 
 The [purpose map](../../purpose-map.json) records each entry point, input, observable effect and limitation. A reviewed test must run by default, fail twice under each of two distinct reached faults and pass after restoration. **Zero of twelve** had this evidence recorded before the review. Existing projection and replay tests already detected their faults in the baseline CLI suite.

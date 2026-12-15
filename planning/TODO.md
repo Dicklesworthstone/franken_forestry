@@ -3,6 +3,21 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Fund the property and connect the next company close, 2026-12-14
+
+- [x] Trace the Sim and company boundaries at fe22194, map the existing Beads and
+  independently check the funding, timing and decision-card examples.
+- [x] Rank the proposals and record the [decision and rejection tests](capital/MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md).
+- [x] Create and check 20 open tasks with 120 checklist items under the existing epics.
+  Use `br list --label capital-feedback --limit 0 --json` for the complete working list.
+  Implementation status lives in Beads.
+- [ ] Sim starts with **ff-wp-05-5uf.33** (dated cash) and **ff-wp-05-5uf.34** (visible settlements).
+  Continue through .35–.39 for search, repair, ownership, cost attribution and independent replay.
+- [ ] Company integration uses **ff-wp-16-tcb.1** through **.8** for the certified opening,
+  commitments, rates, debt calendar, program choices, stress, selector identity and two closes.
+- [ ] **ff-wp-16-tcb.9** through **.13** test assisted review and its cost. The optional
+  recomputation trial (.12) can fail without blocking the reviewer trial.
+
 ## Reprice the next stand using settled amounts, 2026-12-14
 
 - [x] Verify the dependency graph, read the money and Sim boundaries

@@ -1,0 +1,3 @@
+32805 two-stand cases, 131220 assignments, zero mismatches
+capacity-only winner (10, 8) funded winner (7, 4)
+prefix deficits [4,0] and [0,4] need 4 versus sum of peaks 8

@@ -1,0 +1,249 @@
+{
+  "purpose": "Help timberland managers and agents choose and audit forest treatments under uncertainty, physical limits and cash constraints, then test policies against independent evidence.",
+  "sources": [
+    "README.md",
+    "COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md",
+    "crates/xtask/src/ci.rs and M0 entry points reviewed 2026-12-14",
+    "Owner confirmed the workflow groups during the December 2026 suite review."
+  ],
+  "flows": [
+    {
+      "id": "F1",
+      "priority": "critical",
+      "name": "Admit a mapped landbase",
+      "door": "fforest-ingest compiler and LandbaseView",
+      "real_inputs": "Bounded polygon, stand, road and mill data with provenance",
+      "effects": "Reload the compiled landbase and verify areas, eligibility and reachability.",
+      "tests": [
+        {
+          "id": "oracle_lane::landbase_leaf_result_line",
+          "stand_ins": [
+            "FakeProbe and a prepared recipe runner replace the pinned GIS tools."
+          ]
+        }
+      ],
+      "gap": "The KAT stubs the probe and recipe. The full compile through reload and routes still needs independent source input."
+    },
+    {
+      "id": "F2",
+      "priority": "critical",
+      "name": "Project a supplied Sim stand and replay its thinning",
+      "door": "fforest forest growth project, regime compile and regime explain",
+      "real_inputs": "A stored loblolly pine stand, card, cut and thinning prescription",
+      "effects": "Reject invalid histories, then read the saved physical production, growth balance and dated operations in a fresh process.",
+      "tests": [
+        {
+          "id": "forest_verbs::process_projection_and_explanation_use_the_same_physical_run",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": []
+        }
+      ],
+      "scope": "The supplied Sim state exercises physical replay. It does not validate field calibration."
+    },
+    {
+      "id": "F3",
+      "priority": "critical",
+      "name": "Choose a treatment under limited working capital",
+      "door": "cargo run -p fforest-cli --example forest_stand -- --value … --settlement-feedback",
+      "real_inputs": "A saved Sim stand, product bids, terminal values, two observed crew charges and opening cash",
+      "effects": "Check the change in preferred treatment and the one-cent crew funding boundary. Refuse duplicate observations without changing the store.",
+      "tests": [
+        {
+          "id": "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F3-1",
+              "F3-2"
+            ],
+            "caught": [
+              "F3-1",
+              "F3-2"
+            ],
+            "report": "docs/testing/decisions.json",
+            "name": "settlements_reverse_the_treatment_and_fund_the_crew"
+          }
+        }
+      ],
+      "scope": "The sale and crew charges are supplied scenario inputs. This decision does not settle a real bank account."
+    },
+    {
+      "id": "F4",
+      "priority": "important",
+      "name": "Choose stands across a constrained property",
+      "door": "cargo run -p fforest-cli --example forest_stand -- --compare-ownership … --capacity-range-ft3",
+      "real_inputs": "Two mapped Sim stands, distinct yields, common prices and one shared capacity",
+      "effects": "Read the selected treatment per stand and exact net value at each binding capacity interval. Refuse a reversed range.",
+      "tests": [
+        {
+          "id": "decisions::shared_capacity_changes_the_selected_stands",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F4-1",
+              "F4-2"
+            ],
+            "caught": [
+              "F4-1",
+              "F4-2"
+            ],
+            "report": "docs/testing/decisions.json",
+            "name": "shared_capacity_changes_the_selected_stands"
+          }
+        }
+      ],
+      "scope": "One common physical capacity over the two supplied stands."
+    },
+    {
+      "id": "F5",
+      "priority": "critical",
+      "name": "Sell and route a cut against buyer limits",
+      "door": "cargo run -p fforest-cli --example episode_value -- --mills … --debtors",
+      "real_inputs": "A 3,200-tonne cut, three mills, shared debtor exposure and a dated collection",
+      "effects": "Check mill allocation, stranded tonnes, proceeds and harvest versus hold before and after the collection. Refuse overpayment.",
+      "tests": [
+        {
+          "id": "decisions::buyer_collection_must_precede_the_load",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F5-1",
+              "F5-2"
+            ],
+            "caught": [
+              "F5-1",
+              "F5-2"
+            ],
+            "report": "docs/testing/decisions.json",
+            "name": "buyer_collection_must_precede_the_load"
+          }
+        }
+      ],
+      "scope": "Buyer limits are conditional inputs. No live dispatch or transfer of money occurs."
+    },
+    {
+      "id": "F6",
+      "priority": "critical",
+      "name": "Settle accepted deliveries without inventing cash",
+      "door": "fforest_market::woodflow::invoice_deliveries",
+      "real_inputs": "Two custody exits under one contract with a 10% holdback, an advance, a partial receipt and a release",
+      "effects": "Reconcile per-invoice and aggregate balances to dated cash. Reject rebilling and check byte-identical replay.",
+      "tests": [
+        {
+          "id": "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": []
+        }
+      ],
+      "scope": "Exercises the public custody and contract calculations inside Forestry. Company posting is F11."
+    },
+    {
+      "id": "F7",
+      "priority": "critical",
+      "name": "Replay inventory evidence across restarts",
+      "door": "fforest forest inventory assimilate and inventory cut",
+      "real_inputs": "Two timestamped ledger events and their persisted evidence objects",
+      "effects": "Read back both cuts, detect missing or changed evidence, restore the object and recover the identical cut without rewriting history.",
+      "tests": [
+        {
+          "id": "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": []
+        }
+      ],
+      "scope": "The clock and storage marker are supplied for the disposable Shadow journal. This tests real CAS and ledger reads, not host storage qualification."
+    },
+    {
+      "id": "F8",
+      "priority": "important",
+      "name": "Decide whether to buy another measurement",
+      "door": "cargo run -p fforest-cli --example forest_stand -- --compare-posterior … --check-budget",
+      "real_inputs": "Two cruise observations in a stored Sim world, two survey offers, timber prices and a per-acre budget",
+      "effects": "Read the contingent policy, expected fee, maximum fee and stop decision. Reduce the budget by one cent and check the alternative.",
+      "tests": [
+        {
+          "id": "decisions::survey_decision_respects_the_worst_case_budget",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F8-1",
+              "F8-2"
+            ],
+            "caught": [
+              "F8-1",
+              "F8-2"
+            ],
+            "report": "docs/testing/decisions.json",
+            "name": "survey_decision_respects_the_worst_case_budget"
+          }
+        }
+      ],
+      "scope": "Storage admission and clock are supplied only to create the Sim input. The survey decision reads the resulting store without admission overrides."
+    },
+    {
+      "id": "F9",
+      "priority": "critical",
+      "name": "Score a management policy through multiple actions",
+      "door": "fforest_gym::score::episode::evaluate_operating_cash",
+      "real_inputs": "A checked Sim policy, annual steps, harvested stems, custody receipts, payment and carrying costs",
+      "effects": "Read the physical removal, policy and environment identities, trace and operating cash. Refuse a truncated trace without changing the next score.",
+      "tests": [
+        {
+          "id": "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash",
+          "read_on": "2026-12-15",
+          "stand_ins": [],
+          "not_real": []
+        }
+      ],
+      "scope": "The score covers operating cash only. Paired confirmation is F12."
+    },
+    {
+      "id": "F10",
+      "priority": "important",
+      "name": "Resolve a registered forecast",
+      "door": "fforest forecast register, due, resolve and ledger",
+      "real_inputs": "Dated distribution and a compatible later observation",
+      "effects": "Check recorded score, cutoff and unresolved status on incompatible observations.",
+      "tests": [
+        {
+          "id": "m0_verbs::forecast_m0_adapters_call_verbs",
+          "not_real": [
+            "Adapter exercise alone cannot establish independent prospective resolution."
+          ]
+        }
+      ],
+      "gap": "The M0 replay uses staged observations. A time-locked independent resolution with an actual later publication is still required."
+    },
+    {
+      "id": "F11",
+      "priority": "critical",
+      "name": "Post a harvest and fund a company decision",
+      "door": "Admitted Forestry to Franken Accounting company bridge",
+      "real_inputs": "Accepted timber, matched company accounts, prior commitments and actual settlement",
+      "effects": "Read booked balances through the next close and reconcile the funded choice.",
+      "tests": [],
+      "gap": "The company bridge is not admitted. A reference check cannot certify an accounting posting or a second close."
+    },
+    {
+      "id": "F12",
+      "priority": "critical",
+      "name": "Confirm a policy on sealed worlds",
+      "door": "Paired ConfirmationRequest against the registered baselines",
+      "real_inputs": "Sealed Sabine Pine scenarios and unseen policy comparisons",
+      "effects": "Read a valid confirmation result with its error budget and refuse prior exposure.",
+      "tests": [],
+      "gap": "Sealed paired confirmation and its independent calibrated worlds are not delivered."
+    }
+  ]
+}

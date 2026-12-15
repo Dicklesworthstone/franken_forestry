@@ -1,0 +1,367 @@
+{
+ "out": "/data/projects/.ff-stand-check.YPwsGURt/results/proof",
+ "runs": 2,
+ "breaks": [
+  {
+   "id": "F3-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+   "claim": "Do not count an observed job twice",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "settlements_reverse_the_treatment_and_fund_the_crew": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'settlements_reverse_the_treatment_and_fund_the_crew' (2498327) panicked at crates/fforest-cli/tests/decisions.rs:117:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "forest_stand::value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F3-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+   "claim": "Reprice from observations instead of keeping the original rates",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "settlements_reverse_the_treatment_and_fund_the_crew": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'settlements_reverse_the_treatment_and_fund_the_crew' (2524057) panicked at crates/fforest-cli/tests/decisions.rs:125:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "forest_stand::value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F4-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Keep the inclusive last capacity for each schedule",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "shared_capacity_changes_the_selected_stands": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'shared_capacity_changes_the_selected_stands' (2550818) panicked at crates/fforest-cli/tests/decisions.rs:204:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::shared_capacity_changes_the_selected_stands",
+     "forest_stand::compare_live_ownership_reproduces_saved_stand_and_reverses"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F4-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Retain the winning assignment in each band",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "shared_capacity_changes_the_selected_stands": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'shared_capacity_changes_the_selected_stands' (2571120) panicked at crates/fforest-cli/tests/decisions.rs:207:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::shared_capacity_changes_the_selected_stands",
+     "forest_stand::compare_live_ownership_reproduces_saved_stand_and_reverses"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F5-1",
+   "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+   "claim": "Same-day collection follows dispatch",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "buyer_collection_must_precede_the_load": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'buyer_collection_must_precede_the_load' (2592337) panicked at crates/fforest-cli/tests/decisions.rs:61:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::buyer_collection_must_precede_the_load",
+     "episode_value::mills::tests::a_shared_limit_can_bind_while_both_mills_are_open",
+     "episode_value::mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F5-2",
+   "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+   "claim": "Payment retires opening principal only once",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "buyer_collection_must_precede_the_load": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'buyer_collection_must_precede_the_load' (2624952) panicked at crates/fforest-cli/tests/decisions.rs:261:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::buyer_collection_must_precede_the_load",
+     "episode_value::mills::tests::a_shared_limit_can_bind_while_both_mills_are_open"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F8-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Apply the stated budget rather than allowing an extra cent",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "survey_decision_respects_the_worst_case_budget": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'survey_decision_respects_the_worst_case_budget' (2654735) panicked at crates/fforest-cli/tests/decisions.rs:337:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::survey_decision_respects_the_worst_case_budget",
+     "forest_stand::volume_plan_buys_confirmation_only_after_a_positive_screen"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F8-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "A screen is billed even when confirmation is skipped",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "survey_decision_respects_the_worst_case_budget": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'survey_decision_respects_the_worst_case_budget' (2682099) panicked at crates/fforest-cli/tests/decisions.rs:348:13:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::survey_decision_respects_the_worst_case_budget",
+     "forest_stand::stocked_stand_values_a_noisy_check_before_harvest",
+     "forest_stand::volume_plan_buys_confirmation_only_after_a_positive_screen"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  }
+ ],
+ "baseline": {
+  "settlements_reverse_the_treatment_and_fund_the_crew": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "shared_capacity_changes_the_selected_stands": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "buyer_collection_must_precede_the_load": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "survey_decision_respects_the_worst_case_budget": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "suite": {
+   "pass": 193,
+   "fail": 0,
+   "skip": 0,
+   "passed_both_runs": 193,
+   "left_out": [],
+   "match_real": 4
+  }
+ },
+ "final": {
+  "named_not_passing": {},
+  "suite_not_passing": []
+ },
+ "restored": true,
+ "left_behind_listed": "from git status; paths git ignores are not listed",
+ "reading": {
+  "unguarded_breaks": [],
+  "breaks_no_test_ran": [],
+  "breaks_unsettled": [],
+  "breaks_no_test_failed": [],
+  "settlements_reverse_the_treatment_and_fund_the_crew": {
+   "tags": [],
+   "noticed": [
+    "F3-1",
+    "F3-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "shared_capacity_changes_the_selected_stands": {
+   "tags": [],
+   "noticed": [
+    "F4-1",
+    "F4-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "buyer_collection_must_precede_the_load": {
+   "tags": [],
+   "noticed": [
+    "F5-1",
+    "F5-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "survey_decision_respects_the_worst_case_budget": {
+   "tags": [],
+   "noticed": [
+    "F8-1",
+    "F8-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "suite_sole_detectors": {}
+ }
+}

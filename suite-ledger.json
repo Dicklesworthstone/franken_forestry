@@ -1,0 +1,61 @@
+{
+  "optional_tier": {
+    "command": "rch exec --job -- bash e2e/testpit.sh --tests-only",
+    "runs_when": "Before the scenarios in every e2e/testpit.sh run. Includes the t-layer gates and testpit modules, gate_addendum_humanact and testpit_seeded_replay.",
+    "review_by": "2027-03-15"
+  },
+  "entries": [
+    {
+      "match": "*labruntime_protocol::labruntime::protocol_seeds_0_999",
+      "action": "keep",
+      "reason": "The runtime checks concurrency across seeds. The ledger also recovers real checkpoints on one growing journal through seven crash points. Independent short journals lose the accumulated history."
+    },
+    {
+      "match": "forest_verbs::process_projection_and_explanation_use_the_same_physical_run",
+      "action": "keep",
+      "reason": "Checks that persisted production and dated activity survive restart."
+    },
+    {
+      "match": "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair",
+      "action": "keep",
+      "reason": "Audits missing, damaged and restored CAS evidence at the correct cut."
+    },
+    {
+      "match": "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+      "action": "keep",
+      "reason": "Recognizes duplicate charges and a one-cent crew shortfall."
+    },
+    {
+      "match": "decisions::shared_capacity_changes_the_selected_stands",
+      "action": "keep",
+      "reason": "Checks the winning stand assignments on both sides of each capacity boundary."
+    },
+    {
+      "match": "decisions::buyer_collection_must_precede_the_load",
+      "action": "keep",
+      "reason": "Distinguishes receipts that free shared credit before dispatch from receipts that arrive too late."
+    },
+    {
+      "match": "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling",
+      "action": "keep",
+      "reason": "Reconciles advances, retainage, payment and duplicate refusal across two deliveries."
+    },
+    {
+      "match": "decisions::survey_decision_respects_the_worst_case_budget",
+      "action": "keep",
+      "reason": "Distinguishes expected cost from the largest fee a survey path can incur."
+    },
+    {
+      "match": "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash",
+      "action": "keep",
+      "reason": "Ties the operating score to a complete physical trace and the policy that produced it."
+    }
+  ],
+  "preserved_exclusions": [
+    "GATE-CLAIM-01, GATE-UNIT-01 and GATE-TIME-01 run as explicit qualification suites.",
+    "Growth recovery, simulation calibration, roll-forward and market registration gates keep their dedicated runners.",
+    "Landbase promotion and the pinned FVS source require independent inputs.",
+    "xtask CI harnesses recurse into the default command. The lift test needs upstream origins.",
+    "heldout_unreadable_by_agent requires a dedicated sealer fixture and an unprivileged second account."
+  ]
+}

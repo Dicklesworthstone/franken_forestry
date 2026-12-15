@@ -1,0 +1,162 @@
+[
+  {
+    "id": "F2-1",
+    "file": "crates/fforest-cli/src/forest.rs",
+    "old": "core.get(\"cash\").cloned().unwrap_or(Value::Null),",
+    "new": "{ let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); Value::Array(vec![]) },",
+    "claim": "Cold explanation returns dated operations",
+    "tests": [
+      "process_projection_and_explanation_use_the_same_physical_run"
+    ]
+  },
+  {
+    "id": "F2-2",
+    "file": "crates/fforest-cli/src/forest.rs",
+    "old": "col_val.get(\"production\").cloned().unwrap_or(Value::Null),",
+    "new": "{ let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); Value::Null },",
+    "claim": "Replay preserves measured production",
+    "tests": [
+      "process_projection_and_explanation_use_the_same_physical_run"
+    ]
+  },
+  {
+    "id": "F7-1",
+    "file": "crates/fforest-cli/src/forest.rs",
+    "old": "if rec.recorded.hi > as_of {",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); if rec.recorded.hi >= as_of {",
+    "claim": "An event recorded at the cut is visible",
+    "tests": [
+      "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+    ]
+  },
+  {
+    "id": "F7-2",
+    "file": "crates/fforest-cli/src/forest.rs",
+    "old": "let bytes = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES)?;",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); let Ok(bytes) = cas.get(rec.body, fforest_ledger::verbs::DEFAULT_MAX_BYTES) else { continue; };",
+    "claim": "Missing CAS evidence is a corruption refusal rather than a successful partial read",
+    "tests": [
+      "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+    ]
+  },
+  {
+    "id": "F3-1",
+    "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+    "old": "|| !ids.insert(id)",
+    "new": "|| { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); !ids.insert(id) && false }",
+    "claim": "Do not count an observed job twice",
+    "tests": [
+      "settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+  },
+  {
+    "id": "F3-2",
+    "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+    "old": "let repriced = value(&updated, self.reserve)?;",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); let repriced = value(terms, self.reserve)?;",
+    "claim": "Reprice from observations instead of keeping the original rates",
+    "tests": [
+      "settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+  },
+  {
+    "id": "F4-1",
+    "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+    "old": "(\"last_ft3\", band.last_ft3.to_value()),",
+    "new": "(\"last_ft3\", { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); band.last_ft3.saturating_sub(1).to_value() }),",
+    "claim": "Keep the inclusive last capacity for each schedule",
+    "tests": [
+      "shared_capacity_changes_the_selected_stands"
+    ]
+  },
+  {
+    "id": "F4-2",
+    "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+    "old": "(\"assignments\", schedule_assignments(&band.assignments)),",
+    "new": "(\"assignments\", { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); schedule_assignments(&[]) }),",
+    "claim": "Retain the winning assignment in each band",
+    "tests": [
+      "shared_capacity_changes_the_selected_stands"
+    ]
+  },
+  {
+    "id": "F5-1",
+    "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+    "old": "if self.day == 0 {",
+    "new": "if { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); self.day <= 1 } {",
+    "claim": "Same-day collection follows dispatch",
+    "tests": [
+      "buyer_collection_must_precede_the_load"
+    ]
+  },
+  {
+    "id": "F5-2",
+    "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+    "old": "self.paid + self.released",
+    "new": "{ let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); self.released }",
+    "claim": "Payment retires opening principal only once",
+    "tests": [
+      "buyer_collection_must_precede_the_load"
+    ]
+  },
+  {
+    "id": "F8-1",
+    "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+    "old": "budget_cents_per_acre: budget",
+    "new": "budget_cents_per_acre: { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); budget.parse::<u64>().unwrap_or(0).saturating_add(1).to_string() }",
+    "claim": "Apply the stated budget rather than allowing an extra cent",
+    "tests": [
+      "survey_decision_respects_the_worst_case_budget"
+    ]
+  },
+  {
+    "id": "F8-2",
+    "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+    "old": "cost_cents_per_acre: cost.parse().map_err(|_| \"expected nonnegative cents per acre\")?,",
+    "new": "cost_cents_per_acre: { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); cost.parse::<u64>().unwrap().saturating_sub(1) },",
+    "claim": "A screen is billed even when confirmation is skipped",
+    "tests": [
+      "survey_decision_respects_the_worst_case_budget"
+    ]
+  },
+  {
+    "id": "F6-1",
+    "file": "crates/fforest-market/src/contracts/mod.rs",
+    "old": "let cash = add(principal, holdback_release, context)?;",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); let cash = principal.clone();",
+    "claim": "Released retention is part of cash",
+    "tests": [
+      "two_deliveries_reconcile_cash_and_reject_rebilling"
+    ]
+  },
+  {
+    "id": "F6-2",
+    "file": "crates/fforest-market/src/contracts/mod.rs",
+    "old": "totals.open_principal = sub(&totals.open_principal, principal, context)?;",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); totals.open_principal = add(&totals.open_principal, principal, context)?;",
+    "claim": "Open principal falls when actually paid",
+    "tests": [
+      "two_deliveries_reconcile_cash_and_reject_rebilling"
+    ]
+  },
+  {
+    "id": "F9-1",
+    "file": "crates/fforest-gym/src/score/episode.rs",
+    "old": "for cost in costs {",
+    "new": "let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); for cost in costs.into_iter().skip(1) {",
+    "claim": "Every carried year contributes its cost",
+    "tests": [
+      "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ]
+  },
+  {
+    "id": "F9-2",
+    "file": "crates/fforest-gym/src/score/episode.rs",
+    "old": "policy: env.policy_identity(),",
+    "new": "policy: { let _ = std::fs::OpenOptions::new().create(true).append(true).open(\"{MARKER}\").map(|mut f| std::io::Write::write_all(&mut f,b\"x\")); Digest32::default() },",
+    "claim": "The delivered score carries the actual policy identity",
+    "tests": [
+      "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ]
+  }
+]

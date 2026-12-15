@@ -36,7 +36,19 @@
           "id": "forest_verbs::process_projection_and_explanation_use_the_same_physical_run",
           "read_on": "2026-12-15",
           "stand_ins": [],
-          "not_real": []
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F2-1",
+              "F2-2"
+            ],
+            "caught": [
+              "F2-1",
+              "F2-2"
+            ],
+            "report": "docs/testing/workflows.json",
+            "name": "process_projection_and_explanation_use_the_same_physical_run"
+          }
         }
       ],
       "scope": "The supplied Sim state exercises physical replay. It does not validate field calibration."
@@ -140,7 +152,19 @@
           "id": "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling",
           "read_on": "2026-12-15",
           "stand_ins": [],
-          "not_real": []
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F6-1",
+              "F6-2"
+            ],
+            "caught": [
+              "F6-1",
+              "F6-2"
+            ],
+            "report": "docs/testing/workflows.json",
+            "name": "two_deliveries_reconcile_cash_and_reject_rebilling"
+          }
         }
       ],
       "scope": "Exercises the public custody and contract calculations inside Forestry. Company posting is F11."
@@ -157,7 +181,19 @@
           "id": "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair",
           "read_on": "2026-12-15",
           "stand_ins": [],
-          "not_real": []
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F7-1",
+              "F7-2"
+            ],
+            "caught": [
+              "F7-1",
+              "F7-2"
+            ],
+            "report": "docs/testing/workflows.json",
+            "name": "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+          }
         }
       ],
       "scope": "The clock and storage marker are supplied for the disposable Shadow journal. This tests real CAS and ledger reads, not host storage qualification."
@@ -203,7 +239,19 @@
           "id": "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash",
           "read_on": "2026-12-15",
           "stand_ins": [],
-          "not_real": []
+          "not_real": [],
+          "proof": {
+            "breaks": [
+              "F9-1",
+              "F9-2"
+            ],
+            "caught": [
+              "F9-1",
+              "F9-2"
+            ],
+            "report": "docs/testing/workflows.json",
+            "name": "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+          }
         }
       ],
       "scope": "The score covers operating cash only. Paired confirmation is F12."

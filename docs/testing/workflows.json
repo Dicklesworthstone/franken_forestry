@@ -1,0 +1,757 @@
+{
+ "out": "/data/projects/.ff-stand-check.ky5aIWQx/results/proof",
+ "runs": 2,
+ "breaks": [
+  {
+   "id": "F2-1",
+   "file": "crates/fforest-cli/src/forest.rs",
+   "claim": "Cold explanation returns dated operations",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "process_projection_and_explanation_use_the_same_physical_run": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'process_projection_and_explanation_use_the_same_physical_run' (752290) panicked at crates/fforest-cli/tests/forest_verbs.rs:1006:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "forest_verbs::process_projection_and_explanation_use_the_same_physical_run",
+     "forest_verbs::process_rotations_replay_committed_cuts_and_successor_stock"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "forest_verbs::process_projection_and_explanation_use_the_same_physical_run"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F2-2",
+   "file": "crates/fforest-cli/src/forest.rs",
+   "claim": "Replay preserves measured production",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "process_projection_and_explanation_use_the_same_physical_run": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'process_projection_and_explanation_use_the_same_physical_run' (801301) panicked at crates/fforest-cli/tests/forest_verbs.rs:1014:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "decisions::shared_capacity_changes_the_selected_stands",
+     "forest_verbs::class_compile::process_class_compile_replays_every_stand_and_preserves_single_outputs",
+     "forest_verbs::cruise::process_cruise_supplies_the_opening_and_replays_after_correction",
+     "forest_verbs::process_production_uses_pinned_cards_and_replays_after_registry_change",
+     "forest_verbs::process_projection_and_explanation_use_the_same_physical_run",
+     "forest_verbs::process_rotations_replay_committed_cuts_and_successor_stock"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew",
+     "decisions::shared_capacity_changes_the_selected_stands",
+     "forest_verbs::process_projection_and_explanation_use_the_same_physical_run"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F7-1",
+   "file": "crates/fforest-cli/src/forest.rs",
+   "claim": "An event recorded at the cut is visible",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair' (868311) panicked at crates/fforest-cli/tests/forest_verb"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "forest_verbs::cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path",
+     "forest_verbs::cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production",
+     "forest_verbs::cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes",
+     "forest_verbs::cruise::process_cruise_supplies_the_opening_and_replays_after_correction",
+     "forest_verbs::cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection",
+     "forest_verbs::cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix",
+     "forest_verbs::cruise::process_posterior_requires_exact_prior_model_and_active_cruise",
+     "forest_verbs::cruise::process_posterior_weights_product_stock_and_reopens_without_writes",
+     "forest_verbs::cruise::process_retained_cruise_replays_only_the_selected_record",
+     "forest_verbs::process_assimilation_reproduces_the_committed_cut",
+     "forest_verbs::process_correction_cites_the_record_and_preserves_historical_cuts",
+     "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair",
+     "forest_verbs::process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema",
+     "forest_verbs::process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F7-2",
+   "file": "crates/fforest-cli/src/forest.rs",
+   "claim": "Missing CAS evidence is a corruption refusal rather than a successful partial read",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair' (925745) panicked at crates/fforest-cli/tests/forest_verb"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F3-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+   "claim": "Do not count an observed job twice",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "settlements_reverse_the_treatment_and_fund_the_crew": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'settlements_reverse_the_treatment_and_fund_the_crew' (985757) panicked at crates/fforest-cli/tests/decisions.rs:117:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F3-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value/feedback.rs",
+   "claim": "Reprice from observations instead of keeping the original rates",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "settlements_reverse_the_treatment_and_fund_the_crew": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'settlements_reverse_the_treatment_and_fund_the_crew' (1013533) panicked at crates/fforest-cli/tests/decisions.rs:125:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::settlements_reverse_the_treatment_and_fund_the_crew"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F4-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Keep the inclusive last capacity for each schedule",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "shared_capacity_changes_the_selected_stands": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'shared_capacity_changes_the_selected_stands' (1035676) panicked at crates/fforest-cli/tests/decisions.rs:204:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F4-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Retain the winning assignment in each band",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "shared_capacity_changes_the_selected_stands": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'shared_capacity_changes_the_selected_stands' (1057772) panicked at crates/fforest-cli/tests/decisions.rs:207:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::shared_capacity_changes_the_selected_stands"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F5-1",
+   "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+   "claim": "Same-day collection follows dispatch",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "buyer_collection_must_precede_the_load": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'buyer_collection_must_precede_the_load' (1084601) panicked at crates/fforest-cli/tests/decisions.rs:61:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F5-2",
+   "file": "crates/fforest-cli/examples/episode_value/mills/debtors.rs",
+   "claim": "Payment retires opening principal only once",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "buyer_collection_must_precede_the_load": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'buyer_collection_must_precede_the_load' (1130777) panicked at crates/fforest-cli/tests/decisions.rs:261:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::buyer_collection_must_precede_the_load"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F8-1",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "Apply the stated budget rather than allowing an extra cent",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "survey_decision_respects_the_worst_case_budget": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'survey_decision_respects_the_worst_case_budget' (1159583) panicked at crates/fforest-cli/tests/decisions.rs:337:9:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F8-2",
+   "file": "crates/fforest-cli/examples/forest_stand/value.rs",
+   "claim": "A screen is billed even when confirmation is skipped",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "survey_decision_respects_the_worst_case_budget": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'survey_decision_respects_the_worst_case_budget' (1200533) panicked at crates/fforest-cli/tests/decisions.rs:348:13:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::survey_decision_respects_the_worst_case_budget"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F6-1",
+   "file": "crates/fforest-market/src/contracts/mod.rs",
+   "claim": "Released retention is part of cash",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "two_deliveries_reconcile_cash_and_reject_rebilling": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'two_deliveries_reconcile_cash_and_reject_rebilling' (1252341) panicked at crates/fforest-market/tests/delivery_invoicing.rs:367:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F6-2",
+   "file": "crates/fforest-market/src/contracts/mod.rs",
+   "claim": "Open principal falls when actually paid",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "two_deliveries_reconcile_cash_and_reject_rebilling": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'two_deliveries_reconcile_cash_and_reject_rebilling' (1351098) panicked at crates/fforest-market/tests/delivery_invoicing.rs:367:5:"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "decisions::buyer_collection_must_precede_the_load",
+     "delivery_invoicing::existing_invoices_and_payments_reconcile_without_regenerating_their_events",
+     "delivery_invoicing::prior_verified_invoice_and_distinct_delivery_replay_without_double_counting",
+     "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling",
+     "episode_cash::changed_invoice_document_or_frozen_terms_cannot_be_laundered_through_later_payment",
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash",
+     "episode_cash::complete_trace_is_required_and_cannot_be_transplanted_or_reordered",
+     "episode_cash::delayed_actual_settlement_changes_pv_and_both_outward_ends_cover_the_independent_oracle",
+     "episode_cash::every_applied_intent_and_annual_carry_interval_needs_its_explicit_cost",
+     "episode_cash::future_costs_changed_money_coordinates_and_late_endpoint_declarations_refuse",
+     "episode_cash::invoice_proof_known_after_report_time_is_not_rescued_by_an_earlier_cash_replay",
+     "episode_cash::omitted_duplicate_or_foreign_bucking_receipts_refuse_without_touching_any_state",
+     "episode_cash::one_contract_and_one_economic_delivery_cannot_be_counted_twice",
+     "episode_cash::score_enclosures_keep_common_coordinates_and_replay_bytes_are_canonical",
+     "episode_cash::shared_budget_and_every_cancellation_poll_return_no_partial_report_or_mutation",
+     "episode_cash::terminal_inventory_retains_surviving_trees_unsold_wood_and_regeneration_record"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "decisions::buyer_collection_must_precede_the_load",
+     "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling",
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F9-1",
+   "file": "crates/fforest-gym/src/score/episode.rs",
+   "claim": "Every carried year contributes its cost",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash' (1409356) panicked at crates/fforest-gym/tests/"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash",
+     "episode_cash::delayed_actual_settlement_changes_pv_and_both_outward_ends_cover_the_independent_oracle",
+     "episode_cash::hold_episode_keeps_zero_receipt_provenance_and_unvalued_forest",
+     "episode_cash::incomplete_delivery_invoicing_stays_explicit_unbilled_inventory",
+     "episode_cash::invoices_due_dates_and_unpaid_receivables_never_become_cash",
+     "episode_cash::terminal_inventory_retains_surviving_trees_unsold_wood_and_regeneration_record"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  },
+  {
+   "id": "F9-2",
+   "file": "crates/fforest-gym/src/score/episode.rs",
+   "claim": "The delivered score carries the actual policy identity",
+   "tripwire": true,
+   "tripwire_at_top_level": false,
+   "void": false,
+   "tests": {
+    "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash": {
+     "reading": "NOTICED",
+     "failed": 2,
+     "runs": 2,
+     "reached": true,
+     "message": "thread 'checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash' (1447142) panicked at crates/fforest-gym/tests/"
+    }
+   },
+   "suite": {
+    "report": true,
+    "noticed": [
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ],
+    "gone": [],
+    "reached": true,
+    "real": [
+     "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash"
+    ]
+   },
+   "left_behind": [],
+   "withdrawn": []
+  }
+ ],
+ "baseline": {
+  "process_projection_and_explanation_use_the_same_physical_run": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "settlements_reverse_the_treatment_and_fund_the_crew": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "shared_capacity_changes_the_selected_stands": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "buyer_collection_must_precede_the_load": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "survey_decision_respects_the_worst_case_budget": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "two_deliveries_reconcile_cash_and_reject_rebilling": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash": {
+   "status": "ok",
+   "failed": 0,
+   "runs": 2
+  },
+  "suite": {
+   "pass": 98,
+   "fail": 0,
+   "skip": 0,
+   "passed_both_runs": 98,
+   "left_out": [],
+   "match_real": 8
+  }
+ },
+ "final": {
+  "named_not_passing": {},
+  "suite_not_passing": []
+ },
+ "restored": true,
+ "left_behind_listed": "from git status; paths git ignores are not listed",
+ "reading": {
+  "unguarded_breaks": [],
+  "breaks_no_test_ran": [],
+  "breaks_unsettled": [],
+  "breaks_no_test_failed": [],
+  "process_projection_and_explanation_use_the_same_physical_run": {
+   "tags": [],
+   "noticed": [
+    "F2-1",
+    "F2-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair": {
+   "tags": [],
+   "noticed": [
+    "F7-1",
+    "F7-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "settlements_reverse_the_treatment_and_fund_the_crew": {
+   "tags": [],
+   "noticed": [
+    "F3-1",
+    "F3-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "shared_capacity_changes_the_selected_stands": {
+   "tags": [],
+   "noticed": [
+    "F4-1",
+    "F4-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "buyer_collection_must_precede_the_load": {
+   "tags": [],
+   "noticed": [
+    "F5-1",
+    "F5-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "survey_decision_respects_the_worst_case_budget": {
+   "tags": [],
+   "noticed": [
+    "F8-1",
+    "F8-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "two_deliveries_reconcile_cash_and_reject_rebilling": {
+   "tags": [],
+   "noticed": [
+    "F6-1",
+    "F6-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash": {
+   "tags": [],
+   "noticed": [
+    "F9-1",
+    "F9-2"
+   ],
+   "noticed_sometimes": [],
+   "failed_without_running_it": [],
+   "invalid": [],
+   "ran_and_missed": [],
+   "reach_unknown": [],
+   "never_ran": [],
+   "alone_on": [],
+   "a_real_test_also_failed_on": [],
+   "only_other_tests_failed_on": [],
+   "covered_by": {}
+  },
+  "suite_sole_detectors": {
+   "forest_verbs::process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair": [
+    "F7-2"
+   ],
+   "decisions::settlements_reverse_the_treatment_and_fund_the_crew": [
+    "F3-1",
+    "F3-2"
+   ],
+   "decisions::shared_capacity_changes_the_selected_stands": [
+    "F4-1",
+    "F4-2"
+   ],
+   "decisions::buyer_collection_must_precede_the_load": [
+    "F5-1",
+    "F5-2"
+   ],
+   "decisions::survey_decision_respects_the_worst_case_budget": [
+    "F8-1",
+    "F8-2"
+   ],
+   "delivery_invoicing::two_deliveries_reconcile_cash_and_reject_rebilling": [
+    "F6-1"
+   ],
+   "episode_cash::checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash": [
+    "F9-2"
+   ]
+  }
+ }
+}

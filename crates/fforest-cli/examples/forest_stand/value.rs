@@ -617,6 +617,19 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
     ]))
 }
 
+fn funded_report(
+    funded: fforest_market::value::stand_cash::FundedHarvest,
+    budget: fforest_market::value::stand_cash::PropertyFunding,
+) -> Result<Value, String> {
+    Ok(obj([
+        ("plan", plan_report(&funded.plan)?),
+        ("cash", funded.cash.map_or(Value::Null, |cash| cash.report)),
+        ("impossible_at", funded.impossible_at.to_value()),
+        ("opening_cents", i128::from(budget.opening_cents).to_value()),
+        ("floor_cents", i128::from(budget.floor_cents).to_value()),
+    ]))
+}
+
 fn property_funding(
     file: &str,
 ) -> Result<fforest_market::value::stand_cash::PropertyFunding, String> {
@@ -651,7 +664,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let (funding, options) = match options {
         [rest @ .., flag, path]
             if flag == "--property-funding"
-                && rest.first().is_some_and(|s| s == "--annual-cap-ft3") =>
+                && rest.first().is_some_and(|s| {
+                    matches!(s.as_str(), "--annual-cap-ft3" | "--settlement-feedback")
+                }) =>
         {
             (Some(property_funding(path)?), rest)
         }
@@ -775,12 +790,6 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         } else {
             plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?
         };
-        if let Some(input) = observations {
-            fields.push((
-                "settlement_feedback",
-                feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,
-            ));
-        }
         if let Some(budget) = funding {
             let replay = plan
                 .selected
@@ -796,17 +805,25 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 })
                 .transpose()?;
             fields.push(("physical_plan_cash", replay.unwrap_or(Value::Null)));
-            let funded =
-                plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?;
+            let funded = if let Some(input) = observations {
+                let (prior, change) = feedback::funded_replan(
+                    &pairs,
+                    &limits,
+                    budget,
+                    &assumptions,
+                    &input,
+                    100_000,
+                )?;
+                fields.push(("settlement_feedback", change));
+                prior
+            } else {
+                plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?
+            };
+            fields.push(("funded_harvest", funded_report(funded, budget)?));
+        } else if let Some(input) = observations {
             fields.push((
-                "funded_harvest",
-                obj([
-                    ("plan", plan_report(&funded.plan)?),
-                    ("cash", funded.cash.map_or(Value::Null, |cash| cash.report)),
-                    ("impossible_at", funded.impossible_at.to_value()),
-                    ("opening_cents", i128::from(budget.opening_cents).to_value()),
-                    ("floor_cents", i128::from(budget.floor_cents).to_value()),
-                ]),
+                "settlement_feedback",
+                feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,
             ));
         }
         fields.push(("harvest_plan", plan_report(&plan)?));

@@ -105,9 +105,10 @@ def fixture_reports(target, case):
     """Run the tiny hand-priced paths through the same library as the CLI."""
     env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_BUILD_DIR=str(target),
                CARGO_INCREMENTAL="0", CARGO_PROFILE_TEST_DEBUG="0")
-    result = subprocess.check_output(
-        ["cargo", "test", "-j", "2", "--locked", "-p", "fforest-market", "--test", case,
-         "--", "--nocapture", "--test-threads=1"], cwd=ROOT, env=env, text=True)
+    args = (["fforest-cli", "--example", "forest_stand", "--", "a_lost_cent_forces_repair"]
+            if case == "held_repair" else ["fforest-market", "--test", case, "--"])
+    result = subprocess.check_output(["cargo", "test", "-j", "2", "--locked", "-p", *args,
+                                      "--nocapture", "--test-threads=1"], cwd=ROOT, env=env, text=True)
     rows = {}
     for line in result.splitlines():
         if "PROPERTY " in line:
@@ -298,6 +299,77 @@ def saved_property(exe, root):
     if [c["regime"] for c in choices] != [thin, hold]:
         raise ValueError("expected a mixed physical plan")
     return store, before, thin, hold, cmd, plain
+
+
+def held_repair(exe, root):
+    store, before, thin, hold, cmd, _ = saved_property(exe, root)
+    outputs = fixture_reports(exe.parents[2], "held_repair")
+    out = ROOT / "e2e/logs/held_repair.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    steps = {"lost_cent": (0, 99, 0), "restored": (1, 99, 0), "unchanged": (0, 100, 0),
+             "no_replacement": (0, 99, 1), "impossible": (0, 99, 160), "tie": (0, 0, 0)}
+    if outputs.keys() != steps.keys() | {"same_day", "newly_feasible", "limit"}:
+        raise ValueError("incomplete repricing controls")
+
+    def feasible(opening, sale, minimum):
+        # Enumerate X, Y, both and idle for the exact one-acre control.
+        return [(sale*x + 51*y, x, y) for x, y in product([True, False], repeat=2)
+                if opening + sale*x >= 100*y and 151*y >= minimum]
+
+    with out.open("w") as log:
+        for step, (opening, sale, minimum) in steps.items():
+            old = max(feasible(opening, 100, minimum), default=None)
+            revised = feasible(opening, sale, minimum)
+            new = max(revised, default=None)
+            held = sale+51 if old else None
+            if not old:
+                status, gain = "still_blocked", None
+            elif not new:
+                status, gain = "no_funded_replacement", None
+            elif opening + sale < 100:
+                status, gain = "forced_repair", None
+            else:
+                status, gain = "retained", 0
+            report, prior = outputs[step]["change"], outputs[step]["before"]
+            fixed = report["held"]
+            choice = report["updated_funded_harvest"]["plan"]["selected"]
+            top_up = max(0, 100-sale-opening) if old else None
+            at = int(datetime(2028, 1, 1, tzinfo=timezone.utc).timestamp())*1_000_000
+            expected = [old and old[0], held, new and new[0], status, gain, top_up,
+                        at if top_up else None, new and list(new[1:])]
+            g = report["replanning_gain_cents"]
+            observed = [int(prior) if prior is not None else None, fixed and int(fixed["pv_cents"]),
+                        choice and int(choice["pv_cents"]), report["status"], int(g) if g else None,
+                        fixed and int(fixed["additional_opening_cents"]), fixed and fixed["cash"]["first_gap_at"],
+                        choice and [a["regime"] == "d9"*32 for a in choice["assignments"]]]
+            record(log, "36", step, compact(steps[step]), expected, observed, before, store_digest(store),
+                   source_cut="d6"*32, alternatives=revised, held=fixed, assignment=choice and choice["assignments"])
+        same = outputs["same_day"]
+        newly = outputs["newly_feasible"]
+        record(log, "36", "controls", compact([100, 99, 151]), [100, True, "newly_feasible", None, None],
+               [int(same["required_cents"]), "search limit" in outputs["limit"], newly["status"],
+                newly["held"], newly["replanning_gain_cents"]], before, store_digest(store),
+               source_cut=same["source_cut"], settlements=same["settlements"], refusal=outputs["limit"])
+        # At a generous budget, the independent physical replan must agree.
+        sample = TERMS.with_name("settlements.json")
+        budget = TERMS.with_name("funding.json")
+        args = [*cmd[:3], TERMS, *cmd[4:7], "--settlement-feedback", sample, *cmd[7:]]
+        plain = json.loads(subprocess.check_output(args))["settlement_feedback"]
+        raw = subprocess.check_output([*args, "--property-funding", budget])
+        doc = json.loads(raw)
+        change = doc["settlement_feedback"]
+        winner = change["updated_funded_harvest"]["plan"]["selected"]
+        if int(plain["effect"]["replanning_gain_cents"]) <= 0:
+            raise ValueError("optional improvement control must have a benefit")
+        record(log, "36", "optional", sample.read_bytes()+budget.read_bytes()+before.encode(),
+               ["optional_change", plain["effect"]["replanning_gain_cents"],
+                plain["updated_harvest_plan"]["selected"]["pv_cents"], [thin, hold]],
+               [change["status"], change["replanning_gain_cents"], winner["pv_cents"],
+                [a["regime"] for a in winner["assignments"]]], before, store_digest(store),
+               source_cut=doc["evidence_cut"], held=change["held"], assignment=winner["assignments"])
+    if len(out.read_text().splitlines()) != 8:
+        raise ValueError("incomplete repricing replay")
+    print("HELD REPAIR PASS 8/8, forced, retained, optional, newly feasible, blocked and exhausted")
 
 
 def funded_search(exe, root):
@@ -802,7 +874,7 @@ def check_contracts(exe, console, native):
 
 if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
-             "funded_search": funded_search, "cost_variance": cost_variance}
+             "funded_search": funded_search, "cost_variance": cost_variance, "held_repair": held_repair}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

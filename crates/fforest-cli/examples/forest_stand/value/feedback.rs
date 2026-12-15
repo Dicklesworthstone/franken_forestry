@@ -1,6 +1,9 @@
 //! Reprice a Sim comparison with prior, caller-selected settlements.
 //! Only observed operating rates can change. No stock or ledger writes.
 mod cut;
+#[cfg(test)]
+#[path = "../../../../fforest-market/tests/support/property.rs"]
+mod property;
 use super::{CashReserve, document, field, parse_terms, read, reserve};
 pub use cut::{prepare_settlements, settlement_variance};
 use fforest_core::{
@@ -382,6 +385,83 @@ pub(super) fn replan(
     ]))
 }
 
+pub(super) fn funded_replan(
+    pairs: &[super::MappedPair<'_>],
+    limits: &super::HarvestLimits,
+    funding: fforest_market::value::stand_cash::PropertyFunding,
+    terms: &Value,
+    observations: &Value,
+    max_nodes: u64,
+) -> Result<(fforest_market::value::stand_cash::FundedHarvest, Value), String> {
+    let (updated, changes) = update(terms, observations)?;
+    let super::Terms::Stock(prices) = parse_terms(&updated)? else {
+        return Err("expected terminal_stock".into());
+    };
+    let revision = fforest_market::value::stand_cash::replan_funded_mapped(
+        pairs, limits, funding, &prices, max_nodes,
+    )
+    .map_err(|e| e.to_string())?;
+    let old = revision.original.plan.selected.as_ref();
+    let new = revision.revised.plan.selected.as_ref();
+    let changed = old.zip(new).map(|(a, b)| {
+        a.assignments
+            .iter()
+            .zip(&b.assignments)
+            .filter(|(x, y)| x.2 != y.2)
+            .map(|(x, _)| x.0.to_value())
+            .collect::<Vec<_>>()
+    });
+    let status = match (old, new, revision.gain_cents) {
+        (None, None, _) => "still_blocked",
+        (None, Some(_), _) => "newly_feasible",
+        (Some(_), None, _) => "no_funded_replacement",
+        (Some(_), Some(_), None) => "forced_repair",
+        (Some(_), Some(_), Some(_)) if changed.as_ref().is_some_and(Vec::is_empty) => "retained",
+        (Some(_), Some(_), Some(_)) => "optional_change",
+    };
+    let held = if let Some((prior, held)) = old.zip(revision.held) {
+        let top_up = held
+            .cash
+            .required_cents
+            .checked_sub(i128::from(funding.opening_cents))
+            .ok_or("top-up overflow")?
+            .max(0);
+        let rate_delta = held
+            .revised_pv_cents
+            .checked_sub(prior.allocation.pv_cents)
+            .ok_or("fixed assignment value overflow")?;
+        obj([
+            (
+                "assignments",
+                super::schedule_assignments(&prior.assignments),
+            ),
+            ("pv_cents", held.revised_pv_cents.to_value()),
+            ("rate_change_cents", rate_delta.to_value()),
+            ("additional_opening_cents", top_up.to_value()),
+            ("cash", held.cash.report),
+        ])
+    } else {
+        Value::Null
+    };
+    let result = obj([
+        (
+            "basis",
+            Value::str("Sim property, caller-selected prior settlements, nominal USD cents"),
+        ),
+        ("pools", changes),
+        ("updated_terms", updated),
+        ("status", Value::str(status)),
+        ("held", held),
+        ("changed_stands", changed.map_or(Value::Null, Value::Array)),
+        ("replanning_gain_cents", revision.gain_cents.to_value()),
+        (
+            "updated_funded_harvest",
+            super::funded_report(revision.revised, funding)?,
+        ),
+    ]);
+    Ok((revision.original, result))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -391,6 +471,171 @@ mod tests {
 
     fn decode(s: &str) -> Value {
         canonical::decode(s.trim_end().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value() {
+        use fforest_market::{
+            regime::CashItem,
+            value::stand_cash::{HarvestLimits, ProductFlow, plan_funded_mapped},
+        };
+        use property::*;
+        let terms = decode(
+            r#"{"annual_carry_cents_per_acre":"excluded","cents_per_ccf":{"ChipNSaw":100,"Sawlog":100},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":0,"terminal_stock":{"cents_per_ccf":{},"non_timber_cents_per_acre":0},"thin_cents_per_acre":100}"#,
+        );
+        let inputs = |price: &str| {
+            obj([
+                ("scope", Value::str("Sim")),
+                ("fa_unit", Value::str("USD@v0")),
+                ("fa_revision", Value::str(FA_PIN_REVISION)),
+                (
+                    "rows",
+                    Value::Array(vec![obj([
+                        ("id", Value::str("older-sale")),
+                        ("kind", Value::str("stumpage")),
+                        ("product", Value::str("Sawlog")),
+                        ("amount", Value::str(price)),
+                        (
+                            "ft3",
+                            Value::Int(if price == "0.01 USD" { 1000 } else { 100 }),
+                        ),
+                    ])]),
+                ),
+            ])
+        };
+        let mut x = Parcel::new(1, 2026, 2027, 100);
+        x.a.events.remove(1);
+        let mut y = Parcel::new(2, 2028, 2029, 151);
+        y.a.events[2].item = CashItem::Removal {
+            product: ProductClass::ChipNSaw,
+        };
+        y.a.removals[3].0.swap(0, 1);
+        for p in [&mut x, &mut y] {
+            p.terms.thin_cents_per_acre = 100;
+            p.terms.cents_per_ccf.push((ProductClass::ChipNSaw, 100));
+        }
+        let limits = |minimum| HarvestLimits {
+            annual_capacity_ft3: 200,
+            products: vec![ProductFlow {
+                year: 3,
+                product: ProductClass::ChipNSaw,
+                minimum_ft3: minimum,
+                maximum_ft3: 200,
+            }],
+        };
+        for (name, opening, minimum, price, status) in [
+            ("lost_cent", 0, 0, "0.99 USD", "forced_repair"),
+            ("restored", 1, 0, "0.99 USD", "retained"),
+            ("unchanged", 0, 0, "1.00 USD", "retained"),
+            ("no_replacement", 0, 1, "0.99 USD", "no_funded_replacement"),
+            ("impossible", 0, 160, "0.99 USD", "still_blocked"),
+            ("tie", 0, 0, "0.01 USD", "forced_repair"),
+        ] {
+            let (original, result) = funded_replan(
+                &[x.offer(), y.offer()],
+                &limits(minimum),
+                funds(opening, 0),
+                &terms,
+                &inputs(price),
+                100,
+            )
+            .unwrap();
+            assert_eq!(field(&result, "status").unwrap().as_str(), Some(status));
+            let gain = field(&result, "replanning_gain_cents").unwrap();
+            if status == "retained" {
+                assert_eq!(gain.as_str(), Some("0"));
+            } else {
+                assert_eq!(gain, &Value::Null);
+            }
+            let original_ids = original
+                .plan
+                .selected
+                .as_ref()
+                .map(|s| s.assignments.clone());
+            if name == "lost_cent" {
+                assert_eq!(original_ids, Some(vec![x.choose(true), y.choose(true)]));
+                let held = field(&result, "held").unwrap();
+                assert_eq!(read::<i128>(held, "pv_cents").unwrap(), 150);
+                assert_eq!(read::<i128>(held, "additional_opening_cents").unwrap(), 1);
+                let cash = field(held, "cash").unwrap();
+                assert_eq!(field(cash, "first_gap_at").unwrap(), &at(2028).to_value());
+                assert_eq!(read::<i128>(cash, "first_gap_cents").unwrap(), 1);
+            }
+            let pv = original
+                .plan
+                .selected
+                .as_ref()
+                .map(|s| s.allocation.pv_cents);
+            let receipt = obj([("before", pv.to_value()), ("change", result)]);
+            println!(
+                "PROPERTY {name} {}",
+                String::from_utf8(canonical::encode(&receipt).unwrap()).unwrap()
+            );
+        }
+        let lost = inputs("0.99 USD");
+        let refused = funded_replan(
+            &[x.offer(), y.offer()],
+            &limits(0),
+            funds(0, 0),
+            &terms,
+            &lost,
+            0,
+        )
+        .err()
+        .unwrap();
+        assert!(refused.contains("search limit"), "{refused}");
+        println!(
+            "PROPERTY limit {}",
+            String::from_utf8(canonical::encode(&Value::str(refused)).unwrap()).unwrap()
+        );
+        let mut reduced = terms.clone();
+        *entry(entry(&mut reduced, "cents_per_ccf").unwrap(), "Sawlog").unwrap() = Value::Int(99);
+        x.terms.cents_per_ccf[0].1 = 99;
+        y.terms.cents_per_ccf[0].1 = 99;
+        let (start, recovered) = funded_replan(
+            &[x.offer(), y.offer()],
+            &limits(1),
+            funds(0, 0),
+            &reduced,
+            &inputs("1.00 USD"),
+            100,
+        )
+        .unwrap();
+        assert!(start.plan.selected.is_none());
+        assert_eq!(
+            field(&recovered, "status").unwrap().as_str(),
+            Some("newly_feasible")
+        );
+        assert_eq!(field(&recovered, "held").unwrap(), &Value::Null);
+        println!(
+            "PROPERTY newly_feasible {}",
+            String::from_utf8(canonical::encode(&recovered).unwrap()).unwrap()
+        );
+        x.terms.cents_per_ccf[0].1 = 100;
+        y.terms.cents_per_ccf[0].1 = 100;
+        // Bring the buyer and crew to the same date. At the original prices
+        // even a 99-cent opening cannot fund the 100-cent payment.
+        x.a.events[1].at = at(2028);
+        x.a.removals.swap(1, 2);
+        let together = fforest_market::value::stand_cash::pooled_cash(
+            &[x.offer(), y.offer()],
+            &[x.choose(true), y.choose(true)],
+            funds(0, 0),
+        )
+        .unwrap();
+        assert_eq!(together.required_cents, 100);
+        println!(
+            "PROPERTY same_day {}",
+            String::from_utf8(canonical::encode(&together.report).unwrap()).unwrap()
+        );
+        for n in [99, 100] {
+            let got =
+                plan_funded_mapped(&[x.offer(), y.offer()], &limits(0), funds(n, 0), 100).unwrap();
+            assert_eq!(
+                got.plan.selected.unwrap().assignments,
+                vec![x.choose(true), y.choose(n == 100)]
+            );
+        }
     }
 
     #[test]

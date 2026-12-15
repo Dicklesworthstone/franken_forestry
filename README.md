@@ -2208,6 +2208,27 @@ rates. Thinning S1 and holding S2 raises that to **$1,224.53**, a gain
 of **$10.37**. At a zero cap both plans hold both stands. At 300 ft³,
 adding `--flow-ft3 0 Sawlog 1 200` makes both plans infeasible.
 
+### Did the new rates force a change?
+
+Add `--property-funding` to compare the original funded choice, the
+same choice at revised rates, and the best affordable replacement.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$demo/stock_terms.json" 2y "$a" "$b" \
+  --settlement-feedback "$demo/settlements.json" --annual-cap-ft3 300 \
+  --property-funding "$demo/funding.json" \
+  | jq '{original: .funded_harvest.plan.selected, change: .settlement_feedback}'
+```
+
+Read `held.cash.first_gap_at` to find the first payment the original choice
+can no longer cover. `held.additional_opening_cents` is the extra cash it
+would need. The calculation never adds those funds. A `forced_repair`
+can leave the owner with a lower present value. Only a funded held choice
+can earn a `replanning_gain_cents` comparison. When none of the offers
+remain affordable the result says `no_funded_replacement`. If no plan was
+initially affordable it reports `newly_feasible` or `still_blocked`.
+
 ### Inspect retained stores, claims, units, and substrate registries
 
 The examples below are read-only. **Other commands can write.** In particular, `ledger act commit`,

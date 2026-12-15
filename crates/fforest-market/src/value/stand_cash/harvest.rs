@@ -88,6 +88,96 @@ pub fn plan_funded_mapped(
     })
 }
 
+pub struct HeldHarvest {
+    pub revised_pv_cents: i128,
+    pub cash: PooledCash,
+}
+
+pub struct FundedRevision {
+    pub original: FundedHarvest,
+    pub held: Option<HeldHarvest>,
+    pub revised: FundedHarvest,
+    /// Defined only when both the held and revised choices are funded.
+    pub gain_cents: Option<i128>,
+}
+
+/// Reprice only the operating rates covered by feedback. Use the same
+/// paths, areas, stock marks, discount rates, floors and physical limits
+/// throughout. The original winner may cease to be affordable.
+pub fn replan_funded_mapped(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    prices: &StockTerms,
+    max_nodes: u64,
+) -> Result<FundedRevision, DcfError> {
+    let original = plan_funded_mapped(pairs, limits, funding, max_nodes)?;
+    let rates: Vec<_> = pairs
+        .iter()
+        .map(|p| StandTerms {
+            cents_per_ccf: prices.cents_per_ccf.clone(),
+            thin_cents_per_acre: prices.thin_cents_per_acre,
+            plant_cents_per_tree: prices.plant_cents_per_tree,
+            carry: prices.carry,
+            ..p.terms.clone()
+        })
+        .collect();
+    let offers: Vec<_> = pairs
+        .iter()
+        .zip(&rates)
+        .map(|(p, terms)| MappedPair { terms, ..*p })
+        .collect();
+    let previous = original.plan.selected.as_ref();
+    let result = solve(
+        &offers,
+        limits,
+        limits.annual_capacity_ft3,
+        max_nodes,
+        previous,
+        Some(funding),
+    )?;
+    let held = match (previous, result.previous_cents) {
+        (None, None) => None,
+        (Some(old), Some(pv)) => Some(HeldHarvest {
+            revised_pv_cents: pv,
+            cash: pooled::replay(&offers, &old.assignments, funding)?,
+        }),
+        _ => return Err(invalid(218, "missing original assignment or held value")),
+    };
+    let gain_cents = if let Some(old) = held.as_ref().filter(|v| v.cash.minimum_headroom_units >= 0)
+    {
+        let new = result
+            .plan
+            .selected
+            .as_ref()
+            .ok_or_else(|| invalid(218, "feasible held plan lost"))?;
+        Some(
+            new.allocation
+                .pv_cents
+                .checked_sub(old.revised_pv_cents)
+                .filter(|n| *n >= 0)
+                .ok_or_else(|| {
+                    invalid(
+                        218,
+                        "updated plan underperforms feasible held plan or gain overflow",
+                    )
+                })?,
+        )
+    } else {
+        None
+    };
+    Ok(FundedRevision {
+        original,
+        held,
+        gain_cents,
+        revised: FundedHarvest {
+            plan: result.plan,
+            cash: result.cash,
+            impossible_at: result.impossible_at,
+        },
+    })
+}
+
 fn search_error(e: SearchError) -> DcfError {
     match e {
         SearchError::Invalid(msg) => invalid(218, msg),
@@ -291,7 +381,9 @@ fn solve(
     let prior = if let Some(old) = previous {
         let ids: Vec<_> = old.assignments.iter().map(|row| row.2).collect();
         let checked = problem.check(&ids, &mut work).map_err(search_error)?;
-        if !checked.violations.is_empty() || assign(&ids) != old.assignments {
+        // The held choice must still satisfy every physical row. Funding
+        // violations are precisely what the repricing comparison measures.
+        if checked.violations.iter().any(|&i| i < rows.len()) || assign(&ids) != old.assignments {
             return Err(invalid(
                 703,
                 "previous harvest does not match these choices and limits",

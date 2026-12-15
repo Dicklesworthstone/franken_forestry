@@ -1,0 +1,3 @@
+16 pairs, 4 matching populations, 1 covers both required charges
+1282401 physical mixes, prior collection 0 best (800000, (1600, 0, 1600))
+1282401 physical mixes, prior collection 480000 best (1040000, (1600, 1600, 0))

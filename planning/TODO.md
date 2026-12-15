@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Trace a timber invoice to the next buyer decision, 2026-12-14
+
+- [x] Compare FA candidate and newer source behavior, attach the per-operation
+  check to BD-751 and BD-502, and preserve the original pin and capability keys.
+- [x] Reproduce the four matching population cases and the two distinct mill
+  choices in the [settlement analysis](capital/settlement/MODES_OF_REASONING_REPORT_AND_ANALYSIS_OF_PROJECT.md).
+- [x] **ff-wp-06-fyq.3** exposes the source events and checks native FA gross
+  columns, both sides of applied advances, unpaid principal, held amounts,
+  wrong dates and invoice swaps. [Retained run](../docs/delivery/artifacts/316924063157c704311757f7ae8848c9cc47778ad05d4400f5f73d152437f1ba).
+- [x] **ff-wp-07-i05.11** applies supplied debtor caps before custody and scoring.
+  With all mills open, shared exposure changed harvest to hold. Collection before
+  delivery restored harvest. [Retained run](../docs/delivery/artifacts/806df364f2da1e0e6f3853d9cda89a616c01a8ec04a83fcf92002e3060b6edfb).
+- [ ] **ff-wp-07-i05.10** independently counts the physical sources before export.
+- [ ] **ff-wp-16-tcb.14** checks the whole feed window on the admitted revision.
+- [ ] **ff-wp-16-tcb.15** reconciles opening and intervening exposure per debtor.
+- [ ] **ff-wp-16-tcb.16** compares collecting, waiting and rerouting with all
+  mandatory reviews preserved. Use `br list --all --label settlement-controls --json`
+  for the six tasks and 36 individual checks.
+
 ## Fund the property and connect the next company close, 2026-12-14
 
 - [x] Trace the Sim and company boundaries at fe22194, map the existing Beads and

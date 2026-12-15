@@ -1,0 +1,5 @@
+# Settlement analysis 20261215T042312Z
+
+After the audit, the Sim implementation at 19173a0 verified the contract fixture with the native FA reference. At 4ad197f the all-open constrained case selected A+C and hold. Prior collection restored A+B and harvest. These two implementation results have retained evidence in the closes of ff-wp-06-fyq.3 and ff-wp-07-i05.11. Real balances, operational adoption and productivity are untested. The final analysis snapshot retains the original decision cutoff.
+
+Local scope for the incremental question after the capital roadmap. P09 traced the existing diagnostic and the candidate oracle. P10 independently examined feed completeness and P11 investigated owner choices. P12 screened 30 ideas and grouped 15 into six tasks. AUD02 reviewed all eight claims. The recommendations cover bounded conformance and evidence collection. The allocation and reviewer trial remains a hypothesis. Source differences do not establish native capability or a need to change pins. The script checks the small population and finite allocation examples only. See the settlement-controls Beads for subsequent work and retained execution evidence.

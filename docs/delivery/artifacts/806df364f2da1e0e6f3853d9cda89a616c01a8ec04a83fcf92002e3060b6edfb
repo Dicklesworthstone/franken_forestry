@@ -1,0 +1,87 @@
+ff-wp-07-i05.11 | All 40 episode_value tests, independent enumeration on five three-mill cuts with 15 single closures, and strict example Clippy passed. The no-limits case matches the original output digest at line 316 of docs/delivery/artifacts/7eb296940b21dcb679a012bf109bcf52e0a71c065f8158890607e26f2b89e7cc.
+
+The exercise uses fixed prices, one shared shift and explicitly supplied synthetic exposure and payment dates. Prior collections release buyer headroom without adding old cash to the current cut. No company integration, underwriting, verified bank payment, authorization or release qualification.
+
+Repeat each run in an empty directory. Run git archive --format=tar.gz --output=code.tar.gz REVISION in the indicated Forestry checkout. Copy code.tar.gz into the directory, save the exact verify.sh below and copy both digest lines to inputs. Run rch exec --job -- bash verify.sh. For a different Git compression version, verify the extracted file tree against the revision before regenerating the archive checksum. Terminal cases below omit dependency progress.
+
+Forestry 4ad197f7eb448eba662bdc49ecb7e0649fede0bc | RCH 30152259505493848 | exit 0, recovered, acknowledged, source and pair released, tree retired
+
+inputs
+4526c1ed59f876c43ee807abec2c8e85f2a2d092dd4e8869bb860b91118bd81a  code.tar.gz
+b2037d92991cc96d723a1ebba889521f310f679edcc540d23c5c5570635cc118  verify.sh
+
+verify.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir source
+tar -xzf code.tar.gz -C source
+cd source
+echo "Forestry 4ad197f7eb448eba662bdc49ecb7e0649fede0bc"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0
+bash e2e/episode_settlement.sh --case buyer_room
+CARGO_TARGET_DIR="$PWD/target/episode-settlement" CARGO_BUILD_BUILD_DIR="$PWD/target/episode-settlement/build" cargo clippy -j 2 --locked -p fforest-cli --example episode_value -- -D warnings
+
+Results
+code.tar.gz: OK
+verify.sh: OK
+code.tar.gz: OK
+verify.sh: OK
+Forestry 4ad197f7eb448eba662bdc49ecb7e0649fede0bc
+    Finished `test` profile [unoptimized] target(s) in 2m 47s
+running 40 tests
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+    Finished `dev` profile [unoptimized] target(s) in 16.00s
+{"case": "physical", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "physical-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared-choice", "expected": "hold", "observed": "hold", "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late-choice", "expected": "hold", "observed": "hold", "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+BUYER-ROOM PASS 5 comparisons, 15 closures, 1282401 full-shipment mixes per comparison
+    Finished `dev` profile [unoptimized] target(s) in 1m 47s
+[RCH] exec done: exit=0 in 297182ms

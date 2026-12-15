@@ -329,6 +329,15 @@ continuation use the dated DCF engine, nominal pre-tax unlevered USD per acre an
 annual 30/360 discounting. A missing quote, unknown activity or incomplete pair
 refuses the comparison. No price is inferred from inventory, delivery or custody.
 
+`stand_cash::CashReserve` reuses that exact sequence of payments with the
+same checked FA USD scale, version and money basis. The opening reserve
+is nonnegative. For each settlement date debit all costs before crediting
+receipts. Also compute the requirement at date close with netting. Keep
+negative balances visible without assuming borrowing. An empty schedule
+requires zero. A posterior summary weights maximum funding gaps over all
+positive-mass pairs, including zero for covered paths. Test for any gap
+before rounding its probability to ppm.
+
 `stand_cash::compare_posterior` takes two fresh cubic projections compiled
 under common growth assumptions by the caller. They must agree on Sim world,
 cut, opening projection, belief, landbase, horizon, ordered roster and all

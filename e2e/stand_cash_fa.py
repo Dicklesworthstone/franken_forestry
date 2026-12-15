@@ -178,6 +178,7 @@ def settlement_cut(exe, root):
         return subprocess.check_output([exe, "--value", store, TERMS, "--settlement-feedback",
                                         sample_path, "6000"])
 
+    history = {}
     with out.open("w") as log:
         for cut, rows, selected, rate, counts in [
                 (5, early, [a, b], 8000, dict(included=2, other_geography=1)),
@@ -192,6 +193,7 @@ def settlement_cut(exe, root):
                 raise ValueError("later evidence, redelivery or reordering changed a frozen result")
             report = json.loads(raw)
             manual = dict(**common, rows=[r["source"]["row"] for r in selected])
+            history[cut] = (dict(**common, **identity, publications=all_rows), rules, manual)
             valued = feedback(report["settlements"])
             if valued != feedback(manual):
                 raise ValueError("prepared evidence differs from hand-selected rates or decision")
@@ -214,6 +216,7 @@ def settlement_cut(exe, root):
     if len(out.read_text().splitlines()) != 3:
         raise ValueError("incomplete cutoff verification")
     print("SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused")
+    return history
 
 
 def cost_variance(exe, root):
@@ -488,6 +491,7 @@ def held_repair(exe, root):
     if len(out.read_text().splitlines()) != 8:
         raise ValueError("incomplete repricing replay")
     print("HELD REPAIR PASS 8/8, forced, retained, optional, newly feasible, blocked and exhausted")
+    return outputs
 
 
 def funded_search(exe, root):
@@ -741,7 +745,8 @@ def feedback(exe, native, store, root, terms):
         return result
 
     report = compare(6000)
-    if (report["leader_before"], report["leader_after"]) != ("b", "a"):
+    if (report["leader_before"], report["leader_after"], int(report["before_cents"]),
+            int(report["after_cents"])) != ("b", "a", -7079, 4662):
         raise ValueError("expected the observed rates to reverse the PV ranking")
     gaps = [report[s]["cash_reserve"]["a"]["shortfall_cents"] for s in ("baseline", "repriced")]
     # Changing the common terms also changes B's DCF provenance digest.
@@ -814,6 +819,326 @@ def check(exe, native, root):
     if snapshot(store) != before:
         raise ValueError("stand store changed during comparison")
     print("FA-CASH PASS", PIN, json.dumps(counts, sort_keys=True))
+
+
+def native_prices(native, terms, sample):
+    """Read the signed strings with fa-money. Only these two fixture rates change."""
+    if (sample["scope"], sample["fa_revision"], sample["fa_unit"]) != ("Sim", PIN, "USD@v0"):
+        raise ValueError("wrong native basis")
+    revised = json.loads(compact(terms))
+    groups = {}
+    for row in sample["rows"]:
+        groups.setdefault((row["kind"], row.get("product")), []).append(row)
+    if not groups or groups.keys() - {("thin", None), ("stumpage", "ChipNSaw")}:
+        raise ValueError("unexpected native sample")
+    for (kind, name), rows in groups.items():
+        unit, scale, direction = ("ft3", 100, "in") if name else ("acres", 1, "out")
+        data = "".join(f"{row[unit]} {row['amount']}\n" for row in rows)
+        output = subprocess.check_output([native, "--read", str(scale), direction], input=data, text=True)
+        *strings, result = output.splitlines()
+        if strings != [row["amount"] for row in rows]:
+            raise ValueError("native amount did not round trip")
+        total, rate = map(int, result.split())
+        if rate != round(Fraction(abs(total)*scale, sum(row[unit] for row in rows))):
+            raise ValueError("native rate rounding mismatch")
+        if name:
+            revised["cents_per_ccf"][name] = rate
+        else:
+            revised["thin_cents_per_acre"] = rate
+    return revised
+
+
+def enumerate_property(native, stands, terms, cap, minimum, opening, floor):
+    """Two annual intervals. Use raw ft³/ac and dates, never the solver rows or PV."""
+    acre = Fraction(316160658, 78125)
+    discount = Fraction(10000, 10000+terms["rate_bps"])
+    offers = []
+    for stand in stands:
+        area = Fraction(stand["gis_area_cm2"], 10000) / acre
+        if area != 900 / acre:
+            raise ValueError("wrong fixture polygon")
+        choices = []
+        for label in ("a", "b"):
+            arm = stand[label]
+            stock = terms["terminal_stock"]
+            mark = stock["non_timber_cents_per_acre"]
+            for row in stand["terminal_stock"]["columns"][arm["column"]]["by_product"]:
+                mark += round(Fraction(row["ft3_per_acre"])*stock["cents_per_ccf"][row["product"]]/100)
+            pv = mark * discount**2
+            payments, volume, lines = [], {}, []
+            for p in arm["payments"]:
+                at = p["at"]
+                date = datetime.fromtimestamp(at // 1_000_000, timezone.utc)
+                if (date.month, date.day) != (1, 1) or not 2026 <= date.year <= 2028:
+                    raise ValueError("expected the annual 2026-28 example")
+                if "Removal" in p["item"]:
+                    name = p["item"]["Removal"]["product"]
+                    qty = Fraction(p["quantity"]["ft3_per_acre"])
+                    volume[at, name] = volume.get((at, name), 0) + qty*area
+                    amount = qty*terms["cents_per_ccf"][name]/100
+                else:
+                    amount = price(p, terms)
+                lines.append(f"{at} {amount.numerator} {amount.denominator}\n")
+                payments.append((at, date.year-2026, round(amount)))
+            raw = subprocess.check_output([native, "0"], input="".join(lines), text=True)
+            cents = [int(s.split()[1]) for s in raw.splitlines() if s.startswith("payment ")]
+            if not cents or cents != [p[2] for p in payments]:
+                raise ValueError("native per-payment rounding mismatch")
+            pv += sum(value * discount**year for (_, year, _), value in zip(payments, cents, strict=True))
+            identity = dict(stand=stand["stand"], regime=arm["regime"], column=arm["column"].removeprefix("COL-"))
+            choices.append((pv*area, identity, volume, [(at, amount*area) for at, _, amount in payments]))
+        # Rank each stand by exact value, preserving offered order on ties.
+        offers.append(sorted(choices, key=lambda offer: offer[0], reverse=True))
+    candidates = {}
+    for choices in product(*offers):
+        cash, use = {}, {}
+        sawlog = 0
+        for _, _, volume, payments in choices:
+            for (at, name), qty in volume.items():
+                use[at] = use.get(at, 0) + qty
+                if name == "Sawlog" and at == 1767225600000000:
+                    sawlog += qty
+            for at, amount in payments:
+                cash.setdefault(at, []).append(amount)
+        if max(use.values(), default=0) > cap or sawlog < minimum or (minimum and sawlog > 200):
+            continue
+        low = balance = opening
+        trace = []
+        for at, amounts in sorted(cash.items()):
+            trough = balance + sum(min(0, n) for n in amounts)
+            balance = trough + sum(max(0, n) for n in amounts)
+            low = min(low, trough)
+            trace.append([at, str(trough), str(balance)])
+        ids = [c[1] for c in choices]
+        key = tuple(i["column"] for i in ids)
+        candidates[key] = dict(value=sum(c[0] for c in choices), assignments=ids,
+                               required=ceil(opening + floor - low), trace=trace)
+    eligible = [k for k, c in candidates.items() if c["required"] <= opening]
+    winner = max(eligible, key=lambda k: candidates[k]["value"], default=None)
+    return candidates, eligible, winner
+
+
+def compare_funded(doc, prior, revised, opening):
+    """Return the earliest divergent checkpoint, including a signed cash residual."""
+    old, eligible, key = prior
+    new, affordable, best = revised
+    change = doc["settlement_feedback"]
+    def check_plan(name, view, option):
+        plan = view["plan"]
+        if option is None:
+            if (plan["status"], plan["selected"], view["cash"]) != ("infeasible_for_offered_pairs", None, None):
+                raise ValueError(f"{name} false winner")
+            return
+        if plan["status"] != "optimal_for_offered_pairs":
+            raise ValueError(f"{name} incomplete search")
+        check_choice(name, plan["selected"], view["cash"], option)
+
+    def check_choice(name, actual, cash, option):
+        if actual["assignments"] != option["assignments"]:
+            raise ValueError(f"{name} assignment")
+        delta = int(actual["pv_cents"]) - round(option["value"])
+        if delta:
+            raise ValueError(f"{name} PV residual {delta}")
+        if int(cash["required_cents"]) != option["required"] or cash["funded"] != (option["required"] <= opening):
+            raise ValueError(f"{name} funding")
+        den = int(cash["units_per_cent"])
+        if den <= 0 or cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0":
+            raise ValueError(f"{name} basis")
+        first = None
+        for row, (at, trough, close) in zip(cash["settlements"], option["trace"], strict=True):
+            if row["at"] != at:
+                raise ValueError(f"{name} date")
+            for field, amount in (("before_receipts_units", trough), ("closing_units", close)):
+                residual = Fraction(int(row[field]), den) - Fraction(amount)
+                if residual:
+                    raise ValueError(f"{name} at {at} {field} residual {residual}")
+            if first is None and Fraction(trough) < 100:
+                first = at
+        if cash["first_gap_at"] != first:
+            raise ValueError(f"{name} first breach")
+
+    check_plan("original", doc["funded_harvest"], old.get(key))
+    check_plan("revised", change["updated_funded_harvest"], new.get(best))
+    held = change["held"]
+    if key is not None:
+        check_choice("held", held, held["cash"], new[key])
+        if (int(held["additional_opening_cents"]) != max(0, new[key]["required"] - opening)
+                or int(held["rate_change_cents"]) != round(new[key]["value"])-round(old[key]["value"])):
+            raise ValueError("held top-up or rate effect")
+    elif held is not None:
+        raise ValueError("invented held choice")
+    gain = changed = None
+    if key is None:
+        status = "still_blocked" if best is None else "newly_feasible"
+    elif best is None:
+        status = "no_funded_replacement"
+    else:
+        changed = [row["stand"] for row, i, j in zip(old[key]["assignments"], key, best, strict=True) if i != j]
+        if key in affordable:
+            status = "optional_change" if changed else "retained"
+            gain = str(round(new[best]["value"])-round(new[key]["value"]))
+        else:
+            status = "forced_repair"
+    if (change["status"], change["replanning_gain_cents"], change["changed_stands"]) != (status, gain, changed):
+        raise ValueError("wrong change attribution")
+    return [status, gain], [eligible, affordable]
+
+
+def funded_oracle(exe, root):
+    with tempfile.TemporaryDirectory(prefix="fa-funded-") as scratch:
+        native = oracle(Path(scratch))
+        check(exe, native, root)
+        compare_native_choices(exe, native, root)
+
+
+def compare_native_choices(exe, native, root):
+    # check() created the two legacy stores and verified their contents.
+    single, store = root / "sim", root / "property"
+    names = json.loads((store / "example.json").read_bytes())
+    prefix = [exe, "--compare-ownership", store]
+    regimes = ["2y", names["regime"], names["unthinned"]["regime"]]
+    budget, sample = root / "funds.json", root / "observations.json"
+    base = json.loads(TERMS.read_bytes())
+    sale = json.loads(TERMS.read_bytes())
+    sale["cents_per_ccf"] = {k: 2*n for k, n in sale["cents_per_ccf"].items()}
+    sale_path = root / "sale.json"
+    sale_path.write_bytes(compact(sale))
+    manual = json.loads(TERMS.with_name("settlements.json").read_bytes())
+    original = dict(base=base, sale=sale)
+    out = ROOT / "e2e/logs/funded_oracle.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def state():
+        return {s.name: store_digest(s) for s in (single, store)}
+
+    def repeat(args):
+        first = subprocess.check_output(args)
+        if not first or first != subprocess.check_output(args):
+            raise ValueError("cold replay changed")
+        return first
+
+    before = state()
+    history = root / "history"
+    history.mkdir()
+    cuts = settlement_cut(exe, history)
+    # The frozen crew bill is more expensive than the operating assumption.
+    crew = json.loads(TERMS.with_name("crew_snapshot.json").read_bytes())
+    cuts["crew"] = (crew, json.loads(TERMS.with_name("crew_rules.json").read_bytes()),
+                    dict(scope="Sim", fa_unit="USD@v0", fa_revision=PIN,
+                         rows=[crew["publications"][0]["source"]["row"]]))
+    cases = [
+        ("zero", "base", None, 0, 0, 2000, "retained"),
+        ("capacity", "base", None, 300, 0, 2000, "optional_change"),
+        ("sawlog", "base", None, 300, 1, 2000, "still_blocked"),
+        ("prior_cut", "sale", 5, 300, 0, 1879, "retained"),
+        ("corrected_void", "sale", 10, 300, 0, 1879, "optional_change"),
+        ("forced", "sale", "crew", 300, 0, 1880, "forced_repair"),
+        ("restored", "sale", "crew", 300, 0, 2102, "retained"),
+    ]
+    steps = set()
+    with out.open("w") as log:
+        def retain(step, inputs, expected, actual, **evidence):
+            if step in steps:
+                raise ValueError("duplicate funded oracle control")
+            steps.add(step)
+            record(log, "39", step, compact(inputs), expected, actual, before, state(),
+                   pin=PIN, case_inputs=inputs, **evidence)
+
+        for step, price_set, cut, cap, minimum, opening, expected in cases:
+            terms = original[price_set]
+            file = TERMS if price_set == "base" else sale_path
+            options = ["--annual-cap-ft3", str(cap)]
+            if minimum:
+                options += ["--flow-ft3", "0", "Sawlog", "1", "200"]
+            cmd = [*prefix, file, *regimes]
+            baseline = json.loads(repeat([*cmd, *options]))
+            funds = dict(version=1, scope="Sim property", unit="USD@v0", opening_cents=opening, floor_cents=100)
+            budget.write_bytes(compact(funds))
+            rows = manual
+            source = []
+            if cut is not None:
+                snapshot_doc, policy, rows = cuts[cut]
+                snap, rules = root / "source.json", root / "rules.json"
+                snap.write_bytes(compact(snapshot_doc))
+                rules.write_bytes(compact(policy))
+                src = [snap, rules, str(policy["cutoff"])]
+                frozen = repeat([exe, "--prepare-settlements", *src])
+                if json.loads(frozen)["settlements"] != rows:
+                    raise ValueError("selection differs from manually reconstructed sample")
+                sample.write_bytes(frozen)
+                source = ["--settlement-source", *src]
+            else:
+                sample.write_bytes(compact(rows))
+            prices = native_prices(native, terms, rows)
+            args = [*cmd, "--settlement-feedback", sample, *source, *options, "--property-funding", budget]
+            raw = repeat(args)
+            doc = json.loads(raw)
+            if (any(doc[k] != v for k, v in baseline.items())
+                    or doc["settlement_feedback"]["updated_terms"] != prices):
+                raise ValueError("legacy comparison or native rates differ")
+            old = enumerate_property(native, baseline["stands"], terms, cap, minimum, opening, 100)
+            new = enumerate_property(native, baseline["stands"], prices, cap, minimum, opening, 100)
+            inputs = dict(terms=terms, rows=rows, opening=opening, floor=100, cap=cap, minimum=minimum,
+                          source=doc["settlement_source"], legacy_sha256=hashlib.sha256(compact(baseline)).hexdigest())
+            try:
+                result, feasible = compare_funded(doc, old, new, opening)
+            except ValueError as exc:
+                retain(step, inputs, "exact match", str(exc), checkpoint=str(exc))
+                raise
+            selected = doc["settlement_feedback"]["updated_funded_harvest"]
+            cash = selected["cash"]
+            retain(step, inputs, [expected, "1037" if step == "capacity" else result[1]],
+                   [doc["settlement_feedback"]["status"], doc["settlement_feedback"]["replanning_gain_cents"]],
+                   source_cut=doc["evidence_cut"], feasible=feasible, assignment=selected["plan"]["selected"],
+                   settlements=cash and cash["settlements"], residual=0, checkpoint=None,
+                   output_sha256=hashlib.sha256(raw).hexdigest())
+            if step == "capacity":
+                # A one-cent mutation must trip the first affected date.
+                cash["settlements"][0]["closing_units"] = str(
+                    int(cash["settlements"][0]["closing_units"]) + int(cash["units_per_cent"]))
+                try:
+                    compare_funded(doc, old, new, opening)
+                except ValueError as exc:
+                    retain("cent_mutation", dict(case=step, delta=1), True,
+                           "closing_units residual 1" in str(exc), checkpoint=str(exc), residual=1)
+                else:
+                    raise ValueError("missed one-cent defect")
+        for step, text, reason in [
+                ("unit", "1 -1.00 XYZ", "invalid native amount"),
+                ("sign", "1 1.00 USD", "wrong cash direction"),
+                ("overflow", f"{2**128-1} -1.00 USD\n1 -1.00 USD", "exposure overflow")]:
+            refusal = subprocess.run([native, "--read", "1", "out"], input=text+"\n",
+                                     capture_output=True, text=True)
+            retain(step, text, [True, True], [refusal.returncode != 0, reason in refusal.stderr],
+                   refusal=reason, exit_code=refusal.returncode)
+        sample.write_bytes(compact(dict(json.loads(frozen), index_sha256="0"*64)))
+        refusal = subprocess.run(args, capture_output=True)
+        retain("digest", dict(index="0"*64), [1, True, True],
+               [refusal.returncode, not refusal.stdout, b"prepared report does not match" in refusal.stderr],
+               refusal="forged index", exit_code=refusal.returncode)
+        # The saved demo cannot express a one-cent loss in a prior year's
+        # receipts. Exercise the injected annual paths with native rates.
+        injected = root / "injected"
+        injected.mkdir()
+        reports = held_repair(exe, injected)
+        if reports != fixture_reports(exe.parents[2], "held_repair"):
+            raise ValueError("injected replay changed")
+        for step, opening in [("lost_cent", 0), ("restored", 1)]:
+            receipt = subprocess.check_output([native, "--read", "100", "in"], input="100 0.99 USD\n", text=True)
+            rate = int(receipt.splitlines()[-1].split()[1])
+            change = reports[step]["change"]
+            wanted = ["retained", "0", 150] if opening else ["forced_repair", None, 99]
+            winner = change["updated_funded_harvest"]["plan"]["selected"]
+            retain("injected_"+step, dict(opening=opening, receipt=rate, due=100, subsequent=151),
+                   [99, *wanted], [rate, change["status"], change["replanning_gain_cents"], int(winner["pv_cents"])],
+                   assignment=winner["assignments"], source_cut=change["held"]["cash"]["source_cut"],
+                   settlements=change["held"]["cash"]["settlements"])
+        retain("injected_limits", dict(nodes=0, same_day=True), [True, 100, "still_blocked"],
+               ["search limit" in reports["limit"], int(reports["same_day"]["required_cents"]),
+                reports["impossible"]["change"]["status"]], refusal=reports["limit"])
+    if len(steps) != 15 or len(out.read_text().splitlines()) != len(steps):
+        raise ValueError("incomplete native qualification")
+    print("FUNDED ORACLE PASS 7 mapped decisions, 5 negative controls and 3 injected controls", PIN)
 
 
 # Synthetic reconciliation buckets, not a chart of accounts or posting policy.
@@ -993,7 +1318,8 @@ def check_contracts(exe, console, native):
 if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
              "funded_search": funded_search, "cost_variance": cost_variance,
-             "held_repair": held_repair, "property_funding": property_funding}
+             "held_repair": held_repair, "property_funding": property_funding,
+             "funded_oracle": funded_oracle}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

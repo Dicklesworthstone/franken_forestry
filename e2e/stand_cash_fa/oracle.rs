@@ -1,6 +1,7 @@
 //! Built solely as an example of fa-money inside a temporary export of FA.
 //! Normal mode takes a date and exact signed rational cents per activity.
 //! --pool takes signed cents and physical quantity for each prior settlement.
+//! --read takes quantity and native amount text, with an expected cash direction.
 //! No Forestry balances or discounted values cross this boundary.
 use fa_money::{Amount, RoundingLaw, UnitRegistry};
 use std::{collections::BTreeMap, env, io};
@@ -10,20 +11,42 @@ fn main() {
     let usd = registry.lookup("USD@v0").unwrap();
     assert_eq!(registry.get(usd).unwrap().scale, 2);
     let mode = env::args().nth(1).unwrap();
-    if mode == "--pool" {
+    if mode == "--pool" || mode == "--read" {
         let units = env::args().nth(2).unwrap().parse::<u128>().unwrap();
+        let direction = env::args().nth(3);
         let mut total = Amount::new(usd, 0);
         let mut quantity = 0_u128;
         for row in io::stdin().lines() {
             let row = row.unwrap();
-            let (cents, count) = row.split_once(' ').unwrap();
-            let amount = Amount::new(usd, cents.parse().unwrap());
+            let (first, rest) = row.split_once(' ').unwrap();
+            let (amount, count) = if mode == "--read" {
+                let parsed = Amount::parse(rest, &registry).expect("invalid native amount");
+                assert_eq!(parsed, Amount::new(usd, parsed.mantissa), "expected USD@v0");
+                assert_eq!(
+                    parsed.try_render(&registry).unwrap(),
+                    rest,
+                    "non-canonical amount"
+                );
+                assert!(
+                    matches!(
+                        (direction.as_deref(), parsed.mantissa.signum()),
+                        (Some("out"), -1) | (Some("in"), 1)
+                    ),
+                    "wrong cash direction"
+                );
+                (parsed, first)
+            } else {
+                (Amount::new(usd, first.parse().unwrap()), rest)
+            };
+            let count = count.parse::<u128>().unwrap();
+            assert!(count > 0, "empty exposure");
             let rendered = amount.try_render(&registry).unwrap();
             assert_eq!(Amount::parse(&rendered, &registry).unwrap(), amount);
             println!("{rendered}");
             total = total.checked_add(amount).unwrap();
-            quantity = quantity.checked_add(count.parse().unwrap()).unwrap();
+            quantity = quantity.checked_add(count).expect("exposure overflow");
         }
+        assert!(quantity > 0 && units > 0, "empty pool or zero scale");
         let n = total.mantissa.unsigned_abs().checked_mul(units).unwrap();
         let rate = RoundingLaw::HalfEven
             .apply_magnitude(n / quantity, n % quantity, quantity, false)

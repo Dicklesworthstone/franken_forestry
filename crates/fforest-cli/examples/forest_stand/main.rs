@@ -45,6 +45,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes [--stocked]]
        forest_stand --value STORE TERMS.json [RANGE|FUNDING] [COL-A COL-B]
        forest_stand --prepare-settlements SNAPSHOT.json RULES.json CUTOFF_US
+       forest_stand --settlement-variance FORECAST.json SNAPSHOT.json RULES.json CUTOFF_US
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
        forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK|FUNDING]
@@ -66,6 +67,7 @@ fn execute(args: &[String]) -> Result<(), String> {
         Some(
             "--value"
                 | "--prepare-settlements"
+                | "--settlement-variance"
                 | "--inventory-value"
                 | "--posterior-value"
                 | "--compare-posterior"
@@ -77,6 +79,7 @@ fn execute(args: &[String]) -> Result<(), String> {
         };
         let result = match mode.as_str() {
             "--prepare-settlements" => value::prepare_settlements(base, file, options)?,
+            "--settlement-variance" => value::settlement_variance(base, file, options)?,
             "--inventory-value" => value::inventory_value(base, file, options)?,
             "--posterior-value" => value::posterior_value(base, file, options)?,
             "--compare-posterior" => value::posterior_comparison(base, file, options)?,

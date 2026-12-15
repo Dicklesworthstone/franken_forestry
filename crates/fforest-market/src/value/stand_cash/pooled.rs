@@ -132,6 +132,50 @@ pub(super) fn replay(
             ));
         }
     }
+    measure(
+        boundaries,
+        lines,
+        funding,
+        scale,
+        pairs[0].a.belief.cut.to_value(),
+    )
+}
+
+/// Whole-property operating amounts already in minor units. Replay a
+/// forecast or an observed sample separately under the same timing rule.
+pub fn dated_property_cash(
+    opening_at: ForestTime,
+    funding: PropertyFunding,
+    payments: &[(ForestTime, i128)],
+) -> Result<PooledCash, DcfError> {
+    let mut dates = vec![opening_at];
+    let mut lines = Vec::with_capacity(payments.len());
+    for &(at, amount) in payments {
+        if at < opening_at {
+            return Err(invalid(110, "cash line predates opening"));
+        }
+        dates.push(at);
+        lines.push((at, amount, obj([("signed_units", amount.to_value())])));
+    }
+    dates.sort_unstable();
+    dates.dedup();
+    measure(
+        dates,
+        lines,
+        funding,
+        Scale { per_cm2: 1, den: 1 },
+        Value::Null,
+    )
+}
+
+fn measure(
+    boundaries: Vec<ForestTime>,
+    mut lines: Vec<(ForestTime, i128, Value)>,
+    funding: PropertyFunding,
+    scale: Scale,
+    cut: Value,
+) -> Result<PooledCash, DcfError> {
+    let mut work = WorkBudget::default();
     // Stable sort retains canonical stand order and compiler order per side.
     lines.sort_by_key(|&(at, amount, _)| (at, amount > 0));
     let opening = scale.units(funding.opening_cents)?;
@@ -209,7 +253,7 @@ pub(super) fn replay(
         ("fa_unit", Value::str("USD@v0")),
         ("fa_revision", Value::str(FA_PIN_REVISION)),
         ("timing", Value::str("costs before receipts on each date")),
-        ("source_cut", pairs[0].a.belief.cut.to_value()),
+        ("source_cut", cut),
         (
             "opening_cents",
             i128::from(funding.opening_cents).to_value(),

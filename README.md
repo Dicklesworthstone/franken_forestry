@@ -2101,6 +2101,37 @@ or establish that manually supplied rows cover a population.
 Run `python3 -I e2e/stand_cash_fa.py --case settlement_cut` on an RCH worker
 for a complete two-cut example with a replacement and a void.
 
+### Why did cash differ from the forecast?
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --settlement-variance forecast.json snapshot.json policy.json "$cutoff_us" \
+  | jq '{complete, jobs, by_activity, unmatched_actual, dates, forecast_cash, observed_cash}'
+```
+
+Freeze the forecast before the observation period. It has the snapshot's
+`scope`, `population`, `authority`, `fa_unit` and `fa_revision`, plus the
+comparison's `geography`, the earlier `cutoff`, property `opening_cents`
+and `floor_cents`, and a `lines` array. Each line records the planned
+date `at`, a forecast `row` in settlement format, and the `occurrences`
+expected to settle it. For a split, give every part its own occurrence,
+amount and quantity in the snapshot. The policy contains the independent
+`forecast_sha256` of the canonical forecast and a `rules` array with one
+publication rule per comparable activity and product.
+
+For a forecast of 2 units at 10¢ and a sale of 3 at 12¢, the additional
+16¢ consists of 10¢ for the extra unit, 4¢ for the higher rate on the
+original two, and 2¢ for the higher rate on the extra unit. Costs reverse
+the signs. Rates use the exact signed amount divided by exposure. Each
+component rounds half-even and any residual stays visible.
+
+Timing moves each actual payment from the planned date to the date it
+settled. That change sums to zero but can leave a bill unfunded. Missing,
+ambiguous or unmatched work sets `complete` to false and leaves
+`observed_cash` null. No rate or ledger entry changes. The
+`cost_variance` case in [the Sim driver](e2e/stand_cash_fa.py) constructs
+all three inputs and replays a month-end delay before and after correction.
+
 ### Would different crew bills and timber receipts change the plan?
 
 Run this on the same two-year thinning example with $60/ac available.

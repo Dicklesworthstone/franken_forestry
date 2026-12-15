@@ -215,6 +215,73 @@ def settlement_cut(exe, root):
     print("SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused")
 
 
+def cost_variance(exe, root):
+    """A January sale collected in February can no longer pay a February bill."""
+    jan = 1769817600000000  # 2026-01-31 UTC
+    day = 86400000000
+    feb, paid, updated = jan+day, jan+2*day, jan+3*day
+    identity = dict(scope="Sim", authority="sim-publisher", population="work")
+    basis = dict(**identity, fa_revision=PIN, fa_unit="USD@v0")
+
+    def payment(key, quantity, amount):
+        fields = (dict(kind="thin", acres=quantity) if amount < 0 else
+                  dict(kind="stumpage", product="Sawlog", ft3=quantity))
+        return dict(id=key, amount=("-" if amount < 0 else "")+f"0.{abs(amount):02d} USD", **fields)
+
+    def revision(when, qty, amount, previous=None):
+        key = "bill" if amount < 0 else "sale"
+        source = dict(visible_at=when, effective_at=feb if amount < 0 else paid, occurrence=key,
+                      work=key, geography="north", previous=previous and previous["sha256"],
+                      row=payment(key, qty, amount))
+        return dict(source=source, sha256=hashlib.sha256(compact(source)).hexdigest())
+
+    forecast = dict(**basis, geography="north", cutoff=jan-day, opening_cents=0, floor_cents=0,
+                    lines=[dict(at=jan, row=payment("logs", 2, 20), occurrences=["sale"]),
+                           dict(at=feb, row=payment("crew", 2, -20), occurrences=["bill"])])
+    a, b = revision(paid, 2, 20), revision(feb, 2, -20)
+    later = [revision(updated, 3, 36, a), revision(updated, 3, -36, b)]
+    first, full = [a, b], [a, b, *later]
+    f, s, r = [root / (k+".json") for k in ("forecast", "snapshot", "policy")]
+    f.write_bytes(compact(forecast))
+    out = ROOT / "e2e/logs/cost_variance.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w") as log:
+        for cut, rows, amount in [(paid, first, 20), (updated, full, 36)]:
+            pin = hashlib.sha256(compact(sorted(p["sha256"] for p in rows))).hexdigest()
+            groups = [dict(**identity, geography="north", kind=kind, product=product_name,
+                           unit=unit, cutoff=cut, index_sha256=pin, **{"from": jan})
+                      for kind, product_name, unit in [("thin", None, "acres"),
+                                                       ("stumpage", "Sawlog", "ft3")]]
+            r.write_bytes(compact(dict(forecast_sha256=hashlib.sha256(compact(forecast)).hexdigest(),
+                                       rules=groups)))
+            cmd = [exe, "--settlement-variance", f, s, r, str(cut)]
+            s.write_bytes(compact(dict(**basis, publications=rows)))
+            raw = subprocess.check_output(cmd)
+            s.write_bytes(compact(dict(**basis, publications=full[::-1])))
+            before = store_digest(root)
+            if raw != subprocess.check_output(cmd) or raw != subprocess.check_output(cmd):
+                raise ValueError("later publication changed a forecast replay")
+            result = json.loads(raw)
+            changes = {}
+            for job in result["jobs"]:
+                changes[job["forecast_id"]] = [int(job["components"][k+"_cents"]) for k in
+                                              ("exposure", "rate", "interaction", "rounding", "change")]
+            delta = [10, 4, 2, 0, 16] if amount == 36 else [0]*5
+            expected = [True, dict(logs=delta, crew=[-n for n in delta]), 0, 0, 0, amount, feb,
+                        [[jan, 20, 0, -amount], [feb, -20, -amount, 0], [paid, 0, amount, amount]]]
+            observed = [result["complete"], changes, int(result["total_change_cents"]),
+                        int(result["timing_cents"]), int(result["forecast_cash"]["required_cents"]),
+                        int(result["observed_cash"]["required_cents"]), result["observed_cash"]["first_gap_at"],
+                        [[d["at"], int(d["forecast_cents"]), int(d["actual_cents"]), int(d["timing_cents"])]
+                         for d in result["dates"]]]
+            record(log, "38", f"amount_{amount}", f.read_bytes()+s.read_bytes()+r.read_bytes(),
+                   expected, observed, before, store_digest(root), source_cut=cut,
+                   settlements=result["observed_cash"]["settlements"], dates=result["dates"])
+    if len(out.read_text().splitlines()) != 2:
+        raise ValueError("incomplete cost variance verification")
+    print("COST VARIANCE PASS 2/2, opposite 16-cent changes and zero-sum timing across month end")
+
+
 def saved_property(exe, root):
     store = root / "ownership"
     subprocess.run([exe, store, "--two-stands"], check=True, stdout=subprocess.PIPE)
@@ -236,7 +303,7 @@ def saved_property(exe, root):
 def funded_search(exe, root):
     """Enumerate signed prefixes directly. No adjusted capacities in this oracle."""
     store, before, thin, hold, cmd, plain = saved_property(exe, root)
-    runs = fixture_reports(root / "build", "funded_search")
+    runs = fixture_reports(exe.parents[2], "funded_search")
     acre = Fraction(316160658, 78125)
     area = Fraction(40468564, 10000) / acre
     out = ROOT / "e2e/logs/funded_search.ndjson"
@@ -372,7 +439,7 @@ def pooled_cash(exe, root):
                    settlements=cash["settlements"])
         # The saved treatment fixes its date. For an isolated timing change
         # use two hand-priced paths, each with a four-cent outlay and sale.
-        rows = fixture_reports(root / "build", "pooled_cash")
+        rows = fixture_reports(exe.parents[2], "pooled_cash")
         if set(rows) != {"early", "same_day"}:
             raise ValueError("missing receipt-timing control")
         for step, year, required in [("early", 2027, 5), ("same_day", 2028, 9)]:
@@ -735,12 +802,18 @@ def check_contracts(exe, console, native):
 
 if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
-             "funded_search": funded_search}
-    if len(sys.argv) == 3 and sys.argv[1] == "--case" and sys.argv[2] in cases:
+             "funded_search": funded_search, "cost_variance": cost_variance}
+    if len(sys.argv) >= 3 and sys.argv[1] == "--case":
+        selected = sys.argv[2:]
+        if any(name not in cases for name in selected) or len(set(selected)) != len(selected):
+            raise SystemExit("expected distinct case names from " + ", ".join(cases))
         (ROOT / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree:
             root = Path(tree)
-            cases[sys.argv[2]](build(ROOT, root / "build", "fforest-cli", "forest_stand"), root)
+            exe = build(ROOT, root / "build", "fforest-cli", "forest_stand")
+            for name in selected:
+                (root / name).mkdir()
+                cases[name](exe, root / name)
         sys.exit(0)
     if sys.argv[1:] not in ([], ["--contract-controls"]):
         raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case " + "|".join(cases) + "]")

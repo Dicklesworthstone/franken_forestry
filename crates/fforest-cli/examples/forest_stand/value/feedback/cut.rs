@@ -2,6 +2,8 @@
 //! Trust comes from the caller's frozen index digest, never the candidate rows.
 use super::*;
 use fforest_core::{canonical, sha256::sha256, time::ForestTime};
+mod variance;
+pub use variance::settlement_variance;
 
 pub fn prepare_settlements(snapshot: &str, rules: &str, args: &[String]) -> Result<Value, String> {
     let [at] = args else {
@@ -325,6 +327,78 @@ mod tests {
         let end = prepare(&more, &later, ForestTime::from_micros(11)).unwrap();
         assert_eq!(text(&end, "status").unwrap(), "missing_support");
         assert_eq!(field(&end, "settlements").unwrap(), &Value::Null);
+    }
+
+    #[test]
+    fn only_complete_unambiguous_splits_support_funding() {
+        let a = publication(5, "one", None, Some("-0.12 USD"));
+        let mut b = publication(6, "two", None, Some("-0.24 USD"));
+        let source = entry(&mut b, "source").unwrap();
+        *entry(source, "work").unwrap() = Value::str("second");
+        let hash = digest(source).unwrap();
+        *entry(&mut b, "sha256").unwrap() = Value::str(hash);
+        let void = publication(11, "one", Some(&a), None);
+        let line = |id: &str, parts: &[&str]| {
+            obj([
+                (
+                    "row",
+                    obj([
+                        ("id", Value::str(id)),
+                        ("kind", Value::str("thin")),
+                        ("acres", Value::Int(2)),
+                        ("amount", Value::str("-0.20 USD")),
+                    ]),
+                ),
+                ("at", Value::Int(2)),
+                (
+                    "occurrences",
+                    Value::Array(parts.iter().map(|&s| Value::str(s)).collect()),
+                ),
+            ])
+        };
+        let run = |lines, cutoff| {
+            let mut data = vec![&a, &b];
+            if cutoff == 11 {
+                data.push(&void);
+            }
+            let (snapshot, rule) = inputs(&data, cutoff);
+            let forecast = obj([
+                ("scope", Value::str("Sim")),
+                ("fa_unit", Value::str("USD@v0")),
+                ("fa_revision", Value::str(FA_PIN_REVISION)),
+                ("authority", Value::str("witness")),
+                ("population", Value::str("operations")),
+                ("geography", Value::str("north")),
+                ("cutoff", Value::Int(0)),
+                ("opening_cents", Value::Int(20)),
+                ("floor_cents", Value::Int(0)),
+                ("lines", Value::Array(lines)),
+            ]);
+            let policy = obj([
+                ("forecast_sha256", Value::str(digest(&forecast).unwrap())),
+                ("rules", Value::Array(vec![rule])),
+            ]);
+            variance::compare(
+                &forecast,
+                &snapshot,
+                &policy,
+                ForestTime::from_micros(cutoff),
+            )
+        };
+        let split = line("job", &["one", "two"]);
+        let valid = run(vec![split.clone()], 10).unwrap();
+        assert_eq!(field(&valid, "complete").unwrap().as_bool(), Some(true));
+        assert_eq!(read::<i128>(&valid, "total_change_cents").unwrap(), -16);
+        for (lines, cut, reason) in [
+            (vec![split.clone()], 11, "void"),
+            (vec![split, line("again", &["one"])], 10, "ambiguous"),
+            (vec![line("job", &["missing"])], 10, "missing"),
+        ] {
+            let v = run(lines, cut).unwrap();
+            assert_eq!(field(&v, "observed_cash").unwrap(), &Value::Null);
+            assert!(field(&v, "counts").unwrap().get(reason).is_some());
+        }
+        assert!(run(vec![line("job", &["one", "one"])], 10).is_err());
     }
 
     #[test]

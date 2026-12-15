@@ -14,7 +14,7 @@ pub use harvest::{
     CapacityBand, FlowCheck, FundedHarvest, HarvestAllocation, HarvestLimits, HarvestPlan,
     HarvestSelection, ProductFlow, capacity_bands, plan_funded_mapped, plan_mapped, replan_mapped,
 };
-pub use pooled::{PooledCash, PropertyFunding, pooled_cash};
+pub use pooled::{PooledCash, PropertyFunding, dated_property_cash, pooled_cash};
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;
 pub use sensitivity::posterior_price_bands;

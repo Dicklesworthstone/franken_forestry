@@ -2,7 +2,7 @@
 //! Only observed operating rates can change. No stock or ledger writes.
 mod cut;
 use super::{CashReserve, document, field, parse_terms, read, reserve};
-pub use cut::prepare_settlements;
+pub use cut::{prepare_settlements, settlement_variance};
 use fforest_core::{
     canonical::{Canonical, Value, obj, require_fields},
     money::{

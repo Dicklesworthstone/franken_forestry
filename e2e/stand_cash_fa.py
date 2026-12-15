@@ -363,12 +363,12 @@ def contract_detail(report):
     return sorted(detail), {k: cents(v) for k, v in report["totals"].items()}
 
 
-def check_contracts(exe, native):
+def check_contracts(exe, console, native):
     import copy
 
-    raw = subprocess.check_output([exe, "--json"])
-    require(raw == subprocess.check_output([exe, "--json"]), "unstable replay")
-    require(b"$85,000 principal + $10,000 held" in subprocess.check_output([exe]), "legacy output")
+    raw = subprocess.check_output([exe])
+    require(raw == subprocess.check_output([exe]), "unstable replay")
+    require(b"$85,000 principal + $10,000 held" in subprocess.check_output([console]), "legacy output")
     report = json.loads(raw)
     detail, totals = contract_detail(report)
     require(len(detail) == 13, "source leg count")
@@ -450,8 +450,9 @@ if __name__ == "__main__":
          tempfile.TemporaryDirectory(prefix="fa-oracle-") as independent:
         if sys.argv[1:]:
             native = oracle(Path(independent), contracts=True)
-            exe = build(ROOT, Path(tree) / "build", "fforest-market", "contract_cash_probe")
-            check_contracts(exe, native)
+            console = build(ROOT, Path(tree) / "build", "fforest-market", "contract_cash_probe")
+            exe = build(ROOT, Path(tree) / "build", "fforest-market", "contract_cash_json")
+            check_contracts(exe, console, native)
         else:
             native = oracle(Path(independent))
             exe = build(ROOT, Path(tree) / "build", "fforest-cli", "forest_stand")

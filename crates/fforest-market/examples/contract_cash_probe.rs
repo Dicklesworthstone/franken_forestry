@@ -237,7 +237,7 @@ impl Default for Fixture {
     }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+pub fn sample_report() -> Result<CashReport, Box<dyn std::error::Error>> {
     let f = Fixture::new();
     let mut terms = f.terms();
     terms.payment.holdback = Ratio::new(1, 10)?;
@@ -277,12 +277,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         ),
     ];
-    let report = f.replay(&terms, &events)?;
-    if std::env::args().nth(1).as_deref() == Some("--json") {
-        // Keep original events and actual receipt dates with the reconciliation.
-        println!("{}", std::str::from_utf8(report.p8_bytes())?);
-        return Ok(());
-    }
+    Ok(f.replay(&terms, &events)?)
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let report = sample_report()?;
     let totals = report.totals();
     assert_eq!(totals.invoiced_gross.mantissa, 15_000_000);
     assert_eq!(totals.actual_cash.mantissa, 5_500_000);

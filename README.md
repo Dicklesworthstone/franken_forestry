@@ -389,7 +389,7 @@ core discount routine. This is a supplied-history calculation; full contract sta
 tax treatment, refunds and financial postings remain unfinished.
 
 To see the original events alongside each invoice and receipt, run
-`rch exec -- cargo run -j 2 --locked -p fforest-market --example contract_cash_probe -- --json`.
+`rch exec -- cargo run -j 2 --locked -p fforest-market --example contract_cash_json`.
 The supplied example bills $150,000 and receives $55,000. It still has $85,000 of open principal
 and $10,000 held back. The $30,000 advance is fully applied across the two invoices.
 

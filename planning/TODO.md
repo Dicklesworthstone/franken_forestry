@@ -93,8 +93,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   passed on vmi1149989. Cold builds and execution took 549.892 s
   before and 412.933 s after, 24.9% less on this pair. All seven
   lifts verified and both reports matched byte for byte.
-- [ ] Verify all xtask library tests, the real drift, wrong golden
-  and clean cases, full planted and static checks. Retain the results.
+- [x] Verify `08bbecd` with 1,161 xtask library passes and 12/12
+  lift plus 22/22 gate steps. On ts1 `30152259505492233` passed
+  74/74 planted checks. All 61 active negatives were refused,
+  both clean controls passed and the five pending fixtures matched.
+  One M1 integration test was ignored. Job `30152259505492235`
+  passed 21 static checks. All jobs acknowledged and released.
+  [Close .12 on those results](../docs/delivery/artifacts/07f0e831ef1378c8f7fc36057475ed2f05c05e93f2eb5f013d006a662de7a810).
 
 ## Offline checks of partially cached origins
 

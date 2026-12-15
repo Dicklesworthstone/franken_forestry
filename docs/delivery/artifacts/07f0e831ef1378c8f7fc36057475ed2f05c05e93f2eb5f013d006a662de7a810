@@ -1,0 +1,281 @@
+ff-wp-00-a5b.12. Isolated test builds for lift replay.
+The paired build uses a4c679b plus the single changed lifts.rs for its second half. Reproduce from a4c679b with git bundle create code.bundle HEAD, git show 08bbecd:crates/xtask/src/lifts.rs >lifts.rs and the first verify.sh below, then sha256sum verify.sh code.bundle lifts.rs >inputs and bash verify.sh on an RCH worker. The runner warms the origin mirror, builds the drivers separately, starts both timers on cold Cargo targets, runs all lift checks and compares full JSON bytes. No extrapolation to general CI or release builds.
+The initial trial fetched only L-08 before going offline. Other blobs could not be read, so that run yielded no comparison. See ff-wp-00-a5b.13 for the diagnostic.
+RCH 30152259505492125 vmi1149989 exit 1, recovered, ACK, sources and pair released, tree retired
+RCH 30152259505492147 vmi1149989 exit 0, recovered and acknowledged per retained same-ID recovery
+837fcb0dbdc5d9b3eb9c5a009d73b613e7bea23ffb59f5b3162d17a207c79bd4  verify.sh
+d22b672790780606285d87b5f2e18c83a12f3a5c4c518f684346a05b051ace86  code.bundle
+94ff1b2541e96f72510da0e44c550f8b604039834132cd291de3f348674a85bf  lifts.rs
+
+Raw combined log SHA-256 3aab19f70984afe9fe02c6a65c4ec3465fec6258a23ed090baf08236ac682f41
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q --bare code.bundle history.git
+test "$(git --git-dir=history.git rev-parse HEAD)" = a4c679b84a908fa9237dd7fd3adf87d0f96969b2
+mkdir source
+git --git-dir=history.git archive HEAD | tar -xf - -C source
+cd source
+echo FORESTRY baseline a4c679b84a908fa9237dd7fd3adf87d0f96969b2
+rustc --version
+cargo --version
+export CARGO_BUILD_JOBS=2 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+build() {
+  export CARGO_TARGET_DIR="$PWD/target/build-$1"
+  export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
+  cargo build -j 2 --locked --config profile.dev.package.xtask.opt-level=0 -p xtask
+}
+build before
+"$CARGO_TARGET_DIR/debug/xtask" check-lifts --lift L-08
+measure() {
+  export CARGO_TARGET_DIR="$PWD/target/cold-$1"
+  test ! -e "$CARGO_TARGET_DIR"
+  export CARGO_BUILD_BUILD_DIR="$CARGO_TARGET_DIR"
+  python3 -I - "$1" <<'PY'
+import subprocess,time,sys,json,pathlib
+name=sys.argv[1]
+t=time.monotonic()
+data=subprocess.check_output(['target/build-'+name+'/debug/xtask','check-lifts','--offline','--json'])
+ms=round((time.monotonic()-t)*1000)
+print('COLD',name,ms,flush=True)
+r=json.loads(data)
+print(data.decode().strip())
+assert r['status']=='ok' and not r['findings']
+assert {m['id'] for m in r['lifts']}=={'L-01','L-02','L-03','L-04','L-05','L-06','L-08'}
+assert len(r['lifts'])==7 and all(x['status']=='verified' for x in r['lifts'])
+pathlib.Path('target/'+name+'.json').write_bytes(data)
+PY
+}
+# The partial clone can omit origin files until first use. Read every
+# referenced blob into that mirror before either offline measurement.
+python3 -I - <<'PY'
+import re,subprocess,pathlib
+ids=set(re.findall(r'^blob = "([0-9a-f]+)"',pathlib.Path('registries/lifts.toml').read_text(),re.M))
+assert ids
+for oid in sorted(ids):
+    subprocess.run(['git','-C','target/xtask/origins/frankensim.git','cat-file','blob',oid],stdout=subprocess.DEVNULL,check=True)
+print('FORESTRY cached origin blobs',len(ids))
+PY
+measure before
+cp ../lifts.rs crates/xtask/src/lifts.rs
+build after
+measure after
+cmp target/before.json target/after.json
+sha256sum target/{before,after}.json
+echo FORESTRY END 0
+
+FORESTRY baseline a4c679b84a908fa9237dd7fd3adf87d0f96969b2
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+FORESTRY cached origin blobs 13
+COLD before 549892
+COLD after 412933
+5b6be946d14aa5f11fcb4f3f3761dd4a1d70413e155a4f98d56681a1df366a1f  target/before.json
+5b6be946d14aa5f11fcb4f3f3761dd4a1d70413e155a4f98d56681a1df366a1f  target/after.json
+FORESTRY END 0
+{"analogues":5,"check":"check-lifts","findings":[],"lifts":[{"id":"L-08","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `blake3_b3sum::golden_l08` agree","status":"verified","target":"xtask::blake3"},{"id":"L-01","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l01_blake3_matches_origin` agree","status":"verified","target":"fforest-core::lift::hash"},{"id":"L-03","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l03_philox_matches_origin` agree","status":"verified","target":"fforest-core::lift::philox"},{"id":"L-02","note":"FF-SIM-00 retrievable; replayed 5 files, header and golden `lift::golden::l02_det_matches_origin` agree","status":"verified","target":"fforest-core::lift::det"},{"id":"L-04","note":"FF-SIM-00 retrievable; replayed 3 files, header and golden `monitors::eproc_golden::l04_paths_match_origin` agree","status":"verified","target":"fforest-verify::monitors::eproc"},{"id":"L-06","note":"FF-SIM-00 retrievable; replayed 1 files, header and golden `lift::golden::l06_sobol_matches_origin` agree","status":"verified","target":"fforest-core::lift::qmc"},{"id":"L-05","note":"FF-SIM-00 retrievable; replayed 2 files, header and golden `vector::golden::l05_predicates_match_origin` agree","status":"verified","target":"fforest-geo::vector::predicates"}],"notes":["lift L-08 xtask::blake3 unlock M0: cited in crates/xtask/CONTRACT.md","lift L-01 fforest-core::lift::hash unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-03 fforest-core::lift::philox unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-02 fforest-core::lift::det unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-04 fforest-verify::monitors::eproc unlock M0: cited in crates/fforest-verify/CONTRACT.md","lift L-06 fforest-core::lift::qmc unlock M0: cited in crates/fforest-core/CONTRACT.md","lift L-05 fforest-geo::vector::predicates unlock M1: not yet unlocked (active M0)","analogue A-01 fforest-claim::claim unlock M0: cited in crates/fforest-claim/CONTRACT.md","analogue A-02 fforest-hazard::contrast unlock M2: not yet unlocked (active M0)","analogue A-03 fforest-growth::inventory unlock M0: cited in crates/fforest-growth/src/inventory/CONTRACT.md","analogue A-04 fforest-market::value unlock M0: cited in crates/fforest-market/src/value/CONTRACT.md","analogue A-05 none unlock none: not built"],"patches":25,"results":[["L-01/origin_generator","b5f4c508dec000b8901a2b4a2726b08def8431b8ad6b6865159440fe54129fd9",true],["L-03/origin_generator","ef8b26023171f00077a0ad378517ac5e560477a80dc6ce708cf9ce0033b630ec",true],["L-02/origin_generator","9835c626a5efca7d825932c389020707a29a3bb6ad1507788e79a3d50bcd7924",true],["L-04/origin_generator","6d65b5bfd17763b8568a08db414918b7d13aa2552884d5db4760a9a970f7f564",true],["L-06/origin_generator","08b748c29ffffef16f101e03559b1146b791d07b27302ebd196b17298a515b8e",true],["L-05/origin_generator","4dd4abf9a003555680611a616f9f4f1988c7793caf8aab3480fa04e4f61c8bf0",true]],"status":"ok"}
+Elapsed time saved on the paired run: 24.9%
+Verify on 08bbecd06534cd8c75a48a893fd605ab0a0d749e with a new bundle at this commit, using the second verify.sh below and sha256sum verify.sh code.bundle >inputs.
+RCH 30152259505492233 ts1 exit 0, recovered, ACK, sources and pair released, tree retired
+193ce4691564703edcb13a1c4d48e014c7b58d1d985a3a52d01ebdcb7d0f3e94  verify.sh
+2942da6ec81e61cc1c69eabcd3defbc87679674a8f9f811e08890fd3c8b406ce  code.bundle
+
+Raw combined log SHA-256 c555f24ad586dcb824e44c285a27cd9a5a1086d122364147630303d7542aeb5c
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git clone -q code.bundle source
+cd source
+test "$(git rev-parse HEAD)" = "08bbecd06534cd8c75a48a893fd605ab0a0d749e"
+git show HEAD:.beads/issues.jsonl | cmp - .beads/issues.jsonl
+test -z "$(git status --porcelain)"
+echo "FORESTRY source 08bbecd06534cd8c75a48a893fd605ab0a0d749e"
+rustc --version
+cargo --version
+export CARGO_TARGET_DIR="$PWD/target/e2e-build/main" CARGO_BUILD_BUILD_DIR="{workspace-root}/target/e2e-build/main"
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 RUST_TEST_THREADS=2
+mkdir -p ../tmp
+export TMPDIR="$(cd ../tmp && pwd)"
+cargo test -j 2 --locked -p xtask --lib -- --show-output
+cargo test -j 2 --locked -p xtask --test check_lifts_e2e --test gate_lift_01_e2e --no-fail-fast -- --show-output
+export E2E_LOG_DIR="$PWD/target/e2e"
+mkdir -p "$E2E_LOG_DIR"
+touch "$E2E_LOG_DIR/planted.stderr"
+tail -n +1 -F "$E2E_LOG_DIR/planted.stderr" &
+monitor=$!
+status=0
+bash e2e/planted.sh || status=$?
+kill "$monitor" || true
+wait "$monitor" || true
+sha256sum "$E2E_LOG_DIR/planted.ndjson"
+echo FORESTRY PLANTED
+cat "$E2E_LOG_DIR/planted.ndjson"
+echo FORESTRY END "$status"
+exit "$status"
+
+test lifts::tests::golden_build_limits_optimization_overrides_to_the_test_and_its_dependencies ... ok
+test planted::tests::fixture_build_isolates_verifier_dependencies_and_both_cargo_directories ... ok
+test planted::tests::lift_cache_excludes_both_workspaces_and_embedded_golden_inputs ... ok
+test result: ok. 1161 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 100.22s
+test check_lifts_e2e ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 188.41s
+test lift_l05_e2e ... ignored, real origin fetch and seven golden suites, run by e2e/wp14_lift_l05.sh
+test gate_lift_01_e2e ... ok
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 291.05s
+LIFTS-E2E 12/12 passed. Steps, verdicts and process exit codes.
+real_tree_lifts pass 0
+real_tree_contracts pass 0
+clean_fixture_verified pass 0
+golden_failure_519 pass 8
+changed_origin_byte_519 pass 8
+changed_target_byte_519 pass 8
+renamed_patch_519 pass 8
+header_edit_519 pass 8
+planted_blake3_byte_519 pass 8
+unverified_origin_candidate pass 0
+dangling_l99_525 pass 8
+a03_uncited_525 pass 8
+LIFT01-E2E 22/22 passed. Steps, verdicts and process exit codes.
+row_registered pass 0
+register_refusals_240 pass 0
+clean_record_pass pass 0
+check_lifts_measure pass 0
+control_one_byte_drift_l01_observes_519 pass 0
+control_one_byte_drift_l02_observes_519 pass 0
+control_one_byte_drift_l03_observes_519 pass 0
+control_one_byte_drift_l04_observes_519 pass 0
+control_one_byte_drift_l06_observes_519 pass 0
+control_one_byte_drift_l08_observes_519 pass 0
+control_altered_blob_observes_519 pass 0
+control_excluded_line_observes_519 pass 0
+control_header_edit_observes_519 pass 0
+control_failed_golden_observes_519 pass 0
+verify_export pass 0
+missing_measure_doc_refuses_240 pass 8
+rerun_same_commit_not_rewritten pass 0
+close_reason_accepted pass 0
+close_reason_wrong_bead_refuses_240 pass 8
+m0_record_verifies_after_later_slot pass 0
+late_register_refuses_240 pass 0
+unverified_pin_records_fail_529 pass 0
+The 74 checks include the pending set and closed-owner negative control. Only 63 of the 68 fixtures are active.
+4dac4067a373503ccbbe6136a07bb2bb0a407e8b88fd743296210ef819abcfcb SHA-256 planted.ndjson
+planted e2e: 74/74 steps pass (want 74), cargo exit 0, attempts 1: pass
+Verdicts from planted.ndjson. Step, verdict, exit, check expectation.
+full_run pass 0 xtask planted over every fixture exits 0
+results_one_line_per_fixture pass None 68 lines, one per fixture directory, status pass|pending, zero fail
+pending_set pass None pending exactly BD-750 x2, BD-117 x1, BD-077 x2 (5 in all)
+every_active_negative_refused_run_nonzero pass None every active negative: pass (owner refusal with its code) and run exit nonzero
+clean_run_zero_planted_failures pass None clean-tree and xtask-tooling-bin pass with every step exit 0
+closed_bd117_fails_exit_8 pass 8 exit 8; unlisted-exchange-format is a fail (BD-117 closed, fixture still pending)
+fixture:abbreviated-pin pass 8 check-pins refuses FFOREST-REF-529 with `is abbreviated` (exit 8); run exit nonzero
+fixture:admitted-ff-as-00-zero-main-ids pass 8 check-runtime-ids refuses FFOREST-REF-515 with `main resolves no asupersync id` (exit 8); run exit nonzero
+fixture:aliased-never-named-522 pass 8 check-crossings refuses FFOREST-REF-522 with `fs_exec::Cx` (exit 8); run exit nonzero
+fixture:asupersync-cx-in-market pass 8 check-caps refuses FFOREST-REF-516 with `asupersync::Cx::current` (exit 8); run exit nonzero
+fixture:changed-lift-byte pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/xtask/src/blake3.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:clean-tree pass 0 every step exits 0
+fixture:contract-missing-heading pass 8 check-contracts refuses FFOREST-REF-525 with `crates/fforest-market/src/regime/CONTRACT.md: missing heading `## No claims`` (exit 8); run exit nonzero
+fixture:contract-unknown-refusal pass 8 check-contracts refuses FFOREST-REF-525 with `dangling refusal citation `FFOREST-REF-999`` (exit 8); run exit nonzero
+fixture:det-f64-sin pass 8 check-det refuses FFOREST-REF-246 with `f64::sin` (exit 8); run exit nonzero
+fixture:det-undeclared-kernel pass 8 check-det refuses FFOREST-REF-246 with `unlisted-planted-kernel` (exit 8); run exit nonzero
+fixture:early-authd pass 8 check-allowlist refuses FFOREST-REF-523 with `bin target `fforest-authd`` (exit 8); run exit nonzero
+fixture:early-carbon pass 8 check-allowlist refuses FFOREST-REF-523 with `fforest-carbon` (exit 8); run exit nonzero
+fixture:env-var-in-growth-families pass 8 check-caps refuses FFOREST-REF-516 with `std::env::var` (exit 8); run exit nonzero
+fixture:fa-dash-in-market pass 8 check-runtime-ids refuses FFOREST-REF-563 with `fa-core` (exit 8); run exit nonzero
+fixture:fa-exact-name pass 8 check-runtime-ids refuses FFOREST-REF-563 with `fa 0.1.0` (exit 8); run exit nonzero
+fixture:fa-in-ingest-lock pass 8 check-runtime-ids refuses FFOREST-REF-563 with `fa-sync` (exit 8); run exit nonzero
+fixture:fa-repo-source pass 8 check-runtime-ids refuses FFOREST-REF-563 with `from the FA repository` (exit 8); run exit nonzero
+fixture:fa-transitive pass 8 check-runtime-ids refuses FFOREST-REF-563 with `fa-util` (exit 8); run exit nonzero
+fixture:fa-underscore-name pass 8 check-runtime-ids refuses FFOREST-REF-563 with `fa_core` (exit 8); run exit nonzero
+fixture:fa-uppercase-name pass 8 check-runtime-ids refuses FFOREST-REF-563 with `FA-core` (exit 8); run exit nonzero
+fixture:feature-in-growth pass 8 check-features refuses FFOREST-REF-517 with `crates/fforest-growth/src/lib.rs:2` (exit 8); run exit nonzero
+fixture:fsqlite-in-main pass 8 check-runtime-ids refuses FFOREST-REF-515 with `brings its own runtime` (exit 8); run exit nonzero
+fixture:github-workflows pass 8 check-allowlist refuses FFOREST-REF-523 with `.github/workflows/ci.yml` (exit 8); run exit nonzero
+fixture:ingest-fsqlite-cx-522 pass 8 check-crossings refuses FFOREST-REF-522 with `fsqlite_types::cx::Cx` (exit 8); run exit nonzero
+fixture:kernel-asupersync-import-516 pass 8 check-caps refuses FFOREST-REF-516 with `asupersync::Cx::current` (exit 8); run exit nonzero
+fixture:layer-alias-reexport pass 8 check-layers refuses FFOREST-REF-524 with `(S1) via alias` (exit 8); run exit nonzero
+fixture:layer-cargo-cycle pass 8 check-layers refuses FFOREST-REF-524 with `dev dependency `fforest-core` (S0) → `fforest-claim` (K0)` (exit 8); run exit nonzero
+fixture:layer-qualified-back-edge pass 8 check-layers refuses FFOREST-REF-524 with ``fforest-growth` (K1) imports `fforest-ledger::ledger::LedgerRecord` (S1) via path` (exit 8); run exit nonzero
+fixture:layer-reverse-regime-schedule pass 8 check-layers refuses FFOREST-REF-524 with ``fforest-market::regime` (K2) imports `fforest-schedule::Schedule` (K3) via use` (exit 8); run exit nonzero
+fixture:layer-reverse-schedule-value pass 8 check-layers refuses FFOREST-REF-524 with ``fforest-schedule` (K3) imports `fforest-value::Value` (K4) via use` (exit 8); run exit nonzero
+fixture:layer-reverse-woodflow-capital pass 8 check-layers refuses FFOREST-REF-524 with ``fforest-woodflow` (K2) imports `fforest-capital::Capital` (K4) via use` (exit 8); run exit nonzero
+fixture:lift-altered-origin-blob pass 8 check-lifts refuses FFOREST-REF-519 with `the row says bff6d92486d892cf35346bdbeb8404bcc4dfb854: an origin byte changed` (exit 8); run exit nonzero
+fixture:lift-drift-l01 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/hash.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l02 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/det.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l03 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/philox.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l04 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-verify/src/monitors/eproc.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l05-expansion pass 8 check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates/expansion.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l05-predicates pass 8 check-lifts refuses FFOREST-REF-519 with ``ingest/crates/fforest-geo/src/vector/predicates.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l06 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/qmc.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-drift-l08 pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/xtask/src/blake3.rs` differs from the replayed origin` (exit 8); run exit nonzero
+fixture:lift-excluded-line-survives pass 8 check-lifts refuses FFOREST-REF-519 with `origin line 506 lies in an excluded range but survives the patches` (exit 8); run exit nonzero
+fixture:lift-failed-golden pass 8 check-lifts refuses FFOREST-REF-519 with `L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed` (exit 8); run exit nonzero
+fixture:lift-header-edit pass 8 check-lifts refuses FFOREST-REF-519 with ``crates/fforest-core/src/lift/hash.rs` header line 3 is` (exit 8); run exit nonzero
+fixture:m3-verb-handler pass 8 check-allowlist refuses FFOREST-REF-523 with `verb `carbon render` (M3, ceiling M0) built` (exit 8); run exit nonzero
+fixture:metadata-only-admission pass None admit-probe refuses FFOREST-REF-518 (exit 8); run exit nonzero
+fixture:never-named-path-522 pass 8 check-crossings refuses FFOREST-REF-522 with `fs_exec::Cx` (exit 8); run exit nonzero
+fixture:p7-goldens-fsci pass None check-substrate refuses, exit 8 (its code is fixed when BD-077 activates the fixture)
+fixture:p7-replay-threads pass None check-substrate refuses, exit 8 (its code is fixed when BD-077 activates the fixture)
+fixture:reg-gate-missing-past-milestone pass 8 check-registries refuses FFOREST-REF-528 with `§36 gate `GATE-REG-01` (milestone` (exit 8); run exit nonzero
+fixture:reg-gate-row-without-section-36-gate pass 8 check-registries refuses FFOREST-REF-528 with ``GATE-NOPE-01` is a row of registries/gates.toml but not a gate of the §36 register` (exit 8); run exit nonzero
+fixture:reg-plan-row-without-registry-row pass 8 check-registries refuses FFOREST-REF-528 with `registries/refusals.toml against App. I of COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md: FFOREST-REF-599` (exit 8); run exit nonzero
+fixture:reg-registry-row-without-citation pass 8 check-registries refuses FFOREST-REF-528 with ``registries/tasks.toml` is not cited in its owner section §27.4` (exit 8); run exit nonzero
+fixture:reg-uncited-literal-path pass 8 check-registries refuses FFOREST-REF-528 with ``registries/unknown.toml` has no App. H.1 row` (exit 8); run exit nonzero
+fixture:retired-crate-prefix pass 8 check-names refuses FFOREST-REF-523 with `ffor-` (exit 8); run exit nonzero
+fixture:retired-refusal-prefix pass 8 check-names refuses FFOREST-REF-523 with `FFOR-REF-` (exit 8); run exit nonzero
+fixture:riderless-release pass 7 check-licences refuses FFOREST-REF-269 with `missing rider` (exit 7); run exit nonzero
+fixture:runtime-import-in-growth pass 8 check-layers refuses FFOREST-REF-524 with `fforest-runtime` (exit 8); run exit nonzero
+fixture:slot-13 pass 8 check-allowlist refuses FFOREST-REF-523 with `13 main crates on the M1 row exceed max_main_crates = 12` (exit 8); run exit nonzero
+fixture:systemtime-in-ingest-sources pass 8 check-caps refuses FFOREST-REF-516 with `std::time::SystemTime::now` (exit 8); run exit nonzero
+fixture:test-edge-forbidden-feature pass None admit-probe refuses FFOREST-REF-518 (exit 8); run exit nonzero
+fixture:two-asupersync-ids-in-closure pass 8 check-runtime-ids refuses FFOREST-REF-515 with `2 asupersync package ids` (exit 8); run exit nonzero
+fixture:unauthorized-slot-12 pass 8 check-allowlist refuses FFOREST-REF-523 with `main slot 12 on the M1 row is used without an owner-ratified` (exit 8); run exit nonzero
+fixture:unlisted-bin pass 8 check-allowlist refuses FFOREST-REF-523 with `bin target `fforest-extra`` (exit 8); run exit nonzero
+fixture:unlisted-exchange-format pass None check-crossings refuses FFOREST-REF-522 (exit 8); run exit nonzero
+fixture:unreachable-pin pass 8 check-pins refuses FFOREST-REF-529 with `is not reachable from` (exit 8); run exit nonzero
+fixture:unrowed-rider-crate pass 5 check-deny refuses FFOREST-REF-518 with `has no [[archive_licence]] row` (exit 8); run exit nonzero
+fixture:unskipped-duplicate pass 5 check-deny refuses FFOREST-REF-518 with `unskipped duplicate `foo`` (exit 8); run exit nonzero
+fixture:xtask-tooling-bin pass 0 check-allowlist exits 0 with `check-allowlist: ok`; every step exits 0
+Observations from the controls and lift cases.
+["results_one_line_per_fixture", "68 lines; fail: []"]
+["pending_set", "BD-750 x2, BD-117 x1, BD-077 x2, 5 in all"]
+["every_active_negative_refused_run_nonzero", "61 active negatives; not so: []"]
+["clean_run_zero_planted_failures", "clean-tree Some((\"pass\", Some(0))); xtask-tooling-bin Some((\"pass\", Some(0)))"]
+["closed_bd117_fails_exit_8", "exit 8; [(\"unlisted-exchange-format\", \"fail\", \"BD-117 is closed in .beads/issues.jsonl, but the fixture is still pending: activate it\")]"]
+["fixture:lift-drift-l04", "pass: owner check-lifts --lift L-04 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-04 `crates/fs-eproc/src/lib.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `crates/fforest-verify/src/monitors/eproc.rs` differs from the replayed origin at byte 7056: re-lift at the pin, or record\"; failing steps: check-lifts exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-04 `crates/fs-eproc/src/lib.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `crates/fforest-verify/src/monitors/eproc.rs` differs from the replayed origin at byte 7056: re-lift at the pin, or record\"; check-lifts --lift L-04 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-04 `crates/fs-eproc/src/lib.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `crates/fforest-verify/src/monitors/eproc.rs` differs from the replayed origin at byte 7056: re-lift at the pin, or record\""]
+["fixture:lift-drift-l05-expansion", "pass: owner check-lifts --lift L-05 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-05 `crates/fs-ivl/src/expansion.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `ingest/crates/fforest-geo/src/vector/predicates/expansion.rs` differs from the replayed origin at byte 2501: re-lift \"; failing steps: check-lifts exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-05 `crates/fs-ivl/src/expansion.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `ingest/crates/fforest-geo/src/vector/predicates/expansion.rs` differs from the replayed origin at byte 2501: re-lift \"; check-lifts --lift L-05 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-05 `crates/fs-ivl/src/expansion.rs` @ f2cc89fb856c8a187c5ff93f786ab399ffb9fa87: `ingest/crates/fforest-geo/src/vector/predicates/expansion.rs` differs from the replayed origin at byte 2501: re-lift \""]
+["fixture:lift-failed-golden", "pass: owner check-lifts --lift L-03 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed: test lift::golden::l03_philox_matches_origin ... FAILED\"; failing steps: check-lifts exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed: test lift::golden::l03_philox_matches_origin ... FAILED\"; check-lifts --lift L-03 exit 8 [519] \"check-lifts: FFOREST-REF-519 LiftDrift: L-03 golden `lift::golden::l03_philox_matches_origin`: the golden failed: test lift::golden::l03_philox_matches_origin ... FAILED\""]
+RCH 30152259505492235 hz3 exit 0, recovered and acknowledged per retained same-ID recovery
+df2755015eed98f648e82c34036fe23a1118ff447274046c2617974b64cb87eb  sequence-cold.bundle
+5536681568542fc3227f1b12e6f24a1dac6c3c23144691c1eab450de6504b85a  sequence-cold.jsonl
+e0bc1d2b5a1c8cf2c67a184750e27f8c3189f4925450324a7e4ba7dc5b61bd2c  sequence-cold.py
+a2b0e8f2b9ba9addfb0cfaabdb86fa62248732f798394832ab97b46e6b2e2775  test.sh
+
+Raw combined log SHA-256 5e17ab9d62ecaf0c941c5f4070334c7c71cc82be2b7571bb7bc095ec2324ba5d
+Verified archive 08bbecd06534cd8c75a48a893fd605ab0a0d749e and tracker
+History 08bbecd06534cd8c75a48a893fd605ab0a0d749e
+tracker matches commit
+INDEX 3747 1146 missing 0 []
+XTASK artifacts 0
+XTASK close-reasons 0
+check-close-reasons: 737 rows, 118 closed: 118 pass, 0 failures; 619 open rows unchecked
+XTASK allowlist 0
+XTASK caps 0
+XTASK contracts 0
+XTASK crossings 0
+XTASK deny 0
+XTASK features 0
+XTASK formats 0
+XTASK generated 0
+XTASK layers 0
+XTASK licences 0
+XTASK names 0
+XTASK refusals 0
+XTASK registries 0
+XTASK runtime-ids 0
+XTASK stack 0
+XTASK verbs 0
+XTASK claims 0
+XTASK partners 0
+XTASK programs 0
+XTASK_SUMMARY 21 21 []

@@ -1558,7 +1558,36 @@ mod tests {
     #[test]
     #[ignore = "requires a second OS user account without sealer custody access"]
     fn heldout_unreadable_by_agent() {
-        // Executed on provisioned host with distinct `fforest-sealer` (0700) and agent accounts.
+        // Only exercise an empty host-provisioned test directory. A missing
+        // path or an inaccessible parent would not demonstrate this boundary.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+
+            let uid = |key| {
+                std::env::var(key)
+                    .unwrap_or_else(|_| panic!("set {key} on the provisioned test host"))
+                    .parse::<u32>()
+                    .expect("numeric test account uid")
+            };
+            let agent = uid("FFOREST_AGENT_TEST_UID");
+            let sealer = uid("FFOREST_SEALER_UID");
+            assert_ne!(agent, sealer);
+            assert_ne!(agent, 0);
+            assert_eq!(crate::mirror::current_euid(), Some(agent));
+            let dir = std::env::var_os("FFOREST_TEST_SEALER_DIR")
+                .expect("supply a dedicated sealer-owned test directory");
+            let meta = fs::symlink_metadata(&dir).expect("agent must be able to stat the fixture");
+            assert!(meta.is_dir());
+            assert_eq!(meta.uid(), sealer);
+            assert_eq!(meta.mode() & 0o777, 0o700);
+            match fs::read_dir(&dir) {
+                Ok(_) => panic!("agent can open the sealer fixture"),
+                Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied),
+            }
+        }
+        #[cfg(not(unix))]
+        panic!("requires a Unix test host with distinct agent and sealer accounts");
     }
 
     #[test]

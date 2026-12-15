@@ -3,6 +3,20 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Exercise the verification-only targets whenever the testpit is checked.
+# Their t-layer feature stays out of the normal product dependency graph.
+verification_tests() {
+  local cargo_args=(test -j 2 --locked --no-fail-fast --manifest-path "$ROOT/Cargo.toml"
+                    -p fforest-verify --features t-layer)
+  cargo "${cargo_args[@]}" --lib -- gates:: testpit:: "$@"
+  cargo "${cargo_args[@]}" --test gate_addendum_humanact --test testpit_seeded_replay -- "$@"
+}
+if [[ "${1:-}" == --tests-only ]]; then
+  shift
+  verification_tests "$@"
+  exit 0
+fi
+verification_tests
 FIX="$ROOT/crates/fforest-verify/tests/fixtures/testpit"
 LOG="${E2E_LOG:-$ROOT/target/e2e/testpit.ndjson}"
 mkdir -p "$(dirname "$LOG")"

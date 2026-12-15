@@ -6,3 +6,48 @@ publish.workspace = true
 
 [dependencies]
 fforest-core = { path = "../fforest-core" }
+
+# Run the embedded tests in the default Cargo suite.
+[[example]]
+name = "absence_probe"
+test = true
+
+[[example]]
+name = "assessment_probe"
+test = true
+
+[[example]]
+name = "claim_codec_probe"
+test = true
+
+[[example]]
+name = "claim_read_probe"
+test = true
+
+[[example]]
+name = "derive_probe"
+test = true
+
+[[example]]
+name = "epistemic_probe"
+test = true
+
+[[example]]
+name = "family_probe"
+test = true
+
+[[example]]
+name = "logrule_probe"
+test = true
+
+[[example]]
+name = "robust_probe"
+test = true
+
+[[example]]
+name = "units_map_probe"
+test = true
+
+[[example]]
+name = "uu_probe"
+test = true

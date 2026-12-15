@@ -3,3 +3,8 @@ name = "fforest-core"
 edition.workspace = true
 version.workspace = true
 publish.workspace = true
+
+# Run the embedded tests in the default Cargo suite.
+[[example]]
+name = "data_contract_probe"
+test = true

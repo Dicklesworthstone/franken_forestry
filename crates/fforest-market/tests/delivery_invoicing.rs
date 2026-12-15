@@ -332,6 +332,71 @@ fn prior_verified_invoice_and_distinct_delivery_replay_without_double_counting()
 }
 
 #[test]
+fn two_deliveries_reconcile_cash_and_reject_rebilling() {
+    let f = Fixture::new();
+    let state = custody(&f, Second::Delivered);
+    let original = state.digest().unwrap();
+    let mut terms = f.terms();
+    terms.payment.holdback = Ratio::new(1, 10).unwrap();
+    let mut first = instruction(&f, 1, 501);
+    first.advance_offset = f.money(4000);
+    let mut history = vec![f.event(
+        30,
+        0,
+        ContractAction::Advance {
+            cash: f.money(4000),
+        },
+    )];
+    let initial = bill(&f, &state, &terms, &[first], &history).unwrap();
+    history.extend_from_slice(initial.generated_events());
+    history.push(f.event(
+        31,
+        6,
+        ContractAction::Payment {
+            invoice: id(10_001),
+            principal: f.money(25_000),
+            holdback_release: f.money(1500),
+        },
+    ));
+    let issue = |delivery| {
+        let mut next = instruction(&f, 2, delivery);
+        next.issued_at = at(7);
+        next.available_at = at(7);
+        bill(&f, &state, &terms, &[next], &history)
+    };
+    assert_eq!(issue(501).unwrap_err().code().0, 218);
+    let next = issue(502).unwrap();
+    let report = next.cash_report();
+    let amounts = report.totals();
+    assert_eq!(amounts.invoiced_gross, f.money(100_000));
+    assert_eq!(amounts.open_principal, f.money(61_000));
+    assert_eq!(amounts.held, f.money(8500));
+    assert_eq!(amounts.actual_cash, f.money(30_500));
+    assert_eq!(amounts.unapplied_advance, f.money(0));
+    assert_eq!(amounts.advances_applied, f.money(4000));
+    assert_eq!(report.invoices().len(), 2);
+    let original_invoice = report
+        .invoices()
+        .iter()
+        .find(|i| i.invoice() == id(10_001))
+        .unwrap();
+    assert_eq!(original_invoice.open_principal(), &f.money(25_000));
+    assert_eq!(original_invoice.held(), &f.money(4500));
+    let flows = report.cashflows();
+    assert_eq!(flows.len(), 2);
+    assert_eq!(
+        (flows[0].settlement_at, &flows[0].amount),
+        (at(0), &f.money(4000))
+    );
+    assert_eq!(
+        (flows[1].settlement_at, &flows[1].amount),
+        (at(6), &f.money(26_500))
+    );
+    assert_eq!(state.digest().unwrap(), original);
+    assert_eq!(issue(502).unwrap().p8_bytes(), next.p8_bytes());
+}
+
+#[test]
 fn duplicate_sources_remain_duplicates_after_a_snapshot_or_invoice_identity_changes() {
     let f = Fixture::new();
     let state = custody(&f, Second::Delivered);

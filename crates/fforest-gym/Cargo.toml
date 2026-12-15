@@ -15,3 +15,8 @@ fforest-growth = { path = "../fforest-growth" }
 fforest-ledger = { path = "../fforest-ledger" }
 fforest-market = { path = "../fforest-market" }
 fforest-runtime = { path = "../fforest-runtime" }
+
+# Run the embedded tests in the default Cargo suite.
+[[example]]
+name = "wire_probe"
+test = true

@@ -9,3 +9,16 @@ fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
 fforest-runtime = { path = "../fforest-runtime" }
 fforest-verify = { path = "../fforest-verify" }
+
+# Run the embedded tests in the default Cargo suite.
+[[example]]
+name = "bundle_probe"
+test = true
+
+[[example]]
+name = "recovery_probe"
+test = true
+
+[[example]]
+name = "replay_probe"
+test = true

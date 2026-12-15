@@ -94,6 +94,18 @@ fn checked_policy_physical_receipts_and_explicit_payments_produce_known_operatin
         ValueCoverage::PartialValue { .. }
     ));
     assert_eq!(report.cash().lines().len(), 6); // payment + three intents + two carries
+
+    // A truncated trace must leave both the physical state and the next
+    // complete evaluation intact.
+    run.with_request(|request| {
+        let short = OperatingCashRequest {
+            steps: &request.steps[..1],
+            ..request.clone()
+        };
+        assert!(evaluate(&run, &short).is_err());
+    });
+    assert_eq!(run.environment.checkpoint().unwrap().digest(), before);
+    assert_eq!(run.evaluate().unwrap().p8_bytes(), report.p8_bytes());
 }
 
 #[test]

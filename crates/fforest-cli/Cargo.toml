@@ -17,3 +17,12 @@ fforest-runtime = { path = "../fforest-runtime" }
 [[bin]]
 name = "fforest"
 path = "src/main.rs"
+
+# Run the embedded tests in the default Cargo suite.
+[[example]]
+name = "episode_value"
+test = true
+
+[[example]]
+name = "forest_stand"
+test = true

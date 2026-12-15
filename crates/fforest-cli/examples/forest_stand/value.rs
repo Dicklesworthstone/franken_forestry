@@ -352,10 +352,7 @@ fn analysis(options: &[String]) -> Result<Comparison, String> {
         }
         _ => match parse_range(options)? {
             (Some(range), []) => Ok(Comparison::Range(range)),
-            _ => Err(
-                "expected a price range, a cash reserve, one volume check or one budgeted pair"
-                    .into(),
-            ),
+            _ => Err("expected one price range, one volume check or one budgeted pair".into()),
         },
     }
 }

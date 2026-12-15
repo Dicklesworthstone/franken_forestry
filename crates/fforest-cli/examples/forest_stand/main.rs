@@ -1038,6 +1038,20 @@ fn posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value
         assert_eq!(end.get("b_higher_ppm"), Some(&Value::Int(500_000)));
     }
     assert!(read(&["--price-range", "Sawlog", "5", "4"]).is_err());
+    assert_eq!(
+        read(&[
+            "--shared-price-range",
+            "Sawlog",
+            "0",
+            "11",
+            "--price-range",
+            "Sawlog",
+            "0",
+            "1"
+        ])
+        .unwrap_err(),
+        "expected one price range, one volume check or one budgeted pair"
+    );
     assert!(
         read(&[
             "--price-range",

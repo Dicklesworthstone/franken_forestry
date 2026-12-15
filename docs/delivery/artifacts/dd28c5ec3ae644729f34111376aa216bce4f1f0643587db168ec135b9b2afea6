@@ -1,0 +1,194 @@
+# Forestry suite review, 15 December 2026
+
+**Eight of twelve workflows have demonstrated regression protection, including six of nine critical workflows.** Three critical gaps remain.
+
+- Mapped inputs (F1) need an independent source compiled with pinned GIS tools, reloaded and checked for areas and routes. The oracle test supplies the probe and recipe runner.
+- Company decisions (F11) need an admitted Franken Accounting bridge and a posting reconciled through the next close. Forestry settlement stops at custody and simulated cash.
+- Sealed confirmation (F12) needs unseen calibrated worlds and an independent paired policy evaluation.
+
+Prospective forecast resolution (F10) is also open. All 67 rehearsal steps passed using staged observations. The missing check needs an independent later publication.
+
+## Results
+
+| Main and ingest default tiers | Baseline `df170ef` | Upgraded `be1dd41` |
+| --- | ---: | ---: |
+| Selected | 5,749 | 5,828 |
+| Passed | 5,693 | 5,773 |
+| Failed tests observed | 0 | 0 |
+| Ignored | 55 | 55 |
+| Unfinished | 1 | 0 |
+| Summed test minutes excluding `planted_e2e` | 57.7 | 63.5 |
+| Summed test minutes including `planted_e2e` | unknown | 185.6 |
+
+RCH jobs ran disjoint groups. Both workspace attempts hit their deadlines in `planted_e2e`. We kept only completed suites. The dedicated rerun on `d478637`, with identical Rust inputs, passed all 61 active negatives and both clean controls. Five expected pending fixtures matched. The baseline rerun lacked worker capacity.
+
+The 79 additions used 84.0 seconds in total. These include 74 existing tests enabled in 18 examples, four CLI decisions and one settlement case. The four CLI cases used 49.5 seconds. Times sum individual durations, including overlapping tests and their subprocesses. Builds outside tests are excluded. Different worker loads and compilation states prevent attributing the entire difference to the edits.
+
+The most expensive test was `planted_e2e` at 7,325.7 seconds. It spent 6,513.5 seconds in `check-lifts`. Follow-up `ff-wp-00-a5b.15` covers reducing repeated builds while isolating fixture sources. The ledger sweep ran 1,000 seeds in one accumulating journal twice on the same host. Both summaries matched byte for byte with zero lost checkpoints, leaked scopes, partial outputs or replay mismatches. The runs took 706.8 and 811.0 seconds. Splitting the journal would lose accumulated recovery history.
+
+## What failures the tests catch
+
+The [purpose map](../../purpose-map.json) records each entry point, input, observable effect and limitation. A reviewed test must run by default, fail twice under each of two distinct reached faults and pass after restoration. **Zero of twelve** had this evidence recorded before the review. Existing projection and replay tests already detected their faults in the baseline CLI suite.
+
+| Flow | Observed effect |
+| --- | --- |
+| F2 · Stand projection | The saved thinning explanation agrees with production and dated operations after restart. |
+| F3 · Treatment | Crew settlements reverse the preferred treatment. Opening cash of 5,999 cents leaves a one-cent gap. Duplicate jobs are refused. |
+| F4 · Property | Four capacity bands select the correct stands and discounted values. |
+| F5 · Routing | Moving collection across dispatch time changes which mills take the load and whether to harvest. |
+| F6 · Settlement | Two deliveries reconcile advances, retained cash, partial payments and release. Rebilling fails. |
+| F7 · Evidence | The cut controls visibility. Missing and damaged bytes fail. Repaired evidence replays. |
+| F8 · Survey | A one-cent reduction in budget rules out a conditional survey even when its expected fee fits. |
+| F9 · Policy | Cash is bound to a policy and a complete trace. Rejection preserves state and retry bytes. |
+
+All [16 faults](faults.json) ran in isolated source copies. Affected default targets caught every fault in a 98-test group. Both initial runs and the restored run passed. A separate 193-test CLI run caught all eight decision faults. The [workflow](workflows.json) and [decision](decisions.json) reports identify the detectors. Only the new reconciliation test in the 98-test group caught omitted retainage on release. These are targeted fault runs. The full workspace did not run under every fault.
+
+The CLI tests use supplied Sim inputs, disposable stores and separate processes. Clock and storage markers for journal setup cannot certify a host, field accuracy or a bank transfer.
+
+## Selection and exclusions
+
+All 5,749 earlier names remain, including distinct runtime and ledger seed sweeps. No demotions, deletions or removal proposals. Static scans found 5,813 Rust tests before and 5,818 after. Generated cases and doctests make Cargo's count different. The one empty placeholder became an account isolation check. Flags for 86 possible mock users, 301 cases without obvious assertions and 55 with simple checks need interpretation. Refusal helpers often assert on the caller's behalf. The 29 matched tests classified as using substitutes took 4.5 seconds. That saving would not justify losing a detector.
+
+- The [verification tier](../../suite-ledger.json) ran 151 tests via `bash e2e/testpit.sh --tests-only`. They run before the seven testpit scenarios, which also passed. Review by 15 March 2027.
+- All 55 ignored IDs stayed the same. Separate runs passed 49 covering claims, time, units, market rules, growth recovery, roll-forward, simulated calibration and L-05. The six unverified cases require two recursive CI harnesses, owner-filed measurement scales, a second account with a dedicated sealer directory, promoted landbase data and pinned FVS source.
+- Support checks passed for 90 Week 1 tests, 10 inventory tests and 9 pin cases. All 170 tracked E2E shell scripts passed syntax checks. Only the stated scenarios were exercised. This review does not establish hosted CI or release qualification.
+
+## Reproduce the measurement
+
+Use RCH and the pinned nightly with `CARGO_TERM_COLOR=never`. Run each Cargo command on the worker once with `-- --list` and once with `-- -Z unstable-options --format json --report-time`. Capture stdout and stderr together and retain each exit status. Use separate jobs for expensive targets if needed and provide all logs to the converter.
+
+```sh
+cargo test -j 2 --locked --no-fail-fast
+cargo test -j 2 --locked --no-fail-fast --manifest-path ingest/Cargo.toml
+
+python3 -I e2e/cargo_report.py selected.txt main-list.log ingest-list.log
+python3 -I e2e/cargo_report.py --expect selected.txt default.xml main.log ingest.log
+```
+
+The converter rejects duplicates, unfinished suites and missing selections. It preserves skipped and failed results. A valid report alone does not establish success.
+
+RCH record for ff-wp-00-a5b.14
+Per-job entry ["bash","test.sh"] on isolated main sources. See below for command lines.
+30152259505494165 baseline list and closed groups before planted_e2e. Job exit 137.
+30152259505494354 baseline remaining targets, ingest, runtime, docs and examples list. Exit 0.
+30152259505494299 upgraded main, runtime, controls, ingest, forecast and testpit returned 0. Job exit 137 in planted_e2e.
+30152259505494323 before and after ledger seeds on one host. Exit 0. Zero failures.
+30152259505494411 upgraded standalone planted_e2e. Exit 0. The earlier incomplete group is excluded.
+30152259505494028 verification-only tier. Exit 0.
+30152259505494030 original CLI. Suite caught projection and replay faults. Named preparation timed out.
+30152259505494064 CLI decisions 193 clean. Eight faults and restoration. Exit 0.
+30152259505494152 workflow 98 clean. Sixteen faults and restoration. Exit 0.
+30152259505494077 static xtask 21/21, be1dd4102e8a0881582f06b7868330adbd4dce10. Exit 0.
+30152259505494517 separate 45 release tests. Exit 0.
+30152259505494635 additional 3 release growth and 1 L-05. Worker log exit 0, checksum verified.
+Its wrapper lease had expired on recheck. No independent acknowledgement claim for that job.
+Separate L-05 shell rehearsal lacked worker headroom. Only the direct Rust case is counted.
+Full listings, timed cases and JUnit tier verification CLEAN. Compare 0 to 8 guarded, no regressions.
+Combined default and optional census 5924 executed, 55 ignored. No overlap.
+No independent protected-input or production claim. Scoped review at 7966d7fadb18f39b439e85eacc84593109e7e370.
+
+SHA-256
+e83c3c63a7bd075dd65dccf278a5a9f6925dbdc4d669e0dc7488ec6229432a75  before/default.xml
+ef5d81c9c3cd99573cef4326cf737054b0036672634aba033f6f41feffa90ade  before/selected.txt
+1bf14bf17bfacfd24c7d4db15f48df733cb6da9cdac73a5996dd9256130a89bb  after/default.xml
+37f0ba1a481ebefb48a7657d30de245d372f956e136fece893bf7d178f6ca687  after/selected.txt
+6a413873b66971d1d8cf9e38139468186e6cb2f6d6bd8703972e50193c6cd61a  before/examples.txt
+ac93973148ee08bc5659cbe8460fd04eda89bcc1fcb6792f2fc98fe68611928f  after/ignored.txt
+a3063710d8657e8d0c70164c1888168b3f3b7eafe99a3d50127051c0124eb95d  vt/optional.xml
+dbe3b35b6eed6faea11ec86549d53cc00b860a482f6d50b6e10acd5cc5f3dec5  extras.xml
+23032f9abf480a62bf9ac8d4a777ecca04a7575db94b505a78c128336f76504c  journal2/native/after-seeds.json
+619dd582d41c37613d285053d4d7253044129c47e48b5b6fe8052a3f49409f00  plantA/native/results.ndjson
+7f336d9b38c57878b42a5953f35711ab991336fb7b4d107d45d7f1eeaf1b5610  plantA/native/timings.txt
+aad0e4e8a9056c35c3c83d6077b8f9320850b2946698d438d86cd58ae2bad0d2  separate/native/wp08_forecast_m0.ndjson
+c199015c98c40504a839f5f62cf1bafd30e040ec10469a0831c1dea2b2421082  separate/native/testpit.ndjson
+faed7639bef18949c71b59cfa3749bb813361fe10d9e39ede71c6b4cd5304bc7  after/gate.json
+a940cdca6e2c97dbddae835b4c6d1776c7af4805ef735c7fb1d3e5f7dcfe1aa1  before/gate.json
+520957259ba2fcd8a68e0b7cee2a53703bb9186ee6767555f2ebf18028684106  purpose-map.json
+6fb7f1c864f9a9488b3ceba56852ec35e2df81fbb4ebca60f6cedfcb403eaa7a  suite-ledger.json
+83d301cf8ac1d28510fd15c970e96c347ab2904e89b616429cef74077c8de1e5  docs/testing/workflows.json
+dae01a172931ce82d0553becfe860d6c5ea8e22aaf3ff97b6bf71ac0cdcdc07f  docs/testing/faults.json
+45c145e90a60739aeba10458d45e48fb5bb484987b5f29f560e8ac8bfb6afe46  docs/testing/decisions.json
+bc63bf1bb6a0c1795860ffb516d7569fda94965a1fe925a7787326a3b0660938  e2e/cargo_report.py
+pair4
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN before-main-list Tue Dec 15 05:43:20 UTC 2026 cargo test -j 2 --locked --no-fail-fast -- --list
+END before-main-list 0 427s
+BEGIN before-main Tue Dec 15 05:50:27 UTC 2026 cargo test -j 2 --locked --no-fail-fast -- -Z unstable-options --format json --report-time --skip labruntime::protocol_seeds_0_999
+tailB
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN ingest-list Tue Dec 15 06:32:23 UTC 2026 cargo test -j 2 --locked --no-fail-fast --manifest-path ingest/Cargo.toml -- --list
+END ingest-list 0 90s
+BEGIN ingest Tue Dec 15 06:33:53 UTC 2026 cargo test -j 2 --locked --no-fail-fast --manifest-path ingest/Cargo.toml -- -Z unstable-options --format json --report-time
+END ingest 0 56s
+BEGIN tail Tue Dec 15 06:34:49 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p xtask --test registry_corpus --test schedule_e2e --test skeleton --test substrate_probe_e2e --test verbs_static_e2e --test wp00_exit_e2e --test wp14_asks_e2e -- -Z unstable-options --format json --report-time
+END tail 0 230s
+BEGIN runtime Tue Dec 15 06:38:39 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p fforest-runtime --test labruntime_protocol -- labruntime::protocol_seeds_0_999 --exact -Z unstable-options --format json --report-time
+END runtime 0 793s
+BEGIN doc Tue Dec 15 06:51:52 UTC 2026 cargo test -j 2 --locked --no-fail-fast --doc -- -Z unstable-options --format json --report-time
+END doc 0 58s
+BEGIN examples-list Tue Dec 15 06:52:50 UTC 2026 cargo test -j 2 --locked --examples -- --list
+END examples-list 0 39s
+separate
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN ingest-list Tue Dec 15 06:21:59 UTC 2026 cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -- --list
+END ingest-list 0 20s
+BEGIN ingest Tue Dec 15 06:22:19 UTC 2026 cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --no-fail-fast -- -Z unstable-options --format json --report-time
+END ingest 0 58s
+BEGIN main-list Tue Dec 15 06:23:17 UTC 2026 cargo test -j 2 --locked --no-fail-fast -- --list
+END main-list 0 455s
+BEGIN main Tue Dec 15 06:30:52 UTC 2026 cargo test -j 2 --locked --no-fail-fast -- -Z unstable-options --format json --report-time --skip labruntime::protocol_seeds_0_999 --skip gate_lift_01_e2e --skip lift_l01_e2e --skip lift_l02_e2e --skip lift_l03_e2e --skip lift_l04_e2e --skip lift_l05_e2e --skip lift_l06_e2e --skip planted_e2e
+END main 0 1166s
+BEGIN runtime Tue Dec 15 06:50:18 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p fforest-runtime --test labruntime_protocol -- labruntime::protocol_seeds_0_999 --exact -Z unstable-options --format json --report-time
+END runtime 0 6s
+BEGIN build-forecast Tue Dec 15 06:50:24 UTC 2026 cargo build -j 2 --locked -p fforest-cli --bin fforest -p fforest-ledger --example forecast_m0_probe
+END build-forecast 0 1s
+BEGIN forecasts Tue Dec 15 06:50:25 UTC 2026 bash e2e/wp08_forecast_m0.sh
+END forecasts 0 39s
+BEGIN testpit Tue Dec 15 06:51:04 UTC 2026 bash e2e/testpit.sh
+END testpit 0 26s
+BEGIN controls Tue Dec 15 06:51:30 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p xtask --test gate_lift_01_e2e --test lift_e2e -- -Z unstable-options --format json --report-time
+END controls 0 832s
+BEGIN planted Tue Dec 15 07:05:22 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p xtask --test planted_e2e -- -Z unstable-options --format json --report-time
+journal2
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN before-sweep Tue Dec 15 06:26:25 UTC 2026 cargo test -j 2 --locked -p fforest-ledger --test labruntime_protocol -- labruntime::protocol_seeds_0_999 --exact -Z unstable-options --format json --report-time
+END before-sweep 0 870s
+BEGIN after-sweep Tue Dec 15 06:40:55 UTC 2026 cargo test -j 2 --locked -p fforest-ledger --test labruntime_protocol -- labruntime::protocol_seeds_0_999 --exact -Z unstable-options --format json --report-time
+END after-sweep 0 812s
+plantA
+Base d47863789ff5de61da381cbd938469eb5d19eb46
+BEGIN planted Tue Dec 15 06:43:30 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p xtask --test planted_e2e -- -Z unstable-options --format json --report-time
+END planted 0 7363s
+vt
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN optional-list Tue Dec 15 05:10:11 UTC 2026 bash e2e/testpit.sh --tests-only --list
+END optional-list 0 2623s
+BEGIN optional Tue Dec 15 05:53:54 UTC 2026 bash e2e/testpit.sh --tests-only -Z unstable-options --format json --report-time
+END optional 0 3s
+supplement
+Base d47863789ff5de61da381cbd938469eb5d19eb46
+BEGIN claims Tue Dec 15 07:07:10 UTC 2026 cargo test -j 2 --locked --release --no-fail-fast -p fforest-core -p fforest-claim --lib --test gate_time_01 --test gate_unit_01 --test gate_claim_01 -- --ignored -Z unstable-options --format json --report-time
+END claims 0 337s
+BEGIN markets Tue Dec 15 07:12:47 UTC 2026 cargo test -j 2 --locked --release --no-fail-fast -p fforest-market --lib --test gate_reg_ka_01 --test gate_reg_search_01 -- --ignored -Z unstable-options --format json --report-time
+END markets 0 239s
+extra6
+Base d47863789ff5de61da381cbd938469eb5d19eb46
+BEGIN growth Tue Dec 15 07:34:47 UTC 2026 cargo test -j 2 --locked --release --no-fail-fast -p fforest-growth --lib -- --ignored -Z unstable-options --format json --report-time gate_grow_roll_01 gate_grow_sbc_01_assumed_fixture gate_grow_recover_01
+END growth 0 9184s
+BEGIN l05 Tue Dec 15 10:07:51 UTC 2026 cargo test -j 2 --locked --no-fail-fast -p xtask --test gate_lift_01_e2e -- --ignored -Z unstable-options --format json --report-time --exact lift_l05_e2e
+END l05 0 1100s
+warm
+Base df170eff0b21481717b94e45532c20c29c5f17a7
+BEGIN build Tue Dec 15 05:35:29 UTC 2026 cargo test -j 2 --locked --no-run -p fforest-cli --test forest_verbs --test decisions -p fforest-market --test delivery_invoicing -p fforest-gym --test episode_cash
+END build 0 1595s
+BEGIN prepare Tue Dec 15 06:02:04 UTC 2026 cargo build -j 2 --locked --offline -p fforest-cli --example forest_stand --example episode_value
+END prepare 0 187s
+python3 -u -I ../sabotage_check.py --breaks ../faults.json --timeout 1050 --runs 2 --pass-regex '1 passed; 0 failed' --out ../results/proof --suite 'bash ../suite.sh {junit} -p fforest-cli --test forest_verbs --test decisions -p fforest-market --test delivery_invoicing -p fforest-gym --test episode_cash' --real '(process_projection_and_explanation_use_the_same_physical_run|process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair|settlements_reverse_the_treatment_and_fund_the_crew|shared_capacity_changes_the_selected_stands|buyer_collection_must_precede_the_load|survey_decision_respects_the_worst_case_budget|two_deliveries_reconcile_cash_and_reject_rebilling|checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash)$' --test 'process_projection_and_explanation_use_the_same_physical_run=cargo test -j 2 --locked -p fforest-cli --test forest_verbs -- process_projection_and_explanation_use_the_same_physical_run --exact' --test 'process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair=cargo test -j 2 --locked -p fforest-cli --test forest_verbs -- process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair --exact' --test 'settlements_reverse_the_treatment_and_fund_the_crew=cargo test -j 2 --locked -p fforest-cli --test decisions -- settlements_reverse_the_treatment_and_fund_the_crew --exact' --test 'shared_capacity_changes_the_selected_stands=cargo test -j 2 --locked -p fforest-cli --test decisions -- shared_capacity_changes_the_selected_stands --exact' --test 'buyer_collection_must_precede_the_load=cargo test -j 2 --locked -p fforest-cli --test decisions -- buyer_collection_must_precede_the_load --exact' --test 'survey_decision_respects_the_worst_case_budget=cargo test -j 2 --locked -p fforest-cli --test decisions -- survey_decision_respects_the_worst_case_budget --exact' --test 'two_deliveries_reconcile_cash_and_reject_rebilling=cargo test -j 2 --locked -p fforest-market --test delivery_invoicing -- two_deliveries_reconcile_cash_and_reject_rebilling --exact' --test 'checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash=cargo test -j 2 --locked -p fforest-gym --test episode_cash -- checked_policy_physical_receipts_and_explicit_payments_produce_known_operating_cash --exact' || rc=$?
+#!/usr/bin/env bash
+set -eu
+xml=$1
+shift
+rc=0
+cargo test -j 2 --locked --no-fail-fast "$@" -- -Z unstable-options --format json --report-time > "$xml.log" 2>&1 || rc=$?
+python3 -I ../convert.py "$xml" "$xml.log" || { tail -10 "$xml.log"; exit 2; }
+exit "$rc"

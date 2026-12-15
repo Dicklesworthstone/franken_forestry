@@ -43,10 +43,11 @@ fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::Fores
 fn execute(args: &[String]) -> Result<(), String> {
     let usage = "usage: forest_stand NEW_DIRECTORY [--two-stands] [--rotations] [--currency cubic|tons|biomass]
        forest_stand NEW_DIRECTORY (--posterior|--posterior-pair) [--with-regimes [--stocked]]
-       forest_stand --value STORE TERMS.json [RANGE] [COL-A COL-B]
+       forest_stand --value STORE TERMS.json [RANGE|--cash-reserve CENTS_AC] [COL-A COL-B]
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK]
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK|--cash-reserve CENTS_AC]
+       --cash-reserve tests opening USD cents per acre, costs first, without borrowing against terminal stock
        CHECK = --check-volume PRODUCT MIN_FT3_AC SENSITIVITY_PPM SPECIFICITY_PPM COST_CENTS_AC
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B [RANGE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
@@ -1052,6 +1053,87 @@ fn posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value
         ])
         .is_err()
     );
+    assert!(!root.join("forest/columns").exists());
+}
+
+#[test]
+fn cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting() {
+    let scratch = support::TestDir::new("cash-reserve");
+    let root = scratch.path().join("paired");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned()]).unwrap();
+    let file = scratch.path().join("terms.json");
+    fs::write(&file, include_str!("stock_terms.json")).unwrap();
+    let read = |args: &[&str]| {
+        value::compare(
+            base,
+            file.to_str().unwrap(),
+            &args.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+        )
+    };
+    let saved = read(&[]).unwrap();
+    let funded = read(&["--cash-reserve", "0"]).unwrap();
+    for arm in ["a", "b"] {
+        assert_eq!(saved.get(arm), funded.get(arm));
+        let x = funded.get("cash_reserve").unwrap().get(arm).unwrap();
+        let signed: i128 = saved
+            .get(arm)
+            .unwrap()
+            .get("payments")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| i128::from_value(p.get("cents_per_acre").unwrap()).unwrap())
+            .sum();
+        assert_eq!(x.get("ending_cents"), Some(&signed.to_value()));
+    }
+    for bad in ["-1", "1.5", "18446744073709551616"] {
+        assert!(read(&["--cash-reserve", bad]).is_err());
+    }
+    assert!(read(&["--cash-reserve"]).is_err());
+}
+
+#[test]
+fn posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock() {
+    let scratch = support::TestDir::new("posterior-reserve");
+    let root = scratch.path().join("forest-store");
+    let terms = scratch.path().join("terms.json");
+    let args = stocked_comparison(&root, &terms);
+    let read = |extra: &[&str]| {
+        let mut options = args.to_vec();
+        options.extend(extra.iter().map(|s| s.to_string()));
+        value::posterior_comparison(root.to_str().unwrap(), terms.to_str().unwrap(), &options)
+    };
+    let plain = read(&[]).unwrap();
+    let funded = read(&["--cash-reserve", "199"]).unwrap();
+    let result = funded.get("comparison").unwrap();
+    for key in [
+        "a",
+        "b",
+        "a_minus_b",
+        "a_higher_ppm",
+        "b_higher_ppm",
+        "equal_ppm",
+    ] {
+        assert_eq!(plain.get("comparison").unwrap().get(key), result.get(key));
+    }
+    let reserve = result.get("cash_reserve").unwrap();
+    let hold = reserve.get("b").unwrap();
+    assert_eq!(hold.get("shortfall_ppm").unwrap().as_int(), Some(1_000_000));
+    assert_eq!(hold.get("mean_shortfall_cents"), Some(&Value::str("1")));
+    assert_eq!(hold.get("p95_required_cents"), Some(&Value::str("200")));
+    let covered = read(&["--cash-reserve", "200"]).unwrap();
+    let hold = covered
+        .get("comparison")
+        .unwrap()
+        .get("cash_reserve")
+        .unwrap()
+        .get("b")
+        .unwrap();
+    assert_eq!(hold.get("any_shortfall"), Some(&Value::Bool(false)));
+    assert!(read(&["--cash-reserve", "12", "--check-budget", "0"]).is_err());
+    assert!(read(&["--cash-reserve", "-1"]).is_err());
     assert!(!root.join("forest/columns").exists());
 }
 

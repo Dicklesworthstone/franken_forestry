@@ -136,15 +136,21 @@ pub fn compare_posterior(
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
 ) -> Result<Value, DcfError> {
-    compare(a, b, prices, None, None)
+    compare(a, b, prices, Analysis::Fixed)
+}
+
+pub(super) enum Analysis<'a> {
+    Fixed,
+    Observe(&'a mut dyn Observation),
+    Prices(&'a mut sensitivity::Roster),
+    Reserve(&'a mut reserve::Risk),
 }
 
 pub(super) fn compare(
     a: &PosteriorRegimeProjection,
     b: &PosteriorRegimeProjection,
     prices: &StockTerms,
-    mut trial: Option<&mut dyn Observation>,
-    mut sensitivity: Option<&mut sensitivity::Roster>,
+    mut analysis: Analysis<'_>,
 ) -> Result<Value, DcfError> {
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
         return Err(invalid(114, "expected one shared Sim world"));
@@ -215,7 +221,13 @@ pub(super) fn compare(
                 continue;
             }
             let (terms, marks) = prices.for_pair([(x.column, xc), (y.column, yc)])?;
-            let [av, bv] = marks.value_pair(&x, &y, &terms)?;
+            let ([av, bv], funding) = match &mut analysis {
+                Analysis::Reserve(risk) => {
+                    let (pair, report) = risk.pair(&x, &y, &terms, &marks, &weight, &mut work)?;
+                    (pair, Some(("cash_reserve", report)))
+                }
+                _ => (marks.value_pair(&x, &y, &terms)?, None),
+            };
             let ac = av.valuation.total().amount.mantissa;
             let bc = bv.valuation.total().amount.mantissa;
             let diff = ac
@@ -227,13 +239,17 @@ pub(super) fn compare(
                 std::cmp::Ordering::Less => 2,
             };
             wins[index] = wins[index].add(&weight, &mut work)?;
-            let opening = trial
-                .as_mut()
-                .map(|test| test.observe(ax.opening, diff, &weight, &mut work))
-                .transpose()?;
-            if let Some(roster) = &mut sensitivity {
-                roster.record([x, y], [xc, yc], terms, marks, &weight, &mut work)?;
-            }
+            let extra = match &mut analysis {
+                Analysis::Observe(test) => Some((
+                    "checked_opening_ft3_ac",
+                    test.observe(ax.opening, diff, &weight, &mut work)?,
+                )),
+                Analysis::Prices(roster) => {
+                    roster.record([x, y], [xc, yc], terms, marks, &weight, &mut work)?;
+                    None
+                }
+                _ => funding,
+            };
             left.push((ac, weight.clone()));
             right.push((bc, weight.clone()));
             delta.push((diff, weight));
@@ -261,7 +277,7 @@ pub(super) fn compare(
                 ("a_minus_b_cents", diff.to_value()),
             ]
             .into_iter()
-            .chain(opening.map(|v| ("checked_opening_ft3_ac", v)))));
+            .chain(extra)));
         }
     }
     let [a_higher, equal, b_higher] = probabilities(&wins, &total, &mut work)?;
@@ -277,6 +293,10 @@ pub(super) fn compare(
         ("a_minus_b", summary(&mut delta, &total, &mut work)?),
         ("positive_mass_pairs", Value::Array(paths)),
     ];
-    let result = trial.map(|t| t.result(&total, &mut work)).transpose()?;
+    let result = match analysis {
+        Analysis::Observe(t) => Some(t.result(&total, &mut work)?),
+        Analysis::Reserve(risk) => Some(("cash_reserve", risk.result(&total, &mut work)?)),
+        _ => None,
+    };
     Ok(obj(report.into_iter().chain(result)))
 }

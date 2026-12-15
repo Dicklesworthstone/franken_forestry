@@ -10,11 +10,11 @@ use fforest_core::{
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair, MappedQuote,
-    OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
-    StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped, compare_posterior,
-    mapped_price_bands, plan_mapped, posterior_price_bands, stand_price_bands, value_opening,
-    value_stand_pair,
+    AnnualCarry, CashReserve, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair,
+    MappedQuote, OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue,
+    StockMarks, StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped,
+    compare_posterior, mapped_price_bands, plan_mapped, posterior_price_bands, stand_price_bands,
+    value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -316,14 +316,27 @@ fn volume_check(args: &[String]) -> Result<VolumeCheck, String> {
 
 enum Comparison {
     Fixed,
+    Reserve(CashReserve),
     Check(VolumeCheck),
     Plan(VolumePlan),
     Range(PriceRange),
 }
 
+fn reserve(s: &str) -> Result<CashReserve, String> {
+    Ok(CashReserve {
+        cents_per_acre: s
+            .parse()
+            .map_err(|_| "expected a nonnegative cash reserve in cents per acre")?,
+    })
+}
+
 fn analysis(options: &[String]) -> Result<Comparison, String> {
     match options {
         [] => Ok(Comparison::Fixed),
+        [flag, amount] if flag == "--cash-reserve" => reserve(amount).map(Comparison::Reserve),
+        [flag, ..] if flag == "--cash-reserve" => {
+            Err("expected --cash-reserve CENTS_AC alone".into())
+        }
         [flag, ..] if flag == "--check-volume" => volume_check(options).map(Comparison::Check),
         [flag, budget, rest @ ..] if flag == "--check-budget" => {
             if rest.len() != 12 {
@@ -339,7 +352,10 @@ fn analysis(options: &[String]) -> Result<Comparison, String> {
         }
         _ => match parse_range(options)? {
             (Some(range), []) => Ok(Comparison::Range(range)),
-            _ => Err("expected one price range, one volume check or one budgeted pair".into()),
+            _ => Err(
+                "expected a price range, a cash reserve, one volume check or one budgeted pair"
+                    .into(),
+            ),
         },
     }
 }
@@ -365,6 +381,7 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
     let mut bands = None;
     let comparison = match analysis {
         Comparison::Fixed => compare_posterior(left, right, &prices),
+        Comparison::Reserve(r) => r.compare_posterior(left, right, &prices),
         Comparison::Check(test) => test.compare(left, right, &prices),
         Comparison::Plan(plan) => plan.compare(left, right, &prices),
         Comparison::Range(range) => {
@@ -871,7 +888,16 @@ fn price_range(
 }
 
 pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
-    let (range, columns) = parse_range(args)?;
+    let (range, funding, columns) = match args {
+        [flag, amount, rest @ ..] if flag == "--cash-reserve" => {
+            (None, Some(reserve(amount)?), rest)
+        }
+        [flag] if flag == "--cash-reserve" => return Err("expected --cash-reserve CENTS_AC".into()),
+        _ => {
+            let (range, rest) = parse_range(args)?;
+            (range, None, rest)
+        }
+    };
     let root = Path::new(base);
     let world = sim_world(root)?;
     let (a, b) = match columns {
@@ -899,11 +925,19 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
             (b.column, right_stand.closing),
         ],
     )?;
-    let [left, right] = match &stock {
-        Some(marks) => marks.value_pair(a, b, &terms),
-        None => value_stand_pair(a, b, &terms),
-    }
-    .map_err(|e| e.to_string())?;
+    let ([left, right], reserve_report) = if let Some(r) = funding {
+        let (values, report) = r
+            .value_pair(a, b, &terms, stock.as_ref())
+            .map_err(|e| e.to_string())?;
+        (values, Some(("cash_reserve", report)))
+    } else {
+        let values = match &stock {
+            Some(marks) => marks.value_pair(a, b, &terms),
+            None => value_stand_pair(a, b, &terms),
+        }
+        .map_err(|e| e.to_string())?;
+        (values, None)
+    };
     let diff = left
         .valuation
         .total()
@@ -922,6 +956,7 @@ pub fn compare(base: &str, file: &str, args: &[String]) -> Result<Value, String>
         ("b", report(b, right, right_stand.validity)?),
         ("a_minus_b_pv_cents_per_acre", diff.to_value()),
     ];
+    fields.extend(reserve_report);
     if let Some(marks) = &stock {
         fields.push(("terminal_stock", marks.declaration()));
     }

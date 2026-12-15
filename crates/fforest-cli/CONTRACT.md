@@ -215,6 +215,13 @@ includes all eight policies, their expected fees and gains, the decisions
 given each observable result, and all affordable maximizers before
 rounding. Neither option changes the stored inventory.
 
+The example's `--value` and `--compare-posterior` modes accept
+`--cash-reserve CENTS_AC` as a separate analysis. The `cash_reserve`
+object reports nominal Sim amounts per acre, with outflows due first
+on each date. Saved comparisons show dated balances. Posterior
+comparisons retain each positive-mass pair and add weighted shortages
+and joint coverage. No balance is booked or written to the store.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

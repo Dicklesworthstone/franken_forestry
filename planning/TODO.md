@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Cash available before harvest, 2026-12-14
+
+- [x] Start **ff-wp-05-5uf.31**. Trace saved and posterior pricing,
+  dated receipts, costs, terminal marks and the hard-coded USD scale.
+- [x] Bind pricing to the three digest-checked FA tables at `b91345bc`.
+  Use USD version 0 only, with the immutable cent scale.
+- [x] Compute reserve needs on the same undiscounted settlement lines.
+  Show peak funding with costs first and with same-day netting.
+  Identify the first uncovered payment and reconcile closing cash.
+- [x] Compare both arms under the same draw weights. Report the
+  expected shortage, 95th percentile and worst required reserve,
+  exposure on either or both arms and any risk below one displayed ppm.
+- [ ] Add --cash-reserve to both stand commands. Check legacy output,
+  malformed inputs, exact boundaries, empty flows and terminal marks.
+- [ ] Cross-check the executable results with FA arithmetic outside
+  both Forestry workspaces. Verify store hashes and retain the evidence.
+- [ ] Document an executable example. Run tests, lint, static and
+  tracker checks. Close on retained results only.
+
 ## Unblock the first development dependencies, 2026-12-14
 
 - [x] Confirm clean `e10c8b2`, no ready tasks or cycles, existing

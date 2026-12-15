@@ -18,7 +18,12 @@ impl VolumePlan {
         b: &PosteriorRegimeProjection,
         prices: &StockTerms,
     ) -> Result<Value, DcfError> {
-        comparison::compare(a, b, prices, Some(&mut Survey::new(self)?), None)
+        comparison::compare(
+            a,
+            b,
+            prices,
+            comparison::Analysis::Observe(&mut Survey::new(self)?),
+        )
     }
 }
 

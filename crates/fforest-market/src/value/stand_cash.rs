@@ -4,6 +4,7 @@
 mod comparison;
 mod harvest;
 mod posterior;
+mod reserve;
 mod sensitivity;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
@@ -12,6 +13,7 @@ pub use harvest::{
     ProductFlow, capacity_bands, plan_mapped,
 };
 pub use posterior::value_posterior;
+pub use reserve::CashReserve;
 pub use sensitivity::posterior_price_bands;
 pub use volume_check::{VolumeCheck, VolumePlan};
 
@@ -376,8 +378,7 @@ impl StockMarks {
         b: &StandPath,
         terms: &StandTerms,
     ) -> Result<[StandValue; 2], DcfError> {
-        self.check_terms(terms)?;
-        evaluate_pair(a, b, terms, Some(self))
+        evaluate_pair(a, b, terms, Some(self), |value, _, _, _| Ok(value))
     }
 
     /// Change only the named terminal quote, preserving the removal schedule.
@@ -553,15 +554,34 @@ pub fn value_stand_pair(
     b: &StandPath,
     terms: &StandTerms,
 ) -> Result<[StandValue; 2], DcfError> {
-    evaluate_pair(a, b, terms, None)
+    evaluate_pair(a, b, terms, None, |value, _, _, _| Ok(value))
 }
 
-fn evaluate_pair(
+// The assumption file quotes cents. Verify the source tables once even
+// when a price search revalues thousands of pairs in the same process.
+fn stand_units() -> Result<&'static FaUnitScales, DcfError> {
+    use fforest_core::money::{MoneyError, fa_laws};
+    use std::sync::OnceLock;
+    static UNITS: OnceLock<Result<FaUnitScales, MoneyError>> = OnceLock::new();
+    UNITS
+        .get_or_init(|| {
+            fa_laws::verify_pinned_fa_tables()?;
+            Ok(fa_laws::pinned_fa_unit_scales())
+        })
+        .as_ref()
+        .map_err(|error| error.clone().into())
+}
+
+fn evaluate_pair<T>(
     a: &StandPath,
     b: &StandPath,
     terms: &StandTerms,
     stock: Option<&StockMarks>,
-) -> Result<[StandValue; 2], DcfError> {
+    finish: impl Fn(StandValue, &CashSet, &MoneyBasisBook, &FaUnitScales) -> Result<T, DcfError>,
+) -> Result<[T; 2], DcfError> {
+    if let Some(marks) = stock {
+        marks.check_terms(terms)?;
+    }
     if !matches!(a.world, WorldKind::Sim { .. }) || a.world != b.world {
         return Err(invalid(114, "expected one shared Sim world"));
     }
@@ -596,14 +616,14 @@ fn evaluate_pair(
         code: "USD".into(),
         version: 0,
     };
-    let units = FaUnitScales::from_rows([(usd.clone(), 2)])?;
+    let units = stand_units()?;
     let mut bases = MoneyBasisBook::default();
     let basis = bases.intern(MoneyBasis {
         level: PriceLevel::Nominal,
         tax: TaxBasis::PreTax,
         financing: Financing::Unlevered,
     })?;
-    let money = |n| Money::from_minor_units(n, usd.clone(), basis, &bases, &units);
+    let money = |n| Money::from_minor_units(n, usd.clone(), basis, &bases, units);
     let rate = RateClaim {
         value: Ratio::new(i64::from(terms.rate_bps), 10_000)
             .map_err(|_| invalid(110, "invalid rate"))?,
@@ -615,7 +635,7 @@ fn evaluate_pair(
     };
     let rounding = Rounding {
         rule: RoundingRule::HalfEven,
-        scale: 2,
+        scale: units.scale(&usd)?,
         site: RoundingSiteId::new("stand-cash").map_err(|_| invalid(218, "rounding site"))?,
     };
     let area = MeasurandId::new(
@@ -663,7 +683,7 @@ fn evaluate_pair(
         AnnualCarry::Excluded => CarryTreatment::Excluded,
         AnnualCarry::CentsPerAcre(_) => CarryTreatment::Included,
     };
-    let evaluate = |path: &StandPath| -> Result<StandValue, DcfError> {
+    let evaluate = |path: &StandPath| -> Result<T, DcfError> {
         let rows = settlements(path, terms, &dates)?;
         let mut lines = Vec::with_capacity(rows.len());
         let mut payments = Vec::with_capacity(rows.len());
@@ -730,14 +750,19 @@ fn evaluate_pair(
                 require_complete: true,
             },
             &bases,
-            &units,
+            units,
             &rounding,
             DEFAULT_WORK_LIMIT,
         )?;
-        Ok(StandValue {
-            valuation,
-            payments,
-        })
+        finish(
+            StandValue {
+                valuation,
+                payments,
+            },
+            &cash,
+            &bases,
+            units,
+        )
     };
     Ok([evaluate(a)?, evaluate(b)?])
 }

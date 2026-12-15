@@ -428,6 +428,57 @@ fn closing_stock_needs_valid_quantities_and_one_quote_per_positive_product() {
 }
 
 #[test]
+fn cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent() {
+    let (mut a, b, mut p) = pair();
+    let run = |a: &StandPath, p: &StandTerms, cents_per_acre| {
+        CashReserve { cents_per_acre }
+            .value_pair(a, &b, p, None)
+            .unwrap()
+    };
+    let ([left, right], report) = run(&a, &p, 199);
+    let plain = value_stand_pair(&a, &b, &p).unwrap();
+    for (cash, base) in [left, right].iter().zip(plain.iter()) {
+        assert_eq!(cash.valuation.digest(), base.valuation.digest());
+        assert_eq!(cash.payments, base.payments);
+    }
+    let x = report.get("a").unwrap();
+    let y = report.get("b").unwrap();
+    let cents = |v: &fforest_core::canonical::Value, key: &str| {
+        i128::from_value(v.get(key).unwrap()).unwrap()
+    };
+    assert_eq!(cents(x, "required_cents"), 2000);
+    assert_eq!(cents(x, "required_if_netted_cents"), 0);
+    assert_eq!(cents(x, "shortfall_cents"), 1801);
+    assert_eq!(x.get("first_shortfall_at"), Some(&at(2026).to_value()));
+    assert_eq!(cents(x, "ending_cents"), 7999);
+    let dates = x.get("settlements").unwrap().as_array().unwrap();
+    assert_eq!(dates.len(), 3);
+    assert_eq!(cents(&dates[0], "outflow_cents"), 2000);
+    assert_eq!(cents(&dates[0], "inflow_cents"), 10000);
+    assert_eq!(cents(&dates[0], "before_receipts_cents"), -1801);
+    assert_eq!(cents(&dates[0], "closing_cents"), 8199);
+    assert_eq!(cents(y, "required_cents"), 200);
+    assert_eq!(cents(y, "ending_cents"), -1);
+    assert_eq!(y.get("first_shortfall_at"), Some(&at(2028).to_value()));
+    let (_, boundary) = run(&a, &p, 200);
+    assert_eq!(cents(boundary.get("b").unwrap(), "shortfall_cents"), 0);
+    assert_eq!(
+        boundary.get("b").unwrap().get("first_shortfall_at"),
+        Some(&fforest_core::canonical::Value::Null)
+    );
+    // Neither discount assumptions, terminal stock nor event order changes liquidity.
+    p.rate_bps = 0;
+    p.terminal_cents_per_acre[1].1 = 1_000_000;
+    a.events.swap(1, 2);
+    assert_eq!(report, run(&a, &p, 199).1);
+    p.carry = AnnualCarry::Excluded;
+    let (_, empty) = run(&a, &p, 0);
+    let y = empty.get("b").unwrap();
+    assert_eq!(cents(y, "required_cents"), 0);
+    assert!(y.get("settlements").unwrap().as_array().unwrap().is_empty());
+}
+
+#[test]
 fn discount_carry_on_each_anniversary_and_keep_residual_with_its_column() {
     let (a, b, mut p) = pair();
     let [left, right] = value_stand_pair(&a, &b, &p).unwrap();

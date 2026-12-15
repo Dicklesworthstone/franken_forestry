@@ -46,7 +46,12 @@ impl VolumeCheck {
         b: &PosteriorRegimeProjection,
         prices: &StockTerms,
     ) -> Result<Value, DcfError> {
-        comparison::compare(a, b, prices, Some(&mut Trial::new(self)?), None)
+        comparison::compare(
+            a,
+            b,
+            prices,
+            comparison::Analysis::Observe(&mut Trial::new(self)?),
+        )
     }
 
     fn fields(self) -> [(&'static str, Value); 5] {

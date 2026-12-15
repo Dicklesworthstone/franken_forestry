@@ -17,7 +17,7 @@ pub fn posterior_price_bands(
     high: u64,
 ) -> Result<(Value, Vec<Value>), DcfError> {
     let mut roster = Roster(Vec::new());
-    let base = comparison::compare(a, b, prices, None, Some(&mut roster))?;
+    let base = comparison::compare(a, b, prices, comparison::Analysis::Prices(&mut roster))?;
     let mut work = WorkBudget::default();
     let total = roster
         .0

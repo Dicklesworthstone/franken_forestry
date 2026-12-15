@@ -121,6 +121,12 @@ Charge only the checks taken and enforce the supplied fee limit on each
 positive-mass branch. Report every policy tied for the greatest feasible
 expected net gain, including a decision without further measurement.
 
+`CashReserve` uses the priced stand's dated settlement lines at the checked
+FA USD version 0 scale. Show the largest deficit with costs paid before
+receipts and with same-date netting. Terminal inventory, discounting and
+unsupplied financing never fund operations. Posterior comparisons use the
+same joint weights for both arms and test coverage before rounding.
+
 Haul rates preserve quantity/method/money context; per-quantity legs enter fixed costs, distance-denominated legs
 enter variable costs, and explicit Backhaul legs are credits. Net distance cost must be positive. Reach is exported
 once to exact millimetres, with the exact remaining margin retained. Actual path distance is checked against the

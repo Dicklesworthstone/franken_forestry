@@ -13,14 +13,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   settled amount, difference and once-rounded rate per activity.
 - [x] Revalue both saved alternatives and both matched posterior arms.
   Compare cash needs and rankings, preserving stock marks and weights.
-- [ ] Exercise malformed files, rounding, uneven exposures, order,
+- [x] Exercise malformed files, rounding, uneven exposures, order,
   overflow, output replay, unchanged files and legacy invocations.
-- [ ] Run native pinned FA in isolation to supply the observations,
+- [x] Run native pinned FA in isolation to supply the observations,
   check pooled rates and reconcile the new settlements and reserve.
 - [x] Feed the updated rates into shared harvest capacity planning.
   Price the prior mix and the optimal new mix at the same updated rates.
   Hold paths, stock and product limits fixed. Reject stale assignments.
-- [ ] Prove a changed prescription with a binding cap, an unchanged mix
+- [x] Prove a changed prescription with a binding cap, an unchanged mix
   where changing is impossible and no gain claim when infeasible.
 - [ ] Run lint, tests, executable regressions and static checks. Document
   a reproducible example, retain results and verify tracker and hashes.
@@ -30,6 +30,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   mutations in the new market test. Scope the test closure parameters
   to each call. Add a reverse price shock and force the old mix with a
   product floor as an independent check of the two effects.
+- [x] Native FA replay on `a111de4`, job `30152259505493500`. Check
+  six amounts, four rates, two half-cent ties and four direct replays.
+  Thin minus hold moved from −$70.79/ac to +$46.62/ac. Cash gap fell
+  from $20/ac to zero. At a 300 ft³ cap the optimizer switched only
+  S1, worth $10.37. Zero capacity preserved both holds. A Sawlog
+  minimum made the 300 ft³ case infeasible. Both stores stayed intact.
+- [x] At `81613e8`, static job `30152259505493522` passed all 21
+  checks. Job `30152259505493527` passed strict Clippy and the six
+  focused feedback tests. Verify the final line wrap of the CLI usage
+  diagnostic matches rustfmt output for that tested source byte for byte.
 
 ## Cash available before harvest, 2026-12-14
 

@@ -1989,11 +1989,89 @@ Check `any_shortfall` even when the probability rounds to zero parts per million
 The [cross-project test](e2e/stand_cash_fa.py) independently reprices the
 saved example with FrankenAccounting's native `fa-money`. It fetches the
 pinned source, compares the three tables, builds in a temporary directory
-and checks both sides of each reserve threshold. It never opens a book.
+and checks both sides of each reserve threshold. It also generates the
+amount strings for the next example and checks the rates and revised
+cash balances. It never opens a book.
 
 ```bash
 rch exec --job -- python3 -I e2e/stand_cash_fa.py
 ```
+
+### Would different crew bills and timber receipts change the plan?
+
+Run this on the same two-year thinning example with $60/ac available.
+The [sample settlements](crates/fforest-cli/examples/forest_stand/settlements.json)
+represent **earlier simulated jobs** you judge comparable. Neither
+prescription supplies its own future receipts.
+
+```bash
+demo=crates/fforest-cli/examples/forest_stand
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --value ./sim-thinning-demo "$demo/stock_terms.json" \
+  --settlement-feedback "$demo/settlements.json" 6000 \
+  | jq '{pools, before_cents, after_cents, leader_before, leader_after,
+         gap_before: .baseline.cash_reserve.a.shortfall_cents,
+         gap_after: .repriced.cash_reserve.a.shortfall_cents}'
+```
+
+| Prior work | At original rates | Settled | Revised rate |
+|---|---:|---:|---:|
+| Thin 2 and 8 acres | −$800 | −$160 and −$440 | $60/ac |
+| Sell 100 and 900 ft³ of ChipNSaw | +$450 | +$100 and +$450 | $55 per 100 ft³ |
+
+The small load sold for twice the price per cubic foot of the large
+one. Pooling the $550 over all 1,000 ft³ gives the large load its proper
+weight. The quote for unsold ChipNSaw remains $45 per 100 ft³.
+
+The original rates favor holding by **$70.79/ac**. At the revised
+rates, thinning leads by **$46.62/ac**. With $60/ac on hand, the
+crew's bill previously left a $20/ac gap. Now that cash covers the
+bill exactly, even if the buyer pays later that day.
+
+To reuse the revised rates, save `jq -cS .updated_terms` from the full
+output as the next terms file. Run the original and revised terms with
+`--cash-reserve 6000` to reproduce `baseline` and `repriced`. On
+`--compare-posterior`, append the same feedback option after both
+regimes. The leader uses the rounded mean paired PV difference. Each
+comparison keeps its full distribution, draw weights and shortfall risk.
+
+The input must be canonical JSON. Keep the sample's Sim scope, FA
+revision and USD version. Give each row a unique ID, a signed amount
+in the exact FA form (`"-160.00 USD"`) and a positive whole quantity.
+Use `thin` with `acres`, `plant` with `trees`, or `carry` with `acre_years`
+for expenses. Use `stumpage` with `product` and `ft3` for positive sales.
+The report compares each pooled settlement to the old rate on the same
+quantity. Rates round once to cents, with ties to even. It rejects
+missing quotes and excluded carry. The caller supplies the observations.
+No live book is read, and this comparison does not establish that the
+sample represents future work.
+
+### What is it worth to change the harvest schedule?
+
+Reuse the [two-stand property](#how-does-thinning-compare-with-holding-across-the-property)
+with the same 300 ft³ annual limit. This comparison uses whole-property
+PV. The stand's cash reserve does not apply here.
+
+```bash
+demo=crates/fforest-cli/examples/forest_stand
+a=$(jq -er .regime ./sim-ownership/example.json)
+b=$(jq -er .unthinned.regime ./sim-ownership/example.json)
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership "$demo/stock_terms.json" 2y "$a" "$b" \
+  --settlement-feedback "$demo/settlements.json" --annual-cap-ft3 300 \
+  | jq '{original: .harvest_plan.selected, effect: .settlement_feedback.effect,
+         updated: .settlement_feedback.updated_harvest_plan.selected}'
+```
+
+`rate_change_cents` holds the old assignment fixed and changes prices.
+`replanning_gain_cents` compares assignments at those new rates. The
+planner checks the same stands, columns, annual limit and product flows.
+With no feasible assignment, `effect` is null.
+
+The old plan holds both stands and remains worth $1,214.16 at the new
+rates. Thinning S1 and holding S2 raises that to **$1,224.53**, a gain
+of **$10.37**. At a zero cap both plans hold both stands. At 300 ft³,
+adding `--flow-ft3 0 Sawlog 1 200` makes both plans infeasible.
 
 ### Inspect retained stores, claims, units, and substrate registries
 
@@ -2151,6 +2229,9 @@ looks up the USD version 0 scale and keeps the money basis (price level, tax and
 Before the first valuation it [checks the digests, rounding laws and currency scales](crates/fforest-core/src/money/fa_laws.rs) against
 [three tables copied from FrankenAccounting](crates/fforest-core/tests/golden/money/fa_tables.sha256) at
 `b91345bc`. The [dependency check](crates/xtask/src/runtime_ids.rs) rejects FA packages in both workspaces.
+The [settlement comparison](#would-different-crew-bills-and-timber-receipts-change-the-plan)
+accepts simulated expenses and receipts in FA's amount format. The native
+library runs separately in the cross-project test.
 
 The [plan](COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) separates two steps.
 

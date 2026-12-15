@@ -628,7 +628,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             (Some(document(Path::new(file))?), rest)
         }
         [flag, ..] if flag == "--settlement-feedback" => {
-            return Err("expected --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N".into());
+            return Err(
+                "expected --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N".into(),
+            );
         }
         _ => (None, options),
     };

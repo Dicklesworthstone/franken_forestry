@@ -1,0 +1,94 @@
+ff-wp-05-5uf.36 and ff-wp-05-5uf.37. Market, ownership comparison and Sim controls. No native FA or hosted deployment.
+Code at 4d0f79ee1cf3ee8cf45270a7d6ec1c44650c883b, compared 1643 crate, Cargo and driver files byte for byte to the RCH input archive.
+RCH ts1 build 30154346339500358 exit 0, terminal acknowledged, source and pair released, tree retired.
+67/67 Rust tests, 39 market, four decisions and 24 forest_stand.
+7ef655fe59d7d57173618ae30bfe317d142ccb2a87d746db21e9422c6b6622b8  source.tgz
+142dd0e410e67e1199fb78fe73b57e49c9ed0577ea8bbe8fa0da2c4d427b6d8d  test.sh
+
+#!/usr/bin/env bash
+set -euo pipefail
+sha256sum -c inputs
+mkdir source
+tar -xzf source.tgz -C source
+cd source
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target" CARGO_BUILD_BUILD_DIR="$PWD/target"
+rustc --version
+cargo test -j 2 --locked --no-fail-fast -p fforest-market --test pooled_cash --test stand_cash --test harvest_rows --test funded_search
+cargo test -j 2 --locked -p fforest-cli --example forest_stand --test decisions
+
+rustc 1.100.0-nightly (908501772 2026-08-30)
+test capacity_winner_affordable_alternative_idle_and_binding_minimum ... ok
+test moving_a_receipt_removes_funding_but_keeps_total_value ... ok
+test unavoidable_costs_early_surpluses_and_checked_limits ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test exact_ties_and_signed_fractional_objectives_are_preserved ... ok
+test menu_floors_keep_lower_value_options_and_exact_fractional_ties ... ok
+test complete_menus_find_the_best_later_prescription_with_required_actions ... ok
+test menu_validation_and_plan_replay_refuse_missing_or_foreign_choices ... ok
+test menu_work_and_recursion_limits_never_masquerade_as_infeasibility ... ok
+test paired_entry_point_and_general_menus_return_the_same_decision ... ok
+test row_replay_rejects_incomplete_and_foreign_plans_and_checks_both_sides ... ok
+test row_search_agrees_with_independent_exhaustive_integer_oracle ... ok
+test variable_menus_match_exhaustive_values_rows_and_tie_priority ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test opening_floor_even_for_idle_and_subcent_costs ... ok
+test reject_unbound_choices_mixed_cuts_and_overflow ... ok
+test successive_deficits_share_cash_but_same_day_receipts_must_wait ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test mapped_schedule_respects_exact_areas_timing_and_product_floors ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test settlements_reverse_the_treatment_and_fund_the_crew ... ok
+test buyer_collection_must_precede_the_load ... ok
+test shared_capacity_changes_the_selected_stands ... ok
+test survey_decision_respects_the_worst_case_budget ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.52s
+test cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting ... ok
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test paired_cruises_reprice_complete_lists ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test posterior_example_reopens_the_retained_cruise ... ok
+test posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value ... ok
+test value::feedback::cut::tests::only_complete_unambiguous_splits_support_funding ... ok
+test value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis ... ok
+test value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent ... ok
+test value::feedback::cut::variance::tests::implied_rates_keep_their_denominator_through_interaction ... ok
+test value::feedback::tests::a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test value::property_budget_rejects_wrong_basis_or_loss_of_precision ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test volume_plan_buys_confirmation_only_after_a_positive_screen ... ok
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.46s
+[RCH] exec done: exit=0 in 231304ms

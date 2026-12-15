@@ -1,6 +1,8 @@
 //! Reprice a Sim comparison with prior, caller-selected settlements.
 //! Only observed operating rates can change. No stock or ledger writes.
+mod cut;
 use super::{CashReserve, document, field, parse_terms, read, reserve};
+pub use cut::prepare_settlements;
 use fforest_core::{
     canonical::{Canonical, Value, obj, require_fields},
     money::{
@@ -74,7 +76,17 @@ enum Activity {
 
 impl Activity {
     fn parse(row: &Value) -> Result<Self, String> {
-        let kind = match field(row, "kind")?.as_str() {
+        let kind = Self::kind(row)?;
+        let mut keys = vec!["id", "kind", "amount", kind.unit()];
+        if matches!(kind, Self::Stumpage(_)) {
+            keys.push("product");
+        }
+        require_fields(row, &keys).map_err(|e| e.to_string())?;
+        Ok(kind)
+    }
+
+    fn kind(row: &Value) -> Result<Self, String> {
+        Ok(match field(row, "kind")?.as_str() {
             Some("thin") => Self::Thin,
             Some("plant") => Self::Plant,
             Some("carry") => Self::Carry,
@@ -83,13 +95,7 @@ impl Activity {
                 Self::Stumpage(read(row, "product")?)
             }
             _ => return Err("expected thin, plant, carry or stumpage".into()),
-        };
-        let mut keys = vec!["id", "kind", "amount", kind.unit()];
-        if matches!(kind, Self::Stumpage(_)) {
-            keys.push("product");
-        }
-        require_fields(row, &keys).map_err(|e| e.to_string())?;
-        Ok(kind)
+        })
     }
 
     fn unit(&self) -> &'static str {

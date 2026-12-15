@@ -2,6 +2,7 @@
 //! opening, saved explanations for a stand, and live projections for the property.
 mod feedback;
 use super::{Path, fs, run};
+pub use feedback::prepare_settlements;
 use fforest_core::{
     canonical::{self, Canonical, Value, obj, require_fields},
     ids::{Digest32, RegimeId, StandId, WorldKind},

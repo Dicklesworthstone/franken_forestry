@@ -137,6 +137,82 @@ def store_digest(root):
                                    for p in sorted(state))).hexdigest()
 
 
+def compact(doc):
+    return json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
+
+
+def settlement_cut(exe, root):
+    """Independent publication index and two manual historical samples."""
+    store = root / "stand"
+    subprocess.run([exe, store], check=True, stdout=subprocess.PIPE)
+    before = store_digest(store)
+    common = dict(scope="Sim", fa_revision=PIN, fa_unit="USD@v0")
+    identity = dict(authority="sim-publisher", population="crew-jobs")
+
+    def published(occurrence, visible, amount, previous=None, region="north"):
+        row = None if amount is None else dict(id=occurrence, kind="thin", amount=amount, acres=1)
+        source = dict(visible_at=visible, effective_at=2, occurrence=occurrence, work="job-"+occurrence,
+                      geography=region, previous=previous and previous["sha256"], row=row)
+        return dict(source=source, sha256=hashlib.sha256(compact(source)).hexdigest())
+
+    a = published("a", 4, "-70.00 USD")
+    b = published("b", 5, "-90.00 USD")
+    outside = published("c", 4, "-50.00 USD", region="south")
+    change = published("a", 9, "-60.00 USD", a)
+    void = published("b", 10, None, b)
+    early = [a, b, outside]
+    all_rows = early + [change, void]
+    snapshot_path, rules_path = root / "snapshot.json", root / "rules.json"
+    sample_path = root / "sample.json"
+    out = ROOT / "e2e/logs/settlement_cut.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def prepare(rows, cut):
+        snapshot_path.write_bytes(compact(dict(**common, **identity, publications=rows)))
+        return subprocess.check_output([exe, "--prepare-settlements", snapshot_path, rules_path, str(cut)])
+
+    def feedback(sample):
+        sample_path.write_bytes(compact(sample))
+        return subprocess.check_output([exe, "--value", store, TERMS, "--settlement-feedback",
+                                        sample_path, "6000"])
+
+    with out.open("w") as log:
+        for cut, rows, selected, rate, counts in [
+                (5, early, [a, b], 8000, dict(included=2, other_geography=1)),
+                (10, all_rows, [change], 6000, dict(included=1, void=1, other_geography=1))]:
+            index = sorted(r["sha256"] for r in rows)
+            rules = dict(**identity, scope="Sim", kind="thin", unit="acres", geography="north",
+                         product=None, cutoff=cut, index_sha256=hashlib.sha256(compact(index)).hexdigest())
+            rules["from"] = 1
+            rules_path.write_bytes(compact(rules))
+            raw = prepare(rows, cut)
+            if raw != prepare([*reversed(all_rows), a], cut) or raw != prepare(all_rows, cut):
+                raise ValueError("later evidence, redelivery or reordering changed a frozen result")
+            report = json.loads(raw)
+            manual = dict(**common, rows=[r["source"]["row"] for r in selected])
+            valued = feedback(report["settlements"])
+            if valued != feedback(manual):
+                raise ValueError("prepared evidence differs from hand-selected rates or decision")
+            expected = [rate, counts, [r["sha256"] for r in selected],
+                        hashlib.sha256(compact(manual)).hexdigest(), 3, len(selected)]
+            observed = [int(json.loads(valued)["pools"][0]["new_rate_cents"]), report["counts"],
+                        [r["revision"] for r in report["coverage"] if r["reason"] == "included"],
+                        report["settlements_sha256"], report["occurrences"], report["selected"]]
+            record(log, "34", f"cut_{cut}", compact(rules), expected, observed, before,
+                   store_digest(store), source_cut=cut, coverage=report["coverage"])
+        # Remove one void without changing the independent witness.
+        snapshot_path.write_bytes(compact(dict(**common, **identity, publications=all_rows[:-1])))
+        refused = subprocess.run([exe, "--prepare-settlements", snapshot_path, rules_path, "10"],
+                                 capture_output=True)
+        record(log, "34", "missing_void", snapshot_path.read_bytes()+rules_path.read_bytes(),
+               [1, True, True], [refused.returncode, not refused.stdout,
+               b"incomplete or changed publication index" in refused.stderr], before,
+               store_digest(store), source_cut=10, refusal="incomplete publication index")
+    if len(out.read_text().splitlines()) != 3:
+        raise ValueError("incomplete cutoff verification")
+    print("SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused")
+
+
 def pooled_cash(exe, root):
     """Reconstruct the same plan from the unmodified per-acre command output."""
     store = root / "ownership"
@@ -576,14 +652,15 @@ def check_contracts(exe, console, native):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--case", "pooled_cash"]:
+    cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut}
+    if len(sys.argv) == 3 and sys.argv[1] == "--case" and sys.argv[2] in cases:
         (ROOT / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree:
             root = Path(tree)
-            pooled_cash(build(ROOT, root / "build", "fforest-cli", "forest_stand"), root)
+            cases[sys.argv[2]](build(ROOT, root / "build", "fforest-cli", "forest_stand"), root)
         sys.exit(0)
     if sys.argv[1:] not in ([], ["--contract-controls"]):
-        raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case pooled_cash]")
+        raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case " + "|".join(cases) + "]")
     # The simulation store uses Forestry's checkout volume. FA has a private
     # temporary tree outside the Forestry workspace and its own toolchain.
     target = ROOT / "target"

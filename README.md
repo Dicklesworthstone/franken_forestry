@@ -2062,6 +2062,37 @@ cash balances. It never opens a book.
 rch exec --job -- python3 -I e2e/stand_cash_fa.py
 ```
 
+### Which settlements could the operator see at decision time?
+
+Use `--prepare-settlements SNAPSHOT.json RULES.json CUTOFF_US` on the
+`forest_stand` example. All dates are signed UTC microseconds. Freeze the
+rules and the publisher's index independently of the candidate amounts.
+The cutoff must match the rules. The command returns a read-only Sim
+report. Save its `settlements` member as canonical JSON for
+`--settlement-feedback` only if `status` is `prepared`.
+
+* Both inputs specify `scope` of `Sim` and the same `authority` and
+  `population` identifiers. The snapshot also includes `fa_revision` and
+  `fa_unit` from the sample settlements, plus an array of `publications`.
+* Each publication contains a `source` and the lowercase `sha256` of its
+  canonical JSON bytes without a newline. A source contains `occurrence`,
+  `work` (a unique job ID), `geography`, `visible_at`, `effective_at`,
+  `previous` (the preceding source hash or null) and `row` (a settlement
+  whose ID is the occurrence, or null to void it).
+* Rules also specify `geography`, `kind`, `product` (null except for
+  stumpage), `unit` (the row's exposure field), inclusive `from` and
+  `cutoff`, and `index_sha256`. The publisher hashes a canonical JSON
+  array of sorted distinct source hashes visible through that cutoff.
+
+Replay with the same rules and cutoff. A later correction with an earlier
+effective date cannot revise the earlier result. Missing evidence fails
+the index check. No comparable work gives `missing_support`. The caller
+supplies the trusted Sim index. This check cannot authenticate a publisher
+or establish that manually supplied rows cover a population.
+
+Run `python3 -I e2e/stand_cash_fa.py --case settlement_cut` on an RCH worker
+for a complete two-cut example with a replacement and a void.
+
 ### Would different crew bills and timber receipts change the plan?
 
 Run this on the same two-year thinning example with $60/ac available.

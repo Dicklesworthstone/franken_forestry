@@ -2076,8 +2076,9 @@ Use `--prepare-settlements SNAPSHOT.json RULES.json CUTOFF_US` on the
 `forest_stand` example. All dates are signed UTC microseconds. Freeze the
 rules and the publisher's index independently of the candidate amounts.
 The cutoff must match the rules. The command returns a read-only Sim
-report. Save its `settlements` member as canonical JSON for
-`--settlement-feedback` only if `status` is `prepared`.
+report. Keep the full report for a verified property comparison.
+Extracting only its `settlements` member produces a manual sample, and
+is meaningful only when `status` is `prepared`.
 
 * Both inputs specify `scope` of `Sim` and the same `authority` and
   `population` identifiers. The snapshot also includes `fa_revision` and
@@ -2228,6 +2229,33 @@ can leave the owner with a lower present value. Only a funded held choice
 can earn a `replanning_gain_cents` comparison. When none of the offers
 remain affordable the result says `no_funded_replacement`. If no plan was
 initially affordable it reports `newly_feasible` or `still_blocked`.
+
+### Could the crew bill have changed the funded choice?
+
+The manual example labels its source `caller_selected`. To verify a
+prepared sample, keep the original snapshot and rules. Using the saved
+two-stand property and regimes above, double the harvest quotes, then
+apply a $90 per acre crew bill to the same $20 opening and $1 floor.
+
+```bash
+demo=crates/fforest-cli/examples/forest_stand
+jq -cS '.cents_per_ccf |= with_entries(.value *= 2)' "$demo/stock_terms.json" > higher.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --prepare-settlements "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 > prepared.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --settlement-feedback prepared.json \
+  --settlement-source "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 \
+  --annual-cap-ft3 300 --property-funding "$demo/funding.json" \
+  | jq '{settlement_source, original: .funded_harvest.plan.selected, change: .settlement_feedback}'
+```
+
+The example rebuilds the selection through the inclusive cutoff and
+checks the entire report, including the coverage of excluded jobs.
+A missing match, a changed report or a cutoff later than the inventory
+cut stops the comparison. The verified report records the cutoff and the
+hashes of the rules, publication index and selected settlements. The
+caller still supplies the trusted index. Neither input sets the budget.
 
 ### Inspect retained stores, claims, units, and substrate registries
 

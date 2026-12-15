@@ -657,6 +657,41 @@ fn property_funding(
     })
 }
 
+#[test]
+fn property_budget_rejects_wrong_basis_or_loss_of_precision() {
+    let scratch = crate::support::TestDir::new("property-budget");
+    let path = scratch.path().join("funding.json");
+    let valid = include_str!("funding.json");
+    let parse = |data: &str| {
+        fs::write(&path, data).unwrap();
+        property_funding(path.to_str().unwrap())
+    };
+    let terms = parse(valid).unwrap();
+    assert_eq!((terms.opening_cents, terms.floor_cents), (2000, 100));
+    assert_eq!(
+        parse(&valid.replace("2000", "18446744073709551615"))
+            .unwrap()
+            .opening_cents,
+        u64::MAX
+    );
+    for (key, bad) in [
+        ("Sim property", "Sim per acre"),
+        ("USD@v0", "USD@v1"),
+        ("2000", "-1"),
+        ("100", "-1"),
+        ("2000", "0.01"),
+        ("2000", "\"2000\""),
+        ("2000", "18446744073709551616"),
+        ("version\":1", "version\":2"),
+        ("100,", "100,\"floor_cents\":100,"),
+        ("100,", "100,\"other\":1,"),
+    ] {
+        let invalid = valid.replace(key, bad);
+        assert_ne!(invalid, valid);
+        assert!(parse(&invalid).is_err(), "{invalid}");
+    }
+}
+
 pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
@@ -673,11 +708,23 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         _ => (None, options),
     };
     let (observations, options) = match options {
+        [flag, file, source, snapshot, rules, at, rest @ ..]
+            if flag == "--settlement-feedback" && source == "--settlement-source" =>
+        {
+            if funding.is_none() || rest.first().is_none_or(|s| s != "--annual-cap-ft3") {
+                return Err("expected --annual-cap-ft3 N and --property-funding FILE with --settlement-source".into());
+            }
+            (
+                Some(feedback::verified_sample(file, snapshot, rules, at)?),
+                rest,
+            )
+        }
         [flag, file, rest @ ..]
             if flag == "--settlement-feedback"
                 && rest.first().is_some_and(|s| s == "--annual-cap-ft3") =>
         {
-            (Some(document(Path::new(file))?), rest)
+            let source = obj([("mode", Value::str("caller_selected"))]);
+            (Some((document(Path::new(file))?, source)), rest)
         }
         [flag, ..] if flag == "--settlement-feedback" => {
             return Err(
@@ -698,6 +745,13 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     field(&assumptions, "terminal_stock")?;
     let world = sim_world(Path::new(base))?;
     let inventory = inventory_report(base, &world, None)?;
+    if let Some((_, source)) = &observations
+        && let Some(at) = source.get("cutoff")
+        && ForestTime::from_value(at).map_err(|e| e.to_string())?
+            > super::cut_time(Path::new(base), field(&inventory, "evidence_cut")?)?
+    {
+        return Err("settlement cutoff exceeds the inventory cut".into());
+    }
     let target = field(field(&inventory, "payload")?, "target")?;
     complete(target)?;
     let cut = field(&inventory, "evidence_cut")?
@@ -805,7 +859,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 })
                 .transpose()?;
             fields.push(("physical_plan_cash", replay.unwrap_or(Value::Null)));
-            let funded = if let Some(input) = observations {
+            let funded = if let Some((input, source)) = observations {
                 let (prior, change) = feedback::funded_replan(
                     &pairs,
                     &limits,
@@ -814,13 +868,14 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                     &input,
                     100_000,
                 )?;
+                fields.push(("settlement_source", source));
                 fields.push(("settlement_feedback", change));
                 prior
             } else {
                 plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?
             };
             fields.push(("funded_harvest", funded_report(funded, budget)?));
-        } else if let Some(input) = observations {
+        } else if let Some((input, _)) = observations {
             fields.push((
                 "settlement_feedback",
                 feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,

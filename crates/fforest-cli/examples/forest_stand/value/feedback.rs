@@ -1,10 +1,11 @@
-//! Reprice a Sim comparison with prior, caller-selected settlements.
+//! Reprice a Sim comparison with prior manual or replayed settlements.
 //! Only observed operating rates can change. No stock or ledger writes.
 mod cut;
 #[cfg(test)]
 #[path = "../../../../fforest-market/tests/support/property.rs"]
 mod property;
 use super::{CashReserve, document, field, parse_terms, read, reserve};
+pub(super) use cut::verified_sample;
 pub use cut::{prepare_settlements, settlement_variance};
 use fforest_core::{
     canonical::{Canonical, Value, obj, require_fields},
@@ -446,7 +447,7 @@ pub(super) fn funded_replan(
     let result = obj([
         (
             "basis",
-            Value::str("Sim property, caller-selected prior settlements, nominal USD cents"),
+            Value::str("Sim property, prior settlements, nominal USD cents"),
         ),
         ("pools", changes),
         ("updated_terms", updated),

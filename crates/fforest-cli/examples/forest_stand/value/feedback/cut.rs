@@ -9,12 +9,44 @@ pub fn prepare_settlements(snapshot: &str, rules: &str, args: &[String]) -> Resu
     let [at] = args else {
         return Err("expected one inclusive cutoff in UTC microseconds".into());
     };
+    prepare_files(snapshot, rules, at)
+}
+
+fn prepare_files(snapshot: &str, rules: &str, at: &str) -> Result<Value, String> {
     let cut = at.parse::<i64>().map_err(|_| "invalid cutoff")?;
     prepare(
         &document(Path::new(snapshot))?,
         &document(Path::new(rules))?,
         ForestTime::from_micros(cut),
     )
+}
+
+/// Derive rates from the reconstructed rows. Checking only the supplied
+/// report's own digests would let an edited sample vouch for itself.
+pub(in crate::value) fn verified_sample(
+    report: &str,
+    snapshot: &str,
+    rules: &str,
+    at: &str,
+) -> Result<(Value, Value), String> {
+    let replay = prepare_files(snapshot, rules, at)?;
+    if digest(&document(Path::new(report))?)? != digest(&replay)? {
+        return Err("prepared report does not match the settlement source".into());
+    }
+    if text(&replay, "status")? != "prepared" {
+        return Err("no comparable settlements at this cutoff".into());
+    }
+    let source = obj([
+        ("mode", Value::str("prepared")),
+        ("cutoff", field(&replay, "cutoff")?.clone()),
+        ("rules_sha256", field(&replay, "rules_sha256")?.clone()),
+        ("index_sha256", field(&replay, "index_sha256")?.clone()),
+        (
+            "settlements_sha256",
+            field(&replay, "settlements_sha256")?.clone(),
+        ),
+    ]);
+    Ok((field(&replay, "settlements")?.clone(), source))
 }
 
 fn digest(value: &Value) -> Result<String, String> {

@@ -301,6 +301,124 @@ def saved_property(exe, root):
     return store, before, thin, hold, cmd, plain
 
 
+def property_funding(exe, root):
+    """Compare a manual bill with the independently pinned sample on disk."""
+    store, before, thin, hold, cmd, plain = saved_property(exe, root)
+    snap = TERMS.with_name("crew_snapshot.json")
+    rules = TERMS.with_name("crew_rules.json")
+    budget = root / "funding.json"
+    prepared, manual = root / "prepared.json", root / "manual.json"
+    raw = subprocess.check_output([exe, "--prepare-settlements", snap, rules, "5"])
+    prepared.write_bytes(raw)
+    rows = dict(scope="Sim", fa_revision=PIN, fa_unit="USD@v0",
+                rows=[dict(acres=1, amount="-90.00 USD", id="crew-1", kind="thin")])
+    manual.write_bytes(compact(rows))
+    original = subprocess.check_output(cmd)
+    source = ["--settlement-source", snap, rules, "5"]
+    funded = ["--property-funding", budget]
+    observed = ["--settlement-feedback", prepared, *source]
+    witness = dict(mode="prepared", cutoff=5,
+                   index_sha256=json.loads(rules.read_bytes())["index_sha256"],
+                   rules_sha256=hashlib.sha256(rules.read_bytes().strip()).hexdigest(),
+                   settlements_sha256=hashlib.sha256(manual.read_bytes()).hexdigest())
+    out = ROOT / "e2e/logs/property_funding.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def run(args, error=None):
+        inputs = snapshot(root)
+        result = subprocess.run(args, capture_output=True, cwd=root)
+        if inputs != snapshot(root):
+            raise ValueError("comparison wrote to the fixture directory")
+        if error is not None:
+            return [result.returncode, not result.stdout, error in result.stderr], result
+        result.check_returncode()
+        return result.stdout
+
+    def funds(n):
+        budget.write_bytes(compact(dict(version=1, scope="Sim property", unit="USD@v0",
+                                        opening_cents=n, floor_cents=100)))
+
+    def regimes(plan):
+        return [a["regime"] for a in plan["selected"]["assignments"]]
+
+    with out.open("w") as log:
+        help_text = run([exe, "--help"])
+        syntax = b"--settlement-feedback PREPARED.json --settlement-source SNAPSHOT.json RULES.json CUTOFF_US --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE"
+        record(log, "37", "help", syntax, [True, True, True],
+               [syntax in help_text, help_text == run([exe, "-h"]),
+                b"--cash-reserve CENTS_AC" in help_text], before, store_digest(store))
+        for opening, status, first, revised in [(3000, "retained", thin, thin),
+                                                (1880, "forced_repair", thin, hold),
+                                                (1879, "retained", hold, hold)]:
+            funds(opening)
+            args = [*cmd[:7], *observed, *cmd[7:], *funded]
+            direct = [*cmd[:7], "--settlement-feedback", manual, *cmd[7:], *funded]
+            bound, hand = run(args), run(direct)
+            verified, selected = json.loads(bound), json.loads(hand)
+            provenance = verified.pop("settlement_source")
+            label = selected.pop("settlement_source")
+            change = verified["settlement_feedback"]
+            choice = change["updated_funded_harvest"]["plan"]
+            held = change["held"]
+            expected = [True]*4 + [witness, {"mode": "caller_selected"}, status, [first, hold],
+                                   [revised, hold], opening == 1880, None if opening == 1880 else "0"]
+            actual = [bound == run(args), hand == run(direct), verified == selected,
+                      verified["harvest_plan"] == plain["harvest_plan"], provenance, label,
+                      change["status"], regimes(verified["funded_harvest"]["plan"]), regimes(choice),
+                      held["cash"]["first_gap_at"] is not None, change["replanning_gain_cents"]]
+            record(log, "37", f"crew_{opening}", before.encode()+cmd[3].read_bytes()+raw+budget.read_bytes(),
+                   expected, actual, before, store_digest(store), source_cut=verified["evidence_cut"],
+                   assignment=choice["selected"]["assignments"], cash=held["cash"],
+                   additional_opening_cents=held["additional_opening_cents"])
+        bad_flow = ["--flow-ft3", "0", "Sawlog", "1", "200", "--flow-ft3", "0", "ChipNSaw", "0", "300"]
+        blocked = json.loads(run([*cmd[:7], *observed, *cmd[7:], *bad_flow, *funded]))
+        change = blocked["settlement_feedback"]
+        record(log, "37", "impossible_minimum", compact(bad_flow), ["still_blocked", None, None, None],
+               [change["status"], blocked["funded_harvest"]["plan"]["selected"],
+                change["updated_funded_harvest"]["plan"]["selected"], change["replanning_gain_cents"]],
+               before, store_digest(store), source_cut=blocked["evidence_cut"])
+
+        def refuse(step, argv, message):
+            actual, result = run(argv, message)
+            inputs = compact([str(x) for x in argv[1:]]) + prepared.read_bytes() + budget.read_bytes()
+            record(log, "37", step, inputs, [1, True, True], actual, before, store_digest(store),
+                   source_cut=plain["evidence_cut"], exit_code=result.returncode,
+                   refusal=result.stderr.decode().strip().replace(str(root), "<fixture>"))
+
+        refuse("double_funding", [*args, *funded], b"--flow-ft3")
+        refuse("unfunded_source", args[:-2], b"--property-funding")
+        refuse("wrong_cut", [*cmd[:7], *observed[:-1], "4", *cmd[7:], *funded], b"cutoff")
+        for step in ["forged_index", "forged_coverage", "forged_amount"]:
+            forged = json.loads(raw)
+            if step == "forged_index":
+                forged["index_sha256"] = "0"*64
+            elif step == "forged_coverage":
+                forged["coverage"] = []
+            else:
+                forged["settlements"]["rows"][0]["amount"] = "-1.00 USD"
+                forged["settlements_sha256"] = hashlib.sha256(compact(forged["settlements"])).hexdigest()
+            prepared.write_bytes(compact(forged))
+            refuse(step, args, b"prepared report does not match")
+        alt_rules = root / "rules.json"
+        for step, changes, error in [
+                ("no_support", dict(geography="south"), b"no comparable settlements"),
+                ("future_cut", dict(cutoff=2208988800000000), b"exceeds the inventory cut")]:
+            policy = dict(json.loads(rules.read_bytes()), **changes)
+            alt_rules.write_bytes(compact(policy))
+            at = str(policy["cutoff"])
+            prepared.write_bytes(run([exe, "--prepare-settlements", snap, alt_rules, at]))
+            refuse(step, [*cmd[:7], *observed[:-2], alt_rules, at, *cmd[7:], *funded], error)
+        prepared.write_bytes(raw)
+        budget.write_bytes(budget.read_bytes().replace(b"Sim property", b"Sim per acre"))
+        refuse("wrong_scope", args, b"Sim property funding")
+        record(log, "37", "remove_funding", original, [True, True],
+               [run(cmd) == original, json.loads(run(cmd)) == plain], before, store_digest(store),
+               source_cut=plain["evidence_cut"])
+    if len(out.read_text().splitlines()) != 15:
+        raise ValueError("incomplete property decision verification")
+    print("PROPERTY FUNDING PASS 15/15, verified vs manual, binding cent, product constraints and refusals")
+
+
 def held_repair(exe, root):
     store, before, thin, hold, cmd, _ = saved_property(exe, root)
     outputs = fixture_reports(exe.parents[2], "held_repair")
@@ -874,7 +992,8 @@ def check_contracts(exe, console, native):
 
 if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
-             "funded_search": funded_search, "cost_variance": cost_variance, "held_repair": held_repair}
+             "funded_search": funded_search, "cost_variance": cost_variance,
+             "held_repair": held_repair, "property_funding": property_funding}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

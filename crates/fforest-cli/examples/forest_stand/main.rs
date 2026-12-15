@@ -16,13 +16,8 @@ fn main() -> Result<(), String> {
     execute(&args)
 }
 
-/// The journal clock can fall between growth boundaries. Create a new
-/// inclusive cut for the first January boundary on or after the append.
-fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::ForestTime, String> {
-    use fforest_core::{
-        ids::EvidenceCutId,
-        time::{CivilDate, ForestTime},
-    };
+fn cut_time(root: &Path, cut: &Value) -> Result<fforest_core::time::ForestTime, String> {
+    use fforest_core::ids::EvidenceCutId;
     use fforest_growth::inventory::belief::{EvidenceCut, fmt_belief};
 
     let id = EvidenceCutId::from_value(cut).map_err(|e| e.to_string())?;
@@ -34,7 +29,14 @@ fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::Fores
     if saved.id != id {
         return Err("cruise cut identity mismatch".into());
     }
-    let (day, micros) = saved.as_of.to_civil();
+    Ok(saved.as_of)
+}
+
+/// The journal clock can fall between growth boundaries. Create a new
+/// inclusive cut for the first January boundary on or after the append.
+fn projection_time(root: &Path, cut: &Value) -> Result<fforest_core::time::ForestTime, String> {
+    use fforest_core::time::{CivilDate, ForestTime};
+    let (day, micros) = cut_time(root, cut)?.to_civil();
     let year = day.year() + i32::from(day.day_of_year() != 1 || micros != 0);
     let january = CivilDate::new(year, 1, 1).map_err(|e| e.to_string())?;
     ForestTime::from_civil(january, 0).ok_or("growth boundary outside the calendar".into())
@@ -57,6 +59,9 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B (--annual-cap-ft3 N|--capacity-range-ft3 LOW HIGH) [--flow-ft3 YEAR PRODUCT MIN MAX]...
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... [--property-funding FILE]
+       forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback PREPARED.json --settlement-source SNAPSHOT.json RULES.json CUTOFF_US --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE
+       --property-funding uses opening and floor in whole-property USD@v0 cents, costs before receipts
+       --settlement-source verifies the complete prepared report through the given cutoff, no later than the inventory cut
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";
     if matches!(args, [flag] if matches!(flag.as_str(), "--help" | "-h")) {
         println!("{usage}");

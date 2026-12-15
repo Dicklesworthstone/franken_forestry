@@ -101,6 +101,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
   passed 21 static checks. All jobs acknowledged and released.
   [Close .12 on those results](../docs/delivery/artifacts/07f0e831ef1378c8f7fc36057475ed2f05c05e93f2eb5f013d006a662de7a810).
 
+## FrankenAccounting in Forestry, 2026-12-14
+
+- [x] Check both lockfiles, source callers, the M0 dependency refusal,
+  the M4 allowlist and the two process crossings. Trace BD-500,
+  BD-751 and BD-502 through §§25 and 34. Document the
+  [booking boundary](../README.md#does-a-simulated-harvest-reach-the-company-books).
+- [x] Fetch the named FA remote branch into an empty bare repository.
+  On December 14, `refs/heads/main` at `550e1d3d70d628f610ee969c49e86bc3c634c803`
+  contained `b91345bc593669140b3b748cac98781b3ece8c92` with the expected
+  tree `368682bbdf1024dc279d5e8095302211725dfc11`. Compare all three files
+  byte for byte against the pinned commit. All matched. Leave the
+  November observations, the owner decision and the lock untouched.
+- [x] Compare that candidate with the newer sibling commit `7fbcd6b0`.
+  Rounding is unchanged. Eight units and eight conversion laws were
+  added. Only short tons, tonnes and cubic metres overlap UA-FA-1.
+  This verifies source availability and table contents only. BD-751
+  still needs a scratch book, binary and protocol checks under M1.
+
 ## Offline checks of partially cached origins
 
 - [x] Start **ff-wp-00-a5b.13**. Reproduce 519 on a blocked Git

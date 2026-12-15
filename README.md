@@ -2098,6 +2098,23 @@ includes gates whose runs have yet to be registered.
 Each milestone closes only on recorded gate evidence (§36, §40.1). A claim ceiling (§40.7) caps what each milestone
 may claim, so nothing is announced ahead of the evidence that would support it.
 
+### Does a simulated harvest reach the company books?
+
+No. Today, Forestry calculates cash locally. It identifies currency by code and version, checks the scale and
+keeps the money basis (price level, tax and financing) with each amount. The
+[money tests](crates/fforest-core/src/money/fa_laws.rs) check rounding and conversion rules against
+[three tables copied from FrankenAccounting](crates/fforest-core/tests/golden/money/fa_tables.sha256) at
+`b91345bc`. The [dependency check](crates/xtask/src/runtime_ids.rs) rejects FA packages in both workspaces.
+
+The [plan](COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) separates two steps.
+
+- **M1, §34.2** tests a specific `fa` executable on a scratch book. It checks replay, historical balances and
+  bundle integrity. Retrieving the source alone cannot qualify that executable.
+- **M4, §25** gives FrankenAccounting sole authority over booked balances. Forestry keeps load detail, quantities
+  and estimates. For a real harvest it prepares monthly summaries with workpapers, independent evidence and
+  human review. The bridge sends approved requests through `fa --json`. If a reply is lost, it reconciles the
+  original key before retrying. Pending requests stay in a signed outbox and simulations stay unbooked.
+
 ## What is in the repository
 
 | Path | Contents |
@@ -2179,8 +2196,8 @@ Paid series appear only as optional, licence-gated inputs. No result depends on 
 
 - [franken_mining](https://github.com/Dicklesworthstone/franken_mining): the evidence-native mining system of record.
   Its lessons are recorded as rules in §6.
-- [franken_accounting](https://github.com/Dicklesworthstone/franken_accounting): the double-entry system of record
-  that the FS-3 accounting bridge pins (§34).
+- [franken_accounting](https://github.com/Dicklesworthstone/franken_accounting) supplies the money rule tables
+  and is the [planned company ledger](#does-a-simulated-harvest-reach-the-company-books).
 - [frankensim](https://github.com/Dicklesworthstone/frankensim): the simulation substrate, and the subject of an
   expansion program (§32).
 - [asupersync](https://github.com/Dicklesworthstone/asupersync): the async runtime. All work runs under its one

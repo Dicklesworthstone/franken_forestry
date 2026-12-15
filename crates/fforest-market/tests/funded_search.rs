@@ -91,6 +91,63 @@ fn capacity_winner_affordable_alternative_idle_and_binding_minimum() {
 }
 
 #[test]
+fn opening_cash_sweep_skips_whole_intervals_and_shares_the_node_limit() {
+    let mut x = Parcel::new(1, 2026, 2027, 18);
+    x.a.events.push(x.a.events[1].clone());
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let sweep =
+        |lo, hi, nodes| opening_bands(&pairs, &limits(18, 0), funds(hi, 1), lo, None, nodes);
+    let bands = sweep(0, u64::MAX, 100).unwrap();
+    assert_eq!(
+        bands
+            .iter()
+            .map(|b| (b.first_cents, b.last_cents, b.pv_cents))
+            .collect::<Vec<_>>(),
+        [
+            (0, 0, None),
+            (1, 4, Some(0)),
+            (5, 8, Some(7)),
+            (9, u64::MAX, Some(10))
+        ]
+    );
+    assert!(bands[0].assignments.is_empty());
+    assert_eq!(bands[1].assignments, [x.choose(false), y.choose(false)]);
+    let clipped = sweep(6, 7, 100).unwrap();
+    assert_eq!(
+        clipped,
+        [OpeningBand {
+            first_cents: 6,
+            last_cents: 7,
+            ..bands[2].clone()
+        }]
+    );
+    assert_eq!(sweep(1, 0, 100).unwrap_err().code().0, 110);
+    let one = plan_funded_mapped(&pairs, &limits(18, 0), funds(9, 1), 100)
+        .unwrap()
+        .plan
+        .search_nodes;
+    assert!(one > 0);
+    assert_eq!(sweep(0, 9, one).unwrap_err().code().0, 242);
+    assert_eq!(
+        sweep(9, 9, one).unwrap()[0].assignments,
+        bands[3].assignments
+    );
+}
+
+#[test]
+fn rounded_pv_tie_still_changes_the_opening_assignment() {
+    let mut x = Parcel::new(1, 2026, 2027, 4);
+    x.area = ExactQty::new(1, 4, UNIT_SQUARE_METRE);
+    let bands = opening_bands(&[x.offer()], &limits(18, 0), funds(3, 0), 0, None, 100).unwrap();
+    assert_eq!(bands.len(), 2);
+    assert_eq!((bands[0].pv_cents, bands[1].pv_cents), (Some(0), Some(0)));
+    assert_eq!(bands[0].assignments, [x.choose(false)]);
+    assert_eq!(bands[1].first_cents, 1);
+    assert_eq!(bands[1].assignments, [x.choose(true)]);
+}
+
+#[test]
 fn moving_a_receipt_removes_funding_but_keeps_total_value() {
     for (step, year, value) in [("prior", 2027, 11), ("together", 2028, 7)] {
         let x = Parcel::new(1, 2026, year, 8);
@@ -155,9 +212,17 @@ fn compare_every_assignment_on_small_signed_schedules() {
             parcels.push(p);
         }
         let pairs: Vec<_> = parcels.iter().map(Parcel::offer).collect();
-        for opening in [0u64, 1, 3, 5, 9, 13] {
-            for minimum in [0, 2] {
-                let cap = 8 + (seed % 6) as u64;
+        for minimum in [0, 2] {
+            let cap = 8 + (seed % 6) as u64;
+            let bands =
+                opening_bands(&pairs, &limits(cap, minimum), funds(13, 1), 0, None, 200).unwrap();
+            assert_eq!(bands.first().unwrap().first_cents, 0);
+            assert_eq!(bands.last().unwrap().last_cents, 13);
+            for w in bands.windows(2) {
+                assert_eq!(w[0].last_cents + 1, w[1].first_cents);
+                assert_ne!(w[0].assignments, w[1].assignments);
+            }
+            for opening in 0..=13u64 {
                 let mut winner = None;
                 for mask in 0..8usize {
                     let mut payments = [0i128; 4];
@@ -207,8 +272,14 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     got, expected,
                     "seed {seed}, opening {opening}, minimum {minimum}"
                 );
+                let band = bands.iter().find(|b| b.last_cents >= opening).unwrap();
+                assert_eq!(
+                    band.pv_cents.map(|pv| (pv, band.assignments.clone())),
+                    expected
+                );
+                assert_eq!(band.assignments.is_empty(), expected.is_none());
             }
         }
     }
-    assert_eq!(checked, 1152);
+    assert_eq!(checked, 2688);
 }

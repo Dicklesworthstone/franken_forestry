@@ -392,6 +392,7 @@ pub(super) fn funded_replan(
     funding: fforest_market::value::stand_cash::PropertyFunding,
     terms: &Value,
     observations: &Value,
+    opening_range: Option<(u64, u64)>,
     max_nodes: u64,
 ) -> Result<(fforest_market::value::stand_cash::FundedHarvest, Value), String> {
     let (updated, changes) = update(terms, observations)?;
@@ -457,7 +458,18 @@ pub(super) fn funded_replan(
         ("replanning_gain_cents", revision.gain_cents.to_value()),
         (
             "updated_funded_harvest",
-            super::funded_report(revision.revised, funding)?,
+            super::funded_report(
+                revision.revised,
+                funding,
+                super::opening_report(
+                    pairs,
+                    limits,
+                    funding.floor_cents,
+                    opening_range,
+                    Some(&prices),
+                    max_nodes,
+                )?,
+            )?,
         ),
     ]);
     Ok((revision.original, result))
@@ -538,6 +550,7 @@ mod tests {
                 funds(opening, 0),
                 &terms,
                 &inputs(price),
+                None,
                 100,
             )
             .unwrap();
@@ -580,6 +593,7 @@ mod tests {
             funds(0, 0),
             &terms,
             &lost,
+            None,
             0,
         )
         .err()
@@ -599,6 +613,7 @@ mod tests {
             funds(0, 0),
             &reduced,
             &inputs("1.00 USD"),
+            None,
             100,
         )
         .unwrap();

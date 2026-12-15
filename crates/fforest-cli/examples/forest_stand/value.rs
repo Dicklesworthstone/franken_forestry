@@ -620,14 +620,51 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
 fn funded_report(
     funded: fforest_market::value::stand_cash::FundedHarvest,
     budget: fforest_market::value::stand_cash::PropertyFunding,
+    range: Option<Value>,
 ) -> Result<Value, String> {
-    Ok(obj([
+    let mut fields = vec![
         ("plan", plan_report(&funded.plan)?),
         ("cash", funded.cash.map_or(Value::Null, |cash| cash.report)),
         ("impossible_at", funded.impossible_at.to_value()),
         ("opening_cents", i128::from(budget.opening_cents).to_value()),
         ("floor_cents", i128::from(budget.floor_cents).to_value()),
-    ]))
+    ];
+    if let Some(rows) = range {
+        fields.push(("opening_range", rows));
+    }
+    Ok(obj(fields))
+}
+
+fn opening_report(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    floor_cents: u64,
+    range: Option<(u64, u64)>,
+    prices: Option<&StockTerms>,
+    max_nodes: u64,
+) -> Result<Option<Value>, String> {
+    use fforest_market::value::stand_cash::{PropertyFunding, opening_bands};
+    let Some((low, opening_cents)) = range else {
+        return Ok(None);
+    };
+    let upper = PropertyFunding {
+        opening_cents,
+        floor_cents,
+    };
+    let bands =
+        opening_bands(pairs, limits, upper, low, prices, max_nodes).map_err(|e| e.to_string())?;
+    let rows = bands
+        .into_iter()
+        .map(|b| {
+            obj([
+                ("first_cents", i128::from(b.first_cents).to_value()),
+                ("last_cents", i128::from(b.last_cents).to_value()),
+                ("pv_cents", b.pv_cents.to_value()),
+                ("assignments", schedule_assignments(&b.assignments)),
+            ])
+        })
+        .collect();
+    Ok(Some(Value::Array(rows)))
 }
 
 fn property_funding(
@@ -696,6 +733,20 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
     };
+    let (opening_range, options) = match options {
+        [rest @ .., flag, low, high] if flag == "--opening-range-cents" => {
+            let cents = |s: &str| {
+                s.parse::<u64>()
+                    .map_err(|_| format!("invalid opening cents {s}"))
+            };
+            let (low, high) = (cents(low)?, cents(high)?);
+            if low > high {
+                return Err("opening range starts above its end".into());
+            }
+            (Some((low, high)), rest)
+        }
+        _ => (None, options),
+    };
     let (funding, options) = match options {
         [rest @ .., flag, path]
             if flag == "--property-funding"
@@ -707,6 +758,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         }
         _ => (None, options),
     };
+    if opening_range.is_some() && funding.is_none() {
+        return Err("expected --property-funding FILE before --opening-range-cents".into());
+    }
     let (observations, options) = match options {
         [flag, file, source, snapshot, rules, at, rest @ ..]
             if flag == "--settlement-feedback" && source == "--settlement-source" =>
@@ -866,6 +920,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                     budget,
                     &assumptions,
                     &input,
+                    opening_range,
                     100_000,
                 )?;
                 fields.push(("settlement_source", source));
@@ -874,7 +929,15 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             } else {
                 plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?
             };
-            fields.push(("funded_harvest", funded_report(funded, budget)?));
+            let rows = opening_report(
+                &pairs,
+                &limits,
+                budget.floor_cents,
+                opening_range,
+                None,
+                100_000,
+            )?;
+            fields.push(("funded_harvest", funded_report(funded, budget, rows)?));
         } else if let Some((input, _)) = observations {
             fields.push((
                 "settlement_feedback",

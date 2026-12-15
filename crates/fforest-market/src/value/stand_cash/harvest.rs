@@ -101,6 +101,100 @@ pub struct FundedRevision {
     pub gain_cents: Option<i128>,
 }
 
+fn operating_rates(pairs: &[MappedPair<'_>], prices: &StockTerms) -> Vec<StandTerms> {
+    pairs
+        .iter()
+        .map(|p| StandTerms {
+            cents_per_ccf: prices.cents_per_ccf.clone(),
+            thin_cents_per_acre: prices.thin_cents_per_acre,
+            plant_cents_per_tree: prices.plant_cents_per_tree,
+            carry: prices.carry,
+            ..p.terms.clone()
+        })
+        .collect()
+}
+
+fn repriced<'a>(pairs: &[MappedPair<'a>], rates: &'a [StandTerms]) -> Vec<MappedPair<'a>> {
+    pairs
+        .iter()
+        .zip(rates)
+        .map(|(p, terms)| MappedPair { terms, ..*p })
+        .collect()
+}
+
+/// One inclusive interval of whole-property opening cents. A blocked
+/// interval has no value and no assignments, even when the best PV is zero.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpeningBand {
+    pub first_cents: u64,
+    pub last_cents: u64,
+    pub pv_cents: Option<i128>,
+    pub assignments: Vec<(StandId, RegimeId, Digest32)>,
+}
+
+/// Vary only opening cash from `low` through `upper.opening_cents`. If given,
+/// apply the same operating quotes as replan_funded_mapped before the sweep.
+/// Lowering cash can only remove competitors. Until the winner fails its
+/// pre-receipt replay, neither its exact objective nor its tie order changes.
+pub fn opening_bands(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    upper: PropertyFunding,
+    low: u64,
+    prices: Option<&StockTerms>,
+    mut max_nodes: u64,
+) -> Result<Vec<OpeningBand>, DcfError> {
+    if low > upper.opening_cents {
+        return Err(invalid(110, "reversed opening cash range"));
+    }
+    let (rates, offers);
+    let pairs = if let Some(prices) = prices {
+        rates = operating_rates(pairs, prices);
+        offers = repriced(pairs, &rates);
+        &offers[..]
+    } else {
+        pairs
+    };
+    let mut bands = Vec::new();
+    let mut budget = upper;
+    loop {
+        if bands.len() == 256 || (bands.len() + 1).saturating_mul(pairs.len()) > 262_144 {
+            return Err(invalid(
+                242,
+                "too many opening cash bands, narrow the range",
+            ));
+        }
+        let result = plan_funded_mapped(pairs, limits, budget, max_nodes)?;
+        max_nodes -= result.plan.search_nodes;
+        let (first, pv_cents, assignments) = match (result.plan.selected, result.cash) {
+            (Some(winner), Some(cash)) => {
+                let need = u64::try_from(cash.required_cents)
+                    .ok()
+                    .filter(|&n| n <= budget.opening_cents)
+                    .ok_or_else(|| invalid(218, "winner exceeds opening cash"))?;
+                (
+                    need.max(low),
+                    Some(winner.allocation.pv_cents),
+                    winner.assignments,
+                )
+            }
+            (None, None) => (low, None, Vec::new()),
+            _ => return Err(invalid(218, "inconsistent funded harvest and cash replay")),
+        };
+        bands.push(OpeningBand {
+            first_cents: first,
+            last_cents: budget.opening_cents,
+            pv_cents,
+            assignments,
+        });
+        if first == low {
+            bands.reverse();
+            return Ok(bands);
+        }
+        budget.opening_cents = first - 1;
+    }
+}
+
 /// Reprice only the operating rates covered by feedback. Use the same
 /// paths, areas, stock marks, discount rates, floors and physical limits
 /// throughout. The original winner may cease to be affordable.
@@ -112,21 +206,8 @@ pub fn replan_funded_mapped(
     max_nodes: u64,
 ) -> Result<FundedRevision, DcfError> {
     let original = plan_funded_mapped(pairs, limits, funding, max_nodes)?;
-    let rates: Vec<_> = pairs
-        .iter()
-        .map(|p| StandTerms {
-            cents_per_ccf: prices.cents_per_ccf.clone(),
-            thin_cents_per_acre: prices.thin_cents_per_acre,
-            plant_cents_per_tree: prices.plant_cents_per_tree,
-            carry: prices.carry,
-            ..p.terms.clone()
-        })
-        .collect();
-    let offers: Vec<_> = pairs
-        .iter()
-        .zip(&rates)
-        .map(|(p, terms)| MappedPair { terms, ..*p })
-        .collect();
+    let rates = operating_rates(pairs, prices);
+    let offers = repriced(pairs, &rates);
     let previous = original.plan.selected.as_ref();
     let result = solve(
         &offers,

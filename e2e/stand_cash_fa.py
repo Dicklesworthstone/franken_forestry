@@ -494,6 +494,77 @@ def held_repair(exe, root):
     return outputs
 
 
+def opening_range(exe, root):
+    """Every boundary must survive a fresh point solve with the same saved cut."""
+    store, before, thin, hold, cmd, plain = saved_property(exe, root)
+    snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
+    prepared, budget = root / "prepared.json", root / "funding.json"
+    prepared.write_bytes(subprocess.check_output([exe, "--prepare-settlements", snap, rules, "5"]))
+    source = ["--settlement-feedback", prepared, "--settlement-source", snap, rules, "5"]
+    args = [*cmd[:7], *source, *cmd[7:], "--property-funding", budget]
+    option = ["--opening-range-cents", "0", "3000"]
+    out = ROOT / "e2e/logs/opening_range.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def funds(n):
+        budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                        opening_cents=n, floor_cents=100)))
+
+    def run(argv):
+        inputs = snapshot(root)
+        result = subprocess.run(argv, capture_output=True, cwd=root)
+        if inputs != snapshot(root):
+            raise ValueError("opening comparison changed a saved input")
+        return result
+
+    def reports(doc):
+        return doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
+
+    funds(1880)
+    raw = run([*args, *option])
+    raw.check_returncode()
+    doc = json.loads(raw.stdout)
+    ranges = [report.pop("opening_range") for report in reports(doc)]
+    data = before.encode()+cmd[3].read_bytes()+prepared.read_bytes()+budget.read_bytes()+compact(option)
+    with out.open("w") as log:
+        def check(step, expected, observed, inputs=data, code=0, **fields):
+            record(log, "40", step, inputs, expected, observed, before, store_digest(store),
+                   source_cut=plain["evidence_cut"], exit_code=code, **fields)
+
+        original = json.loads(subprocess.check_output(args))
+        single = json.loads(subprocess.check_output([*cmd, "--property-funding", budget, *option]))
+        repeat = run([*args, *option])
+        repeat.check_returncode()
+        check("repeat", [True]*3, [doc == original, repeat.stdout == raw.stdout,
+                                   single["funded_harvest"]["opening_range"] == ranges[0]])
+        for name, bands, need in zip(("original", "crew"), ranges, (1880, 2102)):
+            intervals = [[int(b["first_cents"]), int(b["last_cents"]),
+                          [a["regime"] for a in b["assignments"]]] for b in bands]
+            check(name, [[0, 1167, []], [1168, need-1, [hold, hold]], [need, 3000, [thin, hold]]],
+                  intervals, bands=bands)
+        for opening in (0, 1167, 1168, 1879, 1880, 2101, 2102, 3000):
+            funds(opening)
+            point = run(args)
+            point.check_returncode()
+            expected, observed = [], []
+            for report, bands in zip(reports(json.loads(point.stdout)), ranges):
+                winner = report["plan"]["selected"]
+                expected.append([winner["pv_cents"], winner["assignments"]] if winner else [None, []])
+                band, = [b for b in bands if int(b["first_cents"]) <= opening <= int(b["last_cents"])]
+                observed.append([band["pv_cents"], band["assignments"]])
+            check(f"opening_{opening}", expected, observed, data+budget.read_bytes())
+        for name, argv, message in [
+                ("reversed", [*args, option[0], "3", "2"], b"above its end"),
+                ("negative", [*args, option[0], "-1", "1"], b"invalid opening cents"),
+                ("missing_floor", [*cmd, *option], b"--property-funding")]:
+            refusal = run(argv)
+            check(name, [1, True, True], [refusal.returncode, not refusal.stdout, message in refusal.stderr],
+                  data+compact([str(x) for x in argv[1:]]), refusal.returncode)
+    if len(out.read_text().splitlines()) != 14:
+        raise ValueError("incomplete opening comparison")
+    print("OPENING RANGE PASS 14/14, 16 point decisions across original and verified crew terms")
+
+
 def funded_search(exe, root):
     """Enumerate signed prefixes directly. No adjusted capacities in this oracle."""
     store, before, thin, hold, cmd, plain = saved_property(exe, root)
@@ -1319,7 +1390,7 @@ if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
              "funded_search": funded_search, "cost_variance": cost_variance,
              "held_repair": held_repair, "property_funding": property_funding,
-             "funded_oracle": funded_oracle}
+             "funded_oracle": funded_oracle, "opening_range": opening_range}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

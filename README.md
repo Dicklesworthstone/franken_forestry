@@ -1475,6 +1475,29 @@ cash reaches the floor. With the doubled harvest prices below, 300 ft³
 of capacity and a $1 floor, $18.79 buys only the two holds. One more
 cent allows thinning S1 and raises simulated PV from $1,214.16 to $1,295.91.
 
+### How much opening cash changes the plan?
+
+Append `--opening-range-cents LOW HIGH` after `--property-funding FILE`.
+The ordinary plan still uses the file’s opening balance. Each row of
+`funded_harvest.opening_range` gives the winning assignments and PV
+for every whole-cent balance from `first_cents` through `last_cents`,
+inclusive. A null PV and empty assignments mean no offered plan can
+meet all constraints in that interval. The floor stays fixed.
+
+```bash
+jq -cS '.cents_per_ccf |= with_entries(.value *= 2)' "$terms" > higher.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --annual-cap-ft3 300 --property-funding "$funding" --opening-range-cents 0 3000 \
+  | jq '.funded_harvest.opening_range'
+```
+
+With settlement feedback, compare the same intervals under the updated
+rates in `settlement_feedback.updated_funded_harvest.opening_range`.
+The search uses exact costs before same-day receipts and rounds required
+opening cash up to a whole cent. Each range shares a 100,000-node budget
+and can return at most 256 bands. A limit error leaves no partial result.
+
 ### How much additional harvest capacity is worth paying for?
 
 Use `--capacity-range-ft3 LOW HIGH` to see every change in the selected

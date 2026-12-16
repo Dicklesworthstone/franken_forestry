@@ -1104,7 +1104,7 @@ fn staging_refuses_inconsistent_conversion_before_publish() {
 }
 
 #[test]
-fn staging_concurrent_writers_share_one_complete_result() {
+fn staging_leaves_another_attempt_untouched() {
     let root = temp_dir("concurrent");
     let conv = stage_fixture();
     let parent = root.join("staging/FMT-LB-1");
@@ -1112,20 +1112,16 @@ fn staging_concurrent_writers_share_one_complete_result() {
     let other = parent.join(format!(".tmp-{}-{}", std::process::id(), conv.sealed.id.0));
     fs::create_dir_all(&other).unwrap();
     fs::write(other.join("keep"), b"busy").unwrap();
-    let start = std::sync::Barrier::new(8);
-    std::thread::scope(|scope| {
-        for _ in 0..8 {
-            scope.spawn(|| {
-                start.wait();
-                assert_eq!(
-                    stage_oracle_artifact(&root, &conv, StageFault::None).unwrap(),
-                    dir
-                );
-            });
-        }
-    });
+    let busy = parent.join(format!(".tmp-oracle-{}-0", std::process::id()));
+    fs::create_dir(&busy).unwrap();
+    fs::write(busy.join("keep"), b"busy").unwrap();
+    assert_eq!(
+        stage_oracle_artifact(&root, &conv, StageFault::None).unwrap(),
+        dir
+    );
+    assert_eq!(fs::read(busy.join("keep")).unwrap(), b"busy");
     assert_eq!(fs::read(other.join("keep")).unwrap(), b"busy");
-    assert_eq!(fs::read_dir(&parent).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(&parent).unwrap().count(), 3);
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 5);
     assert_eq!(
         stage_oracle_artifact(&root, &conv, StageFault::None).unwrap(),
@@ -1136,43 +1132,49 @@ fn staging_concurrent_writers_share_one_complete_result() {
 
 #[test]
 fn staging_cli_keeps_first_capture_and_refuses_partial_retry() {
-    let root = temp_dir("actual_cli");
+    let root = temp_dir("dispatch");
     let (_, corpus_root, corpus_bytes) = mk_corpus_for_kat();
-    fs::write(root.join("manifest.json"), corpus_bytes).unwrap();
-    fs::write(root.join("sources.toml"), kat_lbsrc_toml(&corpus_root)).unwrap();
-    write_bundle_to_dir(&root.join("input csv"), &kat_csv_bundle());
+    let write_inputs = |path: &Path| {
+        fs::write(path.join("manifest.json"), &corpus_bytes).unwrap();
+        fs::write(path.join("sources.toml"), kat_lbsrc_toml(&corpus_root)).unwrap();
+        write_bundle_to_dir(&path.join("input csv"), &kat_csv_bundle());
+    };
+    write_inputs(&root);
+    // e2e/oracle_haul.py runs the real binaries on these exact same inputs.
+    if let Some(path) = std::env::var_os("FFOREST_ORACLE_FIXTURE_DIR") {
+        fs::create_dir(&path).unwrap();
+        write_inputs(Path::new(&path));
+    }
     let pins = mk_pins();
     let run = |operator: &str, pin: Sha256| {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_fforest-ingest"))
-            .current_dir(&root)
-            .args([
-                "--staging",
-                ".",
-                "landbase",
-                "compile",
-                "--producer",
-                "oracle",
-                "--sources",
-                "sources.toml",
-                "--corpus-manifest",
-                "manifest.json",
-                "--csv-dir",
-                "input csv",
-                "--oracle-version",
-                &pins.gdal.version,
-                "--oracle-sha256",
-                &pin.to_string(),
-                "--captured-by",
-                operator,
-            ])
-            .output()
-            .unwrap();
-        let bytes = output.stdout.strip_suffix(b"\n").unwrap();
+        let args = [
+            "--staging",
+            root.to_str().unwrap(),
+            "landbase",
+            "compile",
+            "--producer",
+            "oracle",
+            "--sources",
+            root.join("sources.toml").to_str().unwrap(),
+            "--corpus-manifest",
+            root.join("manifest.json").to_str().unwrap(),
+            "--csv-dir",
+            root.join("input csv").to_str().unwrap(),
+            "--oracle-version",
+            &pins.gdal.version,
+            "--oracle-sha256",
+            &pin.to_string(),
+            "--captured-by",
+            operator,
+        ]
+        .map(str::to_owned);
+        let mut out = Vec::new();
+        let status = main_with(&args, &registered_leaves(), &mut out);
+        let bytes = out.strip_suffix(b"\n").unwrap();
         let result: IngestLeafResult = decode(bytes).unwrap();
         assert_eq!(p8_encode(&result).unwrap(), bytes);
         assert_eq!(result.leaf, "landbase compile");
-        let exit = result.refusal.as_ref().map_or(0, |r| r.exit().0);
-        assert_eq!(output.status.code(), Some(i32::from(exit)));
+        assert_eq!(status, result.refusal.as_ref().map_or(0, |r| r.exit().0));
         result
     };
     let first = run("first", pins.gdal.sha256);

@@ -1,0 +1,57 @@
+ff-wp-05-5uf.41 adf3019b520b72327ab5f42fcedae61881a335ac
+Funded capacity, individual and joint cash sensitivity, original and revised operating rates. The funded_search Rust fixture reran the search tests including 2688 assignments and 3864 integer capacity decisions. The CLI rechecked both sides of the saved changes against 36 point decisions and repeated the stored inputs. Two cash budgets, two price scenarios, inclusive limits, three invalid commands. No native FA run in this command.
+Read-only simulated decisions at supplied rates. No company balance, ledger write, external observation, borrowing or authority.
+
+e2e41 bash test.sh, RCH 2 slots
+Build 30154346339500682 ovh-a exit 0, acknowledged, sources and pair released, tree retired.
+Full log SHA-256 f8f97c8b6ee293921f6c6d554140669db14076a88729c2e04795f7c1f9ab1e22
+Input SHA-256
+93990f0673446405860d9e712ba19a90fea36a2f14bd2e82a2c022577b0d1246  candidate.bundle
+8a04d3186942550f0ad3e140a4059cb2c79c27202885dff0ce3f93fedf0ade21  changes.patch
+895f9cecf008e1fbbd1d83cf0baa5e7a5e753c2796ea96d450b39f5a00cc09a8  test.sh
+Tested patch from 6d34abe0c9daf6a3bece6d9a923fe9ba7b477867 matches commit
+git apply ../changes.patch
+git diff --stat
+rc=0
+python3 -I e2e/stand_cash_fa.py --case funded_capacity opening_range property_funding held_repair funded_search pooled_cash settlement_cut cost_variance || rc=$?
+if test -f e2e/logs/funded_capacity.ndjson;then cat e2e/logs/funded_capacity.ndjson; fi
+exit "$rc"
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+FUNDED CAPACITY PASS 26/26, 36 point decisions under original and verified crew terms
+OPENING RANGE PASS 14/14, 16 point decisions across original and verified crew terms
+PROPERTY FUNDING PASS 15/15, verified vs manual, binding cent, product constraints and refusals
+HELD REPAIR PASS 8/8, forced, retained, optional, newly feasible, blocked and exhausted
+FUNDED SEARCH PASS 9/9, signed enumeration, product minimum, delayed receipt and saved property
+POOLED CASH PASS 5/5, costs first 1880, netted 100, floor 100 cents
+SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused
+COST VARIANCE PASS 2/2, opposite 16-cent changes and zero-sum timing across month end
+funded_capacity verified NDJSON rows 26 fcf6d99ec64e6b2f470b1f8b7599afb4769016f8edf7132509b29518891fdfcd
+replay_1880 pass 0 0f48774eccdd5c8c5c6c8dc391f7276efcfc7f0126e64ef76c8f4dbebdac4d90 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+[[{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":0,"last_ft3":216,"pv_cents":"121416","required_cents":"1168"},{"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":217,"last_ft3":665,"pv_cents":"129591","required_cents":"1880"},{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"first_ft3":666,"last_ft3":1000,"pv_cents":"164306","required_cents":"1880"}],[{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":0,"last_ft3":1000,"pv_cents":"121416","required_cents":"1168"}]]
+opening_1880_cap_0 pass 0 291bc1072576e40c29f00c1437064f1d5d0beee8835826fb5fd57f855722cbec 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_216 pass 0 e6b26ee5ad629d6679ca5c44b5673a89aa2ba1bceb9aa682a4a96844f2a45dcd 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_217 pass 0 619f8cffb03cb8338d00c707bbd1a93cf2f28787c5890de44ed37e4d19152cfd 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_300 pass 0 2826f089c3067ba51124931e42e80e12e02d25806158ab9f8db75fa5546a7d31 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_665 pass 0 a18245c4f6461936eaa98a7b9658b42a6a43470e55d4f50e61449f8ebdb83c26 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_666 pass 0 393d4e4480f9e2c35c41ede952519248178bdfca0df7b49b0db0df33cdcdc18d 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_881 pass 0 a6650c16f9e4142fbb272abac839d03b19f981cb20ba3f742e5b5a206def1c70 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_882 pass 0 8811cf77cc10b08fe72f90ce19d13353db1309a6fc308bbe563909cbcb6d0e99 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_1880_cap_1000 pass 0 97eb867b9c131e3554e7e92e8d22545a60735a70860caabf17f5b4717e87b454 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+crew_shift pass 0 f4f016fd154be8e66e5442df32493b15e5d3dd62bba50a69f74ae97abe8e41b4 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+replay_10000 pass 0 b7a357a6496c71b52aaa1d77fe225938320a55ea105659315e5378a47b0ec673 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+[[{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":0,"last_ft3":216,"pv_cents":"121416","required_cents":"1168"},{"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":217,"last_ft3":665,"pv_cents":"129591","required_cents":"1880"},{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"first_ft3":666,"last_ft3":881,"pv_cents":"164306","required_cents":"1880"},{"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"first_ft3":882,"last_ft3":1000,"pv_cents":"172481","required_cents":"3659"}],[{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":0,"last_ft3":216,"pv_cents":"121416","required_cents":"1168"},{"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"first_ft3":217,"last_ft3":665,"pv_cents":"129369","required_cents":"2102"},{"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"first_ft3":666,"last_ft3":881,"pv_cents":"164083","required_cents":"2102"},{"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"first_ft3":882,"last_ft3":1000,"pv_cents":"172036","required_cents":"4104"}]]
+opening_10000_cap_0 pass 0 e4f546be457348657868c146dd88d322b29d68bfed86476eb03d21338d40a993 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_216 pass 0 3c41017a02f6489007e07b1106a3c372647460551ead26a982eff23dc9f97681 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_217 pass 0 af3bf6ea544229f9ac1e72ebcb32e6ba5cf77df90f1da8d615a6a1c38c848597 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_300 pass 0 7743173110f787791360ca76ecd9be90e0cd1bee6d43c648f445e8cb69878c87 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_665 pass 0 41d538c301921005043f81de2131d5fac0a7613bf9c0832574cdbbbf58a13a97 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_666 pass 0 e4d909c5430db2c17195e4aebd4963616079c0a72fc980b22b0101520306b4fd 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_881 pass 0 92ae4aa156193c206377a74da6b5fef4e2ce6bccb919297aa60dc1e8b9c100cb 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_882 pass 0 267385598e34bdf0b2e4fb769b841b2f30179531745df6b0aa1a6f1b5ea8d8b4 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+opening_10000_cap_1000 pass 0 99abca3dacb9e055c97d21b318dfdb7a335d6fd3b5afdc4fc6b18f99df411c08 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+ample_funds pass 0 fc64340b7d58780febc5850ec00e76a9719970c336606231a154a0163b3580b1 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+product_floor pass 0 1b5682a3e5cdf60ed324f775e9d5af1702f31416e6c067614509bc589c6dca79 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+reversed pass 1 a6312fd9bb54c6f520065f7cb730767c6426248d9ca9f1842353c4d4ed549cea 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+negative pass 1 6680a3586a4c6cba247243ab1550142792d79fb73de32364ed80f7e80ad2bf4e 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6
+two_caps pass 1 c9ffd317d9056b50cb0e77fc74f0541e2f5e29e5b40beae576e74423a0d7cea8 1e0cd3e075a246cfe086cf49ca81e4d29005f61909088bf607736f1dbdeca6e6

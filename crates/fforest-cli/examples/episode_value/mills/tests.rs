@@ -43,6 +43,27 @@ fn a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber() {
     assert_eq!(amount(best, "additional_day0_cents"), 160000);
     assert_eq!(amount(best, "received_cents"), 1120000);
     assert_eq!(outcome(best), "harvest");
+    let first = cases[0].get("first_harvest").unwrap();
+    let below = cases[0].get("one_cent_below").unwrap();
+    let extra = amount(first, "additional_day0_cents");
+    assert!((1..160000).contains(&extra));
+    assert_eq!(amount(below, "budget_cents"), extra - 1);
+    // Each additional tonne at A consumes 50 more cents than at B.
+    let tonnes = amount(&rows(first, "mills")[0], "assigned_tonnes");
+    assert_eq!(extra, 50 * tonnes);
+    let prior = below.get("plan").unwrap();
+    assert_eq!(
+        amount(&rows(prior, "mills")[0], "assigned_tonnes"),
+        tonnes - 1
+    );
+    assert_eq!(outcome(first), "harvest");
+    assert_eq!(outcome(prior), "overlap");
+    assert_eq!(cases[1].get("first_harvest"), Some(&Value::Null));
+    assert_eq!(
+        cases[2].get("first_harvest"),
+        cases[2].get("minimum_collection")
+    );
+    assert_eq!(cases[2].get("one_cent_below"), Some(&Value::Null));
     let buyer = &rows(best, "buyers")[0];
     assert_eq!(amount(buyer, "moved_from_later_cents"), 160000);
     let payments = rows(buyer, "subsequent_collections");

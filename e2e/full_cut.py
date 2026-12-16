@@ -27,6 +27,10 @@ CASES = [
     ("zero", [(-1, 3200, 61), (0, 20, 61), (300, 3190, 61)],
      ["P:960000:6000:0:0:0:0:A+B+C"]),
     ("fleet", PAIR, ["P:1120000:0:0:0:0:0:A+B"]),
+    ("split_limits", PAIR + [(410, 17, 365)],
+     ["P:1120000:1120000:0:0:0:0:A", "Q:960000:10000:0:7000:0:1:B", "R:6970:1000:0:0:0:0:C"]),
+    ("combined", PAIR + [(370, 21, 10)],
+     ["P:1120000:160000:0:0:0:1:A+B", "Q:7770:7770:0:0:0:0:C"]),
 ]
 for paid in [0, 479999, 480000, 480001]:
     CASES.append((f"boundary_{paid}", SPLIT, [f"P:1040001:480001:0:{paid}:0:0:A+B"]))
@@ -46,7 +50,7 @@ def enumerate_sales(bids, buyers, closed, fleet):
     caps = [cap if net >= 0 and chr(i+65) != closed else 0
             for i, (net, cap, _) in enumerate(bids)]
     if sum(caps) < CUT or fleet < CUT:
-        return "physical_shortfall", [None, None], 0
+        return "physical_shortfall", [None, None], 0, []
     order = sorted(range(len(bids)), key=lambda i: (-bids[i][0], i))
     pv = [net / Decimal("1.1") ** (Decimal(day)/365) for net, _, day in bids]
     # Exhaust all splits. Derive the largest outlet's volume by subtraction.
@@ -76,10 +80,10 @@ def enumerate_sales(bids, buyers, closed, fleet):
             priority = tuple(mix[i] for i in order)
             candidates.append((sum(extra), worth, priority, mix, extra))
     if not candidates:
-        return "buyer_limit", [None, None], count
+        return "buyer_limit", [None, None], count, []
     least = max(candidates, key=lambda x: (-x[0], x[1], x[2]))
     best = max(candidates, key=lambda x: (x[1], -x[0], x[2]))
-    return ("needs_prior_collection" if least[0] else "feasible_now"), [least[3:], best[3:]], count
+    return ("needs_prior_collection" if least[0] else "feasible_now"), [least[3:], best[3:]], count, candidates
 
 
 def verify_sale(sale, bids, buyers, mix, extra, base, root):
@@ -115,8 +119,32 @@ def verify_sale(sale, bids, buyers, mix, extra, base, root):
         assert sale["comparison"][field] == direct["comparison"][field]
 
 
+def verify_threshold(row, bids, buyers, candidates, base, root):
+    first, below = row["first_harvest"], row["one_cent_below"]
+    if first is None:
+        assert below is None
+        assert not candidates or row["highest_pv"]["comparison"]["guarded_difference_cents"]["lower"] <= 0
+        return None
+    budget = first["additional_day0_cents"]
+    # Check *every* lower-cost mix against the best at one cent less.
+    # Reprice both sides without this option or its credit search.
+    for cap, sale in [(budget, first), (budget-1, below and below["plan"])]:
+        choices = [c for c in candidates if c[0] <= cap]
+        if not choices:
+            assert cap < budget and below is None
+            continue
+        if cap < budget:
+            assert below["budget_cents"] == cap
+        _, _, _, mix, extra = max(choices, key=lambda c: (c[1], -c[0], c[2]))
+        assert [m["assigned_tonnes"] for m in sale["mills"]] == mix
+        assert [b["additional_day0_cents"] for b in sale["buyers"]] == extra
+        verify_sale(sale, bids, buyers, mix, extra, base, root)
+        assert (sale["comparison"]["guarded_difference_cents"]["lower"] > 0) == (cap == budget)
+    return budget
+
+
 def check(exe, root):
-    rows = count = replays = 0
+    rows = count = replays = crossings = 0
     for name, bids, limits in CASES:
         trucks = 42 if name == "fleet" else 43
         base = [exe, "--mills", str(trucks), "10", "1000", "2"]
@@ -131,7 +159,7 @@ def check(exe, root):
         assert doc == json.loads(subprocess.check_output(prior, cwd=root))
         buyers = list(map(opening, limits))
         for row, closed in zip(complete, [None] + list("ABC"[:len(terms)]), strict=True):
-            status, expected, visited = enumerate_sales(bids, buyers, closed, trucks*75)
+            status, expected, visited, candidates = enumerate_sales(bids, buyers, closed, trucks*75)
             assert row["closed"] == closed and row["status"] == status
             observed = []
             for key, plan in zip(["minimum_collection", "highest_pv"], expected, strict=True):
@@ -146,18 +174,27 @@ def check(exe, root):
                     verify_sale(sale, bids, buyers, *plan, base, root)
                     replays += 1
                     observed.append(seen)
+            threshold = verify_threshold(row, bids, buyers, candidates, base, root)
+            if threshold is not None:
+                replays += 1
+            if row["one_cent_below"] is not None:
+                replays += 1
+                crossings += 1
+            if name in ("partial", "cent", "combined", "split_limits") and closed is None:
+                assert row["one_cent_below"] is not None
             print(json.dumps(dict(case=name, closed=closed, status=status, visited=visited,
                                   expected=expected, observed=observed, output_sha256=sha256(raw).hexdigest(),
-                                  verdict="pass")), flush=True)
+                                  first_harvest_cents=threshold, verdict="pass")), flush=True)
             rows += 1
             count += visited
     for args in [["--full-cut"], ["--full-cut", "--debtors", "P:960000:1:0:0:0:0:A"]]:
         bad = subprocess.run([exe, "--mills", "43", "10", "0", "2", "A:320:10:3200:open", *args],
                              capture_output=True, cwd=root)
         assert bad.returncode == 2 and not bad.stdout and b"--full-cut" in bad.stderr
-    assert (rows, count, replays) == (42, 14715, 44)
+    assert (rows, count) == (50, 148853) and replays >= 68 and crossings >= 4
     assert not list(Path(root).iterdir())
-    print(f"FULL CUT PASS {rows} cases, {count} complete mixes, {replays} direct replays, refusals and no writes")
+    print(f"FULL CUT PASS {rows} cases, {count} complete mixes, {replays} direct replays, "
+          f"{crossings} decision crossings, refusals and no writes")
 
 
 if __name__ == "__main__":

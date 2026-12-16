@@ -242,7 +242,9 @@ impl Market {
         let mut complete = Vec::new();
         let mut baseline = [None; 2];
         for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
-            let f = &harvest.cash.market;
+            // Both arms use the same fixed unit and money tables. Keep
+            // their immutable source independent of each harvest replay.
+            let f = &hold.cash.market;
             let outlets = self
                 .bids
                 .iter()
@@ -338,13 +340,6 @@ impl Market {
             };
             let nominal = select(None)?;
             let alternative = prices.as_ref().map(|p| select(Some(p))).transpose()?;
-            let full = if self.full_cut {
-                let limits = self.debtors.as_ref().ok_or("missing debtor limits")?;
-                let prices = prices.as_ref().ok_or("missing payment dates")?;
-                Some(limits.complete(&self.bids, &quotes, &physical, prices, replay)?)
-            } else {
-                None
-            };
             let closed = closed.map_or(Value::Null, |n| Value::str(n.as_str()));
             let settle = |harvest: &mut GuardedRun,
                           plan: &AllocationReport,
@@ -418,10 +413,21 @@ impl Market {
                     dated.push(obj(fields));
                 }
             }
-            if let Some(full) = full {
-                complete.push(
-                    full.report(closed, |plan| Ok(settle(&mut harvest, plan, &physical)?.0))?,
-                );
+            if self.full_cut {
+                let limits = self.debtors.as_ref().ok_or("missing debtor limits")?;
+                let prices = prices.as_ref().ok_or("missing payment dates")?;
+                complete.push(limits.complete(
+                    &self.bids,
+                    &quotes,
+                    &physical,
+                    prices,
+                    closed,
+                    |tonnes| {
+                        let plan = replay(tonnes, "simulated-complete-sale")?;
+                        let (fields, _, _, outcome) = settle(&mut harvest, &plan, &physical)?;
+                        Ok((fields, outcome))
+                    },
+                )?);
             }
         }
         let mut output = vec![

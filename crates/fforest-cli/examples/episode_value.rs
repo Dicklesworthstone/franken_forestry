@@ -64,6 +64,7 @@ then name, before discounting. Each route assumes the same truck cycle as --flee
 --debtors. Every bid needs a payment day. Run --capture separately.
 --full-cut includes --receipt-pv and requires --debtors. Find the least extra day-zero
 principal for a complete sale and the highest-value complete sale if principal arrives early.
+Show the least collection that makes harvest win and the best plan one cent below it.
 Held funds cannot be accelerated. Conditional collections never fund the original plan.
 --debtors instead of --capture groups up to three mills by supplied debtor. Cover each mill
 exactly once. Use USD cents for the limit, prior principal, held, paid and released amounts.

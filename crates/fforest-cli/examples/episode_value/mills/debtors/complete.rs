@@ -32,14 +32,65 @@ impl Winners {
 struct Search<'a> {
     prices: &'a Prices,
     limits: &'a Limits,
+    budget: i128,
     invoices: [i128; 3],
     tonnes: [i128; 3],
     winners: Option<Winners>,
 }
 
 impl Search<'_> {
-    // Visit only splits summing to the exact cut. Once the first two
-    // amounts are fixed the third is determined. No search over cents.
+    // With x tonnes at A and left-x at B, each debtor's shortage before
+    // clipping to zero is affine. The sum of positive shortages is the
+    // maximum sum over all subsets. At most seven inequalities therefore
+    // constrain x, with each singleton also capped by its own principal.
+    fn splits(&self, a: &Offer, b: &Offer, left: i128) -> Vec<i128> {
+        let mut lo = (left - b.tonnes).max(0);
+        let mut hi = left.min(a.tonnes);
+        let mut points = Vec::with_capacity(8);
+        for mask in 1usize..1 << self.limits.buyers.len() {
+            let mut intercept = 0;
+            let mut slope = 0_i128;
+            let mut cap = self.budget;
+            for (i, buyer) in self.limits.buyers.iter().enumerate() {
+                if mask & (1 << i) == 0 {
+                    continue;
+                }
+                intercept += self.invoices[i] - buyer.room();
+                if mask.is_power_of_two() {
+                    cap = cap.min(buyer.outstanding_principal());
+                }
+                if a.buyer == i {
+                    slope += a.price;
+                }
+                if b.buyer == i {
+                    intercept += left * b.price;
+                    slope -= b.price;
+                }
+            }
+            let room = cap - intercept;
+            if slope > 0 {
+                hi = hi.min(room.div_euclid(slope));
+            } else if slope < 0 {
+                lo = lo.max(-room.div_euclid(-slope));
+            } else if room < 0 {
+                return Vec::new();
+            }
+            // Discounted value is linear. For either objective, endpoints
+            // and the two integers around each change of slope suffice.
+            if mask.is_power_of_two() && slope != 0 {
+                let kink = (-intercept * slope.signum()).div_euclid(slope.abs());
+                points.extend([kink, kink + 1]);
+            }
+        }
+        points.extend([lo, hi]);
+        points.retain(|&n| (lo..=hi).contains(&n));
+        points.sort_unstable_by(|a, b| b.cmp(a));
+        points.dedup();
+        points
+    }
+
+    // Enumerate the first mill when there are three. At two mills use
+    // the exact interval above, and the remaining quantity fixes the last.
     fn visit(&mut self, offers: &[Offer], left: i128) -> Result<()> {
         let Some((offer, later)) = offers.split_first() else {
             if left != 0 {
@@ -48,6 +99,9 @@ impl Search<'_> {
             let mut extra = 0;
             for (buyer, invoice) in self.limits.buyers.iter().zip(self.invoices) {
                 extra += (invoice - buyer.room()).max(0);
+            }
+            if extra > self.budget {
+                return Ok(());
             }
             let sale = Sale {
                 tonnes: self.tonnes,
@@ -70,26 +124,33 @@ impl Search<'_> {
             maximum = maximum.min(available / offer.price);
         }
         let minimum = (left - later.iter().map(|o| o.tonnes).sum::<i128>()).max(0);
-        for n in (minimum..=maximum).rev() {
-            self.tonnes[offer.index] = n;
-            self.invoices[offer.buyer] += n * offer.price;
-            self.visit(later, left - n)?;
-            self.invoices[offer.buyer] -= n * offer.price;
+        let take = |search: &mut Self, n: i128| -> Result<()> {
+            search.tonnes[offer.index] = n;
+            search.invoices[offer.buyer] += n * offer.price;
+            search.visit(later, left - n)?;
+            search.invoices[offer.buyer] -= n * offer.price;
+            Ok(())
+        };
+        if let [last] = later {
+            for n in self.splits(offer, last, left) {
+                take(self, n)?;
+            }
+        } else {
+            for n in (minimum..=maximum).rev() {
+                take(self, n)?;
+            }
         }
         Ok(())
     }
 }
 
-pub(in crate::mills) struct Plan {
-    allocation: AllocationReport,
-    extra: i128,
-    buyers: Value,
+struct Scored {
+    sale: Sale,
+    wins: bool,
+    report: Value,
 }
 
-pub(in crate::mills) enum Complete {
-    Shortage(&'static str),
-    Sales(Box<[Plan; 2]>),
-}
+type Settlement = (Vec<(&'static str, Value)>, &'static str);
 
 impl Limits {
     pub(in crate::mills) fn complete(
@@ -98,67 +159,96 @@ impl Limits {
         quotes: &[Quote],
         physical: &AllocationReport,
         prices: &Prices,
-        replay: impl Fn(&[i128], &str) -> Result<AllocationReport>,
-    ) -> Result<Complete> {
+        closed: Value,
+        mut settle: impl FnMut(&[i128]) -> Result<Settlement>,
+    ) -> Result<Value> {
+        let row = |status: &str, least, best, first, below| {
+            obj([
+                ("closed", closed.clone()),
+                ("status", Value::str(status)),
+                ("minimum_collection", least),
+                ("highest_pv", best),
+                ("first_harvest", first),
+                ("one_cent_below", below),
+            ])
+        };
+        let unavailable = |status| row(status, Value::Null, Value::Null, Value::Null, Value::Null);
         let cut = physical.total_cut().value().mantissa;
         if physical.total_allocated().value().mantissa != cut {
-            return Ok(Complete::Shortage("physical_shortfall"));
+            return Ok(unavailable("physical_shortfall"));
         }
-        let mut search = Search {
-            prices,
-            limits: self,
-            invoices: [0; 3],
-            tonnes: [0; 3],
-            winners: None,
+        let offers = self.offers(bids, quotes, physical)?;
+        let search = |budget| -> Result<_> {
+            let mut search = Search {
+                prices,
+                limits: self,
+                budget,
+                invoices: [0; 3],
+                tonnes: [0; 3],
+                winners: None,
+            };
+            search.visit(&offers, cut)?;
+            Ok(search.winners)
         };
-        search.visit(&self.offers(bids, quotes, physical)?, cut)?;
-        let Some(winners) = search.winners else {
-            return Ok(Complete::Shortage("buyer_limit"));
+        let Some(winners) = search(self.buyers.iter().map(|b| b.outstanding_principal()).sum())?
+        else {
+            return Ok(unavailable("buyer_limit"));
         };
-        let prepare = |sale: Sale| -> Result<Plan> {
+        let mut score = |sale: Sale| -> Result<Scored> {
             let tonnes = &sale.tonnes[..bids.len()];
-            Ok(Plan {
-                allocation: replay(tonnes, "simulated-complete-sale")?,
-                extra: sale.extra,
-                buyers: self.exposure(bids, quotes, tonnes, None)?,
+            let buyers = self.exposure(bids, quotes, tonnes, None)?;
+            let (mut fields, outcome) = settle(tonnes)?;
+            if !matches!(outcome, "harvest" | "hold" | "overlap") {
+                return Err("complete sale lacks a guarded comparison".into());
+            }
+            fields.push(("additional_day0_cents", Value::Int(sale.extra)));
+            fields.push(("buyers", buyers));
+            Ok(Scored {
+                sale,
+                wins: outcome == "harvest",
+                report: obj(fields),
             })
         };
-        Ok(Complete::Sales(Box::new([
-            prepare(winners.least)?,
-            prepare(winners.best)?,
-        ])))
-    }
-}
-
-impl Complete {
-    pub(in crate::mills) fn report(
-        self,
-        closed: Value,
-        mut settle: impl FnMut(&AllocationReport) -> Result<Vec<(&'static str, Value)>>,
-    ) -> Result<Value> {
-        let (status, least, best) = match self {
-            Self::Shortage(reason) => (reason, Value::Null, Value::Null),
-            Self::Sales(plans) => {
-                let [least, best] = *plans;
-                let status = if least.extra == 0 {
-                    "feasible_now"
-                } else {
-                    "needs_prior_collection"
-                };
-                let mut run = |plan: Plan| -> Result<Value> {
-                    let mut fields = settle(&plan.allocation)?;
-                    fields.push(("additional_day0_cents", Value::Int(plan.extra)));
-                    fields.push(("buyers", plan.buyers));
-                    Ok(obj(fields))
-                };
-                (status, run(least)?, run(best)?)
-            }
+        let least = score(winners.least)?;
+        let best = score(winners.best)?;
+        let status = if least.sale.extra == 0 {
+            "feasible_now"
+        } else {
+            "needs_prior_collection"
         };
-        Ok(obj([
-            ("closed", closed),
-            ("status", Value::str(status)),
-            ("minimum_collection", least),
-            ("highest_pv", best),
-        ]))
+        // For a complete sale the forest, costs and requirements are fixed.
+        // More total room only adds choices. The best discounted receipts
+        // therefore cannot fall, even when a different debtor must pay.
+        // Ask the paired scorer itself at each step, including the overlap.
+        let (first, below) = if least.wins {
+            (least.report.clone(), Value::Null)
+        } else if !best.wins {
+            (Value::Null, Value::Null)
+        } else {
+            let mut lo = least.sale.extra;
+            let mut hi = best.sale.extra;
+            let mut below = least.report.clone();
+            let mut first = best.report.clone();
+            while hi - lo > 1 {
+                let mid = lo + (hi - lo) / 2;
+                let trial = search(mid)?.ok_or("lost feasible complete sale")?;
+                let scored = score(trial.best)?;
+                if scored.wins {
+                    if scored.sale.extra <= lo {
+                        return Err("inconsistent harvest threshold".into());
+                    }
+                    hi = scored.sale.extra;
+                    first = scored.report;
+                } else {
+                    lo = mid;
+                    below = scored.report;
+                }
+            }
+            (
+                first,
+                obj([("budget_cents", Value::Int(lo)), ("plan", below)]),
+            )
+        };
+        Ok(row(status, least.report, best.report, first, below))
     }
 }

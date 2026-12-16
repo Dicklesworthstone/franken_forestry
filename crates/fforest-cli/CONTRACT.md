@@ -393,6 +393,25 @@ An unresolved order stops the comparison. The receipt gain bounds use
 the net difference in replayed payments by date, excluding prior collections.
 The guarded decision still requires complete operating and terminal value.
 
+`--full-cut` includes the dated comparison and requires `--debtors`.
+Each `full_cut.cases` entry uses the same closure and shift. Only whole
+cuts qualify. `minimum_collection` minimizes total additional day-zero
+principal and then maximizes discounted receipts. `highest_pv` reverses
+these priorities. Remaining ties use nominal netback order and mill name.
+Both plans show the required cents by debtor. Prior receipts move forward
+at most once. Held funds keep their supplied release date. Neither enters
+the new sale's score. Status is `feasible_now` or `needs_prior_collection`
+according to the minimum. Both plans are null for `physical_shortfall`
+or `buyer_limit`. All scenarios are read-only Sim comparisons.
+
+`first_harvest` uses the smallest total additional day-zero principal
+for which a complete sale gives a strictly positive guarded lower bound.
+Within that budget the plan maximizes dated receipts. No win means null.
+`one_cent_below` shows the next lower budget and its best plan if feasible.
+The budget constrains the sum of extra collections. Each debtor can only
+release its own room. The search relies on fixed expenses, forest and
+delivery dates across complete sales. The paired scorer tests each choice.
+
 In `--fleet` mode, the example shares one assumed day of whole-trip capacity
 across both lots in ingress order. `haul` reports green tonnes, the truck
 schedule and capacity digest, ingress and custody digests, and on-hand cut

@@ -822,6 +822,52 @@ tonnes but can finance only 1,000 of them. The remaining 2,200 go to A
 if its limit allows. The extra room needed to send everything to B is $6,600.
 Run the fixed-load `--capture` comparison separately.
 
+### How much must the buyer pay before the whole cut can ship?
+
+Two mills share a buyer with an $11,200 limit. The buyer owes $1,600
+from an earlier sale and expects to pay it on day 1, after new invoices
+are issued. That leaves $9,600 available at dispatch. Mill A offers
+$3.50 per tonne after freight on day 61. B pays $3 on day 730.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 \
+  --full-cut --debtors P:1120000:160000:0:160000:0:1:A+B \
+  | jq '.full_cut.cases[0] | {status, plans:
+      [.minimum_collection, .first_harvest, .highest_pv] | map({
+        additional_day0_cents, tonnes: [.mills[].assigned_tonnes],
+        decision: .comparison.outcome})}'
+```
+
+The dated choice sells 2,742 tonnes to A and one to B. It leaves 457
+tonnes unsold, so the owner cannot compare the full harvest with holding.
+`--full-cut` keeps that result under `receipt_pv` and prices complete sales.
+
+| Complete sale | Extra principal needed by day 0 | Where the 3,200 tonnes go | Decision |
+|---|---:|---|---|
+| Least additional collection | $0 | B | Hold |
+| Highest present value | $1,600 | A | Harvest |
+
+Look at `first_harvest` for the least extra collection that makes
+harvesting clearly preferable. The comparison tests the best complete
+sale at each budget against holding, including the ending forest.
+`one_cent_below` shows the best plan at a budget one cent smaller.
+If the first feasible plan already wins, there is no cheaper complete
+plan. If even the highest-value sale cannot win, both fields are null.
+
+Change the opening principal from `160000` to `160001` cents. Selling
+everything to B now requires one cent before dispatch. The amount needed
+to obtain the best price can be much larger than the amount needed to
+ship all the wood.
+
+The comparison requires dated bids and `--debtors`. It repeats for each
+single mill closure. `physical_shortfall` means the trucks or eligible
+outlets cannot take the cut. `buyer_limit` means even collecting every
+outstanding principal balance would leave too little credit. Both return
+null plans. The simulation moves scheduled principal forward first and
+leaves holdbacks on their original schedule. Old payments never count as
+new timber revenue. No collection or load is dispatched.
+
 ### Can an omitted haul bill make the next job look affordable?
 
 Use the two-load Sim example to check a carrier's work against actual

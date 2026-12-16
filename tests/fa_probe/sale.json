@@ -1,0 +1,8 @@
+{
+  "effective_date": "2027-01-02",
+  "idempotency_key": "fforest1:1Zk-HBHWSTmMWYJuWpdR6pVN96-seFP4AmGQNZGFo1s",
+  "legs": [
+    {"account": "1200", "side": "debit", "amount": "9600.00 USD"},
+    {"account": "4000", "side": "credit", "amount": "9600.00 USD"}
+  ]
+}

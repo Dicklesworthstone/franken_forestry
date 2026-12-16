@@ -3,6 +3,19 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Collect before the next Sim cut, 2026-12-16
+
+- [x] **ff-wp-07-i05.26** Check open timber invoices by debtor at issue,
+  after same-day receipts and at each later collection. Exclude holdbacks,
+  old debt and paid items. Check bills before same-day receipts.
+- [x] Compare the fixed-load payment against 5,184 exhaustive cases.
+  Reproduce the day-one penny without changing the scheduled day 61.
+- [x] **ff-wp-07-i05.27** Apply the money to named invoices in FA, rerun
+  mill selection and compare both closures. The [native results](../docs/delivery/artifacts/c787dfa97f2d6797187b0541d520b6d96e540cd47cff3964c1d4beadcd1641af)
+  show 800 tonnes rerouted and a separate $8,556.50 harvest threshold.
+- [ ] **ff-wp-07-i05.28** Rehearse the conditional receipt through the FA
+  executable and verify both exported balances after discarding the book.
+
 ## Trace a timber invoice to the next buyer decision, 2026-12-14
 
 - [x] Compare FA candidate and newer source behavior, attach the per-operation
@@ -16,7 +29,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] **ff-wp-07-i05.11** applies supplied debtor caps before custody and scoring.
   With all mills open, shared exposure changed harvest to hold. Collection before
   delivery restored harvest. [Retained run](../docs/delivery/artifacts/806df364f2da1e0e6f3853d9cda89a616c01a8ec04a83fcf92002e3060b6edfb).
-- [ ] **ff-wp-07-i05.10** independently counts the physical sources before export.
+- [x] **ff-wp-07-i05.10** independently counts the physical sources before export.
+  [Sim exit coverage](../docs/delivery/artifacts/8217a6aa4c857aae1d4a973d67299b57675a64778109991fd285cb3fabe6d418)
+  includes a load missing from both the summary and the declaration.
 - [ ] **ff-wp-16-tcb.14** checks the whole feed window on the admitted revision.
 - [ ] **ff-wp-16-tcb.15** reconciles opening and intervening exposure per debtor.
 - [ ] **ff-wp-16-tcb.16** compares collecting, waiting and rerouting with all
@@ -31,8 +46,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Create and check 20 open tasks with 120 checklist items under the existing epics.
   Use `br list --label capital-feedback --limit 0 --json` for the complete working list.
   Implementation status lives in Beads.
-- [ ] Sim starts with **ff-wp-05-5uf.33** (dated cash) and **ff-wp-05-5uf.34** (visible settlements).
-  Continue through .35–.39 for search, repair, ownership, cost attribution and independent replay.
+- [x] **ff-wp-05-5uf.33–.34** replay dated property cash and freeze visible settlements.
+- [x] **ff-wp-05-5uf.35–.38** cover funded search, forced plan repair, ownership
+  comparisons and attribution of price, volume and timing differences.
+- [x] **ff-wp-05-5uf.39** [checks Sim choices against FA money and exhaustive replay](../docs/delivery/artifacts/5cbf404c6654f4ee2e392b9c9f2076500fe9fcf8be2a9b1c17f39072dc100bcb).
 - [ ] Company integration uses **ff-wp-16-tcb.1** through **.8** for the certified opening,
   commitments, rates, debt calendar, program choices, stress, selector identity and two closes.
 - [ ] **ff-wp-16-tcb.9** through **.13** test assisted review and its cost. The optional

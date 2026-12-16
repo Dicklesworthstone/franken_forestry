@@ -2731,10 +2731,6 @@ pub fn convert_oracle_csvs(
             .iter()
             .map(|m| (m.id.clone(), m.haul_cell))
             .collect();
-        let transfer_aoa = AoaId(Digest32::derive(
-            "FMT-LB-1/oracle-route-aoa",
-            &bundle.intermediates_digest().0,
-        ));
         let rt = compile_routes(
             &road_net,
             RouteInputs {
@@ -2743,10 +2739,7 @@ pub fn convert_oracle_csvs(
                 attach: &market_attach,
                 node_cells: &node_cell,
                 market_cells: &market_cells,
-                evidence: RouteEvidence {
-                    oracle_lane: true,
-                    transfer_aoa,
-                },
+                evidence: RouteEvidence::oracle(bundle.intermediates_digest()),
             },
         )
         .map_err(|_| ref130("compile_routes_failed"))?;

@@ -1,9 +1,11 @@
-//! Supplied synthetic prices joined to real monthly graph compilation.
-//! Neither fixture prices nor graph facts establish lawful access or booking.
+//! With empty stdin, run the synthetic seasonal demo. For a sealed landbase
+//! supply an oracle request line followed immediately by its binary bytes.
+//! Prices and graph facts confer no access or booking permission.
 use fforest_core::{
+    canonical::{self, Canonical, Value, obj},
     ids::{
-        AoaId, CellId, CodeClassId, CodeId, Digest32, EdgeId, EvidenceRef, MarketNodeId,
-        MethodEditionId, NodeId, RoundingSiteId, TileId, UnitId,
+        AoaId, CellId, CodeClassId, CodeId, Digest32, EdgeId, EvidenceRef, LandbaseId,
+        MarketNodeId, MethodEditionId, NodeId, RoundingSiteId, TileId, UnitId,
     },
     money::{
         FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis, MoneyBasisBook, PriceLevel,
@@ -27,7 +29,183 @@ use fforest_market::{
     },
 };
 
+/// Read-only probe inputs. Edge properties and market haul cells are absent
+/// from FMT-LB-1 and must be supplied, even for a bidirectional network.
+struct OracleHaul {
+    id: LandbaseId,
+    unit: UnitId,
+    market: MarketNodeId,
+    price: i128,
+    basis: DistanceBasis,
+    one_way: Vec<EdgeId>,
+    off_property: Vec<EdgeId>,
+    cells: Vec<(MarketNodeId, CellId)>,
+}
+
+impl OracleHaul {
+    fn parse(args: &[String]) -> Result<Self, Box<dyn std::error::Error>> {
+        const USAGE: &str = "expected stdin line 'oracle ROOT UNIT MARKET MILL_CENTS BASIS ONE_WAY OFF_PROPERTY MARKET=Y,X,ROW,COL ...' followed by artifact.lb1 bytes";
+        let [
+            mode,
+            root,
+            unit,
+            market,
+            cents,
+            basis,
+            one_way,
+            off_property,
+            cells @ ..,
+        ] = args
+        else {
+            return Err(USAGE.into());
+        };
+        if mode != "oracle" || cells.is_empty() {
+            return Err(USAGE.into());
+        }
+        let edges = |list: &str| {
+            if list == "-" {
+                Ok(Vec::new())
+            } else {
+                list.split(',')
+                    .map(EdgeId::new)
+                    .collect::<Result<Vec<_>, _>>()
+            }
+        };
+        let mut roster = Vec::new();
+        for spec in cells {
+            let (id, coords) = spec.split_once('=').ok_or(USAGE)?;
+            let parts: Vec<_> = coords.split(',').collect();
+            let [y, x, row, col] = parts.as_slice() else {
+                return Err(USAGE.into());
+            };
+            roster.push((
+                MarketNodeId::new(id)?,
+                CellId {
+                    tile: TileId {
+                        y: y.parse()?,
+                        x: x.parse()?,
+                    },
+                    row: row.parse()?,
+                    col: col.parse()?,
+                },
+            ));
+        }
+        let market = MarketNodeId::new(market.clone())?;
+        if !roster.iter().any(|(node, _)| node == &market) {
+            return Err("selected market is outside the supplied roster".into());
+        }
+        Ok(Self {
+            id: LandbaseId(Digest32::from_hex_full(root)?),
+            unit: UnitId(unit.parse()?),
+            market,
+            price: cents.parse()?,
+            basis: match basis.as_str() {
+                "GeodesicEllipsoid" => DistanceBasis::GeodesicEllipsoid,
+                "LocalTangentGround" => DistanceBasis::LocalTangentGround,
+                raw => DistanceBasis::ProjectedGrid {
+                    max_scale_err_ppm: raw
+                        .strip_prefix("ProjectedGrid=")
+                        .ok_or(
+                            "expected GeodesicEllipsoid, LocalTangentGround or ProjectedGrid=PPM",
+                        )?
+                        .parse()?,
+                },
+            },
+            one_way: edges(one_way)?,
+            off_property: edges(off_property)?,
+            cells: roster,
+        })
+    }
+
+    fn assess(
+        &self,
+        economics: &HaulEconomics,
+        registry: &UnitRegistry,
+        bases: &MoneyBasisBook,
+        currencies: &FaUnitScales,
+        rounding: &Rounding,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        std::io::stdin().read_to_end(&mut bytes)?;
+        let landbase = fforest_landbase::load(&bytes, &self.id)?;
+        drop(bytes);
+        let tables =
+            landbase.replay_oracle_routes(&self.one_way, &self.off_property, &self.cells)?;
+        let report = assess_routes(
+            economics,
+            &tables,
+            self.unit,
+            SeasonMask::ALL_YEAR,
+            registry,
+            DEFAULT_WORK_LIMIT,
+        )?;
+        let mut months = Vec::new();
+        let cents = |amount: &ExactHaulAmount| {
+            amount
+                .round(rounding, bases, currencies, DEFAULT_WORK_LIMIT)
+                .map(|(money, _)| money.mantissa.to_value())
+        };
+        for row in report.months() {
+            months.push(match row {
+                MonthlyHaul::Priced {
+                    month,
+                    route,
+                    provenance,
+                    cost,
+                } => obj([
+                    ("month", month.to_value()),
+                    ("distance_mm", route.distance.mantissa.to_value()),
+                    ("off_property_mm", provenance.off_property_mm.to_value()),
+                    ("edges", provenance.edges.to_value()),
+                    ("route_evidence", provenance.evidence.to_value()),
+                    ("freight_cents", cents(cost.freight())?),
+                    ("remaining_cents", cents(cost.remaining_margin())?),
+                    ("reach", Value::str(format!("{:?}", cost.reach()))),
+                    ("evidence", cost.evidence().to_value()),
+                ]),
+                MonthlyHaul::Gap { month, gap } => obj([
+                    ("month", month.to_value()),
+                    ("gap", Value::str(format!("{:?}", gap.reason))),
+                ]),
+                MonthlyHaul::OutsideRoster { .. } => {
+                    return Err("unit or market outside the sealed route roster".into());
+                }
+            });
+        }
+        let result = obj([
+            ("landbase", self.id.0.to_value()),
+            ("network", report.network().to_value()),
+            ("route_inputs", report.route_inputs().to_value()),
+            ("assessment", report.digest()?.to_value()),
+            ("unit", self.unit.to_value()),
+            ("market", self.market.to_value()),
+            ("mill_cents", self.price.to_value()),
+            (
+                "assumptions",
+                Value::str(
+                    "Example costs in USD cents per green short ton. Transferred routes do not establish access, booking or certification.",
+                ),
+            ),
+            ("economic_inputs", canonical::decode(economics.inputs_p8())?),
+            ("feasible_months", report.feasible_months().0.to_value()),
+            ("months", Value::Array(months)),
+        ]);
+        println!("{}", String::from_utf8(canonical::encode(&result)?)?);
+        Ok(())
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    use std::io::IsTerminal;
+    let mut header = String::new();
+    let request = if std::io::stdin().is_terminal() || std::io::stdin().read_line(&mut header)? == 0
+    {
+        None
+    } else {
+        let tokens: Vec<_> = header.split_whitespace().map(str::to_owned).collect();
+        Some(OracleHaul::parse(&tokens)?)
+    };
     let registry = UnitRegistry::embedded()?;
     let usd = FaUnitRef {
         code: "USD".into(),
@@ -70,7 +248,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         })
     };
-    let market = MarketNodeId::new("mill-a")?;
+    let market = match &request {
+        Some(req) => req.market.clone(),
+        None => MarketNodeId::new("mill-a")?,
+    };
     let input = NetbackInputs {
         scope: HaulScope {
             node: market.clone(),
@@ -78,11 +259,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             season: SeasonMask(0x0fff),
             per: ton.clone(),
             distance_method: length,
-            distance_basis: DistanceBasis::LocalTangentGround,
+            distance_basis: request
+                .as_ref()
+                .map_or(DistanceBasis::LocalTangentGround, |r| r.basis),
             domain: ValidityBox::new(vec![])?,
             applicability: BoxPoint::new(),
         },
-        mill: rate(4000, "mill-price")?,
+        mill: rate(request.as_ref().map_or(4000, |r| r.price), "mill-price")?,
         stumpage: rate(1500, "stumpage")?,
         logging: rate(1000, "logging")?,
         handling: rate(100, "handling")?,
@@ -106,6 +289,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?,
     };
     let economics = evaluate_haul(&input, &registry, &bases, &currencies, DEFAULT_WORK_LIMIT)?;
+    let rounding = Rounding {
+        rule: RoundingRule::HalfEven,
+        scale: 2,
+        site: RoundingSiteId::new("haul-probe.cents")?,
+    };
+    if let Some(req) = request {
+        return req.assess(&economics, &registry, &bases, &currencies, &rounding);
+    }
     assert_eq!(economics.radius_mm().unwrap().value().mantissa, 80_467_200);
 
     let origin = NodeId::new("landing")?;
@@ -174,11 +365,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         DEFAULT_WORK_LIMIT,
     )?;
     assert_eq!(report.feasible_months(), SeasonMask(0x003f));
-    let rounding = Rounding {
-        rule: RoundingRule::HalfEven,
-        scale: 2,
-        site: RoundingSiteId::new("haul-probe.cents")?,
-    };
     println!("Synthetic supplied-input example; USD per green short ton, not booking authority.");
     println!("Economic radius: 50 road miles = 80,467,200 mm; all six freight legs retained.");
     for index in [0, 6] {

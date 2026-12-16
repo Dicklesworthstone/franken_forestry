@@ -3,8 +3,10 @@ use super::{
     RouteEvidence, RouteGap, RouteGapReason, RouteInputs, RoutePath, RouteProvenance, RouteTables,
     identifier, limit, record, search::SearchWork,
 };
+use crate::{Landbase, Producer};
 use fforest_core::{
-    ids::{Digest32, MarketNodeId, UnitId},
+    ids::{AoaId, CellId, Digest32, EdgeId, MarketNodeId, UnitId},
+    refusal::{REF_218, Refusal},
     time::SeasonMask,
     units::{EvidenceClass, ExactQty, MeasUnit},
 };
@@ -185,6 +187,83 @@ pub fn compile_routes(
         .gaps
         .sort_by(|a, b| (a.unit, &a.node, a.season.0).cmp(&(b.unit, &b.node, b.season.0)));
     Ok(output)
+}
+
+impl RouteEvidence {
+    /// Bind transferred oracle routes to the original CSV bundle. The landbase
+    /// root cannot be used here because the routes themselves are part of it.
+    pub fn oracle(intermediates: Digest32) -> Self {
+        Self {
+            oracle_lane: true,
+            transfer_aoa: AoaId(Digest32::derive(
+                "FMT-LB-1/oracle-route-aoa",
+                &intermediates.0,
+            )),
+        }
+    }
+}
+
+impl Landbase {
+    /// Recover the checked route compiler output for a loaded GDAL landbase.
+    ///
+    /// FMT-LB-1 omits these three source declarations. Every claim's provenance
+    /// binds the original graph, full market roster, cells, and producer evidence.
+    /// With gaps alone there is no such binding, so we cannot attest a replay.
+    /// This verifies reproducibility of the sealed routes, not legal access.
+    pub fn replay_oracle_routes(
+        &self,
+        one_way: &[EdgeId],
+        off_property: &[EdgeId],
+        market_cells: &[(MarketNodeId, CellId)],
+    ) -> Result<RouteTables, Refusal> {
+        let refuse = |at| Refusal::at(REF_218, at).expect("fixed route replay locator");
+        if !matches!(&self.manifest().producer, Producer::ExternalOracle { tool, .. } if tool == "gdal")
+        {
+            return Err(refuse("landbase.route.oracle_required"));
+        }
+        let tables = self.tables();
+        if tables.routes.is_empty() {
+            return Err(refuse("landbase.route.no_bound_path"));
+        }
+        let intermediates = tables
+            .receipts
+            .iter()
+            .find(|r| r.stage == 2 && r.name == "oracle_recipe")
+            .and_then(|r| r.outputs.iter().find(|(key, _)| key == "intermediates"))
+            .map(|(_, digest)| *digest)
+            .ok_or_else(|| refuse("landbase.route.missing_intermediates"))?;
+        limit("unit roster", tables.harvest_units.len(), MAX_ROUTE_PAIRS)
+            .map_err(|err| err.to_refusal())?;
+        let units: Vec<_> = tables.harvest_units.iter().map(|unit| unit.id).collect();
+        let network = RoadNetwork::new(&tables.network_edges, one_way, off_property)
+            .map_err(|err| err.to_refusal())?;
+        let replay = compile_routes(
+            &network,
+            RouteInputs {
+                units: &units,
+                access: &tables.unit_access,
+                attach: &tables.market_attach,
+                node_cells: &tables.node_cell,
+                market_cells,
+                evidence: RouteEvidence::oracle(intermediates),
+            },
+        )
+        .map_err(|err| err.to_refusal())?;
+        if replay.claims() != tables.routes {
+            return Err(refuse("landbase.route.claim_mismatch"));
+        }
+        if replay.gaps() != tables.route_gaps {
+            return Err(refuse("landbase.route.gap_mismatch"));
+        }
+        if !replay.provenance_rows().eq(tables
+            .route_provenance
+            .iter()
+            .map(|row| (row.id, &row.provenance)))
+        {
+            return Err(refuse("landbase.route.provenance_mismatch"));
+        }
+        Ok(replay)
+    }
 }
 
 fn gap(

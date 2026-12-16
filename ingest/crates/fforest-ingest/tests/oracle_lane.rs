@@ -1027,6 +1027,83 @@ fn stage_fixture() -> fforest_ingest::compile::oracle::OracleConverted {
 }
 
 #[test]
+fn sealed_oracle_routes_bind_every_input_and_every_output() {
+    let (corpus, root, _) = mk_corpus_for_kat();
+    let raw = kat_lbsrc_toml(&root);
+    let lbsrc = parse_lbsrc_toml(raw.as_bytes()).unwrap();
+    let ctx = mk_convert_ctx(raw.into_bytes(), corpus.licences.clone());
+    let mut bundle = kat_csv_bundle();
+    let network = String::from_utf8(bundle.network_csv.take().unwrap()).unwrap();
+    bundle.network_csv = Some(network.replace(",4095,false,", ",63,false,").into_bytes());
+    let conv = convert_oracle_csvs(&lbsrc, &corpus, &root, &bundle, &ctx).unwrap();
+    let lb = lb_load(&conv.sealed.bytes, &conv.sealed.id).unwrap();
+    let market = &lbsrc.market_nodes[0];
+    let cells = [(market.id.clone(), market.haul_cell)];
+    let off = [fforest_core::ids::EdgeId::new("E1").unwrap()];
+    let replay = lb.replay_oracle_routes(&[], &off, &cells).unwrap();
+    assert_eq!(replay.claims().len(), 3);
+    assert_eq!(replay.gaps().len(), 3);
+    for unit in 0..3 {
+        for month in 1..=12 {
+            let row = replay
+                .route(UnitId(unit), &market.id, month)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                lb.route(UnitId(unit), market.id.clone(), month),
+                Known::Is(row.clone())
+            );
+            match row {
+                fforest_landbase::RouteRead::Claim(claim) => {
+                    assert!(month <= 6);
+                    let proof = replay.provenance(claim.provenance).unwrap();
+                    assert_eq!(proof.off_property_mm, 1_500_000);
+                    assert!(matches!(proof.evidence, EvidenceClass::Transferred { .. }));
+                }
+                fforest_landbase::RouteRead::Gap(gap) => {
+                    assert!(month > 6);
+                    assert_eq!(gap.reason, fforest_landbase::RouteGapReason::Closed);
+                }
+            }
+        }
+    }
+
+    // The same forward path remains possible on a one-way edge. Its input
+    // identity must still change, even though its distance stays the same.
+    let mut moved = cells.clone();
+    moved[0].1.col += 1;
+    for refused in [
+        lb.replay_oracle_routes(&off, &off, &cells),
+        lb.replay_oracle_routes(&[], &[], &cells),
+        lb.replay_oracle_routes(&[], &off, &moved),
+    ] {
+        assert_eq!(refused.unwrap_err().code(), REF_218);
+    }
+    // Re-seal to exercise valid containers carrying contradictory table rows.
+    let edits: [fn(&mut fforest_landbase::Tables); 6] = [
+        |tables| tables.routes[2].distance.mantissa += 1,
+        |tables| tables.route_gaps[2].reason = fforest_landbase::RouteGapReason::NoPath,
+        |tables| tables.route_provenance[0].provenance.off_property_mm -= 1,
+        |tables| tables.route_provenance[0].provenance.evidence = EvidenceClass::Derived,
+        |tables| tables.routes.clear(),
+        |tables| tables.receipts.retain(|row| row.stage != 2),
+    ];
+    for edit in edits {
+        let mut other = conv.artifact.clone();
+        edit(&mut other.tables);
+        let sealed = lb_encode(&other).unwrap();
+        let loaded = lb_load(&sealed.bytes, &sealed.id).unwrap();
+        assert_eq!(
+            loaded
+                .replay_oracle_routes(&[], &off, &cells)
+                .unwrap_err()
+                .code(),
+            REF_218
+        );
+    }
+}
+
+#[test]
 fn staging_rechecks_every_file_without_replacing_evidence() {
     let root = temp_dir("retry");
     let conv = stage_fixture();

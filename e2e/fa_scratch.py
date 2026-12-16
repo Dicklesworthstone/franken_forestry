@@ -1,6 +1,7 @@
 """Run the FA CLI on disposable, simulated forestry data only. No registered pin."""
-from pathlib import Path
 import base64
+from datetime import date, timedelta
+from pathlib import Path
 import hashlib
 import json
 import os
@@ -9,7 +10,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stand_cash_fa import PIN, ROOT, export_source, require
+from stand_cash_fa import PIN, ROOT, build_oracle, export_source, require
 
 
 def sha(path):
@@ -79,6 +80,7 @@ class Scratch:
         for period in sorted(set(periods)):
             self.one("period", "open", period)
         self.period = max(periods)
+        self.sale_period = min(periods)
 
     def write(self, filename, data):
         path = self.root / filename
@@ -142,7 +144,8 @@ class Scratch:
         require(all(first[k] == preview[k] for k in ("plan_digest", "certificate_digest")),
                 "commit diverged from plan")
         entry = self.one("entry", "show", first["vid"], event="entry")
-        require(entry["found"] and entry["entry_digest"] == first["entry_digest"]
+        require(entry["found"] and entry["effective_date"] == intent["effective_date"]
+                and entry["entry_digest"] == first["entry_digest"]
                 and entry["proposal_digest"] == preview["proposal_digest"], "wrong journal entry")
         retry = self.one("commit", "--plan", plan, event="plan_committed")
         direct = self.one(*command, event="recorded")
@@ -161,7 +164,7 @@ class Scratch:
                     recorded_at=first["recorded_at"])
 
     def check_sales(self, sales):
-        data = self.one("explain", "balance", "4000", "--period", self.period,
+        data = self.one("explain", "balance", "4000", "--period", self.sale_period,
                         event="balance_explained")
         rows = data["contributions"]
         require(len(rows) == len(sales) and {r["entry"]: r["evidence"] for r in rows}
@@ -261,13 +264,182 @@ def exercise(cli, verifier, directory):
                 fa_calls=book.calls)
 
 
+def mill_command(args):
+    if len(args) < 7 or args[0] not in ("nominal", "receipt_pv") or args[1] != "--mills":
+        raise ValueError("expected nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
+    choice, *command = args
+    flags = [a for a in command[1:] if a.startswith("--")]
+    require(flags in ([], ["--debtors"], ["--roads"], ["--debtors", "--roads"]),
+            "allow only bids, optional debtors and roads")
+    if choice == "receipt_pv":
+        command.insert(next((i for i, a in enumerate(command) if a in flags), len(command)),
+                       "--receipt-pv")
+    return choice, command
+
+
+def check_items(book, links):
+    rows = book.one("open-items", "--account", "1200", event="open_items")["items"]
+    items = {row["entry"]: row for row in rows}
+    expected = {record["entry"] for link in links for record in (link["sale"], link["receipt"])
+                if record is not None}
+    require(len(items) == len(rows) == len(expected) and items.keys() == expected,
+            "missing or extra receivable leg")
+    for link in links:
+        invoice, payment = link["sale"], link["receipt"]
+        if invoice is None:
+            continue
+        debit = items[invoice["entry"]]
+        gross = link["invoiced_cents"]
+        amount = gross if payment else 0
+        require(debit["original"] == usd(gross) and debit["open"] == usd(gross - amount)
+                and debit["applied"] == usd(amount) and debit["side"] == "debit",
+                "incorrect amount applied to delivery")
+        if not payment:
+            require(not debit["applications"], "unexplained application")
+            continue
+        [applied] = debit["applications"]
+        credit = items[payment["entry"]]
+        require(applied["live"] is True and applied["entry"] == payment["entry"]
+                and applied["amount"] == usd(amount) and credit["side"] == "credit"
+                and credit["applied_out"] == usd(amount) and credit["open"] == usd(0),
+                "payment applied to wrong invoice")
+
+
+def compare_mills(programs, native, directory, args):
+    import mill_cash_fa as audit
+
+    choice, command = mill_command(args)
+    raw = subprocess.check_output([audit.episode(), *command], timeout=120)
+    verified = audit.audit(native, raw)
+    summary = next(c for c in verified["cases"] if c["closed"] is None and c["choice"] == choice)
+    doc = json.loads(raw)
+    case = (doc if choice == "nominal" else doc[choice])["cases"][0]
+    require(case["closed"] is None, "expected the all-open assignment")
+    result = dict(choice=choice, report_sha256=verified["report_sha256"], terms=verified["terms"],
+                  shipped_tonnes=case["shipped_tonnes"], stranded_tonnes=case["stranded_tonnes"],
+                  outcome=case["comparison"]["outcome"], checked_sale=summary, deliveries=[],
+                  snapshots=[], report=None, fa_calls=0)
+    links, snapshots = result["deliveries"], result["snapshots"]
+    epoch = date(2029, 1, 1)
+    for row in case["comparison"]["sales"]:
+        paid = row["paid_at"]
+        day = None if paid is None else (paid - audit.START) // audit.DAY
+        links.append(dict(invoice=row["invoice"], mill=row["mill"], tonnes=row["tonnes"],
+                          invoiced_cents=row["invoiced_cents"], payment_day=day,
+                          sale=None, receipt=None))
+    if not summary["invoiced_cents"]:
+        result["status"] = "no_positive_invoice"
+        return result
+
+    # One book covers only the new money in this assignment. Outstanding
+    # prior debt and hypothetical collections never enter sales or cash.
+    days = sorted({x["payment_day"] for x in links if x["payment_day"] is not None})
+    dates = {d: epoch + timedelta(days=d) for d in [1, *days]}
+    periods = [d.strftime("FY%Y-P%m") for d in dates.values()]
+    book = Scratch(directory, *programs, periods)
+    gross = received = 0
+
+    def record(link, day, payment):
+        part = int(payment)
+        when = dates[day].isoformat()
+        key = wire(f"fforest1:sim:txn:{link['invoice']}:harvest:{when[:7]}:g0:p{part}")
+        target = link["sale"]["entry"] if payment else None
+        request = journal(when, key, link["invoiced_cents"], target)
+        detail = dict(report=verified["report_sha256"], invoice=link["invoice"], choice=choice)
+        return book.post(f"{link['invoice']}-{part}", request, detail)
+
+    def snapshot(day, issued, collected):
+        book.balance(gross, received)
+        check_items(book, links)
+        snapshots.append(dict(day=day, invoiced_cents=issued, received_cents=collected,
+                              open_cents=gross-received))
+
+    for link in links:
+        if link["invoiced_cents"]:
+            link["sale"] = record(link, 1, False)
+            gross += link["invoiced_cents"]
+    snapshot(1, gross, 0)
+    at = book.head()
+    frozen = book.balance(gross, 0, at)
+    locator, original = book.certificate(at)
+    for day in days:
+        before = received
+        for link in links:
+            if link["payment_day"] == day:
+                link["receipt"] = record(link, day, True)
+                received += link["invoiced_cents"]
+        snapshot(day, 0, received-before)
+    book.check_sales([x["sale"] for x in links if x["sale"]])
+    require(snapshots == summary["calendar"] and received == summary["received_cents"]
+            and gross - received == summary["open_cents"], "native and independent calendars differ")
+    require(frozen == book.balance(gross, 0, at), "early receivable drifted")
+    result.update(report=book.verify(locator, original), status="verified_sim_sale",
+                  historical_at=at, fa_calls=book.calls)
+    return result
+
+
+def native_models(root):
+    import buyer_balances
+    return build_oracle(root), buyer_balances.reference(root)
+
+
+def self_test(programs, native, root):
+    def run(label, command):
+        return compare_mills(programs, native, root / label, command.split())
+
+    split = run("split", "nominal --mills 43 10 0 2 A:370:10:1000:1 B:400:50:3200:61 "
+                "--debtors P:1120000:110000:0:110000:0:1:A+B")
+    require(split["snapshots"] == [
+        dict(day=1, invoiced_cents=1010000, received_cents=0, open_cents=1010000),
+        dict(day=1, invoiced_cents=0, received_cents=350000, open_cents=660000),
+        dict(day=61, invoiced_cents=0, received_cents=660000, open_cents=0),
+    ], "prior principal counted as revenue or dates netted")
+    require(sorted(row["tonnes"] for row in split["deliveries"]) == [600, 1000, 1600]
+            and split["checked_sale"]["buyers"][0]["collections"][0]["prior_paid_cents"] == 110000,
+            "missing split or prior receipt")
+
+    unpaid = run("unpaid", "nominal --mills 43 10 1000 2 A:320:10:3200:open B:370:10:1200:1")
+    require(unpaid["snapshots"][-1]["open_cents"] == 600000
+            and all((d["receipt"] is None) == (d["mill"] == "A") for d in unpaid["deliveries"]),
+            "open delivery treated as cash")
+    bids = " --mills 43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61"
+    nominal = run("nominal", "nominal" + bids)
+    dated = run("dated", "receipt_pv" + bids)
+    for report, mill, day in [(nominal, "A", 730), (dated, "B", 61)]:
+        require({x["mill"] for x in report["deliveries"]} == {mill}
+                and report["snapshots"][-1] == dict(day=day, invoiced_cents=0,
+                    received_cents=960000, open_cents=0), "wrong assignment or date")
+    empty = run("idle", "nominal --mills 0 10 0 2 A:320:10:3200:1")
+    require(empty["status"] == "no_positive_invoice" and empty["stranded_tonnes"] == 3200
+            and not (root / "idle").exists(), "idle fleet created a book")
+    invalid = ["other" + bids, "nominal" + bids + " --book real",
+               "nominal" + bids + " --full-cut", "receipt_pv" + bids + " --receipt-pv"]
+    for args in invalid:
+        try:
+            mill_command(args.split())
+        except ValueError:
+            continue
+        raise ValueError("accepted unsupported options")
+    verified = [split, unpaid, nominal, dated]
+    return dict(verified=[dict(choice=x["choice"], source=x["report_sha256"],
+                               calls=x["fa_calls"], snapshots=x["snapshots"], proof=x["report"])
+                          for x in verified], skipped_empty=True, refused=len(invalid))
+
+
 def main():
-    if sys.argv[1:]:
-        raise SystemExit("usage: python3 -I e2e/fa_scratch.py")
+    args = sys.argv[1:]
+    if args and args != ["--self-test"]:
+        mill_command(args)
     with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:
         root = Path(tmp)
         cli, verifier, build = binaries(root)
-        report = exercise(cli, verifier, root / "example")
+        if args == ["--self-test"]:
+            report = exercise(cli, verifier, root / "example")
+            report["comparisons"] = self_test((cli, verifier), native_models(root), root)
+        elif args:
+            report = compare_mills((cli, verifier), native_models(root), root / "sale", args)
+        else:
+            report = exercise(cli, verifier, root / "example")
     print(json.dumps(dict(scope="Sim scratch book with fixture reviewer, no real approvals",
                           build=build, example=report), sort_keys=True))
 

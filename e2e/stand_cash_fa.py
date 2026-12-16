@@ -57,7 +57,12 @@ def export_source(scratch):
 
 
 def oracle(scratch, contracts=False):
-    source, _ = export_source(scratch)
+    export_source(scratch)
+    return build_oracle(scratch, contracts)
+
+
+def build_oracle(scratch, contracts=False):
+    source = scratch / "accounting"
     package, example, filename = (("fa-reference", "contract_columns", "columns.rs") if contracts else
                                   ("fa-money", "stand_oracle", "oracle.rs"))
     examples = source / "crates" / package / "examples"

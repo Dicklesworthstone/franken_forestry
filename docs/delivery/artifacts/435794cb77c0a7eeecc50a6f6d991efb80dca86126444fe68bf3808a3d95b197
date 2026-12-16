@@ -1,0 +1,257 @@
+ff-wp-07-i05.13 f241a8490f93a98accdab89e6d9aa1452fa6f4c6
+Sim only. One fixed shift, assumed credit, principal and dates. Old payments can release room only. No live company evidence, posting, collection or dispatch authority, workspace suite or release qualification.
+Replay from the tested revision with git bundle create candidate.bundle HEAD in a clean input directory. Save the following test.sh and write both SHA-256 rows to inputs. Run rch exec --job -- bash test.sh with two remote slots.
+RCH 30154346339501486 vmi1156319 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 e86a4d6cdc3693c0fbfe77d7610e29ade36c013fd10dc6acbd0665bc5637c401
+Input SHA-256
+0392e97a7615fb2e1b9477c809340909474f95c0d3df16d2fb432e3bcb991d6a  candidate.bundle
+347f7a158a949f519c62bc3642dd5ff2b245e6c9aa547c8f0a3eb88a41e3f300  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = f241a8490f93a98accdab89e6d9aa1452fa6f4c6
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+bash e2e/episode_settlement.sh --case full_cut
+export CARGO_TARGET_DIR="$PWD/target/episode-settlement" CARGO_BUILD_BUILD_DIR="$PWD/target/episode-settlement/build"
+python3 -I - <<'PY'
+import json, subprocess, os
+from pathlib import Path
+exe=Path(os.environ['CARGO_TARGET_DIR'])/'debug/examples/episode_value'
+for principal in [160000,160001]:
+    args=[str(exe),'--mills','43','10','1000','2','A:370:10:3200:61','B:320:10:3200:730','--full-cut','--debtors',f'P:1120000:{principal}:0:160000:0:1:A+B']
+    doc=json.loads(subprocess.check_output(args))
+    case=doc['full_cut']['cases'][0]
+    print('DECISION',args,case['status'])
+    for key,sale in [('dated',doc['receipt_pv']['cases'][0]),('minimum',case['minimum_collection']),('best',case['highest_pv']),('first',case['first_harvest']),('below',case['one_cent_below']['plan'])]:
+        c=sale['comparison']
+        print(key,[m['assigned_tonnes'] for m in sale['mills']],sale['received_cents'],sale.get('additional_day0_cents'),c['outcome'],c['guarded_difference_cents'])
+PY
+bash e2e/episode_settlement.sh --case receipt_pv | tee ../dated.log
+bash e2e/episode_settlement.sh --case buyer_room | tee ../nominal.log
+python3 -I - <<'PY'
+import json
+from pathlib import Path
+def hashes(path):
+ return {(r["case"],"closed" in r,r.get("closed")):r["output_sha256"] for s in Path(path).read_text().splitlines() if s.startswith('{"case":') for r in [json.loads(s)] if 'output_sha256' in r}
+before=hashes('docs/delivery/artifacts/914c6d37d03b487a838b0ec8b0f73db177b720052d4aec855c7fc7100903ae19')
+nominal,dated=hashes('../nominal.log'),hashes('../dated.log')
+assert len(nominal)==10 and len(dated)==26
+for k,v in (nominal|dated).items():
+ assert before.get(k)==v, k
+print('COMPATIBILITY PASS five nominal and seven dated reports identical to retained evidence')
+PY
+bash e2e/episode_settlement.sh --case source_coverage
+cargo clippy -j 2 --locked -p fforest-cli --example episode_value -- -D warnings
+echo 'CLIPPY PASS episode_value with warnings denied'
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Test names listed once across all four invocations. Decision binary paths relative to checkout.
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01  ingest/Cargo.lock
+de2ecbbdc24a303eee3a63ab769745e2d06826b27631c79078511ace074aabe2  franken-stack.lock
+829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927  registries/lifts.toml
+6fc414086a792eb67d791977a2a9176972070e331439610575359197c3d41490  .beads/issues.jsonl
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.89s
+{"case": "partial", "closed": null, "status": "feasible_now", "visited": 3201, "expected": [[[0, 3200], [0]], [[3200, 0], [160000]]], "observed": [[[0, 3200], [0]], [[3200, 0], [160000]]], "output_sha256": "eb4d942f63a8183b8d97f9a02a563953e7939e52d061df5c0cd6f65a3661f039", "first_harvest_cents": 55650, "verdict": "pass"}
+{"case": "partial", "closed": "A", "status": "feasible_now", "visited": 1, "expected": [[[0, 3200], [0]], [[0, 3200], [0]]], "observed": [[[0, 3200], [0]], [[0, 3200], [0]]], "output_sha256": "eb4d942f63a8183b8d97f9a02a563953e7939e52d061df5c0cd6f65a3661f039", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "partial", "closed": "B", "status": "needs_prior_collection", "visited": 1, "expected": [[[3200, 0], [160000]], [[3200, 0], [160000]]], "observed": [[[3200, 0], [160000]], [[3200, 0], [160000]]], "output_sha256": "eb4d942f63a8183b8d97f9a02a563953e7939e52d061df5c0cd6f65a3661f039", "first_harvest_cents": 160000, "verdict": "pass"}
+{"case": "cent", "closed": null, "status": "needs_prior_collection", "visited": 3201, "expected": [[[0, 3200], [1]], [[3200, 0], [160001]]], "observed": [[[0, 3200], [1]], [[3200, 0], [160001]]], "output_sha256": "1f9bc9bf977bbc8e0cdc8edb0358c8ea63a2d696140c2bd6288b39fde54e221b", "first_harvest_cents": 55651, "verdict": "pass"}
+{"case": "cent", "closed": "A", "status": "needs_prior_collection", "visited": 1, "expected": [[[0, 3200], [1]], [[0, 3200], [1]]], "observed": [[[0, 3200], [1]], [[0, 3200], [1]]], "output_sha256": "1f9bc9bf977bbc8e0cdc8edb0358c8ea63a2d696140c2bd6288b39fde54e221b", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "cent", "closed": "B", "status": "needs_prior_collection", "visited": 1, "expected": [[[3200, 0], [160001]], [[3200, 0], [160001]]], "observed": [[[3200, 0], [160001]], [[3200, 0], [160001]]], "output_sha256": "1f9bc9bf977bbc8e0cdc8edb0358c8ea63a2d696140c2bd6288b39fde54e221b", "first_harvest_cents": 160001, "verdict": "pass"}
+{"case": "paid", "closed": null, "status": "feasible_now", "visited": 3201, "expected": [[[3200, 0], [0]], [[3200, 0], [0]]], "observed": [[[3200, 0], [0]], [[3200, 0], [0]]], "output_sha256": "3196eaace51a7c629070828625b3e6664de17d8208858163e4f6c98fb744a259", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "paid", "closed": "A", "status": "feasible_now", "visited": 1, "expected": [[[0, 3200], [0]], [[0, 3200], [0]]], "observed": [[[0, 3200], [0]], [[0, 3200], [0]]], "output_sha256": "3196eaace51a7c629070828625b3e6664de17d8208858163e4f6c98fb744a259", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "paid", "closed": "B", "status": "feasible_now", "visited": 1, "expected": [[[3200, 0], [0]], [[3200, 0], [0]]], "observed": [[[3200, 0], [0]], [[3200, 0], [0]]], "output_sha256": "3196eaace51a7c629070828625b3e6664de17d8208858163e4f6c98fb744a259", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "held", "closed": null, "status": "buyer_limit", "visited": 3201, "expected": [null, null], "observed": [null, null], "output_sha256": "483a1e77f5bc51c12d79c9ef71ed8a57a66d933df33a432a04c2babd97d272eb", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "held", "closed": "A", "status": "buyer_limit", "visited": 1, "expected": [null, null], "observed": [null, null], "output_sha256": "483a1e77f5bc51c12d79c9ef71ed8a57a66d933df33a432a04c2babd97d272eb", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "held", "closed": "B", "status": "buyer_limit", "visited": 1, "expected": [null, null], "observed": [null, null], "output_sha256": "483a1e77f5bc51c12d79c9ef71ed8a57a66d933df33a432a04c2babd97d272eb", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "separate", "closed": null, "status": "needs_prior_collection", "visited": 1, "expected": [[[1600, 1600], [1, 205]], [[1600, 1600], [1, 205]]], "observed": [[[1600, 1600], [1, 205]], [[1600, 1600], [1, 205]]], "output_sha256": "ec3c3c60c3003722ef4a1e43aeee5cac447de4345a3e7cadf8305a96163ddaf5", "first_harvest_cents": 206, "verdict": "pass"}
+{"case": "separate", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "ec3c3c60c3003722ef4a1e43aeee5cac447de4345a3e7cadf8305a96163ddaf5", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "separate", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "ec3c3c60c3003722ef4a1e43aeee5cac447de4345a3e7cadf8305a96163ddaf5", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "reroute", "closed": null, "status": "needs_prior_collection", "visited": 1320, "expected": [[[3200, 0, 0], [9500, 0]], [[3130, 32, 38], [0, 11780]]], "observed": [[[3200, 0, 0], [9500, 0]], [[3130, 32, 38], [0, 11780]]], "output_sha256": "43609e377ef51fc0fcd99a0c82a513af775c7b879bd7084eca1402a492949ebe", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "reroute", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "43609e377ef51fc0fcd99a0c82a513af775c7b879bd7084eca1402a492949ebe", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "reroute", "closed": "B", "status": "needs_prior_collection", "visited": 40, "expected": [[[3200, 0, 0], [9500, 0]], [[3162, 0, 38], [0, 11780]]], "observed": [[[3200, 0, 0], [9500, 0]], [[3162, 0, 38], [0, 11780]]], "output_sha256": "43609e377ef51fc0fcd99a0c82a513af775c7b879bd7084eca1402a492949ebe", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "reroute", "closed": "C", "status": "needs_prior_collection", "visited": 33, "expected": [[[3200, 0, 0], [9500, 0]], [[3184, 16, 0], [9980, 0]]], "observed": [[[3200, 0, 0], [9500, 0]], [[3184, 16, 0], [9980, 0]]], "output_sha256": "43609e377ef51fc0fcd99a0c82a513af775c7b879bd7084eca1402a492949ebe", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "tied", "closed": null, "status": "feasible_now", "visited": 441, "expected": [[[3190, 10, 0], [0, 0]], [[3190, 10, 0], [0, 0]]], "observed": [[[3190, 10, 0], [0, 0]], [[3190, 10, 0], [0, 0]]], "output_sha256": "317d49976d7ca4adb4e9b834365af33a186346142bd44b59152edb03c133f9e2", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "tied", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "317d49976d7ca4adb4e9b834365af33a186346142bd44b59152edb03c133f9e2", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "tied", "closed": "B", "status": "feasible_now", "visited": 21, "expected": [[[3190, 0, 10], [0, 0]], [[3190, 0, 10], [0, 0]]], "observed": [[[3190, 0, 10], [0, 0]], [[3190, 0, 10], [0, 0]]], "output_sha256": "317d49976d7ca4adb4e9b834365af33a186346142bd44b59152edb03c133f9e2", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "tied", "closed": "C", "status": "feasible_now", "visited": 21, "expected": [[[3190, 10, 0], [0, 0]], [[3190, 10, 0], [0, 0]]], "observed": [[[3190, 10, 0], [0, 0]], [[3190, 10, 0], [0, 0]]], "output_sha256": "317d49976d7ca4adb4e9b834365af33a186346142bd44b59152edb03c133f9e2", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "zero", "closed": null, "status": "feasible_now", "visited": 11, "expected": [[[0, 20, 3180], [0]], [[0, 10, 3190], [3000]]], "observed": [[[0, 20, 3180], [0]], [[0, 10, 3190], [3000]]], "output_sha256": "46e4e3ca5faf7a94f866ba99096999a063b2ac3b6ce18c59ce5e88532c95892b", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "zero", "closed": "A", "status": "feasible_now", "visited": 11, "expected": [[[0, 20, 3180], [0]], [[0, 10, 3190], [3000]]], "observed": [[[0, 20, 3180], [0]], [[0, 10, 3190], [3000]]], "output_sha256": "46e4e3ca5faf7a94f866ba99096999a063b2ac3b6ce18c59ce5e88532c95892b", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "zero", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "46e4e3ca5faf7a94f866ba99096999a063b2ac3b6ce18c59ce5e88532c95892b", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "zero", "closed": "C", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "46e4e3ca5faf7a94f866ba99096999a063b2ac3b6ce18c59ce5e88532c95892b", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "fleet", "closed": null, "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "e1292fb771c9adf4a5f85152bf34d320e9790a40ac26ff9853b07d9b046c485e", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "fleet", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "e1292fb771c9adf4a5f85152bf34d320e9790a40ac26ff9853b07d9b046c485e", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "fleet", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "e1292fb771c9adf4a5f85152bf34d320e9790a40ac26ff9853b07d9b046c485e", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "split_limits", "closed": null, "status": "needs_prior_collection", "visited": 57465, "expected": [[[0, 3185, 15], [0, 5500, 180]], [[3183, 0, 17], [1114050, 0, 1000]]], "observed": [[[0, 3185, 15], [0, 5500, 180]], [[3183, 0, 17], [1114050, 0, 1000]]], "output_sha256": "b4d7a23d976e56077ea33ea777caa0dfc203c967f23608b6cd33d92b75e77276", "first_harvest_cents": 382850, "verdict": "pass"}
+{"case": "split_limits", "closed": "A", "status": "needs_prior_collection", "visited": 18, "expected": [[[0, 3185, 15], [0, 5500, 180]], [[0, 3183, 17], [0, 4900, 1000]]], "observed": [[[0, 3185, 15], [0, 5500, 180]], [[0, 3183, 17], [0, 4900, 1000]]], "output_sha256": "b4d7a23d976e56077ea33ea777caa0dfc203c967f23608b6cd33d92b75e77276", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "split_limits", "closed": "B", "status": "needs_prior_collection", "visited": 18, "expected": [[[3185, 0, 15], [1114750, 0, 180]], [[3183, 0, 17], [1114050, 0, 1000]]], "observed": [[[3185, 0, 15], [1114750, 0, 180]], [[3183, 0, 17], [1114050, 0, 1000]]], "output_sha256": "b4d7a23d976e56077ea33ea777caa0dfc203c967f23608b6cd33d92b75e77276", "first_harvest_cents": 1114930, "verdict": "pass"}
+{"case": "split_limits", "closed": "C", "status": "needs_prior_collection", "visited": 3201, "expected": [[[0, 3200, 0], [0, 10000, 0]], [[3200, 0, 0], [1120000, 0, 0]]], "observed": [[[0, 3200, 0], [0, 10000, 0]], [[3200, 0, 0], [1120000, 0, 0]]], "output_sha256": "b4d7a23d976e56077ea33ea777caa0dfc203c967f23608b6cd33d92b75e77276", "first_harvest_cents": 389550, "verdict": "pass"}
+{"case": "combined", "closed": null, "status": "feasible_now", "visited": 70191, "expected": [[[0, 3200, 0], [0, 0]], [[3179, 0, 21], [152650, 7770]]], "observed": [[[0, 3200, 0], [0, 0]], [[3179, 0, 21], [152650, 7770]]], "output_sha256": "a34219e8c1376757044320c30968a17ab160f08d0eb12ceb1e2b7c29e2c4ac6f", "first_harvest_cents": 55650, "verdict": "pass"}
+{"case": "combined", "closed": "A", "status": "feasible_now", "visited": 22, "expected": [[[0, 3200, 0], [0, 0]], [[0, 3179, 21], [0, 7770]]], "observed": [[[0, 3200, 0], [0, 0]], [[0, 3179, 21], [0, 7770]]], "output_sha256": "a34219e8c1376757044320c30968a17ab160f08d0eb12ceb1e2b7c29e2c4ac6f", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "combined", "closed": "B", "status": "needs_prior_collection", "visited": 22, "expected": [[[3200, 0, 0], [160000, 0]], [[3179, 0, 21], [152650, 7770]]], "observed": [[[3200, 0, 0], [160000, 0]], [[3179, 0, 21], [152650, 7770]]], "output_sha256": "a34219e8c1376757044320c30968a17ab160f08d0eb12ceb1e2b7c29e2c4ac6f", "first_harvest_cents": 160000, "verdict": "pass"}
+{"case": "combined", "closed": "C", "status": "feasible_now", "visited": 3201, "expected": [[[0, 3200, 0], [0, 0]], [[3200, 0, 0], [160000, 0]]], "observed": [[[0, 3200, 0], [0, 0]], [[3200, 0, 0], [160000, 0]]], "output_sha256": "a34219e8c1376757044320c30968a17ab160f08d0eb12ceb1e2b7c29e2c4ac6f", "first_harvest_cents": 55650, "verdict": "pass"}
+{"case": "boundary_0", "closed": null, "status": "needs_prior_collection", "visited": 1, "expected": [[[1600, 1600], [480000]], [[1600, 1600], [480000]]], "observed": [[[1600, 1600], [480000]], [[1600, 1600], [480000]]], "output_sha256": "6bbbd87d5dc5e1524725c80d5862b31c4563bc767af3cc822fd84c61320113bc", "first_harvest_cents": 480000, "verdict": "pass"}
+{"case": "boundary_0", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "6bbbd87d5dc5e1524725c80d5862b31c4563bc767af3cc822fd84c61320113bc", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_0", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "6bbbd87d5dc5e1524725c80d5862b31c4563bc767af3cc822fd84c61320113bc", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_479999", "closed": null, "status": "needs_prior_collection", "visited": 1, "expected": [[[1600, 1600], [1]], [[1600, 1600], [1]]], "observed": [[[1600, 1600], [1]], [[1600, 1600], [1]]], "output_sha256": "64dae3c053d45a49f90b04c585ff8246e9e27b1d2738cff894d84587e444999d", "first_harvest_cents": 1, "verdict": "pass"}
+{"case": "boundary_479999", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "64dae3c053d45a49f90b04c585ff8246e9e27b1d2738cff894d84587e444999d", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_479999", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "64dae3c053d45a49f90b04c585ff8246e9e27b1d2738cff894d84587e444999d", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_480000", "closed": null, "status": "feasible_now", "visited": 1, "expected": [[[1600, 1600], [0]], [[1600, 1600], [0]]], "observed": [[[1600, 1600], [0]], [[1600, 1600], [0]]], "output_sha256": "171c03c7261ee72e8ad209fd30459e7e73381566d9457da067c628481f400927", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "boundary_480000", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "171c03c7261ee72e8ad209fd30459e7e73381566d9457da067c628481f400927", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_480000", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "171c03c7261ee72e8ad209fd30459e7e73381566d9457da067c628481f400927", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_480001", "closed": null, "status": "feasible_now", "visited": 1, "expected": [[[1600, 1600], [0]], [[1600, 1600], [0]]], "observed": [[[1600, 1600], [0]], [[1600, 1600], [0]]], "output_sha256": "a78c545390741f8139a26968bccb8adf3fc77de05773a74cfe846bf0579ab8d8", "first_harvest_cents": 0, "verdict": "pass"}
+{"case": "boundary_480001", "closed": "A", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "a78c545390741f8139a26968bccb8adf3fc77de05773a74cfe846bf0579ab8d8", "first_harvest_cents": null, "verdict": "pass"}
+{"case": "boundary_480001", "closed": "B", "status": "physical_shortfall", "visited": 0, "expected": [null, null], "observed": [null, null], "output_sha256": "a78c545390741f8139a26968bccb8adf3fc77de05773a74cfe846bf0579ab8d8", "first_harvest_cents": null, "verdict": "pass"}
+FULL CUT PASS 50 cases, 148853 complete mixes, 88 direct replays, 6 decision crossings, refusals and no writes
+DECISION ['target/episode-settlement/debug/examples/episode_value', '--mills', '43', '10', '1000', '2', 'A:370:10:3200:61', 'B:320:10:3200:730', '--full-cut', '--debtors', 'P:1120000:160000:0:160000:0:1:A+B'] feasible_now
+dated [2742, 1] 960000 None value_incomplete None
+minimum [0, 3200] 960000 0 hold {'lower': -107439, 'upper': -53884}
+best [3200, 0] 1120000 160000 harvest {'lower': 201474, 'upper': 255029}
+first [1113, 2087] 1015650 55650 harvest {'lower': 5, 'upper': 53560}
+below [1112, 2088] 1015600 55600 overlap {'lower': -91, 'upper': 53463}
+DECISION ['target/episode-settlement/debug/examples/episode_value', '--mills', '43', '10', '1000', '2', 'A:370:10:3200:61', 'B:320:10:3200:730', '--full-cut', '--debtors', 'P:1120000:160001:0:160000:0:1:A+B'] needs_prior_collection
+dated [2741, 2] 959950 None value_incomplete None
+minimum [0, 3200] 960000 1 hold {'lower': -107439, 'upper': -53884}
+best [3200, 0] 1120000 160001 harvest {'lower': 201474, 'upper': 255029}
+first [1113, 2087] 1015650 55651 harvest {'lower': 5, 'upper': 53560}
+below [1112, 2088] 1015600 55601 overlap {'lower': -91, 'upper': 53463}
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.11s
+{"case": "late", "closed": null, "visited": 3201, "outcomes": ["hold", "harvest"], "expected": [[3200, 0], [0, 3200], {"lower": 151441, "upper": 151442}], "observed": [[3200, 0], [0, 3200], {"lower": 151441, "upper": 151442}], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass"}
+{"case": "late", "closed": "A", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass"}
+{"case": "late", "closed": "B", "visited": 1, "outcomes": ["hold", "hold"], "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass"}
+{"case": "lower_invoice", "closed": null, "visited": 3201, "outcomes": ["overlap", "harvest"], "expected": [[3200, 0], [0, 3200], {"lower": 45656, "upper": 45657}], "observed": [[3200, 0], [0, 3200], {"lower": 45656, "upper": 45657}], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass"}
+{"case": "lower_invoice", "closed": "A", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass"}
+{"case": "lower_invoice", "closed": "B", "visited": 1, "outcomes": ["overlap", "overlap"], "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass"}
+{"case": "subcent", "closed": null, "visited": 3201, "outcomes": ["harvest", "harvest"], "expected": [[3200, 0], [0, 3200], {"lower": 191, "upper": 192}], "observed": [[3200, 0], [0, 3200], {"lower": 191, "upper": 192}], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass"}
+{"case": "subcent", "closed": "A", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass"}
+{"case": "subcent", "closed": "B", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass"}
+{"case": "zero_rate", "closed": null, "visited": 3201, "outcomes": ["harvest", "harvest"], "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass"}
+{"case": "zero_rate", "closed": "A", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass"}
+{"case": "zero_rate", "closed": "B", "visited": 1, "outcomes": ["harvest", "harvest"], "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass"}
+{"case": "five", "closed": null, "visited": 82073, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "five", "closed": "A", "visited": 3432, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[0, 25, 32, 3, 0], [0, 25, 32, 3, 0], {"lower": 0, "upper": 0}], "observed": [[0, 25, 32, 3, 0], [0, 25, 32, 3, 0], {"lower": 0, "upper": 0}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "five", "closed": "B", "visited": 3168, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[23, 0, 32, 3, 0], [23, 0, 32, 3, 0], {"lower": 0, "upper": 0}], "observed": [[23, 0, 32, 3, 0], [23, 0, 32, 3, 0], {"lower": 0, "upper": 0}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "five", "closed": "C", "visited": 2496, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[23, 25, 0, 3, 0], [23, 25, 0, 3, 0], {"lower": 0, "upper": 0}], "observed": [[23, 25, 0, 3, 0], [23, 25, 0, 3, 0], {"lower": 0, "upper": 0}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "five", "closed": "D", "visited": 20557, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "five", "closed": "E", "visited": 82073, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass"}
+{"case": "prior", "closed": null, "visited": 29848, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[40, 5, 25], [3, 46, 25], {"lower": 1708, "upper": 1709}], "observed": [[40, 5, 25], [3, 46, 25], {"lower": 1708, "upper": 1709}], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass"}
+{"case": "prior", "closed": "A", "visited": 1222, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[0, 46, 25], [0, 46, 25], {"lower": 0, "upper": 0}], "observed": [[0, 46, 25], [0, 46, 25], {"lower": 0, "upper": 0}], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass"}
+{"case": "prior", "closed": "B", "visited": 1066, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[40, 0, 25], [40, 0, 25], {"lower": 0, "upper": 0}], "observed": [[40, 0, 25], [40, 0, 25], {"lower": 0, "upper": 0}], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass"}
+{"case": "prior", "closed": "C", "visited": 1148, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[40, 5, 0], [3, 46, 0], {"lower": 1708, "upper": 1709}], "observed": [[40, 5, 0], [3, 46, 0], {"lower": 1708, "upper": 1709}], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass"}
+{"case": "late_release", "closed": null, "visited": 18434, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[30, 5, 25], [0, 39, 25], {"lower": 1609, "upper": 1610}], "observed": [[30, 5, 25], [0, 39, 25], {"lower": 1609, "upper": 1610}], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass"}
+{"case": "late_release", "closed": "A", "visited": 1040, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[0, 39, 25], [0, 39, 25], {"lower": 0, "upper": 0}], "observed": [[0, 39, 25], [0, 39, 25], {"lower": 0, "upper": 0}], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass"}
+{"case": "late_release", "closed": "B", "visited": 910, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[34, 0, 25], [34, 0, 25], {"lower": 0, "upper": 0}], "observed": [[34, 0, 25], [34, 0, 25], {"lower": 0, "upper": 0}], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass"}
+{"case": "late_release", "closed": "C", "visited": 709, "outcomes": ["value_incomplete", "value_incomplete"], "expected": [[30, 5, 0], [0, 39, 0], {"lower": 1609, "upper": 1610}], "observed": [[30, 5, 0], [0, 39, 0], {"lower": 1609, "upper": 1610}], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass"}
+RECEIPT PV PASS 26 comparisons, 260988 feasible mixes, open refusal and no writes
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.87s
+{"case": "physical", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "physical-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared-choice", "expected": "hold", "observed": "hold", "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late-choice", "expected": "hold", "observed": "hold", "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+BUYER-ROOM PASS 5 comparisons, 15 closures, 1282401 full-shipment mixes per comparison
+COMPATIBILITY PASS five nominal and seven dated reports identical to retained evidence
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.40s
+SOURCE COVERAGE PASS 34/34, 1 independently covered pair, 4 circular matches
+CLIPPY PASS episode_value with warnings denied
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 777 beads (154 declared, 623 undeclared open), 22 check-table rows, 234 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 932 files, 205934 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1083 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 925 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3449 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22814 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1165 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 777 rows, 142 closed: 142 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3975 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)

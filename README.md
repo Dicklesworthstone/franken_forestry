@@ -846,12 +846,16 @@ tonnes unsold, so the owner cannot compare the full harvest with holding.
 | Complete sale | Extra principal needed by day 0 | Where the 3,200 tonnes go | Decision |
 |---|---:|---|---|
 | Least additional collection | $0 | B | Hold |
+| First clear harvest win | $556.50 | 1,113 to A and 2,087 to B | Harvest |
 | Highest present value | $1,600 | A | Harvest |
 
-Look at `first_harvest` for the least extra collection that makes
-harvesting clearly preferable. The comparison tests the best complete
-sale at each budget against holding, including the ending forest.
-`one_cent_below` shows the best plan at a budget one cent smaller.
+At **$556.50**, `first_harvest` puts the advantage of harvesting over
+holding between $0.05 and $535.60, including the ending forest.
+At $556.49, `one_cent_below` shows that the best sale can use only
+$556 of that room. The next whole tonne at A would cost another 50¢
+of credit. The advantage ranges from −$0.91 to $534.63, so either
+decision could win.
+
 If the first feasible plan already wins, there is no cheaper complete
 plan. If even the highest-value sale cannot win, both fields are null.
 

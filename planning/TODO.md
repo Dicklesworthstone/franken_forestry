@@ -13,8 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] **ff-wp-07-i05.27** Apply the money to named invoices in FA, rerun
   mill selection and compare both closures. The [native results](../docs/delivery/artifacts/c787dfa97f2d6797187b0541d520b6d96e540cd47cff3964c1d4beadcd1641af)
   show 800 tonnes rerouted and a separate $8,556.50 harvest threshold.
-- [ ] **ff-wp-07-i05.28** Rehearse the conditional receipt through the FA
-  executable and verify both exported balances after discarding the book.
+- [x] **ff-wp-07-i05.28** [Rehearse the conditional receipt through the FA executable](../docs/delivery/artifacts/75b9a1e04df4e6d749d01b2bb598b794de6dd5e3da43a67b9efecaef1c04d9ec).
+  Verify both exported balances after discarding the book. Check the
+  $5,999.99 remaining receivable, repeat commits and four unavailable
+  targets. Leave company authority and genuine receipts open.
 
 ## Trace a timber invoice to the next buyer decision, 2026-12-14
 

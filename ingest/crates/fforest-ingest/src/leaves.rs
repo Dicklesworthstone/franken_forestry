@@ -469,78 +469,105 @@ pub fn license_check_leaf(
         .collect()
 }
 
+// A detached check covers the complete immutable input supplied by the caller.
+// Do not interpret a missing entry, link or unreadable file as an empty export.
+fn detached_input(path: &Path) -> Result<fs::FileType, Refusal> {
+    if path_touches_custody(path) {
+        return Err(ref330("data license-check"));
+    }
+    let kind = fs::symlink_metadata(path)
+        .map_err(|_| ref_at(REF_218, "ingest.license_check.input_missing"))?
+        .file_type();
+    if !kind.is_file() && !kind.is_dir() {
+        return Err(ref_at(REF_218, "ingest.license_check.unsupported_member"));
+    }
+    let resolved = fs::canonicalize(path)
+        .map_err(|_| ref_at(REF_218, "ingest.license_check.resolve_input"))?;
+    if path_touches_custody(&resolved) {
+        return Err(ref330("data license-check"));
+    }
+    Ok(kind)
+}
+
+fn export_members(root: &Path, directory: bool) -> Result<Vec<ExportMember>, Refusal> {
+    let mut files = Vec::new();
+    let mut pending = Vec::new();
+    let bad_name = || ref_at(REF_218, "ingest.license_check.member_name");
+    if directory {
+        pending.push((String::new(), root.to_owned()));
+    } else {
+        let name = root
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or_else(bad_name)?;
+        files.push((name.to_owned(), root.to_owned()));
+    }
+    while let Some((prefix, dir)) = pending.pop() {
+        let read_err = |_| ref_at(REF_553, "ingest.license_check.read_dir");
+        for entry in fs::read_dir(dir).map_err(read_err)? {
+            let entry = entry.map_err(read_err)?;
+            let part = entry.file_name().into_string().map_err(|_| bad_name())?;
+            let name = format!("{prefix}{part}");
+            let path = entry.path();
+            if detached_input(&path)?.is_dir() {
+                pending.push((format!("{name}/"), path));
+            } else {
+                files.push((name, path));
+            }
+        }
+    }
+    files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    files
+        .into_iter()
+        .map(|(name, path)| {
+            let bytes =
+                fs::read(path).map_err(|_| ref_at(REF_218, "ingest.license_check.read_member"))?;
+            Ok(ExportMember {
+                name,
+                kind: ExportKind::Facts,
+                source_ids: Vec::new(),
+                bytes,
+            })
+        })
+        .collect()
+}
+
 fn check_detached_export(
     staging: &Path,
     corpus_p: &str,
     export_p: &str,
 ) -> Result<Vec<u8>, Refusal> {
+    if !detached_input(Path::new(corpus_p))?.is_file() {
+        return Err(ref_at(REF_218, "ingest.license_check.read_corpus"));
+    }
     let raw_manifest =
         fs::read(corpus_p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_corpus"))?;
     let manifest: ValidationCorpusManifest = decode(&raw_manifest)?;
     check_manifest_not_revoked(staging, &manifest)?;
-    let export_dir = Path::new(export_p);
-    let notice: Option<NoticeBundle> = fs::read(export_dir.join("attribution.json"))
-        .ok()
-        .map(|b| decode(&b))
-        .transpose()?;
-    let notice_txt: Option<Vec<u8>> = fs::read(export_dir.join("NOTICE.txt")).ok();
-
-    let mut members = Vec::new();
-    if export_dir.is_file() {
-        let bytes = fs::read(export_dir)
-            .map_err(|_| ref_at(REF_218, "ingest.license_check.read_export"))?;
-        members.push(ExportMember {
-            name: export_dir
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or("export")
-                .to_owned(),
-            kind: ExportKind::Facts,
-            source_ids: Vec::new(),
-            bytes,
-        });
-    } else if export_dir.is_dir() {
-        let mut names = Vec::new();
-        for entry in fs::read_dir(export_dir)
-            .map_err(|_| ref_at(REF_553, "ingest.license_check.read_dir"))?
-            .flatten()
-        {
-            let p = entry.path();
-            if p.is_file()
-                && let Some(n) = p.file_name().and_then(|s| s.to_str())
-                && n != "NOTICE.txt"
-                && n != "attribution.json"
-            {
-                names.push((n.to_owned(), p));
-            }
-        }
-        names.sort_by(|a, b| a.0.cmp(&b.0));
-        for (name, p) in names {
-            let bytes =
-                fs::read(&p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_member"))?;
-            members.push(ExportMember {
-                name,
-                kind: ExportKind::Facts,
-                source_ids: Vec::new(),
-                bytes,
-            });
-        }
-    } else {
-        return Err(ref_at(REF_218, "ingest.license_check.export_missing"));
-    }
-
+    let root = Path::new(export_p);
+    let directory = detached_input(root)?.is_dir();
     let bundle = ExportBundle {
         policy: ProductPolicy::PublicCore,
         as_of: host_now().lo,
-        members,
-        // `verify_export` populates T3 raw source digests directly from `manifest.sources`.
+        members: export_members(root, directory)?,
+        // verify_export derives T3 raw digests from the manifest.
         raw_source_digests: BTreeMap::new(),
     };
+    // Reuse the very same bytes for the notice checks and member digests.
+    // Only sidecars at the directory root have a special meaning.
+    let sidecar = |name: &str| {
+        bundle
+            .members
+            .iter()
+            .find(|m| directory && m.name == name)
+            .map(|m| m.bytes.as_slice())
+    };
+    let notice: Option<NoticeBundle> = sidecar("attribution.json").map(decode).transpose()?;
     let receipt = verify_export(
         &manifest,
         &bundle,
         notice.as_ref(),
-        notice_txt.as_deref(),
+        sidecar("NOTICE.txt"),
         &[],
     )?;
     encode(&receipt)
@@ -1529,20 +1556,11 @@ mod tests {
         }
     }
 
-    #[test]
-    fn license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526() {
+    fn synthetic_t3_corpus(root: &Path) -> (PathBuf, &'static [u8]) {
+        use crate::licence::admit;
         use fforest_core::authz::Label;
         use fforest_core::data_contract::{DataSourceRecord, IsolationBoundary, LicenceTier};
-        use fforest_core::refusal::{REF_264, REF_526};
         use fforest_core::time::CivilDate;
-        use crate::licence::admit;
-
-        let root = std::env::temp_dir().join(format!(
-            "fforest-oralic-leaf-{}-{}",
-            std::process::id(),
-            host_now().lo.as_micros()
-        ));
-        fs::create_dir_all(&root).unwrap();
 
         let raw_t3 = b"PROTECTED T3 ORACLE THIRD-PARTY SOURCE BYTES\n";
         let day = CivilDate::new(2026, 2, 1).unwrap();
@@ -1589,6 +1607,98 @@ mod tests {
         };
         let corpus_p = root.join("corpus.json");
         fs::write(&corpus_p, encode(&manifest).unwrap()).unwrap();
+        (corpus_p, raw_t3)
+    }
+
+    #[test]
+    fn license_check_directory_covers_every_member() {
+        use fforest_core::data_contract::ExportReceipt;
+        use fforest_core::refusal::REF_264;
+
+        let root = std::env::temp_dir().join(format!(
+            "fforest-detached-{}-{}",
+            std::process::id(),
+            host_now().lo.as_micros()
+        ));
+        fs::create_dir(&root).unwrap();
+        let (corpus, raw) = synthetic_t3_corpus(&root);
+        let output = root.join("result");
+        let check = |path: &Path| {
+            license_check_leaf(
+                &[
+                    "--corpus".into(),
+                    corpus.to_string_lossy().into_owned(),
+                    "--export-path".into(),
+                    path.to_string_lossy().into_owned(),
+                ],
+                &output,
+            )
+        };
+        let tree = root.join("tree");
+        fs::create_dir_all(tree.join("west")).unwrap();
+        fs::create_dir_all(tree.join("east/map")).unwrap();
+        fs::write(tree.join("west/facts"), b"western facts").unwrap();
+        fs::write(tree.join("east/map/facts"), raw).unwrap();
+        assert_eq!(check(&tree).unwrap_err().code(), REF_264);
+        fs::write(tree.join("east/map/facts"), b"eastern facts").unwrap();
+        fs::write(tree.join("NOTICE.txt"), raw).unwrap();
+        assert_eq!(check(&tree).unwrap_err().code(), REF_264);
+        assert_eq!(check(&root.join("absent")).unwrap_err().code(), REF_218);
+
+        let restricted = root.join("restricted");
+        fs::create_dir_all(restricted.join("custody")).unwrap();
+        assert_eq!(check(&restricted).unwrap_err().code(), REF_330);
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::{ffi::OsStringExt, fs::symlink};
+            let invalid = root.join("invalid");
+            fs::create_dir(&invalid).unwrap();
+            fs::write(
+                invalid.join(std::ffi::OsString::from_vec(vec![0xff])),
+                b"data",
+            )
+            .unwrap();
+            assert_eq!(check(&invalid).unwrap_err().code(), REF_218);
+            let links = root.join("links");
+            fs::create_dir(&links).unwrap();
+            symlink(&tree, links.join("subdir")).unwrap();
+            assert_eq!(check(&links).unwrap_err().code(), REF_218);
+            assert_eq!(check(&links.join("subdir")).unwrap_err().code(), REF_218);
+        }
+        assert!(!output.exists());
+        fs::write(tree.join("NOTICE.txt"), b"root notice").unwrap();
+        fs::write(tree.join("west/attribution.json"), b"another fact").unwrap();
+        let staged = check(&tree).unwrap();
+        let [(fmt, id)] = staged.as_slice() else {
+            panic!("expected one receipt")
+        };
+        let payload =
+            fs::read(staging_dir(fmt, id, &output).unwrap().join("payload.json")).unwrap();
+        let receipt: ExportReceipt = decode(&payload).unwrap();
+        assert_eq!(
+            receipt.member_digests,
+            vec![
+                ("NOTICE.txt".into(), sha256(b"root notice")),
+                ("east/map/facts".into(), sha256(b"eastern facts")),
+                ("west/attribution.json".into(), sha256(b"another fact")),
+                ("west/facts".into(), sha256(b"western facts")),
+            ]
+        );
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526() {
+        use fforest_core::refusal::{REF_264, REF_526};
+        let root = std::env::temp_dir().join(format!(
+            "fforest-oralic-leaf-{}-{}",
+            std::process::id(),
+            host_now().lo.as_micros()
+        ));
+        fs::create_dir_all(&root).unwrap();
+
+        let (corpus_p, raw_t3) = synthetic_t3_corpus(&root);
 
         // Exporting the exact raw T3 payload file refuses REF_264 (exit 7).
         let raw_export = root.join("raw_nvel.f");

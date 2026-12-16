@@ -31,11 +31,17 @@ fn saved_terms_bind_the_rate_even_when_invoices_are_unchanged() {
         super::check_terms(&bytes).unwrap(),
         *sale.get("terms").unwrap()
     );
-    let edited =
-        String::from_utf8(bytes)
-            .unwrap()
-            .replacen("\"annual_bps\":1000", "\"annual_bps\":1001", 1);
-    assert!(super::check_terms(edited.as_bytes()).is_err());
+    let changed = run("43 10 1001 2 A:320:10:3200:61");
+    assert_eq!(
+        amount(&rows(&sale, "cases")[0], "invoiced_cents"),
+        amount(&rows(&changed, "cases")[0], "invoiced_cents")
+    );
+    assert_ne!(sale.get("terms"), changed.get("terms"));
+    let edited = fforest_core::canonical::obj([
+        ("inputs", changed.get("inputs").unwrap().clone()),
+        ("terms", sale.get("terms").unwrap().clone()),
+    ]);
+    assert!(super::check_terms(&encode(&edited).unwrap()).is_err());
     assert!(super::check_terms(br#"{"inputs":{}}"#).is_err());
     assert!(super::check_terms(br#"{"terms":null}"#).is_err());
 }

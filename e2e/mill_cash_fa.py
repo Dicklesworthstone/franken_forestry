@@ -118,6 +118,7 @@ def quotes(native, inputs):
 
 
 def reconcile(native, inputs, prices, eligible, closed, case):
+    expect(case["comparison"], annual_bps=integer(inputs["annual_bps"], 0, 10000))
     bids = {b["mill"]: b for b in inputs["bids"]}
     mills = {m["mill"]: m for m in case["mills"]}
     require(len(case["mills"]) == len(bids) and mills.keys() == bids.keys(), "mill roster")
@@ -298,6 +299,9 @@ def self_test(native):
         changed = json.loads(synthetic)
         target = changed if key == "terms" else changed["inputs"]
         target[key] = replacement
+        if key == "annual_bps":
+            for case in changed["cases"]:
+                case["comparison"]["annual_bps"] = replacement
         try:
             audit(native, json.dumps(changed).encode())
         except ValueError as err:
@@ -344,6 +348,9 @@ def self_test(native):
             raise ValueError("returned a partial batch")
 
     bad = []
+    doc = json.loads(synthetic)
+    doc["cases"][0]["comparison"]["annual_bps"] += 1
+    bad.append(doc)
     for key, value in [("paid_at", START + 61 * DAY), ("due_at", START + DAY),
                        ("route", "0" * 64), ("cents_per_tonne", 349),
                        ("tonnes", 999), ("invoiced_cents", 349999)]:

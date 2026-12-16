@@ -1,4 +1,4 @@
-"""Reconcile saved episode_value --mills Sim invoices with pinned native fa-money.
+"""Reconcile saved episode_value --mills Sim invoices with fa-money and fa-reference.
 
 Run on RCH with python3 -I e2e/mill_cash_fa.py REPORT.json ... or --self-test.
 This checks sale arithmetic conditional on supplied bids, distances and loads.
@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 # Resolve the two repo helpers even with Python's isolated import path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oracle_haul
+import buyer_balances
 from stand_cash_fa import PIN, oracle, require
 
 START = int(datetime(2029, 1, 1, tzinfo=timezone.utc).timestamp()) * 1_000_000
@@ -69,6 +70,7 @@ def quotes(native, inputs):
     prices, exact = {}, {}
     for i, bid in enumerate(bids):
         name = bid["mill"]
+        require(re.fullmatch("[A-Za-z0-9]{1,32}", name) and name != "landing", "invalid mill")
         price = integer(bid["bid_cents_per_tonne"], 1)
         integer(bid["tonnes"])
         if bid["paid_day"] is not None:
@@ -92,7 +94,7 @@ def quotes(native, inputs):
             expect(path, eligible=exact[name] >= 0)
     rates, _ = native_amounts(native, [(1, value) for value in exact.values()])
     prices.update(zip(exact, rates))
-    return prices, {name for name, value in exact.items() if value >= 0}
+    return prices, exact
 
 
 def reconcile(native, inputs, prices, eligible, closed, case):
@@ -130,8 +132,8 @@ def reconcile(native, inputs, prices, eligible, closed, case):
     require(len(origins) <= 2 and max(origins.values(), default=0) <= 1600, "lot overdraw")
     for name, mill in mills.items():
         available = integer(mill["available_tonnes"])
-        require(loads[name] <= available <= (0 if name == closed else bids[name]["tonnes"]),
-                "exceeded mill capacity")
+        require(loads[name] <= available == (0 if name == closed else bids[name]["tonnes"]),
+                "mismatched physical mill capacity")
         expect(mill, assigned_tonnes=loads[name], net_cents_per_tonne=prices[name],
                invoiced_cents=billed[name], received_cents=collected[name],
                open_cents=billed[name] - collected[name])
@@ -173,6 +175,24 @@ def plans(doc, names):
             require(row["status"] in ("feasible_now", "needs_prior_collection",
                                       "physical_shortfall", "buyer_limit"), "unknown sale status")
             feasible = row["status"] in ("feasible_now", "needs_prior_collection")
+            if feasible:
+                least = row["minimum_collection"]["additional_day0_cents"]
+                require((least == 0) == (row["status"] == "feasible_now"), "sale status")
+                first, below = row["first_harvest"], row["one_cent_below"]
+                require((first is not None) ==
+                        (row["highest_pv"]["comparison"]["outcome"] == "harvest"),
+                        "missing or unexpected harvest threshold")
+                if first is not None:
+                    required = first["additional_day0_cents"]
+                    require(first["comparison"]["outcome"] == "harvest" and required >= least,
+                            "harvest threshold")
+                    require((below is not None) == (required > least), "missing boundary plan")
+                    if below is not None:
+                        expect(below, budget_cents=required - 1)
+                        require(below["plan"]["additional_day0_cents"] < required and
+                                below["plan"]["comparison"]["outcome"] != "harvest", "lower plan")
+                else:
+                    require(below is None, "unexplained boundary plan")
             for metric in ("minimum_collection", "highest_pv", "first_harvest", "one_cent_below"):
                 case = row[metric]
                 if metric in ("minimum_collection", "highest_pv"):
@@ -189,17 +209,27 @@ def audit(native, raw):
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
     expect(inputs, cut_tonnes=3200)
-    prices, eligible = quotes(native, inputs)
+    money, model = native
+    prices, exact = quotes(money, inputs)
+    eligible = {name for name, value in exact.items() if value >= 0}
+    buyers = buyer_balances.roster(inputs) if "debtor_limits" in inputs else []
+    if "receipt_pv" in doc:
+        require(all(b["paid_day"] for b in inputs["bids"]), "missing payment day")
     summary = []
     names = [bid["mill"] for bid in inputs["bids"]]
     baseline = {}
     for choice, closed, case in plans(doc, names):
-        totals = reconcile(native, inputs, prices, eligible, closed, case)
+        totals = reconcile(money, inputs, prices, eligible, closed, case)
+        if buyers:
+            totals["buyers"] = buyer_balances.reconcile(
+                model, buyers, inputs, exact, prices, closed, choice, case)
+        else:
+            require("exposure" not in case and "buyers" not in case, "missing buyer inputs")
         if choice in ("nominal", "receipt_pv"):
             received = totals["received_cents"]
             expect(case, lost_receipts_cents=baseline.setdefault(choice, received) - received)
         summary.append(dict(choice=choice, **totals))
-    return dict(scope="Sim new sales only, conditional on supplied loads and route data",
+    return dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
                 fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
                 terms=digest(doc["terms"]), cases=summary)
 
@@ -210,12 +240,47 @@ def check_files(native, paths):
 
 
 def self_test(native):
+    for movements, code in [
+        ("0 prior 1\n1 prior -2\n", "FA-REF-072"),
+        ("0 held 1\n2 inv 100\n", "FA-REF-091"),
+    ]:
+        result = subprocess.run([native[1], "100"], input=movements, text=True,
+                                capture_output=True, timeout=30)
+        require(result.returncode == 2 and result.stderr.strip() == code,
+                f"expected {code}, got {result.stderr}")
+    print("BUYER FA NATIVE PASS overapplication=072 limit=091")
     mapped = oracle_haul.main()
     exe = oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
     args = ["--mills", "43", "10", "0", "2", "A:370:10:1000:1", "B:400:50:3200:61"]
     synthetic = subprocess.check_output([exe, *args], timeout=60)
     raw = [synthetic, *(json.dumps(doc).encode() for doc in mapped)]
+    extra = [
+        "A:320:10:3200:1 --full-cut --debtors P:960000:600:1:600:1:1:A",
+        "A:320:10:3200:open B:370:10:1200:1 --debtors P:1200000:30000:400:15000:100:1:A+B",
+        "A:360:10:3200:730 B:320:10:3200:61 --receipt-pv --debtors "
+        "P:1088000:0:0:0:0:0:A Q:300000:0:0:0:0:0:B",
+        "A:320:10:3200:730 --full-cut --debtors P:960000:960001:400:600:400:0:A",
+    ]
+    for terms in extra:
+        raw.append(subprocess.check_output(
+            [exe, "--mills", "43", "10", "1000", "2", *terms.split()], timeout=60))
     reports = [audit(native, data) for data in raw]
+    def buyer(index, choice):
+        return next(c for c in reports[index]["cases"]
+                    if c["choice"] == choice and c["closed"] is None)["buyers"][0]
+
+    first = buyer(4, "first_harvest")
+    require(first["additional_day0_cents"] == 55650 and
+            first["collections"][0]["prior_paid_cents"] == 104350, "shifted principal")
+    held = buyer(-4, "nominal")
+    require(held["room_cents"] == 299 and held["collections"][0]["room_cents"] == 960000,
+            "held cent and same-day receipts")
+    unpaid = buyer(-3, "nominal")
+    require(sum(unpaid["unpaid_invoices"].values()) == 600000 and
+            unpaid["collections"] == [dict(day=1, prior_paid_cents=15000, released_cents=100,
+                new_paid_cents=420000, prior_cents=15000, held_cents=300,
+                new_cents=600000, room_cents=584700)], "partial receipts and holdbacks")
+    require(buyer(-1, "minimum_collection")["additional_day0_cents"] == 959401, "day-zero cure")
     calendar = reports[0]["cases"][0]["calendar"]
     require(calendar == [
         dict(day=1, invoiced_cents=1010000, received_cents=0, open_cents=1010000),
@@ -268,7 +333,39 @@ def self_test(native):
         except ValueError:
             continue
         raise ValueError(f"accepted changed sale {i}")
+    tampered = []
+    for path, value in [
+        (("inputs", "debtor_limits", 0, "mills"), ["M1", "M2"]),
+        (("inputs", "debtor_limits", 0, "principal_cents"), 160001),
+        (("cases", 0, "exposure", "buyers"), []),
+        (("cases", 0, "exposure", "buyers", 0, "room_after_delivery_cents"), 12),
+        (("cases", 0, "exposure", "buyers", 0, "original_invoice_cents"), 0),
+        (("cases", 0, "exposure", "buyers", 0, "prior_collection_can_restore"), False),
+        (("cases", 0, "exposure", "buyers", 0, "subsequent_collections", 0, "day"), 2),
+        (("cases", 0, "exposure", "buyers", 0, "subsequent_collections", 0, "open_cents"), 0),
+        (("full_cut", "cases", 0, "highest_pv", "buyers", 0, "moved_from_later_cents"), 0),
+        (("full_cut", "cases", 0, "first_harvest", "additional_day0_cents"), 0),
+        (("full_cut", "cases", 0, "one_cent_below", "budget_cents"), 55650),
+    ]:
+        doc = deepcopy(mapped[3])
+        row = doc
+        for key in path[:-1]:
+            row = row[key]
+        row[path[-1]] = value
+        tampered.append(doc)
+    doc = deepcopy(mapped[3])
+    dates = doc["cases"][0]["exposure"]["buyers"][0]["subsequent_collections"]
+    dates.append(dates[-1])
+    tampered.append(doc)
+    for i, doc in enumerate(tampered):
+        try:
+            audit(native, json.dumps(doc).encode())
+        except ValueError:
+            continue
+        raise ValueError(f"accepted changed buyer statement {i}")
     cases = [c for report in reports for c in report["cases"]]
+    print(f"BUYER FA PASS statements={sum(len(c.get('buyers', [])) for c in cases)} "
+          f"refused={len(tampered)} prior=104350 early=55650 unpaid=600000")
     print(f"MILL FA PASS {PIN} reports={len(reports)} cases={len(cases)} "
           f"invoices={sum(c['invoices'] for c in cases)} refused={len(bad)} batch_refusal=1")
 
@@ -277,12 +374,12 @@ if __name__ == "__main__":
     if not sys.argv[1:]:
         raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test")
     with TemporaryDirectory(prefix="mill-fa-") as scratch:
-        native = oracle(Path(scratch))
+        native = oracle(Path(scratch)), buyer_balances.reference(Path(scratch))
         if sys.argv[1:] == ["--self-test"]:
             self_test(native)
         else:
             try:
                 result = check_files(native, sys.argv[1:])
-            except (ValueError, TypeError, KeyError, OSError, IndexError) as error:
+            except (ValueError, TypeError, KeyError, OSError, IndexError, subprocess.SubprocessError) as error:
                 raise SystemExit(f"mill sale check failed: {error}") from error
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))

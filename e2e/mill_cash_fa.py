@@ -229,10 +229,11 @@ def plans(doc, names):
 def owner_arm(money, funds, reported, harvest, sales):
     """Rebuild the fixed episode's bills independently of the DCF cash set."""
     opening, floor = (integer(funds[k], 0, 2**64 - 1) for k in ("opening_cents", "floor_cents"))
-    # Harvest and replanting are paid up front. Both policies pay annual carry.
+    # The fixture records a zero-cost Retain alongside harvest and planting.
+    # Both policies pay annual carry.
     lines = [(START + day * DAY, -35000) for day in (365, 730)]
     if harvest:
-        lines.extend([(START, -500000), (START, -200000)])
+        lines.extend([(START, 0), (START, -500000), (START, -200000)])
         lines.extend((s["paid_at"], s["received_cents"]) for s in sales if s["received_cents"])
     _, dates = native_amounts(money, lines)
     expect(reported, opening_cents=str(opening), floor_cents=str(floor), units_per_cent="1",
@@ -368,6 +369,11 @@ def check_funding(native, exe):
         (("cases", 0, "comparison", "funding", "harvest", "fa_revision"), "0"*40),
         (("funds",), ...), (("cases", 0, "comparison", "funding"), ...),
     ]
+    bills = json.loads(whole)["cases"][0]["comparison"]["funding"]["harvest"]["settlements"][0]["sources"]
+    without_retention = [s for s in bills if s["signed_units"] != "0"]
+    require(len(bills) == len(without_retention) + 1, "missing explicit retention cost")
+    mutations.append((("cases", 0, "comparison", "funding", "harvest",
+                       "settlements", 0, "sources"), without_retention))
     for path, value in mutations:
         doc = json.loads(whole)
         row = doc

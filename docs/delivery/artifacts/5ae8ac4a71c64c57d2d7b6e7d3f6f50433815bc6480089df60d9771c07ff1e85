@@ -1,0 +1,159 @@
+ff-wp-07-i05.23 8149e178dff314aa4baa262bf648ec5069cd095c
+Owner funds tested on real simulated operating cash and hold alternatives. The pre-receipt trough includes both annual bills when the customer pays on day 730. No company balances, dispatch or formal gate. The Python FA reconciliation runs separately.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936981801 ts1 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 857e4da80eedf3a4d16c899cd843b356d4ece541e5c3d2777c12396a68111628
+Input SHA-256
+cfdff01e2b9e74fe2b6e10a81ba93cc6afd125be03b296d37afd7ac0e110eea8  candidate.bundle
+ef176025d9366f7e336fa1bb4a6fe744c5973b756abe409eaca4bfef29b38fa8  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 8149e178dff314aa4baa262bf648ec5069cd095c
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo build -j 2 --locked -p fforest-cli --example episode_value
+export EXE="$CARGO_TARGET_DIR/debug/examples/episode_value"
+python3 -I -u - <<'PY'
+import json,subprocess,os
+def sale(opening,bid,floor=100,trucks=43):
+    args=[os.environ['EXE'],'--mills','--funds',str(opening),str(floor),str(trucks),'10','1000','2',*bid.split()]
+    doc=json.loads(subprocess.check_output(args,timeout=90))
+    assert doc['funds']==dict(opening_cents=opening,floor_cents=floor)
+    return doc
+for day,need,net in [(61,700100,700100),(365,735100,700100),(730,770100,735100),('open',770100,770100)]:
+    for delta in [-1,0]:
+        case=sale(need+delta,'A:320:10:3200:'+str(day))['cases'][0]['comparison']
+        cash=case['funding']['harvest']
+        assert int(cash['required_cents'])==need and int(cash['required_if_netted_cents'])==net and cash['funded']==(delta==0)
+        assert int(cash['worst_gap_cents'])== -delta
+        if day==61:
+            assert case['funding']['funded_choice']==('harvest' if not delta else None)
+        if day=='open':
+            assert case['funding']['funded_choice'] is None and int(cash['ending_cents'])==100+delta
+        print('FUND TEST',day,need+delta,need,net,case['outcome'],case['funding']['funded_choice'],cash['funded'])
+        if delta<0 and day==730: print('FUND EXAMPLE',json.dumps(case['funding'],sort_keys=True))
+idle=sale(999999,'A:320:10:3200:61',trucks=0)['cases'][0]
+assert idle['stranded_tonnes']==3200 and idle['comparison']['funding']['funded_choice'] is None
+assert int(idle['comparison']['funding']['harvest']['ending_cents'])==229999
+print('FUND CLI PASS 8 thresholds, idle fleet stranded=3200')
+PY
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+8149e178dff314aa4baa262bf648ec5069cd095c
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+running 55 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::annual_carry_is_due_before_same_day_receipts ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::accelerating_a_buyers_old_principal_never_funds_the_owner ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::owner_cash_uses_the_same_deliveries_and_never_spends_the_ending_forest ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.34s
+FUND TEST 61 700099 700100 700100 harvest None False
+FUND TEST 61 700100 700100 700100 harvest harvest True
+FUND TEST 365 735099 735100 700100 overlap None False
+FUND TEST 365 735100 735100 700100 overlap None True
+FUND TEST 730 770099 770100 735100 hold hold False
+FUND EXAMPLE {"funded_choice": "hold", "harvest": {"binding_dates": [], "ending_cents": "960099", "ending_units": "960099", "fa_revision": "b91345bc593669140b3b748cac98781b3ece8c92", "fa_unit": "USD@v0", "first_gap_at": 1924992000000000, "first_gap_cents": "1", "first_gap_units": "1", "floor_cents": "100", "funded": false, "minimum_headroom_cents": "-1", "minimum_headroom_units": "-1", "opening_cents": "770099", "required_cents": "770100", "required_if_netted_cents": "735100", "scope": "Sim property, nominal pre-tax unlevered USD cents", "settlements": [{"at": 1861920000000000, "before_receipts_cents": "70099", "before_receipts_units": "70099", "closing_cents": "70099", "closing_units": "70099", "sources": [{"signed_units": "-200000"}, {"signed_units": "-500000"}, {"signed_units": "0"}]}, {"at": 1893456000000000, "before_receipts_cents": "35099", "before_receipts_units": "35099", "closing_cents": "35099", "closing_units": "35099", "sources": [{"signed_units": "-35000"}]}, {"at": 1924992000000000, "before_receipts_cents": "99", "before_receipts_units": "99", "closing_cents": "960099", "closing_units": "960099", "sources": [{"signed_units": "-35000"}, {"signed_units": "480000"}, {"signed_units": "480000"}]}], "source_cut": null, "timing": "costs before receipts on each date", "units_per_cent": "1", "worst_gap_cents": "1", "worst_gap_units": "1"}, "hold": {"binding_dates": [], "ending_cents": "700099", "ending_units": "700099", "fa_revision": "b91345bc593669140b3b748cac98781b3ece8c92", "fa_unit": "USD@v0", "first_gap_at": null, "first_gap_cents": "0", "first_gap_units": "0", "floor_cents": "100", "funded": true, "minimum_headroom_cents": "699999", "minimum_headroom_units": "699999", "opening_cents": "770099", "required_cents": "70100", "required_if_netted_cents": "70100", "scope": "Sim property, nominal pre-tax unlevered USD cents", "settlements": [{"at": 1893456000000000, "before_receipts_cents": "735099", "before_receipts_units": "735099", "closing_cents": "735099", "closing_units": "735099", "sources": [{"signed_units": "-35000"}]}, {"at": 1924992000000000, "before_receipts_cents": "700099", "before_receipts_units": "700099", "closing_cents": "700099", "closing_units": "700099", "sources": [{"signed_units": "-35000"}]}], "source_cut": null, "timing": "costs before receipts on each date", "units_per_cent": "1", "worst_gap_cents": "0", "worst_gap_units": "0"}}
+FUND TEST 730 770100 770100 735100 hold hold True
+FUND TEST open 770099 770100 770100 value_incomplete None False
+FUND TEST open 770100 770100 770100 value_incomplete None True
+FUND CLI PASS 8 thresholds, idle fleet stranded=3200
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 796 beads (173 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206599 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22873 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1168 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 796 rows, 161 closed: 161 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 256154ms

@@ -24,6 +24,27 @@ use std::{
 pub(super) struct Feedback {
     observations: Value,
     reserve: CashReserve,
+    source: Option<Value>,
+}
+
+pub(super) fn posterior(args: &[String]) -> Result<(Option<Feedback>, &[String]), String> {
+    match args {
+        [flag, file, opening, source, snapshot, rules, at, rest @ ..]
+            if flag == "--settlement-feedback" && source == "--settlement-source" =>
+        {
+            let reserve = reserve(opening)?;
+            let (observations, source) = verified_sample(file, snapshot, rules, at)?;
+            Ok((
+                Some(Feedback {
+                    observations,
+                    reserve,
+                    source: Some(source),
+                }),
+                rest,
+            ))
+        }
+        _ => split(args),
+    }
 }
 
 pub(super) fn split(args: &[String]) -> Result<(Option<Feedback>, &[String]), String> {
@@ -34,6 +55,7 @@ pub(super) fn split(args: &[String]) -> Result<(Option<Feedback>, &[String]), St
                 Some(Feedback {
                     observations: document(Path::new(file))?,
                     reserve,
+                    source: None,
                 }),
                 rest,
             ))
@@ -248,7 +270,56 @@ fn update(terms: &Value, input: &Value) -> Result<(Value, Value), String> {
     Ok((updated, Value::Array(changes)))
 }
 
+// Keep the purchase rule fixed but allow treatments to adapt to the new
+// prices. The least opening for each rule already includes contingent fees.
+fn survey_change(before: &Value, after: &Value) -> Result<Value, String> {
+    let opening = read::<u128>(after, "opening_cents")?;
+    let old = field(before, "best_policies")?
+        .as_array()
+        .ok_or("missing prior policies")?;
+    let new = field(after, "best_policies")?
+        .as_array()
+        .ok_or("missing revised policies")?;
+    let policies = field(after, "policies")?
+        .as_array()
+        .ok_or("missing policy comparison")?;
+    let mut held = Vec::new();
+    for name in old {
+        let row = policies
+            .iter()
+            .find(|row| row.get("policy") == Some(name))
+            .ok_or("missing prior purchase rule")?;
+        let required = read::<u128>(row, "minimum_opening_cents")?;
+        held.push(obj([
+            ("policy", name.clone()),
+            ("still_optimal", Value::Bool(new.contains(name))),
+            ("funded", field(row, "funded")?.clone()),
+            (
+                "additional_opening_cents",
+                required.saturating_sub(opening).to_value(),
+            ),
+        ]));
+    }
+    Ok(obj([
+        ("original_best", field(before, "best_policies")?.clone()),
+        ("revised_best", field(after, "best_policies")?.clone()),
+        ("original_purchases_at_revised_rates", Value::Array(held)),
+    ]))
+}
+
 impl Feedback {
+    pub(super) fn check_opening(
+        &self,
+        opening: fforest_core::time::ForestTime,
+    ) -> Result<(), String> {
+        if let Some(source) = &self.source
+            && read::<fforest_core::time::ForestTime>(source, "cutoff")? > opening
+        {
+            return Err("settlement cutoff exceeds the inventory cut".into());
+        }
+        Ok(())
+    }
+
     pub(super) fn compare(
         self,
         terms: &Value,
@@ -257,6 +328,26 @@ impl Feedback {
         let (updated, changes) = update(terms, &self.observations)?;
         let baseline = value(terms, self.reserve)?;
         let repriced = value(&updated, self.reserve)?;
+        let mut extra = Vec::new();
+        let basis = if self.source.is_some() {
+            "Sim sensitivity only, prepared settlements replayed against the supplied index, pooled HalfEven rates"
+        } else {
+            "Sim sensitivity only, caller-selected prior settlements, pooled HalfEven rates"
+        };
+        if let Some(old) = baseline
+            .get("comparison")
+            .and_then(|c| c.get("funded_volume_plan"))
+        {
+            let new = field(field(&repriced, "comparison")?, "funded_volume_plan")?;
+            extra.push(("survey_change", survey_change(old, new)?));
+            extra.push((
+                "settlement_source",
+                self.source
+                    .unwrap_or_else(|| obj([("mode", Value::str("caller_selected"))])),
+            ));
+        } else if let Some(source) = self.source {
+            extra.push(("settlement_source", source));
+        }
         // Posterior comparisons expose rounded means. Never infer an exact
         // probability of winning from a difference of displayed means.
         let difference = |result: &Value| -> Result<i128, String> {
@@ -278,12 +369,7 @@ impl Feedback {
             })
         };
         Ok(obj([
-            (
-                "basis",
-                Value::str(
-                    "Sim sensitivity only, caller-selected prior settlements, pooled HalfEven rates",
-                ),
-            ),
+            ("basis", Value::str(basis)),
             (
                 "measure",
                 Value::str(if baseline.get("comparison").is_some() {
@@ -308,7 +394,9 @@ impl Feedback {
             ("updated_terms", updated),
             ("baseline", baseline),
             ("repriced", repriced),
-        ]))
+        ]
+        .into_iter()
+        .chain(extra)))
     }
 }
 
@@ -899,6 +987,86 @@ mod tests {
             read::<i128>(effect, "replanning_gain_cents").unwrap(),
             after - held
         );
+    }
+
+    #[test]
+    fn a_common_carry_revision_can_price_out_confirmation() {
+        let scratch = crate::support::TestDir::new("survey-feedback");
+        let root = scratch.path().join("forest-store");
+        let terms = scratch.path().join("terms.json");
+        let mut args = crate::stocked_comparison(&root, &terms).to_vec();
+        let samples = scratch.path().join("carry.json");
+        let mut input = decode(SAMPLE);
+        *entry(&mut input, "rows").unwrap() =
+            decode(r#"[{"acre_years":10,"amount":"-10.10 USD","id":"annual","kind":"carry"}]"#);
+        std::fs::write(&samples, canonical::encode(&input).unwrap()).unwrap();
+        args.extend(
+            [
+                "--settlement-feedback",
+                samples.to_str().unwrap(),
+                "1900",
+                "--check-budget",
+                "1700",
+                "--check-volume",
+                "Sawlog",
+                "1000",
+                "950000",
+                "700000",
+                "100",
+                "--check-volume",
+                "Sawlog",
+                "1000",
+                "1000000",
+                "1000000",
+                "1600",
+            ]
+            .map(str::to_owned),
+        );
+        let run = |args: &[String]| {
+            super::super::posterior_comparison(
+                root.to_str().unwrap(),
+                terms.to_str().unwrap(),
+                args,
+            )
+        };
+        let report = run(&args).unwrap();
+        let change = field(&report, "survey_change").unwrap();
+        assert_eq!(
+            field(change, "original_best").unwrap(),
+            &decode(r#"["one_then_two_if_positive"]"#)
+        );
+        assert_eq!(
+            field(change, "revised_best").unwrap(),
+            &decode(r#"["two"]"#)
+        );
+        let original = &field(change, "original_purchases_at_revised_rates")
+            .unwrap()
+            .as_array()
+            .unwrap()[0];
+        assert!(!read::<bool>(original, "funded").unwrap());
+        assert!(!read::<bool>(original, "still_optimal").unwrap());
+        assert_eq!(
+            read::<u128>(original, "additional_opening_cents").unwrap(),
+            2
+        );
+        assert_eq!(
+            field(&report, "leader_before"),
+            field(&report, "leader_after")
+        );
+        assert_eq!(
+            field(&report, "settlement_source").unwrap(),
+            &decode(r#"{"mode":"caller_selected"}"#)
+        );
+        args[7] = "200".into();
+        let short = run(&args).unwrap();
+        assert_eq!(
+            field(field(&short, "survey_change").unwrap(), "revised_best").unwrap(),
+            &Value::Array(vec![])
+        );
+        args.truncate(8);
+        args.extend(["--price-range", "Sawlog", "100", "500"].map(str::to_owned));
+        assert!(run(&args).is_err());
+        assert!(!root.join("forest/columns").exists());
     }
 
     #[test]

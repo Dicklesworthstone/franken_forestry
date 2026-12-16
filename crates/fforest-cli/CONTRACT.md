@@ -245,6 +245,20 @@ comparison. Posterior leaders use the displayed mean paired difference.
 The caller chooses the samples. The example authenticates no source
 and grants no accounting or calibration authority.
 
+For `--compare-posterior` the same feedback option may precede one
+check or a budgeted pair. `survey_change` reports both sets of optimal
+purchase rules. Each former winner shows the additional opening cents
+needed to keep that purchase while allowing a new treatment choice at
+each result. An empty set means no funded policy. The rounded PV leaders
+still describe the two prescriptions before buying information.
+
+For a prepared sample use `--settlement-feedback PREPARED.json CENTS_AC
+--settlement-source SNAPSHOT.json RULES.json CUTOFF_US` before any checks.
+Verify the whole report against the supplied index and require its cutoff
+at or before the shared cruise opening. Both rate comparisons reuse the
+same matched physical projections. The source mode distinguishes this
+replay from caller-selected rows. It does not authenticate the publisher.
+
 Only `vol` includes `by_product`. It has one row per compiler product
 in `PRODUCTS` order, including zeros. A row carries `product` and
 `value` in ft³/ac. The complete ownership measurement also carries

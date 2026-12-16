@@ -341,6 +341,36 @@ mod tests {
     }
 
     #[test]
+    fn verified_stand_feedback_stops_at_the_inventory_cut() {
+        let scratch = crate::support::TestDir::new("verified-stand-sample");
+        let publication = publication(5, "one", None, Some("-1.00 USD"));
+        let (snapshot, rules) = inputs(&[&publication], 5);
+        let at = ForestTime::from_micros(5);
+        let report = prepare(&snapshot, &rules, at).unwrap();
+        let write = |name: &str, value: &Value| {
+            let path = scratch.path().join(name);
+            std::fs::write(&path, canonical::encode(value).unwrap()).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        let args = [
+            "--settlement-feedback".into(),
+            write("prepared.json", &report),
+            "1900".into(),
+            "--settlement-source".into(),
+            write("snapshot.json", &snapshot),
+            write("rules.json", &rules),
+            "5".into(),
+        ];
+        let (request, tail) = super::super::posterior(&args).unwrap();
+        let request = request.unwrap();
+        assert!(tail.is_empty());
+        assert!(request.check_opening(at).is_ok());
+        assert!(request.check_opening(ForestTime::from_micros(4)).is_err());
+        write("prepared.json", field(&report, "settlements").unwrap());
+        assert!(super::super::posterior(&args).is_err());
+    }
+
+    #[test]
     fn witnessed_replacements_are_inclusive_deduplicated_and_order_independent() {
         let a = publication(5, "one", None, Some("-1.00 USD"));
         let b = publication(10, "one", Some(&a), Some("-2.00 USD"));

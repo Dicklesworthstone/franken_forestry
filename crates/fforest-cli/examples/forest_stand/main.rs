@@ -51,7 +51,8 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
        forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|SURVEY|FUNDING]
-       SURVEY = [--cash-reserve CENTS_AC] (CHECK|--check-budget CENTS_AC CHECK CHECK)
+       SURVEY = [FUNDING] (CHECK|--check-budget CENTS_AC CHECK CHECK)
+       for --compare-posterior, --settlement-feedback PREPARED.json CENTS_AC can take --settlement-source SNAPSHOT.json RULES.json CUTOFF_US before the checks
        with a reserve, pay for checks first and fund one treatment for every possible stand given the results
        FUNDING = --cash-reserve CENTS_AC | --settlement-feedback SETTLEMENTS.json CENTS_AC
        --settlement-feedback compares original and revised rates at the same opening reserve using prior Sim amounts

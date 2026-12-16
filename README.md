@@ -951,6 +951,35 @@ and runs the standalone verifier on the original bundle and a damaged copy.
 All books are temporary. These checks confer no human approval, production
 posting authority or release qualification.
 
+To keep the evidence, request a new directory. The checker exports one
+bundle and one signed receipt for each balance, then verifies them again
+after removing the scratch book. It refuses to replace an existing path.
+
+```bash
+rch exec --job --result-dir timber-proof -- python3 -I e2e/fa_scratch.py \
+  --proof-out timber-proof > comparison.json
+```
+
+In this fixed case, the first balance has $9,600 receivable. The closing
+balance has $9,599.99 cash and 1¢ receivable. Keep the original
+`comparison.json` separately. It contains the expected certificate IDs
+and the scratch checkpoint's public key. With a trusted `fa-verify`
+from the recorded source, a recipient can check both reports offline.
+
+```bash
+for stage in invoiced closing; do
+  fa-verify report "timber-proof/$stage.fab" \
+    --receipt "timber-proof/$stage.receipt" \
+    --key "$(jq -r '.example.report.public_key' comparison.json)" \
+    --expect "$(jq -r --arg s "$stage" '.example.report[$s].certificate' comparison.json)" \
+    --json || exit 1
+done
+```
+
+The same option works before `nominal` or `receipt_pv`. A run without a
+positive invoice produces no proof files. A recipient who gets the key
+and files from one untrusted source can check internal consistency only.
+
 ### Which mill should I choose if payment dates matter?
 
 Append `--receipt-pv` after the bids to compare the usual invoice choice

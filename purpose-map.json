@@ -139,10 +139,16 @@
       "id": "F5",
       "priority": "critical",
       "name": "Sell and route a cut against buyer limits",
-      "door": "cargo run -p fforest-cli --example episode_value -- --mills … --debtors",
+      "door": "cargo run -j 2 -p fforest-cli --example episode_value -- --mills … --debtors … [--roads …]",
       "real_inputs": "A 3,200-tonne cut, three mills, shared debtor exposure and a dated collection",
       "effects": "Check mill allocation, stranded tonnes, proceeds and harvest versus hold before and after the collection. Refuse overpayment.",
       "tests": [
+        {
+          "id": "e2e/oracle_haul.py::settlement",
+          "stand_ins": [
+            "A synthetic oracle landbase supplies verified routes for the fixed Sim cut. Bids, payment dates, access mapping and the common truck cycle are assumed."
+          ]
+        },
         {
           "id": "decisions::buyer_collection_must_precede_the_load",
           "read_on": "2026-12-15",

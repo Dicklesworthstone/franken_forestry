@@ -281,8 +281,10 @@ def settlement(exe, path, root):
     print("ROAD CREDIT PASS complete=960000 early_collection=160000 best=1120000")
 
     # -0.5 and +0.5 round to the same cents. Only the latter can ship.
+    boundary = []
     for bid, eligible, sent in [(20, False, 0), (21, True, 3200)]:
         edge = run(f"M2:{bid}:3200:61 --full-cut --debtors P:1:0:0:0:0:0:M2")
+        boundary.append(edge)
         assert edge["inputs"]["roads"]["paths"][0]["eligible"] is eligible
         assert net(bid, 10_250_000) == 0
         for report in [edge, edge["receipt_pv"]]:
@@ -315,6 +317,7 @@ def settlement(exe, path, root):
                 "M1:0:3200:61", "M1:397:-1:61", "M1:397:3200:0"]:
         run(bad, refuse=True)
     print(f"ROAD REFUSALS PASS {len(invalid) + 7} invalid cases with no output")
+    return [doc, partial, pv, funded, early, *boundary, blocked, capture]
 
 
 def main():
@@ -330,7 +333,7 @@ def main():
         subprocess.run([probe], input=b"", check=True, timeout=30)
         haul(probe, root, artifact)
         mill_root, _ = staged(ingest, mills)
-        settlement(binary("-p", "fforest-cli", "--example", "episode_value"), mills, mill_root)
+        return settlement(binary("-p", "fforest-cli", "--example", "episode_value"), mills, mill_root)
 
 
 if __name__ == "__main__":

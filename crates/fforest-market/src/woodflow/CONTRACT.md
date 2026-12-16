@@ -46,8 +46,8 @@ cycle durations belong to the caller. No empirical cost, legal payload, travel t
 day count or margin is inferred. Required margin is explicit; a caller may deliberately supply zero.
 Payload jurisdiction labels and source references are retained declarations, not verified law.
 
-The full LandbaseView and sealed-Landbase loader remain pending. RouteTables is an existing checked
-compiler result, not an implementation of that future interface. The supplied ProductSpec catalog lives
+The landbase loader implements LandbaseView. Its oracle replay checks claims, gaps and
+provenance before exposing RouteTables to woodflow. The supplied ProductSpec catalog lives
 in market::products. Its partner registry-file loader, FreightCard, admitted market-state histories,
 contract admission, pricing feeds and dispatch remain separate work. Direct BuckArc inputs retain
 caller-qualified product identities; the optional merchandising compiler performs supplied-fact qualification.
@@ -605,6 +605,12 @@ cost card apply to one named unit and market. The probe exports half-even cents 
 the assessment digest and monthly path evidence. `e2e/oracle_haul.py` checks a synthetic
 30-mile route, a 60-mile route and a closed month at two prices through the ingest and market
 executables. Empty stdin retains the original demo.
+
+The CLI example `episode_value --mills … --roads …` uses the same replay to price the
+Sim cut at the selected unit's access node. It passes the shift month's actual routes
+to `allocate_fixed_with_fleet`. Discounted and debtor-constrained alternatives also
+exclude gaps and negative exact margins before per-tonne invoice rounding. The shared
+truck cycle and cut location are assumptions. The example creates no dispatch authority.
 
 Allocation tests cover the plan's 1,000 = 500 + 100 + 400 identity, shared capacity across multiple units,
 exact normalized ranks, deterministic ties, break-even and tiny-negative margins, closure availability,

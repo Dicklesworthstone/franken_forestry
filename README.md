@@ -306,6 +306,9 @@ claim, gap and provenance row. A mismatch produces no estimate. The JSON include
 assumptions, monthly margins, route evidence and a feasible-month mask with January in bit 0.
 This diagnostic grants no dispatch or access authority.
 
+To see the effect of the same roads on buyer selection, settlement and the choice to
+harvest or hold, use [the mapped mill comparison](#compare-mills-on-a-sealed-road-network).
+
 The `haul_probe` example calculates a logging rate from machine costs and output per productive hour.
 At $6.50 per green short ton the 60-mile winter route has $1.30/t of margin. Reserving five of the
 crew's eight hours on another property leaves capacity for 60 tons at that rate.
@@ -819,8 +822,8 @@ and the original buyer does not.
 
 The allocator takes the highest nonnegative bid after freight first and
 breaks ties by mill name. Each buyer deducts freight once. Payment dates
-affect discounted value after allocation. The road lengths and bids are
-synthetic. All routes share the same assumed truck cycle and payload.
+affect discounted value after allocation. The examples above use synthetic
+roads and bids. All routes share the same assumed truck cycle and payload.
 The example supplies no fitted demand, load schedule or dispatch authority.
 
 Payment timing alone can flip the decision. Try two mills that both
@@ -835,6 +838,40 @@ A wins the tie and pays $9,600 on day 730. Holding wins. Close A and
 B pays the same $9,600 on day 61. Harvesting wins. In both cases
 `lost_receipts_cents` is zero. Read `comparison.guarded_difference_cents`
 to see the effect on present value.
+
+### Compare mills on a sealed road network
+
+Use `--roads` last and omit the road length from each offer. Supply
+`NAME:BID_CENTS_PER_GREEN_TONNE:TONNES:PAID_DAY`. The example takes its
+January distances from the verified routes for unit 0. It assumes the
+3,200-tonne Sim cut is at that unit's access node. The timber volume,
+truck cycle and bids remain scenario inputs.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 1000 2 M1:397:3200:730 M2:370:3200:61 M3:999:3200:1 \
+  --roads "exchange/FMT-LB-1/$ROOT/artifact.lb1" "$ROOT" 0 \
+  GeodesicEllipsoid E1 E1,E2,E3,E4 M1=0,0,0,1 M2=0,0,0,2 M3=0,0,0,3
+```
+
+Use the expected landbase root and [original road declarations](#price-a-route-from-a-sealed-landbase).
+Include every market cell even if only one mill bids. The sale uses green metric tonnes
+and kilometres. It charges the fixed harvest and planting costs through the episode.
+The separate haul probe uses short tons, miles and its own cost card.
+
+Run `rch exec --job -- python3 -I e2e/oracle_haul.py` to build and check the
+three-mill fixture. M1 offers more per tonne, but its 48.28032 km haul leaves
+$3.00 per tonne payable on day 730. M2's 10.25 km haul leaves $3.50 payable
+on day 61. M3's road is closed in January. With M2 available, harvest wins
+and earns $11,200. Closing M2 leaves $9,600 from M1 and holding wins.
+
+Inspect `inputs.roads.paths` for millimetres, edges, provenance, eligibility and
+gaps. Eligibility and ordinary ranking use the exact margin. Each invoice uses
+the half-even net price in cents per tonne multiplied by the accepted tonnes.
+A loss of half a cent displays as zero and cannot ship. A closed road has a null
+price. Put `--receipt-pv`, `--full-cut --debtors …` or `--capture …` before
+`--roads` to compare alternatives on the same graph. These calculations establish
+neither permission to use the road nor a truck schedule.
 
 ### Which mill should I choose if payment dates matter?
 

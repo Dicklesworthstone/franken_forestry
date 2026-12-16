@@ -1,0 +1,288 @@
+"""Reconcile saved episode_value --mills Sim invoices with pinned native fa-money.
+
+Run on RCH with python3 -I e2e/mill_cash_fa.py REPORT.json ... or --self-test.
+This checks sale arithmetic conditional on supplied bids, distances and loads.
+It neither verifies the artifact nor authenticates the source or posts entries.
+"""
+from collections import Counter
+from copy import deepcopy
+from datetime import datetime, timezone
+from fractions import Fraction
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+# Resolve the two repo helpers even with Python's isolated import path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import oracle_haul
+from stand_cash_fa import PIN, oracle, require
+
+START = int(datetime(2029, 1, 1, tzinfo=timezone.utc).timestamp()) * 1_000_000
+DAY = 86_400_000_000
+U32 = 2**32 - 1
+
+
+def integer(value, low=0, high=U32):
+    require(type(value) is int and low <= value <= high, "invalid integer or range")
+    return value
+
+
+def digest(value):
+    require(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value), "invalid digest")
+    return value
+
+
+def unique(pairs):
+    result = dict(pairs)
+    require(len(result) == len(pairs), "duplicate JSON field")
+    return result
+
+
+def expect(row, **fields):
+    for key, value in fields.items():
+        require(type(row[key]) is type(value) and row[key] == value, f"mismatch in {key}")
+
+
+def native_amounts(native, entries):
+    """Submit exact signed rational cents. FA performs rounding and checked additions."""
+    data = "".join(f"{at} {v.numerator} {v.denominator}\n" for at, v in entries)
+    lines = subprocess.check_output([native, "0"], input=data, text=True, timeout=30).splitlines()
+    rounded = [int(line.split()[1]) for line in lines if line.startswith("payment ")]
+    dates = [tuple(map(int, line.split()[1:])) for line in lines if line.startswith("date ")]
+    require(len(rounded) == len(entries) and lines[-1].startswith("end "), "FA output shape")
+    return rounded, dates
+
+
+def quotes(native, inputs):
+    bids = inputs["bids"]
+    names = [b["mill"] for b in bids]
+    require(1 <= len(names) <= 5 and names == sorted(set(names)), "invalid bid roster")
+    freight = integer(inputs["freight_cents_per_tonne_km"], 1)
+    roads = inputs.get("roads")
+    if "roads" in inputs:
+        expect(roads, month=1)
+        require([p["mill"] for p in roads["paths"]] == names, "route roster")
+    prices, exact = {}, {}
+    for i, bid in enumerate(bids):
+        name = bid["mill"]
+        price = integer(bid["bid_cents_per_tonne"], 1)
+        integer(bid["tonnes"])
+        if bid["paid_day"] is not None:
+            integer(bid["paid_day"], 1, 730)
+        if roads is None:
+            mm = integer(bid["km"], 1) * 1_000_000
+        else:
+            expect(bid, km=None)
+            path = roads["paths"][i]
+            digest(path["route"])
+            if "gap" in path:
+                require(path["gap"] in ("Unattached", "NoPath", "Closed", "MixedBasis")
+                        and "distance_mm" not in path, "bad gap")
+                expect(path, eligible=False)
+                prices[name] = None
+                continue
+            mm = int(path["distance_mm"])
+            require(str(mm) == path["distance_mm"] and 0 <= mm < 2**64, "bad millimetres")
+        exact[name] = price - Fraction(freight * mm, 1_000_000)
+        if roads is not None:
+            expect(path, eligible=exact[name] >= 0)
+    rates, _ = native_amounts(native, [(1, value) for value in exact.values()])
+    prices.update(zip(exact, rates))
+    return prices, {name for name, value in exact.items() if value >= 0}
+
+
+def reconcile(native, inputs, prices, eligible, closed, case):
+    bids = {b["mill"]: b for b in inputs["bids"]}
+    mills = {m["mill"]: m for m in case["mills"]}
+    require(len(case["mills"]) == len(bids) and mills.keys() == bids.keys(), "mill roster")
+    for path in inputs.get("roads", {}).get("paths", []):
+        expect(mills[path["mill"]], route=path["route"])
+    invoices, loads, origins = set(), Counter(), Counter()
+    billed, collected = Counter(), Counter()
+    entries = []
+    # Two ordered slots on day one. Issue all invoices before any payments.
+    # The FA running balance here is the receivable, so receipts reduce it.
+    for sale in case["comparison"]["sales"]:
+        name = sale["mill"]
+        require(name != closed and name in eligible, "unavailable delivery")
+        invoice = digest(sale["invoice"])
+        require(invoice not in invoices, "duplicate invoice")
+        invoices.add(invoice)
+        tonnes = integer(sale["tonnes"], 1, 1600)
+        origins[digest(sale["origin"])] += tonnes
+        loads[name] += tonnes
+        gross = tonnes * prices[name]
+        day = bids[name]["paid_day"] if gross else None
+        cash = gross if day else 0
+        expect(sale, route=digest(mills[name]["route"]), cents_per_tonne=prices[name],
+               issued_at=START + DAY, due_at=START + 61 * DAY,
+               paid_at=START + day * DAY if day else None,
+               invoiced_cents=gross, received_cents=cash, open_cents=gross - cash)
+        billed[name] += gross
+        collected[name] += cash
+        entries.append((2, gross))
+        if cash:
+            entries.append((2 * day + 1, -cash))
+    require(len(origins) <= 2 and max(origins.values(), default=0) <= 1600, "lot overdraw")
+    for name, mill in mills.items():
+        available = integer(mill["available_tonnes"])
+        require(loads[name] <= available <= (0 if name == closed else bids[name]["tonnes"]),
+                "exceeded mill capacity")
+        expect(mill, assigned_tonnes=loads[name], net_cents_per_tonne=prices[name],
+               invoiced_cents=billed[name], received_cents=collected[name],
+               open_cents=billed[name] - collected[name])
+    shipped = sum(loads.values())
+    require(shipped <= min(3200, integer(inputs["capacity_tonnes"], 0, U32 * 75)),
+            "cut or fleet overdraw")
+    _, dates = native_amounts(native, entries)
+    timeline = []
+    gross = outstanding = 0
+    for slot, paid, issued, _, balance in dates:
+        if slot == 2:
+            require(paid == 0, "receipt before delivery")
+            gross = issued
+        require(balance >= 0 and (slot == 2 or issued == 0), "bad principal")
+        outstanding = balance
+        timeline.append(dict(day=slot // 2, invoiced_cents=issued,
+                             received_cents=paid, open_cents=balance))
+    require(gross == sum(billed.values()) and gross - outstanding == sum(collected.values()),
+            "FA receivable roll-forward")
+    expect(case, shipped_tonnes=shipped, stranded_tonnes=3200 - shipped,
+           invoiced_cents=gross, received_cents=gross - outstanding, open_cents=outstanding)
+    if shipped != 3200 or outstanding:
+        expect(case["comparison"], outcome="value_incomplete", guarded_difference_cents=None)
+    return dict(closed=closed, invoices=len(invoices), invoiced_cents=gross,
+                received_cents=gross - outstanding, open_cents=outstanding, calendar=timeline)
+
+
+def plans(doc, names):
+    for section in ["nominal", "receipt_pv", "full_cut"]:
+        if section != "nominal" and section not in doc:
+            continue
+        rows = (doc if section == "nominal" else doc[section])["cases"]
+        require([r["closed"] for r in rows] == [None, *names], "missing or repeated closure")
+        for row in rows:
+            if section != "full_cut":
+                yield section, row["closed"], row
+                continue
+            require("receipt_pv" in doc and "debtor_limits" in doc["inputs"], "missing credit inputs")
+            require(row["status"] in ("feasible_now", "needs_prior_collection",
+                                      "physical_shortfall", "buyer_limit"), "unknown sale status")
+            feasible = row["status"] in ("feasible_now", "needs_prior_collection")
+            for metric in ("minimum_collection", "highest_pv", "first_harvest", "one_cent_below"):
+                case = row[metric]
+                if metric in ("minimum_collection", "highest_pv"):
+                    require((case is not None) == feasible, "incomplete sale alternatives")
+                if case is not None:
+                    require(feasible, "unexpected conditional sale")
+                    if metric == "one_cent_below":
+                        case = case["plan"]
+                    expect(case, shipped_tonnes=3200, open_cents=0)
+                    yield metric, row["closed"], case
+
+
+def audit(native, raw):
+    doc = json.loads(raw, object_pairs_hook=unique)
+    inputs = doc["inputs"]
+    expect(inputs, cut_tonnes=3200)
+    prices, eligible = quotes(native, inputs)
+    summary = []
+    names = [bid["mill"] for bid in inputs["bids"]]
+    baseline = {}
+    for choice, closed, case in plans(doc, names):
+        totals = reconcile(native, inputs, prices, eligible, closed, case)
+        if choice in ("nominal", "receipt_pv"):
+            received = totals["received_cents"]
+            expect(case, lost_receipts_cents=baseline.setdefault(choice, received) - received)
+        summary.append(dict(choice=choice, **totals))
+    return dict(scope="Sim new sales only, conditional on supplied loads and route data",
+                fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
+                terms=digest(doc["terms"]), cases=summary)
+
+
+def check_files(native, paths):
+    # Produce one result only after every file and every case has reconciled.
+    return [audit(native, Path(p).read_bytes()) for p in paths]
+
+
+def self_test(native):
+    mapped = oracle_haul.main()
+    exe = oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+    args = ["--mills", "43", "10", "0", "2", "A:370:10:1000:1", "B:400:50:3200:61"]
+    synthetic = subprocess.check_output([exe, *args], timeout=60)
+    raw = [synthetic, *(json.dumps(doc).encode() for doc in mapped)]
+    reports = [audit(native, data) for data in raw]
+    calendar = reports[0]["cases"][0]["calendar"]
+    require(calendar == [
+        dict(day=1, invoiced_cents=1010000, received_cents=0, open_cents=1010000),
+        dict(day=1, invoiced_cents=0, received_cents=350000, open_cents=660000),
+        dict(day=61, invoiced_cents=0, received_cents=660000, open_cents=0),
+    ], "same-day settlement")
+    require(reports[2]["cases"][0]["open_cents"] == 345000, "open sale")
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "saved sale.json"
+        path.write_bytes(synthetic)
+        require(check_files(native, [path]) == reports[:1], "saved report differs")
+        require(path.read_bytes() == synthetic, "modified report")
+        duplicate = Path(tmp) / "duplicate.json"
+        duplicate.write_bytes(b'{"terms":"other",' + synthetic[1:])
+        try:
+            check_files(native, [path, duplicate])
+        except ValueError as error:
+            require("duplicate JSON field" in str(error), "wrong file refusal")
+        else:
+            raise ValueError("returned a partial batch")
+
+    bad = []
+    for key, value in [("paid_at", START + 61 * DAY), ("due_at", START + DAY),
+                       ("route", "0" * 64), ("cents_per_tonne", 349),
+                       ("tonnes", 999), ("invoiced_cents", 349999)]:
+        doc = json.loads(synthetic)
+        doc["cases"][0]["comparison"]["sales"][0][key] = value
+        bad.append(doc)
+    doc = json.loads(synthetic)
+    sales = doc["cases"][0]["comparison"]["sales"]
+    sales[1]["invoice"] = sales[0]["invoice"]
+    bad.append(doc)
+    for index, keys, value in [
+        (0, ("inputs", "roads", "paths", 1, "distance_mm"), "11500000"),
+        (0, ("inputs", "roads", "paths", 2, "eligible"), True),
+        (0, ("cases", 0, "received_cents"), 0),
+        (1, ("cases", 0, "mills", 0, "open_cents"), 0),
+        (2, ("receipt_pv", "cases", 0, "closed"), "M2"),
+        (3, ("full_cut", "cases", 0, "highest_pv", "invoiced_cents"), 0),
+    ]:
+        doc = deepcopy(mapped[index])
+        row = doc
+        for key in keys[:-1]:
+            row = row[key]
+        row[keys[-1]] = value
+        bad.append(doc)
+    for i, doc in enumerate(bad):
+        try:
+            audit(native, json.dumps(doc).encode())
+        except ValueError:
+            continue
+        raise ValueError(f"accepted changed sale {i}")
+    cases = [c for report in reports for c in report["cases"]]
+    print(f"MILL FA PASS {PIN} reports={len(reports)} cases={len(cases)} "
+          f"invoices={sum(c['invoices'] for c in cases)} refused={len(bad)} batch_refusal=1")
+
+
+if __name__ == "__main__":
+    if not sys.argv[1:]:
+        raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test")
+    with TemporaryDirectory(prefix="mill-fa-") as scratch:
+        native = oracle(Path(scratch))
+        if sys.argv[1:] == ["--self-test"]:
+            self_test(native)
+        else:
+            try:
+                result = check_files(native, sys.argv[1:])
+            except (ValueError, TypeError, KeyError, OSError, IndexError) as error:
+                raise SystemExit(f"mill sale check failed: {error}") from error
+            print(json.dumps(result, sort_keys=True, separators=(",", ":")))

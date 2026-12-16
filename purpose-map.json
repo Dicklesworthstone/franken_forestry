@@ -150,6 +150,12 @@
           ]
         },
         {
+          "id": "e2e/mill_cash_fa.py --self-test",
+          "stand_ins": [
+            "Pinned fa-money checks price rounding and dated new receivables from Sim sales. The original bids, distances and measurement records are supplied."
+          ]
+        },
+        {
           "id": "decisions::buyer_collection_must_precede_the_load",
           "read_on": "2026-12-15",
           "stand_ins": [],

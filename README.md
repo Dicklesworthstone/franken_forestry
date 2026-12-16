@@ -873,6 +873,32 @@ price. Put `--receipt-pv`, `--full-cut --debtors …` or `--capture …` before
 `--roads` to compare alternatives on the same graph. These calculations establish
 neither permission to use the road nor a truck schedule.
 
+#### Check when the mill invoices turn into cash
+
+Save the JSON from a `--mills` run. For example, the first 1,000 tonnes below
+earn $3,500 on day one. The remaining 2,200 earn $6,600 on day 61.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 0 2 A:370:10:1000:1 B:400:50:3200:61 > sale.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py sale.json
+```
+
+The [sale check](e2e/mill_cash_fa.py) builds the pinned FrankenAccounting
+`fa-money` in a temporary export. It needs network access for the pinned source.
+It recomputes the per-tonne price from the bid, freight and reported distance.
+For each decision and closure, it checks measured loads and individual invoices,
+then rolls the new receivables forward. The calendar shows all $10,100 invoiced
+before the day-one receipt, $6,600 still open after it and zero after day 61.
+An `open` payment has no receipt. Pass several report paths to check them together.
+The command emits JSON only after the whole batch reconciles.
+
+This checks the new Sim sales, including the conditional complete-sale plans.
+It assumes the supplied route data and assignment. It excludes prior balances,
+freight-change scenarios and verification of the preferred decision. It creates
+no accounting entries. Run `rch exec --job -- python3 -I e2e/mill_cash_fa.py --self-test`
+to exercise both types of road input and the planted errors.
+
 ### Which mill should I choose if payment dates matter?
 
 Append `--receipt-pv` after the bids to compare the usual invoice choice

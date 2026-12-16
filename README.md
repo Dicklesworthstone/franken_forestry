@@ -784,6 +784,39 @@ B pays the same $9,600 on day 61. Harvesting wins. In both cases
 `lost_receipts_cents` is zero. Read `comparison.guarded_difference_cents`
 to see the effect on present value.
 
+### Which mill should I choose if payment dates matter?
+
+Append `--receipt-pv` after the bids to compare the usual invoice choice
+with the allocation that maximizes discounted net receipts. Both use the
+same cut, trucks, roads, bids and payment dates. Each simulation repeats
+the comparison with each mill closed in turn.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61 --receipt-pv \
+  | jq '{invoice: .cases[0].comparison.outcome,
+         dated: .receipt_pv.cases[0].comparison.outcome,
+         gain: .receipt_pv.cases[0].receipt_gain_cents}'
+```
+
+With both mills open, the nominal tie sends 3,200 tonnes to A. The dated
+choice sends them to B. Both pay $9,600 after freight. Receiving it on
+day 61 instead of day 730 adds **$1,514.41 to $1,514.42** in present value
+at 10%. The guarded choice switches from holding to harvesting. Even
+raising A's bid to 360 cents per tonne leaves B ahead by $456.56 to $456.57.
+
+Compare `cases` with `receipt_pv.cases` for the same `closed` mill.
+The gain bounds cover the change in receipts alone. Use
+`comparison.guarded_difference_cents` for harvest versus hold, which
+also accounts for expenses and the ending forest. Unsold timber still
+withholds that decision. These are assumed dates. Every offer must give
+a payment day. Use the ordinary comparison to study an open invoice.
+
+You can put `--debtors` after `--receipt-pv`. Each invoice consumes its
+full nominal amount before any same-day collections. A later receipt
+can be worth less today without freeing any credit at delivery.
+Run the fixed-load `--capture` comparison separately.
+
 ### Can an omitted haul bill make the next job look affordable?
 
 Use the two-load Sim example to check a carrier's work against actual

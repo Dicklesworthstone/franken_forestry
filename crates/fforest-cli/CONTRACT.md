@@ -380,6 +380,19 @@ Each invoice rounds separately. The two dates refer to the original lot order.
 An incomplete comparison leaves `ranking_reversal` null. This supplied scenario
 has no additional freight costs, dispatch authority or market calibration.
 
+With `--mills`, `--receipt-pv` after the bids adds a second set of cases
+that maximizes the present value of net receipts on the supplied dates.
+The original nominal cases and bid digest are unchanged. All payments
+need a day from 1 through 730. Optional `--debtors` follows this flag,
+with up to three mills sharing nominal exposure ceilings. Without it
+up to five outlets can compete. `--capture` remains a separate mode.
+Each closure reruns physical allocation and measured settlement. Compare
+unrounded annual ACT/365 fixed values using outward bounds. For equal
+values prefer tonnes at higher nominal netbacks, then earlier mill names.
+An unresolved order stops the comparison. The receipt gain bounds use
+the net difference in replayed payments by date, excluding prior collections.
+The guarded decision still requires complete operating and terminal value.
+
 In `--fleet` mode, the example shares one assumed day of whole-trip capacity
 across both lots in ingress order. `haul` reports green tonnes, the truck
 schedule and capacity digest, ingress and custody digests, and on-hand cut

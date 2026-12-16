@@ -161,6 +161,7 @@ pub(super) struct Balances {
 pub(super) fn reconcile(
     run: &Run,
     plan: &AllocationReport,
+    availability: &AllocationReport,
     bids: &[Bid],
     quotes: &[Quote],
 ) -> Result<Balances> {
@@ -177,6 +178,14 @@ pub(super) fn reconcile(
             .iter()
             .find(|h| h.node == bid.node)
             .ok_or("missing headroom")?;
+        let available = availability
+            .headrooms()
+            .iter()
+            .find(|h| h.node == bid.node)
+            .ok_or("missing physical headroom")?
+            .rounded_headroom
+            .value()
+            .mantissa;
         let mut sent = 0;
         let mut paid = 0;
         let mut open = 0;
@@ -208,7 +217,9 @@ pub(super) fn reconcile(
             open += due;
             counted += 1;
         }
-        if room.allocated.value().mantissa != sent || sent > room.rounded_headroom.value().mantissa
+        if room.allocated.value().mantissa != sent
+            || sent > room.rounded_headroom.value().mantissa
+            || sent > available
         {
             return Err("accepted load does not match mill allocation".into());
         }
@@ -219,10 +230,7 @@ pub(super) fn reconcile(
             ("mill", Value::str(bid.node.as_str())),
             ("route", quote.assessment.digest()?.to_value()),
             ("net_cents_per_tonne", Value::Int(quote.net)),
-            (
-                "available_tonnes",
-                Value::Int(room.rounded_headroom.value().mantissa),
-            ),
+            ("available_tonnes", Value::Int(available)),
             ("assigned_tonnes", Value::Int(sent)),
             ("invoiced_cents", Value::Int(paid + open)),
             ("received_cents", Value::Int(paid)),

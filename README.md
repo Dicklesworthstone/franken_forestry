@@ -815,6 +815,11 @@ a payment day. Use the ordinary comparison to study an open invoice.
 You can put `--debtors` after `--receipt-pv`. Each invoice consumes its
 full nominal amount before any same-day collections. A later receipt
 can be worth less today without freeing any credit at delivery.
+Within the dated cases, `original_shortfall_cents` measures the gap
+for the best dated choice before applying buyer limits. For example,
+with the higher A bid above, cap B at $3,000. B could take all 3,200
+tonnes but can finance only 1,000 of them. The remaining 2,200 go to A
+if its limit allows. The extra room needed to send everything to B is $6,600.
 Run the fixed-load `--capture` comparison separately.
 
 ### Can an omitted haul bill make the next job look affordable?

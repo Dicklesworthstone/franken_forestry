@@ -262,6 +262,25 @@ fn dated_bids_still_consume_nominal_room_before_any_same_day_receipt() {
 }
 
 #[test]
+fn credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries() {
+    let report = run(
+        "43 10 1000 2 A:360:10:3200:730 B:320:10:3200:61 --receipt-pv --debtors P:1088000:0:0:0:0:0:A Q:300000:0:0:0:0:0:B",
+    );
+    let nominal = &rows(&report, "cases")[0];
+    let best = &rows(report.get("receipt_pv").unwrap(), "cases")[0];
+    let prior = &rows(nominal.get("exposure").unwrap(), "buyers")[1];
+    let current = &rows(best.get("exposure").unwrap(), "buyers")[1];
+    assert_eq!(amount(prior, "original_invoice_cents"), 0);
+    assert_eq!(amount(current, "original_invoice_cents"), 960000);
+    assert_eq!(amount(current, "original_shortfall_cents"), 660000);
+    assert_eq!(amount(current, "new_invoice_cents"), 300000);
+    let mills = rows(best, "mills");
+    assert_eq!(amount(&mills[0], "assigned_tonnes"), 2200);
+    assert_eq!(amount(&mills[1], "assigned_tonnes"), 1000);
+    assert_eq!(amount(&mills[1], "available_tonnes"), 3200);
+}
+
+#[test]
 fn dated_bids_require_payment_dates_and_unambiguous_options() {
     for s in [
         "A:320:10:20:open --receipt-pv",

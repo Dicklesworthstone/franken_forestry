@@ -273,28 +273,16 @@ impl Market {
                 )
             };
             let physical = allocate(&outlets)?;
-            let select = |prices: Option<&receipts::Prices>| -> Result<_> {
-                let (tonnes, buyers) = if let Some(limits) = &self.debtors {
-                    let (tonnes, buyers) = limits.select(&self.bids, &quotes, &physical, prices)?;
-                    (tonnes, Some(buyers))
-                } else if let Some(prices) = prices {
-                    (prices.allocate(&self.bids, &quotes, &physical)?, None)
-                } else {
-                    return Ok((physical.clone(), None));
-                };
+            let replay = |tonnes: &[i128], label: &str| -> Result<_> {
                 // Let the original allocator divide the selected quantities
                 // between actual lots, verifying fleet and route eligibility.
                 let mut outlets = outlets.clone();
-                for (outlet, &n) in outlets.iter_mut().zip(&tonnes) {
+                for (outlet, &n) in outlets.iter_mut().zip(tonnes) {
                     outlet.quantity = f.quantity(n);
-                    outlet.evidence = proof(if prices.is_some() {
-                        "simulated-dated-receipts"
-                    } else {
-                        "simulated-buyer-limit"
-                    });
+                    outlet.evidence = proof(label);
                 }
                 let plan = allocate(&outlets)?;
-                for (bid, &n) in self.bids.iter().zip(&tonnes) {
+                for (bid, &n) in self.bids.iter().zip(tonnes) {
                     if !plan
                         .headrooms()
                         .iter()
@@ -303,19 +291,43 @@ impl Market {
                         return Err("buyer selection and physical replay differ".into());
                     }
                 }
-                let original = physical.digest()?;
-                let exposure = buyers.map(|buyers| {
-                    obj([
-                        ("status", Value::str("Sim, not booked")),
-                        (
-                            "timing",
-                            Value::str("day 1 invoices before same-day collections"),
-                        ),
-                        ("unconstrained_allocation", original.to_value()),
-                        ("buyers", buyers),
-                    ])
-                });
-                Ok((plan, exposure))
+                Ok(plan)
+            };
+            let select = |prices: Option<&receipts::Prices>| -> Result<_> {
+                // Measure the credit gap against this objective's own winner.
+                // Its chosen quantities must never replace the outlet caps
+                // when searching for alternatives within shared limits.
+                let original = if let Some(prices) = prices {
+                    replay(
+                        &prices.allocate(&self.bids, &quotes, &physical)?,
+                        "simulated-dated-receipts",
+                    )?
+                } else {
+                    physical.clone()
+                };
+                let Some(limits) = &self.debtors else {
+                    return Ok((original, None));
+                };
+                let (tonnes, buyers) =
+                    limits.select(&self.bids, &quotes, &physical, &original, prices)?;
+                let plan = replay(
+                    &tonnes,
+                    if prices.is_some() {
+                        "simulated-dated-buyer-limit"
+                    } else {
+                        "simulated-buyer-limit"
+                    },
+                )?;
+                let exposure = obj([
+                    ("status", Value::str("Sim, not booked")),
+                    (
+                        "timing",
+                        Value::str("day 1 invoices before same-day collections"),
+                    ),
+                    ("unconstrained_allocation", original.digest()?.to_value()),
+                    ("buyers", buyers),
+                ]);
+                Ok((plan, Some(exposure)))
             };
             let nominal = select(None)?;
             let alternative = prices.as_ref().map(|p| select(Some(p))).transpose()?;
@@ -325,7 +337,9 @@ impl Market {
                 // Each replay starts at the immutable ingress. Replace all prior
                 // exits and cash together before asking the paired scorer.
                 let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
-                let balances = settlement::reconcile(&harvest.cash, &plan, &self.bids, &quotes)?;
+                let availability = if index == 0 { &plan } else { &physical };
+                let balances =
+                    settlement::reconcile(&harvest.cash, &plan, availability, &self.bids, &quotes)?;
                 let shipped = plan.total_allocated().value().mantissa;
                 let stranded = plan.total_stranded().value().mantissa;
                 if shipped > limit

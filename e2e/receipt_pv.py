@@ -99,6 +99,16 @@ def check(exe, root):
         for closed, old, new in zip([None, *(b[0] for b in bids)], doc["cases"], dated, strict=True):
             assert old["closed"] == new["closed"] == closed
             before, after, gain, visited = reference(bids, bps, 75 if small else 3200, closed, room)
+            physical = [0 if m == closed else cap for m, _, cap, _ in bids]
+            assert [m["available_tonnes"] for m in new["mills"]] == physical
+            if room is not None:
+                free = reference(bids, bps, 75, closed, None)
+                for row, mix in zip((old, new), free[:2], strict=True):
+                    p, q = row["exposure"]["buyers"]
+                    for buyer, indices, budget in ((p, [0, 1], room), (q, [2], 4500)):
+                        invoice = sum(mix[i]*bids[i][1] for i in indices)
+                        assert buyer["original_invoice_cents"] == invoice
+                        assert buyer["original_shortfall_cents"] == max(0, invoice-budget)
             for row, mix in [(old, before), (new, after)]:
                 check_shipments(row, mix, bids, room)
             expected = [list(before), list(after), gain]
@@ -116,7 +126,7 @@ def check(exe, root):
     bad = subprocess.run([exe, "--mills", "43", "10", "1000", "2", "A:320:10:1000:open",
                           "--receipt-pv"], capture_output=True, cwd=root)
     assert bad.returncode == 2 and not bad.stdout and b"--receipt-pv" in bad.stderr
-    assert rows == 26 and not list(Path(root).iterdir())
+    assert (rows, mixes) == (26, 260988) and not list(Path(root).iterdir())
     print(f"RECEIPT PV PASS {rows} comparisons, {mixes} feasible mixes, open refusal and no writes")
 
 

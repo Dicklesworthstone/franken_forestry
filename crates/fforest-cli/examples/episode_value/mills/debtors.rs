@@ -121,6 +121,7 @@ impl Limits {
         bids: &[Bid],
         quotes: &[Quote],
         physical: &AllocationReport,
+        unconstrained: &AllocationReport,
         prices: Option<&Prices>,
     ) -> Result<(Vec<i128>, Value)> {
         // This example has one product, one common shift and divisible
@@ -131,6 +132,7 @@ impl Limits {
         }
         let mut offers = vec![];
         let mut original = vec![0; self.buyers.len()];
+        let mut selected = Vec::with_capacity(bids.len());
         for (i, (bid, quote)) in bids.iter().zip(quotes).enumerate() {
             let row = physical
                 .headrooms()
@@ -138,7 +140,16 @@ impl Limits {
                 .find(|r| r.node == bid.node)
                 .ok_or("missing physical outlet")?;
             let buyer = self.owner[i];
-            original[buyer] += row.allocated.value().mantissa * quote.net;
+            let tonnes = unconstrained
+                .headrooms()
+                .iter()
+                .find(|r| r.node == bid.node)
+                .ok_or("missing unconstrained outlet")?
+                .allocated
+                .value()
+                .mantissa;
+            original[buyer] += tonnes * quote.net;
+            selected.push(tonnes);
             if quote.net >= 0 {
                 offers.push(Offer {
                     index: i,
@@ -152,8 +163,12 @@ impl Limits {
         // prefer tonnes at the earliest outlet in the ordinary netback order.
         offers.sort_by_key(|o| std::cmp::Reverse(o.price));
         let mut room = self.buyers.iter().map(Buyer::room).collect::<Vec<_>>();
-        let (_, tonnes) = choose(&offers, supply, &mut room, prices)?;
-        let selected = tonnes[..bids.len()].to_vec();
+        // If the optimum already fits, restricting the feasible set cannot
+        // improve it. Otherwise retain every eligible outlet in the search.
+        if original.iter().zip(&room).any(|(owed, cap)| owed > cap) {
+            let (_, tonnes) = choose(&offers, supply, &mut room, prices)?;
+            selected.copy_from_slice(&tonnes[..bids.len()]);
+        }
         let mut rows = Vec::new();
         for (id, b) in self.buyers.iter().enumerate() {
             let mut added = 0;

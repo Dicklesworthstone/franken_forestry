@@ -43,7 +43,7 @@ With REPORT, reconcile summary and detail before testing the proposed job. No le
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
-episode_value --mills TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
+episode_value --mills [--funds OPENING_CENTS FLOOR_CENTS] TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
                       [--receipt-pv | --full-cut]
                       [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
                       [--debtors NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL ...]
@@ -62,6 +62,8 @@ Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
 Give positive endpoint prices in cents/tonne and positive mill tonnes. Truck terms match --fleet.
 Both capacity-bound prices are scenarios. Sales and landing balances in this mode use green kg.
 --mills compares one to five fixed bids and each single closure on the same cut and fleet.
+--funds checks both policies against the owner's nominal USD cash and minimum reserve.
+Charge costs before receipts. Count only the new sale, excluding prior buyer collections.
 Use distinct alphanumeric names, positive whole bids (cents/tonne), road km and freight,
 nonnegative whole green tonnes and a payment day or open. Allocate by bid less freight
 then name, before discounting. Each route assumes the same truck cycle as --fleet.
@@ -274,7 +276,7 @@ fn arm(value: &EpisodeValueReport, compliant: bool) -> Value {
 enum Quote {
     Fixed(u32),
     Clearing(Option<u32>),
-    Mills,
+    Mills(Option<fforest_market::value::stand_cash::PropertyFunding>),
 }
 
 // Report the accepted quantity and actual settlement from the contract replay.
@@ -289,7 +291,7 @@ fn sales(run: &GuardedRun, quote: &Quote) -> Result<Value, Box<dyn Error>> {
             return Err("expected a measured delivery".into());
         };
         let (label, scale) = match quote {
-            Quote::Fixed(_) | Quote::Mills => ("tonnes", 0),
+            Quote::Fixed(_) | Quote::Mills(_) => ("tonnes", 0),
             Quote::Clearing(_) => ("kg", 3),
         };
         let amount = quantity
@@ -319,7 +321,7 @@ fn sales(run: &GuardedRun, quote: &Quote) -> Result<Value, Box<dyn Error>> {
             ("due_at", invoice.due_at().to_value()),
             ("paid_at", paid_at),
         ];
-        if matches!(quote, Quote::Mills) {
+        if matches!(quote, Quote::Mills(_)) {
             let exit = run
                 .cash
                 .custody
@@ -443,7 +445,7 @@ fn report(
     };
     let price = match quote {
         Quote::Fixed(n) | Quote::Clearing(Some(n)) => Value::Int(i128::from(n)),
-        Quote::Clearing(None) | Quote::Mills => Value::Null,
+        Quote::Clearing(None) | Quote::Mills(_) => Value::Null,
     };
     let mut fields = vec![
         ("cents_per_tonne", price),
@@ -456,6 +458,9 @@ fn report(
         ("valuation", frozen.digest().to_value()),
         ("paired_report", pair.digest().to_value()),
     ];
+    if let Quote::Mills(Some(funds)) = quote {
+        fields.push(("funding", mills::funding(&pair, funds, outcome)?));
+    }
     if let Some(annual_bps) = annual_bps {
         fields.extend([
             ("scope", Value::str("synthetic 20-acre property, USD cents")),

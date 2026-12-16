@@ -20,7 +20,10 @@ use fforest_core::{
     time::SeasonMask,
     units::{EvidenceClass, ExactQty, MeasUnit, Ratio},
 };
-use fforest_market::woodflow::*;
+use fforest_market::{
+    value::stand_cash::{PropertyFunding, dated_property_cash},
+    woodflow::*,
+};
 use std::{error::Error, num::NonZeroU32};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -106,6 +109,7 @@ impl Bid {
 }
 
 pub(super) struct Market {
+    funds: Option<PropertyFunding>,
     shift: fleet::Shift,
     bps: u16,
     freight: u32,
@@ -119,6 +123,16 @@ pub(super) struct Market {
 
 impl Market {
     pub(super) fn parse(args: &[String]) -> Option<Self> {
+        let (funds, args) = match args {
+            [flag, opening, floor, rest @ ..] if flag == "--funds" => (
+                Some(PropertyFunding {
+                    opening_cents: opening.parse().ok()?,
+                    floor_cents: floor.parse().ok()?,
+                }),
+                rest,
+            ),
+            _ => (None, args),
+        };
         let [trucks, queue, rate, freight, offers @ ..] = args else {
             return None;
         };
@@ -166,6 +180,7 @@ impl Market {
             Some(rows) => Some(debtors::Limits::parse(rows, &bids)?),
         };
         Some(Self {
+            funds,
             shift: fleet::Shift::parse(1, trucks, queue)?,
             bps: rate.parse().ok().filter(|v| *v <= 10000)?,
             freight,
@@ -395,8 +410,13 @@ impl Market {
                 {
                     return Err("cut or shared shift does not balance".into());
                 }
-                let (comparison, outcome) =
-                    report(harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
+                let (comparison, outcome) = report(
+                    harvest,
+                    &hold,
+                    &frozen,
+                    Quote::Mills(self.funds),
+                    Some(self.bps),
+                )?;
                 let fields = vec![
                     ("allocation", plan.digest()?.to_value()),
                     ("custody", harvest.cash.custody.digest()?.to_value()),
@@ -479,6 +499,16 @@ impl Market {
             ("terms", terms.to_value()),
             ("cases", Value::Array(cases)),
         ];
+        // The owner's opening is separate from bid terms and invoice identity.
+        if let Some(funds) = self.funds {
+            output.push((
+                "funds",
+                obj([
+                    ("opening_cents", funds.opening_cents.to_value()),
+                    ("floor_cents", funds.floor_cents.to_value()),
+                ]),
+            ));
+        }
         if let Some(sensitivity) = sensitivity {
             output.push(("capture_terms", sensitivity.inputs));
         }
@@ -496,4 +526,35 @@ impl Market {
         }
         Ok(obj(output))
     }
+}
+
+// Use the very same operating lines that entered the paired score. Terminal
+// values and outstanding principal are never spendable at dispatch.
+pub(super) fn funding(
+    pair: &super::PairedEpisodeValue,
+    funds: PropertyFunding,
+    outcome: &str,
+) -> Result<Value> {
+    let replay = |value: &super::EpisodeValueReport| {
+        let payments = value
+            .operating()
+            .cash()
+            .lines()
+            .iter()
+            .map(|row| (row.cash.settlement_at, row.cash.amount.mantissa))
+            .collect::<Vec<_>>();
+        dated_property_cash(fixture::day(0), funds, &payments)
+    };
+    let harvest = replay(pair.candidate())?;
+    let hold = replay(pair.comparator())?;
+    let choice = match outcome {
+        "harvest" if harvest.minimum_headroom_units >= 0 => Value::str("harvest"),
+        "hold" if hold.minimum_headroom_units >= 0 => Value::str("hold"),
+        _ => Value::Null,
+    };
+    Ok(obj([
+        ("funded_choice", choice),
+        ("harvest", harvest.report),
+        ("hold", hold.report),
+    ]))
 }

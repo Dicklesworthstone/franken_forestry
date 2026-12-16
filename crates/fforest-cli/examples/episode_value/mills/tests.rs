@@ -22,6 +22,112 @@ fn outcome(case: &Value) -> &str {
         .unwrap()
 }
 
+fn funding(case: &Value) -> &Value {
+    case.get("comparison").unwrap().get("funding").unwrap()
+}
+
+#[test]
+fn owner_cash_uses_the_same_deliveries_and_never_spends_the_ending_forest() {
+    let bids = "43 10 1000 2 A:320:10:3200:61";
+    let original = run(bids);
+    let short = run(&format!("--funds 700099 100 {bids}"));
+    let exact = run(&format!("--funds 700100 100 {bids}"));
+    for doc in [&short, &exact] {
+        assert_eq!(doc.get("terms"), original.get("terms"));
+        let case = &rows(doc, "cases")[0];
+        assert_eq!(outcome(case), "harvest");
+        let old = rows(&original, "cases")[0].get("comparison").unwrap();
+        assert!(old.get("funding").is_none());
+        for key in ["sales", "paired_report", "guarded_difference_cents"] {
+            assert_eq!(case.get("comparison").unwrap().get(key), old.get(key));
+        }
+        let closed = &rows(doc, "cases")[1];
+        assert_eq!(outcome(closed), "value_incomplete");
+        assert_eq!(funding(closed).get("funded_choice"), Some(&Value::Null));
+    }
+    let blocked = funding(&rows(&short, "cases")[0]);
+    assert_eq!(blocked.get("funded_choice"), Some(&Value::Null));
+    let harvest = blocked.get("harvest").unwrap();
+    assert_eq!(harvest.get("required_cents"), Some(&Value::str("700100")));
+    assert_eq!(harvest.get("worst_gap_cents"), Some(&Value::str("1")));
+    assert_eq!(harvest.get("ending_cents"), Some(&Value::str("890099")));
+    let ready = funding(&rows(&exact, "cases")[0]);
+    assert_eq!(ready.get("funded_choice"), Some(&Value::str("harvest")));
+    assert_eq!(
+        ready.get("hold").unwrap().get("required_cents"),
+        Some(&Value::str("70100"))
+    );
+}
+
+#[test]
+fn annual_carry_is_due_before_same_day_receipts() {
+    use fforest_core::canonical::Canonical;
+    for (payment, need, net, gap_day) in [
+        ("365", "735000", "700000", 365),
+        ("730", "770000", "735000", 730),
+        ("open", "770000", "770000", 730),
+    ] {
+        let opening = need.parse::<u64>().unwrap() - 1;
+        let doc = run(&format!(
+            "--funds {opening} 0 43 10 1000 2 A:320:10:3200:{payment}"
+        ));
+        let cash = funding(&rows(&doc, "cases")[0]);
+        let arm = cash.get("harvest").unwrap();
+        assert_eq!(arm.get("required_cents"), Some(&Value::str(need)));
+        assert_eq!(arm.get("required_if_netted_cents"), Some(&Value::str(net)));
+        assert_eq!(
+            arm.get("first_gap_at"),
+            Some(&super::fixture::day(gap_day).to_value())
+        );
+        if payment == "730" {
+            assert_eq!(cash.get("funded_choice"), Some(&Value::str("hold")));
+        }
+        if payment == "open" {
+            assert_eq!(cash.get("funded_choice"), Some(&Value::Null));
+            assert_eq!(arm.get("ending_cents"), Some(&Value::str("-1")));
+        }
+    }
+    for invalid in [
+        "1",
+        "-1 0",
+        "0 -1",
+        "1.0 0",
+        "18446744073709551616 0",
+        "1 2 --funds 1 2",
+    ] {
+        assert!(
+            parse(&args(&format!(
+                "--mills --funds {invalid} 43 10 0 2 A:320:10:3200:1"
+            )))
+            .is_none()
+        );
+    }
+}
+
+#[test]
+fn accelerating_a_buyers_old_principal_never_funds_the_owner() {
+    let doc = run(
+        "--funds 699999 0 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 --full-cut --debtors P:1120000:160000:0:160000:0:1:A+B",
+    );
+    let row = &rows(doc.get("full_cut").unwrap(), "cases")[0];
+    let first = row.get("first_harvest").unwrap();
+    assert_eq!(amount(first, "additional_day0_cents"), 55650);
+    for plan in [
+        first,
+        row.get("highest_pv").unwrap(),
+        row.get("one_cent_below").unwrap().get("plan").unwrap(),
+    ] {
+        let funds = funding(plan);
+        let cash = funds.get("harvest").unwrap();
+        assert_eq!(cash.get("worst_gap_cents"), Some(&Value::str("1")));
+        assert_eq!(funds.get("funded_choice"), Some(&Value::Null));
+    }
+    assert_eq!(
+        funding(row.get("minimum_collection").unwrap()).get("funded_choice"),
+        Some(&Value::str("hold"))
+    );
+}
+
 #[test]
 fn saved_terms_bind_the_rate_even_when_invoices_are_unchanged() {
     let sale = run("43 10 1000 2 A:320:10:3200:61");

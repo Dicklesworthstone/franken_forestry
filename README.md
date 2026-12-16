@@ -1992,6 +1992,12 @@ rounded independently to parts per million. Read `positive_mass_pairs`
 for individual outcomes, weights, column IDs and validity. The comparison
 leaves the store unchanged. Reversing the regime IDs reverses each difference.
 
+To reproduce the calculation, read each `conditional_weight` as a binary64
+number. Within each draw, add the difference between one and the exact
+sum of those weights to the first largest weight. The comparison refuses
+a discrepancy greater than eight times binary64 machine epsilon. Each
+adjusted draw then contributes exactly 1/64 of the probability.
+
 The second observation changes which decision has the higher mean.
 These values are discounted dollars per acre. The last three columns
 describe harvest minus hold on the same possible stand.
@@ -2098,6 +2104,76 @@ checks, unaffordable policies and ties. The two tests can observe
 different products or thresholds. The model assumes immediate results
 and independent errors given the underlying stand. It uses the same
 possible stand for both tests, so their results can still be correlated.
+
+### Will I have enough cash left after checking the stand?
+
+In the [two-check example](#when-should-i-buy-a-second-volume-check),
+both treatments need $2 per acre for two years of carry. The second
+payment comes due before the harvest receipt on the same day. The owner
+needs **$19 per acre** to cover that carry and the possible $17 in checks.
+
+Keep the $17 survey budget fixed and vary opening cash. Use the same
+stocked store, terms and regime IDs as above.
+
+```bash
+survey=(--check-budget 1700
+        --check-volume Sawlog 1000 950000 700000 100
+        --check-volume Sawlog 1000 1000000 1000000 1600)
+for cash in 1899 1900; do
+  cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+    --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+    --cash-reserve "$cash" "${survey[@]}" \
+    | jq '.comparison.funded_volume_plan | {opening_cents, best_policies, best_net_cents}'
+done
+```
+
+| Opening cash per acre | Best plan | Expected gain after fees per acre |
+| ---: | --- | ---: |
+| $18.99 | Buy the accurate check alone | $31.86 |
+| $19.00 | Screen first, confirm only a positive result | $34.47 |
+
+For one check, follow `--cash-reserve` directly with `--check-volume`.
+The owner can always consider skipping the check. Each possible result
+must leave enough cash for one treatment across **all** stands that could
+have produced it. The treatment can change with the result. See
+`outcomes[].required_opening_cents` for each treatment including fees.
+A policy's `minimum_opening_cents` uses the treatment requiring less
+opening cash for each result. `cash_reserve` still describes the stand
+before fees. An empty `best_policies` means no choice fits. If skipping
+checks is infeasible, the gain relative to skipping is null.
+
+### Would revised carry costs change which check I buy?
+
+Use the same survey and opening cash of $19 per acre. Suppose a prior
+settlement was $10.10 for ten acre-years, raising the annual estimate
+from $1 to $1.01 per acre. Create a Sim sample using the pinned money
+fields from the supplied fixture.
+
+```bash
+jq -cS '.rows = [{acre_years:10, amount:"-10.10 USD", id:"annual", kind:"carry"}]' \
+  crates/fforest-cli/examples/forest_stand/settlements.json > sim-carry.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+  --settlement-feedback sim-carry.json 1900 "${survey[@]}" \
+  | jq '{leader_before, leader_after, settlement_source, survey_change}'
+```
+
+Holding still has the higher mean value before buying information.
+The original screening plan now needs **two more cents per acre**. With
+cash fixed, the owner can buy the accurate check alone. The report
+shows every tied original purchase and the extra cash it would need
+at the revised rates, allowing a fresh treatment choice after each result.
+
+To replay a [prepared sample](#which-settlements-could-the-operator-see-at-decision-time),
+substitute the complete prepared report for `sim-carry.json` and add
+`--settlement-source SNAPSHOT.json RULES.json CUTOFF_US` after `1900`.
+The cutoff must be at or before the cruise opening. The example compares
+the contents against the supplied publication index. The caller remains
+responsible for the index and the applicability of those settlements.
+
+The [native money test](e2e/stand_cash_fa.py) checks the carry rate and
+cash requirements with FrankenAccounting's pinned `fa-money`. Run it
+with `rch exec --job -- python3 -I e2e/stand_cash_fa.py --case funded_survey`.
 
 ### What sawlog offer would change the decision?
 
@@ -2331,7 +2407,8 @@ microsecond clock as `payments`. Costs omitted from the terms are outside
 the calculation.
 
 For a [Sim cruise](#what-is-a-volume-check-worth-before-harvest), pass
-`--cash-reserve CENTS_AC` as the final option to `--compare-posterior`.
+`--cash-reserve CENTS_AC` to `--compare-posterior`. Put it before any
+[volume checks](#will-i-have-enough-cash-left-after-checking-the-stand).
 Read `.comparison.cash_reserve` for each prescription's chance of a shortfall,
 mean gap across all outcomes, and 95th percentile and worst opening needs.
 `joint` shows how often both alternatives run short on the same draws.

@@ -301,6 +301,19 @@ tie order is independent of capacity. One node budget and one arithmetic
 budget cover the entire search, up to 256 bands. Exhaustion withholds
 the whole range.
 
+`plan_funded_range` and `replan_funded_range` hold the dated funding
+rows fixed as annual capacity falls. Replay each winner at the smallest
+reported capacity and return the minimum opening cents including the
+reserve. The detailed plan, held choice and cash describe HIGH before fees.
+For a feasible LOW winner, price the largest one-time opening payment for
+HIGH whose funded optimum less the fee matches or exceeds the exact LOW
+PV. Subtract each fee increase from all dated cash bounds. A schedule can
+change only after its last affordable cent. At that point search the
+entire menu again, including choices absent from the capacity intervals.
+The fee search shares the remaining node and arithmetic budgets and
+refuses more than 256 price steps. Replay the winning assignment with
+the fee deducted from opening cash. No financing or ledger entry follows.
+
 `stand_cash::value_opening` marks one simulated opening at supplied
 nominal USD cents per CCF. The caller verifies the common cut and complete,
 disjoint ownership before passing mapped stands in ID order. The single

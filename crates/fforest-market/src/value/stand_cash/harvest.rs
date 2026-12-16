@@ -66,6 +66,19 @@ pub struct FundedHarvest {
     /// When requested, vary only capacity. The detailed plan and cash
     /// above always describe the upper endpoint.
     pub capacity_range: Option<Vec<CapacityBand>>,
+    /// Absent without a requested range or a feasible lower endpoint.
+    pub capacity_upgrade: Option<CapacityUpgrade>,
+}
+
+/// Largest opening payment for the higher limit that preserves the
+/// reserve and matches or beats the lower limit's unrounded value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapacityUpgrade {
+    pub max_upfront_cents: u64,
+    pub remaining_opening_cents: u64,
+    pub required_cents: i128,
+    pub net_gain_cents: i128,
+    pub assignments: Vec<(StandId, RegimeId, Digest32)>,
 }
 
 /// Optimize the original exact objective subject to physical and dated cash
@@ -88,14 +101,7 @@ pub fn plan_funded_range(
     low: Option<u64>,
     max_nodes: u64,
 ) -> Result<FundedHarvest, DcfError> {
-    let solved = solve(
-        pairs,
-        limits,
-        low.unwrap_or(limits.annual_capacity_ft3),
-        max_nodes,
-        None,
-        Some(funding),
-    )?;
+    let solved = solve(pairs, limits, low, max_nodes, None, Some(funding))?;
     Ok(solved.into_funded(low))
 }
 
@@ -233,14 +239,7 @@ pub fn replan_funded_range(
     let rates = operating_rates(pairs, prices);
     let offers = repriced(pairs, &rates);
     let previous = original.plan.selected.as_ref();
-    let result = solve(
-        &offers,
-        limits,
-        low.unwrap_or(limits.annual_capacity_ft3),
-        max_nodes,
-        previous,
-        Some(funding),
-    )?;
+    let result = solve(&offers, limits, low, max_nodes, previous, Some(funding))?;
     let held = match (previous, result.previous_cents) {
         (None, None) => None,
         (Some(old), Some(pv)) => Some(HeldHarvest {
@@ -279,7 +278,7 @@ pub fn replan_funded_range(
     })
 }
 
-fn search_error(e: SearchError) -> DcfError {
+pub(super) fn search_error(e: SearchError) -> DcfError {
     match e {
         SearchError::Invalid(msg) => invalid(218, msg),
         SearchError::Arithmetic(wide) => wide.into(),
@@ -323,7 +322,7 @@ pub fn capacity_bands(
     low: u64,
     max_nodes: u64,
 ) -> Result<(HarvestPlan, Vec<CapacityBand>), DcfError> {
-    let result = solve(pairs, limits, low, max_nodes, None, None)?;
+    let result = solve(pairs, limits, Some(low), max_nodes, None, None)?;
     Ok((result.plan, result.intervals))
 }
 
@@ -340,7 +339,7 @@ pub fn replan_mapped(
     let result = solve(
         pairs,
         limits,
-        limits.annual_capacity_ft3,
+        None,
         max_nodes,
         previous.selected.as_ref(),
         None,
@@ -356,6 +355,7 @@ struct Solved {
     cash: Option<PooledCash>,
     impossible_at: Option<ForestTime>,
     intervals: Vec<CapacityBand>,
+    upgrade: Option<CapacityUpgrade>,
     previous_cents: Option<i128>,
 }
 
@@ -366,18 +366,34 @@ impl Solved {
             cash: self.cash,
             impossible_at: self.impossible_at,
             capacity_range: low.map(|_| self.intervals),
+            capacity_upgrade: self.upgrade,
         }
     }
+}
+
+pub(super) fn assignments(
+    pairs: &[MappedPair<'_>],
+    selected: &[Digest32],
+) -> Vec<(StandId, RegimeId, Digest32)> {
+    pairs
+        .iter()
+        .zip(selected)
+        .map(|(p, &id)| {
+            let arm = if p.a.column == id { p.a } else { p.b };
+            (arm.belief.stand.clone(), arm.regime, id)
+        })
+        .collect()
 }
 
 fn solve(
     pairs: &[MappedPair<'_>],
     limits: &HarvestLimits,
-    low: u64,
+    capacity_low: Option<u64>,
     max_nodes: u64,
     previous: Option<&HarvestSelection>,
     funding: Option<PropertyFunding>,
 ) -> Result<Solved, DcfError> {
+    let low = capacity_low.unwrap_or(limits.annual_capacity_ft3);
     if low > limits.annual_capacity_ft3 {
         return Err(invalid(110, "reversed harvest capacity range"));
     }
@@ -480,16 +496,7 @@ fn solve(
             .mul(&WideFrac::integer(100), work)?
             .round(RoundingRule::HalfEven, work)?)
     };
-    let assign = |selected: &[Digest32]| -> Vec<_> {
-        pairs
-            .iter()
-            .zip(selected)
-            .map(|(p, &id)| {
-                let arm = if p.a.column == id { p.a } else { p.b };
-                (arm.belief.stand.clone(), arm.regime, id)
-            })
-            .collect()
-    };
+    let assign = |selected: &[Digest32]| assignments(pairs, selected);
     // Check by column, stand and regime. Never add rounded per-acre
     // values or reuse an objective cached under the old price schedule.
     let prior = if let Some(old) = previous {
@@ -577,6 +584,25 @@ fn solve(
         winner = tighter.optimum.map(std::borrow::Cow::Owned);
     }
     intervals.reverse();
+    // The last winner is the lower endpoint. Without that baseline
+    // there is no price comparison, even if HIGH is feasible.
+    let upgrade = match (capacity_low, funding, winner.as_deref()) {
+        (Some(_), Some(budget), Some(base)) => {
+            let (Some(high), Some(trace)) = (report.optimum.as_ref(), &cash) else {
+                return Err(invalid(218, "inconsistent capacity endpoints"));
+            };
+            let search = funded::UpgradeSearch {
+                pairs,
+                limits,
+                budget,
+                choices: &choices,
+                bands,
+                nodes: max_nodes - visited,
+            };
+            Some(search.price(&base.checked.value, high, trace.required_cents, &mut work)?)
+        }
+        _ => None,
+    };
     let mut allocation = |check: RowCheck| -> Result<HarvestAllocation, DcfError> {
         let pv_cents = cents(&check.value, &mut work)?;
         let flows = rows
@@ -632,6 +658,7 @@ fn solve(
             selected,
         },
         intervals,
+        upgrade,
         previous_cents,
     })
 }

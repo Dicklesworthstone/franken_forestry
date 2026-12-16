@@ -657,6 +657,22 @@ fn funded_report(
     }
     if let Some(bands) = funded.capacity_range {
         fields.push(("capacity_range", capacity_report(&bands, true)));
+        let quote = funded.capacity_upgrade.map_or(Value::Null, |q| {
+            obj([
+                (
+                    "max_upfront_cents",
+                    i128::from(q.max_upfront_cents).to_value(),
+                ),
+                (
+                    "remaining_opening_cents",
+                    i128::from(q.remaining_opening_cents).to_value(),
+                ),
+                ("required_cents", q.required_cents.to_value()),
+                ("net_gain_cents", q.net_gain_cents.to_value()),
+                ("assignments", schedule_assignments(&q.assignments)),
+            ])
+        });
+        fields.push(("capacity_upgrade", quote));
     }
     Ok(obj(fields))
 }

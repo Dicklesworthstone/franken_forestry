@@ -223,6 +223,44 @@ fn funded_capacity_sweep_preserves_floor_and_product_rows() {
     assert_eq!(sweep(0, 18, 9, nodes).err().unwrap().code().0, 242);
 }
 
+#[test]
+fn upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep() {
+    // X pays 8 now to sell 10 twice. Y pays 4 now to sell 11 once.
+    // X always beats Y when both fit. Only Y can fund a four-cent fee.
+    let mut x = Parcel::new(1, 2026, 2027, 10);
+    x.a.events.push(x.a.events[1].clone());
+    let mut later = x.a.events[2].clone();
+    later.at = at(2028);
+    x.a.events.push(later);
+    x.a.removals[2] = x.a.removals[1];
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let solve = |opening, nodes| {
+        plan_funded_range(&pairs, &limits(12, 0), funds(opening, 1), Some(0), nodes)
+    };
+    let result = solve(9, 200).unwrap();
+    let quote = result.capacity_upgrade.unwrap();
+    assert_eq!(quote.max_upfront_cents, 4);
+    assert_eq!(quote.required_cents, 5);
+    assert_eq!(quote.remaining_opening_cents, 5);
+    assert_eq!(quote.net_gain_cents, 3);
+    assert_eq!(quote.assignments, [x.choose(false), y.choose(true)]);
+    let bands = result.capacity_range.unwrap();
+    assert_eq!(bands.len(), 2);
+    assert!(bands.iter().all(|b| b.assignments != quote.assignments));
+    assert_eq!(bands[1].assignments, [x.choose(true), y.choose(false)]);
+    let low = plan_funded_mapped(&pairs, &limits(0, 0), funds(9, 1), 100).unwrap();
+    let nodes = result.plan.search_nodes + low.plan.search_nodes;
+    assert_eq!(solve(9, nodes).err().unwrap().code().0, 242);
+    // The parcel is slightly under one acre. Displayed 12 cents is
+    // strictly less than 12 in exact money. Never round a bid upward.
+    let rich = solve(u64::MAX, 200).unwrap().capacity_upgrade.unwrap();
+    assert_eq!(rich.max_upfront_cents, 11);
+    assert_eq!(rich.net_gain_cents, 1);
+    assert_eq!(rich.remaining_opening_cents, u64::MAX - 11);
+    assert!(solve(0, 200).unwrap().capacity_upgrade.is_none());
+}
+
 // Brute force uses the fixture's declared activities, no solver, pooled
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
@@ -262,6 +300,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
             }
             for opening in 0..=13u64 {
                 let mut winners = vec![None; cap as usize + 1];
+                let mut feasible = Vec::new();
                 for mask in 0..8usize {
                     let mut payments = [0i128; 4];
                     let mut sales = [0i128; 4];
@@ -286,6 +325,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     if valid {
                         let required = 1 + (initial - lowest + ACRE - 1) / ACRE;
                         let peak = (*sales.iter().max().unwrap() + ACRE - 1) / ACRE;
+                        feasible.push((balance - initial, mask, required));
                         for winner in &mut winners[peak as usize..] {
                             *winner = (*winner).max(Some((balance - initial, mask, required)));
                         }
@@ -332,6 +372,33 @@ fn compare_every_assignment_on_small_signed_schedules() {
                 )
                 .unwrap();
                 let ranges = sweep.capacity_range.unwrap();
+                // Independently try every possible payment against all
+                // assignments. Only whole-cent fees are available.
+                let bid = winners[0].and_then(|(base, _, _)| {
+                    (0..=opening).rev().find_map(|fee| {
+                        let left = opening - fee;
+                        let &(pv, mask, need) = feasible
+                            .iter()
+                            .filter(|(value, _, required)| {
+                                *required <= i128::from(left)
+                                    && *value - i128::from(fee) * ACRE >= base
+                            })
+                            .max()?;
+                        let (gain, assignments) =
+                            outcome((pv - base - i128::from(fee) * ACRE, mask, need));
+                        Some(CapacityUpgrade {
+                            max_upfront_cents: fee,
+                            remaining_opening_cents: left,
+                            required_cents: need,
+                            net_gain_cents: gain,
+                            assignments,
+                        })
+                    })
+                });
+                assert_eq!(
+                    sweep.capacity_upgrade, bid,
+                    "seed {seed} min {minimum} opening {opening}"
+                );
                 assert_eq!(ranges[0].first_ft3, 0);
                 assert_eq!(ranges.last().unwrap().last_ft3, cap);
                 for w in ranges.windows(2) {

@@ -11,10 +11,10 @@ mod sensitivity;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
-    CapacityBand, FlowCheck, FundedHarvest, FundedRevision, HarvestAllocation, HarvestLimits,
-    HarvestPlan, HarvestSelection, HeldHarvest, OpeningBand, ProductFlow, capacity_bands,
-    opening_bands, plan_funded_mapped, plan_funded_range, plan_mapped, replan_funded_mapped,
-    replan_funded_range, replan_mapped,
+    CapacityBand, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision, HarvestAllocation,
+    HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OpeningBand, ProductFlow,
+    capacity_bands, opening_bands, plan_funded_mapped, plan_funded_range, plan_mapped,
+    replan_funded_mapped, replan_funded_range, replan_mapped,
 };
 pub use pooled::{PooledCash, PropertyFunding, dated_property_cash, pooled_cash};
 pub use posterior::value_posterior;

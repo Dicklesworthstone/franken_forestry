@@ -1541,6 +1541,34 @@ to $21.02, so the funded choice becomes holding both stands. If you also
 request `--opening-range-cents`, the cash sweep holds capacity at HIGH
 while the capacity sweep uses the opening balance from the file.
 
+### How much can I pay upfront for extra capacity?
+
+The funded range also prices a one-time upgrade from LOW to HIGH. For
+example, with the two stands and doubled quotes above, start with $40
+and keep $1 in reserve.
+
+```bash
+jq -cS '.opening_cents = 4000' "$funding" > opening.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --capacity-range-ft3 0 1000 --property-funding opening.json \
+  | jq '.funded_harvest | {capacity_range, capacity_upgrade}'
+```
+
+At no charge both stands can be thinned. That plan needs $36.59, leaving
+only $3.41 for a fee. Switching to thinning S2 alone lets the property
+pay **$21.20** and still cover its $18.80 opening requirement. Paying
+one more cent leaves only the two holds, which cannot recoup the fee.
+
+`max_upfront_cents` is the largest whole-cent payment that keeps every
+bill funded and leaves at least the exact present value available at LOW.
+`assignments` describes the choice after payment. `net_gain_cents` rounds
+the difference after deducting the fee. A null `capacity_upgrade` means
+there was no feasible baseline. Zero means the owner can match that
+baseline only with a free upgrade. With settlement feedback, the revised
+calculation appears under `settlement_feedback.updated_funded_harvest`.
+The example assumes one payment at opening and no borrowing.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

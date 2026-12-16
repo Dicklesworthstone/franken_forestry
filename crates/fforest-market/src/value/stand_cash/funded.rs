@@ -1,8 +1,121 @@
 //! Fixed, additive receipts and costs only. A receipt changes the next
 //! checkpoint. This encoding cannot represent contingent borrowing.
 use super::*;
-use crate::regime::rows::{Band, RowCheck, StandChoice};
+use crate::regime::rows::{Band, RowCheck, Selection, Solution, StandChoice};
 use pooled::{Scale, overflow};
+
+// The column values and dated withdrawals are independent of the fee.
+// Own the sweep's limits so the pre-fee reports stay unchanged.
+pub(super) struct UpgradeSearch<'a> {
+    pub pairs: &'a [MappedPair<'a>],
+    pub limits: &'a HarvestLimits,
+    pub budget: PropertyFunding,
+    pub choices: &'a [StandChoice],
+    pub bands: Vec<Band>,
+    pub nodes: u64,
+}
+
+impl UpgradeSearch<'_> {
+    pub(super) fn price(
+        mut self,
+        baseline: &WideFrac,
+        high: &Solution,
+        mut required: i128,
+        work: &mut WorkBudget,
+    ) -> Result<CapacityUpgrade, DcfError> {
+        let years = self.pairs[0].a.removals.len();
+        let physical = years + self.limits.products.len();
+        for row in &mut self.bands[..years] {
+            row.maximum = WideFrac::integer(self.limits.annual_capacity_ft3.into());
+        }
+        let scale = Scale::new(work)?;
+        let mut winner = std::borrow::Cow::Borrowed(high);
+        let mut fee = 0u64;
+        let mut best = None;
+        // Raising the fee only removes choices. The current winner stays
+        // optimal until it runs out of cash. If value binds first no other
+        // choice can do better. Otherwise try the first unaffordable cent,
+        // including schedules that never won at any pre-fee capacity.
+        const MAX_PRICES: usize = 256;
+        'prices: for step in 1..=MAX_PRICES {
+            let premium = winner
+                .checked
+                .value
+                .sub(baseline, work)?
+                .mul(&WideFrac::integer(100), work)?;
+            if premium.cmp(&WideFrac::integer(fee.into()), work)?.is_lt() {
+                break;
+            }
+            let available = self
+                .budget
+                .opening_cents
+                .checked_sub(u64::try_from(required).map_err(|_| overflow())?)
+                .filter(|n| *n >= fee)
+                .ok_or_else(|| invalid(218, "upgrade winner is not funded"))?;
+            let value_limit = premium.round(RoundingRule::Floor, work)?;
+            let price = u64::try_from(value_limit.min(available.into())).map_err(|_| overflow())?;
+            best = Some(CapacityUpgrade {
+                max_upfront_cents: price,
+                remaining_opening_cents: self.budget.opening_cents - price,
+                required_cents: required,
+                net_gain_cents: premium
+                    .sub(&WideFrac::integer(price.into()), work)?
+                    .round(RoundingRule::HalfEven, work)?,
+                assignments: harvest::assignments(self.pairs, &winner.selected),
+            });
+            if value_limit <= i128::from(available)
+                || required == i128::from(self.budget.floor_cents)
+            {
+                break;
+            }
+            let next = price.checked_add(1).ok_or_else(overflow)?;
+            let change = WideFrac::integer(scale.units(next - fee)?);
+            for row in &mut self.bands[physical..] {
+                row.maximum = row.maximum.sub(&change, work)?;
+                if row.maximum.is_negative() {
+                    break 'prices;
+                }
+            }
+            if step == MAX_PRICES {
+                return Err(invalid(242, "too many capacity fee changes"));
+            }
+            let report = Selection::new(self.choices, &self.bands, work)
+                .map_err(harvest::search_error)?
+                .solve(self.nodes, work)
+                .map_err(harvest::search_error)?;
+            self.nodes -= report.visited;
+            let Some(next_winner) = report.optimum else {
+                break;
+            };
+            fee = next;
+            winner = std::borrow::Cow::Owned(next_winner);
+            let reduced = PropertyFunding {
+                opening_cents: self.budget.opening_cents - fee,
+                ..self.budget
+            };
+            required = verify(
+                self.pairs,
+                &harvest::assignments(self.pairs, &winner.selected),
+                reduced,
+                &self.bands[physical..],
+                &winner.checked,
+                self.limits,
+            )?
+            .required_cents;
+        }
+        let quote =
+            best.ok_or_else(|| invalid(218, "capacity upgrade lost a feasible baseline"))?;
+        let paid = PropertyFunding {
+            opening_cents: quote.remaining_opening_cents,
+            ..self.budget
+        };
+        let replay = pooled::replay(self.pairs, &quote.assignments, paid)?;
+        if replay.minimum_headroom_units < 0 || replay.required_cents != quote.required_cents {
+            return Err(invalid(218, "upfront payment disagrees with cash replay"));
+        }
+        Ok(quote)
+    }
+}
 
 fn withdrawals(
     path: &StandPath,

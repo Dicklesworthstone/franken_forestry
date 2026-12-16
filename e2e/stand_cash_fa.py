@@ -1140,6 +1140,75 @@ def funded_oracle(exe, root):
         compare_native_choices(exe, native, root)
 
 
+def capacity_upgrade(exe, root):
+    """Compare exact pre-fee choices and every allowable fee with native-priced flows."""
+    store, before, _, _, cmd, plain = saved_property(exe, root)
+    snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
+    prepared, budget = root / "prepared.json", root / "funding.json"
+    prepared.write_bytes(subprocess.check_output([exe, "--prepare-settlements", snap, rules, "5"]))
+    source = ["--settlement-feedback", prepared, "--settlement-source", snap, rules, "5"]
+    original = json.loads(cmd[3].read_bytes())
+    out = ROOT / "e2e/logs/capacity_upgrade.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def run(opening, *args):
+        budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                        opening_cents=opening, floor_cents=100)))
+        saved = snapshot(root)
+        doc = json.loads(subprocess.check_output([*cmd[:7], *source, *args, "--property-funding", budget]))
+        if saved != snapshot(root) or doc["settlement_feedback"]["updated_terms"] != revised:
+            raise ValueError("changed input or rates differ from native sample")
+        return doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
+
+    with tempfile.TemporaryDirectory(prefix="fa-capacity-") as scratch, out.open("w") as log:
+        native = oracle(Path(scratch))
+        revised = native_prices(native, original, json.loads(prepared.read_bytes())["settlements"])
+        cases = [("blocked", 0, 1000, 1167), ("no_gain", 300, 500, 4000),
+                 ("same", 300, 300, 4000), ("binding", 0, 300, 1880),
+                 ("switch", 0, 1000, 4000), ("discounted", 300, 1000, 100000)]
+        for case, low, high, opening in cases:
+            reports = run(opening, "--capacity-range-ft3", str(low), str(high))
+            for i, terms in enumerate((original, revised)):
+                baseline, _, key = enumerate_property(native, plain["stands"], terms, low, 0, opening, 100)
+                offers, _, free = enumerate_property(native, plain["stands"], terms, high, 0, opening, 100)
+                expected, points = None, []
+                if key is not None:
+                    base = baseline[key]["value"]
+                    # Direct bound per assignment, independent of the solver's
+                    # order, cash shifts or treatment changes at intermediate fees.
+                    fee = max(min(opening-c["required"], (c["value"]-base)//1)
+                              for c in offers.values())
+                    if fee < 0:
+                        raise ValueError("feasible baseline missing at higher capacity")
+                    for paid in (fee, fee+1):
+                        left = opening-paid
+                        best = max((c for c in offers.values() if c["required"] <= left),
+                                   key=lambda c: c["value"], default=None)
+                        point = run(left, "--annual-cap-ft3", str(high))[i]
+                        actual = point["plan"]["selected"]
+                        if ((best is None) != (actual is None)
+                                or (best and (best["assignments"] != actual["assignments"]
+                                    or best["required"] != int(point["cash"]["required_cents"])
+                                    or round(best["value"]) != int(actual["pv_cents"])))):
+                            raise ValueError(f"point mismatch at {case} fee {paid}")
+                        if (best is not None and best["value"]-paid >= base) != (paid == fee):
+                            raise ValueError("next cent fails to separate affordable and worthwhile choices")
+                        points.append(dict(fee=paid, net=None if best is None else str(best["value"]-paid-base)))
+                        if paid == fee:
+                            expected = dict(max_upfront_cents=str(fee), remaining_opening_cents=str(left),
+                                            assignments=best["assignments"], required_cents=str(best["required"]),
+                                            net_gain_cents=str(round(best["value"]-paid-base)))
+                    if case == "switch" and i == 0 and expected["assignments"] == offers[free]["assignments"]:
+                        raise ValueError("fee failed to displace the pre-fee choice")
+                inputs = compact([terms, low, high, opening, 100]) + prepared.read_bytes() + before.encode()
+                record(log, "42", case+("_crew" if i else "_original"), inputs, expected,
+                       reports[i]["capacity_upgrade"], before, store_digest(store),
+                       pin=PIN, opening=opening, low=low, high=high, points=points)
+    if len(out.read_text().splitlines()) != 12:
+        raise ValueError("incomplete capacity fee run")
+    print("CAPACITY UPGRADE PASS", PIN, "12/12, 20 point decisions at the fee and one cent higher")
+
+
 def compare_native_choices(exe, native, root):
     # check() created the two legacy stores and verified their contents.
     single, store = root / "sim", root / "property"
@@ -1469,7 +1538,7 @@ if __name__ == "__main__":
              "funded_search": funded_search, "cost_variance": cost_variance,
              "held_repair": held_repair, "property_funding": property_funding,
              "funded_oracle": funded_oracle, "opening_range": opening_range,
-             "funded_capacity": funded_capacity}
+             "funded_capacity": funded_capacity, "capacity_upgrade": capacity_upgrade}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

@@ -1195,7 +1195,15 @@ fn landbase_leaf_result_line() {
         let work = root_dir.join("inspect runs");
         write_bundle_to_dir(&work, &kat_csv_bundle());
         let mut args = argv_base.clone();
-        args.extend(["--work-dir".into(), work.to_string_lossy().into_owned()]);
+        args.extend([
+            "--work-dir".into(),
+            work.to_string_lossy().into_owned(),
+            "--corpus-manifest".into(),
+            corpus_dir
+                .join("manifest.json")
+                .to_string_lossy()
+                .into_owned(),
+        ]);
         fs::write(
             recipe_dir.join("recipe.sh"),
             r#"set -eu

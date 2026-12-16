@@ -226,6 +226,73 @@ def plans(doc, names):
                     yield metric, row["closed"], case
 
 
+def owner_arm(money, funds, reported, harvest, sales):
+    """Rebuild the fixed episode's bills independently of the DCF cash set."""
+    opening, floor = (integer(funds[k], 0, 2**64 - 1) for k in ("opening_cents", "floor_cents"))
+    # Harvest and replanting are paid up front. Both policies pay annual carry.
+    lines = [(START + day * DAY, -35000) for day in (365, 730)]
+    if harvest:
+        lines.extend([(START, -500000), (START, -200000)])
+        lines.extend((s["paid_at"], s["received_cents"]) for s in sales if s["received_cents"])
+    _, dates = native_amounts(money, lines)
+    expect(reported, opening_cents=str(opening), floor_cents=str(floor), units_per_cent="1",
+           fa_unit="USD@v0", fa_revision=PIN, timing="costs before receipts on each date")
+    settlements = reported["settlements"]
+    require(len(settlements) == len(dates), "wrong number of operating dates")
+    first, gap = (START, floor-opening) if opening < floor else (None, 0)
+    tight = [START] if not harvest and opening == floor else []
+    low = net_low = 0
+    for (at, costs, paid, trough, closing), row in zip(dates, settlements, strict=True):
+        expect(row, at=at, before_receipts_cents=str(opening + trough),
+               before_receipts_units=str(opening + trough), closing_cents=str(opening + closing),
+               closing_units=str(opening + closing))
+        amounts = [str(amount) for when, amount in lines if when == at]
+        sources = [s["signed_units"] for s in row["sources"]]
+        require(sorted(sources) == sorted(amounts)
+                and all(set(s) == {"signed_units"} for s in row["sources"]),
+                "different operating bills or receipts")
+        require(sum(int(s) for s in sources if int(s) > 0) == paid
+                and sum(-int(s) for s in sources if int(s) < 0) == costs, "operating totals")
+        if opening + trough < floor and first is None:
+            first, gap = at, floor-opening-trough
+        if opening + trough == floor:
+            tight.append(at)
+        low, net_low = min(low, trough), min(net_low, closing)
+    need = floor - low
+    headroom = opening - need
+    worst = max(0, -headroom)
+    end = opening + dates[-1][-1]
+    expect(reported, required_cents=str(need), required_if_netted_cents=str(floor-net_low),
+           funded=headroom >= 0, first_gap_at=first, binding_dates=tight,
+           minimum_headroom_cents=str(headroom), minimum_headroom_units=str(headroom),
+           first_gap_cents=str(gap), first_gap_units=str(gap),
+           worst_gap_cents=str(worst), worst_gap_units=str(worst),
+           ending_cents=str(end), ending_units=str(end))
+    return dict(required_cents=need, funded=headroom >= 0, first_gap_at=first,
+                outlays_cents=sum(costs for _, costs, _, _, _ in dates),
+                worst_gap_cents=worst, ending_cents=end)
+
+
+def owner_funding(money, funds, comparison):
+    report = comparison["funding"]
+    arms = {name: owner_arm(money, funds, report[name], name == "harvest", comparison["sales"])
+            for name in ("harvest", "hold")}
+    bounds = comparison["guarded_difference_cents"]
+    choice = None
+    if bounds is not None:
+        lower, upper = bounds["lower"], bounds["upper"]
+        require(type(lower) is type(upper) is int and lower <= upper, "invalid guarded interval")
+        outcome = "harvest" if lower > 0 else "hold" if upper < 0 else "overlap"
+        expect(comparison, outcome=outcome)
+        if outcome in arms and arms[outcome]["funded"]:
+            choice = outcome
+    else:
+        require(comparison["outcome"] in ("value_incomplete", "requirements_unresolved"),
+                "unsupported decision without value")
+    expect(report, funded_choice=choice)
+    return dict(**arms, funded_choice=choice)
+
+
 def audit(native, raw):
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
@@ -241,6 +308,9 @@ def audit(native, raw):
     baseline = {}
     for choice, closed, case in plans(doc, names):
         totals = reconcile(money, inputs, prices, eligible, closed, case)
+        require(("funds" in doc) == ("funding" in case["comparison"]), "missing owner funds or cash report")
+        if "funds" in doc:
+            totals["funding"] = owner_funding(money, doc["funds"], case["comparison"])
         if buyers:
             if choice in ("nominal", "receipt_pv"):
                 expect(case["exposure"], status="Sim, not booked",
@@ -254,14 +324,66 @@ def audit(native, raw):
             received = totals["received_cents"]
             expect(case, lost_receipts_cents=baseline.setdefault(choice, received) - received)
         summary.append(dict(choice=choice, **totals))
-    return dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
-                fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
-                terms=checked_terms(doc), cases=summary)
+    result = dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
+                  fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
+                  terms=checked_terms(doc), cases=summary)
+    if "funds" in doc:
+        result["funds"] = doc["funds"]
+    return result
 
 
 def check_files(native, paths):
     # Produce one result only after every file and every case has reconciled.
     return [audit(native, Path(p).read_bytes()) for p in paths]
+
+
+def check_funding(native, exe):
+    def sale(args):
+        return subprocess.check_output([exe, "--mills", "--funds", *args.split()], timeout=120)
+
+    whole = sale("700099 100 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 "
+                 "--full-cut --debtors P:1120000:160000:0:160000:0:1:A+B")
+    reports = [audit(native, raw) for raw in [
+        whole, sale("735099 100 43 10 1000 2 A:320:10:3200:365"),
+        sale("10 100 43 10 1000 2 A:320:10:3200:open"),
+        sale("100 100 0 10 1000 2 A:320:10:3200:1"),
+        sale("700100 100 43 10 1000 2 A:370:10:1000:1 B:400:50:3200:61"),
+    ]]
+    first = next(c for c in reports[0]["cases"] if c["choice"] == "first_harvest" and c["closed"] is None)
+    require(first["funding"]["harvest"]["worst_gap_cents"] == 1
+            and first["funding"]["funded_choice"] is None, "prior receipt leaked into funding")
+    require(reports[1]["cases"][0]["funding"]["harvest"]["first_gap_at"] == START + 365 * DAY,
+            "lost same-day cash gap")
+    require(reports[-1]["cases"][0]["funding"]["funded_choice"] == "harvest", "funded win withheld")
+    mutations = [
+        (("funds", "floor_cents"), 99), (("funds", "opening_cents"), True),
+        (("cases", 0, "comparison", "funding", "hold", "ending_cents"), "0"),
+        (("cases", 1, "comparison", "funding", "harvest", "funded"), True),
+        (("receipt_pv", "cases", 0, "comparison", "funding", "harvest", "first_gap_at"), None),
+        (("full_cut", "cases", 0, "first_harvest", "comparison", "funding", "funded_choice"), "harvest"),
+        (("full_cut", "cases", 0, "highest_pv", "comparison", "funding", "harvest",
+          "settlements", 0, "sources", 0, "signed_units"), "-1"),
+        (("cases", 0, "comparison", "funding", "harvest", "settlements", 1, "at"), START),
+        (("cases", 0, "comparison", "funding", "harvest", "required_if_netted_cents"), "0"),
+        (("cases", 0, "comparison", "funding", "harvest", "fa_revision"), "0"*40),
+        (("funds",), ...), (("cases", 0, "comparison", "funding"), ...),
+    ]
+    for path, value in mutations:
+        doc = json.loads(whole)
+        row = doc
+        for key in path[:-1]:
+            row = row[key]
+        if value is ...:
+            del row[path[-1]]
+        else:
+            row[path[-1]] = value
+        try:
+            audit(native, json.dumps(doc).encode())
+        except ValueError:
+            continue
+        raise ValueError(f"accepted altered owner funding at {path}")
+    print(f"OWNER FA PASS reports={len(reports)} cases={sum(len(r['cases']) for r in reports)} "
+          f"first_short_by=1 carry_gap=365 refused={len(mutations)}")
 
 
 def self_test(native):
@@ -418,6 +540,7 @@ def self_test(native):
           f"refused={len(tampered)} prior=104350 early=55650 unpaid=600000")
     print(f"MILL FA PASS {PIN} reports={len(reports)} cases={len(cases)} "
           f"invoices={sum(c['invoices'] for c in cases)} refused={len(bad)} batch_refusal=1")
+    check_funding(native, exe)
     with TemporaryDirectory() as tmp:
         next_cut.check(native, audit, exe, Path(tmp))
 

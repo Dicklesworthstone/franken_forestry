@@ -970,6 +970,118 @@ def check(exe, native, root):
     print("FA-CASH PASS", PIN, json.dumps(counts, sort_keys=True))
 
 
+def funded_survey(exe, root, native):
+    """Rebuild carry rates and the cash needed after testing with native fa-money."""
+    store = root / "stocked"
+    subprocess.run([exe, store, "--posterior-pair", "--with-regimes", "--stocked"],
+                   check=True, stdout=subprocess.DEVNULL,
+                   env=dict(os.environ, FFOREST_LEDGER_CLOCK_US="1767225601000000",
+                            FFOREST_STORAGE_EVIDENCE="ee" * 32))
+    before = store_digest(store)
+    ids = json.loads((store / "regimes.json").read_bytes())
+    original = {"annual_carry_cents_per_acre": 100, "cents_per_ccf": {"ChipNSaw": 2800, "Sawlog": 6500},
+                "obligation_cents_per_acre": 0, "plant_cents_per_tree": 0, "rate_bps": 500,
+                "terminal_stock": {"cents_per_ccf": {"ChipNSaw": 3300, "Sawlog": 6100},
+                                   "non_timber_cents_per_acre": 0}, "thin_cents_per_acre": 0}
+    terms, revised = root / "terms.json", root / "updated.json"
+    terms.write_bytes(compact(original))
+    snap, rules, report, manual = [root / (k + ".json") for k in ("snapshot", "rules", "prepared", "manual")]
+    identity = {"scope": "Sim", "authority": "sim-publisher", "population": "stand-carry"}
+    opening = 1798761600000000  # The first January after the retained observation.
+    screen = ["--check-volume", "Sawlog", "1000", "950000", "700000", "100"]
+    confirm = ["--check-volume", "Sawlog", "1000", "1000000", "1000000", "1600"]
+    pair = ["--check-budget", "1700", *screen, *confirm]
+    coin = ["--check-volume", "Sawlog", "1000", "500000", "500000", "0"]
+    adaptive = "one_then_two_if_positive"
+    out = ROOT / "e2e/logs/funded_survey.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def prepare(cents, when):
+        amount = f"-{cents // 100}.{cents % 100:02d} USD"
+        row = {"id": "annual", "kind": "carry", "amount": amount, "acre_years": 10}
+        source = {"occurrence": "annual", "work": "annual-1", "geography": "north", "previous": None,
+                  "visible_at": opening, "effective_at": opening-1, "row": row}
+        pin = hashlib.sha256(compact(source)).hexdigest()
+        snap.write_bytes(compact(dict(**identity, fa_revision=PIN, fa_unit="USD@v0",
+                                      publications=[{"source": source, "sha256": pin}])))
+        policy = dict(**identity, geography="north", kind="carry", product=None, unit="acre_years",
+                      cutoff=when, index_sha256=hashlib.sha256(compact([pin])).hexdigest())
+        policy["from"] = 1
+        rules.write_bytes(compact(policy))
+        raw = subprocess.check_output([exe, "--prepare-settlements", snap, rules, str(when)])
+        report.write_bytes(raw)
+        manual.write_bytes(compact({"scope": "Sim", "fa_revision": PIN, "fa_unit": "USD@v0", "rows": [row]}))
+        native_amount, total = subprocess.check_output(
+            [native, "--read", "1", "out"], input=f"10 {amount}\n", text=True).splitlines()
+        if native_amount != amount or int(total.split()[0]) != -cents:
+            raise ValueError("native carry did not round trip")
+        rate = int(total.split()[1])
+        revised.write_bytes(compact(dict(original, annual_carry_cents_per_acre=rate)))
+        return rate, ["--settlement-source", snap, rules, str(when)]
+
+    def run(file, options, refusal=None):
+        cmd = [exe, "--compare-posterior", store, file, "--stand", "S1", "2y",
+               ids["harvest"], ids["hold"], *options]
+        saved = snapshot(root)
+        result = subprocess.run(cmd, capture_output=True, check=False)
+        if saved != snapshot(root):
+            raise ValueError("survey changed its inputs")
+        if refusal:
+            if not result.returncode or result.stdout or refusal not in result.stderr.decode():
+                raise ValueError(f"expected {refusal}, got {result.stderr!r}")
+            return result
+        result.check_returncode()
+        return json.loads(result.stdout)
+
+    with out.open("w") as log:
+        for name, cents, cash, checks, old, new in [
+                ("switch", 1010, 1900, pair, [adaptive], ["two"]),
+                ("exact", 1010, 1902, pair, [adaptive], [adaptive]),
+                ("blocked", 1010, 200, pair, ["none"], []),
+                ("recovered", 990, 199, pair, [], ["none"]),
+                ("one", 1010, 1800, confirm, ["one"], ["none"]),
+                ("tied", 1005, 200, coin, ["none", "one"], ["none", "one"])]:
+            rate, evidence = prepare(cents, opening)
+            funding = ["--settlement-feedback", report, str(cash)]
+            result = run(terms, [*funding, *evidence, *checks])
+            selected = run(terms, ["--settlement-feedback", manual, str(cash), *checks])
+            if (result["settlement_source"]["mode"], selected["settlement_source"]["mode"]) != (
+                    "prepared", "caller_selected"):
+                raise ValueError("missing settlement source distinction")
+            for key, file in [("baseline", terms), ("repriced", revised)]:
+                direct = run(file, ["--cash-reserve", str(cash), *checks])
+                if result[key] != direct or selected[key] != direct:
+                    raise ValueError(f"{key} differs from direct pricing at native rates")
+            if selected["survey_change"] != result["survey_change"]:
+                raise ValueError("purchase changed between equivalent samples")
+            held = []
+            for purchase in old:
+                fee = {adaptive: 1700, "one": int(checks[-1]), "none": 0}[purchase]
+                # Both prescriptions pay two years of carry. Even a large
+                # same-date sale cannot cover the second cost in advance.
+                lines = f"0 {-fee} 1\n1 {-rate} 1\n2 {-rate} 1\n2 100000 1\n"
+                end = subprocess.check_output([native, str(cash)], text=True, input=lines).splitlines()[-1]
+                need = int(end.split()[1])
+                held.append({"policy": purchase, "funded": need <= cash, "still_optimal": purchase in new,
+                             "additional_opening_cents": str(max(0, need-cash))})
+            expected = {"original_best": old, "revised_best": new, "original_purchases_at_revised_rates": held}
+            record(log, "48", name, compact([cash, checks, json.loads(report.read_bytes())]), expected,
+                   result["survey_change"], before, store_digest(store), pin=PIN, rate=rate, opening=cash,
+                   pv_change_cents=result["change_cents"], source=result["settlement_source"])
+        for name, at, reason in [("late", opening+1, "exceeds the inventory cut"),
+                                 ("altered", opening, "does not match the settlement source")]:
+            _, evidence = prepare(1010, at)
+            if name == "altered":
+                changed = json.loads(report.read_bytes())
+                changed["settlements"]["rows"][0]["amount"] = "-1.00 USD"
+                report.write_bytes(compact(changed))
+            refused = run(terms, ["--settlement-feedback", report, "1900", *evidence, *pair], reason)
+            record(log, "48", name, report.read_bytes(), True, reason in refused.stderr.decode(),
+                   before, store_digest(store),
+                   exit_code=refused.returncode, stderr=refused.stderr.decode().strip())
+    print("FUNDED SURVEY PASS", PIN, "6 native comparisons, 12 direct replays, 2 source refusals")
+
+
 def native_prices(native, terms, sample):
     """Read the signed strings with fa-money. Only these two fixture rates change."""
     if (sample["scope"], sample["fa_revision"], sample["fa_unit"]) != ("Sim", PIN, "USD@v0"):
@@ -1777,7 +1889,7 @@ if __name__ == "__main__":
              "held_repair": held_repair, "property_funding": property_funding,
              "opening_range": opening_range, "funded_capacity": funded_capacity}
     money_cases = {"funded_oracle": funded_oracle, "capacity_upgrade": capacity_upgrade,
-                   "capacity_offers": capacity_offers}
+                   "capacity_offers": capacity_offers, "funded_survey": funded_survey}
     names = (*cases, *money_cases)
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]

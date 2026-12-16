@@ -24,6 +24,65 @@ def open_items(prior, when):
                                         i["debtor"], i["mill"], i["invoice"]))
 
 
+def minimum_funded(cut, outlets, bills, balances, items, spendable):
+    """Minimum collection over complete assignments. Spendable excludes the floor.
+
+    With one mill fixed the two remaining tonnages are x and left-x. Each
+    invoice is affine in x. Buyer excesses are positive parts of affine
+    functions and the owner's shortage is a maximum of dated affine gaps.
+    Each component of the ranking is therefore convex. Comparing neighbors
+    finds its integer minimum, breaking ties on each flat minimum in turn.
+    """
+    available = Counter()
+    for item in items:
+        available[item["debtor"]] += item["open_cents"]
+    room = [b["room_cents"] for b in balances]
+    owes = [available[b["debtor"]] for b in balances]
+    owner = {m: i for i, b in enumerate(balances) for m in b["mills"]}
+    names = sorted(outlets)
+    require(1 <= len(names) <= 3, "unsupported mill count")
+    bids = [(owner[m], *outlets[m]) for m in names]
+    # Pad with empty outlets so one search covers every supported roster.
+    bids = [(0, 0, 0, 0)] * (3-len(bids)) + bids
+    deadlines = []
+    cumulative = 0
+    for day, bill in bills:
+        if bill:
+            cumulative += bill
+            deadlines.append((cumulative-spendable, [i for i, (_, _, _, paid) in enumerate(bids)
+                                                       if paid < day]))
+
+    def rank(loads):
+        invoices = [n * bid[2] for n, bid in zip(loads, bids)]
+        billed = [0] * len(room)
+        for (buyer, _, _, _), value in zip(bids, invoices):
+            billed[buyer] += value
+        # First minimize violations of each nontransferable ceiling. A zero
+        # is mandatory. Then minimize the common amount needed before dispatch.
+        credit = [max(0, value-limit) for value, limit in zip(billed, room)]
+        excess = sum(max(0, gap-cap) for gap, cap in zip(credit, owes))
+        cash = max(gap-sum(invoices[i] for i in earlier) for gap, earlier in deadlines)
+        return excess, max(sum(credit), cash), sum(credit), loads
+
+    a, b, c = (bid[1] for bid in bids)
+    best = None
+    for first in range(max(0, cut-b-c), min(a, cut)+1):
+        left = cut-first
+        lo, hi = max(0, left-c), min(left, b)
+        while lo < hi:
+            mid = (lo+hi)//2
+            if rank((first, mid, left-mid)) <= rank((first, mid+1, left-mid-1)):
+                hi = mid
+            else:
+                lo = mid+1
+        candidate = rank((first, lo, left-lo))
+        if best is None or candidate < best:
+            best = candidate
+    if best is None or best[0] or best[1] > sum(owes):
+        return None
+    return best[1], dict(zip(names, best[3][-len(names):], strict=True))
+
+
 def allocate(items, credit, cash, past_gap):
     """Find a minimum payment for fixed loads. Each buyer must clear its own
     excess. Every such cent also counts toward the common operating reserve.

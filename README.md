@@ -1196,7 +1196,8 @@ In the funded example above, look at
 the invoice, shows its scheduled day and leaves the other $5,999.99 on
 B's invoices outstanding. The scheduled result still says day 61.
 
-Each funded snapshot tests two fixed allocations. `complete` uses the
+Each funded snapshot tests two fixed allocations and searches for a
+cheaper way to fund the full cut. `complete` uses the
 sale needing the least extra buyer credit. `harvest` uses the first sale
 where harvesting clearly beats holding. A missing target is null. For
 each target, every buyer must cover its own credit shortage. Those same
@@ -1220,10 +1221,25 @@ any receipts, the two alternatives look like this.
 | Target | Credit gap | Cash gap | Conditional payment | Tonnes to A after repricing |
 |---|---:|---:|---:|---:|
 | Complete sale to B | $8,000 | $8,400 | $8,400 | 800 |
+| Least payment for a funded sale | $8,050 | $8,050 | $8,050 | 100 |
 | First harvest win | $8,556.50 | $7,700 | $8,556.50 | 1,113 |
 
+**Sending 100 tonnes to A saves $350 in upfront collections.** Read
+`early_payment.minimum_funded` for this split. A pays $350 before the
+annual bills. B takes the other 3,100 tonnes. At $8,049.99 there is no
+whole-tonne mix that fits both the cash floor and the buyer limit.
+At $8,050 the owner can finance the cut, but holding still wins.
+
+The search covers one to three mills, separately for each closure.
+It minimizes the payment needed to fund a complete delivery. On a tie
+it keeps the original complete plan if possible, then prefers less
+credit relief and breaks remaining ties by mill order. A null result
+means no mix can be funded from these invoices at this point.
+
 For a `conditional` payment, read `replay.selected` for the mill mix,
-decision and funding after applying it. The simulator applies partial
+decision and funding after applying it. Check `replay.changed` before
+using the result. A higher-priced mill can win when given free choice
+and pay too late to cover the bills. The simulator applies partial
 payments to specific first-sale invoices in FrankenAccounting, then
 reruns the mill selection. Earlier scheduled receipts come first within
 the buyer requirements, with undated items last. An undated item has
@@ -1248,7 +1264,7 @@ jq '.example | {snapshots, early_payment, verified_after_removal}' early.json
 ```
 
 Choose the day and phase shown in `snapshots[].when`, then the closed
-mill (`-` keeps both open) and `complete` or `harvest`. The command
+mill (`-` keeps all open) and `complete`, `minimum_funded` or `harvest`. The command
 recomputes the payment from the prior sale and next bids. It opens a
 scratch book only for a conditional result. The first sale creates
 $10,200 in receivables. A pays $4,200 and the simulated cent from B

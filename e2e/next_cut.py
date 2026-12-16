@@ -108,6 +108,41 @@ def early_payment(model, balances, items, owner, opening, target, funding, close
     return proposal
 
 
+def cheapest_complete(model, balances, items, owner, funds, checked, whole, early, price):
+    original = early["complete"]
+    if original is None or original["status"] == "past_cash_gap":
+        return None
+    closed = whole["closed"]
+    outlets = checked["outlets"].copy()
+    if closed is not None:
+        _, rate, day = outlets[closed]
+        outlets[closed] = (0, rate, day)
+    result = early_collection.minimum_funded(
+        original["target"]["shipped_tonnes"], outlets, checked["bills"], balances, items,
+        owner["second_opening_cents"] - funds["floor_cents"])
+    if result is None:
+        require(original["payment_cents"] is None, "lost funded assignment")
+        return None
+    amount, loads = result
+    # Prefer the original highest-value complete sale on a minimum-payment tie.
+    if original["payment_cents"] is not None:
+        require(amount <= original["payment_cents"], "minimum exceeds known payment")
+        if amount == original["payment_cents"]:
+            return original
+    # Cap the mills at exactly the proposed loads, then ask the real paired
+    # scorer and FA reconciler to witness this assignment. The automatic
+    # re-selection in early_payment always restores the original capacities.
+    report, witness, by_case = price(balances, loads)
+    fixed = next(row["minimum_collection"] for row in report["full_cut"]["cases"]
+                 if row["closed"] == closed)
+    require(fixed and plan(fixed)["assigned_tonnes"] == loads, "different funded assignment")
+    proposal = early_payment(model, balances, items, owner, funds["opening_cents"], fixed,
+                             by_case["minimum_collection", closed], closed, price)
+    require(proposal["payment_cents"] == amount, "native funded threshold differs")
+    proposal["fixed_load_report_sha256"] = witness["report_sha256"]
+    return proposal
+
+
 def parse(args):
     if len(args) < 8 or args[1] not in ("nominal", "receipt_pv") or args[2] != "--mills":
         raise ValueError("expected PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
@@ -144,16 +179,22 @@ def simulate(native, audit, exe, source, choice, terms):
     # identical debtor openings under these fixed bids and limits.
     priced = {}
 
-    def price(balances):
-        key = tuple((b["debtor"], b["principal_cents"], b["held_cents"]) for b in balances)
+    def price(balances, loads=None):
+        bids = terms[:split]
+        if loads is not None:
+            for i in range(split-len(mills), split):
+                fields = bids[i].split(":")
+                fields[-2] = str(loads[fields[0]])
+                bids[i] = ":".join(fields)
+        key = (tuple(bids), tuple((b["debtor"], b["principal_cents"], b["held_cents"]) for b in balances))
         if key in priced:
             return priced[key]
         limits = [f"{b['debtor']}:{b['limit_cents']}:{b['principal_cents']}:{b['held_cents']}"
                   f":0:0:0:{'+'.join(b['mills'])}" for b in balances]
-        cmd = [exe, *terms[:split], "--full-cut", "--debtors", *limits, *terms[split:]]
+        cmd = [exe, *bids, "--full-cut", "--debtors", *limits, *terms[split:]]
         result = subprocess.run(cmd, capture_output=True, timeout=120)
         require(result.returncode == 0, "next-cut bids or route replay refused")
-        checked = audit(native, result.stdout)
+        checked = audit(native, result.stdout, dispatch=True)
         report = json.loads(result.stdout)
         by_case = {}
         if funds is not None:
@@ -201,6 +242,8 @@ def simulate(native, audit, exe, source, choice, terms):
                     else:
                         early[name] = early_payment(native[1], balances, items, owner, funds["opening_cents"],
                                                     whole[metric], by_case.get((metric, closed)), closed, price)
+                early["minimum_funded"] = cheapest_complete(
+                    native[1], balances, items, owner, funds, checked, whole, early, price)
                 cases[-1]["early_payment"] = early
         snapshots.append(dict(when=when, buyers=balances, cases=cases,
                               terms=checked["terms"], report_sha256=checked["report_sha256"]))
@@ -215,13 +258,15 @@ def simulate(native, audit, exe, source, choice, terms):
         answer["funds"] = funds
         answer["scope"] += (" Reserve all first-cut bills. Only collected new timber receipts "
                             "add owner cash. One shared floor across both cuts. Early payments "
-                            "are separate what-ifs for fixed target loads before the next "
-                            "dispatch. Replays reselect mills. No payment is assumed or requested.")
+                            "are separate what-ifs before dispatch. Minimum_funded minimizes "
+                            "payment across full mixes, regardless of harvest preference. "
+                            "Replays reselect mills. No payment is assumed or requested.")
     return answer
 
 
 def check(native, audit, exe, root):
     check_payments()
+    check_mixes()
     prior = root / "previous sale.json"
     offers = "--mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730".split()
     args = [str(prior), "nominal", *offers]
@@ -333,12 +378,61 @@ def check_payments():
     print(f"EARLY MINIMUM PASS enumerated={count} available=479999,480000,480001")
 
 
+def check_mixes():
+    from itertools import product
+    from random import Random
+
+    # Brute force tiny assignments AND actual per-buyer payments, without
+    # using the shortage formula or any of the search bounds.
+    rng = Random(743)
+    feasible = 0
+    for trial in range(600):
+        cut = rng.randrange(1, 8)
+        mills = "ABC"[:1 + trial % 3]
+        groups = rng.choice([[mills], list(mills), [mills[:2], mills[2:]]]) if len(mills) == 3 else [mills]
+        offers = {m: (rng.randrange(9), rng.randrange(4), rng.choice([1, 2, 3, 4])) for m in mills}
+        funds = rng.randrange(-2, 10)
+        bills = [(0, 3), (2, 2), (4, 4)]
+        buyers = [dict(debtor=g, mills=list(g), room_cents=rng.randrange(10)) for g in groups]
+        items = [dict(debtor=g, open_cents=rng.randrange(5)) for g in groups]
+        expected = None
+        for loads in product(*(range(offers[m][0]+1) for m in mills)):
+            if sum(loads) != cut:
+                continue
+            sales = {m: n*offers[m][1] for m, n in zip(mills, loads)}
+            for paid in product(*(range(i["open_cents"]+1) for i in items)):
+                if any(sum(sales[m] for m in b["mills"]) > b["room_cents"]+p
+                       for b, p in zip(buyers, paid)):
+                    continue
+                cash = funds+sum(paid)
+                for day in range(5):
+                    cash -= dict(bills).get(day, 0)
+                    if cash < 0:
+                        break
+                    cash += sum(sales[m] for m in mills if offers[m][2] == day)
+                else:
+                    if expected is None or sum(paid) < expected:
+                        expected = sum(paid)
+        found = early_collection.minimum_funded(cut, offers, bills, buyers, items, funds)
+        require((found[0] if found else None) == expected, f"funded mix disagreement {trial}")
+        feasible += found is not None
+
+    # Independently check every actual two-mill assignment in the worked
+    # example at the proposed amount and at a budget one cent smaller.
+    for paid, valid in [(804999, []), (805000, [100])]:
+        splits = [a for a in range(3201) if 350*a+300*(3200-a) <= 160000+paid
+                  and paid >= 770000 and paid+350*a >= 840000]
+        require(splits == valid, "unexpected complete sale at funding boundary")
+    print(f"FUNDED MIX PASS exhaustive=600 feasible={feasible} splits=3201 "
+          "below=804999 minimum=805000 tonnes=100+3100")
+
+
 def check_owner(native, audit, exe, prior, offers):
-    def replay(opening, bids, choice="nominal"):
+    def replay(opening, bids, choice="nominal", next_bids=offers):
         raw = subprocess.check_output([exe, "--mills", "--funds", str(opening), "100",
                                        "43", "10", "1000", "2", *bids.split()], timeout=120)
         prior.write_bytes(raw)
-        result = run(native, audit, exe, [str(prior), choice, *offers])
+        result = run(native, audit, exe, [str(prior), choice, *next_bids])
         require(prior.read_bytes() == raw, "mutated owner inputs")
         return result
 
@@ -418,6 +512,33 @@ def check_owner(native, audit, exe, prior, offers):
             and final["owner"]["collected_cents"] == 960000, "counted an early payment twice")
     print("EARLY REPLAY PASS cash=770000 credit=855650 paid=855650 remaining=104350 "
           "harvest=1113+2087 complete=840000 rerouted=800")
+    cheapest = entry["early_payment"]["minimum_funded"]
+    require(cheapest["target"]["assigned_tonnes"] == {"A": 100, "B": 3100}
+            and cheapest["cash_cents"] == cheapest["credit_cents"] == cheapest["payment_cents"] == 805000
+            and cheapest["target"]["outcome"] == "hold" and not cheapest["replay"]["changed"]
+            and cheapest["replay"]["selected"]["funding"]["harvest"]["funded"]
+            and first["cases"][1]["early_payment"]["minimum_funded"]["payment_cents"] == 840000
+            and first["cases"][2]["early_payment"]["minimum_funded"]["payment_cents"] == 960000,
+            "missed a cheaper funded sale or ignored a closure")
+    # The highest PV sale can pay too late. Restoring all outlet capacities
+    # must expose that shortfall even if the fixed mix itself is funded.
+    wide = shared.replace("P:1120000", "P:3000000")
+    slow = "--mills 43 10 1000 2 A:420:10:3200:730 B:320:10:3200:61".split()
+    scenario = replay(700100, wide, next_bids=slow)["snapshots"][0]
+    low = scenario["cases"][0]["early_payment"]["minimum_funded"]
+    require(low["payment_cents"] == 770000 and low["replay"]["changed"]
+            and low["replay"]["selected"]["assigned_tonnes"]["A"] == 3200
+            and low["replay"]["selected"]["funding"]["harvest"]["shortfall_cents"] == 70000,
+            "attributed the fixed sale to a different mill mix")
+    print("FUNDED MIX REPLAY PASS original=840000 minimum=805000 saving=35000 "
+          "closures=840000,960000 automatic_gap=70000")
+    third = shared.replace("--debtors", "C:320:10:0:61 --debtors").replace("A+B", "A+B+C")
+    three = replay(700100, third, next_bids=[*offers, "C:320:10:3200:730"])
+    alternatives = [c["early_payment"]["minimum_funded"] for c in three["snapshots"][0]["cases"]]
+    require([p["payment_cents"] for p in alternatives] == [805000, 840000, 805000, 805000]
+            and alternatives[0]["target"]["assigned_tonnes"]["A"] == 100,
+            "three-mill choice disagrees with equivalent physical loads")
+    print("FUNDED MIX THREE PASS all=805000 closed_A=840000 closed_B=805000 closed_C=805000")
 
     older = "A:320:10:3200:1 B:320:10:0:61 --debtors P:1120000:160000:0:160000:0:61:A+B"
     _, paid, _ = replay(1050100, older)["snapshots"]

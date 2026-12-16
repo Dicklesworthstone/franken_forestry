@@ -299,7 +299,7 @@ def owner_funding(money, funds, comparison):
     return dict(**arms, funded_choice=choice)
 
 
-def audit(native, raw, *, carry=None):
+def audit(native, raw, *, carry=None, dispatch=False):
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
     expect(inputs, cut_tonnes=3200)
@@ -348,6 +348,16 @@ def audit(native, raw, *, carry=None):
                   terms=checked_terms(doc), cases=summary)
     if "funds" in doc:
         result["funds"] = doc["funds"]
+        if dispatch:
+            # The same checked bills apply to every full sale. Only positive
+            # receipts depend on the split. Preserve exact route eligibility
+            # even for a negative margin that rounds to zero.
+            costs = doc["cases"][0]["comparison"]["funding"]["harvest"]["settlements"]
+            result["bills"] = [((r["at"] - START) // DAY, -sum(
+                min(0, int(s["signed_units"])) for s in r["sources"])) for r in costs]
+            result["outlets"] = {b["mill"]: (b["tonnes"] if b["mill"] in eligible else 0,
+                                             prices[b["mill"]] or 0, b["paid_day"])
+                                 for b in inputs["bids"]}
     return result
 
 

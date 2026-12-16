@@ -338,12 +338,12 @@ def mill_command(args):
 def early_command(args):
     import next_cut
 
-    require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- complete|harvest "
+    require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- complete|harvest|minimum_funded "
             "PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
     _, day, phase, closed, target, *rest = args
     require(day.isascii() and day.isdecimal() and 1 <= int(day) <= 730
             and phase in ("after_invoices", "after_collections")
-            and target in ("complete", "harvest"), "invalid early payment selection")
+            and target in ("complete", "harvest", "minimum_funded"), "invalid early payment selection")
     when = dict(day=int(day), phase=phase)
     return when, None if closed == "-" else closed, target, next_cut.parse(rest)
 

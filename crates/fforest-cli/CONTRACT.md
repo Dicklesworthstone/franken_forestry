@@ -276,6 +276,17 @@ increasing order. Each entry retains the selected stands, column IDs and
 ownership value or an explicit gap for an infeasible interval. The full
 schedule at HIGH remains in `harvest_plan`.
 
+With a fixed annual limit, insert one or more `--capacity-offer FT3 UPFRONT_CENTS`
+after any flows and before `--property-funding FILE`. The funded report
+adds `capacity_offers` with the free base first and upgrades ordered by
+fee then limit. Each funded alternative gives net PV, minimum cash needed
+after payment and a gain only if the base is feasible. A fee that would
+break the reserve gives `below_floor_after_fee`. A failed schedule gives
+`no_funded_schedule`. The selected alternative carries its stand choices
+and post-fee cash or is null if all choices fail. Settlement feedback
+reruns the same menu. The base plan, opening sweep and held-plan diagnostics
+remain at the declared annual limit. These read-only estimates buy nothing.
+
 After the two regime IDs, `--price-range` varies the harvest price,
 `--stock-price-range` varies the closing price and `--shared-price-range`
 applies one price to both. Each takes a product and inclusive lower and

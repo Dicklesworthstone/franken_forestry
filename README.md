@@ -1569,6 +1569,38 @@ baseline only with a free upgrade. With settlement feedback, the revised
 calculation appears under `settlement_feedback.updated_funded_harvest`.
 The example assumes one payment at opening and no borrowing.
 
+### Which capacity offer should I take?
+
+Use the same $40 opening and doubled harvest quotes. Suppose you can
+keep zero capacity for free, buy 300 ft³ per year for a one-time $1,
+or buy 1,000 ft³ per year for $20. The limits are alternatives. Each
+replaces the current annual limit for the entire projection.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --annual-cap-ft3 0 --capacity-offer 300 100 --capacity-offer 1000 2000 \
+  --property-funding opening.json | jq '.funded_harvest.capacity_offers'
+```
+
+At the original rates the $20 offer leaves enough to thin S2. With the
+[$90 crew sample](#could-the-crew-bill-have-changed-the-funded-choice), the remaining $20 falls short of the $21.02
+needed for a thin. The $1 offer wins instead and S1 gets thinned. Compare
+`settlement_feedback.updated_funded_harvest.capacity_offers` with the
+original result when using settlement feedback.
+
+Read `alternatives` for after-fee PV and gain over keeping current capacity.
+If the base cannot meet a product minimum, an upgrade can still win and
+its gain is null. Read `selected` for the winning offer, assignments and
+cash after paying the fee. A null selection means none of the choices
+can be funded. The ordinary plan and any opening cash sweep stay at the
+original limit with no fee.
+
+Supply up to 16 distinct capacity and fee pairs after any product limits.
+Use whole ft³ above the current limit and nonnegative whole cents. Exact
+net PV determines the winner before rounding. Ties favor the lower fee,
+then the smaller limit. The comparison leaves the saved property unchanged.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

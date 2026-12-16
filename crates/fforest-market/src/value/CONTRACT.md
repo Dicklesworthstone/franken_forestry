@@ -314,6 +314,17 @@ The fee search shares the remaining node and arithmetic budgets and
 refuses more than 256 price steps. Replay the winning assignment with
 the fee deducted from opening cash. No financing or ledger entry follows.
 
+`plan_funded_study` and `replan_funded_study` also accept a menu of
+1–16 distinct upgrades above the annual limit. Include the original
+capacity at zero fee. Price each column once per set of rates, keep
+product rows fixed, replace the annual limits and tighten every dated
+cash bound by the one-time opening fee. Replay each funded schedule
+on its reduced opening. Rank whole-property PV less the fee in exact
+cents, breaking ties by lower fee then smaller capacity. Round net PV
+and the difference from the base independently, half-even. Without a
+funded base the difference is absent. The base and upgrades share one
+node budget per set of rates. Search exhaustion refuses the entire menu.
+
 `stand_cash::value_opening` marks one simulated opening at supplied
 nominal USD cents per CCF. The caller verifies the common cut and complete,
 disjoint ownership before passing mapped stands in ID order. The single

@@ -12,11 +12,12 @@ use fforest_core::{
 use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
-    AnnualCarry, CashReserve, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair,
-    MappedQuote, OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue,
-    StockMarks, StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped,
-    compare_posterior, mapped_price_bands, plan_funded_range, plan_mapped, posterior_price_bands,
-    stand_price_bands, value_opening, value_stand_pair,
+    AnnualCarry, CapacityMenu, CapacityOffer, CapacityStudy, CashReserve, HarvestAllocation,
+    HarvestLimits, HarvestPlan, MappedPair, MappedQuote, OfferOutcome, OpeningStock, ProductFlow,
+    StandPath, StandPricePoint, StandTerms, StandValue, StockMarks, StockTerms, VolumeCheck,
+    VolumePlan, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands,
+    plan_funded_study, plan_mapped, posterior_price_bands, stand_price_bands, value_opening,
+    value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -497,7 +498,13 @@ fn from_projection(
     })
 }
 
-fn harvest_limits(args: &[String]) -> Result<(HarvestLimits, Option<u64>), String> {
+struct HarvestRequest {
+    limits: HarvestLimits,
+    low: Option<u64>,
+    offers: Vec<CapacityOffer>,
+}
+
+fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
     let cubic = |v: &str| {
         v.parse::<u64>()
             .map_err(|_| format!("invalid whole cubic feet {v}"))
@@ -508,7 +515,26 @@ fn harvest_limits(args: &[String]) -> Result<(HarvestLimits, Option<u64>), Strin
         _ => return Err("expected --annual-cap-ft3 N or --capacity-range-ft3 LOW HIGH".into()),
     };
     let mut products = Vec::new();
+    let mut offers = Vec::new();
     while !rest.is_empty() {
+        if let [flag, cap, fee, remaining @ ..] = rest
+            && flag == "--capacity-offer"
+        {
+            if low.is_some() {
+                return Err("--capacity-offer requires --annual-cap-ft3".into());
+            }
+            offers.push(CapacityOffer {
+                annual_capacity_ft3: cubic(cap)?,
+                upfront_cents: fee
+                    .parse()
+                    .map_err(|_| format!("invalid upfront cents {fee}"))?,
+            });
+            rest = remaining;
+            continue;
+        }
+        if !offers.is_empty() || rest[0] == "--capacity-offer" {
+            return Err("expected --capacity-offer FT3 UPFRONT_CENTS after flow limits".into());
+        }
         let [flag, year, product, min, max, remaining @ ..] = rest else {
             return Err("expected --flow-ft3 YEAR PRODUCT MIN MAX".into());
         };
@@ -523,13 +549,14 @@ fn harvest_limits(args: &[String]) -> Result<(HarvestLimits, Option<u64>), Strin
         });
         rest = remaining;
     }
-    Ok((
-        HarvestLimits {
+    Ok(HarvestRequest {
+        limits: HarvestLimits {
             annual_capacity_ft3: cubic(capacity)?,
             products,
         },
         low,
-    ))
+        offers,
+    })
 }
 
 fn schedule_assignments(choices: &[(StandId, RegimeId, Digest32)]) -> Value {
@@ -640,6 +667,50 @@ fn capacity_report(
     )
 }
 
+fn offer_report(menu: CapacityMenu) -> Value {
+    let identify = |offer: CapacityOffer| {
+        [
+            ("annual_capacity_ft3", offer.annual_capacity_ft3.to_value()),
+            ("upfront_cents", i128::from(offer.upfront_cents).to_value()),
+        ]
+    };
+    let alternatives = menu
+        .alternatives
+        .into_iter()
+        .map(|(offer, outcome)| {
+            let mut fields = identify(offer).to_vec();
+            let status = match outcome {
+                OfferOutcome::BelowFloorAfterFee => "below_floor_after_fee",
+                OfferOutcome::NoFundedSchedule => "no_funded_schedule",
+                OfferOutcome::Funded {
+                    required_cents,
+                    net_pv_cents,
+                    gain_vs_base_cents,
+                } => {
+                    fields.extend([
+                        ("required_cents", required_cents.to_value()),
+                        ("net_pv_cents", net_pv_cents.to_value()),
+                        ("gain_vs_base_cents", gain_vs_base_cents.to_value()),
+                    ]);
+                    "funded"
+                }
+            };
+            fields.push(("status", Value::str(status)));
+            obj(fields)
+        })
+        .collect();
+    let selected = menu.selected.map_or(Value::Null, |choice| {
+        let mut fields = identify(choice.offer).to_vec();
+        fields.push(("assignments", schedule_assignments(&choice.assignments)));
+        fields.push(("cash", choice.cash.report));
+        obj(fields)
+    });
+    obj([
+        ("alternatives", Value::Array(alternatives)),
+        ("selected", selected),
+    ])
+}
+
 fn funded_report(
     funded: fforest_market::value::stand_cash::FundedHarvest,
     budget: fforest_market::value::stand_cash::PropertyFunding,
@@ -654,6 +725,9 @@ fn funded_report(
     ];
     if let Some(rows) = range {
         fields.push(("opening_range", rows));
+    }
+    if let Some(menu) = funded.capacity_offers {
+        fields.push(("capacity_offers", offer_report(menu)));
     }
     if let Some(bands) = funded.capacity_range {
         fields.push(("capacity_range", capacity_report(&bands, true)));
@@ -772,8 +846,8 @@ fn property_budget_rejects_wrong_basis_or_loss_of_precision() {
 }
 
 #[derive(Default)]
-struct FundingRanges {
-    capacity_low: Option<u64>,
+struct FundingRanges<'a> {
+    capacity: CapacityStudy<'a>,
     opening: Option<(u64, u64)>,
 }
 
@@ -845,6 +919,9 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     };
     let scheduling = has_capacity(options);
     let limits = scheduling.then(|| harvest_limits(options)).transpose()?;
+    if funding.is_none() && limits.as_ref().is_some_and(|r| !r.offers.is_empty()) {
+        return Err("--capacity-offer requires --property-funding FILE".into());
+    }
     let (range, extra) = parse_range(if scheduling { &[] } else { options })?;
     if !extra.is_empty() {
         return Err("expected at most one price range after the two regimes".into());
@@ -932,7 +1009,12 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         })
         .collect();
     let mut fields = Vec::new();
-    let result = if let Some((limits, low)) = limits {
+    let result = if let Some(HarvestRequest {
+        limits,
+        low,
+        offers,
+    }) = limits
+    {
         let plan = if let Some(low) = low {
             let (plan, bands) =
                 capacity_bands(&pairs, &limits, low, 100_000).map_err(|e| e.to_string())?;
@@ -956,6 +1038,13 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 })
                 .transpose()?;
             fields.push(("physical_plan_cash", replay.unwrap_or(Value::Null)));
+            let capacity = if let Some(low) = low {
+                CapacityStudy::Range(low)
+            } else if offers.is_empty() {
+                CapacityStudy::Fixed
+            } else {
+                CapacityStudy::Offers(&offers)
+            };
             let funded = if let Some((input, source)) = observations {
                 let (prior, change) = feedback::funded_replan(
                     &pairs,
@@ -964,7 +1053,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                     &assumptions,
                     &input,
                     FundingRanges {
-                        capacity_low: low,
+                        capacity,
                         opening: opening_range,
                     },
                     100_000,
@@ -973,7 +1062,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 fields.push(("settlement_feedback", change));
                 prior
             } else {
-                plan_funded_range(&pairs, &limits, budget, low, 100_000)
+                plan_funded_study(&pairs, &limits, budget, capacity, 100_000)
                     .map_err(|e| e.to_string())?
             };
             let rows = opening_report(

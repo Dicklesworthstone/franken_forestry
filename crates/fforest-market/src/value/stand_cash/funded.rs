@@ -16,6 +16,34 @@ pub(super) struct UpgradeSearch<'a> {
 }
 
 impl UpgradeSearch<'_> {
+    // Walk fees in increasing order. Column uses include the same shift
+    // at every fee. A negative bound rules out this fee and all higher fees.
+    pub(super) fn reduce_cash(
+        &mut self,
+        extra: u64,
+        scale: Scale,
+        work: &mut WorkBudget,
+    ) -> Result<bool, DcfError> {
+        let physical = self.pairs[0].a.removals.len() + self.limits.products.len();
+        let change = WideFrac::integer(scale.units(extra)?);
+        for row in &mut self.bands[physical..] {
+            row.maximum = row.maximum.sub(&change, work)?;
+            if row.maximum.is_negative() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    pub(super) fn select(&mut self, work: &mut WorkBudget) -> Result<Option<Solution>, DcfError> {
+        let report = Selection::new(self.choices, &self.bands, work)
+            .map_err(harvest::search_error)?
+            .solve(self.nodes, work)
+            .map_err(harvest::search_error)?;
+        self.nodes -= report.visited;
+        Ok(report.optimum)
+    }
+
     pub(super) fn price(
         mut self,
         baseline: &WideFrac,
@@ -37,7 +65,7 @@ impl UpgradeSearch<'_> {
         // choice can do better. Otherwise try the first unaffordable cent,
         // including schedules that never won at any pre-fee capacity.
         const MAX_PRICES: usize = 256;
-        'prices: for step in 1..=MAX_PRICES {
+        for step in 1..=MAX_PRICES {
             let premium = winner
                 .checked
                 .value
@@ -69,22 +97,13 @@ impl UpgradeSearch<'_> {
                 break;
             }
             let next = price.checked_add(1).ok_or_else(overflow)?;
-            let change = WideFrac::integer(scale.units(next - fee)?);
-            for row in &mut self.bands[physical..] {
-                row.maximum = row.maximum.sub(&change, work)?;
-                if row.maximum.is_negative() {
-                    break 'prices;
-                }
+            if !self.reduce_cash(next - fee, scale, work)? {
+                break;
             }
             if step == MAX_PRICES {
                 return Err(invalid(242, "too many capacity fee changes"));
             }
-            let report = Selection::new(self.choices, &self.bands, work)
-                .map_err(harvest::search_error)?
-                .solve(self.nodes, work)
-                .map_err(harvest::search_error)?;
-            self.nodes -= report.visited;
-            let Some(next_winner) = report.optimum else {
+            let Some(next_winner) = self.select(work)? else {
                 break;
             };
             fee = next;

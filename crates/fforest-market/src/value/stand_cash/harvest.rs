@@ -68,6 +68,19 @@ pub struct FundedHarvest {
     pub capacity_range: Option<Vec<CapacityBand>>,
     /// Absent without a requested range or a feasible lower endpoint.
     pub capacity_upgrade: Option<CapacityUpgrade>,
+    /// Mutually exclusive offers compared with keeping the base capacity.
+    pub capacity_offers: Option<CapacityMenu>,
+}
+
+/// The ordinary plan always uses the declared annual limit, at no fee.
+#[derive(Clone, Copy, Default)]
+pub enum CapacityStudy<'a> {
+    #[default]
+    Fixed,
+    /// Sweep from this lower endpoint up to the declared limit.
+    Range(u64),
+    /// Compare the declared limit with separately priced higher limits.
+    Offers(&'a [CapacityOffer]),
 }
 
 /// Largest opening payment for the higher limit that preserves the
@@ -101,8 +114,26 @@ pub fn plan_funded_range(
     low: Option<u64>,
     max_nodes: u64,
 ) -> Result<FundedHarvest, DcfError> {
-    let solved = solve(pairs, limits, low, max_nodes, None, Some(funding))?;
-    Ok(solved.into_funded(low))
+    plan_funded_study(
+        pairs,
+        limits,
+        funding,
+        low.map_or(CapacityStudy::Fixed, CapacityStudy::Range),
+        max_nodes,
+    )
+}
+
+/// Price the property once. Share the search limit across the base and
+/// the chosen capacity study, without changing the ordinary funded plan.
+pub fn plan_funded_study(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    study: CapacityStudy<'_>,
+    max_nodes: u64,
+) -> Result<FundedHarvest, DcfError> {
+    let solved = solve(pairs, limits, study, max_nodes, None, Some(funding))?;
+    Ok(solved.into_funded(study))
 }
 
 pub struct HeldHarvest {
@@ -235,11 +266,31 @@ pub fn replan_funded_range(
     low: Option<u64>,
     max_nodes: u64,
 ) -> Result<FundedRevision, DcfError> {
-    let original = plan_funded_range(pairs, limits, funding, low, max_nodes)?;
+    replan_funded_study(
+        pairs,
+        limits,
+        funding,
+        prices,
+        low.map_or(CapacityStudy::Fixed, CapacityStudy::Range),
+        max_nodes,
+    )
+}
+
+/// Apply the identical capacity study before and after operating repricing.
+/// Held-plan diagnostics always refer to the ordinary no-fee plan.
+pub fn replan_funded_study(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    prices: &StockTerms,
+    study: CapacityStudy<'_>,
+    max_nodes: u64,
+) -> Result<FundedRevision, DcfError> {
+    let original = plan_funded_study(pairs, limits, funding, study, max_nodes)?;
     let rates = operating_rates(pairs, prices);
     let offers = repriced(pairs, &rates);
     let previous = original.plan.selected.as_ref();
-    let result = solve(&offers, limits, low, max_nodes, previous, Some(funding))?;
+    let result = solve(&offers, limits, study, max_nodes, previous, Some(funding))?;
     let held = match (previous, result.previous_cents) {
         (None, None) => None,
         (Some(old), Some(pv)) => Some(HeldHarvest {
@@ -274,7 +325,7 @@ pub fn replan_funded_range(
         original,
         held,
         gain_cents,
-        revised: result.into_funded(low),
+        revised: result.into_funded(study),
     })
 }
 
@@ -322,7 +373,14 @@ pub fn capacity_bands(
     low: u64,
     max_nodes: u64,
 ) -> Result<(HarvestPlan, Vec<CapacityBand>), DcfError> {
-    let result = solve(pairs, limits, Some(low), max_nodes, None, None)?;
+    let result = solve(
+        pairs,
+        limits,
+        CapacityStudy::Range(low),
+        max_nodes,
+        None,
+        None,
+    )?;
     Ok((result.plan, result.intervals))
 }
 
@@ -339,7 +397,7 @@ pub fn replan_mapped(
     let result = solve(
         pairs,
         limits,
-        None,
+        CapacityStudy::Fixed,
         max_nodes,
         previous.selected.as_ref(),
         None,
@@ -356,17 +414,19 @@ struct Solved {
     impossible_at: Option<ForestTime>,
     intervals: Vec<CapacityBand>,
     upgrade: Option<CapacityUpgrade>,
+    offers: Option<CapacityMenu>,
     previous_cents: Option<i128>,
 }
 
 impl Solved {
-    fn into_funded(self, low: Option<u64>) -> FundedHarvest {
+    fn into_funded(self, study: CapacityStudy<'_>) -> FundedHarvest {
         FundedHarvest {
             plan: self.plan,
             cash: self.cash,
             impossible_at: self.impossible_at,
-            capacity_range: low.map(|_| self.intervals),
+            capacity_range: matches!(study, CapacityStudy::Range(_)).then_some(self.intervals),
             capacity_upgrade: self.upgrade,
+            capacity_offers: self.offers,
         }
     }
 }
@@ -388,12 +448,15 @@ pub(super) fn assignments(
 fn solve(
     pairs: &[MappedPair<'_>],
     limits: &HarvestLimits,
-    capacity_low: Option<u64>,
+    study: CapacityStudy<'_>,
     max_nodes: u64,
     previous: Option<&HarvestSelection>,
     funding: Option<PropertyFunding>,
 ) -> Result<Solved, DcfError> {
-    let low = capacity_low.unwrap_or(limits.annual_capacity_ft3);
+    let low = match study {
+        CapacityStudy::Range(low) => low,
+        _ => limits.annual_capacity_ft3,
+    };
     if low > limits.annual_capacity_ft3 {
         return Err(invalid(110, "reversed harvest capacity range"));
     }
@@ -586,20 +649,31 @@ fn solve(
     intervals.reverse();
     // The last winner is the lower endpoint. Without that baseline
     // there is no price comparison, even if HIGH is feasible.
-    let upgrade = match (capacity_low, funding, winner.as_deref()) {
-        (Some(_), Some(budget), Some(base)) => {
+    let search = |budget| funded::UpgradeSearch {
+        pairs,
+        limits,
+        budget,
+        choices: &choices,
+        bands,
+        nodes: max_nodes - visited,
+    };
+    let mut offers = None;
+    let upgrade = match (study, funding, winner.as_deref()) {
+        (CapacityStudy::Range(_), Some(budget), Some(base)) => {
             let (Some(high), Some(trace)) = (report.optimum.as_ref(), &cash) else {
                 return Err(invalid(218, "inconsistent capacity endpoints"));
             };
-            let search = funded::UpgradeSearch {
-                pairs,
-                limits,
-                budget,
-                choices: &choices,
-                bands,
-                nodes: max_nodes - visited,
-            };
-            Some(search.price(&base.checked.value, high, trace.required_cents, &mut work)?)
+            Some(search(budget).price(
+                &base.checked.value,
+                high,
+                trace.required_cents,
+                &mut work,
+            )?)
+        }
+        (CapacityStudy::Offers(menu), Some(budget), base) => {
+            offers =
+                Some(search(budget).compare(menu, base, impossible_at.is_some(), &mut work)?);
+            None
         }
         _ => None,
     };
@@ -659,6 +733,7 @@ fn solve(
         },
         intervals,
         upgrade,
+        offers,
         previous_cents,
     })
 }

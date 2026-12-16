@@ -392,19 +392,19 @@ pub(super) fn funded_replan(
     funding: fforest_market::value::stand_cash::PropertyFunding,
     terms: &Value,
     observations: &Value,
-    ranges: super::FundingRanges,
+    ranges: super::FundingRanges<'_>,
     max_nodes: u64,
 ) -> Result<(fforest_market::value::stand_cash::FundedHarvest, Value), String> {
     let (updated, changes) = update(terms, observations)?;
     let super::Terms::Stock(prices) = parse_terms(&updated)? else {
         return Err("expected terminal_stock".into());
     };
-    let revision = fforest_market::value::stand_cash::replan_funded_range(
+    let revision = fforest_market::value::stand_cash::replan_funded_study(
         pairs,
         limits,
         funding,
         &prices,
-        ranges.capacity_low,
+        ranges.capacity,
         max_nodes,
     )
     .map_err(|e| e.to_string())?;

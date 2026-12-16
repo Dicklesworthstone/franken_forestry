@@ -261,6 +261,102 @@ fn upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep() {
     assert!(solve(0, 200).unwrap().capacity_upgrade.is_none());
 }
 
+fn offer(annual_capacity_ft3: u64, upfront_cents: u64) -> CapacityOffer {
+    CapacityOffer {
+        annual_capacity_ft3,
+        upfront_cents,
+    }
+}
+
+#[test]
+fn priced_capacity_preserves_exact_order_and_the_base_search_limit() {
+    let x = Parcel::new(1, 2026, 2027, 11);
+    let pairs = [x.offer()];
+    let base = HarvestLimits {
+        annual_capacity_ft3: 0,
+        ..limits(20, 0)
+    };
+    let solve = |menu: &[CapacityOffer], nodes| {
+        plan_funded_study(
+            &pairs,
+            &base,
+            funds(20, 1),
+            CapacityStudy::Offers(menu),
+            nodes,
+        )
+    };
+    let bids = [
+        offer(12, 1),
+        offer(11, 1),
+        offer(11, 2),
+        offer(15, u64::MAX),
+    ];
+    let result = solve(&bids, 100).unwrap();
+    let menu = result.capacity_offers.unwrap();
+    let best = menu.selected.as_ref().unwrap();
+    assert_eq!(best.offer, offer(11, 1));
+    assert_eq!(best.assignments, [x.choose(true)]);
+    assert_eq!(
+        best.cash,
+        pooled_cash(&pairs, &best.assignments, funds(19, 1)).unwrap()
+    );
+    assert_eq!(menu.alternatives[4].1, OfferOutcome::BelowFloorAfterFee);
+    let mut reversed = bids;
+    reversed.reverse();
+    assert_eq!(
+        menu,
+        solve(&reversed, 100).unwrap().capacity_offers.unwrap()
+    );
+    let nodes = result.plan.search_nodes;
+    assert!(nodes > 0);
+    assert_eq!(solve(&[offer(1, 0)], nodes).err().unwrap().code().0, 242);
+    for bad in [
+        &[][..],
+        &[offer(0, 1)],
+        &[bids[0], bids[0]],
+        &[offer(1, 0); 17],
+    ] {
+        assert_eq!(solve(bad, 100).err().unwrap().code().0, 110);
+    }
+    // Seven cents rounds to a tie but the parcel falls just short of
+    // one acre. A free offer below the removal threshold also adds zero.
+    let tie = solve(&[offer(11, 7), offer(9, 0)], 100)
+        .unwrap()
+        .capacity_offers
+        .unwrap();
+    assert_eq!(tie.selected.unwrap().offer, offer(0, 0));
+    assert_eq!(
+        tie.alternatives[2].1,
+        OfferOutcome::Funded {
+            required_cents: 5,
+            net_pv_cents: 0,
+            gain_vs_base_cents: Some(0),
+        }
+    );
+    // A real positive sub-cent improvement wins over staying put.
+    let mut tiny = Parcel::new(1, 2026, 2027, 11);
+    tiny.area = ExactQty::new(1, 4, UNIT_SQUARE_METRE);
+    let menu = plan_funded_study(
+        &[tiny.offer()],
+        &base,
+        funds(2, 1),
+        CapacityStudy::Offers(&[offer(1, 0)]),
+        100,
+    )
+    .unwrap()
+    .capacity_offers
+    .unwrap();
+    assert_eq!(menu.selected.unwrap().offer, offer(1, 0));
+    assert_eq!(
+        menu.alternatives[1].1,
+        OfferOutcome::Funded {
+            required_cents: 2,
+            net_pv_cents: 0,
+            gain_vs_base_cents: Some(0),
+        }
+    );
+}
+
 // Brute force uses the fixture's declared activities, no solver, pooled
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
@@ -268,6 +364,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
     const ACRE: i128 = 316_160_658 * 10_000;
     let mut checked = 0;
     let mut capacities = 0;
+    let mut menus = 0;
     for seed in 0..12usize {
         let mut parcels = Vec::new();
         let mut data = Vec::new();
@@ -301,6 +398,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
             for opening in 0..=13u64 {
                 let mut winners = vec![None; cap as usize + 1];
                 let mut feasible = Vec::new();
+                let mut schedules = Vec::new();
                 for mask in 0..8usize {
                     let mut payments = [0i128; 4];
                     let mut sales = [0i128; 4];
@@ -326,6 +424,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                         let required = 1 + (initial - lowest + ACRE - 1) / ACRE;
                         let peak = (*sales.iter().max().unwrap() + ACRE - 1) / ACRE;
                         feasible.push((balance - initial, mask, required));
+                        schedules.push((balance - initial, mask, required, peak));
                         for winner in &mut winners[peak as usize..] {
                             *winner = (*winner).max(Some((balance - initial, mask, required)));
                         }
@@ -353,6 +452,46 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     )
                 };
                 let expected = winners[cap as usize].map(outcome);
+                // Try all assignments afresh after each price, holding the
+                // product ceiling at cap even when annual capacity is zero.
+                let options = [offer(cap / 2, 0), offer(cap - 1, 1), offer(cap, 2)];
+                let menu = plan_funded_study(
+                    &pairs,
+                    &HarvestLimits {
+                        annual_capacity_ft3: 0,
+                        ..limits(cap, minimum)
+                    },
+                    funds(opening, 1),
+                    CapacityStudy::Offers(&options),
+                    300,
+                )
+                .unwrap()
+                .capacity_offers
+                .unwrap();
+                let mut best = None;
+                for choice in [offer(0, 0)].into_iter().chain(options) {
+                    let fee = i128::from(choice.upfront_cents);
+                    if let Some(&(value, mask, need, _)) = schedules
+                        .iter()
+                        .filter(|(_, _, need, peak)| {
+                            *need + fee <= i128::from(opening)
+                                && *peak <= i128::from(choice.annual_capacity_ft3)
+                        })
+                        .max()
+                    {
+                        let net = value - fee * ACRE;
+                        if best.as_ref().is_none_or(|(old, _, _, _)| net > *old) {
+                            best = Some((net, choice, outcome((value, mask, need)).1, need));
+                        }
+                    }
+                }
+                assert_eq!(
+                    menu.selected
+                        .map(|s| (s.offer, s.assignments, s.cash.required_cents)),
+                    best.map(|(_, offer, assignments, need)| (offer, assignments, need)),
+                    "menu seed {seed} opening {opening} minimum {minimum}"
+                );
+                menus += 1;
                 assert_eq!(
                     got, expected,
                     "seed {seed}, opening {opening}, minimum {minimum}"
@@ -420,5 +559,6 @@ fn compare_every_assignment_on_small_signed_schedules() {
         }
     }
     assert_eq!(checked, 2688);
+    assert_eq!(menus, 336);
     assert_eq!(capacities, 3864);
 }

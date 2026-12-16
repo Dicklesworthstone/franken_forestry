@@ -4,6 +4,7 @@
 mod comparison;
 mod funded;
 mod harvest;
+mod offers;
 mod pooled;
 mod posterior;
 mod reserve;
@@ -11,11 +12,13 @@ mod sensitivity;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
-    CapacityBand, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision, HarvestAllocation,
-    HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OpeningBand, ProductFlow,
-    capacity_bands, opening_bands, plan_funded_mapped, plan_funded_range, plan_mapped,
-    replan_funded_mapped, replan_funded_range, replan_mapped,
+    CapacityBand, CapacityStudy, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision,
+    HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OpeningBand,
+    ProductFlow, capacity_bands, opening_bands, plan_funded_mapped, plan_funded_range,
+    plan_funded_study, plan_mapped, replan_funded_mapped, replan_funded_range, replan_funded_study,
+    replan_mapped,
 };
+pub use offers::{CapacityChoice, CapacityMenu, CapacityOffer, OfferOutcome};
 pub use pooled::{PooledCash, PropertyFunding, dated_property_cash, pooled_cash};
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;

@@ -997,7 +997,7 @@ def native_prices(native, terms, sample):
     return revised
 
 
-def enumerate_property(native, stands, terms, cap, minimum, opening, floor):
+def enumerate_property(native, stands, terms, cap, minimum, opening, floor, *, sawlog_max=200):
     """Two annual intervals. Use raw ft³/ac and dates, never the solver rows or PV."""
     acre = Fraction(316160658, 78125)
     discount = Fraction(10000, 10000+terms["rate_bps"])
@@ -1049,7 +1049,7 @@ def enumerate_property(native, stands, terms, cap, minimum, opening, floor):
                     sawlog += qty
             for at, amount in payments:
                 cash.setdefault(at, []).append(amount)
-        if max(use.values(), default=0) > cap or sawlog < minimum or (minimum and sawlog > 200):
+        if max(use.values(), default=0) > cap or sawlog < minimum or (minimum and sawlog > sawlog_max):
             continue
         low = balance = opening
         trace = []
@@ -1207,6 +1207,135 @@ def capacity_upgrade(exe, root):
     if len(out.read_text().splitlines()) != 12:
         raise ValueError("incomplete capacity fee run")
     print("CAPACITY UPGRADE PASS", PIN, "12/12, 20 point decisions at the fee and one cent higher")
+
+
+def capacity_offers(exe, root):
+    """Price all four assignments independently at every bid and both rate sets."""
+    store, before, _, _, cmd, plain = saved_property(exe, root)
+    snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
+    prepared, budget = root / "prepared.json", root / "funding.json"
+    prepared.write_bytes(subprocess.check_output([exe, "--prepare-settlements", snap, rules, "5"]))
+    source = ["--settlement-feedback", prepared, "--settlement-source", snap, rules, "5"]
+    original = json.loads(cmd[3].read_bytes())
+    out = ROOT / "e2e/logs/capacity_offers.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    flag = "--capacity-offer"
+
+    def run(args, refuse=False):
+        saved = snapshot(root)
+        result = subprocess.run([*cmd[:7], *args], cwd=root, capture_output=True)
+        if snapshot(root) != saved:
+            raise ValueError("capacity offers changed saved inputs")
+        if refuse:
+            return result
+        result.check_returncode()
+        return json.loads(result.stdout)
+
+    def expected_menu(terms, base, minimum, maximum, opening, bids):
+        alternatives, selected, baseline, best = [], None, None, None
+        for cap, fee in [(base, 0), *sorted(bids, key=lambda pair: pair[::-1])]:
+            row = dict(annual_capacity_ft3=cap, upfront_cents=str(fee))
+            alternatives.append(row)
+            left = opening - fee
+            if left < 100:
+                row.update(status="below_floor_after_fee")
+                continue
+            plans, _, key = enumerate_property(native, plain["stands"], terms, cap, minimum, left, 100,
+                                               sawlog_max=maximum)
+            if key is None:
+                row.update(status="no_funded_schedule")
+                continue
+            plan = plans[key]
+            net = plan["value"] - fee
+            if cap == base:
+                baseline = net
+            row.update(status="funded", required_cents=str(plan["required"]), net_pv_cents=str(round(net)),
+                       gain_vs_base_cents=None if baseline is None else str(round(net - baseline)))
+            if best is None or net > best:
+                best = net
+                selected = dict(annual_capacity_ft3=cap, upfront_cents=str(fee), opening=left,
+                                required=plan["required"], assignments=plan["assignments"], trace=plan["trace"])
+        return dict(alternatives=alternatives, selected=selected)
+
+    def observed_menu(report):
+        menu = report.pop("capacity_offers")
+        choice = menu["selected"]
+        if choice:
+            cash = choice.pop("cash")
+            if (cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0"
+                    or not cash["funded"] or cash["first_gap_at"] is not None):
+                raise ValueError("invalid funded offer witness")
+            den = int(cash["units_per_cent"])
+            trace = [[row["at"], str(Fraction(int(row["before_receipts_units"]), den)),
+                      str(Fraction(int(row["closing_units"]), den))] for row in cash["settlements"]]
+            choice.update(opening=int(cash["opening_cents"]), required=int(cash["required_cents"]), trace=trace)
+        return menu
+
+    with tempfile.TemporaryDirectory(prefix="fa-offers-") as scratch, out.open("w") as log:
+        native = oracle(Path(scratch))
+        revised = native_prices(native, original, json.loads(prepared.read_bytes())["settlements"])
+        funded = ["--property-funding", budget]
+        cases = [
+            ("switch", 0, 0, 4000, [(1000, 2000), (300, 100), (500, 100), (1000, 4001)]),
+            ("keep", 300, 0, 4000, [(500, 0), (1000, 2500)]),
+            ("minimum", 0, 1000, 10000, [(300, 100), (1000, 700)]),
+            ("tight_band", 0, 200, 10000, [(300, 100), (1000, 700)]),
+            ("blocked", 0, 0, 100, [(300, 0), (1000, 1)]),
+            ("threshold", 0, 0, 4000, [(1000, 2121), (1000, 2120), (1000, 1898)]),
+            ("discounted", 300, 0, 100000, [(700, 0), (1000, 8000), (999, 8000)]),
+        ]
+        for name, base, maximum, opening, bids in cases:
+            minimum = int(maximum > 0)
+            budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                            opening_cents=opening, floor_cents=100)))
+            limits = ["--annual-cap-ft3", str(base)]
+            if minimum:
+                limits.extend(["--flow-ft3", "0", "Sawlog", str(minimum), str(maximum)])
+            extra = ["--opening-range-cents", "0", "4000"] if name == "switch" else []
+
+            def args(prices):
+                return [*limits, *(a for cap, fee in prices for a in (flag, str(cap), str(fee))), *funded, *extra]
+
+            doc = run([*source, *args(bids)])
+            if (doc != run([*source, *args(reversed(bids))])
+                    or doc["funded_harvest"] != run(args(bids))["funded_harvest"]
+                    or doc["settlement_feedback"]["updated_terms"] != revised):
+                raise ValueError(f"{name} offer order or rate mismatch")
+            reports = doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
+            winners = []
+            for i, terms in enumerate((original, revised)):
+                expected = expected_menu(terms, base, minimum, maximum, opening, bids)
+                actual = observed_menu(reports[i])
+                inputs = compact([terms, base, minimum, maximum, opening, bids]) + prepared.read_bytes() + before.encode()
+                record(log, "43", name+("_crew" if i else "_original"), inputs, expected, actual,
+                       before, store_digest(store), pin=PIN, base=base, opening=opening, minimum=minimum, maximum=maximum)
+                winners.append(actual["selected"])
+            if doc != run([*source, *args([])]):
+                raise ValueError(f"{name} offer comparison changed base reports")
+            if name == "switch" and [w["annual_capacity_ft3"] for w in winners] != [1000, 300]:
+                raise ValueError("expected the higher crew cost to switch the selected offer")
+            if name == "minimum" and not all(winners):
+                raise ValueError("minimum should require an upgrade")
+
+        limits = ["--annual-cap-ft3", "300"]
+        bid = [flag, "400", "1"]
+        for name, options, reason in [
+                ("unfunded", [*limits, *bid], b"requires --property-funding"),
+                ("range", ["--capacity-range-ft3", "0", "300", *bid, *funded], b"requires --annual-cap"),
+                ("partial", [*limits, flag, "400", *funded], b"expected --capacity-offer"),
+                ("bad_fee", [*limits, flag, "400", "-1", *funded], b"invalid upfront cents"),
+                ("overflow", [*limits, flag, "400", str(2**64), *funded], b"invalid upfront cents"),
+                ("base", [*limits, flag, "300", "0", *funded], b"above base capacity"),
+                ("duplicate", [*limits, *bid, *bid, *funded], b"distinct offers"),
+                ("too_many", [*limits, *(a for n in range(17) for a in (flag, "400", str(n))), *funded],
+                 b"1 to 16 capacity offers")]:
+            bad = run(options, refuse=True)
+            record(log, "43", name, compact([str(a) if a != budget else "funding" for a in options]),
+                   [1, True, True], [bad.returncode, not bad.stdout, reason in bad.stderr],
+                   before, store_digest(store), exit_code=bad.returncode)
+    if len(out.read_text().splitlines()) != 22:
+        raise ValueError("incomplete capacity offer run")
+    print("CAPACITY OFFERS PASS", PIN, "22/22, 14 menu comparisons and 8 refusals")
 
 
 def compare_native_choices(exe, native, root):
@@ -1538,7 +1667,8 @@ if __name__ == "__main__":
              "funded_search": funded_search, "cost_variance": cost_variance,
              "held_repair": held_repair, "property_funding": property_funding,
              "funded_oracle": funded_oracle, "opening_range": opening_range,
-             "funded_capacity": funded_capacity, "capacity_upgrade": capacity_upgrade}
+             "funded_capacity": funded_capacity, "capacity_upgrade": capacity_upgrade,
+             "capacity_offers": capacity_offers}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

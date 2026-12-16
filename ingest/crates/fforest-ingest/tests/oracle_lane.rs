@@ -1018,6 +1018,188 @@ fn staging_atomic() {
     let _ = fs::remove_dir_all(&root_dir);
 }
 
+fn stage_fixture() -> fforest_ingest::compile::oracle::OracleConverted {
+    let (corpus, root, _) = mk_corpus_for_kat();
+    let raw = kat_lbsrc_toml(&root);
+    let lbsrc = parse_lbsrc_toml(raw.as_bytes()).unwrap();
+    let ctx = mk_convert_ctx(raw.into_bytes(), corpus.licences.clone());
+    convert_oracle_csvs(&lbsrc, &corpus, &root, &kat_csv_bundle(), &ctx).unwrap()
+}
+
+#[test]
+fn staging_rechecks_every_file_without_replacing_evidence() {
+    let root = temp_dir("retry");
+    let conv = stage_fixture();
+    let retry = || stage_oracle_artifact(&root, &conv, StageFault::None);
+    let dir = retry().unwrap();
+    for name in [
+        "manifest.json",
+        "table_roots.json",
+        "receipts.json",
+        "oracle_capture.json",
+        "artifact.lb1",
+    ] {
+        let path = dir.join(name);
+        let saved = dir.join("saved");
+        fs::rename(&path, &saved).unwrap();
+        assert_eq!(retry().unwrap_err().code(), REF_553, "{name}");
+        assert!(!path.exists());
+        let mut bytes = fs::read(&saved).unwrap();
+        bytes.push(b' ');
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(retry().unwrap_err().code(), REF_218, "{name}");
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        fs::write(&path, fs::read(&saved).unwrap()).unwrap();
+        fs::remove_file(&saved).unwrap();
+    }
+    // Valid, canonical captures that describe different data or provenance.
+    let path = dir.join("oracle_capture.json");
+    let edits: [fn(&mut OracleCaptureRecord); 7] = [
+        |r| r.outputs = Digest32([42; 32]),
+        |r| r.inputs = Digest32([43; 32]),
+        |r| r.tool_sha256 = Some(sha256(b"other binary")),
+        |r| r.version.push_str("-other"),
+        |r| r.bead = BeadId::new("BD-131").unwrap(),
+        |r| {
+            r.oracle = OracleId::Tool {
+                row: FF_ORA_PROJ_ROW.into(),
+            }
+        },
+        |r| r.licence.tiers.clear(),
+    ];
+    for change in edits {
+        let mut other = conv.run_receipt.clone();
+        change(&mut other);
+        let bytes = other.to_p8().unwrap();
+        assert_eq!(OracleCaptureRecord::from_p8(&bytes).unwrap(), other);
+        fs::write(&path, &bytes).unwrap();
+        assert_eq!(retry().unwrap_err().code(), REF_218);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
+    fs::write(&path, &conv.run_receipt_p8).unwrap();
+    assert_eq!(retry().unwrap(), dir);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn staging_refuses_inconsistent_conversion_before_publish() {
+    let root = temp_dir("conversion");
+    let conv = stage_fixture();
+    let mut wrong = conv.clone();
+    wrong.artifact.manifest.grid_origin_mm[0] += 1;
+    let mut swapped = conv.clone();
+    swapped.artifact.tables.receipts.swap(0, 1);
+    let mut capture = conv.clone();
+    capture.run_receipt.inputs = Digest32([1; 32]);
+    capture.run_receipt_p8 = capture.run_receipt.to_p8().unwrap();
+    let mut raw = conv.clone();
+    raw.run_receipt_p8.push(b' ');
+    let mut broken = conv.clone();
+    broken.sealed.bytes.push(0);
+    for altered in [wrong, swapped, capture, raw, broken] {
+        assert!(stage_oracle_artifact(&root, &altered, StageFault::None).is_err());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn staging_concurrent_writers_share_one_complete_result() {
+    let root = temp_dir("concurrent");
+    let conv = stage_fixture();
+    let parent = root.join("staging/FMT-LB-1");
+    let dir = parent.join(conv.sealed.id.0.to_string());
+    let other = parent.join(format!(".tmp-{}-{}", std::process::id(), conv.sealed.id.0));
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("keep"), b"busy").unwrap();
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                start.wait();
+                assert_eq!(
+                    stage_oracle_artifact(&root, &conv, StageFault::None).unwrap(),
+                    dir
+                );
+            });
+        }
+    });
+    assert_eq!(fs::read(other.join("keep")).unwrap(), b"busy");
+    assert_eq!(fs::read_dir(&parent).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 5);
+    assert_eq!(
+        stage_oracle_artifact(&root, &conv, StageFault::None).unwrap(),
+        dir
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn staging_cli_keeps_first_capture_and_refuses_partial_retry() {
+    let root = temp_dir("actual_cli");
+    let (_, corpus_root, corpus_bytes) = mk_corpus_for_kat();
+    fs::write(root.join("manifest.json"), corpus_bytes).unwrap();
+    fs::write(root.join("sources.toml"), kat_lbsrc_toml(&corpus_root)).unwrap();
+    write_bundle_to_dir(&root.join("input csv"), &kat_csv_bundle());
+    let pins = mk_pins();
+    let run = |operator: &str, pin: Sha256| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_fforest-ingest"))
+            .current_dir(&root)
+            .args([
+                "--staging",
+                ".",
+                "landbase",
+                "compile",
+                "--producer",
+                "oracle",
+                "--sources",
+                "sources.toml",
+                "--corpus-manifest",
+                "manifest.json",
+                "--csv-dir",
+                "input csv",
+                "--oracle-version",
+                &pins.gdal.version,
+                "--oracle-sha256",
+                &pin.to_string(),
+                "--captured-by",
+                operator,
+            ])
+            .output()
+            .unwrap();
+        let bytes = output.stdout.strip_suffix(b"\n").unwrap();
+        let result: IngestLeafResult = decode(bytes).unwrap();
+        assert_eq!(p8_encode(&result).unwrap(), bytes);
+        assert_eq!(result.leaf, "landbase compile");
+        let exit = result.refusal.as_ref().map_or(0, |r| r.exit().0);
+        assert_eq!(output.status.code(), Some(i32::from(exit)));
+        result
+    };
+    let first = run("first", pins.gdal.sha256);
+    assert_eq!(first.refusal, None);
+    assert_eq!(first.staged.len(), 1);
+    let dir = root
+        .join("staging/FMT-LB-1")
+        .join(first.staged[0].1.to_string());
+    let original = fs::read(dir.join("oracle_capture.json")).unwrap();
+    let receipt = OracleCaptureRecord::from_p8(&original).unwrap();
+    assert!(receipt.command.ends_with("--captured-by first"));
+    let second = run("second", pins.gdal.sha256);
+    assert_eq!(second.staged, first.staged);
+    assert_eq!(second.refusal, None);
+    let mismatch = run("third", sha256(b"another build"));
+    assert!(mismatch.staged.is_empty());
+    assert_eq!(mismatch.refusal.unwrap().code(), REF_218);
+    fs::rename(dir.join("receipts.json"), root.join("saved.json")).unwrap();
+    let incomplete = run("second", pins.gdal.sha256);
+    assert!(incomplete.staged.is_empty());
+    assert_eq!(incomplete.refusal.unwrap().code(), REF_553);
+    assert!(!dir.join("receipts.json").exists());
+    assert_eq!(fs::read(dir.join("oracle_capture.json")).unwrap(), original);
+    assert!(!root.join("exchange").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[cfg(unix)]
 #[test]
 fn process_recipe_uses_caller_paths_and_preserves_large_binary_stderr() {

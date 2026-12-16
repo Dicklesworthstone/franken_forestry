@@ -34,7 +34,7 @@ use crate::compile::oracle::{
     LiveOracleToolProbe, OracleConvertContext, OracleCsvBundle, OracleRecipeRunner,
     OracleToolProbe, ProcessRecipeRunner, ProducerFlag, RecipeConfig, StageFault,
     check_producer_matches_base, convert_oracle_csvs, parse_recipe_toml, parse_tools_toml,
-    run_oracle_pipeline, stage_oracle_artifact, verify_oracle_tool_pins,
+    fresh_oracle_dir, run_oracle_pipeline, stage_oracle_artifact, verify_oracle_tool_pins,
 };
 use crate::confidentiality::{effective_user_is_mirror, scan_leaf};
 use crate::dialects;
@@ -877,21 +877,6 @@ pub fn landbase_compile_leaf(
     landbase_compile_with(argv, staging, &probe, &runner)
 }
 
-// Each attempt starts with no output CSVs and no refusal.json. A retry
-// must never delete, overwrite or read another run's intermediates.
-fn recipe_work_dir(parent: &Path) -> Result<PathBuf, Refusal> {
-    let failed = || ref_at(REF_553, "ingest.landbase.work_dir_create_failed");
-    fs::create_dir_all(parent).map_err(|_| failed())?;
-    for n in 0..u64::MAX {
-        let path = parent.join(format!(".work-oracle-{}-{n}", std::process::id()));
-        match fs::create_dir(&path) {
-            Ok(()) => return Ok(path),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(_) => return Err(failed()),
-        }
-    }
-    Err(failed())
-}
 
 /// Testable entry point for `landbase compile` with injectable tool probe and recipe runner
 /// (zero mocks of conversion, encoding, `load`, or atomic staging).
@@ -1122,7 +1107,10 @@ pub fn landbase_compile_with(
     let recipe_digest = RecipeConfig::digest(&recipe_toml_bytes, &recipe_sh_bytes);
 
     let work_parent = flags.get("--work-dir").map(PathBuf::from);
-    let work_out_dir = recipe_work_dir(work_parent.as_deref().unwrap_or(&staging.join("staging")))?;
+    let work_out_dir = fresh_oracle_dir(
+        work_parent.as_deref().unwrap_or(&staging.join("staging")),
+        "work-oracle",
+    )?;
 
     let capture_input_digest = Digest32::derive("FMT-ORACLE-1/capture-input", &lbsrc_bytes);
     let ctx = OracleConvertContext {

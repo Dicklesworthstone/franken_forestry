@@ -1817,6 +1817,9 @@ pub struct OracleConverted {
     pub artifact: LandbaseArtifact,
     pub run_receipt: OracleCaptureRecord,
     pub run_receipt_p8: Vec<u8>,
+    // The source description, binary pin and joined licences are not recoverable
+    // from the sealed tables alone. Bind them to the conversion that checked them.
+    capture_id: Digest32,
     pub intermediates_digest: Digest32,
     pub openings_post_horizon_dropped: u64,
 }
@@ -2947,6 +2950,7 @@ pub fn convert_oracle_csvs(
         .map_err(|_| ref218("oracle_capture_encode_failed"))?;
 
     Ok(OracleConverted {
+        capture_id: OracleCaptureRecord::id_of_bytes(&run_receipt_p8),
         sealed,
         artifact,
         run_receipt,
@@ -2983,127 +2987,212 @@ fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), Refusal> {
     })
 }
 
-/// Atomically stage a converted `FMT-LB-1` artifact, its manifest JSON, table digest map, and
-/// companion `FMT-ORACLE-1` run receipt into `<root>/staging/FMT-LB-1/<root_hex>/`.
-///
-/// Writes into a sibling temporary directory, fsyncs every file and the temp directory, then
-/// renames into the final path. On any error (including injected `StageFault::BeforeRename`),
-/// removes the temp directory and leaves NO `<root>/staging/FMT-LB-1/<root_hex>/` entry.
-/// Never writes into `mirror/` or `exchange/` (`INV-DATA-9`).
+// Each attempt starts with no output CSVs and no refusal.json. A retry
+// must never delete, overwrite or read another run's intermediates.
+pub(crate) fn fresh_oracle_dir(parent: &Path, prefix: &str) -> Result<PathBuf, Refusal> {
+    let failed = || ref_at(REF_553, "ingest.landbase.work_dir_create_failed");
+    fs::create_dir_all(parent).map_err(|_| failed())?;
+    for n in 0..u64::MAX {
+        let path = parent.join(format!(".{prefix}-{}-{n}", std::process::id()));
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err(failed()),
+        }
+    }
+    Err(failed())
+}
+
+// These three files are deterministic projections of the sealed tables. The
+// fourth companion, oracle_capture.json, describes the first successful run.
+type Companions = [(&'static str, Vec<u8>); 3];
+
+fn staged_companions(converted: &OracleConverted) -> Result<Companions, Refusal> {
+    let artifact = &converted.artifact;
+    let sealed = &converted.sealed;
+    if converted.run_receipt.outputs != sealed.id.0
+        || converted
+            .run_receipt
+            .id()
+            .map_err(|_| ref218("invalid_capture"))?
+            != converted.capture_id
+        || OracleCaptureRecord::id_of_bytes(&converted.run_receipt_p8) != converted.capture_id
+    {
+        return Err(ref218("conversion_capture_mismatch"));
+    }
+    // The root excludes the amendment trailer, and encoding sorts receipts.
+    // Oracle conversions have no trailer and must use the actual sealed ordering.
+    let landbase = load(&sealed.bytes, &sealed.id)?;
+    if landbase.amendment().is_some()
+        || artifact.amendment.is_some()
+        || landbase.tables().receipts != artifact.tables.receipts
+    {
+        return Err(ref218("conversion_artifact_mismatch"));
+    }
+    drop(landbase);
+    let roots = compute_table_digests(artifact)?;
+    if fforest_landbase::root_from_digests(&roots, artifact.manifest.manifest_digest()) != sealed.id
+    {
+        return Err(ref218("conversion_root_mismatch"));
+    }
+    let entries = roots
+        .into_iter()
+        .map(|(key, digest)| (key.to_owned(), digest.to_value()))
+        .collect();
+    let table_roots_p8 =
+        canonical::to_bytes(&Value::Object(entries)).expect("canonical table digests");
+    let receipts_val: Vec<Value> = artifact
+        .tables
+        .receipts
+        .iter()
+        .map(|r| {
+            Value::Object(vec![
+                (
+                    "counts".to_owned(),
+                    Value::Array(
+                        r.counts
+                            .iter()
+                            .map(|(k, v)| {
+                                Value::Array(vec![Value::str(k), Value::Int(i128::from(*v))])
+                            })
+                            .collect(),
+                    ),
+                ),
+                ("inputs".to_owned(), r.inputs.to_value()),
+                ("name".to_owned(), Value::str(&r.name)),
+                (
+                    "outputs".to_owned(),
+                    Value::Array(
+                        r.outputs
+                            .iter()
+                            .map(|(k, d)| Value::Array(vec![Value::str(k), d.to_value()]))
+                            .collect(),
+                    ),
+                ),
+                ("stage".to_owned(), Value::Int(i128::from(r.stage))),
+                (
+                    "tolerances".to_owned(),
+                    Value::Array(
+                        r.tolerances
+                            .iter()
+                            .map(|&t| Value::Int(i128::from(t)))
+                            .collect(),
+                    ),
+                ),
+            ])
+        })
+        .collect();
+    let receipts_p8 = canonical::to_bytes(&Value::Array(receipts_val)).expect("canonical receipts");
+    Ok([
+        ("manifest.json", artifact.manifest.to_p8()),
+        ("table_roots.json", table_roots_p8),
+        ("receipts.json", receipts_p8),
+    ])
+}
+
+fn read_staged(dir: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
+    let path = dir.join(name);
+    let unreadable = || {
+        ref553(
+            &format!("stage_unreadable_{name}"),
+            &sha256(name.as_bytes()),
+        )
+    };
+    if !path.symlink_metadata().map_err(|_| unreadable())?.is_file() {
+        return Err(ref218(&format!("stage_invalid_{name}")));
+    }
+    fs::read(path).map_err(|_| unreadable())
+}
+
+fn verify_staged(
+    dir: &Path,
+    converted: &OracleConverted,
+    companions: &Companions,
+) -> Result<(), Refusal> {
+    if !dir.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
+        return Err(ref218("stage_invalid_directory"));
+    }
+    // Exact equality to the just-loaded bytes also covers any out-of-root trailer.
+    if read_staged(dir, "artifact.lb1")? != converted.sealed.bytes {
+        return Err(ref218("stage_mismatch_artifact"));
+    }
+    for (name, expected) in companions {
+        if read_staged(dir, name)? != *expected {
+            return Err(ref218(&format!("stage_mismatch_{name}")));
+        }
+    }
+    let bytes = read_staged(dir, "oracle_capture.json")?;
+    let invalid = || ref218("stage_invalid_oracle_capture");
+    let first = OracleCaptureRecord::from_p8(&bytes).map_err(|_| invalid())?;
+    let now = &converted.run_receipt;
+    // A retry may have a different command, host, timestamp, operator or reviewer.
+    if first.to_p8().map_err(|_| invalid())? != bytes
+        || first.oracle != now.oracle
+        || first.tool_sha256 != now.tool_sha256
+        || first.version != now.version
+        || first.inputs != now.inputs
+        || first.outputs != now.outputs
+        || first.licence != now.licence
+        || first.bead != now.bead
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
+/// Publish all five files together under `<root>/staging/FMT-LB-1/<root_hex>/`.
+/// On a retry, verify the winner without modifying it. Never write to mirror or exchange.
 pub fn stage_oracle_artifact(
     root: &Path,
     converted: &OracleConverted,
     fault: StageFault,
 ) -> Result<PathBuf, Refusal> {
     let final_dir = staging_dir("FMT-LB-1", &converted.sealed.id.0, root)?;
-    if final_dir.exists() {
-        // Content-addressed idempotency: verify existing artifact.lb1 matches exact expected root.
-        let existing = fs::read(final_dir.join("artifact.lb1")).map_err(|_| {
-            let s = sha256(b"existing_stage_unreadable");
-            ref553("existing_stage_unreadable", &s)
-        })?;
-        let _ = load(&existing, &converted.sealed.id)?;
+    let companions = staged_companions(converted)?;
+    if final_dir
+        .try_exists()
+        .map_err(|_| ref553("stage_stat_failed", &sha256(b"stage_stat_failed")))?
+    {
+        verify_staged(&final_dir, converted, &companions)?;
         return Ok(final_dir);
     }
     let parent = final_dir.parent().expect("staging_dir always has parent");
-    fs::create_dir_all(parent).map_err(|_| {
-        let s = sha256(b"stage_mkdir_parent_failed");
-        ref553("stage_mkdir_parent_failed", &s)
-    })?;
-    let hex = converted.sealed.id.0.to_string();
-    let tmp_dir = parent.join(format!(".tmp-{}-{hex}", std::process::id()));
-    if tmp_dir.exists() {
-        let _ = fs::remove_dir_all(&tmp_dir);
-    }
-    fs::create_dir(&tmp_dir).map_err(|_| {
-        let s = sha256(b"stage_mkdir_tmp_failed");
-        ref553("stage_mkdir_tmp_failed", &s)
-    })?;
-
+    let tmp_dir = fresh_oracle_dir(parent, "tmp-oracle")?;
     let populate = || -> Result<(), Refusal> {
         write_synced(&tmp_dir.join("artifact.lb1"), &converted.sealed.bytes)?;
         write_synced(
-            &tmp_dir.join("manifest.json"),
-            &converted.artifact.manifest.to_p8(),
+            &tmp_dir.join("oracle_capture.json"),
+            &converted.run_receipt_p8,
         )?;
-        write_synced(&tmp_dir.join("oracle_capture.json"), &converted.run_receipt_p8)?;
-
-        // Canonical P-8 map of every table's `FMT-CAS-1` root digest.
-        let mut entries: Vec<(String, Value)> = Vec::new();
-        for (k, d) in compute_table_digests(&converted.artifact)? {
-            entries.push((k.to_owned(), d.to_value()));
+        for (name, bytes) in &companions {
+            write_synced(&tmp_dir.join(name), bytes)?;
         }
-        entries.sort_by(|a, b| a.0.cmp(&b.0));
-        let table_roots_p8 =
-            canonical::to_bytes(&Value::Object(entries)).expect("canonical table digests");
-        write_synced(&tmp_dir.join("table_roots.json"), &table_roots_p8)?;
-
-        let receipts_val: Vec<Value> = converted
-            .artifact
-            .tables
-            .receipts
-            .iter()
-            .map(|r| {
-                Value::Object(vec![
-                    (
-                        "counts".to_owned(),
-                        Value::Array(
-                            r.counts
-                                .iter()
-                                .map(|(k, v)| {
-                                    Value::Array(vec![Value::str(k), Value::Int(i128::from(*v))])
-                                })
-                                .collect(),
-                        ),
-                    ),
-                    ("inputs".to_owned(), r.inputs.to_value()),
-                    ("name".to_owned(), Value::str(&r.name)),
-                    (
-                        "outputs".to_owned(),
-                        Value::Array(
-                            r.outputs
-                                .iter()
-                                .map(|(k, d)| Value::Array(vec![Value::str(k), d.to_value()]))
-                                .collect(),
-                        ),
-                    ),
-                    ("stage".to_owned(), Value::Int(i128::from(r.stage))),
-                    (
-                        "tolerances".to_owned(),
-                        Value::Array(
-                            r.tolerances
-                                .iter()
-                                .map(|&t| Value::Int(i128::from(t)))
-                                .collect(),
-                        ),
-                    ),
-                ])
-            })
-            .collect();
-        let receipts_p8 =
-            canonical::to_bytes(&Value::Array(receipts_val)).expect("canonical receipts");
-        write_synced(&tmp_dir.join("receipts.json"), &receipts_p8)?;
-
         if let Ok(dir_fh) = File::open(&tmp_dir) {
             let _ = dir_fh.sync_all();
         }
         if fault == StageFault::BeforeRename {
-            let s = sha256(b"injected_stage_fault_before_rename");
-            return Err(ref553("stage_interrupted", &s));
-        }
-        fs::rename(&tmp_dir, &final_dir).map_err(|_| {
-            let s = sha256(b"stage_rename_failed");
-            ref553("stage_rename_failed", &s)
-        })?;
-        if let Ok(parent_fh) = File::open(parent) {
-            let _ = parent_fh.sync_all();
+            return Err(ref553(
+                "stage_interrupted",
+                &sha256(b"injected_stage_fault_before_rename"),
+            ));
         }
         Ok(())
     };
-
     if let Err(e) = populate() {
         let _ = fs::remove_dir_all(&tmp_dir);
         return Err(e);
+    }
+    if fs::rename(&tmp_dir, &final_dir).is_err() {
+        let _ = fs::remove_dir_all(&tmp_dir);
+        if !final_dir.exists() {
+            return Err(ref553(
+                "stage_rename_failed",
+                &sha256(b"stage_rename_failed"),
+            ));
+        }
+        verify_staged(&final_dir, converted, &companions)?;
+    } else if let Ok(parent_fh) = File::open(parent) {
+        let _ = parent_fh.sync_all();
     }
     Ok(final_dir)
 }

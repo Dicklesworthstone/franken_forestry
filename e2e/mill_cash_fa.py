@@ -134,6 +134,11 @@ def reconcile(native, inputs, prices, eligible, closed, case):
         require(name != closed and name in eligible, "unavailable delivery")
         invoice = digest(sale["invoice"])
         require(invoice not in invoices, "duplicate invoice")
+        # settlement::ship reserves ten fixture IDs per accepted delivery.
+        # guarded::replay_deliveries uses the fifth for its invoice. The
+        # same slots recur across cuts, so they are local to this assignment.
+        require(len(invoices) < 6 and invoice == f"{104 + 10*len(invoices):02x}" * 32,
+                "invoice does not match delivery slot")
         invoices.add(invoice)
         tonnes = integer(sale["tonnes"], 1, 1600)
         origins[digest(sale["origin"])] += tonnes
@@ -502,6 +507,14 @@ def self_test(native):
     sales = doc["cases"][0]["comparison"]["sales"]
     sales[1]["invoice"] = sales[0]["invoice"]
     bad.append(doc)
+    for replacement in ("0" * 64, None):
+        doc = json.loads(synthetic)
+        sales = doc["cases"][0]["comparison"]["sales"]
+        if replacement is None:
+            sales[0]["invoice"], sales[1]["invoice"] = sales[1]["invoice"], sales[0]["invoice"]
+        else:
+            sales[0]["invoice"] = replacement
+        bad.append(doc)
     for index, keys, value in [
         (0, ("inputs", "roads", "paths", 1, "distance_mm"), "11500000"),
         (0, ("inputs", "roads", "paths", 2, "eligible"), True),

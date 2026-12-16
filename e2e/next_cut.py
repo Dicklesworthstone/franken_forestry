@@ -108,14 +108,24 @@ def early_payment(model, balances, items, owner, opening, target, funding, close
     return proposal
 
 
-def run(native, audit, exe, args):
+def parse(args):
     if len(args) < 8 or args[1] not in ("nominal", "receipt_pv") or args[2] != "--mills":
         raise ValueError("expected PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
     path, choice, *terms = args
     require(all(not s.startswith("--") or s == "--roads" for s in terms[1:])
             and terms.count("--roads") <= 1, "supply only bids and optional roads")
+    return Path(path), choice, terms
+
+
+def run(native, audit, exe, args):
+    path, choice, terms = parse(args)
+    source = audit(native, path.read_bytes(), carry=choice)
+    return simulate(native, audit, exe, source, choice, terms)
+
+
+def simulate(native, audit, exe, source, choice, terms):
+    terms = list(terms)
     split = terms.index("--roads") if "--roads" in terms else len(terms)
-    source = audit(native, Path(path).read_bytes(), carry=choice)
     prior = next((c for c in source["cases"] if c["closed"] is None and c["choice"] == choice), None)
     require(prior is not None and prior.get("buyers"), "prior case requires audited buyer limits")
     buyers = prior["buyers"]
@@ -385,9 +395,9 @@ def check_owner(native, audit, exe, prior, offers):
             and unpaid["snapshots"][-1]["owner"]["collected_cents"] == 420000,
             "spent an uncollected invoice")
     print("OWNER NEXT PASS dated=61 historical_gap=1 unpaid=600000")
+    undated = unpaid["snapshots"][-1]["cases"][0]["early_payment"]["harvest"]
     require(last["cases"][0]["early_payment"]["harvest"]["status"] == "past_cash_gap"
-            and unpaid["snapshots"][-1]["cases"][0]["early_payment"]["harvest"]
-            ["payments"][0]["scheduled_day"] is None, "historical or undated payment")
+            and undated["payments"][0]["scheduled_day"] is None, "historical or undated payment")
     print("EARLY DATES PASS payments=420001,1,1,0 past_gap=1 undated=conditional")
 
     shared = "A:320:10:3200:61 B:320:10:0:61 --debtors P:1120000:0:0:0:0:0:A+B"

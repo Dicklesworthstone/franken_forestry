@@ -321,13 +321,42 @@ def mill_command(args):
     if len(args) < 7 or args[0] not in ("nominal", "receipt_pv") or args[1] != "--mills":
         raise ValueError("expected nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
     choice, *command = args
-    flags = [a for a in command[1:] if a.startswith("--")]
+    start = 1
+    if command[1] == "--funds":
+        require(len(command) >= 9 and all(s.isascii() and s.isdecimal() for s in command[2:4]),
+                "expected opening and floor in cents")
+        start = 4
+    flags = [a for a in command[start:] if a.startswith("--")]
     require(flags in ([], ["--debtors"], ["--roads"], ["--debtors", "--roads"]),
             "allow only bids, optional debtors and roads")
     if choice == "receipt_pv":
         command.insert(next((i for i, a in enumerate(command) if a in flags), len(command)),
                        "--receipt-pv")
     return choice, command
+
+
+def early_command(args):
+    import next_cut
+
+    require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- complete|harvest "
+            "PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
+    _, day, phase, closed, target, *rest = args
+    require(day.isascii() and day.isdecimal() and 1 <= int(day) <= 730
+            and phase in ("after_invoices", "after_collections")
+            and target in ("complete", "harvest"), "invalid early payment selection")
+    when = dict(day=int(day), phase=phase)
+    return when, None if closed == "-" else closed, target, next_cut.parse(rest)
+
+
+def select_payment(answer, when, closed, target):
+    snapshot = next((s for s in answer["snapshots"] if s["when"] == when), None)
+    require(snapshot is not None and "owner" in snapshot, "no funded snapshot at this phase")
+    case = next((c for c in snapshot["cases"] if c["closed"] == closed), None)
+    require(case is not None, "unknown mill closure")
+    offer = case["early_payment"][target]
+    require(offer and offer["status"] == "conditional", "no conditional payment for this target")
+    return dict(when=when, closed=closed, target=target, scheduled=case["best_complete_now"],
+                collected_cents=snapshot["owner"]["collected_cents"], offer=offer)
 
 
 def check_items(book, links):
@@ -343,7 +372,7 @@ def check_items(book, links):
             continue
         debit = items[invoice["entry"]]
         gross = link["invoiced_cents"]
-        amount = gross if payment else 0
+        amount = link.get("applied_cents", gross) if payment else 0
         require(debit["original"] == usd(gross) and debit["open"] == usd(gross - amount)
                 and debit["applied"] == usd(amount) and debit["side"] == "debit",
                 "incorrect amount applied to delivery")
@@ -361,9 +390,17 @@ def check_items(book, links):
 def compare_mills(programs, native, directory, args):
     import mill_cash_fa as audit
 
-    choice, command = mill_command(args)
-    raw = subprocess.check_output([audit.episode(), *command], timeout=120)
-    verified = audit.audit(native, raw)
+    early = None
+    if args[:1] == ["--early-payment"]:
+        when, closed, target, (path, choice, terms) = early_command(args)
+        raw = path.read_bytes()
+        verified = audit.audit(native, raw, carry=choice)
+        answer = audit.next_cut.simulate(native, audit.audit, audit.episode(), verified, choice, terms)
+        early = select_payment(answer, when, closed, target)
+    else:
+        choice, command = mill_command(args)
+        raw = subprocess.check_output([audit.episode(), *command], timeout=120)
+        verified = audit.audit(native, raw)
     summary = next(c for c in verified["cases"] if c["closed"] is None and c["choice"] == choice)
     doc = json.loads(raw)
     case = (doc if choice == "nominal" else doc[choice])["cases"][0]
@@ -384,21 +421,32 @@ def compare_mills(programs, native, directory, args):
         result["status"] = "no_positive_invoice"
         return result
 
-    # One book covers only the new money in this assignment. Outstanding
-    # prior debt and hypothetical collections never enter sales or cash.
+    # Only the first assignment enters the scratch book. Earlier debt,
+    # released holds and second-cut invoices never enter timber revenue.
     days = sorted({x["payment_day"] for x in links if x["payment_day"] is not None})
-    dates = {d: epoch + timedelta(days=d) for d in [1, *days]}
+    calendar = summary["calendar"]
+    needed = {1}
+    if early:
+        day = early["when"]["day"]
+        needed.add(day)
+        through = day if early["when"]["phase"] == "after_collections" else day - 1
+        days = [d for d in days if d <= through]
+        calendar = [calendar[0], *(r for r in calendar[1:] if r["day"] <= through)]
+        result["early_payment"] = early
+    dates = {d: epoch + timedelta(days=d) for d in needed.union(days)}
     periods = [d.strftime("FY%Y-P%m") for d in dates.values()]
     book = Scratch(directory, *programs, periods)
     gross = received = 0
 
-    def record(link, day, payment):
-        part = int(payment)
+    def record(link, day, part):
         when = dates[day].isoformat()
         key = wire(f"fforest1:sim:txn:{link['invoice']}:harvest:{when[:7]}:g0:p{part}")
-        target = link["sale"]["entry"] if payment else None
-        request = journal(when, key, link["invoiced_cents"], target)
+        target = link["sale"]["entry"] if part else None
+        request = journal(when, key, link.get("applied_cents", link["invoiced_cents"]), target)
         detail = dict(report=verified["report_sha256"], invoice=link["invoice"], choice=choice)
+        if part == 2:
+            detail.update(conditional=True, when=early["when"], closed=early["closed"],
+                          target=early["target"], replay=early["offer"]["replay"]["report_sha256"])
         return book.post(f"{link['invoice']}-{part}", request, detail)
 
     def snapshot(day, issued, collected):
@@ -409,7 +457,7 @@ def compare_mills(programs, native, directory, args):
 
     for link in links:
         if link["invoiced_cents"]:
-            link["sale"] = record(link, 1, False)
+            link["sale"] = record(link, 1, 0)
             gross += link["invoiced_cents"]
     snapshot(1, gross, 0)
     at = book.head()
@@ -419,14 +467,38 @@ def compare_mills(programs, native, directory, args):
         before = received
         for link in links:
             if link["payment_day"] == day:
-                link["receipt"] = record(link, day, True)
+                link["receipt"] = record(link, day, 1)
                 received += link["invoiced_cents"]
         snapshot(day, 0, received-before)
+    require(snapshots == calendar and gross == summary["invoiced_cents"]
+            and received == (early["collected_cents"] if early else summary["received_cents"]),
+            "native and independent calendars differ")
+    if early:
+        # Stop at the selected boundary. The outstanding remainder stays
+        # open even if the original scenario pays it in full later.
+        before = book.head()
+        scheduled = book.balance(gross, received, before)
+        prior_cash = received
+        by_id = {link["invoice"]: link for link in links}
+        for item in early["offer"]["payments"]:
+            link = by_id[item["invoice"]]
+            cents = item["payment_cents"]
+            require(link["receipt"] is None and link["mill"] == item["mill"]
+                    and link["payment_day"] == item["scheduled_day"]
+                    and link["invoiced_cents"] == item["open_cents"] == cents + item["remaining_cents"]
+                    and 0 < cents <= link["invoiced_cents"], "invalid conditional application")
+            link["applied_cents"] = cents
+            link["receipt"] = record(link, early["when"]["day"], 2)
+            received += cents
+        require(received - prior_cash == early["offer"]["payment_cents"]
+                and scheduled == book.balance(gross, prior_cash, before), "conditional receipt drift")
+        snapshot(early["when"]["day"], 0, received-prior_cash)
+        snapshots[-1]["conditional"] = True
+        early["before_at"] = before
     book.check_sales([x["sale"] for x in links if x["sale"]])
-    require(snapshots == summary["calendar"] and received == summary["received_cents"]
-            and gross - received == summary["open_cents"], "native and independent calendars differ")
     require(frozen == book.balance(gross, 0, at), "early receivable drifted")
-    result.update(report=book.verify(locator, original), status="verified_sim_sale",
+    result.update(report=book.verify(locator, original),
+                  status="verified_sim_early_payment" if early else "verified_sim_sale",
                   historical_at=at, fa_calls=book.calls)
     return result
 
@@ -437,6 +509,8 @@ def native_models(root):
 
 
 def self_test(programs, native, root):
+    import mill_cash_fa as audit
+
     def run(label, command):
         return compare_mills(programs, native, root / label, command.split())
 
@@ -456,7 +530,7 @@ def self_test(programs, native, root):
             and all((d["receipt"] is None) == (d["mill"] == "A") for d in unpaid["deliveries"]),
             "open delivery treated as cash")
     bids = " --mills 43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61"
-    nominal = run("nominal", "nominal" + bids)
+    nominal = run("nominal", "nominal" + bids.replace("--mills", "--mills --funds 700100 100"))
     dated = run("dated", "receipt_pv" + bids)
     for report, mill, day in [(nominal, "A", 730), (dated, "B", 61)]:
         require({x["mill"] for x in report["deliveries"]} == {mill}
@@ -473,10 +547,39 @@ def self_test(programs, native, root):
         except ValueError:
             continue
         raise ValueError("accepted unsupported options")
+    require(nominal["checked_sale"]["funding"]["harvest"]["worst_gap_cents"] == 70000,
+            "lost funding terms")
+    prior = root / "first cut.json"
+    raw = subprocess.check_output([audit.episode(), "--mills", "--funds", "700100", "100",
+                                   "43", "10", "1000", "2", "A:320:10:3200:61", "B:320:10:0:61",
+                                   "--debtors", "P:1120000:0:0:0:0:0:A+B"], timeout=120)
+    prior.write_bytes(raw)
+    base = [str(prior), "nominal", "--mills", "43", "10", "1000", "2",
+            "A:370:10:3200:61", "B:320:10:3200:730"]
+    command = ["--early-payment", "1", "after_invoices", "-", "harvest", *base]
+    early = compare_mills(programs, native, root / "early", command)
+    amounts = sorted(d["applied_cents"] for d in early["deliveries"])
+    require(amounts == [375650, 480000] and early["snapshots"][-1] == dict(
+        day=1, invoiced_cents=0, received_cents=855650, open_cents=104350, conditional=True)
+        and early["early_payment"]["offer"]["replay"]["selected"]["funding"]["funded_choice"]
+        == "harvest" and prior.read_bytes() == raw, "conditional application or input drift")
+    for selection, reason in [
+            ("61 after_collections - harvest", "no conditional payment"),
+            ("1 after_invoices A harvest", "no conditional payment"),
+            ("7 after_collections - complete", "no funded snapshot"),
+            ("1 after_invoices C complete", "unknown mill closure")]:
+        try:
+            compare_mills(programs, native, root / "refused", ["--early-payment", *selection.split(), *base])
+        except ValueError as error:
+            require(reason in str(error) and not (root / "refused").exists(), "wrong selection refusal")
+        else:
+            raise ValueError("accepted unavailable early payment")
     verified = [split, unpaid, nominal, dated]
     return dict(verified=[dict(choice=x["choice"], source=x["report_sha256"],
                                calls=x["fa_calls"], snapshots=x["snapshots"], proof=x["report"])
-                          for x in verified], skipped_empty=True, refused=len(invalid))
+                          for x in verified], skipped_empty=True, refused=len(invalid),
+                early=dict(amounts=amounts, refused=4, snapshots=early["snapshots"],
+                           calls=early["fa_calls"], proof=early["report"]))
 
 
 def session(root, programs, args, destination=None):
@@ -518,7 +621,9 @@ def main():
         destination = Path(args[1]).absolute()
         require(not destination.exists() and not destination.is_symlink(), "proof path already exists")
         args = args[2:]
-    if args and args != ["--self-test"]:
+    if args[:1] == ["--early-payment"]:
+        early_command(args)
+    elif args and args != ["--self-test"]:
         mill_command(args)
     with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:
         root = Path(tmp)

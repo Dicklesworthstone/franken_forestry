@@ -984,6 +984,9 @@ after invoicing and after each day of collections.
 Choose `nominal` or `receipt_pv` before `--mills`. The script selects the
 case with all mills open. It supplies the discounting flag when needed.
 Use the usual bids, optional `--debtors` and optional `--roads` last.
+Add `--funds OPENING FLOOR` immediately after `--mills` to include the
+owner's cash check. Both numbers are cents. The journal covers timber
+invoices and receipts only.
 Without a positive invoice it reports `no_positive_invoice` and skips book
 creation. Use `--self-test` alone to run the fixed and generated cases.
 
@@ -1230,6 +1233,35 @@ no promised payment. No one is contacted and no book is changed.
 amounts by buyer or for the owner. `past_cash_gap` means the owner
 already missed the cash floor, including bills due before that day's
 receipts. Neither case proposes a payment.
+
+#### Verify the conditional payment in a disposable journal
+
+Recreate the [one-cent example](#when-buyer-credit-returns-before-owner-cash)
+with the $10,500.99 opening. Then run
+
+```bash
+rch exec --job --result-dir early-proof -- python3 -I e2e/fa_scratch.py \
+  --proof-out early-proof --early-payment 1 after_collections - harvest \
+  prior.json nominal --mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 \
+  > early.json
+jq '.example | {snapshots, early_payment, verified_after_removal}' early.json
+```
+
+Choose the day and phase shown in `snapshots[].when`, then the closed
+mill (`-` keeps both open) and `complete` or `harvest`. The command
+recomputes the payment from the prior sale and next bids. It opens a
+scratch book only for a conditional result. The first sale creates
+$10,200 in receivables. A pays $4,200 and the simulated cent from B
+leaves $5,999.99 open. Only the last snapshot is conditional.
+
+The journal stops there. It excludes the later payment, older debt,
+the next delivery and the owner's starting balance. An invoice ID
+identifies a delivery slot within a single assignment. Keep the prior
+report hash and selected choice with it. The two exported proofs cover
+the balance at invoicing and after the conditional payment. Use the
+[offline verification steps](#follow-the-deliveries-into-a-disposable-accounting-book)
+with `early-proof` and `early.json`. These simulated balances give no
+evidence that a buyer has agreed to pay.
 
 ### Can an omitted haul bill make the next job look affordable?
 

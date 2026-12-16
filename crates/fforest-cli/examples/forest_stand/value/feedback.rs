@@ -392,15 +392,20 @@ pub(super) fn funded_replan(
     funding: fforest_market::value::stand_cash::PropertyFunding,
     terms: &Value,
     observations: &Value,
-    opening_range: Option<(u64, u64)>,
+    ranges: super::FundingRanges,
     max_nodes: u64,
 ) -> Result<(fforest_market::value::stand_cash::FundedHarvest, Value), String> {
     let (updated, changes) = update(terms, observations)?;
     let super::Terms::Stock(prices) = parse_terms(&updated)? else {
         return Err("expected terminal_stock".into());
     };
-    let revision = fforest_market::value::stand_cash::replan_funded_mapped(
-        pairs, limits, funding, &prices, max_nodes,
+    let revision = fforest_market::value::stand_cash::replan_funded_range(
+        pairs,
+        limits,
+        funding,
+        &prices,
+        ranges.capacity_low,
+        max_nodes,
     )
     .map_err(|e| e.to_string())?;
     let old = revision.original.plan.selected.as_ref();
@@ -465,7 +470,7 @@ pub(super) fn funded_replan(
                     pairs,
                     limits,
                     funding.floor_cents,
-                    opening_range,
+                    ranges.opening,
                     Some(&prices),
                     max_nodes,
                 )?,
@@ -550,7 +555,7 @@ mod tests {
                 funds(opening, 0),
                 &terms,
                 &inputs(price),
-                None,
+                Default::default(),
                 100,
             )
             .unwrap();
@@ -593,7 +598,7 @@ mod tests {
             funds(0, 0),
             &terms,
             &lost,
-            None,
+            Default::default(),
             0,
         )
         .err()
@@ -613,7 +618,7 @@ mod tests {
             funds(0, 0),
             &reduced,
             &inputs("1.00 USD"),
-            None,
+            Default::default(),
             100,
         )
         .unwrap();

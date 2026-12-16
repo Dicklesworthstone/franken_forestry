@@ -186,12 +186,50 @@ fn unavoidable_costs_early_surpluses_and_checked_limits() {
     assert!(solve(&x, u64::MAX, 0).is_err());
 }
 
+#[test]
+fn funded_capacity_sweep_preserves_floor_and_product_rows() {
+    let mut x = Parcel::new(1, 2026, 2027, 18);
+    x.a.events.push(x.a.events[1].clone());
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let sweep = |lo, hi, opening, nodes| {
+        plan_funded_range(&pairs, &limits(hi, 1), funds(opening, 1), Some(lo), nodes)
+    };
+    let rows = |plan: FundedHarvest| {
+        plan.capacity_range
+            .unwrap()
+            .into_iter()
+            .map(|b| (b.first_ft3, b.last_ft3, b.pv_cents, b.required_cents))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows(sweep(0, u64::MAX, 9, 100).unwrap()),
+        [
+            (0, 10, None, None),
+            (11, 17, Some(7), Some(5)),
+            (18, u64::MAX, Some(10), Some(9))
+        ]
+    );
+    assert_eq!(
+        rows(sweep(12, 50, 8, 100).unwrap()),
+        [(12, 50, Some(7), Some(5))]
+    );
+    assert_eq!(rows(sweep(0, 50, 0, 100).unwrap()), [(0, 50, None, None)]);
+    assert_eq!(sweep(16, 15, 9, 100).err().unwrap().code().0, 110);
+    let point = sweep(18, 18, 9, 100).unwrap();
+    let nodes = point.plan.search_nodes;
+    assert!(nodes > 0);
+    assert!(sweep(18, 18, 9, nodes).is_ok());
+    assert_eq!(sweep(0, 18, 9, nodes).err().unwrap().code().0, 242);
+}
+
 // Brute force uses the fixture's declared activities, no solver, pooled
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
 fn compare_every_assignment_on_small_signed_schedules() {
     const ACRE: i128 = 316_160_658 * 10_000;
     let mut checked = 0;
+    let mut capacities = 0;
     for seed in 0..12usize {
         let mut parcels = Vec::new();
         let mut data = Vec::new();
@@ -223,7 +261,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                 assert_ne!(w[0].assignments, w[1].assignments);
             }
             for opening in 0..=13u64 {
-                let mut winner = None;
+                let mut winners = vec![None; cap as usize + 1];
                 for mask in 0..8usize {
                     let mut payments = [0i128; 4];
                     let mut sales = [0i128; 4];
@@ -235,16 +273,22 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     }
                     let initial = i128::from(opening) * ACRE;
                     let mut balance = initial;
+                    let mut lowest = initial;
                     let mut valid = balance >= ACRE && sales[1] >= i128::from(minimum) * ACRE;
                     for t in 0..4 {
                         balance -= payments[t];
+                        lowest = lowest.min(balance);
                         valid &= balance >= ACRE && sales[t] <= i128::from(cap) * ACRE;
                         balance += sales[t];
                     }
                     // Here every active offer has nonnegative net value,
                     // and the most significant bit is the earliest stand.
                     if valid {
-                        winner = winner.max(Some((balance - initial, mask)));
+                        let required = 1 + (initial - lowest + ACRE - 1) / ACRE;
+                        let peak = (*sales.iter().max().unwrap() + ACRE - 1) / ACRE;
+                        for winner in &mut winners[peak as usize..] {
+                            *winner = (*winner).max(Some((balance - initial, mask, required)));
+                        }
                     }
                     checked += 1;
                 }
@@ -255,7 +299,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     .plan
                     .selected
                     .map(|s| (s.allocation.pv_cents, s.assignments));
-                let expected = winner.map(|(pv, mask)| {
+                let outcome = |(pv, mask, _): (i128, usize, i128)| {
                     let (whole, frac) = (pv / ACRE, pv % ACRE);
                     let cents =
                         whole + i128::from(frac * 2 > ACRE || (frac * 2 == ACRE && whole % 2 == 1));
@@ -265,9 +309,10 @@ fn compare_every_assignment_on_small_signed_schedules() {
                             .iter()
                             .enumerate()
                             .map(|(i, p)| p.choose(mask & (4 >> i) != 0))
-                            .collect(),
+                            .collect::<Vec<_>>(),
                     )
-                });
+                };
+                let expected = winners[cap as usize].map(outcome);
                 assert_eq!(
                     got, expected,
                     "seed {seed}, opening {opening}, minimum {minimum}"
@@ -278,8 +323,35 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     expected
                 );
                 assert_eq!(band.assignments.is_empty(), expected.is_none());
+                let sweep = plan_funded_range(
+                    &pairs,
+                    &limits(cap, minimum),
+                    funds(opening, 1),
+                    Some(0),
+                    200,
+                )
+                .unwrap();
+                let ranges = sweep.capacity_range.unwrap();
+                assert_eq!(ranges[0].first_ft3, 0);
+                assert_eq!(ranges.last().unwrap().last_ft3, cap);
+                for w in ranges.windows(2) {
+                    assert_eq!(w[0].last_ft3 + 1, w[1].first_ft3);
+                    assert_ne!(w[0].assignments, w[1].assignments);
+                }
+                for (limit, winner) in winners.into_iter().enumerate() {
+                    let actual = ranges.iter().find(|b| b.last_ft3 >= limit as u64).unwrap();
+                    assert_eq!(
+                        actual.pv_cents.map(|pv| (pv, actual.assignments.clone())),
+                        winner.map(outcome),
+                        "seed {seed} min {minimum} opening {opening} cap {limit}"
+                    );
+                    assert_eq!(actual.required_cents, winner.map(|(_, _, need)| need));
+                    assert_eq!(actual.assignments.is_empty(), winner.is_none());
+                    capacities += 1;
+                }
             }
         }
     }
     assert_eq!(checked, 2688);
+    assert_eq!(capacities, 3864);
 }

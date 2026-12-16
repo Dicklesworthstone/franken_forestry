@@ -63,6 +63,9 @@ pub struct FundedHarvest {
     /// The opening or a dated funding bound alone rules out every offer.
     /// Infeasibility can also arise from the combination of rows.
     pub impossible_at: Option<ForestTime>,
+    /// When requested, vary only capacity. The detailed plan and cash
+    /// above always describe the upper endpoint.
+    pub capacity_range: Option<Vec<CapacityBand>>,
 }
 
 /// Optimize the original exact objective subject to physical and dated cash
@@ -73,19 +76,27 @@ pub fn plan_funded_mapped(
     funding: PropertyFunding,
     max_nodes: u64,
 ) -> Result<FundedHarvest, DcfError> {
+    plan_funded_range(pairs, limits, funding, None, max_nodes)
+}
+
+/// With a lower endpoint, find every funded change through the annual
+/// limit. The same dated cash rows apply throughout the sweep.
+pub fn plan_funded_range(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    low: Option<u64>,
+    max_nodes: u64,
+) -> Result<FundedHarvest, DcfError> {
     let solved = solve(
         pairs,
         limits,
-        limits.annual_capacity_ft3,
+        low.unwrap_or(limits.annual_capacity_ft3),
         max_nodes,
         None,
         Some(funding),
     )?;
-    Ok(FundedHarvest {
-        plan: solved.plan,
-        cash: solved.cash,
-        impossible_at: solved.impossible_at,
-    })
+    Ok(solved.into_funded(low))
 }
 
 pub struct HeldHarvest {
@@ -205,14 +216,27 @@ pub fn replan_funded_mapped(
     prices: &StockTerms,
     max_nodes: u64,
 ) -> Result<FundedRevision, DcfError> {
-    let original = plan_funded_mapped(pairs, limits, funding, max_nodes)?;
+    replan_funded_range(pairs, limits, funding, prices, None, max_nodes)
+}
+
+/// Compare the original and revised funded frontiers over identical
+/// capacity bounds. The held assignment is evaluated at the upper bound.
+pub fn replan_funded_range(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: PropertyFunding,
+    prices: &StockTerms,
+    low: Option<u64>,
+    max_nodes: u64,
+) -> Result<FundedRevision, DcfError> {
+    let original = plan_funded_range(pairs, limits, funding, low, max_nodes)?;
     let rates = operating_rates(pairs, prices);
     let offers = repriced(pairs, &rates);
     let previous = original.plan.selected.as_ref();
     let result = solve(
         &offers,
         limits,
-        limits.annual_capacity_ft3,
+        low.unwrap_or(limits.annual_capacity_ft3),
         max_nodes,
         previous,
         Some(funding),
@@ -251,11 +275,7 @@ pub fn replan_funded_mapped(
         original,
         held,
         gain_cents,
-        revised: FundedHarvest {
-            plan: result.plan,
-            cash: result.cash,
-            impossible_at: result.impossible_at,
-        },
+        revised: result.into_funded(low),
     })
 }
 
@@ -274,6 +294,8 @@ pub struct CapacityBand {
     pub first_ft3: u64,
     pub last_ft3: u64,
     pub pv_cents: Option<i128>,
+    /// Minimum opening including the floor, only for a funded winner.
+    pub required_cents: Option<i128>,
     pub assignments: Vec<(StandId, RegimeId, Digest32)>,
 }
 
@@ -335,6 +357,17 @@ struct Solved {
     impossible_at: Option<ForestTime>,
     intervals: Vec<CapacityBand>,
     previous_cents: Option<i128>,
+}
+
+impl Solved {
+    fn into_funded(self, low: Option<u64>) -> FundedHarvest {
+        FundedHarvest {
+            plan: self.plan,
+            cash: self.cash,
+            impossible_at: self.impossible_at,
+            capacity_range: low.map(|_| self.intervals),
+        }
+    }
 }
 
 fn solve(
@@ -475,6 +508,7 @@ fn solve(
         None
     };
     let mut intervals = Vec::new();
+    let mut cash = None;
     let mut last = limits.annual_capacity_ft3;
     let mut visited = report.visited;
     // The first solve also supplies the detailed upper-endpoint report.
@@ -501,10 +535,31 @@ fn solve(
         if first > last {
             return Err(invalid(218, "selected plan exceeds capacity"));
         }
+        // Replay each funded winner at the tightest cap for which we
+        // claim it works. Keep only the detailed upper-endpoint trace.
+        let mut required_cents = None;
+        if let (Some(budget), Some(solution)) = (funding, &winner) {
+            let replay = funded::verify(
+                pairs,
+                &assignments,
+                budget,
+                &bands[rows.len()..],
+                &solution.checked,
+                &HarvestLimits {
+                    annual_capacity_ft3: first,
+                    ..limits.clone()
+                },
+            )?;
+            required_cents = Some(replay.required_cents);
+            if intervals.is_empty() {
+                cash = Some(replay);
+            }
+        }
         intervals.push(CapacityBand {
             first_ft3: first,
             last_ft3: last,
             pv_cents,
+            required_cents,
             assignments,
         });
         if first == low {
@@ -555,19 +610,8 @@ fn solve(
         None
     };
     let independent = allocation(report.independent)?;
-    let mut cash = None;
     let selected = if let Some(best) = report.optimum {
         let assignments = assign(&best.selected);
-        if let Some(budget) = funding {
-            cash = Some(funded::verify(
-                pairs,
-                &assignments,
-                budget,
-                &bands[rows.len()..],
-                &best.checked,
-                limits,
-            )?);
-        }
         Some(HarvestSelection {
             method: best.method,
             assignments,

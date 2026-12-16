@@ -565,6 +565,84 @@ def opening_range(exe, root):
     print("OPENING RANGE PASS 14/14, 16 point decisions across original and verified crew terms")
 
 
+def funded_capacity(exe, root):
+    """Check both sides of all physical breakpoints before and after a frozen bill."""
+    store, before, thin, hold, cmd, plain = saved_property(exe, root)
+    snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
+    prepared, budget = root / "prepared.json", root / "funding.json"
+    prepared.write_bytes(subprocess.check_output([exe, "--prepare-settlements", snap, rules, "5"]))
+    source = ["--settlement-feedback", prepared, "--settlement-source", snap, rules, "5"]
+    span = ["--capacity-range-ft3", "0", "1000"]
+    opening_range = ["--opening-range-cents", "0", "3000"]
+    out = ROOT / "e2e/logs/funded_capacity.ndjson"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    def run(options, feedback=source, extra=(), refusal=False):
+        saved = snapshot(root)
+        result = subprocess.run([*cmd[:7], *feedback, *options, "--property-funding", budget, *extra],
+                                cwd=root, capture_output=True)
+        if saved != snapshot(root):
+            raise ValueError("capacity comparison changed saved inputs")
+        if refusal:
+            return result
+        result.check_returncode()
+        return json.loads(result.stdout)
+
+    def reports(doc):
+        return doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
+
+    def band_at(rows, n):
+        row, = [b for b in rows if int(b["first_ft3"]) <= n <= int(b["last_ft3"])]
+        return [row["pv_cents"], row["assignments"], row["required_cents"]]
+
+    with out.open("w") as log:
+        def check(step, expected, observed, code=0, **fields):
+            data = before.encode()+cmd[3].read_bytes()+prepared.read_bytes()+budget.read_bytes()+step.encode()
+            record(log, "41", step, data, expected, observed, before, store_digest(store),
+                   source_cut=plain["evidence_cut"], exit_code=code, **fields)
+
+        physical = json.loads(subprocess.check_output([*cmd[:7], *span]))
+        for opening in (1880, 10000):
+            budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                            opening_cents=opening, floor_cents=100)))
+            doc = run(span, extra=opening_range)
+            original = doc["funded_harvest"]
+            bands = [r["capacity_range"] for r in reports(doc)]
+            point = run(["--annual-cap-ft3", "1000"], extra=opening_range)
+            check(f"replay_{opening}", [True]*5, [
+                doc == run(span, extra=opening_range),
+                all(doc[k] == v for k, v in physical.items()),
+                original == run(span, feedback=[], extra=opening_range)["funded_harvest"],
+                all(all(r[k] == v for k, v in p.items()) for r, p in zip(reports(doc), reports(point))),
+                doc["settlement_source"] == point["settlement_source"]], bands=bands)
+            for cap in (0, 216, 217, 300, 665, 666, 881, 882, 1000):
+                single = run(["--annual-cap-ft3", str(cap)])
+                expected = []
+                for report in reports(single):
+                    winner = report["plan"]["selected"]
+                    expected.append([winner["pv_cents"], winner["assignments"],
+                                     report["cash"]["required_cents"]] if winner else [None, [], None])
+                check(f"opening_{opening}_cap_{cap}", expected, [band_at(rows, cap) for rows in bands])
+            if opening == 1880:
+                check("crew_shift", [[thin, hold], [hold, hold]],
+                      [[a["regime"] for a in band_at(rows, 300)[1]] for rows in bands])
+            else:
+                check("ample_funds", [(0, 216), (217, 665), (666, 881), (882, 1000)],
+                      [(int(b["first_ft3"]), int(b["last_ft3"])) for b in bands[0]])
+        blocked = run([*span, "--flow-ft3", "0", "Sawlog", "1", "200"])
+        check("product_floor", [[None, [], None]]*2,
+              [band_at(r["capacity_range"], 0) for r in reports(blocked)])
+        for step, options, why in [
+                ("reversed", [span[0], "12", "11"], b"reversed harvest capacity"),
+                ("negative", [span[0], "-1", "10"], b"invalid whole cubic feet"),
+                ("two_caps", [*span, *cmd[7:]], b"--flow-ft3")]:
+            bad = run(options, refusal=True)
+            check(step, [1, True, True], [bad.returncode, not bad.stdout, why in bad.stderr], bad.returncode)
+    if len(out.read_text().splitlines()) != 26:
+        raise ValueError("incomplete funded capacity run")
+    print("FUNDED CAPACITY PASS 26/26, 36 point decisions under original and verified crew terms")
+
+
 def funded_search(exe, root):
     """Enumerate signed prefixes directly. No adjusted capacities in this oracle."""
     store, before, thin, hold, cmd, plain = saved_property(exe, root)
@@ -1390,7 +1468,8 @@ if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
              "funded_search": funded_search, "cost_variance": cost_variance,
              "held_repair": held_repair, "property_funding": property_funding,
-             "funded_oracle": funded_oracle, "opening_range": opening_range}
+             "funded_oracle": funded_oracle, "opening_range": opening_range,
+             "funded_capacity": funded_capacity}
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
         if any(name not in cases for name in selected) or len(set(selected)) != len(selected):

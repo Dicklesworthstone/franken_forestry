@@ -61,6 +61,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... [--property-funding FILE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback PREPARED.json --settlement-source SNAPSHOT.json RULES.json CUTOFF_US --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE
        --property-funding uses opening and floor in whole-property USD@v0 cents, costs before receipts
+       with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
        append --opening-range-cents LOW HIGH after --property-funding FILE for inclusive cash breakpoints
        --settlement-source verifies the complete prepared report through the given cutoff, no later than the inventory cut
        RANGE = (--price-range|--stock-price-range|--shared-price-range) PRODUCT LOW_CENTS HIGH_CENTS";

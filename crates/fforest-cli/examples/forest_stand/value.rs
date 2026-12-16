@@ -15,7 +15,7 @@ use fforest_market::value::stand_cash::{
     AnnualCarry, CashReserve, HarvestAllocation, HarvestLimits, HarvestPlan, MappedPair,
     MappedQuote, OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue,
     StockMarks, StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped,
-    compare_posterior, mapped_price_bands, plan_funded_mapped, plan_mapped, posterior_price_bands,
+    compare_posterior, mapped_price_bands, plan_funded_range, plan_mapped, posterior_price_bands,
     stand_price_bands, value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
@@ -617,6 +617,29 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
     ]))
 }
 
+fn capacity_report(
+    bands: &[fforest_market::value::stand_cash::CapacityBand],
+    funded: bool,
+) -> Value {
+    Value::Array(
+        bands
+            .iter()
+            .map(|band| {
+                let mut row = vec![
+                    ("first_ft3", band.first_ft3.to_value()),
+                    ("last_ft3", band.last_ft3.to_value()),
+                    ("pv_cents", band.pv_cents.to_value()),
+                    ("assignments", schedule_assignments(&band.assignments)),
+                ];
+                if funded {
+                    row.push(("required_cents", band.required_cents.to_value()));
+                }
+                obj(row)
+            })
+            .collect(),
+    )
+}
+
 fn funded_report(
     funded: fforest_market::value::stand_cash::FundedHarvest,
     budget: fforest_market::value::stand_cash::PropertyFunding,
@@ -631,6 +654,9 @@ fn funded_report(
     ];
     if let Some(rows) = range {
         fields.push(("opening_range", rows));
+    }
+    if let Some(bands) = funded.capacity_range {
+        fields.push(("capacity_range", capacity_report(&bands, true)));
     }
     Ok(obj(fields))
 }
@@ -729,6 +755,17 @@ fn property_budget_rejects_wrong_basis_or_loss_of_precision() {
     }
 }
 
+#[derive(Default)]
+struct FundingRanges {
+    capacity_low: Option<u64>,
+    opening: Option<(u64, u64)>,
+}
+
+fn has_capacity(args: &[String]) -> bool {
+    args.first()
+        .is_some_and(|s| matches!(s.as_str(), "--annual-cap-ft3" | "--capacity-range-ft3"))
+}
+
 pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let [horizon, regime_a, regime_b, options @ ..] = args else {
         return Err("expected HORIZON REGIME_A REGIME_B".into());
@@ -750,9 +787,8 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     let (funding, options) = match options {
         [rest @ .., flag, path]
             if flag == "--property-funding"
-                && rest.first().is_some_and(|s| {
-                    matches!(s.as_str(), "--annual-cap-ft3" | "--settlement-feedback")
-                }) =>
+                && (has_capacity(rest)
+                    || rest.first().is_some_and(|s| s == "--settlement-feedback")) =>
         {
             (Some(property_funding(path)?), rest)
         }
@@ -765,8 +801,11 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         [flag, file, source, snapshot, rules, at, rest @ ..]
             if flag == "--settlement-feedback" && source == "--settlement-source" =>
         {
-            if funding.is_none() || rest.first().is_none_or(|s| s != "--annual-cap-ft3") {
-                return Err("expected --annual-cap-ft3 N and --property-funding FILE with --settlement-source".into());
+            if funding.is_none() || !has_capacity(rest) {
+                return Err(
+                    "expected a capacity and --property-funding FILE with --settlement-source"
+                        .into(),
+                );
             }
             (
                 Some(feedback::verified_sample(file, snapshot, rules, at)?),
@@ -775,7 +814,8 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         }
         [flag, file, rest @ ..]
             if flag == "--settlement-feedback"
-                && rest.first().is_some_and(|s| s == "--annual-cap-ft3") =>
+                && (rest.first().is_some_and(|s| s == "--annual-cap-ft3")
+                    || (funding.is_some() && has_capacity(rest))) =>
         {
             let source = obj([("mode", Value::str("caller_selected"))]);
             (Some((document(Path::new(file))?, source)), rest)
@@ -787,9 +827,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         }
         _ => (None, options),
     };
-    let scheduling = options
-        .first()
-        .is_some_and(|s| matches!(s.as_str(), "--annual-cap-ft3" | "--capacity-range-ft3"));
+    let scheduling = has_capacity(options);
     let limits = scheduling.then(|| harvest_limits(options)).transpose()?;
     let (range, extra) = parse_range(if scheduling { &[] } else { options })?;
     if !extra.is_empty() {
@@ -882,18 +920,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         let plan = if let Some(low) = low {
             let (plan, bands) =
                 capacity_bands(&pairs, &limits, low, 100_000).map_err(|e| e.to_string())?;
-            let intervals = bands
-                .iter()
-                .map(|band| {
-                    obj([
-                        ("first_ft3", band.first_ft3.to_value()),
-                        ("last_ft3", band.last_ft3.to_value()),
-                        ("pv_cents", band.pv_cents.to_value()),
-                        ("assignments", schedule_assignments(&band.assignments)),
-                    ])
-                })
-                .collect();
-            fields.push(("capacity_range", Value::Array(intervals)));
+            fields.push(("capacity_range", capacity_report(&bands, false)));
             plan
         } else {
             plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?
@@ -920,14 +947,18 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                     budget,
                     &assumptions,
                     &input,
-                    opening_range,
+                    FundingRanges {
+                        capacity_low: low,
+                        opening: opening_range,
+                    },
                     100_000,
                 )?;
                 fields.push(("settlement_source", source));
                 fields.push(("settlement_feedback", change));
                 prior
             } else {
-                plan_funded_mapped(&pairs, &limits, budget, 100_000).map_err(|e| e.to_string())?
+                plan_funded_range(&pairs, &limits, budget, low, 100_000)
+                    .map_err(|e| e.to_string())?
             };
             let rows = opening_report(
                 &pairs,

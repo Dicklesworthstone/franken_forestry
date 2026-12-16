@@ -1527,6 +1527,20 @@ that still accommodates each winning schedule. All product bands remain
 in force. An infeasible interval has no assignments and a null value.
 The detailed `harvest_plan` describes the upper endpoint.
 
+Add `--property-funding "$funding"` to see which of those opportunities
+the property can afford. The top-level `capacity_range` still shows the
+physical choices. Each interval in `funded_harvest.capacity_range` shows
+the best affordable schedule and the minimum opening cents it needs,
+including the reserve. A blocked interval has no required amount or PV.
+
+With verified settlement feedback the same calculation runs at the
+revised rates in `settlement_feedback.updated_funded_harvest.capacity_range`.
+For example, at 300 ft³ and $18.80 of opening cash with a $1 floor, the
+original rates allow thinning S1. The crew sample raises the requirement
+to $21.02, so the funded choice becomes holding both stands. If you also
+request `--opening-range-cents`, the cash sweep holds capacity at HIGH
+while the capacity sweep uses the opening balance from the file.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

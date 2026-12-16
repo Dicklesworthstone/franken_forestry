@@ -1,0 +1,550 @@
+ff-wp-05-5uf.49 976ea56bd2633e8608acaf5a4a44a91b8fffafee
+Sim survey after paid results. The stand example passed 28 tests. The market library passed 112 and the three integrations passed 6, 12 and 23. The one ignored legal test passed separately in debug mode. This is 182 distinct tests. Clippy passed with warnings denied for the example and market library and tests. The static checks passed in 21 of 21 cases.
+The independent calculation compared 49 paid reports (FOLLOWUP), 21 initial scenarios, 132 policies and 333 outcomes using exact fractions from 512 paired paths. It independently values treatment payoffs and derives affordable competitive bids using the common two-year carry in this fixture. The small Rust sweep also exercises unequal treatment funding on each branch.
+The native comparison uses a clean export of fa-money b91345bc. Six initial and two paid comparisons, 16 direct replays and two source refusals. No field validation, live settlement, accounting posting, host CI receipt or milestone gate.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936980523 vmi1227854 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 6e24a91f8da66890fe42b9242c30f0cdf27a4145ddaa62bcc3920931e75d47e3
+Input SHA-256
+1103041666154bff2c2fdda754db6acf118743b95ac770700a6d3dd204277883  candidate.bundle
+fde221b21bce5e0c6a6e49305709f4d621e586d8a49068fd6bb17024a8726eab  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 976ea56bd2633e8608acaf5a4a44a91b8fffafee
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+cargo test -j 2 --locked -p fforest-cli --example forest_stand
+cargo build -j 2 --locked -p fforest-cli --example forest_stand
+cargo test -j 2 --locked -p fforest-market --lib --test stand_cash --test posterior_regime --test posterior_inventory
+cargo test -j 2 --locked -p fforest-market --lib -- --ignored regime::gate_legal::gate_reg_legal_01 --exact
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+
+rc=0
+(
+set -e
+python3 -I - <<'PY'
+import os, json, hashlib, subprocess
+from fractions import Fraction as F
+from pathlib import Path
+from itertools import product
+exe=Path(os.environ["CARGO_TARGET_DIR"])/"debug/examples/forest_stand"
+store=Path("../stocked")
+subprocess.run([exe,store,"--posterior-pair","--with-regimes","--stocked"],check=True,stdout=subprocess.DEVNULL,env=dict(os.environ,FFOREST_LEDGER_CLOCK_US="1767225601000000",FFOREST_STORAGE_EVIDENCE="ee"*32))
+def snapshot():
+    return {p.relative_to(store):hashlib.sha256(p.read_bytes()).hexdigest() for p in store.rglob("*") if p.is_file()}
+before=snapshot()
+reg=json.loads((store/"regimes.json").read_bytes())
+terms=Path("../terms.json")
+terms.write_bytes(b'{"annual_carry_cents_per_acre":100,"cents_per_ccf":{"ChipNSaw":2800,"Sawlog":6500},"obligation_cents_per_acre":0,"plant_cents_per_tree":0,"rate_bps":500,"terminal_stock":{"cents_per_ccf":{"ChipNSaw":3300,"Sawlog":6100},"non_timber_cents_per_acre":0},"thin_cents_per_acre":0}')
+P=10**6
+screen=("Sawlog",1000,950000,700000,100)
+confirm=("Sawlog",1000,P,P,1600)
+def run(opts,reverse=False):
+    pair=[reg["harvest"],reg["hold"]]
+    if reverse: pair.reverse()
+    args=[exe,"--compare-posterior",store,terms,"--stand","S1","2y",*pair,*map(str,opts)]
+    raw=subprocess.check_output(args)
+    return json.loads(raw)["comparison"],hashlib.sha256(raw).hexdigest()
+def branch(policy,bits):
+    x,y=bits
+    if policy=="none": return None,None
+    if policy=="one": return x,None
+    if policy=="two": return None,y
+    if policy=="both": return x,y
+    first,_,_,_,when=policy.split("_")
+    go=(x if first=="one" else y)==(when=="positive")
+    return bits if go else branch(first,bits)
+def label(b):
+    return None if b is None else ["negative","positive"][b]
+policies=["none","one","two","both","one_then_two_if_positive","one_then_two_if_negative","two_then_one_if_positive","two_then_one_if_negative"]
+cases=rows=leaves=0
+def check(cash,budget,checks,reverse=False):
+    global cases,rows,leaves
+    opts=[] if budget is None else ["--check-budget",budget]
+    for spec in checks: opts.extend(["--check-volume",*spec])
+    raw,digest=run(["--cash-reserve",cash,*opts],reverse)
+    plan=raw.pop("funded_volume_plan")
+    assert int(plan["opening_cents"])==cash and plan["budget_cents_per_acre"]==budget
+    paths=raw["positive_mass_pairs"]
+    assert len(paths)==512
+    # The CLI retains original binary64 weights. Each draw has equal
+    # prior mass. Give its sub-ULP remainder to its first largest atom.
+    draws={}
+    for i,path in enumerate(paths): draws.setdefault(path["r"],[]).append(i)
+    assert len(draws)==64 and all(len(ids)==8 for ids in draws.values())
+    masses=[F(path["conditional_weight"]) for path in paths]
+    worst=F(0)
+    for ids in draws.values():
+        residual=1-sum(masses[j] for j in ids)
+        worst=max(worst,abs(residual))
+        assert abs(residual)<=F(8,2**52),residual
+        masses[max(ids,key=lambda j:masses[j])]+=residual
+        assert sum(masses[j] for j in ids)==1 and all(masses[j]>0 for j in ids)
+    if not cases: print("MASS max residual before adjustment",worst,"after 0",flush=True)
+    scenarios=[]
+    for path,weight in zip(paths,masses):
+        vs=path.pop("checked_opening_ft3_ac")
+        assert len(vs)==len(checks)
+        probs=[t[2] if v>=t[1] else P-t[3] for v,t in zip(vs,checks)]
+        if len(checks)==1: probs.append(0)
+        # Costs first at each anniversary, one sale at the end. No carry
+        # financed with the final receipt or the high standing stock value.
+        for arm in "ab": assert int(path["cash_reserve"][arm]["required_cents"])==200
+        for bits in product([False,True],repeat=2):
+            w=weight/64
+            for bit,p in zip(bits,probs): w*=F(p if bit else P-p,P)
+            if w: scenarios.append((bits,w,int(path["a"]["pv_cents"]),int(path["b"]["pv_cents"])))
+    assert sum(q[1] for q in scenarios)==1
+    if cash==1900 and not reverse:
+        assert raw==run(["--cash-reserve",cash])[0]
+    expected=policies if budget is not None else policies[:2]
+    assert [r["policy"] for r in plan["policies"]]==expected
+    candidates={}
+    no_info=max(sum(w*a for _,w,a,b in scenarios),sum(w*b for _,w,a,b in scenarios))
+    perfect=sum(w*max(a,b) for _,w,a,b in scenarios)
+    for row in plan["policies"]:
+        rows+=1
+        name=row["policy"]
+        outcomes={(label(x),label(y)):[] for x,y in (branch(name,bits) for bits in product([False,True],repeat=2))}
+        for bits,w,a,b in scenarios:
+            outcomes[tuple(map(label,branch(name,bits)))].append((w,a,b))
+        assert len(outcomes)==len(row["outcomes"])
+        peak=0
+        value=fee=F(0)
+        for leaf in row["outcomes"]:
+            leaves+=1
+            obs=(leaf["one"],leaf["two"])
+            group=outcomes.pop(obs)
+            cost=sum(t[4] for t,b in zip(checks,obs) if b is not None)
+            assert int(leaf["fee_cents"])==cost
+            left=sum(w*a for w,a,b in group)
+            right=sum(w*b for w,a,b in group)
+            p=sum(w for w,a,b in group)
+            if p: peak=max(peak,cost)
+            fee+=p*cost
+            value+=max(left,right)
+            d=leaf["decision"]
+            choice="unreachable" if not p else "unfunded" if 200+cost>cash else "a" if left>right else "b" if right>left else "tie"
+            assert d==dict(choice=choice,probability_ppm=round(p*P),mean_a_minus_b_cents=str(round((left-right)/p)) if p else None),(name,obs,d,choice)
+            assert leaf["required_opening_cents"]==({k:str(200+cost) for k in "ab"} if p else None)
+        assert not outcomes
+        funded=200+peak<=cash
+        allowed=budget is None or peak<=budget
+        assert row["funded"]==funded and row["within_budget"]==allowed
+        assert int(row["minimum_opening_cents"])==200+peak and int(row["maximum_fee_cents"])==peak
+        assert int(row["expected_fee_cents"])==round(fee)
+        for k,n in [("gross_cents",value-no_info),("net_cents",value-fee-no_info),("loss_with_fees_cents",perfect-value+fee)]:
+            assert row[k]==(str(round(n)) if funded else None),(name,k,n,row[k])
+        if funded and allowed: candidates[name]=value-fee
+    best=[k for k,v in candidates.items() if v==max(candidates.values())]
+    assert best==plan["best_policies"]
+    assert plan["best_net_cents"]==(str(round(max(candidates.values())-no_info)) if best else None)
+    print("DECISION",cash,budget,checks,reverse,best,plan["best_net_cents"],digest,flush=True)
+    # Compare bids using conditional PV directly. This fixture has the
+    # same cash requirement for both prescriptions on every physical draw.
+    if cash in (199,299,300,1799,1800,1899,1900,2**64-1):
+        for i,test in enumerate(checks):
+            paid=test[4]
+            if paid>cash: continue
+            for outcome in (True,False):
+                group=[r for r in scenarios if r[0][i]==outcome]
+                if not group: continue
+                mass=sum(r[1] for r in group)
+                available=cash-paid
+                def value(group):
+                    return max(sum(r[1]*r[k] for r in group) for k in (2,3))
+                def verify(row,group,denominator,fee):
+                    p=sum(r[1] for r in group)
+                    delta=sum(r[1]*(r[2]-r[3]) for r in group)
+                    choice="unreachable" if not p else "unfunded" if available<fee+200 else "a" if delta>0 else "b" if delta<0 else "tie"
+                    assert row["decision"]==dict(choice=choice,probability_ppm=round(p*P/denominator),mean_a_minus_b_cents=str(round(delta/p)) if p else None),row
+                    assert row["required_cents"]==({k:str(fee+200) for k in "ab"} if p else None)
+                key=["one","two"][i]
+                data,h=run(["--cash-reserve",cash,*opts,"--observed",key,label(outcome)],reverse)
+                result=data.pop("survey_followup")
+                assert data["funded_volume_plan"]==plan
+                assert result[key]==label(outcome) and result[["two","one"][i]] is None
+                assert int(result["paid_cents"])==paid and int(result["remaining_cash_cents"])==available
+                assert result["remaining_budget_cents"]==(None if budget is None else str(budget-paid))
+                verify(result["stop"],group,F(1),0)
+                action="stop" if available>=200 else "unfunded"
+                bid=result["next_check"]
+                if budget is None:
+                    assert bid is None
+                else:
+                    fee=checks[1-i][4]
+                    assert bid["check"]==["two","one"][i] and int(bid["fee_cents"])==fee
+                    parts=[[r for r in group if r[0][1-i]==result_bit] for result_bit in (True,False)]
+                    for which,part in zip(("positive","negative"),parts):
+                        verify(bid[which],part,mass,fee)
+                    profit=(sum(map(value,parts))-value(group))/mass
+                    cap=min(available-200,budget-paid,profit//1)
+                    assert bid["maximum_fee_cents"]==(str(cap) if cap>=0 else None),(cap,bid)
+                    assert bid["funded"]==(available>=200+fee) and bid["within_budget"]==(paid+fee<=budget)
+                    assert bid["net_cents"]==(str(round(profit-fee)) if available>=200+fee else None)
+                    if cap>=fee: action="buy" if profit>fee else "tie"
+                assert result["action"]==action,(result,action)
+                print("FOLLOWUP",cash,budget,checks,reverse,json.dumps(result,sort_keys=True),h,flush=True)
+    cases+=1
+for cash in (0,199,200,299,300,1799,1800,1899,1900,2**64-1):
+    check(cash,1700,[screen,confirm])
+check(1900,1699,[screen,confirm])
+check(1900,1700,[screen,confirm],True)
+check(1900,1700,[confirm,screen])
+check(1900,1700,[("Sawlog",1000,0,P,20),confirm])
+check(1900,1700,[("Sawlog",1000,1,P-2,0),("ChipNSaw",1000,700000,850000,0)])
+for cash in (199,200,1799,1800): check(cash,None,[confirm])
+check(1200,None,[("Sawlog",1000,800000,900000,1000)])
+check(200,None,[("Sawlog",1000,500000,500000,0)])
+assert snapshot()==before
+print("ORACLE PASS",cases,"cases",rows,"policies",leaves,"outcomes",len(before),"unchanged store files")
+PY
+
+) || rc=$?
+python3 -I - <<'PY'
+from pathlib import Path
+import runpy,tempfile,os
+suite=runpy.run_path('e2e/stand_cash_fa.py')
+exe=Path(os.environ['CARGO_TARGET_DIR'])/'debug/examples/forest_stand'
+with tempfile.TemporaryDirectory(prefix='fa-oracle-') as independent:
+    native=suite['oracle'](Path(independent))
+    root=Path('target/survey-test')
+    root.mkdir()
+    suite['funded_survey'](exe,root,native)
+PY
+cat e2e/logs/funded_survey.ndjson
+
+cargo clippy -j 2 --locked -p fforest-cli --example forest_stand -- -D warnings
+cargo clippy -j 2 --locked -p fforest-market --lib --tests -- -D warnings
+echo 'CLIPPY PASS fforest-market lib and tests, fforest-cli forest_stand with warnings denied'
+exit "$rc"
+Retained output. Regular compiler progress and build paths omitted.
+976ea56bd2633e8608acaf5a4a44a91b8fffafee
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+running 28 tests
+test cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting ... ok
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test paired_cruises_reprice_complete_lists ... ok
+test posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock ... ok
+test posterior_example_reopens_the_retained_cruise ... ok
+test paid_survey_follows_only_the_observed_path ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value ... ok
+test value::feedback::cut::tests::only_complete_unambiguous_splits_support_funding ... ok
+test value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis ... ok
+test value::feedback::cut::tests::verified_stand_feedback_stops_at_the_inventory_cut ... ok
+test value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent ... ok
+test value::feedback::cut::variance::tests::implied_rates_keep_their_denominator_through_interaction ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test value::feedback::tests::a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::a_common_carry_revision_can_price_out_confirmation ... ok
+test value::property_budget_rejects_wrong_basis_or_loss_of_precision ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test volume_plan_buys_confirmation_only_after_a_positive_screen ... ok
+test volume_check_and_carry_share_one_opening_reserve ... ok
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 47.39s
+running 113 tests
+test market::process::tests::exact_opening_money_survives_identity_transitions_and_resumed_paths ... ok
+test market::process::tests::context_source_clock_and_key_are_bound_and_budgets_are_enforced ... ok
+test market::process::tests::generated_prices_do_not_infer_opening_provenance_from_equal_bits ... ok
+test market::process::tests::invalid_parameters_refuse_before_a_state_or_price_is_created ... ok
+test market::process::tests::late_releases_never_leak_through_effective_time_or_path_order ... ok
+test market::process::tests::nonrepresentable_draws_and_counter_exhaustion_do_not_clip_or_mutate ... ok
+test market::process::tests::normal_transform_endpoints_and_center_remain_finite_and_monotone ... ok
+test market::process::tests::ou_anchor_mean_and_median_match_the_plan_and_export_once ... ok
+test market::process::tests::ou_monte_carlo_moment_matches_its_declared_anchor ... ok
+test market::process::tests::philox_uses_one_block_with_the_declared_word_layout ... ok
+test market::process::tests::price_martingale_correction_prevents_log_martingale_drift ... ok
+test market::process::tests::regime_switch_uses_out1_and_the_level_normal_uses_only_out0 ... ok
+test market::process::tests::regimes_and_seasons_use_mean_corrected_levels_not_annual_diffusion ... ok
+test market::process::tests::timing_control_is_explicit_and_returns_the_registered_code_and_role ... ok
+test market::process::tests::zero_volatility_keeps_walk_constant_and_ou_reverts_deterministically ... ok
+test regime::compare::tests::comparison_contrast_is_regime_contrast_ref ... ok
+test regime::compare::tests::comparison_inherits_certification ... ok
+test regime::compare::tests::compiled_regime_arm_matches_compile ... ok
+test regime::compare::tests::evaluated_currency_passes_evaluator_through ... ok
+test regime::compare::tests::flip_age_gross_ka1a_2274_18 ... ok
+test regime::compare::tests::flip_age_gross_ka1b_2279_34 ... ok
+test regime::compare::tests::flip_age_gross_reprices_when_cash_lines_change ... ok
+test regime::compare::tests::flip_margin_copies_k1_exactqty_unchanged ... ok
+test regime::compare::tests::flip_mortality_k_copies_k1 ... ok
+test regime::compare::tests::flip_mortality_k_never_rebisected ... ok
+test regime::compare::tests::flip_response_band_copies_k1 ... ok
+test regime::compare::tests::fs14a_foil_refused_sign_certification ... ok
+test regime::compare::tests::indeterminate_carries_margins ... ok
+test regime::compare::tests::indeterminate_verdict_never_upgraded_property ... ok
+test regime::compile::tests::assumed_card_sim_only ... ok
+test regime::compile::tests::columns_regenerate_bitwise ... ok
+test regime::compile::tests::empty_release_support_refuses_thin_143_open_grow_17 ... ok
+test regime::compile::tests::graduation_transfers_survivors_without_fabricating_deaths ... ok
+test regime::compile::tests::latest_observation_within_vintage_or_defer ... ok
+test regime::compile::tests::metamorphic_removing_treatment_changes_only_fired_stand ... ok
+test regime::compile::tests::no_card_covers_class_key_refused ... ok
+test regime::compile::tests::no_card_refused ... ok
+test regime::compile::tests::obligations_emitted_as_constraints ... ok
+test regime::compile::tests::observation_noise_shared_across_policies ... ok
+test regime::compile::tests::observed_thin_respects_age_window_and_negative_yield_claim_refused ... ok
+test regime::compile::tests::opening_without_footprint ... ok
+test regime::compile::tests::retain_action_sets_final_harvest_retention_permille ... ok
+test regime::compile::tests::successor_does_not_inherit_the_cut_age_or_release ... ok
+test regime::compile::tests::successor_grows_and_is_harvested_once ... ok
+test regime::compile::tests::successor_requires_the_actual_cut_and_timely_stock ... ok
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... ok
+test regime::compile::tests::terminal_state_is_slice_plus_standmeta_digest ... ok
+test regime::compile::tests::thin_path_decays_across_years_and_saturated_repeat_thin_neutral ... ok
+test regime::compile::tests::thin_release_residual_over_reference_no_double_count ... ok
+test regime::compile::tests::thinning_support_preserves_strict_diameter_ties_and_release_bins ... ok
+test regime::compile::tests::two_species_plant_stages_two_records ... ok
+test regime::compile::tests::undebited_yield_refused ... ok
+test regime::compile::tests::whole_stand_opening_footprint_from_landbase ... ok
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test regime::gate_legal::tests::legal01_bound_kat ... ok
+test regime::gate_legal::tests::legal01_dispositions_independent_of_compiler ... ok
+test regime::gate_legal::tests::legal01_each_family_present ... ok
+test regime::gate_legal::tests::legal01_illegal_family_code_exit3 ... ok
+test regime::gate_legal::tests::legal01_kill_assessment_order_invariant_multi_spec ... ok
+test regime::gate_legal::tests::legal01_killed_family_blocks_cross_family_manifest_spec ... ok
+test regime::gate_legal::tests::legal01_killed_family_runs_only_manifest_specs ... ok
+test regime::gate_legal::tests::legal01_legal_accepted ... ok
+test regime::gate_legal::tests::legal01_mandatory_action_only_cases ... ok
+test regime::gate_legal::tests::legal01_misdisposition_logs_kill_per_family ... ok
+test regime::gate_legal::tests::legal01_missing_age_not_fabricated_on_observed_trigger ... ok
+test regime::gate_legal::tests::legal01_missing_card_class_key_coverage ... ok
+test regime::gate_legal::tests::legal01_order_invariance_property ... ok
+test regime::gate_legal::tests::legal01_plant_steps_name_species ... ok
+test regime::gate_legal::tests::legal01_sixty_specs_thirty_thirty ... ok
+test regime::gate_legal::tests::legal01_specs_cite_synthetic_editions ... ok
+test market::process::tests::four_variants_replay_and_resume_without_rounding_or_key_reuse ... ok
+test regime::legality::tests::fixed_precedence_independent_of_check_order ... ok
+test regime::legality::tests::illegal_sequence_refused ... ok
+test regime::legality::tests::fmt_regime_1_round_trip ... ok
+test regime::legality::tests::legality_receipt_precedes_cash ... ok
+test regime::legality::tests::mandatory_action_satisfies_144_where_hold_illegal ... ok
+test regime::legality::tests::missing_lawful_exit_or_waste_refused ... ok
+test regime::legality::tests::observed_quantity_vocabulary_closed ... ok
+test regime::legality::tests::observed_at_threshold_in_quantity_unit ... ok
+test regime::legality::tests::plant_names_one_species ... ok
+test regime::legality::tests::regime_id_excludes_id_field ... ok
+test regime::legality::tests::regeneration_omitted_refused ... ok
+test regime::legality::tests::rule_id_imported_not_defined ... ok
+test regime::legality::tests::synthetic_edition_sim_only ... ok
+test regime::legality::tests::synthetic_edition_table_digest_checked ... ok
+test regime::legality::tests::trigger_on_truth_refused ... ok
+test regime::legality::tests::unknown_rule_edition_refused ... ok
+test regime::search::tests::det_normal_quantile_is_symmetric_and_inverts_erfc ... ok
+test regime::search::tests::grammar_p8_roundtrip_and_4097_refuses_139 ... ok
+test regime::search::tests::no_legal_candidates_retains_incumbent_and_counts ... ok
+test regime::search::tests::student_t_two_sided_p_matches_known_critical_values ... ok
+test regime::slate::tests::illegal_hold_barred_from_executable_slate ... ok
+test regime::slate::tests::lawful_outside_option_or_mandatory_action_present ... ok
+test regime::slate::tests::slate_enums_match_16_4 ... ok
+test regime::slate::tests::slate_admit_candidate_rejects_existing_comparator ... ok
+test value::refusal_adapter_tests::valuation_error_maps_to_owned_refusal ... ok
+test regime::slate::tests::slate_rejects_tampered_spec_and_cross_edition_candidate ... ok
+test value::stand_cash::reserve::tests::cash_reserve_joint_risk_preserves_weights_and_sub_ppm_shortfalls ... ok
+test value::stand_cash::volume_check::plan::tests::a_check_can_enable_action_without_a_funded_baseline ... ok
+test value::stand_cash::volume_check::plan::tests::a_rare_possible_stand_limits_cash_even_when_its_displayed_probability_is_zero ... ok
+test value::stand_cash::volume_check::plan::tests::confirmation_limit_matches_every_quote_in_small_cash_and_loss_examples ... ok
+test value::stand_cash::volume_check::plan::tests::paid_fees_cannot_wrap_or_be_charged_twice ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_does_not_buy_a_redundant_measurement ... ok
+test value::stand_cash::posterior::tests::unreduced_posterior_mass_matches_core_half_even ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_matches_joint_and_adaptive_known_answers_with_hard_budget ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_preserves_tiny_gains_ties_and_impossible_branches ... ok
+test value::stand_cash::volume_check::tests::a_perfect_threshold_can_still_miss_the_winning_action ... ok
+test value::stand_cash::volume_check::tests::decisions_precede_rounding_even_at_zero_displayed_mass_or_net ... ok
+test woodflow::allocation::record::tests::borrowed_repetitions_cannot_multiply_the_canonical_budget ... ok
+test value::stand_cash::volume_check::tests::switch_on_the_observed_bit_and_charge_once ... ok
+test woodflow::allocation_custody::tests::world_copy_bytes_refuse_overflow_and_enforce_exact_boundary ... ok
+test woodflow::refusal_adapter_tests::haul_error_maps_to_owned_refusal ... ok
+test woodflow::custody::tests::additional_evidence_keeps_original_source_and_dated_snapshot ... ok
+test result: ok. 112 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.28s
+running 6 tests
+test cruise_weights_drive_stock_quantiles_and_the_sawlog_split ... ok
+test opening_and_measurement_share_one_budget_and_stop_before_publication ... ok
+test opening_settlement_precedes_weighting_and_ties_round_to_even ... ok
+test posterior_mark_uses_conditional_mass_and_whole_lists ... ok
+test stock_requires_the_original_draws_and_a_visible_cut ... ok
+test posterior_value_refuses_invalid_weight_volume_world_and_roster ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+running 12 tests
+test future_observation_and_stronger_determinism_are_refused ... ok
+test growth_uses_each_real_opening_and_harvest_is_counted_once_on_every_path ... ok
+test budget_and_cancellation_withhold_the_entire_projection_without_mutating_posterior ... ok
+test pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms ... ok
+test pricing::posterior_range_and_fixed_comparison_reject_stale_column_evidence ... ok
+test pricing::compare_matched_paths_before_reducing_the_signed_difference ... ok
+test pricing::posterior_range_refuses_missing_quotes_mismatched_paths_and_unresolved_ties ... ok
+test pricing::posterior_range_respects_a_subnormal_atom_even_when_every_display_rounds_to_a_tie ... ok
+test pricing::refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors ... ok
+test supplied_context_requires_complete_original_identity_and_physical_scope ... ok
+test unchanged_paths_preserve_all_worlds_particles_weights_and_marginal_inventory ... ok
+test pricing::posterior_range_matches_each_settled_quote_and_reversed_order ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.69s
+running 23 tests
+test cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent ... ok
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test mapped_schedule_respects_exact_areas_timing_and_product_floors ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+running 1 test
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 112 filtered out; finished in 0.01s
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 780 beads (157 declared, 623 undeclared open), 22 check-table rows, 243 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 933 files, 206216 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1084 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 926 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3451 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22816 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1166 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 780 rows, 145 closed: 145 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3979 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+MASS max residual before adjustment 1/4503599627370496 after 0
+DECISION 0 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False [] None be08fbaad952a90c4278cd456f8b9f3d5f68dc1377b78243dc0fe1c03905a9ef
+DECISION 199 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False [] None a25c8017d88ba22d29879318768633e344658ab75061291e8178bd3921fe7c91
+FOLLOWUP 199 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "99", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} f4e2aaa55ffd0f0a93727ede2d34a7679659e39c1eca44992407f1544738d05f
+FOLLOWUP 199 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "99", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} fb155c75c192d8a29e89827007fc4c3df34b8f179bcb6b0ea80310c2a2ed4a16
+DECISION 200 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['none'] 0 f729d03581ee716695257c38fcd10d01ff92b7b48fa7f9eb5b90470adf64ef21
+DECISION 299 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['none'] 0 d00b1475b4b2ecd5949cf00c3327fd77cff04341143e304460af9df30b810218
+FOLLOWUP 299 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 637de2eeff1b3bd2d38677fc6e741f711bd6e62ca2ed9cc217193a92507cc62d
+FOLLOWUP 299 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 129b9ad64a26d2cfa1b8671ac7a631ece5bdd6c3403cbec33ab1456a59ad89f3
+DECISION 300 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['one'] 2689 04f5878aea8e7b3d0af790ba64f9b187632c5096c3f80fa61b3ad1ca80d6785b
+FOLLOWUP 300 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "200", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 2287b16694405a16e13f874259a36bb4824531d89efdf4b2215a8f07096366ed
+FOLLOWUP 300 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "200", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} f58994b7693e9699e80688127421c339d083e55c5c66fb76c1e6733af8885e92
+DECISION 1799 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['one'] 2689 7880a6db196fba113e2701984a796049790bcd5ffd493d6663acba16f1a2403b
+FOLLOWUP 1799 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "1499", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1699", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 1397f9bb6fed5acba55741d928f7c39c7daa451f878293adab5f48e40c6851ea
+FOLLOWUP 1799 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1699", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 4311398afa7c8cac5b0e2573300c24cae14b61ddf363b85e4dce32e3d181b96a
+FOLLOWUP 1799 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} da0f44cc124b6f1c3b28cf945e20fc103c80284af50735c1a8280dfa105a9aaa
+FOLLOWUP 1799 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": null, "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 8e4184e3251012ca15e23fca8f4b83be218695f6379436e5f58447052b488f15
+DECISION 1800 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['two'] 3186 f5ea0c65725457e3d907c1d8d9cce8ffa89af07a4e5ab748f6cb4c53a2781a67
+FOLLOWUP 1800 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "1500", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1700", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 84f7f70fb37f50adec11b26eb2c6b1351904ad355f202942b5c34af671518b46
+FOLLOWUP 1800 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1700", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} df58b4ff210b3abc99f1728156720b8ce79b22a392e5f685109d0628c6cfeaa2
+FOLLOWUP 1800 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "200", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} c59495d420865bb14c2a52dc662e8cf86eae133103695ab50c4d241a187ee9d1
+FOLLOWUP 1800 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "200", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 8877b2335afee8804ab2ff0e35e59febcd261b76cbd694b8e28321c17e55a4ca
+DECISION 1899 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['two'] 3186 8cc38cdb358c2bb699ab16aa83cd792ac0c69e24b3c029628db0ef331feaecbb
+FOLLOWUP 1899 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "1599", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1799", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} c0b3d60d1e8b5d75f77406a7b0c2214e694e11379544e2e2c2fc5aad10de3f04
+FOLLOWUP 1899 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": false, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1799", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} ec31bbe7da46fcd9838eb7bba5e64219e019efcd6a693ac1feaf996637fe8337
+FOLLOWUP 1899 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "299", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} 9538e4f60106704e1d5cb2bfd3c72007c09797d9a1d717d76f6f6b6f868ab1a7
+FOLLOWUP 1899 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": false, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": null, "positive": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "299", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} cade19df88ac33b61579bb50afe5e1d999998ceee5c60e55e72206341095394b
+DECISION 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['one_then_two_if_positive'] 3447 27033ecb6a4ed378699e5c2e87fea3874f111f50de05f2e1b0a71e1eb2e8ea94
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "buy", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1600", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "1212", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 6dc7262040d1dfbbba7c7b3c2344c90d66b5042b1144659f3a3bae1119f38837
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "-962", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 93dc3d44bb47ea2da056434d73cf623600a65489091e03ec39836767bd70653c
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} d47a322f27969ad14b4dca30e80228afafea79debe622e04044ec1535d13fe89
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} f319675d26365c2378c70326483994adeda61a78607b202e5125b144189733fe
+DECISION 18446744073709551615 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['one_then_two_if_positive'] 3447 7afe76d5805778f52a47d7776c1fa9af8d9aaa6c25dd4268f6bcc8bc43266234
+FOLLOWUP 18446744073709551615 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "buy", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1600", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "1212", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "18446744073709551515", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} fcac8c213644fded193f538ebecae06a6de2be136c79305bbdb9e05aeca4b9ad
+FOLLOWUP 18446744073709551615 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "-962", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "18446744073709551515", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} f92ba84a9b9c8d85e604654c7e4b67cb415a8ef870e282da9fbd61447e2cd47e
+FOLLOWUP 18446744073709551615 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "18446744073709550015", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} 249b117c38835958a67a2ebdd85b62e2672eb16b008f993f1104782de1acb6e0
+FOLLOWUP 18446744073709551615 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "18446744073709550015", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} efa3169b2d86859058dd1ac04155d376e979bb9b9c583f98b2593591f9cc265b
+DECISION 1900 1699 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['two'] 3186 11f81f66173897a06f9e9e142809117ba8496ff0ba4a12d8e9a8dd5fd3cd3bc3
+FOLLOWUP 1900 1699 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1599", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "1212", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": false}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1599", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} e5e4045198d45d4de16de7dcae40b20bf01ed01d2c441bd774467ea78193d028
+FOLLOWUP 1900 1699 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "-962", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": false}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1599", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 2a554b072da7d1aeb870c67bdea536eb417add2e67ec93ddf25f5a00f6b40a47
+FOLLOWUP 1900 1699 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": false}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "99", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} 380d3779a168a41e46116f0aae548e885e383157e3aa60f503cde45672ad8af7
+FOLLOWUP 1900 1699 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": false}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "99", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 19c7e763ab276fff68ad2d24a9c1fc4ea13ce903f3b691e0fd831f6b15d319e1
+DECISION 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] True ['one_then_two_if_positive'] 3447 856f4d967e9f35de0d722107f0aa403352597f01cc40e0f95b97ff72ae1e2ac6
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] True {"action": "buy", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1600", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "1212", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "positive", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} ff77d1ef34501cbad94f3297fa6825da2911eb57625ec6d2a028b0e3b7aa0986
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] True {"action": "stop", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "-962", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} cfc09964fd46e71c735b5c7b1866454930f2a6a7ac7c7b6d4f248934881c01b4
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] True {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} 00f183943a17d922abd68255a2e2a0036c8bd98b87b275b62553b1351122b55b
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 950000, 700000, 100), ('Sawlog', 1000, 1000000, 1000000, 1600)] True {"action": "stop", "next_check": {"check": "one", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} bfe775a9fc0f5e778b9b37dd12f04185c5db39954aff532a6da32978a84e93d3
+DECISION 1900 1700 [('Sawlog', 1000, 1000000, 1000000, 1600), ('Sawlog', 1000, 950000, 700000, 100)] False ['two_then_one_if_positive'] 3447 e0aea87f35f3e064307e3482e69b412dd6098e5531c2daf508aaef03505ff151
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1000000, 1000000, 1600), ('Sawlog', 1000, 950000, 700000, 100)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 50000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 950000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": "positive", "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 5b2ed7e78fa3390170e74a864910477457489f7f80a03b8093c90834ae4bfb3b
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1000000, 1000000, 1600), ('Sawlog', 1000, 950000, 700000, 100)] False {"action": "stop", "next_check": {"check": "two", "fee_cents": "100", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 700000}, "required_cents": {"a": "300", "b": "300"}}, "net_cents": "-100", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 300000}, "required_cents": {"a": "300", "b": "300"}}, "within_budget": true}, "one": "negative", "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 422ab94d1f2e7ac2f7b385f064a8570fc063440345df3262be1e88d0540a0b7a
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1000000, 1000000, 1600), ('Sawlog', 1000, 950000, 700000, 100)] False {"action": "buy", "next_check": {"check": "one", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1600", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 240000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "1212", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 760000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": null, "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4463", "probability_ppm": 625000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} f5647f30f6e9ddf2d8d736da18942d30b4ad50c3862687ff485f5fda7ca2ebed
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1000000, 1000000, 1600), ('Sawlog', 1000, 950000, 700000, 100)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "638", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 933333}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "-962", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 66667}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": null, "paid_cents": "100", "remaining_budget_cents": "1600", "remaining_cash_cents": "1800", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-10299", "probability_ppm": 375000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 717c434f4ae3a24e51618aabbdad61a9e8f8f2f50c197425889e521f4b3546bb
+DECISION 1900 1700 [('Sawlog', 1000, 0, 1000000, 20), ('Sawlog', 1000, 1000000, 1000000, 1600)] False ['two'] 3186 ca067d7438f9576c2acf7d223b44b54046363624b3a70f585df7101336c95719
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 0, 1000000, 20), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "buy", "next_check": {"check": "two", "fee_cents": "1600", "funded": true, "maximum_fee_cents": "1680", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "1800", "b": "1800"}}, "net_cents": "3186", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "1800", "b": "1800"}}, "within_budget": true}, "one": "negative", "paid_cents": "20", "remaining_budget_cents": "1680", "remaining_cash_cents": "1880", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-1073", "probability_ppm": 1000000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} c66736dac4b1d3382a1e88121e7882292987cacc55607b0fef7b826bd8cec2a1
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 0, 1000000, 20), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "20", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 1000000}, "required_cents": {"a": "220", "b": "220"}}, "net_cents": "-20", "positive": {"decision": {"choice": "unreachable", "mean_a_minus_b_cents": null, "probability_ppm": 0}, "required_cents": null}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} 0c512d7f8de372aafe83135745ff8e40f0f92c73cd7981b152c33080f2e6c955
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 0, 1000000, 20), ('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": {"check": "one", "fee_cents": "20", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 1000000}, "required_cents": {"a": "220", "b": "220"}}, "net_cents": "-20", "positive": {"decision": {"choice": "unreachable", "mean_a_minus_b_cents": null, "probability_ppm": 0}, "required_cents": null}, "within_budget": true}, "one": null, "paid_cents": "1600", "remaining_budget_cents": "100", "remaining_cash_cents": "300", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 0922b32b4ebedfcfd7bba6cfe9247c9877fd790284853e2035d7b37954fe9e0d
+DECISION 1900 1700 [('Sawlog', 1000, 1, 999998, 0), ('ChipNSaw', 1000, 700000, 850000, 0)] False ['two', 'both', 'two_then_one_if_positive', 'two_then_one_if_negative'] 2311 9cf582485429256169149d3a15d29a56b586acc6f3dd1fe93cb8de664c284b75
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1, 999998, 0), ('ChipNSaw', 1000, 700000, 850000, 0)] False {"action": "buy", "next_check": {"check": "two", "fee_cents": "0", "funded": true, "maximum_fee_cents": "368", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "763", "probability_ppm": 483333}, "required_cents": {"a": "200", "b": "200"}}, "net_cents": "369", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9658", "probability_ppm": 516667}, "required_cents": {"a": "200", "b": "200"}}, "within_budget": true}, "one": "positive", "paid_cents": "0", "remaining_budget_cents": "1700", "remaining_cash_cents": "1900", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-4621", "probability_ppm": 2}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 4dd4916a3374c245b9e128f17354e694c31fa7eb93fafcaf2c0ede7f8863266d
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1, 999998, 0), ('ChipNSaw', 1000, 700000, 850000, 0)] False {"action": "buy", "next_check": {"check": "two", "fee_cents": "0", "funded": true, "maximum_fee_cents": "1700", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4019", "probability_ppm": 575000}, "required_cents": {"a": "200", "b": "200"}}, "net_cents": "2311", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-7961", "probability_ppm": 425000}, "required_cents": {"a": "200", "b": "200"}}, "within_budget": true}, "one": "negative", "paid_cents": "0", "remaining_budget_cents": "1700", "remaining_cash_cents": "1900", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-1073", "probability_ppm": 999998}, "required_cents": {"a": "200", "b": "200"}}, "two": null} e875f386e7d00a033d9c67fb36e695ed0842b8696a16f0933b06db29fcd3afe7
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1, 999998, 0), ('ChipNSaw', 1000, 700000, 850000, 0)] False {"action": "tie", "next_check": {"check": "one", "fee_cents": "0", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-7961", "probability_ppm": 999998}, "required_cents": {"a": "200", "b": "200"}}, "net_cents": "0", "positive": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-9658", "probability_ppm": 2}, "required_cents": {"a": "200", "b": "200"}}, "within_budget": true}, "one": null, "paid_cents": "0", "remaining_budget_cents": "1700", "remaining_cash_cents": "1900", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-7961", "probability_ppm": 425000}, "required_cents": {"a": "200", "b": "200"}}, "two": "positive"} f9a542fc54a44c4a12d37d8628c5bc9ef50daff78c2ffaec76ec22dbc4fdd8c7
+FOLLOWUP 1900 1700 [('Sawlog', 1000, 1, 999998, 0), ('ChipNSaw', 1000, 700000, 850000, 0)] False {"action": "tie", "next_check": {"check": "one", "fee_cents": "0", "funded": true, "maximum_fee_cents": "0", "negative": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4019", "probability_ppm": 999999}, "required_cents": {"a": "200", "b": "200"}}, "net_cents": "0", "positive": {"decision": {"choice": "a", "mean_a_minus_b_cents": "763", "probability_ppm": 1}, "required_cents": {"a": "200", "b": "200"}}, "within_budget": true}, "one": null, "paid_cents": "0", "remaining_budget_cents": "1700", "remaining_cash_cents": "1900", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "4019", "probability_ppm": 575000}, "required_cents": {"a": "200", "b": "200"}}, "two": "negative"} 369703dedac1d276d17dd6993dd6b08b8f07f165a0345237f6e823264996b8be
+DECISION 199 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False [] None a9d831ea872145096f2798f5b4df635b9c4ee472d3e4b19791742275c49e5320
+DECISION 200 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False ['none'] 0 cbec7cba1f50c820e92e561eaf29fe44b6e966ad646fc92cf40b4b5891807f30
+DECISION 1799 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False ['none'] 0 a4e7c1604e2142739a5f5568223b616dcb63fe1abd792f36016c9699926b3277
+FOLLOWUP 1799 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": null, "one": "positive", "paid_cents": "1600", "remaining_budget_cents": null, "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 110fa75efa7d698a5260296bd78f191a9816b052272b63387394ca448ef282a8
+FOLLOWUP 1799 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "unfunded", "next_check": null, "one": "negative", "paid_cents": "1600", "remaining_budget_cents": null, "remaining_cash_cents": "199", "stop": {"decision": {"choice": "unfunded", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} a887049647080a6fe99034fe19e34159fa3a287f2cc768e53b0f4c60fff8618e
+DECISION 1800 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False ['one'] 3186 e286b95b828ec80c6c70c92b537ceab6cdbdc4b4bc21af7908fdb01e25241863
+FOLLOWUP 1800 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": null, "one": "positive", "paid_cents": "1600", "remaining_budget_cents": null, "remaining_cash_cents": "200", "stop": {"decision": {"choice": "a", "mean_a_minus_b_cents": "9573", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 4dba7328d7bd7701ab001aacadfbd49bb432288684ef06c7072d3c12a3776150
+FOLLOWUP 1800 None [('Sawlog', 1000, 1000000, 1000000, 1600)] False {"action": "stop", "next_check": null, "one": "negative", "paid_cents": "1600", "remaining_budget_cents": null, "remaining_cash_cents": "200", "stop": {"decision": {"choice": "b", "mean_a_minus_b_cents": "-11718", "probability_ppm": 500000}, "required_cents": {"a": "200", "b": "200"}}, "two": null} 213a56b34d019f21b95d76fe54c1b6103e1f04ef461944c8cf1e3463ba127cf4
+DECISION 1200 None [('Sawlog', 1000, 800000, 900000, 1000)] False ['one'] 2243 f8e617e6e138666aff8161c3ab4fa8b1587ef764e879c0f05bba392e4cbf52d1
+DECISION 200 None [('Sawlog', 1000, 500000, 500000, 0)] False ['none', 'one'] 0 a7ba228776f247fab56b675e51a1c6f2e6e2cf7a0efa5d0ccd27f5eaef4fd33f
+ORACLE PASS 21 cases 132 policies 333 outcomes 26 unchanged store files
+FUNDED SURVEY PASS b91345bc593669140b3b748cac98781b3ece8c92 6 native comparisons, 12 direct replays, 2 source refusals
+PAID SURVEY PASS b91345bc593669140b3b748cac98781b3ece8c92 2 native comparisons, 4 direct replays
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": ["one_then_two_if_positive"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "one_then_two_if_positive", "still_optimal": false}], "revised_best": ["two"]}, "input_sha256": "ff71d0f94d82d442d8d7437290534440daccfbcfe4e03a803efefd4d91d63f04", "observed": {"original_best": ["one_then_two_if_positive"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "one_then_two_if_positive", "still_optimal": false}], "revised_best": ["two"]}, "opening": 1900, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "0", "rate": 101, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "9525ef591785937a35261aa92ea93d460c43cb471fd8cf1e9d9f3eae17e01d0b", "mode": "prepared", "rules_sha256": "578c5d703bbf7ef2b342b32c0f897a5e10654d768d801db9f847f476f1b25c79", "settlements_sha256": "faeb2a2cc5fb666b7d2f208e9822f867fb42c7cb164e00677e47bd26a516ca41"}, "step": "switch", "ts": "2026-12-16T17:16:58.591982+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.49", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}, "revised": {"action": "stop", "check": "two", "maximum_fee_cents": "1598", "stop_choice": "a"}}, "input_sha256": "874c369ca9da6bd2d536b1990f4d7e4bcde068db1e3c7050bf6dc3d911decb94", "observed": {"original": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}, "revised": {"action": "stop", "check": "two", "maximum_fee_cents": "1598", "stop_choice": "a"}}, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "rate": 101, "reason": null, "step": "switch", "ts": "2026-12-16T17:17:09.057280+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": ["one_then_two_if_positive"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "0", "funded": true, "policy": "one_then_two_if_positive", "still_optimal": true}], "revised_best": ["one_then_two_if_positive"]}, "input_sha256": "8ebfe111c9e9c642d254cff7612fc5d4c98be7281364908953d0104cc8053546", "observed": {"original_best": ["one_then_two_if_positive"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "0", "funded": true, "policy": "one_then_two_if_positive", "still_optimal": true}], "revised_best": ["one_then_two_if_positive"]}, "opening": 1902, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "0", "rate": 101, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "9525ef591785937a35261aa92ea93d460c43cb471fd8cf1e9d9f3eae17e01d0b", "mode": "prepared", "rules_sha256": "578c5d703bbf7ef2b342b32c0f897a5e10654d768d801db9f847f476f1b25c79", "settlements_sha256": "faeb2a2cc5fb666b7d2f208e9822f867fb42c7cb164e00677e47bd26a516ca41"}, "step": "exact", "ts": "2026-12-16T17:17:18.166374+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.49", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}, "revised": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}}, "input_sha256": "48cbcf635415305be9fd2c3edaeb78a89b2693a0477ec7a5e7aea2232615cdb3", "observed": {"original": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}, "revised": {"action": "buy", "check": "two", "maximum_fee_cents": "1600", "stop_choice": "a"}}, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "rate": 101, "reason": null, "step": "exact", "ts": "2026-12-16T17:17:29.234219+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": ["none"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "none", "still_optimal": false}], "revised_best": []}, "input_sha256": "3763bbac8267c1189b194f81bea1c81f049d610a598deea00b64dde8103646f9", "observed": {"original_best": ["none"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "none", "still_optimal": false}], "revised_best": []}, "opening": 200, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "0", "rate": 101, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "9525ef591785937a35261aa92ea93d460c43cb471fd8cf1e9d9f3eae17e01d0b", "mode": "prepared", "rules_sha256": "578c5d703bbf7ef2b342b32c0f897a5e10654d768d801db9f847f476f1b25c79", "settlements_sha256": "faeb2a2cc5fb666b7d2f208e9822f867fb42c7cb164e00677e47bd26a516ca41"}, "step": "blocked", "ts": "2026-12-16T17:17:38.766287+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": [], "original_purchases_at_revised_rates": [], "revised_best": ["none"]}, "input_sha256": "57b7d08b827a095542b5f9c42f575854049f8890d60b502e8e5776e863056df9", "observed": {"original_best": [], "original_purchases_at_revised_rates": [], "revised_best": ["none"]}, "opening": 199, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "1", "rate": 99, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "edc9bf1802c37d292f13b2825c7c3ab170ca11b654ea119dd3f13bdfac3610a6", "mode": "prepared", "rules_sha256": "d2b46384740b60fd5ef0496f4b96f50297150e06249d2c52e7fa526b904e8d8c", "settlements_sha256": "7dc099fb003bfb01510f713e97472ab179865c17ea13183c4559ae8e4239d3a3"}, "step": "recovered", "ts": "2026-12-16T17:17:47.436912+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": ["one"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "one", "still_optimal": false}], "revised_best": ["none"]}, "input_sha256": "9574ee392a63d5ad33aa364380691371a8ee0448843df7b957d3b9d86433f1a6", "observed": {"original_best": ["one"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "2", "funded": false, "policy": "one", "still_optimal": false}], "revised_best": ["none"]}, "opening": 1800, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "0", "rate": 101, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "9525ef591785937a35261aa92ea93d460c43cb471fd8cf1e9d9f3eae17e01d0b", "mode": "prepared", "rules_sha256": "578c5d703bbf7ef2b342b32c0f897a5e10654d768d801db9f847f476f1b25c79", "settlements_sha256": "faeb2a2cc5fb666b7d2f208e9822f867fb42c7cb164e00677e47bd26a516ca41"}, "step": "one", "ts": "2026-12-16T17:17:55.796446+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 0, "expected": {"original_best": ["none", "one"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "0", "funded": true, "policy": "none", "still_optimal": true}, {"additional_opening_cents": "0", "funded": true, "policy": "one", "still_optimal": true}], "revised_best": ["none", "one"]}, "input_sha256": "47e07c04433c281526029d72cfbb7ddf84623b4a402da884b524fe5fdacd997f", "observed": {"original_best": ["none", "one"], "original_purchases_at_revised_rates": [{"additional_opening_cents": "0", "funded": true, "policy": "none", "still_optimal": true}, {"additional_opening_cents": "0", "funded": true, "policy": "one", "still_optimal": true}], "revised_best": ["none", "one"]}, "opening": 200, "pin": "b91345bc593669140b3b748cac98781b3ece8c92", "pv_change_cents": "0", "rate": 100, "reason": null, "source": {"cutoff": 1798761600000000, "index_sha256": "9ce7879de1dc83549eff31cd9fab29c4a451fd6bb279fe8b0a01da29e4e28056", "mode": "prepared", "rules_sha256": "7750db805511b9be0e9553354092c6e878715df75eed10fb3d596820c9d99d39", "settlements_sha256": "6582f835885586deead4ded3f8ff685c1db6f34a2f996e7b11dac26d46f730fe"}, "step": "tied", "ts": "2026-12-16T17:18:05.664553+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 1, "expected": true, "input_sha256": "a9682bb32572153ad35b2cd30216684a65867b9b274eef7a531a2b6d314c476c", "observed": true, "reason": null, "stderr": "Error: \"settlement cutoff exceeds the inventory cut\"", "step": "late", "ts": "2026-12-16T17:18:06.913218+00:00", "verdict": "pass"}
+{"after": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "bead": "ff-wp-05-5uf.48", "before": "88663ceb2303b4b490795d986faf4b768f923706a5c3e9fe18e0299cb49b6083", "exit_code": 1, "expected": true, "input_sha256": "c9ca750b3896b64d86bbf529a09c5bc0fa794b128f50818a020d7dddce6d215c", "observed": true, "reason": null, "stderr": "Error: \"prepared report does not match the settlement source\"", "step": "altered", "ts": "2026-12-16T17:18:06.968020+00:00", "verdict": "pass"}
+CLIPPY PASS fforest-market lib and tests, fforest-cli forest_stand with warnings denied
+[RCH] exec done: exit=0 in 2390354ms

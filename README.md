@@ -245,8 +245,16 @@ integer millimetres. Each month selects its own available shortest path; equal d
 edge sequence, and identical monthly winners merge into one season mask. Routes retain exact road-class totals and
 source identities. Missing attachments, seasonal closures, disconnected paths and mixed distance bases produce
 explicit gaps. Market attachment must match the mill's haul cell. Off-property and oracle-lane routes retain
-Transferred evidence, and resource limits produce errors rather than partial route tables. GIS compilation, sealed
-Landbase loading, vehicle limits and legal-access admission remain separate work.
+Transferred evidence, and resource limits produce errors rather than partial route tables.
+
+The [landbase compiler](ingest/crates/fforest-ingest/src/compile/oracle.rs) runs the external
+recipe in its own directory. Relative `--sources`, `--ops` and `--work-dir` paths start in the
+directory where you launched `fforest-ingest landbase compile`. Supply `--work-dir DIR` to keep
+each attempt's intermediate files under `DIR/.work-oracle-<pid>-<n>/`. A retry starts with an
+empty directory. Without that flag, the compiler removes its temporary directory after the run.
+The [process test](ingest/crates/fforest-ingest/tests/oracle_lane.rs) passes prepared CSVs
+through a shell recipe, reloads the sealed landbase and reads a stand area and a route.
+Independent GIS source compilation, vehicle limits and legal access still need verification.
 
 The [woodflow kernel](crates/fforest-market/src/woodflow/CONTRACT.md) joins those monthly paths to explicitly supplied
 product prices and freight costs. Loaded, empty-return, backhaul, loading, queue and unloading charges retain their
@@ -2174,6 +2182,55 @@ responsible for the index and the applicability of those settlements.
 The [native money test](e2e/stand_cash_fa.py) checks the carry rate and
 cash requirements with FrankenAccounting's pinned `fa-money`. Run it
 with `rch exec --job -- python3 -I e2e/stand_cash_fa.py --case funded_survey`.
+
+### I paid for the screen. What should I do with the result?
+
+Keep the **original** $19 opening cash and $17 survey budget. Add one
+`--observed` per paid check, naming checks in the order you listed them.
+For a positive screen, use the same [survey](#will-i-have-enough-cash-left-after-checking-the-stand)
+and [carry sample](#would-revised-carry-costs-change-which-check-i-buy).
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-posterior "$store" sim-terms.json --stand S1 2y "$harvest" "$hold" \
+  --settlement-feedback sim-carry.json 1900 "${survey[@]}" --observed one positive \
+  | jq '{followup_change, current: .repriced.comparison.survey_followup}'
+```
+
+The $1 screen leaves $18 cash and $16 for surveys. At the original rates,
+the quoted $16 fits after either result. Its value depends on the screen.
+
+| Screen | Maximum confirmation fee per acre | Expected gain at $16 versus stopping | Next step |
+| --- | ---: | ---: | --- |
+| Positive | $16.00 | +$12.12 | Buy confirmation. Harvest if positive, hold if negative. |
+| Negative | $6.38 | −$9.62 | Stop and hold. |
+
+With revised carry, the owner must keep $2.02 available. After a positive
+screen **the maximum fee falls to $15.98**. At the quoted $16, stop
+measuring and choose harvest based on the positive screen alone.
+Raise the original cash amount to `1902` and confirmation fits again.
+If you already have both results, append `--observed two negative` or
+`--observed two positive` to see the treatment after both fees.
+
+For a decision at one set of prices, replace `--settlement-feedback sim-carry.json 1900`
+with `--cash-reserve 1900` and read `.comparison.survey_followup`. The
+original `funded_volume_plan` still compares purchases before observing anything.
+
+- `stop.decision` gives the treatment and the probability of the supplied
+  results. The two `next_check` outcomes give probabilities conditional on
+  those results. Their `required_cents` include the next fee and exclude
+  amounts already paid.
+- `action` is `buy`, `stop`, `tie` or `unfunded`. The decision uses exact
+  weights even when the displayed improvement rounds to zero. The net
+  gain compares buying at the quote with stopping now. It is null if
+  either option lacks cash. The survey budget is checked separately.
+- `next_check.maximum_fee_cents` is the highest whole-cent fee that fits
+  both limits and does at least as well as stopping. If stopping cannot
+  fund a treatment, only feasibility matters. A null ceiling means even
+  a free check cannot help. Once all checks are paid, `next_check` is null.
+
+These Sim results are supplied for this comparison only. The command
+leaves the inventory, ledger and settlement sample unchanged.
 
 ### What sawlog offer would change the decision?
 

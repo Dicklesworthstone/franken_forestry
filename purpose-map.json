@@ -18,11 +18,17 @@
         {
           "id": "oracle_lane::landbase_leaf_result_line",
           "stand_ins": [
-            "FakeProbe and a prepared recipe runner replace the pinned GIS tools."
+            "FakeProbe supplies tool admission. The subprocess test copies prepared CSVs through a shell recipe."
+          ]
+        },
+        {
+          "id": "oracle_lane::process_recipe_uses_caller_paths_and_preserves_large_binary_stderr",
+          "stand_ins": [
+            "A Unix shell script exercises the process boundary with supplied inputs and binary diagnostics."
           ]
         }
       ],
-      "gap": "The KAT stubs the probe and recipe. The full compile through reload and routes still needs independent source input."
+      "gap": "The recipe process, artifact reload and route read use prepared CSVs. Independent source compilation with pinned GIS tools remains open."
     },
     {
       "id": "F2",
@@ -204,7 +210,7 @@
       "name": "Decide whether to buy another measurement",
       "door": "cargo run -p fforest-cli --example forest_stand -- --compare-posterior … --check-budget",
       "real_inputs": "Two cruise observations in a stored Sim world, two survey offers, timber prices and a per-acre budget",
-      "effects": "Read the contingent policy, expected fee, maximum fee and stop decision. Reduce the budget by one cent and check the alternative.",
+      "effects": "Check the purchase rule on both sides of a one-cent budget change. After a paid result, check the treatment, remaining cash and confirmation price ceiling.",
       "tests": [
         {
           "id": "decisions::survey_decision_respects_the_worst_case_budget",
@@ -223,6 +229,11 @@
             "report": "docs/testing/decisions.json",
             "name": "survey_decision_respects_the_worst_case_budget"
           }
+        },
+        {
+          "id": "forest_stand::paid_survey_follows_only_the_observed_path",
+          "stand_ins": [],
+          "not_real": ["Caller supplies the paid results in a Sim world."]
         }
       ],
       "scope": "Storage admission and clock are supplied only to create the Sim input. The survey decision reads the resulting store without admission overrides."

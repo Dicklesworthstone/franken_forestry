@@ -419,35 +419,61 @@ pub fn license_check_leaf(
     staging: &Path,
 ) -> Result<Vec<(String, Digest32)>, Refusal> {
     let flags = parse_kv(argv, &[])?;
-    let mut staged = Vec::new();
+    let sbom = flags.get("--oralic-sbom");
+    let corpus = flags.get("--corpus");
+    let export = flags.get("--export-path");
+    // A detached export and an oracle review may be requested together.
+    // Never return a successful receipt for only part of the requested work.
+    if flags.iter().any(|(key, value)| {
+        !matches!(
+            key.as_str(),
+            "--corpus"
+                | "--export-path"
+                | "--oralic-sbom"
+                | "--oralic-decisions"
+                | "--oralic-builds"
+        ) || value.trim().is_empty()
+            || value.starts_with("--")
+    }) || (sbom.is_none()
+        && (flags.contains_key("--oralic-decisions") || flags.contains_key("--oralic-builds")))
+        || flags
+            .get("--oralic-decisions")
+            .is_some_and(|paths| paths.split(',').any(|path| path.trim().is_empty()))
+    {
+        return Err(ref_at(REF_110, "ingest.license_check.invalid_options"));
+    }
+    let export_pair = match (corpus, export) {
+        (Some(c), Some(e)) => Some((c, e)),
+        (None, None) if sbom.is_some() => None,
+        (None, _) => return Err(ref_at(REF_110, "ingest.license_check.missing_corpus")),
+        (_, None) => return Err(ref_at(REF_110, "ingest.license_check.missing_export_path")),
+    };
 
-    if let Some(sbom_p) = flags.get("--oralic-sbom") {
+    let mut reports = Vec::new();
+    if let Some(sbom_p) = sbom {
         let dec_paths: Vec<PathBuf> = flags
             .get("--oralic-decisions")
-            .map(|raw| {
-                raw.split(',')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(PathBuf::from)
-                    .collect()
-            })
+            .map(|raw| raw.split(',').map(str::trim).map(PathBuf::from).collect())
             .unwrap_or_default();
         let dec_refs: Vec<&Path> = dec_paths.iter().map(PathBuf::as_path).collect();
         let builds_pb = flags.get("--oralic-builds").map(PathBuf::from);
         let report = check_oralic(&dec_refs, Path::new(sbom_p), builds_pb.as_deref())?;
-        let rbytes = report.to_p8_bytes()?;
-        staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);
-        if !flags.contains_key("--corpus") && !flags.contains_key("--export-path") {
-            return Ok(staged);
-        }
+        reports.push(report.to_p8_bytes()?);
     }
+    if let Some((corpus_p, export_p)) = export_pair {
+        reports.push(check_detached_export(staging, corpus_p, export_p)?);
+    }
+    reports
+        .iter()
+        .map(|bytes| stage_p8_bytes(staging, "FMT-DATASRC-1", bytes))
+        .collect()
+}
 
-    let Some(corpus_p) = flags.get("--corpus") else {
-        return Err(ref_at(REF_110, "ingest.license_check.missing_corpus"));
-    };
-    let Some(export_p) = flags.get("--export-path") else {
-        return Err(ref_at(REF_110, "ingest.license_check.missing_export_path"));
-    };
+fn check_detached_export(
+    staging: &Path,
+    corpus_p: &str,
+    export_p: &str,
+) -> Result<Vec<u8>, Refusal> {
     let raw_manifest =
         fs::read(corpus_p).map_err(|_| ref_at(REF_218, "ingest.license_check.read_corpus"))?;
     let manifest: ValidationCorpusManifest = decode(&raw_manifest)?;
@@ -517,9 +543,7 @@ pub fn license_check_leaf(
         notice_txt.as_deref(),
         &[],
     )?;
-    let rbytes = encode(&receipt)?;
-    staged.push(stage_p8_bytes(staging, "FMT-DATASRC-1", &rbytes)?);
-    Ok(staged)
+    encode(&receipt)
 }
 
 /// `fforest-ingest notice` leaf (`data notice`).
@@ -1486,6 +1510,26 @@ mod tests {
     }
 
     #[test]
+    fn license_check_requires_complete_request_groups_before_io() {
+        for flags in [
+            "--oralic-builds absent --corpus c --export-path e",
+            "--oralic-decisions absent --corpus c --export-path e",
+            "--oralic-sbom absent --corpus c",
+            "--oralic-sbom absent --export-path e",
+            "--oralic-sbom absent --oralic-decisions a,,b",
+            "--oralic-sbom absent --oralic-build wrong",
+            "--oralic-sbom --oralic-builds",
+        ] {
+            let args = flags
+                .split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>();
+            let err = license_check_leaf(&args, Path::new("unused")).unwrap_err();
+            assert_eq!(err.code(), REF_110, "{flags}");
+        }
+    }
+
+    #[test]
     fn license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526() {
         use fforest_core::authz::Label;
         use fforest_core::data_contract::{DataSourceRecord, IsolationBoundary, LicenceTier};
@@ -1549,6 +1593,13 @@ mod tests {
         // Exporting the exact raw T3 payload file refuses REF_264 (exit 7).
         let raw_export = root.join("raw_nvel.f");
         fs::write(&raw_export, raw_t3).unwrap();
+        // Share only these synthetic inputs with the two-binary integration test.
+        if let Some(dir) = std::env::var_os("FFOREST_ORALIC_FIXTURE_DIR") {
+            let dir = PathBuf::from(dir);
+            fs::create_dir(&dir).unwrap();
+            fs::copy(&corpus_p, dir.join("corpus.json")).unwrap();
+            fs::copy(&raw_export, dir.join("raw_nvel.f")).unwrap();
+        }
         let err_264 = license_check_leaf(
             &[
                 "--corpus".into(),
@@ -1568,6 +1619,26 @@ mod tests {
         let sbom = fx.join("oracle-sbom.fixture.toml");
         let b_ok = fx.join("fvs-build-match.fixture.toml");
         let b_bad = fx.join("fvs-build-mismatch.fixture.toml");
+
+        let mut combined = vec![
+            "--oralic-sbom".into(),
+            sbom.to_string_lossy().into_owned(),
+            "--corpus".into(),
+            corpus_p.to_string_lossy().into_owned(),
+            "--export-path".into(),
+            raw_export.to_string_lossy().into_owned(),
+        ];
+        let isolated = root.join("combined");
+        assert_eq!(
+            license_check_leaf(&combined, &isolated).unwrap_err().code(),
+            REF_264
+        );
+        assert!(
+            !isolated.exists(),
+            "a refused export staged an oracle report"
+        );
+        *combined.last_mut().unwrap() = sbom.to_string_lossy().into_owned();
+        assert_eq!(license_check_leaf(&combined, &isolated).unwrap().len(), 2);
 
         let ok_staged = license_check_leaf(
             &[

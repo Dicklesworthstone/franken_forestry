@@ -199,35 +199,88 @@ class Scratch:
         return "C:" + info["oid"], lines[0]
 
     def verify(self, locator, original):
-        [replayed], _ = self.run("replay", locator)
-        require(replayed == original, "historical certificate output changed")
+        closing, final = self.certificate(self.head())
+        require(locator != closing, "missing later snapshot")
         state = self.one("checkpoint", "create", "--grant", "witness", event="checkpoint_created")
-        bundle, receipt = self.root / "report.fab", self.root / "report.receipt"
         head = self.head()
-        produced = self.one("bundle", "produce", "--certificate", locator, "--state", state["oid"],
-                            "--out", bundle, "--receipt-out", receipt, event="bundle_produced")
-        require(produced["scope"] == "report"
-                and produced["checkpoint_public_key"] == state["public_key"], "wrong checkpoint")
-        changed = bytearray(bundle.read_bytes())
-        changed[len(changed) // 2] ^= 1
-        bad = self.root / "altered.fab"
-        bad.write_bytes(changed)
-        for path, code, status in [(bundle, 0, "verified"), (bad, 8, "failed")]:
-            result = subprocess.run([self.verifier, "report", path, "--key", state["public_key"],
-                                     "--receipt", receipt, "--expect", locator[2:], "--json"],
-                                    cwd=self.root, env=self.env, capture_output=True, timeout=90)
-            verdict = json.loads(result.stdout)
-            require(result.returncode == code and verdict["verdict"] == status,
-                    f"bundle verification {status} expected, got {result.returncode}")
-            if not code:
-                require({"canonical_report", "production_receipt", "report_bundle"}
-                        <= {c["check"] for c in verdict["checks"]}, "incomplete offline verification")
+        proof = dict(public_key=state["public_key"])
+        for phase, which, expected in [("invoiced", locator, original), ("closing", closing, final)]:
+            [replayed], _ = self.run("replay", which)
+            require(replayed == expected, "historical certificate output changed")
+            bundle = self.root / f"{phase}.fab"
+            receipt = self.root / f"{phase}.receipt"
+            produced = self.one("bundle", "produce", "--certificate", which, "--state", state["oid"],
+                                "--out", bundle, "--receipt-out", receipt, event="bundle_produced")
+            require(produced["scope"] == "report"
+                    and produced["checkpoint_public_key"] == state["public_key"], "wrong checkpoint")
+            proof[phase] = dict(certificate=which[2:], known_at=json.loads(expected)["data"]["known_at"],
+                                report_sha256=hashlib.sha256(expected).hexdigest(),
+                                bundle_sha256=sha(bundle), receipt_sha256=sha(receipt))
+            verify_report(self.verifier, bundle, receipt, proof["public_key"], which[2:])
+            damaged = self.root / f"{phase}.changed"
+            damage(bundle, damaged)
+            verify_report(self.verifier, damaged, receipt, proof["public_key"], which[2:], refused=True)
         _, events = self.run("verify", "book")
         require(events[-1]["event"] == "book_verification" and events[-1]["data"]["green"] is True
                 and self.head() == head, "book verification changed state or failed")
-        return dict(report_sha256=hashlib.sha256(original).hexdigest(),
-                    bundle_sha256=sha(bundle), receipt_sha256=sha(receipt),
-                    verified_exit=0, modified_exit=8)
+        return dict(**proof, verified_exit=0, modified_exit=8)
+
+
+def damage(source, target):
+    changed = bytearray(source.read_bytes())
+    changed[len(changed) // 2] ^= 1
+    with target.open("xb") as out:
+        out.write(changed)
+
+
+def verify_report(verifier, bundle, receipt, key, expected, refused=False):
+    # The expected digest and public key come from the issuer's independent
+    # output, never from the two files submitted for verification.
+    result = subprocess.run([verifier, "report", bundle, "--key", key, "--receipt", receipt,
+                             "--expect", expected, "--json"], capture_output=True, timeout=90,
+                            cwd=bundle.parent, env={"LC_ALL": "C"}, stdin=subprocess.DEVNULL)
+    verdict = json.loads(result.stdout)
+    code, status = (8, "failed") if refused else (0, "verified")
+    require(result.returncode == code and verdict["verdict"] == status,
+            f"expected {status} report, got {result.returncode}")
+    if not refused:
+        require({"canonical_report", "production_receipt", "report_bundle"}
+                <= {c["check"] for c in verdict["checks"]}, "incomplete offline verification")
+
+
+def export_proofs(source, destination, proof):
+    # Nothing else from the scratch directory is exportable. In particular,
+    # never copy the book directory, a secret, or a plan by walking the tree.
+    files = {}
+    for phase in ("invoiced", "closing"):
+        for suffix, field in [("fab", "bundle_sha256"), ("receipt", "receipt_sha256")]:
+            name = f"{phase}.{suffix}"
+            data = (source / name).read_bytes()
+            require(hashlib.sha256(data).hexdigest() == proof[phase][field], "proof changed")
+            files[name] = data
+    destination.mkdir(mode=0o700)
+    for name, data in files.items():
+        with (destination / name).open("xb") as out:
+            out.write(data)
+
+
+def cold_check(verifier, destination, proof, controls=False):
+    for phase in ("invoiced", "closing"):
+        bundle = destination / f"{phase}.fab"
+        receipt = destination / f"{phase}.receipt"
+        key = proof["public_key"]
+        digest = proof[phase]["certificate"]
+        verify_report(verifier, bundle, receipt, key, digest)
+        if controls:
+            other = "closing" if phase == "invoiced" else "invoiced"
+            verify_report(verifier, bundle, receipt, key, proof[other]["certificate"], refused=True)
+            with tempfile.TemporaryDirectory() as tmp:
+                damaged = Path(tmp) / "corrupt"
+                damage(receipt, damaged)
+                verify_report(verifier, bundle, damaged, key, digest, refused=True)
+                damaged = Path(tmp) / "corrupt.fab"
+                damage(bundle, damaged)
+                verify_report(verifier, damaged, receipt, key, digest, refused=True)
 
 
 def exercise(cli, verifier, directory):
@@ -426,23 +479,57 @@ def self_test(programs, native, root):
                           for x in verified], skipped_empty=True, refused=len(invalid))
 
 
+def session(root, programs, args, destination=None):
+    cli, verifier = programs
+    controls = args == ["--self-test"]
+    if controls and destination is None:
+        destination = root / "proofs"
+    with tempfile.TemporaryDirectory(prefix="books-", dir=root) as tmp:
+        directory = Path(tmp)
+        if not args or controls:
+            source = directory / "example"
+            result = exercise(cli, verifier, source)
+        else:
+            source = directory / "sale"
+            result = compare_mills(programs, native_models(root), source, args)
+        if controls:
+            result["comparisons"] = self_test(programs, native_models(root), directory)
+        if destination is not None and result["report"]:
+            export_proofs(source, destination, result["report"])
+            if controls:
+                try:
+                    export_proofs(source, destination, result["report"])
+                except FileExistsError:
+                    pass
+                else:
+                    raise ValueError("replaced a proof directory")
+    if destination is not None and result["report"]:
+        require(not directory.exists(), "scratch book still present")
+        cold_check(verifier, destination, result["report"], controls)
+        result["verified_after_removal"] = True
+    return result
+
+
 def main():
     args = sys.argv[1:]
+    destination = None
+    if args[:1] == ["--proof-out"]:
+        require(len(args) >= 2 and not args[1].startswith("--"), "expected a new proof directory")
+        destination = Path(args[1]).absolute()
+        require(not destination.exists() and not destination.is_symlink(), "proof path already exists")
+        args = args[2:]
     if args and args != ["--self-test"]:
         mill_command(args)
     with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:
         root = Path(tmp)
         cli, verifier, build = binaries(root)
-        if args == ["--self-test"]:
-            report = exercise(cli, verifier, root / "example")
-            report["comparisons"] = self_test((cli, verifier), native_models(root), root)
-        elif args:
-            report = compare_mills((cli, verifier), native_models(root), root / "sale", args)
-        else:
-            report = exercise(cli, verifier, root / "example")
+        report = session(root, (cli, verifier), args, destination)
     print(json.dumps(dict(scope="Sim scratch book with fixture reviewer, no real approvals",
                           build=build, example=report), sort_keys=True))
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
+        raise SystemExit(f"scratch comparison failed: {error}") from error

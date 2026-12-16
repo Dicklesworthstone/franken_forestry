@@ -14,6 +14,8 @@ mod guarded;
 mod impact;
 #[path = "episode_value/mills.rs"]
 mod mills;
+#[path = "../../fforest-landbase/examples/support/oracle_roads.rs"]
+mod oracle_roads;
 use fforest_core::{
     canonical::{Canonical, Value, obj},
     money::{
@@ -43,6 +45,7 @@ episode_value --mills TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM
                       [--receipt-pv | --full-cut]
                       [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
                       [--debtors NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL ...]
+                      [--roads FILE ROOT UNIT BASIS ONE_WAY OFF_PROPERTY MARKET=Y,X,ROW,COL ...]
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
                       [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
 For both deliveries, give a price from 1 to 4294967295 cents per tonne.
@@ -60,6 +63,10 @@ Both capacity-bound prices are scenarios. Sales and landing balances in this mod
 Use distinct alphanumeric names, positive whole bids (cents/tonne), road km and freight,
 nonnegative whole green tonnes and a payment day or open. Allocate by bid less freight
 then name, before discounting. Each route assumes the same truck cycle as --fleet.
+With --roads use NAME:BID:TONNES:PAID_DAY and supply every market cell last.
+FILE is the sealed oracle landbase. Give the expected root, mapped unit, distance basis
+and comma-separated edge IDs (- for none). January routes price the assumed Sim cut.
+Exact netback controls eligibility. Invoices use half-even cents per tonne.
 --receipt-pv also allocates by discounted receipts. Put it after bids and before optional
 --debtors. Every bid needs a payment day. Run --capture separately.
 --full-cut includes --receipt-pv and requires --debtors. Find the least extra day-zero

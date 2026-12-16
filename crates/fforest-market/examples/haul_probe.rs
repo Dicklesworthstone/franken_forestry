@@ -4,8 +4,8 @@
 use fforest_core::{
     canonical::{self, Canonical, Value, obj},
     ids::{
-        AoaId, CellId, CodeClassId, CodeId, Digest32, EdgeId, EvidenceRef, LandbaseId,
-        MarketNodeId, MethodEditionId, NodeId, RoundingSiteId, TileId, UnitId,
+        AoaId, CellId, CodeClassId, CodeId, Digest32, EdgeId, EvidenceRef, MarketNodeId,
+        MethodEditionId, NodeId, RoundingSiteId, TileId, UnitId,
     },
     money::{
         FaUnitRef, FaUnitScales, Financing, Money, MoneyBasis, MoneyBasisBook, PriceLevel,
@@ -29,91 +29,29 @@ use fforest_market::{
     },
 };
 
-/// Read-only probe inputs. Edge properties and market haul cells are absent
-/// from FMT-LB-1 and must be supplied, even for a bidirectional network.
+#[path = "../../fforest-landbase/examples/support/oracle_roads.rs"]
+mod oracle_roads;
+use oracle_roads::OracleRoads;
+
 struct OracleHaul {
-    id: LandbaseId,
-    unit: UnitId,
+    roads: OracleRoads,
     market: MarketNodeId,
     price: i128,
-    basis: DistanceBasis,
-    one_way: Vec<EdgeId>,
-    off_property: Vec<EdgeId>,
-    cells: Vec<(MarketNodeId, CellId)>,
 }
 
 impl OracleHaul {
     fn parse(args: &[String]) -> Result<Self, Box<dyn std::error::Error>> {
         const USAGE: &str = "expected stdin line 'oracle ROOT UNIT MARKET MILL_CENTS BASIS ONE_WAY OFF_PROPERTY MARKET=Y,X,ROW,COL ...' followed by artifact.lb1 bytes";
-        let [
-            mode,
-            root,
-            unit,
-            market,
-            cents,
-            basis,
-            one_way,
-            off_property,
-            cells @ ..,
-        ] = args
-        else {
+        let [mode, root, unit, market, cents, rest @ ..] = args else {
             return Err(USAGE.into());
         };
-        if mode != "oracle" || cells.is_empty() {
+        if mode != "oracle" {
             return Err(USAGE.into());
-        }
-        let edges = |list: &str| {
-            if list == "-" {
-                Ok(Vec::new())
-            } else {
-                list.split(',')
-                    .map(EdgeId::new)
-                    .collect::<Result<Vec<_>, _>>()
-            }
-        };
-        let mut roster = Vec::new();
-        for spec in cells {
-            let (id, coords) = spec.split_once('=').ok_or(USAGE)?;
-            let parts: Vec<_> = coords.split(',').collect();
-            let [y, x, row, col] = parts.as_slice() else {
-                return Err(USAGE.into());
-            };
-            roster.push((
-                MarketNodeId::new(id)?,
-                CellId {
-                    tile: TileId {
-                        y: y.parse()?,
-                        x: x.parse()?,
-                    },
-                    row: row.parse()?,
-                    col: col.parse()?,
-                },
-            ));
-        }
-        let market = MarketNodeId::new(market.clone())?;
-        if !roster.iter().any(|(node, _)| node == &market) {
-            return Err("selected market is outside the supplied roster".into());
         }
         Ok(Self {
-            id: LandbaseId(Digest32::from_hex_full(root)?),
-            unit: UnitId(unit.parse()?),
-            market,
+            roads: OracleRoads::parse(root, unit, rest)?,
+            market: MarketNodeId::new(market.clone())?,
             price: cents.parse()?,
-            basis: match basis.as_str() {
-                "GeodesicEllipsoid" => DistanceBasis::GeodesicEllipsoid,
-                "LocalTangentGround" => DistanceBasis::LocalTangentGround,
-                raw => DistanceBasis::ProjectedGrid {
-                    max_scale_err_ppm: raw
-                        .strip_prefix("ProjectedGrid=")
-                        .ok_or(
-                            "expected GeodesicEllipsoid, LocalTangentGround or ProjectedGrid=PPM",
-                        )?
-                        .parse()?,
-                },
-            },
-            one_way: edges(one_way)?,
-            off_property: edges(off_property)?,
-            cells: roster,
         })
     }
 
@@ -128,14 +66,12 @@ impl OracleHaul {
         use std::io::Read;
         let mut bytes = Vec::new();
         std::io::stdin().read_to_end(&mut bytes)?;
-        let landbase = fforest_landbase::load(&bytes, &self.id)?;
+        let (tables, _) = self.roads.load(&bytes)?;
         drop(bytes);
-        let tables =
-            landbase.replay_oracle_routes(&self.one_way, &self.off_property, &self.cells)?;
         let report = assess_routes(
             economics,
             &tables,
-            self.unit,
+            self.roads.unit,
             SeasonMask::ALL_YEAR,
             registry,
             DEFAULT_WORK_LIMIT,
@@ -174,11 +110,11 @@ impl OracleHaul {
             });
         }
         let result = obj([
-            ("landbase", self.id.0.to_value()),
+            ("landbase", self.roads.id.0.to_value()),
             ("network", report.network().to_value()),
             ("route_inputs", report.route_inputs().to_value()),
             ("assessment", report.digest()?.to_value()),
-            ("unit", self.unit.to_value()),
+            ("unit", self.roads.unit.to_value()),
             ("market", self.market.to_value()),
             ("mill_cents", self.price.to_value()),
             (
@@ -261,7 +197,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             distance_method: length,
             distance_basis: request
                 .as_ref()
-                .map_or(DistanceBasis::LocalTangentGround, |r| r.basis),
+                .map_or(DistanceBasis::LocalTangentGround, |r| r.roads.basis),
             domain: ValidityBox::new(vec![])?,
             applicability: BoxPoint::new(),
         },

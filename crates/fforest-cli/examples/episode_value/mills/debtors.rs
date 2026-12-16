@@ -138,11 +138,11 @@ impl Limits {
                 .iter()
                 .find(|r| r.node == bid.node)
                 .ok_or("missing physical outlet")?;
-            if quote.net >= 0 {
+            if let Some(price) = quote.eligible_price() {
                 offers.push(Offer {
                     index: i,
                     buyer: self.owner[i],
-                    price: quote.net,
+                    price,
                     tonnes: row.rounded_headroom.value().mantissa,
                 });
             }
@@ -176,7 +176,7 @@ impl Limits {
                 .allocated
                 .value()
                 .mantissa;
-            original[self.owner[i]] += tonnes * quote.net;
+            original[self.owner[i]] += quote.invoice(tonnes)?;
             selected.push(tonnes);
         }
         let mut room = self.buyers.iter().map(Buyer::room).collect::<Vec<_>>();
@@ -209,7 +209,7 @@ impl Limits {
                 .enumerate()
                 .filter(|(i, _)| self.owner[*i] == id)
             {
-                let invoice = selected[i] * quotes[i].net;
+                let invoice = quotes[i].invoice(selected[i])?;
                 added += invoice;
                 if let Some(day) = bid.paid.filter(|_| invoice > 0) {
                     *payments.entry(day).or_default() += invoice;

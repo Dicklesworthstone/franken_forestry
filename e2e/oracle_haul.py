@@ -1,10 +1,12 @@
-"""Compile a synthetic oracle landbase and independently price its seasonal routes."""
+"""Exercise synthetic oracle compilation, seasonal haul pricing and guarded settlement."""
 
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -181,15 +183,154 @@ def haul(probe, root, artifact):
     print(f"HAUL REFUSALS PASS {len(cases) + 1} invalid cases with no output")
 
 
+def add_outlets(path):
+    # M2 lies exactly 10.25 km away. M3 has a path, but only Feb-Dec.
+    with (path / "sources.toml").open("a") as sources, \
+            (path / "input csv/market_attach.csv").open("a") as attach, \
+            (path / "input csv/node_cells.csv").open("a") as cells, \
+            (path / "input csv/network.csv").open("a") as roads:
+        for i, mm, season in [(2, 10_250_000, 4095), (3, 5_000_000, 4094)]:
+            sources.write(f'\n[[market_node]]\nid = "M{i}"\nhaul_cell = [0, 0, 0, {i}]\n')
+            attach.write(f"M{i},N{i+1}\n")
+            cells.write(f"N{i+1},0,0,0,{i}\n")
+            roads.write(f"E{i+1},N1,N{i+1},{mm},GeodesicEllipsoid,Paved,20,{season},"
+                        "false,census.tiger.roads.2025\n")
+
+
+def settlement(exe, path, root):
+    artifact = path / "staging/FMT-LB-1" / root / "artifact.lb1"
+    cells = [f"M{i}=0,0,0,{i}" for i in (1, 2, 3)]
+    roads = ["--roads", str(artifact), root, "0", "GeodesicEllipsoid", "E1", "E1,E2,E3,E4", *cells]
+
+    def run(offers, *, source=roads, shift="43 10 1000 2", refuse=False):
+        result = subprocess.run(
+            [exe, "--mills", *shift.split(), *offers.split(), *source],
+            capture_output=True, timeout=60,
+        )
+        if refuse:
+            assert result.returncode != 0 and result.stdout == b"", (offers, source)
+            assert result.stderr and b"panicked" not in result.stderr, result.stderr
+            return
+        assert result.returncode == 0, (offers, result.stderr)
+        assert result.stdout.count(b"\n") == 1
+        return json.loads(result.stdout)
+
+    def check(case, loads, prices, paid, outcome):
+        assert [m["assigned_tonnes"] for m in case["mills"]] == loads
+        assert [m["net_cents_per_tonne"] for m in case["mills"]] == prices
+        assert case["shipped_tonnes"] == sum(loads)
+        assert case["stranded_tonnes"] == 3200 - sum(loads)
+        invoiced = sum(n * p for n, p in zip(loads, prices) if p is not None)
+        assert case["invoiced_cents"] == invoiced
+        assert case["received_cents"] == paid and case["open_cents"] == invoiced - paid
+        assert case["comparison"]["outcome"] == outcome, case["comparison"]["outcome"]
+
+    # Independent exact per-tonne arithmetic, including ties to even.
+    def net(bid, mm, freight=2):
+        return round(Fraction(bid * 1_000_000 - mm * freight, 1_000_000))
+
+    bids = "M1:397:3200:730 M2:370:3200:61 M3:999:3200:1"
+    doc = run(bids)
+    assert doc == run(" ".join(reversed(bids.split())),
+                      source=[*roads[:6], "E4,E2,E1,E3", *reversed(cells)])
+    binding = doc["inputs"]["roads"]
+    assert binding["unit"] == 0 and binding["access_node"] == "N1"
+    assert binding["month"] == 1 and binding["landbase"] == root
+    a, b, c = binding["paths"]
+    for row, mm, edge in [(a, 48_280_320, "E1"), (b, 10_250_000, "E3")]:
+        assert row["edges"] == [edge] and row["eligible"]
+        assert int(row["distance_mm"]) == row["off_property_mm"] == mm
+        assert row["basis"] == "GeodesicEllipsoid" and row["route_evidence"]["Transferred"]["aoa"]
+    assert c["gap"] == "Closed" and not c["eligible"] and "distance_mm" not in c
+    base, no_far, no_near, no_closed = doc["cases"]
+    prices = [net(397, 48_280_320), net(370, 10_250_000), None]
+    assert prices == [300, 350, None]
+    for case in (base, no_far, no_closed):
+        check(case, [0, 3200, 0], prices, 1_120_000, "harvest")
+    check(no_near, [3200, 0, 0], prices, 960_000, "hold")
+    assert no_near["ranking_reversal"]
+    assert [r["route"] for r in binding["paths"]] == [m["route"] for m in base["mills"]]
+    other = run(bids, source=[*roads[:3], "1", *roads[4:]])
+    assert other["terms"] != doc["terms"] and other["cases"][0]["allocation"] != base["allocation"]
+    assert other["inputs"]["roads"]["network"] == binding["network"]
+    print(f"ROAD SALE PASS root={root} terms={doc['terms']} M2=1120000 harvest M1=960000 hold M3=Closed")
+
+    partial = run("M1:397:3200:open M2:370:1000:61", shift="43 11 1000 2")
+    check(partial["cases"][0], [1150, 1000], prices[:2], 350_000, "value_incomplete")
+    assert [s["tonnes"] for s in partial["cases"][0]["comparison"]["sales"]] == [1000, 600, 550]
+    # Exact netbacks 300.43936 and 299.5 both invoice at 300 cents.
+    pv = run(bids.replace("370", "320") + " --receipt-pv")
+    check(pv["cases"][0], [3200, 0, 0], [300, 300, None], 960_000, "hold")
+    check(pv["receipt_pv"]["cases"][0], [0, 3200, 0], [300, 300, None], 960_000, "harvest")
+    assert pv["receipt_pv"]["cases"][0]["receipt_gain_cents"]["lower"] == 151441
+    print("ROAD TIMING PASS queue=11 shipped=2150 open=345000 receipt_pv=hold-to-harvest")
+
+    # A single debtor has $9,600 free. An early $1,600 collection
+    # permits the higher invoice. Its later settlement cannot fund day 1.
+    limits = " --full-cut --debtors P:1120000:160000:0:160000:0:1:M1+M2+M3"
+    funded = run(bids + limits)
+    full = funded["full_cut"]["cases"][0]
+    assert full["minimum_collection"]["additional_day0_cents"] == 0
+    assert full["minimum_collection"]["received_cents"] == 960_000
+    assert full["highest_pv"]["additional_day0_cents"] == 160_000
+    assert full["highest_pv"]["received_cents"] == 1_120_000
+    for label in ["highest_pv", "minimum_collection"]:
+        assert full[label]["mills"][2]["assigned_tonnes"] == 0
+    early = run(bids + limits.replace(":0:1:M1", ":0:0:M1"))
+    check(early["cases"][0], [0, 3200, 0], prices, 1_120_000, "harvest")
+    print("ROAD CREDIT PASS complete=960000 early_collection=160000 best=1120000")
+
+    # -0.5 and +0.5 round to the same cents. Only the latter can ship.
+    for bid, eligible, sent in [(20, False, 0), (21, True, 3200)]:
+        edge = run(f"M2:{bid}:3200:61 --full-cut --debtors P:1:0:0:0:0:0:M2")
+        assert edge["inputs"]["roads"]["paths"][0]["eligible"] is eligible
+        assert net(bid, 10_250_000) == 0
+        for report in [edge, edge["receipt_pv"]]:
+            first = report["cases"][0]
+            assert first["shipped_tonnes"] == sent and first["invoiced_cents"] == 0
+            assert first["mills"][0]["net_cents_per_tonne"] == 0
+        assert edge["full_cut"]["cases"][0]["status"] == (
+            "feasible_now" if eligible else "physical_shortfall")
+    blocked = run("M3:999:3200:1 --receipt-pv")
+    check(blocked["cases"][0], [0], [None], 0, "value_incomplete")
+    print("ROAD BOUNDARY PASS minus_half=0t plus_half=3200t closed=0t")
+
+    capture = run(bids + " --capture 1 7000 800000 300 61")
+    fixed = capture["cases"][0]["capture"]
+    gain = 3200 * (net(370, 10_250_000, 1) - prices[1])
+    assert fixed["total_surplus_cents"] == gain == 32000
+    assert fixed["delivered"]["net_change_cents"] == gain - 7000
+    assert fixed["pay_as_cut"]["buyer_allocation_cents"] == gain
+    assert fixed["lump_sum"]["owner_cash_change_cents"] == 0
+    print("ROAD CAPTURE PASS savings=32000 delivered_net=25000 fixed_owner=0")
+
+    invalid = [(2, "0" * 64), (3, "99"), (4, "LocalTangentGround"), (5, "-"),
+               (6, "E1,E2,E3"), (7, "M1=0,0,0,2"), (8, cells[0]), (9, "M4=0,0,0,3")]
+    for index, value in invalid:
+        source = roads.copy()
+        source[index] = value
+        run(bids, source=source, refuse=True)
+    run(bids, source=roads[:-1], refuse=True)
+    for bad in ["M4:397:3200:61", "M1:397:48:3200:61", "M1:397:3200:61 M1:390:12:1",
+                "M1:0:3200:61", "M1:397:-1:61", "M1:397:3200:0"]:
+        run(bad, refuse=True)
+    print(f"ROAD REFUSALS PASS {len(invalid) + 7} invalid cases with no output")
+
+
 def main():
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "oracle fixture"
         fixture(path)
         seasonal_roads(path)
-        root, artifact = staged(binary(*INGEST, "--bin", "fforest-ingest"), path)
+        mills = shutil.copytree(path, Path(tmp) / "mill fixture")
+        add_outlets(mills)
+        ingest = binary(*INGEST, "--bin", "fforest-ingest")
+        root, artifact = staged(ingest, path)
         probe = binary("-p", "fforest-market", "--example", "haul_probe")
         subprocess.run([probe], input=b"", check=True, timeout=30)
         haul(probe, root, artifact)
+        mill_root, _ = staged(ingest, mills)
+        settlement(binary("-p", "fforest-cli", "--example", "episode_value"), mills, mill_root)
 
 
 if __name__ == "__main__":

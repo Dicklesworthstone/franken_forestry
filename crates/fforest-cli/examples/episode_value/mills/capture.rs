@@ -19,7 +19,6 @@ use fforest_core::{
     units::{EvidenceClass, Ratio},
 };
 use fforest_gym::score::discounted_enclosure;
-use fforest_landbase::RouteTables;
 use fforest_market::{
     contracts::*, market::MarketContext, value::capture::*, woodflow::AllocationScope,
 };
@@ -60,7 +59,7 @@ impl Terms {
         bids: &[Bid],
         scope: &AllocationScope,
         season: SeasonMask,
-        network: &RouteTables,
+        network: &routes::Network,
     ) -> Result<Sensitivity> {
         let quotes = bids
             .iter()
@@ -238,23 +237,27 @@ impl Sensitivity {
                 .find(|(b, _)| b.node.as_str() == sale.outlet.as_str())
                 .ok_or("missing alternative route")?;
             let quantity = tonnes(&run.market, exit.lot().quantity())?;
-            let gain = (quote.net - i128::from(sale.price)) * quantity;
-            if gain <= 0 {
-                return Err("lower freight must improve a positive-distance delivery".into());
+            let net = quote
+                .eligible_price()
+                .ok_or("missing lower freight price")?;
+            let gain = (net - i128::from(sale.price)) * quantity;
+            // A sub-cent change on a short road may leave the invoice unchanged.
+            if gain < 0 || (gain == 0 && bid.km.is_some()) {
+                return Err("lower freight failed to reconcile".into());
             }
             savings += gain;
             let route = quote.assessment.digest()?;
-            sale.price = quote.net.try_into()?;
-            sale.paid_day = bid.paid;
+            sale.price = net.try_into()?;
+            sale.paid_day = bid.paid.filter(|_| sale.price > 0);
             sale.proof.source.digest =
                 Digest32::derive("episode-mills/reprice", &[base.0, route.0].concat());
             loads.push(obj([
                 ("delivery", exit.event().to_value()),
                 ("mill", Value::str(bid.node.as_str())),
                 ("tonnes", Value::Int(quantity)),
-                ("km", Value::Int(bid.km.into())),
+                ("km", bid.km.map_or(Value::Null, |km| Value::Int(km.into()))),
                 ("alternative_route_assessment", route.to_value()),
-                ("alternative_net_cents_per_tonne", Value::Int(quote.net)),
+                ("alternative_net_cents_per_tonne", Value::Int(net)),
                 ("saving_cents", Value::Int(gain)),
             ]));
         }

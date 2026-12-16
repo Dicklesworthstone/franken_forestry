@@ -38,7 +38,7 @@ fn proof(label: &str) -> HaulEvidence {
 struct Bid {
     node: MarketNodeId,
     price: u32,
-    km: u32,
+    km: Option<u32>,
     tonnes: u32,
     paid: Option<u16>,
 }
@@ -47,7 +47,7 @@ fn positive(s: &str) -> Option<u32> {
     Some(s.parse::<NonZeroU32>().ok()?.get())
 }
 impl Bid {
-    fn parse(s: &str) -> Option<Self> {
+    fn parse(s: &str, mapped: bool) -> Option<Self> {
         let mut parts = s.split(':');
         let name = parts.next()?;
         if name.is_empty()
@@ -60,7 +60,11 @@ impl Bid {
         let bid = Self {
             node: MarketNodeId::new(name).ok()?,
             price: positive(parts.next()?)?,
-            km: positive(parts.next()?)?,
+            km: if mapped {
+                None
+            } else {
+                Some(positive(parts.next()?)?)
+            },
             tonnes: parts.next()?.parse().ok()?,
             paid: payment_day(parts.next()?)?,
         };
@@ -70,7 +74,10 @@ impl Bid {
         obj([
             ("mill", Value::str(self.node.as_str())),
             ("bid_cents_per_tonne", Value::Int(self.price.into())),
-            ("km", Value::Int(self.km.into())),
+            (
+                "km",
+                self.km.map_or(Value::Null, |km| Value::Int(km.into())),
+            ),
             ("tonnes", Value::Int(self.tonnes.into())),
             (
                 "paid_day",
@@ -85,6 +92,7 @@ pub(super) struct Market {
     bps: u16,
     freight: u32,
     bids: Vec<Bid>,
+    roads: Option<Box<routes::Source>>,
     capture: Option<capture::Terms>,
     debtors: Option<debtors::Limits>,
     receipt_pv: bool,
@@ -97,6 +105,13 @@ impl Market {
             return None;
         };
         let freight = positive(freight)?;
+        let (offers, roads) = match offers.iter().position(|a| a == "--roads") {
+            Some(i) => (
+                &offers[..i],
+                Some(Box::new(routes::Source::parse(&offers[i + 1..])?)),
+            ),
+            None => (offers, None),
+        };
         let (offers, capture, limits) = match offers
             .iter()
             .position(|a| a == "--capture" || a == "--debtors")
@@ -120,7 +135,7 @@ impl Market {
         }
         let mut bids = offers
             .iter()
-            .map(|s| Bid::parse(s))
+            .map(|s| Bid::parse(s, roads.is_some()))
             .collect::<Option<Vec<_>>>()?;
         bids.sort_by(|a, b| a.node.cmp(&b.node));
         if bids.windows(2).any(|w| w[0].node == w[1].node)
@@ -137,6 +152,7 @@ impl Market {
             bps: rate.parse().ok().filter(|v| *v <= 10000)?,
             freight,
             bids,
+            roads,
             capture,
             debtors,
             receipt_pv,
@@ -178,7 +194,8 @@ impl Market {
                 site: RoundingSiteId::new("episode.mill-tonnes")?,
             },
         };
-        let stocks = ingress.allocation_stocks(UNIT, scope.product)?;
+        let network = routes::Network::load(self.roads.as_deref(), &self.bids, season)?;
+        let stocks = ingress.allocation_stocks(network.unit, scope.product)?;
         let cut = guarded::tonnes(f, ingress.commercial_quantity())?;
         if stocks.len() != 2 || stocks.len() != ingress.lots().len() {
             return Err("expected two commercial sawlog lots".into());
@@ -207,14 +224,16 @@ impl Market {
         if let Some(limits) = &self.debtors {
             inputs.push(("debtor_limits", limits.inputs()));
         }
-        let inputs = obj(inputs);
-        let terms = Digest32::derive("episode-mills/terms-v1", &encode(&inputs)?);
-        let network = routes::compile(&self.bids, season)?;
         let quotes = self
             .bids
             .iter()
             .map(|b| routes::assess(b, self.freight, f, &scope, season, &network))
             .collect::<Result<Vec<_>>>()?;
+        if let Some(source) = &self.roads {
+            inputs.push(("roads", network.binding(source, date.month(), &quotes)?));
+        }
+        let inputs = obj(inputs);
+        let terms = Digest32::derive("episode-mills/terms-v1", &encode(&inputs)?);
         let sensitivity = self
             .capture
             .map(|terms| terms.prepare(&harvest.cash, &self.bids, &scope, season, &network))

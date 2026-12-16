@@ -30,7 +30,9 @@ impl Prices {
         let scale = WideFrac::integer(100_000_000_000_000_000_000);
         for (bid, quote) in bids.iter().zip(quotes) {
             let paid = bid.paid.ok_or("missing collection date")?;
-            let net = quote.net.max(0);
+            // Preserve bid indices. Ineligible mills have no dated cash
+            // and cannot appear in the candidate set below.
+            let net = quote.eligible_price().unwrap_or(0);
             let pv = discount(
                 &[DatedCash {
                     amount: run.market.money(net),
@@ -113,7 +115,9 @@ impl Prices {
         quotes: &[Quote],
         physical: &AllocationReport,
     ) -> Result<Vec<i128>> {
-        let mut order: Vec<_> = (0..bids.len()).filter(|&i| quotes[i].net >= 0).collect();
+        let mut order: Vec<_> = (0..bids.len())
+            .filter(|&i| quotes[i].eligible_price().is_some())
+            .collect();
         order.sort_by_key(|&i| std::cmp::Reverse(quotes[i].net));
         let single = |i: usize| {
             let mut n = [0; 5];

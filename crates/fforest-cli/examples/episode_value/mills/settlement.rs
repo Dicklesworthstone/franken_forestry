@@ -90,7 +90,7 @@ pub(super) fn ship(
             if award.route_assessment != quote.assessment.digest()? {
                 return Err("award changed route".into());
             }
-            let price = u32::try_from(quote.net)?;
+            let price = u32::try_from(quote.eligible_price().ok_or("ineligible award")?)?;
             let outlet = NodeRef::new(bid.node.as_str())?;
             // Ten fixture IDs per delivery. Two lots and five outlets
             // yield at most six nonempty intersections.
@@ -206,7 +206,7 @@ pub(super) fn reconcile(
                 _ => return Err("unexpected payment count".into()),
             };
             if invoice.operational_source() != exit.event()
-                || gross != load * quote.net
+                || gross != quote.invoice(load)?
                 || received + due != gross
                 || settled != bid.paid.filter(|_| gross > 0).map(|d| day(i64::from(d)))
             {
@@ -229,7 +229,10 @@ pub(super) fn reconcile(
         result.mills.push(obj([
             ("mill", Value::str(bid.node.as_str())),
             ("route", quote.assessment.digest()?.to_value()),
-            ("net_cents_per_tonne", Value::Int(quote.net)),
+            (
+                "net_cents_per_tonne",
+                quote.net.map_or(Value::Null, Value::Int),
+            ),
             ("available_tonnes", Value::Int(available)),
             ("assigned_tonnes", Value::Int(sent)),
             ("invoiced_cents", Value::Int(paid + open)),

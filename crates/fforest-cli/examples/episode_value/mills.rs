@@ -14,7 +14,7 @@ mod settlement;
 mod tests;
 use super::{GuardedRun, Quote, fixture, fleet, guarded, payment_day, report};
 use fforest_core::{
-    canonical::{Canonical, Value, encode, obj},
+    canonical::{Canonical, Value, decode, encode, obj},
     ids::{Digest32, EvidenceRef, MarketNodeId, RoundingSiteId, UnitId},
     money::{Rounding, RoundingRule, wide::DEFAULT_WORK_LIMIT},
     time::SeasonMask,
@@ -25,6 +25,24 @@ use std::{error::Error, num::NonZeroU32};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const UNIT: UnitId = UnitId(1);
+
+fn terms_id(inputs: &Value) -> Result<Digest32> {
+    Ok(Digest32::derive("episode-mills/terms-v1", &encode(inputs)?))
+}
+
+// The identity covers the supplied inputs only. Cash and exposure are
+// independently checked by the caller against the saved sale details.
+pub(super) fn check_terms(bytes: &[u8]) -> Result<Value> {
+    let report = decode(bytes.strip_suffix(b"\n").unwrap_or(bytes))?;
+    let Some(inputs @ Value::Object(_)) = report.get("inputs") else {
+        return Err("missing mill inputs".into());
+    };
+    let expected = terms_id(inputs)?.to_value();
+    if report.get("terms") != Some(&expected) {
+        return Err("mill terms do not match inputs".into());
+    }
+    Ok(expected)
+}
 
 fn proof(label: &str) -> HaulEvidence {
     HaulEvidence {
@@ -233,7 +251,7 @@ impl Market {
             inputs.push(("roads", network.binding(source, date.month(), &quotes)?));
         }
         let inputs = obj(inputs);
-        let terms = Digest32::derive("episode-mills/terms-v1", &encode(&inputs)?);
+        let terms = terms_id(&inputs)?;
         let sensitivity = self
             .capture
             .map(|terms| terms.prepare(&harvest.cash, &self.bids, &scope, season, &network))

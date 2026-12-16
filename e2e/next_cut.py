@@ -145,6 +145,11 @@ def check(native, audit, exe, root):
     altered = root / "wrong balance.json"
     altered.write_text(json.dumps(doc))
     bad.append([str(altered), *args[1:]])
+    drift = json.loads(raw)
+    drift["inputs"]["annual_bps"] += 1
+    stale = root / "stale terms.json"
+    stale.write_text(json.dumps(drift))
+    bad.append([str(stale), *args[1:]])
     for command in bad:
         try:
             run(native, audit, exe, command)

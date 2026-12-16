@@ -8,6 +8,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timezone
 from fractions import Fraction
+from functools import cache
 import hashlib
 import json
 from pathlib import Path
@@ -36,6 +37,24 @@ def integer(value, low=0, high=U32):
 def digest(value):
     require(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value), "invalid digest")
     return value
+
+
+@cache
+def episode():
+    return oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+
+
+def checked_terms(doc):
+    # Only the input object is bound to the terms ID. Preserve the hash of
+    # the original file separately, including any harmless formatting.
+    terms = digest(doc["terms"])
+    material = json.dumps(dict(inputs=doc["inputs"], terms=terms), sort_keys=True,
+                          separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
+    check = subprocess.run([episode(), "--check-mill-terms"], input=material,
+                           capture_output=True, timeout=30)
+    require(check.returncode == 0 and json.loads(check.stdout) == terms,
+            "mill terms do not match inputs")
+    return terms
 
 
 def unique(pairs):
@@ -222,6 +241,10 @@ def audit(native, raw):
     for choice, closed, case in plans(doc, names):
         totals = reconcile(money, inputs, prices, eligible, closed, case)
         if buyers:
+            if choice in ("nominal", "receipt_pv"):
+                expect(case["exposure"], status="Sim, not booked",
+                       timing="day 1 invoices before same-day collections")
+                digest(case["exposure"]["unconstrained_allocation"])
             totals["buyers"] = buyer_balances.reconcile(
                 model, buyers, inputs, exact, prices, closed, choice, case)
         else:
@@ -232,7 +255,7 @@ def audit(native, raw):
         summary.append(dict(choice=choice, **totals))
     return dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
                 fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
-                terms=digest(doc["terms"]), cases=summary)
+                terms=checked_terms(doc), cases=summary)
 
 
 def check_files(native, paths):
@@ -251,7 +274,7 @@ def self_test(native):
                 f"expected {code}, got {result.stderr}")
     print("BUYER FA NATIVE PASS overapplication=072 limit=091")
     mapped = oracle_haul.main()
-    exe = oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+    exe = episode()
     args = ["--mills", "43", "10", "0", "2", "A:370:10:1000:1", "B:400:50:3200:61"]
     synthetic = subprocess.check_output([exe, *args], timeout=60)
     raw = [synthetic, *(json.dumps(doc).encode() for doc in mapped)]
@@ -266,6 +289,23 @@ def self_test(native):
         raw.append(subprocess.check_output(
             [exe, "--mills", "43", "10", "1000", "2", *terms.split()], timeout=60))
     reports = [audit(native, data) for data in raw]
+
+    pretty = json.dumps(json.loads(synthetic), indent=2).encode()
+    formatted = audit(native, pretty)
+    require(formatted["terms"] == reports[0]["terms"] and formatted["cases"] == reports[0]["cases"]
+            and formatted["report_sha256"] != reports[0]["report_sha256"], "formatting drift")
+    for key, replacement in [("terms", "0" * 64), ("annual_bps", 1)]:
+        changed = json.loads(synthetic)
+        target = changed if key == "terms" else changed["inputs"]
+        target[key] = replacement
+        try:
+            audit(native, json.dumps(changed).encode())
+        except ValueError as err:
+            require("mill terms do not match inputs" in str(err), "wrong terms refusal")
+        else:
+            raise ValueError(f"accepted changed {key}")
+    print("MILL TERMS PASS formatted=1 wrong_digest=1 changed_rate=1")
+
     def buyer(index, choice):
         return next(c for c in reports[index]["cases"]
                     if c["choice"] == choice and c["closed"] is None)["buyers"][0]
@@ -339,6 +379,8 @@ def self_test(native):
         (("inputs", "debtor_limits", 0, "mills"), ["M1", "M2"]),
         (("inputs", "debtor_limits", 0, "principal_cents"), 160001),
         (("cases", 0, "exposure", "buyers"), []),
+        (("cases", 0, "exposure", "status"), "booked"),
+        (("cases", 0, "exposure", "timing"), "cash before delivery"),
         (("cases", 0, "exposure", "buyers", 0, "room_after_delivery_cents"), 12),
         (("cases", 0, "exposure", "buyers", 0, "original_invoice_cents"), 0),
         (("cases", 0, "exposure", "buyers", 0, "prior_collection_can_restore"), False),
@@ -384,7 +426,7 @@ if __name__ == "__main__":
         else:
             try:
                 if sys.argv[1] == "--next-cut":
-                    exe = oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+                    exe = episode()
                     result = next_cut.run(native, audit, exe, sys.argv[2:])
                 else:
                     result = check_files(native, sys.argv[1:])

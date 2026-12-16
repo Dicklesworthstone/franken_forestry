@@ -32,9 +32,11 @@ use fforest_gym::score::{
 };
 use fforest_market::contracts::InvoiceBasis;
 use guarded::{GuardedRun, guarded_pair};
-use std::{error::Error, num::NonZeroU32};
+use std::{error::Error, io::Read, num::NonZeroU32};
 
 const USAGE: &str = "episode_value MODE CENTS_PER_TONNE
+episode_value --check-mill-terms < SALE.json
+Read one canonical --mills report from stdin. Check only that inputs hash to terms.
 episode_value --source-coverage HAUL.json [REPORT.json]
 Without REPORT, freeze the two Sim custody exits and supplied haul obligations before invoicing.
 With REPORT, reconcile summary and detail before testing the proposed job. No ledger writes.
@@ -99,7 +101,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("{USAGE}");
         return Ok(());
     }
-    let result = if let [flag, policy, rest @ ..] = args.as_slice()
+    let result = if args == ["--check-mill-terms"] {
+        const MAX_BYTES: u64 = 16 * 1024 * 1024;
+        let mut bytes = Vec::new();
+        std::io::stdin()
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_BYTES {
+            return Err("mill report exceeds 16 MiB".into());
+        }
+        mills::check_terms(&bytes)?
+    } else if let [flag, policy, rest @ ..] = args.as_slice()
         && flag == "--source-coverage"
         && rest.len() <= 1
     {

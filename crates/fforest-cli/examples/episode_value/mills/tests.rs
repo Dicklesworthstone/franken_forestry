@@ -23,6 +23,24 @@ fn outcome(case: &Value) -> &str {
 }
 
 #[test]
+fn saved_terms_bind_the_rate_even_when_invoices_are_unchanged() {
+    let sale = run("43 10 1000 2 A:320:10:3200:61");
+    let mut bytes = encode(&sale).unwrap();
+    bytes.push(b'\n');
+    assert_eq!(
+        super::check_terms(&bytes).unwrap(),
+        *sale.get("terms").unwrap()
+    );
+    let edited =
+        String::from_utf8(bytes)
+            .unwrap()
+            .replacen("\"annual_bps\":1000", "\"annual_bps\":1001", 1);
+    assert!(super::check_terms(edited.as_bytes()).is_err());
+    assert!(super::check_terms(br#"{"inputs":{}}"#).is_err());
+    assert!(super::check_terms(br#"{"terms":null}"#).is_err());
+}
+
+#[test]
 fn a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber() {
     let terms = "43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730";
     let limits = "--debtors P:1120000:160000:0:160000:0:1:A+B";

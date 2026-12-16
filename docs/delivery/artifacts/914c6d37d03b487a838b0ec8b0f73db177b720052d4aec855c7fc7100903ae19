@@ -1,0 +1,205 @@
+ff-wp-07-i05.12 f79b21792fd70038881d32e8a21c41aa9d525d52
+Sim only. Dated net receipts at supplied payment dates. Same cut, nominal debtor ceilings and per-closure settlement replay. No company posting, actual debt, known future receipts, dispatch authority or release qualification.
+To repeat each job under RCH use a new directory with git bundle create candidate.bundle HEAD from the tested commit, the indicated test.sh and fresh sha256sum candidate.bundle test.sh > inputs.
+
+RCH 30154346339501092 vmi1152480 exit 0, acknowledged, sources and pair released, tree retired.
+Raw log SHA-256 e2acdcdecc435fdbbd561de2c3fd5a8c915f891744fbca95acbb8424edb04702
+Input SHA-256
+4d76a5439fc40afda191b80d4795161710e77df2f9286f0258cf01cd08ef45b3  candidate.bundle
+2ac509c4aa9dd65765afb55b5bfe76e4d1c5edc503f1743f9c1e64042f6acbdb  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = f79b21792fd70038881d32e8a21c41aa9d525d52
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+bash e2e/episode_settlement.sh --case receipt_pv
+export CARGO_TARGET_DIR="$PWD/target/episode-settlement" CARGO_BUILD_BUILD_DIR="$PWD/target/episode-settlement/build"
+bash e2e/episode_settlement.sh --case buyer_room | tee ../nominal.log
+python3 -I - <<'PY'
+import json
+from pathlib import Path
+def hashes(path):
+ return {r["case"]:r["output_sha256"] for s in Path(path).read_text().splitlines() if s.startswith('{"case":') for r in [json.loads(s)] if 'output_sha256' in r}
+before=hashes('docs/delivery/artifacts/806df364f2da1e0e6f3853d9cda89a616c01a8ec04a83fcf92002e3060b6edfb')
+after=hashes('../nominal.log')
+assert len(after)==10 and all(before.get(k)==v for k,v in after.items()), (before, after)
+print('COMPATIBILITY PASS 5 legacy CLI outputs identical to retained buyer evidence')
+PY
+bash e2e/episode_settlement.sh --case source_coverage
+cargo clippy -j 2 --locked -p fforest-cli --example episode_value -- -D warnings
+echo 'CLIPPY PASS episode_value with warnings denied'
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01  ingest/Cargo.lock
+de2ecbbdc24a303eee3a63ab769745e2d06826b27631c79078511ace074aabe2  franken-stack.lock
+829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927  registries/lifts.toml
+da9a4409d114edabf214cdb0d8789daa0d49d82414cfcb4666ee8b1380c658db  .beads/issues.jsonl
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.82s
+RECEIPT PV PASS 26 comparisons, 260988 feasible mixes, open refusal and no writes
+COMPATIBILITY PASS 5 legacy CLI outputs identical to retained buyer evidence
+BUYER-ROOM PASS 5 comparisons, 15 closures, 1282401 full-shipment mixes per comparison
+SOURCE COVERAGE PASS 34/34, 1 independently covered pair, 4 circular matches
+CLIPPY PASS episode_value with warnings denied
+{"case": "late", "closed": null, "expected": [[3200, 0], [0, 3200], {"lower": 151441, "upper": 151442}], "observed": [[3200, 0], [0, 3200], {"lower": 151441, "upper": 151442}], "outcomes": ["hold", "harvest"], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass", "visited": 3201}
+{"case": "late", "closed": "A", "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass", "visited": 1}
+{"case": "late", "closed": "B", "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "outcomes": ["hold", "hold"], "output_sha256": "7157862e536f8eae606efd3c79296f46e7f86eefe5c29da465511ae67d476781", "verdict": "pass", "visited": 1}
+{"case": "lower_invoice", "closed": null, "expected": [[3200, 0], [0, 3200], {"lower": 45656, "upper": 45657}], "observed": [[3200, 0], [0, 3200], {"lower": 45656, "upper": 45657}], "outcomes": ["overlap", "harvest"], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass", "visited": 3201}
+{"case": "lower_invoice", "closed": "A", "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass", "visited": 1}
+{"case": "lower_invoice", "closed": "B", "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "outcomes": ["overlap", "overlap"], "output_sha256": "0af5b5dfc0e783cbc3c09286c56f3f02f6549367339b30cbf777fcf749c004d1", "verdict": "pass", "visited": 1}
+{"case": "subcent", "closed": null, "expected": [[3200, 0], [0, 3200], {"lower": 191, "upper": 192}], "observed": [[3200, 0], [0, 3200], {"lower": 191, "upper": 192}], "outcomes": ["harvest", "harvest"], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass", "visited": 3201}
+{"case": "subcent", "closed": "A", "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass", "visited": 1}
+{"case": "subcent", "closed": "B", "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "5702fd65fd7d360f5c229d6e7b5e5ac27ba93f2ae04f9af2fdab541f47e1f2b8", "verdict": "pass", "visited": 1}
+{"case": "zero_rate", "closed": null, "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass", "visited": 3201}
+{"case": "zero_rate", "closed": "A", "expected": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "observed": [[0, 3200], [0, 3200], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass", "visited": 1}
+{"case": "zero_rate", "closed": "B", "expected": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "observed": [[3200, 0], [3200, 0], {"lower": 0, "upper": 0}], "outcomes": ["harvest", "harvest"], "output_sha256": "f3a73eb2d9367f6c11ac9ca62d96ade52728f3587ff54284f43b4991b0cc9387", "verdict": "pass", "visited": 1}
+{"case": "five", "closed": null, "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 82073}
+{"case": "five", "closed": "A", "expected": [[0, 25, 32, 3, 0], [0, 25, 32, 3, 0], {"lower": 0, "upper": 0}], "observed": [[0, 25, 32, 3, 0], [0, 25, 32, 3, 0], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 3432}
+{"case": "five", "closed": "B", "expected": [[23, 0, 32, 3, 0], [23, 0, 32, 3, 0], {"lower": 0, "upper": 0}], "observed": [[23, 0, 32, 3, 0], [23, 0, 32, 3, 0], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 3168}
+{"case": "five", "closed": "C", "expected": [[23, 25, 0, 3, 0], [23, 25, 0, 3, 0], {"lower": 0, "upper": 0}], "observed": [[23, 25, 0, 3, 0], [23, 25, 0, 3, 0], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 2496}
+{"case": "five", "closed": "D", "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 20557}
+{"case": "five", "closed": "E", "expected": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "observed": [[23, 20, 32, 0, 0], [18, 25, 32, 0, 0], {"lower": 195, "upper": 196}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "d833986f5de59817f4c2946e10887daf16a4db83ad2ede4a601df924f54f6974", "verdict": "pass", "visited": 82073}
+{"case": "prior", "closed": null, "expected": [[40, 5, 25], [3, 46, 25], {"lower": 1708, "upper": 1709}], "observed": [[40, 5, 25], [3, 46, 25], {"lower": 1708, "upper": 1709}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass", "visited": 29848}
+{"case": "prior", "closed": "A", "expected": [[0, 46, 25], [0, 46, 25], {"lower": 0, "upper": 0}], "observed": [[0, 46, 25], [0, 46, 25], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass", "visited": 1222}
+{"case": "prior", "closed": "B", "expected": [[40, 0, 25], [40, 0, 25], {"lower": 0, "upper": 0}], "observed": [[40, 0, 25], [40, 0, 25], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass", "visited": 1066}
+{"case": "prior", "closed": "C", "expected": [[40, 5, 0], [3, 46, 0], {"lower": 1708, "upper": 1709}], "observed": [[40, 5, 0], [3, 46, 0], {"lower": 1708, "upper": 1709}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "5924f93f96ee16312fffa12addb3b510140e53cd96f4cc2835c4b875c5234d63", "verdict": "pass", "visited": 1148}
+{"case": "late_release", "closed": null, "expected": [[30, 5, 25], [0, 39, 25], {"lower": 1609, "upper": 1610}], "observed": [[30, 5, 25], [0, 39, 25], {"lower": 1609, "upper": 1610}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass", "visited": 18434}
+{"case": "late_release", "closed": "A", "expected": [[0, 39, 25], [0, 39, 25], {"lower": 0, "upper": 0}], "observed": [[0, 39, 25], [0, 39, 25], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass", "visited": 1040}
+{"case": "late_release", "closed": "B", "expected": [[34, 0, 25], [34, 0, 25], {"lower": 0, "upper": 0}], "observed": [[34, 0, 25], [34, 0, 25], {"lower": 0, "upper": 0}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass", "visited": 910}
+{"case": "late_release", "closed": "C", "expected": [[30, 5, 0], [0, 39, 0], {"lower": 1609, "upper": 1610}], "observed": [[30, 5, 0], [0, 39, 0], {"lower": 1609, "upper": 1610}], "outcomes": ["value_incomplete", "value_incomplete"], "output_sha256": "6185345781a82b0dc2dfc9ea7f4d5176621e5e7e999638a2ea0a4e43a89faa6a", "verdict": "pass", "visited": 709}
+{"case": "physical", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "physical-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "f86693035fd16065c24af170003bfc314ead456e6a6176beafaee9c71036d44e", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "shared-choice", "expected": "hold", "observed": "hold", "output_sha256": "3cd8d04aa5410e8f0b8401806aa30cb6aa0519628a8138107532fb3dd89c3f43", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "prior-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "82e85ccc89ead7faf7af26ba23242de8148661486ff02dcccf6069c7f59b1640", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late", "expected": [800000, [1600, 0, 1600]], "observed": [800000, [1600, 0, 1600]], "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "late-choice", "expected": "hold", "observed": "hold", "output_sha256": "3628a1f6b7ada1a52b3801ee0f1a0af7c6903efd61ee7d4428c42de79d3988d8", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate", "expected": [1040000, [1600, 1600, 0]], "observed": [1040000, [1600, 1600, 0]], "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+{"case": "separate-choice", "expected": "harvest", "observed": "harvest", "output_sha256": "bad6a53a07b02812fa96b0b8c3b46e11e1704f01be5c321a0c127044885f98c6", "scope": "Sim, not booked", "verdict": "pass"}
+
+RCH 30154346339501104 ts1 exit 0, acknowledged, sources and pair released, tree retired.
+Raw log SHA-256 038a205d4094a63f50cc782b123549f3f0693ee7bbd78d429e76a9cd33c6cd9e
+Input SHA-256
+8d6af104132bccef556e0f6cbbdc40614465913a809fd00ef384760c196b5877  candidate.bundle
+be251eead715668fa8883987a743b2506b3ee7d57ffe51f9e8ea06459ac7557e  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = f79b21792fd70038881d32e8a21c41aa9d525d52
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+f1705b257ec90f186d03b40c4374fa93a36f8aec05d535ef714035839039aaf9  Cargo.lock
+f4e135113eebe8a5bf1b46a1a04bc4dc18ad08ae6f24972d56861a50d2133a01  ingest/Cargo.lock
+de2ecbbdc24a303eee3a63ab769745e2d06826b27631c79078511ace074aabe2  franken-stack.lock
+829fa8b0b7735a6ad99c7d52d2db2d91bcbe23eb3e74c936b5809323130f7927  registries/lifts.toml
+da9a4409d114edabf214cdb0d8789daa0d49d82414cfcb4666ee8b1380c658db  .beads/issues.jsonl
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 776 beads (153 declared, 623 undeclared open), 22 check-table rows, 234 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 931 files, 205861 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1082 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 924 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3444 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22814 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1164 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 776 rows, 141 closed: 141 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3975 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)

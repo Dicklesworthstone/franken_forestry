@@ -1,0 +1,161 @@
+ff-wp-07-i05.16 c90855f43b026ec036b6f9ec0e8aa4f7ed6ed645
+Simulated mill bids and assumed credit, no real sale, collection or company posting. In the held-cent case the assigned tonnes and score remain unchanged.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936980937 vmi1153651 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 a0f3885ecc4714c9c07ffb53f6424512647b64a5539e1d396f49e3ecb7c9772a
+Input SHA-256
+5ca646b20655d5c96de5e11ca91547c00ae3b8d1d4a6348c2834d26a9d0a85e3  candidate.bundle
+a132d9868c209ace612b33e05237a2441149b921b16146982a7ad99c9281a527  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = c90855f43b026ec036b6f9ec0e8aa4f7ed6ed645
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo build -j 2 --locked -p fforest-cli --example episode_value
+exe="$CARGO_TARGET_DIR/debug/examples/episode_value"
+python3 -I e2e/receipt_pv.py "$exe"
+python3 -I e2e/full_cut.py "$exe"
+cargo clippy -j 2 --locked -p fforest-cli --example episode_value --no-deps --message-format short
+echo "CLIPPY COMPLETE episode_value"
+mkdir ../prior
+git archive f957f182653abf67c49b29020024bd884f0163a3 | tar -x -C ../prior
+(
+ cd ../prior
+ export CARGO_TARGET_DIR="$PWD/target/before" CARGO_BUILD_BUILD_DIR="$PWD/target/before"
+ cargo build -j 2 --locked -p fforest-cli --example episode_value
+)
+python3 -I - "$exe" ../prior/target/before/debug/examples/episode_value <<'PY'
+import json, subprocess, sys
+args="--mills 43 10 1000 2 A:320:10:3200:1 --full-cut --debtors P:960000:600:1:600:1:1:A".split()
+def run(exe):
+    return json.loads(subprocess.check_output([exe,*args],timeout=45))
+after,before = map(run,sys.argv[1:])
+assert after["terms"]==before["terms"]
+assert after["full_cut"]==before["full_cut"]
+assert after["full_cut"]["cases"][0]["status"]=="buyer_limit"
+for doc in [before,after]:
+    row=doc["cases"][0]
+    assert row["shipped_tonnes"]==3197
+    print("RECOVERY", "OLD" if doc is before else "NEW", row["mills"][0]["available_tonnes"], json.dumps(row["exposure"]["buyers"][0],sort_keys=True))
+assert before["cases"][0]["mills"][0]["available_tonnes"]==3197
+assert before["cases"][0]["exposure"]["buyers"][0]["prior_collection_can_restore"] is True
+for obj in [after, after["receipt_pv"]]:
+    row=obj["cases"][0]
+    buyer=row["exposure"]["buyers"][0]
+    assert buyer["prior_collection_can_restore"] is False
+    assert buyer["original_shortfall_cents"]==601 and buyer["shortfall_after_principal_cents"]==1
+    assert row["mills"][0]["available_tonnes"]==3200
+assert after["cases"][0]["comparison"]==before["cases"][0]["comparison"]
+print("RECOVERY PASS prior_capacity=3197 actual_capacity=3200 residual=1 score_unchanged")
+PY
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+c90855f43b026ec036b6f9ec0e8aa4f7ed6ed645
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+running 51 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.57s
+RECEIPT PV PASS 26 comparisons, 260988 feasible mixes, open refusal and no writes
+FULL CUT PASS 50 cases, 148853 complete mixes, 88 direct replays, 6 decision crossings, refusals and no writes
+CLIPPY COMPLETE episode_value
+RECOVERY OLD 3197 {"debtor": "P", "new_invoice_cents": 959100, "original_invoice_cents": 960000, "original_shortfall_cents": 601, "prior_collection_can_restore": true, "room_after_delivery_cents": 299, "room_before_delivery_cents": 959399, "subsequent_collections": [{"collection_cents": 959701, "day": 1, "open_cents": 0, "room_cents": 960000}]}
+RECOVERY NEW 3200 {"debtor": "P", "new_invoice_cents": 959100, "original_invoice_cents": 960000, "original_shortfall_cents": 601, "prior_collection_can_restore": false, "room_after_delivery_cents": 299, "room_before_delivery_cents": 959399, "shortfall_after_principal_cents": 1, "subsequent_collections": [{"collection_cents": 959701, "day": 1, "open_cents": 0, "room_cents": 960000}]}
+RECOVERY PASS prior_capacity=3197 actual_capacity=3200 residual=1 score_unchanged
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 789 beads (166 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206541 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22867 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1167 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 789 rows, 154 closed: 154 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 2054577ms

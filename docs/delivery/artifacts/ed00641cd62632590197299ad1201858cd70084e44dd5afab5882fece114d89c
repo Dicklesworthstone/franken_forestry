@@ -1,0 +1,229 @@
+ff-wp-07-i05.19 c070b598bd80dfc7724e9882e583e96ebd4ee30f
+Recomputes the input identity and checks timing, status and displayed decision rates. A matching ID does not authenticate sources or prove optimality. Sim only. The initial test at 8c7a422 changed a comparison rate instead of the input rate. This revision tests both separately.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936981052 ts1 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 bda69a5cddcdb8fb15f69692d40fcce8e74f8340f27086081f3dd0518258fef4
+Input SHA-256
+506956a00b7f5c041eb0e66ade6f4b844ed3cfd05b5da6fef24ac9fa5ff9203a  candidate.bundle
+0ceedd43baa4d90725bcb56c993740cc4e643848f93529a4330d1dab2db0c3dc  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = c070b598bd80dfc7724e9882e583e96ebd4ee30f
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+git show f957f182653abf67c49b29020024bd884f0163a3:e2e/mill_cash_fa.py > ../old_audit.py
+git show ef9c20621479a1dd00e1d19af5e20e39fe316172:e2e/mill_cash_fa.py > ../previous.py
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo clippy -j 2 --locked -p fforest-cli --example episode_value --no-deps --message-format short
+echo "CLIPPY COMPLETE episode_value"
+python3 -I -u - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json,subprocess,sys
+sys.path.insert(0,str(Path('e2e').resolve()))
+sys.path.insert(0,str(Path('..').resolve()))
+import mill_cash_fa as sale
+import old_audit
+with TemporaryDirectory(prefix="reconcile-") as tmp:
+    root=Path(tmp)
+    native=(sale.oracle(root),sale.buyer_balances.reference(root))
+    sale.self_test(native)
+    exe = sale.oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+    doc=json.loads(subprocess.check_output([exe,*"--mills 43 10 1000 2 A:320:10:3200:61 --debtors P:960000:0:1:0:1:1:A".split()]))
+    good=root/"ok.json"
+    bad=root/"wrong.json"
+    good.write_text(json.dumps(doc))
+    doc["cases"][0]["exposure"]["buyers"][0]["room_after_delivery_cents"]+=1
+    bad.write_text(json.dumps(doc))
+    assert old_audit.audit(native[0], bad.read_bytes())
+    try:
+        sale.check_files(native, [good,bad])
+    except ValueError as exc:
+        assert 'buyer at dispatch' in str(exc), str(exc)
+    else: raise AssertionError("incorrect buyer room accepted")
+    print("BUYER FA PRIOR f957f18 accepted changed credit. Current audit refused batch without partial result.")
+    import oracle_haul as road
+    data = root / "synthetic road input"
+    road.fixture(data)
+    road.seasonal_roads(data)
+    road.add_outlets(data)
+    ingest = road.binary(*road.INGEST, "--bin", "fforest-ingest")
+    land,_ = road.staged(ingest,data)
+    artifact = data/"staging/FMT-LB-1"/land/"artifact.lb1"
+    previous=root/"prior-sale.json"
+    previous.write_bytes(subprocess.check_output([exe,*"--mills 43 10 1000 2 M1:320:10:3200:1 M2:320:10:0:61 M3:320:10:0:61 --debtors P:1120000:160000:0:160000:0:61:M1+M2+M3".split()]))
+    terms="--mills 43 10 1000 2 M1:397:3200:730 M2:370:3200:61 M3:999:3200:1 --roads".split()
+    roads=[str(artifact),land,"0","GeodesicEllipsoid","E1","E1,E2,E3,E4",*[f"M{i}=0,0,0,{i}" for i in [1,2,3]]]
+    report=sale.next_cut.run(native,sale.audit,exe,[str(previous),"nominal",*terms,*roads])
+    assert report["first"][0]["first_harvest"]["day"]==61
+    assert report["snapshots"][1]["cases"][0]["best_complete_now"]["assigned_tonnes"]=={"M1":3200,"M2":0,"M3":0}
+    assert report["snapshots"][2]["cases"][0]["best_complete_now"]["assigned_tonnes"]=={"M1":0,"M2":3200,"M3":0}
+    print("NEXT CUT ROUTE PASS",land,"day1=M1 day61=M2 M3=closed")
+    root_cmd=[sys.executable,"-I","e2e/mill_cash_fa.py","--next-cut",str(previous),"nominal",*terms,*roads]
+    import previous as old
+    original=previous.read_bytes()
+    report_id=json.loads(original)["terms"]
+    def verify(data):
+        return subprocess.run([exe,"--check-mill-terms"],input=data,capture_output=True)
+    valid=verify(original)
+    assert not valid.returncode and json.loads(valid.stdout)==report_id
+    changed=original.replace(b'"annual_bps":1000',b'"annual_bps":1001')
+    assert original != changed
+    for data in [changed, original.replace(report_id.encode(),b"f"*64), b'{}',original+original]:
+        refused=verify(data)
+        assert refused.returncode and not refused.stdout
+    print("MILL TERMS COMMAND PASS valid=1 refused=4 empty_stdout=True")
+    assert old.audit(native,changed)["cases"]==old.audit(native,original)["cases"]
+    wrong=root/"stale.json"
+    wrong.write_bytes(changed)
+    try:
+        sale.check_files(native,[previous,wrong])
+    except ValueError as e:
+        assert "mill terms do not match inputs" in str(e)
+    else: raise AssertionError("accepted altered terms")
+    print("MILL TERMS PRIOR ef9c206 same amounts accepted changed bps. New batch refused.")
+    root_cmd[root_cmd.index(str(previous))]=str(wrong)
+    stale = subprocess.run(root_cmd,capture_output=True)
+    assert stale.returncode and not stale.stdout and b"mill terms do not match inputs" in stale.stderr, (stale.returncode,stale.stderr[-520:])
+    assert changed==wrong.read_bytes() and original==previous.read_bytes()
+    print("MILL TERMS STALE PASS next-cut refused empty_stdout=True unchanged=True")
+PY
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+c070b598bd80dfc7724e9882e583e96ebd4ee30f
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+running 52 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.91s
+CLIPPY COMPLETE episode_value
+BUYER FA NATIVE PASS overapplication=072 limit=091
+running 1 test
+test staging_cli_keeps_first_capture_and_refuses_partial_retry ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.12s
+OPTIONS PASS 9 conflicting or unused options refused before input reads
+STAGING PASS root=3d2f3b2fec07a0f9b71af9846d9957d428fc4d38084d29739b145c6dbca31f41 writers=8 retry=identical pin=218 missing=553
+HAUL PASS price=4000 feasible=0x03f short=440 long=-220 december=Closed assessment=f281d2a893b2268214743a7a3c16362b19b90be05b378a943cbf71a2dda74560
+HAUL PASS price=4300 feasible=0x7ff short=740 long=80 december=Closed assessment=7642cabfae5080406e84f9f5e16cef93320b15ee4fcb62e6c953a9be2c9fa2ba
+HAUL REFUSALS PASS 9 invalid cases with no output
+OPTIONS PASS 9 conflicting or unused options refused before input reads
+STAGING PASS root=55ac9894b9d8dd18403a819d4ed6f02717de3981c0f1e335af348cab0fc2811a writers=8 retry=identical pin=218 missing=553
+ROAD SALE PASS root=55ac9894b9d8dd18403a819d4ed6f02717de3981c0f1e335af348cab0fc2811a terms=109b0e393ff9105264cf91f85beb9890d238ab41101369196785269fd0a25bbd M2=1120000 harvest M1=960000 hold M3=Closed
+ROAD TIMING PASS queue=11 shipped=2150 open=345000 receipt_pv=hold-to-harvest
+ROAD CREDIT PASS complete=960000 early_collection=160000 best=1120000
+ROAD BOUNDARY PASS minus_half=0t plus_half=3200t closed=0t
+ROAD CAPTURE PASS savings=32000 delivered_net=25000 fixed_owner=0
+ROAD REFUSALS PASS 15 invalid cases with no output
+MILL TERMS PASS formatted=1 wrong_digest=1 changed_rate=1
+BUYER FA PASS statements=75 refused=14 prior=104350 early=55650 unpaid=600000
+MILL FA PASS b91345bc593669140b3b748cac98781b3ece8c92 reports=14 cases=95 invoices=167 refused=14 batch_refusal=1
+NEXT CUT PASS room=0,960000,1120000 complete=day1 harvest=day61 earlier=55650 closures=2 direct=9 mixes=28809
+NEXT CUT REFUSED 8 stale or conflicting inputs
+NEXT CUT BOUNDARY PASS held=1 released=7 unpaid=960000
+BUYER FA PRIOR f957f18 accepted changed credit. Current audit refused batch without partial result.
+running 1 test
+test staging_cli_keeps_first_capture_and_refuses_partial_retry ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.12s
+OPTIONS PASS 9 conflicting or unused options refused before input reads
+STAGING PASS root=55ac9894b9d8dd18403a819d4ed6f02717de3981c0f1e335af348cab0fc2811a writers=8 retry=identical pin=218 missing=553
+NEXT CUT ROUTE PASS 55ac9894b9d8dd18403a819d4ed6f02717de3981c0f1e335af348cab0fc2811a day1=M1 day61=M2 M3=closed
+MILL TERMS COMMAND PASS valid=1 refused=4 empty_stdout=True
+MILL TERMS PRIOR ef9c206 same amounts accepted changed bps. New batch refused.
+MILL TERMS STALE PASS next-cut refused empty_stdout=True unchanged=True
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 792 beads (169 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206559 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22869 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1168 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 792 rows, 154 closed: 154 pass, 0 failures; 638 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 612608ms

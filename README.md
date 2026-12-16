@@ -893,10 +893,27 @@ before the day-one receipt, $6,600 still open after it and zero after day 61.
 An `open` payment has no receipt. Pass several report paths to check them together.
 The command emits JSON only after the whole batch reconciles.
 
-This checks the new Sim sales, including the conditional complete-sale plans.
-It assumes the supplied route data and assignment. It excludes prior balances,
-freight-change scenarios and verification of the preferred decision. It creates
-no accounting entries. Run `rch exec --job -- python3 -I e2e/mill_cash_fa.py --self-test`
+The checker builds `episode_value` to recompute `terms` from `inputs`.
+Changing the discount rate leaves invoices unchanged but invalidates the
+old terms ID. Reformatting the JSON changes only the hash of the file.
+To check just this ID on the original canonical output, run
+`episode_value --check-mill-terms < sale.json` with the built example.
+The ID covers the inputs. It cannot authenticate their source or certify
+the resulting assignment.
+
+For reports with `--debtors`, the [buyer check](e2e/buyer_balances.py) also
+applies each payment to its own open item in FrankenAccounting's pinned
+in-memory `fa-reference` model. Each buyer gets a separate credit ceiling.
+The check compares the amount remaining on the item, total receivables
+and cash after each movement. Look under `cases[].buyers` for principal,
+holdbacks, room after delivery, later collections and unpaid invoice IDs.
+The new-sale calendar excludes cash from prior work.
+
+Use reports from the current example. The check assumes the supplied
+route data, opening balances and load assignments. It reconstructs the
+credit gap on the unconstrained choice. It skips freight-change scenarios
+and assumes the supplied credit-constrained allocation. It leaves company
+books untouched. Run `rch exec --job -- python3 -I e2e/mill_cash_fa.py --self-test`
 to exercise both types of road input and the planted errors.
 
 ### Which mill should I choose if payment dates matter?
@@ -936,6 +953,13 @@ with the higher A bid above, cap B at $3,000. B could take all 3,200
 tonnes but can finance only 1,000 of them. The remaining 2,200 go to A
 if its limit allows. The extra room needed to send everything to B is $6,600.
 Run the fixed-load `--capture` comparison separately.
+
+Read `available_tonnes` as the physical mill limit and `assigned_tonnes`
+as the load selected. `shortfall_after_principal_cents` shows what would
+still be missing if the buyer paid all outstanding principal before
+delivery. With $6.01 missing, $6 of principal and 1¢ held until tomorrow,
+`prior_collection_can_restore` is false. The remaining cent prevents the
+original assignment even if the buyer pays the entire $6 today.
 
 ### How much must the buyer pay before the whole cut can ship?
 
@@ -986,6 +1010,38 @@ outstanding principal balance would leave too little credit. Both return
 null plans. The simulation moves scheduled principal forward first and
 leaves holdbacks on their original schedule. Old payments never count as
 new timber revenue. No collection or load is dispatched.
+
+### When would a second cut fit the same buyer limits?
+
+Save one simulated sale with buyer limits, then supply the next bids. Choose
+`nominal` or `receipt_pv` from the first report. The command uses that choice
+with all mills open and carries the buyer assignments and limits forward.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills 43 10 1000 2 A:320:10:3200:1 B:320:10:0:61 \
+  --debtors P:1120000:160000:0:160000:0:61:A+B > prior.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut prior.json nominal \
+  --mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730
+```
+
+| Point in the prior sale | Available credit | Best complete sale with that credit |
+|---|---:|---|
+| Day 1, after invoicing | $0 | None |
+| Day 1, after the mill pays | $9,600 | B takes 3,200 tonnes. Holding wins. |
+| Day 61, after the older invoice clears | $11,200 | A takes 3,200 tonnes. Harvesting wins. |
+
+Read `first` for the first complete sale and first harvest win with each
+single mill closed in turn. In `snapshots`, a day-one request for $556.50
+of earlier payment would make harvesting win. That amount stays conditional.
+The command assumes no other collections at each snapshot. It never frees
+credit for an open invoice merely because the due date passed.
+
+Use the same mill names, dated offers and optionally `--roads` last. The
+command supplies `--full-cut` and `--debtors`. Each snapshot compares a
+separate standardized cut with payment dates relative to that cut. Prices,
+the January road season and the truck cycle stay fixed. This comparison
+omits changes in standing inventory, waiting costs and actual dispatch dates.
 
 ### Can an omitted haul bill make the next job look affordable?
 

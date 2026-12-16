@@ -164,7 +164,25 @@
         {
           "id": "e2e/mill_cash_fa.py --self-test",
           "stand_ins": [
-            "Pinned fa-money checks price rounding and dated new receivables from Sim sales. The original bids, distances and measurement records are supplied."
+            "Pinned fa-money checks price rounding. An isolated fa-reference model checks open items, cash and the buyer limit for every simulated sale. The opening, loads and dates are supplied."
+          ]
+        },
+        {
+          "id": "e2e/next_cut.py::check",
+          "stand_ins": [
+            "Two independent 3,200-tonne cuts share credit across the supplied collections. The comparison holds prices, routes and relative payment dates fixed."
+          ]
+        },
+        {
+          "id": "mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged",
+          "stand_ins": [
+            "The terms ID binds the supplied Sim inputs. A matching ID cannot establish their provenance."
+          ]
+        },
+        {
+          "id": "mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice",
+          "stand_ins": [
+            "Simulated partial payments, a held cent and an idle fleet separate physical headroom from credit."
           ]
         },
         {

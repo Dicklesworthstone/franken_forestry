@@ -1601,6 +1601,52 @@ Use whole ft³ above the current limit and nonnegative whole cents. Exact
 net PV determines the winner before rounding. Ties favor the lower fee,
 then the smaller limit. The comparison leaves the saved property unchanged.
 
+### What if I already paid for capacity?
+
+With settlement feedback and offers, `settlement_feedback.capacity_commitment`
+shows what happens if the original winning offer is binding. The property
+keeps that limit and pays the fee once. The calculation assumes the
+operating work can still change. It makes no purchase or ledger entry.
+
+```bash
+demo=crates/fforest-cli/examples/forest_stand
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --prepare-settlements "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 > prepared.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --settlement-feedback prepared.json \
+  --settlement-source "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 \
+  --annual-cap-ft3 0 --capacity-offer 300 100 --capacity-offer 1000 2000 \
+  --property-funding opening.json --opening-range-cents 0 6500 \
+  | jq '{paid: .settlement_feedback.capacity_commitment,
+         before: .funded_harvest.capacity_offers.opening_range,
+         after: .settlement_feedback.updated_funded_harvest.capacity_offers.opening_range}'
+```
+
+At $40 the original purchase leaves $20. The revised cost of thinning
+S2 requires $21.02 including the reserve. The `held` replay exposes the
+first cash shortfall and `additional_opening_cents` reports 102. The
+planner adds no cash. Under the paid offer, `replanned` holds both
+stands. This is a `forced_repair`, so `replanning_gain_cents` is null.
+If the owner could wait to choose the offer, the $1 option would still
+allow thinning S1. `flexibility_value_cents` measures the difference
+between that choice and the best plan under the binding purchase.
+
+The two `opening_range` arrays inside `capacity_offers` answer a separate
+question. How much cash does the property need **before** buying capacity?
+
+| First opening balance for the winning choice | Original rates | Revised rates |
+|---|---:|---:|
+| Buy 300 ft³ and thin S1 | $19.80 | $22.02 |
+| Buy 1,000 ft³ and thin S2 | $38.80 | $41.02 |
+| Buy 1,000 ft³ and thin both | $56.59 | $61.04 |
+
+Each interval includes both endpoints. The selected plan's
+`required_opening_cents` includes the fee and the reserve even when the
+requested range starts above that amount. A null selection means the
+offers and the base all fail. Ordinary `funded_harvest.opening_range`
+continues to show the free base only.
+
 ### Open a Sim stand from a measured cruise
 
 You can use the same tally for `inventory show`, `growth project` and `regime compile`.

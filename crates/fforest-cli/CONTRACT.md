@@ -287,6 +287,21 @@ and post-fee cash or is null if all choices fail. Settlement feedback
 reruns the same menu. The base plan, opening sweep and held-plan diagnostics
 remain at the declared annual limit. These read-only estimates buy nothing.
 
+When both offers and settlement feedback are present, the separate
+`settlement_feedback.capacity_commitment` holds the original choice
+of capacity and fee fixed. It is null without an initial funded choice.
+The `held` schedule shows the impact of revised rates. The `replanned`
+schedule uses the same paid offer or is null if no schedule works.
+Report a forced repair separately from an optional change or a retained
+schedule. Flexibility value compares the best revised menu outcome with
+the best schedule at the locked offer, when both exist.
+
+With offers and `--opening-range-cents`, add `capacity_offers.opening_range`
+to each funded report. Its inclusive intervals show the selected capacity,
+one-time fee, required opening including the fee, net PV and assignments.
+A null selection indicates infeasibility. The single commitment comparison
+continues to use the funding file's opening cash.
+
 After the two regime IDs, `--price-range` varies the harvest price,
 `--stock-price-range` varies the closing price and `--shared-price-range`
 applies one price to both. Each takes a product and inclusive lower and

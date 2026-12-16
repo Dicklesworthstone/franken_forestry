@@ -325,6 +325,23 @@ and the difference from the base independently, half-even. Without a
 funded base the difference is absent. The base and upgrades share one
 node budget per set of rates. Search exhaustion refuses the entire menu.
 
+When repricing a menu, also hold its original winning offer fixed,
+including a free base winner. Recheck the assigned columns against the
+purchased capacity and product limits, then replay revised operating
+payments after deducting the original fee once. Reuse the funded result
+at that offer. Compute the rate effect, gain from reassigning stands
+and value of choosing the offer later on exact net PV before half-even
+rounding. An unfunded held choice has no reallocation gain. If no plan
+works at the locked offer there is no flexibility value. A missing
+original choice gives no commitment.
+
+`offer_opening_bands` sweeps pre-purchase cash. A selected offer and
+assignment remain optimal down to the fee plus the minimum opening on
+their post-fee replay. Below that threshold, recompute all choices,
+including the free base. Keep at most 256 bands, sharing one node
+budget across all limits and balances for that sweep. Exhaustion is
+an error. A proved infeasible interval carries no choice.
+
 `stand_cash::value_opening` marks one simulated opening at supplied
 nominal USD cents per CCF. The caller verifies the common cut and complete,
 disjoint ownership before passing mapped stands in ID order. The single

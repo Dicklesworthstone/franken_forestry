@@ -268,6 +268,88 @@ fn offer(annual_capacity_ft3: u64, upfront_cents: u64) -> CapacityOffer {
     }
 }
 
+fn new_thin_cost(cost: u64) -> StockTerms {
+    StockTerms {
+        cents_per_ccf: vec![(ProductClass::Sawlog, 100)],
+        thin_cents_per_acre: cost,
+        plant_cents_per_tree: 0,
+        obligation_cents_per_acre: 0,
+        carry: AnnualCarry::Excluded,
+        rate_bps: 0,
+        closing_cents_per_ccf: vec![],
+        non_timber_cents_per_acre: 0,
+    }
+}
+
+#[test]
+fn paid_capacity_cannot_be_refunded_when_costs_rise() {
+    let x = Parcel::new(1, 2026, 2027, 11);
+    let pairs = [x.offer()];
+    let bids = [offer(12, 3), offer(11, 2)];
+    let run = |opening, minimum, new_cost, nodes| {
+        let base = HarvestLimits {
+            annual_capacity_ft3: 0,
+            ..limits(12, minimum)
+        };
+        replan_funded_study(
+            &pairs,
+            &base,
+            funds(opening, 1),
+            &new_thin_cost(new_cost),
+            CapacityStudy::Offers(&bids),
+            nodes,
+        )
+    };
+    // Seven covers the two-cent fee, four-cent thin and one-cent floor.
+    // At the higher rate, dropping the fee would conceal a one-cent gap.
+    let revised = run(7, 0, 5, 100).unwrap();
+    let paid = revised.capacity_commitment.unwrap();
+    assert_eq!(paid.held.offer, offer(11, 2));
+    assert_eq!(paid.held.assignments, [x.choose(true)]);
+    assert_eq!(paid.held.cash.first_gap_at, Some(at(2026)));
+    assert_eq!(paid.additional_opening_cents, 1);
+    assert_eq!(paid.rate_change_cents, -1);
+    assert_eq!(paid.replanning_gain_cents, None);
+    assert_eq!(paid.flexibility_value_cents, Some(2));
+    let repaired = paid.replanned.unwrap();
+    assert_eq!(repaired.offer, paid.held.offer);
+    assert_eq!(repaired.assignments, [x.choose(false)]);
+    assert_eq!(
+        repaired.net_pv_cents,
+        fforest_core::money::wide::WideFrac::integer(-2)
+    );
+    assert_eq!(
+        revised
+            .revised
+            .capacity_offers
+            .unwrap()
+            .selected
+            .unwrap()
+            .offer,
+        offer(0, 0)
+    );
+    let restored = run(8, 0, 5, 100).unwrap().capacity_commitment.unwrap();
+    assert_eq!(restored.additional_opening_cents, 0);
+    assert_eq!(restored.replanning_gain_cents, Some(0));
+    assert_eq!(restored.flexibility_value_cents, Some(0));
+    assert_eq!(restored.replanned.as_ref(), Some(&restored.held));
+    let blocked = run(7, 1, 5, 100).unwrap().capacity_commitment.unwrap();
+    assert!(blocked.replanned.is_none());
+    assert_eq!(blocked.flexibility_value_cents, None);
+    assert_eq!(blocked.replanning_gain_cents, None);
+    assert!(run(6, 1, 4, 100).unwrap().capacity_commitment.is_none());
+    // A paid but loss-making treatment can be dropped voluntarily.
+    let changed = run(30, 0, 14, 100).unwrap().capacity_commitment.unwrap();
+    assert_eq!(changed.replanning_gain_cents, Some(3));
+    assert_eq!(changed.flexibility_value_cents, Some(2));
+    assert_eq!(changed.replanned.unwrap().assignments, [x.choose(false)]);
+    let base = run(6, 0, 3, 100).unwrap().capacity_commitment.unwrap();
+    assert_eq!(base.held.offer, offer(0, 0));
+    assert_eq!(base.replanning_gain_cents, Some(0));
+    assert_eq!(base.flexibility_value_cents, Some(6));
+    assert_eq!(run(7, 0, 5, 0).err().unwrap().code().0, 242);
+}
+
 #[test]
 fn priced_capacity_preserves_exact_order_and_the_base_search_limit() {
     let x = Parcel::new(1, 2026, 2027, 11);
@@ -357,6 +439,92 @@ fn priced_capacity_preserves_exact_order_and_the_base_search_limit() {
     );
 }
 
+#[test]
+fn offer_opening_ranges_include_the_fee_and_share_all_nodes() {
+    let x = Parcel::new(1, 2026, 2027, 11);
+    let pairs = [x.offer()];
+    let bids = [
+        offer(12, 2),
+        offer(10, 1),
+        offer(11, 2),
+        offer(20, u64::MAX),
+    ];
+    let base = HarvestLimits {
+        annual_capacity_ft3: 0,
+        ..limits(20, 0)
+    };
+    let sweep = |low, high, rates: Option<&StockTerms>, nodes| {
+        offer_opening_bands(&pairs, &base, funds(high, 1), low, rates, &bids, nodes)
+    };
+    let bands = sweep(0, u64::MAX, None, 100).unwrap();
+    assert_eq!(bands.len(), 3);
+    assert_eq!(
+        bands[0],
+        OfferOpeningBand {
+            first_cents: 0,
+            last_cents: 0,
+            selected: None
+        }
+    );
+    let base_plan = OpeningChoice {
+        offer: offer(0, 0),
+        required_opening_cents: 1,
+        net_pv_cents: 0,
+        assignments: vec![x.choose(false)],
+    };
+    assert_eq!(
+        bands[1],
+        OfferOpeningBand {
+            first_cents: 1,
+            last_cents: 6,
+            selected: Some(base_plan)
+        }
+    );
+    let bought = OpeningChoice {
+        offer: offer(11, 2),
+        required_opening_cents: 7,
+        net_pv_cents: 5,
+        assignments: vec![x.choose(true)],
+    };
+    assert_eq!(
+        bands[2],
+        OfferOpeningBand {
+            first_cents: 7,
+            last_cents: u64::MAX,
+            selected: Some(bought.clone())
+        }
+    );
+    assert_eq!(
+        sweep(8, 10, None, 100).unwrap(),
+        [OfferOpeningBand {
+            first_cents: 8,
+            last_cents: 10,
+            selected: Some(bought)
+        }]
+    );
+    let changed = sweep(6, 8, Some(&new_thin_cost(5)), 100).unwrap();
+    assert_eq!(changed[0].last_cents, 7);
+    assert_eq!(
+        changed[1].selected.as_ref().unwrap().required_opening_cents,
+        8
+    );
+    assert_eq!(sweep(8, 7, None, 100).unwrap_err().code().0, 110);
+    let point = plan_funded_study(
+        &pairs,
+        &base,
+        funds(7, 1),
+        CapacityStudy::Offers(&bids),
+        100,
+    )
+    .unwrap();
+    let extra = point.capacity_offers.unwrap().upgrade_nodes;
+    assert!(extra > 0);
+    let nodes = point.plan.search_nodes + extra;
+    assert!(sweep(7, 7, None, nodes).is_ok());
+    assert_eq!(sweep(7, 7, None, nodes - 1).unwrap_err().code().0, 242);
+    assert_eq!(sweep(6, 7, None, nodes).unwrap_err().code().0, 242);
+}
+
 // Brute force uses the fixture's declared activities, no solver, pooled
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
@@ -387,6 +555,19 @@ fn compare_every_assignment_on_small_signed_schedules() {
         let pairs: Vec<_> = parcels.iter().map(Parcel::offer).collect();
         for minimum in [0, 2] {
             let cap = 8 + (seed % 6) as u64;
+            let options = [offer(cap / 2, 0), offer(cap - 1, 1), offer(cap, 2)];
+            let base = HarvestLimits {
+                annual_capacity_ft3: 0,
+                ..limits(cap, minimum)
+            };
+            let priced =
+                offer_opening_bands(&pairs, &base, funds(13, 1), 0, None, &options, 1000).unwrap();
+            assert_eq!(priced[0].first_cents, 0);
+            assert_eq!(priced.last().unwrap().last_cents, 13);
+            for w in priced.windows(2) {
+                assert_eq!(w[0].last_cents + 1, w[1].first_cents);
+                assert_ne!(w[0].selected, w[1].selected);
+            }
             let bands =
                 opening_bands(&pairs, &limits(cap, minimum), funds(13, 1), 0, None, 200).unwrap();
             assert_eq!(bands.first().unwrap().first_cents, 0);
@@ -454,13 +635,9 @@ fn compare_every_assignment_on_small_signed_schedules() {
                 let expected = winners[cap as usize].map(outcome);
                 // Try all assignments afresh after each price, holding the
                 // product ceiling at cap even when annual capacity is zero.
-                let options = [offer(cap / 2, 0), offer(cap - 1, 1), offer(cap, 2)];
                 let menu = plan_funded_study(
                     &pairs,
-                    &HarvestLimits {
-                        annual_capacity_ft3: 0,
-                        ..limits(cap, minimum)
-                    },
+                    &base,
                     funds(opening, 1),
                     CapacityStudy::Offers(&options),
                     300,
@@ -485,6 +662,20 @@ fn compare_every_assignment_on_small_signed_schedules() {
                         }
                     }
                 }
+                let band = priced.iter().find(|b| b.last_cents >= opening).unwrap();
+                assert_eq!(
+                    band.selected.as_ref().map(|s| (
+                        s.offer,
+                        &s.assignments,
+                        i128::from(s.required_opening_cents)
+                    )),
+                    best.as_ref().map(|(_, offer, assignments, need)| (
+                        *offer,
+                        assignments,
+                        need + i128::from(offer.upfront_cents)
+                    )),
+                    "menu band seed {seed} opening {opening} minimum {minimum}"
+                );
                 assert_eq!(
                     menu.selected
                         .map(|s| (s.offer, s.assignments, s.cash.required_cents)),

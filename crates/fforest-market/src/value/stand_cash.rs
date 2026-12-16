@@ -13,12 +13,12 @@ mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
     CapacityBand, CapacityStudy, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision,
-    HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OpeningBand,
-    ProductFlow, capacity_bands, opening_bands, plan_funded_mapped, plan_funded_range,
-    plan_funded_study, plan_mapped, replan_funded_mapped, replan_funded_range, replan_funded_study,
-    replan_mapped,
+    HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OfferOpeningBand,
+    OpeningBand, OpeningChoice, ProductFlow, capacity_bands, offer_opening_bands, opening_bands,
+    plan_funded_mapped, plan_funded_range, plan_funded_study, plan_mapped, replan_funded_mapped,
+    replan_funded_range, replan_funded_study, replan_mapped,
 };
-pub use offers::{CapacityChoice, CapacityMenu, CapacityOffer, OfferOutcome};
+pub use offers::{CapacityChoice, CapacityCommitment, CapacityMenu, CapacityOffer, OfferOutcome};
 pub use pooled::{PooledCash, PropertyFunding, dated_property_cash, pooled_cash};
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;

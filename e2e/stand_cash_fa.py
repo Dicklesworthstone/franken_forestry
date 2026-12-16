@@ -1252,23 +1252,91 @@ def capacity_offers(exe, root, native):
                 best = net
                 selected = dict(annual_capacity_ft3=cap, upfront_cents=str(fee), opening=left,
                                 required=plan["required"], assignments=plan["assignments"], trace=plan["trace"])
-        return dict(alternatives=alternatives, selected=selected)
+        return dict(alternatives=alternatives, selected=selected), best
+
+    def expected_commitment(first, original_net, revised_net, terms, minimum, maximum):
+        if first is None:
+            return None
+        cap, fee, left = first["annual_capacity_ft3"], int(first["upfront_cents"]), first["opening"]
+        plans, _, best = enumerate_property(native, plain["stands"], terms, cap, minimum, left, 100,
+                                            sawlog_max=maximum)
+        old = tuple(a["column"] for a in first["assignments"])
+        held = plans[old]
+        gap = max(0, held["required"] - left)
+
+        def schedule(key):
+            plan = plans[key]
+            breach = next((at for at, low, _ in plan["trace"] if Fraction(low) < 100), None)
+            return dict(assignments=plan["assignments"], net_pv_cents=str(round(plan["value"] - fee)),
+                        required=plan["required"], opening=left, trace=plan["trace"],
+                        funded=breach is None, first_gap_at=breach)
+
+        if best is None:
+            status = "no_funded_replacement"
+        elif gap:
+            status = "forced_repair"
+        else:
+            status = "retained" if best == old else "optional_change"
+        return dict(annual_capacity_ft3=cap, upfront_cents=str(fee), held=schedule(old),
+                    additional_opening_cents=str(gap), status=status,
+                    rate_change_cents=str(round(held["value"] - fee - original_net)),
+                    replanned=schedule(best) if best else None,
+                    replanning_gain_cents=None if gap else str(round(plans[best]["value"] - held["value"])),
+                    flexibility_value_cents=None if not best else str(round(revised_net - plans[best]["value"] + fee)))
+
+    def expected_bands(terms, base, minimum, maximum, bids, low, high):
+        # Enumerate every physical assignment once per limit. Price each
+        # cash balance independently, including plans initially unfunded.
+        choices = []
+        for cap, fee in [(base, 0), *sorted(bids, key=lambda pair: pair[::-1])]:
+            plans, _, _ = enumerate_property(native, plain["stands"], terms, cap, minimum, high, 100,
+                                             sawlog_max=maximum)
+            for plan in plans.values():
+                net = plan["value"] - fee
+                need = plan["required"] + fee
+                selected = dict(annual_capacity_ft3=cap, upfront_cents=str(fee), required_opening_cents=str(need),
+                                net_pv_cents=str(round(net)), assignments=plan["assignments"])
+                choices.append((net, need, selected))
+        rows = []
+        for cash in range(low, high + 1):
+            best = max((c for c in choices if c[1] <= cash), key=lambda c: c[0], default=None)
+            selected = best[2] if best else None
+            if not rows or rows[-1]["selected"] != selected:
+                rows.append(dict(first_cents=str(cash), selected=selected))
+            rows[-1]["last_cents"] = str(cash)
+        return rows
+
+    def read_cash(choice):
+        cash = choice.pop("cash")
+        if cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0" or int(cash["floor_cents"]) != 100:
+            raise ValueError("wrong offer cash basis")
+        den = int(cash["units_per_cent"])
+        trace = [[row["at"], str(Fraction(int(row["before_receipts_units"]), den)),
+                  str(Fraction(int(row["closing_units"]), den))] for row in cash["settlements"]]
+        choice.update(opening=int(cash["opening_cents"]), required=int(cash["required_cents"]), trace=trace)
+        return cash
+
+    def observed_commitment(doc):
+        paid = doc["settlement_feedback"].pop("capacity_commitment")
+        if paid:
+            for choice in (paid["held"], paid["replanned"]):
+                if choice:
+                    cash = read_cash(choice)
+                    choice.update(funded=cash["funded"], first_gap_at=cash["first_gap_at"])
+        return paid
 
     def observed_menu(report):
         menu = report.pop("capacity_offers")
         choice = menu["selected"]
         if choice:
-            cash = choice.pop("cash")
-            if (cash["fa_revision"] != PIN or cash["fa_unit"] != "USD@v0"
-                    or not cash["funded"] or cash["first_gap_at"] is not None):
+            cash = read_cash(choice)
+            if not cash["funded"] or cash["first_gap_at"] is not None:
                 raise ValueError("invalid funded offer witness")
-            den = int(cash["units_per_cent"])
-            trace = [[row["at"], str(Fraction(int(row["before_receipts_units"]), den)),
-                      str(Fraction(int(row["closing_units"]), den))] for row in cash["settlements"]]
-            choice.update(opening=int(cash["opening_cents"]), required=int(cash["required_cents"]), trace=trace)
         return menu
 
-    with out.open("w") as log:
+    paid_out = out.with_name("capacity_commitment.ndjson")
+    bands_out = out.with_name("offer_opening.ndjson")
+    with out.open("w") as log, paid_out.open("w") as commitments, bands_out.open("w") as bands:
         revised = native_prices(native, original, json.loads(prepared.read_bytes())["settlements"])
         funded = ["--property-funding", budget]
         cases = [
@@ -1287,7 +1355,9 @@ def capacity_offers(exe, root, native):
             limits = ["--annual-cap-ft3", str(base)]
             if minimum:
                 limits.extend(["--flow-ft3", "0", "Sawlog", str(minimum), str(maximum)])
-            extra = ["--opening-range-cents", "0", "4000"] if name == "switch" else []
+            span = {"switch": (0, 6500), "minimum": (0, 5000), "keep": (2105, 2106),
+                    "tight_band": (1800, 4102), "threshold": (3777, 4001)}.get(name)
+            extra = ["--opening-range-cents", *map(str, span)] if span else []
 
             def args(prices):
                 return [*limits, *(a for cap, fee in prices for a in (flag, str(cap), str(fee))), *funded, *extra]
@@ -1298,20 +1368,57 @@ def capacity_offers(exe, root, native):
                     or doc["settlement_feedback"]["updated_terms"] != revised):
                 raise ValueError(f"{name} offer order or rate mismatch")
             reports = doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
-            winners = []
+            winners, values = [], []
             for i, terms in enumerate((original, revised)):
-                expected = expected_menu(terms, base, minimum, maximum, opening, bids)
+                expected, value = expected_menu(terms, base, minimum, maximum, opening, bids)
+                values.append(value)
+                if span:
+                    expected_rows = expected_bands(terms, base, minimum, maximum, bids, *span)
+                    rows = reports[i]["capacity_offers"].pop("opening_range")
+                    data = compact([terms, base, minimum, maximum, bids, span]) + prepared.read_bytes() + before.encode()
+                    record(bands, "46", name+("_crew" if i else "_original"), data, expected_rows, rows,
+                           before, store_digest(store), pin=PIN, base=base, minimum=minimum, maximum=maximum,
+                           balances=span[1]-span[0]+1)
                 actual = observed_menu(reports[i])
                 inputs = compact([terms, base, minimum, maximum, opening, bids]) + prepared.read_bytes() + before.encode()
                 record(log, "43", name+("_crew" if i else "_original"), inputs, expected, actual,
                        before, store_digest(store), pin=PIN, base=base, opening=opening, minimum=minimum, maximum=maximum)
-                winners.append(actual["selected"])
+                winners.append(expected["selected"])
+            expected = expected_commitment(winners[0], *values, revised, minimum, maximum)
+            observed = observed_commitment(doc)
+            record(commitments, "45", name, compact(original)+inputs, expected, observed,
+                   before, store_digest(store), pin=PIN, base=base, opening=opening)
             if doc != run([*source, *args([])]):
                 raise ValueError(f"{name} offer comparison changed base reports")
             if name == "switch" and [w["annual_capacity_ft3"] for w in winners] != [1000, 300]:
                 raise ValueError("expected the higher crew cost to switch the selected offer")
             if name == "minimum" and not all(winners):
                 raise ValueError("minimum should require an upgrade")
+
+        manual = root / "manual.json"
+        for name, opening, maximum, amount, status, gap in [
+                ("one_short", 4101, 0, "-90.00 USD", "forced_repair", 1),
+                ("restored", 4102, 0, "-90.00 USD", "retained", 0),
+                ("no_repair", 4000, 1000, "-90.00 USD", "no_funded_replacement", 102),
+                ("optional", 100000, 0, "-500.00 USD", "optional_change", 0)]:
+            sample = json.loads(prepared.read_bytes())["settlements"]
+            sample["rows"][0]["amount"] = amount
+            manual.write_bytes(compact(sample))
+            terms = native_prices(native, original, sample)
+            budget.write_bytes(compact(dict(version=1, unit="USD@v0", scope="Sim property",
+                                            opening_cents=opening, floor_cents=100)))
+            minimum = int(maximum > 0)
+            limits = ["--annual-cap-ft3", "0"]
+            if minimum:
+                limits.extend(["--flow-ft3", "0", "Sawlog", "1", str(maximum)])
+            doc = run(["--settlement-feedback", manual, *limits, flag, "1000", "2000", *funded])
+            first, old = expected_menu(original, 0, minimum, maximum, opening, [(1000, 2000)])
+            _, best = expected_menu(terms, 0, minimum, maximum, opening, [(1000, 2000)])
+            expected = expected_commitment(first["selected"], old, best, terms, minimum, maximum)
+            if (expected["status"], int(expected["additional_opening_cents"])) != (status, gap):
+                raise ValueError(f"{name} did not exercise the intended commitment boundary")
+            record(commitments, "45", name, compact([original, sample, limits, opening, 1000, 2000])+before.encode(),
+                   expected, observed_commitment(doc), before, store_digest(store), pin=PIN, opening=opening)
 
         limits = ["--annual-cap-ft3", "300"]
         bid = [flag, "400", "1"]
@@ -1332,6 +1439,12 @@ def capacity_offers(exe, root, native):
     if len(out.read_text().splitlines()) != 22:
         raise ValueError("incomplete capacity offer run")
     print("CAPACITY OFFERS PASS", PIN, "22/22, 14 menu comparisons and 8 refusals")
+    if len(paid_out.read_text().splitlines()) != 11:
+        raise ValueError("incomplete paid capacity run")
+    print("CAPACITY COMMITMENT PASS", PIN, "11/11, 7 verified and 4 manual rate updates")
+    if len(bands_out.read_text().splitlines()) != 10:
+        raise ValueError("incomplete capacity opening ranges")
+    print("OFFER OPENING PASS", PIN, "10/10 sweeps, every balance checked against native-priced schedules")
 
 
 def compare_native_choices(exe, native, root):

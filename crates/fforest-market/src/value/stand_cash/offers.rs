@@ -1,6 +1,6 @@
 //! Choose at most one capacity upgrade, paid before all dated operations.
 use super::*;
-use crate::regime::rows::Solution;
+use crate::regime::rows::{Selection, Solution};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CapacityOffer {
@@ -21,30 +21,125 @@ pub enum OfferOutcome {
     },
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CapacityChoice {
     pub offer: CapacityOffer,
     pub assignments: Vec<(StandId, RegimeId, Digest32)>,
+    /// Discounted operating and terminal value less the opening fee.
+    pub net_pv_cents: WideFrac,
     /// Dated operations beginning with the post-fee balance.
     pub cash: PooledCash,
 }
 
 #[derive(Debug, PartialEq)]
+pub struct CapacityCommitment {
+    /// Original assignments at revised rates, even if now unaffordable.
+    pub held: CapacityChoice,
+    pub rate_change_cents: i128,
+    pub additional_opening_cents: i128,
+    /// Best affordable assignments at the same capacity and payment.
+    pub replanned: Option<CapacityChoice>,
+    /// Absent if keeping the original assignments would break the reserve.
+    pub replanning_gain_cents: Option<i128>,
+    /// Revised free choice of offer versus the best locked schedule.
+    /// Absent if no schedule works under the original commitment.
+    pub flexibility_value_cents: Option<i128>,
+}
+
+fn net_value(value: &WideFrac, fee: u64, work: &mut WorkBudget) -> Result<WideFrac, DcfError> {
+    Ok(value
+        .mul(&WideFrac::integer(100), work)?
+        .sub(&WideFrac::integer(fee.into()), work)?)
+}
+
+fn improvement(
+    best: Option<&CapacityChoice>,
+    prior: &CapacityChoice,
+    work: &mut WorkBudget,
+) -> Result<i128, DcfError> {
+    let best = best.ok_or_else(|| invalid(218, "lost feasible capacity choice"))?;
+    let delta = best.net_pv_cents.sub(&prior.net_pv_cents, work)?;
+    if delta.is_negative() {
+        return Err(invalid(
+            218,
+            "capacity choice underperforms feasible alternative",
+        ));
+    }
+    Ok(delta.round(RoundingRule::HalfEven, work)?)
+}
+
+#[derive(Debug, PartialEq)]
 pub struct CapacityMenu {
+    /// Additional nodes visited for upgrades, excluding the base plan.
+    pub upgrade_nodes: u64,
     /// The no-fee base comes first, then offers by fee and annual limit.
     pub alternatives: Vec<(CapacityOffer, OfferOutcome)>,
     pub selected: Option<CapacityChoice>,
 }
 
 impl funded::UpgradeSearch<'_> {
+    // Check the original identities and physical rows before tightening
+    // any cash bound. The original schedule may fail the new cash rows.
+    fn hold(
+        &mut self,
+        old: &CapacityChoice,
+        work: &mut WorkBudget,
+    ) -> Result<CapacityCommitment, DcfError> {
+        let years = self.pairs[0].a.removals.len();
+        let physical = years + self.limits.products.len();
+        for row in &mut self.bands[..years] {
+            row.maximum = WideFrac::integer(old.offer.annual_capacity_ft3.into());
+        }
+        let ids: Vec<_> = old.assignments.iter().map(|a| a.2).collect();
+        let check = Selection::new(self.choices, &self.bands, work)
+            .and_then(|p| p.check(&ids, work))
+            .map_err(harvest::search_error)?;
+        if check.violations.iter().any(|&i| i < physical) {
+            return Err(invalid(
+                703,
+                "repricing changed committed physical feasibility",
+            ));
+        }
+        let opening_cents = self
+            .budget
+            .opening_cents
+            .checked_sub(old.offer.upfront_cents)
+            .ok_or_else(|| invalid(218, "committed fee exceeds opening cash"))?;
+        let paid = PropertyFunding {
+            opening_cents,
+            ..self.budget
+        };
+        let cash = pooled::replay(self.pairs, &old.assignments, paid)?;
+        let net_pv_cents = net_value(&check.value, old.offer.upfront_cents, work)?;
+        let rate_change_cents = net_pv_cents
+            .sub(&old.net_pv_cents, work)?
+            .round(RoundingRule::HalfEven, work)?;
+        let additional_opening_cents = (cash.required_cents - i128::from(opening_cents)).max(0);
+        Ok(CapacityCommitment {
+            held: CapacityChoice {
+                offer: old.offer,
+                assignments: old.assignments.clone(),
+                net_pv_cents,
+                cash,
+            },
+            rate_change_cents,
+            additional_opening_cents,
+            replanned: None,
+            replanning_gain_cents: None,
+            flexibility_value_cents: None,
+        })
+    }
+
     pub(super) fn compare(
         mut self,
         offers: &[CapacityOffer],
         base: Option<&Solution>,
         mut cash_blocked: bool,
+        prior: Option<&CapacityChoice>,
         work: &mut WorkBudget,
-    ) -> Result<CapacityMenu, DcfError> {
+    ) -> Result<(CapacityMenu, Option<CapacityCommitment>), DcfError> {
         let current = self.limits.annual_capacity_ft3;
+        let initial_nodes = self.nodes;
         if !(1..=16).contains(&offers.len()) {
             return Err(invalid(110, "expected 1 to 16 capacity offers"));
         }
@@ -59,13 +154,13 @@ impl funded::UpgradeSearch<'_> {
             annual_capacity_ft3: current,
             upfront_cents: 0,
         };
+        let mut commitment = prior.map(|old| self.hold(old, work)).transpose()?;
         let years = self.pairs[0].a.removals.len();
         let physical = years + self.limits.products.len();
         let scale = pooled::Scale::new(work)?;
         let mut alternatives = Vec::with_capacity(1 + menu.len());
         let mut previous_fee = 0;
-        let mut best: Option<WideFrac> = None;
-        let mut selected = None;
+        let mut selected: Option<CapacityChoice> = None;
         let mut baseline = None;
         for offer in std::iter::once(keep).chain(menu) {
             let fee = offer.upfront_cents;
@@ -116,11 +211,7 @@ impl funded::UpgradeSearch<'_> {
                 &winner.checked,
                 &limits,
             )?;
-            let net = winner
-                .checked
-                .value
-                .mul(&WideFrac::integer(100), work)?
-                .sub(&WideFrac::integer(fee.into()), work)?;
+            let net = net_value(&winner.checked.value, fee, work)?;
             if offer == keep {
                 baseline = Some(net.clone());
             }
@@ -136,23 +227,42 @@ impl funded::UpgradeSearch<'_> {
                     gain_vs_base_cents,
                 },
             ));
+            let choice = CapacityChoice {
+                offer,
+                assignments,
+                net_pv_cents: net,
+                cash,
+            };
+            if let Some(paid) = &mut commitment
+                && paid.held.offer == offer
+            {
+                paid.replanned = Some(choice.clone());
+            }
             // Sorted order settles exact ties, including a free upgrade
             // that adds no value. Never compare the displayed cents.
-            if let Some(old) = &best
-                && !net.cmp(old, work)?.is_gt()
+            if let Some(old) = &selected
+                && !choice.net_pv_cents.cmp(&old.net_pv_cents, work)?.is_gt()
             {
                 continue;
             }
-            best = Some(net);
-            selected = Some(CapacityChoice {
-                offer,
-                assignments,
-                cash,
-            });
+            selected = Some(choice);
         }
-        Ok(CapacityMenu {
-            alternatives,
-            selected,
-        })
+        if let Some(paid) = &mut commitment {
+            if paid.held.cash.minimum_headroom_units >= 0 {
+                paid.replanning_gain_cents =
+                    Some(improvement(paid.replanned.as_ref(), &paid.held, work)?);
+            }
+            if let Some(locked) = paid.replanned.as_ref() {
+                paid.flexibility_value_cents = Some(improvement(selected.as_ref(), locked, work)?);
+            }
+        }
+        Ok((
+            CapacityMenu {
+                upgrade_nodes: initial_nodes - self.nodes,
+                alternatives,
+                selected,
+            },
+            commitment,
+        ))
     }
 }

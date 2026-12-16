@@ -386,6 +386,59 @@ pub(super) fn replan(
     ]))
 }
 
+fn commitment_report(
+    paid: fforest_market::value::stand_cash::CapacityCommitment,
+) -> Result<Value, String> {
+    use fforest_market::value::stand_cash::CapacityChoice;
+    let offer = paid.held.offer;
+    let status = match &paid.replanned {
+        None => "no_funded_replacement",
+        Some(_) if paid.replanning_gain_cents.is_none() => "forced_repair",
+        Some(new) if new.assignments == paid.held.assignments => "retained",
+        Some(_) => "optional_change",
+    };
+    let schedule = |choice: CapacityChoice| -> Result<Value, String> {
+        let net = choice
+            .net_pv_cents
+            .round(RoundingRule::HalfEven, &mut WorkBudget::default())
+            .map_err(|e| e.to_string())?;
+        Ok(obj([
+            (
+                "assignments",
+                super::schedule_assignments(&choice.assignments),
+            ),
+            ("net_pv_cents", net.to_value()),
+            ("cash", choice.cash.report),
+        ]))
+    };
+    Ok(obj([
+        ("annual_capacity_ft3", offer.annual_capacity_ft3.to_value()),
+        ("upfront_cents", i128::from(offer.upfront_cents).to_value()),
+        ("status", Value::str(status)),
+        ("held", schedule(paid.held)?),
+        ("rate_change_cents", paid.rate_change_cents.to_value()),
+        (
+            "additional_opening_cents",
+            paid.additional_opening_cents.to_value(),
+        ),
+        (
+            "replanned",
+            paid.replanned
+                .map(schedule)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "replanning_gain_cents",
+            paid.replanning_gain_cents.to_value(),
+        ),
+        (
+            "flexibility_value_cents",
+            paid.flexibility_value_cents.to_value(),
+        ),
+    ]))
+}
+
 pub(super) fn funded_replan(
     pairs: &[super::MappedPair<'_>],
     limits: &super::HarvestLimits,
@@ -450,7 +503,7 @@ pub(super) fn funded_replan(
     } else {
         Value::Null
     };
-    let result = obj([
+    let mut fields = vec![
         (
             "basis",
             Value::str("Sim property, prior settlements, nominal USD cents"),
@@ -470,14 +523,24 @@ pub(super) fn funded_replan(
                     pairs,
                     limits,
                     funding.floor_cents,
-                    ranges.opening,
+                    ranges,
                     Some(&prices),
                     max_nodes,
                 )?,
             )?,
         ),
-    ]);
-    Ok((revision.original, result))
+    ];
+    if matches!(ranges.capacity, super::CapacityStudy::Offers(_)) {
+        fields.push((
+            "capacity_commitment",
+            revision
+                .capacity_commitment
+                .map(commitment_report)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ));
+    }
+    Ok((revision.original, obj(fields)))
 }
 
 #[cfg(test)]

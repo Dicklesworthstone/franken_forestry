@@ -667,7 +667,7 @@ fn capacity_report(
     )
 }
 
-fn offer_report(menu: CapacityMenu) -> Value {
+fn offer_report(menu: CapacityMenu, opening: Option<Value>) -> Value {
     let identify = |offer: CapacityOffer| {
         [
             ("annual_capacity_ft3", offer.annual_capacity_ft3.to_value()),
@@ -705,16 +705,26 @@ fn offer_report(menu: CapacityMenu) -> Value {
         fields.push(("cash", choice.cash.report));
         obj(fields)
     });
-    obj([
+    let mut fields = vec![
         ("alternatives", Value::Array(alternatives)),
         ("selected", selected),
-    ])
+    ];
+    if let Some(rows) = opening {
+        fields.push(("opening_range", rows));
+    }
+    obj(fields)
+}
+
+#[derive(Default)]
+struct OpeningReports {
+    base: Option<Value>,
+    offers: Option<Value>,
 }
 
 fn funded_report(
     funded: fforest_market::value::stand_cash::FundedHarvest,
     budget: fforest_market::value::stand_cash::PropertyFunding,
-    range: Option<Value>,
+    range: OpeningReports,
 ) -> Result<Value, String> {
     let mut fields = vec![
         ("plan", plan_report(&funded.plan)?),
@@ -723,11 +733,11 @@ fn funded_report(
         ("opening_cents", i128::from(budget.opening_cents).to_value()),
         ("floor_cents", i128::from(budget.floor_cents).to_value()),
     ];
-    if let Some(rows) = range {
+    if let Some(rows) = range.base {
         fields.push(("opening_range", rows));
     }
     if let Some(menu) = funded.capacity_offers {
-        fields.push(("capacity_offers", offer_report(menu)));
+        fields.push(("capacity_offers", offer_report(menu, range.offers)));
     }
     if let Some(bands) = funded.capacity_range {
         fields.push(("capacity_range", capacity_report(&bands, true)));
@@ -755,13 +765,13 @@ fn opening_report(
     pairs: &[MappedPair<'_>],
     limits: &HarvestLimits,
     floor_cents: u64,
-    range: Option<(u64, u64)>,
+    ranges: FundingRanges<'_>,
     prices: Option<&StockTerms>,
     max_nodes: u64,
-) -> Result<Option<Value>, String> {
-    use fforest_market::value::stand_cash::{PropertyFunding, opening_bands};
-    let Some((low, opening_cents)) = range else {
-        return Ok(None);
+) -> Result<OpeningReports, String> {
+    use fforest_market::value::stand_cash::{PropertyFunding, offer_opening_bands, opening_bands};
+    let Some((low, opening_cents)) = ranges.opening else {
+        return Ok(OpeningReports::default());
     };
     let upper = PropertyFunding {
         opening_cents,
@@ -780,7 +790,46 @@ fn opening_report(
             ])
         })
         .collect();
-    Ok(Some(Value::Array(rows)))
+    let offers = if let CapacityStudy::Offers(bids) = ranges.capacity {
+        let bands = offer_opening_bands(pairs, limits, upper, low, prices, bids, max_nodes)
+            .map_err(|e| e.to_string())?;
+        Some(Value::Array(
+            bands
+                .into_iter()
+                .map(|band| {
+                    let selection = band.selected.map_or(Value::Null, |s| {
+                        obj([
+                            (
+                                "annual_capacity_ft3",
+                                s.offer.annual_capacity_ft3.to_value(),
+                            ),
+                            (
+                                "upfront_cents",
+                                i128::from(s.offer.upfront_cents).to_value(),
+                            ),
+                            (
+                                "required_opening_cents",
+                                i128::from(s.required_opening_cents).to_value(),
+                            ),
+                            ("net_pv_cents", s.net_pv_cents.to_value()),
+                            ("assignments", schedule_assignments(&s.assignments)),
+                        ])
+                    });
+                    obj([
+                        ("first_cents", i128::from(band.first_cents).to_value()),
+                        ("last_cents", i128::from(band.last_cents).to_value()),
+                        ("selected", selection),
+                    ])
+                })
+                .collect(),
+        ))
+    } else {
+        None
+    };
+    Ok(OpeningReports {
+        base: Some(Value::Array(rows)),
+        offers,
+    })
 }
 
 fn property_funding(
@@ -845,7 +894,7 @@ fn property_budget_rejects_wrong_basis_or_loss_of_precision() {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct FundingRanges<'a> {
     capacity: CapacityStudy<'a>,
     opening: Option<(u64, u64)>,
@@ -1045,6 +1094,10 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             } else {
                 CapacityStudy::Offers(&offers)
             };
+            let ranges = FundingRanges {
+                capacity,
+                opening: opening_range,
+            };
             let funded = if let Some((input, source)) = observations {
                 let (prior, change) = feedback::funded_replan(
                     &pairs,
@@ -1052,10 +1105,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                     budget,
                     &assumptions,
                     &input,
-                    FundingRanges {
-                        capacity,
-                        opening: opening_range,
-                    },
+                    ranges,
                     100_000,
                 )?;
                 fields.push(("settlement_source", source));
@@ -1065,14 +1115,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 plan_funded_study(&pairs, &limits, budget, capacity, 100_000)
                     .map_err(|e| e.to_string())?
             };
-            let rows = opening_report(
-                &pairs,
-                &limits,
-                budget.floor_cents,
-                opening_range,
-                None,
-                100_000,
-            )?;
+            let rows = opening_report(&pairs, &limits, budget.floor_cents, ranges, None, 100_000)?;
             fields.push(("funded_harvest", funded_report(funded, budget, rows)?));
         } else if let Some((input, _)) = observations {
             fields.push((

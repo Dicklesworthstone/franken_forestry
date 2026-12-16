@@ -12,7 +12,7 @@ pub struct PropertyFunding {
 
 /// Signed units are fractions of a cent. Only the opening requirement is
 /// rounded upward. The dated trace records exact values and their sources.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PooledCash {
     pub required_cents: i128,
     pub required_if_netted_cents: i128,

@@ -1,0 +1,184 @@
+ff-wp-07-i05.22 2ffd6e12295b12db9ee04c511532d4e4ecedbf76
+The isolated development build of b91345bc verified ten trial balances in five disposable Sim books. The exported fixed example verified again without the book. All six changed or mismatched inputs failed. A pre-existing directory survived. Only simulated AgentUpload review was used. No production book, external trust, approved binary, P-10 admission or formal gate.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936981348 vmi1153651 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 15ae3cac4b90421004752ee0fab136514c95b6cc058aae2011fd0e2c8d70ff4c
+Input SHA-256
+610fdfbafdb1baa5dc205b0ffca85cbf603faeb9ade8f4b2786fb4f9f135b2d6  candidate.bundle
+e719e74d03f7d8d6a1f3ff6a467999e3cf0805172cf855dc388d299374eb28d1  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 2ffd6e12295b12db9ee04c511532d4e4ecedbf76
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+python3 -I -u - <<'PY'
+import subprocess,sys,os,json,hashlib
+from pathlib import Path
+bad = [sys.executable,"-I","e2e/fa_scratch.py","nominal","--mills","43","10","1000","2","A:320:10:3200:1","--book","unused"]
+failure=subprocess.run(bad,capture_output=True)
+assert failure.returncode and not failure.stdout and b"allow only bids" in failure.stderr and not Path("unused").exists()
+print("BOOK OPTION REFUSED no stdout or book")
+path=Path("../untouched").resolve()
+path.mkdir()
+(path/"sentinel").write_bytes(b"unchanged")
+protected = subprocess.run([sys.executable,"-I","e2e/fa_scratch.py","--proof-out",str(path)],capture_output=True)
+assert protected.returncode and not protected.stdout and b"proof path already exists" in protected.stderr
+export = Path("../timber-proof")
+result=subprocess.run([sys.executable,"-I","-u","e2e/fa_scratch.py","--proof-out",str(export),"--self-test"],env=dict(os.environ,FA_BOOK=str(path)),stdout=subprocess.PIPE)
+assert result.returncode==0 and len(result.stdout.splitlines())==1
+assert list(path.iterdir())==[path/"sentinel"] and (path/"sentinel").read_bytes()==b"unchanged"
+report=json.loads(result.stdout)
+print("FA SCRATCH",result.stdout.decode().strip())
+print("FA SCRATCH SHA256",hashlib.sha256(result.stdout).hexdigest())
+assert report["build"]["commit"]=="b91345bc593669140b3b748cac98781b3ece8c92"
+assert report["build"]["tree"]=="368682bbdf1024dc279d5e8095302211725dfc11"
+for name in ["rounding_laws.toml","conversion_laws.toml","units.toml"]:
+    assert report["build"]["sha256"][name]==hashlib.sha256((Path("crates/fforest-core/tests/golden/money")/name).read_bytes()).hexdigest()
+data=report["example"]
+assert data["invoice_cents"]==960000 and data["remaining_cents"]==1 and data["journal_sales"]==1
+assert data["plan_retries"]==data["direct_retries"]==2 and data["refused"]==["FA-REF-086","FA-REF-032"]
+assert data["receipt"]["recorded_at"]>data["historical_at"]==data["sale"]["recorded_at"]
+assert data["sale_key"]=="fforest1:1Zk-HBHWSTmMWYJuWpdR6pVN96-seFP4AmGQNZGFo1s"
+print("FA REPLAY PASS wire_bytes=52 first=960000 remaining=1 refusal=086 conflict=032 ambient=untouched")
+tests=data["comparisons"]
+runs=tests["verified"]
+assert len(runs)==4 and tests["skipped_empty"] and tests["refused"]==4
+for proof in [data["report"]]+[r["proof"] for r in runs]:
+    assert (proof["verified_exit"],proof["modified_exit"])==(0,8)
+assert [x["open_cents"] for x in runs[0]["snapshots"]]==[1010000,660000,0]
+assert runs[1]["snapshots"][-1]["open_cents"]==600000
+assert [r["snapshots"][-1]["day"] for r in runs[2:]]==[730,61]
+print("FA SALES PASS window=1010000,660000,0 unpaid=600000 nominal=730 dated=61 empty=skipped")
+assert data["verified_after_removal"] is True
+assert sorted(f.name for f in export.iterdir())==["closing.fab","closing.receipt","invoiced.fab","invoiced.receipt"]
+for phase in ["invoiced","closing"]:
+    obj = data["report"][phase]
+    assert hashlib.sha256((export/(phase+".fab")).read_bytes()).hexdigest()==obj["bundle_sha256"]
+    assert hashlib.sha256((export/(phase+".receipt")).read_bytes()).hexdigest()==obj["receipt_sha256"]
+    assert len(obj["certificate"])==64
+for proof in [data["report"]]+[r["proof"] for r in runs]:
+    assert proof["closing"]["known_at"]>proof["invoiced"]["known_at"]
+    assert proof["closing"]["certificate"]!=proof["invoiced"]["certificate"]
+assert data["report"]["invoiced"]["known_at"]==data["historical_at"]
+print("FA PORTABLE PASS stages=2 files=4 cold_checks=2 altered_or_swapped=6 overwrite_refused=True")
+print("FA EVIDENCE PASS books=5 frozen=5 verified=5 changed=5 calls=",data["fa_calls"]+sum(r["calls"] for r in runs))
+PY
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+2ffd6e12295b12db9ee04c511532d4e4ecedbf76
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+BOOK OPTION REFUSED no stdout or book
+FA SCRATCH {"build": {"cargo": "cargo 1.100.0-nightly (e8cb624d5 2026-08-22)\n", "commit": "b91345bc593669140b3b748cac98781b3ece8c92", "profile": "dev", "rustc": "rustc 1.100.0-nightly (908501772 2026-08-30)\nbinary: rustc\ncommit-hash: 90850177249efe0321573c569aec5d12b257f8d6\ncommit-date: 2026-08-30\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n", "sha256": {"Cargo.lock": "c3b3aa9c39a4bea9be77ebcc296dc36e74afd90312b6056d4bbe7051c4559339", "conversion_laws.toml": "72c91175cf9c67ed828126555c71a4ade12267461d0a0981404f7e5b0441ee8c", "exit_codes.toml": "265aafbff90b28e2cc20b25e67595bdff6612eeab9804cb6817c393acad833cb", "fa": "e6cded3748abaae5e77de3ad9a079cf9d7feccc96d5960bc3919284782a46aef", "fa-verify": "edc3b4d4a35ce3b396d220f2417a81304f11dd00a04c9eb927fc186a33495ea2", "rounding_laws.toml": "64677c165bd34e8bde15c83c8c279671269c8005bcd2c367f45a187037c4ab21", "rust-toolchain.toml": "50ebba01eb3679ec984620994ff870731011fca0db20750d0a9993550ba2eda6", "units.toml": "f4c90ea9b45af5a3adc9c6ccb5b9e97e9a00e3e7c5574384613a9d6bcd12dbe3"}, "tree": "368682bbdf1024dc279d5e8095302211725dfc11"}, "example": {"comparisons": {"refused": 4, "skipped_empty": true, "verified": [{"calls": 98, "choice": "nominal", "proof": {"closing": {"bundle_sha256": "29ded1d5e0a68d0102fd736f92e1e5d56f7d691f2a26908525e3af4bc8e3b9fd", "certificate": "41b2c21e6a26c9e8f2789f6708707f4c39af7c78cdd7dbe406c6116ec25f3411", "known_at": 24, "receipt_sha256": "e39691e9b3b479ac14d53eee0f8dd4e6052787a53b8b2d89ddebbf54e2c1eb0b", "report_sha256": "fedc96a239ffb58ce6e9120a351d5919e0db468eb092234a7df83aa48ff951ad"}, "invoiced": {"bundle_sha256": "afefc9320ce34f4729bbf1f9eccd75fef309530fa1e73f3fe4ab3b2ce98ebec2", "certificate": "e214457769d9f9c033d31a49eee9c61ba4a0275fc957c434428d53d9b2ee3e68", "known_at": 14, "receipt_sha256": "e44da15905e8c15038b53e6f17fb5bd80106b0ceb998878ce63267cf5c6239a7", "report_sha256": "9d914c61ded2bfc3bd5cffabcfda1ae7eb7f0fa05540d6b4d8aa9c76ef1f6569"}, "modified_exit": 8, "public_key": "388ab884273800a7b6642ce7739f5ca53eb3f2533c50975518e09b31b57c5753", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 1010000, "open_cents": 1010000, "received_cents": 0}, {"day": 1, "invoiced_cents": 0, "open_cents": 660000, "received_cents": 350000}, {"day": 61, "invoiced_cents": 0, "open_cents": 0, "received_cents": 660000}], "source": "82f96ddeddf82ad5b24dc4bcbc4d4781aa00a1b648c0732f3b3f05d176dc3506"}, {"calls": 71, "choice": "nominal", "proof": {"closing": {"bundle_sha256": "ba0c8823c8cbeb7232c0019d0c4c7f5f3184be64e05b90b0908a70290c41c1b6", "certificate": "7fd41a88853520616627ad3f4e56eaa9d676f48b4d21232f78949aa2282ff263", "known_at": 17, "receipt_sha256": "1d70030a039aad9001fb8108280394d502dd282dc52e1b2fb4dbb0541b2178b0", "report_sha256": "3956228d67f1811f6a5792764ae443a814fdd47e29655c8ee955e10b1dd0b34d"}, "invoiced": {"bundle_sha256": "75ad859bba0ae1e12dfe52ff70bc677f8aafd6327fc20a4d18941eebda4c86dd", "certificate": "3bd6292781b88fb1dc60f5caa15ce3183ce88f223a9e49362c2ccd96dba196dd", "known_at": 13, "receipt_sha256": "09db40191bdfdc329cde993039be91f7403866257decdb01a7d5356806e01722", "report_sha256": "fb53f850c482aa731d260bf68a1fb632dc6a767d3bc06fac70ee491c6e09203e"}, "modified_exit": 8, "public_key": "ea3d302559d3a961e07f709bfd82b2899a8a47d419469b662a71bbb1f2197587", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 1020000, "open_cents": 1020000, "received_cents": 0}, {"day": 1, "invoiced_cents": 0, "open_cents": 600000, "received_cents": 420000}], "source": "0e60588447aab868655d2dd9e6c65cfd7aac23505cf90706c8a7695cba55ebb0"}, {"calls": 73, "choice": "nominal", "proof": {"closing": {"bundle_sha256": "d8115063042704db8cf2e97e42bae0f2c92c0267495b53b2b30ca1381151b7b0", "certificate": "1bf4e6b35ccc1eb63ae679290d9650335984a1f1bc08d48f8cb4def6a6cf0c6e", "known_at": 19, "receipt_sha256": "c5c5969fa2792d238ff9992f03f3adb14daefd472ce8c847f26d8da0abccd048", "report_sha256": "57ef96d88bad94f44d1a9b916665e7d523f58d7a68e4975e7db2df018a5b970f"}, "invoiced": {"bundle_sha256": "71a74a0b9090005665e6d0bad1a70e5df85cc4cade6609b312fedab89111c3d9", "certificate": "863e6e74a90356c8cbb1e98d41e65281c385eff9eba17f4b28f11c3ac5a0b176", "known_at": 12, "receipt_sha256": "3070061a1f44968b21a6d7d41a6aaf796b68b8b3a54c1e1884dcc4418d0a3e52", "report_sha256": "f6619d93abaafc8141dbbf235f6bb3749e52621115abeabbd4d7d936adf179f6"}, "modified_exit": 8, "public_key": "4d5cbc1a4cd18bedb9ee891fd87aee7c5a915d4b40414571b2188476be27ccb1", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 960000, "open_cents": 960000, "received_cents": 0}, {"day": 730, "invoiced_cents": 0, "open_cents": 0, "received_cents": 960000}], "source": "e0372bb22a66255a54b31626bca26ed3a10efbcfc919ee214885f18696a3f45f"}, {"calls": 72, "choice": "receipt_pv", "proof": {"closing": {"bundle_sha256": "21258d0ab347801b782965dea060ea456ae240139c840a1a277e793a5bf56e41", "certificate": "5fd02ff5d67b0b5ed6dae3fcb5246cc78f80ed1b93a7789501ea4999314adf90", "known_at": 18, "receipt_sha256": "b818e409d7b7a4385707d98aa4469e3d36660686f71dbd359bfbbbd90fabc707", "report_sha256": "1a81519845a659d375baa0fdd5c55842a56182e517c9e7d72d196d6bc69521f9"}, "invoiced": {"bundle_sha256": "ee815f1204dfa20a6d0c51c20638bb32340195e745e19a74a25d561e2974941e", "certificate": "de8213c90de64c83df030d6580abab67dae38c6d0a0102c10588067a563b5ffb", "known_at": 11, "receipt_sha256": "d7fdb3efd7a100e6921c179b4a3ef2f359897f97ec4c34cfde4749bbba92b661", "report_sha256": "2a498a44401c08659dcf2986cf6d5cfee1bc5c137636fdab6e4cfcceefa6deeb"}, "modified_exit": 8, "public_key": "b0c3fb8f0fcf9781411867622e9cd276fc96bb7531d160c55b49f28cfb172c66", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 960000, "open_cents": 960000, "received_cents": 0}, {"day": 61, "invoiced_cents": 0, "open_cents": 0, "received_cents": 960000}], "source": "029a7e75a71c393128512effcb3274a00036159dea94ecf939d1afbbe3a6f1df"}]}, "direct_retries": 2, "fa_calls": 50, "historical_at": 7, "invoice_cents": 960000, "journal_sales": 1, "paid_cents": 959999, "plan_retries": 2, "receipt": {"certificate": "37793bcfb82d2444c8c6e43d65cbb5b02bde826181f68e8f972b30e12df7878a", "entry": "c91b735b88e7d8c9234007a48a2383ee", "evidence": {"doc_commit": "c3ac15142b20510fb4fe24b634a5b8d5b026616d166c06424d21eb6a4c4a9c9c", "document_oid": "72ff0c56fa2f0c5770e331d52618b32a90c8e510e5c0747d29fe5982177ecabb", "role": 1}, "recorded_at": 11}, "refused": ["FA-REF-086", "FA-REF-032"], "remaining_cents": 1, "report": {"closing": {"bundle_sha256": "262b40ccbca2dabc645d67ad297947f889d0cd88d67cd4a2ef162d7261700f3a", "certificate": "65aaf9849c27b82f13b0286ca0252278de3ace5341ed292d3824f563ad252d59", "known_at": 11, "receipt_sha256": "48a234e9edccc6819dc06bd423f69382a83438e18f675f18e64c3f82dec23919", "report_sha256": "2e9cad61b8c957c9b376f911287d8fa8bc064c9f6fe64050e8bb1bff50369802"}, "invoiced": {"bundle_sha256": "591166c60a500772c5bb8165b79ea92826fd545a225bc7e465bbb167d72b239b", "certificate": "aba2d6a7b8de068aab07e01af6765ae5fe01ad34af0c86a735edaa4c08327540", "known_at": 7, "receipt_sha256": "137b93d328139f10eddf16cbea8850f8733b6da2722c49de35062ec6b62e54a4", "report_sha256": "794826410adbe5697b0de635be80a0e80a35925b89994bab3b0a41220f68a64a"}, "modified_exit": 8, "public_key": "5533d610877df7c28344a9d54fe7e0d5d5891e282d223cc64af8e84cac10de68", "verified_exit": 0}, "sale": {"certificate": "9c9e07d16fef5833f76269e7610d25c54c246a0d8b7ea7a804341c3197b06256", "entry": "37b10144d443e40b756795c76c7fa234", "evidence": {"doc_commit": "1f6dbadcae37a5733e6b0ef5dda78563cb8deceac0d2fc2114ebf5aeebf71f82", "document_oid": "e41cd7865174163224c30c2855e71b40aa2ce72af2d1e12b8570dd3b1b846801", "role": 1}, "recorded_at": 7}, "sale_key": "fforest1:1Zk-HBHWSTmMWYJuWpdR6pVN96-seFP4AmGQNZGFo1s", "verified_after_removal": true}, "scope": "Sim scratch book with fixture reviewer, no real approvals"}
+FA SCRATCH SHA256 b467c39bf59fb52bef72d587a3f7a13a0b549496e2484202fb058673270db4a0
+FA REPLAY PASS wire_bytes=52 first=960000 remaining=1 refusal=086 conflict=032 ambient=untouched
+FA SALES PASS window=1010000,660000,0 unpaid=600000 nominal=730 dated=61 empty=skipped
+FA PORTABLE PASS stages=2 files=4 cold_checks=2 altered_or_swapped=6 overwrite_refused=True
+FA EVIDENCE PASS books=5 frozen=5 verified=5 changed=5 calls= 364
+running 52 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.93s
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 795 beads (172 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206559 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22869 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1168 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 795 rows, 158 closed: 158 pass, 0 failures; 637 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 2480107ms
+[RCH] result dir 'timber-proof': 4 files, 5278 bytes
+Portable simulation example. Use the two commands below from an empty directory with ARTIFACT set to the path of this retained record. Compare the hashes against independently retained inputs before relying on them. See README.md for offline verification.
+sed -n 's/^FA SCRATCH {/{/p' "$ARTIFACT" > comparison.json
+sed -n 's/^TIMBER ZIP //p' "$ARTIFACT" | python3 -I -m base64 -d > timber-proof.zip
+TIMBER SHA256 83ba3a1023ee56d8b56e3852ed47627b6f4ea70a48008894817ea0a20924f80f
+TIMBER ZIP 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

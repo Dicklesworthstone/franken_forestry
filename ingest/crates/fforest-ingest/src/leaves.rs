@@ -19,7 +19,7 @@ use fforest_core::ids::{
     VerbId,
 };
 use fforest_core::refusal::{
-    Locator, REF_110, REF_218, REF_258, REF_267, REF_268, REF_270,
+    Locator, REF_110, REF_119, REF_218, REF_258, REF_267, REF_268, REF_270,
     REF_330, REF_527, REF_553, Refusal, RefusalCode,
 };
 use fforest_core::sha256::sha256;
@@ -877,6 +877,102 @@ pub fn landbase_compile_leaf(
     landbase_compile_with(argv, staging, &probe, &runner)
 }
 
+struct Recompile {
+    base: LandbaseId,
+    producer: fforest_landbase::Producer,
+    ops: Vec<u8>,
+    digest: Digest32,
+}
+
+// Validate the selected mode before looking up sources or invoking a tool.
+// A producer hint may disqualify a request but cannot establish base identity.
+fn recompile_request(
+    flags: &BTreeMap<String, String>,
+    staging: &Path,
+    requested: ProducerFlag,
+) -> Result<Option<Recompile>, Refusal> {
+    let offline = flags.contains_key("--csv-dir");
+    if offline
+        && [
+            "--base",
+            "--ops",
+            "--terrain-subgrid",
+            "--recipe",
+            "--work-dir",
+        ]
+        .iter()
+        .any(|key| flags.contains_key(*key))
+    {
+        return Err(ref_at(REF_110, "ingest.landbase.csv_with_recipe_options"));
+    }
+    let version = flags.contains_key("--oracle-version");
+    let sha = flags.contains_key("--oracle-sha256");
+    if (version || sha) && (!offline || flags.contains_key("--tools")) {
+        return Err(ref_at(REF_110, "ingest.landbase.conflicting_tool_pin"));
+    }
+    if offline && !flags.contains_key("--tools") {
+        if !version {
+            return Err(ref_at(REF_110, "ingest.landbase.missing_oracle_version"));
+        }
+        if !sha {
+            return Err(ref_at(REF_110, "ingest.landbase.missing_oracle_sha256"));
+        }
+    }
+    if let Some(hint) = flags.get("--base-producer")
+        && (!flags.contains_key("--base") || ProducerFlag::parse(hint)? != requested)
+    {
+        return Err(ref_at(REF_110, "ingest.landbase.conflicting_base_producer"));
+    }
+    let (base_hex, ops_path) = match (flags.get("--base"), flags.get("--ops")) {
+        (None, None) => return Ok(None),
+        (Some(id), Some(path)) => (id, path),
+        (Some(_), None) => return Err(ref_at(REF_110, "ingest.landbase.base_requires_ops")),
+        (None, Some(_)) => return Err(ref_at(REF_110, "ingest.landbase.ops_requires_base")),
+    };
+    let base = LandbaseId(
+        Digest32::from_hex_full(base_hex)
+            .map_err(|_| ref_at(REF_110, "ingest.landbase.invalid_base_id"))?,
+    );
+    // An incomplete or corrupt promoted directory cannot be rescued by a staged copy.
+    let promoted = staging.join("exchange/FMT-LB-1").join(base_hex);
+    let missing = || ref_at(REF_267, "ingest.landbase.missing_base");
+    let dir = match promoted.symlink_metadata() {
+        Ok(_) => promoted,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            staging_dir("FMT-LB-1", &base.0, staging)?
+        }
+        Err(_) => return Err(missing()),
+    };
+    let bytes = fs::read(dir.join("artifact.lb1")).map_err(|_| missing())?;
+    let producer = fforest_landbase::load(&bytes, &base)?
+        .manifest()
+        .producer
+        .clone();
+    check_producer_matches_base(requested, Some(&producer))?;
+    let ops = fs::read(ops_path).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_ops"))?;
+    let text =
+        std::str::from_utf8(&ops).map_err(|_| ref_at(REF_527, "ingest.landbase.ops_utf8"))?;
+    let body = fforest_landbase::parse_lbamend_toml(text)?;
+    if body.base != base {
+        return Err(fforest_landbase::refuse_135(&base));
+    }
+    if !body
+        .ops
+        .iter()
+        .any(fforest_landbase::AmendOp::needs_recompiled_tiles)
+    {
+        return Err(ref_at(
+            REF_110,
+            "ingest.landbase.no_replacement_tiles_requested",
+        ));
+    }
+    Ok(Some(Recompile {
+        base,
+        producer,
+        ops,
+        digest: body.ops_digest(),
+    }))
+}
 
 /// Testable entry point for `landbase compile` with injectable tool probe and recipe runner
 /// (zero mocks of conversion, encoding, `load`, or atomic staging).
@@ -915,71 +1011,10 @@ pub fn landbase_compile_with(
     };
     let producer_flag = ProducerFlag::parse(producer_raw)?;
 
-    // Check `--base` / `--ops` pairing and enforce B3D-WP-04-107 BEFORE reading any source input.
-    let base_ops: Option<(LandbaseId, PathBuf)> = match (flags.get("--base"), flags.get("--ops")) {
-        (Some(base_hex), ops_opt) => {
-            if base_hex.len() != 64
-                || !base_hex
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-            {
-                return Err(ref_at(REF_110, "ingest.landbase.invalid_base_id"));
-            }
-            let base_id = LandbaseId(
-                Digest32::from_hex_full(base_hex)
-                    .map_err(|_| ref_at(REF_110, "ingest.landbase.invalid_base_id"))?,
-            );
-            let detected_base_producer = if let Some(bp) = flags.get("--base-producer") {
-                match bp.as_str() {
-                    "oracle" => Some(fforest_landbase::Producer::ExternalOracle {
-                        tool: "gdal".to_owned(),
-                        version: "pinned".to_owned(),
-                    }),
-                    "fforest-geo" => Some(fforest_landbase::Producer::FforestGeo {
-                        version: "0.0.0".to_owned(),
-                    }),
-                    _ => return Err(ref_at(REF_110, "ingest.landbase.invalid_base_producer")),
-                }
-            } else {
-                // Inspect already-promoted or already-staged base header if present on disk.
-                let candidates = [
-                    staging
-                        .join("exchange")
-                        .join("FMT-LB-1")
-                        .join(base_hex)
-                        .join("artifact.lb1"),
-                    staging
-                        .join("staging")
-                        .join("FMT-LB-1")
-                        .join(base_hex)
-                        .join("artifact.lb1"),
-                ];
-                let mut found = None;
-                for c in candidates {
-                    if let Ok(bytes) = fs::read(&c)
-                        && let Ok(lb) = fforest_landbase::load(&bytes, &base_id)
-                    {
-                        found = Some(lb.manifest().producer.clone());
-                        break;
-                    }
-                }
-                found
-            };
-            check_producer_matches_base(producer_flag, detected_base_producer.as_ref())?;
-            let Some(ops_raw) = ops_opt else {
-                return Err(ref_at(REF_110, "ingest.landbase.base_requires_ops"));
-            };
-            Some((base_id, PathBuf::from(ops_raw)))
-        }
-        (None, Some(_)) => {
-            return Err(ref_at(REF_110, "ingest.landbase.ops_requires_base"));
-        }
-        (None, None) => None,
-    };
-
     if producer_flag == ProducerFlag::FforestGeo {
         return Err(ref_at(REF_110, "ingest.landbase.fforest_geo_unlocks_m1"));
     }
+    let base_ops = recompile_request(&flags, staging, producer_flag)?;
 
     let Some(sources_arg) = flags.get("--sources") else {
         return Err(ref_at(REF_110, "ingest.landbase.missing_sources"));
@@ -1099,6 +1134,12 @@ pub fn landbase_compile_with(
     let tools_bytes =
         fs::read(&tools_path).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_tools"))?;
     let pins = parse_tools_toml(&tools_bytes)?;
+    if let Some(request) = &base_ops
+        && !matches!(&request.producer, fforest_landbase::Producer::ExternalOracle { tool, version }
+            if tool == crate::compile::oracle::ORACLE_TOOL_GDAL && version == &pins.gdal.version)
+    {
+        return Err(ref_at(REF_119, "ingest.landbase.base_tool_version_mismatch"));
+    }
 
     let recipe_toml_bytes = fs::read(recipe_dir.join("recipe.toml"))
         .map_err(|_| ref_at(REF_267, "ingest.landbase.missing_recipe_toml"))?;
@@ -1112,7 +1153,17 @@ pub fn landbase_compile_with(
         "work-oracle",
     )?;
 
-    let capture_input_digest = Digest32::derive("FMT-ORACLE-1/capture-input", &lbsrc_bytes);
+    // Keep plain compiles byte-identical. A change to the base or operations
+    // must survive sealing even when two requests produce identical CSVs.
+    let source_digest = Digest32::derive("FMT-ORACLE-1/capture-input", &lbsrc_bytes);
+    let capture_input_digest = if let Some(request) = &base_ops {
+        let mut input = [0_u8; 64];
+        input[..32].copy_from_slice(&source_digest.0);
+        input[32..].copy_from_slice(&request.digest.0);
+        Digest32::derive("FMT-ORACLE-1/recompile-input", &input)
+    } else {
+        source_digest
+    };
     let ctx = OracleConvertContext {
         lbsrc_bytes,
         gdal_version: pins.gdal.version.clone(),
@@ -1129,27 +1180,39 @@ pub fn landbase_compile_with(
         licence: corpus.licences.clone(),
         crs_registry_digest,
     };
-    let base_ops_ref = base_ops.as_ref().map(|(id, p)| (id, p.as_path()));
-    let res = run_oracle_pipeline(
-        &pins,
-        probe,
-        &recipe,
-        runner,
-        &sources_path,
-        sources_arg,
-        &lbsrc,
-        &corpus,
-        &corpus_root,
-        &work_out_dir,
-        staging,
-        &subgrid,
-        base_ops_ref,
-        &ctx,
-    );
+    let run = || {
+        // Hand the child a private snapshot of the bytes we just parsed.
+        let snapshot = work_out_dir.join("request-ops.toml");
+        let base_ops_ref = if let Some(request) = &base_ops {
+            fs::write(&snapshot, &request.ops)
+                .map_err(|_| ref_at(REF_553, "ingest.landbase.write_ops_failed"))?;
+            Some((&request.base, snapshot.as_path()))
+        } else {
+            None
+        };
+        run_oracle_pipeline(
+            &pins,
+            probe,
+            &recipe,
+            runner,
+            &sources_path,
+            sources_arg,
+            &lbsrc,
+            &corpus,
+            &corpus_root,
+            &work_out_dir,
+            staging,
+            &subgrid,
+            base_ops_ref,
+            &ctx,
+        )
+        .map_err(|failure| failure.refusal)
+    };
+    let res = run();
     if work_parent.is_none() {
         let _ = fs::remove_dir_all(&work_out_dir);
     }
-    let (converted, _staged_path) = res.map_err(|f| f.refusal)?;
+    let (converted, _staged_path) = res?;
     Ok(vec![("FMT-LB-1".to_owned(), converted.sealed.id.0)])
 }
 

@@ -191,7 +191,7 @@ impl AmendOp {
     }
 
     /// Whether this op requires producer-staged [`RecompiledTiles`] (`B3D-WP-04-50`).
-    const fn needs_recompiled_tiles(&self) -> bool {
+    pub const fn needs_recompiled_tiles(&self) -> bool {
         matches!(
             self,
             Self::SplitStand { .. }

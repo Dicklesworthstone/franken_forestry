@@ -1350,22 +1350,9 @@ exit 17
     fs::remove_dir_all(root).unwrap();
 }
 
-#[test]
-fn landbase_leaf_result_line() {
-    let root_dir = temp_dir("leaf_result");
-    let (_corpus, corpus_root, corpus_bytes) = mk_corpus_for_kat();
-    let corpus_dir = root_dir
-        .join("exchange")
-        .join("FMT-CORPUS-1")
-        .join(corpus_root.to_string());
-    fs::create_dir_all(&corpus_dir).unwrap();
-    fs::write(corpus_dir.join("manifest.json"), &corpus_bytes).unwrap();
-
-    let sources_path = root_dir.join("sources.toml");
-    fs::write(&sources_path, kat_lbsrc_toml(&corpus_root)).unwrap();
+fn recipe_fixture(root_dir: &Path, pins: &OracleToolPins) -> PathBuf {
     let recipe_dir = root_dir.join("recipe");
     fs::create_dir_all(&recipe_dir).unwrap();
-    let pins = mk_pins();
     fs::write(
         recipe_dir.join("tools.toml"),
         format!(
@@ -1380,6 +1367,137 @@ fn landbase_leaf_result_line() {
         "stages = [\"parse\", \"overlay\"]\nargv = [\"sh\", \"recipe.sh\"]\ntimeout_s = 60\n[[output]]\nfile = \"faces.csv\"\nrows = 8\n",
     )
     .unwrap();
+    recipe_dir
+}
+
+#[cfg(unix)]
+#[test]
+fn landbase_amendment_checks_base_and_forwards_verified_ops() {
+    use fforest_core::refusal::{REF_119, REF_135, REF_267};
+    let root = temp_dir("amendment");
+    let (_, corpus_root, corpus_bytes) = mk_corpus_for_kat();
+    fs::write(root.join("manifest.json"), corpus_bytes).unwrap();
+    fs::write(root.join("sources.toml"), kat_lbsrc_toml(&corpus_root)).unwrap();
+    write_bundle_to_dir(&root.join("csvs"), &kat_csv_bundle());
+    let conv = stage_fixture();
+    let base = conv.sealed.id.0.to_string();
+    fs::write(root.join("expected-base"), &base).unwrap();
+    let ops = root.join("ops request.toml");
+    let pins = mk_pins();
+    let recipe = recipe_fixture(&root, &pins);
+    fs::write(
+        recipe.join("recipe.sh"),
+        r#"set -eu
+echo invoked >> ../runs
+test "$5" = --base && test "$6" = "$(cat ../expected-base)"
+test "$7" = --ops && test "$(basename "$8")" = request-ops.toml
+cmp "$8" "../ops request.toml"
+cp ../csvs/*.csv "$4/"
+"#,
+    )
+    .unwrap();
+    let runner = ProcessRecipeRunner {
+        recipe_dir: recipe.clone(),
+    };
+    let probe = FakeProbe::matching(&pins);
+    let run = |hint: &str| {
+        let args = [
+            "--sources",
+            root.join("sources.toml").to_str().unwrap(),
+            "--corpus-manifest",
+            root.join("manifest.json").to_str().unwrap(),
+            "--producer",
+            "oracle",
+            "--recipe",
+            recipe.to_str().unwrap(),
+            "--base",
+            &base,
+            "--base-producer",
+            hint,
+            "--ops",
+            ops.to_str().unwrap(),
+        ]
+        .map(str::to_owned);
+        landbase_compile_with(&args, &root, &probe, &runner)
+    };
+    let tile = |id: &str, x: u32| {
+        format!("base = \"{id}\"\n[[op]]\nkind = \"add_terrain_tile\"\ntile = [0, {x}]\n")
+    };
+    assert_eq!(run("fforest-geo").unwrap_err().code(), REF_110);
+    assert_eq!(run("oracle").unwrap_err().code(), REF_267);
+    stage_oracle_artifact(&root, &conv, StageFault::None).unwrap();
+    assert_eq!(run("oracle").unwrap_err().code(), REF_267);
+    for (text, expected) in [
+        (tile(&"0".repeat(64), 0), REF_135),
+        ("[[".into(), REF_527),
+        (format!("base = \"{base}\"\n"), REF_110),
+        (
+            format!(
+                "base = \"{base}\"\n[[op]]\nkind = \"merge_stands\"\nstands = [\"S1\", \"S2\"]\n"
+            ),
+            REF_110,
+        ),
+    ] {
+        fs::write(&ops, text).unwrap();
+        assert_eq!(run("oracle").unwrap_err().code(), expected);
+    }
+    fs::write(&ops, tile(&base, 0)).unwrap();
+    // Incomplete promotion takes precedence over a perfectly readable staged copy.
+    let promoted = root.join("exchange/FMT-LB-1").join(&base);
+    fs::create_dir_all(&promoted).unwrap();
+    let artifact = promoted.join("artifact.lb1");
+    assert_eq!(run("oracle").unwrap_err().code(), REF_267);
+    fs::write(&artifact, b"truncated").unwrap();
+    assert_eq!(run("oracle").unwrap_err().code(), REF_130);
+    fs::write(&artifact, &conv.sealed.bytes).unwrap();
+    let tools = recipe.join("tools.toml");
+    let original = fs::read_to_string(&tools).unwrap();
+    fs::write(
+        &tools,
+        original.replace(&pins.gdal.version, "different-version"),
+    )
+    .unwrap();
+    assert_eq!(run("oracle").unwrap_err().code(), REF_119);
+    fs::write(&tools, original).unwrap();
+    assert!(!root.join("runs").exists());
+    assert_eq!(
+        fs::read_dir(root.join("staging/FMT-LB-1")).unwrap().count(),
+        1
+    );
+
+    let first = run("oracle").unwrap();
+    fs::write(&ops, format!("{}# same typed request\n", tile(&base, 0))).unwrap();
+    assert_eq!(first, run("oracle").unwrap());
+    fs::write(&ops, tile(&base, 1)).unwrap();
+    let second = run("oracle").unwrap();
+    // Identical output CSVs, different bound tile request.
+    assert_ne!(first, second);
+    assert_eq!(
+        fs::read_to_string(root.join("runs"))
+            .unwrap()
+            .lines()
+            .count(),
+        3
+    );
+    assert_eq!(fs::read(&artifact).unwrap(), conv.sealed.bytes);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn landbase_leaf_result_line() {
+    let root_dir = temp_dir("leaf_result");
+    let (_corpus, corpus_root, corpus_bytes) = mk_corpus_for_kat();
+    let corpus_dir = root_dir
+        .join("exchange")
+        .join("FMT-CORPUS-1")
+        .join(corpus_root.to_string());
+    fs::create_dir_all(&corpus_dir).unwrap();
+    fs::write(corpus_dir.join("manifest.json"), &corpus_bytes).unwrap();
+
+    let sources_path = root_dir.join("sources.toml");
+    fs::write(&sources_path, kat_lbsrc_toml(&corpus_root)).unwrap();
+    let pins = mk_pins();
+    let recipe_dir = recipe_fixture(&root_dir, &pins);
     fs::write(recipe_dir.join("recipe.sh"), "#!/bin/sh\nexit 0\n").unwrap();
 
     let probe = FakeProbe::matching(&pins);

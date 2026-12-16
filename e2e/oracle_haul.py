@@ -33,7 +33,36 @@ def fixture(path):
     assert (path / "sources.toml").is_file()
 
 
+def check_options(ingest, path):
+    # None of these modes can honor every requested flag. Refuse before
+    # even trying to open the deliberately absent source or tool files.
+    csv = ["--csv-dir", "input csv", "--oracle-version", "synthetic", "--oracle-sha256", PIN]
+    cases = [
+        [*csv, "--terrain-subgrid", "smz"],
+        [*csv, "--base", "0" * 64, "--ops", "ops.toml"],
+        [*csv, "--work-dir", "work"],
+        [*csv, "--recipe", "recipe"],
+        [*csv, "--tools", "tools.toml"],
+        ["--base-producer", "oracle"],
+        ["--oracle-version", "synthetic"],
+        ["--oracle-sha256", PIN],
+        ["--csv-dir", "input csv", "--oracle-version", "synthetic"],
+    ]
+    for args in cases:
+        result = subprocess.run(
+            [ingest, "landbase", "compile", "--producer", "oracle", "--sources", "missing", *args],
+            cwd=path, capture_output=True, timeout=30,
+        )
+        assert result.returncode == 2, (args, result.stdout, result.stderr)
+        row = json.loads(result.stdout)
+        assert row["staged"] == [] and row["refusal"]["code"] == "FFOREST-REF-110"
+    assert not (path / "staging").exists() and not (path / "work").exists()
+    print(f"OPTIONS PASS {len(cases)} conflicting or unused options refused before input reads")
+
+
 def staged(ingest, path):
+    check_options(ingest, path)
+
     def run(operator, pin=PIN, exit_code=0):
         process = subprocess.run(
             [ingest, "--staging", ".", "landbase", "compile", "--sources", "sources.toml",

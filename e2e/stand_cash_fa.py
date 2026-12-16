@@ -34,12 +34,15 @@ def build(root, target, package, example):
     return target / "debug/examples" / example
 
 
-def oracle(scratch, contracts=False):
+def export_source(scratch):
     # Fetch the exact Git object. Never build an arbitrary checkout or fall
     # forward to a moving branch if the requested object is unavailable.
     subprocess.run(["git", "init", "-q", "--bare", scratch / "objects"], check=True)
     git = ["git", "--git-dir", scratch / "objects"]
     subprocess.run([*git, "fetch", "--no-tags", "--depth=1", REMOTE, PIN], check=True)
+    tree = subprocess.check_output([*git, "rev-parse", PIN + "^{tree}"], text=True).strip()
+    if tree != "368682bbdf1024dc279d5e8095302211725dfc11":
+        raise ValueError(f"unexpected FA source tree at {PIN}")
     source = scratch / "accounting"
     source.mkdir()
     with tempfile.TemporaryFile() as archive:
@@ -50,6 +53,11 @@ def oracle(scratch, contracts=False):
         original = (source / "registries" / table).read_bytes()
         if original != (ROOT / "crates/fforest-core/tests/golden/money" / table).read_bytes():
             raise ValueError(f"FA {table} differs at {PIN}")
+    return source, tree
+
+
+def oracle(scratch, contracts=False):
+    source, _ = export_source(scratch)
     package, example, filename = (("fa-reference", "contract_columns", "columns.rs") if contracts else
                                   ("fa-money", "stand_oracle", "oracle.rs"))
     examples = source / "crates" / package / "examples"

@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oracle_haul
 import buyer_balances
+import next_cut
 from stand_cash_fa import PIN, oracle, require
 
 START = int(datetime(2029, 1, 1, tzinfo=timezone.utc).timestamp()) * 1_000_000
@@ -368,18 +369,25 @@ def self_test(native):
           f"refused={len(tampered)} prior=104350 early=55650 unpaid=600000")
     print(f"MILL FA PASS {PIN} reports={len(reports)} cases={len(cases)} "
           f"invoices={sum(c['invoices'] for c in cases)} refused={len(bad)} batch_refusal=1")
+    with TemporaryDirectory() as tmp:
+        next_cut.check(native, audit, exe, Path(tmp))
 
 
 if __name__ == "__main__":
     if not sys.argv[1:]:
-        raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test")
+        raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test | "
+                         "--next-cut PRIOR.json nominal|receipt_pv --mills ...")
     with TemporaryDirectory(prefix="mill-fa-") as scratch:
         native = oracle(Path(scratch)), buyer_balances.reference(Path(scratch))
         if sys.argv[1:] == ["--self-test"]:
             self_test(native)
         else:
             try:
-                result = check_files(native, sys.argv[1:])
+                if sys.argv[1] == "--next-cut":
+                    exe = oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
+                    result = next_cut.run(native, audit, exe, sys.argv[2:])
+                else:
+                    result = check_files(native, sys.argv[1:])
             except (ValueError, TypeError, KeyError, OSError, IndexError, subprocess.SubprocessError) as error:
                 raise SystemExit(f"mill sale check failed: {error}") from error
             print(json.dumps(result, sort_keys=True, separators=(",", ":")))

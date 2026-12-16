@@ -3035,6 +3035,32 @@ licence tiers. A source listed here still needs approved terms, capture and admi
 
 Paid series appear only as optional, licence-gated inputs. No result depends on them.
 
+### Check a detached export
+
+Run `fforest data license-check --json --corpus /absolute/corpus.json --export-path /absolute/export`
+with `FFOREST_INGEST_BIN` pointing to the matching `fforest-ingest` executable.
+Use a stored corpus manifest and a file or directory that stays unchanged during the check.
+Keep the staging and store directories outside the export.
+
+On success, read `staged` in the result. Under `FFOREST_DATA_ROOT` the receipt is
+`staging/FMT-DATASRC-1/<digest>/payload.json`. Its `member_digests` list pairs
+each relative path with its SHA-256. Nested files and the root `NOTICE.txt` and
+`attribution.json` now count toward the receipt, so rechecking a directory
+containing them will change its recorded membership. Only the root pair serves
+as notice evidence. A single file keeps its basename. Use regular files with UTF-8
+names. Links, special files and custody directories fail the check.
+
+The detached check recognizes an exact copy of a restricted T3 source from its
+manifest digest. Checking excerpts against source text still requires the mirror
+workflow. A successful receipt alone gives no permission to distribute a source.
+
+Run `rch exec --job -- bash e2e/data_oracle_licence.sh --fixture` to exercise
+the validator and both executables on synthetic data. Omit `--fixture` to check
+the delivery records. Missing `docs/delivery/OPEN-GROW-13.md` or
+`docs/delivery/oracle-sbom.toml` leaves the corresponding steps blocked and
+returns exit 8. The two runs write separate JSON lines logs under `e2e/logs`
+or `E2E_LOG_DIR`. Neither runs FVS.
+
 ## Related projects
 
 - [franken_mining](https://github.com/Dicklesworthstone/franken_mining): the evidence-native mining system of record.

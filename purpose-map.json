@@ -44,6 +44,18 @@
           "stand_ins": [
             "Eight ingest processes use prepared CSVs and a synthetic pin. The market example uses assumed costs."
           ]
+        },
+        {
+          "id": "e2e/data_oracle_licence.sh --fixture",
+          "stand_ins": [
+            "The generated CLI and ingest process use a synthetic corpus and build receipts. Official source and terms capture remain open."
+          ]
+        },
+        {
+          "id": "leaves::tests::license_check_directory_covers_every_member",
+          "stand_ins": [
+            "Temporary exports and a planted T3 member exercise complete receipt membership and refusal before staging."
+          ]
         }
       ],
       "gap": "Complete staged retries, seasonal route replay and haul pricing use prepared CSVs. Independent source compilation with pinned GIS tools and real promotion remain open."

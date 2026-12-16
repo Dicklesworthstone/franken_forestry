@@ -1,0 +1,2005 @@
+ff-wp-03-bmd.6 980945329a94d6574220c02bfdd36bdc72f06bf9
+All eight synthetic BD-106 probes passed. Both real CLI responses matched their captured child results. The default run returned 8 with four blocked source checks and four passing controls. Five adverse runs refused as expected. No FVS binary, source admission, approved licence or role claim. The wider suites passed 1712 with 6 ignored.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936980873 ts1 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 f5a00053a8794b686f59d08bcbb228fa73d379b5d60f69643a1012d9ee34e9bb
+Input SHA-256
+f13b2a54b406a62530bc9a9a10da88c62546ba27cb77d8d472896305ded94eee  candidate.bundle
+34929f39c1a70a8e99cd6585cdbaae658ec218e976926119cb6c289bb6ae3d69  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 980945329a94d6574220c02bfdd36bdc72f06bf9
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+export E2E_LOG_DIR="$PWD/../logs"
+bash e2e/data_oracle_licence.sh --fixture | tee ../fixture.log
+rc=0
+bash e2e/data_oracle_licence.sh | tee ../delivery.log || rc=$?
+test "$rc" = 8
+cmp ../fixture.log ../logs/data_oracle_licence.fixture.jsonl
+cmp ../delivery.log ../logs/data_oracle_licence.jsonl
+export FFOREST_BIN="$CARGO_TARGET_DIR/debug/fforest" FFOREST_INGEST_BIN="$CARGO_TARGET_DIR/debug/fforest-ingest"
+python3 -I - <<'PY'
+import contextlib, io, json, os, sys, pathlib, shutil, tempfile
+from pathlib import Path
+sys.path.insert(0, str(Path("e2e").resolve()))
+import data_oracle_licence as probe
+def rows(log):
+    items = [json.loads(l) for l in log.splitlines()]
+    assert len(items)==8
+    return {i["step"]:i["verdict"] for i in items}
+fx=rows(Path("../fixture.log").read_text())
+real=rows(Path("../delivery.log").read_text())
+assert len(fx)==8 and set(fx.values())=={"pass"} and fx.keys()==real.keys()
+assert {k for k,v in real.items() if v=="blocked"}=={"check_repo_files","stub_receipt_match","stub_receipt_mismatch","sbom_nvel_held"}
+assert list(real.values()).count("pass")==4
+print("ORALIC PASS fixture=8 delivery=4 blocked=4")
+def refuse(label, failures, fixture=True):
+    with tempfile.TemporaryDirectory() as wd, contextlib.redirect_stdout(io.StringIO()) as stdout:
+        log = io.StringIO()
+        assert probe.check(Path(wd), fixture, log)==8
+        assert log.getvalue()==stdout.getvalue()
+        status = rows(log.getvalue())
+        assert {k for k,v in status.items() if v=="fail"}==set(failures), status
+        print_line = "ORALIC REFUSED "+label+" "+",".join(failures)
+    print(print_line)
+with tempfile.TemporaryDirectory() as tmp:
+    tmp=Path(tmp)
+    main=os.environ["FFOREST_BIN"]
+    os.environ["FFOREST_BIN"]=str(tmp/"absent")
+    refuse("absent CLI",["raw_t3_export","metadata_export"])
+    os.environ["FFOREST_BIN"]=main
+    ingest=os.environ["FFOREST_INGEST_BIN"]
+    os.environ["FFOREST_INGEST_BIN"]=str(tmp/"absent")
+    refuse("absent ingest",[k for k in fx if k!="no_fvs_binary"])
+    os.environ["FFOREST_INGEST_BIN"]=ingest
+    prior=os.environ["PATH"]
+    os.environ["PATH"]=str(tmp)+os.pathsep+prior
+    (tmp/"FVSsn").symlink_to(shutil.which("false"))
+    refuse("FVS on PATH",["no_fvs_binary"])
+    os.environ["PATH"]=prior
+    shutil.copytree(probe.FIX,tmp/"test")
+    probe.FIX=tmp/"test"
+    shutil.copyfile(probe.DOC/"OPEN-SUB-RIDER.md", tmp/"OPEN-SUB-RIDER.md")
+    probe.DOC=tmp
+    src=probe.FIX/"oracle-sbom.fixture.toml"
+    shutil.copyfile(src,tmp/"oracle-sbom.toml")
+    shutil.copyfile(probe.FIX/"OPEN-GROW-13.fixture.md",tmp/"OPEN-GROW-13.md")
+    wrong=["check_repo_files","stub_receipt_match","sbom_nvel_held"]
+    refuse("synthetic records as delivery",wrong, False)
+    src.write_text(src.read_text().replace('name = "NVEL"', 'name = "UNKNOWN"'))
+    refuse("missing carve-out",wrong)
+PY
+cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest
+cargo test -j 2 --locked -p fforest-cli -p fforest-landbase -p fforest-market
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo clippy -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --no-deps --message-format short
+echo "CLIPPY COMPLETE ingest"
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+980945329a94d6574220c02bfdd36bdc72f06bf9
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+{"bead":"BD-106","ts":"2026-12-16T18:16:50.402040+00:00","step":"check_repo_files","fixture":true,"source":"control","input_sha256":"4f756a87c770c881b8e64f47c50c81d697cd3369f7464007a495cdfacc01497d","expected":{"exit":0},"observed":{"program":"fforest-ingest","exit":0,"report":"227931bf039be5f453a0b9faa743bbdf04dd411e649946a459a27e1d701587bc","revision":"5315d09e00000000000000000000000000000001","fvs":true,"nvel":"held"},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:16:50.447539+00:00","step":"stub_receipt_match","fixture":true,"source":"control","input_sha256":"7dfcfcdd721940161c5c942cf5fe0a1a1091cbfc85b38e873f2dcccbbdbe0a9d","expected":{"exit":0},"observed":{"program":"fforest-ingest","exit":0,"report":"03c09576daa8e69d2a53c1afdbf948bde48874d48310592139cb493e46e94984","revision":"5315d09e00000000000000000000000000000001","fvs":true,"nvel":"held"},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:16:50.457117+00:00","step":"stub_receipt_mismatch","fixture":true,"source":"control","input_sha256":"ec87d0b5d4325d0bcc4ff45e115e507cc4d3f0f2d7723dba0dc2fda8bf492767","expected":{"exit":6,"code":"FFOREST-REF-526"},"observed":{"program":"fforest-ingest","exit":6,"code":"FFOREST-REF-526","where":"oralic/fvs-build-mismatch.fixture.toml/line=4/source_rev=deadbeef00000000000000000000000000000002"},"verdict":"pass","exit_code":6}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.309109+00:00","step":"raw_t3_export","fixture":true,"source":"control","input_sha256":"79f52471633e2459fce7a4f4803aaf26f744c5e8d5ad051aa5c1706198c31f2c","expected":{"exit":7,"code":"FFOREST-REF-264"},"observed":{"program":"fforest","exit":7,"child":"e713e010371effc60f53cb8e434a6f24c2a328984cf1f4a5ce30f593b6a383d2","code":"FFOREST-REF-264","where":"data.licence.t3_raw_digest.raw_nvel.f"},"verdict":"pass","exit_code":7}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.435919+00:00","step":"metadata_export","fixture":true,"source":"control","input_sha256":"90599d015a76e5ebace4cddd7f5b084981bd8c4cdb6f7ea4780a079d946289b6","expected":{"exit":0},"observed":{"program":"fforest","exit":0,"child":"c601cb2ae69f3b2f79e14c772ae5d586681a7f5954d9503462c2304a4527ddde","report":"71f06b1ff2bf0946ba1214dd046d4729cc9f052acf13554167c6ff328efabdcf"},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.436443+00:00","step":"no_fvs_binary","fixture":true,"source":"control","input_sha256":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945","expected":{"fvs_on_path":false},"observed":{"fvs_on_path":false},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.439231+00:00","step":"sbom_nvel_held","fixture":true,"source":"control","input_sha256":"4f756a87c770c881b8e64f47c50c81d697cd3369f7464007a495cdfacc01497d","expected":{"exit":0,"fvs":true,"nvel":"held"},"observed":{"program":"fforest-ingest","exit":0,"report":"227931bf039be5f453a0b9faa743bbdf04dd411e649946a459a27e1d701587bc","revision":"5315d09e00000000000000000000000000000001","fvs":true,"nvel":"held"},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.449572+00:00","step":"semantic_error_218","fixture":true,"source":"control","input_sha256":"73b50d4edc1b59d1580de8d261e26c1402d6e9e94c60be6bf29cc87aa6361773","expected":{"exit":8,"code":"FFOREST-REF-218"},"observed":{"program":"fforest-ingest","exit":8,"code":"FFOREST-REF-218","where":"oralic/bad-decision.md/line=11/key=decision"},"verdict":"pass","exit_code":8}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.760751+00:00","step":"check_repo_files","fixture":false,"source":"delivery","input_sha256":"d2bcc613e3259de23215728a9407ab316a748988d50e0027ce6ebc828616fb99","expected":{"exit":0},"observed":{"missing":["oracle-sbom.toml","OPEN-GROW-13.md"]},"verdict":"blocked","exit_code":8}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.760928+00:00","step":"stub_receipt_match","fixture":false,"source":"delivery","input_sha256":"cebba437590318128c444746c3050c402d1a8511309bbc66e40c234e6ea24cd7","expected":{"exit":0},"observed":{"missing":["oracle-sbom.toml","OPEN-GROW-13.md"]},"verdict":"blocked","exit_code":8}
+{"bead":"BD-106","ts":"2026-12-16T18:19:28.761047+00:00","step":"stub_receipt_mismatch","fixture":false,"source":"delivery","input_sha256":"96185c612bb7fbb0b5caa5d2912f3bf881c5bb34b9c03ecf4b6cb2bbd707b8d3","expected":{"exit":6,"code":"FFOREST-REF-526"},"observed":{"missing":["oracle-sbom.toml","OPEN-GROW-13.md"]},"verdict":"blocked","exit_code":8}
+{"bead":"BD-106","ts":"2026-12-16T18:19:29.270603+00:00","step":"raw_t3_export","fixture":false,"source":"control","input_sha256":"79f52471633e2459fce7a4f4803aaf26f744c5e8d5ad051aa5c1706198c31f2c","expected":{"exit":7,"code":"FFOREST-REF-264"},"observed":{"program":"fforest","exit":7,"child":"e713e010371effc60f53cb8e434a6f24c2a328984cf1f4a5ce30f593b6a383d2","code":"FFOREST-REF-264","where":"data.licence.t3_raw_digest.raw_nvel.f"},"verdict":"pass","exit_code":7}
+{"bead":"BD-106","ts":"2026-12-16T18:19:29.449918+00:00","step":"metadata_export","fixture":false,"source":"control","input_sha256":"90599d015a76e5ebace4cddd7f5b084981bd8c4cdb6f7ea4780a079d946289b6","expected":{"exit":0},"observed":{"program":"fforest","exit":0,"child":"4a0b65a913215a89dfd24629332617d8ccd1ae82b093e315931164b3eb20353c","report":"6dc5be28ead2960c28eaab2c5a00df3657938801e1aca5a8d088037d6a5bea67"},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:19:29.450226+00:00","step":"no_fvs_binary","fixture":false,"source":"control","input_sha256":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945","expected":{"fvs_on_path":false},"observed":{"fvs_on_path":false},"verdict":"pass","exit_code":0}
+{"bead":"BD-106","ts":"2026-12-16T18:19:29.450310+00:00","step":"sbom_nvel_held","fixture":false,"source":"delivery","input_sha256":"d2bcc613e3259de23215728a9407ab316a748988d50e0027ce6ebc828616fb99","expected":{"exit":0,"fvs":true,"nvel":"held"},"observed":{"missing":["oracle-sbom.toml","OPEN-GROW-13.md"]},"verdict":"blocked","exit_code":8}
+{"bead":"BD-106","ts":"2026-12-16T18:19:29.459535+00:00","step":"semantic_error_218","fixture":false,"source":"control","input_sha256":"73b50d4edc1b59d1580de8d261e26c1402d6e9e94c60be6bf29cc87aa6361773","expected":{"exit":8,"code":"FFOREST-REF-218"},"observed":{"program":"fforest-ingest","exit":8,"code":"FFOREST-REF-218","where":"oralic/bad-decision.md/line=11/key=decision"},"verdict":"pass","exit_code":8}
+ORALIC PASS fixture=8 delivery=4 blocked=4
+ORALIC REFUSED absent CLI raw_t3_export,metadata_export
+ORALIC REFUSED absent ingest check_repo_files,stub_receipt_match,stub_receipt_mismatch,raw_t3_export,metadata_export,sbom_nvel_held,semantic_error_218
+ORALIC REFUSED FVS on PATH no_fvs_binary
+ORALIC REFUSED synthetic records as delivery check_repo_files,stub_receipt_match,sbom_nvel_held
+ORALIC REFUSED missing carve-out check_repo_files,stub_receipt_match,sbom_nvel_held
+running 408 tests
+test bin_dispatch::tests::staging_dir_layout ... ok
+test clock::tests::only_clock_reads_wall_time ... ok
+test bin_dispatch::tests::dispatcher_writes_leaf_line ... ok
+test compile::corpus::tests::audit_lists_roots_and_identity ... ok
+test compile::corpus::tests::absent_notice_253 ... ok
+test compile::corpus::tests::corpus_id_label_rule ... ok
+test compile::corpus::tests::empty_roots_allowed_m0 ... ok
+test compile::corpus::tests::coverage_mask_roots_bound ... ok
+test compile::corpus::tests::heldout_unreadable_by_agent ... ignored, requires a second OS user account without sealer custody access
+test compile::corpus::tests::heldout_not_in_staging ... ok
+test compile::corpus::tests::later_build_lists_promoted_landbase ... ok
+test compile::corpus::tests::missing_member_267 ... ok
+test compile::corpus::tests::mvc0_binds_promoted_roots ... ok
+test compile::corpus::tests::manifest_identity_stable ... ok
+test compile::corpus::tests::notice_digest_is_bundle_json ... ok
+test compile::corpus::tests::no_selection_input ... ok
+test compile::corpus::tests::planted_lidar_manifest_218 ... ok
+test compile::corpus::tests::prop_source_order_invariant ... ok
+test compile::corpus::tests::prop_licence_join_monotone ... ok
+test compile::corpus::tests::rows_dropped_nonzero_refused ... ok
+test compile::corpus::tests::synthetic_at_real_gate_259 ... ok
+test compile::corpus::tests::synthetic_bit_or ... ok
+test compile::corpus::tests::tampered_member_218 ... ok
+test compile::corpus::tests::tier_membership_le ... ok
+test compile::corpus::tests::zero_chm_lidar ... ok
+test compile::corpus::tests::zero_t4 ... ok
+test compile::mill_events::tests::bad_dates_272 ... ok
+test compile::mill_events::tests::committed_mill_events_parses ... ok
+test compile::mill_events::tests::evidence_is_cas_root ... ok
+test compile::mill_events::tests::missing_receipt_sha_272 ... ok
+test compile::mill_events::tests::same_date_conflict_272 ... ok
+test compile::mill_events::tests::shifts_zero_272 ... ok
+test compile::mill_events::tests::sorted_by_effective_then_facility ... ok
+test compile::mill_events::tests::supersedes_required_272 ... ok
+test compile::mill_events::tests::unknown_key_272 ... ok
+test compile::mill_events::tests::utc_date_rule ... ok
+test compile::mills::tests::allocated_share_passes_tpo ... ok
+test compile::mills::tests::equal_weights_assumed ... ok
+test compile::mills::tests::future_opening_no_node ... ok
+test compile::mills::tests::golden_fixtures_deterministic_and_verified ... ok
+test compile::mills::tests::identity_scan_before_staging ... ok
+test compile::mills::tests::keyed_step_mirror_only_330 ... ok
+test compile::mills::tests::largest_remainder_ties_by_private_key ... ok
+test compile::mills::tests::mill_universe_2county ... ok
+test compile::mills::tests::mill_universe_fringe ... ok
+test compile::mills::tests::millkey_decode_golden ... ok
+test compile::mills::tests::millkey_scope_independent_of_manifest ... ok
+test compile::mills::tests::multiclass_split ... ok
+test compile::mills::tests::naics_map ... ok
+test compile::mills::tests::no_private_fields_cross ... ok
+test compile::mills::tests::prop_conservation ... ok
+test compile::mills::tests::prop_input_order_invariant ... ok
+test compile::mills::tests::prop_seed_replay ... ok
+test compile::mills::tests::prop_split_band_mean ... ok
+test compile::mills::tests::pulp_pellet_replacement ... ok
+test compile::mills::tests::receipt_projection_contract ... ok
+test compile::mills::tests::receipts_not_capacity ... ok
+test compile::mills::tests::split_band_draws ... ok
+test compile::mills::tests::tpo_inversion_252 ... ok
+test compile::tests::adjacent_tiles_partition_prop_10k ... ok
+test compile::tests::covmask_goldens_drive_masks ... ok
+test compile::tests::gedi_north_of_51_6 ... ok
+test compile::tests::ids_unflown_not_observable ... ok
+test compile::tests::ldaf_star_stays_redacted ... ok
+test compile::tests::mask_edge_half_open ... ok
+test compile::tests::mask_hole_excluded ... ok
+test compile::tests::method_per_product_only ... ok
+test compile::tests::ssurgo_forprod_sparse ... ok
+test compile::tests::zero_coercion_254 ... ok
+test confidentiality::tests::address_field_residue_265 ... ok
+test confidentiality::tests::defuzz_lidar_252 ... ok
+test confidentiality::tests::defuzz_naip_252 ... ok
+test confidentiality::tests::defuzz_parcel_252 ... ok
+test confidentiality::tests::dictionary_format ... ok
+test confidentiality::tests::dictionary_normalize_whole_token ... ok
+test confidentiality::tests::envelope_hygiene_prop_10k ... ok
+test confidentiality::tests::markers_by_family ... ok
+test confidentiality::tests::markers_copied_from_record ... ok
+test confidentiality::tests::parcel_residue_265 ... ok
+test confidentiality::tests::pii_columns_dropped ... ok
+test confidentiality::tests::restricted_raw_never_staged ... ok
+test confidentiality::tests::scan_leaf_mirror_only_330 ... ok
+test confidentiality::tests::scan_leaf_results ... ok
+test confidentiality::tests::sovereign_tokened_reference_only ... ok
+test confidentiality::tests::sovereign_untokened_410 ... ok
+test confidentiality::tests::synthetic_real_name_266 ... ok
+test confidentiality::tests::tpo_allocated_share_passes ... ok
+test confidentiality::tests::tpo_inversion_252 ... ok
+test confidentiality::tests::tpo_redacted_backfill_252 ... ok
+test confidentiality::tests::treemap_internal_only ... ok
+test confidentiality::tests::uncertain_match_holds_staging ... ok
+test dialects::tests::conservation_identity ... ok
+test dialects::tests::log_scale_label_rows ... ok
+test dialects::tests::missing_dialect_row_260 ... ok
+test dialects::tests::real_bits_roundtrip ... ok
+test dialects::tests::registry_round_trip ... ok
+test dialects::tests::rfc4180_quoting ... ok
+test dialects::tests::schema_violations_218 ... ok
+test dialects::tests::sqlite_literal_grammar ... ok
+test fallback::tests::blob_cell_bytes ... ok
+test fallback::tests::blob_outside_bytes_261 ... ok
+test fallback::tests::budget_per_file ... ok
+test fallback::tests::fsql02_known_answer ... ok
+test fallback::tests::hash_equals_gate_side ... ok
+test fallback::tests::null_via_absence ... ok
+test fallback::tests::prop_bit_exactness_non_nan ... ok
+test fallback::tests::prop_order_independence ... ok
+test fallback::tests::prop_round_trip ... ok
+test fallback::tests::reads_bd100_bd101_rows ... ok
+test fallback::tests::real_cell_bits ... ok
+test fallback::tests::real_outside_qty_261 ... ok
+test fallback::tests::rss_over_2x_553_indeterminate ... ok
+test fallback::tests::scope_matches_gate ... ok
+test fallback::tests::timeout_553 ... ok
+test fallback::tests::transferred_true_licence_t1 ... ok
+test fallback::tests::truncated_export_553 ... ok
+test fallback::tests::wrong_binary_526 ... ok
+test leaves::tests::ingest_bin_registers_ten_and_emits_one_line ... ok
+test leaves::tests::leaves_enforce_kill_data_03_tombstone_275_and_evalid_pin_258 ... ok
+test leaves::tests::license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526 ... ok
+test leaves::tests::license_check_requires_complete_request_groups_before_io ... ok
+test leaves::tests::mirror_helpers_redirect_rate_redaction ... ok
+test leaves::tests::snapshot_dedup_restatement_and_bounds ... ok
+test licence::notice::tests::change_note_required ... ok
+test licence::notice::tests::no_logo_no_pii ... ok
+test licence::notice::tests::notice_byte_identical ... ok
+test licence::notice::tests::notice_determinism_prop_10k ... ok
+test licence::notice::tests::notice_digest_is_json_sha ... ok
+test licence::notice::tests::notice_layout_golden ... ok
+test licence::notice::tests::notice_missing_terms ... ok
+test licence::notice::tests::notice_mixed_t2_t3 ... ok
+test licence::notice::tests::notice_positive ... ok
+test licence::notice::tests::notice_sort_dedup ... ok
+test licence::notice::tests::notice_stale_terms ... ok
+test licence::notice::tests::notice_stale_txt ... ok
+test licence::oralic::tests::bad_sha_rejected ... ok
+test licence::oralic::tests::committed_open_sub_rider_parses ... ok
+test licence::oralic::tests::decision_block_roundtrip ... ok
+test licence::oralic::tests::held_until_cleared ... ok
+test licence::oralic::tests::never_emits_269 ... ok
+test licence::oralic::tests::outside_subset_527 ... ok
+test licence::oralic::tests::pending_applies_defaults ... ok
+test licence::oralic::tests::prop_any_unmatched_rev_526 ... ok
+test licence::oralic::tests::prop_row_order_invariant ... ok
+test licence::oralic::tests::raw_t3_export_264 ... ok
+test licence::oralic::tests::sbom_carveout_rows_held ... ok
+test licence::oralic::tests::scoped_metadata_eligible ... ok
+test licence::oralic::tests::semantic_errors_218 ... ok
+test licence::oralic::tests::stub_is_build_row_join ... ok
+test licence::oralic::tests::stub_receipt_pin_match_ok ... ok
+test licence::oralic::tests::stub_receipt_pin_mismatch_526 ... ok
+test licence::oralic::tests::unknown_key_rejected ... ok
+test licence::tests::entitlement_boundaries ... ok
+test licence::tests::entitlement_states ... ok
+test licence::tests::join_conflict_276 ... ok
+test licence::tests::licence_join_t2_t3x2 ... ok
+test licence::tests::licence_semilattice_prop_10k ... ok
+test licence::tests::overlay_bytes_in_public_build ... ok
+test licence::tests::source_rows_e1 ... ok
+test licence::tests::synthetic_or ... ok
+test licence::tests::t2_t3_needs_notice ... ok
+test licence::tests::t3_raw_export ... ok
+test licence::tests::t4_public_core_table ... ok
+test licence::tests::verbatim_over_cap ... ok
+test mirror::cas::tests::frames_through_s0 ... ok
+test compile::corpus::tests::prop_synthetic_absorbing ... ok
+test mirror::cas::tests::golden_roots ... ok
+test mirror::cas::tests::matches_bd061 ... ok
+test mirror::cas::tests::publish_order_atomic ... ok
+test mirror::cas::tests::rejects_malformed ... ok
+test mirror::identity::tests::committed_mirror_identity_parses ... ok
+test mirror::identity::tests::duplicate_publisher_rejected ... ok
+test mirror::identity::tests::outside_subset_527_and_sec_cap ... ok
+test mirror::identity::tests::unknown_key_rejected ... ok
+test mirror::perturb::tests::failed_fetch_268 ... ok
+test mirror::perturb::tests::flip_byte_218 ... ok
+test mirror::perturb::tests::hide_member_267 ... ok
+test mirror::perturb::tests::no_live_substitute ... ok
+test mirror::subexit::tests::custody_rehash_mirror_role ... ok
+test mirror::subexit::tests::edition_standin_fails ... ok
+test mirror::subexit::tests::flipped_byte_218 ... ok
+test mirror::cas::tests::prop_roundtrip_splitting_and_bitflip ... ok
+test mirror::subexit::tests::identity_holds ... ok
+test mirror::subexit::tests::ldaf_key_and_vintage ... ok
+test mirror::subexit::tests::missing_object_267 ... ok
+test mirror::subexit::tests::no_protected_payload ... ok
+test mirror::subexit::tests::offline ... ok
+test mirror::subexit::tests::prop_deterministic_bytes ... ok
+test mirror::subexit::tests::prop_move_captured_to_pending_preserves_identity ... ok
+test mirror::subexit::tests::prop_single_bit_flip_218 ... ok
+test mirror::subexit::tests::rehash_zero_mismatch ... ok
+test mirror::subexit::tests::requires_gate_data_01 ... ok
+test mirror::subexit::tests::sections_separate ... ok
+test mirror::subexit::tests::snapshot_sha_is_receipt_content ... ok
+test mirror::subexit::tests::snapshots_per_stream_source ... ok
+test mirror::subexit::tests::synthetic_standin_fails ... ok
+test mirror::subexit::tests::terms_mismatch_218 ... ok
+test mirror::tests::argv_redacted ... ok
+test mirror::tests::committed_week1_manifest_parses ... ok
+test mirror::subexit::tests::witness_null ... ok
+test mirror::tests::distinct_digests ... ok
+test mirror::tests::duplicate_dedupes ... ok
+test mirror::tests::http_404_pending_268 ... ok
+test mirror::tests::headers_in_custody ... ok
+test mirror::tests::missing_contact_pending_268 ... ok
+test mirror::tests::member_hashes_match ... ok
+test mirror::tests::no_witness_written ... ok
+test mirror::tests::prop_capture_idempotent ... ok
+test mirror::tests::protected_to_custody ... ok
+test mirror::tests::record_time_bounds ... ok
+test mirror::tests::redirect_allowlist ... ok
+test mirror::tests::restated_270_preserves_first ... ok
+test mirror::tests::role_by_euid ... ok
+test mirror::tests::terms_changed_pending ... ok
+test mirror::tests::timeout_pending_268 ... ok
+test mirror::tests::tool_pin_mismatch_526 ... ok
+test mirror::tests::truncated_body_pending_268 ... ok
+test mirror::tests::week1_admission ... ok
+test parity::tests::budget_rss_and_wall_per_file ... ok
+test parity::tests::duplicates_counted ... ok
+test parity::tests::fixture_manifest_json ... ok
+test parity::tests::fsqlite_truncation_is_mismatch ... ok
+test parity::tests::gpkg_metadata_in_scope ... ok
+test parity::tests::gpkg_through_sources_reader ... ok
+test parity::tests::missing_ieee754_builtin_is_526 ... ok
+test parity::tests::over_budget_within_2x_fails_without_kill ... ok
+test parity::tests::prop_order_independence ... ok
+test parity::tests::prop_round_trip_all_storage_classes ... ok
+test parity::tests::prop_sensitivity ... ok
+test parity::tests::quote_forms ... ok
+test parity::tests::real_bits_exact ... ok
+test parity::tests::register_run_slot ... ok
+test parity::tests::row_id_ff_ora_sqlite3 ... ok
+test parity::tests::scope_excludes_sqlite_and_rtree ... ok
+test parity::tests::sqlite3_over_2x_is_553_not_kill ... ok
+test parity::tests::sqlite3_timeout_is_553_indeterminate ... ok
+test parity::tests::tags_disjoint ... ok
+test parity::tests::twice_over_budget_fires_kill ... ok
+test parity::tests::wrong_binary_is_526 ... ok
+test quarantine::tests::basis_mix_105_106 ... ok
+test quarantine::tests::caps_bound ... ok
+test quarantine::tests::cell_reader_hook ... ok
+test mirror::tests::rate_cap ... ok
+test quarantine::tests::dry_run_writes_nothing ... ok
+test quarantine::tests::malformed_keeps_position_261 ... ok
+test quarantine::tests::no_dialect_260 ... ok
+test quarantine::tests::planted_loss_261 ... ok
+test quarantine::tests::quarantine_clean ... ok
+test quarantine::tests::quarantine_not_in_main_crates ... ok
+test quarantine::tests::quarantine_one_each ... ok
+test quarantine::tests::real_bytes_transferred_round_trip ... ok
+test quarantine::tests::sha_digest_separate ... ok
+test quarantine::tests::shared_token_260 ... ok
+test quarantine::tests::text_is_untrusted ... ok
+test quarantine::tests::unlisted_version_260 ... ok
+test revoke::tests::blocked_source_read_refuses_275 ... ok
+test revoke::tests::datatomb_line_format ... ok
+test revoke::tests::excluded_terms_evidence_sha256 ... ok
+test revoke::tests::guard_source_form_excluded_terms ... ok
+test revoke::tests::journal_mirror_role_only ... ok
+test revoke::tests::kd03_outcome_confirmed_harmful ... ok
+test revoke::tests::m2_blocked_read_275 ... ok
+test revoke::tests::m2_closure_depth3 ... ok
+test revoke::tests::m2_live_untouched ... ok
+test revoke::tests::m2_matches_continuous_guard ... ok
+test revoke::tests::m2_outcome_confirmed_harmful ... ok
+test revoke::tests::m2_rebuild_without_source ... ok
+test revoke::tests::m2_receipts_retained_restricted ... ok
+test revoke::tests::m2_replica_digest_identical ... ok
+test revoke::tests::m2_terms_evidence_sha ... ok
+test revoke::tests::m2_tombstones_append_only ... ok
+test revoke::tests::m2_tombstones_datatomb ... ok
+test revoke::tests::m2_unrelated_untouched ... ok
+test revoke::tests::m2_withdraw_source_form ... ok
+test revoke::tests::m2_withdraw_via_exchange_verb ... ok
+test revoke::tests::m2_withdrawn_not_readable ... ok
+test revoke::tests::m2_zero_public_protected ... ok
+test revoke::tests::prop_closure_monotonic ... ok
+test revoke::tests::prop_idempotent_revocation ... ok
+test revoke::tests::prop_m2_closure_exactness ... ok
+test revoke::tests::prop_m2_idempotence ... ok
+test quarantine::tests::conservation_single_class_precedence_prop_10k ... ok
+test revoke::tests::prop_m2_rebuild_determinism ... ok
+test revoke::tests::rebuild_has_no_protected_payload ... ok
+test revoke::tests::protected_linkage_entry_form ... ok
+test revoke::tests::reverse_closure_exact ... ok
+test revoke::tests::reverse_closure_union ... ok
+test revoke::tests::restricted_receipts_retained ... ok
+test revoke::tests::tombstone_per_member_append_only ... ok
+test sources::auctions_drivers::tests::bcts_bulk_csv_pending ... ok
+test sources::auctions_drivers::tests::bps_pinned_at_publisher ... ok
+test sources::auctions_drivers::tests::bt23_model_based ... ok
+test sources::auctions_drivers::tests::census_vs_fred_separate ... ok
+test sources::auctions_drivers::tests::custody_only ... ok
+test sources::auctions_drivers::tests::declared_drivers_42 ... ok
+test sources::auctions_drivers::tests::iam_cam_separate ... ok
+test sources::auctions_drivers::tests::native_auction_units ... ok
+test sources::auctions_drivers::tests::ogl_bc_notice_253 ... ok
+test sources::auctions_drivers::tests::presale_ambiguous_review ... ok
+test sources::auctions_drivers::tests::presale_classified ... ok
+test sources::auctions_drivers::tests::presale_manifest_golden ... ok
+test sources::auctions_drivers::tests::presale_qualifies ... ok
+test sources::auctions_drivers::tests::presale_snapshot ... ok
+test sources::auctions_drivers::tests::presale_unparsable_reason ... ok
+test sources::auctions_drivers::tests::presale_wa_dnr_from_bd115 ... ok
+test sources::auctions_drivers::tests::prism_is_t3 ... ok
+test sources::auctions_drivers::tests::prop_admission_idempotent_order_independent_partition_and_comparison_isolation ... ok
+test sources::auctions_drivers::tests::source_rows_added ... ok
+test sources::auctions_drivers::tests::unit_rows_added ... ok
+test sources::auctions_drivers::tests::unnamed_row_not_captured ... ok
+test sources::auctions_drivers::tests::unstated_method_no_row ... ok
+test sources::auctions_drivers::tests::volumes_distinct ... ok
+test sources::auctions_drivers::tests::wa_no_bid_kept ... ok
+test sources::auctions_drivers::tests::wpu0811_discontinued_pending ... ok
+test revoke::tests::withdrawn_digest_open_275 ... ok
+test sources::federal_at_risk::tests::admits_five_families ... ok
+test sources::federal_at_risk::tests::ids_covmask_round_trip ... ok
+test sources::federal_at_risk::tests::fpl_review_is_t3 ... ok
+test sources::federal_at_risk::tests::ids_mask_gdal_unpinned_526 ... ok
+test sources::federal_at_risk::tests::ids_mask_via_pinned_gdal ... ok
+test sources::federal_at_risk::tests::ids_rejects_2025 ... ok
+test sources::federal_at_risk::tests::ids_requires_extent ... ok
+test sources::federal_at_risk::tests::ids_dmsm_split ... ok
+test sources::federal_at_risk::tests::pending_holds_dependents ... ok
+test sources::federal_at_risk::tests::prop_admission_idempotent ... ok
+test sources::federal_at_risk::tests::prop_every_row_partitioned ... ok
+test sources::federal_at_risk::tests::rda_requires_two_trials ... ok
+test sources::federal_at_risk::tests::source_rows_added ... ok
+test sources::federal_at_risk::tests::tamper_218 ... ok
+test sources::federal_at_risk::tests::tpo_confidential_marker ... ok
+test sources::federal_at_risk::tests::tpo_marker_and_custody ... ok
+test sources::federal_at_risk::tests::unnamed_row_not_captured ... ok
+test sources::federal_at_risk::tests::url_unverified_pending ... ok
+test sources::fiadb::tests::admits_seven_states ... ok
+test sources::fiadb::tests::audit_evalid_lists_pins ... ok
+test sources::fiadb::tests::committed_dialects_toml_loads_all_nine_fiadb_rows ... ok
+test sources::fiadb::tests::dialect_rows_both_paths ... ok
+test sources::fiadb::tests::missing_evalid_257 ... ok
+test sources::fiadb::tests::missing_pin_258 ... ok
+test sources::fiadb::tests::mixed_evalid_257 ... ok
+test sources::fiadb::tests::mixed_nsvb_editions_113 ... ok
+test sources::fiadb::tests::modified_date_mismatch_258 ... ok
+test sources::fiadb::tests::mvc_tier_by_state ... ok
+test sources::fiadb::tests::no_latest_substitution_267 ... ok
+test sources::fiadb::tests::no_refetch_of_captured ... ok
+test sources::fiadb::tests::one_evalid_ok ... ok
+test sources::federal_at_risk::tests::prop_order_independent ... ok
+test sources::fiadb::tests::pin_from_vintage_tag_and_dialect_method ... ok
+test sources::fiadb::tests::popeval_csv_matches_member ... ok
+test sources::fiadb::tests::products_split_by_method ... ok
+test sources::fiadb::tests::prop_permutation_invariant ... ok
+test sources::fiadb::tests::prop_revision_never_rewrites ... ok
+test sources::fiadb::tests::prop_single_evalid_closure ... ok
+test sources::fiadb::tests::pending_state_268 ... ok
+test sources::fiadb::tests::prop_week1_admission_idempotent ... ok
+test sources::fiadb::tests::protected_in_custody ... ok
+test sources::fiadb::tests::query_log_binds_inputs ... ok
+test sources::fiadb::tests::query_log_states_predicate ... ok
+test sources::fiadb::tests::query_single_evalid ... ok
+test sources::fiadb::tests::revision_recorded_270 ... ok
+test sources::fiadb::tests::same_table_note_from_rationale ... ok
+test sources::fiadb::tests::source_rows_added ... ok
+test sources::fiadb::tests::tamper_218 ... ok
+test sources::fiadb::tests::tampered_member_218 ... ok
+test sources::fiadb::tests::url_unverified_pending ... ok
+test sources::fsql02::tests::framing_golden ... ok
+test sources::fsql02::tests::length_is_u64le ... ok
+test sources::fsql02::tests::quote_forms_and_roundtrip ... ok
+test sources::fsql02::tests::real_bits_known_answers ... ok
+test sources::fsql02::tests::sqlite3_expr_escapes_identifiers ... ok
+test sources::rasters_soils::tests::admits_four_releases ... ok
+test sources::rasters_soils::tests::covmask_round_trip ... ok
+test sources::rasters_soils::tests::ecomap_pinned_2007 ... ok
+test sources::rasters_soils::tests::exact_release_label ... ok
+test sources::rasters_soils::tests::gpkg_dialect_rows ... ok
+test sources::rasters_soils::tests::gpkg_named_for_fsql02 ... ok
+test sources::rasters_soils::tests::landfire_products_are_priors ... ok
+test sources::rasters_soils::tests::mask_gdal_unpinned_526 ... ok
+test sources::rasters_soils::tests::mask_via_pinned_gdal ... ok
+test sources::rasters_soils::tests::pending_release_268_holds ... ok
+test sources::rasters_soils::tests::prop_admission_idempotent ... ok
+test sources::rasters_soils::tests::prop_every_row_partitioned ... ok
+test sources::fiadb::tests::prop_week1_counts_order_invariant ... ok
+test sources::rasters_soils::tests::protected_in_custody ... ok
+test sources::rasters_soils::tests::source_rows_added ... ok
+test sources::rasters_soils::tests::ssurgo_requires_mask ... ok
+test sources::rasters_soils::tests::tamper_218 ... ok
+test sources::rasters_soils::tests::treemap_aggregate_only ... ok
+test sources::rasters_soils::tests::unnamed_row_not_captured ... ok
+test sources::rasters_soils::tests::unverified_terms_are_t3 ... ok
+test sources::southern_prices::tests::conversion_digest_kept ... ok
+test sources::southern_prices::tests::custody_only ... ok
+test sources::southern_prices::tests::dialect_binds_before_parse ... ok
+test sources::southern_prices::tests::ldaf_key ... ok
+test sources::southern_prices::tests::ldaf_star_is_redacted ... ok
+test sources::southern_prices::tests::native_units ... ok
+test sources::southern_prices::tests::pdftotext_pin_526 ... ok
+test sources::southern_prices::tests::prop_conservation_and_unit_invariance_and_suppression_monotonicity ... ok
+test sources::southern_prices::tests::restated_270 ... ok
+test sources::southern_prices::tests::rows_dropped_zero ... ok
+test sources::southern_prices::tests::source_rows_added ... ok
+test sources::southern_prices::tests::stumpage_only ... ok
+test sources::southern_prices::tests::tokens_bound_to_pdf_digest ... ok
+test sources::southern_prices::tests::two_ttpt_issues_or_pending ... ok
+test sources::southern_prices::tests::unit_rows_added ... ok
+test sources::southern_prices::tests::unlisted_issue_not_captured ... ok
+test sources::southern_prices::tests::unstated_method_no_row ... ok
+test sources::rasters_soils::tests::prop_order_independent ... ok
+test result: ok. 407 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 50.08s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 25 tests
+test compute_slope_err_permille_exact_integer_and_over_metric_tile ... ok
+test convert_exact_areas_from_quantized_rings ... ok
+test convert_invalid_ring_refused ... ok
+test convert_inputs_are_admitted_only ... ok
+test convert_lidar_input_refused ... ok
+test convert_unregistered_crs_refused ... ok
+test convert_nonconserving_cell_refused ... ok
+test convert_vertical_mismatch_refused ... ok
+test landbase_leaf_result_line ... ok
+test lbsrc_parse_golden_and_refusals ... ok
+test leaf_geo_over_oracle_base_110 ... ok
+test landbase_amendment_checks_base_and_forwards_verified_ops ... ok
+test oracle_lane_is_transferred_and_not_certifiable ... ok
+test oracle_overlap_kat_key_order_conservation_disjoint_knownness_receipts_transforms ... ok
+test oracle_convert_deterministic ... ok
+test recipe_failure_refused_553 ... ok
+test run_receipt_complete ... ok
+test sealed_oracle_routes_bind_every_input_and_every_output ... ok
+test staging_atomic ... ok
+test process_recipe_uses_caller_paths_and_preserves_large_binary_stderr ... ok
+test staging_cli_keeps_first_capture_and_refuses_partial_retry ... ok
+test staging_leaves_another_attempt_untouched ... ok
+test staging_refuses_inconsistent_conversion_before_publish ... ok
+test tool_pin_mismatch_refused_526 ... ok
+test staging_rechecks_every_file_without_replacing_evidence ... ok
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.86s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 53 tests
+test data::exchange::tests::adapters_promote_withdraw ... ok
+test data::exchange::tests::agent_330_exchange_unchanged ... ok
+test data::exchange::tests::allowlist_exact ... ok
+test data::exchange::tests::atomic_install_crash ... ok
+test data::exchange::tests::cas_checks_via_s0 ... ok
+test data::exchange::tests::datasrc_decode_conservation ... ok
+test data::exchange::tests::corpus_decode_and_roots ... ok
+test data::exchange::tests::dictionary_scan_before_install ... ok
+test data::exchange::tests::datatomb_chain ... ok
+test data::exchange::tests::exact_retry_same_receipt ... ok
+test data::exchange::tests::lb1_promote_for_bd131 ... ok
+test data::exchange::tests::listed_from_crossings_toml ... ok
+test data::exchange::tests::main_recheck_on_open_218 ... ok
+test data::exchange::tests::mill_universe_2county_promotes ... ok
+test data::exchange::tests::notice_decode_recompute ... ok
+test data::exchange::tests::pin_mismatch_518_exchange_unchanged ... ok
+test data::exchange::tests::membership_only_formats ... ok
+test data::exchange::tests::presale_listed_and_decoded ... ok
+test data::exchange::tests::prop_promote_idempotent ... ok
+test data::exchange::tests::prop_refusal_never_mutates_exchange ... ok
+test data::exchange::tests::receipt_layout_and_checks ... ok
+test data::exchange::tests::snap_decode_snapshot_id_218 ... ok
+test data::exchange::tests::snap_listed_and_digest_checked ... ok
+test data::exchange::tests::symlink_not_followed ... ok
+test data::exchange::tests::tamper_218_exchange_unchanged ... ok
+test data::exchange::tests::unlisted_format_522_exchange_unchanged ... ok
+test data::exchange::tests::verbatim_over_cap_264 ... ok
+test data::exchange::tests::verbs_rows_promote_withdraw ... ok
+test data::exchange::tests::withdraw_appends_then_moves ... ok
+test data::exchange::tests::withdraw_source_closure ... ok
+test data::exchange::tests::withdrawn_open_275 ... ok
+test data::tests::adapters_all_ten ... ok
+test data::tests::catalog_role_aliases_and_product_methods ... ok
+test data::tests::catalog_role_is_validated_before_reading_the_registry ... ok
+test data::tests::catalog_sourcerow_fields ... ok
+test data::tests::corpus_build_m0_sync ... ok
+test data::tests::ingest_result_line_218 ... ok
+test data::tests::leaves_via_generated_bin ... ok
+test data::tests::m0_stdout_is_p8 ... ok
+test data::tests::quarantine_custody_input_330 ... ok
+test data::tests::quarantine_no_cap_flags ... ok
+test data::tests::resolver_list_domain_filter ... ok
+test data::tests::resolver_list_fields ... ok
+test data::tests::resolver_mixed_domains_262 ... ok
+test data::tests::role_by_effective_uid ... ok
+test data::tests::snapshot_agent_330_zero_bytes ... ok
+test data::tests::snapshot_mirror_principal_human ... ok
+test data::tests::verbs_rows_all_ten ... ok
+test data::tests::verbs_rows_resolver_leaves ... ok
+test data::tests::verify_rejects_both_selectors_and_custody ... ok
+test verbs::generated::parser::tests::discovery_effects_follow_the_declared_kind ... ok
+test verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used ... ok
+test data::exchange::tests::prop_order_independent ... ok
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.48s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 4 tests
+test settlements_reverse_the_treatment_and_fund_the_crew ... ok
+test buyer_collection_must_precede_the_load ... ok
+test shared_capacity_changes_the_selected_stands ... ok
+test survey_decision_respects_the_worst_case_budget ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.24s
+running 56 tests
+test async_job_rows_default_timeout_30 ... ok
+test async_verbs_take_wait_and_async ... ok
+test class_compile::process_class_compile_checks_later_saved_conflicts_before_publishing_earlier_members ... ok
+test class_compile::process_class_compile_refuses_missing_or_invalid_members_before_any_publication ... ok
+test class_compile::process_class_compile_replays_every_stand_and_preserves_single_outputs ... ok
+test cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path ... ok
+test cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes ... ok
+test cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production ... ok
+test cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary ... ok
+test cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut ... ok
+test cruise::process_inline_cruise_validates_the_batch_before_writing ... ok
+test cruise::process_ownership_rejects_shared_faces ... ok
+test cruise::process_ownership_weights_stands_by_sealed_area ... ok
+test cruise::process_cruise_supplies_the_opening_and_replays_after_correction ... ok
+test cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection ... ok
+test cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix ... ok
+test cruise::process_posterior_weights_product_stock_and_reopens_without_writes ... ok
+test cruise::process_posterior_requires_exact_prior_model_and_active_cruise ... ok
+test forest_growth_family_show_redacts_sealed_members_and_paginates ... ok
+test growth_contrast_h_cal_zero_without_holdout_record ... ok
+test growth_contrast_uses_latest_holdout_record ... ok
+test growth_envelope_fields_present ... ok
+test growth_fit_persists_fit_receipt_in_cas ... ok
+test growth_project_rejects_priced_currency ... ok
+test inventory_drain_against_opening_stock_over_5y ... ok
+test inventory_verbs_append_evidence_to_cell_evid ... ok
+test inventory_voi_locked_before_m2_322 ... ok
+test may_not_set_site_index_621 ... ok
+test mcp_subclusters_7_each ... ok
+test next_actions_after_143_suggests_treatments ... ok
+test cruise::process_retained_cruise_replays_only_the_selected_record ... ok
+test process_assimilation_reproduces_the_committed_cut ... ok
+test process_evidence_batch_enforces_the_single_item_guards_before_any_append ... ok
+test process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair ... ok
+test process_correction_cites_the_record_and_preserves_historical_cuts ... ok
+test process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema ... ok
+test process_evidence_equal_clock_cannot_invalidate_prior_cut ... ok
+test process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut ... ok
+test process_projection_and_explanation_use_the_same_physical_run ... ok
+test process_production_uses_pinned_cards_and_replays_after_registry_change ... ok
+test process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload ... ok
+test reconcile_chain_mill_refused_110 ... ok
+test regime_envelope_fields_present ... ok
+test regime_real_world_refused_308 ... ok
+test regime_search_row_async_job ... ok
+test same_label_stores_are_private_and_cleaned_independently ... ok
+test search_4097_refused_139 ... ok
+test search_freeze_before_holdout ... ok
+test search_holdout_seed_blake3_seed_root_holdout ... ok
+test search_incumbent_retained ... ok
+test search_race_keeps_quarter_then_half_ties_by_id ... ok
+test search_spec_draws_98816 ... ok
+test stand_type_and_class_take_class_key ... ok
+test verbs_toml_forest_row_values ... ok
+test verbs_toml_rows_forest_21 ... ok
+test process_rotations_replay_committed_cuts_and_successor_stock ... ok
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.86s
+running 7 tests
+test built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent ... ok
+test claim_absence_refclass_and_support_verbs ... ok
+test claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction ... ok
+test substrate_all_five_read_verbs_inspect_live_registries ... ok
+test substrate_card_and_ask_m0_verbs_end_to_end ... ok
+test units_all_seven_m0_verbs_and_raw_factor_109_refusal ... ok
+test forecast_m0_adapters_call_verbs ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s
+running 15 tests
+test cas_get_and_verify_return_canonical_results_without_writes ... ok
+test cas_payload_budget_and_corruption_have_distinct_failures ... ok
+test empty_store_inspection_does_not_provision_a_ledger_or_cas ... ok
+test generated_help_exposes_built_commands_and_omits_unavailable_names ... ok
+test cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets ... ok
+test handlers::bundle_verify_adapter ... ok
+test handlers::replay_adapter ... ok
+test ledger_verification_checks_retained_evidence_and_never_repairs_it ... ok
+test malformed_arguments_refuse_before_any_store_access ... ok
+test missing_requested_cas_root_is_dangling_but_missing_child_is_corruption ... ok
+test offline_committed_fixture_is_readable_without_recovery_or_tail_changes ... ok
+test selected_world_is_checked_against_stored_identity_in_every_cell ... ok
+test selectors_preserve_complete_world_metadata_from_committed_headers ... ok
+test world_binding_uses_valid_selection_and_requires_explicit_real ... ok
+test handlers::ledger_own_adapters ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+running 50 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.73s
+running 28 tests
+test cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting ... ok
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test paired_cruises_reprice_complete_lists ... ok
+test posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock ... ok
+test posterior_example_reopens_the_retained_cruise ... ok
+test paid_survey_follows_only_the_observed_path ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value ... ok
+test value::feedback::cut::tests::only_complete_unambiguous_splits_support_funding ... ok
+test value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis ... ok
+test value::feedback::cut::tests::verified_stand_feedback_stops_at_the_inventory_cut ... ok
+test value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent ... ok
+test value::feedback::cut::variance::tests::implied_rates_keep_their_denominator_through_interaction ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test value::feedback::tests::a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::a_common_carry_revision_can_price_out_confirmation ... ok
+test value::property_budget_rejects_wrong_basis_or_loss_of_precision ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test volume_plan_buys_confirmation_only_after_a_positive_screen ... ok
+test volume_check_and_carry_share_one_opening_reserve ... ok
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.27s
+running 28 tests
+test network::refusal_adapter_tests::every_route_error_variant_maps_to_owned_refusal ... ok
+test network::tests::class_mix_excludes_closed_and_sums ... ok
+test network::tests::compiler_rejects_ambiguous_rosters_and_incomplete_node_cells ... ok
+test network::tests::edge_id_byte_order_numeric ... ok
+test network::tests::exact_u64_lengths_reject_real_overflow_but_ignore_useless_return_cycles ... ok
+test network::tests::graph_validation_rejects_invalid_values_even_on_closed_edges ... ok
+test network::tests::input_order_does_not_change_graph_or_compiled_diagnostics ... ok
+test network::tests::market_attach_in_haul_cell ... ok
+test network::tests::market_attach_in_haul_cell_and_missing_access_preserve_full_rosters ... ok
+test network::tests::bounded_path_storage_refuses_long_chains_without_partial_results ... ok
+test network::tests::mixed_distance_basis_gives_gap ... ok
+test network::tests::mixed_distance_basis_gives_gap_without_selecting_a_longer_alternative ... ok
+test network::tests::monthly_alternatives_merge_identical_sequences_and_preserve_closure_gaps ... ok
+test network::tests::no_travel_time_anywhere ... ok
+test network::tests::non_positive_length_refused ... ok
+test network::tests::no_travel_time_fields_in_route_records ... ok
+test network::tests::oneway_edge_respected_and_no_path_is_not_a_closure ... ok
+test network::tests::oneway_edge_respected ... ok
+test network::tests::open_lb5_off_property_transferred ... ok
+test network::tests::open_lb5_off_property_transferred_and_oracle_always_transferred ... ok
+test network::tests::provenance_binds_graph_and_attachment_inputs_even_when_edge_sequence_matches ... ok
+test network::tests::route_claim_matches_13_4_fields ... ok
+test network::tests::route_claim_matches_13_4_fields_and_class_mix_sums ... ok
+test network::tests::route_dijkstra_hand_network ... ok
+test network::tests::route_equal_distance_foil_disagrees_on_n1_and_n2 ... ok
+test network::tests::route_equal_distance_full_sequence_tie ... ok
+test network::tests::unavailable_unknown_scope_and_zero_edge_basis_remain_distinct ... ok
+test terrain::trig_tests::trig_table_matches_f64_within_half_ulp_and_preserves_symmetry ... ok
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 23 tests
+test amend_compose ... ok
+test amend_on_stale_base_refused ... ok
+test amend_op_golden_order ... ok
+test amend_result_outside_preimage ... ok
+test amend_yields_new_id ... ok
+test amended_keeps_producer_and_class ... ok
+test claims_superseded_not_rewritten ... ok
+test diff_lists_changes ... ok
+test faceids_stable_outside_refined_faces ... ok
+test lbamend_refusals ... ok
+test lbamend_toml_kinds ... ok
+test merge_writes_formation_row ... ok
+test per_tile_splice_equals_full_recompile ... ok
+test real_boundary_amendment_quarantined ... ok
+test reclassify_inferred_needs_owner_evidence ... ok
+test refine_children_conserve ... ok
+test refine_when_slack_over_1pct ... ok
+test refineface_equals_fresh_after_renumber ... ok
+test splice_foreign_tables_119 ... ok
+test splice_missing_tile_tables_267 ... ok
+test split_stand_footprint_rows ... ok
+test vintage_change_is_replace_source ... ok
+test amend_deterministic ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+running 12 tests
+test area_weighted_terrain_quantiles_and_resolution ... ok
+test cable_guard_checks_each_covered_tile_and_distinguishes_above_ceiling ... ok
+test conservation_sparsity_and_canonical_order ... ok
+test fmt_lb1_atom_fixed_width ... ok
+test fmt_lb1_faceid_packing ... ok
+test fmt_lb1_same_layer_overlap_retained ... ok
+test harvest_unit_terrain_counts_faces_once_at_exact_rank ... ok
+test invalid_dictionary_and_slot_refused ... ok
+test terrain_decision_checks_error_on_both_sides_of_each_boundary ... ok
+test tile_sum_exceeds_u32_and_unit_without_faces_is_unknown ... ok
+test verify_independent_cell_and_unit_area_records ... ok
+test reconcile_small_cells_against_pixel_membership_oracle ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 33 tests
+test fmt_lb1_atom_fixed_width ... ok
+test fmt_lb1_construction_order_invariant ... ok
+test fmt_lb1_area_class_tag ... ok
+test fmt_lb1_dictionary_lexicographic ... ok
+test fmt_lb1_disjoint_same_tuple_faces_kept ... ok
+test fmt_lb1_faceid_packing ... ok
+test fmt_lb1_face_incidence_fixed_width ... ok
+test fmt_lb1_footprint_digests ... ok
+test fmt_lb1_footprint_granularity_roundtrip ... ok
+test fmt_lb1_golden_roundtrip ... ok
+test fmt_lb1_known_tag_order ... ok
+test fmt_lb1_manifest_tolerances_four ... ok
+test fmt_lb1_missealed_root_refused ... ok
+test fmt_lb1_missealed_table_refused ... ok
+test fmt_lb1_offsets_terminal_entry ... ok
+test fmt_lb1_reserved_nonzero_refused ... ok
+test fmt_lb1_root_covers_every_table ... ok
+test fmt_lb1_root_covers_manifest ... ok
+test fmt_lb1_root_excludes_amendment_result ... ok
+test fmt_lb1_root_preimage_exact ... ok
+test fmt_lb1_roundtrip_random ... ok
+test fmt_lb1_same_layer_overlap_retained ... ok
+test fmt_lb1_short_arm_and_empty_table ... ok
+test fmt_lb1_side_tables_roundtrip ... ok
+test fmt_lb1_slot_order_and_sparsity ... ok
+test fmt_lb1_stand_footprints ... ok
+test fmt_lb1_table_key_list ... ok
+test fmt_lb1_tile_sum_u64 ... ok
+test fmt_lb1_trailing_zero_nonzero_refused ... ok
+test fmt_lb1_truncated_refused ... ok
+test fmt_lb1_unordered_rows_refused ... ok
+test fmt_lb1_unordered_table_keys_refused ... ok
+test fmt_lb1_mutation_corpus_never_panics ... ok
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+running 14 tests
+test atoms_refused_resolution_is_unknown_no_evidence ... ok
+test fuzzed_point_below_radius_refused ... ok
+test fuzzed_point_to_own_coarse_support_passes ... ok
+test landbase_id_covers_every_input_field ... ok
+test fuzz_guard_total ... ok
+test landbase_id_in_seed_cut_certificate ... ok
+test non_fuzzed_support_not_guarded ... ok
+test plot_recovery_never_120 ... ok
+test plot_refusal_carries_no_protected_token ... ok
+test plot_to_imagery_or_parcel_match_refused ... ok
+test refusal_fix_texts ... ok
+test sub_fuzz_never_252 ... ok
+test vintage_change_supersedes ... ok
+test no_geometry_reader_in_public_api ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 35 tests
+test area_gis_claim_per_world ... ok
+test consumer_growth_read_path ... ok
+test consumer_hazard_read_path ... ok
+test consumer_regime_read_path ... ok
+test amendment_proof_conformance ... ok
+test consumer_scheduler_read_path ... ok
+test consumer_woodflow_read_path ... ok
+test fuzzed_point_resolution_refused_120 ... ok
+test harvest_unit_class_reads_union ... ok
+test known_empty_adjacency_readable ... ok
+test landbase_row_typed_values ... ok
+test mvc0_landbase_view_conformance ... ignored, needs promoted MVC-0 Landbase
+test landbase_summary_typed_only ... ok
+test opening_footprint_survives_projection ... ok
+test opening_time_knownness_survives_projection ... ok
+test resolve_support_unknown_atoms_102 ... ok
+test route_gap_known_unavailable ... ok
+test stand_footprint_resolves_atoms ... ok
+test support_atoms_matches_coverage ... ok
+test unknown_topology_refuses_136 ... ok
+test view_adjacency ... ok
+test view_face_incidence ... ok
+test view_fvs_sn_eco_unit ... ok
+test view_harvest_unit ... ok
+test view_knownness ... ok
+test view_no_coordinates ... ok
+test view_never_defaults ... ok
+test view_openings ... ok
+test view_routes ... ok
+test view_producer_blind ... ok
+test view_stand_site ... ok
+test view_stand_areas ... ok
+test view_terrain ... ok
+test view_terrain_class_indeterminate ... ok
+test view_treemap_prior_coverage ... ok
+test result: ok. 34 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 29 tests
+test area_gis_derived_with_bound ... ok
+test area_legal_assertion_or_elicited ... ok
+test area_gis_legal_never_merged ... ok
+test inv_lb1_coverage_row_mismatch_refused ... ok
+test inv_lb1_missing_coverage_row_refused ... ok
+test inv_lb1_no_data_atom_counts_toward_cell ... ok
+test inv_lb1_overlap_counted_once ... ok
+test inv_lb1_planted_leak_refused ... ok
+test inv_lb1_tile_sum_mismatch_refused ... ok
+test inv_lb1_random_artifacts ... ok
+test inv_lb1_unit_total_mismatch_refused ... ok
+test inv_lb1_zero_coverage_row_refused ... ok
+test load_check_order_digest_before_inv_lb1 ... ok
+test load_check_order_encoding_before_inv_lb1 ... ok
+test load_check_order_key_before_inv_lb1 ... ok
+test load_fills_area_aoa ... ok
+test load_fills_footprint_landbase ... ok
+test load_knownness_absent_unit_unknown ... ok
+test load_never_panics_on_mutations ... ok
+test load_order_invariant ... ok
+test load_rejects_bad_root ... ok
+test load_trailer_result_mismatch_refused ... ok
+test manifest_tolerances_four_parse ... ok
+test missing_table_key_refuses_130 ... ok
+test nonzero_pad_refuses_130 ... ok
+test oracle_area_gis_transferred ... ok
+test refusal_render_below_m1 ... ok
+test refusal_rows_present ... ok
+test inv_lb1_u64_tile_sum ... ok
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.29s
+running 7 tests
+test equal_distance_paths_use_differing_middle_edges_not_the_last_predecessor ... ok
+test large_edges_do_not_overflow_on_irrelevant_return_cycles ... ok
+test route_fixtures_are_canonical_p8 ... ok
+test route_read_gap_vs_unknown ... ok
+test public_search_matches_all_simple_paths_on_two_thousand_small_graphs ... ok
+test route_search_matches_brute_force ... ok
+test season_merge_partition ... ok
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+running 22 tests
+test eco_unit_sim_default_is_assumed ... ok
+test ecocrosswalk_parse_spellings ... ok
+test ecocrosswalk_registry_committed_unadmitted ... ignored, needs pinned FVS sn/dgf.f@5315d09e to generate registries/ecounit_crosswalk.toml without fabrication
+test flat_stand_aspect_none ... ok
+test fvs_sn_eco_unit_unknown_without_crosswalk ... ok
+test harvest_unit_union_not_max ... ok
+test opposed_slopes_aspect_none ... ok
+test scalar_mean_aspect_foil_fails ... ok
+test stand_site_aspect_vector_terms ... ok
+test stand_site_aspect_wraps_north ... ok
+test same_derivation_both_producers ... ok
+test stand_site_eco_unit_is_largest_subsection ... ok
+test stand_site_slope_out_of_range_refused ... ok
+test stand_site_uniform_slope_exact ... ok
+test unit_terrain_class_from_bd123 ... ok
+test unit_terrain_inclusive_bounds ... ok
+test unit_terrain_missing_cell_terrain_none ... ok
+test unit_terrain_monotone ... ok
+test unit_terrain_p50_p90 ... ok
+test unit_terrain_rows_for_stand_and_smz ... ok
+test unit_terrain_source_rule ... ok
+test stand_site_metamorphic ... ok
+test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 19 tests
+test adjacency_corner_contact_and_gap_band ... ok
+test adjacency_true_north_bearing ... ok
+test external_opening_has_no_owner_field ... ok
+test face_incidence_active_connectivity ... ok
+test footprint_lists_distinct_faces ... ok
+test fragmented_unit_flag ... ok
+test inferred_opening_blocks_under_harvest_only_edition ... ok
+test inferred_opening_never_promoted ... ok
+test knownness_tags_from_topology_rules ... ok
+test opened_at_end_of_period ... ok
+test opened_at_known_on_both_dtos ... ok
+test opening_kind_typed ... ok
+test opening_record_has_evidence ... ok
+test refine_face_map_conserves_area ... ok
+test stand_footprints_rows_per_stand ... ok
+test units_are_stand_unions ... ok
+test units_partition ... ok
+test wedge_edition_values ... ok
+test components_metamorphic ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+running 15 tests
+test amend_op_order_preserved ... ok
+test all_section_13_4_types_compile ... ok
+test bearing_option ... ok
+test cell_terrain_flat_has_no_aspect ... ok
+test exact_qty_fields ... ok
+test module_map_paths ... ok
+test no_default_for_semantic_zero ... ok
+test manifest_is_only_crs_holder ... ok
+test opening_dtos_carry_footprint_and_known_time ... ok
+test road_class_exactly_five ... ok
+test s0_handles_are_core_types ... ok
+test source_input_sha256_is_sha256 ... ok
+test road_class_parse_total ... ok
+test unit_ref_never_unit_id ... ok
+test transferred_not_certifiable ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 20 tests
+test cable_subgrid_edition_refuses_138 ... ok
+test flat_known_terrain_is_not_unknown ... ok
+test exact_bound_err0_indeterminate ... ok
+test inferred_opening_indeterminate_blocks_136 ... ok
+test known_empty_adjacency_returns_empty ... ok
+test opened_at_unknown_refused ... ok
+test openings_known_empty_is_never_cut ... ok
+test opening_history_before_window_refused ... ok
+test terrain_class_above_maximum_blocked ... ok
+test refusal_next_actions_match_13_6 ... ok
+test terrain_class_indeterminate_straddle ... ok
+test terrain_class_sim_thresholds ... ok
+test terrain_class_outside_sim_unapproved_unknown ... ok
+test terrain_unknown_refused ... ok
+test topology_unknown_refused ... ok
+test terrain_subgrid_missing_refused ... ok
+test unknown_adjacency_refuses_136 ... ok
+test unknown_counts_per_layer ... ok
+test unknown_is_monotone ... ok
+test unknown_never_defaults ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+running 113 tests
+test market::process::tests::exact_opening_money_survives_identity_transitions_and_resumed_paths ... ok
+test market::process::tests::context_source_clock_and_key_are_bound_and_budgets_are_enforced ... ok
+test market::process::tests::generated_prices_do_not_infer_opening_provenance_from_equal_bits ... ok
+test market::process::tests::invalid_parameters_refuse_before_a_state_or_price_is_created ... ok
+test market::process::tests::late_releases_never_leak_through_effective_time_or_path_order ... ok
+test market::process::tests::nonrepresentable_draws_and_counter_exhaustion_do_not_clip_or_mutate ... ok
+test market::process::tests::normal_transform_endpoints_and_center_remain_finite_and_monotone ... ok
+test market::process::tests::ou_anchor_mean_and_median_match_the_plan_and_export_once ... ok
+test market::process::tests::ou_monte_carlo_moment_matches_its_declared_anchor ... ok
+test market::process::tests::philox_uses_one_block_with_the_declared_word_layout ... ok
+test market::process::tests::price_martingale_correction_prevents_log_martingale_drift ... ok
+test market::process::tests::regime_switch_uses_out1_and_the_level_normal_uses_only_out0 ... ok
+test market::process::tests::regimes_and_seasons_use_mean_corrected_levels_not_annual_diffusion ... ok
+test market::process::tests::timing_control_is_explicit_and_returns_the_registered_code_and_role ... ok
+test market::process::tests::zero_volatility_keeps_walk_constant_and_ou_reverts_deterministically ... ok
+test regime::compare::tests::comparison_contrast_is_regime_contrast_ref ... ok
+test regime::compare::tests::comparison_inherits_certification ... ok
+test regime::compare::tests::compiled_regime_arm_matches_compile ... ok
+test regime::compare::tests::evaluated_currency_passes_evaluator_through ... ok
+test regime::compare::tests::flip_age_gross_ka1a_2274_18 ... ok
+test regime::compare::tests::flip_age_gross_ka1b_2279_34 ... ok
+test regime::compare::tests::flip_age_gross_reprices_when_cash_lines_change ... ok
+test regime::compare::tests::flip_margin_copies_k1_exactqty_unchanged ... ok
+test regime::compare::tests::flip_mortality_k_copies_k1 ... ok
+test regime::compare::tests::flip_mortality_k_never_rebisected ... ok
+test regime::compare::tests::flip_response_band_copies_k1 ... ok
+test regime::compare::tests::fs14a_foil_refused_sign_certification ... ok
+test regime::compare::tests::indeterminate_carries_margins ... ok
+test regime::compare::tests::indeterminate_verdict_never_upgraded_property ... ok
+test regime::compile::tests::assumed_card_sim_only ... ok
+test regime::compile::tests::columns_regenerate_bitwise ... ok
+test regime::compile::tests::empty_release_support_refuses_thin_143_open_grow_17 ... ok
+test regime::compile::tests::graduation_transfers_survivors_without_fabricating_deaths ... ok
+test regime::compile::tests::latest_observation_within_vintage_or_defer ... ok
+test regime::compile::tests::metamorphic_removing_treatment_changes_only_fired_stand ... ok
+test regime::compile::tests::no_card_covers_class_key_refused ... ok
+test regime::compile::tests::no_card_refused ... ok
+test regime::compile::tests::obligations_emitted_as_constraints ... ok
+test regime::compile::tests::observation_noise_shared_across_policies ... ok
+test regime::compile::tests::observed_thin_respects_age_window_and_negative_yield_claim_refused ... ok
+test regime::compile::tests::opening_without_footprint ... ok
+test regime::compile::tests::retain_action_sets_final_harvest_retention_permille ... ok
+test regime::compile::tests::successor_does_not_inherit_the_cut_age_or_release ... ok
+test regime::compile::tests::successor_grows_and_is_harvested_once ... ok
+test regime::compile::tests::successor_requires_the_actual_cut_and_timely_stock ... ok
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... ok
+test regime::compile::tests::terminal_state_is_slice_plus_standmeta_digest ... ok
+test regime::compile::tests::thin_path_decays_across_years_and_saturated_repeat_thin_neutral ... ok
+test regime::compile::tests::thin_release_residual_over_reference_no_double_count ... ok
+test regime::compile::tests::thinning_support_preserves_strict_diameter_ties_and_release_bins ... ok
+test regime::compile::tests::two_species_plant_stages_two_records ... ok
+test regime::compile::tests::undebited_yield_refused ... ok
+test regime::compile::tests::whole_stand_opening_footprint_from_landbase ... ok
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test regime::gate_legal::tests::legal01_bound_kat ... ok
+test regime::gate_legal::tests::legal01_dispositions_independent_of_compiler ... ok
+test regime::gate_legal::tests::legal01_each_family_present ... ok
+test regime::gate_legal::tests::legal01_illegal_family_code_exit3 ... ok
+test regime::gate_legal::tests::legal01_kill_assessment_order_invariant_multi_spec ... ok
+test regime::gate_legal::tests::legal01_killed_family_blocks_cross_family_manifest_spec ... ok
+test regime::gate_legal::tests::legal01_killed_family_runs_only_manifest_specs ... ok
+test regime::gate_legal::tests::legal01_legal_accepted ... ok
+test regime::gate_legal::tests::legal01_mandatory_action_only_cases ... ok
+test regime::gate_legal::tests::legal01_misdisposition_logs_kill_per_family ... ok
+test regime::gate_legal::tests::legal01_missing_age_not_fabricated_on_observed_trigger ... ok
+test regime::gate_legal::tests::legal01_missing_card_class_key_coverage ... ok
+test market::process::tests::four_variants_replay_and_resume_without_rounding_or_key_reuse ... ok
+test regime::gate_legal::tests::legal01_plant_steps_name_species ... ok
+test regime::gate_legal::tests::legal01_sixty_specs_thirty_thirty ... ok
+test regime::gate_legal::tests::legal01_specs_cite_synthetic_editions ... ok
+test regime::legality::tests::fixed_precedence_independent_of_check_order ... ok
+test regime::legality::tests::fmt_regime_1_round_trip ... ok
+test regime::legality::tests::illegal_sequence_refused ... ok
+test regime::legality::tests::legality_receipt_precedes_cash ... ok
+test regime::legality::tests::mandatory_action_satisfies_144_where_hold_illegal ... ok
+test regime::legality::tests::missing_lawful_exit_or_waste_refused ... ok
+test regime::legality::tests::observed_at_threshold_in_quantity_unit ... ok
+test regime::legality::tests::observed_quantity_vocabulary_closed ... ok
+test regime::legality::tests::plant_names_one_species ... ok
+test regime::legality::tests::regeneration_omitted_refused ... ok
+test regime::legality::tests::regime_id_excludes_id_field ... ok
+test regime::legality::tests::rule_id_imported_not_defined ... ok
+test regime::legality::tests::synthetic_edition_sim_only ... ok
+test regime::legality::tests::synthetic_edition_table_digest_checked ... ok
+test regime::legality::tests::trigger_on_truth_refused ... ok
+test regime::legality::tests::unknown_rule_edition_refused ... ok
+test regime::search::tests::det_normal_quantile_is_symmetric_and_inverts_erfc ... ok
+test regime::search::tests::grammar_p8_roundtrip_and_4097_refuses_139 ... ok
+test regime::search::tests::no_legal_candidates_retains_incumbent_and_counts ... ok
+test regime::search::tests::student_t_two_sided_p_matches_known_critical_values ... ok
+test regime::slate::tests::illegal_hold_barred_from_executable_slate ... ok
+test regime::slate::tests::lawful_outside_option_or_mandatory_action_present ... ok
+test regime::slate::tests::slate_admit_candidate_rejects_existing_comparator ... ok
+test regime::slate::tests::slate_enums_match_16_4 ... ok
+test regime::slate::tests::slate_rejects_tampered_spec_and_cross_edition_candidate ... ok
+test value::refusal_adapter_tests::valuation_error_maps_to_owned_refusal ... ok
+test value::stand_cash::posterior::tests::unreduced_posterior_mass_matches_core_half_even ... ok
+test value::stand_cash::reserve::tests::cash_reserve_joint_risk_preserves_weights_and_sub_ppm_shortfalls ... ok
+test value::stand_cash::volume_check::plan::tests::a_check_can_enable_action_without_a_funded_baseline ... ok
+test value::stand_cash::volume_check::plan::tests::a_rare_possible_stand_limits_cash_even_when_its_displayed_probability_is_zero ... ok
+test regime::gate_legal::tests::legal01_order_invariance_property ... ok
+test value::stand_cash::volume_check::plan::tests::paid_fees_cannot_wrap_or_be_charged_twice ... ok
+test value::stand_cash::volume_check::plan::tests::confirmation_limit_matches_every_quote_in_small_cash_and_loss_examples ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_does_not_buy_a_redundant_measurement ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_matches_joint_and_adaptive_known_answers_with_hard_budget ... ok
+test value::stand_cash::volume_check::tests::a_perfect_threshold_can_still_miss_the_winning_action ... ok
+test value::stand_cash::volume_check::tests::decisions_precede_rounding_even_at_zero_displayed_mass_or_net ... ok
+test value::stand_cash::volume_check::tests::switch_on_the_observed_bit_and_charge_once ... ok
+test woodflow::allocation::record::tests::borrowed_repetitions_cannot_multiply_the_canonical_budget ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_preserves_tiny_gains_ties_and_impossible_branches ... ok
+test woodflow::allocation_custody::tests::world_copy_bytes_refuse_overflow_and_enforce_exact_boundary ... ok
+test woodflow::refusal_adapter_tests::haul_error_maps_to_owned_refusal ... ok
+test woodflow::custody::tests::additional_evidence_keeps_original_source_and_dated_snapshot ... ok
+test result: ok. 112 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.78s
+running 20 tests
+test absent_routes_leave_cut_stranded_without_fabricated_distance ... ok
+test closed_outlet_preserves_cut_and_refuses_double_capacity_buckets ... ok
+test coarse_cut_input_keeps_fractional_fill_and_stranded_exact ... ok
+test deferred_standing_never_becomes_stranded_and_repeated_cut_rows_count_once_each ... ok
+test distinct_realized_landings_cannot_reuse_one_unit_route_origin ... ok
+test closure_availability_precedes_effective_day_filtering ... ok
+test exact_normalized_netback_breaks_cent_ties_and_equal_values_use_node_order ... ok
+test exactly_zero_netback_fills_but_rounded_radius_tiny_negative_never_fills ... ok
+test headroom_rounds_once_and_keeps_exact_raw_value_and_record ... ok
+test known_assumptions_taint_each_fill_not_only_the_report ... ok
+test negative_zero_capacity_and_all_gap_routes_still_validate_money_context ... ok
+test input_permutations_preserve_record_identity_and_duplicate_routes_refuse ... ok
+test overlapping_known_curtailments_and_input_or_work_exhaustion_fail_without_result ... ok
+test raw_binary64_cut_and_headroom_require_explicit_prior_quantization ... ok
+test road_closure_and_current_month_are_respected ... ok
+test scope_dates_product_pairing_and_temporal_stock_inconsistency_refuse ... ok
+test plan_thousand_equals_five_hundred_plus_one_hundred_plus_four_hundred_stranded ... ok
+test skipped_routes_still_validate_physical_method ... ok
+test two_eighty_cuts_share_one_hundred_globally_in_unit_order ... ok
+test unit_order_precedes_global_profit_optimization ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+running 14 tests
+test allocation_assumptions_survive_unsplit_assigned_and_stranded_lots ... ok
+test deferred_only_and_empty_scenarios_create_no_cut_lots ... ok
+test allocation_assignments_and_stranded_stock_all_remain_at_the_landing ... ok
+test fractional_fills_conserve_exact_source_quantity_without_rounding ... ok
+test merged_stranded_lot_retains_each_units_cut_age_and_independent_value_outcome ... ok
+test mismatched_stock_is_refused_without_mutating_the_allocation ... ok
+test full_world_identity_changes_custody_and_source_identities ... ok
+test oldest_cut_policy_selects_the_actual_source_cohort_without_resetting_clocks ... ok
+test numerically_equal_binary64_replacements_cannot_bypass_admission ... ok
+test oversized_world_field_is_refused_before_canonical_materialization ... ok
+test repeated_source_rows_count_separately_and_input_permutations_preserve_identity ... ok
+test world_copy_budget_uses_encoded_bytes_including_control_escapes ... ok
+test zero_work_returns_no_partial_custody_state ... ok
+test repeated_world_identity_is_bounded_before_source_lots_are_cloned ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+running 27 tests
+test closure_shock_has_fixed_prices_and_does_not_mutate_baseline ... ok
+test common_mass_scaling_leaves_concentration_unchanged ... ok
+test conflicting_facility_openings_and_preopening_operations_refuse ... ok
+test exact_work_budget_does_not_return_partial_concentration ... ok
+test event_forks_cycles_unknown_targets_and_ambiguous_order_refuse ... ok
+test explicit_zero_receipt_mass_does_not_change_hhi_with_unknown_route ... ok
+test full_quantity_definition_product_and_receipt_window_are_required ... ok
+test facility_closure_applies_to_every_alias_for_events_and_shocks ... ok
+test known_revision_replaces_date_without_future_revision_leakage ... ok
+test missing_unavailable_and_zero_receipts_are_different ... ok
+test partial_curtailment_keeps_receipts_and_zero_removes_outlet ... ok
+test permutations_keep_canonical_receipts_and_shocks_identical ... ok
+test receipt_window_cannot_follow_the_operational_instant ... ok
+test residue_loss_is_separate_from_primary_operations_and_reopening ... ok
+test route_and_economics_pair_cannot_be_relabelled ... ok
+test plan_five_retained_plus_capped_fringe_keeps_mass_and_exact_bounds ... ok
+test route_economics_availability_and_unknown_nodes_control_reachability ... ok
+test same_time_corroborating_facility_events_preserve_both_sources ... ok
+test seasonal_network_gaps_remain_explicit ... ok
+test structural_failures_are_not_hidden_by_unavailable_rows ... ok
+test shared_facilities_are_grouped_before_squaring ... ok
+test unattached_outlet_and_outside_roster_are_unknown_not_closed ... ok
+test unavailable_closure_is_filtered_before_effective_date ... ok
+test unknown_alias_mapping_cannot_apply_an_event_to_a_known_facility ... ok
+test unknown_reachability_cannot_manufacture_monopoly_concentration ... ok
+test unknown_fringe_is_not_zero_even_if_retained_outlets_are_closed ... ok
+test unseen_outlet_cannot_be_targeted_by_counterfactual_shock ... ok
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+running 29 tests
+test all_selection_evidence_is_retained_and_influences_pattern_identity ... ok
+test alternative_draws_stay_separate_and_duplicate_stem_draw_refuses_160 ... ok
+test binary64_origin_negative_quantity_and_invalid_arcs_refuse_at_admission ... ok
+test ample_capacity_certifies_the_optimum_without_enumerating_usage_subsets ... ok
+test canonical_byte_budget_counts_every_repeated_arc_before_expansion ... ok
+test exact_sum_can_exceed_minor_unit_storage_until_the_explicit_export ... ok
+test full_path_ties_and_destinations_products_and_arc_ids_are_canonical ... ok
+test compact_quota_outputs_still_support_the_full_draw_roster ... ok
+test graph_quota_output_preflight_bounds_both_fast_path_and_sparse_fallback ... ok
+test greedy_uses_complete_paths_and_never_fabricates_a_dead_end_completion ... ok
+test identical_draw_numbers_in_distinct_world_conditions_have_distinct_identity ... ok
+test immutable_unit_and_accounting_definitions_are_rechecked_at_use_and_export ... ok
+test imported_log_rule_definitions_are_retained_and_never_silently_reinterpreted ... ok
+test long_admissions_remain_supported_below_the_repeated_output_bound ... ok
+test malformed_cap_graph_and_exhausted_work_are_distinct_from_infeasibility ... ok
+test mass_without_a_positive_physical_definition_is_not_admitted ... ok
+test negative_complete_paths_are_not_replaced_by_an_implicit_zero_sink ... ok
+test one_saw_quota_is_shared_across_stems_and_resets_between_draws ... ok
+test plan_toy_pays_29_while_complete_greedy_pays_23 ... ok
+test positive_value_scaling_preserves_pattern_and_new_destination_cannot_reduce_it ... ok
+test quantity_and_value_weights_are_exact_and_round_only_on_explicit_export ... ok
+test quota_dp_matches_joint_exhaustion_with_fractional_weights_and_alt_cut_stations ... ok
+test quota_fallback_can_reach_the_bound_via_a_different_equal_value_path ... ok
+test replay_bytes_are_permutation_stable_and_include_full_inputs ... ok
+test generated_dags_match_path_enumeration_and_dp_never_loses_to_greedy ... ok
+test twelve_explicit_dags_match_independent_exhaustive_values_and_paths ... ok
+test unused_arc_quantity_basis_and_method_are_not_ignored ... ok
+test unused_negative_or_disconnected_arcs_still_require_full_money_context ... ok
+test resources_duplicate_arcs_bounds_and_nonpositive_weight_refuse_atomically ... ok
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+running 25 tests
+test canonical_ties_and_replay_are_invariant_to_every_input_permutation ... ok
+test all_losing_paths_are_checked_for_unknown_partial_repeated_and_reversed_arcs ... ok
+test capacity_adds_repeated_destinations_inside_a_complete_pattern ... ok
+test every_losing_path_requires_a_finite_destination_quota ... ok
+test evidence_from_competing_stems_slates_and_unused_quotas_limits_selected_rows ... ok
+test exact_weights_fractions_and_export_are_applied_once ... ok
+test complete_direct_slates_agree_with_the_all_graph_quota_solver ... ok
+test explicit_waste_with_no_quotas_keeps_negative_complete_values ... ok
+test full_outlet_product_identity_separates_buckets_and_duplicates_refuse ... ok
+test full_path_canonical_tie_is_not_first_input_or_only_first_arc ... ok
+test high_value_graph_path_outside_the_slate_is_not_generated ... ok
+test infeasible_complete_slates_do_not_drop_stems_or_invent_waste ... ok
+test later_draw_invalidity_refuses_before_any_search_result ... ok
+test independent_draws_each_receive_the_full_capacity ... ok
+test plan_two_stems_compete_for_one_sawlog_unit_and_pay_52 ... ok
+test resource_rosters_repeat_references_and_duplicate_stem_draw_are_bounded ... ok
+test restricted_slates_and_required_caps_keep_their_distinct_documented_semantics ... ok
+test search_budget_is_shared_by_independent_draws ... ok
+test search_exhaustion_after_an_incumbent_returns_no_result ... ok
+test source_changes_world_conditions_and_slate_restrictions_change_selection_identity ... ok
+test thirty_two_independent_exhaustive_slate_fixtures_match_values_and_ties ... ok
+test two_bucket_greedy_trap_is_solved_jointly ... ok
+test unused_graph_arcs_cannot_smuggle_different_money_or_quantity_contexts ... ok
+test unused_zero_quota_still_requires_exact_origin_and_full_measurement_context ... ok
+test repeated_quota_admissions_are_bounded_before_replay_expansion ... ok
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+running 16 tests
+test bounded_merge_is_all_or_none_and_its_exact_admission_budget_replays ... ok
+test cumulative_contract_snapshots_conflict_even_with_different_replay_ids_or_no_receipts ... ok
+test duplicate_parent_and_any_nested_leaf_overlap_refuse_instead_of_adding_cash ... ok
+test even_empty_scenarios_cannot_mix_draws_or_accept_an_unrelated_terminal_draw ... ok
+test explicit_carry_costs_survive_merge_and_require_the_existing_dcf_carry_choice ... ok
+test frozen_scale_survives_both_empty_and_nested_merges ... ok
+test one_actual_receipt_cannot_be_relabelled_under_two_contracts ... ok
+test original_leaf_provenance_and_bytes_do_not_depend_on_order_or_union_grouping ... ok
+test owner_receipts_and_expenses_reach_one_partial_value_with_all_sources_retained ... ok
+test revised_aggregate_sources_cannot_reintroduce_the_same_cost_contribution ... ok
+test projected_sale_and_actual_contract_receipts_cannot_double_count_across_lanes ... ok
+test supplied_expense_admission_refuses_income_realized_tags_duplicate_sources_and_future_evidence ... ok
+test total_support_world_truth_unit_and_economic_basis_are_never_implicitly_converted ... ok
+test unchecked_supplied_cash_and_empty_parent_rosters_cannot_acquire_checked_lineage ... ok
+test zero_cut_hold_has_real_provenance_and_remains_incomplete_inventory_value ... ok
+test same_physical_wood_cannot_be_added_twice_under_alternative_owner_prices ... ok
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 17 tests
+test changing_a_numeric_unit_definition_is_refused_at_solve_and_export ... ok
+test accounting_scale_is_pinned_across_input_admission_solve_and_export ... ok
+test every_later_knot_is_checked_before_an_early_no_trade_or_crossing ... ok
+test currencies_versions_and_economic_bases_do_not_mix ... ok
+test external_limit_validates_before_no_trade_and_respects_nonmonotone_curves ... ok
+test external_limit_clips_the_domain_without_moving_knots ... ok
+test first_crossing_and_least_overlap_do_not_require_monotone_prices ... ok
+test full_log_rule_and_merchandising_admissions_survive_solving_and_export ... ok
+test half_even_signed_ties_and_zero_quantity_do_not_round_early ... ok
+test malformed_domains_and_unbounded_input_counts_are_refused ... ok
+test no_trade_and_shorter_capacity_keep_price_bands_without_fabricated_trade ... ok
+test plan_baselines_and_shifted_prices_are_exactly_distinct ... ok
+test plan_rounding_retains_exact_inputs_and_one_record_per_output ... ok
+test redundant_knots_and_equivalent_decimal_scales_preserve_the_result ... ok
+test support_denominator_mass_basis_and_method_edition_must_match ... ok
+test work_limits_cover_admission_clearing_and_rounding ... ok
+test independent_pairwise_segment_oracle_matches_every_disposition ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 20 tests
+test a_late_payment_uses_actual_settlement_after_the_contract_operational_window ... ok
+test a_duplicate_source_occurrence_never_becomes_a_checked_later_report ... ok
+test a_new_replay_cannot_replace_original_terms_or_contract_identity ... ok
+test a_replayed_currency_change_cannot_extend_the_original_report ... ok
+test an_empty_extension_retains_later_knowledge_and_weakest_replay_evidence ... ok
+test changed_currency_scales_are_refused_at_construction_merge_and_dcf ... ok
+test changed_old_evidence_or_same_time_event_order_also_breaks_the_exact_prefix ... ok
+test cumulative_through_and_knowledge_times_must_both_be_monotone ... ok
+test changed_or_omitted_old_events_are_not_a_replay_extension ... ok
+test distinct_receipts_can_share_documentary_evidence_and_equal_amounts ... ok
+test even_unused_product_registry_declarations_cannot_change_across_the_prefix ... ok
+test extension_admission_budget_accounts_for_input_and_proof_bytes_exactly ... ok
+test extension_provenance_survives_nested_flattening_and_direct_dcf ... ok
+test genuine_future_installments_enter_once_with_original_occurrence_ids_and_dates ... ok
+test identical_replay_extension_has_zero_rows_and_retains_its_explicit_ancestry ... ok
+test newly_introduced_backdated_or_exact_cutoff_receipts_cannot_be_tail_revenue ... ok
+test ordinary_unextended_replays_and_merges_retain_their_original_record_shape ... ok
+test original_full_replay_and_any_same_contract_extension_remain_exclusive ... ok
+test original_handoff_payment_is_excluded_while_later_actual_payment_is_retained ... ok
+test partial_principal_and_holdback_releases_conserve_every_receipt ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 8 tests
+test backward_report_boundaries_still_refuse ... ok
+test changed_old_invoice_and_receipt_history_cannot_be_replaced_by_matching_totals ... ok
+test exact_work_budget_is_enforced_before_history_decoding ... ok
+test new_invoice_at_or_before_closed_horizon_is_not_a_continuation ... ok
+test noncash_recognition_cannot_be_backfilled_across_the_closed_horizon ... ok
+test original_boundary_events_are_retained_and_later_payment_is_admitted_once ... ok
+test post_horizon_invoices_recognition_and_actual_payment_extend_one_contract ... ok
+test unchanged_history_may_advance_through_time_without_creating_cash ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 21 tests
+test accepted_and_invoiced_quantity_does_not_invent_recognition_or_cash ... ok
+test a_valid_source_can_be_billed_later_but_source_dates_cannot_escape_the_contract ... ok
+test advance_credit_cannot_be_reused_or_applied_to_a_holdback ... ok
+test equal_time_events_follow_supplied_order_without_digest_sorting ... ok
+test event_source_and_invoice_ids_each_block_duplicate_application ... ok
+test complete_input_evidence_and_event_order_are_bound_into_reproducible_receipts ... ok
+test future_evidence_late_events_and_backwards_time_fail_atomically ... ok
+test gross_is_rounded_once_and_holdback_uses_the_invoiced_gross ... ok
+test lump_sum_needs_no_fabricated_product_and_cannot_be_invoiced_per_load_or_twice ... ok
+test net_day_overflow_is_refused_instead_of_inventing_a_due_date ... ok
+test overpayment_excess_holdback_and_negative_cash_are_refused ... ok
+test one_shared_advance_is_applied_once_across_invoices_with_partial_cash_and_holdback ... ok
+test price_denominator_is_an_exact_quantity_not_an_assumed_single_unit ... ok
+test recognition_is_bounded_and_requires_an_existing_invoice ... ok
+test plan_net_zero_and_net_sixty_have_equal_accrual_but_actual_date_cash_pv_differs ... ok
+test sale_forms_require_their_actual_supplied_billing_basis ... ok
+test supplied_recognition_is_source_joined_and_still_not_cash ... ok
+test unapplied_advance_is_cash_and_credit_not_extra_invoiced_revenue ... ok
+test zero_and_unapplied_money_still_require_full_economic_context ... ok
+test zero_quantity_cannot_bypass_unit_method_or_product_matching ... ok
+test resource_limits_and_late_overflow_produce_no_partial_cash_report ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 24 tests
+test accepted_delivery_and_dated_disposal_account_for_every_exit ... ok
+test binary64_origin_is_rejected_before_fraction_reconstruction ... ok
+test chronological_order_availability_and_as_of_regressions_refuse ... ok
+test complete_world_identity_is_checked_including_sim_commitment ... ok
+test declared_physical_method_and_unit_admissions_are_never_silently_changed ... ok
+test current_snapshot_validity_binds_movement_time_without_restarting_cut_clock ... ok
+test duplicate_ids_events_and_replayed_events_refuse ... ok
+test evidence_and_original_sources_survive_replay_and_change_record_identity ... ok
+test exact_fractional_splits_and_merges_need_no_rounding ... ok
+test expiry_or_elapsed_time_never_erases_physical_stock ... ok
+test failure_after_a_valid_event_is_atomic ... ok
+test input_and_work_bounds_refuse_without_partial_state ... ok
+test independent_input_order_preserves_canonical_identity_but_event_order_is_bound ... ok
+test merge_preserves_unequal_original_cut_clocks_and_original_sources ... ok
+test merge_rejects_location_stage_product_and_duplicate_input_conflicts ... ok
+test physical_creation_and_original_source_availability_are_checked ... ok
+test mixed_cohort_split_requires_explicit_conserving_attribution ... ok
+test retired_ids_cannot_be_used_or_resurrected_and_unknown_ids_are_distinct ... ok
+test route_endpoints_must_match_current_stock_location ... ok
+test scale_and_rejection_add_history_without_changing_stock ... ok
+test stage_moves_preserve_quantity_source_and_causal_start ... ok
+test twelve_planted_split_residuals_refuse_owner_code_and_never_mutate_opening ... ok
+test unexplained_closing_decreases_refuse_167_and_surpluses_refuse_165 ... ok
+test twelve_distinct_split_merge_chains_conserve_sources_and_physical_stock ... ok
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+running 6 tests
+test inherited_stock_can_split_move_deliver_and_dispose_without_losing_ancestry ... ok
+test new_events_at_or_before_the_closed_boundary_are_not_a_continuation ... ok
+test equivalent_current_inventory_does_not_allow_rewriting_or_reordering_old_events ... ok
+test replacement_openings_cannot_erase_sources_resurrect_stock_or_seed_new_quantity ... ok
+test world_coordinate_and_snapshot_boundaries_cannot_be_replaced ... ok
+test unchanged_inventory_and_accepted_exits_survive_time_advance_with_exact_budget ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 21 tests
+test absent_continuation_is_partial_and_cannot_be_requested_as_total ... ok
+test alternative_scenario_cash_is_not_additive_but_repeated_rows_on_one_draw_are ... ok
+test canonical_order_preserves_scenario_duplicates_and_large_signed_cancellation ... ok
+test a_realized_occurrence_cannot_be_duplicated_or_known_before_settlement ... ok
+test contract_reports_without_receipts_still_require_replay_availability ... ok
+test dates_availability_and_terminal_carry_are_enforced_before_discounting ... ok
+test disjoint_terminal_scopes_cover_only_the_declared_roster ... ok
+test contract_replay_values_settlement_dates_not_invoices_recognition_or_due_dates ... ok
+test evidence_cannot_improve_and_changed_source_changes_identity ... ok
+test imported_contract_totals_cannot_be_relabelled_as_cash_per_acre ... ok
+test included_carry_is_explicit_dated_cash_and_never_added_automatically ... ok
+test integer_year_known_answer_with_separate_terminal_and_exact_proof ... ok
+test rate_availability_is_checked_at_the_boundary_and_retained_in_identity ... ok
+test realized_cash_can_be_combined_with_one_explicit_future_scenario ... ok
+test recorded_discount_input_and_proof_are_reproducible ... ok
+test receiptless_contract_evidence_cannot_be_upgraded_by_zero_cash_or_a_terminal_mark ... ok
+test request_money_context_and_work_budget_cannot_be_bypassed ... ok
+test sale_extinguishes_scope_and_overlapping_terminal_value_is_refused ... ok
+test terminal_only_portfolios_cannot_combine_alternative_scenarios ... ok
+test total_rounds_original_cash_once_instead_of_summing_rounded_components ... ok
+test terminal_scenarios_join_the_cash_draw_and_deterministic_marks_remain_explicit ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 18 tests
+test audit_binds_unused_rules_sources_and_full_context_but_not_roster_order ... ok
+test causal_month_selects_season_even_after_calendar_and_year_changes ... ok
+test cohort_results_keep_assumptions_from_the_containing_lots_history ... ok
+test ambiguous_rules_are_errors_even_when_identical_or_after_first_valid_cohort ... ok
+test curves_are_checked_and_clamp_exactly_at_zero ... ok
+test fractional_days_and_every_transition_boundary_are_exact ... ok
+test method_and_unit_mismatch_are_out_of_domain_without_implicit_conversion ... ok
+test missing_lower_product_is_indeterminate_until_expiry_not_original_price ... ok
+test no_field_rule_never_invents_fresh_value_and_fixture_rules_stay_sim_only ... ok
+test returning_to_a_location_does_not_restore_its_old_snapshot_boundary ... ok
+test split_then_merge_does_not_make_a_newer_cohort ... ok
+test stage_move_and_mixed_clock_merge_preserve_original_cohorts ... ok
+test factor_is_monotone_on_the_original_product_interval ... ok
+test stale_unit_in_unused_rule_is_refused_before_projection ... ok
+test work_roster_and_record_bounds_return_errors_without_partial_output ... ok
+test world_bound_rule_requires_full_world_identity ... ok
+test warm_and_cool_plan_answers_preserve_every_physical_unit ... ok
+test yard_snapshot_cannot_apply_its_rule_before_arrival ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 21 tests
+test accepted_custody_drives_exact_invoice_with_no_retyped_quantity_or_cash ... ok
+test actual_measurement_method_and_complete_money_coordinate_are_preserved ... ok
+test advance_only_history_binds_empty_custody_without_inventing_an_invoice_or_delivery ... ok
+test active_rejected_and_disposed_wood_cannot_generate_delivery_invoices ... ok
+test existing_invoices_and_payments_reconcile_without_regenerating_their_events ... ok
+test duplicate_sources_remain_duplicates_after_a_snapshot_or_invoice_identity_changes ... ok
+test later_invoice_failure_returns_no_partial_result_and_preserves_custody ... ok
+test original_source_and_snapshot_availability_are_enforced ... ok
+test rebind_to_a_later_custody_snapshot_adds_no_cash_or_financial_events ... ok
+test prior_verified_invoice_and_distinct_delivery_replay_without_double_counting ... ok
+test reconciliation_keeps_world_price_form_snapshot_and_context_guards_without_invoices ... ok
+test reconciled_advance_remains_one_cash_receipt_when_later_consumed_by_an_invoice ... ok
+test reconciliation_preserves_financial_prefix_or_refuses_overstated_delivery_evidence ... ok
+test reconciliation_rechecks_every_prior_invoice_against_exact_retained_delivery ... ok
+test reconciliation_refuses_new_invoice_instructions_and_exhausted_work_atomically ... ok
+test resource_limits_precede_history_copies_and_budget_is_shared ... ok
+test renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused ... ok
+test supplied_advance_offsets_and_holdbacks_flow_through_existing_cash_replay ... ok
+test source_declarations_and_weak_physical_evidence_remain_bound ... ok
+test wrong_world_destination_product_or_sale_form_is_refused ... ok
+test two_deliveries_reconcile_cash_and_reject_rebilling ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 18 tests
+test actual_dates_must_belong_to_the_supplied_operating_season ... ok
+test capacity_quantization_floors_once_and_preserves_the_exact_remainder ... ok
+test complete_method_and_unit_identity_are_checked_even_for_zero_capacity ... ok
+test changing_dates_or_mapping_evidence_changes_bound_identity ... ok
+test duplicate_fleet_day_refuses_within_and_between_rows ... ok
+test constrained_allocation_still_materializes_all_cut_stock_in_custody ... ok
+test every_trafficable_day_must_be_mapped_within_the_exact_period ... ok
+test future_fleet_evidence_is_refused_even_when_the_fleet_is_empty ... ok
+test empty_fleet_is_zero_but_absent_fleet_preserves_the_original_scenario ... ok
+test incomplete_trips_never_become_available_capacity ... ok
+test one_fleet_bucket_is_shared_across_all_outlets ... ok
+test period_cap_explicitly_omits_daily_outlet_overlap_and_physical_feasibility ... ok
+test roster_and_arithmetic_limits_refuse_without_a_partial_allocation ... ok
+test queue_shock_changes_whole_trip_capacity_and_stranded_stock ... ok
+test shared_fleet_is_not_reset_for_the_next_unit ... ok
+test row_order_and_date_order_do_not_change_identity ... ok
+test the_same_fleet_can_supply_disjoint_explicit_dates ... ok
+test unused_fleet_capacity_remains_after_outlet_buckets_fill ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+running 11 tests
+test capacity_winner_affordable_alternative_idle_and_binding_minimum ... ok
+test funded_capacity_sweep_preserves_floor_and_product_rows ... ok
+test moving_a_receipt_removes_funding_but_keeps_total_value ... ok
+test offer_opening_ranges_include_the_fee_and_share_all_nodes ... ok
+test opening_cash_sweep_skips_whole_intervals_and_shares_the_node_limit ... ok
+test paid_capacity_cannot_be_refunded_when_costs_rise ... ok
+test priced_capacity_preserves_exact_order_and_the_base_search_limit ... ok
+test rounded_pv_tie_still_changes_the_opening_assignment ... ok
+test unavoidable_costs_early_surpluses_and_checked_limits ... ok
+test upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s
+running 17 tests
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test ka01_alt_table_thinned_27_by_0_07 ... ok
+test ka01_carry_unstated_147_exit2 ... ok
+test ka01_cash_from_value_layer ... ok
+test ka01_exact_rationals_no_float ... ok
+test ka01_flip_thinned_2279_34 ... ok
+test ka01_flip_unthinned_2274_18 ... ok
+test ka01_fs14a_foil_indeterminate ... ok
+test ka01_lev_ka1a_pm ... ok
+test ka01_lev_ka1b_pm ... ok
+test ka01_carry_leaves_tstar ... ok
+test ka01_replant_plant_names_species ... ok
+test ka01_thin_breakeven_2451_70 ... ok
+test ka01_tstar_thinned_28_by_2_86 ... ok
+test ka01_tstar_unthinned_28_by_1_66 ... ok
+test ka01_undebited_yield_145 ... ok
+test ka01_metamorphic_positive_cash_scaling ... ok
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.40s
+running 12 tests
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test search01_4097_specs_139_exit2 ... ok
+test search01_exact_tstar_28_by_1_66 ... ok
+test search01_grammar_plant_actions_name_species ... ok
+test search01_holdout_independence_property ... ok
+test search01_holdout_plant_changes_estimate_not_winner ... ok
+test search01_all_eight_retained_ge_180_of_200 ... ok
+test search01_null_holdout_mean_within_2_576se ... ok
+test search01_race_bias_logged ... ok
+test search01_seed_root_from_domain ... ok
+test search01_uncarded_143_per_spec ... ok
+test search01_spec_draw_count_98816 ... ok
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.60s
+running 18 tests
+test budgets_and_ratio_overflow_never_partially_debit_a_stand ... ok
+test committed_cut_keeps_original_removal_after_later_stand_changes ... ok
+test committed_cut_and_atomic_cut_share_exact_bucking_identity ... ok
+test committed_cut_survives_profile_failure_and_remains_retryable ... ok
+test cross_world_date_opening_and_tree_geometry_bindings_are_checked ... ok
+test exact_area_admission_and_registered_imperial_factors_are_required ... ok
+test even_all_measured_input_declarations_produce_at_most_derived_evidence ... ok
+test growth_tree_removals_reach_dp_with_exact_expansion_and_actual_debit ... ok
+test missing_top_waste_and_incompatible_money_fail_before_any_removal ... ok
+test partial_cut_expansion_uses_exact_packed_endpoints_not_requested_share ... ok
+test profile_geometry_and_candidate_endpoints_must_match ... ok
+test profile_roster_must_be_unique_complete_and_only_removed_records ... ok
+test pure_hold_creates_no_saleable_stems ... ok
+test stale_or_wrong_context_cut_cannot_mint_a_committed_receipt ... ok
+test input_order_is_canonical_and_source_changes_are_bound ... ok
+test stale_prepared_cut_cannot_create_another_buck_or_change_the_new_stand ... ok
+test unsupported_damage_and_defects_refuse_the_entire_harvest ... ok
+test thinning_growth_mortality_and_final_buck_never_reintroduce_removed_stems ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 17 tests
+test allocation_stocks_use_only_this_products_new_commercial_lots ... ok
+test alternative_profiles_and_prices_do_not_create_another_physical_harvest ... ok
+test annual_cycle_cut_enters_custody_without_cutting_grown_survivors ... ok
+test bounded_work_never_returns_partial_ingress ... ok
+test chronology_and_unavailable_cut_sources_refuse_without_a_next_state ... ok
+test custody_extension_checks_harvest_time_even_when_no_sale_lot_exists ... ok
+test conflicting_prescriptions_from_same_opening_cannot_add_stock_twice ... ok
+test custody_extension_retains_exact_harvest_ingress_even_after_all_lots_exit ... ok
+test deterministic_receipts_retain_exact_selected_product_and_source ... ok
+test full_world_and_measurement_coordinate_must_match ... ok
+test fence_and_residue_survive_when_every_sale_lot_has_been_delivered ... ok
+test one_history_rejects_reentry_with_edited_landing_and_availability ... ok
+test later_harvest_retains_prior_delivery_history_and_source_clocks ... ok
+test selected_lot_drives_acceptance_invoice_actual_cash_and_dated_value ... ok
+test split_delivery_preserves_ingress_fence_and_original_cut_clock ... ok
+test waste_only_output_never_creates_sale_lots_and_always_keeps_source_fence ... ok
+test weighted_selected_outputs_enter_once_and_waste_remains_separate ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 12 tests
+test cannot_backdate_the_complete_replay_proof_or_learn_the_policy_late ... ok
+test annual_dates_follow_the_declared_day_count_across_leap_years ... ok
+test canonical_replay_retains_sources_and_is_stable_under_law_permutations ... ok
+test end_of_year_carry_and_bare_mark_reconcile_to_dated_dcf ... ok
+test executes_once_and_separates_realized_from_expected_gain ... ok
+test exact_lev_survives_replay_and_export_reports_its_quantization ... ok
+test explicit_resource_limits_refuse_without_partial_output ... ok
+test immediate_cut_keeps_included_carry_explicit_without_charging_a_year ... ok
+test exhaustive_path_weighting_reproduces_bellman_and_fixed_values ... ok
+test policy_never_uses_future_realizations_and_can_lose_on_a_path ... ok
+test ties_are_explicit_and_terminal_cut_overrides_hold_tie ... ok
+test validates_full_path_even_after_both_policies_stop ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 9 tests
+test exact_ties_and_signed_fractional_objectives_are_preserved ... ok
+test complete_menus_find_the_best_later_prescription_with_required_actions ... ok
+test menu_floors_keep_lower_value_options_and_exact_fractional_ties ... ok
+test menu_validation_and_plan_replay_refuse_missing_or_foreign_choices ... ok
+test menu_work_and_recursion_limits_never_masquerade_as_infeasibility ... ok
+test paired_entry_point_and_general_menus_return_the_same_decision ... ok
+test row_replay_rejects_incomplete_and_foreign_plans_and_checks_both_sides ... ok
+test row_search_agrees_with_independent_exhaustive_integer_oracle ... ok
+test variable_menus_match_exhaustive_values_rows_and_tie_priority ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 20 tests
+test canonical_upstream_reordering_keeps_stock_lineage_lot_ids_and_receipt_identical ... ok
+test alternative_cuts_cannot_spend_the_same_forest_opening_twice ... ok
+test chronology_and_source_availability_cannot_regress_or_anticipate_evidence ... ok
+test conserving_splits_and_merges_keep_harvest_lineage_and_consumed_cut ... ok
+test cross_adapter::either_adapter_blocks_duplicate_repricing_and_alternative_physical_openings ... ok
+test cross_adapter::both_adapter_fences_survive_delivery_and_disposal_of_every_active_lot ... ok
+test cross_world_and_undeclared_coordinate_changes_refuse_before_any_stock ... ok
+test cross_adapter::mixed_adapters_continue_one_residual_chain_and_preserve_both_waste_modes ... ok
+test custody_extension_requires_post_boundary_cut_on_the_stock_admission_path ... ok
+test every_source_retains_record_pattern_profile_evidence_and_original_cut_clock ... ok
+test duplicate_guard_survives_delivery_and_disposal_of_all_original_lots ... ok
+test exact_partial_cohort_stock_preserves_the_actual_packed_removal ... ok
+test missing_positive_waste_identity_refuses_the_whole_admission_and_retry_is_clean ... ok
+test later_distinct_cut_appends_without_resetting_history_exits_or_source_clocks ... ok
+test repricing_different_profiles_area_and_landing_cannot_mint_the_same_cut_again ... ok
+test resource_failures_leave_the_complete_opening_and_duplicate_guard_unchanged ... ok
+test selected_optimal_arcs_become_exact_landing_stock_once_without_reweighting ... ok
+test v1_snapshots_stay_v1_and_new_admissions_use_explicit_retained_v2_records ... ok
+test zero_quantity_waste_keeps_a_line_without_inventing_stock_or_disposal ... ok
+test sequential_cuts_from_the_committed_residual_are_admitted_once_each ... ok
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+running 21 tests
+test actual_route_distance_overrides_a_supplied_applicability_point ... ok
+test changed_immutable_unit_definition_is_not_reinterpreted ... ok
+test distance_units_convert_by_exact_definitions_and_methods_remain_distinct ... ok
+test each_product_and_season_uses_its_own_inputs ... ok
+test evidence_is_capped_and_hashes_bind_sources_and_all_route_inputs ... ok
+test independent_python_fraction_oracles_match_radius_freight_and_margin ... ok
+test input_order_has_one_canonical_result_and_no_fabricated_transit_time ... ok
+test known_gaps_are_preserved_and_absent_rosters_are_not_zero_distance ... ok
+test machine_cost::booked_crew_unavailable_not_cheaper ... ok
+test leg_units_not_names_control_the_equation_and_duplicates_remain ... ok
+test machine_cost::machine_rate_ka_enters_netback_with_band_and_provenance ... ok
+test machine_cost::outside_region_unavailable_throughput_and_incompatible_zero_cost_refuse ... ok
+test machine_cost::system_uses_each_throughput_and_rounds_only_after_summing ... ok
+test monetary_and_quantity_context_checks_include_every_zero_rate ... ok
+test millimetre_halfeven_boundary_preserves_the_exact_negative_margin ... ok
+test no_positive_numerator_or_distance_rate_never_creates_an_economic_route ... ok
+test quantity_denominators_normalize_explicitly_without_rounding ... ok
+test seasonal_gap_is_partial_and_missing_domain_axes_refuse ... ok
+test price_and_freight_monotonicity_and_explicit_zero_margin ... ok
+test wide_cancellation_and_work_exhaustion_do_not_round_or_panic ... ok
+test six_legs_exact_netback_and_actual_seasonal_routes ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 18 tests
+test carry_subtracts_c_over_r_and_leaves_flip_thresholds_unchanged ... ok
+test cash_density_denominators_retain_amount_unit_and_full_admitted_definition ... ok
+test comparison_rejects_rate_support_and_total_per_area_mixes ... ok
+test currency_version_and_economic_basis_checks_include_zero_cash_and_carry ... ok
+test denominator_constructor_checks_positivity_kind_basis_and_raw_method_identity ... ok
+test establishment_is_sunk_at_age_zero_and_repeats_only_at_harvest ... ok
+test evidence_never_strengthens_and_all_provenance_is_bound ... ok
+test faustmann_optima_margins_and_explicit_carry ... ok
+test final_rounding_retains_exact_input_and_rejects_scale_redefinition ... ok
+test hand_derived_two_year_cash_identity_and_end_year_carry ... ok
+test age_state_dcf_reproduces_fs1_pay_as_cut ... ok
+test invalid_domains_and_work_limits_refuse_without_partial_amounts ... ok
+test permutations_have_one_identity_but_duplicate_cash_is_not_removed ... ok
+test positive_cash_scaling_preserves_values_and_rank ... ok
+test same_unit_id_with_a_different_definition_cannot_relabel_a_cash_density ... ok
+test terminal_proceeds_flip_thresholds_and_increment_semantics ... ok
+test wide_same_date_cancellation_and_exact_vs_display_ties ... ok
+test hundred_plan_answers_match_independent_present_value_oracle_exactly ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+running 12 tests
+test canonical_receipt_retains_geometry_source_components_and_unselected_alternatives ... ok
+test binary_origin_log_quantity_is_not_reinterpreted_as_exact ... ok
+test duplicate_stems_prices_missing_candidates_and_work_exhaustion_fail_atomically ... ok
+test malformed_unused_candidates_and_rejected_prices_are_not_skipped ... ok
+test method_and_currency_mismatches_refuse_even_on_losing_alternatives ... ok
+test one_physical_log_can_qualify_twice_but_optimizer_selects_one_arc ... ok
+test oversize_stems_need_explicit_waste_instead_of_implicitly_disappearing ... ok
+test qualified_priced_segments_reproduce_plan_dp_29_versus_greedy_23 ... ok
+test qualified_stems_feed_shared_quota_solver_and_produce_52 ... ok
+test unqualified_sawlog_is_retained_as_a_rejection_while_pulp_remains_available ... ok
+test trim_kerf_are_consumed_but_do_not_count_toward_usable_product_length ... ok
+test weight_and_draws_are_preserved_without_expanding_tree_records ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 11 tests
+test baseline_is_subtracted_once_and_lower_flow_can_raise_scenario_prices ... ok
+test caller_roster_order_and_duplicates_are_retained_without_a_central_member ... ok
+test bounded_work_is_shared_across_all_members_and_never_returns_a_prefix ... ok
+test changed_physical_definitions_and_accounting_scales_are_refused ... ok
+test exact_decimal_flows_and_common_scale_changes_preserve_delta_share ... ok
+test exact_impact_survives_when_only_the_requested_money_export_overflows ... ok
+test invalid_or_excessive_assumed_rosters_are_rejected ... ok
+test invalid_flow_domains_and_cross_unit_inputs_never_produce_prices ... ok
+test monetary_half_even_happens_only_at_the_explicit_export ... ok
+test supplied_plan_grid_prices_every_member_at_six_percent_extra_share ... ok
+test zero_prices_still_require_valid_money_and_quantity_admissions ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 13 tests
+test actual_owner_capture_uses_receipts_not_invoices_and_can_lag_allocation ... ok
+test a_pure_transfer_never_becomes_new_surplus ... ok
+test aggregate_physical_and_contract_cash_cannot_acquire_a_per_acre_label ... ok
+test allocation_permutations_are_canonical_but_source_changes_are_bound ... ok
+test empty_contract_reports_keep_their_availability_context_and_evidence ... ok
+test haul_saving_reaches_owner_only_through_the_declared_contract ... ok
+test matched_deliveries_require_identical_sources_and_unique_payments ... ok
+test matched_deliveries_sum_actual_cash_once_and_ignore_roster_order ... ok
+test out_of_range_shares_negative_quantities_and_zero_denominators_refuse ... ok
+test matched_deliveries_validate_history_cutoffs_and_empty_supply ... ok
+test physical_and_capture_evidence_stay_separate_and_never_strengthen ... ok
+test physical_denominator_and_aggregate_rounding_precede_one_residual_allocation ... ok
+test zero_cost_basis_rounding_and_budget_are_not_bypassed ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 16 tests
+test a_debited_rotation_reaches_explicit_owner_cash_and_complete_dated_value ... ok
+test all_waste_is_still_a_matched_physical_cut_with_explicit_zero_cash ... ok
+test costs_and_every_carry_interval_require_explicit_coverage ... ok
+test downstream_dcf_cannot_reinterpret_the_projection_currency_scale ... ok
+test canonical_result_ignores_roster_order_but_binds_sources_dates_and_draw ... ok
+test every_cut_is_matched_once_and_full_context_is_bound ... ok
+test every_cut_uses_one_positive_immutable_acre_coordinate ... ok
+test explicit_zero_activity_preserves_provenance_and_still_checks_area ... ok
+test owner_price_coverage_sign_and_denominators_are_checked ... ok
+test explicit_action_prepayment_is_dated_when_paid_and_changes_value ... ok
+test owner_revenue_is_aggregated_before_currency_rounding ... ok
+test physical_and_economic_sources_cannot_be_backdated ... ok
+test schedules_require_unique_admissible_dates_and_exact_positive_shares ... ok
+test totals_cannot_be_relabelled_per_acre ... ok
+test tiny_split_payments_conserve_three_cents_without_negative_residuals ... ok
+test work_limit_returns_no_partial_cash_projection ... ok
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+running 19 tests
+test a_late_invalid_growth_response_returns_no_partial_trajectory_or_input_mutation ... ok
+test bounded_work_and_cancellation_stop_the_whole_run_without_changing_the_world ... ok
+test compilation_repeats_exactly_and_ignores_other_stand_storage ... ok
+test dates_order_and_event_identity_are_checked_before_growth ... ok
+test declared_plant_by_constraints_cannot_be_replaced_with_costs_or_zero_dose ... ok
+test compiled_thinning_merchandises_after_replanting_without_another_stand_debit ... ok
+test floating_growth_does_not_claim_exact_or_portable_determinism ... ok
+test new_cohorts_require_fresh_member_terms_and_a_declared_partial_cycle_law ... ok
+test planting_requires_a_complete_age_one_horizon_and_applicable_survival ... ok
+test every_growth_query_sees_actual_residual_records_and_the_intervention_history ... ok
+test repeated_cuts_at_one_boundary_never_restore_previously_removed_stock ... ok
+test retained_trees_grow_during_establishment_but_seedlings_do_not_receive_survival_twice ... ok
+test simultaneous_species_and_stock_actions_are_one_batch_with_distinct_cohorts ... ok
+test site_draw_is_order_independent_and_binds_unused_species_and_availability ... ok
+test site_regime_preserves_annual_hazard_after_five_year_probability_saturates ... ok
+test site_model_rebinds_after_thinning_and_seedling_establishment ... ok
+test sources_obey_knowledge_time_and_never_improve_evidence ... ok
+test terminal_state_can_start_another_compile_without_replaying_planting ... ok
+test thin_final_harvest_establishment_and_growth_form_one_debited_trajectory ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 3 tests
+test opening_floor_even_for_idle_and_subcent_costs ... ok
+test reject_unbound_choices_mixed_cuts_and_overflow ... ok
+test successive_deficits_share_cash_but_same_day_receipts_must_wait ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 6 tests
+test cruise_weights_drive_stock_quantiles_and_the_sawlog_split ... ok
+test opening_and_measurement_share_one_budget_and_stop_before_publication ... ok
+test opening_settlement_precedes_weighting_and_ties_round_to_even ... ok
+test posterior_mark_uses_conditional_mass_and_whole_lists ... ok
+test stock_requires_the_original_draws_and_a_visible_cut ... ok
+test posterior_value_refuses_invalid_weight_volume_world_and_roster ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+running 12 tests
+test future_observation_and_stronger_determinism_are_refused ... ok
+test growth_uses_each_real_opening_and_harvest_is_counted_once_on_every_path ... ok
+test budget_and_cancellation_withhold_the_entire_projection_without_mutating_posterior ... ok
+test pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms ... ok
+test pricing::posterior_range_and_fixed_comparison_reject_stale_column_evidence ... ok
+test pricing::compare_matched_paths_before_reducing_the_signed_difference ... ok
+test pricing::posterior_range_refuses_missing_quotes_mismatched_paths_and_unresolved_ties ... ok
+test pricing::posterior_range_respects_a_subnormal_atom_even_when_every_display_rounds_to_a_tie ... ok
+test pricing::refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors ... ok
+test supplied_context_requires_complete_original_identity_and_physical_scope ... ok
+test unchanged_paths_preserve_all_worlds_particles_weights_and_marginal_inventory ... ok
+test pricing::posterior_range_matches_each_settled_quote_and_reversed_order ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.13s
+running 19 tests
+test absent_quote_holds_until_a_declared_terminal_cut ... ok
+test a_second_policy_cannot_steal_or_advance_the_first_policys_draws ... ok
+test availability_date_and_step_mismatches_refuse_before_outcomes ... ok
+test delayed_quote_drives_action_but_hidden_current_price_settles_sale ... ok
+test cancellation_and_shared_budgets_never_return_partial_policy_results ... ok
+test exact_opening_money_threshold_ties_cut_in_both_directions ... ok
+test evidence_and_release_source_mutations_change_canonical_inputs ... ok
+test exact_opening_price_times_fractional_yield_rounds_only_the_true_half_cent ... ok
+test exact_timing_threshold_is_executed_without_rounding_the_crossing ... ok
+test fixed_age_replay_prices_once_and_matches_independent_dated_cash_identity ... ok
+test future_prices_and_release_clock_changes_cannot_change_past_actions ... ok
+test hidden_regime_cannot_change_controls_before_its_price_release ... ok
+test included_carry_cannot_skip_the_origin_to_first_harvest_interval ... ok
+test newest_effective_visible_quote_wins_over_late_arriving_older_price ... ok
+test identity_composition_matches_core_and_policy_order_does_not_change_draws ... ok
+test settlement_lag_is_discounted_and_never_adds_an_implicit_holding_cost ... ok
+test unit_price_is_not_rounded_before_multiplying_harvest_quantity ... ok
+test world_rights_carry_and_money_contexts_remain_bound ... ok
+test zero_volatility_continuations_preserve_monetary_threshold_ties ... ok
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+running 15 tests
+test all_quality_facts_are_validated_even_when_the_product_does_not_require_them ... ok
+test diameter_acceptance_is_nonmonotone_with_oversize_sed_and_butt_limits ... ok
+test every_physical_requirement_and_missing_fact_is_checked ... ok
+test fact_order_cannot_hide_duplicate_certificates_and_binary_retention_is_not_laundered ... ok
+test effective_product_evidence_inherits_required_use_and_certification_standards ... ok
+test malformed_unresolved_duplicate_and_cyclic_registrations_are_refused ... ok
+test grades_treatment_retention_penetration_acceptance_and_certification_all_apply ... ok
+test offer_time_treatment_mismatch_is_161 ... ok
+test old_quality_labels_do_not_silently_qualify_under_a_new_standard_edition ... ok
+test one_log_qualifies_multiple_products_without_promoting_modelled_evidence ... ok
+test product_and_registry_identities_retain_actual_standard_source_definitions ... ok
+test qualification_receipt_binds_full_facts_sources_and_authority_snapshot ... ok
+test registration_reordering_is_canonical_and_source_changes_are_visible ... ok
+test superseded_edition_refuses_at_use_and_current_edition_qualifies ... ok
+test superseded_required_certification_stales_an_otherwise_current_product ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 23 tests
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test mapped_schedule_respects_exact_areas_timing_and_product_floors ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+running 13 tests
+test a_martingale_can_have_option_value_from_fixed_continuation ... ok
+test bounded_price_martingale_has_no_invented_timing_gain ... ok
+test carry_shift_preserves_exact_one_step_gain ... ok
+test contingent_policy_beats_best_fixed_age_only_after_observing_the_current_state ... ok
+test canonical_records_ignore_input_permutations_and_preserve_evidence ... ok
+test every_transition_row_is_admitted_without_renormalizing_or_dropping_bad_rows ... ok
+test exact_lev_continuation_is_used_once_without_display_rounding ... ok
+test finite_law_reproduces_the_plan_one_step_values_without_peeking ... ok
+test finite_policy_and_fixed_comparator_share_the_end_year_carry_shift ... ok
+test mismatched_units_money_origins_and_years_refuse_before_solving ... ok
+test one_step_plan_known_answers_and_exact_break_even ... ok
+test zero_slope_and_negative_algebraic_crossings_are_not_fake_thresholds ... ok
+test dynamic_policy_matches_all_policies_and_paths_on_24_independent_worlds ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+running 10 tests
+test exact_fractional_cycle_boundary_takes_complete_last_trip ... ok
+test capacity_retains_the_weaker_operating_assumptions_and_their_identity ... ok
+test incomplete_trips_cannot_pool_across_days_or_trucks ... ok
+test more_queue_time_never_increases_throughput ... ok
+test payload_basis_and_immutable_definition_cannot_change ... ok
+test physical_payload_and_price_denominators_require_positive_unit_definitions ... ok
+test queue_shock_reduces_capacity_without_changing_driving_or_loading ... ok
+test plan_truck_fermi_preserves_whole_trips_and_payload_basis ... ok
+test requested_season_must_be_fully_covered_by_explicit_rule ... ok
+test zero_capacity_still_validates_all_inputs_and_work_limits_refuse ... ok
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 18 tests
+test crates/fforest-landbase/src/lib.rs - (line 113) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 11) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 14) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 116) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 17) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 23) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 37) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 46) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 49) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 52) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 55) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 61) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 64) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 70) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 75) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 84) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 89) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 98) - compile fail ... ok
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+running 2 tests
+test crates/fforest-market/src/regime/types.rs - regime::types::LegalityReceipt (line 1206) - compile fail ... ok
+test crates/fforest-market/src/regime/types.rs - regime::types::AdmittedRegimeCashLine (line 1272) - compile fail ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+running 50 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.74s
+CLIPPY COMPLETE ingest
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 787 beads (164 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206489 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22865 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1167 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 787 rows, 152 closed: 152 pass, 0 failures; 635 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 429962ms

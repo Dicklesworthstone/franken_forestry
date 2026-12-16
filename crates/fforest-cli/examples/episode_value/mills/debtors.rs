@@ -3,6 +3,9 @@
 use super::{AllocationReport, Bid, Result, Value, obj, receipts::Prices, routes::Quote};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "debtors/complete.rs"]
+mod complete;
+
 struct Buyer {
     name: String,
     limit: i128,
@@ -54,6 +57,12 @@ impl Buyer {
             } else {
                 0
             }
+    }
+
+    // A holdback is never a source of additional principal. Only a
+    // day-zero payment has already reduced the opening principal.
+    fn outstanding_principal(&self) -> i128 {
+        self.principal - if self.day == 0 { self.paid } else { 0 }
     }
 }
 
@@ -116,44 +125,23 @@ impl Limits {
         )
     }
 
-    pub(super) fn select(
+    fn offers(
         &self,
         bids: &[Bid],
         quotes: &[Quote],
         physical: &AllocationReport,
-        unconstrained: &AllocationReport,
-        prices: Option<&Prices>,
-    ) -> Result<(Vec<i128>, Value)> {
-        // This example has one product, one common shift and divisible
-        // whole tonnes. The physical solve already applied every closure.
-        let supply = physical.total_allocated().value().mantissa;
-        if !(0..=3200).contains(&supply) {
-            return Err("buyer comparison exceeds the 3200 tonne search bound".into());
-        }
+    ) -> Result<Vec<Offer>> {
         let mut offers = vec![];
-        let mut original = vec![0; self.buyers.len()];
-        let mut selected = Vec::with_capacity(bids.len());
         for (i, (bid, quote)) in bids.iter().zip(quotes).enumerate() {
             let row = physical
                 .headrooms()
                 .iter()
                 .find(|r| r.node == bid.node)
                 .ok_or("missing physical outlet")?;
-            let buyer = self.owner[i];
-            let tonnes = unconstrained
-                .headrooms()
-                .iter()
-                .find(|r| r.node == bid.node)
-                .ok_or("missing unconstrained outlet")?
-                .allocated
-                .value()
-                .mantissa;
-            original[buyer] += tonnes * quote.net;
-            selected.push(tonnes);
             if quote.net >= 0 {
                 offers.push(Offer {
                     index: i,
-                    buyer,
+                    buyer: self.owner[i],
                     price: quote.net,
                     tonnes: row.rounded_headroom.value().mantissa,
                 });
@@ -162,20 +150,60 @@ impl Limits {
         // Bids are already ordered by mill ID. Stable price order makes ties
         // prefer tonnes at the earliest outlet in the ordinary netback order.
         offers.sort_by_key(|o| std::cmp::Reverse(o.price));
+        Ok(offers)
+    }
+
+    pub(super) fn select(
+        &self,
+        bids: &[Bid],
+        quotes: &[Quote],
+        physical: &AllocationReport,
+        unconstrained: &AllocationReport,
+        prices: Option<&Prices>,
+    ) -> Result<(Vec<i128>, Value)> {
+        let supply = physical.total_allocated().value().mantissa;
+        if !(0..=3200).contains(&supply) {
+            return Err("buyer comparison exceeds the 3200 tonne search bound".into());
+        }
+        let mut original = vec![0; self.buyers.len()];
+        let mut selected = Vec::with_capacity(bids.len());
+        for (i, (bid, quote)) in bids.iter().zip(quotes).enumerate() {
+            let tonnes = unconstrained
+                .headrooms()
+                .iter()
+                .find(|r| r.node == bid.node)
+                .ok_or("missing unconstrained outlet")?
+                .allocated
+                .value()
+                .mantissa;
+            original[self.owner[i]] += tonnes * quote.net;
+            selected.push(tonnes);
+        }
         let mut room = self.buyers.iter().map(Buyer::room).collect::<Vec<_>>();
         // If the optimum already fits, restricting the feasible set cannot
         // improve it. Otherwise retain every eligible outlet in the search.
         if original.iter().zip(&room).any(|(owed, cap)| owed > cap) {
+            let offers = self.offers(bids, quotes, physical)?;
             let (_, tonnes) = choose(&offers, supply, &mut room, prices)?;
             selected.copy_from_slice(&tonnes[..bids.len()]);
         }
+        let buyers = self.exposure(bids, quotes, &selected, Some(&original))?;
+        Ok((selected, buyers))
+    }
+
+    // The ordinary plan compares against its unconstrained invoices.
+    // A conditional full sale instead brings forward only the shortfall.
+    fn exposure(
+        &self,
+        bids: &[Bid],
+        quotes: &[Quote],
+        selected: &[i128],
+        original: Option<&[i128]>,
+    ) -> Result<Value> {
         let mut rows = Vec::new();
         for (id, b) in self.buyers.iter().enumerate() {
             let mut added = 0;
             let mut payments = BTreeMap::<u16, i128>::new();
-            if b.day != 0 && b.paid + b.released > 0 {
-                payments.insert(b.day, b.paid + b.released);
-            }
             for (i, bid) in bids
                 .iter()
                 .enumerate()
@@ -187,7 +215,21 @@ impl Limits {
                     *payments.entry(day).or_default() += invoice;
                 }
             }
-            let mut outstanding = b.limit - b.room() + added;
+            let extra = if original.is_some() {
+                0
+            } else {
+                (added - b.room()).max(0)
+            };
+            if extra > b.outstanding_principal() {
+                return Err("required collection exceeds outstanding principal".into());
+            }
+            let moved = if b.day == 0 { 0 } else { extra.min(b.paid) };
+            let later = b.paid - moved + b.released;
+            if b.day != 0 && later > 0 {
+                *payments.entry(b.day).or_default() += later;
+            }
+            let room = b.room() + extra;
+            let mut outstanding = b.limit - room + added;
             if outstanding > b.limit {
                 return Err("assigned loads breach the buyer limit".into());
             }
@@ -204,22 +246,34 @@ impl Limits {
                     ("room_cents", Value::Int(b.limit - outstanding)),
                 ]));
             }
-            let gap = (original[id] - b.room()).max(0);
-            rows.push(obj([
+            let mut fields = vec![
                 ("debtor", Value::str(&b.name)),
-                ("room_before_delivery_cents", Value::Int(b.room())),
-                ("original_invoice_cents", Value::Int(original[id])),
+                ("room_before_delivery_cents", Value::Int(room)),
                 ("new_invoice_cents", Value::Int(added)),
-                ("room_after_delivery_cents", Value::Int(b.room() - added)),
-                ("original_shortfall_cents", Value::Int(gap)),
-                (
-                    "prior_collection_can_restore",
-                    Value::Bool(original[id] <= b.limit),
-                ),
+                ("room_after_delivery_cents", Value::Int(room - added)),
                 ("subsequent_collections", Value::Array(dates)),
-            ]));
+            ];
+            if let Some(original) = original {
+                fields.extend([
+                    ("original_invoice_cents", Value::Int(original[id])),
+                    (
+                        "original_shortfall_cents",
+                        Value::Int((original[id] - room).max(0)),
+                    ),
+                    (
+                        "prior_collection_can_restore",
+                        Value::Bool(original[id] <= b.limit),
+                    ),
+                ]);
+            } else {
+                fields.extend([
+                    ("additional_day0_cents", Value::Int(extra)),
+                    ("moved_from_later_cents", Value::Int(moved)),
+                ]);
+            }
+            rows.push(obj(fields));
         }
-        Ok((selected, Value::Array(rows)))
+        Ok(Value::Array(rows))
     }
 }
 

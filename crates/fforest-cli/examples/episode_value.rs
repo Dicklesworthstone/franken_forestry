@@ -40,7 +40,7 @@ episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --mills TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
-                      [--receipt-pv]
+                      [--receipt-pv | --full-cut]
                       [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
                       [--debtors NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL ...]
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
@@ -62,6 +62,9 @@ nonnegative whole green tonnes and a payment day or open. Allocate by bid less f
 then name, before discounting. Each route assumes the same truck cycle as --fleet.
 --receipt-pv also allocates by discounted receipts. Put it after bids and before optional
 --debtors. Every bid needs a payment day. Run --capture separately.
+--full-cut includes --receipt-pv and requires --debtors. Find the least extra day-zero
+principal for a complete sale and the highest-value complete sale if principal arrives early.
+Held funds cannot be accelerated. Conditional collections never fund the original plan.
 --debtors instead of --capture groups up to three mills by supplied debtor. Cover each mill
 exactly once. Use USD cents for the limit, prior principal, held, paid and released amounts.
 Day 0 collections free room before delivery. Days 1 to 730 follow day 1 invoicing.

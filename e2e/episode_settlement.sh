@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run on RCH. Synthetic data only.
 set -euo pipefail
-if [[ "$#" != 2 || "$1" != --case || ( "$2" != buyer_room && "$2" != source_coverage && "$2" != receipt_pv ) ]]; then
-    echo "usage: episode_settlement.sh --case buyer_room|source_coverage|receipt_pv" >&2
+if [[ "$#" != 2 || "$1" != --case || ( "$2" != buyer_room && "$2" != source_coverage && "$2" != receipt_pv && "$2" != full_cut ) ]]; then
+    echo "usage: episode_settlement.sh --case buyer_room|source_coverage|receipt_pv|full_cut" >&2
     exit 2
 fi
 cd "$(dirname "$0")/.."
@@ -17,6 +17,9 @@ if [[ "$2" == source_coverage ]]; then
 fi
 if [[ "$2" == receipt_pv ]]; then
     exec python3 -I e2e/receipt_pv.py "$CARGO_TARGET_DIR/debug/examples/episode_value"
+fi
+if [[ "$2" == full_cut ]]; then
+    exec python3 -I e2e/full_cut.py "$CARGO_TARGET_DIR/debug/examples/episode_value"
 fi
 python3 -I - "$CARGO_TARGET_DIR/debug/examples/episode_value" <<'PY'
 import hashlib

@@ -23,6 +23,79 @@ fn outcome(case: &Value) -> &str {
 }
 
 #[test]
+fn a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber() {
+    let terms = "43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730";
+    let limits = "--debtors P:1120000:160000:0:160000:0:1:A+B";
+    let doc = run(&format!("{terms} --full-cut {limits}"));
+    let previous = run(&format!("{terms} --receipt-pv {limits}"));
+    for key in ["inputs", "terms", "cases", "receipt_pv"] {
+        assert_eq!(doc.get(key), previous.get(key));
+    }
+    let partial = &rows(doc.get("receipt_pv").unwrap(), "cases")[0];
+    assert_eq!(amount(partial, "stranded_tonnes"), 457);
+    assert_eq!(outcome(partial), "value_incomplete");
+    let cases = rows(doc.get("full_cut").unwrap(), "cases");
+    let now = cases[0].get("minimum_collection").unwrap();
+    let best = cases[0].get("highest_pv").unwrap();
+    assert_eq!(amount(now, "additional_day0_cents"), 0);
+    assert_eq!(amount(now, "received_cents"), 960000);
+    assert_eq!(outcome(now), "hold");
+    assert_eq!(amount(best, "additional_day0_cents"), 160000);
+    assert_eq!(amount(best, "received_cents"), 1120000);
+    assert_eq!(outcome(best), "harvest");
+    let buyer = &rows(best, "buyers")[0];
+    assert_eq!(amount(buyer, "moved_from_later_cents"), 160000);
+    let payments = rows(buyer, "subsequent_collections");
+    assert_eq!(payments.len(), 1);
+    assert_eq!(amount(&payments[0], "day"), 61);
+    assert_eq!(amount(&payments[0], "open_cents"), 0);
+    assert_eq!(cases[1].get("status"), Some(&Value::str("feasible_now")));
+    assert_eq!(
+        cases[2].get("status"),
+        Some(&Value::str("needs_prior_collection"))
+    );
+}
+
+#[test]
+fn a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot() {
+    for (balance, status, extra) in [
+        ("1:0:1:0:1", "needs_prior_collection", Some(1)),
+        ("1:0:1:0:0", "feasible_now", Some(0)),
+        ("1:1:1:1:0", "feasible_now", Some(0)),
+        ("1:1:1:0:0", "buyer_limit", None),
+        ("0:1:0:1:1", "buyer_limit", None),
+    ] {
+        let result = run(&format!(
+            "43 10 0 2 A:320:10:3200:1 --full-cut --debtors P:960000:{balance}:A"
+        ));
+        let cases = rows(result.get("full_cut").unwrap(), "cases");
+        assert_eq!(cases[0].get("status"), Some(&Value::str(status)));
+        let plan = cases[0].get("minimum_collection").unwrap();
+        assert_eq!(
+            plan.get("additional_day0_cents").and_then(Value::as_int),
+            extra
+        );
+        assert_eq!(cases[0].get("highest_pv"), Some(plan));
+        assert_eq!(
+            cases[1].get("status"),
+            Some(&Value::str("physical_shortfall"))
+        );
+        assert_eq!(cases[1].get("minimum_collection"), Some(&Value::Null));
+    }
+}
+
+#[test]
+fn equal_present_value_prefers_less_collection_before_nominal_order() {
+    let result = run(
+        "43 10 1000 2 A:350:10:3200:426 B:320:10:3200:61 --full-cut --debtors P:1056000:96000:0:0:0:0:A+B",
+    );
+    let case = &rows(result.get("full_cut").unwrap(), "cases")[0];
+    let best = case.get("highest_pv").unwrap();
+    assert_eq!(amount(best, "additional_day0_cents"), 0);
+    assert_eq!(amount(&rows(best, "mills")[1], "assigned_tonnes"), 3200);
+}
+
+#[test]
 fn a_shared_limit_can_bind_while_both_mills_are_open() {
     let offers = "43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61";
     for (day, cents, preferred) in [
@@ -283,6 +356,9 @@ fn credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries() {
 #[test]
 fn dated_bids_require_payment_dates_and_unambiguous_options() {
     for s in [
+        "A:320:10:20:1 --full-cut",
+        "A:320:10:20:open --full-cut --debtors P:960000:1:0:1:0:0:A",
+        "A:320:10:20:1 --receipt-pv --full-cut --debtors P:960000:1:0:1:0:0:A",
         "A:320:10:20:open --receipt-pv",
         "--receipt-pv",
         "A:320:10:20:1 --receipt-pv --receipt-pv",

@@ -88,6 +88,7 @@ pub(super) struct Market {
     capture: Option<capture::Terms>,
     debtors: Option<debtors::Limits>,
     receipt_pv: bool,
+    full_cut: bool,
 }
 
 impl Market {
@@ -108,7 +109,11 @@ impl Market {
             Some(i) => (&offers[..i], None, Some(&offers[i + 1..])),
             None => (offers, None, None),
         };
-        let receipt_pv = offers.last().is_some_and(|s| s == "--receipt-pv");
+        let full_cut = offers.last().is_some_and(|s| s == "--full-cut");
+        if full_cut && limits.is_none() {
+            return None;
+        }
+        let receipt_pv = full_cut || offers.last().is_some_and(|s| s == "--receipt-pv");
         let offers = &offers[..offers.len() - usize::from(receipt_pv)];
         if !(1..=5).contains(&offers.len()) || (receipt_pv && capture.is_some()) {
             return None;
@@ -135,6 +140,7 @@ impl Market {
             capture,
             debtors,
             receipt_pv,
+            full_cut,
         })
     }
 
@@ -233,6 +239,7 @@ impl Market {
             .transpose()?;
         let mut cases = Vec::new();
         let mut dated = Vec::new();
+        let mut complete = Vec::new();
         let mut baseline = [None; 2];
         for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
             let f = &harvest.cash.market;
@@ -331,15 +338,23 @@ impl Market {
             };
             let nominal = select(None)?;
             let alternative = prices.as_ref().map(|p| select(Some(p))).transpose()?;
-            let mut original_cash = Vec::new();
-            for (index, (plan, exposure)) in std::iter::once(nominal).chain(alternative).enumerate()
-            {
+            let full = if self.full_cut {
+                let limits = self.debtors.as_ref().ok_or("missing debtor limits")?;
+                let prices = prices.as_ref().ok_or("missing payment dates")?;
+                Some(limits.complete(&self.bids, &quotes, &physical, prices, replay)?)
+            } else {
+                None
+            };
+            let closed = closed.map_or(Value::Null, |n| Value::str(n.as_str()));
+            let settle = |harvest: &mut GuardedRun,
+                          plan: &AllocationReport,
+                          availability: &AllocationReport|
+             -> Result<_> {
                 // Each replay starts at the immutable ingress. Replace all prior
                 // exits and cash together before asking the paired scorer.
-                let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
-                let availability = if index == 0 { &plan } else { &physical };
+                let sales = settlement::ship(&mut harvest.cash, plan, &self.bids, &quotes, terms)?;
                 let balances =
-                    settlement::reconcile(&harvest.cash, &plan, availability, &self.bids, &quotes)?;
+                    settlement::reconcile(&harvest.cash, plan, availability, &self.bids, &quotes)?;
                 let shipped = plan.total_allocated().value().mantissa;
                 let stranded = plan.total_stranded().value().mantissa;
                 if shipped > limit
@@ -349,18 +364,8 @@ impl Market {
                     return Err("cut or shared shift does not balance".into());
                 }
                 let (comparison, outcome) =
-                    report(&harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
-                let (received, preferred) =
-                    *baseline[index].get_or_insert((balances.received, outcome));
-                let reversal = matches!(
-                    (preferred, outcome),
-                    ("hold", "harvest") | ("harvest", "hold")
-                );
-                let mut fields = vec![
-                    (
-                        "closed",
-                        closed.map_or(Value::Null, |n| Value::str(n.as_str())),
-                    ),
+                    report(harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
+                let fields = vec![
                     ("allocation", plan.digest()?.to_value()),
                     ("custody", harvest.cash.custody.digest()?.to_value()),
                     ("mills", Value::Array(balances.mills)),
@@ -372,13 +377,25 @@ impl Market {
                     ),
                     ("received_cents", Value::Int(balances.received)),
                     ("open_cents", Value::Int(balances.open)),
-                    (
-                        "lost_receipts_cents",
-                        Value::Int(received - balances.received),
-                    ),
-                    ("ranking_reversal", Value::Bool(reversal)),
                     ("comparison", comparison),
                 ];
+                Ok((fields, sales, balances.received, outcome))
+            };
+            let mut original_cash = Vec::new();
+            for (index, (plan, exposure)) in std::iter::once(nominal).chain(alternative).enumerate()
+            {
+                let availability = if index == 0 { &plan } else { &physical };
+                let (mut fields, sales, cash, outcome) = settle(&mut harvest, &plan, availability)?;
+                let (received, preferred) = *baseline[index].get_or_insert((cash, outcome));
+                let reversal = matches!(
+                    (preferred, outcome),
+                    ("hold", "harvest") | ("harvest", "hold")
+                );
+                fields.extend([
+                    ("closed", closed.clone()),
+                    ("lost_receipts_cents", Value::Int(received - cash)),
+                    ("ranking_reversal", Value::Bool(reversal)),
+                ]);
                 if let Some(value) = exposure {
                     fields.push(("exposure", value));
                 }
@@ -401,6 +418,11 @@ impl Market {
                     dated.push(obj(fields));
                 }
             }
+            if let Some(full) = full {
+                complete.push(
+                    full.report(closed, |plan| Ok(settle(&mut harvest, plan, &physical)?.0))?,
+                );
+            }
         }
         let mut output = vec![
             (
@@ -420,6 +442,12 @@ impl Market {
             output.push(("receipt_pv", obj([
                 ("scope", Value::str("Sim, discounted net receipts at assumed payment dates, nominal buyer limits")),
                 ("cases", Value::Array(dated)),
+            ])));
+        }
+        if self.full_cut {
+            output.push(("full_cut", obj([
+                ("scope", Value::str("Sim, additional principal on day 0 only, held amounts unchanged, no booked cash")),
+                ("cases", Value::Array(complete)),
             ])));
         }
         Ok(obj(output))

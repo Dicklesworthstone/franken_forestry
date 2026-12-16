@@ -6,6 +6,7 @@ use fforest_core::money::{
     discount::discount,
     wide::{DEFAULT_WORK_LIMIT, WideFrac, WorkBudget},
 };
+use std::cmp::Ordering;
 
 struct Unit {
     lower: i128,
@@ -68,6 +69,10 @@ impl Prices {
     // Compare portfolios before any per-tonne or aggregate cent rounding.
     // The caller visits the preferred nominal tie-breaker first.
     pub(super) fn beats(&self, trial: &[i128], best: &[i128]) -> Result<bool> {
+        Ok(self.compare(trial, best)?.is_gt())
+    }
+
+    pub(super) fn compare(&self, trial: &[i128], best: &[i128]) -> Result<Ordering> {
         let (mut lo, mut hi) = (0, 0);
         for (i, u) in self.0.iter().enumerate() {
             let n = trial[i] - best[i];
@@ -79,8 +84,11 @@ impl Prices {
             lo += n * a;
             hi += n * b;
         }
-        if lo > 0 || hi <= 0 {
-            return Ok(lo > 0);
+        if lo > 0 || hi < 0 {
+            return Ok(lo.cmp(&0));
+        }
+        if lo == hi {
+            return Ok(Ordering::Equal);
         }
         for u in &self.0 {
             let delta: i128 = self
@@ -94,7 +102,7 @@ impl Prices {
                 return Err("discount bounds do not resolve the mill allocation".into());
             }
         }
-        Ok(false)
+        Ok(Ordering::Equal)
     }
 
     // Without a shared buyer limit every tonne consumes one shift unit,

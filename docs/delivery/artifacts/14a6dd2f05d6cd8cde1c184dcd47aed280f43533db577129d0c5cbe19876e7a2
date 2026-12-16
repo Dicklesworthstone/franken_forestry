@@ -1,0 +1,245 @@
+ff-wp-05-5uf.46 0594c9583b3b16153cb9af6bafd34fe383274891
+Exhaustive comparison at 28064 integer opening balances in ten inclusive ranges with independently priced Sim schedules. Original purchase thresholds 1980, 3880, 5659 cents. After repricing 2202, 4102, 6104 cents. Free holding begins at 1168 in both. Product limits, clipping, bids in reverse order, blocked results and stable input digests. Rust tests include 336 small menus, 2688 assignments and shared node exhaustion. No real funding, sales, field validation or milestone qualification.
+Read-only simulated decisions at supplied rates. No company balance, ledger write, external observation, borrowing or authority.
+
+packagesF45 bash test.sh, RCH 2 slots
+Build 30154346339500951 ts1 exit 0, acknowledged, sources and pair released, tree retired.
+Full log SHA-256 f9ce34c9328239aeb3a84e7c52639a078e5a7afa38717a47a5a9a894e6d21b91
+Input SHA-256
+ec0f22dcc27a5c3ab36c29a1b75c7fcfdd7d7ed8fad6ca98f87326c101babd00  candidate.bundle
+aea3b10be0a9d06e99fe7a0c120467cc7f534ba88c29f873d9795af18c5d7804  test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 0594c9583b3b16153cb9af6bafd34fe383274891
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+cargo test -j 2 --locked -p fforest-market -p fforest-cli --lib --tests --example forest_stand
+48 test runs, 939 passed, zero failed, three ignored
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.73s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.15s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.88s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.88s
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test result: ok. 108 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.79s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test offer_opening_ranges_include_the_fee_and_share_all_nodes ... ok
+test paid_capacity_cannot_be_refunded_when_costs_rise ... ok
+test priced_capacity_preserves_exact_order_and_the_base_search_limit ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.52s
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 7.56s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.97s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+ignoredC45 bash test.sh, RCH 2 slots
+Build 30154346339500944 vmi1293453 exit 0, acknowledged, sources and pair released, tree retired.
+Full log SHA-256 9fddcaef69763a216052fdc550da6b07d388f79ca324f5584b32ebecddb31703
+Input SHA-256
+ec0f22dcc27a5c3ab36c29a1b75c7fcfdd7d7ed8fad6ca98f87326c101babd00  candidate.bundle
+d88ac8b78e1b245603051ee96ae6980363ef72627ecf2dbe8983a75a3664f254  test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 0594c9583b3b16153cb9af6bafd34fe383274891
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+cargo test -j 2 --locked -p fforest-market --release --lib --test gate_reg_search_01 --test gate_reg_ka_01 -- --ignored gate_reg_
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+test regime::gate_legal::gate_reg_legal_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 108 filtered out; finished in 0.01s
+test gate_reg_ka_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.58s
+test gate_reg_search_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 11 filtered out; finished in 6.95s
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 775 beads (152 declared, 623 undeclared open), 22 check-table rows, 234 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 930 files, 205803 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1081 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 923 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3442 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22805 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1163 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 775 rows, 139 closed: 139 pass, 0 failures; 636 open rows unchecked
+STATIC claims 0 check-claims: ok (3975 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+
+combo45 bash test.sh, RCH 2 slots
+Build 30154346339500934 ts1 exit 0, acknowledged, sources and pair released, tree retired.
+Once b91345bc593669140b3b748cac98781b3ece8c92 -> FETCH_HEAD
+Once Compiling fa-money v
+Once CAPACITY COMMITMENT PASS
+Once OFFER OPENING PASS
+Once CAPACITY OFFERS PASS
+Once CAPACITY UPGRADE PASS
+Once FUNDED ORACLE PASS
+Full log SHA-256 9242d05b497589244f7abb6cbdc9d4cdb493012c553b8f6ba15d85f199a55be7
+Input SHA-256
+c6fa3fc3398dfc9a4b36fc27117da4a7fe0a21e842aa5d58b62735a8a7e0fe07  candidate.bundle
+30deb3a7c681c3eeca951e87bf2a021f20d4d6c0affe69f18f8e6f27d5406a03  test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 0594c9583b3b16153cb9af6bafd34fe383274891
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+rc=0
+python3 -I -u e2e/stand_cash_fa.py --case capacity_offers funded_capacity capacity_upgrade opening_range property_funding funded_oracle pooled_cash funded_search cost_variance 2>&1 | tee ../stand.log || rc=$?
+for name in capacity_offers capacity_commitment offer_opening; do
+ if test -f e2e/logs/$name.ndjson; then cat e2e/logs/$name.ndjson; fi
+done
+test "$rc" = 0 || exit "$rc"
+test "$(grep -c 'b91345bc593669140b3b748cac98781b3ece8c92 -> FETCH_HEAD' ../stand.log)" = 1
+test "$(grep -c 'Compiling fa-money v' ../stand.log)" = 1
+python3 -I - <<'PY'
+from pathlib import Path
+lines=Path('../stand.log').read_text().splitlines()
+modes=[]
+for i,line in enumerate(lines):
+ if 'Compiling fforest-cli v' in line:
+  finish=next(x for x in lines[i+1:] if 'Finished ' in x and ' profile ' in x)
+  modes.append(finish.split('`')[1])
+assert modes==['dev','test'], modes
+passes=['CAPACITY OFFERS', 'FUNDED CAPACITY', 'CAPACITY UPGRADE', 'OPENING RANGE', 'PROPERTY FUNDING', 'FUNDED ORACLE', 'POOLED CASH', 'FUNDED SEARCH', 'COST VARIANCE']
+assert [s.split(" PASS ")[0] for s in lines if " PASS " in s and s.split(" PASS ")[0] in passes]==passes
+print('ORDER PASS 9 named cases in caller order')
+PY
+echo 'BUILD COUNT PASS 1 pinned FA fetch, 1 fa-money compile, 1 Forestry dev CLI compile and 1 Rust test harness compile in mixed checks'
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+CAPACITY OFFERS PASS b91345bc593669140b3b748cac98781b3ece8c92 22/22, 14 menu comparisons and 8 refusals
+CAPACITY COMMITMENT PASS b91345bc593669140b3b748cac98781b3ece8c92 11/11, 7 verified and 4 manual rate updates
+OFFER OPENING PASS b91345bc593669140b3b748cac98781b3ece8c92 10/10 sweeps, every balance checked against native-priced schedules
+FUNDED CAPACITY PASS 26/26, 36 point decisions under original and verified crew terms
+CAPACITY UPGRADE PASS b91345bc593669140b3b748cac98781b3ece8c92 12/12, 20 point decisions at the fee and one cent higher
+OPENING RANGE PASS 14/14, 16 point decisions across original and verified crew terms
+PROPERTY FUNDING PASS 15/15, verified vs manual, binding cent, product constraints and refusals
+FA-PROPERTY PASS 3 capacity and product cases, unchanged store
+FA-CASH PASS b91345bc593669140b3b748cac98781b3ece8c92 {"arms": 14, "dates": 35, "payments": 42}
+SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused
+HELD REPAIR PASS 8/8, forced, retained, optional, newly feasible, blocked and exhausted
+FUNDED ORACLE PASS 7 mapped decisions, 5 negative controls and 3 injected controls b91345bc593669140b3b748cac98781b3ece8c92
+POOLED CASH PASS 5/5, costs first 1880, netted 100, floor 100 cents
+FUNDED SEARCH PASS 9/9, signed enumeration, product minimum, delayed receipt and saved property
+COST VARIANCE PASS 2/2, opposite 16-cent changes and zero-sum timing across month end
+ORDER PASS 9 named cases in caller order
+BUILD COUNT PASS 1 pinned FA fetch, 1 fa-money compile, 1 Forestry dev CLI compile and 1 Rust test harness compile in mixed checks
+offer_opening verified NDJSON rows 10 de9a1e0b79a644703f737b30b958d66a5e37ae45387e5f09e5b7a84f74ebd928
+switch_original pass 0 b745e39aba76156cbca15ac20d79cd9ffc0497b41e0697ff638cb61e31705ff9 bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 0, 0, 6501]
+[{"first_cents":"0","last_cents":"1167","selected":null},{"first_cents":"1168","last_cents":"1979","selected":{"annual_capacity_ft3":0,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"121416","required_opening_cents":"1168","upfront_cents":"0"}},{"first_cents":"1980","last_cents":"3879","selected":{"annual_capacity_ft3":300,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"129491","required_opening_cents":"1980","upfront_cents":"100"}},{"first_cents":"3880","last_cents":"5658","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"162306","required_opening_cents":"3880","upfront_cents":"2000"}},{"first_cents":"5659","last_cents":"6500","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"170481","required_opening_cents":"5659","upfront_cents":"2000"}}]
+switch_crew pass 0 774332e99ade72b9de76159d2b9431a604df3a1739086856054e2c3828fa20f4 bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 0, 0, 6501]
+[{"first_cents":"0","last_cents":"1167","selected":null},{"first_cents":"1168","last_cents":"2201","selected":{"annual_capacity_ft3":0,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"121416","required_opening_cents":"1168","upfront_cents":"0"}},{"first_cents":"2202","last_cents":"4101","selected":{"annual_capacity_ft3":300,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"129269","required_opening_cents":"2202","upfront_cents":"100"}},{"first_cents":"4102","last_cents":"6103","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"162083","required_opening_cents":"4102","upfront_cents":"2000"}},{"first_cents":"6104","last_cents":"6500","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"170036","required_opening_cents":"6104","upfront_cents":"2000"}}]
+keep_original pass 0 6e67ff915179ef0bf9b42783ba931b3f5ad4c96cb2af606aeb99101ca9cd963e bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [300, None, 0, 0, 2]
+[{"first_cents":"2105","last_cents":"2106","selected":{"annual_capacity_ft3":300,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"129591","required_opening_cents":"1880","upfront_cents":"0"}}]
+keep_crew pass 0 43bb769118e8fe35ee0e96378ae0814ba5857668b5191309a0fc7cde408ac149 bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [300, None, 0, 0, 2]
+[{"first_cents":"2105","last_cents":"2106","selected":{"annual_capacity_ft3":300,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"129369","required_opening_cents":"2102","upfront_cents":"0"}}]
+minimum_original pass 0 e2d9fef4dbbf111b6f6a3ad17d259b81eb9b54bee57e4efac65afb9df1f3063a bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 1, 1000, 5001]
+[{"first_cents":"0","last_cents":"2579","selected":null},{"first_cents":"2580","last_cents":"4358","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"163606","required_opening_cents":"2580","upfront_cents":"700"}},{"first_cents":"4359","last_cents":"5000","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"171781","required_opening_cents":"4359","upfront_cents":"700"}}]
+minimum_crew pass 0 b861a930a18b259e542c829bc5fc4dc0efdefef8820de96e0dfbf233ba6543f5 bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 1, 1000, 5001]
+[{"first_cents":"0","last_cents":"2801","selected":null},{"first_cents":"2802","last_cents":"4803","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"163383","required_opening_cents":"2802","upfront_cents":"700"}},{"first_cents":"4804","last_cents":"5000","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"9751a7deece5b511b91b685f7b96b2269cd233e4f1384563c5d4f9d81b9ad722","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"171336","required_opening_cents":"4804","upfront_cents":"700"}}]
+tight_band_original pass 0 4381c8e94d1572e2f415bb88bfa453d0fc4b7c7a0048c37bc6ac36e7fd5eb84b bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 1, 200, 2303]
+[{"first_cents":"1800","last_cents":"4102","selected":null}]
+tight_band_crew pass 0 68205ca424041f8f27035e6140b35ab1a710ec374465754cebc0ddd4da133c4e bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 1, 200, 2303]
+[{"first_cents":"1800","last_cents":"4102","selected":null}]
+threshold_original pass 0 fe7c6a61cd1e1b504522b903121b11f4c1b3ba2148b951d548658d8ae996203d bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 0, 0, 225]
+[{"first_cents":"3777","last_cents":"3777","selected":{"annual_capacity_ft3":0,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"121416","required_opening_cents":"1168","upfront_cents":"0"}},{"first_cents":"3778","last_cents":"4001","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"162408","required_opening_cents":"3778","upfront_cents":"1898"}}]
+threshold_crew pass 0 ec70ea2f3e6cd05d7231583097a83d02ecee3a5fb0f17355db32d85a1e726c96 bbaf2743296e76871fa1eda6981606d50a5fcd79e5a08d6d0e3d23e433289ec6 [0, None, 0, 0, 225]
+[{"first_cents":"3777","last_cents":"3999","selected":{"annual_capacity_ft3":0,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"a1fb47dde156bc2d9fccbab945a975ee31dbb2cf4d333261eb32ddf321b08a8b","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S2"}],"net_pv_cents":"121416","required_opening_cents":"1168","upfront_cents":"0"}},{"first_cents":"4000","last_cents":"4001","selected":{"annual_capacity_ft3":1000,"assignments":[{"column":"f35c0ee3d12c0d3a44fb7a375da21c5e055f138bbae79180708a68210b2836d3","regime":"4b7b3d3c1d89fbf41441d8b8f6be39af610ac39b0a79065360d7cabd8aae29ee","stand":"S1"},{"column":"cb0552f44e32d80a5ee7b80fe8371ffaec1f131eab3cf0deb12eb62c48147168","regime":"1b3a677508dce46c15a7bbff1d2eee041ddb2f4314682e44c86e99b4bdd236fc","stand":"S2"}],"net_pv_cents":"162185","required_opening_cents":"4000","upfront_cents":"1898"}}]

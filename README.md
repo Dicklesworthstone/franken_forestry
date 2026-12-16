@@ -21,6 +21,9 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > within a fixed budget per acre.
 > The [property comparison](#how-does-thinning-compare-with-holding-across-the-property)
 > applies those prices across all mapped stands and reports the difference in total cents.
+> You can [compare capacity offers](#which-capacity-offer-should-i-take) against the cash
+> available before timber sales and [replan after paying the fee](#what-if-i-already-paid-for-capacity)
+> if crew costs change.
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. You can
@@ -1593,8 +1596,9 @@ Read `alternatives` for after-fee PV and gain over keeping current capacity.
 If the base cannot meet a product minimum, an upgrade can still win and
 its gain is null. Read `selected` for the winning offer, assignments and
 cash after paying the fee. A null selection means none of the choices
-can be funded. The ordinary plan and any opening cash sweep stay at the
-original limit with no fee.
+can be funded. The ordinary plan and `funded_harvest.opening_range` keep
+the original limit with no fee. The separate sweep under `capacity_offers`
+includes the cost of each upgrade.
 
 Supply up to 16 distinct capacity and fee pairs after any product limits.
 Use whole ft³ above the current limit and nonnegative whole cents. Exact
@@ -1629,14 +1633,21 @@ first cash shortfall and `additional_opening_cents` reports 102. The
 planner adds no cash. Under the paid offer, `replanned` holds both
 stands. This is a `forced_repair`, so `replanning_gain_cents` is null.
 If the owner could wait to choose the offer, the $1 option would still
-allow thinning S1. `flexibility_value_cents` measures the difference
-between that choice and the best plan under the binding purchase.
+allow thinning S1. Its net present value is $1,292.69 versus $1,194.16
+for holding both after paying $20. The difference is **$98.53** in
+this scenario (`flexibility_value_cents` is 9853).
+
+Use `rate_change_cents` for the effect of the new crew rate alone.
+Keeping the original assignments would reduce value by $2.22. Subtracting
+the displayed values of $1,623.06 and $1,620.83 gives $2.23 because
+those values were rounded separately. The planner rounds the change once.
 
 The two `opening_range` arrays inside `capacity_offers` answer a separate
 question. How much cash does the property need **before** buying capacity?
 
 | First opening balance for the winning choice | Original rates | Revised rates |
 |---|---:|---:|
+| Keep the free limit and hold both stands | $11.68 | $11.68 |
 | Buy 300 ft³ and thin S1 | $19.80 | $22.02 |
 | Buy 1,000 ft³ and thin S2 | $38.80 | $41.02 |
 | Buy 1,000 ft³ and thin both | $56.59 | $61.04 |

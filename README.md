@@ -916,6 +916,41 @@ and assumes the supplied credit-constrained allocation. It leaves company
 books untouched. Run `rch exec --job -- python3 -I e2e/mill_cash_fa.py --self-test`
 to exercise both types of road input and the planted errors.
 
+#### Follow the deliveries into a disposable accounting book
+
+Run the [scratch comparison](e2e/fa_scratch.py) to check what persists
+across separate invocations of `fa`. The first command uses the fixed
+[sale fixture](tests/fa_probe/sale.json). The second takes a newly generated
+mill assignment through the same accounting commands.
+
+```bash
+rch exec --job -- python3 -I e2e/fa_scratch.py
+rch exec --job -- python3 -I e2e/fa_scratch.py nominal \
+  --mills 43 10 0 2 A:370:10:1000:1 B:400:50:3200:61 \
+  --debtors P:1120000:110000:0:110000:0:1:A+B
+```
+
+Read `example.deliveries` to match each simulated invoice to its journal
+entry and receipt. The three loads in this example invoice $10,100. The
+buyer pays $3,500 on day one and $6,600 on day 61. An additional $1,100
+from earlier work frees credit but stays out of the new-sale journal.
+The [independent calendar](e2e/mill_cash_fa.py) and the journal must agree
+after invoicing and after each day of collections.
+
+Choose `nominal` or `receipt_pv` before `--mills`. The script selects the
+case with all mills open. It supplies the discounting flag when needed.
+Use the usual bids, optional `--debtors` and optional `--roads` last.
+Without a positive invoice it reports `no_positive_invoice` and skips book
+creation. Use `--self-test` alone to run the fixed and generated cases.
+
+This builds development versions of `fa` and `fa-verify` from the exact
+source revision in an isolated directory. It marks the evidence as
+`AgentUpload` and simulates a second reviewer in the temporary book.
+It checks both kinds of retry, replays a retained historical balance,
+and runs the standalone verifier on the original bundle and a damaged copy.
+All books are temporary. These checks confer no human approval, production
+posting authority or release qualification.
+
 ### Which mill should I choose if payment dates matter?
 
 Append `--receipt-pv` after the bids to compare the usual invoice choice
@@ -3002,8 +3037,10 @@ Before the first valuation it [checks the digests, rounding laws and currency sc
 [three tables copied from FrankenAccounting](crates/fforest-core/tests/golden/money/fa_tables.sha256) at
 `b91345bc`. The [dependency check](crates/xtask/src/runtime_ids.rs) rejects FA packages in both workspaces.
 The [settlement comparison](#would-different-crew-bills-and-timber-receipts-change-the-plan)
-accepts simulated expenses and receipts in FA's amount format. The native
-library runs separately in the cross-project test.
+accepts simulated expenses and receipts in FA's amount format. The
+[scratch comparison](#follow-the-deliveries-into-a-disposable-accounting-book)
+also runs the native CLI with synthetic sales and a disposable journal.
+It never opens an existing company book.
 
 The [plan](COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) separates two steps.
 

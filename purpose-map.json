@@ -168,6 +168,12 @@
           ]
         },
         {
+          "id": "e2e/fa_scratch.py --self-test",
+          "stand_ins": [
+            "The pinned accounting CLI and separate verifier run on temporary books. The reviewer is a synthetic fixture. Simulated invoices and payments exclude earlier work and company balances."
+          ]
+        },
+        {
           "id": "e2e/next_cut.py::check",
           "stand_ins": [
             "Two independent 3,200-tonne cuts share credit across the supplied collections. The comparison holds prices, routes and relative payment dates fixed."

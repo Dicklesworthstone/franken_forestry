@@ -143,7 +143,7 @@ pub(super) enum Analysis<'a> {
     Fixed,
     Observe(&'a mut dyn Observation),
     Prices(&'a mut sensitivity::Roster),
-    Reserve(&'a mut reserve::Risk),
+    Reserve(&'a mut reserve::Risk, Option<&'a mut volume_check::Survey>),
 }
 
 pub(super) fn compare(
@@ -222,9 +222,9 @@ pub(super) fn compare(
             }
             let (terms, marks) = prices.for_pair([(x.column, xc), (y.column, yc)])?;
             let ([av, bv], funding) = match &mut analysis {
-                Analysis::Reserve(risk) => {
-                    let (pair, report) = risk.pair(&x, &y, &terms, &marks, &weight, &mut work)?;
-                    (pair, Some(("cash_reserve", report)))
+                Analysis::Reserve(risk, _) => {
+                    let pair = risk.pair(&x, &y, &terms, &marks, &weight, &mut work)?;
+                    (pair.values, Some((pair.required, pair.report)))
                 }
                 _ => (marks.value_pair(&x, &y, &terms)?, None),
             };
@@ -240,6 +240,15 @@ pub(super) fn compare(
             };
             wins[index] = wins[index].add(&weight, &mut work)?;
             let extra = match &mut analysis {
+                Analysis::Reserve(_, Some(survey)) => {
+                    let (required, _) = funding
+                        .as_ref()
+                        .ok_or_else(|| invalid(218, "missing reserve replay"))?;
+                    Some((
+                        "checked_opening_ft3_ac",
+                        survey.record(ax.opening, diff, *required, &weight, &mut work)?,
+                    ))
+                }
                 Analysis::Observe(test) => Some((
                     "checked_opening_ft3_ac",
                     test.observe(ax.opening, diff, &weight, &mut work)?,
@@ -248,7 +257,7 @@ pub(super) fn compare(
                     roster.record([x, y], [xc, yc], terms, marks, &weight, &mut work)?;
                     None
                 }
-                _ => funding,
+                _ => None,
             };
             left.push((ac, weight.clone()));
             right.push((bc, weight.clone()));
@@ -277,7 +286,8 @@ pub(super) fn compare(
                 ("a_minus_b_cents", diff.to_value()),
             ]
             .into_iter()
-            .chain(extra)));
+            .chain(extra)
+            .chain(funding.map(|(_, report)| ("cash_reserve", report)))));
         }
     }
     let [a_higher, equal, b_higher] = probabilities(&wins, &total, &mut work)?;
@@ -293,10 +303,19 @@ pub(super) fn compare(
         ("a_minus_b", summary(&mut delta, &total, &mut work)?),
         ("positive_mass_pairs", Value::Array(paths)),
     ];
-    let result = match analysis {
-        Analysis::Observe(t) => Some(t.result(&total, &mut work)?),
-        Analysis::Reserve(risk) => Some(("cash_reserve", risk.result(&total, &mut work)?)),
-        _ => None,
-    };
-    Ok(obj(report.into_iter().chain(result)))
+    let mut extra = Vec::new();
+    match analysis {
+        Analysis::Observe(t) => extra.push(t.result(&total, &mut work)?),
+        Analysis::Reserve(risk, survey) => {
+            extra.push(("cash_reserve", risk.result(&total, &mut work)?));
+            if let Some(survey) = survey {
+                extra.push((
+                    "funded_volume_plan",
+                    survey.report(&total, Some(risk.reserve), &mut work)?,
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(obj(report.into_iter().chain(extra)))
 }

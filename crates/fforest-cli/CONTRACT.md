@@ -222,6 +222,16 @@ on each date. Saved comparisons show dated balances. Posterior
 comparisons retain each positive-mass pair and add weighted shortages
 and joint coverage. No balance is booked or written to the store.
 
+For a posterior comparison, put `--cash-reserve CENTS_AC` before one
+check or the budgeted pair to get `funded_volume_plan` alongside the
+pre-fee cash report. Each outcome gives the total opening cents needed
+for either prescription including its checks. An impossible outcome
+has null requirements. An `unfunded` outcome rules out that policy.
+`minimum_opening_cents` covers at least one choice on every reachable
+outcome. The fee cap still applies separately. A single check has no
+additional cap. An empty `best_policies` means no policy fits. Gains are
+null without a funded comparison to skipping both checks.
+
 `--settlement-feedback SETTLEMENTS.json CENTS_AC` runs that same
 analysis twice on the same projections. The example accepts 1–4096
 prior Sim observations tagged with the pinned FA revision and USD@v0.

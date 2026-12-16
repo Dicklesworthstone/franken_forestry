@@ -320,8 +320,8 @@ fn volume_check(args: &[String]) -> Result<VolumeCheck, String> {
 enum Comparison {
     Fixed,
     Reserve(CashReserve),
-    Check(VolumeCheck),
-    Plan(VolumePlan),
+    Check(VolumeCheck, Option<CashReserve>),
+    Plan(VolumePlan, Option<CashReserve>),
     Range(PriceRange),
 }
 
@@ -334,24 +334,39 @@ fn reserve(s: &str) -> Result<CashReserve, String> {
 }
 
 fn analysis(options: &[String]) -> Result<Comparison, String> {
+    let (cash, options) = match options {
+        [flag, amount, rest @ ..] if flag == "--cash-reserve" => {
+            let cash = reserve(amount)?;
+            if rest.is_empty() {
+                return Ok(Comparison::Reserve(cash));
+            }
+            (Some(cash), rest)
+        }
+        [flag] if flag == "--cash-reserve" => return Err("expected --cash-reserve CENTS_AC".into()),
+        _ => (None, options),
+    };
     match options {
         [] => Ok(Comparison::Fixed),
-        [flag, amount] if flag == "--cash-reserve" => reserve(amount).map(Comparison::Reserve),
-        [flag, ..] if flag == "--cash-reserve" => {
-            Err("expected --cash-reserve CENTS_AC alone".into())
+        [flag, ..] if flag == "--check-volume" => {
+            Ok(Comparison::Check(volume_check(options)?, cash))
         }
-        [flag, ..] if flag == "--check-volume" => volume_check(options).map(Comparison::Check),
         [flag, budget, rest @ ..] if flag == "--check-budget" => {
             if rest.len() != 12 {
                 return Err("expected --check-budget CENTS_AC followed by two --check-volume specifications".into());
             }
             let (one, two) = rest.split_at(6);
-            Ok(Comparison::Plan(VolumePlan {
-                checks: [volume_check(one)?, volume_check(two)?],
-                budget_cents_per_acre: budget
-                    .parse()
-                    .map_err(|_| "expected nonnegative budget in cents per acre")?,
-            }))
+            Ok(Comparison::Plan(
+                VolumePlan {
+                    checks: [volume_check(one)?, volume_check(two)?],
+                    budget_cents_per_acre: budget
+                        .parse()
+                        .map_err(|_| "expected nonnegative budget in cents per acre")?,
+                },
+                cash,
+            ))
+        }
+        _ if cash.is_some() => {
+            Err("only a volume check or budgeted pair may follow --cash-reserve".into())
         }
         _ => match parse_range(options)? {
             (Some(range), []) => Ok(Comparison::Range(range)),
@@ -402,8 +417,10 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
     let comparison = match analysis {
         Comparison::Fixed => compare_posterior(left, right, &prices),
         Comparison::Reserve(r) => r.compare_posterior(left, right, &prices),
-        Comparison::Check(test) => test.compare(left, right, &prices),
-        Comparison::Plan(plan) => plan.compare(left, right, &prices),
+        Comparison::Check(test, None) => test.compare(left, right, &prices),
+        Comparison::Plan(plan, None) => plan.compare(left, right, &prices),
+        Comparison::Check(test, Some(cash)) => test.compare_funded(left, right, &prices, cash),
+        Comparison::Plan(plan, Some(cash)) => plan.compare_funded(left, right, &prices, cash),
         Comparison::Range(range) => {
             let (base, rows) =
                 posterior_price_bands(left, right, &prices, range.quote, range.low, range.high)

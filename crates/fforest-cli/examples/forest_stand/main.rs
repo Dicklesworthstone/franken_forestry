@@ -50,7 +50,9 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --settlement-variance FORECAST.json SNAPSHOT.json RULES.json CUTOFF_US
        forest_stand --inventory-value STORE QUOTES.json [--stand ID]
        forest_stand --posterior-value STORE QUOTES.json --stand ID
-       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|CHECK|--check-budget CENTS_AC CHECK CHECK|FUNDING]
+       forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|SURVEY|FUNDING]
+       SURVEY = [--cash-reserve CENTS_AC] (CHECK|--check-budget CENTS_AC CHECK CHECK)
+       with a reserve, pay for checks first and fund one treatment for every possible stand given the results
        FUNDING = --cash-reserve CENTS_AC | --settlement-feedback SETTLEMENTS.json CENTS_AC
        --settlement-feedback compares original and revised rates at the same opening reserve using prior Sim amounts
        --cash-reserve tests opening USD cents per acre, costs first, without borrowing against terminal stock
@@ -1167,6 +1169,61 @@ fn posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock() {
     assert_eq!(hold.get("any_shortfall"), Some(&Value::Bool(false)));
     assert!(read(&["--cash-reserve", "12", "--check-budget", "0"]).is_err());
     assert!(read(&["--cash-reserve", "-1"]).is_err());
+    assert!(!root.join("forest/columns").exists());
+}
+
+#[test]
+fn volume_check_and_carry_share_one_opening_reserve() {
+    let scratch = support::TestDir::new("funded-check");
+    let root = scratch.path().join("forest-store");
+    let terms = scratch.path().join("terms.json");
+    let args = stocked_comparison(&root, &terms);
+    let read = |cash: &str, extra: &[&str]| {
+        let mut options = args.to_vec();
+        options.extend(["--cash-reserve".into(), cash.into()]);
+        options.extend(extra.iter().map(|s| s.to_string()));
+        value::posterior_comparison(root.to_str().unwrap(), terms.to_str().unwrap(), &options)
+    };
+    let checks = [
+        "--check-budget",
+        "1700",
+        "--check-volume",
+        "Sawlog",
+        "1000",
+        "950000",
+        "700000",
+        "100",
+        "--check-volume",
+        "Sawlog",
+        "1000",
+        "1000000",
+        "1000000",
+        "1600",
+    ];
+    let standalone = read("1900", &[]).unwrap();
+    for (cash, opts, winner, gain) in [
+        ("1900", &checks[..], "one_then_two_if_positive", "3447"),
+        ("1899", &checks[..], "two", "3186"),
+        ("1800", &checks[8..], "one", "3186"),
+        ("1799", &checks[8..], "none", "0"),
+    ] {
+        let doc = read(cash, opts).unwrap();
+        let comparison = doc.get("comparison").unwrap();
+        let plan = comparison.get("funded_volume_plan").unwrap();
+        assert_eq!(
+            plan.get("best_policies"),
+            Some(&Value::Array(vec![Value::str(winner)]))
+        );
+        assert_eq!(plan.get("best_net_cents"), Some(&Value::str(gain)));
+        if cash == "1900" {
+            let original = standalone.get("comparison").unwrap();
+            assert_eq!(comparison.get("cash_reserve"), original.get("cash_reserve"));
+            assert_eq!(comparison.get("a_minus_b"), original.get("a_minus_b"));
+        }
+    }
+    assert!(read("1900", &["--cash-reserve", "1"]).is_err());
+    assert!(read("1900", &["--price-range", "Sawlog", "6000", "6800"]).is_err());
+    assert!(read("1900", &checks[..13]).is_err());
     assert!(!root.join("forest/columns").exists());
 }
 

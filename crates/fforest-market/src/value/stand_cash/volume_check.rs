@@ -8,6 +8,7 @@ use posterior::rounded;
 use std::cmp::Ordering;
 
 mod plan;
+pub(super) use plan::Survey;
 pub use plan::VolumePlan;
 
 const PPM: u32 = 1_000_000;
@@ -133,6 +134,15 @@ impl Losses {
     }
 
     fn outcome(&self, total: &WideInt, work: &mut WorkBudget) -> Result<Value, DcfError> {
+        self.decision(self.best(work)?.0, total, work)
+    }
+
+    fn decision(
+        &self,
+        choice: &str,
+        total: &WideInt,
+        work: &mut WorkBudget,
+    ) -> Result<Value, DcfError> {
         let mean = if self.mass.is_zero() {
             Value::Null
         } else {
@@ -143,7 +153,7 @@ impl Losses {
                 "probability_ppm",
                 Value::Int(rounded(&self.mass, total, work)?),
             ),
-            ("choice", Value::str(self.best(work)?.0)),
+            ("choice", Value::str(choice)),
             ("mean_a_minus_b_cents", mean),
         ]))
     }

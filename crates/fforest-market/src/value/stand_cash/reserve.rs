@@ -83,7 +83,7 @@ impl CashReserve {
             a,
             b,
             prices,
-            comparison::Analysis::Reserve(&mut Risk::new(self)),
+            comparison::Analysis::Reserve(&mut Risk::new(self), None),
         )
     }
 
@@ -160,13 +160,19 @@ impl CashReserve {
 type Atoms = Vec<(i128, WideInt)>;
 
 pub(super) struct Risk {
-    reserve: CashReserve,
+    pub reserve: CashReserve,
     arms: [Atoms; 2],
     gaps: [WideInt; 4],
 }
 
+pub(super) struct AssessedPair {
+    pub values: [StandValue; 2],
+    pub required: [u128; 2],
+    pub report: Value,
+}
+
 impl Risk {
-    fn new(reserve: CashReserve) -> Self {
+    pub(super) fn new(reserve: CashReserve) -> Self {
         Self {
             reserve,
             arms: [vec![], vec![]],
@@ -197,17 +203,18 @@ impl Risk {
         marks: &StockMarks,
         weight: &WideInt,
         work: &mut WorkBudget,
-    ) -> Result<([StandValue; 2], Value), DcfError> {
+    ) -> Result<AssessedPair, DcfError> {
         let [(left, x), (right, y)] =
             evaluate_pair(a, b, terms, Some(marks), |value, cash, book, units| {
                 Ok((value, self.reserve.measure(cash, book, units, false)?))
             })?;
         self.record([x.required, y.required], weight, work)?;
         let opening = i128::from(self.reserve.cents_per_acre);
-        Ok((
-            [left, right],
-            obj([("a", x.report(opening)), ("b", y.report(opening))]),
-        ))
+        Ok(AssessedPair {
+            values: [left, right],
+            required: [x.required.unsigned_abs(), y.required.unsigned_abs()],
+            report: obj([("a", x.report(opening)), ("b", y.report(opening))]),
+        })
     }
 
     pub(super) fn result(

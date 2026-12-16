@@ -121,6 +121,15 @@ Charge only the checks taken and enforce the supplied fee limit on each
 positive-mass branch. Report every policy tied for the greatest feasible
 expected net gain, including a decision without further measurement.
 
+`VolumeCheck::compare_funded` and `VolumePlan::compare_funded` pay observed
+fees from the opening reserve. For each treatment take the maximum cash
+need among all possible paths consistent with the observed results before
+choosing the lower expected loss among funded treatments. Minimize exact
+expected loss including fees even when no fixed treatment can be funded.
+Loss measures foregone discounted cents versus choosing the higher value
+with full knowledge on every path, ignoring funding in that benchmark.
+Zero displayed probability does not establish impossibility.
+
 `CashReserve` uses the priced stand's dated settlement lines at the checked
 FA USD version 0 scale. Show the largest deficit with costs paid before
 receipts and with same-date netting. Terminal inventory, discounting and

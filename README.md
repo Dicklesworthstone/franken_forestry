@@ -759,6 +759,44 @@ rounding. A zero shipment issues no invoices. This is a supplied
 single-mill simulation with fixed costs. It has no fitted demand,
 incremental freight charge or authority to dispatch trucks.
 
+### Can the owner cover the bills before the mill pays?
+
+Put `--funds OPENING_CENTS FLOOR_CENTS` immediately after `--mills`.
+Give the owner's cash and the minimum balance to preserve, both in
+whole USD cents for the property. This example starts with $7,000.99
+and must keep $1 available.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 700099 100 43 10 1000 2 A:320:10:3200:61 \
+  | jq '.cases[0].comparison | {outcome, choice: .funding.funded_choice,
+      harvest: (.funding.harvest | {required_cents, first_gap_at, worst_gap_cents, ending_cents})}'
+```
+
+Harvesting wins on value. The owner pays $5,000 for harvest and
+$2,000 for planting up front. That leaves 99¢, a penny below the
+floor. The $9,600 receipt on day 61 comes too late to cover that gap.
+The owner finishes with $8,900.99 after two annual $350 bills.
+Raise the opening to `700100` and `funded_choice` becomes `harvest`.
+
+| Payment day | Minimum opening with a $1 floor |
+|---|---:|
+| 61 | $7,001 |
+| 365 | $7,351 |
+| 730 | $7,701 |
+
+The [property cash calculator](crates/fforest-market/src/value/stand_cash/pooled.rs)
+charges bills before receipts on the same date. Compare `required_cents`
+with `required_if_netted_cents` to see how much same-day netting would
+hide. Read `funding.hold` for the cost of keeping the forest. The ending
+forest and unpaid invoices contribute no spendable cash.
+
+Each assignment keeps its original bids, ranking and invoice IDs.
+`funded_choice` is null if the winner lacks cash or the comparison is
+unresolved. This check evaluates the selected plans. It does not search
+for a cheaper assignment. Conditional plans still require the indicated
+buyer collections. Those earlier payments affect credit only.
+
 ### Can the owner afford to lose a buyer?
 
 Mill B offers $4 per green tonne. Its road is 50 km long. At 2 cents
@@ -908,6 +946,12 @@ The check compares the amount remaining on the item, total receivables
 and cash after each movement. Look under `cases[].buyers` for principal,
 holdbacks, room after delivery, later collections and unpaid invoice IDs.
 The new-sale calendar excludes cash from prior work.
+
+With `--funds`, the checker also reconstructs the two operating calendars
+from the example's fixed bills and the individual receipts. It checks
+the lowest balance and the closing balance on each date using FA money
+arithmetic. The file hash covers the owner inputs. The bid terms ID
+stays the same when only the owner's balance changes.
 
 Use reports from the current example. The check assumes the supplied
 route data, opening balances and load assignments. It reconstructs the
@@ -1106,6 +1150,40 @@ command supplies `--full-cut` and `--debtors`. Each snapshot compares a
 separate standardized cut with payment dates relative to that cut. Prices,
 the January road season and the truck cycle stay fixed. This comparison
 omits changes in standing inventory, waiting costs and actual dispatch dates.
+
+#### When buyer credit returns before owner cash
+
+Save a sale with both `--funds` and `--debtors`. The same second-cut
+command then reports the first dates supported by both credit and cash.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 1050099 100 43 10 1000 2 A:370:10:1200:1 B:320:10:3200:61 \
+  --debtors P:2000000:110000:0:110000:0:1:A Q:2000000:0:1:0:1:7:B > prior.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut prior.json nominal \
+  --mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 \
+  | jq '{first: .first[0], dates: [.snapshots[] | {when, owner,
+      funding: .cases[0].best_complete_now.funding}]}'
+```
+
+Both mills can finance the next cut on day one. The owner starts with
+$10,500.99, sets aside all $7,700 of first-cut costs, and preserves a
+single $1 floor across the two cuts.
+
+| Point in the first sale | Cash available for the next cut, including its floor | Harvest cash gap |
+|---|---:|---:|
+| Day 1 before collection | $2,800.99 | $4,200.01 |
+| Day 1 after collecting $4,200 | $7,000.99 | $0.01 |
+| Day 7 after a prior holdback clears | $7,000.99 | $0.01 |
+| Day 61 after collecting $6,000 | $13,000.99 | $0 |
+
+One more cent at opening moves `first_funded_harvest` from day 61 to
+day one. `first_funded_complete` asks only whether the selected complete
+sale can be financed, even if holding wins. Both dates are calculated
+separately for each closure. A second cut cannot repair a shortfall on
+the first one. The simulation credits only new timber payments collected
+by that point. It gives no credit for future first-cut receipts, older
+principal, released holdbacks or borrowing.
 
 ### Can an omitted haul bill make the next job look affordable?
 

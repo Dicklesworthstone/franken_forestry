@@ -417,6 +417,15 @@ An unresolved order stops the comparison. The receipt gain bounds use
 the net difference in replayed payments by date, excluding prior collections.
 The guarded decision still requires complete operating and terminal value.
 
+`--mills --funds OPENING_CENTS FLOOR_CENTS` replays the operating cash
+lines from each of the two guarded arms with `dated_property_cash`.
+Inputs are nonnegative whole-property USD cents. The owner inputs are
+separate from the bid terms ID. Costs precede receipts at the same
+instant. Neither terminal marks nor old buyer payments fund these arms.
+`comparison.funding.funded_choice` returns the guarded winner only if its
+minimum headroom is nonnegative. Otherwise it is null. This comparison
+leaves physical allocation, buyer limits and the value ranking unchanged.
+
 `--full-cut` includes the dated comparison and requires `--debtors`.
 Each `full_cut.cases` entry uses the same closure and shift. Only whole
 cuts qualify. `minimum_collection` minimizes total additional day-zero

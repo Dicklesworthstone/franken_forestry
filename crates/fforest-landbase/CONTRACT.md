@@ -90,7 +90,15 @@ IDs refuse. Structural validation does not authenticate the source facts or thei
 `compile_routes(network, RouteInputs)` returns immutable RouteTables with read-only rows and lookup.
 Every supplied unit/market pair has exactly one Claim or Gap for every month. A pair outside these rosters
 returns None, not an invented gap. No supplied network is a different condition from an explicitly empty
-network; the future loader owns Unknown(NoEvidence) for an absent network layer.
+network. The loader returns Unknown(NoEvidence) for an absent network layer.
+
+`Landbase::replay_oracle_routes` reconstructs RouteTables for a loaded GDAL landbase using
+the full market haul-cell roster and explicit one-way and off-property edge IDs. It derives
+the transfer area from the sealed oracle recipe's intermediate digest using the same
+`RouteEvidence::oracle` function as ingest. It checks every claim, gap and provenance row
+against the sealed tables, including paths outside the selected unit. A missing binding or
+disagreement refuses with 218. An all-gap artifact has no provenance handle to bind those
+declarations. Its recorded gaps remain readable through LandbaseView.
 
 RouteClaim.distance and every class-mix quantity use the append-only FMT-UNITS-1 metre row 5 at scale 3,
 so their mantissas are exact integer millimetres. No floating distance or travel duration is produced.

@@ -2,7 +2,7 @@
 
 **Eight of twelve workflows have demonstrated regression protection, including six of nine critical workflows.** Three critical gaps remain.
 
-- Mapped inputs (F1) need an independent source compiled with pinned GIS tools, reloaded and checked for areas and routes. The oracle test supplies the probe and recipe runner.
+- Mapped inputs (F1) need an independent source compiled with pinned GIS tools, reloaded and checked for areas and routes. The [oracle haul test](../../e2e/oracle_haul.py) runs real ingest and market processes on prepared synthetic CSVs. The recipe tests use a fixture tool probe.
 - Company decisions (F11) need an admitted Franken Accounting bridge and a posting reconciled through the next close. Forestry settlement stops at custody and simulated cash.
 - Sealed confirmation (F12) needs unseen calibrated worlds and an independent paired policy evaluation.
 

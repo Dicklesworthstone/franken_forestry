@@ -252,6 +252,16 @@ recipe in its own directory. Relative `--sources`, `--ops` and `--work-dir` path
 directory where you launched `fforest-ingest landbase compile`. Supply `--work-dir DIR` to keep
 each attempt's intermediate files under `DIR/.work-oracle-<pid>-<n>/`. A retry starts with an
 empty directory. Without that flag, the compiler removes its temporary directory after the run.
+On a retry the compiler checks the binary, manifest, table roots, stage receipts and original
+oracle capture together. The first successful run keeps its timestamp and operator. A missing
+file or conflicting tool pin stops the retry and leaves the evidence intact.
+
+Use `--csv-dir` for previously captured inputs. Supply either `--tools` or both
+`--oracle-version` and `--oracle-sha256`. Only a live recipe can honor `--terrain-subgrid`,
+`--work-dir` or `--base ID --ops FILE`. The latter requires the actual base artifact, a matching
+producer and a typed operation that needs replacement tiles. The recipe reads a private copy of
+the validated operation file. Promotion and applying those replacement tiles are separate steps.
+
 The [process test](ingest/crates/fforest-ingest/tests/oracle_lane.rs) passes prepared CSVs
 through a shell recipe, reloads the sealed landbase and reads a stand area and a route.
 Independent GIS source compilation, vehicle limits and legal access still need verification.
@@ -261,6 +271,40 @@ product prices and freight costs. Loaded, empty-return, backhaul, loading, queue
 own units and evidence. Fixed charges and distance rates produce an exact netback and economic reach, with a single
 HalfEven export to millimetres. Each month's actual route retains its distance, costs, remaining margin and any
 closure or connectivity gap. Prices for one product or season never silently determine another's reach.
+
+#### Price a route from a sealed landbase
+
+Run `rch exec --job -- python3 -I e2e/oracle_haul.py` to compile the synthetic road network,
+check eight simultaneous retries and price the result at two mill prices. The probe uses example
+costs in US cents per green short ton. It subtracts 1,500 for stumpage, 1,000 for logging, 100 for
+handling and 100 for the required margin. Freight costs 200 plus 22 cents per mile after backhaul.
+
+| Road availability | Freight per ton | Remaining at $40 | Remaining at $43 |
+| --- | ---: | ---: | ---: |
+| January–June, 30 miles | $8.60 | $4.40 | $7.40 |
+| July–November, 60 miles | $15.20 | −$2.20 | $0.80 |
+| December, both roads closed | — | — | — |
+
+For your own promoted GDAL landbase, build the example with
+`cargo build -j 2 --locked -p fforest-market --example haul_probe`. Pass one request line
+followed by the binary bytes on standard input. Set `ROOT` to the expected 64-character
+hexadecimal landbase digest. This example selects harvest unit 0, mill M1 and a $40 price.
+
+```bash
+{
+  printf 'oracle %s 0 M1 4000 GeodesicEllipsoid E1 E1,E2 M1=0,0,0,1\n' "$ROOT"
+  cat "exchange/FMT-LB-1/$ROOT/artifact.lb1"
+} | "${CARGO_TARGET_DIR:-target}/debug/examples/haul_probe"
+```
+
+Use the original distance basis (`GeodesicEllipsoid`, `LocalTangentGround` or
+`ProjectedGrid=PPM`). The next two fields list one-way and off-property edge IDs, respectively.
+Separate IDs with commas and use `-` for an empty list. Include every market as
+`ID=tile_y,tile_x,row,col`. These declarations affect the graph identity even if the shortest
+path stays the same. Replay requires at least one sealed path with provenance and checks every
+claim, gap and provenance row. A mismatch produces no estimate. The JSON includes the rate
+assumptions, monthly margins, route evidence and a feasible-month mask with January in bit 0.
+This diagnostic grants no dispatch or access authority.
 
 The `haul_probe` example calculates a logging rate from machine costs and output per productive hour.
 At $6.50 per green short ton the 60-mile winter route has $1.30/t of margin. Reserving five of the

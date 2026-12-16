@@ -26,9 +26,27 @@
           "stand_ins": [
             "A Unix shell script exercises the process boundary with supplied inputs and binary diagnostics."
           ]
+        },
+        {
+          "id": "oracle_lane::landbase_amendment_checks_base_and_forwards_verified_ops",
+          "stand_ins": [
+            "A fixture tool probe admits the recipe. The shell checks the base and operation bytes and returns prepared CSVs."
+          ]
+        },
+        {
+          "id": "oracle_lane::sealed_oracle_routes_bind_every_input_and_every_output",
+          "stand_ins": [
+            "Synthetic mapped stands and a seasonal road exercise the binary loader and complete route replay."
+          ]
+        },
+        {
+          "id": "e2e/oracle_haul.py",
+          "stand_ins": [
+            "Eight ingest processes use prepared CSVs and a synthetic pin. The market example uses assumed costs."
+          ]
         }
       ],
-      "gap": "The recipe process, artifact reload and route read use prepared CSVs. Independent source compilation with pinned GIS tools remains open."
+      "gap": "Complete staged retries, seasonal route replay and haul pricing use prepared CSVs. Independent source compilation with pinned GIS tools and real promotion remain open."
     },
     {
       "id": "F2",

@@ -599,6 +599,13 @@ $8.60/ton freight and $4.40/ton remaining margin, 60-mile winter path with $15.2
 identities, not observed prices. Truck tests cover the 375 t/day and 15,000 t/40-day Fermi identity,
 queue shocks and the declared payload/season/measurement guards.
 
+With a request line and sealed GDAL landbase bytes on stdin, `haul_probe` passes the verified
+`Landbase::replay_oracle_routes` output into `assess_routes`. The supplied price and assumed
+cost card apply to one named unit and market. The probe exports half-even cents alongside
+the assessment digest and monthly path evidence. `e2e/oracle_haul.py` checks a synthetic
+30-mile route, a 60-mile route and a closed month at two prices through the ingest and market
+executables. Empty stdin retains the original demo.
+
 Allocation tests cover the plan's 1,000 = 500 + 100 + 400 identity, shared capacity across multiple units,
 exact normalized ranks, deterministic ties, break-even and tiny-negative margins, closure availability,
 effective dates, seasonal gaps, final headroom rounding, fractional fills, deferred stock, duplicates,

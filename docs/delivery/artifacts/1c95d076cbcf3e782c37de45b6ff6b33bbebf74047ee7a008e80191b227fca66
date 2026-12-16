@@ -1,0 +1,162 @@
+ff-wp-07-i05.20 and ff-wp-07-i05.21 3a463f71148db3afbc38fd0ee7810e637e724792
+Five disposable Sim journals. The saved binary plan reports already_recorded on retry. The direct CLI retry returns recorded with the original identity. An independent verifier accepted each historical certificate and refused its damaged copy. This development build uses a simulated reviewer on AgentUpload. No approved P-10 pin, release executable, native Workpaper review, M1 gate, production posting or real book is claimed.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job -- bash test.sh with two slots.
+RCH 30155592936981326 ts1 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 cc22228f0a1e6314a542ee258373245df189a82ece70e5d84ecaa85d25bff549
+Input SHA-256
+be6854b56700c3235fbd9592e573bf440a8b9a0d2b7076c9499420e74c874c7d  candidate.bundle
+74872ed4d4497c2785a15e60863e21df591a98ac78a6cdf895d568444c6dd714  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 3a463f71148db3afbc38fd0ee7810e637e724792
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+python3 -I -u - <<'PY'
+import subprocess,sys,os,json,hashlib
+from pathlib import Path
+bad = [sys.executable,"-I","e2e/fa_scratch.py","nominal","--mills","43","10","1000","2","A:320:10:3200:1","--book","unused"]
+failure=subprocess.run(bad,capture_output=True)
+assert failure.returncode and not failure.stdout and b"allow only bids" in failure.stderr and not Path("unused").exists()
+print("BOOK OPTION REFUSED no stdout or book")
+path=Path("../untouched").resolve()
+path.mkdir()
+(path/"sentinel").write_bytes(b"unchanged")
+result=subprocess.run([sys.executable,"-I","-u","e2e/fa_scratch.py","--self-test"],env=dict(os.environ,FA_BOOK=str(path)),stdout=subprocess.PIPE)
+assert result.returncode==0 and len(result.stdout.splitlines())==1
+assert list(path.iterdir())==[path/"sentinel"] and (path/"sentinel").read_bytes()==b"unchanged"
+report=json.loads(result.stdout)
+print("FA SCRATCH",result.stdout.decode().strip())
+print("FA SCRATCH SHA256",hashlib.sha256(result.stdout).hexdigest())
+assert report["build"]["commit"]=="b91345bc593669140b3b748cac98781b3ece8c92"
+assert report["build"]["tree"]=="368682bbdf1024dc279d5e8095302211725dfc11"
+for name in ["rounding_laws.toml","conversion_laws.toml","units.toml"]:
+    assert report["build"]["sha256"][name]==hashlib.sha256((Path("crates/fforest-core/tests/golden/money")/name).read_bytes()).hexdigest()
+data=report["example"]
+assert data["invoice_cents"]==960000 and data["remaining_cents"]==1 and data["journal_sales"]==1
+assert data["plan_retries"]==data["direct_retries"]==2 and data["refused"]==["FA-REF-086","FA-REF-032"]
+assert data["receipt"]["recorded_at"]>data["historical_at"]==data["sale"]["recorded_at"]
+assert data["sale_key"]=="fforest1:1Zk-HBHWSTmMWYJuWpdR6pVN96-seFP4AmGQNZGFo1s"
+print("FA REPLAY PASS wire_bytes=52 first=960000 remaining=1 refusal=086 conflict=032 ambient=untouched")
+tests=data["comparisons"]
+runs=tests["verified"]
+assert len(runs)==4 and tests["skipped_empty"] and tests["refused"]==4
+for proof in [data["report"]]+[r["proof"] for r in runs]:
+    assert (proof["verified_exit"],proof["modified_exit"])==(0,8)
+assert [x["open_cents"] for x in runs[0]["snapshots"]]==[1010000,660000,0]
+assert runs[1]["snapshots"][-1]["open_cents"]==600000
+assert [r["snapshots"][-1]["day"] for r in runs[2:]]==[730,61]
+print("FA SALES PASS window=1010000,660000,0 unpaid=600000 nominal=730 dated=61 empty=skipped")
+print("FA EVIDENCE PASS books=5 frozen=5 verified=5 changed=5 calls=",data["fa_calls"]+sum(r["calls"] for r in runs))
+PY
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+3a463f71148db3afbc38fd0ee7810e637e724792
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+BOOK OPTION REFUSED no stdout or book
+FA SCRATCH {"build": {"cargo": "cargo 1.100.0-nightly (e8cb624d5 2026-08-22)\n", "commit": "b91345bc593669140b3b748cac98781b3ece8c92", "profile": "dev", "rustc": "rustc 1.100.0-nightly (908501772 2026-08-30)\nbinary: rustc\ncommit-hash: 90850177249efe0321573c569aec5d12b257f8d6\ncommit-date: 2026-08-30\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n", "sha256": {"Cargo.lock": "c3b3aa9c39a4bea9be77ebcc296dc36e74afd90312b6056d4bbe7051c4559339", "conversion_laws.toml": "72c91175cf9c67ed828126555c71a4ade12267461d0a0981404f7e5b0441ee8c", "exit_codes.toml": "265aafbff90b28e2cc20b25e67595bdff6612eeab9804cb6817c393acad833cb", "fa": "4fc3b69b6e3c8f76edbcbddab1a8e38198d0ee56d0350fa9a3314e94eac7b22f", "fa-verify": "227178db556b5accbc4701bc0832777a5b1e027e2b056807c29bb94415d244d9", "rounding_laws.toml": "64677c165bd34e8bde15c83c8c279671269c8005bcd2c367f45a187037c4ab21", "rust-toolchain.toml": "50ebba01eb3679ec984620994ff870731011fca0db20750d0a9993550ba2eda6", "units.toml": "f4c90ea9b45af5a3adc9c6ccb5b9e97e9a00e3e7c5574384613a9d6bcd12dbe3"}, "tree": "368682bbdf1024dc279d5e8095302211725dfc11"}, "example": {"comparisons": {"refused": 4, "skipped_empty": true, "verified": [{"calls": 94, "choice": "nominal", "proof": {"bundle_sha256": "b6e29700adde701a37c66c7abda48615cc208667f1dd7b4d1eca6c5041ae1d0e", "modified_exit": 8, "receipt_sha256": "68641ba19ae98175eb0f99ef5c3526a065c8fe7a2d1a6ee6086d5ca4811cf301", "report_sha256": "57c1c12c4a0a15a3ffeb19c0ad8e0c12076d3a8b272a442075f22cee9a8f103a", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 1010000, "open_cents": 1010000, "received_cents": 0}, {"day": 1, "invoiced_cents": 0, "open_cents": 660000, "received_cents": 350000}, {"day": 61, "invoiced_cents": 0, "open_cents": 0, "received_cents": 660000}], "source": "82f96ddeddf82ad5b24dc4bcbc4d4781aa00a1b648c0732f3b3f05d176dc3506"}, {"calls": 67, "choice": "nominal", "proof": {"bundle_sha256": "f7b78184bdcf1444b8825b67a1f0b6df0b09096449b2d121af1f843677f5477b", "modified_exit": 8, "receipt_sha256": "34997bcae1f47fce3387bd302dc8baad704e0fb2fafb2f2976cae4db6001dec5", "report_sha256": "e25baa9b39de44dc6bd1b1707c30f3525911fd482d5e32a43e97f56e762cd814", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 1020000, "open_cents": 1020000, "received_cents": 0}, {"day": 1, "invoiced_cents": 0, "open_cents": 600000, "received_cents": 420000}], "source": "0e60588447aab868655d2dd9e6c65cfd7aac23505cf90706c8a7695cba55ebb0"}, {"calls": 69, "choice": "nominal", "proof": {"bundle_sha256": "432c94d144aea12011bf935b2a90d1a319c745610a30a84540b71424c8bbf8be", "modified_exit": 8, "receipt_sha256": "8987df6d53a0861f599ab8a236e0907c76149906a475255a769fff20120de2f7", "report_sha256": "21d97cf80f1c5ac6c0ff02b3dbe39860bf39d9752fb9abb600de97dbea7abca6", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 960000, "open_cents": 960000, "received_cents": 0}, {"day": 730, "invoiced_cents": 0, "open_cents": 0, "received_cents": 960000}], "source": "e0372bb22a66255a54b31626bca26ed3a10efbcfc919ee214885f18696a3f45f"}, {"calls": 68, "choice": "receipt_pv", "proof": {"bundle_sha256": "3eded0b9c61cfd5f363cb42e77a2d3382c512da7fba2dd62e8f8f49e722a2d88", "modified_exit": 8, "receipt_sha256": "8627c1fba24f6238838db5e555719d36dfa12858a7d33046ab993744c4c167f4", "report_sha256": "c5391b63aa3d10e06f8009363365594a332ef0c6f6e5280f1d9951e28c9b58a0", "verified_exit": 0}, "snapshots": [{"day": 1, "invoiced_cents": 960000, "open_cents": 960000, "received_cents": 0}, {"day": 61, "invoiced_cents": 0, "open_cents": 0, "received_cents": 960000}], "source": "029a7e75a71c393128512effcb3274a00036159dea94ecf939d1afbbe3a6f1df"}]}, "direct_retries": 2, "fa_calls": 46, "historical_at": 7, "invoice_cents": 960000, "journal_sales": 1, "paid_cents": 959999, "plan_retries": 2, "receipt": {"certificate": "0143db808cde0fd6585eb0e5e428d8a9925d3325d3965f0f8a218f4ae69cfeef", "entry": "8032c40dd9d01f7e34ad401164d7cdad", "evidence": {"doc_commit": "a5d6a87e62845453bff336ee3b36b3afd93f94f31449f7b0608f7fa1afab8830", "document_oid": "407635eebd9bc4b9d8d212384db8171f55f4a1d42cd6d603c84a63c9e9bf69aa", "role": 1}, "recorded_at": 11}, "refused": ["FA-REF-086", "FA-REF-032"], "remaining_cents": 1, "report": {"bundle_sha256": "83a1493c7291ee1eabc3c6d470dc7f5914aeeee64a14fcb31c8841f79885b800", "modified_exit": 8, "receipt_sha256": "c11a6a4c359340dd3684416cb4002499d8453d12c3fd8a817282bd497f2b7f52", "report_sha256": "a66d94ddb3f70ace20b015125836fd64298064b44360fbab0c19d3de326d6614", "verified_exit": 0}, "sale": {"certificate": "18920cffe71688703e337a049ef0b7b9f5cb74fe58e12126d981109d8d005b12", "entry": "6fbeea65067f1c22f95bfaeab18a1a0a", "evidence": {"doc_commit": "1f6dbadcae37a5733e6b0ef5dda78563cb8deceac0d2fc2114ebf5aeebf71f82", "document_oid": "9a0ff81e3150f9fff19881efc99bc15f5d140b19b2e70e990fb4fe9ff215336c", "role": 1}, "recorded_at": 7}, "sale_key": "fforest1:1Zk-HBHWSTmMWYJuWpdR6pVN96-seFP4AmGQNZGFo1s"}, "scope": "Sim scratch book with fixture reviewer, no real approvals"}
+FA SCRATCH SHA256 1e976eb970c9b2c746ddeb2cb5fc25971f2bec9be8e1e7d6c3c340b2b7e517b8
+FA REPLAY PASS wire_bytes=52 first=960000 remaining=1 refusal=086 conflict=032 ambient=untouched
+FA SALES PASS window=1010000,660000,0 unpaid=600000 nominal=730 dated=61 empty=skipped
+FA EVIDENCE PASS books=5 frozen=5 verified=5 changed=5 calls= 344
+running 52 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 794 beads (171 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206559 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3457 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22869 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1168 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 794 rows, 158 closed: 158 pass, 0 failures; 636 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 714292ms

@@ -313,6 +313,9 @@ pub(super) fn compare(
                     "funded_volume_plan",
                     survey.report(&total, Some(risk.reserve), &mut work)?,
                 ));
+                if let Some(next) = survey.followup(risk.reserve, &mut work)? {
+                    extra.push(("survey_followup", next));
+                }
             }
         }
         _ => {}

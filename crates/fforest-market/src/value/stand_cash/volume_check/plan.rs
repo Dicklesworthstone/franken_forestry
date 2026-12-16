@@ -3,6 +3,8 @@
 //! signals are generally dependent once the opening is marginalized.
 use super::*;
 
+mod followup;
+
 /// Each of the two distinct measurements can be ordered once, with no
 /// delay. The budget is a hard per-acre limit on every reachable outcome.
 #[derive(Clone, Copy, Debug)]
@@ -20,14 +22,25 @@ impl VolumeCheck {
         prices: &StockTerms,
         reserve: CashReserve,
     ) -> Result<Value, DcfError> {
+        self.compare_after(a, b, prices, reserve, None)
+    }
+
+    /// A reported result means the check has already been paid for.
+    pub fn compare_after(
+        self,
+        a: &PosteriorRegimeProjection,
+        b: &PosteriorRegimeProjection,
+        prices: &StockTerms,
+        reserve: CashReserve,
+        observed: Option<bool>,
+    ) -> Result<Value, DcfError> {
+        let mut survey = Survey::from_checks(&[self], None)?;
+        survey.observed[0] = observed;
         comparison::compare(
             a,
             b,
             prices,
-            comparison::Analysis::Reserve(
-                &mut reserve::Risk::new(reserve),
-                Some(&mut Survey::from_checks(&[self], None)?),
-            ),
+            comparison::Analysis::Reserve(&mut reserve::Risk::new(reserve), Some(&mut survey)),
         )
     }
 }
@@ -41,14 +54,26 @@ impl VolumePlan {
         prices: &StockTerms,
         reserve: CashReserve,
     ) -> Result<Value, DcfError> {
+        self.compare_after(a, b, prices, reserve, [None, None])
+    }
+
+    /// Supply results in check order. None means unpurchased, Some(true)
+    /// means positive. Both limits are measured before any purchase.
+    pub fn compare_after(
+        self,
+        a: &PosteriorRegimeProjection,
+        b: &PosteriorRegimeProjection,
+        prices: &StockTerms,
+        reserve: CashReserve,
+        observed: [Option<bool>; 2],
+    ) -> Result<Value, DcfError> {
+        let mut survey = Survey::new(self)?;
+        survey.observed = observed;
         comparison::compare(
             a,
             b,
             prices,
-            comparison::Analysis::Reserve(
-                &mut reserve::Risk::new(reserve),
-                Some(&mut Survey::new(self)?),
-            ),
+            comparison::Analysis::Reserve(&mut reserve::Risk::new(reserve), Some(&mut survey)),
         )
     }
 
@@ -72,6 +97,15 @@ impl VolumePlan {
 type Leaf = [Option<bool>; 2];
 const P: Option<bool> = Some(true);
 const N: Option<bool> = Some(false);
+
+fn bit(b: Option<bool>) -> Value {
+    match b {
+        Some(true) => Value::str("positive"),
+        Some(false) => Value::str("negative"),
+        None => Value::Null,
+    }
+}
+
 const POLICIES: [(&str, &[Leaf]); 8] = [
     ("none", &[[None, None]]),
     ("one", &[[P, None], [N, None]]),
@@ -104,6 +138,24 @@ impl Cell {
         }
     }
 
+    fn charge(&mut self, fee: u128) {
+        // One nonnegative i128 requirement and at most two u64 fees fit u128.
+        if !self.losses.mass.is_zero() {
+            self.required = self.required.map(|n| n + fee);
+        }
+    }
+
+    fn requirements(&self) -> Value {
+        if self.losses.mass.is_zero() {
+            Value::Null
+        } else {
+            obj([
+                ("a", self.required[0].to_value()),
+                ("b", self.required[1].to_value()),
+            ])
+        }
+    }
+
     fn choose(
         &self,
         opening: Option<u128>,
@@ -128,6 +180,7 @@ impl Cell {
 pub(in crate::value::stand_cash) struct Survey {
     checks: Vec<(VolumeCheck, usize)>,
     budget: Option<u64>,
+    observed: Leaf,
     // Indexed by the observed bits. Units are posterior mass × 10^12.
     joint: [[Cell; 2]; 2],
 }
@@ -144,6 +197,7 @@ impl Survey {
                 .map(|&c| Ok((c, c.index()?)))
                 .collect::<Result<_, DcfError>>()?,
             budget,
+            observed: [None, None],
             joint: std::array::from_fn(|_| std::array::from_fn(|_| Cell::empty())),
         })
     }
@@ -195,6 +249,14 @@ impl Survey {
         Ok(sum)
     }
 
+    fn paid(&self, leaf: Leaf) -> u128 {
+        leaf.iter()
+            .zip(&self.checks)
+            .filter(|(signal, _)| signal.is_some())
+            .map(|(_, (test, _))| u128::from(test.cost_cents_per_acre))
+            .sum()
+    }
+
     pub(in crate::value::stand_cash) fn report(
         &self,
         total: &WideInt,
@@ -226,17 +288,10 @@ impl Survey {
             let mut outcomes = Vec::new();
             for &leaf in leaves {
                 let mut cell = self.pool(leaf, work)?;
-                let cost: u128 = leaf
-                    .iter()
-                    .zip(&self.checks)
-                    .filter(|(signal, _)| signal.is_some())
-                    .map(|(_, (test, _))| u128::from(test.cost_cents_per_acre))
-                    .sum();
-                let reachable = !cell.losses.mass.is_zero();
-                if reachable {
+                let cost = self.paid(leaf);
+                cell.charge(cost);
+                if !cell.losses.mass.is_zero() {
                     max_cost = max_cost.max(cost);
-                    // One nonnegative i128 requirement and at most two u64 fees fit u128.
-                    cell.required = cell.required.map(|n| n + cost);
                     minimum = minimum.max(cell.required[0].min(cell.required[1]));
                 }
                 fees = fees.add(
@@ -247,24 +302,7 @@ impl Survey {
                 if let Some(loss) = loss {
                     remaining = remaining.add(loss, work)?;
                 }
-                let bit = |b: Option<bool>| match b {
-                    Some(true) => Value::str("positive"),
-                    Some(false) => Value::str("negative"),
-                    None => Value::Null,
-                };
-                let needs = opening.map(|_| {
-                    (
-                        "required_opening_cents",
-                        if reachable {
-                            obj([
-                                ("a", cell.required[0].to_value()),
-                                ("b", cell.required[1].to_value()),
-                            ])
-                        } else {
-                            Value::Null
-                        },
-                    )
-                });
+                let needs = opening.map(|_| ("required_opening_cents", cell.requirements()));
                 outcomes.push(obj([
                     ("one", bit(leaf[0])),
                     ("two", bit(leaf[1])),
@@ -539,6 +577,139 @@ mod tests {
         assert_eq!(
             unreachable.get("decision").unwrap().get("choice"),
             Some(&Value::str("unreachable"))
+        );
+        survey.observed = [P, None];
+        let cash = CashReserve { cents_per_acre: 12 };
+        let result = survey.followup(cash, &mut work).unwrap().unwrap();
+        let stop = result.get("stop").unwrap().get("decision").unwrap();
+        assert_eq!(stop.get("probability_ppm"), Some(&Value::Int(0)));
+        assert_eq!(stop.get("choice"), Some(&Value::str("a")));
+        let next = result.get("next_check").unwrap();
+        assert_eq!(next.get("maximum_fee_cents"), Some(&Value::str("0")));
+        assert_eq!(
+            next.get("positive").unwrap().get("required_cents"),
+            Some(&Value::Null)
+        );
+        survey.observed = [P, P];
+        assert!(
+            survey
+                .followup(cash, &mut work)
+                .unwrap_err()
+                .to_string()
+                .contains("zero probability")
+        );
+    }
+
+    #[test]
+    fn confirmation_limit_matches_every_quote_in_small_cash_and_loss_examples() {
+        // Observe a certain positive on check two. Check one splits the
+        // remaining stands in the ratio 2:1. Enumerate affordable arms at
+        // each whole-cent price independently of the analytic ceiling.
+        let mut work = WorkBudget::default();
+        let cash = CashReserve { cents_per_acre: 15 };
+        for (up, down, high, low) in [
+            (45, -20, [0, 0], [0, 0]),   // saving 6 2/3, displayed as 7
+            (45, -18, [0, 0], [0, 0]),   // exact tie at 6
+            (45, -20, [10, 0], [0, 0]),  // best high arm unaffordable above 2
+            (-45, 20, [20, 7], [5, 30]), // only a check enables action
+            (45, -20, [20, 18], [5, 0]), // nothing works even at zero
+            (0, 0, [0, 0], [0, 0]),
+            (80, -90, [1, 0], [1, 0]), // hard budget binds
+        ] {
+            let mut survey = Survey::new(VolumePlan {
+                checks: [
+                    check(ProductClass::Sawlog, PPM, 0),
+                    check(ProductClass::ChipNSaw, PPM, 3),
+                ],
+                budget_cents_per_acre: 12,
+            })
+            .unwrap();
+            survey.observed = [None, P];
+            for (v, weight, diff, needs) in [(1., 2, up, high), (0., 1, down, low)] {
+                let mut opening = ProductVec::ZERO;
+                opening.0[survey.checks[0].1] = v;
+                opening.0[survey.checks[1].1] = 1.;
+                survey
+                    .record(opening, diff, needs, &WideInt::from_u128(weight), &mut work)
+                    .unwrap();
+            }
+            let best = |needs: [u128; 2], diff: i128, price: u128| {
+                [diff, 0]
+                    .into_iter()
+                    .zip(needs)
+                    .filter(|(_, cost)| cost + price <= 12)
+                    .map(|(value, _)| value)
+                    .max()
+            };
+            let stop = best([high[0].max(low[0]), high[1].max(low[1])], 2 * up + down, 0);
+            let mut ceiling = None;
+            for fee in (0_u64..=13).rev() {
+                survey.checks[0].0.cost_cents_per_acre = fee;
+                let report = survey.followup(cash, &mut work).unwrap().unwrap();
+                let next = report.get("next_check").unwrap();
+                let buy = best(high, up, u128::from(fee))
+                    .zip(best(low, down, u128::from(fee)))
+                    .map(|(x, y)| 2 * x + y - 3 * i128::from(fee));
+                let allowed = buy.filter(|_| fee <= 9);
+                let action = if allowed > stop {
+                    "buy"
+                } else if stop.is_none() {
+                    "unfunded"
+                } else if allowed == stop {
+                    "tie"
+                } else {
+                    "stop"
+                };
+                if allowed.is_some() && allowed >= stop {
+                    ceiling.get_or_insert(u128::from(fee));
+                }
+                assert_eq!(report.get("action"), Some(&Value::str(action)));
+                assert_eq!(next.get("funded"), Some(&Value::Bool(buy.is_some())));
+                assert_eq!(next.get("within_budget"), Some(&Value::Bool(fee <= 9)));
+                assert_eq!(
+                    next.get("net_cents").unwrap() == &Value::Null,
+                    stop.is_none() || buy.is_none()
+                );
+                if fee == 0 {
+                    assert_eq!(next.get("maximum_fee_cents"), Some(&ceiling.to_value()));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn paid_fees_cannot_wrap_or_be_charged_twice() {
+        let test = check(ProductClass::Sawlog, PPM, u64::MAX);
+        let mut survey = Survey::new(VolumePlan {
+            checks: [test, test],
+            budget_cents_per_acre: u64::MAX,
+        })
+        .unwrap();
+        let mut work = WorkBudget::default();
+        let cash = CashReserve {
+            cents_per_acre: u64::MAX,
+        };
+        survey
+            .record(
+                ProductVec::ZERO,
+                1,
+                [0, 0],
+                &WideInt::from_u128(1),
+                &mut work,
+            )
+            .unwrap();
+        survey.observed = [N, None];
+        let first = survey.followup(cash, &mut work).unwrap().unwrap();
+        assert_eq!(first.get("remaining_cash_cents"), Some(&Value::str("0")));
+        assert_eq!(first.get("remaining_budget_cents"), Some(&Value::str("0")));
+        assert_eq!(first.get("action"), Some(&Value::str("stop")));
+        survey.observed = [N, N];
+        assert!(
+            survey
+                .followup(cash, &mut work)
+                .unwrap_err()
+                .to_string()
+                .contains("opening cash")
         );
     }
 

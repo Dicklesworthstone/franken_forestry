@@ -143,16 +143,22 @@ impl Losses {
         total: &WideInt,
         work: &mut WorkBudget,
     ) -> Result<Value, DcfError> {
+        self.at_probability(choice, rounded(&self.mass, total, work)?, work)
+    }
+
+    fn at_probability(
+        &self,
+        choice: &str,
+        ppm: i128,
+        work: &mut WorkBudget,
+    ) -> Result<Value, DcfError> {
         let mean = if self.mass.is_zero() {
             Value::Null
         } else {
             rounded(&self.b.sub(&self.a, work)?, &self.mass, work)?.to_value()
         };
         Ok(obj([
-            (
-                "probability_ppm",
-                Value::Int(rounded(&self.mass, total, work)?),
-            ),
+            ("probability_ppm", Value::Int(ppm)),
             ("choice", Value::str(choice)),
             ("mean_a_minus_b_cents", mean),
         ]))

@@ -52,6 +52,8 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --posterior-value STORE QUOTES.json --stand ID
        forest_stand --compare-posterior STORE TERMS.json --stand ID HORIZON REGIME_A REGIME_B [RANGE|SURVEY|FUNDING]
        SURVEY = [FUNDING] (CHECK|--check-budget CENTS_AC CHECK CHECK)
+       after a funded survey, append --observed one|two positive|negative once per paid check
+       supply opening cash and budget before fees, survey_followup deducts the paid checks
        for --compare-posterior, --settlement-feedback PREPARED.json CENTS_AC can take --settlement-source SNAPSHOT.json RULES.json CUTOFF_US before the checks
        with a reserve, pay for checks first and fund one treatment for every possible stand given the results
        FUNDING = --cash-reserve CENTS_AC | --settlement-feedback SETTLEMENTS.json CENTS_AC
@@ -1225,6 +1227,108 @@ fn volume_check_and_carry_share_one_opening_reserve() {
     assert!(read("1900", &["--cash-reserve", "1"]).is_err());
     assert!(read("1900", &["--price-range", "Sawlog", "6000", "6800"]).is_err());
     assert!(read("1900", &checks[..13]).is_err());
+    assert!(!root.join("forest/columns").exists());
+}
+
+#[test]
+fn paid_survey_follows_only_the_observed_path() {
+    let scratch = support::TestDir::new("paid-survey");
+    let root = scratch.path().join("posterior");
+    let terms = scratch.path().join("terms.json");
+    let args = stocked_comparison(&root, &terms);
+    let read = |options: &[&str]| {
+        let mut flags = args.to_vec();
+        flags.extend(options.iter().map(|s| s.to_string()));
+        value::posterior_comparison(root.to_str().unwrap(), terms.to_str().unwrap(), &flags)
+    };
+    let cash = ["--cash-reserve", "1900"];
+    let screen = [
+        "--check-volume",
+        "Sawlog",
+        "1000",
+        "950000",
+        "700000",
+        "100",
+    ];
+    let exact = [
+        "--check-volume",
+        "Sawlog",
+        "1000",
+        "1000000",
+        "1000000",
+        "1600",
+    ];
+    let pair = [&cash[..], &["--check-budget", "1700"], &screen, &exact].concat();
+    let first = ["--observed", "one", "positive"];
+    let second = ["--observed", "two", "negative"];
+    let original = read(&pair).unwrap();
+    let run = |history: &[&str]| {
+        let doc = read(&[&pair[..], history].concat()).unwrap();
+        let comparison = doc.get("comparison").unwrap();
+        for (key, value) in original.get("comparison").unwrap().as_object().unwrap() {
+            assert_eq!(comparison.get(key), Some(value));
+        }
+        comparison.get("survey_followup").unwrap().clone()
+    };
+    let report = run(&first);
+    assert_eq!(report.get("action"), Some(&Value::str("buy")));
+    assert_eq!(report.get("paid_cents"), Some(&Value::str("100")));
+    assert_eq!(
+        report.get("remaining_cash_cents"),
+        Some(&Value::str("1800"))
+    );
+    let next = report.get("next_check").unwrap();
+    assert_eq!(next.get("maximum_fee_cents"), Some(&Value::str("1600")));
+    let decision = |row: &Value| row.get("decision").unwrap().get("choice").unwrap().clone();
+    let done = run(&[first, second].concat());
+    assert_eq!(done, run(&[second, first].concat()));
+    assert_eq!(done.get("next_check"), Some(&Value::Null));
+    assert_eq!(done.get("paid_cents"), Some(&Value::str("1700")));
+    assert_eq!(decision(done.get("stop").unwrap()), Value::str("b"));
+    assert_eq!(decision(next.get("negative").unwrap()), Value::str("b"));
+    assert_eq!(decision(next.get("positive").unwrap()), Value::str("a"));
+    let single = read(&[&cash[..], &exact, &first].concat()).unwrap();
+    let after = single
+        .get("comparison")
+        .unwrap()
+        .get("survey_followup")
+        .unwrap();
+    assert_eq!(decision(after.get("stop").unwrap()), Value::str("a"));
+    assert_eq!(after.get("remaining_budget_cents"), Some(&Value::Null));
+    assert_eq!(after.get("next_check"), Some(&Value::Null));
+    for (options, message) in [
+        ([&pair[..], &first, &first].concat(), "duplicate"),
+        ([&pair[..], &first[..2]].concat(), "expected --observed"),
+        (
+            [&pair[..], &["--observed", "two", "maybe"]].concat(),
+            "positive or negative",
+        ),
+        (
+            [&pair[..], &["--observed", "three", "negative"]].concat(),
+            "supplied check",
+        ),
+        ([&cash[..], &first].concat(), "supplied check"),
+        ([&cash[..], &screen, &second].concat(), "supplied check"),
+        ([&screen[..], &first].concat(), "funded survey"),
+        (
+            [&["--cash-reserve", "99"][..], &screen, &first].concat(),
+            "opening cash",
+        ),
+        (
+            [
+                &cash[..],
+                &["--check-budget", "1699"],
+                &screen,
+                &exact,
+                &first,
+                &second,
+            ]
+            .concat(),
+            "survey budget",
+        ),
+    ] {
+        assert!(read(&options).unwrap_err().contains(message), "{options:?}");
+    }
     assert!(!root.join("forest/columns").exists());
 }
 

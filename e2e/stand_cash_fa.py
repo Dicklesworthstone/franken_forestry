@@ -1068,6 +1068,28 @@ def funded_survey(exe, root, native):
             record(log, "48", name, compact([cash, checks, json.loads(report.read_bytes())]), expected,
                    result["survey_change"], before, store_digest(store), pin=PIN, rate=rate, opening=cash,
                    pv_change_cents=result["change_cents"], source=result["settlement_source"])
+            if name in ("switch", "exact"):
+                paid = [*checks, "--observed", "one", "positive"]
+                observed = run(terms, [*funding, *evidence, *paid])
+                manual_run = run(terms, ["--settlement-feedback", manual, str(cash), *paid])
+                decision = {}
+                for key, label, file, carry in [
+                        ("baseline", "original", terms, original["annual_carry_cents_per_acre"]),
+                        ("repriced", "revised", revised, rate)]:
+                    direct = run(file, ["--cash-reserve", str(cash), *paid])
+                    if observed[key] != direct or manual_run[key] != direct:
+                        raise ValueError("paid survey differs from direct pricing")
+                    # On this stand confirmation is worth more than the full
+                    # remaining budget. Its binding limit is cash or budget.
+                    lines = f"0 -100 1\n1 {-carry} 1\n2 {-carry} 1\n2 100000 1\n"
+                    end = subprocess.check_output([native, str(cash)], text=True, input=lines).splitlines()[-1]
+                    cap = min(1600, cash - int(end.split()[1]))
+                    decision[label] = {"action": "buy" if cap >= 1600 else "stop", "stop_choice": "a",
+                                       "check": "two", "maximum_fee_cents": str(cap)}
+                if manual_run["followup_change"] != observed["followup_change"]:
+                    raise ValueError("settlement source changed the paid decision")
+                record(log, "49", name, compact([cash, paid, json.loads(report.read_bytes())]), decision,
+                       observed["followup_change"], before, store_digest(store), pin=PIN, rate=rate)
         for name, at, reason in [("late", opening+1, "exceeds the inventory cut"),
                                  ("altered", opening, "does not match the settlement source")]:
             _, evidence = prepare(1010, at)
@@ -1080,6 +1102,7 @@ def funded_survey(exe, root, native):
                    before, store_digest(store),
                    exit_code=refused.returncode, stderr=refused.stderr.decode().strip())
     print("FUNDED SURVEY PASS", PIN, "6 native comparisons, 12 direct replays, 2 source refusals")
+    print("PAID SURVEY PASS", PIN, "2 native comparisons, 4 direct replays")
 
 
 def native_prices(native, terms, sample):

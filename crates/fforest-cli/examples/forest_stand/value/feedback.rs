@@ -307,6 +307,23 @@ fn survey_change(before: &Value, after: &Value) -> Result<Value, String> {
     ]))
 }
 
+fn followup_summary(report: &Value) -> Result<Value, String> {
+    let result = field(field(report, "comparison")?, "survey_followup")?;
+    let stop = field(field(result, "stop")?, "decision")?;
+    let next = field(result, "next_check")?;
+    Ok(obj([
+        ("action", field(result, "action")?.clone()),
+        ("stop_choice", field(stop, "choice")?.clone()),
+        ("check", next.get("check").cloned().unwrap_or(Value::Null)),
+        (
+            "maximum_fee_cents",
+            next.get("maximum_fee_cents")
+                .cloned()
+                .unwrap_or(Value::Null),
+        ),
+    ]))
+}
+
 impl Feedback {
     pub(super) fn check_opening(
         &self,
@@ -340,6 +357,18 @@ impl Feedback {
         {
             let new = field(field(&repriced, "comparison")?, "funded_volume_plan")?;
             extra.push(("survey_change", survey_change(old, new)?));
+            if field(&baseline, "comparison")?
+                .get("survey_followup")
+                .is_some()
+            {
+                extra.push((
+                    "followup_change",
+                    obj([
+                        ("original", followup_summary(&baseline)?),
+                        ("revised", followup_summary(&repriced)?),
+                    ]),
+                ));
+            }
             extra.push((
                 "settlement_source",
                 self.source

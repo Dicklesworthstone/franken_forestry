@@ -355,6 +355,40 @@ fn analysis(options: &[String]) -> Result<Comparison, String> {
     }
 }
 
+fn survey_request(
+    options: &[String],
+    funded: bool,
+) -> Result<(Comparison, [Option<bool>; 2]), String> {
+    let start = options
+        .iter()
+        .position(|s| s == "--observed")
+        .unwrap_or(options.len());
+    let request = analysis(&options[..start])?;
+    let mut observed = [None, None];
+    for chunk in options[start..].chunks(3) {
+        let [flag, check, result] = chunk else {
+            return Err("expected --observed one|two positive|negative".into());
+        };
+        if !funded || flag != "--observed" {
+            return Err("expected --observed after a funded survey".into());
+        }
+        let i = match (&request, check.as_str()) {
+            (Comparison::Plan(_) | Comparison::Check(_), "one") => 0,
+            (Comparison::Plan(_), "two") => 1,
+            _ => return Err("observed check must name a supplied check, one or two".into()),
+        };
+        let positive = match result.as_str() {
+            "positive" => true,
+            "negative" => false,
+            _ => return Err("expected positive or negative check result".into()),
+        };
+        if observed[i].replace(positive).is_some() {
+            return Err("duplicate observed check".into());
+        }
+    }
+    Ok((request, observed))
+}
+
 pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<Value, String> {
     let [flag, id, horizon, a, b, rest @ ..] = args else {
         return Err("expected --stand ID HORIZON REGIME_A REGIME_B".into());
@@ -372,7 +406,7 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
         }
         _ => (None, rest),
     };
-    let analysis = analysis(rest)?;
+    let (analysis, observed) = survey_request(rest, cash.is_some() || feedback.is_some())?;
     if (cash.is_some() || feedback.is_some()) && matches!(analysis, Comparison::Range(_)) {
         return Err("a price range cannot be combined with stand funding".into());
     }
@@ -391,8 +425,10 @@ pub fn posterior_comparison(base: &str, file: &str, args: &[String]) -> Result<V
     let funded = |prices: &StockTerms, reserve: CashReserve| {
         match analysis {
             Comparison::Fixed => reserve.compare_posterior(left, right, prices),
-            Comparison::Check(test) => test.compare_funded(left, right, prices, reserve),
-            Comparison::Plan(plan) => plan.compare_funded(left, right, prices, reserve),
+            Comparison::Check(test) => {
+                test.compare_after(left, right, prices, reserve, observed[0])
+            }
+            Comparison::Plan(plan) => plan.compare_after(left, right, prices, reserve, observed),
             Comparison::Range(_) => return Err("unexpected funded price range".to_string()),
         }
         .map_err(|e| e.to_string())

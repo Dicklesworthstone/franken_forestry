@@ -1196,8 +1196,8 @@ In the funded example above, look at
 the invoice, shows its scheduled day and leaves the other $5,999.99 on
 B's invoices outstanding. The scheduled result still says day 61.
 
-Each funded snapshot tests two fixed allocations and searches for a
-cheaper way to fund the full cut. `complete` uses the
+Each funded snapshot tests two fixed allocations and searches for the
+least payment for a full sale and for a winning harvest. `complete` uses the
 sale needing the least extra buyer credit. `harvest` uses the first sale
 where harvesting clearly beats holding. A missing target is null. For
 each target, every buyer must cover its own credit shortage. Those same
@@ -1250,6 +1250,34 @@ amounts by buyer or for the owner. `past_cash_gap` means the owner
 already missed the cash floor, including bills due before that day's
 receipts. Neither case proposes a payment.
 
+#### How much would make a funded harvest beat holding?
+
+Use `early_payment.minimum_harvest` for the smallest early payment that
+covers both buyer limits and all dated bills while keeping the lower
+bound of the harvest advantage above zero. Among equally affordable
+winning splits, the search picks the highest discounted receipts.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 700100 100 43 10 1000 2 A:320:10:3200:61 B:320:10:0:61 \
+  --debtors P:3000000:0:0:0:0:0:A+B > prior.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut prior.json nominal \
+  --mills 43 10 1000 2 A:369:10:3200:730 B:220:10:3200:61 \
+  | jq '.snapshots[0].cases[0].early_payment.minimum_harvest'
+```
+
+In this simulation A pays on day 730, after the last bill. B pays
+earlier but offers less. A full sale can be funded for $7,700.
+**The first strict harvest win needs $7,918**, with 2,959 tonnes
+to A and 241 to B. At $7,917.99, one more tonne must go to B and
+the guarded comparison overlaps zero. Read `one_cent_below.plan` for
+that split. A null plan means no full sale fits the smaller budget.
+
+Keep the quoted loads to get this result. Automatic selection sends
+everything to A and needs $8,400. The report also shows when a winning
+mix first needs no early payment in `first_any_funded_harvest` and when
+the automatic selection can be funded in `first_funded_harvest`.
+
 #### Verify the conditional payment in a disposable journal
 
 Recreate the [one-cent example](#when-buyer-credit-returns-before-owner-cash)
@@ -1264,7 +1292,8 @@ jq '.example | {snapshots, early_payment, verified_after_removal}' early.json
 ```
 
 Choose the day and phase shown in `snapshots[].when`, then the closed
-mill (`-` keeps all open) and `complete`, `minimum_funded` or `harvest`. The command
+mill (`-` keeps all open) and `complete`, `minimum_funded`, `harvest` or
+`minimum_harvest`. The command
 recomputes the payment from the prior sale and next bids. It opens a
 scratch book only for a conditional result. The first sale creates
 $10,200 in receivables. A pays $4,200 and the simulated cent from B

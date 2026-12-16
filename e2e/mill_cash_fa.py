@@ -187,7 +187,51 @@ def reconcile(native, inputs, prices, eligible, closed, case):
                 received_cents=gross - outstanding, open_cents=outstanding, calendar=timeline)
 
 
+def funded_plans(doc, row):
+    if "collectible" not in doc:
+        require("funded_harvest" not in row, "missing collectible terms")
+        return
+    terms = doc["collectible"]
+    funds = doc["funds"]
+    outlays, receipts = (buyer_balances.number(terms[k]) for k in
+                         ("prior_outlays_cents", "prior_receipts_cents"))
+    opening = funds["opening_cents"] + receipts - outlays
+    eligible = {}
+    for item, buyer in zip(terms["buyers"], doc["inputs"]["debtor_limits"], strict=True):
+        expect(buyer, principal_paid_cents=0, released_cents=0, collection_day=0)
+        expect(item, debtor=buyer["debtor"])
+        eligible[item["debtor"]] = buyer_balances.number(item["open_timber_cents"], buyer["principal_cents"])
+    win = row["funded_harvest"]
+    if win is None:
+        return
+    paid = integer(win["payment_cents"], 0, sum(eligible.values()))
+    require(row["first_harvest"] is not None and paid >= row["first_harvest"]["additional_day0_cents"],
+            "funded harvest below credit threshold")
+    below = win["one_cent_below"]
+    require((below is None) == (paid == 0), "missing funded boundary")
+    trials = [("funded_harvest", paid, win["plan"])]
+    if below is not None:
+        expect(below, budget_cents=paid-1)
+        if below["plan"] is not None:
+            trials.append(("funded_below", paid-1, below["plan"]))
+    for name, budget, case in trials:
+        expect(case, shipped_tonnes=3200, open_cents=0)
+        require(all(b["additional_day0_cents"] <= eligible[b["debtor"]] for b in case["buyers"]),
+                "accelerated unrelated principal")
+        # Both amounts are reconciled independently against FA by audit().
+        comparison = case["comparison"]
+        cash = int(comparison["funding"]["harvest"]["required_cents"]) - opening
+        need = max(cash, case["additional_day0_cents"])
+        if name == "funded_harvest":
+            require(need == budget and comparison["outcome"] == "harvest", "incorrect funded win")
+        else:
+            require(need <= budget and comparison["outcome"] != "harvest", "incorrect funded boundary")
+        yield name, row["closed"], case
+
+
 def plans(doc, names):
+    if "collectible" in doc:
+        require("funds" in doc and "full_cut" in doc, "collectible terms without funded comparison")
     for section in ["nominal", "receipt_pv", "full_cut"]:
         if section != "nominal" and section not in doc:
             continue
@@ -229,6 +273,7 @@ def plans(doc, names):
                         case = case["plan"]
                     expect(case, shipped_tonnes=3200, open_cents=0)
                     yield metric, row["closed"], case
+            yield from funded_plans(doc, row)
 
 
 def owner_arm(money, funds, reported, harvest, sales):
@@ -420,6 +465,69 @@ def check_funding(native, exe):
           f"first_short_by=1 carry_gap=365 refused={len(mutations)}")
 
 
+def check_collectible(native, exe):
+    from decimal import Decimal
+
+    # P operates A and C. Q's old balance cannot be applied to B.
+    # A pays on the second bill date and C on the first. Only B can
+    # cover the first bill. Enumerate every physical assignment.
+    command = [exe, "--mills", "--funds", "700100", "100", "43", "10", "1000", "2",
+               "A:420:10:3200:730", "B:320:10:125:61", "C:350:10:200:365", "--full-cut",
+               "--debtors", "P:1410000:960000:0:0:0:0:A+C", "Q:136000:100000:0:0:0:0:B",
+               "--collectible", "770000", "0", "Q:0", "P:900000"]
+    raw = subprocess.check_output(command, timeout=120)
+    audit(native, raw)
+    report = json.loads(raw)
+    cases = report["full_cut"]["cases"]
+    win = cases[0]["funded_harvest"]
+    rate = Decimal("1.1")
+    unit = (400/rate**2, 300/rate**(Decimal(61)/365), 330/rate)
+    tested = 0
+    for budget in (769999, 770000):
+        scores = []
+        for b in range(126):
+            for c in range(201):
+                tested += 1
+                a = 3200-b-c
+                if 400*a + 330*c > 450000+budget or 300*b > 36000:
+                    continue
+                cash = 700100+budget-770000-700000
+                if min(cash, cash+300*b-35000, cash+300*b+330*c-70000) >= 100:
+                    scores.append((a*unit[0]+b*unit[1]+c*unit[2], [a,b,c]))
+        if budget == 769999:
+            require(not scores and win["one_cent_below"]["plan"] is None, "fundable below minimum")
+        else:
+            scores.sort(reverse=True)
+            require(scores[0][0]-scores[1][0] > 1 and scores[0][1] == [2908, 120, 172]
+                    and scores[0][1] == [m["assigned_tonnes"] for m in win["plan"]["mills"]]
+                    and win["payment_cents"] == budget, "missed best three-mill split")
+    require(cases[1]["funded_harvest"] is None and cases[2]["funded_harvest"]["payment_cents"] > 770000
+            and cases[3]["funded_harvest"]["payment_cents"] > 770000, "ignored closure")
+    path = ("full_cut", "cases", 0, "funded_harvest")
+    faults = [
+        (("collectible", "buyers", 0, "open_timber_cents"), 0),
+        (("collectible", "buyers", 1, "debtor"), "P"),
+        (("collectible", "prior_outlays_cents"), 770001),
+        (path + ("payment_cents",), 770001),
+        (path + ("one_cent_below", "budget_cents"), 770000),
+        (path + ("one_cent_below", "plan"), win["plan"]),
+        (path + ("plan", "comparison", "sales", 0, "paid_at"), START + DAY),
+        (path + ("plan", "comparison", "outcome"), "overlap"),
+    ]
+    for keys, value in faults:
+        damaged = deepcopy(report)
+        row = damaged
+        for key in keys[:-1]:
+            row = row[key]
+        row[keys[-1]] = value
+        try:
+            audit(native, json.dumps(damaged).encode())
+        except ValueError:
+            continue
+        raise ValueError(f"accepted damaged funded sale at {keys}")
+    print(f"FUNDED WIN THREE PASS assignments={tested//2} budgets=2 tonnes=2908+120+172 refused={len(faults)}")
+
+
 def self_test(native):
     for movements, code in [
         ("0 prior 1\n1 prior -2\n", "FA-REF-072"),
@@ -583,6 +691,7 @@ def self_test(native):
     print(f"MILL FA PASS {PIN} reports={len(reports)} cases={len(cases)} "
           f"invoices={sum(c['invoices'] for c in cases)} refused={len(bad)} batch_refusal=1")
     check_funding(native, exe)
+    check_collectible(native, exe)
     with TemporaryDirectory() as tmp:
         next_cut.check(native, audit, exe, Path(tmp))
 

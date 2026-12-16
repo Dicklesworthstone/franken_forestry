@@ -258,7 +258,7 @@ def simulate(native, audit, exe, source, choice, terms):
         answer["funds"] = funds
         answer["scope"] += (" Reserve all first-cut bills. Only collected new timber receipts "
                             "add owner cash. One shared floor across both cuts. Early payments "
-                            "are separate what-ifs before dispatch. Minimum_funded minimizes "
+                            "are separate what-ifs before dispatch. The minimum_funded option minimizes "
                             "payment across full mixes, regardless of harvest preference. "
                             "Replays reselect mills. No payment is assumed or requested.")
     return answer

@@ -1216,7 +1216,7 @@ cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
 ```
 
 P owes $9,600 across both mills and has $1,600 of credit left. Before
-any receipts, the two alternatives look like this.
+any receipts, the three alternatives look like this.
 
 | Target | Credit gap | Cash gap | Conditional payment | Tonnes to A after repricing |
 |---|---:|---:|---:|---:|

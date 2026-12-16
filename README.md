@@ -2392,6 +2392,9 @@ caller still supplies the trusted index. Neither input sets the budget.
 
 For an independent check, run
 `rch exec --job -- python3 -I e2e/stand_cash_fa.py --case funded_oracle`.
+Append `capacity_upgrade capacity_offers` to check the fee ceiling and
+priced choices in the same run. All three cases share one private build
+of the pinned money executable and use separate saved properties.
 The test builds the pinned FrankenAccounting money library separately,
 parses the signed amounts and enumerates all four choices on the two
 mapped stands. It checks the original plan, the same plan at revised

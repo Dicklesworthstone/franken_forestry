@@ -1133,14 +1133,12 @@ def compare_funded(doc, prior, revised, opening):
     return [status, gain], [eligible, affordable]
 
 
-def funded_oracle(exe, root):
-    with tempfile.TemporaryDirectory(prefix="fa-funded-") as scratch:
-        native = oracle(Path(scratch))
-        check(exe, native, root)
-        compare_native_choices(exe, native, root)
+def funded_oracle(exe, root, native):
+    check(exe, native, root)
+    compare_native_choices(exe, native, root)
 
 
-def capacity_upgrade(exe, root):
+def capacity_upgrade(exe, root, native):
     """Compare exact pre-fee choices and every allowable fee with native-priced flows."""
     store, before, _, _, cmd, plain = saved_property(exe, root)
     snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
@@ -1160,8 +1158,7 @@ def capacity_upgrade(exe, root):
             raise ValueError("changed input or rates differ from native sample")
         return doc["funded_harvest"], doc["settlement_feedback"]["updated_funded_harvest"]
 
-    with tempfile.TemporaryDirectory(prefix="fa-capacity-") as scratch, out.open("w") as log:
-        native = oracle(Path(scratch))
+    with out.open("w") as log:
         revised = native_prices(native, original, json.loads(prepared.read_bytes())["settlements"])
         cases = [("blocked", 0, 1000, 1167), ("no_gain", 300, 500, 4000),
                  ("same", 300, 300, 4000), ("binding", 0, 300, 1880),
@@ -1209,7 +1206,7 @@ def capacity_upgrade(exe, root):
     print("CAPACITY UPGRADE PASS", PIN, "12/12, 20 point decisions at the fee and one cent higher")
 
 
-def capacity_offers(exe, root):
+def capacity_offers(exe, root, native):
     """Price all four assignments independently at every bid and both rate sets."""
     store, before, _, _, cmd, plain = saved_property(exe, root)
     snap, rules = TERMS.with_name("crew_snapshot.json"), TERMS.with_name("crew_rules.json")
@@ -1271,8 +1268,7 @@ def capacity_offers(exe, root):
             choice.update(opening=int(cash["opening_cents"]), required=int(cash["required_cents"]), trace=trace)
         return menu
 
-    with tempfile.TemporaryDirectory(prefix="fa-offers-") as scratch, out.open("w") as log:
-        native = oracle(Path(scratch))
+    with out.open("w") as log:
         revised = native_prices(native, original, json.loads(prepared.read_bytes())["settlements"])
         funded = ["--property-funding", budget]
         cases = [
@@ -1666,23 +1662,33 @@ if __name__ == "__main__":
     cases = {"pooled_cash": pooled_cash, "settlement_cut": settlement_cut,
              "funded_search": funded_search, "cost_variance": cost_variance,
              "held_repair": held_repair, "property_funding": property_funding,
-             "funded_oracle": funded_oracle, "opening_range": opening_range,
-             "funded_capacity": funded_capacity, "capacity_upgrade": capacity_upgrade,
-             "capacity_offers": capacity_offers}
+             "opening_range": opening_range, "funded_capacity": funded_capacity}
+    money_cases = {"funded_oracle": funded_oracle, "capacity_upgrade": capacity_upgrade,
+                   "capacity_offers": capacity_offers}
+    names = (*cases, *money_cases)
     if len(sys.argv) >= 3 and sys.argv[1] == "--case":
         selected = sys.argv[2:]
-        if any(name not in cases for name in selected) or len(set(selected)) != len(selected):
-            raise SystemExit("expected distinct case names from " + ", ".join(cases))
+        if any(name not in names for name in selected) or len(set(selected)) != len(selected):
+            raise SystemExit("expected distinct case names from " + ", ".join(names))
         (ROOT / "target").mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree:
+        with tempfile.TemporaryDirectory(prefix="pooled-", dir=ROOT / "target") as tree, \
+             tempfile.TemporaryDirectory(prefix="fa-oracle-") as independent:
             root = Path(tree)
             exe = build(ROOT, root / "build", "fforest-cli", "forest_stand")
+            # Only the stateless native executable is shared. Keep its
+            # checkout outside Forestry and build on the first use.
+            native = None
             for name in selected:
                 (root / name).mkdir()
-                cases[name](exe, root / name)
+                if name in money_cases:
+                    if native is None:
+                        native = oracle(Path(independent))
+                    money_cases[name](exe, root / name, native)
+                else:
+                    cases[name](exe, root / name)
         sys.exit(0)
     if sys.argv[1:] not in ([], ["--contract-controls"]):
-        raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case " + "|".join(cases) + "]")
+        raise SystemExit("usage: stand_cash_fa.py [--contract-controls | --case " + "|".join(names) + "]")
     # The simulation store uses Forestry's checkout volume. FA has a private
     # temporary tree outside the Forestry workspace and its own toolchain.
     target = ROOT / "target"

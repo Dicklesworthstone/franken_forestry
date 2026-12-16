@@ -294,7 +294,7 @@ def owner_funding(money, funds, comparison):
     return dict(**arms, funded_choice=choice)
 
 
-def audit(native, raw):
+def audit(native, raw, *, carry=None):
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
     expect(inputs, cut_tonnes=3200)
@@ -319,6 +319,19 @@ def audit(native, raw):
                 digest(case["exposure"]["unconstrained_allocation"])
             totals["buyers"] = buyer_balances.reconcile(
                 model, buyers, inputs, exact, prices, closed, choice, case)
+            if choice == carry and closed is None and "funds" in doc:
+                # Keep the exact items and pre-receipt troughs from the audited
+                # first sale. A later file read could describe another sale.
+                debtors = {m: b["debtor"] for b in buyers for m in b["mills"]}
+                comparison = case["comparison"]
+                totals["timber_items"] = [
+                    dict(invoice=s["invoice"], mill=s["mill"], debtor=debtors[s["mill"]],
+                         open_cents=s["invoiced_cents"],
+                         scheduled_day=(s["paid_at"] - START) // DAY if s["paid_at"] else None)
+                    for s in comparison["sales"] if s["invoiced_cents"]]
+                totals["cash_troughs"] = [
+                    ((r["at"] - START) // DAY, int(r["before_receipts_cents"]))
+                    for r in comparison["funding"]["harvest"]["settlements"]]
         else:
             require("exposure" not in case and "buyers" not in case, "missing buyer inputs")
         if choice in ("nominal", "receipt_pv"):

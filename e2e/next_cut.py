@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 
+import early_collection
 from stand_cash_fa import require
 
 
@@ -51,8 +52,12 @@ def owner_at(prior, funds, when):
     received = sum(row["received_cents"] for row in prior["calendar"]
                    if row["day"] < when["day"] or
                    (row["day"] == when["day"] and when["phase"] == "after_collections"))
+    # Bills precede receipts even on the proposed payment date. A future
+    # trough can still be avoided by collecting earlier, a past one cannot.
+    low = min(value for day, value in prior["cash_troughs"] if day <= when["day"])
     return dict(collected_cents=received, first_outlays_cents=first["outlays_cents"],
                 first_required_cents=first["required_cents"],
+                required_through_cents=funds["opening_cents"] + funds["floor_cents"] - low,
                 second_opening_cents=funds["opening_cents"] + received - first["outlays_cents"])
 
 
@@ -71,6 +76,38 @@ def combined_funding(owner, opening, current, audited):
     return result
 
 
+def early_payment(model, balances, items, owner, opening, target, funding, closed, price):
+    if target is None:
+        return None
+    cash = max(0, funding["harvest"]["required_cents"] - owner["second_opening_cents"])
+    past = max(0, owner["required_through_cents"] - opening)
+    proposal = early_collection.allocate(items, collections(target), cash, past)
+    proposal["target"] = plan(target)
+    if proposal["status"] != "conditional":
+        return proposal
+
+    # The payment covers these fixed tonnes, but a newly affordable higher
+    # bid can change both the selected mill and how long we wait for cash.
+    adjusted = early_collection.apply(model, balances, items, proposal, target)
+    paid = proposal["payment_cents"]
+    revised = dict(owner, collected_cents=owner["collected_cents"] + paid,
+                   first_required_cents=owner["required_through_cents"])
+    require(combined_funding(revised, opening, target, funding)["harvest"]["funded"],
+            "conditional sale still short of cash")
+    report, checked, by_case = price(adjusted)
+    whole = next(c for c in report["full_cut"]["cases"] if c["closed"] == closed)
+    require(whole["status"] == "feasible_now", "conditional sale still short of credit")
+    selected = whole["minimum_collection"]
+    actual = plan(selected)
+    actual["funding"] = combined_funding(revised, opening, selected, by_case["minimum_collection", closed])
+    proposal["replay"] = dict(terms=checked["terms"], report_sha256=checked["report_sha256"],
+                              second_opening_cents=owner["second_opening_cents"] + paid,
+                              room_by_buyer_cents={b["debtor"]: b["room_cents"] for b in adjusted},
+                              changed=actual["assigned_tonnes"] != proposal["target"]["assigned_tonnes"],
+                              selected=actual)
+    return proposal
+
+
 def run(native, audit, exe, args):
     if len(args) < 8 or args[1] not in ("nominal", "receipt_pv") or args[2] != "--mills":
         raise ValueError("expected PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
@@ -78,7 +115,7 @@ def run(native, audit, exe, args):
     require(all(not s.startswith("--") or s == "--roads" for s in terms[1:])
             and terms.count("--roads") <= 1, "supply only bids and optional roads")
     split = terms.index("--roads") if "--roads" in terms else len(terms)
-    source = audit(native, Path(path).read_bytes())
+    source = audit(native, Path(path).read_bytes(), carry=choice)
     prior = next((c for c in source["cases"] if c["closed"] is None and c["choice"] == choice), None)
     require(prior is not None and prior.get("buyers"), "prior case requires audited buyer limits")
     buyers = prior["buyers"]
@@ -93,10 +130,14 @@ def run(native, audit, exe, args):
         # Each cash verdict below uses the combined outlays, not this baseline.
         terms[1:1] = ["--funds", str(funds["opening_cents"]), str(funds["floor_cents"])]
         split += 3
-    snapshots = []
-    for when, balances in openings(buyers):
-        # These are alternative openings, never cumulative cash. Keep later
-        # payments out of this snapshot and never turn a holdback into principal.
+    # Each native run already covers every closure. Reuse it only for
+    # identical debtor openings under these fixed bids and limits.
+    priced = {}
+
+    def price(balances):
+        key = tuple((b["debtor"], b["principal_cents"], b["held_cents"]) for b in balances)
+        if key in priced:
+            return priced[key]
         limits = [f"{b['debtor']}:{b['limit_cents']}:{b['principal_cents']}:{b['held_cents']}"
                   f":0:0:0:{'+'.join(b['mills'])}" for b in balances]
         cmd = [exe, *terms[:split], "--full-cut", "--debtors", *limits, *terms[split:]]
@@ -104,11 +145,19 @@ def run(native, audit, exe, args):
         require(result.returncode == 0, "next-cut bids or route replay refused")
         checked = audit(native, result.stdout)
         report = json.loads(result.stdout)
+        by_case = {}
+        if funds is not None:
+            require(checked["funds"] == funds, "owner terms changed")
+            by_case = {(c["choice"], c["closed"]): c["funding"] for c in checked["cases"]}
+        priced[key] = report, checked, by_case
+        return priced[key]
+
+    snapshots = []
+    for when, balances in openings(buyers):
+        report, checked, by_case = price(balances)
         owner = owner_at(prior, funds, when) if funds is not None else None
         if owner is not None:
-            require(checked["funds"] == funds, "owner terms changed")
-            complete = {c["closed"]: c["funding"] for c in checked["cases"]
-                        if c["choice"] == "minimum_collection"}
+            items = early_collection.open_items(prior, when)
         cases = []
         for whole, dated in zip(report["full_cut"]["cases"], report["receipt_pv"]["cases"], strict=True):
             closed = whole["closed"]
@@ -121,7 +170,8 @@ def run(native, audit, exe, args):
                 if current["comparison"]["outcome"] == "harvest" and first[closed]["first_harvest"] is None:
                     first[closed]["first_harvest"] = when
                 if owner is not None:
-                    cash = combined_funding(owner, funds["opening_cents"], current, complete[closed])
+                    cash = combined_funding(owner, funds["opening_cents"], current,
+                                            by_case["minimum_collection", closed])
                     sale["funding"] = cash
                     if cash["harvest"]["funded"] and first[closed]["first_funded_complete"] is None:
                         first[closed]["first_funded_complete"] = when
@@ -133,6 +183,15 @@ def run(native, audit, exe, args):
                               extra_for_harvest_cents=win and win["additional_day0_cents"],
                               complete_by_buyer_cents=collections(least),
                               harvest_by_buyer_cents=collections(win)))
+            if owner is not None:
+                early = {}
+                for name, metric in (("complete", "minimum_collection"), ("harvest", "first_harvest")):
+                    if name == "harvest" and win == least:
+                        early[name] = early["complete"]
+                    else:
+                        early[name] = early_payment(native[1], balances, items, owner, funds["opening_cents"],
+                                                    whole[metric], by_case.get((metric, closed)), closed, price)
+                cases[-1]["early_payment"] = early
         snapshots.append(dict(when=when, buyers=balances, cases=cases,
                               terms=checked["terms"], report_sha256=checked["report_sha256"]))
         if owner is not None:
@@ -145,11 +204,14 @@ def run(native, audit, exe, args):
     if funds is not None:
         answer["funds"] = funds
         answer["scope"] += (" Reserve all first-cut bills. Only collected new timber receipts "
-                            "add owner cash. One shared floor across both cuts.")
+                            "add owner cash. One shared floor across both cuts. Early payments "
+                            "are separate what-ifs for fixed target loads before the next "
+                            "dispatch. Replays reselect mills. No payment is assumed or requested.")
     return answer
 
 
 def check(native, audit, exe, root):
+    check_payments()
     prior = root / "previous sale.json"
     offers = "--mills 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730".split()
     args = [str(prior), "nominal", *offers]
@@ -163,6 +225,7 @@ def check(native, audit, exe, root):
     answer = run(native, audit, exe, args)
     require(prior.read_bytes() == raw, "changed prior file")
     initial, paid, final = answer["snapshots"]
+    require("early_payment" not in initial["cases"][0], "invented owner budget")
     require([s["when"] for s in answer["snapshots"]] == [
         dict(day=1, phase="after_invoices"), dict(day=1, phase="after_collections"),
         dict(day=61, phase="after_collections")], "wrong payment order")
@@ -229,6 +292,37 @@ def check(native, audit, exe, root):
     check_owner(native, audit, exe, prior, offers)
 
 
+def check_payments():
+    # Enumerate every possible payment on three small invoices. Two mills
+    # share P and an earlier Q receipt may cover cash but never P's debt.
+    from itertools import product
+    count = 0
+    for a, b, c in product(range(3), repeat=3):
+        items = [dict(invoice=i, debtor=d, open_cents=n)
+                 for i, (d, n) in enumerate(zip("QPP", (a, b, c))) if n]
+        trials = list(product(range(a+1), range(b+1), range(c+1)))
+        for p, q, cash in product(range(6), range(4), range(8)):
+            minimum = min((x+y+z for x, y, z in trials
+                           if y+z >= p and x >= q and x+y+z >= cash), default=None)
+            answer = early_collection.allocate(items, {"P": p, "Q": q}, cash, 0)
+            payments = answer["payments"]
+            require(answer["payment_cents"] == minimum, "wrong joint minimum")
+            if minimum is None:
+                require(not payments and answer["status"] == "insufficient_invoices",
+                        "offered an infeasible payment")
+            else:
+                by_id = {i["invoice"]: i["payment_cents"] for i in payments}
+                x, y, z = (by_id.get(i, 0) for i in range(3))
+                require(len(by_id) == len(payments) and (x, y, z) in trials and y+z >= p
+                        and x >= q and x+y+z == minimum, "invalid invoice split")
+            count += 1
+    for cents in (479999, 480000, 480001):
+        case = early_collection.allocate([dict(open_cents=cents, debtor="P")],
+                                         {"P": 1040000-560000}, 480000, 0)
+        require(case["payment_cents"] == (None if cents < 480000 else 480000), "principal cap")
+    print(f"EARLY MINIMUM PASS enumerated={count} available=479999,480000,480001")
+
+
 def check_owner(native, audit, exe, prior, offers):
     def replay(opening, bids, choice="nominal"):
         raw = subprocess.check_output([exe, "--mills", "--funds", str(opening), "100",
@@ -252,6 +346,23 @@ def check_owner(native, audit, exe, prior, offers):
         cash = snapshot["cases"][0]["best_complete_now"]["funding"]
         require(cash["harvest"]["shortfall_cents"] == deficit
                 and cash["funded_choice"] == (None if deficit else "harvest"), "wrong joint funding")
+        early = snapshot["cases"][0]["early_payment"]
+        win = early["harvest"]
+        require(win == early["complete"] and win["credit_cents"] == 0
+                and win["payment_cents"] == deficit, "wrong cash-only payment")
+        if deficit:
+            rerun = win["replay"]
+            payments = win["payments"]
+            require(payments[-1]["mill"] == "B" and payments[-1]["payment_cents"] == 1
+                    and payments[-1]["scheduled_day"] == 61
+                    and sum(p["payment_cents"] for p in payments if p["mill"] == "A") == deficit-1
+                    and rerun["second_opening_cents"] == 700100 and not rerun["changed"]
+                    and rerun["selected"]["funding"]["funded_choice"] == "harvest",
+                    "reused paid item or failed to fund harvest")
+        else:
+            require(win["status"] == "ready" and not win["payments"] and "replay" not in win,
+                    "requested money after settlement")
+        require(snapshot["cases"][1]["early_payment"]["harvest"] is None, "invented harvest win")
     all_open, no_a, no_b = answer["first"]
     require(all_open["first_harvest"] == start["when"] and no_a["first_funded_harvest"] is None
             and all_open["first_funded_harvest"] == no_b["first_funded_harvest"] == end["when"]
@@ -274,3 +385,39 @@ def check_owner(native, audit, exe, prior, offers):
             and unpaid["snapshots"][-1]["owner"]["collected_cents"] == 420000,
             "spent an uncollected invoice")
     print("OWNER NEXT PASS dated=61 historical_gap=1 unpaid=600000")
+    require(last["cases"][0]["early_payment"]["harvest"]["status"] == "past_cash_gap"
+            and unpaid["snapshots"][-1]["cases"][0]["early_payment"]["harvest"]
+            ["payments"][0]["scheduled_day"] is None, "historical or undated payment")
+    print("EARLY DATES PASS payments=420001,1,1,0 past_gap=1 undated=conditional")
+
+    shared = "A:320:10:3200:61 B:320:10:0:61 --debtors P:1120000:0:0:0:0:0:A+B"
+    first, final = replay(700100, shared)["snapshots"]
+    entry = first["cases"][0]
+    complete, win = (entry["early_payment"][name] for name in ("complete", "harvest"))
+    require(entry["best_complete_now"] is None and entry["status"] == "needs_prior_collection"
+            and complete["credit_cents"] == 800000 and complete["cash_cents"] == 840000
+            and complete["payment_cents"] == 840000 and complete["target"]["assigned_tonnes"]["A"] == 0
+            and complete["replay"]["changed"]
+            and complete["replay"]["selected"]["assigned_tonnes"]["A"] == 800,
+            "lost cash-driven reroute")
+    require(win["credit_cents"] == win["payment_cents"] == 855650 and win["cash_cents"] == 770000
+            and sum(p["remaining_cents"] for p in win["payments"]) == 104350
+            and win["replay"]["room_by_buyer_cents"] == {"P": 1015650}
+            and win["replay"]["selected"]["assigned_tonnes"] == {"A": 1113, "B": 2087}
+            and win["replay"]["selected"]["funding"]["funded_choice"] == "harvest"
+            and final["owner"]["collected_cents"] == 960000, "counted an early payment twice")
+    print("EARLY REPLAY PASS cash=770000 credit=855650 paid=855650 remaining=104350 "
+          "harvest=1113+2087 complete=840000 rerouted=800")
+
+    older = "A:320:10:3200:1 B:320:10:0:61 --debtors P:1120000:160000:0:160000:0:61:A+B"
+    _, paid, _ = replay(1050100, older)["snapshots"]
+    win = paid["cases"][0]["early_payment"]["harvest"]
+    require(win["missing_by_buyer_cents"] == {"P": 55650} and win["payment_cents"] is None
+            and not win["payments"], "borrowed unrelated principal")
+    delayed = "A:320:10:3200:730 B:320:10:0:61 --debtors P:1120000:1:0:1:0:365:A+B"
+    before, at_bill, _ = replay(700100, delayed)["snapshots"]
+    require(before["cases"][0]["early_payment"]["harvest"]["status"] == "conditional"
+            and at_bill["cases"][0]["early_payment"]["harvest"]["past_gap_cents"] == 35000
+            and at_bill["cases"][0]["early_payment"]["harvest"]["payment_cents"] is None,
+            "future gap treated as past or paid after same-day bill")
+    print("EARLY REFUSAL PASS older=55650 same_day_past_gap=35000")

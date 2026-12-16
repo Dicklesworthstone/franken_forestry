@@ -1185,6 +1185,52 @@ the first one. The simulation credits only new timber payments collected
 by that point. It gives no credit for future first-cut receipts, older
 principal, released holdbacks or borrowing.
 
+#### Which payment would let the second cut go ahead?
+
+In the funded example above, look at
+`.snapshots[1].cases[0].early_payment.harvest`. After A pays on day one,
+**one cent from B** would cover the remaining cash gap. The report names
+the invoice, shows its scheduled day and leaves the other $5,999.99 on
+B's invoices outstanding. The scheduled result still says day 61.
+
+Each funded snapshot tests two fixed allocations. `complete` uses the
+sale needing the least extra buyer credit. `harvest` uses the first sale
+where harvesting clearly beats holding. A missing target is null. For
+each target, every buyer must cover its own credit shortage. Those same
+cents also fund the owner. The minimum payment is the larger of the total
+credit shortage and the owner's cash gap, provided the right buyers owe
+enough. This minimum applies to the displayed loads. Other mixes may
+need less cash.
+
+For example, replace the first sale in the command above with this one
+and run the same `--next-cut` command.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 700100 100 43 10 1000 2 A:320:10:3200:61 B:320:10:0:61 \
+  --debtors P:1120000:0:0:0:0:0:A+B > prior.json
+```
+
+P owes $9,600 across both mills and has $1,600 of credit left. Before
+any receipts, the two alternatives look like this.
+
+| Target | Credit gap | Cash gap | Conditional payment | Tonnes to A after repricing |
+|---|---:|---:|---:|---:|
+| Complete sale to B | $8,000 | $8,400 | $8,400 | 800 |
+| First harvest win | $8,556.50 | $7,700 | $8,556.50 | 1,113 |
+
+For a `conditional` payment, read `replay.selected` for the mill mix,
+decision and funding after applying it. The simulator applies partial
+payments to specific first-sale invoices in FrankenAccounting, then
+reruns the mill selection. Earlier scheduled receipts come first within
+the buyer requirements, with undated items last. An undated item has
+no promised payment. No one is contacted and no book is changed.
+
+`ready` needs no payment. `insufficient_invoices` identifies missing
+amounts by buyer or for the owner. `past_cash_gap` means the owner
+already missed the cash floor, including bills due before that day's
+receipts. Neither case proposes a payment.
+
 ### Can an omitted haul bill make the next job look affordable?
 
 Use the two-load Sim example to check a carrier's work against actual

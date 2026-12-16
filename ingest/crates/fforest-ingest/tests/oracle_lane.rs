@@ -44,10 +44,10 @@ use fforest_ingest::compile::lbsrc::{format_lbsrc_toml, parse_lbsrc_toml};
 use fforest_ingest::compile::oracle::{
     DEFAULT_RECIPE_TIMEOUT_S, FF_ORA_GDAL_ROW, FF_ORA_PROJ_ROW, OracleConvertContext,
     OracleCsvBundle, OracleRecipeRunner, OracleToolPin, OracleToolPins, OracleToolProbe,
-    ProducerFlag, RecipeConfig, RecipeOutcome, StageFault, allocate_cell_areas_um2,
-    check_producer_matches_base, compute_slope_err_permille, convert_oracle_csvs,
-    parse_recipe_toml, parse_tools_toml, run_oracle_pipeline, stage_oracle_artifact,
-    validate_crs_code, validate_recipe_outcome, verify_oracle_tool_pins,
+    ProcessRecipeRunner, ProducerFlag, RecipeConfig, RecipeOutcome, StageFault,
+    allocate_cell_areas_um2, check_producer_matches_base, compute_slope_err_permille,
+    convert_oracle_csvs, parse_recipe_toml, parse_tools_toml, run_oracle_pipeline,
+    stage_oracle_artifact, validate_crs_code, validate_recipe_outcome, verify_oracle_tool_pins,
 };
 use fforest_ingest::leaves::{landbase_compile_with, registered_leaves};
 use fforest_landbase::{
@@ -1018,6 +1018,77 @@ fn staging_atomic() {
     let _ = fs::remove_dir_all(&root_dir);
 }
 
+#[cfg(unix)]
+#[test]
+fn process_recipe_uses_caller_paths_and_preserves_large_binary_stderr() {
+    // Keep the test process in its original cwd, including when other
+    // tests run in parallel. Only the child changes directory.
+    let root = PathBuf::from(format!("target/oracle paths {}", std::process::id()));
+    fs::create_dir_all("target").unwrap();
+    fs::create_dir(&root).unwrap();
+    let recipe_dir = root.join("recipe directory");
+    let out = root.join("working output");
+    fs::create_dir(&recipe_dir).unwrap();
+    fs::create_dir(&out).unwrap();
+    let sources = root.join("input file");
+    let ops = root.join("operation file");
+    fs::write(&sources, b"stand").unwrap();
+    fs::write(&ops, b"changes").unwrap();
+    let bytes = [0, 255, 10, 13].repeat(512 * 1024);
+    fs::write(recipe_dir.join("diagnostics"), &bytes).unwrap();
+    let script = recipe_dir.join("recipe.sh");
+    fs::write(
+        &script,
+        r#"set -eu
+test "$1" = --sources && test "$3" = --out || exit 20
+test "$5" = --terrain-subgrid && test "$6" = smz,cable || exit 21
+test "$7" = --base && test "$9" = --ops || exit 22
+cat "$2" "${10}" > "$4/received"
+printf '%s' "$8" >> "$4/received"
+cat diagnostics >&2
+exit 17
+"#,
+    )
+    .unwrap();
+    let runner = ProcessRecipeRunner { recipe_dir };
+    let config =
+        parse_recipe_toml(b"stages = [\"convert\"]\nargv = [\"sh\", \"recipe.sh\"]\n").unwrap();
+    let id = LandbaseId(Digest32([42; 32]));
+    let run = |seconds| {
+        runner.run(
+            &config,
+            &sources,
+            &out,
+            seconds,
+            &["smz".into(), "cable".into()],
+            Some((&id, &ops)),
+        )
+    };
+    let result = run(5);
+    assert!(matches!(result, RecipeOutcome::Exited { status: 17, .. }));
+    assert_eq!(
+        fs::read_to_string(out.join("received")).unwrap(),
+        format!("standchanges{}", id.0)
+    );
+    let failure = validate_recipe_outcome(&config, &result).unwrap_err();
+    assert_eq!(failure.refusal.code(), REF_553);
+    assert_eq!(failure.stderr_sha256, sha256(&bytes));
+    fs::write(&script, "printf 'deadline' >&2\nexec sleep 30\n").unwrap();
+    let timed = run(1);
+    assert!(matches!(
+        timed,
+        RecipeOutcome::TimedOut { timeout_s: 1, .. }
+    ));
+    assert_eq!(
+        validate_recipe_outcome(&config, &timed)
+            .unwrap_err()
+            .stderr_sha256,
+        sha256(b"deadline")
+    );
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn landbase_leaf_result_line() {
     let root_dir = temp_dir("leaf_result");
@@ -1116,6 +1187,78 @@ fn landbase_leaf_result_line() {
     assert_eq!(parsed.refusal, None);
     assert_eq!(parsed.staged.len(), 1);
     assert_eq!(parsed.staged[0].0, "FMT-LB-1");
+
+    // Run an actual recipe subprocess on the supplied CSVs. Only tool
+    // admission uses the fixture probe. A second process writes no CSVs.
+    #[cfg(unix)]
+    {
+        let work = root_dir.join("inspect runs");
+        write_bundle_to_dir(&work, &kat_csv_bundle());
+        let mut args = argv_base.clone();
+        args.extend(["--work-dir".into(), work.to_string_lossy().into_owned()]);
+        fs::write(
+            recipe_dir.join("recipe.sh"),
+            r#"set -eu
+cmp "$2" ../sources.toml
+cp ../csvs/*.csv "$4/"
+"#,
+        )
+        .unwrap();
+        let runner = ProcessRecipeRunner {
+            recipe_dir: recipe_dir.clone(),
+        };
+        let stage = root_dir.join("real-process");
+        let compiled = landbase_compile_with(&args, &stage, &probe, &runner).unwrap();
+        let id = LandbaseId(compiled[0].1);
+        let path = stage
+            .join("staging/FMT-LB-1")
+            .join(id.0.to_string())
+            .join("artifact.lb1");
+        let bytes = fs::read(&path).unwrap();
+        let lb = lb_load(&bytes, &id).unwrap();
+        assert!(matches!(
+            lb.area_gis(&UnitRef::Stand(StandId::new("S1").unwrap())),
+            Known::Is(_)
+        ));
+        assert!(matches!(
+            lb.route(UnitId(0), MarketNodeId::new("M1").unwrap(), 1),
+            Known::Is(fforest_landbase::RouteRead::Claim(_))
+        ));
+        assert_eq!(
+            require_certifiable(lb.manifest()).unwrap_err().code(),
+            REF_259
+        );
+
+        fs::write(recipe_dir.join("recipe.sh"), "exit 0\n").unwrap();
+        let missing = landbase_compile_with(&args, &stage, &probe, &runner).unwrap_err();
+        assert_eq!(missing.code(), REF_553);
+        assert!(missing.where_().as_str().contains("missing_csv"));
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert_eq!(
+            fs::read_dir(stage.join("staging/FMT-LB-1"))
+                .unwrap()
+                .count(),
+            1
+        );
+        assert_eq!(
+            fs::read(work.join("faces.csv")).unwrap(),
+            kat_csv_bundle().faces_csv
+        );
+        let attempts: Vec<_> = fs::read_dir(&work)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_dir())
+            .collect();
+        assert_eq!(attempts.len(), 2);
+        assert_eq!(
+            attempts
+                .iter()
+                .filter(|p| p.join("faces.csv").is_file())
+                .count(),
+            1
+        );
+        assert!(!stage.join("exchange").exists());
+    }
 
     // 3. refusal.json 132 → Refusal(132), exit 3, stages nothing.
     let stage132 = temp_dir("leaf_132");

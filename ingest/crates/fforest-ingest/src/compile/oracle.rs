@@ -22,7 +22,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::str::FromStr;
@@ -582,6 +582,17 @@ pub struct ProcessRecipeRunner {
     pub recipe_dir: PathBuf,
 }
 
+// A pipe fills before a verbose process can exit. A descendant can also
+// hold its write end long past a timeout. Give the child a file and keep
+// an independent read cursor. Unlink it before any diagnostics are written.
+fn diagnostic_file(out: &Path) -> std::io::Result<(File, File)> {
+    let path = out.join(".recipe-stderr");
+    let writer = File::create_new(&path)?;
+    let reader = File::open(&path);
+    fs::remove_file(path)?;
+    Ok((writer, reader?))
+}
+
 impl OracleRecipeRunner for ProcessRecipeRunner {
     fn run(
         &self,
@@ -597,15 +608,38 @@ impl OracleRecipeRunner for ProcessRecipeRunner {
                 detail: "empty_argv".to_owned(),
             };
         };
-        let mut cmd = Command::new(prog);
+        // Paths supplied by the operator belong to the caller. Only the
+        // recipe program and its own arguments belong to the recipe tree.
+        let caller = match std::env::current_dir() {
+            Ok(path) => path,
+            Err(e) => {
+                return RecipeOutcome::SpawnFailed {
+                    detail: e.kind().to_string(),
+                };
+            }
+        };
+        let program = if Path::new(prog).components().count() > 1 {
+            caller.join(&self.recipe_dir).join(prog)
+        } else {
+            PathBuf::from(prog)
+        };
+        let (writer, reader) = match diagnostic_file(out_dir) {
+            Ok(files) => files,
+            Err(e) => {
+                return RecipeOutcome::SpawnFailed {
+                    detail: e.kind().to_string(),
+                };
+            }
+        };
+        let mut cmd = Command::new(program);
         cmd.current_dir(&self.recipe_dir)
             .args(base_args)
             .arg("--sources")
-            .arg(sources_path)
+            .arg(caller.join(sources_path))
             .arg("--out")
-            .arg(out_dir)
+            .arg(caller.join(out_dir))
             .stdout(Stdio::null())
-            .stderr(Stdio::piped());
+            .stderr(Stdio::from(writer));
         if !subgrid.is_empty() {
             cmd.arg("--terrain-subgrid").arg(subgrid.join(","));
         }
@@ -613,7 +647,7 @@ impl OracleRecipeRunner for ProcessRecipeRunner {
             cmd.arg("--base")
                 .arg(base_id.0.to_string())
                 .arg("--ops")
-                .arg(ops_path);
+                .arg(caller.join(ops_path));
         }
         let mut child = match cmd.spawn() {
             Ok(c) => c,
@@ -625,22 +659,14 @@ impl OracleRecipeRunner for ProcessRecipeRunner {
         };
         let start = MonotonicTick::now();
         let limit = Duration::from_secs(timeout_s);
-        loop {
+        let status = loop {
             match child.try_wait() {
-                Ok(Some(status)) => {
-                    let stderr = read_child_stderr(&mut child);
-                    return RecipeOutcome::Exited {
-                        status: status.code().unwrap_or(-1),
-                        stderr,
-                        out_dir: out_dir.to_path_buf(),
-                    };
-                }
+                Ok(Some(status)) => break Some(status),
                 Ok(None) => {
                     if MonotonicTick::now().saturating_duration_since(start) >= limit {
                         let _ = child.kill();
                         let _ = child.wait();
-                        let stderr = read_child_stderr(&mut child);
-                        return RecipeOutcome::TimedOut { timeout_s, stderr };
+                        break None;
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
@@ -652,17 +678,26 @@ impl OracleRecipeRunner for ProcessRecipeRunner {
                     };
                 }
             }
+        };
+        let mut stderr = Vec::new();
+        // Snapshot the length at exit, even if a subprocess kept a handle.
+        if let Err(e) = reader
+            .metadata()
+            .and_then(|m| reader.take(m.len()).read_to_end(&mut stderr))
+        {
+            return RecipeOutcome::SpawnFailed {
+                detail: e.kind().to_string(),
+            };
+        }
+        match status {
+            Some(status) => RecipeOutcome::Exited {
+                status: status.code().unwrap_or(-1),
+                stderr,
+                out_dir: out_dir.to_path_buf(),
+            },
+            None => RecipeOutcome::TimedOut { timeout_s, stderr },
         }
     }
-}
-
-fn read_child_stderr(child: &mut std::process::Child) -> Vec<u8> {
-    use std::io::Read as _;
-    let mut buf = Vec::new();
-    if let Some(mut pipe) = child.stderr.take() {
-        let _ = pipe.read_to_end(&mut buf);
-    }
-    buf
 }
 
 /// Evaluate a [`RecipeOutcome`] against `recipe.outputs` (`B3D-WP-04-42`).

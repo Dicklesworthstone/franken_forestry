@@ -877,6 +877,22 @@ pub fn landbase_compile_leaf(
     landbase_compile_with(argv, staging, &probe, &runner)
 }
 
+// Each attempt starts with no output CSVs and no refusal.json. A retry
+// must never delete, overwrite or read another run's intermediates.
+fn recipe_work_dir(parent: &Path) -> Result<PathBuf, Refusal> {
+    let failed = || ref_at(REF_553, "ingest.landbase.work_dir_create_failed");
+    fs::create_dir_all(parent).map_err(|_| failed())?;
+    for n in 0..u64::MAX {
+        let path = parent.join(format!(".work-oracle-{}-{n}", std::process::id()));
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err(failed()),
+        }
+    }
+    Err(failed())
+}
+
 /// Testable entry point for `landbase compile` with injectable tool probe and recipe runner
 /// (zero mocks of conversion, encoding, `load`, or atomic staging).
 pub fn landbase_compile_with(
@@ -1105,20 +1121,8 @@ pub fn landbase_compile_with(
     let recipe_sh_bytes = fs::read(recipe_dir.join("recipe.sh")).unwrap_or_default();
     let recipe_digest = RecipeConfig::digest(&recipe_toml_bytes, &recipe_sh_bytes);
 
-    let (work_out_dir, cleanup_work) = if let Some(wd) = flags.get("--work-dir") {
-        let p = PathBuf::from(wd);
-        fs::create_dir_all(&p)
-            .map_err(|_| ref_at(REF_553, "ingest.landbase.work_dir_create_failed"))?;
-        (p, false)
-    } else {
-        let p = staging
-            .join("staging")
-            .join(format!(".work-oracle-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&p);
-        fs::create_dir_all(&p)
-            .map_err(|_| ref_at(REF_553, "ingest.landbase.work_dir_create_failed"))?;
-        (p, true)
-    };
+    let work_parent = flags.get("--work-dir").map(PathBuf::from);
+    let work_out_dir = recipe_work_dir(work_parent.as_deref().unwrap_or(&staging.join("staging")))?;
 
     let capture_input_digest = Digest32::derive("FMT-ORACLE-1/capture-input", &lbsrc_bytes);
     let ctx = OracleConvertContext {
@@ -1154,7 +1158,7 @@ pub fn landbase_compile_with(
         base_ops_ref,
         &ctx,
     );
-    if cleanup_work {
+    if work_parent.is_none() {
         let _ = fs::remove_dir_all(&work_out_dir);
     }
     let (converted, _staged_path) = res.map_err(|f| f.refusal)?;

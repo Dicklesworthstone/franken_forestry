@@ -17,6 +17,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Verify both exported balances after discarding the book. Check the
   $5,999.99 remaining receivable, repeat commits and four unavailable
   targets. Leave company authority and genuine receipts open.
+- [x] **ff-wp-07-i05.29** [Find the least payment across whole-tonne mixes](../docs/delivery/artifacts/5ff604ab427e231398ef93d7fd0a8f13ea6cb6bfa2286663125ffd48b2af70f9).
+  Check 600 exhaustive cases, all 3,201 splits around $8,050, three mill
+  closures and a slower automatic allocation. Verify the $350 saving and
+  $1,550 remaining receivable in a disposable journal. Holding still wins.
 
 ## Trace a timber invoice to the next buyer decision, 2026-12-14
 

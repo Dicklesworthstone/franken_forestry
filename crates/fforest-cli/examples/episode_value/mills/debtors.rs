@@ -254,16 +254,14 @@ impl Limits {
                 ("subsequent_collections", Value::Array(dates)),
             ];
             if let Some(original) = original {
+                let shortfall = (original[id] - room).max(0);
+                // Accelerating all remaining principal cannot release a holdback.
+                let residual = (shortfall - b.outstanding_principal()).max(0);
                 fields.extend([
                     ("original_invoice_cents", Value::Int(original[id])),
-                    (
-                        "original_shortfall_cents",
-                        Value::Int((original[id] - room).max(0)),
-                    ),
-                    (
-                        "prior_collection_can_restore",
-                        Value::Bool(original[id] <= b.limit),
-                    ),
+                    ("original_shortfall_cents", Value::Int(shortfall)),
+                    ("shortfall_after_principal_cents", Value::Int(residual)),
+                    ("prior_collection_can_restore", Value::Bool(residual == 0)),
                 ]);
             } else {
                 fields.extend([

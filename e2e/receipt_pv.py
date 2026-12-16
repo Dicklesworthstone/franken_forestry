@@ -100,7 +100,8 @@ def check(exe, root):
             assert old["closed"] == new["closed"] == closed
             before, after, gain, visited = reference(bids, bps, 75 if small else 3200, closed, room)
             physical = [0 if m == closed else cap for m, _, cap, _ in bids]
-            assert [m["available_tonnes"] for m in new["mills"]] == physical
+            for row in (old, new):
+                assert [m["available_tonnes"] for m in row["mills"]] == physical
             if room is not None:
                 free = reference(bids, bps, 75, closed, None)
                 for row, mix in zip((old, new), free[:2], strict=True):
@@ -109,6 +110,11 @@ def check(exe, root):
                         invoice = sum(mix[i]*bids[i][1] for i in indices)
                         assert buyer["original_invoice_cents"] == invoice
                         assert buyer["original_shortfall_cents"] == max(0, invoice-budget)
+                        # P can collect all principal, but the 400 held cents
+                        # cannot be used until the supplied release date.
+                        usable = (15100 if day == 0 else 14700) if buyer is p else 4500
+                        assert buyer["shortfall_after_principal_cents"] == max(0, invoice-usable)
+                        assert buyer["prior_collection_can_restore"] is (invoice <= usable)
             for row, mix in [(old, before), (new, after)]:
                 check_shipments(row, mix, bids, room)
             expected = [list(before), list(after), gain]

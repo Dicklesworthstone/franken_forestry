@@ -117,6 +117,40 @@ fn equal_present_value_prefers_less_collection_before_nominal_order() {
 }
 
 #[test]
+fn principal_cannot_release_a_held_cent_or_be_collected_twice() {
+    for (prior, missing, residual, status) in [
+        ("600:1:600:1:1", 601, 1, "buyer_limit"),
+        ("600:1:600:0:0", 1, 1, "buyer_limit"),
+        ("600:1:300:1:0", 300, 0, "needs_prior_collection"),
+        ("600:1:600:1:0", 0, 0, "feasible_now"),
+    ] {
+        let doc = run(&format!(
+            "43 10 1000 2 A:320:10:3200:1 --full-cut --debtors P:960000:{prior}:A"
+        ));
+        for section in [&doc, doc.get("receipt_pv").unwrap()] {
+            let cases = rows(section, "cases");
+            let buyer = &rows(cases[0].get("exposure").unwrap(), "buyers")[0];
+            assert_eq!(amount(buyer, "original_shortfall_cents"), missing);
+            assert_eq!(amount(buyer, "shortfall_after_principal_cents"), residual);
+            assert_eq!(
+                buyer.get("prior_collection_can_restore"),
+                Some(&Value::Bool(residual == 0))
+            );
+            let mill = &rows(&cases[0], "mills")[0];
+            assert_eq!(amount(mill, "available_tonnes"), 3200);
+            assert_eq!(amount(mill, "assigned_tonnes"), (960000 - missing) / 300);
+            assert_eq!(amount(&rows(&cases[1], "mills")[0], "available_tonnes"), 0);
+        }
+        let whole = &rows(doc.get("full_cut").unwrap(), "cases")[0];
+        assert_eq!(whole.get("status"), Some(&Value::str(status)));
+    }
+    let idle = run("0 10 0 2 A:320:10:3200:1 --debtors P:960000:0:0:0:0:0:A");
+    let mill = &rows(&rows(&idle, "cases")[0], "mills")[0];
+    assert_eq!(amount(mill, "available_tonnes"), 3200);
+    assert_eq!(amount(mill, "assigned_tonnes"), 0);
+}
+
+#[test]
 fn a_shared_limit_can_bind_while_both_mills_are_open() {
     let offers = "43 10 0 2 A:370:10:1600:61 B:400:50:1600:61 C:200:25:1600:61";
     for (day, cents, preferred) in [

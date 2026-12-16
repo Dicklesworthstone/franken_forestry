@@ -398,8 +398,9 @@ impl Market {
             let mut original_cash = Vec::new();
             for (index, (plan, exposure)) in std::iter::once(nominal).chain(alternative).enumerate()
             {
-                let availability = if index == 0 { &plan } else { &physical };
-                let (mut fields, sales, cash, outcome) = settle(&mut harvest, &plan, availability)?;
+                // Replaying a buyer-limited plan fixes each outlet to its assigned
+                // load. Only the original allocation still knows the mill caps.
+                let (mut fields, sales, cash, outcome) = settle(&mut harvest, &plan, &physical)?;
                 let (received, preferred) = *baseline[index].get_or_insert((cash, outcome));
                 let reversal = matches!(
                     (preferred, outcome),

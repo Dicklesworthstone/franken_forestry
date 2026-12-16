@@ -1,0 +1,149 @@
+ff-wp-05-5uf.44 b8007501d5500c834c94a9ab45e1e801f12f04e4
+One process, nine named cases including all three native-money cases. One pinned fetch, one native fa-money build, one Forestry dev executable and one separate test harness for the injected controls. The earlier external wrapper in 30154346339500838 counted the two Forestry profiles together and exited 1 after the cases. The repeat verifies each profile, order, fetch and native build separately. Fresh non-native settlement_cut with Git protocols restricted to file, plus three pre-build selector refusals. These runs do not rebuild fa-reference or qualify production balances. No wall-time comparison claimed.
+Read-only simulated decisions at supplied rates. No company balance, ledger write, external observation, borrowing or authority.
+
+comboB44 bash test.sh, RCH 2 slots
+Build 30154346339500860 ts1 exit 0, acknowledged, sources and pair released, tree retired.
+Once b91345bc593669140b3b748cac98781b3ece8c92 -> FETCH_HEAD
+Once Compiling fa-money v
+Once CAPACITY OFFERS PASS
+Once CAPACITY UPGRADE PASS
+Once FUNDED ORACLE PASS
+Full log SHA-256 db30527eff7e67cbbb6abc6c8015064ca96de3b6b3d6f14856c5b8f7fb9bdfdf
+Input SHA-256
+8148a3d31988c2e4b2644bee2c6e99a23a2ce72b1e4df27a2659734407704a88  candidate.bundle
+422e287012a43b77f8494cb7ba39eb89b85dc969a17d12c6ddb504a4417c451d  test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = b8007501d5500c834c94a9ab45e1e801f12f04e4
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+rc=0
+python3 -I -u e2e/stand_cash_fa.py --case capacity_offers funded_capacity capacity_upgrade opening_range property_funding funded_oracle pooled_cash funded_search cost_variance 2>&1 | tee ../stand.log || rc=$?
+if test -f e2e/logs/capacity_offers.ndjson;then cat e2e/logs/capacity_offers.ndjson; fi
+test "$rc" = 0 || exit "$rc"
+test "$(grep -c 'b91345bc593669140b3b748cac98781b3ece8c92 -> FETCH_HEAD' ../stand.log)" = 1
+test "$(grep -c 'Compiling fa-money v' ../stand.log)" = 1
+python3 -I - <<'PY'
+from pathlib import Path
+lines=Path('../stand.log').read_text().splitlines()
+modes=[]
+for i,line in enumerate(lines):
+ if 'Compiling fforest-cli v' in line:
+  finish=next(x for x in lines[i+1:] if 'Finished ' in x and ' profile ' in x)
+  modes.append(finish.split('`')[1])
+assert modes==['dev','test'], modes
+passes=['CAPACITY OFFERS', 'FUNDED CAPACITY', 'CAPACITY UPGRADE', 'OPENING RANGE', 'PROPERTY FUNDING', 'FUNDED ORACLE', 'POOLED CASH', 'FUNDED SEARCH', 'COST VARIANCE']
+assert [s.split(" PASS ")[0] for s in lines if " PASS " in s and s.split(" PASS ")[0] in passes]==passes
+print('ORDER PASS 9 named cases in caller order')
+PY
+echo 'BUILD COUNT PASS 1 pinned FA fetch, 1 fa-money compile, 1 Forestry dev CLI compile and 1 Rust test harness compile in mixed checks'
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+CAPACITY OFFERS PASS b91345bc593669140b3b748cac98781b3ece8c92 22/22, 14 menu comparisons and 8 refusals
+FUNDED CAPACITY PASS 26/26, 36 point decisions under original and verified crew terms
+CAPACITY UPGRADE PASS b91345bc593669140b3b748cac98781b3ece8c92 12/12, 20 point decisions at the fee and one cent higher
+OPENING RANGE PASS 14/14, 16 point decisions across original and verified crew terms
+PROPERTY FUNDING PASS 15/15, verified vs manual, binding cent, product constraints and refusals
+FA-PROPERTY PASS 3 capacity and product cases, unchanged store
+FA-CASH PASS b91345bc593669140b3b748cac98781b3ece8c92 {"arms": 14, "dates": 35, "payments": 42}
+SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused
+HELD REPAIR PASS 8/8, forced, retained, optional, newly feasible, blocked and exhausted
+FUNDED ORACLE PASS 7 mapped decisions, 5 negative controls and 3 injected controls b91345bc593669140b3b748cac98781b3ece8c92
+POOLED CASH PASS 5/5, costs first 1880, netted 100, floor 100 cents
+FUNDED SEARCH PASS 9/9, signed enumeration, product minimum, delayed receipt and saved property
+COST VARIANCE PASS 2/2, opposite 16-cent changes and zero-sum timing across month end
+ORDER PASS 9 named cases in caller order
+BUILD COUNT PASS 1 pinned FA fetch, 1 fa-money compile, 1 Forestry dev CLI compile and 1 Rust test harness compile in mixed checks
+
+proof43 bash test.sh, RCH 2 slots
+Build 30154346339500841 vmi1152480 exit 0, acknowledged, sources and pair released, tree retired.
+Full log SHA-256 21acc53bd9c6ad846947f947bb098c7c14dee8b3440cc7aaedf4b9f57322e7e5
+Input SHA-256
+8148a3d31988c2e4b2644bee2c6e99a23a2ce72b1e4df27a2659734407704a88  candidate.bundle
+506e006f9ac7f807498a9ec1655c11507fa0f353790f8f884d82aeb1eeae3aa3  test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = b8007501d5500c834c94a9ab45e1e801f12f04e4
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+for trial in 'capacity_upgrade capacity_upgrade' 'invalid' 'capacity_offers invalid'; do rc=0;out=$(python3 -I e2e/stand_cash_fa.py --case $trial 2>&1)||rc=$?; test "$rc" = 1;[[ "$out" = 'expected distinct case names from '* ]]; echo "$trial refused $rc";done
+test ! -d target
+echo 'SELECTOR PASS 3/3 rejections before build'
+cargo test -j 2 --locked -p fforest-market --test funded_search
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+
+GIT_ALLOW_PROTOCOL=file python3 -I -u e2e/stand_cash_fa.py --case settlement_cut 2>&1 | tee ../local.log
+if grep -qE 'Compiling fa-money|franken_accounting' ../local.log;then exit 1;fi
+echo 'STANDALONE PASS settlement_cut without remote Git protocols or native build'
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+SELECTOR PASS 3/3 rejections before build
+test capacity_winner_affordable_alternative_idle_and_binding_minimum ... ok
+test funded_capacity_sweep_preserves_floor_and_product_rows ... ok
+test moving_a_receipt_removes_funding_but_keeps_total_value ... ok
+test opening_cash_sweep_skips_whole_intervals_and_shares_the_node_limit ... ok
+test priced_capacity_preserves_exact_order_and_the_base_search_limit ... ok
+test rounded_pv_tie_still_changes_the_opening_assignment ... ok
+test unavoidable_costs_early_surpluses_and_checked_limits ... ok
+test upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.87s
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 773 beads (150 declared, 623 undeclared open), 22 check-table rows, 226 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 930 files, 205707 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1081 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 923 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3437 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22800 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1163 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 773 rows, 137 closed: 137 pass, 0 failures; 636 open rows unchecked
+STATIC claims 0 check-claims: ok (3974 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+SETTLEMENT CUT PASS 3/3, 8000 -> 6000 cents per acre, missing void refused
+STANDALONE PASS settlement_cut without remote Git protocols or native build

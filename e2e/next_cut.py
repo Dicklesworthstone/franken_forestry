@@ -7,7 +7,7 @@ import early_collection
 from stand_cash_fa import require
 
 
-def openings(buyers):
+def openings(buyers, deadline=None):
     # Prior invoices consume credit before EVEN a day-one receipt can release
     # it. A single snapshot after each whole day avoids intra-day assumptions.
     states = {b["debtor"]: b for b in buyers}
@@ -15,7 +15,12 @@ def openings(buyers):
     for buyer in buyers:
         for event in buyer["collections"]:
             changes.setdefault(event["day"], {})[buyer["debtor"]] = event
+    if deadline is not None:
+        # Also price the requested day when no buyer moved that day.
+        changes.setdefault(deadline, {})
     for day in [None, *sorted(changes)]:
+        if day is not None and deadline is not None and day > deadline:
+            break
         states.update(changes.get(day, {}))
         accounts = []
         for b in buyers:
@@ -168,22 +173,58 @@ def cheapest_harvest(model, balances, items, owner, funds, whole, early, by_case
     return proposal
 
 
+def by_day(prior, funds, snapshots, deadline):
+    """Between buyer events the loads and payment are fixed. A past
+    breach is irreversible, including a bill due on the collection day.
+    The last snapshot also checks the deadline even without a buyer event.
+    """
+    missed = min((day for day, cash in prior["cash_troughs"] if cash < funds["floor_cents"]), default=None)
+    end = min(deadline, missed-1) if missed is not None else deadline
+    events = {e["day"] for buyer in prior["buyers"] for e in buyer["collections"]}
+    changes = snapshots if deadline in events else snapshots[:-1]
+    comparisons = []
+    for j, case in enumerate(snapshots[0]["cases"]):
+        windows = []
+        for i, snapshot in enumerate(changes):
+            start = snapshot["when"]
+            if start["day"] > end:
+                break
+            offer = snapshot["cases"][j]["early_payment"]["minimum_harvest"]
+            if offer is None:
+                continue
+            until = changes[i+1]["when"]["day"] if i+1 < len(changes) else end+1
+            last = (start if until == start["day"] else
+                    {"day": min(until-1, end), "phase": "after_collections"})
+            windows.append({"from": start, "through": last, "payment_cents": offer["payment_cents"],
+                            "assigned_tonnes": offer["target"]["assigned_tonnes"]})
+        cheapest = min(windows, key=lambda w: w["payment_cents"], default=None)
+        comparisons.append({"closed": case["closed"], "windows": windows, "least_payment": cheapest})
+    return {"day": deadline, "first_missed_bill_day": missed if missed is not None and missed <= deadline else None,
+            "cases": comparisons}
+
+
 def parse(args):
+    deadline = None
+    if args[2:3] == ["--by-day"]:
+        require(len(args) >= 4 and args[3].isascii() and args[3].isdecimal()
+                and 1 <= int(args[3]) <= 730, "invalid dispatch day")
+        deadline = int(args[3])
+        args = [*args[:2], *args[4:]]
     if len(args) < 8 or args[1] not in ("nominal", "receipt_pv") or args[2] != "--mills":
-        raise ValueError("expected PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
+        raise ValueError("expected PRIOR.json nominal|receipt_pv [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     path, choice, *terms = args
     require(all(not s.startswith("--") or s == "--roads" for s in terms[1:])
             and terms.count("--roads") <= 1, "supply only bids and optional roads")
-    return Path(path), choice, terms
+    return Path(path), choice, terms, deadline
 
 
 def run(native, audit, exe, args):
-    path, choice, terms = parse(args)
+    path, choice, terms, deadline = parse(args)
     source = audit(native, path.read_bytes(), carry=choice)
-    return simulate(native, audit, exe, source, choice, terms)
+    return simulate(native, audit, exe, source, choice, terms, deadline)
 
 
-def simulate(native, audit, exe, source, choice, terms):
+def simulate(native, audit, exe, source, choice, terms, deadline=None):
     terms = list(terms)
     split = terms.index("--roads") if "--roads" in terms else len(terms)
     prior = next((c for c in source["cases"] if c["closed"] is None and c["choice"] == choice), None)
@@ -193,6 +234,7 @@ def simulate(native, audit, exe, source, choice, terms):
     require(sorted(s.split(":")[0] for s in terms[5:split]) == mills, "changed mill roster")
     first = {m: dict(closed=m, first_complete=None, first_harvest=None) for m in [None, *mills]}
     funds = source.get("funds")
+    require(deadline is None or funds is not None, "dispatch deadline requires prior owner funding")
     if funds is not None:
         for row in first.values():
             row.update(first_funded_complete=None, first_funded_harvest=None, first_any_funded_harvest=None)
@@ -235,7 +277,7 @@ def simulate(native, audit, exe, source, choice, terms):
         return priced[key]
 
     snapshots = []
-    for when, balances in openings(buyers):
+    for when, balances in openings(buyers, deadline):
         owner = owner_at(prior, funds, when) if funds is not None else None
         carry = None
         if owner is not None:
@@ -306,6 +348,10 @@ def simulate(native, audit, exe, source, choice, terms):
                             "minimum_harvest requires a strict funded win. first_any_funded_harvest "
                             "uses any winning mix with zero early payment. Replays reselect mills. "
                             "No payment is assumed or requested.")
+    if deadline is not None:
+        answer["by_day"] = by_day(prior, funds, snapshots, deadline)
+        answer["scope"] += (" Windows include both endpoints. Least payment breaks ties on earliest "
+                            "availability. All dates assume the original scheduled collections.")
     return answer
 
 
@@ -357,6 +403,7 @@ def check(native, audit, exe, root):
           "earlier=55650 closures=2 direct=9 mixes=28809")
 
     bad = [args[:-1], [str(prior), "receipt_pv", *offers], [*args, "--debtors", "P:1:0:0:0:0:0:A+B"],
+           [str(prior), "nominal", "--by-day", "60", *offers],
            [*args, "--receipt-pv"], [*args, "--full-cut"], [*args[:-1], "C:320:10:3200:61"]]
     doc = json.loads(raw)
     doc["cases"][0]["exposure"]["buyers"][0]["subsequent_collections"][0]["room_cents"] += 1
@@ -473,11 +520,12 @@ def check_mixes():
 
 
 def check_owner(native, audit, exe, prior, offers):
-    def replay(opening, bids, choice="nominal", next_bids=offers):
+    def replay(opening, bids, choice="nominal", next_bids=offers, deadline=None):
         raw = subprocess.check_output([exe, "--mills", "--funds", str(opening), "100",
                                        "43", "10", "1000", "2", *bids.split()], timeout=120)
         prior.write_bytes(raw)
-        result = run(native, audit, exe, [str(prior), choice, *next_bids])
+        horizon = [] if deadline is None else ["--by-day", str(deadline)]
+        result = run(native, audit, exe, [str(prior), choice, *horizon, *next_bids])
         require(prior.read_bytes() == raw, "mutated owner inputs")
         return result
 
@@ -645,3 +693,38 @@ def check_owner(native, audit, exe, prior, offers):
             and at_bill["cases"][0]["early_payment"]["harvest"]["payment_cents"] is None,
             "future gap treated as past or paid after same-day bill")
     print("EARLY REFUSAL PASS older=55650 same_day_past_gap=35000")
+    # Issue and collection on the same day are distinct decision points.
+    same = replay(1050099, bids, deadline=1)["by_day"]["cases"]
+    first, later = same[0]["windows"]
+    require(first["from"] == first["through"] == start["when"] and first["payment_cents"] == 420001
+            and later["from"] == later["through"] == {"day": 1, "phase": "after_collections"}
+            and later["payment_cents"] == 1 and same[0]["least_payment"] == later
+            and not same[1]["windows"] and same[1]["least_payment"] is None, "same-day windows")
+    before = replay(700100, shared, deadline=60)
+    after = replay(700100, shared, deadline=61)
+    available = before["by_day"]["cases"][0]["least_payment"]
+    wait = after["by_day"]["cases"][0]["least_payment"]
+    require(available["payment_cents"] == 855650 and available["through"]["day"] == 60
+            and before["snapshots"][-1]["owner"]["collected_cents"] == 0
+            and before["first"][0]["first_any_funded_harvest"] is None
+            and wait["payment_cents"] == 0 and wait["from"]["day"] == 61
+            and after["snapshots"][-1]["owner"]["collected_cents"] == 960000, "looked past deadline")
+    # There is no buyer event at day 365. The first bill still expires
+    # the earlier offer, including on the day of a later full collection.
+    unpaid_until_end = wide.replace("3200:61", "3200:730")
+    for deadline in (364, 365, 730):
+        answer = replay(700100, unpaid_until_end, deadline=deadline)
+        dates = answer["by_day"]
+        last = answer["snapshots"][-1]
+        require(dates["first_missed_bill_day"] == (None if deadline == 364 else 365)
+                and dates["cases"][0]["least_payment"]["through"]["day"] == 364
+                and last["when"]["day"] == deadline
+                and (last["cases"][0]["early_payment"]["minimum_harvest"] is None) == (deadline >= 365),
+                "deadline skipped a bill or repaired a historical breach")
+    for invalid in ("0", "731", "-1", "1.0", "1e1", "٠١"):
+        try:
+            parse([str(prior), "nominal", "--by-day", invalid, *offers])
+        except ValueError:
+            continue
+        raise ValueError("accepted invalid dispatch day")
+    print("FUNDED DEADLINE PASS days=1,60,61,364,365,730 same_day=420001,1 wait=855650,0 expired=365 refused=6")

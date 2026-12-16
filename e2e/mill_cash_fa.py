@@ -699,7 +699,7 @@ def self_test(native):
 if __name__ == "__main__":
     if not sys.argv[1:]:
         raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test | "
-                         "--next-cut PRIOR.json nominal|receipt_pv --mills ...")
+                         "--next-cut PRIOR.json nominal|receipt_pv [--by-day DAY] --mills ...")
     with TemporaryDirectory(prefix="mill-fa-") as scratch:
         native = oracle(Path(scratch)), buyer_balances.reference(Path(scratch))
         if sys.argv[1:] == ["--self-test"]:

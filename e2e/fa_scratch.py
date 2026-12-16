@@ -340,14 +340,17 @@ def early_command(args):
 
     require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- "
             "complete|harvest|minimum_funded|minimum_harvest "
-            "PRIOR.json nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
+            "PRIOR.json nominal|receipt_pv [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     _, day, phase, closed, target, *rest = args
     require(day.isascii() and day.isdecimal() and 1 <= int(day) <= 730
             and phase in ("after_invoices", "after_collections")
             and target in ("complete", "harvest", "minimum_funded", "minimum_harvest"),
             "invalid early payment selection")
     when = dict(day=int(day), phase=phase)
-    return when, None if closed == "-" else closed, target, next_cut.parse(rest)
+    prior = next_cut.parse(rest)
+    deadline = prior[-1]
+    require(deadline is None or when["day"] <= deadline, "payment after dispatch deadline")
+    return when, None if closed == "-" else closed, target, prior
 
 
 def select_payment(answer, when, closed, target):
@@ -394,10 +397,10 @@ def compare_mills(programs, native, directory, args):
 
     early = None
     if args[:1] == ["--early-payment"]:
-        when, closed, target, (path, choice, terms) = early_command(args)
+        when, closed, target, (path, choice, terms, deadline) = early_command(args)
         raw = path.read_bytes()
         verified = audit.audit(native, raw, carry=choice)
-        answer = audit.next_cut.simulate(native, audit.audit, audit.episode(), verified, choice, terms)
+        answer = audit.next_cut.simulate(native, audit.audit, audit.episode(), verified, choice, terms, deadline)
         early = select_payment(answer, when, closed, target)
     else:
         choice, command = mill_command(args)

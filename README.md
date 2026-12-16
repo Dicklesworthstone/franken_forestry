@@ -1278,6 +1278,20 @@ everything to A and needs $8,400. The report also shows when a winning
 mix first needs no early payment in `first_any_funded_harvest` and when
 the automatic selection can be funded in `first_funded_harvest`.
 
+#### Would waiting remove the need for early payment?
+
+Add `--by-day 60` between `nominal` and `--mills` in the preceding
+`--next-cut` command. Read `.by_day.cases[0].least_payment` and
+`.by_day.cases[0].windows`. Up through day 60 the minimum is $7,918.
+With `--by-day 61`, the scheduled $9,600 collection brings it to zero.
+The comparison holds the bids fixed and assigns no cost to waiting.
+
+Use days 1 through 730. Each window includes its endpoints. Day one
+distinguishes invoicing from collection. A missed bill ends the window
+before that day even if the buyer ledger has no event then. The report
+also prices the deadline itself. To rehearse a payment on a day between
+events, give the same day as the deadline and select `after_collections`.
+
 #### Verify the conditional payment in a disposable journal
 
 Recreate the [one-cent example](#when-buyer-credit-returns-before-owner-cash)

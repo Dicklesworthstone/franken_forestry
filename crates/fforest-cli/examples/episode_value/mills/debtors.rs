@@ -1,6 +1,6 @@
 //! Supplied Sim exposure limits. The shift issues all new invoices before
 //! any day-one receipts. Old collections affect room, never the cut's score.
-use super::{AllocationReport, Bid, Result, Value, obj, routes::Quote};
+use super::{AllocationReport, Bid, Result, Value, obj, receipts::Prices, routes::Quote};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct Buyer {
@@ -121,6 +121,7 @@ impl Limits {
         bids: &[Bid],
         quotes: &[Quote],
         physical: &AllocationReport,
+        prices: Option<&Prices>,
     ) -> Result<(Vec<i128>, Value)> {
         // This example has one product, one common shift and divisible
         // whole tonnes. The physical solve already applied every closure.
@@ -151,8 +152,8 @@ impl Limits {
         // prefer tonnes at the earliest outlet in the ordinary netback order.
         offers.sort_by_key(|o| std::cmp::Reverse(o.price));
         let mut room = self.buyers.iter().map(Buyer::room).collect::<Vec<_>>();
-        let mut selected = vec![0; bids.len()];
-        choose(&offers, supply, &mut room, &mut selected);
+        let (_, tonnes) = choose(&offers, supply, &mut room, prices)?;
+        let selected = tonnes[..bids.len()].to_vec();
         let mut rows = Vec::new();
         for (id, b) in self.buyers.iter().enumerate() {
             let mut added = 0;
@@ -217,32 +218,41 @@ struct Offer {
 // Exact search over up to three outlets. Once the earlier amounts are
 // fixed, saturating the last nonnegative bid is optimal. At most 5,124,801
 // pairs of first and second quantities fit a 3,200 tonne shift.
-fn choose(offers: &[Offer], supply: i128, room: &mut [i128], selected: &mut [i128]) -> i128 {
+fn choose(
+    offers: &[Offer],
+    supply: i128,
+    room: &mut [i128],
+    prices: Option<&Prices>,
+) -> Result<(i128, [i128; 3])> {
     let Some((o, rest)) = offers.split_first() else {
-        return 0;
+        return Ok((0, [0; 3]));
     };
     let mut maximum = supply.min(o.tonnes);
     if o.price > 0 {
         maximum = maximum.min(room[o.buyer] / o.price);
     }
+    let mut selected = [0; 3];
     if rest.is_empty() {
         selected[o.index] = maximum;
-        return maximum * o.price;
+        return Ok((maximum * o.price, selected));
     }
     let mut best = -1;
-    let mut trial = [0; 3];
     for n in (0..=maximum).rev() {
         let amount = n * o.price;
         room[o.buyer] -= amount;
-        let value = amount + choose(rest, supply - n, room, &mut trial);
+        let (later, mut trial) = choose(rest, supply - n, room, prices)?;
         room[o.buyer] += amount;
-        if value > best {
-            best = value;
-            selected[o.index] = n;
-            for later in rest {
-                selected[later.index] = trial[later.index];
+        trial[o.index] = n;
+        let value = amount + later;
+        if best < 0
+            || match prices {
+                Some(p) => p.beats(&trial, &selected)?,
+                None => value > best,
             }
+        {
+            best = value;
+            selected = trial;
         }
     }
-    best
+    Ok((best, selected))
 }

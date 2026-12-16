@@ -3,6 +3,8 @@
 mod capture;
 #[path = "mills/debtors.rs"]
 mod debtors;
+#[path = "mills/receipts.rs"]
+mod receipts;
 #[path = "mills/routes.rs"]
 mod routes;
 #[path = "mills/settlement.rs"]
@@ -85,6 +87,7 @@ pub(super) struct Market {
     bids: Vec<Bid>,
     capture: Option<capture::Terms>,
     debtors: Option<debtors::Limits>,
+    receipt_pv: bool,
 }
 
 impl Market {
@@ -105,7 +108,9 @@ impl Market {
             Some(i) => (&offers[..i], None, Some(&offers[i + 1..])),
             None => (offers, None, None),
         };
-        if !(1..=5).contains(&offers.len()) {
+        let receipt_pv = offers.last().is_some_and(|s| s == "--receipt-pv");
+        let offers = &offers[..offers.len() - usize::from(receipt_pv)];
+        if !(1..=5).contains(&offers.len()) || (receipt_pv && capture.is_some()) {
             return None;
         }
         let mut bids = offers
@@ -113,7 +118,9 @@ impl Market {
             .map(|s| Bid::parse(s))
             .collect::<Option<Vec<_>>>()?;
         bids.sort_by(|a, b| a.node.cmp(&b.node));
-        if bids.windows(2).any(|w| w[0].node == w[1].node) {
+        if bids.windows(2).any(|w| w[0].node == w[1].node)
+            || (receipt_pv && bids.iter().any(|b| b.paid.is_none()))
+        {
             return None;
         }
         let debtors = match limits {
@@ -127,6 +134,7 @@ impl Market {
             bids,
             capture,
             debtors,
+            receipt_pv,
         })
     }
 
@@ -219,11 +227,16 @@ impl Market {
             available_at: fixture::day(0),
             evidence: proof("one-shared-shift"),
         }];
+        let prices = self
+            .receipt_pv
+            .then(|| receipts::Prices::new(&harvest.cash, &self.bids, &quotes))
+            .transpose()?;
         let mut cases = Vec::new();
-        let mut baseline = None;
+        let mut dated = Vec::new();
+        let mut baseline = [None; 2];
         for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
             let f = &harvest.cash.market;
-            let mut outlets = self
+            let outlets = self
                 .bids
                 .iter()
                 .map(|bid| OutletHeadroom {
@@ -259,18 +272,28 @@ impl Market {
                     DEFAULT_WORK_LIMIT,
                 )
             };
-            let mut plan = allocate(&outlets)?;
-            let mut exposure = None;
-            if let Some(limits) = &self.debtors {
-                let (tonnes, buyers) = limits.select(&self.bids, &quotes, &plan)?;
+            let physical = allocate(&outlets)?;
+            let select = |prices: Option<&receipts::Prices>| -> Result<_> {
+                let (tonnes, buyers) = if let Some(limits) = &self.debtors {
+                    let (tonnes, buyers) = limits.select(&self.bids, &quotes, &physical, prices)?;
+                    (tonnes, Some(buyers))
+                } else if let Some(prices) = prices {
+                    (prices.allocate(&self.bids, &quotes, &physical)?, None)
+                } else {
+                    return Ok((physical.clone(), None));
+                };
                 // Let the original allocator divide the selected quantities
                 // between actual lots, verifying fleet and route eligibility.
-                let physical = plan.digest()?;
+                let mut outlets = outlets.clone();
                 for (outlet, &n) in outlets.iter_mut().zip(&tonnes) {
                     outlet.quantity = f.quantity(n);
-                    outlet.evidence = proof("simulated-buyer-limit");
+                    outlet.evidence = proof(if prices.is_some() {
+                        "simulated-dated-receipts"
+                    } else {
+                        "simulated-buyer-limit"
+                    });
                 }
-                plan = allocate(&outlets)?;
+                let plan = allocate(&outlets)?;
                 for (bid, &n) in self.bids.iter().zip(&tonnes) {
                     if !plan
                         .headrooms()
@@ -280,68 +303,90 @@ impl Market {
                         return Err("buyer selection and physical replay differ".into());
                     }
                 }
-                exposure = Some(obj([
-                    ("status", Value::str("Sim, not booked")),
-                    (
-                        "timing",
-                        Value::str("day 1 invoices before same-day collections"),
-                    ),
-                    ("unconstrained_allocation", physical.to_value()),
-                    ("buyers", buyers),
-                ]));
-            }
-            // Each replay starts at the immutable ingress. Replace all prior
-            // exits and cash together before asking the paired scorer.
-            let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
-            let balances = settlement::reconcile(&harvest.cash, &plan, &self.bids, &quotes)?;
-            let shipped = plan.total_allocated().value().mantissa;
-            let stranded = plan.total_stranded().value().mantissa;
-            if shipped > limit
-                || cut != shipped + stranded
-                || plan.total_cut().value().mantissa != cut
+                let original = physical.digest()?;
+                let exposure = buyers.map(|buyers| {
+                    obj([
+                        ("status", Value::str("Sim, not booked")),
+                        (
+                            "timing",
+                            Value::str("day 1 invoices before same-day collections"),
+                        ),
+                        ("unconstrained_allocation", original.to_value()),
+                        ("buyers", buyers),
+                    ])
+                });
+                Ok((plan, exposure))
+            };
+            let nominal = select(None)?;
+            let alternative = prices.as_ref().map(|p| select(Some(p))).transpose()?;
+            let mut original_cash = Vec::new();
+            for (index, (plan, exposure)) in std::iter::once(nominal).chain(alternative).enumerate()
             {
-                return Err("cut or shared shift does not balance".into());
+                // Each replay starts at the immutable ingress. Replace all prior
+                // exits and cash together before asking the paired scorer.
+                let sales = settlement::ship(&mut harvest.cash, &plan, &self.bids, &quotes, terms)?;
+                let balances = settlement::reconcile(&harvest.cash, &plan, &self.bids, &quotes)?;
+                let shipped = plan.total_allocated().value().mantissa;
+                let stranded = plan.total_stranded().value().mantissa;
+                if shipped > limit
+                    || cut != shipped + stranded
+                    || plan.total_cut().value().mantissa != cut
+                {
+                    return Err("cut or shared shift does not balance".into());
+                }
+                let (comparison, outcome) =
+                    report(&harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
+                let (received, preferred) =
+                    *baseline[index].get_or_insert((balances.received, outcome));
+                let reversal = matches!(
+                    (preferred, outcome),
+                    ("hold", "harvest") | ("harvest", "hold")
+                );
+                let mut fields = vec![
+                    (
+                        "closed",
+                        closed.map_or(Value::Null, |n| Value::str(n.as_str())),
+                    ),
+                    ("allocation", plan.digest()?.to_value()),
+                    ("custody", harvest.cash.custody.digest()?.to_value()),
+                    ("mills", Value::Array(balances.mills)),
+                    ("shipped_tonnes", Value::Int(shipped)),
+                    ("stranded_tonnes", Value::Int(stranded)),
+                    (
+                        "invoiced_cents",
+                        Value::Int(balances.received + balances.open),
+                    ),
+                    ("received_cents", Value::Int(balances.received)),
+                    ("open_cents", Value::Int(balances.open)),
+                    (
+                        "lost_receipts_cents",
+                        Value::Int(received - balances.received),
+                    ),
+                    ("ranking_reversal", Value::Bool(reversal)),
+                    ("comparison", comparison),
+                ];
+                if let Some(value) = exposure {
+                    fields.push(("exposure", value));
+                }
+                if let Some(sensitivity) = &sensitivity {
+                    fields.push((
+                        "capture",
+                        sensitivity.compare(&harvest.cash, sales, &self.bids, terms)?,
+                    ));
+                }
+                if index == 0 {
+                    if self.receipt_pv {
+                        original_cash = std::mem::take(&mut harvest.cash.cash);
+                    }
+                    cases.push(obj(fields));
+                } else {
+                    fields.push((
+                        "receipt_gain_cents",
+                        capture::net_pv(&harvest.cash, &original_cash, &harvest.cash.cash, 0)?,
+                    ));
+                    dated.push(obj(fields));
+                }
             }
-            let (comparison, outcome) =
-                report(&harvest, &hold, &frozen, Quote::Mills, Some(self.bps))?;
-            let (received, preferred) = *baseline.get_or_insert((balances.received, outcome));
-            let reversal = matches!(
-                (preferred, outcome),
-                ("hold", "harvest") | ("harvest", "hold")
-            );
-            let mut fields = vec![
-                (
-                    "closed",
-                    closed.map_or(Value::Null, |n| Value::str(n.as_str())),
-                ),
-                ("allocation", plan.digest()?.to_value()),
-                ("custody", harvest.cash.custody.digest()?.to_value()),
-                ("mills", Value::Array(balances.mills)),
-                ("shipped_tonnes", Value::Int(shipped)),
-                ("stranded_tonnes", Value::Int(stranded)),
-                (
-                    "invoiced_cents",
-                    Value::Int(balances.received + balances.open),
-                ),
-                ("received_cents", Value::Int(balances.received)),
-                ("open_cents", Value::Int(balances.open)),
-                (
-                    "lost_receipts_cents",
-                    Value::Int(received - balances.received),
-                ),
-                ("ranking_reversal", Value::Bool(reversal)),
-                ("comparison", comparison),
-            ];
-            if let Some(value) = exposure {
-                fields.push(("exposure", value));
-            }
-            if let Some(sensitivity) = &sensitivity {
-                fields.push((
-                    "capture",
-                    sensitivity.compare(&harvest.cash, sales, &self.bids, terms)?,
-                ));
-            }
-            cases.push(obj(fields));
         }
         let mut output = vec![
             (
@@ -356,6 +401,12 @@ impl Market {
         ];
         if let Some(sensitivity) = sensitivity {
             output.push(("capture_terms", sensitivity.inputs));
+        }
+        if self.receipt_pv {
+            output.push(("receipt_pv", obj([
+                ("scope", Value::str("Sim, discounted net receipts at assumed payment dates, nominal buyer limits")),
+                ("cases", Value::Array(dated)),
+            ])));
         }
         Ok(obj(output))
     }

@@ -194,6 +194,87 @@ fn tied_netbacks_use_name_and_changing_payment_day_only_changes_value() {
 }
 
 #[test]
+fn dated_choice_changes_the_guarded_decision_without_closing_a_mill() {
+    let input = "43 10 1000 2 A:320:10:3200:730 B:400:50:3200:61";
+    let original = run(input);
+    let both = run(&format!("{input} --receipt-pv"));
+    for key in ["scope", "terms", "inputs", "cases"] {
+        assert_eq!(original.get(key), both.get(key));
+    }
+    let nominal = &rows(&both, "cases")[0];
+    let cases = rows(both.get("receipt_pv").unwrap(), "cases");
+    let early = &cases[0];
+    assert_eq!(outcome(nominal), "hold");
+    assert_eq!(outcome(early), "harvest");
+    assert_eq!(amount(&rows(early, "mills")[1], "assigned_tonnes"), 3200);
+    assert_eq!(amount(early, "received_cents"), 960000);
+    let gain = early.get("receipt_gain_cents").unwrap();
+    assert_eq!(
+        (amount(gain, "lower"), amount(gain, "upper")),
+        (151441, 151442)
+    );
+    assert_eq!(outcome(&cases[1]), "harvest");
+    assert_eq!(outcome(&cases[2]), "hold");
+    for c in &cases[1..] {
+        assert_eq!(amount(c.get("receipt_gain_cents").unwrap(), "upper"), 0);
+    }
+    assert_eq!(cases[2].get("ranking_reversal"), Some(&Value::Bool(true)));
+    assert_eq!(
+        both,
+        run("43 10 1000 2 B:400:50:3200:61 A:320:10:3200:730 --receipt-pv")
+    );
+}
+
+#[test]
+fn receipt_order_uses_unrounded_values_and_proves_annual_ties() {
+    for (rate, bids, first) in [
+        // Both per-tonne values display as 300 cents.
+        (1, "A:320:10:3200:730 B:320:10:3200:1", 0),
+        (0, "A:320:10:3200:730 B:320:10:3200:1", 3200),
+        // 330 cents paid a year later is worth exactly 300 at 10%.
+        (1000, "A:350:10:3200:426 B:320:10:3200:61", 3200),
+        (1000, "A:349:10:3200:426 B:320:10:3200:61", 0),
+    ] {
+        let result = run(&format!("43 10 {rate} 2 {bids} --receipt-pv"));
+        let best = &rows(result.get("receipt_pv").unwrap(), "cases")[0];
+        assert_eq!(amount(&rows(best, "mills")[0], "assigned_tonnes"), first);
+    }
+}
+
+#[test]
+fn dated_bids_still_consume_nominal_room_before_any_same_day_receipt() {
+    for (day, expected) in [(0, 3200), (1, 3199)] {
+        let s = format!(
+            "43 10 1000 2 A:320:10:3200:730 B:320:10:3200:1 --receipt-pv --debtors P:960000:1:0:1:0:{day}:A+B"
+        );
+        let result = run(&s);
+        let best = &rows(result.get("receipt_pv").unwrap(), "cases")[0];
+        assert_eq!(amount(&rows(best, "mills")[1], "assigned_tonnes"), expected);
+        assert_eq!(amount(best, "invoiced_cents"), expected * 300);
+        let buyer = &rows(best.get("exposure").unwrap(), "buyers")[0];
+        assert_eq!(amount(buyer, "new_invoice_cents"), expected * 300);
+        assert_eq!(amount(best, "stranded_tonnes"), 3200 - expected);
+        if day == 1 {
+            assert_eq!(outcome(best), "value_incomplete");
+            assert_eq!(amount(buyer, "room_after_delivery_cents"), 299);
+        }
+    }
+}
+
+#[test]
+fn dated_bids_require_payment_dates_and_unambiguous_options() {
+    for s in [
+        "A:320:10:20:open --receipt-pv",
+        "--receipt-pv",
+        "A:320:10:20:1 --receipt-pv --receipt-pv",
+        "A:320:10:20:1 --receipt-pv --capture 1 70000 910000 250 1",
+        "A:320:10:20:1 --debtors P:960000:1:0:1:0:0:A --receipt-pv",
+    ] {
+        assert!(parse(&args(&format!("--mills 43 10 1000 2 {s}"))).is_none());
+    }
+}
+
+#[test]
 fn fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut() {
     for (trucks, queue, sent) in [(43, 10, 3200), (43, 11, 2150), (0, 10, 0)] {
         let report = run(&format!(

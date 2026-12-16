@@ -428,7 +428,12 @@ fn balance(reports: &[CashReport]) -> Balance {
     }
 }
 
-fn net_pv(run: &Run, before: &[CashReport], after: &[CashReport], cost: i128) -> Result<Value> {
+pub(super) fn net_pv(
+    run: &Run,
+    before: &[CashReport],
+    after: &[CashReport],
+    cost: i128,
+) -> Result<Value> {
     let f = &run.market;
     // Net receipts on the same day before discounting so an unchanged
     // payment cancels exactly even at fractional-year horizons.

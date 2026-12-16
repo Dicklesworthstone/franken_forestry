@@ -153,6 +153,91 @@ fn saved_terms_bind_the_rate_even_when_invoices_are_unchanged() {
 }
 
 #[test]
+fn the_cheapest_winning_mix_collects_before_both_annual_bills() {
+    let base = "--funds 700100 100 43 10 1000 2 A:420:10:3200:730 B:320:10:3200:61 --full-cut --debtors P:3000000:960000:0:0:0:0:A+B";
+    let original = run(base);
+    let report = run(&format!("{base} --collectible 770000 0 P:960000"));
+    for key in ["inputs", "terms", "cases", "receipt_pv"] {
+        assert_eq!(original.get(key), report.get(key));
+    }
+    let cases = rows(report.get("full_cut").unwrap(), "cases");
+    let ordinary = rows(original.get("full_cut").unwrap(), "cases");
+    for (case, old) in cases.iter().zip(ordinary) {
+        for key in [
+            "minimum_collection",
+            "highest_pv",
+            "first_harvest",
+            "one_cent_below",
+        ] {
+            assert_eq!(case.get(key), old.get(key));
+        }
+        assert!(old.get("funded_harvest").is_none());
+    }
+    let win = cases[0].get("funded_harvest").unwrap();
+    assert_eq!(amount(win, "payment_cents"), 770000);
+    let plan = win.get("plan").unwrap();
+    assert_eq!(outcome(plan), "harvest");
+    assert_eq!(amount(plan, "additional_day0_cents"), 0);
+    assert_eq!(amount(&rows(plan, "mills")[1], "assigned_tonnes"), 234);
+    let below = win.get("one_cent_below").unwrap();
+    assert_eq!(amount(below, "budget_cents"), 769999);
+    assert_eq!(below.get("plan"), Some(&Value::Null));
+    // A alone pays on the second bill date. B alone pays before both.
+    assert_eq!(
+        amount(cases[1].get("funded_harvest").unwrap(), "payment_cents"),
+        770000
+    );
+    assert_eq!(
+        amount(cases[2].get("funded_harvest").unwrap(), "payment_cents"),
+        840000
+    );
+    let short = run(&format!("{base} --collectible 770000 0 P:769999"));
+    assert!(
+        rows(short.get("full_cut").unwrap(), "cases")
+            .iter()
+            .all(|case| case.get("funded_harvest") == Some(&Value::Null))
+    );
+}
+
+#[test]
+fn a_funded_overlap_one_cent_below_is_not_a_harvest() {
+    let report = run(
+        "--funds 2000000 100 43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730 --full-cut --debtors P:1120000:160000:0:0:0:0:A+B --collectible 770000 0 P:160000",
+    );
+    let cases = rows(report.get("full_cut").unwrap(), "cases");
+    let win = cases[0].get("funded_harvest").unwrap();
+    assert_eq!(amount(win, "payment_cents"), 55650);
+    assert_eq!(win.get("plan"), cases[0].get("first_harvest"));
+    assert_eq!(win.get("one_cent_below"), cases[0].get("one_cent_below"));
+    assert_eq!(cases[1].get("funded_harvest"), Some(&Value::Null));
+}
+
+#[test]
+fn collectible_principal_requires_one_open_snapshot_per_buyer() {
+    let terms = "--mills --funds 700100 100 43 10 1000 2 A:420:10:3200:730 B:320:10:3200:61 --full-cut --debtors P:3000000:9:1:0:0:0:A Q:8:2:0:0:0:0:B --collectible 10 1";
+    let good = format!("{terms} Q:2 P:9");
+    assert!(parse(&args(&good)).is_some());
+    for suffix in [
+        "P:9",
+        "P:9 P:9",
+        "P:9 R:0",
+        "P:10 Q:0",
+        "P:1 Q:-1",
+        "P:9 Q:2 Q:2",
+    ] {
+        assert!(parse(&args(&format!("{terms} {suffix}"))).is_none());
+    }
+    for bad in [
+        good.replace("--funds 700100 100 ", ""),
+        good.replace("--full-cut ", ""),
+        good.replace(":9:1:0:0:0:A", ":9:1:0:1:1:A"),
+        good.replace("10 1 Q", "-1 1 Q"),
+    ] {
+        assert!(parse(&args(&bad)).is_none());
+    }
+}
+
+#[test]
 fn a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber() {
     let terms = "43 10 1000 2 A:370:10:3200:61 B:320:10:3200:730";
     let limits = "--debtors P:1120000:160000:0:160000:0:1:A+B";

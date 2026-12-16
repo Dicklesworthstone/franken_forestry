@@ -69,10 +69,128 @@ impl Buyer {
 pub(super) struct Limits {
     buyers: Vec<Buyer>,
     owner: Vec<usize>,
+    pub(super) carry: Option<Carry>,
+}
+
+pub(super) struct Carry {
+    outlays: u64,
+    receipts: u64,
+    spendable: i128,
+    eligible: BTreeMap<String, i128>,
+}
+
+pub(super) struct Deadline {
+    gap: i128,
+    earlier: [i128; 3],
+}
+
+impl Deadline {
+    fn shortage(&self, tonnes: [i128; 3]) -> i128 {
+        self.gap
+            - self
+                .earlier
+                .iter()
+                .zip(tonnes)
+                .map(|(p, n)| p * n)
+                .sum::<i128>()
+    }
+}
+
+impl Carry {
+    fn parse(args: &[String], buyers: &[Buyer], funds: super::PropertyFunding) -> Option<Self> {
+        let [outlays, receipts, rows @ ..] = args else {
+            return None;
+        };
+        let outlays = outlays.parse::<u64>().ok()?;
+        let receipts = receipts.parse::<u64>().ok()?;
+        if rows.len() != buyers.len() {
+            return None;
+        }
+        let mut eligible = BTreeMap::new();
+        for row in rows {
+            let (name, value) = row.split_once(':')?;
+            let buyer = buyers.iter().find(|b| b.name == name)?;
+            let cents = i128::from(value.parse::<u64>().ok()?);
+            if buyer.paid != 0
+                || buyer.released != 0
+                || buyer.day != 0
+                || cents > buyer.principal
+                || eligible.insert(name.to_owned(), cents).is_some()
+            {
+                return None;
+            }
+        }
+        let spendable = i128::from(funds.opening_cents) - i128::from(funds.floor_cents)
+            + i128::from(receipts)
+            - i128::from(outlays);
+        Some(Self {
+            outlays,
+            receipts,
+            spendable,
+            eligible,
+        })
+    }
+
+    pub(super) fn inputs(&self) -> Value {
+        obj([
+            ("prior_outlays_cents", Value::Int(self.outlays.into())),
+            ("prior_receipts_cents", Value::Int(self.receipts.into())),
+            (
+                "buyers",
+                Value::Array(
+                    self.eligible
+                        .iter()
+                        .map(|(name, cents)| {
+                            obj([
+                                ("debtor", Value::str(name)),
+                                ("open_timber_cents", Value::Int(*cents)),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+        ])
+    }
+
+    pub(super) fn deadlines(
+        &self,
+        arm: &crate::EpisodeValueReport,
+        bids: &[Bid],
+        quotes: &[Quote],
+    ) -> Result<Vec<Deadline>> {
+        let mut bills = BTreeMap::from([(crate::fixture::day(0), 0)]);
+        for line in arm.operating().cash().lines() {
+            if line.cash.amount.mantissa < 0 {
+                *bills.entry(line.cash.settlement_at).or_default() -= line.cash.amount.mantissa;
+            }
+        }
+        let mut gap = -self.spendable;
+        let mut deadlines = Vec::new();
+        for (at, amount) in bills {
+            gap += amount;
+            let mut earlier = [0; 3];
+            for (i, (bid, quote)) in bids.iter().zip(quotes).enumerate() {
+                let paid = bid.paid.ok_or("missing receipt date")?;
+                if crate::fixture::day(i64::from(paid)) < at {
+                    earlier[i] = quote.eligible_price().unwrap_or(0);
+                }
+            }
+            deadlines.push(Deadline { gap, earlier });
+        }
+        Ok(deadlines)
+    }
 }
 
 impl Limits {
-    pub(super) fn parse(input: &[String], bids: &[Bid]) -> Option<Self> {
+    pub(super) fn parse(
+        input: &[String],
+        bids: &[Bid],
+        funds: Option<super::PropertyFunding>,
+    ) -> Option<Self> {
+        let (input, prior) = match input.iter().position(|s| s == "--collectible") {
+            Some(i) => (&input[..i], Some(&input[i + 1..])),
+            None => (input, None),
+        };
         if bids.len() > 3 || input.is_empty() || input.len() > bids.len() {
             return None;
         }
@@ -99,7 +217,15 @@ impl Limits {
             .iter()
             .map(|b| links.get(b.node.as_str()).copied())
             .collect::<Option<_>>()?;
-        Some(Self { buyers, owner })
+        let carry = match prior {
+            Some(args) => Some(Carry::parse(args, &buyers, funds?)?),
+            None => None,
+        };
+        Some(Self {
+            buyers,
+            owner,
+            carry,
+        })
     }
 
     pub(super) fn inputs(&self) -> Value {

@@ -47,6 +47,7 @@ episode_value --mills [--funds OPENING_CENTS FLOOR_CENTS] TRUCKS QUEUE_MINUTES A
                       [--receipt-pv | --full-cut]
                       [--capture LOWER_FREIGHT IMPLEMENTATION_CENTS LUMP_SUM_CENTS SCALE_CENTS_PER_TONNE STUMPAGE_PAID_DAY]
                       [--debtors NAME:LIMIT:PRINCIPAL:HELD:PAID:RELEASED:DAY:MILL+MILL ...]
+                      [--collectible PRIOR_OUTLAYS PRIOR_RECEIPTS NAME:OPEN_TIMBER_CENTS ...]
                       [--roads FILE ROOT UNIT BASIS ONE_WAY OFF_PROPERTY MARKET=Y,X,ROW,COL ...]
 episode_value --fleet CENTS_PER_TONNE TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
                       [--return DAY TRUCKS QUEUE_MINUTES PAID_DAY [--pine-degrade]]
@@ -77,6 +78,10 @@ Exact netback controls eligibility. Invoices use half-even cents per tonne.
 principal for a complete sale and the highest-value complete sale if principal arrives early.
 Show the least collection that makes harvest win and the best plan one cent below it.
 Held funds cannot be accelerated. Conditional collections never fund the original plan.
+--collectible requires --full-cut and --funds. Reserve the prior outlays, add only prior
+receipts and allow a new early payment from each named debtor's open timber principal.
+Give cents for every debtor and zero PAID, RELEASED and DAY. Assume no past cash breach.
+Find the least payment that funds the full harvest and strictly beats holding.
 --debtors instead of --capture groups up to three mills by supplied debtor. Cover each mill
 exactly once. Use USD cents for the limit, prior principal, held, paid and released amounts.
 Day 0 collections free room before delivery. Days 1 to 730 follow day 1 invoicing.

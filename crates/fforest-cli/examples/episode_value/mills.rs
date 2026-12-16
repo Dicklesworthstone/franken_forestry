@@ -177,7 +177,11 @@ impl Market {
         }
         let debtors = match limits {
             None => None,
-            Some(rows) => Some(debtors::Limits::parse(rows, &bids)?),
+            Some(rows) => Some(debtors::Limits::parse(
+                rows,
+                &bids,
+                funds.filter(|_| full_cut),
+            )?),
         };
         Some(Self {
             funds,
@@ -292,6 +296,7 @@ impl Market {
         let mut cases = Vec::new();
         let mut dated = Vec::new();
         let mut complete = Vec::new();
+        let mut deadlines = None;
         let mut baseline = [None; 2];
         for closed in std::iter::once(None).chain(self.bids.iter().map(|b| Some(&b.node))) {
             // Both arms use the same fixed unit and money tables. Keep
@@ -474,11 +479,19 @@ impl Market {
             if self.full_cut {
                 let limits = self.debtors.as_ref().ok_or("missing debtor limits")?;
                 let prices = prices.as_ref().ok_or("missing payment dates")?;
+                // The same cut and outlays apply under every closure. Take
+                // only bills from the paired run, never its chosen receipts.
+                if deadlines.is_none()
+                    && let Some(carry) = &limits.carry
+                {
+                    let pair = guarded::guarded_pair(&harvest, &hold, &frozen)?;
+                    deadlines = Some(carry.deadlines(pair.candidate(), &self.bids, &quotes)?);
+                }
                 complete.push(limits.complete(
-                    &self.bids,
-                    &quotes,
+                    (&self.bids, &quotes),
                     &physical,
                     prices,
+                    deadlines.as_deref(),
                     closed,
                     |tonnes| {
                         let plan = replay(tonnes, "simulated-complete-sale")?;
@@ -511,6 +524,9 @@ impl Market {
         }
         if let Some(sensitivity) = sensitivity {
             output.push(("capture_terms", sensitivity.inputs));
+        }
+        if let Some(carry) = self.debtors.as_ref().and_then(|l| l.carry.as_ref()) {
+            output.push(("collectible", carry.inputs()));
         }
         if self.receipt_pv {
             output.push(("receipt_pv", obj([

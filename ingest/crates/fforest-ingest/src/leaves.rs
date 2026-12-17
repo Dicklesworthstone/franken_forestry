@@ -789,8 +789,19 @@ pub fn stage_snapshot_bytes(
     fetched: ForestTime,
     operator_person: &str,
 ) -> Result<(fforest_core::ids::SnapshotId, Digest32, bool), Refusal> {
-    stage_snapshot_vintage(staging, caller_is_mirror, stream_id, source_key, release, release,
-        body_bytes, terms_sha256, published, fetched, operator_person)
+    stage_snapshot_vintage(
+        staging,
+        caller_is_mirror,
+        stream_id,
+        source_key,
+        release,
+        release,
+        body_bytes,
+        terms_sha256,
+        published,
+        fetched,
+        operator_person,
+    )
 }
 
 /// A reviewed publication can have a vintage distinct from its release label.
@@ -841,8 +852,10 @@ pub(crate) fn stage_snapshot_vintage(
         let prev_bytes =
             fs::read(&first_marker).map_err(|_| ref_at(REF_218, "ingest.snapshot.read_first"))?;
         let prev: Snapshot = decode(&prev_bytes)?;
-        if prev.source() != snap.source() || prev.release() != snap.release()
-            || prev.vintage() != snap.vintage() || prev.terms_sha256() != terms_sha256
+        if prev.source() != snap.source()
+            || prev.release() != snap.release()
+            || prev.vintage() != snap.vintage()
+            || prev.terms_sha256() != terms_sha256
             || prev.witness().is_some()
         {
             return Err(ref_at(REF_218, "ingest.snapshot.first_binding_changed"));

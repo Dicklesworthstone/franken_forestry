@@ -3,6 +3,21 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Whole-load mill dispatch (ff-wp-06-fyq.6)
+
+- [x] Check open work, market dependencies, existing allocation assumptions and the single-buyer calculator.
+- [x] Reuse the supplied delivered rates, accept indivisible loads and require explicit joint and per-product commitments.
+- [x] Calculate per-ticket amounts, shared fixed fees, upfront cash and the current plan's feasibility.
+- [x] Optimize simultaneous destinations. Minimize disruption on exact net ties and expose infeasible coverage.
+- [x] Replan every mill closure and extra slot, accounting for fees and new assignments.
+- [x] Produce a decision summary, full JSON and a spreadsheet of destinations.
+- [x] Test changed inputs and a bad prior plan, blocked grades, fees, penny rounding, ties and permutations.
+- [x] Enumerate all assignments of small markets independently and compare every scenario.
+- [x] Keep committed destinations fixed in all scenarios and export the selected contingency without editing the plan.
+- [x] Check the constrained solution by enumeration, then replay the handoff on a larger synthetic shift.
+- [x] Work a multi-grade example through the documented commands and regression suite.
+- [ ] Retain raw evidence, check the tracker, and verify source and branch tips.
+
 ## From bid to settlement on one timber sale
 
 - [x] Check readiness and isolate two WP-06 tasks from blocked field admissions. Keep the existing contract and custody gates intact.

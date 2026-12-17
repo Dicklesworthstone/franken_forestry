@@ -3,11 +3,7 @@
 import csv
 import sys
 
-from sale import amount, dollars, label, load_terms, product_key, rounded, rows, same_sale
-
-
-def extension(quantity, price):
-    return rounded(quantity * price, 1000)
+from sale import amount, dollars, extension, label, load_terms, product_key, rows, same_sale
 
 
 def read_loads(path, sale, name, units, bid, statement=False):

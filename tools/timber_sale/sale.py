@@ -68,6 +68,15 @@ class Rate:
     logging: int
     haul: int
 
+    def amounts(self, quantity):
+        return dict(gross_cents=extension(quantity, self.price),
+                    logging_cents=extension(quantity, self.logging),
+                    haul_cents=extension(quantity, self.haul))
+
+
+def extension(quantity, price):
+    return rounded(quantity * price, 1000)
+
 
 @dataclass
 class Bid:

@@ -1,0 +1,10 @@
+sale,bid,slots,product,unit,product_slots
+South80,Ridge,4,Sawlog,green_short_ton,5
+South80,Ridge,4,ChipNSaw,green_short_ton,4
+South80,Ridge,4,Pulpwood,green_short_ton,0
+South80,Fork,6,Sawlog,green_short_ton,5
+South80,Fork,6,ChipNSaw,green_short_ton,4
+South80,Fork,6,Pulpwood,green_short_ton,3
+South80,Valley,7,Sawlog,green_short_ton,3
+South80,Valley,7,ChipNSaw,green_short_ton,3
+South80,Valley,7,Pulpwood,green_short_ton,3

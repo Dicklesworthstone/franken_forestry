@@ -1,0 +1,13 @@
+sale,load,product,unit,quantity,current_bid,locked
+South80,T01,ChipNSaw,green_short_ton,25.5,Ridge,0
+South80,T02,ChipNSaw,green_short_ton,25,Ridge,0
+South80,T03,ChipNSaw,green_short_ton,24.75,Ridge,0
+South80,T04,ChipNSaw,green_short_ton,26,Ridge,0
+South80,T05,Sawlog,green_short_ton,24,Fork,0
+South80,T06,Sawlog,green_short_ton,25,Fork,0
+South80,T07,Sawlog,green_short_ton,26.1,Fork,0
+South80,T08,Sawlog,green_short_ton,25.25,Fork,0
+South80,T09,Sawlog,green_short_ton,26,Fork,0
+South80,T10,Pulpwood,green_short_ton,25,Valley,0
+South80,T11,Pulpwood,green_short_ton,25,Valley,0
+South80,T12,Pulpwood,green_short_ton,24.5,Valley,0

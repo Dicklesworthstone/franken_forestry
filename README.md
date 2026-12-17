@@ -13,6 +13,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > To [compare timber bids on your own tract](#which-timber-bid-leaves-the-most-cash),
 > edit three CSVs and run the offline Sim calculator with Python.
+> If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
+> and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
@@ -206,6 +208,68 @@ at the time of the decision. The optional check fee and target default to zero.
 This offline Sim comparison assumes full sale and collection with unchanged terms. It excludes
 financing, taxes, legal constraints, payment delays and the value of keeping the timber.
 Its user-supplied scenarios have no field calibration or ledger admission.
+
+
+### Which loads should go to each mill?
+
+Ridge has four slots. It pays the most for both chip-n-saw and sawlogs.
+Taking the first four chip-n-saw trucks uses all four slots to earn an extra
+$1.96 per ton over Fork. A sawlog truck earns an extra **$15.68 per ton** at Ridge.
+Reserve the four slots for the heaviest sawlog loads and send the chip-n-saw to Fork.
+
+Run the [12-load example](tools/timber_sale/dispatch_example) from the repo root.
+The second command produces a spreadsheet with one row per truck.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --dispatch
+python3 -BI tools/timber_sale "$sale" --dispatch --dispatch-csv > dispatch.csv
+```
+
+Eight destination changes raise the owner's net from $7,766.40 to **$9,172.80** in this
+synthetic shift. The new plan needs $6,558.85 upfront, including $465 in fixed costs.
+All twelve loads must ship. The tool reassigns the entire batch when capacity changes.
+
+| Change to the optimized plan | Result, before any fee for an extra slot |
+| --- | --- |
+| One extra Ridge slot | +$376.32 from moving the remaining 24-ton sawlog load |
+| One extra Fork or Valley slot | $0 |
+| Ridge closes | −$1,559.29 after rerouting and avoiding Ridge's fixed cost |
+| Fork closes | At most 11 loads fit |
+| Valley closes | At most 10 loads fit |
+
+To try your own shift, copy the example directory outside the repo. Use one landing,
+one delivery window and one sale ID throughout. Supply the following four files.
+
+- [bids.csv](tools/timber_sale/dispatch_example/bids.csv) and
+  [rates.csv](tools/timber_sale/dispatch_example/rates.csv) follow the bid comparison above.
+  Use a delivered bid for each participating mill. Enter per-unit prices, logging and haul
+  costs in USD. Include the correct measurement basis in each unit.
+- [intake.csv](tools/timber_sale/dispatch_example/intake.csv) lists only mills that accept
+  split deliveries. Repeat each mill's shared truck limit in `slots` for every product.
+  Enter a separate `product_slots` limit, including zero for excluded grades.
+  An extra shared slot leaves the grade limits unchanged.
+- [loads.csv](tools/timber_sale/dispatch_example/loads.csv) lists indivisible loads and their
+  quantities. Fill `current_bid` for every row or leave the whole column empty. Set `locked`
+  to 1 for a truck already committed to its current mill and 0 for a movable one. Locking
+  T01 to Ridge in the example reduces the gain by $342.02 and prevents a full plan if Ridge closes.
+
+Use `--json` for the original plan and all scenarios in cents. To export a contingency,
+add `--closed Ridge` or `--extra-slot Ridge` to `--dispatch --dispatch-csv`.
+The CSV names the scenario. Sum `net_usd` for owner proceeds. Each used mill's setup
+fee appears once on its first load in ID order. Gross, commission, logging and haul round
+per ticket to the nearest cent, ties to even. Compare actual measured tickets with the
+[buyer statement](#did-the-buyer-credit-every-load) separately for each mill.
+
+The solver finds the highest net with whole loads and prefers fewer changes on ties.
+It checks combinations of up to eight mills with fixed charges and solves each routing
+problem by minimum-cost flow. If the original plan exceeds a limit, the tool reports the
+violation and omits the gain. Exit 1 means the requested plan cannot place every truck.
+No partial dispatch CSV is issued. Exit 2 flags bad inputs.
+
+This Sim calculation assumes all routes are available, all upfront costs can be funded
+and every sale pays in full on the same terms. It does not schedule drivers, check roads,
+reserve mill slots or transmit a dispatch.
 
 
 ### Did the buyer credit every load?

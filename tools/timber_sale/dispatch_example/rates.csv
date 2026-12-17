@@ -1,0 +1,10 @@
+sale,bid,product,unit,price_usd,logging_usd,haul_usd
+South80,Ridge,Sawlog,green_short_ton,72,13,8
+South80,Ridge,ChipNSaw,green_short_ton,48,12,8
+South80,Ridge,Pulpwood,green_short_ton,31,12,8
+South80,Fork,Sawlog,green_short_ton,56,13,8
+South80,Fork,ChipNSaw,green_short_ton,46,12,8
+South80,Fork,Pulpwood,green_short_ton,30,12,8
+South80,Valley,Sawlog,green_short_ton,60,13,14
+South80,Valley,ChipNSaw,green_short_ton,44,12,11
+South80,Valley,Pulpwood,green_short_ton,36,12,7

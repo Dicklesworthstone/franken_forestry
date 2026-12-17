@@ -1,6 +1,6 @@
 """Owner cash from alternative bids for the same cut at the same date."""
 
-from sale import BASIS, MAX_PRICE, dollars, rounded
+from sale import BASIS, MAX_PRICE, dollars, extension, rounded
 
 
 def settle(bid, case):
@@ -8,11 +8,10 @@ def settle(bid, case):
     gross = bid.lump or 0
     upfront = bid.fixed
     for product, rate in sorted(bid.rates.items()):
-        q = case.quantities[product]
-        price, logging, haul = (rounded(q * v, 1000) for v in (rate.price, rate.logging, rate.haul))
-        lines[product] = dict(gross_cents=price, logging_cents=logging, haul_cents=haul)
-        gross += price
-        upfront += logging + haul
+        line = rate.amounts(case.quantities[product])
+        lines[product] = line
+        gross += line["gross_cents"]
+        upfront += line["logging_cents"] + line["haul_cents"]
     fee = bid.fee(gross)
     return dict(lines=lines, gross_cents=gross, commission_cents=fee, upfront_cents=upfront,
                 logging_cents=sum(line["logging_cents"] for line in lines.values()),
@@ -53,7 +52,7 @@ def first_win(bid, results, cases, product, rival):
             gross = price
             if product is not None:
                 other = s["gross_cents"] - s["lines"][product]["gross_cents"]
-                gross = other + rounded(price * case.quantities[product], 1000)
+                gross = other + extension(case.quantities[product], price)
             weighted += case.weight * (gross - bid.fee(gross) - s["upfront_cents"])
         return weighted > rival
 

@@ -1,0 +1,4 @@
+
+RCH_EXTERNAL_DEADLINE:699f7609-f898-460a-8a06-a4db3d9124b1_DISK_BUDGET:{"reason":"admission","free_bytes":57896120320,"growth_bytes":0,"max_growth_bytes":40802189312,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":303677440}
+RCH_EXTERNAL_DEADLINE:699f7609-f898-460a-8a06-a4db3d9124b1_DISK_BUDGET:{"reason":"admission","free_bytes":57896120320,"growth_bytes":0,"max_growth_bytes":40802189312,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":303677440}
+[RCH] remote vmi1152480 stopped [RCH-E330]: remote_build_disk_budget_exceeded: admission (growth 0 bytes, budget 40802189312 bytes, free 57896120320 bytes, protected 10737418240 bytes); free space cannot cover active build reservations and protected floor

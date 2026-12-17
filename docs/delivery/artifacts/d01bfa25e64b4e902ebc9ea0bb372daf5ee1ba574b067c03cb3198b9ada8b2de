@@ -1,0 +1,12 @@
+
+RCH_EXTERNAL_DEADLINE:648bc543-aeeb-48bd-8a5a-0f6b3f91052e_DISK_BUDGET:{"reason":"admission","free_bytes":56007749632,"growth_bytes":0,"max_growth_bytes":4294967296,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":303697920}
+RCH_EXTERNAL_DEADLINE:648bc543-aeeb-48bd-8a5a-0f6b3f91052e_DISK_BUDGET:{"reason":"admission","free_bytes":56007749632,"growth_bytes":0,"max_growth_bytes":4294967296,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":303697920}
+[RCH] retry on eligible worker hz2 (attempt 2/3) after disk admission refused: admission on vmi1153651
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-7b5ecca373bcfa0a346c5b0f11b4fee9/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-7b5ecca373bcfa0a346c5b0f11b4fee9/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-7b5ecca373bcfa0a346c5b0f11b4fee9/crates/fforest-landbase)
+    Checking fforest-ingest v0.0.0 (/data/tmp/rch/franken_forestry/paired-7b5ecca373bcfa0a346c5b0f11b4fee9/ingest/crates/fforest-ingest)
+    Finished `dev` profile [unoptimized] target(s) in 16.58s
+
+[RCH] remote hz2 (52.4s)
+[RCH] clean-overlay receipt: base=ffd08ca1815321a81f36c37070ea5072639af912 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=5ea291a820f05937d12cad03ef38f1a5c495ff93

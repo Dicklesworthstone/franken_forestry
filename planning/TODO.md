@@ -3,6 +3,35 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Week-1 release handoff
+
+- [x] Recheck the dependency graph and claim the ready release binding task (`ff-wp-03-bmd.10`).
+- [x] Read exact publisher/release selections, source and resolver identities and independent consumer holds.
+- [x] Reject duplicate, missing, surplus, draft, conflicting and prefix-only mappings. Separate Georgia from other states.
+- [ ] Require the correct witness-free snapshot per captured stream release and preserve validation-only LDAF.
+- [ ] Recompute receipt identity, check retained content and terms, and verify pending reasons and holds.
+- [ ] Run a Python-to-Rust rehearsal, including shared bytes, and retain evidence before closing the task.
+  - [x] Exercise both loopback capture states. Ten rows went from one pending to all captured, with nine distinct content hashes.
+  - [x] Preserve the no-decoder rule in the capture tool. The first Python run caught a forbidden CSV import.
+  - [x] Run [97 Python tests](../docs/delivery/artifacts/a8dde362ae5486b49f9a69ccf5f39632036ba8286edb297cbe43308e1dd84f74) and
+    [13 existing loopback steps](../docs/delivery/artifacts/4ae842d8d4ba7e8b044d408adc01ac11fb5f4acc128768fc2018493d17838d65) at `751f615`.
+    The [real checkout](../docs/delivery/artifacts/7a4f85a4949323b487e7de4e6a13977b245a24c11ae9a664ae963101ce9047b5) still reports six missing streams.
+  - [x] Fix the LCMS fixture's moved receipt and [type-check the library and tests](../docs/delivery/artifacts/d01bfa25e64b4e902ebc9ea0bb372daf5ee1ba574b067c03cb3198b9ada8b2de)
+    on the clean source tree at `ffd08ca1815321a81f36c37070ea5072639af912`. RCH confirmed exit 0 and release.
+  - [x] Format the changed staging expressions and [repeat the remote type check](../docs/delivery/artifacts/d6becdd312aee9b17861004bdd64fda2aa9b453b52f7afbafccd4350faf0af3e)
+    on `8b756322f94da84ae97a6a86cdee544c0b7df9af`. Both workers acknowledged completion and released their resources.
+  - [ ] Run the combined ingest tests on `8b75632` or its successor. The [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
+    on `ffd08ca` occurred before Cargo started. The final admission check found no eligible worker.
+    See `ff-wp-03-bmd.10` for the command. Update its base to the code revision being tested.
+  - [ ] Check the direct store reader against the independent row-by-row construction, including stale statuses.
+  - [ ] Verify the sub-exit on disk, re-stage and reverse order. Recompute the snapshot multiset from the declared population.
+    Run `python3 -I e2e/data_week1_handoff.py --check-log LOG` on the completed Rust log.
+- [ ] Claim dependent `ff-wp-03-bmd.11` when ready. Capture loopback releases, a revision and a retrieval failure.
+- [ ] Compare actual staging and bootstrap inputs with an independently counted population before and after restart.
+- [ ] Exercise original forecast eligibility and subsequent resolution at separate cuts, including missing and ambiguous evidence.
+- [ ] Check each isolated mutation, reverse order, retain case output, refresh readiness and reconcile outstanding work.
+- [ ] Keep BD-115 owner decisions, BD-114 live capture and BD-119 bootstrap qualification open until their own evidence exists.
+
 ## Delivery review 2026-12-17
 
 **Use the Sim workbench to compare supplied assumptions. Keep the first real forestry decision open.**

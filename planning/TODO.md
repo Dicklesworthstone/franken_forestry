@@ -235,6 +235,25 @@ the existing live obligations. Pick up the mapping and timing work in parallel.
   Keep the dated observation and the immutable object checks distinct. The existing
   `ff-wp-00-a5b.1` → `.2` owns that decision and its regression tests. No check was relaxed.
 
+### After the Week-1 repair
+
+The source, inventory and review landed together at `3573c3e1b62b96bb8f88aaed2e8e525637fec76a`.
+The [focused RCH result](../docs/delivery/artifacts/8aadf22c54011f063cb25c174a490e27e50b1ba8a70f9ac0388bb20ca81ce5d2)
+on that exact tree closed `ff-wp-03-bmd.8` and `.9`. All **24/24** sub-exit tests passed,
+390 filtered, none ignored. A failed first attempt left no file. The clean record survived
+unlisted, pending and missing snapshot rewrites. A second process rebuilt the inputs in
+reverse order and produced identical bytes. The log checker accepted all six transitions
+and rejected 11 mutations of that log. The attempted pre-fix regression run stopped during
+source transfer, so the earlier defect assessment rests on source inspection.
+
+The updated tracker has 820 issues, 181 closed, 633 open, five active and one blocked.
+The B3 check reports zero problems across 799 tasks and 21 epics. The dependency check
+reports zero cycles. All three bv views loaded 820 issues. Of 27 actionable entries, only
+**two** are unclaimed ready tasks, `ff-wp-03-bmd.10` and `ff-wp-10-o5t.8`.
+The original 35 closures and all five milestone counts above remain unchanged.
+The targeted test does not requalify the two workspaces or substitute for the static
+xtask checks, dsr receipts, or the live gate.
+
 ## Follow the early timber payment through settlement, 2026-12-17
 
 - [x] **ff-wp-07-i05.38** Add `--settle-through` to both payment

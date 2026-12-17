@@ -15,6 +15,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > edit three CSVs and run the offline Sim calculator with Python.
 > Check [whether financing a better offer pays](#does-it-pay-to-finance-the-cut)
 > after the lender's fee and interest.
+> A buyer can [find a ceiling for a standing timber offer](#how-much-can-a-buyer-pay-for-the-standing-cut)
+> under a profit floor and a loss limit.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
@@ -260,6 +262,46 @@ Add `--json` to see every facility, including idle lines with fees, and the per-
 history. Exit 1 means no combination can fund the cut and clear its debt in all cases.
 Results are nominal dollars under the supplied Sim schedule. They omit time value on the
 owner's cash, taxes, other debt, loan covenants, buyer defaults and any extra cruise.
+
+
+### How much can a buyer pay for the standing cut?
+
+Suppose you buy standing timber for a lump sum and deliver the wood to Ridge.
+The seller asks $110,000. You have $125,000 available, need at least $10,000
+in expected profit and can absorb at most $25,000 of loss in any supplied case.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/example --cash 125000 --buy Ridge \
+  --ask 110000 --min-profit 10000 --max-loss 25000
+```
+
+The [example](tools/timber_sale/example) gives a ceiling of **$99,457.99** with the
+Harvest line, **$10,542.01 below the ask**. The low-volume case sets the limit.
+An extra penny violates it even though the expected profit still clears $10,000.
+
+| Standing cut price | Expected profit | Low-volume outcome | Peak loan draw |
+| --- | ---: | ---: | ---: |
+| $110,000.00 asking price | $3,636.20 | −$35,737.83 | $126,600.00 |
+| $99,457.99 ceiling | $14,374.04 | −$25,000.00 | $116,057.99 |
+
+The operator pays the purchase price once at opening, in addition to the selected
+delivered bid's fixed, logging and haul costs. Use the buyer's costs, commission,
+[credit lines and collection schedule](#does-it-pay-to-finance-the-cut). The
+`--buy` argument identifies the downstream delivered offer. Other quoted bids are
+alternatives and never add to the buyer's receipts. The calculation excludes land
+value, resale optionality, taxes and unmodeled losses.
+
+Each facility must cover every case and clear by maturity. The tool tests the
+unrounded weighted profit and the worst case separately. It reports the highest
+price that meets both conditions, all tied lines and what breaks at the next cent.
+For sensitivity, change only `--max-loss` to `40000`. The expected-profit floor
+then binds at $103,752.25.
+
+Add `--json` for the repayment history at the ask, at each ceiling and at the
+first failed price. Check `qualifying_at_ask` to see whether the asking price
+passes. Exit 0 means at least one price qualifies, which can be below the ask.
+Exit 1 means no option qualifies even at zero. Exit 2 flags invalid inputs.
+The result is conditional on the supplied cases and payment promises.
 
 
 ### Which loads should go to each mill?

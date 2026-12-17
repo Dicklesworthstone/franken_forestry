@@ -13,9 +13,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Rank one fixed choice across scenarios, expose downside and solve the break-even fee with liquidity constraints.
   - [x] Exercise boundaries and alternative arithmetic. Verify unchanged prior outputs and retain the executable example.
 - [ ] **ff-wp-06-fyq.8** Price the standing cut from the buyer's side.
-  - [ ] Apply a single purchase price to each downstream scenario and evaluate the ask under each funding option.
-  - [ ] Solve per-facility ceilings under exact expected profit, maximum loss, cash and maturity constraints.
-  - [ ] Identify the binding next penny, handle zero, ties and no feasible offers, and report negotiation gaps.
+  - [x] Apply a single purchase price to each downstream scenario and evaluate the ask under each funding option.
+  - [x] Solve per-facility ceilings under exact expected profit, maximum loss, cash and maturity constraints.
+  - [x] Identify the binding next penny, handle zero, ties and no feasible offers, and report negotiation gaps.
   - [ ] Check against direct enumeration and replay both sides of price switches. Retain raw outputs and limitations.
 - [ ] Re-run the Python suite, verify all retained hashes and tracker dependencies, and check branch tips.
 

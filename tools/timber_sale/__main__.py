@@ -8,6 +8,7 @@ from pathlib import Path
 from compare import compare, display
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
+from purchase import display_purchase, purchase
 from sale import load, number
 from settlement import audit, display_audit, export_exceptions
 
@@ -19,7 +20,12 @@ def main():
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
-    parser.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
+    funding = parser.add_mutually_exclusive_group()
+    funding.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
+    funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
+    parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
+    parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
+    parser.add_argument("--max-loss", type=number, help="largest permitted USD loss in any case for --buy")
     parser.add_argument("--statement", type=Path, help="replacement statement file for --audit")
     parser.add_argument("--target", type=number, help="net USD downside benchmark (default 0)")
     parser.add_argument("--cruise-fee", type=number, help="USD paid from cash before bidding (default 0)")
@@ -32,6 +38,15 @@ def main():
     scenario.add_argument("--extra-slot", metavar="BID", help="export the plan with one extra shared slot here")
     args = parser.parse_args()
     checking = args.audit is not None
+    buying = args.buy is not None
+    hurdles = (args.ask, args.min_profit, args.max_loss)
+    if buying:
+        if args.cash is None or None in hurdles:
+            parser.error("--buy requires --cash, --ask, --min-profit and --max-loss")
+        if args.target is not None or args.cruise_fee is not None:
+            parser.error("--target and --cruise-fee cannot be used with --buy")
+    elif any(x is not None for x in hurdles):
+        parser.error("--ask, --min-profit and --max-loss require --buy")
     if args.finance and (args.cash is None or args.cruise_fee is not None):
         parser.error("--finance requires --cash and cannot include --cruise-fee")
     if args.cash is None and (args.target is not None or args.cruise_fee is not None):
@@ -53,6 +68,8 @@ def main():
                 return export_dispatch(report, "optimal", None)
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
+        elif buying:
+            report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)
         elif args.finance:
             report = compare_credit(Sale(args.directory, args.cash), args.target or 0)
         else:
@@ -67,6 +84,8 @@ def main():
         export_exceptions(report)
     elif checking:
         display_audit(report)
+    elif buying:
+        display_purchase(report)
     elif args.finance:
         display_credit(report)
     else:
@@ -75,6 +94,8 @@ def main():
         return 0 if report["optimal"]["feasible"] else 1
     if args.finance:
         return 0 if report["best_plans"] else 1
+    if buying:
+        return 1 if report["highest_ceiling_cents"] is None else 0
     return 1 if checking and report["exception_count"] else 0
 
 

@@ -352,6 +352,143 @@ class Financing(SaleFixture):
 
 
 
+class Purchase(SaleFixture):
+    def buy(self, ask="110000", cash="125000", minimum="10000", loss="25000", status=0):
+        return json.loads(self.run_cli("--cash", cash, "--buy", "Ridge", "--ask", ask,
+                                       "--min-profit", minimum, "--max-loss", loss, "--json", status=status))
+
+    def test_price_ceiling_and_ask(self):
+        report = self.buy()
+        self.assertEqual(report["highest_ceiling_cents"], 9945799)
+        self.assertEqual(report["highest_ceiling_facilities"], ["Harvest"])
+        self.assertEqual(report["qualifying_at_ask"], [])
+        line = report["options"]["Harvest"]
+        self.assertEqual(line["headroom_cents"], -1054201)
+        self.assertEqual(line["at_ask"]["mean_net_cents"], 363620)
+        self.assertEqual(line["at_ask"]["worst_net_cents"], -3573783)
+        self.assertEqual(line["at_ask"]["reasons"], ["expected_profit", "loss_limit"])
+        self.assertEqual(line["at_ceiling"]["worst_net_cents"], -2500000)
+        self.assertEqual(line["first_failure"]["reasons"], ["loss_limit"])
+        self.assertEqual(report["options"]["Bridge"]["first_failure"]["reasons"], ["opening_shortfall"])
+        self.assertEqual(report["options"]["Quick"]["first_failure"]["reasons"], ["maturity_shortfall"])
+        for trial in ("at_ask", "at_ceiling", "first_failure"):
+            result = line[trial]
+            for case in result["by_case"].values():
+                self.assertEqual(case["net_cents"], case["gross_cents"] - case["commission_cents"]
+                                 - case["operating_cents"] - result["price_cents"]
+                                 - case["fee_cents"] - case["interest_cents"])
+        human = self.run_cli("--cash", "125000", "--buy", "Ridge", "--ask", "110000",
+                             "--min-profit", "10000", "--max-loss", "25000")
+        self.assertIn("$10,542.01", human)
+        self.assertIn("At $99,458.00  loss exceeds limit", human)
+
+    def test_replay_price_and_next_penny_for_every_passing_line(self):
+        tested = 0
+        for loss, highest in [("25000", 9945799), ("40000", 10375225)]:
+            report = self.buy(loss=loss)
+            self.assertEqual(report["highest_ceiling_cents"], highest)
+            for facility, entry in report["options"].items():
+                cap = entry["ceiling_cents"]
+                if cap is None:
+                    self.assertEqual(entry["first_failure"]["price_cents"], 0)
+                    continue
+                for extra in (0, 1):
+                    check = self.buy(str(Decimal(cap + extra) / 100), loss=loss)
+                    self.assertEqual(facility in check["qualifying_at_ask"], not extra)
+                    self.assertEqual(check["options"][facility]["at_ask"],
+                                     entry["first_failure" if extra else "at_ceiling"])
+                tested += 1
+        self.assertEqual(tested, 4)
+
+    def test_zero_is_a_price_but_infeasible_has_no_price(self):
+        (self.folder / "credit.csv").write_text("sale,facility,limit_usd,annual_pct,fee_usd,maturity_day\n")
+        at_zero = self.buy("0", "140000")
+        self.assertEqual(at_zero["highest_ceiling_cents"], 0)
+        self.assertEqual(at_zero["qualifying_at_ask"], ["Cash"])
+        for cash, minimum in [("139999.99", "0"), ("150000", "120000")]:
+            failed = self.buy("0", cash, minimum, status=1)
+            self.assertIsNone(failed["highest_ceiling_cents"])
+            self.assertFalse(failed["highest_ceiling_facilities"])
+            self.assertIsNone(failed["options"]["Cash"]["at_ceiling"])
+
+    def test_ties_and_unrounded_hurdle(self):
+        with (self.folder / "credit.csv").open("a") as stream:
+            stream.write("Pine40,Second,130000,9,1600,120\n")
+        self.assertEqual(self.buy()["highest_ceiling_facilities"], ["Harvest", "Second"])
+        # Seven extra cents in the low case add 1.75 cents to expected net.
+        # A floor set to the displayed mean must fail by a quarter of a cent.
+        self.edit("volumes", "1400", "1400.002")
+        cash = self.buy("0", "250000", "0")["options"]["Cash"]["at_ask"]
+        score = cash["weighted_net_cent_bp"]
+        self.assertEqual(score, 11697950 * 10000 + 17500)
+        ceiling = cash["mean_net_cents"]
+        self.assertEqual(ceiling, 11697952)
+        report = self.buy("0", "250000", str(Decimal(ceiling) / 100), status=1)
+        self.assertEqual(report["options"]["Cash"]["first_failure"]["reasons"], ["expected_profit"])
+
+    def test_twelve_markets_by_enumerating_every_price(self):
+        # An independent integer-cent ledger with two installments, three
+        # volumes and five funding options. Exhaust the entire affordable range.
+        (self.folder / "bids.csv").write_text("sale,bid,form,lump_usd,fixed_cost_usd,commission_pct\n"
+                                              "T,Ridge,delivered,,0.15,2.50\n")
+        (self.folder / "rates.csv").write_text("sale,bid,product,unit,price_usd,logging_usd,haul_usd\n"
+                                               "T,Ridge,Logs,CCF,1.25,0.33,0.12\n")
+        (self.folder / "volumes.csv").write_text("sale,case,probability_pct,signal,product,unit,quantity\n"
+                                                 "T,A,25,X,Logs,CCF,1\nT,B,50,X,Logs,CCF,2\nT,C,25,X,Logs,CCF,4\n")
+        (self.folder / "payments.csv").write_text("sale,bid,day,share_pct\nT,Ridge,30,20\nT,Ridge,90,80\n")
+        (self.folder / "credit.csv").write_text("sale,facility,limit_usd,annual_pct,fee_usd,maturity_day\n"
+                                                "T,Quick,5,6.50,0.01,30\nT,Lean,1.25,5,0.01,90\n"
+                                                "T,Bridge,2,12,0.05,90\nT,Harvest,4,9,0.16,120\n")
+        policies = {"Cash": (0, 0, 0, 0), "Quick": (500, 650, 1, 30), "Lean": (125, 500, 1, 90),
+                    "Bridge": (200, 1200, 5, 90), "Harvest": (400, 900, 16, 120)}
+
+        def profit(capital, price, policy, quantity):
+            limit, bp, fee, last = policy
+            gross = 125 * quantity
+            proceeds = gross - round(Decimal(gross) / 40)
+            cost = 15 + 45 * quantity + price + fee
+            draw = max(0, cost - capital)
+            if draw > limit:
+                return None
+            first = round(Decimal(proceeds) / 5)
+            interest1 = round(Decimal(draw * bp * 30) / 3650000)
+            remaining = max(0, draw + interest1 - first)
+            if remaining and last < 90:
+                return None
+            interest2 = round(Decimal(remaining * bp * 60) / 3650000)
+            if remaining + interest2 > proceeds - first:
+                return None
+            return proceeds - cost - interest1 - interest2
+
+        def usd(cents):
+            return str(Decimal(cents) / 100)
+
+        for capital, floor, loss in product([90, 200, 300], [0, 25], [0, 45]):
+            expected = {}
+            for name, policy in policies.items():
+                feasible = []
+                for price in range(capital + policy[0] + 1):
+                    values = [profit(capital, price, policy, q) for q in (1, 2, 4)]
+                    if None in values or min(values) < -loss:
+                        continue
+                    if values[0] + 2 * values[1] + values[2] >= 4 * floor:
+                        feasible.append(price)
+                expected[name] = max(feasible, default=None)
+            report = self.buy("0.75", usd(capital), usd(floor), usd(loss))
+            found = {name: option["ceiling_cents"] for name, option in report["options"].items()}
+            self.assertEqual(found, expected, (capital, floor, loss))
+
+    def test_buyer_requires_complete_delivered_request(self):
+        valid = ["--cash", "125000", "--buy", "Ridge", "--ask", "0", "--min-profit", "0", "--max-loss", "0"]
+        for i in range(0, len(valid), 2):
+            self.run_cli(*(valid[:i] + valid[i + 2:]), status=2)
+        for bid in ("Oak", "Creek", "Unknown"):
+            self.run_cli(*valid[:3], bid, *valid[4:], status=2)
+        for extra in [("--target", "0"), ("--cruise-fee", "0"), ("--finance",), ("--audit", "Ridge")]:
+            self.run_cli(*valid, *extra, status=2)
+
+
+
 class Settlement(SaleFixture):
     def audit(self, *args, status=1):
         return json.loads(self.run_cli("--audit", "Ridge", "--json", *args, status=status))

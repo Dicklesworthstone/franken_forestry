@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## From bid to settlement on one timber sale
+
+- [x] Check readiness and isolate two WP-06 tasks from blocked field admissions. Keep the existing contract and custody gates intact.
+- [ ] **ff-wp-06-fyq.4** Compare competing bids.
+  - [x] Build editable sale, volume and rate sheets with explicit sale, product and measurement identity.
+  - [x] Reconcile per-case gross, seller fees, logging, haul, cash needed in advance and owner net.
+  - [x] Compare exact expectations, the lowest outcome, probability below a target and funding shortfalls.
+  - [x] Identify the smallest winning lump price or product rate and check both sides of each switch.
+  - [x] Value a further cruise with pooled signals, a fee and a perfect-information upper bound.
+  - [x] Exercise changed inputs, invalid schedules, no affordable bids, ties, rounding and repeatability.
+  - [ ] Document the decision, rerun the operator example and retain the output.
+- [ ] **ff-wp-06-fyq.5** Check the statement against the same rate sheet.
+  - [ ] Bind the selected sale and bid to accepted tickets and statement lines.
+  - [ ] Separate missing and extra rows, quantity, grade, price and arithmetic differences.
+  - [ ] Reconcile gross shortages, overages and unmatched money without netting away exceptions.
+  - [ ] Test offsetting errors, mixed units, duplicate tickets, empty statements and a corrected replay.
+  - [ ] Document operator commands and retain the discrepancy and correction evidence.
+- [ ] Verify the combined test suite, tracker, retained bytes and branch tips.
+
 ## Week-1 release handoff
 
 - [x] Recheck the dependency graph and claim the ready release binding task (`ff-wp-03-bmd.10`).

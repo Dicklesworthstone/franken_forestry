@@ -11,6 +11,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > custody with conservation checks, cohort-age degradation, exact market clearing, recurring-rotation valuation
 > and finite-law forecast scoring. The `fforest` CLI includes read-only ledger and CAS inspection
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
+> To [compare timber bids on your own tract](#which-timber-bid-leaves-the-most-cash),
+> edit three CSVs and run the offline Sim calculator with Python.
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
@@ -145,6 +147,65 @@ not guessed. Discounting keeps integer horizons exact and uses outward logarithm
 fractional horizons. Signed cash flows are combined before one final rounding. An exhausted proof budget returns
 an error and available bounds rather than an unproved amount. FX, tax/deflator rebasing and production admission
 of the pinned accounting registry remain future work.
+
+### Which timber bid leaves the most cash?
+
+Start with the [editable example](tools/timber_sale/example). Run from the repo root with Python 3.10+
+and the standard library. The calculator reads local files and writes the report to stdout.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/example --cash 150000 --target 100000 --cruise-fee 1250
+python3 -BI tools/timber_sale tools/timber_sale/example --cash 125000 --target 100000 --cruise-fee 1250
+```
+
+In this synthetic sale, the mill's **$232,275 expected gross** leaves **$116,979.50** after
+$63,425 logging, $43,025 haul, $4,200 fixed costs and $4,645.50 commission. This is
+$13,479.50 more than the fixed standing bid on average. The low-volume case yields only $77,074.
+Oak would need to offer **$124,188.96** gross to beat Ridge on mean proceeds at $150,000 cash.
+
+| Bid | Expected net | Lowest net | Chance below $100,000 | Cash needed before payment |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge, delivered | $116,979.50 | $77,074 | 25% | $140,000 |
+| Oak, lump sum | $103,500 | $103,500 | 0% | $1,000 |
+| Creek, pay as cut | $102,711.25 | $68,640 | 25% | $1,200 |
+
+At **$125,000 available**, Ridge is $15,000 short in the high case. Oak leads the funded bids.
+Creek can beat it by raising its sawlog rate from $32 to **$32.37 per green short ton**.
+Each switch moves one price at a time with all other terms unchanged. A higher sale price cannot
+pay a bill that comes due before the buyer pays.
+
+With the same $125,000, a $1,250 volume check adds **$6,676.25 in expected net** if all offers
+stay open. Choose Oak after a Light reading and Creek after Stocked. Stocked leaves both Base and
+High possible, so the owner cannot count on the cheaper Base cut. The check fee comes out of
+available cash first. At exactly $140,000 even a one-cent fee rules out Ridge after Stocked,
+and the break-even fee falls to zero.
+
+To try your own terms, copy the example folder outside the repository. Edit all three sheets
+for one sale, one cut and the same payment date. Keep headers and case-sensitive IDs intact.
+
+- [volumes.csv](tools/timber_sale/example/volumes.csv) has one row per product in each possible
+  volume case, with up to three decimal places. Supply explicit zeros. Repeat the probability
+  and observable signal on each row of the case. Case percentages must add to 100 counting
+  each case once. Use the same signal throughout if a check tells you nothing. Keep products
+  together in plausible cases. Separate product percentiles can describe an impossible cut.
+- [bids.csv](tools/timber_sale/example/bids.csv) specifies one bid per row. Only `lump` takes
+  a fixed gross price. Fixed costs are paid once upfront. Commission is a percent of gross
+  deducted at payment. Use USD and percentages to two decimal places, without symbols.
+- [rates.csv](tools/timber_sale/example/rates.csv) gives each product's price, logging and haul
+  per stated unit for every `delivered` and `pay_as_cut` bid. Set logging and haul to zero
+  for pay-as-cut, where the buyer bears them. Use identical units and scale rules for the same
+  product everywhere. No conversions are inferred.
+
+Add `--json` for the individual product calculations. Line amounts and the commission on gross
+round to nearest cent, ties to even. Ranking uses the unrounded weighted sum of case nets.
+Divide `cent_bp` values by 10,000 to obtain expected cents. All exact winners appear.
+`--target` measures downside only. `--cash` must cover all upfront costs in every possible case
+at the time of the decision. The optional check fee and target default to zero.
+
+This offline Sim comparison assumes full sale and collection with unchanged terms. It excludes
+financing, taxes, legal constraints, payment delays and the value of keeping the timber.
+Its user-supplied scenarios have no field calibration or ledger admission.
+
 
 ### Reconcile inventory, route haul, clear markets and compare rotations
 

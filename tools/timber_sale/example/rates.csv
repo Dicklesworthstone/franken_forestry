@@ -1,0 +1,7 @@
+sale,bid,product,unit,price_usd,logging_usd,haul_usd
+Pine40,Creek,Sawlog,green_short_ton,32,0,0
+Pine40,Creek,ChipNSaw,green_short_ton,19,0,0
+Pine40,Creek,Pulpwood,green_short_ton,8,0,0
+Pine40,Ridge,Sawlog,green_short_ton,59,13,9
+Pine40,Ridge,ChipNSaw,green_short_ton,44,12,8
+Pine40,Ridge,Pulpwood,green_short_ton,29,12,8

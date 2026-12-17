@@ -1,0 +1,10 @@
+sale,case,probability_pct,signal,product,unit,quantity
+Pine40,Low,25,Light,Sawlog,green_short_ton,1400
+Pine40,Low,25,Light,ChipNSaw,green_short_ton,800
+Pine40,Low,25,Light,Pulpwood,green_short_ton,1500
+Pine40,Base,50,Stocked,Sawlog,green_short_ton,2300
+Pine40,Base,50,Stocked,ChipNSaw,green_short_ton,1200
+Pine40,Base,50,Stocked,Pulpwood,green_short_ton,1600
+Pine40,High,25,Stocked,Sawlog,green_short_ton,2900
+Pine40,High,25,Stocked,ChipNSaw,green_short_ton,1500
+Pine40,High,25,Stocked,Pulpwood,green_short_ton,2100

@@ -1,0 +1,15 @@
+sale,bid,ticket,delivered,product,unit,quantity
+South80,Ridge,001,2026-09-29,Sawlog,green_short_ton,24
+South80,Ridge,002,2026-09-29,ChipNSaw,green_short_ton,24
+South80,Ridge,003,2026-09-30,ChipNSaw,green_short_ton,25.439
+South80,Ridge,004,2026-09-30,Pulpwood,green_short_ton,28.998
+South80,Ridge,005,2026-11-09,ChipNSaw,green_short_ton,23.002
+South80,Ridge,006,2026-11-09,Pulpwood,green_short_ton,28.9
+South80,Ridge,007,2026-11-11,Sawlog,green_short_ton,24
+South80,Fork,001,2026-10-12,Sawlog,green_short_ton,25
+South80,Fork,002,2026-10-12,Pulpwood,green_short_ton,25
+South80,Fork,003,2026-10-13,Pulpwood,green_short_ton,25
+South80,Fork,004,2026-10-13,Pulpwood,green_short_ton,25
+South80,Valley,001,2026-11-29,ChipNSaw,green_short_ton,25
+South80,Valley,002,2026-11-29,Sawlog,green_short_ton,25
+South80,Valley,003,2026-11-30,Pulpwood,green_short_ton,25

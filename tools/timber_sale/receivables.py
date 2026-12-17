@@ -8,14 +8,8 @@ import sys
 from typing import Optional
 
 from dispatch import decimal_text
-from sale import amount, dollars, label, load_terms, rows, same_sale
-
-
-def iso_day(value):
-    day = date.fromisoformat(value)
-    if day.isoformat() != value:
-        raise ValueError(f"expected YYYY-MM-DD, got {value!r}")
-    return day
+from reconciliation import display_reconciliation, reconcile_deliveries
+from sale import amount, dollars, iso_day, label, load_terms, rows, same_sale
 
 
 def records(directory, sale, filename, header):
@@ -134,14 +128,19 @@ def allocations(directory, sale, owners, invoices, receipts, cutoff):
     return splits
 
 
-def balances(directory, cutoff, sale_terms=None):
-    sale, _, bids = sale_terms if sale_terms is not None else load_terms(directory)
+def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
+    sale, units, bids = sale_terms if sale_terms is not None else load_terms(directory)
     owners, terms = accounts(directory, sale, bids)
     invoices = read_invoices(directory, sale, owners)
     receipts = read_receipts(directory, sale, terms)
     splits = allocations(directory, sale, owners, invoices, receipts, cutoff)
     buckets = ("invoiced", "cleared", "applied", "unapplied", "pending", "returned", "open",
                "overdue", "today", "future", "held", "disputed", "pending_due", "follow_up")
+    review = set()
+    if reconcile:
+        detail = reconcile_deliveries(directory, sale, units, bids, owners, invoices, cutoff)
+        review = set(detail["review_invoices"])
+        buckets += ("review_due",)
     totals = {buyer: dict.fromkeys((k + "_cents" for k in buckets), 0) for buyer in sorted(terms)}
     paid, pending = Counter(), Counter()
     deposits, bills, queue = {}, {}, []
@@ -188,6 +187,9 @@ def balances(directory, cutoff, sale_terms=None):
                            pending_cents=waiting, due=due.isoformat() if due else None, bucket=bucket)
             parts[part] = details
             if left and bucket in ("overdue", "today"):
+                if key in review:
+                    account["review_due_cents"] += left
+                    continue
                 account["pending_due_cents"] += waiting
                 account["follow_up_cents"] += left - waiting
                 queue.append(dict(buyer=buyer, bid=invoice.bid, invoice=key, part=part,
@@ -200,12 +202,17 @@ def balances(directory, cutoff, sale_terms=None):
                        headroom_cents=max(0, limit - exposure), over_limit_cents=max(0, exposure - limit),
                        unapplied_cents=account["cleared_cents"] - account["applied_cents"])
     queue.sort(key=lambda r: (-r["follow_up_cents"], -r["days_late"], r["invoice"], r["part"]))
-    return dict(sale=sale, as_of=cutoff.isoformat(), buyer_by_bid=owners, buyers=totals,
+    book = dict(sale=sale, as_of=cutoff.isoformat(), buyer_by_bid=owners, buyers=totals,
                 invoices=bills, receipts=deposits, queue=queue)
+    if reconcile:
+        book["reconciliation"] = detail
+    return book
 
 
 def display_balances(report):
     print(f"Sim timber collections  |  {report['sale']}  |  through {report['as_of']}")
+    if "reconciliation" in report:
+        display_reconciliation(report["reconciliation"])
     for name, a in report["buyers"].items():
         print(f"\n{name}  |  open {dollars(a['open_cents'])}  |  overdue {dollars(a['overdue_cents'])}"
               f"  |  due today {dollars(a['today_cents'])}  |  follow up {dollars(a['follow_up_cents'])}")
@@ -214,6 +221,8 @@ def display_balances(report):
               f"  |  returned {dollars(a['returned_cents'])}")
         print(f"  Later {dollars(a['future_cents'])}  |  held {dollars(a['held_cents'])}"
               f"  |  disputed {dollars(a['disputed_cents'])}  |  other exposure {dollars(a['other_open_cents'])}")
+        if "review_due_cents" in a:
+            print(f"  Due held for invoice review {dollars(a['review_due_cents'])}")
         print(f"  Credit remaining {dollars(a['headroom_cents'])}  |  over limit {dollars(a['over_limit_cents'])}")
     print("\nDue invoice parts  |  check unapplied deposits before requesting payment")
     for line in report["queue"]:

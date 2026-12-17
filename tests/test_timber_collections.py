@@ -170,6 +170,143 @@ class Collections(Books):
         self.cli("--dispatch", "--queue-csv", status=2)
 
 
+class Reconciliation(Books):
+    def reconciled(self, day=DAY, status=1):
+        return json.loads(self.cli("--collections", day, "--reconcile", "--json", status=status))
+
+    def test_screened_invoice_queue_and_delivery_exceptions(self):
+        report = self.reconciled()
+        rec = report["reconciliation"]
+        self.assertEqual((rec["deliveries"], rec["billed_lines"], rec["exception_count"]), (14, 13, 4))
+        self.assertEqual(rec["review_invoices"], ["F-1"])
+        self.assertEqual(rec["totals"], dict(expected_cents=1587801, billed_cents=1350001,
+                         unbilled_cents=247800, short_cents=65000, gross_gap_cents=312800,
+                         excess_cents=0, unmatched_cents=75000))
+        self.assertEqual(rec["by_buyer"]["PineCo"]["gross_gap_cents"], 172800)
+        self.assertEqual(rec["by_buyer"]["Union"]["gross_gap_cents"], 140000)
+        self.assertEqual(report["buyers"]["Union"]["review_due_cents"], 25000)
+        self.assertEqual(report["buyers"]["Union"]["follow_up_cents"], 0)
+        self.assertEqual(report["buyers"]["PineCo"]["follow_up_cents"], 178080)
+        self.assertEqual(report["receipts"], self.report()["receipts"])
+        args = ("--collections", DAY, "--reconcile")
+        raw = self.cli(*args, "--exceptions-csv", status=1)
+        differences = list(csv.DictReader(StringIO(raw)))
+        self.assertEqual([(r["bid"], r["ticket"], r["difference_usd"]) for r in differences],
+                         [("Ridge", "007", "1728.00"), ("Fork", "004", "750.00"),
+                          ("Fork", "001", "650.00"), ("Fork", "099", "")])
+        self.assertEqual(differences[0]["days_since_delivery"], "34")
+        self.assertFalse(differences[0]["invoice"])
+        self.assertEqual(differences[2]["product_difference_usd"], "650.00")
+        self.assertEqual(differences[3]["billed_gross_usd"], "750.00")
+        queued = self.cli(*args, "--queue-csv", status=1)
+        self.assertEqual([r["invoice"] for r in csv.DictReader(StringIO(queued))], ["R-2", "R-1"])
+        self.reverse("rates", "deliveries", "invoices", "invoice_lines", "buyers", "applications")
+        self.assertEqual(self.reconciled(), report)
+        self.assertEqual(self.cli(*args, "--exceptions-csv", status=1), raw)
+        self.assertEqual(self.cli(*args, "--queue-csv", status=1), queued)
+
+    def test_delivery_before_billing_and_no_future_invoice_leak(self):
+        self.assertFalse(self.reconciled("2026-09-28", 0)["reconciliation"]["lines"])
+        delivered = self.reconciled("2026-09-30")["reconciliation"]
+        self.assertEqual(delivered["totals"]["unbilled_cents"], 500001)
+        self.assertFalse(any(line["invoice"] for line in delivered["lines"]))
+        self.assertFalse(delivered["review_invoices"])
+        posted = self.reconciled("2026-10-01", 0)["reconciliation"]
+        self.assertEqual(posted["totals"]["billed_cents"], 500001)
+        self.assertEqual(posted["totals"]["gross_gap_cents"], 0)
+        self.assertEqual({r["invoice"] for r in posted["lines"]}, {"R-1"})
+
+    def test_corrected_books_release_only_the_matching_invoice(self):
+        self.edit("invoice_lines", "F-1,099", "F-1,004")
+        self.assertEqual(self.reconciled()["reconciliation"]["review_invoices"], ["F-1"])
+        self.edit("invoice_lines", "F-1,001,Pulpwood,green_short_ton,25,30,750",
+                  "F-1,001,Sawlog,green_short_ton,25,56,1400")
+        self.edit("invoices", "3000,500", "3650,500")
+        result = self.reconciled()
+        self.assertEqual(result["buyers"]["Union"]["follow_up_cents"], 90000)
+        self.assertEqual(result["reconciliation"]["exception_count"], 1)
+        self.append("invoices", "South80,Ridge,R-3,2026-12-15,2026-12-30,1728,0,,0")
+        self.append("invoice_lines", "South80,Ridge,R-3,007,Sawlog,green_short_ton,24,72,1728")
+        clean = self.reconciled(status=0)
+        self.assertEqual(clean["reconciliation"]["totals"]["billed_cents"], 1587801)
+        self.assertEqual(clean["reconciliation"]["totals"]["gross_gap_cents"], 0)
+        self.assertEqual(clean["queue"], self.report()["queue"])
+        self.assertEqual(len(self.cli("--collections", DAY, "--reconcile", "--exceptions-csv").splitlines()), 1)
+
+    def test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment(self):
+        self.edit("invoice_lines", "R-1,001,Sawlog,green_short_ton,24,72,1728",
+                  "R-1,001,ChipNSaw,green_short_ton,24,48,1152")
+        self.edit("invoice_lines", "R-1,002,ChipNSaw,green_short_ton,24,48,1152",
+                  "R-1,002,Sawlog,green_short_ton,24,72,1728")
+        result = self.reconciled()
+        pine = result["buyers"]["PineCo"]
+        self.assertEqual(pine["review_due_cents"], 175001)
+        self.assertEqual(pine["follow_up_cents"], 140000)
+        self.assertEqual(pine["pending_due_cents"], 0)
+        self.assertEqual([r["invoice"] for r in result["queue"]], ["R-2"])
+        self.append("receipts", "South80,PineCo,B-4,2026-12-17,2026-12-17,,1130.80")
+        for part, paid in (("principal", "380.80"), ("holdback", "500"), ("disputed", "250")):
+            self.append("applications", f"South80,B-4,R-1,{part},2026-12-17,{paid}")
+        paid = self.reconciled("2026-12-17")
+        self.assertEqual(sum(p["open_cents"] for p in paid["invoices"]["R-1"]["parts"].values()), 0)
+        account = paid["reconciliation"]["by_buyer"]["PineCo"]
+        self.assertEqual((account["short_cents"], account["excess_cents"]), (57600, 57600))
+        self.assertEqual(paid["reconciliation"]["review_invoices"], ["F-1", "R-1"])
+
+    def test_independent_repricing_and_detect_changed_rates(self):
+        # New mixed batch with fractional quantities and stated gross errors.
+        expected = billed = short = excess = 0
+        for i in range(1, 101):
+            q = Decimal(22000 + 7 * i) / 1000
+            due = round(Decimal("47.99") * q * 100)
+            stated = due + (i % 7 - 3)
+            expected += due
+            billed += stated
+            short += max(0, due - stated)
+            excess += max(0, stated - due)
+            self.append("deliveries", f"South80,Ridge,X{i},2026-09-02,ChipNSaw,green_short_ton,{q}")
+            self.append("invoice_lines", f"South80,Ridge,R-0,X{i},ChipNSaw,green_short_ton,{q},47.99,{Decimal(stated)/100}")
+        self.append("invoices", f"South80,Ridge,R-0,2026-09-05,2026-09-08,{Decimal(billed)/100},0,,0")
+        self.edit("rates", "48,12,8", "47.99,12,8")
+        rec = self.reconciled("2026-09-09")["reconciliation"]
+        totals = rec["totals"]
+        self.assertEqual((totals["expected_cents"], totals["billed_cents"]), (expected, billed))
+        self.assertEqual((totals["short_cents"], totals["excess_cents"]), (short, excess))
+        for line in rec["lines"]:
+            self.assertEqual(line["difference_cents"], line["causes_cents"]["arithmetic"])
+        self.edit("rates", "47.99,12,8", "48,12,8")
+        changed = self.reconciled("2026-09-09")["reconciliation"]
+        self.assertEqual(changed["exception_count"], 100)
+        for line in changed["lines"]:
+            self.assertIn("rate", line["issues"])
+            self.assertEqual(sum(line["causes_cents"].values()), line["difference_cents"])
+
+    def test_reject_ambiguous_or_unbalanced_evidence_before_any_export(self):
+        for sheet, old, new in [
+            ("deliveries", "Ridge,001", "Ridge,002"),
+            ("deliveries", "Fork,003", "Other,003"),
+            ("deliveries", "2026-09-29", "2026-10-02"),
+            ("deliveries", "2026-09-29", "2026-02-30"),
+            ("deliveries", "green_short_ton,24", "tonne,24"),
+            ("deliveries", "Ridge,007", "Ridge,=bad"),
+            ("deliveries", "25.439", "0"),
+            ("invoice_lines", "South80", "North"),
+            ("invoice_lines", "Fork,F-1", "Valley,F-1"),
+            ("invoice_lines", "F-1,001", "F-2,001"),
+            ("invoice_lines", "R-2,005", "R-2,001"),
+            ("invoice_lines", "28.998", "28.9981"),
+            ("invoice_lines", "1104.10", "1104.09"),
+            ("invoice_lines", "48,1152", "48,-1152"),
+        ]:
+            with self.subTest(sheet=sheet, value=new):
+                self.reset()
+                self.edit(sheet, old, new)
+                self.cli("--collections", DAY, "--reconcile", "--exceptions-csv", status=2)
+        self.reset()
+        self.cli("--collections", DAY, "--exceptions-csv", status=2)
+        self.cli("--dispatch", "--reconcile", status=2)
+        self.cli("--audit", "Ridge", "--reconcile", status=2)
+
 def exhaustive(folder, room):
     """Price every assignment from the CSVs, independently of the flow solver."""
     def read(sheet):

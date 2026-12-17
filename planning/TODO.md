@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Finding missing timber revenue before the next sale
+
+- [x] Check current readiness, the prior handoff and field and company dependencies.
+- [ ] **ff-wp-06-fyq.11** Reconcile delivered wood with billing and receipts across mills.
+  - [x] Validate mill-local ticket IDs, issue chronology, units, gross detail and invoice totals.
+  - [x] Reprice each delivery through the existing contract calculator and separate missing, short, excess and unknown credits.
+  - [x] Keep unverified bills out of collection calls and show receipts, disputes and holdbacks separately.
+  - [x] Export a prioritized correction sheet and screened collection list with dates and identifiers.
+  - [ ] Check alternate dates, changed data, malformed books, price arithmetic, corrections and retained output.
+- [ ] **ff-wp-06-fyq.12** Route the next trucks under conservative buyer limits.
+  - [ ] Reserve gross positive gaps per buyer and prevent negative adjustments from financing a shipment.
+  - [ ] Exclude held invoices and their pending splits from what-if collections.
+  - [ ] Verify the same balance as a ticket becomes billed, clears, and is returned.
+  - [ ] Compare all eligible assignments and check the dispatch export on both sides of the change.
+  - [ ] Document results, run integrated tests and check historical command output.
+- [ ] Verify exact artifacts, B3, dependencies and branch tips.
+
 ## Collecting overdue sales before the next dispatch
 
 - [x] Check the ready queue and keep the existing company admission requirements intact.

@@ -10,8 +10,9 @@ from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from purchase import display_purchase, purchase
-from receivables import balances, display_balances, export_queue, iso_day
-from sale import load, number
+from receivables import balances, display_balances, export_queue
+from reconciliation import export_corrections
+from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
 
 
@@ -23,6 +24,7 @@ def main():
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
+    parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
     parser.add_argument("--credit-as-of", metavar="YYYY-MM-DD", type=iso_day,
                         help="enforce remaining buyer credit with --dispatch")
     funding = parser.add_mutually_exclusive_group()
@@ -36,7 +38,7 @@ def main():
     parser.add_argument("--cruise-fee", type=number, help="USD paid from cash before bidding (default 0)")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
-    output.add_argument("--exceptions-csv", action="store_true", help="export only discrepancies for --audit")
+    output.add_argument("--exceptions-csv", action="store_true", help="export discrepancies for --audit or reconciled collections")
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     scenario = parser.add_mutually_exclusive_group()
@@ -57,8 +59,12 @@ def main():
         parser.error("--finance requires --cash and cannot include --cruise-fee")
     if args.cash is None and (args.target is not None or args.cruise_fee is not None):
         parser.error("--target and --cruise-fee require --cash")
-    if not checking and (args.statement or args.exceptions_csv):
-        parser.error("--statement and --exceptions-csv require --audit")
+    if args.reconcile and not args.collections:
+        parser.error("--reconcile requires --collections")
+    if not checking and args.statement:
+        parser.error("--statement requires --audit")
+    if args.exceptions_csv and not (checking or (args.collections and args.reconcile)):
+        parser.error("--exceptions-csv requires --audit or --collections with --reconcile")
     if args.dispatch_csv and not args.dispatch:
         parser.error("--dispatch-csv requires --dispatch")
     if args.queue_csv and not args.collections:
@@ -81,7 +87,7 @@ def main():
                     return export_dispatch(report, "extra_slot", args.extra_slot)
                 return export_dispatch(report, "optimal", None)
         elif args.collections:
-            report = balances(args.directory, args.collections)
+            report = balances(args.directory, args.collections, reconcile=args.reconcile)
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif buying:
@@ -100,6 +106,8 @@ def main():
         display_dispatch(report)
     elif args.queue_csv:
         export_queue(report)
+    elif args.collections and args.exceptions_csv:
+        export_corrections(report)
     elif args.collections:
         display_balances(report)
     elif args.exceptions_csv:
@@ -114,6 +122,8 @@ def main():
         display(report)
     if args.dispatch:
         return 0 if report["optimal"]["feasible"] else 1
+    if args.reconcile:
+        return int(bool(report["reconciliation"]["exception_count"]))
     if args.finance:
         return 0 if report["best_plans"] else 1
     if buying:

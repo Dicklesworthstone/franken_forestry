@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass, field
+from datetime import date
 import re
 
 
@@ -35,6 +36,13 @@ def amount(row, column, where, places=2):
         return number(row[column], places)
     except ValueError as error:
         raise ValueError(f"{where} column {column} {error}") from error
+
+
+def iso_day(value):
+    day = date.fromisoformat(value)
+    if day.isoformat() != value:
+        raise ValueError(f"expected YYYY-MM-DD, got {value!r}")
+    return day
 
 
 def label(value):

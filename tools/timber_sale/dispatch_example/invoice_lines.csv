@@ -1,0 +1,14 @@
+sale,bid,invoice,ticket,product,unit,quantity,price_usd,gross_usd
+South80,Ridge,R-1,001,Sawlog,green_short_ton,24,72,1728
+South80,Ridge,R-1,002,ChipNSaw,green_short_ton,24,48,1152
+South80,Ridge,R-1,003,ChipNSaw,green_short_ton,25.439,48,1221.07
+South80,Ridge,R-1,004,Pulpwood,green_short_ton,28.998,31,898.94
+South80,Ridge,R-2,005,ChipNSaw,green_short_ton,23.002,48,1104.10
+South80,Ridge,R-2,006,Pulpwood,green_short_ton,28.9,31,895.90
+South80,Fork,F-1,001,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,002,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,003,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,099,Pulpwood,green_short_ton,25,30,750
+South80,Valley,V-1,001,ChipNSaw,green_short_ton,25,44,1100
+South80,Valley,V-1,002,Sawlog,green_short_ton,25,60,1500
+South80,Valley,V-1,003,Pulpwood,green_short_ton,25,36,900

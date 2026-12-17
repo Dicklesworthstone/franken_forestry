@@ -6,6 +6,17 @@ import sys
 from sale import amount, dollars, extension, label, load_terms, product_key, rows, same_sale
 
 
+def ticket_amounts(row, where, units, bid, statement):
+    product = product_key(row, units, where)
+    quantity = amount(row, "quantity", where, 3)
+    if not statement and quantity == 0:
+        raise ValueError(f"{where} accepted quantity must be positive")
+    price = amount(row, "price_usd", where) if statement else bid.rates[product].price
+    gross = amount(row, "gross_usd", where) if statement else extension(quantity, price)
+    return dict(product=product, unit=units[product], quantity_thousandths=quantity,
+                price_cents=price, gross_cents=gross)
+
+
 def read_loads(path, sale, name, units, bid, statement=False):
     header = "sale bid ticket product unit quantity"
     if statement:
@@ -18,14 +29,7 @@ def read_loads(path, sale, name, units, bid, statement=False):
         ticket = label(row["ticket"])
         if ticket in loads:
             raise ValueError(f"{where} duplicate ticket {ticket!r}")
-        product = product_key(row, units, where)
-        quantity = amount(row, "quantity", where, 3)
-        if not statement and quantity == 0:
-            raise ValueError(f"{where} accepted quantity must be positive")
-        price = amount(row, "price_usd", where) if statement else bid.rates[product].price
-        gross = amount(row, "gross_usd", where) if statement else extension(quantity, price)
-        loads[ticket] = dict(product=product, unit=units[product], quantity_thousandths=quantity,
-                             price_cents=price, gross_cents=gross)
+        loads[ticket] = ticket_amounts(row, where, units, bid, statement)
     return loads
 
 

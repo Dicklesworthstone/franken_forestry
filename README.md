@@ -21,6 +21,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
+> [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
@@ -453,6 +454,51 @@ receipt and invoice details.
 This offline Sim replay takes the invoice amounts, dates and clearance status as supplied.
 It cannot verify bank records, completeness or payment rights. Use `--audit` separately
 to check the underlying scale tickets. No messages or payments are sent.
+
+
+### Which deliveries never made it onto a bill?
+
+Start from accepted scale tickets. A truck that never made it onto an invoice
+cannot appear on an aging report. The [example sale](tools/timber_sale/dispatch_example)
+has **$3,128 to investigate** across two mills.
+
+| Mill and ticket | What to check | Gross amount |
+| --- | --- | ---: |
+| Ridge 007 | 24 tons of sawlogs delivered November 11, still unbilled 34 days later | $1,728 |
+| Fork 004 | 25 tons of pulpwood absent from the invoice | $750 |
+| Fork 001 | 25 tons of sawlogs billed as pulpwood at $30 instead of $56 | $650 |
+
+Fork also lists ticket 099, a $750 credit with no matching delivery. Check whether
+004 and 099 refer to the same truck. The difference between the two grand totals
+is $2,378. Neither figure establishes a claim. Invoice F-1 stays out of the collection
+queue until reviewed, including its $250 outstanding holdback. The $1,780.80 of
+follow-up on the two Ridge invoices remains visible.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-15 --reconcile
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-15 --reconcile --exceptions-csv > corrections.csv
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-15 --reconcile --queue-csv > checked-follow-up.csv
+```
+
+All three commands **exit 1** when a ticket needs review, including this example.
+Exit 0 means no discrepancies in the supplied records. Exit 2 means invalid input.
+Use `--json` for each side of every comparison, buyer totals, invoices and receipt splits.
+
+Add two sheets to a copy of the [collections folder](#what-is-still-owed-on-the-last-cut).
+Use the same agreed rates throughout. Preserve leading zeros by importing IDs as text.
+
+* [deliveries.csv](tools/timber_sale/dispatch_example/deliveries.csv) lists each accepted
+  delivery with its mill, ticket ID, delivery date, product, unit and quantity.
+* [invoice_lines.csv](tools/timber_sale/dispatch_example/invoice_lines.csv) lists each
+  billed ticket with the mill, invoice ID, stated product, unit, quantity, rate and gross.
+  The lines must sum to the original invoice amount before receipts, holds and disputes.
+
+Ticket IDs can repeat across mills. Each mill can use a ticket only once on each sheet.
+Split or consolidated tickets need reconciliation at source. A later invoice leaves
+the earlier delivery unbilled until its issue date. The tool checks all input rows,
+then reports activity through the cutoff. Ticket errors remain visible after payment.
+This comparison cannot establish that the supplied delivery list is complete.
 
 
 ### What can ship before the buyer pays?

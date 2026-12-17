@@ -1313,12 +1313,35 @@ known, the minimum is $4,800.** Each buyer must free its own credit.
 If the two mills instead share the line `P:1680000:0:0:0:0:0:A+B`,
 $2,400 covers either closure. Waiting until day 61 needs no early payment.
 
-Each buyer covers its largest shortfall across the displayed
-`minimum_harvest` plans. Those payments also cover the largest cash
-requirement because only one plan runs. With three mills a different
-set of loads could cost less. Check `lower_bound_cents` and
-`minimum_proven` before treating the quote as the cheapest possible.
-The window and the whole deadline each have their own bounds.
+Each buyer covers its largest shortfall across the proposed plans.
+Those payments also cover the largest cash requirement because only
+one plan runs. `fixed_menu_cents` gives the price of keeping each
+independent `minimum_harvest` allocation.
+
+With three mills, coordinating the loads can lower that price. Try
+these bids and buyer lines in place of the two-mill example.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 1470100 100 43 10 1000 2 A:320:10:1000:61 B:320:10:1000:61 C:320:10:1200:61 \
+  --debtors P:660000:0:0:0:0:0:A Q:660000:0:0:0:0:0:B R:720000:0:0:0:0:0:C > three.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut three.json nominal \
+  --by-day 60 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 C:320:10:3200:61 \
+  | jq '.snapshots[-1].contingency'
+```
+
+The independent loads need $4,800. Collecting **$1,200 from each of
+three buyers** allows each surviving pair to take 1,600 tonnes apiece.
+That saves $1,200. The simulator first finds the least credit needed
+for every pair, allowing for shared lines. It also respects the largest
+independent harvest threshold. It then tests a payment at that lower
+bound with no more collections available, checking every load against
+the dated bills and the decision to hold.
+
+If that trial fails, `bound_trial.rejected_closures` identifies where
+it fell short. The quote keeps the independent loads. Another payment
+split may still be cheaper. Check `lower_bound_cents` and
+`minimum_proven` for each window and the whole deadline.
 
 Check `plans[].target` against `plans[].automatic` to see how the loads
 change when mills are reselected. If `replay.automatic_funded` is false,

@@ -1,5 +1,6 @@
 """Conditional early payments on first-cut timber invoices only. All values in cents."""
 from collections import Counter
+from itertools import combinations
 
 from buyer_balances import verify_items
 from stand_cash_fa import require
@@ -130,7 +131,48 @@ def cover_plans(items, needs):
     return dict(allocate(items, credit, cash, 0), credit_by_buyer_cents=credit)
 
 
-def apply(model, balances, items, proposal, target):
+def survivor_credit(cut, outlets, balances, items):
+    """Least credit relief allowing any two survivors to deliver a full cut.
+
+    Ignore dates and value for this bound. Order the individual affordable
+    capacities. If the smallest is x, both others must support cut-x. It
+    suffices to try x through floor(cut/2), including for odd cuts. Where
+    two mills share a buyer, also require their cheapest combined invoice.
+    """
+    require(len(outlets) == 3, "expected three outlets")
+    names = sorted(outlets)
+    owner = {m: b["debtor"] for b in balances for m in b["mills"]}
+    room = {b["debtor"]: b["room_cents"] for b in balances}
+    available = Counter()
+    for item in items:
+        available[item["debtor"]] += item["open_cents"]
+    base = dict.fromkeys(room, 0)
+    for a, b in combinations(names, 2):
+        if outlets[a][0] + outlets[b][0] < cut:
+            return None
+        buyer = owner[a]
+        if buyer == owner[b]:
+            cheap, dear = sorted((a, b), key=lambda m: outlets[m][1])
+            n = min(cut, outlets[cheap][0])
+            invoice = n * outlets[cheap][1] + (cut-n) * outlets[dear][1]
+            base[buyer] = max(base[buyer], invoice-room[buyer])
+
+    best = None
+    for smallest in names:
+        start = max(0, cut - min(outlets[m][0] for m in names if m != smallest))
+        for x in range(start, min(cut//2, outlets[smallest][0])+1):
+            need = base.copy()
+            for m in names:
+                buyer = owner[m]
+                billed = (x if m == smallest else cut-x) * outlets[m][1]
+                need[buyer] = max(need[buyer], billed-room[buyer])
+            if all(need[b] <= available[b] for b in need):
+                if best is None or sum(need.values()) < sum(best.values()):
+                    best = need
+    return best
+
+
+def apply(model, balances, items, proposal, target=None):
     """Check each first invoice, partial application and new delivery with FA.
     Keep the two sales in separate namespaces even on identical Sim inputs.
     """
@@ -153,7 +195,7 @@ def apply(model, balances, items, proposal, target):
                 opened[key] -= cents
                 require(opened[key] == payment["remaining_cents"], "payment remainder drift")
                 paid += cents
-        bills = [s for s in target["comparison"]["sales"] if s["mill"] in buyer["mills"]]
+        bills = [] if target is None else [s for s in target["comparison"]["sales"] if s["mill"] in buyer["mills"]]
         moves.extend((2, "next_" + s["invoice"], s["invoiced_cents"]) for s in bills)
         remaining = verify_items(model, buyer["limit_cents"], moves)
         room = buyer["room_cents"] + paid

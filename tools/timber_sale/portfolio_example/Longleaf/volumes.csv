@@ -1,0 +1,7 @@
+sale,case,probability_pct,signal,product,unit,quantity
+Longleaf,Low,25,Unknown,Sawlog,green_short_ton,4100
+Longleaf,Low,25,Unknown,Pulpwood,green_short_ton,1600
+Longleaf,Base,50,Unknown,Sawlog,green_short_ton,5500
+Longleaf,Base,50,Unknown,Pulpwood,green_short_ton,2000
+Longleaf,High,25,Unknown,Sawlog,green_short_ton,6300
+Longleaf,High,25,Unknown,Pulpwood,green_short_ton,2350

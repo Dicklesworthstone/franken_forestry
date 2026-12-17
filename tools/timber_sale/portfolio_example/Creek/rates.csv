@@ -1,0 +1,5 @@
+sale,bid,product,unit,price_usd,logging_usd,haul_usd
+Creek,Ridge,Sawlog,green_short_ton,62,13,7
+Creek,Ridge,Pulpwood,green_short_ton,31,12,7
+Creek,Fork,Sawlog,green_short_ton,57,13,13
+Creek,Fork,Pulpwood,green_short_ton,30,12,13

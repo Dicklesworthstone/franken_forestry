@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Buying timber across competing tracts
+
+- [x] Inspect available Beads, the single-tract calculator and company financing dependencies.
+- [ ] **ff-wp-06-fyq.13** Select whole standing cuts under common limits.
+  - [x] Read the ask and crew manifest, existing sale folders, joint cases, mill limits and one credit menu.
+  - [x] Check cash before receipts, pool installments after commission, charge the line once and test maturity.
+  - [x] Check crew time, joint volumes by mill and grade and worst-case loss on every fixed choice.
+  - [x] Compare with passing, the best single tract and cash-only options. Show plan and cash details.
+  - [ ] Run independent pricing, input, timing, quota and order checks. Retain CLI and test evidence.
+- [ ] **ff-wp-06-fyq.14** Calculate competitive prices for each tract.
+  - [ ] Optimize without the tract and reprice competing bundles, outlets and financing with it.
+  - [ ] Show the tie or advantage, partners, next-cent blocker, headroom or required discount and no-bid cases.
+  - [ ] Export individual negotiation limits and explain why they cannot all be spent together.
+  - [ ] Reprice all pennies on independent small inputs and replay each full-sized limit.
+  - [ ] Verify earlier outputs, run the full suite and retain the revision and evidence.
+- [ ] Check the tracker, hashes, final commands, branch tips and outstanding work.
+
 ## Finding missing timber revenue before the next sale
 
 - [x] Check current readiness, the prior handoff and field and company dependencies.

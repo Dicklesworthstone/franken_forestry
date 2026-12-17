@@ -1,0 +1,7 @@
+sale,case,probability_pct,signal,product,unit,quantity
+Hill,Low,25,Unknown,Sawlog,green_short_ton,2200
+Hill,Low,25,Unknown,Pulpwood,green_short_ton,1300
+Hill,Base,50,Unknown,Sawlog,green_short_ton,2900
+Hill,Base,50,Unknown,Pulpwood,green_short_ton,1800
+Hill,High,25,Unknown,Sawlog,green_short_ton,3600
+Hill,High,25,Unknown,Pulpwood,green_short_ton,2050

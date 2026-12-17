@@ -17,6 +17,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > after the lender's fee and interest.
 > A buyer can [find a ceiling for a standing timber offer](#how-much-can-a-buyer-pay-for-the-standing-cut)
 > under a profit floor and a loss limit.
+> With multiple offers, [choose which tracts to buy](#which-tracts-can-i-buy-together)
+> under one cash balance, crew calendar and set of mill quotas.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
@@ -306,6 +308,60 @@ first failed price. Check `qualifying_at_ask` to see whether the asking price
 passes. Exit 0 means at least one price qualifies, which can be below the ask.
 Exit 1 means no option qualifies even at zero. Exit 2 flags invalid inputs.
 The result is conditional on the supplied cases and payment promises.
+
+
+### Which tracts can I buy together?
+
+Longleaf earns the most as a single purchase. It also occupies 65 of the available
+80 crew days. Passing on Longleaf leaves time to buy both Creek and Hill, raising
+expected profit by **$31,669.20** in this [example](tools/timber_sale/portfolio_example).
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000
+```
+
+| Choice at the sellers' asking prices | Funding | Expected profit |
+| --- | --- | ---: |
+| Creek to Ridge | Cash only | $52,864.50 |
+| Longleaf to Ridge | Bridge | $54,281.98 |
+| Creek to Ridge and Hill to Fork | Short | $85,951.18 |
+
+The pair costs $189,000 before harvesting and delivery. It uses 77 crew days and
+draws at most $74,600. Fork pays half on day 20, enough to repay Short before
+day 30. Change that first payment to day 31 in a private copy to see the financing
+change. Reducing `--crew-days` to 76 sends the crew to Longleaf instead.
+
+To compare your own standing cuts for one operating window, copy the folder and edit
+the following files.
+
+* [tracts.csv](tools/timber_sale/portfolio_example/tracts.csv) names the portfolio
+  in `sale` and gives each tract's folder name, asking price and whole crew days.
+  Use one row per distinct cut. The cuts must be available together and must not overlap.
+* Each [tract folder](tools/timber_sale/portfolio_example/Creek) contains the existing
+  `volumes.csv`, `bids.csv`, `rates.csv` and `payments.csv`. Its sale ID must equal
+  the folder name. Use delivered bids for potential outlets. Fixed costs apply once
+  per selected tract. All folders must use the same joint case names and probabilities.
+  A case is one possible world across the whole property. Enter the volume each tract
+  would actually have in that world. No independence assumption is made.
+* [mill_limits.csv](tools/timber_sale/portfolio_example/mill_limits.csv) sets one
+  capacity for each mill and grade in its declared unit. Keep the same mill ID across
+  tracts sharing a quota. The combined volume must fit in every joint case.
+* [credit.csv](tools/timber_sale/portfolio_example/credit.csv) at the top level is the
+  only loan menu used. Keep just the header for cash only. The portfolio pays one
+  facility fee and all purchase and operating costs before pooling dated receipts
+  after commission. A later payment cannot undo a missed maturity.
+
+The tool commits to one outlet per chosen tract and one financing choice before
+volumes are known. It maximizes unrounded mean profit subject to the loss limit
+in every case. On ties it favors a higher worst outcome, less borrowing, fewer
+crew days and fewer purchases, then uses stable names. Passing earns zero.
+Use `--json` for costs, payments, loan history, quota use and rejected plan counts.
+Exit 0 includes passing. Exit 2 indicates invalid input or a search exceeding
+500,000 nonempty assignment, facility and case combinations before pruning.
+This nominal, pretax Sim comparison assumes full payment and transferable pooled
+funds. It checks aggregate crew days only. It cannot validate rights, loan approval,
+road access, actual calendars or default risk.
 
 
 ### Which loads should go to each mill?

@@ -9,6 +9,7 @@ from compare import compare, display
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
+from portfolio import Portfolio, days, display_portfolio
 from purchase import display_purchase, purchase
 from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
@@ -18,7 +19,7 @@ from settlement import audit, display_audit, export_exceptions
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="sale folder with bids.csv and rates.csv")
+    parser.add_argument("directory", type=Path, help="sale folder or portfolio folder with tracts.csv")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
@@ -30,9 +31,11 @@ def main():
     funding = parser.add_mutually_exclusive_group()
     funding.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
+    funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
+    parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
     parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
     parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
-    parser.add_argument("--max-loss", type=number, help="largest permitted USD loss in any case for --buy")
+    parser.add_argument("--max-loss", type=number, help="largest permitted USD loss in any purchase case")
     parser.add_argument("--statement", type=Path, help="replacement statement file for --audit")
     parser.add_argument("--target", type=number, help="net USD downside benchmark (default 0)")
     parser.add_argument("--cruise-fee", type=number, help="USD paid from cash before bidding (default 0)")
@@ -48,7 +51,14 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
-    if buying:
+    if args.crew_days is not None and not args.portfolio:
+        parser.error("--crew-days requires --portfolio")
+    if args.portfolio:
+        if args.cash is None or args.crew_days is None or args.max_loss is None:
+            parser.error("--portfolio requires --cash, --crew-days and --max-loss")
+        if any(x is not None for x in (args.ask, args.min_profit, args.target, args.cruise_fee)):
+            parser.error("--portfolio reads asks from tracts.csv and compares against passing")
+    elif buying:
         if args.cash is None or None in hurdles:
             parser.error("--buy requires --cash, --ask, --min-profit and --max-loss")
         if args.target is not None or args.cruise_fee is not None:
@@ -91,6 +101,8 @@ def main():
             report = balances(args.directory, args.collections, reconcile=args.reconcile)
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
+        elif args.portfolio:
+            report = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss).compare()
         elif buying:
             report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)
         elif args.finance:
@@ -115,6 +127,8 @@ def main():
         export_exceptions(report)
     elif checking:
         display_audit(report)
+    elif args.portfolio:
+        display_portfolio(report)
     elif buying:
         display_purchase(report)
     elif args.finance:

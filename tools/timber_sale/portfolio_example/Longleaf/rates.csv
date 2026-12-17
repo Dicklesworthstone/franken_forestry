@@ -1,0 +1,5 @@
+sale,bid,product,unit,price_usd,logging_usd,haul_usd
+Longleaf,Ridge,Sawlog,green_short_ton,62,13,9
+Longleaf,Ridge,Pulpwood,green_short_ton,31,12,9
+Longleaf,Fork,Sawlog,green_short_ton,57,13,12
+Longleaf,Fork,Pulpwood,green_short_ton,30,12,12

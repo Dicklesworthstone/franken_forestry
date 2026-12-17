@@ -24,7 +24,7 @@ def day(row, key, where):
     return int(row[key])
 
 
-def read_terms(directory, sale, bids):
+def read_facilities(directory, sale):
     lines = {CASH: Facility(0, 0, 0, 0)}
     header = "sale facility limit_usd annual_pct fee_usd maturity_day"
     for where, row in rows(directory / "credit.csv", header, allow_empty=True):
@@ -38,6 +38,10 @@ def read_terms(directory, sale, bids):
         lines[name] = Facility(limit, amount(row, "annual_pct", where), amount(row, "fee_usd", where),
                                day(row, "maturity_day", where))
 
+    return dict(sorted(lines.items()))
+
+
+def read_payments(directory, sale, bids):
     payments = {name: {} for name in bids}
     for where, row in rows(directory / "payments.csv", "sale bid day share_pct"):
         same_sale(row, sale, where)
@@ -49,7 +53,7 @@ def read_terms(directory, sale, bids):
     for name, schedule in payments.items():
         if sum(schedule.values()) != BASIS:
             raise ValueError(f"payment shares for {name} must total 100%")
-    return dict(sorted(lines.items())), payments
+    return payments
 
 
 def installments(total, schedule):
@@ -109,20 +113,44 @@ def funded_case(flow, receipts, line, cash, purchase):
                 maturity_gap_cents=0, net_cents=balance - cash, events=events)
 
 
+def bid_flows(bid, cases, schedule):
+    flows = {}
+    for key, case in cases.items():
+        flow = settle(bid, case)
+        receipts = installments(flow["gross_cents"] - flow["commission_cents"], schedule)
+        flows[key] = (flow, receipts)
+    return flows
+
+
+def evaluate_flows(flows, weights, line, cash, purchase, target=0):
+    results = {k: funded_case(flow, receipts, line, cash, purchase)
+               for k, (flow, receipts) in flows.items()}
+    failures = {k: s["status"] for k, s in results.items() if s["status"] != "funded"}
+    if failures:
+        return dict(feasible=False, failures=failures, by_case=results, weighted_net_cent_bp=None)
+
+    def weighted(field):
+        return sum(weights[k] * v[field] for k, v in results.items())
+
+    below = sum(weights[k] for k, v in results.items() if v["net_cents"] < target)
+    return dict(feasible=True, by_case=results, weighted_net_cent_bp=weighted("net_cents"),
+                mean_net_cents=rounded(weighted("net_cents"), BASIS), below_target_bp=below,
+                worst_net_cents=min(s["net_cents"] for s in results.values()),
+                peak_draw_cents=max(s["draw_cents"] for s in results.values()),
+                weighted_interest_cent_bp=weighted("interest_cents"))
+
+
 class Sale:
     """Same physical cases and invoice schedule for all candidate facilities."""
 
     def __init__(self, directory, cash):
         self.name, _, self.cases, self.bids = load(directory)
         self.cash = cash
-        self.lines, self.schedules = read_terms(directory, self.name, self.bids)
-        self.flows = {}
-        for name, bid in self.bids.items():
-            self.flows[name] = {}
-            for key, case in self.cases.items():
-                flow = settle(bid, case)
-                receipts = installments(flow["gross_cents"] - flow["commission_cents"], self.schedules[name])
-                self.flows[name][key] = (flow, receipts)
+        self.lines = read_facilities(directory, self.name)
+        self.schedules = read_payments(directory, self.name, self.bids)
+        self.weights = {k: v.weight for k, v in self.cases.items()}
+        self.flows = {name: bid_flows(bid, self.cases, self.schedules[name])
+                      for name, bid in self.bids.items()}
 
     def inputs(self):
         return dict(sale=self.name, cash_cents=self.cash,
@@ -131,21 +159,7 @@ class Sale:
                     payment_shares_bp=self.schedules)
 
     def evaluate(self, bid, line, purchase=0, target=0):
-        results = {k: funded_case(flow, receipts, line, self.cash, purchase)
-                   for k, (flow, receipts) in self.flows[bid].items()}
-        failures = {k: s["status"] for k, s in results.items() if s["status"] != "funded"}
-        if failures:
-            return dict(feasible=False, failures=failures, by_case=results, weighted_net_cent_bp=None)
-
-        def weighted(field):
-            return sum(self.cases[k].weight * v[field] for k, v in results.items())
-
-        below = sum(self.cases[k].weight for k, v in results.items() if v["net_cents"] < target)
-        return dict(feasible=True, by_case=results, weighted_net_cent_bp=weighted("net_cents"),
-                    mean_net_cents=rounded(weighted("net_cents"), BASIS), below_target_bp=below,
-                    worst_net_cents=min(s["net_cents"] for s in results.values()),
-                    peak_draw_cents=max(s["draw_cents"] for s in results.values()),
-                    weighted_interest_cent_bp=weighted("interest_cents"))
+        return evaluate_flows(self.flows[bid], self.weights, line, self.cash, purchase, target)
 
 
 def last_passing(high, passes):

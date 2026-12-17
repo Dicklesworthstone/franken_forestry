@@ -1,0 +1,11 @@
+test_grid (__main__.WedgeTests.test_grid) ... ok
+test_filter_membership_and_substitution (__main__.WedgeTests.test_filter_membership_and_substitution) ... ok
+test_visit_agreement (__main__.WedgeTests.test_visit_agreement) ... ok
+test_clock_and_wrong_oracle (__main__.ProcessTests.test_clock_and_wrong_oracle) ... ok
+test_process_cases (__main__.ProcessTests.test_process_cases) ... ok
+test_replay_after_interrupted_log (__main__.ProcessTests.test_replay_after_interrupted_log) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.278s
+
+OK

@@ -182,6 +182,31 @@ four were returned by `br ready`. Use the latter to start work.
   No registry was changed. The caller still supplies the calendar, aggregate counts,
   source hashes and snapshot list. An empty supplied pin list alone proves no receipt.
 
+#### Verified after the changes
+
+On exact commit `de3a344c246ce80bcf3cce478aaaad8eab9d1b0a` the [remote gate tests](../docs/delivery/artifacts/cea6d2661372c1ff3480310c39e5ed16246103326bcae5c7153e6c423bdf2fb1)
+passed **139/139** including all **29 wedge tests**. No selected test was ignored.
+The filter excluded 102 other tests. RCH job `30155592936987035` returned 0, acknowledged
+completion and released the sources. The subsequent `7136cf0` changed only the review
+and example index. The [four price checks](../docs/delivery/artifacts/4243122307334c698dba11542225cf4a6cb42f863bb285ebf315d5c6a01a61f8)
+and [six visit checks](../docs/delivery/artifacts/7bc606e612dc4f2623613c2368e1a6805c18f612ecadd162bb9d4751c5b87832)
+also passed in separate reruns. These overlap the eight Python tests above. They exercise
+the same boundary cases on a separate implementation, without a live Rust-to-SQL adapter.
+
+**Six closures, no new milestone exit.** WP-10 .8–13 are closed. The graph now contains
+187 closed, 637 open, five in progress and one blocked. The count of closed originals is
+still 35/624. All 181 output references rehashed correctly and six cited gate files exist.
+B3 found zero issues. The 2,524 blocking edges form an acyclic graph. The two newly explicit
+prerequisites for BD-331 are now closed. Unfinished ancestors remain 159/204 at M0, 318/363
+at M1, 473/518 at M2, 540/585 at M3 and 594/639 at M4. The new forecast of 306 days at
+0.545 confidence is workload arithmetic. Do not turn it into a delivery date.
+
+**Next ready task** `ff-wp-03-bmd.10` must bind each expected stream to a reviewed publisher
+and release. `br ready` returned only that task. Keep `.11` behind it. Continue BD-021/029
+and BD-115 in parallel. BD-114 still has 94 unfinished predecessors and BD-331 has 104.
+Nothing in this review licenses new data, authenticates a publisher, starts the real clock
+or certifies a live Sabine Pine decision.
+
 ### What matters for the next decision
 
 - **The cash tools have earned a place in the experiment.** On the README's 20 synthetic acres

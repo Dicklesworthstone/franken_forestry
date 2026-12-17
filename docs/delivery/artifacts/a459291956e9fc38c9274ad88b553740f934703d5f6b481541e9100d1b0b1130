@@ -1,0 +1,11 @@
+test_ambiguous_data_never_releases_credit (__main__.Collections.test_ambiguous_data_never_releases_credit) ... ok
+test_clearance_and_return_replay_at_close_of_day (__main__.Collections.test_clearance_and_return_replay_at_close_of_day) ... ok
+test_excludes_future_activity_and_ages_principal_and_holdbacks (__main__.Collections.test_excludes_future_activity_and_ages_principal_and_holdbacks) ... ok
+test_order_and_queue_export (__main__.Collections.test_order_and_queue_export) ... ok
+test_replacement_requires_the_original_to_return_first (__main__.Collections.test_replacement_requires_the_original_to_return_first) ... ok
+test_shared_credit_unapplied_and_postdated_allocation (__main__.Collections.test_shared_credit_unapplied_and_postdated_allocation) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.501s
+
+OK

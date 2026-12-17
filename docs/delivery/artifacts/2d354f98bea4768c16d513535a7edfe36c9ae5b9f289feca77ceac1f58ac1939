@@ -1,0 +1,5 @@
+sale,as_of,buyer,bid,ticket,delivered,days_since_delivery,invoice,issues,difference_usd,accepted_product,accepted_unit,accepted_quantity,accepted_price_usd,accepted_gross_usd,billed_product,billed_unit,billed_quantity,billed_price_usd,billed_gross_usd,missing_difference_usd,quantity_difference_usd,product_difference_usd,rate_difference_usd,arithmetic_difference_usd
+South80,2026-12-15,PineCo,Ridge,007,2026-11-11,34,,missing,1728.00,Sawlog,green_short_ton,24.000,72.00,1728.00,,,,,,1728.00,0.00,0.00,0.00,0.00
+South80,2026-12-15,Union,Fork,004,2026-10-13,63,,missing,750.00,Pulpwood,green_short_ton,25.000,30.00,750.00,,,,,,750.00,0.00,0.00,0.00,0.00
+South80,2026-12-15,Union,Fork,001,2026-10-12,64,F-1,product,650.00,Sawlog,green_short_ton,25.000,56.00,1400.00,Pulpwood,green_short_ton,25.000,30.00,750.00,0.00,0.00,650.00,0.00,0.00
+South80,2026-12-15,Union,Fork,099,,,F-1,unmatched,,,,,,,Pulpwood,green_short_ton,25.000,30.00,750.00,0.00,0.00,0.00,0.00,0.00

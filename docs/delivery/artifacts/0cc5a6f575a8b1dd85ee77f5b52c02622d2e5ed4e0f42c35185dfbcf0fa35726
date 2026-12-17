@@ -1,0 +1,11 @@
+test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment (__main__.Reconciliation.test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment) ... ok
+test_corrected_books_release_only_the_matching_invoice (__main__.Reconciliation.test_corrected_books_release_only_the_matching_invoice) ... ok
+test_delivery_before_billing_and_no_future_invoice_leak (__main__.Reconciliation.test_delivery_before_billing_and_no_future_invoice_leak) ... ok
+test_independent_repricing_and_detect_changed_rates (__main__.Reconciliation.test_independent_repricing_and_detect_changed_rates) ... ok
+test_reject_ambiguous_or_unbalanced_evidence_before_any_export (__main__.Reconciliation.test_reject_ambiguous_or_unbalanced_evidence_before_any_export) ... ok
+test_screened_invoice_queue_and_delivery_exceptions (__main__.Reconciliation.test_screened_invoice_queue_and_delivery_exceptions) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.805s
+
+OK

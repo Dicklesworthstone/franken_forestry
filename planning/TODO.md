@@ -6,12 +6,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Finding missing timber revenue before the next sale
 
 - [x] Check current readiness, the prior handoff and field and company dependencies.
-- [ ] **ff-wp-06-fyq.11** Reconcile delivered wood with billing and receipts across mills.
+- [x] **ff-wp-06-fyq.11** Reconcile delivered wood with billing and receipts across mills.
   - [x] Validate mill-local ticket IDs, issue chronology, units, gross detail and invoice totals.
   - [x] Reprice each delivery through the existing contract calculator and separate missing, short, excess and unknown credits.
   - [x] Keep unverified bills out of collection calls and show receipts, disputes and holdbacks separately.
   - [x] Export a prioritized correction sheet and screened collection list with dates and identifiers.
-  - [ ] Check alternate dates, changed data, malformed books, price arithmetic, corrections and retained output.
+  - [x] Check alternate dates, changed data, malformed books, price arithmetic, corrections and retained output.
 - [ ] **ff-wp-06-fyq.12** Route the next trucks under conservative buyer limits.
   - [ ] Reserve gross positive gaps per buyer and prevent negative adjustments from financing a shipment.
   - [ ] Exclude held invoices and their pending splits from what-if collections.

@@ -1,6 +1,5 @@
 """Conditional early payments on first-cut timber invoices only. All values in cents."""
 from collections import Counter
-from itertools import combinations
 
 from buyer_balances import verify_items
 from stand_cash_fa import require
@@ -96,9 +95,9 @@ def allocate(items, credit, cash, past_gap):
     credit_total = sum(credit.values())
     amount = max(credit_total, cash)
     short = max(0, cash - sum(available.values()))
-    result = dict(credit_cents=credit_total, cash_cents=cash, past_gap_cents=past_gap,
-                  missing_by_buyer_cents=missing, missing_cash_cents=short,
-                  payment_cents=None, payments=[])
+    result = {"credit_cents": credit_total, "cash_cents": cash, "past_gap_cents": past_gap,
+                  "missing_by_buyer_cents": missing, "missing_cash_cents": short,
+                  "payment_cents": None, "payments": []}
     if past_gap or missing or short:
         return dict(result, status="past_cash_gap" if past_gap else "insufficient_invoices")
 
@@ -131,15 +130,47 @@ def cover_plans(items, needs):
     return dict(allocate(items, credit, cash, 0), credit_by_buyer_cents=credit)
 
 
-def survivor_credit(cut, outlets, balances, items):
+def split_floors(cut, outlets, bills, spendable, wins):
+    """Minimum tonnes at each survivor. The other gets the remainder.
+
+    Each dated cash constraint is affine in one load. Charge bills
+    before same-day receipts and round the necessary tonnes upward.
+    """
+    floors = {}
+    for closed in outlets:
+        a, b = sorted(outlets.keys() - {closed})
+        required = {a: max(0, cut-outlets[b][0]), b: max(0, cut-outlets[a][0])}
+        for mill, n in wins.get(closed, {}).items():
+            required[mill] = max(required[mill], n)
+        gap = -spendable
+        for day, bill in bills:
+            gap += bill
+            x, y = (outlets[m][1] if outlets[m][2] < day else 0 for m in (a, b))
+            if gap > cut * max(x, y):
+                return None
+            if x != y:
+                mill = a if x > y else b
+                needed = -((cut * min(x, y) - gap) // abs(x-y))
+                required[mill] = max(required[mill], needed)
+        if sum(required.values()) > cut:
+            return None
+        floors[closed] = required
+    return floors
+
+
+def survivor_credit(cut, outlets, balances, items, floors=None):
     """Least credit relief allowing any two survivors to deliver a full cut.
 
-    Ignore dates and value for this bound. Order the individual affordable
+    Given the permitted splits for each pair, order the individual affordable
     capacities. If the smallest is x, both others must support cut-x. It
     suffices to try x through floor(cut/2), including for odd cuts. Where
     two mills share a buyer, also require their cheapest combined invoice.
     """
     require(len(outlets) == 3, "expected three outlets")
+    if floors is None:
+        floors = split_floors(cut, outlets, [], 0, {})
+        if floors is None:
+            return None
     names = sorted(outlets)
     owner = {m: b["debtor"] for b in balances for m in b["mills"]}
     room = {b["debtor"]: b["room_cents"] for b in balances}
@@ -147,29 +178,76 @@ def survivor_credit(cut, outlets, balances, items):
     for item in items:
         available[item["debtor"]] += item["open_cents"]
     base = dict.fromkeys(room, 0)
-    for a, b in combinations(names, 2):
-        if outlets[a][0] + outlets[b][0] < cut:
-            return None
+    for required in floors.values():
+        a, b = required
+        for m, n in required.items():
+            buyer = owner[m]
+            base[buyer] = max(base[buyer], n*outlets[m][1]-room[buyer])
         buyer = owner[a]
         if buyer == owner[b]:
             cheap, dear = sorted((a, b), key=lambda m: outlets[m][1])
-            n = min(cut, outlets[cheap][0])
+            n = cut - required[dear]
             invoice = n * outlets[cheap][1] + (cut-n) * outlets[dear][1]
             base[buyer] = max(base[buyer], invoice-room[buyer])
 
+    if any(base[b] > available[b] for b in base):
+        return None
+    cap = {}
+    for m, (limit, rate, _) in outlets.items():
+        b = owner[m]
+        cap[m] = min(limit, (room[b]+available[b])//rate) if rate else limit
+
+    def relief(smallest, x):
+        need = base.copy()
+        for m in names:
+            buyer = owner[m]
+            billed = (x if m == smallest else cut-x) * outlets[m][1]
+            need[buyer] = max(need[buyer], billed-room[buyer])
+        return need
+
+    # Each buyer's need is the maximum of affine functions. Their sum
+    # is convex, so neighboring values locate the first integer minimum.
     best = None
     for smallest in names:
-        start = max(0, cut - min(outlets[m][0] for m in names if m != smallest))
-        for x in range(start, min(cut//2, outlets[smallest][0])+1):
-            need = base.copy()
-            for m in names:
-                buyer = owner[m]
-                billed = (x if m == smallest else cut-x) * outlets[m][1]
-                need[buyer] = max(need[buyer], billed-room[buyer])
-            if all(need[b] <= available[b] for b in need):
-                if best is None or sum(need.values()) < sum(best.values()):
-                    best = need
+        lo = max(0, cut - min(cap[m] for m in names if m != smallest))
+        hi = min(cut//2, cap[smallest])
+        if lo > hi:
+            continue
+        while lo < hi:
+            mid = (lo+hi)//2
+            if sum(relief(smallest, mid).values()) <= sum(relief(smallest, mid+1).values()):
+                hi = mid
+            else:
+                lo = mid+1
+        need = relief(smallest, lo)
+        if best is None or sum(need.values()) < sum(best.values()):
+            best = need
     return best
+
+
+def minimum_cover(cut, outlets, bills, balances, items, spendable, wins, lower, upper):
+    """Return the least payment satisfying all known bounds, or None."""
+    def feasible(amount):
+        floors = split_floors(cut, outlets, bills, spendable+amount, wins)
+        if floors is None:
+            return None
+        need = survivor_credit(cut, outlets, balances, items, floors)
+        return need if need is not None and sum(need.values()) <= amount else None
+
+    upper = min(upper, sum(i["open_cents"] for i in items))
+    if lower > upper:
+        return None
+    need = feasible(upper)
+    if need is None:
+        return None
+    while lower < upper:
+        mid = (lower+upper)//2
+        trial = feasible(mid)
+        if trial is None:
+            lower = mid+1
+        else:
+            upper, need = mid, trial
+    return upper, need
 
 
 def apply(model, balances, items, proposal, target=None):

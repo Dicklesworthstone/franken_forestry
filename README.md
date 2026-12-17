@@ -1339,9 +1339,18 @@ bound with no more collections available, checking every load against
 the dated bills and the decision to hold.
 
 If that trial fails, `bound_trial.rejected_closures` identifies where
-it fell short. The quote keeps the independent loads. Another payment
-split may still be cheaper. Check `lower_bound_cents` and
-`minimum_proven` for each window and the whole deadline.
+it fell short. For each rejected pair the simulator uses the harvest
+comparison to find the first winning whole tonne at the better outlet.
+It then finds the least joint payment that covers those loads, the
+credit limits and every bill. The new plan must pass with no further
+collection. Read `winning_edges` for the adjacent tonne comparisons and
+`one_cent_below` for the first budget that cannot cover all outcomes.
+
+For example, change just the **next** bid at C to `C:320:10:3200:475`.
+Now $3,600 would leave too much timber at the late-paying mill. Either
+early mill needs to take at least 1,746 tonnes when paired with C.
+Collecting $1,638 each from P and Q and $762 from R covers all three
+closures for **$4,038**, saving $762 over the independent loads.
 
 Check `plans[].target` against `plans[].automatic` to see how the loads
 change when mills are reselected. If `replay.automatic_funded` is false,
@@ -1349,6 +1358,38 @@ retain the quoted loads to keep the guarantee. A missing winning plan
 appears in `blocked_closures` (`null` means all open) and prevents an
 offer. `first_contingency_ready` gives the first zero-payment opportunity
 within the simulated dates.
+
+#### Which payment should I rehearse before the deadline?
+
+Use `--least-payment - contingency` to cover every single closure.
+For a known closure use `--least-payment A minimum_harvest` (A closed)
+or `--least-payment - minimum_harvest` (all open). Choose a deadline
+with `--by-day`. The command picks the earliest opportunity with the
+smallest early payment, including scheduled receipts on that date.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 1470100 100 43 10 1000 2 A:320:10:1600:30 B:320:10:1600:61 \
+  --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B > staggered.json
+rch exec --job --result-dir chosen-proof -- python3 -I e2e/fa_scratch.py \
+  --proof-out chosen-proof --least-payment - contingency staggered.json nominal \
+  --by-day 60 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 \
+  > chosen.json
+jq '.example | {collection_choice, snapshots, verified_after_removal}' chosen.json
+```
+
+At issue both buyers would need to pay $2,400 early. P pays $4,800
+on day 30 under the original terms. Through day 60, only Q needs to
+pay $2,400 early. The journal records P's scheduled receipt first,
+then Q's conditional payment. It leaves $2,400 open.
+
+With a day-61 deadline both payments arrive on schedule. The decision
+is `wait`. A `ready` choice needs no payment at issue and `unavailable`
+means there is no winning window. These three choices skip the journal
+and produce no proof directory. Omit `--result-dir` and `--proof-out`
+when checking an unknown outcome. To preview all choices without
+building the journal tools, read `by_day` from `--next-cut`. The
+reduction in early payment measures how much less cash must arrive early.
 
 #### Verify the conditional payment in a disposable journal
 

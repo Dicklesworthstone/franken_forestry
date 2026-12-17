@@ -12,12 +12,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Show stranded ordinary deals, foregone profit and actual fallback routes and borrowing.
   - [x] Verify against independent cash flows, closure and credit boundaries and the pass option.
   - [x] Document the public example and retain terminal evidence.
-- [ ] **ff-wp-06-fyq.16** Price covered offers for negotiation.
+- [x] **ff-wp-06-fyq.16** Price covered offers for negotiation.
   - [x] Reprice primary and backup destinations together against the best covered alternative.
   - [x] Check zero, ties, discounts and the first refused cent across all lenders and partner cuts.
   - [x] Expose the worst covered profit, borrowing and alternate routes in text, JSON and CSV.
   - [x] Recompute small markets cent by cent and replay the full example.
-  - [ ] Run regressions and compare earlier reports. Retain the commands and outputs.
+  - [x] Run regressions and compare earlier reports. Retain the commands and outputs.
+- [ ] **ff-wp-06-fyq.17** Value a package of additional mill capacity.
+  - [ ] Validate the proposed increases against sale, mill, grade and unit. Leave existing terms intact.
+  - [ ] Charge cash once before opening the line. Include the fee in all outcomes and backup limits.
+  - [ ] Reoptimize at the quoted fee, at zero, at the last profitable cent and just above.
+  - [ ] Show the added volume actually used, any changed financing and the profit effect of paying.
+  - [ ] Check bounds with direct ledgers, bad inputs, limited cash, ties, and repriced examples.
+  - [ ] Retain the clean source, public comparisons and regression results.
 - [ ] Verify hashes, tracker, source revision and branch tips.
 
 ## Buying timber across competing tracts

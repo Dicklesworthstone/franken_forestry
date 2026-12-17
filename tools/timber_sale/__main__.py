@@ -9,7 +9,7 @@ from compare import compare, display
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
-from portfolio import Portfolio, days, display_portfolio
+from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes
 from purchase import display_purchase, purchase
 from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
@@ -33,6 +33,7 @@ def main():
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
     funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
+    parser.add_argument("--quotes", action="store_true", help="price each tract against competing uses of the budget")
     parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
     parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
     parser.add_argument("--max-loss", type=number, help="largest permitted USD loss in any purchase case")
@@ -44,6 +45,7 @@ def main():
     output.add_argument("--exceptions-csv", action="store_true", help="export discrepancies for --audit or reconciled collections")
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
+    output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--closed", metavar="BID", help="export the plan with this mill closed")
     scenario.add_argument("--extra-slot", metavar="BID", help="export the plan with one extra shared slot here")
@@ -51,8 +53,8 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
-    if args.crew_days is not None and not args.portfolio:
-        parser.error("--crew-days requires --portfolio")
+    if not args.portfolio and (args.crew_days is not None or args.quotes or args.quotes_csv):
+        parser.error("--crew-days, --quotes and --quotes-csv require --portfolio")
     if args.portfolio:
         if args.cash is None or args.crew_days is None or args.max_loss is None:
             parser.error("--portfolio requires --cash, --crew-days and --max-loss")
@@ -102,7 +104,8 @@ def main():
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif args.portfolio:
-            report = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss).compare()
+            book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss)
+            report = book.compare(quotes=args.quotes or args.quotes_csv)
         elif buying:
             report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)
         elif args.finance:
@@ -127,8 +130,12 @@ def main():
         export_exceptions(report)
     elif checking:
         display_audit(report)
+    elif args.quotes_csv:
+        export_quotes(report)
     elif args.portfolio:
         display_portfolio(report)
+        if args.quotes:
+            display_quotes(report)
     elif buying:
         display_purchase(report)
     elif args.finance:

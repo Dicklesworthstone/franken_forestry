@@ -3,6 +3,7 @@
 from collections import Counter
 import csv
 from decimal import Decimal as D
+from io import StringIO
 from itertools import product
 import json
 from pathlib import Path
@@ -25,9 +26,14 @@ def cents(value):
     return round(100 * D(value))
 
 
-def enumerate_plans(folder, cash, days, loss):
+def enumerate_plans(folder, cash, days, loss, override=None):
     """An independent ledger in cents. Enumerate combinations in a different order."""
     lots = read(folder, "tracts")
+    if override:
+        name, ask = override
+        for lot in lots:
+            if lot["tract"] == name:
+                lot["ask_usd"] = str(D(ask) / 100)
     caps = {(r["bid"], r["product"]): D(r["capacity"]) for r in read(folder, "mill_limits")}
     lines = read(folder, "credit") + [dict(facility="Cash", limit_usd="0", fee_usd="0", annual_pct="0", maturity_day="0")]
     choices, volumes, weights, rates, schedules = {}, {}, {}, {}, {}
@@ -248,6 +254,148 @@ class Portfolio(Files):
             with (self.folder / "tracts.csv").open("a") as f:
                 f.write(f"Winter,{name},90000,5\n")
         self.assertIn("no optimum established", self.cli("--json", status=2))
+
+
+class Quotes(Files):
+    def prices(self, **kwargs):
+        return json.loads(self.cli("--quotes", "--json", **kwargs))["quotes"]
+
+    def write(self, sheet, rows):
+        path = self.folder / (sheet + ".csv")
+        header = path.read_text().splitlines()[0]
+        path.write_text("\n".join([header, *rows]) + "\n")
+
+    def one(self, low="10", high="30", cost="0", pay=30):
+        self.write("tracts", ["Winter,Creek,11,1"])
+        self.write("Creek/bids", ["Creek,Ridge,delivered,,0,0"])
+        self.write("Creek/rates", [f"Creek,Ridge,Sawlog,ton,1,{cost},0"])
+        self.write("Creek/volumes", [f"Creek,Low,50,x,Sawlog,ton,{low}", f"Creek,High,50,x,Sawlog,ton,{high}"])
+        self.write("Creek/payments", [f"Creek,Ridge,{pay},100"])
+        self.write("mill_limits", ["Winter,Ridge,Sawlog,ton,100"])
+        self.write("credit", [])
+
+    def test_reprice_both_sides_of_each_full_sized_ceiling(self):
+        quotes = self.prices()
+        for name, ceiling in [("Creek", 13557439), ("Hill", 11657439), ("Longleaf", 13555756)]:
+            with self.subTest(name=name):
+                q = quotes[name]
+                self.assertEqual(q["ceiling_cents"], ceiling)
+                self.assertEqual(q["at_ceiling_gain_cent_bp"], 5000)
+                self.assertEqual(q["tested_price_cents"], ceiling + 1)
+                self.assertEqual(q["next_plan"]["blocker"], "better_alternative")
+                for price in (ceiling, ceiling + 1):
+                    self.reset()
+                    self.edit("tracts", f",{name},{q['ask_cents']//100},", f",{name},{D(price)/100},")
+                    results = enumerate_plans(self.folder, 35000000, 80, 2000000)
+                    with_tract = max(v[0] for (pairs, _), v in results.items() if name in dict(pairs))
+                    excluded = max(v[0] for (pairs, _), v in results.items() if name not in dict(pairs))
+                    self.assertEqual(excluded, q["best_without"]["weighted_net_cent_bp"])
+                    self.assertEqual(with_tract - excluded, 5000 if price == ceiling else -5000)
+                    plan = json.loads(self.cli("--json"))["best"]
+                    self.assertEqual(name in plan["outlets"], price == ceiling)
+        self.assertEqual(quotes["Longleaf"]["best_at_ask"]["facility"], "Bridge")
+        self.assertEqual(quotes["Longleaf"]["at_ceiling"]["facility"], "Cash")
+        self.assertEqual(quotes["Longleaf"]["headroom_cents"], -3044244)
+
+    def test_exact_tie_zero_no_bid_and_fractional_mean(self):
+        self.one(low="10", high="10.01")
+        q = self.prices()["Creek"]
+        self.assertEqual(q["ceiling_cents"], 1000)
+        self.assertEqual(q["at_ceiling_gain_cent_bp"], 5000)
+        self.assertEqual(q["next_plan"]["weighted_net_cent_bp"], -5000)
+        self.one(cost="1")
+        tie = self.prices()["Creek"]
+        self.assertEqual(tie["ceiling_cents"], 0)
+        self.assertEqual(tie["at_ceiling_gain_cent_bp"], 0)
+        row = next(csv.DictReader(StringIO(self.cli("--quotes-csv"))))
+        self.assertEqual((row["at_ceiling"], row["individual_ceiling_usd"]), ("tie", "0.00"))
+        self.one(cost="1.01")
+        rejected = self.prices()["Creek"]
+        self.assertIsNone(rejected["ceiling_cents"])
+        self.assertEqual(rejected["tested_price_cents"], 0)
+        self.assertEqual(rejected["blockers"], {"better_alternative": 1})
+        row = next(csv.DictReader(StringIO(self.cli("--quotes-csv", days=0))))
+        self.assertEqual((row["at_ceiling"], row["individual_ceiling_usd"]), ("no_bid", ""))
+        self.assertIn("crew", row["blocking_constraints"])
+
+    def test_each_constraint_can_set_the_limit(self):
+        self.one()
+        risk = self.prices(loss="1.25")["Creek"]
+        self.assertEqual((risk["ceiling_cents"], risk["next_plan"]["blocker"]), (1125, "loss_limit"))
+        cash = self.prices(cash="15")["Creek"]
+        self.assertEqual((cash["ceiling_cents"], cash["next_plan"]["blocker"]), (1500, "opening_shortfall"))
+        self.write("credit", ["Winter,Bank,100,0,0,30"])
+        ready = self.prices(cash="15")["Creek"]
+        self.assertEqual(ready["ceiling_cents"], 2000)
+        self.assertEqual(ready["at_ceiling"]["facility"], "Bank")
+        self.edit("Creek/payments", ",30,", ",31,")
+        late = self.prices(cash="15")["Creek"]
+        self.assertEqual(late["ceiling_cents"], 1500)
+        self.assertEqual(late["blockers"], {"opening_shortfall": 1, "maturity_shortfall": 1})
+        self.assertIsNone(self.prices(cash="0")["Creek"]["best_at_ask"])
+
+    def test_price_can_change_which_companion_is_affordable(self):
+        self.one(low="50", high="50")
+        self.write("tracts", ["Winter,Creek,11,2", "Winter,Hill,10,1", "Winter,Longleaf,35,1"])
+        for tract, extent in (("Hill", 18), ("Longleaf", 50)):
+            self.write(tract + "/bids", [f"{tract},Ridge,delivered,,0,0"])
+            self.write(tract + "/rates", [f"{tract},Ridge,Sawlog,ton,1,0,0"])
+            self.write(tract + "/volumes", [f"{tract},{k},50,x,Sawlog,ton,{extent}" for k in ("Low", "High")])
+            self.write(tract + "/payments", [f"{tract},Ridge,30,100"])
+        # Longleaf is best alone. Hill leaves room to raise Creek farther.
+        q = self.prices(cash="50", days=3)["Creek"]
+        self.assertIn("Longleaf", q["best_at_ask"]["outlets"])
+        self.assertIn("Hill", q["at_ceiling"]["outlets"])
+        self.assertEqual(q["best_without"]["mean_net_cents"], 2300)
+        self.assertEqual(q["ceiling_cents"], 3500)
+        self.assertEqual(q["at_ceiling_gain_cent_bp"], 0)
+
+    def test_all_pennies_in_competing_small_markets(self):
+        # Three cuts, two competing outlets, two joint scenarios, a short
+        # loan and a cash alternative. Recompute every affordable price.
+        for trial in range(4):
+            self.write("credit", [f"Winter,L,0.17,29,0.01,{15 + trial * 5}"])
+            self.write("mill_limits", ["Winter,A,Sawlog,ton,6", "Winter,B,Sawlog,ton,7"])
+            names = ["Creek", "Hill", "Longleaf"]
+            self.write("tracts", [f"Winter,{k},0.0{i + 3},{i + 1}" for i, k in enumerate(names)])
+            for i, name in enumerate(names):
+                self.write(name + "/volumes", [f"{name},Light,25,x,Sawlog,ton,{1 + i}",
+                                                f"{name},Heavy,75,x,Sawlog,ton,{5 - i}"])
+                self.write(name + "/bids", [f"{name},A,delivered,,0.01,5", f"{name},B,delivered,,0,0"])
+                self.write(name + "/rates", [f"{name},A,Sawlog,ton,0.0{7-i},0.01,0.01",
+                                             f"{name},B,Sawlog,ton,0.0{4+i},0.01,0"])
+                self.write(name + "/payments", [f"{name},A,20,100", f"{name},B,25,100"])
+            cash, days, loss = 9 + trial, 3 + trial, 1 + trial
+            quotes = self.prices(cash=str(D(cash)/100), days=days, loss=str(D(loss)/100))
+            for name in names:
+                approved = []
+                for price in range(cash + 18):
+                    plans = enumerate_plans(self.folder, cash, days, loss, (name, price))
+                    best_without = max(v[0] for (pairs, _), v in plans.items() if name not in dict(pairs))
+                    candidates = [v[0] for (pairs, _), v in plans.items() if name in dict(pairs)]
+                    if candidates and max(candidates) >= best_without:
+                        approved.append(price)
+                self.assertEqual(quotes[name]["best_without"]["weighted_net_cent_bp"], best_without)
+                self.assertEqual(quotes[name]["ceiling_cents"], max(approved, default=None))
+                self.assertEqual(approved, list(range(len(approved))))
+
+    def test_negotiation_export_preserves_exact_edges_and_is_order_stable(self):
+        raw = self.cli("--quotes-csv")
+        data = list(csv.DictReader(StringIO(raw)))
+        self.assertEqual([r["tract"] for r in data], ["Creek", "Hill", "Longleaf"])
+        self.assertEqual(data[-1]["change_at_ask_usd"], "-31669.205000")
+        self.assertEqual(data[-1]["change_at_ceiling_usd"], "0.005000")
+        self.assertEqual(data[-1]["headroom_usd"], "-30442.44")
+        self.assertEqual(data[-1]["at_ask"], "better_alternative")
+        self.assertEqual(data[-1]["at_ceiling"], "advantage")
+        self.assertEqual(data[-1]["peak_draw_at_ceiling_usd"], "0.00")
+        self.assertIn("Longleaf -> Ridge via Cash", data[-1]["plan_at_ceiling"])
+        for file in self.folder.rglob("*.csv"):
+            header, *rows = file.read_text().splitlines()
+            file.write_text("\n".join([header, *reversed(rows)]) + "\n")
+        self.assertEqual(self.cli("--quotes-csv"), raw)
+        self.assertIn("never combine", self.cli("--quotes"))
+        self.cli("--quotes-csv", "--json", status=2)
 
 
 if __name__ == "__main__":

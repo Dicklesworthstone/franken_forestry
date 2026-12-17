@@ -1,19 +1,22 @@
 """Choose whole timber cuts and mills for one jointly funded operating window."""
 
 from collections import Counter
+import csv
 from dataclasses import asdict, dataclass
 from itertools import product
 from math import prod
 from pathlib import Path
 import re
+import sys
 
 from compare import mean, percent
 from dispatch import decimal_text
-from finance import CASH, bid_flows, evaluate_flows, read_facilities, read_payments
-from sale import amount, dollars, label, load, rows, same_sale
+from finance import CASH, bid_flows, evaluate_flows, last_passing, read_facilities, read_payments
+from sale import MAX_PRICE, amount, dollars, label, load, rows, same_sale
 
 
 MAX_CASE_PLANS = 500_000
+MAX_QUOTE_CASES = 2_000_000
 
 
 def days(value):
@@ -144,17 +147,26 @@ class Portfolio:
         return dict(**result, outlets=bundle.outlets, purchase_cents=price, crew_days=bundle.crew,
                     facility=facility)
 
-    def compare(self):
+    def blocker(self, plan, benchmark=None):
+        if not plan["feasible"]:
+            return "opening_shortfall" if "opening_shortfall" in plan["failures"].values() else "maturity_shortfall"
+        if plan["worst_net_cents"] < -self.loss:
+            return "loss_limit"
+        if benchmark is not None and plan["weighted_net_cent_bp"] < benchmark:
+            return "better_alternative"
+        return None
+
+    def compare(self, quotes=False):
         best = single = cash = None
+        prices = {k: dict(best_without=None, best_at_ask=None, ceiling_cents=None, at_ceiling=None)
+                  for k in self.tracts} if quotes else {}
         physical, outcomes = Counter(), Counter()
         for bundle in self.bundles(physical):
             for facility in self.lines if bundle.outlets else [CASH]:
                 plan = self.evaluate(bundle, facility, bundle.price)
-                if not plan["feasible"]:
-                    reason = "opening_shortfall" if "opening_shortfall" in plan["failures"].values() else "maturity_shortfall"
+                reason = self.blocker(plan)
+                if reason:
                     outcomes[reason] += 1
-                elif plan["worst_net_cents"] < -self.loss:
-                    outcomes["loss_limit"] += 1
                 else:
                     outcomes["eligible"] += 1
                     best = prefer(best, plan)
@@ -162,6 +174,9 @@ class Portfolio:
                         single = prefer(single, plan)
                     if facility == CASH:
                         cash = prefer(cash, plan)
+                    for tract, price in prices.items():
+                        field = "best_at_ask" if tract in bundle.outlets else "best_without"
+                        price[field] = prefer(price[field], plan)
 
         usage = {case: self.usage(best["outlets"], case) for case in self.weights}
         capacity = [dict(bid=k[0], product=k[1], unit=self.units[k], capacity_thousandths=self.limits[k],
@@ -172,13 +187,94 @@ class Portfolio:
         selected = {k: {case: dict(**flow, receipts_cents=payments)
                         for case, (flow, payments) in self.tracts[k].flows[mill].items()}
                     for k, mill in best["outlets"].items()}
-        return dict(sale=self.name, cash_cents=self.cash, crew_days=self.crew, max_loss_cents=self.loss,
-                    probabilities_bp=self.weights, facilities={k: asdict(v) for k, v in self.lines.items()},
-                    offers=offers, assignments=self.assignments, rejected_assignments=physical,
-                    funding_results=outcomes, best=best, best_single=single, best_cash=cash,
-                    gain_over_single_cent_bp=best["weighted_net_cent_bp"] - single["weighted_net_cent_bp"],
-                    gain_over_cash_cent_bp=best["weighted_net_cent_bp"] - cash["weighted_net_cent_bp"],
-                    capacity=capacity, selected_flows=selected)
+        report = dict(sale=self.name, cash_cents=self.cash, crew_days=self.crew, max_loss_cents=self.loss,
+                      probabilities_bp=self.weights, facilities={k: asdict(v) for k, v in self.lines.items()},
+                      offers=offers, assignments=self.assignments, rejected_assignments=physical,
+                      funding_results=outcomes, best=best, best_single=single, best_cash=cash,
+                      gain_over_single_cent_bp=best["weighted_net_cent_bp"] - single["weighted_net_cent_bp"],
+                      gain_over_cash_cent_bp=best["weighted_net_cent_bp"] - cash["weighted_net_cent_bp"],
+                      capacity=capacity, selected_flows=selected)
+        if quotes:
+            self.price_tracts(prices)
+            report["quotes"] = prices
+        return report
+
+    def price_tracts(self, prices):
+        """Find the maximum over all partner sets, destinations and facilities.
+
+        Within a fixed structure only the purchase price changes. The draw,
+        debt service and risk can only get worse as the price increases.
+        """
+        remaining = MAX_QUOTE_CASES
+
+        def evaluate(bundle, facility, price):
+            nonlocal remaining
+            remaining -= len(self.weights)
+            if remaining < 0:
+                raise ValueError(f"quote search exceeded {MAX_QUOTE_CASES} case evaluations, no prices established")
+            return self.evaluate(bundle, facility, price)
+
+        for bundle in self.bundles(Counter()):
+            for tract in bundle.outlets:
+                quote = prices[tract]
+                benchmark = quote["best_without"]["weighted_net_cent_bp"]
+                partners = bundle.price - self.tracts[tract].ask
+                for name, line in self.lines.items():
+                    upper = min(MAX_PRICE, self.cash + line.limit_cents - line.fee_cents - partners
+                                - max(flow["upfront_cents"] for flow, _ in bundle.flows.values()))
+                    lower = quote["ceiling_cents"] or 0
+                    if upper < lower:
+                        continue
+
+                    def passes(delta):
+                        plan = evaluate(bundle, name, partners + lower + delta)
+                        return self.blocker(plan, benchmark) is None
+
+                    step = last_passing(upper - lower, passes)
+                    if step is None:
+                        continue
+                    value = lower + step
+                    plan = evaluate(bundle, name, partners + value)
+                    if quote["ceiling_cents"] != value:
+                        quote["at_ceiling"] = None
+                    quote["ceiling_cents"] = value
+                    quote["at_ceiling"] = prefer(quote["at_ceiling"], plan)
+
+        for tract, quote in prices.items():
+            cap = quote["ceiling_cents"]
+            ask = self.tracts[tract].ask
+            benchmark = quote["best_without"]["weighted_net_cent_bp"]
+            quote.update(ask_cents=ask, headroom_cents=None if cap is None else cap - ask,
+                         tested_price_cents=None if cap == MAX_PRICE else (0 if cap is None else cap + 1),
+                         blockers=Counter(), next_plan=None)
+            for field in ("at_ceiling", "best_at_ask"):
+                plan = quote[field]
+                quote[field + "_gain_cent_bp"] = None if plan is None else plan["weighted_net_cent_bp"] - benchmark
+            gain = quote["best_at_ask_gain_cent_bp"]
+            if gain is None:
+                quote["at_ask"] = "ineligible"
+            elif gain < 0:
+                quote["at_ask"] = "better_alternative"
+            else:
+                quote["at_ask"] = "advantage" if gain else "tie"
+
+        # Independently retry the boundary against every physical option. A
+        # one-cent refusal on just the winning loan could miss another lender.
+        for bundle in self.bundles(Counter()):
+            for tract in bundle.outlets:
+                quote = prices[tract]
+                test = quote["tested_price_cents"]
+                if test is None:
+                    continue
+                for name in self.lines:
+                    plan = evaluate(bundle, name, bundle.price - quote["ask_cents"] + test)
+                    reason = self.blocker(plan, quote["best_without"]["weighted_net_cent_bp"])
+                    if reason is None:
+                        raise ValueError(f"competitive price check failed for {tract}")
+                    quote["blockers"][reason] += 1
+                    winner = quote["at_ceiling"]
+                    if winner and name == winner["facility"] and bundle.outlets == winner["outlets"]:
+                        quote["next_plan"] = dict(**plan, blocker=reason)
 
 
 def describe(plan):
@@ -186,6 +282,71 @@ def describe(plan):
         return "Pass on all tracts"
     routes = ", ".join(f"{tract} -> {mill}" for tract, mill in plan["outlets"].items())
     return f"{routes} via {plan['facility']}"
+
+
+BLOCKERS = {
+    "opening_shortfall": "opening cash or credit limit",
+    "maturity_shortfall": "loan maturity",
+    "loss_limit": "maximum loss",
+    "better_alternative": "higher expected profit elsewhere",
+}
+
+
+def limiting_terms(quote):
+    if quote["tested_price_cents"] is None:
+        return "maximum input price"
+    if not quote["blockers"]:
+        return "crew or mill capacity"
+    return ", ".join(BLOCKERS[k] for k in sorted(quote["blockers"]))
+
+
+def display_quotes(report):
+    print("\nWalk-away prices  |  vary one ask at a time, never combine these ceilings")
+    for tract, q in report["quotes"].items():
+        rival = q["best_without"]
+        print(f"\n{tract}  |  asking {dollars(q['ask_cents'])}")
+        print(f"  Without this tract  {describe(rival)}  |  mean {mean(rival['weighted_net_cent_bp'])}")
+        gain = q["best_at_ask_gain_cent_bp"]
+        if gain is None:
+            print("  No eligible plan includes this tract at the ask")
+        else:
+            print(f"  Best plan including it at the ask  |  change in mean profit {mean(gain)}")
+        cap = q["ceiling_cents"]
+        if cap is None:
+            print(f"  No competitive price even at zero  |  {limiting_terms(q)}")
+            continue
+        room = q["headroom_cents"]
+        action = "required discount" if room < 0 else "headroom"
+        margin = q["at_ceiling_gain_cent_bp"]
+        result = "tie on mean profit" if margin == 0 else f"advantage {mean(margin)}"
+        print(f"  Ceiling {dollars(cap)}  |  {action} {dollars(abs(room))}  |  {result}")
+        print(f"  At ceiling  {describe(q['at_ceiling'])}")
+        print(f"  Worst profit {dollars(q['at_ceiling']['worst_net_cents'])}"
+              f"  |  peak draw {dollars(q['at_ceiling']['peak_draw_cents'])}")
+        if q["next_plan"]:
+            print(f"  One cent more on this plan fails  |  {BLOCKERS[q['next_plan']['blocker']]}")
+        else:
+            print("  Reached maximum input price")
+
+
+def export_quotes(report):
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["sale", "tract", "ask_usd", "at_ask", "individual_ceiling_usd", "headroom_usd", "at_ceiling",
+                     "best_without", "mean_without_usd", "change_at_ask_usd", "plan_at_ceiling",
+                     "change_at_ceiling_usd", "worst_at_ceiling_usd", "peak_draw_at_ceiling_usd",
+                     "tested_price_usd", "blocking_constraints"])
+
+    def money(value, places=2):
+        return "" if value is None else decimal_text(value, places)
+
+    for tract, q in report["quotes"].items():
+        win, rival = q["at_ceiling"], q["best_without"]
+        outcome = "no_bid" if not win else ("tie" if not q["at_ceiling_gain_cent_bp"] else "advantage")
+        writer.writerow([report["sale"], tract, money(q["ask_cents"]), q["at_ask"], money(q["ceiling_cents"]),
+                         money(q["headroom_cents"]), outcome, describe(rival), money(rival["weighted_net_cent_bp"], 6),
+                         money(q["best_at_ask_gain_cent_bp"], 6), describe(win) if win else "",
+                         money(q["at_ceiling_gain_cent_bp"], 6), money(win["worst_net_cents"]) if win else "",
+                         money(win["peak_draw_cents"]) if win else "", money(q["tested_price_cents"]), limiting_terms(q)])
 
 
 def display_portfolio(report):

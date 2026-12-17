@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Compare with passing, the best single tract and cash-only options. Show plan and cash details.
   - [x] Run independent pricing, input, timing, quota and order checks. Retain CLI and test evidence.
 - [ ] **ff-wp-06-fyq.14** Calculate competitive prices for each tract.
-  - [ ] Optimize without the tract and reprice competing bundles, outlets and financing with it.
-  - [ ] Show the tie or advantage, partners, next-cent blocker, headroom or required discount and no-bid cases.
-  - [ ] Export individual negotiation limits and explain why they cannot all be spent together.
-  - [ ] Reprice all pennies on independent small inputs and replay each full-sized limit.
+  - [x] Optimize without the tract and reprice competing bundles, outlets and financing with it.
+  - [x] Show the tie or advantage, partners, next-cent blocker, headroom or required discount and no-bid cases.
+  - [x] Export individual negotiation limits and explain why they cannot all be spent together.
+  - [x] Reprice all pennies on independent small inputs and replay each full-sized limit.
   - [ ] Verify earlier outputs, run the full suite and retain the revision and evidence.
 - [ ] Check the tracker, hashes, final commands, branch tips and outstanding work.
 

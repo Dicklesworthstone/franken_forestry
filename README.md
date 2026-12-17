@@ -18,6 +18,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > A buyer can [find a ceiling for a standing timber offer](#how-much-can-a-buyer-pay-for-the-standing-cut)
 > under a profit floor and a loss limit.
 > With multiple offers, [choose which tracts to buy](#which-tracts-can-i-buy-together)
+> and [set a walk-away price for each seller](#when-should-i-walk-away-from-an-asking-price)
 > under one cash balance, crew calendar and set of mill quotas.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
@@ -362,6 +363,48 @@ Exit 0 includes passing. Exit 2 indicates invalid input or a search exceeding
 This nominal, pretax Sim comparison assumes full payment and transferable pooled
 funds. It checks aggregate crew days only. It cannot validate rights, loan approval,
 road access, actual calendars or default risk.
+
+
+### When should I walk away from an asking price?
+
+Longleaf looks profitable at $166,000. Buying it would give up Creek and Hill,
+which together earn more. The first command compares each seller against the
+best remaining deal. The second exports the negotiation sheet.
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --quotes
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --quotes-csv > prices.csv
+```
+
+| Tract | Ask | Individual ceiling | Change from ask |
+| --- | ---: | ---: | ---: |
+| Creek | $104,000 | $135,574.39 | $31,574.39 available |
+| Hill | $85,000 | $116,574.39 | $31,574.39 available |
+| Longleaf | $166,000 | $135,557.56 | $30,442.44 reduction needed |
+
+**Vary one price at a time.** Creek and Hill compete for the same $31,574.39.
+Paying both individual ceilings would spend that margin twice. Edit the asks in
+`tracts.csv` together and rerun before combining counteroffers. At the Creek ceiling
+the pair could lose $15,148.20 in the low case, compared with a $16,494 profit
+at the original asks. The ceiling describes a limit under the supplied assumptions.
+
+For each tract the calculator finds the highest whole cent at which some eligible
+plan including that tract matches or beats the best expected profit without it.
+It allows the other purchases, mills and financing to change. At its ceiling Longleaf
+can use cash, saving the borrowing costs. Paying another cent makes Creek and Hill
+more profitable by half a cent in expectation.
+
+The spreadsheet separates the outcome at the ask from the outcome at the ceiling.
+It keeps six decimals on expected dollars to show fractional cents. A blank ceiling
+means even a free cut cannot compete. A zero ceiling means zero qualifies. Ties on
+expected profit qualify even if the ordinary ranking would prefer the alternative
+on risk. The final column summarizes why competing plans failed at the tested price.
+
+Add `--json` to `--quotes` for the winning plans, alternative, loan histories and
+next-cent checks. The extra search stops without quotes at two million case
+evaluations. The ordinary portfolio comparison remains available separately.
+No offers are submitted.
 
 
 ### Which loads should go to each mill?

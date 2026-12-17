@@ -22,7 +22,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
-> Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays).
+> Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
+> and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
@@ -503,6 +504,10 @@ This comparison cannot establish that the supplied delivery list is complete.
 
 ### What can ship before the buyer pays?
 
+The commands below use recorded invoices and other open balances. When accepted
+tickets are available, [include unresolved deliveries](#does-the-route-still-fit-after-checking-tickets)
+before relying on the remaining credit.
+
 Combine [the load plan](#which-loads-should-go-to-each-mill) with
 [the outstanding invoices](#what-is-still-owed-on-the-last-cut) in the same folder.
 Give every participating mill a buyer in `buyers.csv`. Include only new loads in
@@ -544,6 +549,46 @@ input or if the run would exceed 4,096 routing solves. The CSV skips hypothetica
 searches, so a complex contingency cannot block today's export. Use plain `--dispatch` for
 closure and extra-slot comparisons without credit constraints. This offline Sim tool
 cannot confirm balances, approve credit, verify road access or book trucks.
+
+
+### Does the route still fit after checking tickets?
+
+Use `--reconcile` with the [ticket and invoice sheets](#which-deliveries-never-made-it-onto-a-bill)
+and the proposed [new loads](#which-loads-should-go-to-each-mill). Keep already delivered
+trucks out of the proposed batch. Exclude deliveries covered by these sheets from
+`other_open_usd` so the same exposure counts once.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --dispatch --credit-as-of 2026-12-15 --reconcile
+python3 -BI tools/timber_sale "$sale" --dispatch --credit-as-of 2026-12-15 --reconcile --dispatch-csv > routes.csv
+```
+
+This conservative scenario reserves $1,728 at PineCo and $1,400 across Union's mills.
+It adds the agreed value of unbilled tickets and the positive differences on short
+lines to the recorded exposure. An unmatched credit or excess on another ticket
+cannot offset those amounts. The reserve may overstate exposure while IDs are in dispute.
+Billing a load at the agreed amount moves the exposure from the reserve to the invoice.
+Cleared, applied payments then release credit. A return reverses that release.
+
+In the example the original schedule exceeds PineCo's limit by **$588.01**.
+The best complete plan sends T07 and T09 to Ridge and keeps T08 at Fork.
+
+| What has cleared before dispatch | Best net | Gain over today's best plan |
+| --- | ---: | ---: |
+| No further receipts | $8,334.96 | $0 |
+| Pending B-2 alone | $8,780.80 | $445.84 |
+| B-2 and another $1,728 against existing bills | $9,172.80 | $837.84 |
+
+The last step adds **$392** over B-2 alone. One way to cover it is $380.80 on R-1
+and $1,347.20 on R-2. The report uses the oldest eligible invoice parts first,
+excluding held bills and amounts already in transit. Ticket 007 is still unbilled.
+Its value happens to equal the remaining gap. It supplies no collectible money.
+
+Use `--json` to inspect the conditional routes and ticket detail. The CSV marks
+`credit_basis` as `invoices_plus_ticket_reserve` and exports only today's full plan.
+Exit 1 in dispatch mode means no complete plan fits. Check billing exceptions
+separately with `--collections DATE --reconcile` even when a route fits.
 
 
 ### Reconcile inventory, route haul, clear markets and compare rotations

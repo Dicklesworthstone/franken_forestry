@@ -198,6 +198,12 @@ def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
     for buyer, account in totals.items():
         limit, other = terms[buyer]
         exposure = other + account["open_cents"]
+        if reconcile:
+            # A positive difference consumes room once. A replacement bill
+            # moves that amount into open invoices, never into receipts.
+            reserve = detail["by_buyer"][buyer]["gross_gap_cents"]
+            account.update(book_exposure_cents=exposure, delivery_reserve_cents=reserve)
+            exposure += reserve
         account.update(limit_cents=limit, other_open_cents=other, exposure_cents=exposure,
                        headroom_cents=max(0, limit - exposure), over_limit_cents=max(0, exposure - limit),
                        unapplied_cents=account["cleared_cents"] - account["applied_cents"])
@@ -222,7 +228,8 @@ def display_balances(report):
         print(f"  Later {dollars(a['future_cents'])}  |  held {dollars(a['held_cents'])}"
               f"  |  disputed {dollars(a['disputed_cents'])}  |  other exposure {dollars(a['other_open_cents'])}")
         if "review_due_cents" in a:
-            print(f"  Due held for invoice review {dollars(a['review_due_cents'])}")
+            print(f"  Due held for invoice review {dollars(a['review_due_cents'])}"
+                  f"  |  credit reserved for ticket gaps {dollars(a['delivery_reserve_cents'])}")
         print(f"  Credit remaining {dollars(a['headroom_cents'])}  |  over limit {dollars(a['over_limit_cents'])}")
     print("\nDue invoice parts  |  check unapplied deposits before requesting payment")
     for line in report["queue"]:

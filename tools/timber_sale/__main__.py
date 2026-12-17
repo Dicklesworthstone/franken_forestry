@@ -59,8 +59,8 @@ def main():
         parser.error("--finance requires --cash and cannot include --cruise-fee")
     if args.cash is None and (args.target is not None or args.cruise_fee is not None):
         parser.error("--target and --cruise-fee require --cash")
-    if args.reconcile and not args.collections:
-        parser.error("--reconcile requires --collections")
+    if args.reconcile and not (args.collections or args.credit_as_of):
+        parser.error("--reconcile requires --collections or --dispatch with --credit-as-of")
     if not checking and args.statement:
         parser.error("--statement requires --audit")
     if args.exceptions_csv and not (checking or (args.collections and args.reconcile)):
@@ -75,7 +75,8 @@ def main():
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
         if args.credit_as_of:
-            report = credit_dispatch(args.directory, args.credit_as_of, current_only=args.dispatch_csv)
+            report = credit_dispatch(args.directory, args.credit_as_of,
+                                     current_only=args.dispatch_csv, reconcile=args.reconcile)
             if args.dispatch_csv:
                 return export_dispatch(report, "optimal", None)
         elif args.dispatch:

@@ -173,10 +173,26 @@ class CreditSearch:
         return winner
 
 
-def credit_dispatch(directory, cutoff, *, current_only=False):
+def collection_parts(queue, buyer, gap):
+    """One way to cover the remaining gap after all pending due splits clear."""
+    eligible = (r for r in queue if r["buyer"] == buyer and r["follow_up_cents"])
+    parts = []
+    for row in sorted(eligible, key=lambda r: (r["due"], r["invoice"], r["part"])):
+        if not gap:
+            break
+        amount = min(gap, row["follow_up_cents"])
+        parts.append(dict(invoice=row["invoice"], bid=row["bid"], part=row["part"],
+                          due=row["due"], cents=amount))
+        gap -= amount
+    if gap:
+        raise ValueError("collection exceeds eligible open invoice parts")
+    return parts
+
+
+def credit_dispatch(directory, cutoff, *, current_only=False, reconcile=False):
     terms = load_terms(directory)
     market = Market(*read_dispatch(directory, terms))
-    book = balances(directory, cutoff, terms)
+    book = balances(directory, cutoff, terms, reconcile=reconcile)
     search = CreditSearch(market, book)
     prior = search.prior()
     now = search.solve()
@@ -189,15 +205,17 @@ def credit_dispatch(directory, cutoff, *, current_only=False):
     buyers = set() if current_only else {search.owners[k] for k in market.mills}
     at_ceiling = now["feasible"] and now["net_cents"] == search.unlimited["net_cents"]
     pending = defaultdict(Counter)
+    # The same screened queue drives the payment bound and the pending
+    # receipt IDs. An invoice under review cannot fund a conditional route.
+    due_parts = {(row["invoice"], row["part"]) for row in book["queue"]}
     for key, receipt in book["receipts"].items():
         if receipt["status"] == "pending":
             for split in receipt["splits"]:
-                part = book["invoices"][split["invoice"]]["parts"][split["part"]]
-                if part["bucket"] in ("overdue", "today"):
+                if (split["invoice"], split["part"]) in due_parts:
                     pending[receipt["buyer"]][key] += split["cents"]
     for buyer in sorted(buyers):
         a = search.accounts[buyer]
-        available = a["overdue_cents"] + a["today_cents"]
+        available = a["follow_up_cents"] + a["pending_due_cents"]
         if not available:
             continue
         alternative = now if at_ceiling else search.solve(buyer, available)
@@ -214,21 +232,45 @@ def credit_dispatch(directory, cutoff, *, current_only=False):
         contingencies[buyer] = dict(due_cents=available, pending_due_cents=a["pending_due_cents"],
                                     pending_receipts_cents=pending[buyer], beyond_pending_cents=extra,
                                     gain_cents=change, reroutes=reroutes, plan=alternative)
-    return dict(sale=market.sale, loads=len(market.loads), credit_as_of=book["as_of"],
-                buyer_by_bid=search.owners, buyers=search.accounts,
-                committed={k: v.current for k, v in market.loads.items() if v.locked},
-                intake={k: dict(slots=m.slots, product_slots=m.limits) for k, m in market.mills.items()},
-                current=prior, optimal=now, improvement_cents=gain, collections=contingencies,
-                net_before_credit_cents=search.unlimited["net_cents"])
+        if reconcile and alternative["feasible"]:
+            case = contingencies[buyer]
+            case["collection_parts"] = collection_parts(book["queue"], buyer, extra)
+            if a["pending_due_cents"]:
+                # If pending alone covers the minimum it attains the same
+                # optimum. Otherwise search again with just that clearance.
+                cleared = search.solve(buyer, a["pending_due_cents"]) if extra else alternative
+                case["pending_only"] = cleared
+                case["pending_gain_cents"] = (cleared["net_cents"] - now["net_cents"]
+                                              if cleared["feasible"] and now["feasible"] else None)
+                case["gain_after_pending_cents"] = (alternative["net_cents"] - cleared["net_cents"]
+                                                    if cleared["feasible"] else None)
+    result = dict(sale=market.sale, loads=len(market.loads), credit_as_of=book["as_of"],
+                  buyer_by_bid=search.owners, buyers=search.accounts,
+                  committed={k: v.current for k, v in market.loads.items() if v.locked},
+                  intake={k: dict(slots=m.slots, product_slots=m.limits) for k, m in market.mills.items()},
+                  current=prior, optimal=now, improvement_cents=gain, collections=contingencies,
+                  net_before_credit_cents=search.unlimited["net_cents"])
+    if reconcile:
+        result["reconciliation"] = book["reconciliation"]
+    return result
 
 
 def display_credit_dispatch(report):
     print(f"Credit through {report['credit_as_of']}  |  only cleared and applied receipts count")
+    if "reconciliation" in report:
+        detail = report["reconciliation"]
+        print(f"Reserve for missing and short tickets {dollars(detail['totals']['gross_gap_cents'])}"
+              f"  |  invoices excluded from collection scenarios {', '.join(detail['review_invoices']) or 'none'}")
     display_plan(report)
     print("\nShared buyer exposure")
     for key, a in report["buyers"].items():
-        row = (f"  {key}  |  already open {dollars(a['exposure_cents'])}"
-               f"  |  limit {dollars(a['limit_cents'])}")
+        row = f"  {key}"
+        if "delivery_reserve_cents" in a:
+            row += (f"  |  on books {dollars(a['book_exposure_cents'])}"
+                    f"  |  ticket reserve {dollars(a['delivery_reserve_cents'])}")
+        else:
+            row += f"  |  already open {dollars(a['exposure_cents'])}"
+        row += f"  |  limit {dollars(a['limit_cents'])}"
         if a["over_limit_cents"]:
             row += f"  |  over limit {dollars(a['over_limit_cents'])}"
         if report["optimal"]["feasible"]:
@@ -244,6 +286,14 @@ def display_credit_dispatch(report):
         unapplied = report["buyers"][key]["unapplied_cents"]
         if unapplied:
             print(f"    Check {dollars(unapplied)} in unapplied receipts before requesting payment")
+        if "pending_only" in case:
+            partial = case["pending_only"]
+            if partial["feasible"]:
+                print(f"    If only pending due amounts clear  |  net {dollars(partial['net_cents'])}")
+                if case["pending_gain_cents"] is not None:
+                    print(f"    Gain from pending alone {dollars(case['pending_gain_cents'])}")
+            else:
+                print("    Pending due amounts alone cannot release a complete plan")
         if not plan["feasible"]:
             print("    Still no complete plan")
         elif case["gain_cents"] == 0:
@@ -253,8 +303,16 @@ def display_credit_dispatch(report):
                   f"  |  conditional net {dollars(plan['net_cents'])}")
             if case["pending_due_cents"]:
                 print(f"    Gap beyond pending amounts on due items {dollars(case['beyond_pending_cents'])}")
+            if case.get("collection_parts"):
+                print("    One way to cover the gap from issued bills, oldest due first")
+                for part in case["collection_parts"]:
+                    print(f"      {part['bid']}  {part['invoice']}  {part['part']}  due {part['due']}"
+                          f"  |  {dollars(part['cents'])}")
+                if case.get("gain_after_pending_cents") is not None:
+                    print(f"    Extra net over pending alone {dollars(case['gain_after_pending_cents'])}")
             if case["gain_cents"] is not None:
-                print(f"    Additional dispatch net {dollars(case['gain_cents'])}")
+                label = "Total gain over today's best plan" if "reconciliation" in report else "Additional dispatch net"
+                print(f"    {label} {dollars(case['gain_cents'])}")
                 for r in case["reroutes"]:
                     print(f"    {r['load']}  {r['from_bid']} -> {r['to_bid']}")
     print("Old payments release credit. Only new delivery margins count as earnings.")

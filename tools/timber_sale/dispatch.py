@@ -309,6 +309,8 @@ def export_dispatch(report, scenario, mill):
     identity = ("load", "product", "unit", "current_bid", "locked", "bid")
     if "credit_as_of" in report:
         context.update(credit_as_of=report["credit_as_of"], buyer="")
+    if "reconciliation" in report:
+        context["credit_basis"] = "invoices_plus_ticket_reserve"
     money = ("price", "gross", "logging", "haul", "commission", "before_fixed", "fixed_on_first_load")
     fields = [*context, *identity, "quantity", *(k + "_usd" for k in money), "net_usd"]
     writer = csv.DictWriter(sys.stdout, fieldnames=fields, lineterminator="\n")

@@ -13,10 +13,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Export a prioritized correction sheet and screened collection list with dates and identifiers.
   - [x] Check alternate dates, changed data, malformed books, price arithmetic, corrections and retained output.
 - [ ] **ff-wp-06-fyq.12** Route the next trucks under conservative buyer limits.
-  - [ ] Reserve gross positive gaps per buyer and prevent negative adjustments from financing a shipment.
-  - [ ] Exclude held invoices and their pending splits from what-if collections.
-  - [ ] Verify the same balance as a ticket becomes billed, clears, and is returned.
-  - [ ] Compare all eligible assignments and check the dispatch export on both sides of the change.
+  - [x] Reserve gross positive gaps per buyer and prevent negative adjustments from financing a shipment.
+  - [x] Exclude held invoices and their pending splits from what-if collections.
+  - [x] Price pending funds separately and allocate any remaining gap to eligible invoice parts, oldest first.
+  - [x] Verify the same balance as a ticket becomes billed, clears, and is returned.
+  - [x] Compare all eligible assignments and check the dispatch export on both sides of the change.
   - [ ] Document results, run integrated tests and check historical command output.
 - [ ] Verify exact artifacts, B3, dependencies and branch tips.
 

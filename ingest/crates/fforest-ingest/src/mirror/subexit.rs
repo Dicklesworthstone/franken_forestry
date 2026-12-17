@@ -31,9 +31,7 @@ use fforest_core::assurance::Verdict;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::MirrorReceipt;
 use fforest_core::ids::{Digest32, GateRecordId, Sha256, SnapshotId};
-use fforest_core::refusal::{
-    REF_218, REF_240, REF_259, REF_267, REF_268, Refusal,
-};
+use fforest_core::refusal::{REF_218, REF_240, REF_259, REF_267, REF_268, Refusal};
 use fforest_core::sha256::sha256;
 use fforest_core::snapshot::Snapshot;
 
@@ -46,15 +44,9 @@ pub const GATE_DATA_02_NOT_RUN: &str = "not_run_here";
 /// Canonical `registries/sources.toml` key for Louisiana LDAF quarterly price reports.
 pub const LDAF_SOURCE_KEY: &str = "ldaf.quarterly";
 
-/// Default six M0 launch-stream source keys referenced by `B3D-WP-03-11` / `-80`.
-pub const DEFAULT_M0_STREAM_SOURCES: [&str; 6] = [
-    "tx.ttpt.quarterly",
-    "ldaf.quarterly",
-    "bls.wpu0811",
-    "wa.dnr.auctions",
-    "bc.bcts.auctions",
-    "fia.fiadb.ga",
-];
+mod roster;
+use roster::Evidence;
+pub use roster::Week1Roster;
 
 fn ref_at(code: fforest_core::refusal::RefusalCode, loc: &str) -> Refusal {
     Refusal::at(code, loc).expect("owned refusal code with valid locator")
@@ -140,6 +132,7 @@ pub struct PendingSubexitInput {
 /// One staged `FMT-SNAP-1` snapshot P-8 payload produced by `fforest data resolver snapshot`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StagedSnapshotInput {
+    /// Manifest publisher. The snapshot itself names the reviewed catalog key.
     pub source_id: String,
     pub release: String,
     pub snapshot_p8: Vec<u8>,
@@ -154,7 +147,7 @@ pub struct SubexitRequest {
     pub custody_root: PathBuf,
     pub expected_mirror_uid: u32,
     pub caller_euid: Option<u32>,
-    pub stream_source_keys: BTreeSet<String>,
+    pub roster: Week1Roster,
     pub captured: Vec<CapturedSubexitInput>,
     pub pending: Vec<PendingSubexitInput>,
     pub staged_snapshots: Vec<StagedSnapshotInput>,
@@ -465,6 +458,11 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
         }
     }
 
+    if req.roster.manifest != manifest_sha256 || !manifest_map.keys().eq(req.roster.releases.keys())
+    {
+        refusals.push(ref_at(REF_218, "mirror.subexit.roster_manifest_mismatch"));
+    }
+
     // Step 2: Firewall binding (GATE-DATA-01 must exist and Pass).
     let gate_data_01 = match &req.firewall {
         Some(fw) if fw.verdict == Verdict::Pass => Some(fw.gate_record_id),
@@ -481,7 +479,11 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
     // Index staged FMT-SNAP-1 snapshots strictly validating witness == None.
     let mut snapshots_by_key: BTreeMap<(String, String), Snapshot> = BTreeMap::new();
     for st in &req.staged_snapshots {
-        let tag = format!("{}.{}", sanitize_loc(&st.source_id), sanitize_loc(&st.release));
+        let tag = format!(
+            "{}.{}",
+            sanitize_loc(&st.source_id),
+            sanitize_loc(&st.release)
+        );
         match Snapshot::from_p8(&st.snapshot_p8) {
             Ok(snap) => {
                 if snap.witness().is_some() {
@@ -491,15 +493,18 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
                     ));
                     continue;
                 }
-                if snap.source().as_str() != st.source_id || snap.release().as_str() != st.release {
+                let key = (st.source_id.clone(), st.release.clone());
+                let binding = req.roster.releases.get(&key);
+                if binding.is_none_or(|b| snap.source().as_str() != b.catalog)
+                    || snap.release().as_str() != st.release
+                {
                     refusals.push(ref_at(
                         REF_218,
                         &format!("mirror.subexit.snapshot_key_mismatch.{tag}"),
                     ));
                     continue;
                 }
-                let key = (st.source_id.clone(), st.release.clone());
-                if !req.stream_source_keys.contains(&st.source_id) {
+                if binding.is_none_or(|b| b.stream == "none") {
                     refusals.push(ref_at(
                         REF_218,
                         &format!("mirror.subexit.unexpected_non_stream_snapshot.{tag}"),
@@ -584,16 +589,42 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
             ));
         }
 
-        let is_protected = cap.protected || mrow.protected;
+        let Some(binding) = req.roster.releases.get(&key) else {
+            refusals.push(ref_at(REF_218, "mirror.subexit.missing_binding"));
+            continue;
+        };
+        if cap.vintage != binding.vintage || cap.protected != binding.protected {
+            refusals.push(ref_at(
+                REF_218,
+                &format!("mirror.subexit.binding_mismatch.{loc_tag}"),
+            ));
+        }
+        let receipt = canonical::encode(&cap.receipt.to_value()).ok();
+        if cap.receipt.source_id != mrow.source_id
+            || cap.receipt.validate().is_err()
+            || !matches!((&binding.evidence, receipt.as_deref()),
+                (Evidence::Receipt(expected), Some(bytes))
+                    if sha256(bytes) == *expected && CasStore::compute_root(bytes).ok() == Some(cap.receipt_digest))
+        {
+            refusals.push(ref_at(
+                REF_218,
+                &format!("mirror.subexit.receipt_mismatch.{loc_tag}"),
+            ));
+        }
+        let is_protected = binding.protected || cap.protected || mrow.protected;
         if is_protected {
             // B3D-WP-03-31: protected payloads NEVER sit in mirror/ CAS.
-            if cap.content_cas_root.is_some() {
+            if cap.content_cas_root.is_some() || cap.terms_cas_root.is_some() {
                 refusals.push(ref_at(
                     REF_218,
                     &format!("mirror.subexit.protected_in_mirror_cas.{loc_tag}"),
                 ));
             }
-            if cap.custody_locator.as_deref().is_none_or(|s| s.trim().is_empty()) {
+            if cap
+                .custody_locator
+                .as_deref()
+                .is_none_or(|s| s.trim().is_empty())
+            {
                 refusals.push(ref_at(
                     REF_218,
                     &format!("mirror.subexit.missing_custody_locator.{loc_tag}"),
@@ -661,6 +692,11 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
                             )),
                         },
                     }
+                } else {
+                    refusals.push(ref_at(
+                        REF_267,
+                        &format!("mirror.subexit.custody_terms_missing.{loc_tag}"),
+                    ));
                 }
             }
         } else {
@@ -699,6 +735,11 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
                     true,
                     &mut acc,
                 );
+            } else {
+                acc.refusals.push(ref_at(
+                    REF_267,
+                    &format!("mirror.subexit.missing_terms_root.{loc_tag}"),
+                ));
             }
             rehash = acc.rehash;
             refusals = acc.refusals;
@@ -714,7 +755,7 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
         }
 
         // Step 6: Stream-source FMT-SNAP-1 staging check (B3D-WP-03-10, -80).
-        let snapshot_id = if req.stream_source_keys.contains(&cap.source_id) {
+        let snapshot_id = if binding.stream != "none" {
             match snapshots_by_key.remove(&key) {
                 Some(snap) => {
                     if snap.sha256() != cap.receipt.content_sha256 {
@@ -766,7 +807,11 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
             receipt_digest: cap.receipt_digest,
             content_sha256: cap.receipt.content_sha256,
             terms_sha256: cap.receipt.terms_sha256,
-            cas_root: if is_protected { None } else { cap.content_cas_root },
+            cas_root: if is_protected {
+                None
+            } else {
+                cap.content_cas_root
+            },
             custody_locator: if is_protected {
                 cap.custody_locator.clone()
             } else {
@@ -818,7 +863,17 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
         }
         let mut held = pend.held.clone();
         held.sort();
-        held.dedup();
+        if req.roster.releases.get(&key).is_none_or(|b| {
+            held != b.held
+                || !matches!(&b.evidence, Evidence::Pending(reason)
+                if !reason.trim().is_empty() && *reason == pend.missed_release_event)
+        }) {
+            refusals.push(ref_at(
+                REF_218,
+                &format!("mirror.subexit.pending_mismatch.{loc_tag}"),
+            ));
+            continue;
+        }
         pending_rows.push(PendingRowRecord {
             source_id: pend.source_id.clone(),
             release: pend.release.clone(),
@@ -977,10 +1032,8 @@ mod tests {
 
     fn fresh_root(tag: &str) -> PathBuf {
         let n = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "fforest-subexit-{tag}-{}-{n}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("fforest-subexit-{tag}-{}-{n}", std::process::id()));
         fs::create_dir_all(&dir).expect("mkdir temp");
         dir
     }
@@ -1101,6 +1154,9 @@ mod tests {
         let rec_ttpt = make_receipt("tx.ttpt.quarterly", PROTECTED_SENTINEL, terms_ttpt);
         let rec_lcms = make_receipt("usfs.lcms", lcms_bytes, terms_lcms);
 
+        let receipt_root = |r: &MirrorReceipt| {
+            CasStore::compute_root(&canonical::encode(&r.to_value()).unwrap()).unwrap()
+        };
         let captured = vec![
             CapturedSubexitInput {
                 manifest_source_id: "ldaf.quarterly".into(),
@@ -1109,7 +1165,7 @@ mod tests {
                 release: "2026Q1".into(),
                 canonical_url: "https://www.ldaf.la.gov/q1-2026.pdf".into(),
                 receipt: rec_ldaf.clone(),
-                receipt_digest: Digest32([0x11; 32]),
+                receipt_digest: receipt_root(&rec_ldaf),
                 content_cas_root: Some(ldaf_root),
                 terms_cas_root: Some(ldaf_troot),
                 custody_locator: None,
@@ -1128,7 +1184,7 @@ mod tests {
                 release: "2026-02".into(),
                 canonical_url: "https://api.bls.gov/wpu0811-2026-02.json".into(),
                 receipt: rec_bls.clone(),
-                receipt_digest: Digest32([0x22; 32]),
+                receipt_digest: receipt_root(&rec_bls),
                 content_cas_root: Some(bls_root),
                 terms_cas_root: Some(bls_troot),
                 custody_locator: None,
@@ -1147,7 +1203,7 @@ mod tests {
                 release: "2026Q1".into(),
                 canonical_url: "https://tfsweb.tamu.edu/ttpt-2026q1.pdf".into(),
                 receipt: rec_ttpt.clone(),
-                receipt_digest: Digest32([0x33; 32]),
+                receipt_digest: receipt_root(&rec_ttpt),
                 content_cas_root: None,
                 terms_cas_root: None,
                 custody_locator: Some("custody://tx.ttpt.quarterly/2026Q1".into()),
@@ -1166,7 +1222,7 @@ mod tests {
                 release: "v2025-11".into(),
                 canonical_url: "https://data.fs.usda.gov/lcms-v2025-11.tif".into(),
                 receipt: rec_lcms,
-                receipt_digest: Digest32([0x44; 32]),
+                receipt_digest: receipt_root(&rec_lcms),
                 content_cas_root: Some(lcms_root),
                 terms_cas_root: Some(lcms_troot),
                 custody_locator: None,
@@ -1233,10 +1289,47 @@ mod tests {
             },
         ];
 
-        let stream_source_keys: BTreeSet<String> = DEFAULT_M0_STREAM_SOURCES
-            .iter()
-            .map(|s| (*s).to_owned())
-            .collect();
+        // Smaller than the six-stream launch population. Only private unit fixtures can
+        // construct this reduced roster. Production uses Week1Roster::from_handoff.
+        let mut roster = Week1Roster {
+            manifest: sha256(manifest.as_bytes()),
+            releases: BTreeMap::new(),
+        };
+        for (cap, stream) in captured.iter().zip([
+            "la.ldaf.pine_saw",
+            "bls.ppi.wpu0811",
+            "tx.ttpt.pine_saw",
+            "none",
+        ]) {
+            roster.releases.insert(
+                (cap.source_id.clone(), cap.release.clone()),
+                roster::Binding {
+                    catalog: cap.source_id.clone(),
+                    terms: cap.receipt.terms_sha256,
+                    stream: stream.into(),
+                    vintage: cap.vintage.clone(),
+                    protected: cap.protected,
+                    held: vec!["BD-110".into()],
+                    evidence: Evidence::Receipt(sha256(
+                        &canonical::encode(&cap.receipt.to_value()).unwrap(),
+                    )),
+                },
+            );
+        }
+        for p in &pending {
+            roster.releases.insert(
+                (p.source_id.clone(), p.release.clone()),
+                roster::Binding {
+                    catalog: p.source_id.clone(),
+                    terms: sha256(b"unused pending fixture"),
+                    stream: "none".into(),
+                    vintage: p.release.clone(),
+                    protected: false,
+                    held: p.held.clone(),
+                    evidence: Evidence::Pending(p.missed_release_event.clone()),
+                },
+            );
+        }
 
         let req = SubexitRequest {
             manifest_bytes: manifest.into_bytes(),
@@ -1248,7 +1341,7 @@ mod tests {
             custody_root,
             expected_mirror_uid: MIRROR_UID,
             caller_euid: Some(MIRROR_UID),
-            stream_source_keys,
+            roster,
             captured,
             pending,
             staged_snapshots,
@@ -1373,6 +1466,11 @@ mod tests {
             .position(|c| c.source_id == "bls.wpu0811")
             .unwrap();
         let moved = req.captured.remove(index);
+        req.roster
+            .releases
+            .get_mut(&(moved.source_id.clone(), moved.release.clone()))
+            .unwrap()
+            .evidence = Evidence::Pending("moved_pending".into());
         req.pending.push(PendingSubexitInput {
             source_id: moved.source_id,
             release: moved.release,
@@ -1645,8 +1743,12 @@ mod tests {
         let mut env = build_fixture("stream-snaps");
         let ok = build_week1_subexit(&env.req).record.expect("clean record");
         for e in &ok.entries {
-            if env.req.stream_source_keys.contains(&e.source_id) {
-                assert!(e.snapshot_id.is_some(), "{} must have snapshot", e.source_id);
+            if e.source_id != "usfs.lcms" {
+                assert!(
+                    e.snapshot_id.is_some(),
+                    "{} must have snapshot",
+                    e.source_id
+                );
             } else {
                 assert!(
                     e.snapshot_id.is_none(),
@@ -1656,7 +1758,9 @@ mod tests {
             }
         }
         // Removing one stream capture's snapshot lists it missing and prevents closing.
-        env.req.staged_snapshots.retain(|s| s.source_id != "bls.wpu0811");
+        env.req
+            .staged_snapshots
+            .retain(|s| s.source_id != "bls.wpu0811");
         let bad = build_week1_subexit(&env.req);
         assert!(bad.record.is_none());
         assert_eq!(bad.missing_stream_snapshots.len(), 1);
@@ -1765,10 +1869,19 @@ mod tests {
     fn prop_move_captured_to_pending_preserves_identity() {
         let mut env = build_fixture("prop-move");
         let before = build_week1_subexit(&env.req).record.unwrap();
-        let moved = env
-            .req
-            .captured
-            .remove(env.req.captured.iter().position(|c| c.source_id == "usfs.lcms").unwrap());
+        let moved = env.req.captured.remove(
+            env.req
+                .captured
+                .iter()
+                .position(|c| c.source_id == "usfs.lcms")
+                .unwrap(),
+        );
+        env.req
+            .roster
+            .releases
+            .get_mut(&(moved.source_id.clone(), moved.release.clone()))
+            .unwrap()
+            .evidence = Evidence::Pending("moved_pending".into());
         env.req.pending.push(PendingSubexitInput {
             source_id: moved.source_id,
             release: moved.release,

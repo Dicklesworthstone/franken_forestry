@@ -24,6 +24,24 @@ owner decision.
 
 Tiers below are proposals, conservative where unsure (T3 for state and commercial-adjacent publishers).
 
+### Checking a reviewed population before staging
+
+Run `python3 -I tools/week1/handoff.py` for the offline list of unmapped rows and streams.
+The current draft should exit 8. After actual review, record the decision on a line beginning
+`**Owner review: approved** ` followed by its dated reference. Retain one rationale per manifest
+release. Add `catalog=<exact sources.toml key> | stream=<exact resolver stream_id> | vintage=<original tag>`
+to that line. Use `stream=none` for a non-launch source. For FIADB also give `state=<two uppercase letters>`
+per release. Only the Georgia catalog row feeds the Georgia stream. LDAF stays validation-only.
+Hold lists come from exact publisher rows in the reviewed source-to-consumer map.
+
+The mirror operator can add `--handoff` to the capture command for an offline verification and
+release export. It exits 4 when pending releases remain and 0 when all were captured. Pass the
+single JSON value without the trailing newline to `Week1Roster::from_handoff` with the same manifest,
+sources and resolvers. Stage only captured stream rows with `stage_capture`, providing separate
+publication evidence. Review multiple observed versions under one release before proceeding.
+This checks consistency. It does not authenticate a reviewer, establish the firewall verdict,
+or replace the separate bootstrap input and witness checks.
+
 ## Rationale lines (candidate rows; each is commented out in the manifest until its `terms_sha256` is pinned)
 
 - usfs.tpo program-page | tier=PROTECTED | verified=2026-11-28 | TPO/NRUM program page: TPO mill data are statutorily confidential (7 U.S.C. 2276) and at risk with the USFS restructuring (E269)

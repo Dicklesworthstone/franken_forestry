@@ -789,6 +789,25 @@ pub fn stage_snapshot_bytes(
     fetched: ForestTime,
     operator_person: &str,
 ) -> Result<(fforest_core::ids::SnapshotId, Digest32, bool), Refusal> {
+    stage_snapshot_vintage(staging, caller_is_mirror, stream_id, source_key, release, release,
+        body_bytes, terms_sha256, published, fetched, operator_person)
+}
+
+/// A reviewed publication can have a vintage distinct from its release label.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stage_snapshot_vintage(
+    staging: &Path,
+    caller_is_mirror: bool,
+    stream_id: &str,
+    source_key: &str,
+    release: &str,
+    vintage: &str,
+    body_bytes: &[u8],
+    terms_sha256: Sha256,
+    published: TimeBounds,
+    fetched: ForestTime,
+    operator_person: &str,
+) -> Result<(fforest_core::ids::SnapshotId, Digest32, bool), Refusal> {
     if !caller_is_mirror {
         return Err(ref330("data resolver snapshot"));
     }
@@ -799,7 +818,7 @@ pub fn stage_snapshot_bytes(
         src_id.clone(),
         VintageRef {
             source: src_id,
-            tag: release.to_owned(),
+            tag: vintage.to_owned(),
         },
         ReleaseId::new(release).map_err(|_| ref_at(REF_258, "ingest.snapshot.release"))?,
         published,
@@ -822,6 +841,12 @@ pub fn stage_snapshot_bytes(
         let prev_bytes =
             fs::read(&first_marker).map_err(|_| ref_at(REF_218, "ingest.snapshot.read_first"))?;
         let prev: Snapshot = decode(&prev_bytes)?;
+        if prev.source() != snap.source() || prev.release() != snap.release()
+            || prev.vintage() != snap.vintage() || prev.terms_sha256() != terms_sha256
+            || prev.witness().is_some()
+        {
+            return Err(ref_at(REF_218, "ingest.snapshot.first_binding_changed"));
+        }
         if prev.sha256() == body_sha {
             let cas_root = IngestCasStore::compute_root(&prev_bytes)?;
             return Ok((prev.id(), cas_root, true));

@@ -231,12 +231,17 @@ def parse_args(argv):
     p.add_argument("--stall-timeout", type=int, default=60, help="seconds below 1 B/s before a transfer is abandoned")
     p.add_argument("--max-time", type=int, default=None, help="optional total seconds per request")
     p.add_argument("--verify-only", action="store_true", help="re-hash what is stored; fetch nothing")
-    p.add_argument("--bootchain-inputs", action="store_true",
+    export = p.add_mutually_exclusive_group()
+    export.add_argument("--bootchain-inputs", action="store_true",
                    help="verify only, emitting the current content SHA-256 array for --bd115-receipts on success")
+    export.add_argument("--handoff", action="store_true", help="verify and export reviewed release bindings for BD-114")
+    p.add_argument("--sources", default=os.path.join(REPO, "registries", "sources.toml"))
+    p.add_argument("--resolvers", default=os.path.join(REPO, "registries", "resolvers.toml"))
+    p.add_argument("--consumers", default=os.path.join(REPO, "docs", "delivery", "data", "source_consumers.csv"))
     p.add_argument("--require-expected-issues", action="store_true",
                    help="require the TTPT and LDAF expected-issue rows to be present (B3D-WP-03-37)")
     args = p.parse_args(argv)
-    if args.bootchain_inputs:
+    if args.bootchain_inputs or args.handoff:
         args.verify_only = True
     return args
 
@@ -255,15 +260,25 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
 
     # 2. Registries, selection rationale, expected issues.
     try:
+        if args.handoff:
+            args.manifest_sha = store.sha256_file(args.manifest)
         rows = manifest.load_manifest(args.manifest)
         contacts = manifest.load_identity(args.identity)
+        selection = manifest.load_selection(args.selection)
+        if args.handoff:
+            roster = manifest.reconcile(rows, selection, args.selection, args.sources, args.resolvers, args.consumers)
+            if roster["problems"] or args.manifest_sha != store.sha256_file(args.manifest):
+                return run.fail(refusal(218, "ReleaseBindingMismatch", 8, "review the release bindings",
+                                        problems=roster["problems"], missing=roster["missing"]))
+            args.bindings = roster["bindings"]
+    except ValueError as e:
+        return run.fail(refusal(218, "RegistryUnreadable", 8, str(e)))
     except manifest.RegistryError as e:
         return run.fail(refusal(e.code, "RegistryRefusal", e.exit_code, str(e)))
     except OSError as e:
         return run.fail(refusal(218, "RegistryUnreadable", 8, f"{e.filename}: {e.strerror}"))
     if not rows:
         return run.fail(refusal(218, "ManifestEmpty", 8, "the manifest has no [[source]] rows; nothing to capture"))
-    selection = manifest.load_selection(args.selection)
     missing = manifest.rows_without_rationale(rows, selection)
     if missing:
         names = ", ".join(f"{r.source_id}/{r.release} (manifest line {r.line})" for r in missing)
@@ -306,6 +321,25 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
 
     # 4. Verification pass, summary, exit code.
     problems, counts = verifier.verify(st, rows)
+    if args.handoff and not problems and counts["identity"]:
+        by_key = {r.key: r for r in rows}
+        for binding in args.bindings:
+            row = by_key[binding["publisher"], binding["release"]]
+            status = st.read_json(st.status, row.stem)
+            if status["status"] == "pending":
+                reason = status["refusal"]
+                if (reason.get("retryable") is not True or reason.get("exit") != 5
+                        or not isinstance(reason.get("reason"), str) or not reason["reason"].strip()):
+                    return run.fail(refusal(218, "PendingMismatch", 8, row.stem))
+                binding["pending"] = reason["reason"]
+            else:
+                if len(status.get("observations", [])) > 1:
+                    return run.fail(refusal(218, "AmbiguousVintage", 8, row.stem))
+                if status["custody"] != binding["protected"] or not status.get("receipt_sha256"):
+                    return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
+                binding["receipt_sha256"] = status["receipt_sha256"]
+        run.out.write(store.p8(dict(manifest_sha256=args.manifest_sha, bindings=args.bindings)).decode() + "\n")
+        return 4 if counts["pending"] else 0
     # Export exactly the current receipts checked under this shared lock.
     # Pending or damaged stores retain the usual diagnostics and nonzero exit.
     if args.bootchain_inputs and counts["content_sha256"] is not None:

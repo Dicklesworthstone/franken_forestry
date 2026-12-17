@@ -7,6 +7,8 @@ terms_sha256 that is not 64 lowercase hex) are FFOREST-REF-218 (exit 8), naming 
 
 import os
 import re
+from collections import defaultdict
+from pathlib import Path
 
 import tomlsubset
 
@@ -131,7 +133,7 @@ def expected_issue_errors(rows, require_present=False):
     With require_present false the check applies to a family only once the manifest lists any row of it.
     """
     errors = []
-    ttpt = {r.release for r in rows if r.source_id.startswith(TTPT_PREFIX)}
+    ttpt = {r.release for r in rows if r.source_id == TTPT_PREFIX or r.source_id.startswith(TTPT_PREFIX + ".")}
     ldaf = {r.release for r in rows if r.source_id == LDAF_ID}
     if (ttpt or require_present) and len(ttpt) < 2:
         errors.append(f"expected at least 2 TTPT issue rows ({TTPT_PREFIX}.*), found {len(ttpt)}")
@@ -203,7 +205,8 @@ class Selection:
     rows, that the state SQLite member is the same table).
     """
 
-    __slots__ = ("source_id", "release", "tier", "verified", "terms_url", "note", "rationale", "line")
+    __slots__ = ("source_id", "release", "tier", "verified", "terms_url", "note", "rationale", "line",
+                 "catalog", "stream", "vintage", "state")
 
     def __init__(self, source_id, release, tier, verified, terms_url, note, rationale, line):
         self.source_id = source_id
@@ -214,13 +217,14 @@ class Selection:
         self.note = note
         self.rationale = rationale
         self.line = line
+        self.catalog = self.stream = self.vintage = self.state = None
 
     @property
     def protected(self):
         return self.tier not in ("T1", "T2")
 
 
-_FIELD = re.compile(r"^(tier|verified|terms|note)=(.*)$")
+_FIELD = re.compile(r"^(tier|verified|terms|note|catalog|stream|vintage|state)=(.*)$")
 
 
 def load_selection(path):
@@ -241,6 +245,8 @@ def load_selection(path):
         for p in parts[1:]:
             m = _FIELD.match(p)
             if m:
+                if m.group(1) in fields:
+                    raise RegistryError(218, f"{path}:{n}: duplicate selection field {m.group(1)}")
                 fields[m.group(1)] = m.group(2).strip()
             elif p:
                 texts.append(p)
@@ -250,10 +256,15 @@ def load_selection(path):
         verified = fields.get("verified") or None
         if verified is not None and not _DATE.match(verified):
             verified = None
-        out[(head[0], head[1])] = Selection(
+        if tuple(head) in out:
+            raise RegistryError(218, f"{path}:{n}: duplicate selection for {head[0]}/{head[1]}")
+        selected = Selection(
             head[0], head[1], tier, verified, fields.get("terms") or None, fields.get("note") or None,
             " | ".join(texts), n,
         )
+        for field in ("catalog", "stream", "vintage", "state"):
+            setattr(selected, field, fields.get(field))
+        out[tuple(head)] = selected
     return out
 
 
@@ -296,3 +307,104 @@ def dependents_held(source_id):
         if source_id == prefix or source_id.startswith(prefix + "."):
             held.extend(beads)
     return sorted(set(held) | set(ALWAYS_HELD))
+
+
+TX, LA, BLS, WA, BC, GA = LAUNCH = (
+    "tx.ttpt.pine_saw", "la.ldaf.pine_saw", "bls.ppi.wpu0811",
+    "wa.dnr.auction", "bc.bcts.auction", "ga.fia.plot_grm",
+)
+
+
+def _tables(path, name):
+    for key, tables, line in _parse_file(path).entries:
+        if key != name or not isinstance(tables, list) or not all(isinstance(t, tomlsubset.Table) for t in tables):
+            raise RegistryError(218, f"{path}:{line}: expected [[{name}]]")
+        yield from tables
+
+
+def reconcile(rows, selection, selection_path, sources, resolvers, consumers):
+    """Resolve exact releases, never prefixes. Rust checks the full registry schemas before use."""
+    problems, bindings = [], []
+    if not re.search(r"(?m)^\*\*Owner review: approved\*\* \S.*$", Path(selection_path).read_text()):
+        problems.append("selection lacks recorded owner review")
+    catalog, streams, by_source = set(), {}, defaultdict(set)
+    for table in _tables(sources, "source"):
+        key = table.get("key")
+        if not isinstance(key, str) or not key or key in catalog:
+            problems.append(f"missing or duplicate source key {key!r}")
+            continue
+        catalog.add(key)
+    for table in _tables(resolvers, "resolver"):
+        key, stream = table.get("source_key"), table.get("stream_id")
+        if not isinstance(stream, str) or not stream or stream in streams:
+            problems.append(f"missing or duplicate resolver {stream!r}")
+            continue
+        if not isinstance(key, str) or key not in catalog:
+            problems.append(f"unknown resolver source {key!r} for {stream}")
+            continue
+        streams[stream] = key
+        if stream in LAUNCH:
+            by_source[key].add(stream)
+
+    holds = defaultdict(set)
+    lines = Path(consumers).read_text().splitlines()
+    if any("STATUS: DRAFT" in line.upper() for line in lines):
+        problems.append("consumer map is draft")
+    # The consumer registry has two unquoted identifier columns. The remaining
+    # rationale is opaque, including any punctuation. Never decode publisher CSV.
+    reader = ((n, line) for n, line in enumerate(lines, 1) if line.strip() and not line.startswith("#"))
+    if next(reader, (0, ""))[1] != "source_key,consumer,use":
+        problems.append("invalid consumer header")
+    for n, line in reader:
+        key, _, rest = line.partition(",")
+        consumer, _, purpose = rest.partition(",")
+        if (not _SOURCE_ID.fullmatch(key) or not re.fullmatch("[A-Z0-9-]+", consumer)
+                or not purpose.strip()):
+            problems.append(f"invalid consumer row {n}")
+            continue
+        if consumer in holds[key]:
+            problems.append(f"duplicate consumer {key}/{consumer}")
+        holds[key].add(consumer)
+
+    expected = {row.key for row in rows}
+    for key in sorted(set(selection) - expected):
+        problems.append(f"unlisted selection {'/'.join(key)}")
+    identities, seen, families = set(), set(), {}
+    for publisher, release in sorted(expected):
+        label = f"{publisher}/{release}"
+        sel = selection.get((publisher, release))
+        if not sel or not sel.rationale or not sel.vintage or not sel.catalog or not sel.stream:
+            problems.append(f"unbound release {label}")
+            continue
+        key, stream = sel.catalog, sel.stream
+        if key not in catalog:
+            problems.append(f"unknown catalog key {key} for {label}")
+            continue
+        if stream != "none" and (stream not in LAUNCH or streams.get(stream) != key):
+            problems.append(f"resolver mismatch {label} {key} {stream}")
+            continue
+        if by_source[key] != (set() if stream == "none" else {stream}):
+            problems.append(f"ambiguous or omitted stream {label} {key}")
+            continue
+        if publisher == "usfs.fiadb" or stream == GA or key.startswith("fia.fiadb."):
+            if (not re.fullmatch("[A-Z]{2}", sel.state or "") or key != "fia.fiadb." + sel.state.lower()
+                    or (stream == GA) != (sel.state == "GA")):
+                problems.append(f"FIADB state mismatch {label}")
+                continue
+        if (key == LDAF_ID) != (stream == LA) or (publisher == LDAF_ID and stream != LA):
+            problems.append(f"LDAF validation stream mismatch {label}")
+            continue
+        if "BD-110" not in holds[publisher]:
+            problems.append(f"missing exact consumer holds {label}")
+            continue
+        if (key, release) in identities or families.setdefault((publisher, sel.state), key) != key:
+            problems.append(f"ambiguous source or release {label}")
+            continue
+        identities.add((key, release))
+        seen.add(stream)
+        bindings.append(dict(publisher=publisher, release=release, catalog=key, stream=stream,
+                             vintage=sel.vintage, protected=sel.protected, held=sorted(holds[publisher])))
+    missing = sorted(set(LAUNCH) - seen)
+    if missing:
+        problems.append("missing launch streams")
+    return dict(missing=missing, problems=problems, bindings=bindings)

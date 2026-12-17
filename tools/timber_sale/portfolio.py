@@ -275,39 +275,41 @@ class Portfolio:
     def price_tracts(self, prices):
         """Find the maximum over all partner sets, destinations and facilities.
 
-        Within a fixed structure only the purchase price changes. The draw,
-        debt service and risk can only get worse as the price increases.
+        For each route, raising the price can only increase draw and debt
+        service and reduce profit. The set of eligible routes shrinks, so a
+        missing fallback cannot reappear even when the best route changes.
         """
         remaining = MAX_QUOTE_CASES
 
-        def evaluate(bundle, facility, price):
+        def evaluate(routes, facility, price):
             nonlocal remaining
-            remaining -= len(self.weights)
+            remaining -= len(self.weights) * len(routes)
             if remaining < 0:
                 raise ValueError(f"quote search exceeded {MAX_QUOTE_CASES} case evaluations, no prices established")
-            return self.evaluate(bundle, facility, price)
+            return self.select(routes, facility, price)
 
-        for bundle in self.bundles(Counter()):
+        for routes in self.groups(Counter()):
+            bundle = routes[0]
+            cheapest = min(max(flow["upfront_cents"] for flow, _ in r.flows.values()) for r in routes)
             for tract in bundle.outlets:
                 quote = prices[tract]
                 benchmark = quote["best_without"]["weighted_net_cent_bp"]
                 partners = bundle.price - self.tracts[tract].ask
                 for name, line in self.lines.items():
-                    upper = min(MAX_PRICE, self.cash + line.limit_cents - line.fee_cents - partners
-                                - max(flow["upfront_cents"] for flow, _ in bundle.flows.values()))
+                    upper = min(MAX_PRICE, self.cash + line.limit_cents - line.fee_cents - partners - cheapest)
                     lower = quote["ceiling_cents"] or 0
                     if upper < lower:
                         continue
 
                     def passes(delta):
-                        plan = evaluate(bundle, name, partners + lower + delta)
+                        plan = evaluate(routes, name, partners + lower + delta)
                         return self.blocker(plan, benchmark) is None
 
                     step = last_passing(upper - lower, passes)
                     if step is None:
                         continue
                     value = lower + step
-                    plan = evaluate(bundle, name, partners + value)
+                    plan = evaluate(routes, name, partners + value)
                     if quote["ceiling_cents"] != value:
                         quote["at_ceiling"] = None
                     quote["ceiling_cents"] = value
@@ -320,6 +322,8 @@ class Portfolio:
             quote.update(ask_cents=ask, headroom_cents=None if cap is None else cap - ask,
                          tested_price_cents=None if cap == MAX_PRICE else (0 if cap is None else cap + 1),
                          blockers=Counter(), next_plan=None)
+            if self.cover_closures:
+                quote["blocked_closures"] = {}
             for field in ("at_ceiling", "best_at_ask"):
                 plan = quote[field]
                 quote[field + "_gain_cent_bp"] = None if plan is None else plan["weighted_net_cent_bp"] - benchmark
@@ -333,20 +337,26 @@ class Portfolio:
 
         # Independently retry the boundary against every physical option. A
         # one-cent refusal on just the winning loan could miss another lender.
-        for bundle in self.bundles(Counter()):
+        for routes in self.groups(Counter()):
+            bundle = routes[0]
             for tract in bundle.outlets:
                 quote = prices[tract]
                 test = quote["tested_price_cents"]
                 if test is None:
                     continue
                 for name in self.lines:
-                    plan = evaluate(bundle, name, bundle.price - quote["ask_cents"] + test)
+                    plan = evaluate(routes, name, bundle.price - quote["ask_cents"] + test)
                     reason = self.blocker(plan, quote["best_without"]["weighted_net_cent_bp"])
                     if reason is None:
                         raise ValueError(f"competitive price check failed for {tract}")
-                    quote["blockers"][reason] += 1
+                    if "route_failures" in plan:
+                        quote["blockers"].update(plan["route_failures"])
+                    else:
+                        quote["blockers"][reason] += 1
+                    for mill, failures in plan.get("uncovered", {}).items():
+                        quote["blocked_closures"].setdefault(mill, Counter()).update(failures)
                     winner = quote["at_ceiling"]
-                    if winner and name == winner["facility"] and bundle.outlets == winner["outlets"]:
+                    if winner and name == winner["facility"] and any(r.outlets == winner["outlets"] for r in routes):
                         quote["next_plan"] = dict(**plan, blocker=reason)
 
 
@@ -369,16 +379,25 @@ BLOCKERS = {
 }
 
 
+def constraints(reasons, closures):
+    labels = [BLOCKERS[k] for k in sorted(reasons) if k != "no_backup"]
+    for mill, failures in sorted(closures.items()):
+        labels.append(f"{mill} closed ({', '.join(BLOCKERS[k] for k in sorted(failures))})")
+    return ", ".join(labels)
+
+
 def limiting_terms(quote):
     if quote["tested_price_cents"] is None:
         return "maximum input price"
     if not quote["blockers"]:
         return "crew or mill capacity"
-    return ", ".join(BLOCKERS[k] for k in sorted(quote["blockers"]))
+    return constraints(quote["blockers"], quote.get("blocked_closures", {}))
 
 
 def display_quotes(report):
     print("\nWalk-away prices  |  vary one ask at a time, never combine these ceilings")
+    if report.get("cover_closures"):
+        print("All prices and alternatives require single-mill cover")
     for tract, q in report["quotes"].items():
         rival = q["best_without"]
         print(f"\n{tract}  |  asking {dollars(q['ask_cents'])}")
@@ -400,18 +419,24 @@ def display_quotes(report):
         print(f"  At ceiling  {describe(q['at_ceiling'])}")
         print(f"  Worst profit {dollars(q['at_ceiling']['worst_net_cents'])}"
               f"  |  peak draw {dollars(q['at_ceiling']['peak_draw_cents'])}")
+        if report.get("cover_closures"):
+            display_backups(q["at_ceiling"])
         if q["next_plan"]:
-            print(f"  One cent more on this plan fails  |  {BLOCKERS[q['next_plan']['blocker']]}")
+            refused = q["next_plan"]
+            reasons = refused.get("route_failures", [refused["blocker"]])
+            print(f"  One cent more on this plan fails  |  {constraints(reasons, refused.get('uncovered', {}))}")
         else:
             print("  Reached maximum input price")
 
 
 def export_quotes(report):
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    cover = report.get("cover_closures")
+    extra = ["required_cover", "backup_routes_at_ceiling", "covered_worst_usd", "covered_peak_draw_usd"] if cover else []
     writer.writerow(["sale", "tract", "ask_usd", "at_ask", "individual_ceiling_usd", "headroom_usd", "at_ceiling",
                      "best_without", "mean_without_usd", "change_at_ask_usd", "plan_at_ceiling",
                      "change_at_ceiling_usd", "worst_at_ceiling_usd", "peak_draw_at_ceiling_usd",
-                     "tested_price_usd", "blocking_constraints"])
+                     "tested_price_usd", "blocking_constraints", *extra])
 
     def money(value, places=2):
         return "" if value is None else decimal_text(value, places)
@@ -419,11 +444,17 @@ def export_quotes(report):
     for tract, q in report["quotes"].items():
         win, rival = q["at_ceiling"], q["best_without"]
         outcome = "no_bid" if not win else ("tie" if not q["at_ceiling_gain_cent_bp"] else "advantage")
+        values = []
+        if cover:
+            backups = " | ".join(f"{m} closed -> {describe(p)}" for m, p in win["fallbacks"].items()) if win else ""
+            values = ["any_one_mill", backups, money(win["covered_worst_net_cents"]) if win else "",
+                      money(win["covered_peak_draw_cents"]) if win else ""]
         writer.writerow([report["sale"], tract, money(q["ask_cents"]), q["at_ask"], money(q["ceiling_cents"]),
                          money(q["headroom_cents"]), outcome, describe(rival), money(rival["weighted_net_cent_bp"], 6),
                          money(q["best_at_ask_gain_cent_bp"], 6), describe(win) if win else "",
                          money(q["at_ceiling_gain_cent_bp"], 6), money(win["worst_net_cents"]) if win else "",
-                         money(win["peak_draw_cents"]) if win else "", money(q["tested_price_cents"]), limiting_terms(q)])
+                         money(win["peak_draw_cents"]) if win else "", money(q["tested_price_cents"]),
+                         limiting_terms(q), *values])
 
 
 def display_portfolio(report):

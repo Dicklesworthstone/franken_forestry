@@ -55,8 +55,8 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
-    if args.cover_closures and (not args.portfolio or args.quotes or args.quotes_csv):
-        parser.error("--cover-closures requires --portfolio without quotes")
+    if args.cover_closures and not args.portfolio:
+        parser.error("--cover-closures requires --portfolio")
     if not args.portfolio and (args.crew_days is not None or args.quotes or args.quotes_csv):
         parser.error("--crew-days, --quotes and --quotes-csv require --portfolio")
     if args.portfolio:

@@ -440,6 +440,32 @@ evaluations. The ordinary portfolio comparison remains available separately.
 No offers are submitted.
 
 
+#### How much can I pay if I need a second mill?
+
+Add `--cover-closures` to either negotiation command. This reprices the alternatives
+as well as the purchase. Both must work if either mill is unavailable.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/portfolio_example --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures --quotes
+```
+
+| Tract | Individual ceiling with cover | What sets the limit |
+| --- | ---: | --- |
+| Creek | $101,522 | A $2,478 reduction caps the loss at Fork at $20,000. |
+| Hill | $108,912 | A cent more breaks the same limit if Ridge closes. |
+| Longleaf | No bid | Fork can take 6,000 tons of sawlogs. The high case needs 6,300. |
+
+At $101,522, Creek earns $11,503.25 more in ordinary mean profit than the best
+covered alternative, Hill at its original ask. If Ridge closes, Creek goes to
+Fork and could lose the full $20,000. A lower price can protect that margin.
+No discount fixes Longleaf's missing capacity.
+
+Use `--quotes-csv` in place of `--quotes` for the sheet. The extra columns give
+the cover requirement, backup routes, worst profit and peak draw across normal
+and backup plans at each ceiling. The blocking constraints summarize all tested
+alternatives at the next cent, or at zero for a no-bid result.
+
+
 ### Which loads should go to each mill?
 
 Ridge has four slots. It pays the most for both chip-n-saw and sawlogs.

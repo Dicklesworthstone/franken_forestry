@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Verify against independent cash flows, closure and credit boundaries and the pass option.
   - [x] Document the public example and retain terminal evidence.
 - [ ] **ff-wp-06-fyq.16** Price covered offers for negotiation.
-  - [ ] Reprice primary and backup destinations together against the best covered alternative.
-  - [ ] Check zero, ties, discounts and the first refused cent across all lenders and partner cuts.
-  - [ ] Expose the worst covered profit, borrowing and alternate routes in text, JSON and CSV.
-  - [ ] Recompute small markets cent by cent and replay the full example.
+  - [x] Reprice primary and backup destinations together against the best covered alternative.
+  - [x] Check zero, ties, discounts and the first refused cent across all lenders and partner cuts.
+  - [x] Expose the worst covered profit, borrowing and alternate routes in text, JSON and CSV.
+  - [x] Recompute small markets cent by cent and replay the full example.
   - [ ] Run regressions and compare earlier reports. Retain the commands and outputs.
 - [ ] Verify hashes, tracker, source revision and branch tips.
 

@@ -475,6 +475,12 @@ class Quotes(Files):
         self.assertEqual(q["at_ceiling_gain_cent_bp"], 0)
 
     def test_all_pennies_in_competing_small_markets(self):
+        self.check_pennies(False)
+
+    def test_all_pennies_with_backup_and_joint_volumes(self):
+        self.check_pennies(True)
+
+    def check_pennies(self, cover):
         # Three cuts, two competing outlets, two joint scenarios, a short
         # loan and a cash alternative. Recompute every affordable price.
         for trial in range(4):
@@ -490,11 +496,15 @@ class Quotes(Files):
                                              f"{name},B,Sawlog,ton,0.0{4+i},0.01,0"])
                 self.write(name + "/payments", [f"{name},A,20,100", f"{name},B,25,100"])
             cash, days, loss = 9 + trial, 3 + trial, 1 + trial
-            quotes = self.prices(cash=str(D(cash)/100), days=days, loss=str(D(loss)/100))
+            extra = ["--cover-closures"] if cover else []
+            quotes = json.loads(self.cli("--json", "--quotes", *extra, cash=str(D(cash)/100),
+                                         days=days, loss=str(D(loss)/100)))["quotes"]
             for name in names:
                 approved = []
                 for price in range(cash + 18):
                     plans = enumerate_plans(self.folder, cash, days, loss, (name, price))
+                    if cover:
+                        plans = covered_plans(plans)
                     best_without = max(v[0] for (pairs, _), v in plans.items() if name not in dict(pairs))
                     candidates = [v[0] for (pairs, _), v in plans.items() if name in dict(pairs)]
                     if candidates and max(candidates) >= best_without:
@@ -502,6 +512,81 @@ class Quotes(Files):
                 self.assertEqual(quotes[name]["best_without"]["weighted_net_cent_bp"], best_without)
                 self.assertEqual(quotes[name]["ceiling_cents"], max(approved, default=None))
                 self.assertEqual(approved, list(range(len(approved))))
+
+    def test_covered_cut_needs_discount_or_new_capacity(self):
+        quotes = json.loads(self.cli("--cover-closures", "--quotes", "--json"))["quotes"]
+        for name, limit in (("Creek", 10152200), ("Hill", 10891200), ("Longleaf", None)):
+            q = quotes[name]
+            self.assertEqual(q["ceiling_cents"], limit)
+            self.assertEqual(q["tested_price_cents"], 0 if limit is None else limit + 1)
+            for price in ([0] if limit is None else [limit, limit + 1]):
+                options = covered_plans(enumerate_plans(self.folder, 35000000, 80, 2000000, (name, price)))
+                other = max(v[0] for (pairs, _), v in options.items() if name not in dict(pairs))
+                self.assertEqual(q["best_without"]["weighted_net_cent_bp"], other)
+                eligible = [v[0] for (pairs, _), v in options.items() if name in dict(pairs) and v[0] >= other]
+                self.assertEqual(bool(eligible), price == limit)
+                if eligible:
+                    self.assertEqual(max(eligible) - other, q["at_ceiling_gain_cent_bp"])
+                    self.assertEqual(q["at_ceiling"]["covered_worst_net_cents"], -2000000)
+                    self.assertEqual(q["next_plan"]["uncovered"], {"Ridge": {"loss_limit": 1}})
+        self.assertEqual(quotes["Creek"]["headroom_cents"], -247800)
+        self.assertEqual(quotes["Creek"]["at_ceiling_gain_cent_bp"], 11503250000)
+        self.assertIn("mill_capacity", quotes["Longleaf"]["blocked_closures"]["Ridge"])
+        self.assertIn("Ridge closed (maximum loss)", self.cli("--cover-closures", "--quotes"))
+
+    def test_covered_pair_at_limit_rechecks_fees_interest_and_loan(self):
+        self.expand()
+        q = json.loads(self.cli("--cover-closures", "--quotes", "--json"))["quotes"]
+        creek = q["Creek"]["at_ceiling"]
+        self.assertEqual(q["Creek"]["ceiling_cents"], 10417838)
+        self.assertEqual(creek["facility"], "Bridge")
+        self.assertEqual(creek["covered_peak_draw_cents"], 11002838)
+        self.assertEqual(creek["covered_worst_net_cents"], -2000000)
+        self.assertEqual(q["Hill"]["at_ceiling"]["outlets"], {"Hill": "Ridge"})
+        self.assertEqual(q["Longleaf"]["at_ceiling_gain_cent_bp"], 2500)
+        self.assertEqual(q["Longleaf"]["next_plan"]["blocker"], "better_alternative")
+        for price in (10417838, 10417839):
+            self.edit("tracts", "104000", str(D(price)/100))
+            result = json.loads(self.cli("--cover-closures", "--json"))
+            self.assertEqual(result["best"] == creek, price == 10417838)
+            self.assertEqual(len(result["best"]["outlets"]), 2 if price == 10417838 else 1)
+            self.reset()
+            self.expand()
+
+    def test_covered_csv_preserves_zero_tie_no_bid_and_route_choice(self):
+        def row(cash="100"):
+            return next(csv.DictReader(StringIO(self.cli("--cover-closures", "--quotes-csv", cash=cash))))
+
+        self.one(cost="1")
+        self.assertEqual(row()["at_ceiling"], "no_bid")
+        self.assertEqual(row()["individual_ceiling_usd"], "")
+        self.assertIn("no other offer", row()["blocking_constraints"])
+        self.write("Creek/bids", [f"Creek,{k},delivered,,0,0" for k in "ABC"])
+        self.write("Creek/payments", [f"Creek,{k},30,100" for k in "ABC"])
+        self.write("mill_limits", [f"Winter,{k},Sawlog,ton,100" for k in "ABC"])
+        self.write("Creek/rates", [f"Creek,{k},Sawlog,ton,1,1,0" for k in "ABC"])
+        tied = row()
+        self.assertEqual((tied["at_ceiling"], tied["individual_ceiling_usd"]), ("tie", "0.00"))
+        self.assertIn("A closed -> Creek -> B via Cash", tied["backup_routes_at_ceiling"])
+        # The first physical option never fits. Its outlay must not bound B and C.
+        self.edit("Creek/rates", "ton,1,1,0", "ton,1,0,0")
+        self.edit("Creek/rates", "A,Sawlog,ton,1,0,0", "A,Sawlog,ton,1,2,0")
+        self.assertEqual(row("15")["individual_ceiling_usd"], "15.00")
+        self.assertEqual(row("15")["covered_worst_usd"], "-5.00")
+        self.assertEqual(row("15")["covered_peak_draw_usd"], "0.00")
+        self.assertEqual(row("15")["required_cover"], "any_one_mill")
+        self.assertIn("B closed -> Creek -> C via Cash", row("15")["backup_routes_at_ceiling"])
+
+    def test_covered_export_is_stable_and_exclusive_to_portfolio(self):
+        initial = self.cli("--cover-closures", "--quotes-csv")
+        for path in self.folder.rglob("*.csv"):
+            header, *records = path.read_text().splitlines()
+            path.write_text("\n".join([header, *reversed(records)]) + "\n")
+        self.assertEqual(self.cli("--cover-closures", "--quotes-csv"), initial)
+        result = subprocess.run([sys.executable, "-BI", str(TOOL), str(self.folder), "--cash", "1",
+                                 "--cover-closures"], capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn("requires --portfolio", result.stderr)
 
     def test_negotiation_export_preserves_exact_edges_and_is_order_stable(self):
         raw = self.cli("--quotes-csv")

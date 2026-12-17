@@ -20,6 +20,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > With multiple offers, [choose which tracts to buy](#which-tracts-can-i-buy-together)
 > and [set a walk-away price for each seller](#when-should-i-walk-away-from-an-asking-price)
 > under one cash balance, crew calendar and set of mill quotas.
+> [Check whether the same purchases can ship if a mill closes](#what-if-a-mill-closes-after-i-buy-the-timber)
+> before committing to a loan.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
@@ -363,6 +365,37 @@ Exit 0 includes passing. Exit 2 indicates invalid input or a search exceeding
 This nominal, pretax Sim comparison assumes full payment and transferable pooled
 funds. It checks aggregate crew days only. It cannot validate rights, loan approval,
 road access, actual calendars or default risk.
+
+
+### What if a mill closes after I buy the timber?
+
+The $189,000 Creek and Hill purchase above needs both mills. Neither has room for
+the combined high volume on its own. To require a backup, run the same comparison
+with `--cover-closures`.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/portfolio_example --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures
+```
+
+The buyer can take Hill for $85,000 in cash and plan on Ridge. Mean profit is
+$43,839.25 with both mills open. If Ridge closes, send Hill to Fork. The worst
+supplied case still earns $3,912. Creek alone would earn more normally, but the
+low case at Fork loses $22,478. At a $20,000 loss limit Creek needs better terms.
+
+The $42,111.94 difference in normal mean profit measures what the buyer gives
+up to require a backup. There is no assumed probability of a mill closing.
+The calculator fixes the purchases and credit agreement first. It then picks the
+highest mean route for normal operation and for each single closure, with the same
+volume probabilities. Each route must handle every volume case, repay the loan
+on time and respect the loss limit. Only closures of mills on the normal route
+need a different plan. The same checks apply to the single-tract and cash comparisons.
+
+Use `--json` to inspect `ordinary.uncovered`, the winning `best.fallbacks` by
+closed mill and each repayment calendar. Funding counts here refer to purchase
+sets and facilities. A reroute assumes the closure is known before volumes,
+operating costs and draws, with the alternate terms and capacity still available.
+Confirm those terms with the mills. This scenario excludes work already in progress,
+simultaneous closures and buyer nonpayment.
 
 
 ### When should I walk away from an asking price?

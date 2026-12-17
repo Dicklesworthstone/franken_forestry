@@ -111,6 +111,16 @@ def enumerate_plans(folder, cash, days, loss, override=None):
     return results
 
 
+def covered_plans(answers):
+    # Direct definition using the complete set of independently costed routes.
+    def survives(pairs, lender, mill):
+        return any(bank == lender and dict(other).keys() == dict(pairs).keys()
+                   and mill not in dict(other).values() for other, bank in answers)
+
+    return {(pairs, bank): v for (pairs, bank), v in answers.items()
+            if all(survives(pairs, bank, mill) for _, mill in pairs)}
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -126,6 +136,15 @@ class Files(unittest.TestCase):
         text = file.read_text()
         self.assertIn(old, text)
         file.write_text(text.replace(old, new))
+
+    def write(self, sheet, rows):
+        path = self.folder / (sheet + ".csv")
+        header = path.read_text().splitlines()[0]
+        path.write_text("\n".join([header, *rows]) + "\n")
+
+    def expand(self):
+        for old, new in (("6300", "7800"), ("6000", "7800"), ("2600", "3750"), ("2500", "3750")):
+            self.edit("mill_limits", old, new)
 
     def cli(self, *extra, cash="350000", days=80, loss="20000", status=0):
         cmd = [sys.executable, "-BI", str(TOOL), str(self.folder), "--cash", cash, "--portfolio",
@@ -256,14 +275,119 @@ class Portfolio(Files):
         self.assertIn("no optimum established", self.cli("--json", status=2))
 
 
+class Coverage(Files):
+    def verify(self, cash="350000", days=80, loss="20000"):
+        report = json.loads(self.cli("--cover-closures", "--json", cash=cash, days=days, loss=loss))
+        raw = enumerate_plans(self.folder, cents(cash), days, cents(loss))
+        covered = covered_plans(raw)
+        groups = {(tuple(dict(pairs)), bank) for pairs, bank in covered}
+        self.assertEqual(report["funding_results"]["eligible"], len(groups))
+        for field in ("ordinary", "best", "best_single", "best_cash"):
+            plan = report[field]
+            paths, bank = plan["outlets"], plan["facility"]
+            source = raw if field == "ordinary" else covered
+            scores = {k: v for k, v in source.items() if (field != "best_single" or len(k[0]) <= 1)
+                      and (field != "best_cash" or k[1] == "Cash")}
+            key = tuple(sorted(paths.items())), bank
+            self.assertEqual(scores[key][0], max(v[0] for v in scores.values()))
+            self.assertEqual(scores[key][0], plan["weighted_net_cent_bp"])
+            self.assertEqual(set(paths.values()), plan["fallbacks"].keys() | plan["uncovered"].keys())
+            self.assertEqual(bool(plan["uncovered"]), key not in covered)
+            for closed in set(paths.values()):
+                possible = {pairs: score for (pairs, lender), score in raw.items()
+                            if lender == bank and paths.keys() == dict(pairs).keys()
+                            and closed not in dict(pairs).values()}
+                self.assertEqual(bool(possible), closed in plan["fallbacks"])
+                if not possible:
+                    continue
+                backup = plan["fallbacks"][closed]
+                self.assertEqual(backup["facility"], bank)
+                self.assertEqual(backup["purchase_cents"], plan["purchase_cents"])
+                self.assertEqual(backup["crew_days"], plan["crew_days"])
+                score, profits = possible[tuple(sorted(backup["outlets"].items()))]
+                self.assertEqual(score, max(v[0] for v in possible.values()))
+                self.assertEqual(score, backup["weighted_net_cent_bp"])
+                self.assertEqual(profits, {k: r["net_cents"] for k, r in backup["by_case"].items()})
+        return report
+
+    def test_quota_strands_the_pair_and_exact_loss_threshold_switches_the_cut(self):
+        r = self.verify()
+        self.assertEqual(r["ordinary"]["purchase_cents"], 18900000)
+        self.assertEqual(r["ordinary"]["uncovered"], {k: {"mill_capacity": 1} for k in ("Ridge", "Fork")})
+        self.assertEqual(r["foregone_cent_bp"], 42111935000)
+        self.assertEqual(r["best"]["outlets"], {"Hill": "Ridge"})
+        self.assertEqual(r["best"]["covered_worst_net_cents"], 391200)
+        self.assertEqual(self.verify(loss="22477.99")["best"]["outlets"], {"Hill": "Ridge"})
+        self.assertEqual(self.verify(loss="22478")["best"]["outlets"], {"Creek": "Ridge"})
+        self.assertIn("If Ridge closes  |  Hill -> Fork via Cash", self.cli("--cover-closures"))
+
+    def test_combined_cuts_different_backup_borrowing_and_one_thousandth_of_capacity(self):
+        self.expand()
+        r = self.verify()
+        self.assertEqual(r["foregone_cent_bp"], 0)
+        plan = r["best"]
+        self.assertEqual(plan["outlets"], {"Hill": "Ridge", "Creek": "Ridge"})
+        self.assertEqual(plan["facility"], "Bridge")
+        self.assertEqual(plan["peak_draw_cents"], 8210000)
+        self.assertEqual(plan["covered_peak_draw_cents"], 10985000)
+        self.assertEqual(plan["covered_worst_net_cents"], -1982074)
+        for case in plan["fallbacks"]["Ridge"]["by_case"].values():
+            self.assertEqual(case["fee_cents"], 120000)
+            self.assertEqual(sum(r["principal_paid_cents"] for r in case["events"]), case["draw_cents"])
+        self.edit("mill_limits", "Fork,Sawlog,green_short_ton,7800", "Fork,Sawlog,green_short_ton,7799.999")
+        self.assertEqual(len(self.verify()["best"]["outlets"]), 1)
+
+    def test_can_neither_switch_banks_after_purchase_nor_roll_over_maturity(self):
+        self.expand()
+        self.edit("credit", "140000", "109849.99")
+        gap = self.verify()
+        self.assertEqual(gap["ordinary"]["uncovered"], {"Ridge": {"opening_shortfall": 1}})
+        self.assertEqual(len(gap["best"]["outlets"]), 1)
+        self.edit("credit", "109849.99", "109850")
+        self.assertEqual(len(self.verify()["best"]["outlets"]), 2)
+        self.write("credit", ["Winter,Short,110000,6,350,30"])
+        late = self.verify()
+        self.assertEqual(late["ordinary"]["uncovered"], {"Fork": {"maturity_shortfall": 1}})
+        for name in ("Hill", "Creek"):
+            self.edit(name + "/payments", "Ridge,45", "Ridge,30")
+        self.assertEqual(len(self.verify()["best"]["outlets"]), 2)
+
+    def test_no_route_picking_after_volume_reveals_the_product_mix(self):
+        self.write("tracts", ["Winter,Hill,5,1"])
+        self.write("credit", [])
+        self.write("Hill/volumes", [f"Hill,{k},50,x,{g},ton,{int(k == g)}" for k in "XY" for g in "XY"])
+        self.write("Hill/bids", [f"Hill,{m},delivered,,0,0" for m in "ABC"])
+        self.write("Hill/payments", [f"Hill,{m},1,100" for m in "ABC"])
+        self.write("mill_limits", [f"Winter,{m},{g},ton,1" for m in "ABC" for g in "XY"])
+        self.write("Hill/rates", [f"Hill,{m},{g},ton,{v},0,0" for m, values in zip("ABC", [(20, 20), (10, 0), (0, 10)])
+                                  for g, v in zip("XY", values)])
+        # After A closes, B fits X and C fits Y. Neither covers both cases.
+        r = self.verify(loss="0")
+        self.assertFalse(r["best"]["outlets"])
+        self.assertEqual(r["ordinary"]["uncovered"], {"A": {"loss_limit": 2}})
+        self.edit("Hill/rates", "C,X,ton,0", "C,X,ton,6")
+        self.edit("Hill/rates", "B,Y,ton,0", "B,Y,ton,5")
+        self.assertEqual(self.verify(loss="0")["best"]["fallbacks"]["A"]["outlets"], {"Hill": "C"})
+
+    def test_one_outlet_pass_and_input_order(self):
+        initial = self.cli("--cover-closures", "--json")
+        for path in self.folder.rglob("*.csv"):
+            header, *records = path.read_text().splitlines()
+            path.write_text("\n".join([header, *reversed(records)]) + "\n")
+        self.assertEqual(self.cli("--cover-closures", "--json"), initial)
+        self.assertFalse(self.verify(days=0)["best"]["fallbacks"])
+        self.write("tracts", ["Winter,Hill,85000,38"])
+        for sheet in ("Hill/bids", "Hill/rates", "Hill/payments", "mill_limits"):
+            path = self.folder / (sheet + ".csv")
+            self.write(sheet, [r for r in path.read_text().splitlines()[1:] if ",Fork," not in r])
+        r = self.verify()
+        self.assertEqual(r["ordinary"]["uncovered"], {"Ridge": {"no_outlet": 1}})
+        self.assertEqual(r["best"]["covered_peak_draw_cents"], 0)
+
+
 class Quotes(Files):
     def prices(self, **kwargs):
         return json.loads(self.cli("--quotes", "--json", **kwargs))["quotes"]
-
-    def write(self, sheet, rows):
-        path = self.folder / (sheet + ".csv")
-        header = path.read_text().splitlines()[0]
-        path.write_text("\n".join([header, *rows]) + "\n")
 
     def one(self, low="10", high="30", cost="0", pay=30):
         self.write("tracts", ["Winter,Creek,11,1"])

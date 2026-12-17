@@ -3,7 +3,7 @@
 from collections import Counter
 import csv
 from dataclasses import asdict, dataclass
-from itertools import product
+from itertools import groupby, product
 from math import prod
 from pathlib import Path
 import re
@@ -99,10 +99,11 @@ def prefer(current, candidate):
 
 
 class Portfolio:
-    def __init__(self, directory, cash, crew, loss):
+    def __init__(self, directory, cash, crew, loss, cover_closures=False):
         self.name, self.tracts, self.weights, self.units, self.limits = read_tracts(directory)
         self.lines = read_facilities(directory, self.name)
         self.cash, self.crew, self.loss = cash, crew, loss
+        self.cover_closures = cover_closures
         self.assignments = prod(1 + len(t.flows) for t in self.tracts.values())
         total = (self.assignments - 1) * len(self.lines) * len(self.weights)
         if total > MAX_CASE_PLANS:
@@ -115,11 +116,16 @@ class Portfolio:
                 usage[mill, grade] += quantity
         return usage
 
+    def routes(self):
+        # Keep alternative routes for identical purchases consecutive.
+        for flags in product((False, True), repeat=len(self.tracts)):
+            bought = [k for k, selected in zip(self.tracts, flags) if selected]
+            for mills in product(*(self.tracts[k].flows for k in bought)):
+                yield dict(zip(bought, mills))
+
     def bundles(self, rejected):
         """Select outlets before observing any joint volume case."""
-        choices = [(None, *tract.flows) for tract in self.tracts.values()]
-        for assignment in product(*choices):
-            outlets = {k: m for k, m in zip(self.tracts, assignment) if m is not None}
+        for outlets in self.routes():
             crew = sum(self.tracts[k].days for k in outlets)
             if crew > self.crew:
                 rejected["crew_days"] += 1
@@ -142,29 +148,93 @@ class Portfolio:
             else:
                 yield Bundle(outlets, sum(self.tracts[k].ask for k in outlets), crew, combined)
 
+    def groups(self, rejected):
+        bundles = self.bundles(rejected)
+        if self.cover_closures:
+            for _, routes in groupby(bundles, key=lambda b: tuple(b.outlets)):
+                yield tuple(routes)
+        else:
+            for bundle in bundles:
+                yield (bundle,)
+
     def evaluate(self, bundle, facility, price):
         result = evaluate_flows(bundle.flows, self.weights, self.lines[facility], self.cash, price)
         return dict(**result, outlets=bundle.outlets, purchase_cents=price, crew_days=bundle.crew,
                     facility=facility)
 
     def blocker(self, plan, benchmark=None):
+        if "route_failures" in plan:
+            reasons = plan["route_failures"]
+            return next(iter(reasons)) if len(reasons) == 1 else "multiple_constraints"
         if not plan["feasible"]:
             return "opening_shortfall" if "opening_shortfall" in plan["failures"].values() else "maturity_shortfall"
         if plan["worst_net_cents"] < -self.loss:
             return "loss_limit"
+        if plan.get("uncovered"):
+            return "no_backup"
         if benchmark is not None and plan["weighted_net_cent_bp"] < benchmark:
             return "better_alternative"
         return None
 
+    def select(self, routes, facility, price):
+        """Fix purchases and facility, then select routes before seeing volumes."""
+        if not self.cover_closures:
+            return self.evaluate(routes[0], facility, price)
+
+        # A route is admissible after a closure iff it was admissible before
+        # and uses no closed mill. Evaluate each route only once. When a new
+        # winner uses a mill the old winner avoided, the old winner is already
+        # the best fallback for it. Other closures keep their previous backup.
+        best = None
+        backups = {}
+        failures = Counter()
+        using = {}
+        for route in routes:
+            plan = self.evaluate(route, facility, price)
+            reason = self.blocker(plan)
+            mills = set(route.outlets.values())
+            if reason:
+                failures[reason] += 1
+                for mill in mills:
+                    using.setdefault(mill, Counter())[reason] += 1
+                continue
+            if prefer(best, plan) is plan:
+                backups = {mill: backups.get(mill, best) for mill in sorted(mills)}
+                best = plan
+            else:
+                for mill in backups.keys() - mills:
+                    backups[mill] = prefer(backups[mill], plan)
+
+        if best is None:
+            return dict(feasible=False, facility=facility, purchase_cents=price,
+                        tracts=list(routes[0].outlets), route_failures=failures)
+        uncovered = {}
+        for mill, alternate in backups.items():
+            if alternate is None:
+                reasons = failures - using.get(mill, Counter())
+                if not reasons:
+                    only = any(len(self.tracts[k].flows) == 1 and m == mill for k, m in best["outlets"].items())
+                    reasons["no_outlet" if only else "mill_capacity"] += 1
+                uncovered[mill] = reasons
+        best.update(fallbacks={m: p for m, p in backups.items() if p}, uncovered=uncovered)
+        if not uncovered:
+            states = [best, *backups.values()]
+            best["covered_worst_net_cents"] = min(p["worst_net_cents"] for p in states)
+            best["covered_peak_draw_cents"] = max(p["peak_draw_cents"] for p in states)
+        return best
+
     def compare(self, quotes=False):
-        best = single = cash = None
+        best = single = cash = ordinary = None
         prices = {k: dict(best_without=None, best_at_ask=None, ceiling_cents=None, at_ceiling=None)
                   for k in self.tracts} if quotes else {}
         physical, outcomes = Counter(), Counter()
-        for bundle in self.bundles(physical):
+        for routes in self.groups(physical):
+            bundle = routes[0]
             for facility in self.lines if bundle.outlets else [CASH]:
-                plan = self.evaluate(bundle, facility, bundle.price)
+                plan = self.select(routes, facility, bundle.price)
                 reason = self.blocker(plan)
+                if self.cover_closures and reason in (None, "no_backup"):
+                    ordinary = prefer(ordinary, plan)
                 if reason:
                     outcomes[reason] += 1
                 else:
@@ -194,6 +264,9 @@ class Portfolio:
                       gain_over_single_cent_bp=best["weighted_net_cent_bp"] - single["weighted_net_cent_bp"],
                       gain_over_cash_cent_bp=best["weighted_net_cent_bp"] - cash["weighted_net_cent_bp"],
                       capacity=capacity, selected_flows=selected)
+        if self.cover_closures:
+            report.update(ordinary=ordinary, cover_closures=True,
+                          foregone_cent_bp=ordinary["weighted_net_cent_bp"] - best["weighted_net_cent_bp"])
         if quotes:
             self.price_tracts(prices)
             report["quotes"] = prices
@@ -285,6 +358,10 @@ def describe(plan):
 
 
 BLOCKERS = {
+    "multiple_constraints": "different routes fail different constraints",
+    "no_outlet": "no other offer",
+    "mill_capacity": "insufficient remaining mill capacity",
+    "no_backup": "no eligible backup",
     "opening_shortfall": "opening cash or credit limit",
     "maturity_shortfall": "loan maturity",
     "loss_limit": "maximum loss",
@@ -353,6 +430,12 @@ def display_portfolio(report):
     plan = report["best"]
     print(f"Sim timber purchases  |  {report['sale']}  |  cash {dollars(report['cash_cents'])}"
           f"  |  worst loss allowed {dollars(report['max_loss_cents'])}")
+    if report.get("cover_closures"):
+        ordinary = report["ordinary"]
+        print(f"Without requiring cover  |  {describe(ordinary)}  |  mean {mean(ordinary['weighted_net_cent_bp'])}")
+        for mill, reasons in ordinary["uncovered"].items():
+            print(f"  If {mill} closes this purchase fails  |  {', '.join(BLOCKERS[r] for r in sorted(reasons))}")
+        print(f"With single-mill cover  |  mean profit given up in normal operation {mean(report['foregone_cent_bp'])}")
     print(f"{describe(plan)}  |  purchase {dollars(plan['purchase_cents'])}"
           f"  |  crew {plan['crew_days']}/{report['crew_days']} days")
     print(f"Mean profit {mean(plan['weighted_net_cent_bp'])}  |  worst {dollars(plan['worst_net_cents'])}"
@@ -360,6 +443,8 @@ def display_portfolio(report):
     for case, row in plan["by_case"].items():
         print(f"  {case} ({percent(report['probabilities_bp'][case])})  |  profit {dollars(row['net_cents'])}"
               f"  |  draw {dollars(row['draw_cents'])}  |  interest {dollars(row['interest_cents'])}")
+    if report.get("cover_closures"):
+        display_backups(plan)
     for key, title in (("single", "At most one tract"), ("cash", "Without borrowing")):
         other = report["best_" + key]
         print(f"{title}  |  {describe(other)}  |  mean {mean(other['weighted_net_cent_bp'])}"
@@ -370,3 +455,11 @@ def display_portfolio(report):
             print(f"  {row['bid']}  {row['product']}  |  peak {decimal_text(peak, 3)}"
                   f" / {decimal_text(row['capacity_thousandths'], 3)} {row['unit']}")
     print("One purchase decision across all supplied cases. Assumes full payment on schedule. Before tax.")
+
+
+def display_backups(plan):
+    for mill, backup in plan["fallbacks"].items():
+        print(f"  If {mill} closes  |  {describe(backup)}  |  mean {mean(backup['weighted_net_cent_bp'])}"
+              f"  |  worst {dollars(backup['worst_net_cents'])}  |  peak draw {dollars(backup['peak_draw_cents'])}")
+    print(f"  Across normal operation and any one closure  |  worst profit {dollars(plan['covered_worst_net_cents'])}"
+          f"  |  peak draw {dollars(plan['covered_peak_draw_cents'])}")

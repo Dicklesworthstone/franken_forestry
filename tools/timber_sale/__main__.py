@@ -33,6 +33,8 @@ def main():
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
     funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
+    parser.add_argument("--cover-closures", action="store_true",
+                        help="require a funded reroute after any one mill closes before operations")
     parser.add_argument("--quotes", action="store_true", help="price each tract against competing uses of the budget")
     parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
     parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
@@ -53,6 +55,8 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
+    if args.cover_closures and (not args.portfolio or args.quotes or args.quotes_csv):
+        parser.error("--cover-closures requires --portfolio without quotes")
     if not args.portfolio and (args.crew_days is not None or args.quotes or args.quotes_csv):
         parser.error("--crew-days, --quotes and --quotes-csv require --portfolio")
     if args.portfolio:
@@ -104,7 +108,7 @@ def main():
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif args.portfolio:
-            book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss)
+            book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss, args.cover_closures)
             report = book.compare(quotes=args.quotes or args.quotes_csv)
         elif buying:
             report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)

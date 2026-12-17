@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keeping purchases viable when a mill closes
+
+- [x] Check the queue, company dependencies, mill quotas and current acquisition decision.
+- [ ] **ff-wp-06-fyq.15** Select and finance purchases with a backup outlet.
+  - [x] Group physical routes by fixed purchases. Keep the facility and fee fixed across disruptions.
+  - [x] Check every joint volume, quota, loss and dated repayment before accepting any fallback.
+  - [x] Show stranded ordinary deals, foregone profit and actual fallback routes and borrowing.
+  - [x] Verify against independent cash flows, closure and credit boundaries and the pass option.
+  - [ ] Document the public example and retain terminal evidence.
+- [ ] **ff-wp-06-fyq.16** Price covered offers for negotiation.
+  - [ ] Reprice primary and backup destinations together against the best covered alternative.
+  - [ ] Check zero, ties, discounts and the first refused cent across all lenders and partner cuts.
+  - [ ] Expose the worst covered profit, borrowing and alternate routes in text, JSON and CSV.
+  - [ ] Recompute small markets cent by cent and replay the full example.
+  - [ ] Run regressions and compare earlier reports. Retain the commands and outputs.
+- [ ] Verify hashes, tracker, source revision and branch tips.
+
 ## Buying timber across competing tracts
 
 - [x] Inspect available Beads, the single-tract calculator and company financing dependencies.

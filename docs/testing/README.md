@@ -8,6 +8,20 @@
 
 Prospective forecast resolution (F10) is also open. All 67 rehearsal steps passed using staged observations. The missing check needs an independent later publication.
 
+## Check collection deadlines before building
+
+Run `python3 -BI -m unittest discover -s tests -v` from the repository root.
+The [F5 tests](../../tests/test_next_cut.py) compare dispatch windows against
+daily cash and credit for 2,156 calendars. They also try the CLI with missing
+or invalid deadlines and enumerate small payment and load combinations.
+These checks run offline without Cargo or an accounting book.
+
+For the native harvest comparison, run
+`rch exec --job -- python3 -I e2e/mill_cash_fa.py --self-test`.
+For journal entries and verification after book removal, run
+`rch exec --job -- python3 -I e2e/fa_scratch.py --self-test`.
+Both commands use simulated sales.
+
 ## Results
 
 | Main and ingest default tiers | Baseline `df170ef` | Upgraded `be1dd41` |

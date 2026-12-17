@@ -198,6 +198,12 @@
           ]
         },
         {
+          "id": "tests/test_next_cut.py::NextCutTests",
+          "stand_ins": [
+            "Compare all phases of a two-buyer Sim calendar with daily cash and credit, including same-day bills. Enumerate bounded payment splits and check malformed commands in the real CLI. This offline tier excludes native scoring and accounting."
+          ]
+        },
+        {
           "id": "e2e/next_cut.py::check_owner",
           "stand_ins": [
             "Independent Sim cuts share one owner floor. First-cut bills are reserved in full. Only collected timber receipts enter the scheduled cash balance. Conditional payments use separate replays. Waiting has no modeled cost."

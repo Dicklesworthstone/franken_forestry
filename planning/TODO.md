@@ -3,6 +3,27 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Choose how much to collect by a dispatch deadline, 2026-12-16
+
+- [x] **ff-wp-07-i05.35** Bound each pair's feasible whole tonnes by
+  mill capacity, shared credit, outstanding invoices and dated bills.
+  Compare the minimum against 1,500 enumerated cases, 252 feasible.
+- [x] Reprice failed splits using adjacent winning and losing loads.
+  Restore full bid capacities for the automatic choice. Require a
+  single payment across all four outcomes with no further collection.
+- [x] **ff-wp-07-i05.36** Choose the earliest least payment. Preserve
+  the source statement and the named conditional invoice applications.
+  Avoid opening a book for a ready, waiting or unavailable decision.
+- [x] Fix the missing `--by-day` error caught by the first native run
+  and check a distinct reason for each invalid selection in `3a716c0`.
+- [x] **ff-wp-07-i05.37** [Run four offline tests twice](../docs/delivery/artifacts/fec749546ad10b43407b27bc8131762011adb9c9ce096492585ab460ce740426).
+  Compare all 550,760 phases of 2,156 calendars and check same-day
+  ties. Verify 15 CLI refusals and nine valid dates. Catch the old
+  parser error, late tie choice and missed-bill fault twice each.
+- [ ] Verify both conditional payments with pinned FA, compare the
+  exported balances after book removal, check for zero postings on
+  day 61 and retain the corrected run before closing .35 and .36.
+
 ## Collect once before a possible mill closure, 2026-12-16
 
 - [x] **ff-wp-07-i05.33** Check each debtor's highest credit need and

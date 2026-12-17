@@ -1,0 +1,99 @@
+ff-wp-07-i05.37 aee90c93403af1a1d4633529835c23a176568d43 3.15.0
+Offline Sim only. No scoring binary, real invoices, FA posting, or delivery claim.
+Primary command python3 -BI -m unittest discover -s tests -v
+3a46d0bdf1632186149ac6eee442dd37819481fc3aa88ebe9d8c36ec74d54300 tests/test_next_cut.py
+0a490ec3c02fb85c8fa4544d94807bc3a723e720f8a0e0703c81e2ccb547c431 e2e/fa_scratch.py
+6512e81435f9aca2426cfe3d1653a7a80c3de74c2d190568add1a7bda40a2935 e2e/stand_cash_fa.py
+16b8621c4ffd15ab643e5abd1922f72abe0f295bfc0e8e8b86d8985ad4dae477 e2e/early_collection.py
+8b830e741fa388b44bd7899ee0bbae8d0ce39421ea5ba7a6abcc4f9778c373dc e2e/buyer_balances.py
+1cc260ca50fcddbd68cdcc6b9554fdd94c1b541938728441f272d9c546ea52ee e2e/next_cut.py
+old-cli 1 FAIL: test_deadline_errors_before_build failing cases 2
+old-cli 2 FAIL: test_deadline_errors_before_build failing cases 2
+last-tie 1 FAIL: test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts failing cases 1
+last-tie 2 FAIL: test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts failing cases 1
+late-bill 1 FAIL: test_windows_match_each_day failing cases 25
+late-bill 2 FAIL: test_windows_match_each_day failing cases 25
+Unmodified
+1
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.793s
+
+OK
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+Unmodified
+2
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.815s
+
+OK
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+PASS calendars=2156 phases=550760 issue_tie=1 valid_dates=9 cli_refusals=15 faults_detected=6/6
+
+To repeat the negative controls, run this driver with python3 -BI from the named revision.
+import hashlib
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+rev = "aee90c93403af1a1d4633529835c23a176568d43"
+old = "d3255821f5da196ee1e4ba6912ffc8777cec5cfb"
+cmd = ["python3", "-BI", "-m", "unittest", "discover", "-s", "tests", "-v"]
+paths = ["tests/test_next_cut.py", "e2e/fa_scratch.py", "e2e/stand_cash_fa.py", "e2e/early_collection.py",
+         "e2e/buyer_balances.py", "e2e/next_cut.py"]
+
+def read(revision, path):
+    return subprocess.check_output(["git", "show", revision+":"+path])
+
+print("ff-wp-07-i05.37", rev, sys.version.split()[0])
+print("Offline Sim only. No scoring binary, real invoices, FA posting, or delivery claim.")
+print("Primary command", *cmd)
+for path in paths:
+    source = read(rev, path)
+    assert Path(path).read_bytes() == source
+    print(hashlib.sha256(source).hexdigest(), path)
+for variant, test in [("old-cli", "deadline_errors_before_build"),
+                      ("last-tie", "ready_at_issue_wins_a_tie"),
+                      ("late-bill", "windows_match_each_day")]:
+    with tempfile.TemporaryDirectory() as tmp:
+        for path in paths:
+            source = read(rev, path)
+            if path == "e2e/fa_scratch.py" and variant == "old-cli":
+                source = read(old, path)
+            if path == "e2e/next_cut.py" and variant != "old-cli":
+                before, after = ((b"min(windows, key=", b"min(reversed(windows), key=")
+                                 if variant == "last-tie" else (b"missed-1", b"missed"))
+                assert source.count(before) == 1
+                source = source.replace(before, after)
+            out = Path(tmp) / path
+            out.parent.mkdir(exist_ok=True)
+            out.write_bytes(source)
+        for run in [1, 2]:
+            p = subprocess.run(cmd + ["-k", test], cwd=tmp, text=True, capture_output=True, timeout=30)
+            failures = [line.split(" (")[0] for line in p.stderr.splitlines() if line.startswith("FAIL: ")]
+            assert p.returncode == 1 and failures and all(test in f for f in failures), p.stderr[:850]
+            assert "ERROR:" not in p.stderr and "AssertionError:" in p.stderr, p.stderr[:850]
+            print(variant, run, failures[0], "failing cases", len(failures))
+for i in (1, 2):
+    p = subprocess.run(cmd, text=True, capture_output=True, timeout=30)
+    assert p.returncode == 0 and "Ran 4 tests" in p.stderr and "OK" in p.stderr, p.stderr[:850]
+    print("Unmodified", i, p.stderr.strip(), p.stdout.strip(), sep="\n")
+print("PASS calendars=2156 phases=550760 issue_tie=1 valid_dates=9 cli_refusals=15 faults_detected=6/6")

@@ -417,6 +417,44 @@ estimates the value of sorting before purchase. Check physical access and
 truck availability separately.
 
 
+#### How much can I pay the sorting contractor?
+
+Try a single $10,000 upfront fee for access to the split routes throughout the
+operating window. The comparison keeps seller asks and mill quotas fixed.
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --split-products --sorting-fee 10000
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --split-products --sorting-fee 10000 --cover-closures --routes-csv > routes.csv
+```
+
+| Policy | Mean profit at $10,000 | Gain over one mill per tract | Highest fee that improves mean profit |
+| --- | ---: | ---: | ---: |
+| Normal operations | $111,500.33 | $25,549.14 | $34,700.00 |
+| Any one mill may close | $58,439.50 | $14,600.25 | $19,997.49 |
+
+At $34,700 the Short loan reaches its $110,000 limit. A cent more forces the
+pair onto Bridge and leaves it $153.32 behind the whole-tract alternative.
+With closure protection the buyer takes Creek at $10,000 but switches to Hill
+at the fee ceiling. At $19,997.50 sorting Hill only ties the unsplit alternative.
+The comparison declines ties. It charges the fee once from cash and retests
+every loan and purchase at the first refused cent, including backup deliveries.
+Use `--json` for the underlying cases. Run seller and capacity quotes separately.
+
+`--routes-csv` exports the **chosen** purchase. A declined package leaves the
+original routes and no package charge. Passing on all tracts gives just the
+header. For each scenario, filter to **one** `closed_mill` (blank for normal
+operations) and **one** volume `case` before adding any amounts. The rows are
+alternative outcomes of the same purchase.
+
+* Sum `quantity` by mill, product and unit to check intake. `contract_receipts_day_usd`
+  lists each payment day and amount after commission on the first row of its contract.
+* Sum `net_usd` across the chosen scenario for profit. Setup and commission appear
+  once per contract, purchase and days once per tract, and loan and package charges
+  once per scenario. A single row therefore cannot measure a product's margin.
+  Borrowed principal appears in `draw_usd` and contributes no profit.
+
+
 ### What if a mill closes after I buy the timber?
 
 The $189,000 Creek and Hill purchase above needs both mills. Neither has room for

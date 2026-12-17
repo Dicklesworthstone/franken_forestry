@@ -766,6 +766,116 @@ class Sorting(Files):
         self.assertIn("no optimum established", self.cli("--split-products", "--json", status=2))
 
 
+class SortingFee(Files):
+    def fee(self, value, cover=False, **kwargs):
+        flags = ["--cover-closures"] if cover else []
+        return json.loads(self.cli("--split-products", "--sorting-fee", str(D(value)/100), "--json", *flags, **kwargs))
+
+    def test_exact_fee_limit_loan_switch_and_covered_purchase_switch(self):
+        for cover, limit in [(False, 3470000), (True, 1999749)]:
+            base = enumerate_plans(self.folder, 35000000, 80, 2000000)
+            benchmark = max(v[0] for v in (covered_plans(base) if cover else base).values())
+            for price in (1000000, limit, limit + 1):
+                r = self.fee(price, cover)
+                self.assertEqual((r["ceiling_cents"], r["tested_fee_cents"]), (limit, limit + 1))
+                raw = enumerate_plans(self.folder, 35000000, 80, 2000000, split=True, sorting_fee=price)
+                eligible = covered_plans(raw) if cover else raw
+                best = max(v[0] for v in eligible.values())
+                self.assertEqual(r["decision"], "reserve" if best > benchmark else "decline")
+                self.assertEqual(r["decision"] == "reserve", price <= limit)
+                self.assertEqual(r["offered_gain_cent_bp"], best - benchmark)
+                self.assertEqual(eligible[split_key(r["at_fee"])][0], best)
+                if price == 1000000 and cover:
+                    self.assertEqual(list(r["at_fee"]["outlets"]), ["Creek"])
+            if cover:
+                self.assertEqual(list(r["at_ceiling"]["outlets"]), ["Hill"])
+                self.assertEqual(r["offered_gain_cent_bp"], 0)
+            else:
+                self.assertEqual(r["at_ceiling"]["facility"], "Short")
+                self.assertEqual(r["at_fee"]["facility"], "Bridge")
+                self.assertEqual(r["next_plan"]["blocker"], "opening_shortfall")
+
+    def test_every_fee_cent_across_small_credit_and_risk_cases(self):
+        self.write("tracts", ["Winter,Creek,0.06,1"])
+        self.write("mill_limits", [f"Winter,{m},{g},ton,5" for m in "AB" for g in "XY"])
+        self.write("Creek/bids", ["Creek,A,delivered,,0.01,4", "Creek,B,delivered,,0.02,5"])
+        self.write("Creek/payments", ["Creek,A,20,100", "Creek,B,30,100"])
+        self.write("Creek/volumes", [f"Creek,{case},{pct},x,{g},ton,{q}"
+                                    for case, pct, qty in [("Light", 35, [1, 2]), ("Heavy", 65, [4, 3])]
+                                    for g, q in zip("XY", qty)])
+        self.write("Creek/rates", [f"Creek,{m},{g},ton,0.0{rate},0.01,0"
+                                  for m, rates in [("A", [8, 1]), ("B", [2, 7])] for g, rate in zip("XY", rates)])
+        self.write("specialty", ["Winter,Creek,C,Y,ton,3,0.09,0.01,0,0.02,0,10"])
+        for cover in [True, False]:
+            for cash, loss, due in [(2, 0, 30), (8, 3, 20), (10, 1, 30), (18, 12, 35)]:
+                self.write("credit", [f"Winter,Line,0.20,30,0.02,{due}"])
+
+                def best(price):
+                    plans = enumerate_plans(self.folder, cash, 1, loss, split=price is not None, sorting_fee=price or 0)
+                    return max((v[0] for v in (covered_plans(plans) if cover else plans).values()), default=-1)
+
+                benchmark = best(None)
+                passing = [p for p in range(cash + 2) if best(p) > benchmark]
+                self.assertEqual(passing, list(range(len(passing))))
+                result = self.fee(len(passing), cover, cash=str(D(cash)/100), days=1, loss=str(D(loss)/100))
+                self.assertEqual(result["ceiling_cents"], max(passing, default=None))
+                self.assertEqual(result["decision"], "decline")
+
+    def test_route_sheet_rebuilds_every_case_and_closure_after_reserve_or_decline(self):
+        for args in [(), ("--split-products",), ("--split-products", "--sorting-fee", "10000"),
+                     ("--split-products", "--sorting-fee", "30000"),
+                     ("--split-products", "--reserve-quota", "150")]:
+            flags = (*args, "--cover-closures")
+            report = json.loads(self.cli(*flags, "--json"))
+            decision = report.get("decision", "")
+            plan = report["best"] if not decision else report["at_fee" if decision == "reserve" else "current"]
+            rows = list(csv.DictReader(StringIO(self.cli(*flags, "--routes-csv"))))
+            self.assertEqual({r["decision"] for r in rows}, {decision})
+            self.assertEqual({r["closed_mill"] for r in rows}, {"", *plan["fallbacks"]})
+            self.assertEqual({r["required_cover"] for r in rows}, {"any_one_mill"})
+            for closed, state in [("", plan), *plan["fallbacks"].items()]:
+                for case, ledger in state["by_case"].items():
+                    group = [r for r in rows if (r["closed_mill"], r["case"]) == (closed, case)]
+                    expected = {(name, row["product"]): D(row["quantity"]) for name in state["outlets"]
+                                for row in read(self.folder/name, "volumes") if row["case"] == case}
+                    self.assertEqual(len(group), len(expected))
+                    self.assertEqual({(r["tract"], r["product"]): D(r["quantity"]) for r in group}, expected)
+                    self.assertNotIn(closed, {r["mill"] for r in group})
+                    for r in group:
+                        outlet = state["outlets"][r["tract"]]
+                        self.assertEqual(r["mill"], outlet[r["product"]] if isinstance(outlet, dict) else outlet)
+                    for column, key in [("net", "net"), ("bank_fee", "fee"), ("gross", "gross"),
+                                        ("commission", "commission"), ("purchase", "purchase"),
+                                        ("interest", "interest"), ("draw", "draw"), ("package_fee", "reservation")]:
+                        self.assertEqual(sum(cents(r[column + "_usd"]) for r in group), ledger.get(key + "_cents", 0))
+                    self.assertEqual(sum(int(r["crew_days"]) for r in group), state["crew_days"])
+                    payments = Counter()
+                    for r in group:
+                        if r["contract_receipts_day_usd"]:
+                            for entry in r["contract_receipts_day_usd"].split(" | "):
+                                day, usd = entry.split("=")
+                                payments[int(day)] += cents(usd)
+                    self.assertEqual(dict(payments), {r["day"]: r["receipt_cents"] for r in ledger["events"]})
+
+    def test_no_gain_even_for_free_fee_conflicts_and_input_order(self):
+        args = ("--split-products", "--sorting-fee", "10000", "--routes-csv")
+        raw = self.cli(*args)
+        for path in self.folder.rglob("*.csv"):
+            header, *records = path.read_text().splitlines()
+            path.write_text("\n".join([header, *reversed(records)]) + "\n")
+        self.assertEqual(raw, self.cli(*args))
+        self.assertEqual(len(self.cli(*args, days=0).splitlines()), 1)
+        self.write("specialty", [])
+        r = self.fee(0)
+        self.assertIsNone(r["ceiling_cents"])
+        self.assertEqual(r["decision"], "decline")
+        self.cli("--sorting-fee", "0", status=2)
+        self.cli("--split-products", "--sorting-fee", "0", "--quotes", status=2)
+        self.cli("--split-products", "--sorting-fee", "1", "--reserve-quota", "1", status=2)
+        self.cli("--split-products", "--sorting-fee", "-1", status=2)
+        self.cli("--routes-csv", "--quotes", status=2)
+
+
 class Quota(Files):
     def value(self, fee, cover=True, **kwargs):
         extra = ["--cover-closures"] if cover else []

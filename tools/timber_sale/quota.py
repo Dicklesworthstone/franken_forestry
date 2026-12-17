@@ -1,4 +1,4 @@
-"""Price a single package of additional intake against the best current purchase."""
+"""Price an upfront fee for extra capacity or sorting against the best current purchase."""
 
 from collections import Counter
 from copy import copy
@@ -38,6 +38,20 @@ def additional_volume(book, expanded, plan):
 
 def price_quota(book, directory, fee):
     expanded = expanded_book(book, directory)
+    report = price_access(book, expanded, fee, "quota")
+    for key in ("at_fee", "at_ceiling"):
+        plan = report[key]
+        report["capacity_" + key] = additional_volume(book, expanded, plan) if plan else None
+    return report
+
+
+def price_sorting(book, fee):
+    report = price_access(book.whole, book, fee, "sorting")
+    report["sorting"] = True
+    return report
+
+
+def price_access(book, expanded, fee, kind):
     current = book.compare()["best"]
     benchmark = current["weighted_net_cent_bp"]
     remaining = MAX_QUOTE_CASES
@@ -52,7 +66,7 @@ def price_quota(book, directory, fee):
         nonlocal remaining
         remaining -= len(routes) * len(book.weights)
         if remaining < 0:
-            raise ValueError(f"quota search exceeded {MAX_QUOTE_CASES} case evaluations, no fee established")
+            raise ValueError(f"{kind} search exceeded {MAX_QUOTE_CASES} case evaluations, no fee established")
         return expanded.select(routes, lender, routes[0].price, reservation=cost)
 
     free = offered = ceiling = winner = None
@@ -94,7 +108,7 @@ def price_quota(book, directory, fee):
             reason = book.blocker(plan)
             if reason is None:
                 if plan["weighted_net_cent_bp"] > benchmark:
-                    raise ValueError("quota boundary check failed")
+                    raise ValueError(f"{kind} boundary check failed")
                 reason = "no_gain"
             blockers[reason] += 1
             if winner and lender == winner["facility"] and any(r.outlets == winner["outlets"] for r in routes):
@@ -105,25 +119,26 @@ def price_quota(book, directory, fee):
 
     reserve = offered is not None and gain(offered) > 0
     if reserve != (ceiling is not None and fee <= ceiling):
-        raise ValueError("quoted fee and quota limit disagree")
+        raise ValueError(f"quoted fee and {kind} limit disagree")
     return dict(sale=book.name, cash_cents=book.cash, crew_days=book.crew, max_loss_cents=book.loss,
                 cover_closures=book.cover_closures, probabilities_bp=book.weights,
                 current=current, at_zero=free, free_gain_cent_bp=gain(free),
                 fee_cents=fee, at_fee=offered, offered_gain_cent_bp=gain(offered),
                 decision="reserve" if reserve else "decline",
                 ceiling_cents=ceiling, at_ceiling=winner, ceiling_gain_cent_bp=gain(winner),
-                tested_fee_cents=test, blockers=blockers, next_plan=refusal,
-                capacity_at_fee=additional_volume(book, expanded, offered) if offered else None,
-                capacity_at_ceiling=additional_volume(book, expanded, winner) if winner else None)
+                tested_fee_cents=test, blockers=blockers, next_plan=refusal)
 
 
-def display_quota(report):
+def display_access(report):
     fee, cap = report["fee_cents"], report["ceiling_cents"]
     base = report["current"]
+    sorting = report.get("sorting")
+    title = "product sorting" if sorting else "mill capacity"
+    baseline = "One mill per tract" if sorting else "Current quotas"
     policy = "single-mill cover" if report["cover_closures"] else "normal operation only"
-    print(f"Sim mill capacity  |  {report['sale']}  |  {policy}  |  cash {dollars(report['cash_cents'])}"
+    print(f"Sim {title}  |  {report['sale']}  |  {policy}  |  cash {dollars(report['cash_cents'])}"
           f"  |  worst loss allowed {dollars(report['max_loss_cents'])}")
-    print(f"Current quotas  |  {describe(base)}  |  mean {mean(base['weighted_net_cent_bp'])}")
+    print(f"{baseline}  |  {describe(base)}  |  mean {mean(base['weighted_net_cent_bp'])}")
     if report["at_zero"]:
         print(f"Change in mean profit if the package is free  |  {mean(report['free_gain_cent_bp'])}")
     print(f"{report['decision'].capitalize()} the package at {dollars(fee)} upfront")
@@ -137,23 +152,24 @@ def display_quota(report):
     else:
         print("  No eligible purchase after paying the fee")
     if cap is None:
-        print("No improvement even with free capacity.")
+        print("No improvement even with free sorting." if sorting else "No improvement even with free capacity.")
         return
     print(f"Highest fee that improves mean profit  |  {dollars(cap)}  |  {describe(report['at_ceiling'])}")
     refused = report["next_plan"]
     if refused:
         if refused["blocker"] == "no_gain":
-            term = "no improvement over current quotas"
+            term = "no improvement over whole-tract sales" if sorting else "no improvement over current quotas"
         else:
             reasons = refused.get("route_failures", [refused["blocker"]])
             term = constraints(reasons, refused.get("uncovered", {}))
         print(f"  At {dollars(report['tested_fee_cents'])} these purchases and terms fail  |  {term}")
     else:
         print("  Reached maximum input fee")
-    paid = report["decision"] == "reserve"
-    rows_needed = report["capacity_at_fee"] if paid else report["capacity_at_ceiling"]
-    print("Extra capacity needed at the quoted fee" if paid else "Extra capacity needed at the fee ceiling")
-    for row in rows_needed:
-        print(f"  {row['bid']}  {row['product']}  |  {decimal_text(row['needed_thousandths'], 3)}"
-              f" / {decimal_text(row['offered_thousandths'], 3)} {row['unit']}")
+    if not sorting:
+        paid = report["decision"] == "reserve"
+        rows_needed = report["capacity_at_fee"] if paid else report["capacity_at_ceiling"]
+        print("Extra capacity needed at the quoted fee" if paid else "Extra capacity needed at the fee ceiling")
+        for row in rows_needed:
+            print(f"  {row['bid']}  {row['product']}  |  {decimal_text(row['needed_thousandths'], 3)}"
+                  f" / {decimal_text(row['offered_thousandths'], 3)} {row['unit']}")
     print("One cash fee for the entire package. Assumes payment on schedule. Before tax.")

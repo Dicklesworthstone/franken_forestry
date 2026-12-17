@@ -504,6 +504,62 @@ def export_quotes(report):
                          limiting_terms(q), *values])
 
 
+def route_rows(book, report):
+    """Allocate each contract, tract and window charge once per possible outcome."""
+    package = decision = ""
+    if "decision" in report:
+        decision = report["decision"]
+        package = "sorting" if report.get("sorting") else "quota"
+        plan = report["at_fee"] if decision == "reserve" else report["current"]
+        if package == "sorting" and decision == "decline":
+            book = book.whole
+    else:
+        plan = report["best"]
+    cover = "any_one_mill" if book.cover_closures else "none"
+    quote = decimal_text(report["fee_cents"], 2) if package else ""
+
+    for closed, route in [("", plan), *plan.get("fallbacks", {}).items()]:
+        for case, ledger in route["by_case"].items():
+            remaining = ledger["net_cents"]
+            line_fee, interest = ledger["fee_cents"], ledger["interest_cents"]
+            draw, package_fee = ledger["draw_cents"], ledger.get("reservation_cents", 0)
+            for name, outlet in route["outlets"].items():
+                tract = book.tracts[name]
+                purchase, crew = tract.ask, tract.days
+                for mill, flow, receipts in book.contract_flows(name, outlet, case):
+                    terms = book.split.terms[name] if book.split else tract.contracts
+                    bid, _ = terms[mill]
+                    setup, commission = bid.fixed, flow["commission_cents"]
+                    payments = " | ".join(f"{day}={decimal_text(value, 2)}" for day, value in sorted(receipts.items()))
+                    for grade, row in flow["lines"].items():
+                        qty = tract.cases[case].quantities[grade]
+                        gross, logging, haul = row["gross_cents"], row["logging_cents"], row["haul_cents"]
+                        net = gross - logging - haul - setup - commission - purchase - line_fee - package_fee - interest
+                        remaining -= net
+                        amounts = (bid.rates[grade].price, gross, logging, haul, setup, commission, purchase,
+                                   line_fee, package_fee, draw, interest, net)
+                        yield [book.name, package, quote, decision, cover, closed, case, decimal_text(book.weights[case], 2),
+                               route["facility"], name, grade, mill, tract.products[grade], decimal_text(qty, 3),
+                               *(decimal_text(v, 2) for v in amounts), crew, payments]
+                        setup = commission = purchase = crew = line_fee = package_fee = draw = interest = 0
+                        payments = ""
+            if remaining:
+                raise ValueError("product export does not reconcile to the funded case")
+
+
+def export_routes(book, report):
+    # Verify every state before writing even the header.
+    data = list(route_rows(book, report))
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["sale", "package", "quoted_fee_usd", "decision", "required_cover", "closed_mill", "case",
+                     "probability_pct", "facility",
+                     "tract", "product", "mill", "unit", "quantity", "rate_usd", "gross_usd", "logging_usd",
+                     "haul_usd", "setup_usd", "commission_usd", "purchase_usd", "bank_fee_usd", "package_fee_usd",
+                     "draw_usd", "interest_usd", "net_usd", "crew_days", "contract_receipts_day_usd"])
+    writer.writerows(data)
+    return 0
+
+
 def display_portfolio(report):
     plan = report["best"]
     print(f"Sim timber purchases  |  {report['sale']}  |  cash {dollars(report['cash_cents'])}"

@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reprice complete alternatives independently, including timing, allocation and malformed inputs.
   - [x] Document a public decision and retain CLI and test evidence.
 - [ ] **ff-wp-06-fyq.21** Negotiate the price of sorting.
-  - [ ] Compare the quoted cash fee with whole-tract alternatives and enforce the loss and loan limits.
-  - [ ] Find and retry the last improving cent and first refusal across purchases and loans.
-  - [ ] Export a grade and volume sheet for the selected routes, with closure plans separated.
-  - [ ] Verify fee, routing, conservation and decline decisions with direct calculations.
+  - [x] Compare the quoted cash fee with whole-tract alternatives and enforce the loss and loan limits.
+  - [x] Find and retry the last improving cent and first refusal across purchases and loans.
+  - [x] Export a grade and volume sheet for the selected routes, with closure plans separated.
+  - [x] Verify fee, routing, conservation and decline decisions with direct calculations.
   - [ ] Replay earlier reports and retain full tests and public examples.
 - [ ] Verify tracker, hashes, committed source and branch state.
 

@@ -11,9 +11,9 @@ from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from margins import display_margins, export_margins, margins
-from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes
+from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
-from quota import display_quota, price_quota
+from quota import display_access, price_quota, price_sorting
 from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
 from sale import iso_day, load, number
@@ -42,6 +42,8 @@ def main():
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
     parser.add_argument("--split-products", action="store_true",
                         help="allow each product to ship separately under the supplied delivered terms")
+    parser.add_argument("--sorting-fee", metavar="USD", type=number,
+                        help="value one upfront fee for sorting at fixed asks and current quotas")
     parser.add_argument("--cover-closures", action="store_true",
                         help="require a funded reroute after any one mill closes before operations")
     parser.add_argument("--reserve-quota", metavar="USD", type=number,
@@ -60,6 +62,7 @@ def main():
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
     output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
+    output.add_argument("--routes-csv", action="store_true", help="export portfolio routes and contract cash by case")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--closed", metavar="BID", help="export the plan with this mill closed")
     scenario.add_argument("--extra-slot", metavar="BID", help="export the plan with one extra shared slot here")
@@ -69,6 +72,11 @@ def main():
     hurdles = (args.ask, args.min_profit, args.max_loss)
     if args.split_products and not args.portfolio:
         parser.error("--split-products requires --portfolio")
+    if args.sorting_fee is not None and (not args.split_products or args.reserve_quota is not None
+                                         or args.quotes or args.quotes_csv):
+        parser.error("--sorting-fee requires --split-products without quotes or --reserve-quota")
+    if args.routes_csv and (not args.portfolio or args.quotes):
+        parser.error("--routes-csv requires --portfolio without --quotes")
     if args.cover_closures and not args.portfolio:
         parser.error("--cover-closures requires --portfolio")
     if args.reserve_quota is not None and (not args.portfolio or args.quotes or args.quotes_csv):
@@ -132,10 +140,14 @@ def main():
         elif args.portfolio:
             book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss,
                              args.cover_closures, args.split_products)
-            if args.reserve_quota is not None:
+            if args.sorting_fee is not None:
+                report = price_sorting(book, args.sorting_fee)
+            elif args.reserve_quota is not None:
                 report = price_quota(book, args.directory, args.reserve_quota)
             else:
                 report = book.compare(quotes=args.quotes or args.quotes_csv)
+            if args.routes_csv:
+                return export_routes(book, report)
         elif buying:
             report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)
         elif args.finance:
@@ -171,8 +183,8 @@ def main():
         display_audit(report)
     elif args.quotes_csv:
         export_quotes(report)
-    elif args.reserve_quota is not None:
-        display_quota(report)
+    elif args.reserve_quota is not None or args.sorting_fee is not None:
+        display_access(report)
     elif args.portfolio:
         display_portfolio(report)
         if args.quotes:

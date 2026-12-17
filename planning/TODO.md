@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Collecting overdue sales before the next dispatch
+
+- [x] Check the ready queue and keep the existing company admission requirements intact.
+- [ ] **ff-wp-06-fyq.9** Reconcile overdue collections.
+  - [ ] Validate exact buyer, bid, invoice, deposit and allocation identities and dates.
+  - [ ] Apply only allocated clearances. Test partial payments, split deposits, returns and unapplied cash.
+  - [ ] Separate disputes and holdbacks, calculate due dates and aggregate exposure across affiliated mills.
+  - [ ] Export the invoice queue and verify changed cutoffs and invalid data.
+  - [ ] Document the operator example and retain fresh command output.
+- [ ] **ff-wp-06-fyq.10** Connect open invoices to the next batch.
+  - [ ] Enforce buyer limits on gross new exposure, including locked trucks, split destinations and shared limits.
+  - [ ] Optimize the credit-feasible plan, then price a separate collection from each buyer to the penny.
+  - [ ] Keep proposed collections out of current cash and withhold partial plans and unsupported profit deltas.
+  - [ ] Verify against exhaustive small markets and a dated before-and-after dispatch.
+  - [ ] Document the decision, recheck prior workflows and retain evidence.
+- [ ] Verify the final suite, tracker, artifact contents and branch tips.
+
 ## Timber sale financing and purchase price
 
 - [x] Recheck readiness and scope the two cash decisions independently of blocked company and auction gates.

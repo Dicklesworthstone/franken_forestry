@@ -12,13 +12,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check crew time, joint volumes by mill and grade and worst-case loss on every fixed choice.
   - [x] Compare with passing, the best single tract and cash-only options. Show plan and cash details.
   - [x] Run independent pricing, input, timing, quota and order checks. Retain CLI and test evidence.
-- [ ] **ff-wp-06-fyq.14** Calculate competitive prices for each tract.
+- [x] **ff-wp-06-fyq.14** Calculate competitive prices for each tract.
   - [x] Optimize without the tract and reprice competing bundles, outlets and financing with it.
   - [x] Show the tie or advantage, partners, next-cent blocker, headroom or required discount and no-bid cases.
   - [x] Export individual negotiation limits and explain why they cannot all be spent together.
   - [x] Reprice all pennies on independent small inputs and replay each full-sized limit.
-  - [ ] Verify earlier outputs, run the full suite and retain the revision and evidence.
-- [ ] Check the tracker, hashes, final commands, branch tips and outstanding work.
+  - [x] Verify earlier outputs, run the full suite and retain the revision and evidence.
+- [x] Check the tracker, hashes, final commands, branch tips and outstanding work.
+
+At `ea3a2ff`, [seven portfolio tests](../docs/delivery/artifacts/ef620bb49075beedb25ff28ea809863ef6a24867778b16e801c3c655688df96b) cover
+the [80-day purchase](../docs/delivery/artifacts/e426aa390479a5e4021669107f8b2ab366860057f5cd248f6d9ec9b8bb1e8369) and the [76-day alternative](../docs/delivery/artifacts/7c4c5ccc179e02fe6d763e3726d4e3a6f56dda1169422f7fd1ddde2a1130c05b).
+The modeled gain over Longleaf alone is $31,669.20 at the original asks.
+At `a8c2bc1`, the [walk-away prices](../docs/delivery/artifacts/02517b31a1a2ff623b7821baf36de14aa9d628e4c829271234cc9e3c46c0ca00) and [negotiation CSV](../docs/delivery/artifacts/2975c8f9633c05f4932f2c85e35193d27ed7e695021c6063323786504e0da512)
+put Longleaf at $135,557.56 with the other asks fixed. Individual price increases compete for
+the same budget. The [104-test suite](../docs/delivery/artifacts/6d1d10f5ca7bda4810fc94db11b060caafeb4feeafbd8f97e294dc9e873574f8) and [13 tests on Python 3.9](../docs/delivery/artifacts/eda8ce76064ba0cb0ce524d68775545309ab2ca4b124dba9015052bfdb9c62c0)
+passed. Twenty-one earlier outputs matched. Solo verification of supplied Sim cases only.
+No field volumes, financing approval, commercial bids or actual profits were verified.
 
 ## Finding missing timber revenue before the next sale
 

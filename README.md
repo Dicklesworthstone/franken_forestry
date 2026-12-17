@@ -13,6 +13,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > To [compare timber bids on your own tract](#which-timber-bid-leaves-the-most-cash),
 > edit three CSVs and run the offline Sim calculator with Python.
+> Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
@@ -150,7 +151,7 @@ of the pinned accounting registry remain future work.
 
 ### Which timber bid leaves the most cash?
 
-Start with the [editable example](tools/timber_sale/example). Run from the repo root with Python 3.10+
+Start with the [editable example](tools/timber_sale/example). Run from the repo root with Python 3.9+
 and the standard library. The calculator reads local files and writes the report to stdout.
 
 ```bash
@@ -205,6 +206,47 @@ at the time of the decision. The optional check fee and target default to zero.
 This offline Sim comparison assumes full sale and collection with unchanged terms. It excludes
 financing, taxes, legal constraints, payment delays and the value of keeping the timber.
 Its user-supplied scenarios have no field calibration or ledger admission.
+
+
+### Did the buyer credit every load?
+
+The same rate sheet can check a buyer statement for one delivered or pay-as-cut bid.
+The example contains five accepted scale tickets and five statement rows.
+Both total **$5,559**. Run the first command to see why the statement still needs review.
+It deliberately exits **1**. The second reads the correction and exits **0**.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/example --audit Ridge
+python3 -BI tools/timber_sale tools/timber_sale/example --audit Ridge --statement tools/timber_sale/example/corrected.csv
+```
+
+| Ticket | What to check | Difference |
+| --- | --- | ---: |
+| S-103 | The statement omits 24 tons of pulpwood at $29 | $696 short |
+| S-102 | 26 tons of sawlogs at $59 became 25 tons of chip-n-saw at $42 | $484 short |
+| S-104 | A higher rate and a $1 arithmetic discrepancy | $25 excess |
+| S-999 | No accepted ticket matches this credit | $1,155 unmatched |
+
+The **$1,180 gross shortage** remains visible even though the other two entries offset it.
+For S-102, the missing ton accounts for $59. Repricing the remaining 25 tons from sawlog to
+chip-n-saw at the agreed rates accounts for $375. The quoted $42 instead of $44 accounts
+for the last $50. Each step rounds to cents, so the components add to the ticket difference.
+
+Use the agreed `bids.csv` and `rates.csv` with [tickets.csv](tools/timber_sale/example/tickets.csv)
+and [statement.csv](tools/timber_sale/example/statement.csv). No forecast is needed.
+Supply a single batch, one accepted line and at most one statement line per ticket ID.
+Preserve leading zeros in ticket IDs. A statement with only a header means no loads were credited.
+Each statement amount is gross before any commission, costs, taxes, advances or holdbacks.
+
+- Add `--exceptions-csv` for a spreadsheet of disputed rows sorted by absolute dollar amount.
+  Amounts are signed cents, positive for shortages. An unmatched credit has no known difference.
+  Quantities are thousandths of the named unit. Add `--json` instead for every row and the totals.
+- Exit 0 means every ticket and line matched. Exit 1 flags discrepancies, even if money nets
+  to zero. Exit 2 means invalid input, including duplicate tickets, mixed sales, conflicting
+  units and unpriced products.
+
+The check cannot authenticate tickets, resolve split payments or prove an amount is due.
+It does not apply cash or write to a ledger.
 
 
 ### Reconcile inventory, route haul, clear markets and compare rotations

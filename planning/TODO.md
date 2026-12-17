@@ -15,10 +15,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Exercise changed inputs, invalid schedules, no affordable bids, ties, rounding and repeatability.
   - [x] Document the decision, rerun the operator example and retain the output.
 - [ ] **ff-wp-06-fyq.5** Check the statement against the same rate sheet.
-  - [ ] Bind the selected sale and bid to accepted tickets and statement lines.
-  - [ ] Separate missing and extra rows, quantity, grade, price and arithmetic differences.
-  - [ ] Reconcile gross shortages, overages and unmatched money without netting away exceptions.
-  - [ ] Test offsetting errors, mixed units, duplicate tickets, empty statements and a corrected replay.
+  - [x] Bind the selected sale and bid to accepted tickets and statement lines.
+  - [x] Separate missing and extra rows, quantity, grade, price and arithmetic differences.
+  - [x] Reconcile gross shortages, overages and unmatched money without netting away exceptions.
+  - [x] Test offsetting errors, mixed units, duplicate tickets, empty statements and a corrected replay.
   - [ ] Document operator commands and retain the discrepancy and correction evidence.
 - [ ] Verify the combined test suite, tracker, retained bytes and branch tips.
 

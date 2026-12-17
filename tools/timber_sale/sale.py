@@ -1,5 +1,7 @@
 """Single-sale Sim inputs. All money in cents, volume in thousandths."""
 
+from __future__ import annotations
+
 import csv
 from dataclasses import dataclass, field
 import re
@@ -26,6 +28,13 @@ def number(value, places=2):
         raise ValueError(f"expected unsigned decimal with up to {places} places, got {value!r}")
     whole, _, frac = value.partition(".")
     return int(whole + frac.ljust(places, "0"))
+
+
+def amount(row, column, where, places=2):
+    try:
+        return number(row[column], places)
+    except ValueError as error:
+        raise ValueError(f"{where} column {column} {error}") from error
 
 
 def label(value):
@@ -92,51 +101,65 @@ def product_key(row, units, where):
 
 
 def load(directory):
-    sale, cases, units, bids = None, {}, {}, {}
+    sale, cases, units = None, {}, {}
     for where, row in rows(directory / "volumes.csv", "sale case probability_pct signal product unit quantity"):
         if sale is None:
             sale = label(row["sale"])
         same_sale(row, sale, where)
         name = label(row["case"])
         product, unit = label(row["product"]), label(row["unit"])
-        weight, signal = number(row["probability_pct"]), label(row["signal"])
+        weight, signal = amount(row, "probability_pct", where), label(row["signal"])
         case = cases.setdefault(name, Case(weight, signal))
         if not weight or (weight, signal) != (case.weight, case.signal):
             raise ValueError(f"{where} inconsistent signal or invalid probability for {name}")
         if units.setdefault(product, unit) != unit or product in case.quantities:
             raise ValueError(f"{where} duplicate product or inconsistent unit for {product}")
-        case.quantities[product] = number(row["quantity"], 3)
+        case.quantities[product] = amount(row, "quantity", where, 3)
     if sum(c.weight for c in cases.values()) != BASIS:
         raise ValueError("case probabilities must sum to 100% counting each case once")
     for name, case in cases.items():
         if case.quantities.keys() != units.keys():
             raise ValueError(f"missing product in {name}, supply an explicit zero for no volume")
 
+    _, _, bids = load_terms(directory, sale, units)
+    return sale, dict(sorted(units.items())), dict(sorted(cases.items())), bids
+
+
+def load_terms(directory, sale=None, units=None):
+    """Post-sale checks need the agreed terms, independently of the original forecasts."""
+    bids = {}
+    infer_products = units is None
+    if infer_products:
+        units = {}
     for where, row in rows(directory / "bids.csv", "sale bid form lump_usd fixed_cost_usd commission_pct"):
+        if sale is None:
+            sale = label(row["sale"])
         same_sale(row, sale, where)
         key, form = label(row["bid"]), row["form"]
         if key in bids or form not in ("lump", "pay_as_cut", "delivered"):
             raise ValueError(f"{where} duplicate bid or unknown form")
         if (form == "lump") != bool(row["lump_usd"]):
             raise ValueError(f"{where} only lump bids must have a lump price")
-        lump = number(row["lump_usd"]) if form == "lump" else None
-        commission = number(row["commission_pct"])
+        lump = amount(row, "lump_usd", where) if form == "lump" else None
+        commission = amount(row, "commission_pct", where)
         if commission >= BASIS:
             raise ValueError(f"{where} commission must be less than 100%")
-        bids[key] = Bid(form, lump, number(row["fixed_cost_usd"]), commission)
+        bids[key] = Bid(form, lump, amount(row, "fixed_cost_usd", where), commission)
 
     header = "sale bid product unit price_usd logging_usd haul_usd"
     for where, row in rows(directory / "rates.csv", header, allow_empty=True):
         same_sale(row, sale, where)
         bid = bids.get(row["bid"])
+        if infer_products:
+            units.setdefault(label(row["product"]), label(row["unit"]))
         product = product_key(row, units, where)
         if bid is None or bid.form == "lump" or product in bid.rates:
             raise ValueError(f"{where} unknown bid, lump bid or duplicate rate")
-        rate = Rate(*(number(row[f + "_usd"]) for f in ("price", "logging", "haul")))
+        rate = Rate(*(amount(row, f + "_usd", where) for f in ("price", "logging", "haul")))
         if bid.form == "pay_as_cut" and (rate.logging or rate.haul):
             raise ValueError(f"{where} buyer bears logging and haul on pay_as_cut")
         bid.rates[product] = rate
     for key, bid in bids.items():
-        if bid.form != "lump" and bid.rates.keys() != units.keys():
+        if bid.form != "lump" and (not bid.rates or bid.rates.keys() != units.keys()):
             raise ValueError(f"missing rate for {key} on {sorted(units.keys() - bid.rates.keys())}")
-    return sale, dict(sorted(units.items())), dict(sorted(cases.items())), dict(sorted(bids.items()))
+    return sale, units, dict(sorted(bids.items()))

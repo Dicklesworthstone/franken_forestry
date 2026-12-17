@@ -1,0 +1,6 @@
+sale,bid,ticket,product,unit,quantity,price_usd,gross_usd
+Pine40,Ridge,S-101,Sawlog,green_short_ton,25,59,1475
+Pine40,Ridge,S-102,Sawlog,green_short_ton,26,59,1534
+Pine40,Ridge,S-103,Pulpwood,green_short_ton,24,29,696
+Pine40,Ridge,S-104,ChipNSaw,green_short_ton,25,44,1100
+Pine40,Ridge,S-105,Pulpwood,green_short_ton,26,29,754

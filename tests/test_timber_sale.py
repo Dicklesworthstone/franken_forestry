@@ -1,6 +1,8 @@
 """Black-box acceptance checks on private copies of the editable sheets."""
 
 import csv
+from decimal import Decimal
+from io import StringIO
 from itertools import product
 import json
 from pathlib import Path
@@ -216,6 +218,146 @@ class Compare(SaleFixture):
                 self.reset()
                 self.edit(sheet, old, new)
                 self.run_cli("--cash", "125000", status=2)
+
+
+class Settlement(SaleFixture):
+    def audit(self, *args, status=1):
+        return json.loads(self.run_cli("--audit", "Ridge", "--json", *args, status=status))
+
+    def test_zero_net_still_has_four_exceptions(self):
+        report = self.audit()
+        self.assertEqual(report["expected_cents"], 555900)
+        self.assertEqual(report["stated_cents"], 555900)
+        self.assertEqual(report["difference_cents"], 0)
+        self.assertEqual(report["gross_short_cents"], 118000)
+        self.assertEqual(report["matched_short_cents"], 48400)
+        self.assertEqual(report["missing_cents"], 69600)
+        self.assertEqual(report["matched_excess_cents"], 2500)
+        self.assertEqual(report["unmatched_cents"], 115500)
+        self.assertEqual(report["exception_count"], 4)
+        by_id = {line["ticket"]: line for line in report["lines"]}
+        self.assertIsNone(by_id["S-999"]["difference_cents"])
+        self.assertIsNone(by_id["S-103"]["stated"])
+        self.assertEqual(by_id["S-102"]["causes_cents"],
+                         dict(quantity=5900, product=37500, rate=5000, arithmetic=0))
+        self.assertEqual(by_id["S-104"]["causes_cents"],
+                         dict(quantity=0, product=0, rate=-2400, arithmetic=-100))
+        self.assertIn("Gross short $1,180.00", self.run_cli("--audit", "Ridge", status=1))
+
+    def test_export_with_empty_cells_and_reverse_order(self):
+        args = ("--audit", "Ridge", "--exceptions-csv")
+        data = self.run_cli(*args, status=1)
+        rows = list(csv.DictReader(StringIO(data)))
+        self.assertEqual([r["ticket"] for r in rows], ["S-999", "S-103", "S-102", "S-104"])
+        self.assertEqual(rows[0]["difference_cents"], "")
+        self.assertEqual(rows[1]["stated_gross_cents"], "")
+        self.assertEqual(rows[2]["accepted_product"], "Sawlog")
+        self.assertEqual(rows[2]["stated_quantity_thousandths"], "25000")
+        self.assertEqual(rows[2]["difference_cents"], "48400")
+        before = self.audit()
+        self.reverse("rates", "tickets", "statement", "bids")
+        self.assertEqual(self.audit(), before)
+        self.assertEqual(self.run_cli(*args, status=1), data)
+
+    def test_correction_needs_no_forecast(self):
+        (self.folder / "volumes.csv").write_text("no forecast\n")
+        corrected = self.audit("--statement", "corrected.csv", status=0)
+        self.assertEqual(corrected["exception_count"], 0)
+        self.assertEqual(len(corrected["lines"]), 5)
+        self.assertTrue(all(x["accepted"] == x["stated"] for x in corrected["lines"]))
+        self.assertEqual(corrected["gross_short_cents"], 0)
+        self.assertEqual(corrected["stated_cents"], 555900)
+        self.assertEqual(self.audit()["exception_count"], 4)
+
+    def test_all_missing_and_free_grade(self):
+        path = self.folder / "statement.csv"
+        path.write_text(path.read_text().splitlines()[0] + "\n")
+        self.edit("rates", "29,12,8", "0,12,8")
+        report = self.audit()
+        self.assertEqual(report["statement_rows"], 0)
+        self.assertEqual(report["missing_cents"], 410900)
+        self.assertEqual(report["exception_count"], 5)
+
+    def test_subcent_and_offsetting_errors_survive(self):
+        self.edit("tickets", "S-101,Sawlog,green_short_ton,25", "S-101,Sawlog,green_short_ton,0.001")
+        self.edit("corrected", "25,59,1475", "0.001,59.01,0.06")
+        self.edit("corrected", "26,59,1534", "26,58,1534")
+        report = self.audit("--statement", "corrected.csv")
+        self.assertEqual(report["difference_cents"], 0)
+        self.assertEqual(report["gross_short_cents"], 0)
+        self.assertEqual(report["exception_count"], 2)
+        self.assertEqual(report["lines"][0]["issues"], ["rate"])
+        self.assertEqual(report["lines"][1]["issues"], ["rate", "arithmetic"])
+
+    def test_pay_as_cut_uses_selected_terms(self):
+        for name in ("tickets", "corrected"):
+            self.edit(name, "Ridge", "Creek")
+        report = json.loads(self.run_cli("--audit", "Creek", "--statement", "corrected.csv", "--json", status=1))
+        self.assertEqual(report["expected_cents"], (51 * 32 + 50 * 8 + 25 * 19) * 100)
+        self.assertEqual(report["matched_excess_cents"], 555900 - report["expected_cents"])
+
+    def test_input_and_mode_refusals(self):
+        for sheet, old, new in [
+            ("tickets", "S-101", "S-102"),
+            ("statement", "S-999", "S-102"),
+            ("statement", "S-101", "=500"),
+            ("statement", "Ridge", "Creek"),
+            ("tickets", "Ridge", "Creek"),
+            ("statement", "Pine40", "Pine4"),
+            ("tickets", "Pine40", "Pine400"),
+            ("tickets", "Sawlog", "Unknown"),
+            ("statement", "S-102,ChipNSaw", "S-102,Unknown"),
+            ("statement", "1475", "1475.003"),
+            ("statement", "1475", "-1475"),
+            ("tickets", "green_short_ton,25", "green_short_ton,0"),
+            ("tickets", "green_short_ton,25", "green_short_ton,25.0001"),
+            ("statement", "green_short_ton", "CCF"),
+            ("rates", "59,13,9", "59,13,9,"),
+        ]:
+            with self.subTest(sheet=sheet, replacement=new):
+                self.reset()
+                self.edit(sheet, old, new)
+                self.run_cli("--audit", "Ridge", status=2)
+        self.reset()
+        for args in [("--audit", "Oak"), ("--audit", "Rid"), ("--audit", "Ridge", "--cash", "5"),
+                     ("--audit", "Ridge", "--target", "0"), ("--cash", "5", "--exceptions-csv"),
+                     ("--cash", "5", "--statement", "corrected.csv")]:
+            self.run_cli(*args, status=2)
+        self.edit("rates", "Sawlog,green_short_ton", "Sawlog,CCF")
+        self.edit("tickets", "Sawlog,green_short_ton", "Sawlog,CCF")
+        self.edit("statement", "Sawlog,green_short_ton", "Sawlog,CCF")
+        self.assertIn("changes measurement basis", self.run_cli("--audit", "Ridge", status=2))
+
+    def test_independent_batch_reprices_fractional_loads(self):
+        # Independent Decimal extensions, penny rounding and a variety of simultaneous changes.
+        prices = {"Sawlog": "59.05", "ChipNSaw": "44.17", "Pulpwood": "29.81"}
+        for p, new in prices.items():
+            self.edit("rates", f"Ridge,{p},green_short_ton,{new[:2]},", f"Ridge,{p},green_short_ton,{new},")
+        header = "sale,bid,ticket,product,unit,quantity"
+        tickets = [header]
+        statement = [header + ",price_usd,gross_usd"]
+        deltas = []
+        for i in range(1, 501):
+            key = f"Pine40,Ridge,T{i:03}"
+            grade = list(prices)[i % 3]
+            stated_grade = list(prices)[(i // 5) % 3]
+            q = Decimal(20000 + i) / 1000
+            billed = q + Decimal(i % 7 - 3) / 100
+            rate = Decimal(prices[stated_grade]) + Decimal(i % 3 - 1) / 100
+            gross = round(rate * billed, 2) + Decimal(i % 5 - 2) / 100
+            tickets.append(f"{key},{grade},green_short_ton,{q}")
+            statement.append(f"{key},{stated_grade},green_short_ton,{billed},{rate},{gross}")
+            deltas.append(int(100 * (round(Decimal(prices[grade]) * q, 2) - gross)))
+        (self.folder / "tickets.csv").write_text("\n".join(tickets))
+        (self.folder / "statement.csv").write_text("\n".join(statement))
+        report = self.audit()
+        self.assertEqual(report["tickets"], 500)
+        self.assertEqual(report["gross_short_cents"], sum(max(x, 0) for x in deltas))
+        self.assertEqual(report["matched_excess_cents"], sum(max(-x, 0) for x in deltas))
+        self.assertEqual(report["difference_cents"], sum(deltas))
+        self.assertEqual([sum(line["causes_cents"].values()) for line in report["lines"]], deltas)
+        self.assertEqual([line["difference_cents"] for line in report["lines"]], deltas)
+
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
+> [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
@@ -405,6 +406,52 @@ Each statement amount is gross before any commission, costs, taxes, advances or 
 
 The check cannot authenticate tickets, resolve split payments or prove an amount is due.
 It does not apply cash or write to a ledger.
+
+
+### What is still owed on the last cut?
+
+The [dispatch example](tools/timber_sale/dispatch_example) includes earlier invoices from
+the same sale. Run the calculation at close of day. Use the second command for a
+spreadsheet sorted by the outstanding amount needing follow-up, then days late.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-15
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-15 --queue-csv > follow-up.csv
+```
+
+PineCo has $4,000.01 open, including $500 held until December 20 and $350 disputed.
+That leaves $3,150.01 due. A $1,369.21 payment is in transit, leaving **$1,780.80**
+for follow-up. That payment clears December 16 and is returned December 18. Rerun
+with those dates to see its effect on both the invoice and available credit.
+
+Use a copy of the four sheets below with your own `bids.csv` and `rates.csv`.
+Use USD to two decimal places, ISO dates and unique invoice and receipt IDs across
+the sale. Keep the header when a sheet has no activity.
+
+- [buyers.csv](tools/timber_sale/dispatch_example/buyers.csv) assigns bids to the buyer
+  who owes the money. Repeat a shared limit and outside exposure identically for all
+  that buyer's mills. Both count once. Use the limit and outside balance applicable
+  to the report date. Exclude invoices already in this batch from `other_open_usd`.
+- [invoices.csv](tools/timber_sale/dispatch_example/invoices.csv) starts with the billed
+  amount before receipts. Enter separate, nonoverlapping holdback and disputed portions.
+  The remainder is principal due on `due`. Supply `holdback_due` only for a nonzero
+  holdback with a known release date. A dispute stays out of the collection queue.
+- [receipts.csv](tools/timber_sale/dispatch_example/receipts.csv) records money received.
+  Leave clearance blank until confirmed. A return cancels the full receipt on that date.
+- [applications.csv](tools/timber_sale/dispatch_example/applications.csv) splits a receipt
+  across invoice parts (`principal`, `holdback`, `disputed`). Use one row per split.
+  A part cannot be allocated twice beyond its value, even while a payment is pending.
+
+Only a cleared and applied amount reduces open exposure. The queue includes payments
+in transit in the open amount and excludes them from follow-up. Review any unapplied
+amount with the buyer before asking for payment. The CSV repeats this buyer-level
+warning on each affected row. Sum only the line amounts. Add `--json` instead for
+receipt and invoice details.
+
+This offline Sim replay takes the invoice amounts, dates and clearance status as supplied.
+It cannot verify bank records, completeness or payment rights. Use `--audit` separately
+to check the underlying scale tickets. No messages or payments are sent.
 
 
 ### Reconcile inventory, route haul, clear markets and compare rotations

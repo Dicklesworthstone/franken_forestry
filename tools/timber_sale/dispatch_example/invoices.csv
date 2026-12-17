@@ -1,0 +1,5 @@
+sale,bid,invoice,issued,due,amount_usd,holdback_usd,holdback_due,disputed_usd
+South80,Ridge,R-1,2026-10-01,2026-11-01,5000.01,500,2026-12-20,250
+South80,Ridge,R-2,2026-11-10,2026-12-15,2000,0,,100
+South80,Fork,F-1,2026-10-15,2026-11-15,3000,500,2026-12-10,0
+South80,Valley,V-1,2026-12-01,2027-01-01,3500,0,,0

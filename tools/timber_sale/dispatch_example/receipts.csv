@@ -1,0 +1,4 @@
+sale,buyer,receipt,received,cleared,returned,amount_usd
+South80,PineCo,B-1,2026-11-23,2026-11-24,,3000
+South80,PineCo,B-2,2026-12-14,2026-12-16,2026-12-18,1369.21
+South80,Union,B-3,2026-12-01,2026-12-02,,3050

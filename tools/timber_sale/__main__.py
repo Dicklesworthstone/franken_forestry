@@ -9,6 +9,7 @@ from compare import compare, display
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from purchase import display_purchase, purchase
+from receivables import balances, display_balances, export_queue, iso_day
 from sale import load, number
 from settlement import audit, display_audit, export_exceptions
 
@@ -20,6 +21,7 @@ def main():
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
+    mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     funding = parser.add_mutually_exclusive_group()
     funding.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
@@ -33,6 +35,7 @@ def main():
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
     output.add_argument("--exceptions-csv", action="store_true", help="export only discrepancies for --audit")
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
+    output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--closed", metavar="BID", help="export the plan with this mill closed")
     scenario.add_argument("--extra-slot", metavar="BID", help="export the plan with one extra shared slot here")
@@ -55,6 +58,8 @@ def main():
         parser.error("--statement and --exceptions-csv require --audit")
     if args.dispatch_csv and not args.dispatch:
         parser.error("--dispatch-csv requires --dispatch")
+    if args.queue_csv and not args.collections:
+        parser.error("--queue-csv requires --collections")
     if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
@@ -66,6 +71,8 @@ def main():
                 if args.extra_slot is not None:
                     return export_dispatch(report, "extra_slot", args.extra_slot)
                 return export_dispatch(report, "optimal", None)
+        elif args.collections:
+            report = balances(args.directory, args.collections)
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif buying:
@@ -80,6 +87,10 @@ def main():
         print(json.dumps(report, indent=2, sort_keys=True))
     elif args.dispatch:
         display_dispatch(report)
+    elif args.queue_csv:
+        export_queue(report)
+    elif args.collections:
+        display_balances(report)
     elif args.exceptions_csv:
         export_exceptions(report)
     elif checking:

@@ -7,10 +7,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check the ready queue and keep the existing company admission requirements intact.
 - [ ] **ff-wp-06-fyq.9** Reconcile overdue collections.
-  - [ ] Validate exact buyer, bid, invoice, deposit and allocation identities and dates.
-  - [ ] Apply only allocated clearances. Test partial payments, split deposits, returns and unapplied cash.
-  - [ ] Separate disputes and holdbacks, calculate due dates and aggregate exposure across affiliated mills.
-  - [ ] Export the invoice queue and verify changed cutoffs and invalid data.
+  - [x] Validate exact buyer, bid, invoice, deposit and allocation identities and dates.
+  - [x] Apply only allocated clearances. Test partial payments, split deposits, returns and unapplied cash.
+  - [x] Separate disputes and holdbacks, calculate due dates and aggregate exposure across affiliated mills.
+  - [x] Export the invoice queue and verify changed cutoffs and invalid data.
   - [ ] Document the operator example and retain fresh command output.
 - [ ] **ff-wp-06-fyq.10** Connect open invoices to the next batch.
   - [ ] Enforce buyer limits on gross new exposure, including locked trucks, split destinations and shared limits.

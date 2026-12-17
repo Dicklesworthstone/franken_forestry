@@ -1,0 +1,7 @@
+sale,receipt,invoice,part,applied,amount_usd
+South80,B-1,R-1,principal,2026-11-23,2500
+South80,B-1,R-2,principal,2026-11-23,500
+South80,B-2,R-1,principal,2026-12-14,1369.21
+South80,B-3,F-1,principal,2026-12-01,2500
+South80,B-3,F-1,holdback,2026-12-01,250
+South80,B-3,V-1,principal,2026-12-02,200

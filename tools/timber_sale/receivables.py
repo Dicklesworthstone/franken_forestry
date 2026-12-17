@@ -134,8 +134,8 @@ def allocations(directory, sale, owners, invoices, receipts, cutoff):
     return splits
 
 
-def balances(directory, cutoff):
-    sale, _, bids = load_terms(directory)
+def balances(directory, cutoff, sale_terms=None):
+    sale, _, bids = sale_terms if sale_terms is not None else load_terms(directory)
     owners, terms = accounts(directory, sale, bids)
     invoices = read_invoices(directory, sale, owners)
     receipts = read_receipts(directory, sale, terms)

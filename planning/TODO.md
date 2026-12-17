@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Export the invoice queue and verify changed cutoffs and invalid data.
   - [x] Document the operator example and retain fresh command output.
 - [ ] **ff-wp-06-fyq.10** Connect open invoices to the next batch.
-  - [ ] Enforce buyer limits on gross new exposure, including locked trucks, split destinations and shared limits.
-  - [ ] Optimize the credit-feasible plan, then price a separate collection from each buyer to the penny.
-  - [ ] Keep proposed collections out of current cash and withhold partial plans and unsupported profit deltas.
-  - [ ] Verify against exhaustive small markets and a dated before-and-after dispatch.
+  - [x] Enforce buyer limits on gross new exposure, including locked trucks, split destinations and shared limits.
+  - [x] Optimize the credit-feasible plan, then price a separate collection from each buyer to the penny.
+  - [x] Keep proposed collections out of current cash and withhold partial plans and unsupported profit deltas.
+  - [x] Verify against exhaustive small markets and a dated before-and-after dispatch.
   - [ ] Document the decision, recheck prior workflows and retain evidence.
 - [ ] Verify the final suite, tracker, artifact contents and branch tips.
 

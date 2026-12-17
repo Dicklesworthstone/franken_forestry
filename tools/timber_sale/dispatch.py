@@ -19,6 +19,7 @@ class Load:
     quantity: int
     current: str
     locked: bool
+    excluded: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -33,8 +34,8 @@ def slots(row, key, where):
     return int(row[key])
 
 
-def read_dispatch(directory):
-    sale, units, bids = load_terms(directory)
+def read_dispatch(directory, terms=None):
+    sale, units, bids = terms if terms is not None else load_terms(directory)
     mills, loads = {}, {}
     header = "sale bid slots product unit product_slots"
     for where, row in rows(directory / "intake.csv", header):
@@ -153,6 +154,7 @@ class Market:
             self.groups[load].append(key)
         self.prices = {(load, name): ticket(bid, load) for load in self.groups
                        for name, bid in bids.items() if mills[name].limits[load.product]
+                       and name not in load.excluded
                        and (not load.locked or name == load.current)}
         self.cache = {}
 
@@ -305,12 +307,16 @@ def export_dispatch(report, scenario, mill):
         return 1
     context = dict(sale=report["sale"], scenario=scenario, scenario_bid=mill)
     identity = ("load", "product", "unit", "current_bid", "locked", "bid")
+    if "credit_as_of" in report:
+        context.update(credit_as_of=report["credit_as_of"], buyer="")
     money = ("price", "gross", "logging", "haul", "commission", "before_fixed", "fixed_on_first_load")
     fields = [*context, *identity, "quantity", *(k + "_usd" for k in money), "net_usd"]
     writer = csv.DictWriter(sys.stdout, fieldnames=fields, lineterminator="\n")
     writer.writeheader()
     for line in plan["lines"]:
         row = {k: line[k] for k in identity}
+        if "credit_as_of" in report:
+            row["buyer"] = report["buyer_by_bid"][line["bid"]]
         row["quantity"] = decimal_text(line["quantity_thousandths"], 3)
         for k in money:
             row[k + "_usd"] = decimal_text(line[k + "_cents"], 2)
@@ -319,7 +325,7 @@ def export_dispatch(report, scenario, mill):
     return 0
 
 
-def display_dispatch(report):
+def display_plan(report):
     count = report["loads"]
     prior, optimum = report["current"], report["optimal"]
     print(f"Sim mill dispatch  |  {report['sale']}  |  {count} whole loads"
@@ -351,9 +357,16 @@ def display_dispatch(report):
             q = decimal_text(line["quantity_thousandths"], 3)
             print(f"  {line['load']}  {line['product']}  {q} {line['unit']}"
                   f"  {move}{line['bid']}  {dollars(line['before_fixed_cents'])}")
-    else:
+    elif "max_loads" in optimum:
         print(f"At most {optimum['max_loads']} of {count} loads fit. Example unplaced loads  "
               + ", ".join(optimum["unplaced_example"]))
+    else:
+        print("No full dispatch fits current buyer credit.")
+
+
+def display_dispatch(report):
+    display_plan(report)
+    count = report["loads"]
 
     def effect(plan):
         if not plan["feasible"]:

@@ -170,5 +170,257 @@ class Collections(Books):
         self.cli("--dispatch", "--queue-csv", status=2)
 
 
+def exhaustive(folder, room):
+    """Price every assignment from the CSVs, independently of the flow solver."""
+    def read(sheet):
+        with (folder / (sheet + ".csv")).open() as stream:
+            return list(csv.DictReader(stream))
+
+    owners = {r["bid"]: r["buyer"] for r in read("buyers")}
+    bids = {r["bid"]: r for r in read("bids")}
+    fees = {k: int(100 * Decimal(v["fixed_cost_usd"])) for k, v in bids.items()}
+    slots = {r["bid"]: int(r["slots"]) for r in read("intake")}
+    grades = {(r["bid"], r["product"]): int(r["product_slots"]) for r in read("intake")}
+    choices = []
+    for truck in read("loads"):
+        lanes = []
+        for rate in read("rates"):
+            mill, grade = rate["bid"], rate["product"]
+            if grade != truck["product"] or not grades[mill, grade]:
+                continue
+            if truck["locked"] == "1" and mill != truck["current_bid"]:
+                continue
+            q = Decimal(truck["quantity"])
+            gross, logging, haul = (round(q * Decimal(rate[k + "_usd"]) * 100)
+                                    for k in ("price", "logging", "haul"))
+            fee = round(gross * Decimal(bids[mill]["commission_pct"]) / 100)
+            lanes.append((mill, grade, gross, gross - logging - haul - fee, truck["current_bid"] not in ("", mill)))
+        choices.append(lanes)
+    # Amounts independently reconciled as of 12/15, including the pending split once.
+    payments = {None: 0, "PineCo": 315001, "Union": 25000}
+    winners = dict.fromkeys(payments)
+    count = 0
+    for route in product(*choices):
+        count += 1
+        used, lanes, charges = {}, {}, {}
+        net = moves = 0
+        for mill, grade, gross, margin, moved in route:
+            key = mill, grade
+            used[mill] = used.get(mill, 0) + 1
+            lanes[key] = lanes.get(key, 0) + 1
+            if used[mill] > slots[mill] or lanes[key] > grades[key]:
+                break
+            buyer = owners[mill]
+            charges[buyer] = charges.get(buyer, 0) + gross
+            net += margin
+            moves += moved
+        else:
+            net -= sum(fees[k] for k in used)
+            gaps = {k: value - room[k] for k, value in charges.items() if value > max(0, room[k])}
+            for buyer, due in payments.items():
+                if gaps.keys() - {buyer} or gaps.get(buyer, 0) > due:
+                    continue
+                score = net, -gaps.get(buyer, 0), -moves
+                if winners[buyer] is None or score > winners[buyer]:
+                    winners[buyer] = score
+    return count, winners
+
+
+class CreditDispatch(Books):
+    def dispatch(self, day=DAY, status=0):
+        return json.loads(self.cli("--dispatch", "--credit-as-of", day, "--json", status=status))
+
+    def subset(self, *keys):
+        path = self.folder / "loads.csv"
+        header, *lines = path.read_text().splitlines()
+        path.write_text(header + "\n" + "".join(r + "\n" for r in lines if r.split(",")[1] in keys))
+
+    def verify(self, pine, union):
+        room = {"PineCo": pine, "Union": union}
+        examined, expected = exhaustive(self.folder, room)
+        report = self.dispatch(status=int(expected[None] is None))
+        for buyer, score in expected.items():
+            plan = report["collections"][buyer]["plan"] if buyer else report["optimal"]
+            if score is None:
+                self.assertFalse(plan["feasible"])
+                self.assertIsNone(plan["net_cents"])
+                self.assertNotIn("lines", plan)
+                continue
+            self.assertTrue(plan["feasible"])
+            self.assertEqual((plan["net_cents"], -plan["collection_cents"], -len(plan["changed_loads"])),
+                             score, buyer)
+            self.assertEqual(len(plan["lines"]), report["loads"])
+            for owner, cap in room.items():
+                gross = sum(r["gross_cents"] for r in plan["lines"] if report["buyer_by_bid"][r["bid"]] == owner)
+                self.assertEqual(plan["gross_by_buyer_cents"].get(owner, 0), gross)
+                self.assertLessEqual(gross, max(0, cap + (plan["collection_cents"] if buyer == owner else 0)))
+        return examined
+
+    def test_all_157464_grade_eligible_routes(self):
+        self.assertEqual(self.verify(599999, 1520000), 157464)
+
+    def test_small_markets_changing_prices_limits_and_commitments(self):
+        for i, (pine, union) in enumerate(product((0, 180000, 354000, 500000), (210000, 350000, 612000))):
+            with self.subTest(pine=pine, union=union):
+                self.reset()
+                self.subset("T01", "T03", "T05", "T06", "T08", "T10")
+                self.edit("buyers", "10000,0", f"{4000 + pine // 100}.01,0")
+                self.edit("buyers", "20000,1250", f"{4800 + union // 100},1250")
+                self.edit("rates", "72,13,8", f"{60 + i}.03,13,8.19")
+                self.edit("intake", "Fork,6,", f"Fork,{i % 3 + 1},")
+                if i % 2:
+                    self.edit("loads", "24,Fork,0", "24,Fork,1")
+                self.verify(pine, union)
+
+    def test_payment_clears_and_returns_with_one_load_at_stake(self):
+        before = self.dispatch()
+        case = before["collections"]["PineCo"]
+        self.assertEqual(before["optimal"]["net_cents"], 878080)
+        self.assertEqual(before["improvement_cents"], 101440)
+        self.assertEqual(case["gain_cents"], 39200)
+        self.assertEqual(case["plan"]["collection_cents"], 136921)
+        self.assertEqual(case["pending_receipts_cents"], {"B-2": 136921})
+        self.assertEqual(case["beyond_pending_cents"], 0)
+        self.assertEqual(case["reroutes"], [dict(load="T06", from_bid="Fork", to_bid="Ridge")])
+        self.assertEqual(before["collections"]["Union"]["gain_cents"], 0)
+        paid = self.dispatch("2026-12-16")
+        self.assertEqual(paid["optimal"]["lines"], case["plan"]["lines"])
+        self.assertEqual(paid["optimal"]["net_cents"], 917280)
+        self.assertEqual(paid["collections"]["PineCo"]["plan"]["collection_cents"], 0)
+        returned = self.dispatch("2026-12-18")
+        self.assertEqual(returned["optimal"], before["optimal"])
+        self.assertEqual(returned["collections"]["PineCo"]["pending_receipts_cents"], {})
+        self.assertEqual(returned["collections"]["PineCo"]["beyond_pending_cents"], 136921)
+        for sheet in ("applications", "receipts"):
+            self.edit(sheet, "1369.21", "1369.20")
+        short = self.dispatch("2026-12-16")
+        self.assertLess(short["optimal"]["net_cents"], 917280)
+        self.assertEqual(short["collections"]["PineCo"]["plan"]["collection_cents"], 1)
+
+    def test_pending_receipt_counts_only_due_splits_toward_the_shortfall(self):
+        self.edit("applications", "1369.21", "1000")
+        self.append("applications", "South80,B-2,R-1,holdback,2026-12-14,300")
+        self.append("applications", "South80,B-2,R-2,principal,2026-12-15,50")
+        case = self.dispatch()["collections"]["PineCo"]
+        self.assertEqual(case["pending_receipts_cents"], {"B-2": 105000})
+        self.assertEqual(case["beyond_pending_cents"], 31921)
+        text = self.cli("--dispatch", "--credit-as-of", DAY)
+        self.assertIn("Check B-2  |  pending against due invoices $1,050.00", text)
+        self.assertIn("Gap beyond pending amounts on due items $319.21", text)
+        self.assertIn("Check $100.00 in unapplied receipts", text)
+
+    def test_shared_buyer_can_block_a_batch_and_only_one_payment_releases_it(self):
+        self.subset("T05", "T10")
+        self.edit("loads", ",0\n", ",1\n")
+        # Fork $1,344 and Valley $900 each fit individually. The buyer has $2,100.
+        self.edit("buyers", "20000,1250", "6900,1250")
+        report = self.dispatch(status=1)
+        self.assertIsNone(report["improvement_cents"])
+        self.assertIsNone(report["current"]["net_cents"])
+        self.assertIn("Union needs $144.00", report["current"]["violations"][0])
+        self.assertFalse(report["collections"]["PineCo"]["plan"]["feasible"])
+        case = report["collections"]["Union"]
+        self.assertEqual(case["plan"]["collection_cents"], 14400)
+        self.assertIsNone(case["gain_cents"])
+        self.assertEqual(case["plan"]["gross_by_buyer_cents"], {"Union": 224400})
+        self.assertIn("No complete dispatch", self.cli("--dispatch", "--credit-as-of", DAY, "--dispatch-csv", status=1))
+        self.edit("buyers", "6900,1250", "6793.99,1250")
+        self.assertFalse(self.dispatch(status=1)["collections"]["Union"]["plan"]["feasible"])
+
+    def test_payment_must_cover_prior_excess_and_cannot_use_hold_or_dispute(self):
+        self.subset("T05")
+        self.edit("loads", "24,Fork,0", "24,Ridge,1")
+        self.edit("buyers", "10000,0", "2578,0")
+        plan = self.dispatch(status=1)["collections"]["PineCo"]["plan"]
+        self.assertEqual(plan["collection_cents"], 315001)
+        self.edit("buyers", "2578,0", "2577.99,0")
+        self.assertFalse(self.dispatch(status=1)["collections"]["PineCo"]["plan"]["feasible"])
+        self.edit("loads", "24,Ridge,1", "24,Ridge,0")
+        report = self.dispatch()
+        self.assertIsNone(report["improvement_cents"])
+        self.assertNotIn("PineCo", report["optimal"]["gross_by_buyer_cents"])
+
+    def test_same_net_prefers_smaller_payment_even_if_a_truck_must_move(self):
+        self.subset("T05")
+        self.edit("loads", "24,Fork,0", "24,Ridge,0")
+        self.edit("buyers", "10000,0", "5000,0")
+        self.edit("rates", "72,13,8", "56,13,8")
+        self.edit("bids", ",200,2", ",180,2")
+        self.verify(99999, 1520000)
+        case = self.dispatch()["collections"]["PineCo"]
+        self.assertEqual(case["plan"]["collection_cents"], 0)
+        self.assertEqual(case["plan"]["changed_loads"], ["T05"])
+        self.assertEqual(case["gain_cents"], 0)
+
+    def test_csv_exports_only_current_credit_and_is_stable(self):
+        args = ("--dispatch", "--credit-as-of", DAY, "--dispatch-csv")
+        csv_text = self.cli(*args)
+        records = list(csv.DictReader(StringIO(csv_text)))
+        self.assertEqual(len(records), 12)
+        self.assertEqual({r["credit_as_of"] for r in records}, {DAY})
+        self.assertEqual([r["buyer"] for r in records if r["load"] == "T06"], ["Union"])
+        self.assertEqual(sum(Decimal(r["net_usd"]) for r in records), Decimal("8780.80"))
+        before = self.dispatch()
+        self.reverse("loads", "intake", "rates", "buyers", "bids", "receipts", "applications")
+        self.assertEqual(self.cli(*args), csv_text)
+        self.assertEqual(self.dispatch(), before)
+        for flag in ("--closed", "--extra-slot"):
+            self.cli(*args, flag, "Ridge", status=2)
+        self.cli("--credit-as-of", DAY, "--cash", "1000", status=2)
+        self.edit("buyers", "South80,Ridge,PineCo,10000,0\n", "")
+        self.edit("invoices", ",Ridge,", ",Fork,")
+        self.edit("receipts", ",PineCo,", ",Union,")
+        self.assertIn("coverage", self.cli(*args, status=2))
+
+    def test_120_trucks_under_a_binding_credit_limit(self):
+        self.edit("buyers", "10000,0", "58000.01,0")
+        self.edit("buyers", "20000,1250", "205000,1250")
+        for mill, slots in (("Fork", 6), ("Valley", 7), ("Ridge", 4)):
+            self.edit("intake", f"{mill},{slots},", f"{mill},120,")
+        for limit in (3, 5):
+            self.edit("intake", f"Sawlog,green_short_ton,{limit}\n", "Sawlog,green_short_ton,120\n")
+        path = self.folder / "loads.csv"
+        header = path.read_text().splitlines()[0]
+        path.write_text(header + "\n" + "".join(
+            f"South80,T{i:03},Sawlog,green_short_ton,25,Fork,0\n" for i in range(120)))
+        report = self.dispatch()
+        plan = report["optimal"]
+        self.assertEqual(plan["by_mill"]["Ridge"]["loads"], 30)
+        self.assertEqual(plan["by_mill"]["Fork"]["loads"], 90)
+        self.assertEqual(plan["net_cents"], 30 * 123900 + 90 * 84700 - 38000)
+        self.assertEqual(report["improvement_cents"], 1156000)
+        case = report["collections"]["PineCo"]
+        self.assertEqual(case["plan"]["collection_cents"], 180000)
+        self.assertEqual(case["beyond_pending_cents"], 43079)
+        self.assertEqual(case["gain_cents"], 39200)
+        self.assertEqual(len(case["reroutes"]), 1)
+
+    def test_interchangeable_trucks_share_credit_across_different_mills(self):
+        # Same dimensions and prior destination, separate mills with common credit.
+        # The last truck has the same grade but a binding commitment, so cannot swap.
+        self.subset("T06")
+        for i in range(6):
+            self.append("loads", f"South80,W{i},Sawlog,green_short_ton,25,Fork,{int(i == 5)}")
+        self.edit("rates", "56,13,8", "79,13,8")
+        self.edit("rates", "60,13,14", "84,13,14")
+        self.edit("buyers", "20000,1250", "12700,1250")
+        self.edit("buyers", "10000,0", "11200.01,0")
+        self.edit("intake", "Fork,6,", "Fork,2,")
+        self.assertEqual(self.verify(720000, 790000), 729)
+        report = self.dispatch()
+        self.assertEqual(report["optimal"]["by_mill"]["Ridge"]["loads"], 4)
+        self.assertEqual(report["collections"]["Union"]["plan"]["collection_cents"], 25000)
+        self.assertEqual(report["committed"], {"W5": "Fork"})
+
+    def test_physical_shortage_has_no_credit_solution(self):
+        self.edit("intake", "Valley,7,", "Valley,1,")
+        report = self.dispatch(status=1)
+        self.assertEqual(report["optimal"]["max_loads"], 11)
+        self.assertIsNone(report["net_before_credit_cents"])
+        for case in report["collections"].values():
+            self.assertIsNone(case["gain_cents"])
+            self.assertFalse(case["plan"]["feasible"])
+
+
 if __name__ == "__main__":
     unittest.main()

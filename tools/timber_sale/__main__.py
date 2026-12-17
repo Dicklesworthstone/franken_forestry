@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from compare import compare, display
+from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from purchase import display_purchase, purchase
@@ -22,6 +23,8 @@ def main():
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
+    parser.add_argument("--credit-as-of", metavar="YYYY-MM-DD", type=iso_day,
+                        help="enforce remaining buyer credit with --dispatch")
     funding = parser.add_mutually_exclusive_group()
     funding.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
@@ -60,10 +63,16 @@ def main():
         parser.error("--dispatch-csv requires --dispatch")
     if args.queue_csv and not args.collections:
         parser.error("--queue-csv requires --collections")
+    if args.credit_as_of and (not args.dispatch or args.closed is not None or args.extra_slot is not None):
+        parser.error("--credit-as-of requires --dispatch without --closed or --extra-slot")
     if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
-        if args.dispatch:
+        if args.credit_as_of:
+            report = credit_dispatch(args.directory, args.credit_as_of, current_only=args.dispatch_csv)
+            if args.dispatch_csv:
+                return export_dispatch(report, "optimal", None)
+        elif args.dispatch:
             report = Market(*read_dispatch(args.directory)).report()
             if args.dispatch_csv:
                 if args.closed is not None:
@@ -85,6 +94,8 @@ def main():
         parser.error(str(error))
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
+    elif args.credit_as_of:
+        display_credit_dispatch(report)
     elif args.dispatch:
         display_dispatch(report)
     elif args.queue_csv:

@@ -21,6 +21,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
+> Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
 > separately and finds the prices at which the preferred treatment changes.
 > The [cruise comparison](#how-often-does-harvesting-beat-holding) follows the same
@@ -452,6 +453,51 @@ receipt and invoice details.
 This offline Sim replay takes the invoice amounts, dates and clearance status as supplied.
 It cannot verify bank records, completeness or payment rights. Use `--audit` separately
 to check the underlying scale tickets. No messages or payments are sent.
+
+
+### What can ship before the buyer pays?
+
+Combine [the load plan](#which-loads-should-go-to-each-mill) with
+[the outstanding invoices](#what-is-still-owed-on-the-last-cut) in the same folder.
+Give every participating mill a buyer in `buyers.csv`. Include only new loads in
+`loads.csv` so earlier invoices count once. Run again when a payment clears or returns.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --dispatch --credit-as-of 2026-12-15
+python3 -BI tools/timber_sale "$sale" --dispatch --credit-as-of 2026-12-15 --dispatch-csv > today.csv
+```
+
+In this example the original schedule nets $7,766.40. PineCo has $5,999.99 of available
+credit at Ridge. The best plan that fits sends three sawlog trucks there and keeps T06 at
+Fork. It nets **$8,780.80**, an improvement of **$1,014.40** across the twelve trucks.
+
+| Close of day | Receipt B-2 | T06 | Best delivery net |
+| --- | --- | --- | ---: |
+| December 15 | Pending | Fork | $8,780.80 |
+| December 16 | Cleared and applied | Ridge | $9,172.80 |
+| December 18 | Returned | Fork | $8,780.80 |
+
+The fourth Ridge truck needs exactly **$1,369.21** more credit. The report names pending
+receipts and shows the gap beyond their allocations to due items. Check B-2 before
+requesting money. Its clearance adds **$392** in delivery margin. The payment
+itself settles an old invoice. These are alternative dates for the same batch.
+
+Each ticket consumes its gross amount before commission, logging and haul. Fork and
+Valley draw on one Union limit. Existing excess must be covered before adding exposure.
+The report tests one buyer at a time up to the undisputed amount due, including pending
+payments once. It maximizes delivery net, then minimizes the payment needed to reach
+that net, then minimizes changes from the original schedule. A collection that rescues
+an infeasible batch has no comparable gain. Add `--json` for all conditional routes.
+
+The CSV includes the date, buyer and only the currently feasible assignment. Exit 1
+means no complete batch fits today and produces no CSV. The solver bounds each mill by
+the cheapest tickets that fit and checks the shared balance across mills. It searches
+alternative assignments when a limit binds. It stops with exit 2 and no answer on bad
+input or if the run would exceed 4,096 routing solves. The CSV skips hypothetical
+searches, so a complex contingency cannot block today's export. Use plain `--dispatch` for
+closure and extra-slot comparisons without credit constraints. This offline Sim tool
+cannot confirm balances, approve credit, verify road access or book trucks.
 
 
 ### Reconcile inventory, route haul, clear markets and compare rotations

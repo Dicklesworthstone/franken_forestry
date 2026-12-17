@@ -16,7 +16,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Keep committed destinations fixed in all scenarios and export the selected contingency without editing the plan.
 - [x] Check the constrained solution by enumeration, then replay the handoff on a larger synthetic shift.
 - [x] Work a multi-grade example through the documented commands and regression suite.
-- [ ] Retain raw evidence, check the tracker, and verify source and branch tips.
+- [x] Retain raw evidence, check the tracker, and verify source and branch tips.
+
+At `5961106`, [the dispatch](../docs/delivery/artifacts/d140f92501344b5f9380f2c2a378b7986a4f14f61891bd8d887888ccfcdda03b)
+and [its export](../docs/delivery/artifacts/cd424a46226a3d963206e1a912dc53cbe97f963c71326e5336a8040cd918b2e6)
+agree on $9,172.80 net, $1,406.40 over the original plan. [48 tests](../docs/delivery/artifacts/178d4ee31de7b54dd5570283b365faca8c605fa3cab801616a1d6f65924e466c)
+passed, including the 157,464 assignments, 24 smaller markets and the 120-load handoff.
+All [12 dispatch tests on Python 3.9](../docs/delivery/artifacts/33fedc39dcdba05a48220d5b12419fbeb027989d525e6500706d3d3b6a34a171)
+also passed. Solo verification on synthetic data. Funding, actual truck availability and field results remain outside the calculation.
 
 ## From bid to settlement on one timber sale
 

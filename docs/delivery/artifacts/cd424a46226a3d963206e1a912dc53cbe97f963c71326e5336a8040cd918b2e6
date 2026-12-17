@@ -1,0 +1,13 @@
+sale,scenario,scenario_bid,load,product,unit,current_bid,locked,bid,quantity,price_usd,gross_usd,logging_usd,haul_usd,commission_usd,before_fixed_usd,fixed_on_first_load_usd,net_usd
+South80,optimal,,T01,ChipNSaw,green_short_ton,Ridge,0,Fork,25.500,46.00,1173.00,306.00,204.00,23.46,639.54,180.00,459.54
+South80,optimal,,T02,ChipNSaw,green_short_ton,Ridge,0,Fork,25.000,46.00,1150.00,300.00,200.00,23.00,627.00,0.00,627.00
+South80,optimal,,T03,ChipNSaw,green_short_ton,Ridge,0,Fork,24.750,46.00,1138.50,297.00,198.00,22.77,620.73,0.00,620.73
+South80,optimal,,T04,ChipNSaw,green_short_ton,Ridge,0,Fork,26.000,46.00,1196.00,312.00,208.00,23.92,652.08,0.00,652.08
+South80,optimal,,T05,Sawlog,green_short_ton,Fork,0,Fork,24.000,56.00,1344.00,312.00,192.00,26.88,813.12,0.00,813.12
+South80,optimal,,T06,Sawlog,green_short_ton,Fork,0,Ridge,25.000,72.00,1800.00,325.00,200.00,36.00,1239.00,200.00,1039.00
+South80,optimal,,T07,Sawlog,green_short_ton,Fork,0,Ridge,26.100,72.00,1879.20,339.30,208.80,37.58,1293.52,0.00,1293.52
+South80,optimal,,T08,Sawlog,green_short_ton,Fork,0,Ridge,25.250,72.00,1818.00,328.25,202.00,36.36,1251.39,0.00,1251.39
+South80,optimal,,T09,Sawlog,green_short_ton,Fork,0,Ridge,26.000,72.00,1872.00,338.00,208.00,37.44,1288.56,0.00,1288.56
+South80,optimal,,T10,Pulpwood,green_short_ton,Valley,0,Valley,25.000,36.00,900.00,300.00,175.00,18.00,407.00,85.00,322.00
+South80,optimal,,T11,Pulpwood,green_short_ton,Valley,0,Valley,25.000,36.00,900.00,300.00,175.00,18.00,407.00,0.00,407.00
+South80,optimal,,T12,Pulpwood,green_short_ton,Valley,0,Valley,24.500,36.00,882.00,294.00,171.50,17.64,398.86,0.00,398.86

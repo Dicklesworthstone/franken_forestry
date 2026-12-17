@@ -1,0 +1,17 @@
+test_120_load_shift_through_three_mill_statements (__main__.Dispatch) ... ok
+test_24_small_markets_including_infeasible_batches (__main__.Dispatch) ... ok
+test_ambiguous_or_exclusive_inputs_refuse (__main__.Dispatch) ... ok
+test_charge_paid_only_once_and_one_cent_switch (__main__.Dispatch) ... ok
+test_commitments_survive_repricing_closures_and_slot_changes (__main__.Dispatch) ... ok
+test_complete_example_against_157464_routes (__main__.Dispatch) ... ok
+test_export_and_stability (__main__.Dispatch) ... ok
+test_export_priced_contingency_and_capacity_rescue (__main__.Dispatch) ... ok
+test_first_come_trap_and_reassignment (__main__.Dispatch) ... ok
+test_no_fabricated_gain_for_infeasible_or_absent_prior (__main__.Dispatch) ... ok
+test_no_sink_for_unsellable_grade_or_short_batch (__main__.Dispatch) ... ok
+test_obligated_negative_margin_is_visible (__main__.Dispatch) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 15.771s
+
+OK

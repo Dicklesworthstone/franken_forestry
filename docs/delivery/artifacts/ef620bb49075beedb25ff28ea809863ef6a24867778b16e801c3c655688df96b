@@ -1,0 +1,12 @@
+test_best_single_displaces_more_profitable_pair (__main__.Portfolio.test_best_single_displaces_more_profitable_pair) ... ok
+test_input_order_and_contract_prices (__main__.Portfolio.test_input_order_and_contract_prices) ... ok
+test_invalid_or_misaligned_inputs_refuse_without_partial_result (__main__.Portfolio.test_invalid_or_misaligned_inputs_refuse_without_partial_result) ... ok
+test_joint_mill_limits_and_fixed_decision (__main__.Portfolio.test_joint_mill_limits_and_fixed_decision) ... ok
+test_no_ranking_after_search_bound (__main__.Portfolio.test_no_ranking_after_search_bound) ... ok
+test_risk_binds_and_idle_never_owes_a_bank_fee (__main__.Portfolio.test_risk_binds_and_idle_never_owes_a_bank_fee) ... ok
+test_shared_days_cash_and_maturity_boundaries (__main__.Portfolio.test_shared_days_cash_and_maturity_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 4.579s
+
+OK

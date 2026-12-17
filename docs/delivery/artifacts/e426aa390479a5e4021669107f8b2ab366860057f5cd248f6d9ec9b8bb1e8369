@@ -1,0 +1,13 @@
+Sim timber purchases  |  Winter  |  cash $350,000.00  |  worst loss allowed $20,000.00
+Creek -> Ridge, Hill -> Fork via Short  |  purchase $189,000.00  |  crew 77/80 days
+Mean profit $85,951.18  |  worst $16,494.00  |  chance of loss 0.00%  |  peak draw $74,600.00
+  Base (50.00%)  |  profit $91,976.00  |  draw $40,150.00  |  interest $132.00
+  High (25.00%)  |  profit $143,358.74  |  draw $74,600.00  |  interest $245.26
+  Low (25.00%)  |  profit $16,494.00  |  draw $0.00  |  interest $0.00
+At most one tract  |  Longleaf -> Ridge via Bridge  |  mean $54,281.98  |  gain over this alternative $31,669.20
+Without borrowing  |  Creek -> Ridge via Cash  |  mean $52,864.50  |  gain over this alternative $33,086.68
+  Fork  Pulpwood  |  peak 2050.000 / 2500.000 green_short_ton
+  Fork  Sawlog  |  peak 3600.000 / 6000.000 green_short_ton
+  Ridge  Pulpwood  |  peak 1700.000 / 2600.000 green_short_ton
+  Ridge  Sawlog  |  peak 4200.000 / 6300.000 green_short_ton
+One purchase decision across all supplied cases. Assumes full payment on schedule. Before tax.

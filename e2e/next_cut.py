@@ -81,6 +81,20 @@ def combined_funding(owner, opening, current, audited):
     return result
 
 
+def after_payment(owner, paid):
+    return dict(owner, collected_cents=owner["collected_cents"] + paid,
+                first_required_cents=owner["required_through_cents"])
+
+
+def automatic(whole, owner, opening, by_case):
+    require(whole["status"] == "feasible_now", "conditional sale still short of credit")
+    selected = whole["minimum_collection"]
+    actual = plan(selected)
+    funding = by_case["minimum_collection", whole["closed"]]
+    actual["funding"] = combined_funding(owner, opening, selected, funding)
+    return actual
+
+
 def early_payment(model, balances, items, owner, opening, target, funding, closed, price):
     if target is None:
         return None
@@ -95,16 +109,12 @@ def early_payment(model, balances, items, owner, opening, target, funding, close
     # bid can change both the selected mill and how long we wait for cash.
     adjusted = early_collection.apply(model, balances, items, proposal, target)
     paid = proposal["payment_cents"]
-    revised = dict(owner, collected_cents=owner["collected_cents"] + paid,
-                   first_required_cents=owner["required_through_cents"])
+    revised = after_payment(owner, paid)
     require(combined_funding(revised, opening, target, funding)["harvest"]["funded"],
             "conditional sale still short of cash")
     report, checked, by_case = price(adjusted)
     whole = next(c for c in report["full_cut"]["cases"] if c["closed"] == closed)
-    require(whole["status"] == "feasible_now", "conditional sale still short of credit")
-    selected = whole["minimum_collection"]
-    actual = plan(selected)
-    actual["funding"] = combined_funding(revised, opening, selected, by_case["minimum_collection", closed])
+    actual = automatic(whole, revised, opening, by_case)
     proposal["replay"] = dict(terms=checked["terms"], report_sha256=checked["report_sha256"],
                               second_opening_cents=owner["second_opening_cents"] + paid,
                               room_by_buyer_cents={b["debtor"]: b["room_cents"] for b in adjusted},
@@ -173,6 +183,58 @@ def cheapest_harvest(model, balances, items, owner, funds, whole, early, by_case
     return proposal
 
 
+def contingency(model, balances, items, owner, opening, priced, price):
+    """Collect once before learning which, if any, mill closes."""
+    report, _, by_case = priced
+    rows = report["full_cut"]["cases"]
+    blocked = [row["closed"] for row in rows if not row.get("funded_harvest")]
+    if blocked:
+        past = max(0, owner["required_through_cents"] - opening)
+        return dict(status="past_cash_gap" if past else "unavailable", past_gap_cents=past,
+                    blocked_closures=blocked, payments=[], payment_cents=None)
+
+    plans = []
+    for row in rows:
+        win = row["funded_harvest"]
+        funding = by_case["funded_harvest", row["closed"]]
+        cash = max(0, funding["harvest"]["required_cents"] - owner["second_opening_cents"])
+        plans.append(dict(closed=row["closed"], target=plan(win["plan"]),
+                          credit_by_buyer_cents=collections(win["plan"]), cash_cents=cash,
+                          independent_payment_cents=win["payment_cents"]))
+    offer = early_collection.cover_plans(items, plans)
+    paid = offer["payment_cents"]
+    bound = max(p["independent_payment_cents"] for p in plans)
+    # With two mills each closure forces the entire cut to the survivor.
+    # Those two loads also bound every open split's buyer and cash needs.
+    if len(rows) == 3:
+        bound = max(bound, offer["credit_cents"])
+    require(paid is not None and paid >= bound, "inconsistent closure payment")
+    offer.update(lower_bound_cents=bound, minimum_proven=paid == bound, plans=plans)
+    revised = after_payment(owner, paid)
+    adjusted = None
+    for row, entry in zip(rows, plans, strict=True):
+        target = row["funded_harvest"]["plan"]
+        checked = early_collection.apply(model, balances, items, offer, target)
+        require(adjusted is None or adjusted == checked, "payment depends on closure")
+        adjusted = checked
+        funding = by_case["funded_harvest", entry["closed"]]
+        entry["funding"] = combined_funding(revised, opening, target, funding)
+        require(entry["funding"]["funded_choice"] == "harvest", "unfunded fallback")
+
+    # Reopen all bid capacities on the same, once-adjusted buyer balances.
+    replay, checked, funding = price(adjusted) if paid else priced
+    for row, entry in zip(replay["full_cut"]["cases"], plans, strict=True):
+        require(row["closed"] == entry["closed"], "different closure on replay")
+        selected = automatic(row, revised, opening, funding)
+        entry.update(automatic=selected, changed=selected["assigned_tonnes"] != entry["target"]["assigned_tonnes"])
+    offer["replay"] = dict(terms=checked["terms"], report_sha256=checked["report_sha256"],
+                           second_opening_cents=owner["second_opening_cents"] + paid,
+                           room_by_buyer_cents={b["debtor"]: b["room_cents"] for b in adjusted},
+                           automatic_funded=all(p["automatic"]["funding"]["funded_choice"] == "harvest"
+                                                for p in plans))
+    return offer
+
+
 def by_day(prior, funds, snapshots, deadline):
     """Between buyer events the loads and payment are fixed. A past
     breach is irreversible, including a bill due on the collection day.
@@ -182,25 +244,36 @@ def by_day(prior, funds, snapshots, deadline):
     end = min(deadline, missed-1) if missed is not None else deadline
     events = {e["day"] for buyer in prior["buyers"] for e in buyer["collections"]}
     changes = snapshots if deadline in events else snapshots[:-1]
-    comparisons = []
-    for j, case in enumerate(snapshots[0]["cases"]):
+
+    def compare(j):
         windows = []
         for i, snapshot in enumerate(changes):
             start = snapshot["when"]
             if start["day"] > end:
                 break
-            offer = snapshot["cases"][j]["early_payment"]["minimum_harvest"]
-            if offer is None:
+            offer = (snapshot["contingency"] if j is None else
+                     snapshot["cases"][j]["early_payment"]["minimum_harvest"])
+            if offer is None or offer["payment_cents"] is None:
                 continue
             until = changes[i+1]["when"]["day"] if i+1 < len(changes) else end+1
             last = (start if until == start["day"] else
                     {"day": min(until-1, end), "phase": "after_collections"})
-            windows.append({"from": start, "through": last, "payment_cents": offer["payment_cents"],
-                            "assigned_tonnes": offer["target"]["assigned_tonnes"]})
+            window = {"from": start, "through": last, "payment_cents": offer["payment_cents"]}
+            if j is None:
+                window.update(lower_bound_cents=offer["lower_bound_cents"], minimum_proven=offer["minimum_proven"])
+            else:
+                window["assigned_tonnes"] = offer["target"]["assigned_tonnes"]
+            windows.append(window)
         cheapest = min(windows, key=lambda w: w["payment_cents"], default=None)
-        comparisons.append({"closed": case["closed"], "windows": windows, "least_payment": cheapest})
+        return dict(windows=windows, least_payment=cheapest)
+
+    comparisons = [dict(closed=case["closed"], **compare(j)) for j, case in enumerate(snapshots[0]["cases"])]
+    joint = compare(None)
+    if joint["windows"]:
+        joint["lower_bound_cents"] = min(w["lower_bound_cents"] for w in joint["windows"])
+        joint["minimum_proven"] = joint["lower_bound_cents"] == joint["least_payment"]["payment_cents"]
     return {"day": deadline, "first_missed_bill_day": missed if missed is not None and missed <= deadline else None,
-            "cases": comparisons}
+            "cases": comparisons, "contingency": joint}
 
 
 def parse(args):
@@ -289,7 +362,8 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None):
                     "buyers": [{"debtor": b["debtor"], "open_timber_cents": sum(
                         i["open_cents"] for i in items if i["debtor"] == b["debtor"])} for b in balances],
                 }
-        report, checked, by_case = price(balances, carry=carry)
+        priced_snapshot = price(balances, carry=carry)
+        report, checked, by_case = priced_snapshot
         cases = []
         for whole, dated in zip(report["full_cut"]["cases"], report["receipt_pv"]["cases"], strict=True):
             closed = whole["closed"]
@@ -334,6 +408,8 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None):
                               terms=checked["terms"], report_sha256=checked["report_sha256"]))
         if owner is not None:
             snapshots[-1]["owner"] = owner
+            snapshots[-1]["contingency"] = contingency(
+                native[1], balances, items, owner, funds["opening_cents"], priced_snapshot, price)
     answer = dict(scope="Sim independent cuts at fixed prices, roads and relative dates. "
                         "No standing inventory carry, waiting costs, dispatch or book changes.",
                   fa_revision=source["fa_revision"], prior_report_sha256=source["report_sha256"],
@@ -341,13 +417,17 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None):
                   snapshots=snapshots)
     if funds is not None:
         answer["funds"] = funds
+        answer["first_contingency_ready"] = next(
+            (s["when"] for s in snapshots if s["contingency"]["status"] == "ready"), None)
         answer["scope"] += (" Reserve all first-cut bills. Only collected new timber receipts "
                             "add owner cash. One shared floor across both cuts. Early payments "
                             "are separate what-ifs before dispatch. The minimum_funded option minimizes "
                             "payment across full mixes, regardless of harvest preference. "
                             "minimum_harvest requires a strict funded win. first_any_funded_harvest "
                             "uses any winning mix with zero early payment. Replays reselect mills. "
-                            "No payment is assumed or requested.")
+                            "Contingency minimizes one collection for the displayed winning loads "
+                            "through any single mill closure. Only minimum_proven certifies the "
+                            "minimum across alternative loads. No payment is assumed or requested.")
     if deadline is not None:
         answer["by_day"] = by_day(prior, funds, snapshots, deadline)
         answer["scope"] += (" Windows include both endpoints. Least payment breaks ties on earliest "
@@ -469,6 +549,25 @@ def check_payments():
         require(case["payment_cents"] == (None if cents < 480000 else 480000), "principal cap")
     print(f"EARLY MINIMUM PASS enumerated={count} available=479999,480000,480001")
 
+    # Enumerate both invoice amounts, including insufficient principal.
+    # Each candidate must work before we know which alternative will run.
+    count = 0
+    items = [dict(invoice=name, debtor=name, open_cents=2) for name in "PQ"]
+    for p, q, r, s, a, b in product(range(4), range(4), range(4), range(4), range(6), range(6)):
+        needs = [dict(credit_by_buyer_cents={"P": p, "Q": q}, cash_cents=a),
+                 dict(credit_by_buyer_cents={"P": r, "Q": s}, cash_cents=b)]
+        valid = [(x+y, x, y) for x, y in product(range(3), repeat=2)
+                 if x >= p and y >= q and x+y >= a and x >= r and y >= s and x+y >= b]
+        offer = early_collection.cover_plans(items, needs)
+        applied = {i["debtor"]: i["payment_cents"] for i in offer["payments"]}
+        if valid:
+            require((offer["payment_cents"], applied.get("P", 0), applied.get("Q", 0)) in valid
+                    and offer["payment_cents"] == min(valid)[0], "nonminimal contingency")
+        else:
+            require(offer["payment_cents"] is None and not applied, "infeasible contingency")
+        count += 1
+    print(f"CONTINGENCY MINIMUM PASS menus={count} payments_per_menu=9")
+
 
 def check_mixes():
     from itertools import product
@@ -584,6 +683,8 @@ def check_owner(native, audit, exe, prior, offers):
     print("OWNER NEXT PASS dated=61 historical_gap=1 unpaid=600000")
     undated = unpaid["snapshots"][-1]["cases"][0]["early_payment"]["harvest"]
     require(last["cases"][0]["early_payment"]["harvest"]["status"] == "past_cash_gap"
+            and last["contingency"]["status"] == "past_cash_gap"
+            and last["contingency"]["past_gap_cents"] == 1 and not last["contingency"]["payments"]
             and last["cases"][0]["early_payment"]["minimum_harvest"] is None
             and undated["payments"][0]["scheduled_day"] is None, "historical or undated payment")
     print("EARLY DATES PASS payments=420001,1,1,0 past_gap=1 undated=conditional")
@@ -625,6 +726,11 @@ def check_owner(native, audit, exe, prior, offers):
     wide = shared.replace("P:1120000", "P:3000000")
     slow = "--mills 43 10 1000 2 A:420:10:3200:730 B:320:10:3200:61".split()
     scenario = replay(700100, wide, next_bids=slow)["snapshots"][0]
+    cover = scenario["contingency"]
+    require(cover["payment_cents"] == cover["cash_cents"] == 840000 and cover["credit_cents"] == 0
+            and cover["plans"][0]["changed"] and cover["replay"]["automatic_funded"]
+            and cover["plans"][0]["automatic"]["assigned_tonnes"]["A"] == 3200,
+            "lost cash for late-paying survivor")
     choices = scenario["cases"][0]["early_payment"]
     winning = choices["minimum_harvest"]
     require(choices["harvest"]["payment_cents"] == 840000 and winning["payment_cents"] == 770000
@@ -649,7 +755,12 @@ def check_owner(native, audit, exe, prior, offers):
     # tonnes to B. One cent less forces another whole tonne to B. Neither
     # the cheapest delivery nor the all-A optimum gives this threshold.
     tight = [*slow[:-2], "A:369:10:3200:730", "B:220:10:3200:61"]
-    between = replay(700100, wide, next_bids=tight)["snapshots"][0]["cases"][0]["early_payment"]
+    tight_snapshot = replay(700100, wide, next_bids=tight)["snapshots"][0]
+    blocked = tight_snapshot["contingency"]
+    require(blocked["blocked_closures"] == ["A"] and blocked["status"] == "unavailable"
+            and blocked["payment_cents"] is None and not blocked["payments"],
+            "offered a fallback that loses to holding")
+    between = tight_snapshot["cases"][0]["early_payment"]
     conditional = between["minimum_harvest"]
     require(between["minimum_funded"]["payment_cents"] == 770000
             and between["minimum_funded"]["target"]["outcome"] != "harvest"
@@ -728,3 +839,51 @@ def check_owner(native, audit, exe, prior, offers):
             continue
         raise ValueError("accepted invalid dispatch day")
     print("FUNDED DEADLINE PASS days=1,60,61,364,365,730 same_day=420001,1 wait=855650,0 expired=365 refused=6")
+    check_contingency(replay)
+
+
+def check_contingency(replay):
+    bids = "A:320:10:1600:61 B:320:10:1600:61 --debtors "
+    separate = bids + "P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B"
+    both = "--mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61".split()
+    result = replay(1470100, separate, next_bids=both, deadline=61)
+    first, last = result["snapshots"]
+    joint = first["contingency"]
+    require(joint["credit_by_buyer_cents"] == {"P": 240000, "Q": 240000}
+            and joint["payment_cents"] == joint["lower_bound_cents"] == 480000
+            and joint["minimum_proven"] and joint["replay"]["automatic_funded"]
+            and [p["independent_payment_cents"] for p in joint["plans"]] == [0, 240000, 240000]
+            and [p["payment_cents"] for p in joint["payments"]] == [240000, 240000]
+            and joint["replay"]["room_by_buyer_cents"] == {"P": 960000, "Q": 960000},
+            "one buyer cannot cover another buyer's closure")
+    for p, c in zip(joint["plans"], first["cases"], strict=True):
+        require(p["closed"] == c["closed"] and p["target"] == c["early_payment"]["minimum_harvest"]["target"]
+                and p["funding"]["funded_choice"] == "harvest", "different fallback loads")
+    dates = result["by_day"]["contingency"]
+    require(dates["windows"][0]["through"]["day"] == 60 and dates["minimum_proven"]
+            and dates["least_payment"]["payment_cents"] == 0 and dates["least_payment"]["from"]["day"] == 61
+            and result["first_contingency_ready"] == last["when"] and not last["contingency"]["payments"]
+            and last["owner"]["collected_cents"] == 960000, "accelerated the same receipt twice")
+    shared = replay(1470100, bids + "P:1680000:0:0:0:0:0:A+B", next_bids=both)["snapshots"][0]
+    require(shared["contingency"]["payment_cents"] == 240000, "counted shared credit twice")
+    cash = replay(870100, separate, next_bids=both, deadline=60)
+    offer = cash["snapshots"][-1]["contingency"]
+    require(offer["credit_cents"] == 480000 and offer["cash_cents"] == offer["payment_cents"] == 600000
+            and [p["payment_cents"] for p in offer["payments"]] == [360000, 240000]
+            and cash["first_contingency_ready"] is None
+            and cash["by_day"]["contingency"]["least_payment"]["from"]["phase"] == "after_invoices",
+            "counted buyer credit alongside operating cash")
+    print("CONTINGENCY PASS independent=0,240000,240000 joint=480000 shared=240000 "
+          "cash=600000 slow=840000 blocked=A paid_day=61")
+
+    # Three identical mills on separate lines. The independent winners
+    # favor the first available mill. A balanced dispatch could do better.
+    triple = ("A:320:10:1000:61 B:320:10:1000:61 C:320:10:1200:61 --debtors "
+              "P:660000:0:0:0:0:0:A Q:660000:0:0:0:0:0:B R:720000:0:0:0:0:0:C")
+    three = replay(1470100, triple, next_bids=[*both, "C:320:10:3200:61"], deadline=1)
+    cover = three["snapshots"][0]["contingency"]
+    require(len(cover["plans"]) == 4 and cover["payment_cents"] == 480000
+            and cover["lower_bound_cents"] == 240000 and not cover["minimum_proven"]
+            and not three["by_day"]["contingency"]["minimum_proven"],
+            "claimed a global minimum for a fixed three-mill menu")
+    print("CONTINGENCY THREE PASS independent=240000 fixed=480000 global_proven=false")

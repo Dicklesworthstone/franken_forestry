@@ -118,6 +118,18 @@ def allocate(items, credit, cash, past_gap):
     return dict(result, status="conditional" if amount else "ready", payment_cents=amount)
 
 
+def cover_plans(items, needs):
+    """One payment for mutually exclusive fixed dispatches.
+
+    Each debtor must cover its largest exposure, even if a different
+    closure sets each maximum. The owner only pays for one dispatch.
+    """
+    credit = {b: max(row["credit_by_buyer_cents"][b] for row in needs)
+              for b in needs[0]["credit_by_buyer_cents"]}
+    cash = max(row["cash_cents"] for row in needs)
+    return dict(allocate(items, credit, cash, 0), credit_by_buyer_cents=credit)
+
+
 def apply(model, balances, items, proposal, target):
     """Check each first invoice, partial application and new delivery with FA.
     Keep the two sales in separate namespaces even on identical Sim inputs.

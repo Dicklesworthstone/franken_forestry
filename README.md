@@ -1292,6 +1292,41 @@ before that day even if the buyer ledger has no event then. The report
 also prices the deadline itself. To rehearse a payment on a day between
 events, give the same day as the deadline and select `after_collections`.
 
+#### What if a mill closes after collection?
+
+Read `snapshots[].contingency` for one collection that keeps a winning
+dispatch available with all mills open or any one closed. This assumes
+that losing a destination leaves the earlier invoices collectible.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 1470100 100 43 10 1000 2 A:320:10:1600:61 B:320:10:1600:61 \
+  --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B > split.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut split.json nominal \
+  --by-day 60 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 \
+  | jq '{windows: .by_day.contingency, offer: .snapshots[-1].contingency}'
+```
+
+With both mills open, no early payment is needed. Closing A requires
+$2,400 from Q. Closing B requires $2,400 from P. **Before the closure is
+known, the minimum is $4,800.** Each buyer must free its own credit.
+If the two mills instead share the line `P:1680000:0:0:0:0:0:A+B`,
+$2,400 covers either closure. Waiting until day 61 needs no early payment.
+
+Each buyer covers its largest shortfall across the displayed
+`minimum_harvest` plans. Those payments also cover the largest cash
+requirement because only one plan runs. With three mills a different
+set of loads could cost less. Check `lower_bound_cents` and
+`minimum_proven` before treating the quote as the cheapest possible.
+The window and the whole deadline each have their own bounds.
+
+Check `plans[].target` against `plans[].automatic` to see how the loads
+change when mills are reselected. If `replay.automatic_funded` is false,
+retain the quoted loads to keep the guarantee. A missing winning plan
+appears in `blocked_closures` (`null` means all open) and prevents an
+offer. `first_contingency_ready` gives the first zero-payment opportunity
+within the simulated dates.
+
 #### Verify the conditional payment in a disposable journal
 
 Recreate the [one-cent example](#when-buyer-credit-returns-before-owner-cash)
@@ -1307,8 +1342,12 @@ jq '.example | {snapshots, early_payment, verified_after_removal}' early.json
 
 Choose the day and phase shown in `snapshots[].when`, then the closed
 mill (`-` keeps all open) and `complete`, `minimum_funded`, `harvest` or
-`minimum_harvest`. The command
-recomputes the payment from the prior sale and next bids. It opens a
+`minimum_harvest`. For the [closure example](#what-if-a-mill-closes-after-collection),
+use `--early-payment 60 after_collections - contingency` followed by
+the same arguments starting at `split.json`. The journal applies the
+two $2,400 payments once and leaves $4,800 outstanding.
+
+The command recomputes the payment from the prior sale and next bids. It opens a
 scratch book only for a conditional result. The first sale creates
 $10,200 in receivables. A pays $4,200 and the simulated cent from B
 leaves $5,999.99 open. Only the last snapshot is conditional.

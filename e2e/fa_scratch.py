@@ -339,13 +339,14 @@ def early_command(args):
     import next_cut
 
     require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- "
-            "complete|harvest|minimum_funded|minimum_harvest "
+            "complete|harvest|minimum_funded|minimum_harvest|contingency "
             "PRIOR.json nominal|receipt_pv [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     _, day, phase, closed, target, *rest = args
     require(day.isascii() and day.isdecimal() and 1 <= int(day) <= 730
             and phase in ("after_invoices", "after_collections")
-            and target in ("complete", "harvest", "minimum_funded", "minimum_harvest"),
+            and target in ("complete", "harvest", "minimum_funded", "minimum_harvest", "contingency"),
             "invalid early payment selection")
+    require(target != "contingency" or closed == "-", "contingency covers every closure")
     when = dict(day=int(day), phase=phase)
     prior = next_cut.parse(rest)
     deadline = prior[-1]
@@ -356,11 +357,17 @@ def early_command(args):
 def select_payment(answer, when, closed, target):
     snapshot = next((s for s in answer["snapshots"] if s["when"] == when), None)
     require(snapshot is not None and "owner" in snapshot, "no funded snapshot at this phase")
-    case = next((c for c in snapshot["cases"] if c["closed"] == closed), None)
-    require(case is not None, "unknown mill closure")
-    offer = case["early_payment"][target]
+    if target == "contingency":
+        require(closed is None, "contingency covers every closure")
+        offer = snapshot["contingency"]
+        scheduled = [dict(closed=c["closed"], selected=c["best_complete_now"]) for c in snapshot["cases"]]
+    else:
+        case = next((c for c in snapshot["cases"] if c["closed"] == closed), None)
+        require(case is not None, "unknown mill closure")
+        offer = case["early_payment"][target]
+        scheduled = case["best_complete_now"]
     require(offer and offer["status"] == "conditional", "no conditional payment for this target")
-    return dict(when=when, closed=closed, target=target, scheduled=case["best_complete_now"],
+    return dict(when=when, closed=closed, target=target, scheduled=scheduled,
                 collected_cents=snapshot["owner"]["collected_cents"], offer=offer)
 
 
@@ -570,6 +577,8 @@ def self_test(programs, native, root):
         == "harvest" and prior.read_bytes() == raw, "conditional application or input drift")
     for selection, reason in [
             ("61 after_collections - harvest", "no conditional payment"),
+            ("1 after_invoices - contingency", "no conditional payment"),
+            ("1 after_invoices A contingency", "contingency covers every closure"),
             ("1 after_invoices A harvest", "no conditional payment"),
             ("7 after_collections - complete", "no funded snapshot"),
             ("1 after_invoices C complete", "unknown mill closure")]:
@@ -583,7 +592,7 @@ def self_test(programs, native, root):
     return dict(verified=[dict(choice=x["choice"], source=x["report_sha256"],
                                calls=x["fa_calls"], snapshots=x["snapshots"], proof=x["report"])
                           for x in verified], skipped_empty=True, refused=len(invalid),
-                early=dict(amounts=amounts, refused=4, snapshots=early["snapshots"],
+                early=dict(amounts=amounts, refused=6, snapshots=early["snapshots"],
                            calls=early["fa_calls"], proof=early["report"]))
 
 

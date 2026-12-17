@@ -239,18 +239,21 @@ def damage(source, target):
 
 
 def verify_report(verifier, bundle, receipt, key, expected, refused=False):
+    from mill_cash_fa import unique
+
     # The expected digest and public key come from the issuer's independent
     # output, never from the two files submitted for verification.
     result = subprocess.run([verifier, "report", bundle, "--key", key, "--receipt", receipt,
                              "--expect", expected, "--json"], capture_output=True, timeout=90,
                             cwd=bundle.parent, env={"LC_ALL": "C"}, stdin=subprocess.DEVNULL, check=False)
-    verdict = json.loads(result.stdout)
+    verdict = json.loads(result.stdout, object_pairs_hook=unique)
     code, status = (8, "failed") if refused else (0, "verified")
     require(result.returncode == code and verdict["verdict"] == status,
             f"expected {status} report, got {result.returncode}")
     if not refused:
         require({"canonical_report", "production_receipt", "report_bundle"}
                 <= {c["check"] for c in verdict["checks"]}, "incomplete offline verification")
+        return verdict["checks"]
 
 
 def proof_phases(proof):
@@ -274,12 +277,13 @@ def export_proofs(source, destination, proof):
 
 
 def cold_check(verifier, destination, proof, controls=False):
+    evidence = {}
     for phase in proof_phases(proof):
         bundle = destination / f"{phase}.fab"
         receipt = destination / f"{phase}.receipt"
         key = proof["public_key"]
         digest = proof[phase]["certificate"]
-        verify_report(verifier, bundle, receipt, key, digest)
+        evidence[phase] = verify_report(verifier, bundle, receipt, key, digest)
         if controls:
             other = "closing" if phase == "invoiced" else "invoiced"
             verify_report(verifier, bundle, receipt, key, proof[other]["certificate"], refused=True)
@@ -290,10 +294,12 @@ def cold_check(verifier, destination, proof, controls=False):
                 damaged = Path(tmp) / "corrupt.fab"
                 damage(bundle, damaged)
                 verify_report(verifier, damaged, receipt, key, digest, refused=True)
+    return evidence
 
 
 def verify_export(comparison, directory, verifier):
     """Check a complete export against a separately retained issuer result."""
+    import timber_balance
     from mill_cash_fa import digest, integer, unique
 
     raw = comparison.read_bytes()
@@ -334,9 +340,10 @@ def verify_export(comparison, directory, verifier):
     require(reports[0]["known_at"] == integer(example["historical_at"]), "wrong invoicing snapshot")
     require(verifier.is_file() and os.access(verifier, os.X_OK), "expected an executable fa-verify")
     identity = sha(verifier)
-    cold_check(verifier.absolute(), directory.absolute(), proof)
+    checks = cold_check(verifier.absolute(), directory.absolute(), proof)
+    balances = timber_balance.reconcile(example, checks)
     require(sha(verifier) == identity, "verifier changed")
-    return {"status": "verified_sim_reports", "reports": reports, "public_key": key,
+    return {"status": "verified_sim_reports", "reports": reports, "public_key": key, "balances": balances,
             "comparison_sha256": hashlib.sha256(raw).hexdigest(), "verifier_sha256": identity}
 
 

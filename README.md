@@ -1019,10 +1019,16 @@ python3 -BI e2e/fa_scratch.py --verify-proof comparison.json timber-proof "$(com
 
 Use a directory containing only the exported files. The command checks
 their names and hashes, then runs the supplied verifier against each
-expected certificate and signed receipt. It prints `verified_sim_reports`,
-the stages, and the hashes of the saved result and verifier on success.
-It needs no book, network or build. This checks the balance reports.
-It does not validate the rest of the simulation or establish actual payment.
+expected certificate and signed receipt. On success it prints
+`verified_sim_reports`, the stages, the hashes of the saved result and
+verifier, and `balances` in USD cents. It needs no book, network or build.
+
+For each stage, `cash_cents` is cumulative timber cash and `new_cash_cents`
+is the increase since the preceding certified balance. The reader compares
+the verifier's cash, receivables and sales rows with the saved amounts and
+report sequence. An inconsistent result fails even if the files verify.
+The balances alone cannot establish who paid, when a delivery took place,
+or whether any real money changed hands.
 
 The same option works before `nominal` or `receipt_pv`. A run without a
 positive invoice produces no proof files. A recipient who gets the key
@@ -1459,6 +1465,15 @@ requires `invoiced`, `conditional` and `closing` together.
 ```bash
 python3 -BI e2e/fa_scratch.py --verify-proof settled.json settled-proof "$(command -v fa-verify)"
 ```
+
+| Verified balance | Cumulative cash | Cash added | Open invoices |
+|---|---:|---:|---:|
+| Invoiced | $0 | $0 | $9,600 |
+| Conditional | $7,200 | $7,200 | $2,400 |
+| Closing | $9,600 | $2,400 | $0 |
+
+The conditional balance includes P's scheduled $4,800 and Q's early
+$2,400. Adding those receipts again to closing cash would count them twice.
 
 With no further receipt, `closing` already covers the early payment. Read
 `settlement.payment_balance` for the applicable proof name.

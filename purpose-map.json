@@ -176,7 +176,7 @@
         {
           "id": "e2e/check_fa_export.py",
           "stand_ins": [
-            "A separately saved Sim result supplies the key and certificate identities. A standalone FA verifier checks two or three exported balances after removal of the book. Altered copies test refusal. The issuer and simulated events are outside the proof."
+            "A separately saved Sim result supplies the key and certificate identities. A standalone FA verifier checks two or three exported balances after removal of the book. Recomputed USD cash, receivables and sales must agree with the saved snapshots. Altered copies test refusal. The issuer and simulated events are outside the proof."
           ]
         },
         {

@@ -1,0 +1,26 @@
+Sim standing timber purchase  |  Pine40  |  deliver to Ridge  |  cash $125,000.00
+Ask $110,000.00  |  minimum expected profit $10,000.00  |  maximum loss in any case $25,000.00
+Highest qualifying price $99,457.99  |  Harvest
+Required price reduction $10,542.01
+
+Bridge  |  at ask  Base short $76,300.00 upfront, High short $105,500.00 upfront, Low short $46,500.00 upfront
+  Ceiling $4,500.00  |  mean profit $111,882.49  |  worst $72,074.00  |  chance of loss 0.00%  |  peak draw $20,000.00
+  At $4,500.01  High short $0.01 upfront
+
+Cash  |  at ask  Base short $95,800.00 upfront, High short $125,000.00 upfront, Low short $66,000.00 upfront
+  At $0.00  High short $15,000.00 upfront
+
+Harvest  |  at ask  mean profit $3,636.20  |  worst -$35,737.83  |  chance of loss 25.00%  |  peak draw $126,600.00
+  At ask  expected profit below floor, loss exceeds limit
+  Ceiling $99,457.99  |  mean profit $14,374.04  |  worst -$25,000.00  |  chance of loss 25.00%  |  peak draw $116,057.99
+  At $99,458.00  loss exceeds limit
+    Base at ceiling  profit $16,794.46  |  interest $1,549.55
+    High at ceiling  profit $48,907.22  |  interest $2,074.79
+    Low at ceiling  profit -$25,000.00  |  interest $1,016.01
+
+Lean  |  at ask  Base short $80,801.00 upfront, High short $110,001.00 upfront, Low short $51,001.00 upfront
+  At $0.00  High short $1.00 upfront
+
+Quick  |  at ask  Base short $75,890.00 upfront, High short $105,090.00 upfront, Low short $46,090.00 upfront
+  At $0.00  High short $15,116.87 on day 10
+Standing cut only. Assumes the supplied volumes, full collection and stated costs. Excludes land and tax.

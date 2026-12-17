@@ -12,12 +12,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Require funding in every volume outcome, disclose maturity shortfalls and prevent later receipts from curing earlier defaults.
   - [x] Rank one fixed choice across scenarios, expose downside and solve the break-even fee with liquidity constraints.
   - [x] Exercise boundaries and alternative arithmetic. Verify unchanged prior outputs and retain the executable example.
-- [ ] **ff-wp-06-fyq.8** Price the standing cut from the buyer's side.
+- [x] **ff-wp-06-fyq.8** Price the standing cut from the buyer's side.
   - [x] Apply a single purchase price to each downstream scenario and evaluate the ask under each funding option.
   - [x] Solve per-facility ceilings under exact expected profit, maximum loss, cash and maturity constraints.
   - [x] Identify the binding next penny, handle zero, ties and no feasible offers, and report negotiation gaps.
-  - [ ] Check against direct enumeration and replay both sides of price switches. Retain raw outputs and limitations.
-- [ ] Re-run the Python suite, verify all retained hashes and tracker dependencies, and check branch tips.
+  - [x] Check against direct enumeration and replay both sides of price switches. Retain raw outputs and limitations.
+- [x] Re-run the Python suite, verify all retained hashes and tracker dependencies, and check branch tips.
+
+At `1ccd7a2`, [seven financing tests](../docs/delivery/artifacts/d44526775a8d2c31d1810b64b72c23b0b5efff71e71e00effcdbb12a9c759fa5)
+check [the credit comparison](../docs/delivery/artifacts/6f63e40f5d46cb76d87bc32e1d1d235b56369f5b41423df694634bad6d15f9ba).
+The top mean rises $12,910.39 above cash, but the low case loses $26,926 relative to the fixed offer.
+At `ed4fbeb`, the [loss constraint](../docs/delivery/artifacts/5154291c18bb98a316b8c192518bc219618742160b988739ec6a29e05247177a)
+holds the purchase to $99,457.99. With higher loss tolerance, the
+[profit requirement](../docs/delivery/artifacts/2d3aec67b0f8c34bf62c7efdef647e111684ef16236bcf4f50ae30dacc66197b)
+binds at $103,752.25. The [61-test suite](../docs/delivery/artifacts/40b0d2bc0ce690ae67f3563b814a0f06bcce5faf426b74a3fea79c1fef392a9c)
+and [13 new tests on Python 3.9](../docs/delivery/artifacts/a8d15c859b18ec75d62ecb626a3e1f16ba2ea820a84ab5cff6610051fd6a8125)
+passed. Solo verification of supplied Sim cases. No live lender, contract or field earnings were verified.
 
 ## Whole-load mill dispatch (ff-wp-06-fyq.6)
 

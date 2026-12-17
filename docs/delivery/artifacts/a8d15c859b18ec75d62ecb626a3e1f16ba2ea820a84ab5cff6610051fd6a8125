@@ -1,0 +1,18 @@
+test_bad_terms_or_modes_do_not_produce_a_ranking (__main__.Financing) ... ok
+test_credit_reverses_cash_choice_without_creating_income (__main__.Financing) ... ok
+test_due_date_is_inclusive_later_receipts_cannot_rescue (__main__.Financing) ... ok
+test_first_payment_before_opening_is_never_assumed (__main__.Financing) ... ok
+test_maximum_fee_and_cash_counteroffer_replay (__main__.Financing) ... ok
+test_no_credit_parity_and_missing_baseline (__main__.Financing) ... ok
+test_partial_interest_and_rounding_conserve_cents (__main__.Financing) ... ok
+test_buyer_requires_complete_delivered_request (__main__.Purchase) ... ok
+test_price_ceiling_and_ask (__main__.Purchase) ... ok
+test_replay_price_and_next_penny_for_every_passing_line (__main__.Purchase) ... ok
+test_ties_and_unrounded_hurdle (__main__.Purchase) ... ok
+test_twelve_markets_by_enumerating_every_price (__main__.Purchase) ... ok
+test_zero_is_a_price_but_infeasible_has_no_price (__main__.Purchase) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 13.119s
+
+OK

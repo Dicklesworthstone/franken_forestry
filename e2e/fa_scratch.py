@@ -339,14 +339,13 @@ def early_command(args):
     import next_cut
 
     if args[:1] == ["--least-payment"]:
-        require(len(args) >= 13, "expected --least-payment CLOSED|- minimum_harvest|contingency "
+        require(len(args) >= 5, "expected --least-payment CLOSED|- minimum_harvest|contingency "
                 "PRIOR.json nominal|receipt_pv --by-day DAY --mills TRUCKS QUEUE BPS FREIGHT BID...")
         _, closed, target, *rest = args
         require(target in ("minimum_harvest", "contingency"), "expected a funded harvest target")
         require(target != "contingency" or closed == "-", "contingency covers every closure")
-        prior = next_cut.parse(rest)
-        require(prior[-1] is not None, "least payment requires --by-day")
-        return None, None if closed == "-" else closed, target, prior
+        require(rest[2:3] == ["--by-day"], "least payment requires --by-day")
+        return None, None if closed == "-" else closed, target, next_cut.parse(rest)
 
     require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- "
             "complete|harvest|minimum_funded|minimum_harvest|contingency "
@@ -615,16 +614,18 @@ def check_deadlines(programs, native, root):
         require(skip["status"] == "sim_" + status and skip["collection_choice"]["status"] == status
                 and not idle.exists() and not skip["report"] and not skip["fa_calls"]
                 and not skip["snapshots"] and "early_payment" not in skip, "spurious deadline payment")
-    invalid = [command("1", "A"), command("60", "-", "complete"),
-               ["--least-payment", "-", "contingency", str(prior), "nominal", *terms],
-               command("60", "C", "minimum_harvest")]
-    for cmd in invalid:
+    invalid = [
+        (command("1", "A"), "contingency covers every closure"),
+        (command("60", "-", "complete"), "expected a funded harvest target"),
+        (["--least-payment", "-", "contingency", str(prior), "nominal", *terms],
+         "least payment requires --by-day"),
+        (command("60", "C", "minimum_harvest"), "unknown mill closure"),
+    ]
+    for cmd, reason in invalid:
         try:
             compare_mills(programs, native, idle, cmd)
         except ValueError as error:
-            require(str(error) in ("contingency covers every closure", "expected a funded harvest target",
-                                   "least payment requires --by-day", "unknown mill closure")
-                    and not idle.exists(), "wrong deadline refusal")
+            require(str(error) == reason and not idle.exists(), f"wrong deadline refusal for {reason}")
         else:
             raise ValueError("accepted invalid deadline selection")
     require(prior.read_bytes() == raw, "prior changed during deadline choice")

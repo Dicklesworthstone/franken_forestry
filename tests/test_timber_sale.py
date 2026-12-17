@@ -220,6 +220,138 @@ class Compare(SaleFixture):
                 self.run_cli("--cash", "125000", status=2)
 
 
+class Financing(SaleFixture):
+    def credit(self, cash="125000", status=0):
+        return json.loads(self.run_cli("--cash", cash, "--finance", "--target", "100000", "--json",
+                                       status=status))
+
+    def test_credit_reverses_cash_choice_without_creating_income(self):
+        report = self.credit()
+        self.assertEqual(report["cash_bids"], ["Oak"])
+        self.assertEqual(report["best_plans"], [dict(bid="Ridge", facility="Bridge")])
+        self.assertEqual(report["gain_over_cash_cent_bp"], 1291039 * 10000)
+        bridge = report["plans"]["Ridge"]["Bridge"]
+        self.assertEqual(bridge["worst_net_cents"], 7657400)
+        self.assertEqual(bridge["below_target_bp"], 2500)
+        high = bridge["by_case"]["High"]
+        self.assertEqual(high["draw_cents"], 1550000)
+        self.assertEqual([x["principal_cents"] for x in high["events"]], [835188, 0])
+        self.assertEqual([x["accrued_cents"] for x in high["events"]], [15288, 12356])
+        self.assertEqual(high["net_cents"], 15126356)
+        # Independently compute debt service and reconcile each case to the original product proceeds.
+        original = self.compare()
+        for bid, alternatives in report["plans"].items():
+            for facility, plan in alternatives.items():
+                terms = report["facilities"][facility]
+                for key, case in plan["by_case"].items():
+                    if case["status"] != "funded":
+                        continue
+                    events = case["events"]
+                    base = original["bids"][bid]["by_case"][key]
+                    draw = case["draw_cents"]
+                    self.assertEqual(sum(e["principal_paid_cents"] for e in events), draw)
+                    self.assertEqual(sum(e["receipt_cents"] for e in events),
+                                     base["gross_cents"] - base["commission_cents"])
+                    self.assertEqual(case["net_cents"], base["net_cents"] - terms["fee_cents"]
+                                     - sum(e["interest_paid_cents"] for e in events))
+                    balance, last = draw, 0
+                    for event in events:
+                        days = event["day"] - last
+                        interest = round(Decimal(balance * days * terms["annual_bp"]) / 3650000)
+                        self.assertEqual(event["accrued_cents"], interest)
+                        balance -= event["principal_paid_cents"]
+                        self.assertEqual(balance, event["principal_cents"])
+                        last = event["day"]
+        human = self.run_cli("--cash", "125000", "--finance")
+        self.assertIn("-$26,926.00", human)
+        self.assertIn("$12,910.39", human)
+
+    def test_due_date_is_inclusive_later_receipts_cannot_rescue(self):
+        plans = self.credit()["plans"]["Ridge"]
+        self.assertEqual(plans["Lean"]["by_case"]["High"]["cash_gap_cents"], 100)
+        self.assertEqual(plans["Quick"]["by_case"]["High"]["maturity_gap_cents"], 1511687)
+        self.assertIsNone(plans["Quick"]["weighted_net_cent_bp"])
+        self.edit("credit", "500,90", "500,74")
+        high = self.credit()["plans"]["Ridge"]["Bridge"]["by_case"]["High"]
+        self.assertEqual(high["status"], "maturity_shortfall")
+        self.assertEqual([e["day"] for e in high["events"]], [30, 74])
+        self.edit("credit", "500,74", "500,75")
+        self.assertTrue(self.credit()["plans"]["Ridge"]["Bridge"]["feasible"])
+
+    def test_maximum_fee_and_cash_counteroffer_replay(self):
+        data = self.credit()
+        for name, old, threshold in [("Bridge", "12,500,90", 500000), ("Harvest", "9,1600,120", 1336801)]:
+            self.assertEqual(data["plans"]["Ridge"][name]["max_fee_to_match_cash_cents"], threshold)
+            for extra in [0, 1]:
+                self.reset()
+                rate, _, maturity = old.split(",")
+                self.edit("credit", old, f"{rate},{Decimal(threshold + extra)/100},{maturity}")
+                plan = self.credit()["plans"]["Ridge"][name]
+                passes = plan["feasible"] and plan["weighted_net_cent_bp"] >= data["cash_net_cent_bp"]
+                self.assertEqual(passes, extra == 0)
+        self.assertEqual(data["first_winning_cash_lump_cents"], {"Oak": 12358989})
+        for price in ["123589.88", "123589.89"]:
+            self.reset()
+            self.edit("bids", "110000", price)
+            wins = self.credit()["best_plans"] == [dict(bid="Oak", facility="Cash")]
+            self.assertEqual(wins, price == "123589.89")
+
+    def test_no_credit_parity_and_missing_baseline(self):
+        no_cash = self.credit("0", status=1)
+        self.assertFalse(no_cash["best_plans"])
+        self.assertIsNone(no_cash["gain_over_cash_cent_bp"])
+        self.edit("credit", "130000,9,1600,120", "150000,9,0,120")
+        report = self.credit("0")
+        self.assertTrue(report["best_plans"])
+        self.assertIsNone(report["cash_net_cent_bp"])
+        self.assertIsNone(report["gain_over_cash_cent_bp"])
+        (self.folder / "credit.csv").write_text("sale,facility,limit_usd,annual_pct,fee_usd,maturity_day\n")
+        for cash in ["125000", "140000"]:
+            report = self.credit(cash)
+            self.assertEqual(report["cash_bids"], self.compare(cash)["best_funded_bids"])
+            self.assertEqual(report["gain_over_cash_cent_bp"], 0)
+
+    def test_first_payment_before_opening_is_never_assumed(self):
+        self.edit("payments", "Ridge,30,2.50", "Ridge,0,2.50")
+        high = self.credit()["plans"]["Ridge"]
+        self.assertEqual(high["Cash"]["by_case"]["High"]["cash_gap_cents"], 1500000)
+        first = high["Bridge"]["by_case"]["High"]["events"][0]
+        self.assertEqual(first["principal_paid_cents"], 730100)
+        self.assertEqual(first["accrued_cents"], 0)
+
+    def test_partial_interest_and_rounding_conserve_cents(self):
+        self.edit("payments", "Ridge,30,2.50", "Ridge,30,0.01")
+        self.edit("payments", "Ridge,75,97.50", "Ridge,75,99.99")
+        report = self.credit()
+        events = report["plans"]["Ridge"]["Bridge"]["by_case"]["High"]["events"]
+        self.assertEqual(events[0]["receipt_cents"], 2920)
+        self.assertEqual(events[0]["unpaid_interest_cents"], 12368)
+        self.assertEqual(events[0]["principal_cents"], 1550000)
+        self.assertEqual(events[1]["interest_paid_cents"], 12368 + 22932)
+        self.assertEqual(sum(e["receipt_cents"] for e in events), 29204000)
+        self.reverse("volumes", "rates", "bids", "credit", "payments")
+        self.assertEqual(self.credit(), report)
+
+    def test_bad_terms_or_modes_do_not_produce_a_ranking(self):
+        for sheet, old, new in [
+            ("payments", "Pine40", "Different"), ("payments", "Oak", "Oak2"),
+            ("payments", "Ridge,30", "Ridge,75"), ("payments", "Creek,45", "Creek,1.1"),
+            ("payments", "2.50", "2.51"), ("payments", "97.50", "0"),
+            ("payments", "Pine40,Oak,0,100\n", ""), ("credit", "Pine40", "Other"),
+            ("credit", "Bridge", "Cash"), ("credit", "Bridge", "Quick"),
+            ("credit", "20000", "0"), ("credit", "12,500", "12,-1"),
+            ("credit", "12,500", "1e2,500"), ("credit", "500,90", "500,-1"),
+        ]:
+            self.reset()
+            self.edit(sheet, old, new)
+            with self.subTest(sheet=sheet, old=old):
+                self.run_cli("--cash", "125000", "--finance", status=2)
+        self.reset()
+        for args in [("--cash", "1", "--cruise-fee", "1"), ("--dispatch",), ("--audit", "Ridge")]:
+            self.run_cli("--finance", *args, status=2)
+
+
+
 class Settlement(SaleFixture):
     def audit(self, *args, status=1):
         return json.loads(self.run_cli("--audit", "Ridge", "--json", *args, status=status))

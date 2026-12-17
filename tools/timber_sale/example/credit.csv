@@ -1,0 +1,5 @@
+sale,facility,limit_usd,annual_pct,fee_usd,maturity_day
+Pine40,Quick,20000,6.50,90,10
+Pine40,Lean,15000,5,1,90
+Pine40,Bridge,20000,12,500,90
+Pine40,Harvest,130000,9,1600,120

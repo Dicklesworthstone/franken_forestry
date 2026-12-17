@@ -13,6 +13,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and can project a supplied Sim stand, compile its regime and explain the saved result after restart.
 > To [compare timber bids on your own tract](#which-timber-bid-leaves-the-most-cash),
 > edit three CSVs and run the offline Sim calculator with Python.
+> Check [whether financing a better offer pays](#does-it-pay-to-finance-the-cut)
+> after the lender's fee and interest.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
@@ -208,6 +210,56 @@ at the time of the decision. The optional check fee and target default to zero.
 This offline Sim comparison assumes full sale and collection with unchanged terms. It excludes
 financing, taxes, legal constraints, payment delays and the value of keeping the timber.
 Its user-supplied scenarios have no field calibration or ledger admission.
+
+
+### Does it pay to finance the cut?
+
+At $125,000 available, the [cash comparison](#which-timber-bid-leaves-the-most-cash)
+rules out the highest paying mill. The seller needs $140,000 in the high-volume case.
+Try the same sale with four competing credit lines.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/example --cash 125000 --finance --target 100000
+```
+
+Ridge with Bridge financing earns **$116,410.39 expected net**, $12,910.39 more than
+Oak's $103,500 cash alternative. There is a tradeoff. In the low-volume case, the seller
+takes home **$76,574**, or $26,926 less than Oak. A fixed offer of **$123,589.89** gross
+would put Oak ahead on expected proceeds after its costs and commission.
+
+| Credit offer for Ridge | What happens in the high-volume case |
+| --- | --- |
+| Lean | The $15,000 limit covers the original gap. A $1 signing fee leaves a $1 shortfall. |
+| Quick | $15,116.87 is due on day 10. The first collection arrives on day 30. |
+| Bridge | The seller draws $15,500 and pays $276.44 interest. The debt clears on day 75. |
+| Harvest | Lower interest, but the $1,600 fee applies even if the seller never draws. |
+
+For Bridge, day 30 brings in $7,301 after commission. Of that, $152.88 pays interest
+and $7,148.12 reduces principal. The remaining $8,351.88 accrues $123.56 more interest
+through day 75. The $500 signing fee applies in all three cases. The buyer and facility
+must be selected before the volume is known.
+
+In your copy of the example, edit two more sheets alongside the sale bids and volumes.
+
+- [credit.csv](tools/timber_sale/example/credit.csv) gives each line's principal limit, annual
+  percentage, upfront fee and last repayment day. `Cash` is reserved for the no-credit option.
+  A header alone permits only cash. The fee comes from available cash before the bill is funded.
+- [payments.csv](tools/timber_sale/example/payments.csv) gives the share collected by day for
+  each bid. Enter a separate percentage for each installment, totaling 100% per bid. Day 0
+  collections follow the upfront outlay. Shares apply to proceeds after commission. Cumulative
+  rounding to cents preserves the invoice total.
+
+The tool uses all available cash before drawing. It calculates simple interest on outstanding
+principal using actual elapsed days divided by 365, rounding to cents at each positive collection
+and at maturity. Receipts cover interest, then principal, then the owner. There is no interest
+on unpaid interest. A maturity shortfall disqualifies the whole combination even if cash arrives
+the next day. The fee ceiling is the largest signing fee that keeps every case funded and expected
+net at least as high as the best cash-only offer. It includes the extra borrowing that fee requires.
+
+Add `--json` to see every facility, including idle lines with fees, and the per-case repayment
+history. Exit 1 means no combination can fund the cut and clear its debt in all cases.
+Results are nominal dollars under the supplied Sim schedule. They omit time value on the
+owner's cash, taxes, other debt, loan covenants, buyer defaults and any extra cruise.
 
 
 ### Which loads should go to each mill?

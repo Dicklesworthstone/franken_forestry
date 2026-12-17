@@ -3,6 +3,238 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Delivery review 2026-12-17
+
+**Use the Sim workbench to compare supplied assumptions. Keep the first real forestry decision open.**
+The most useful next result is a reproducible answer to “can the proposed public data support
+Sabine Pine?” A negative answer with a defensible geography change would advance the project.
+Another synthetic buyer calendar cannot answer that question.
+
+This review takes [the plan](../COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md) §§0–5, 29–42 and
+the [exit roster](beads/gate_beads.tsv) as the acceptance criteria. The baseline is local
+`ed74d0590acf8136abd89f60f395109c844e08f6`. Both local branches pointed there, seven commits
+ahead of the two origin heads at `45d689f98c026c060ad56a017bb9b008a43ad547`. There was no
+published GitHub release, remote tag or installed `fforest` on this PATH. A checkout can do
+considerably more than those distribution facts establish. No current two-host qualification
+or shipped version was demonstrated. Counts below precede the six tasks added by this review.
+
+### What matters for the next decision
+
+- **The cash tools have earned a place in the experiment.** On the README's 20 synthetic acres
+  at $2.30/t, 3,200 t yield $7,360. The stated cash difference is −340 − (−700) = +$360.
+  Add $162…810 of replanted timber and subtract $2,592 standing and the difference becomes
+  −$2,070…−$1,422. The recommendation reverses. This is an arithmetic check on the documented
+  example. The interval comes from the supplied table. It says nothing about Gulf South fit.
+  Keep this as a control when hooking up the [real terminal scorer](../crates/fforest-gym/src/score/terminal/paired.rs).
+- **Recent effort is concentrated downstream.** Of the last 100 subjects through the baseline,
+  64 matched `balance|cash|timber|cut|mill|settle|journal|buyer|recei|bill|sale|payment|invoic`
+  case-insensitively. This rough topic count measures neither hours nor quality. More tellingly,
+  WP-05 and WP-07 have 49 and 40 closed extensions, with 0/45 and 0/41 original tasks closed.
+  Since the 11 December supplement at `72d1d53`, original closures stayed at 35. Unfinished strict predecessors
+  of the M0 freeze fell from 162 to 159 while its total predecessors grew from 197 to 202.
+  New tests and actual operator capabilities coexist with slow movement toward the first exit.
+- **Preserve the narrow experiment.** For §5.2 use one frozen 10–25k-acre East TX/West LA
+  loblolly basket, 3–5 competing synthetic mills, haul, three products and three contract forms.
+  Calibrate stumpage from TTPT alone. Reserve LDAF for validation. Keep western auction examples
+  tabular. Leave carbon, FA, HBU and cable logging outside this experiment. Prioritize work that
+  could change the geography, the preferred treatment, or the trustworthiness of that verdict.
+
+### Six goals and four operator journeys
+
+Applying §0.4 across the whole promised scope gives **0/6 complete goals and 0/4 complete
+journeys**. A working kernel counts below even if its enclosing campaign is absent. Full credit
+also needs the contract, tests and oracle, required records, reachable surface, provenance
+and independent use through the documented interface. Each goal has existing plan work.
+
+| §4 goal | What works in the checkout | First missing proof and decisive challenge |
+|---|---|---|
+| 1. Trace the value chain | Partial. [Forest](../crates/fforest-cli/src/forest.rs) handles supplied stands, cruises, regimes, retained evidence, shared limits and cash. [Fit](../crates/fforest-growth/src/fit.rs) accepts a caller's pair corpus. Market and episode code distinguish collection dates, carry and ending rights. | BD-141/156/173/186/223/335. Freeze an admitted landbase, hold out clusters and reconcile a tagged stem through load, sale, unpaid balance, cash and terminal forest. Charge every right once. Fail on a missing bill, infeasible route or a future observation. |
+| 2. Survive adversarial policy choice | Partial. [Admission](../crates/fforest-gym/src/arena/protocol.rs) handles commitments and spending with SealedToyWorld. Trusted annual stepping and paired scoring exist. BL-6 solves a bounded micro-basket. | BD-087/241/245/247/252/338/340/342. Bind the sealed forest and BL-0…7 to one request. Restart across admission, deny truth access, and run known answers, exploits, null and positive controls before interpreting a win. |
+| 3. Operate from documentation | Partial. The generated table dispatches 57/59 M0 names. Sim comparison and saved-result inspection have executable paths. | BD-301/305/313/314/321/329/346. A fresh agent must discover, submit, recover and explain a wedge job from robot-docs alone. Challenge role, world, envelope, help, refusal details and machine output on the same binary. |
+| 4. Contain authority | Partial. [Authorization](../crates/fforest-core/src/authz), ledger replay and adapter refusals exist. A supplied role or clock is weak evidence of who acted when. | BD-398/406/410/411/419. Require process isolation, signed digest and version, aggregate ceiling checks and exactly-once reconciliation. Reject a split order, a reused Sim receipt and a changed plan. No Real mandate through M4. |
+| 5. Admit licensed public evidence | Partial. Week-1 capture, CAS, quarantine, custody and offline bootstrap have fixtures. There are zero active Week-1 rows, sources or resolvers here. | BD-099/103/104/109/114–116/119/179/331. Verify independently selected release membership, permitted uses, notices, protected payload isolation and actual forecast availability. Refuse changed terms even with unchanged bytes. |
+| 6. Contribute wood properties upstream | Partial foundations. Six WP-14 originals are closed. Lift and card machinery cannot establish upstream adoption. | BD-448–453/458/467. Reproduce material oracles and moisture conversions through an actual product. Require accepted packs, or execute the registered downstream fallback. |
+
+**Follow the journeys in the order they can change a decision.**
+
+1. **D, data steward, M0** — run LDAF mirror → quarantine → build → verify → licence check.
+   Prove the agent's promotion refuses 330 without an exchange write, then use the authorized
+   role on the same bytes. Require `ldaf_calibration_refused` (181, exit 3, unchanged fit state).
+   The empty active roster stops this path early. The named consumer test was absent from market.
+2. **B, researcher, M1** — discovery, compile/check, budget, quote and sealed confirmation must
+   share one policy identity. Plant 613 for inadequate funds, 627 for a moved head and 610
+   before release. Retry must reuse the job and spend. The command family is unavailable.
+3. **A, operator, M2** — import tickets, reconcile, recommend under Shadow and refuse execution
+   (329). In Sim, exceed the ceiling (313), lose an acknowledgement and prove safe recovery
+   (315/328). Deliver one inspected decision and amendment. Examples exercise only paths within it.
+4. **C, owner, M2** — inspect the same packet in the human process, demonstrate OS denial
+   from the agent, then force fresh ratification beyond tolerance (310). A CLI denial alone
+   cannot supply that evidence. No complete signed handoff was found.
+
+### What the tracker and the gates really count
+
+The original **814** issues comprised 624 plan tasks, 169 extensions and 21 epics.
+629 were open, five in progress, one blocked and 179 closed. Of those closures, **35/624**
+were original (29 WP-00, six WP-14) and 144 extensions. Rehashing the 173 cited output
+artifacts matched their names. All six gate references had files. That tests retention.
+It does not replay or requalify the results. The live graph had 2,505 blocking edges.
+The generated plan separately reproduced 624 tasks and 2,156 edges with zero cycles.
+All 624 acceptance statements still appear in their tasks. Eight direct edges have documented
+owner removals (023–026 and 440–442 to 021, 446 to 270). All 131 gate owners have a blocking
+path to their own exit. Their rows map to 124 open, one in progress and six closed.
+
+The table joins literal IDs in the roster and [registry](../registries/gates.toml), then
+counts milestone run slots, exported records and transitive `blocks` ancestors of each exit
+(excluding the exit). Ancestors overlap. These are neither elapsed-time estimates nor a
+weighted percentage of completion.
+
+| Exit | Planned rows | Exact definitions | Run slots | Exports | Unfinished / all ancestors |
+|---|---:|---:|---:|---:|---:|
+| M0 · BD-330 | 24 | 23 | 12 | 6 | 159 / 202 |
+| M1 · BD-349 | 39 | 33 | 2 | 0 | 318 / 361 |
+| M2 · BD-348 | 38 | 35 | 0 | 0 | 473 / 516 |
+| M3 · BD-499 | 18 | 14 | 0 | 0 | 540 / 583 |
+| M4 · BD-529 | 12 | 12 | 0 | 0 | 594 / 637 |
+
+The six M0 Pass exports are SCOPE-01, REG-01, CONTRACT-01, LAYER-01, LIFT-01 and SUB-02.
+[Gate closure](../crates/xtask/src/gates.rs) can inspect only registered slots. The missing
+M0 definition is **GATE-WEDGE-01**. Reconcile the remaining literal misses before scheduling
+their owners. At M1 they are AGENT-01, CLAIM-02, GYM-NULL-01, GYM-RESTORE-01, REG-KA-01 and
+SUP-01. At M2 they are FIELD-04 and SCHED-CHECK-01/SCHED-SOLVE-01. At M3 they are AGENT-01
+and FIELD-01…03. Repeated milestones and aliases require explicit scope checks. GYM-RESTORE and GYM-NULL
+map to CAL-01 and CAL-02, FIELD-04 to EFFECT-01. Count DEC-04 under ACCT-02 once. Do not add empty registrations to improve the totals.
+
+### How to advance the exits
+
+The baseline `bv` view returned 25 actionable entries. Those were 21 epics and four active
+tasks. `br ready` had no unclaimed leaf. The blocked pin review also had no unresolved
+predecessor, but still required a decision. No additional top-level §4 goal lacks a task.
+**Finishing the original queue is insufficient** to guarantee a decision. A release may
+never be observed, a trial may fail, a licence may prevent sharing, a partner may decline,
+and a gate may correctly select its fallback. The three gaps found here were specific
+acceptance cases between components whose individual tests could all pass.
+
+| Priority and scope | Work to run in dependency order | Acceptance or reason to stop |
+|---|---|---|
+| Critical, WP-00, externally constrained | BD-021 → 029. The former reaches 607 unfinished descendants, the latter 606. [Hosts](../registries/hosts.toml) has one local Mac and zero build rows. Owner registers the second role. Run dsr on the same candidate on both hosts. | Compare verified receipts and the merged result, including a planted failure. An RCH compilation on a remote machine is insufficient. Preserve the owner-set registry and ADR-SCOPE-05. |
+| Critical, WP-03, independent of 021 at intake | BD-115 has 494 unfinished descendants, overlapping the above. Obtain reviewed selections, expected releases, contact identity, role and custody. Preserve raw bytes and original observations now. Leave parsing to admission. | Rehash the selected objects offline. Distinguish missing, pending, redacted, prohibited and changed terms. Keep protected bytes out of reports. Use the real firewall before BD-114. |
+| Critical, WP-01/02/03/08 | Close the unit, time and support checks (053–055), replay and anchor (077–079), data guards (090–109), oracle capture (270–271) and bootstrap (116/119). | Vary one basis, witness, effective user or committed byte at a time. Recover from append and anchor crashes independently. Reconstruct the same admitted cut, including missing releases. Reject the wrong world. |
+| Critical, WP-03/10, deadline | BD-114 still has 94/130 ancestors unfinished. It needs 099, 101–104 and 109 directly. Pretest 271, pinned queries and the roster. 179 requires 114 and 271. **331 is due within two weeks of 114** and also requires 179 and 270. | Compute BET-5 below on the original timestamps. Do not move the close to buy time. Record the decision and exact unmet conditions before committing to a region. |
+| Critical, WP-04/05/06 | BD-128/135/141 validate terrain, support, seasonal routes and conservation. 156/157/162/168/172–177 qualify growth. 201/212/223 join harvest, delivery and owner value. | Use independent roll-forward, recovery, held-out skill versus null, downed roads, buyer limits and costs. Reject a portfolio that cannot fund the first bill even if end cash is positive. |
+| Critical, WP-07/08/09/10 | 332–335 bind the admitted basket. 338/340/342 lock competitors and confirmation, 345 fixes the forecast, 346 exercises the agent. At 347 use `ff-wp-10-o5t.5` after 141/186/342/345. Then test the M1 exit 349. | Split two futures after an identical cut. Require identical pre-cut decisions and baselines, independent terminal accounting and the same receipts after replay. No evidence of later outcomes may affect the early path. A paired result remains conditional on its response family. |
+| Critical before scale, WP-11/12/13 | On FS-1's 100k acres and 30 years, check 360/363/369 bounds, 375–379 mill balances and 383–389 tails, then authority and campaigns 398–419/420–437. | Cross-check schedule feasibility, binding obligations, legal constraints and matched Shadow weeks. Separate public resolution from the Sim verdict. A toy campaign cannot quantify either. |
+| Major, WP-14/17/15 | Qualify cards independently. At 670/673/676/679/681–682/689 hold out OR/WA and BC separately. At 470/473/482–498 join FS-2 terrain, carbon, field and sealing. | Reconcile stocks and reversals, replay offline conflicts and refuse missing consent. A Southern fit has no western transfer proof. Keep counterfactual carbon labelled. |
+| Major, WP-16 | 500 isolates FA. 507–508/513/517/522–524 must reconcile cash, company close, nine QoE checks, covenants and capital through FS-3. | Replay selective payment and amended ledgers. Demand conservation across the bridge, segment and books. An invoice example is one input to that test. |
+| Critical for use, WP-18/19, separate WP-20 | Independently recompute owner net on ≥3 public FIA stands, 600–605. Compare brief with workbench by tier, 606–611. At 620–623/634 verify actual agreements and dates. Keep 635–647 and dependent A–J experiments separate. | Record rejection as well as acceptance, comprehension, owner time and expired rights. No signature, measurement or expansion result can be inferred from passing software tests. |
+
+**Proof obligations for the eight bets.** All remain open.
+
+- **BET-5 comes first.** Bind effective release, volume edition and TX EXPGROW EVALID.
+  Require ≥20 distinct planted loblolly county clusters and ≥200 eligible remeasured pairs.
+  Check the two expected TTPT issues. At least one must have ≤50% redaction and publication
+  must continue. Do not count a pending release as suppression. TX failure leads to declared
+  Gulf South pooling, LA-only failure to East TX. Suspension or >50% in both freezes Replay
+  pricing under §33.10. Keep unset LA thresholds visible. An absent receipt is inconclusive.
+- **BET-1/2.** Run the §27 known answers, refuse each reachable exploit and foil 20/20,
+  and promote the planted $14.747/ac gain in ≥13/20 independent campaigns. If ≥11/20
+  misspecification challenges lose to BL-2, restrict the result to the family. A failing
+  positive control invalidates the promotion experiment even when a policy looks profitable.
+- **BET-3/4.** Test independent robot-docs use without a breach at M1 and M3. For a
+  prospective skill claim require witnessed registration, raw settled-sale sample size,
+  archive admission and the prespecified crossing. Report descriptive scores if the lanes
+  fail admission by M4. In [the forecast adapter](../crates/fforest-cli/src/handlers/forecast.rs),
+  environment-supplied time can carry a Mirror label without a receipt. `ff-wp-08-w8c.5–6`
+  must challenge time and principal independently before credit. Check immutable baselines,
+  revised releases, voids and missed issues across restart.
+- **BET-6/7/8.** At BD-263 apply futility first and require all eight bounded lower limits
+  strictly above zero. At two 12-week windows or M2 apply the defined card fallback if the
+  pack conditions fail. At 418 price 12 independent matched Shadow weeks including owner
+  time. Target annual ratio ≤0.5. A certified lower bound above one kills that cost claim.
+
+**Performance remains a measurement task.** At BD-157 require ≤100 ns per record-year,
+≤2 µs per bucked stem, ≤4.68 s per table, ≤32 B and ≤120 s per slice. Re-time the real
+DP at 886. At 262 require ≤27.23 core-hours end to end on the fixed 475-cluster workload
+(C=4, A=6, Hmax=43). Reproduce on the reference host with workload and memory recorded.
+The [historical spawn benchmark](#performance-evidence) has 20 batch observations and
+overlapping spans. Neither that measurement nor the elapsed time of debug tests bounds a campaign.
+
+### What changed in this review
+
+1. **Make the record mean what it says.** `ff-wp-03-bmd.8` and `.9` cover the
+   [Week-1 builder](../ingest/crates/fforest-ingest/src/mirror/subexit.rs) and
+   [disk replay](../e2e/data_week1_replay.py). The generic parser accepts an inactive
+   registry. At the handoff, zero captures plus zero pending previously satisfied the
+   partition identity, and looking snapshots up without consuming them let extras disappear.
+   Require a nonempty partition, equal vintage and exact snapshot membership for captured
+   stream releases. Preserve 218 for inconsistent input and 267 for missing evidence.
+   The fixture supplies a test firewall verdict and test UID. It cannot authenticate either.
+2. **Derive the expected set independently.** Even exact coverage of caller-supplied keys
+   can be empty. Of 23 commented [draft rows](../registries/m0_week1_mirror.toml), only
+   `ldaf.quarterly` matches a default stream key literally. Compare `tamu.ttpt` with
+   `tx.ttpt.quarterly` and `bls.ppi_wpu0811` with `bls.wpu0811`. WA and BC also differ.
+   Require an explicit GA FIA release binding. `ff-wp-03-bmd.10` → `.11` must resolve
+   reviewed names and prove that equal bytes from two releases cannot hide a missing
+   observation. Change a future release and reconstruct the original forecast after restart.
+   Do not infer equivalence or populate the roster from comments.
+3. **Test whether the deadline can be met.** `ff-wp-10-o5t.8` → `.9` rehearse all seven
+   wedge steps with a tiny frozen database and expected issue list. Test 19/20/21 counties,
+   199/200/201 pairs, exactly half suppressed, a repeated plot, wrong state or edition,
+   a pending issue, day 14 and the first instant outside. Preserve the original clock on
+   retry. This is useful before live inputs arrive. It cannot start the clock or record a gate.
+
+Two expansions changed the question from validating one record to checking its population,
+then to checking the decision deadline. Four passes tightened missing and ambiguous
+bindings, independent expectations and timing, failure and restart controls. A further
+comparison with the live tasks exposed three details. BD-114 now keeps the SHA-256 of
+the canonical record and uses BLAKE3 of the retained bytes for its close reason. BD-109
+must prove each filter actually ran its expected control and test a clean envelope as
+well as a planted leak. The roster pair must challenge a swapped receipt source, altered
+receipt digest and missing hold even with unchanged content. The current builder trusts
+that provenance from the caller. Each implementation has a separate test task.
+The rehearsals can run without production credentials. Neither blocks nor substitutes for
+the existing live obligations. Pick up the mapping and timing work in parallel.
+
+### Reproduction and limits
+
+- The [two remote runs](../docs/delivery/artifacts/a96dd903edace22a5c8a4e2d3e0bb688142c426e84995aa057b134a992fd46d6)
+  exercised the same clean baseline tree with `cargo test -j 2 --locked`, test debug information
+  and incremental compilation disabled, library and test targets, and no fail-fast. Main excluding
+  xtask passed 4,039 with 51 ignored across 151 summaries. Both 1,000-seed crash protocols passed.
+  Ingest passed 452 with one ignored across four summaries. Both commands exited zero with
+  terminal acknowledgement. Ignored controls include a second-account access check, promoted
+  landbase and FVS data, and explicit gate runners. The total of 4,491 passes excludes this
+  review's changes, doctests and release qualification.
+- The [baseline inventory and test names](../docs/delivery/artifacts/a5dcd4385cc48910824b6fd28fd08921aa78061805374977c1592144f1358d17)
+  retain all 131 roster joins and the offline step verdicts. Within that main run, RCH job
+  `30155592936986537` passed **135/135** across five CLI groups. Those are 53 library,
+  4 decision, 56 forest, 7 M0 verb and 15 read-surface tests. They exercise saved
+  projections, credit before loading, treatment changes, shared limits, survey budgets
+  and refusal behavior. A single successful invocation cannot establish all the operating
+  roles or the real data path. The separate `episode_value --settled 230` invocation timed
+  out before remote Cargo started. The calculation above remains a document check.
+- Use `python3 -I planning/tools/m0_inventory.py`. The 57 dispatched leaves comprise
+  6 claim, 12 data, 4 forecast, 9 forest, 10 ledger, 9 substrate and 7 units. By declared
+  kind there are 41 reads, two explanations, five administrative, two prepare and seven
+  commit paths. Eight ingest calls may retain results. Corpus build and notice can write
+  files. Inspect side effects independently of kind. Drift record and lift verify are locked,
+  as are all 11 M1 names and one M2 name. The M0 allowlist's implemented set is empty.
+- The Rust syntax search found no `todo!` or `unimplemented!` calls. The more informative
+  negative controls are executable. [Sub-exit](../e2e/data_week1_subexit.sh) returned 8 with
+  **14/14 blocked**, [wedge](../e2e/wedge_data_sufficiency.sh) returned 8 with **7/7 blocked**.
+  Both emit fixed blocks. Even providing the two paths in [the firewall](../e2e/data_gate01.sh)
+  leaves four real counters blocked. Its Cargo step also needs a nonzero selection check.
+  This is a risk in the driver, with no observed false pass claimed here.
+- Offline, `python3 -BI -m unittest discover -s tools/week1` passed 90/90, and the
+  `test_m0_inventory.py` suite passed 10/10. In scratch, `bash e2e/data_week1_capture.sh`
+  passed 13/13 loopback cases and `bash e2e/data_bootchain.sh` passed 11/11.
+  The unprivileged `tools/week1/capture.py --manifest registries/m0_week1_mirror.toml --verify-only`
+  refused 330, exit 7. No retrieval or promotion was authorized or attempted against live data.
+- `planning/tools/verify_all.py` returned 8. Assembly, cross-references, types, task generation
+  and ownership were clean. Only `r6_P5_checks.py` reported drift. Both FF-SIM-00 and FF-FA-00
+  pins resolve with the expected trees, but local remote-tracking branches now contain them.
+  Keep the dated observation and the immutable object checks distinct. The existing
+  `ff-wp-00-a5b.1` → `.2` owns that decision and its regression tests. No check was relaxed.
+
 ## Follow the early timber payment through settlement, 2026-12-17
 
 - [x] **ff-wp-07-i05.38** Add `--settle-through` to both payment

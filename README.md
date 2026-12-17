@@ -30,7 +30,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [clear the cut against a mill bid](#how-much-of-the-cut-will-the-mill-buy)
 > and see which loads sell under a truck limit. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
-> [delivery review](planning/TODO.md#delivery-review-2026-12-11) for the evidence and limits. The reviewed plan and
+> [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits. The reviewed plan and
 > [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
 > completion still require their full acceptance evidence (§0.4).
 

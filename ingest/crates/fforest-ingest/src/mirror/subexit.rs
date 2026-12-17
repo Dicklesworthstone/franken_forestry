@@ -3,7 +3,7 @@
 //!
 //! Binds:
 //! 1. `registries/m0_week1_mirror.toml` (`FMT-MIRROR-WEEK1-1`) by SHA-256, checking the exact
-//!    partition identity `captured + pending == manifest_len` (every row once, no extras).
+//!    nonempty partition `captured + pending == manifest_len` (every row once, no extras).
 //! 2. `BD-109`'s `GATE-DATA-01` firewall record by `GateRecordId` (`Verdict::Pass` required).
 //! 3. Offline rehash of every captured object (`mirror/` CAS for T1/T2 via `CasStore` + `verify`;
 //!    `custody/` for protected/T3 objects strictly under `fforest-mirror` effective UID,
@@ -427,7 +427,14 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
     let mut custody_files_read = 0u64;
 
     let manifest_sha256 = sha256(&req.manifest_bytes);
-    let manifest_rows = match decode_week1_manifest_toml(&req.manifest_bytes) {
+    let manifest_rows = match decode_week1_manifest_toml(&req.manifest_bytes).and_then(|rows| {
+        // An inactive registry is valid TOML, but cannot establish a Week-1 capture.
+        if rows.is_empty() {
+            Err(ref_at(REF_218, "mirror.subexit.empty_manifest"))
+        } else {
+            Ok(rows)
+        }
+    }) {
         Ok(rows) => rows,
         Err(r) => {
             refusals.push(r);
@@ -708,7 +715,7 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
 
         // Step 6: Stream-source FMT-SNAP-1 staging check (B3D-WP-03-10, -80).
         let snapshot_id = if req.stream_source_keys.contains(&cap.source_id) {
-            match snapshots_by_key.get(&key) {
+            match snapshots_by_key.remove(&key) {
                 Some(snap) => {
                     if snap.sha256() != cap.receipt.content_sha256 {
                         refusals.push(ref_at(
@@ -728,6 +735,12 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
                         refusals.push(ref_at(
                             REF_218,
                             &format!("mirror.subexit.ldaf_snapshot_vintage_empty.{loc_tag}"),
+                        ));
+                        None
+                    } else if snap.vintage().tag != cap.vintage {
+                        refusals.push(ref_at(
+                            REF_218,
+                            &format!("mirror.subexit.snapshot_vintage_mismatch.{loc_tag}"),
                         ));
                         None
                     } else {
@@ -762,6 +775,15 @@ pub fn build_week1_subexit(req: &SubexitRequest) -> SubexitOutcome {
             snapshot_id,
             vintage: cap.vintage.clone(),
         });
+    }
+
+    // A snapshot for a pending or unlisted release must not vanish from the record silently.
+    for (source, release) in snapshots_by_key.keys() {
+        let tag = format!("{}.{}", sanitize_loc(source), sanitize_loc(release));
+        refusals.push(ref_at(
+            REF_218,
+            &format!("mirror.subexit.unmatched_snapshot.{tag}"),
+        ));
     }
 
     // Step 5: Pending rows (FFOREST-REF-268, exit 5, retryable=true).
@@ -1285,6 +1307,183 @@ mod tests {
         assert_eq!(
             bad.missing_rows,
             vec![("nrcs.ssurgo.tx403".to_owned(), "FY2026".to_owned())]
+        );
+    }
+
+    #[test]
+    fn empty_manifest_cannot_complete_the_partition() {
+        let mut env = build_fixture("empty-manifest");
+        env.req.out_path = None;
+        env.req.captured.clear();
+        env.req.pending.clear();
+        env.req.staged_snapshots.clear();
+        for bytes in [b"".as_slice(), b"# No approved sources yet\n"] {
+            env.req.manifest_bytes = bytes.to_vec();
+            let outcome = build_week1_subexit(&env.req);
+            assert!(outcome.record.is_none());
+            assert!(outcome.refusals.iter().any(|r| r.code() == REF_218));
+            assert_eq!(outcome.exit_code(), 8);
+        }
+    }
+
+    fn add_unlisted_snapshot(req: &mut SubexitRequest) {
+        let mut extra = req.staged_snapshots[0].clone();
+        extra.release = "extra-release".into();
+        extra.snapshot_p8 = make_snapshot_p8(
+            &extra.source_id,
+            &extra.release,
+            "extra-vintage",
+            sha256(b"other issue"),
+            sha256(b"other terms"),
+        );
+        req.staged_snapshots.push(extra);
+    }
+
+    #[test]
+    fn unlisted_release_cannot_supply_an_extra_snapshot() {
+        let mut env = build_fixture("extra-release");
+        add_unlisted_snapshot(&mut env.req);
+        let outcome = build_week1_subexit(&env.req);
+        assert!(outcome.record.is_none());
+        assert!(outcome.refusals.iter().any(|r| r.code() == REF_218));
+        assert!(!env.req.out_path.as_ref().unwrap().exists());
+    }
+
+    #[test]
+    fn equal_bytes_do_not_excuse_a_different_vintage() {
+        let mut env = build_fixture("other-vintage");
+        let path = env.req.out_path.as_ref().unwrap();
+        let original = build_week1_subexit(&env.req).record.unwrap().to_p8();
+        env.req
+            .captured
+            .iter_mut()
+            .find(|c| c.source_id == LDAF_SOURCE_KEY)
+            .unwrap()
+            .vintage = "2026Q1-revised".into();
+        let bad = build_week1_subexit(&env.req);
+        assert!(bad.record.is_none());
+        assert!(bad.refusals.iter().any(|r| r.code() == REF_218));
+        assert_eq!(fs::read(path).unwrap(), original);
+    }
+
+    fn move_bls_to_pending(req: &mut SubexitRequest) {
+        let index = req
+            .captured
+            .iter()
+            .position(|c| c.source_id == "bls.wpu0811")
+            .unwrap();
+        let moved = req.captured.remove(index);
+        req.pending.push(PendingSubexitInput {
+            source_id: moved.source_id,
+            release: moved.release,
+            refusal: ref_at(REF_268, "mirror.fetch.bls"),
+            missed_release_event: "moved_pending".into(),
+            held: vec!["BD-110".into()],
+        });
+    }
+
+    #[test]
+    fn pending_stream_cannot_retain_a_snapshot() {
+        let mut env = build_fixture("pending-stream");
+        move_bls_to_pending(&mut env.req);
+        let bad = build_week1_subexit(&env.req);
+        assert!(bad.record.is_none());
+        assert!(bad.refusals.iter().any(|r| r.code() == REF_218));
+        env.req
+            .staged_snapshots
+            .retain(|s| s.source_id != "bls.wpu0811");
+        let record = build_week1_subexit(&env.req)
+            .record
+            .expect("valid pending stream");
+        assert_eq!((record.captured, record.pending), (3, 3));
+    }
+
+    fn replay_case(name: &str, req: &SubexitRequest, expected: u16) -> String {
+        let path = req.out_path.as_ref().unwrap();
+        let read = || match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
+            Err(err) => panic!("{name}: {err}"),
+        };
+        let digest = |bytes: &Option<Vec<u8>>| {
+            bytes
+                .as_ref()
+                .map_or_else(|| "absent".to_owned(), |b| sha256(b).to_hex())
+        };
+        let before = read();
+        let outcome = build_week1_subexit(req);
+        let after = read();
+        let observed = match outcome.refusals.as_slice() {
+            [] => 0,
+            [r] => r.code().0,
+            _ => panic!("{name}: unexpected additional refusals"),
+        };
+        assert_eq!(observed, expected, "{name}");
+        if expected == 0 {
+            assert_eq!(outcome.exit_code(), 0);
+            assert_eq!(after, Some(outcome.record.unwrap().to_p8()));
+        } else {
+            assert_eq!(outcome.exit_code(), 8);
+            assert!(outcome.record.is_none());
+            assert_eq!(before, after, "{name}");
+        }
+        let (before, after) = (digest(&before), digest(&after));
+        println!(
+            r#"{{"case":"{name}","expected":{expected},"observed":{observed},"before":"{before}","after":"{after}","verdict":"pass"}}"#
+        );
+        after
+    }
+
+    #[test]
+    fn replay_week1_record_on_disk() {
+        const RESTART: &str = "FFOREST_TEST_WEEK1_RESTART_SHA256";
+        let mut env = build_fixture("replay");
+        if let Ok(digest) = std::env::var(RESTART) {
+            // Rebuild the inputs from scratch in this process, keeping only the old output.
+            let path = PathBuf::from("out/m0_week1_subexit.json");
+            assert_eq!(sha256(&fs::read(&path).unwrap()).to_hex(), digest);
+            env.req.out_path = Some(path);
+            env.req.captured.reverse();
+            env.req.pending.reverse();
+            env.req.staged_snapshots.reverse();
+            assert_eq!(replay_case("restart_reversed", &env.req, 0), digest);
+            return;
+        }
+
+        let mut extra = env.req.clone();
+        add_unlisted_snapshot(&mut extra);
+        assert_eq!(replay_case("invalid_first", &extra, 218), "absent");
+        let clean = replay_case("clean", &env.req, 0);
+        replay_case("unlisted", &extra, 218);
+        let mut pending = env.req.clone();
+        move_bls_to_pending(&mut pending);
+        replay_case("pending_with_snapshot", &pending, 218);
+        env.req.staged_snapshots.pop();
+        replay_case("missing", &env.req, 267);
+
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "mirror::subexit::tests::replay_week1_record_on_disk",
+                "--nocapture",
+            ])
+            .current_dir(&env.root)
+            .env(RESTART, &clean)
+            .output()
+            .unwrap();
+        assert!(child.status.success(), "restart failed: {:?}", child.status);
+        let stdout = String::from_utf8(child.stdout).unwrap();
+        let row = stdout
+            .lines()
+            .find_map(|line| {
+                line.find(r#"{"case":"restart_reversed""#)
+                    .map(|i| &line[i..])
+            })
+            .expect("restart must run one case");
+        println!("{row}");
+        assert_eq!(
+            sha256(&fs::read(env.req.out_path.as_ref().unwrap()).unwrap()).to_hex(),
+            clean
         );
     }
 

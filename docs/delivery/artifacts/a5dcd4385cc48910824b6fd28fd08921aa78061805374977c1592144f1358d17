@@ -1,0 +1,1879 @@
+{
+  "revision": "ed74d0590acf8136abd89f60f395109c844e08f6",
+  "limits": "Inventory of tracked rows, completed test groups and fixture checks only. No live admission, gate requalification, or release.",
+  "tracker_b3": "69f25cc964558db1d3bfba655a7a0ddebb5e8d7c7a8e6ababa132267cb3ff4a1",
+  "roster_b3": "b3cface2b1572a9fff9d3546a421fb4c425f6d0ea76e13ff21f7b590918bc4df",
+  "registry_b3": "390554d620536a32d24df16e356a922291902f032d540bc5f7ed65661ad047eb",
+  "tracker_before": {
+    "closed": 179,
+    "in_progress": 5,
+    "open": 629,
+    "blocked": 1
+  },
+  "m0_inventory": {
+    "commands": {
+      "dispatch": 57,
+      "families": {
+        "claim": 6,
+        "data": 12,
+        "forecast": 4,
+        "forest": 9,
+        "ledger": 10,
+        "substrate": 9,
+        "units": 7
+      },
+      "kinds": {
+        "admin": 5,
+        "commit": 7,
+        "explain": 2,
+        "prepare": 2,
+        "read": 41
+      },
+      "known_ingest_effects": {
+        "may_retain_result_in_FFOREST_STORE": [
+          "data corpus audit",
+          "data corpus build",
+          "data license-check",
+          "data mirror",
+          "data notice",
+          "data quarantine",
+          "data resolver snapshot",
+          "data verify"
+        ],
+        "output_files": {
+          "data corpus build": [
+            "<out>"
+          ],
+          "data notice": [
+            "<out>/NOTICE.txt",
+            "<out>/attribution.json"
+          ]
+        }
+      },
+      "locked": [
+        "substrate drift record",
+        "substrate lift verify"
+      ],
+      "registered": 59,
+      "review_before_use": {
+        "data corpus build": "prepare",
+        "data exchange promote": "admin",
+        "data exchange withdraw": "admin",
+        "data mirror": "admin",
+        "data quarantine": "prepare",
+        "data resolver snapshot": "admin",
+        "forecast register": "commit",
+        "forecast resolve": "commit",
+        "forest inventory assimilate": "commit",
+        "forest inventory cut": "commit",
+        "forest regime check": "commit",
+        "forest regime compile": "commit",
+        "ledger act commit": "commit",
+        "ledger anchor": "admin"
+      }
+    },
+    "counts": {
+      "defined_gates": 23,
+      "gates_with_slots": 12,
+      "planned_gates": 24,
+      "registered_slots": 12,
+      "slots_with_exports": 6
+    },
+    "gates": {
+      "GATE-ANCHOR-01": {
+        "bead": "BD-079",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-CARD-01a": {
+        "bead": "BD-453",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-CLAIM-01": {
+        "bead": "BD-055",
+        "defined": true,
+        "latest_export_by_scope": {
+          "claim": null
+        }
+      },
+      "GATE-CONTRACT-01": {
+        "bead": "BD-025",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": {
+            "commit": "cd00b7d8b1fd78cc0f47135b05ceddcf2432951a",
+            "file": "366dff612319361dce1b57818468027834c633a755739abce39e9c013e17b709.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-DATA-01": {
+        "bead": "BD-109",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-DATA-02": {
+        "bead": "BD-110",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-FA-02": {
+        "bead": "BD-500",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": null
+        }
+      },
+      "GATE-FCST-01": {
+        "bead": "BD-291",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-GROW-COST-01a": {
+        "bead": "BD-157",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-GROW-ORACLE-01": {
+        "bead": "BD-156",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-GROW-RECOVER-01": {
+        "bead": "BD-168",
+        "defined": true,
+        "latest_export_by_scope": {
+          "fixture-v1": null
+        }
+      },
+      "GATE-GROW-SBC-01": {
+        "bead": "BD-162",
+        "defined": true,
+        "latest_export_by_scope": {
+          "fixture-v1": null
+        }
+      },
+      "GATE-INT-FSQL-02": {
+        "bead": "BD-113",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-LAYER-01": {
+        "bead": "BD-024",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": {
+            "commit": "548afca478843fd3ef1a66b6f00d9427f4eb246c",
+            "file": "fa18aa2eb1036be9f2a217978d60ddc1232ec6ca7f01a0eefccd36a5d67ff0f0.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-LEDGER-01": {
+        "bead": "BD-078",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-LIFT-01": {
+        "bead": "BD-446",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": {
+            "commit": "6f477bac0c45b65629d220c6033a9b77f097c70e",
+            "file": "a51c79401648998b1673c5cfd3f4ec79a45d8545ffcbf8c559d44ee547985e64.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-REG-01": {
+        "bead": "BD-026",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": {
+            "commit": "cd00b7d8b1fd78cc0f47135b05ceddcf2432951a",
+            "file": "8af2891883eeca279342d87e19f41a0f3e1db6b0e8b1262365400c87bbfb34df.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-SCOPE-01": {
+        "bead": "BD-023",
+        "defined": true,
+        "latest_export_by_scope": {
+          "repo": {
+            "commit": "0fa28ea428e57b10f4665830e250f849d9b50174",
+            "file": "4e1fbb61195a6d0a6ec940eb3a167d2a6a0038853969d3fbb11533c27fd37acd.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-SEAL-01": {
+        "bead": "BD-087",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-SUB-01": {
+        "bead": "BD-077",
+        "defined": true,
+        "latest_export_by_scope": {}
+      },
+      "GATE-SUB-02": {
+        "bead": "BD-027",
+        "defined": true,
+        "latest_export_by_scope": {
+          "quarterly": {
+            "commit": "175b16336b61143304f4ce98024c9a23a90b72da",
+            "file": "8cbaebb3a9db85c07839486d26fa27fe67318725713f3912879732a400f8d723.json",
+            "run": 1,
+            "verdict": "Pass"
+          }
+        }
+      },
+      "GATE-TIME-01": {
+        "bead": "BD-053",
+        "defined": true,
+        "latest_export_by_scope": {
+          "time": null
+        }
+      },
+      "GATE-UNIT-01": {
+        "bead": "BD-054",
+        "defined": true,
+        "latest_export_by_scope": {
+          "units": null
+        }
+      },
+      "GATE-WEDGE-01": {
+        "bead": "BD-331",
+        "defined": false,
+        "latest_export_by_scope": {}
+      }
+    },
+    "scope": "M0 inventory only. Exports are unverified. Dispatch is static placement."
+  },
+  "gate_columns": [
+    "exit",
+    "gate",
+    "owner",
+    "tracker_status",
+    "blocks_exit_transitively",
+    "exact_definition",
+    "slots"
+  ],
+  "gate_rows": [
+    [
+      "M0",
+      "GATE-REG-01",
+      "BD-026",
+      "closed",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-SCOPE-01",
+      "BD-023",
+      "closed",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-LAYER-01",
+      "BD-024",
+      "closed",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-CONTRACT-01",
+      "BD-025",
+      "closed",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-LIFT-01",
+      "BD-446",
+      "closed",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-SUB-01",
+      "BD-077",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-CLAIM-01",
+      "BD-055",
+      "open",
+      true,
+      true,
+      [
+        "claim"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-UNIT-01",
+      "BD-054",
+      "open",
+      true,
+      true,
+      [
+        "units"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-TIME-01",
+      "BD-053",
+      "open",
+      true,
+      true,
+      [
+        "time"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-LEDGER-01",
+      "BD-078",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-ANCHOR-01",
+      "BD-079",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-FCST-01",
+      "BD-291",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-SEAL-01",
+      "BD-087",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-GROW-ORACLE-01",
+      "BD-156",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-GROW-RECOVER-01",
+      "BD-168",
+      "open",
+      true,
+      true,
+      [
+        "fixture-v1"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-GROW-SBC-01",
+      "BD-162",
+      "open",
+      true,
+      true,
+      [
+        "fixture-v1"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-GROW-COST-01a",
+      "BD-157",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-DATA-01",
+      "BD-109",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-DATA-02",
+      "BD-110",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-WEDGE-01",
+      "BD-331",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M0",
+      "GATE-INT-FSQL-02",
+      "BD-113",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-CARD-01a",
+      "BD-453",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M0",
+      "GATE-FA-02",
+      "BD-500",
+      "open",
+      true,
+      true,
+      [
+        "repo"
+      ]
+    ],
+    [
+      "M0",
+      "GATE-SUB-02",
+      "BD-027",
+      "closed",
+      true,
+      true,
+      [
+        "quarterly"
+      ]
+    ],
+    [
+      "M1",
+      "GATE-CLAIM-02",
+      "BD-057",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-SUP-01",
+      "BD-056",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-DET-01",
+      "BD-088",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-CAL-01",
+      "BD-293",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-CAL-02",
+      "BD-294",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-ORACLE-01",
+      "BD-272",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-FCST-02",
+      "BD-296",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-DATA-03",
+      "BD-111",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-LIFT-01",
+      "BD-444",
+      "in_progress",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-COST-01b",
+      "BD-178",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-HOLDOUT-01",
+      "BD-173",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-SKILL-01",
+      "BD-174",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-NULL-01",
+      "BD-175",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-RECON-01",
+      "BD-177",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-ROLL-01",
+      "BD-165",
+      "open",
+      true,
+      true,
+      [
+        "fixture-v1"
+      ]
+    ],
+    [
+      "M1",
+      "GATE-REG-KA-01",
+      "BD-185",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-REG-LEGAL-01",
+      "BD-182",
+      "open",
+      true,
+      true,
+      [
+        "testpit:regime-legal-60"
+      ]
+    ],
+    [
+      "M1",
+      "GATE-WOOD-01",
+      "BD-204",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-VAL-01",
+      "BD-205",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-MKT-03",
+      "BD-206",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-SEAL-01",
+      "BD-252",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-KA-01",
+      "BD-250",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-PX-01",
+      "BD-253",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-FAM-01",
+      "BD-255",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-FOIL-01",
+      "BD-254",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-POWER-01",
+      "BD-256",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-PAIR-01",
+      "BD-257",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-BASE-01",
+      "BD-338",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-TV-01",
+      "BD-251",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-SURR-01",
+      "BD-259",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-RESTORE-01",
+      "BD-293",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-NULL-01",
+      "BD-294",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-AGENT-01",
+      "BD-346",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M1",
+      "GATE-PARITY-01",
+      "BD-320",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-ENV-01",
+      "BD-321",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GYM-POSCTL-01",
+      "BD-247",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-GROW-FIAEST-01",
+      "BD-158",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-REG-SEARCH-01",
+      "BD-183",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M1",
+      "GATE-SLICE-01",
+      "BD-605",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GROW-CONTRAST-01",
+      "BD-187",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SCHED-CHECK-01",
+      "BD-360",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SCHED-SOLVE-01",
+      "BD-363",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GEO-01",
+      "BD-142",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GEO-02",
+      "BD-143",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GEO-03",
+      "BD-144",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-LB-04",
+      "BD-145",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-MILL-01",
+      "BD-375",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-MILL-03",
+      "BD-376",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-DEC-01",
+      "BD-225",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-DEC-02",
+      "BD-223",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-DEC-03",
+      "BD-224",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GYM-COST-01",
+      "BD-262",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GYM-PX-01",
+      "BD-262",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SEAL-01",
+      "BD-264",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-AUTH-01",
+      "BD-410",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-AUTH-02",
+      "BD-411",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-AUTH-RECOVERY-01",
+      "BD-731",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-EFFECT-01",
+      "BD-412",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-LEAK-01",
+      "BD-413",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SCORE-01",
+      "BD-414",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-CARD-01b",
+      "BD-467",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-WORKER-01",
+      "BD-466",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-DATA-04",
+      "BD-435",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-VALUE-01",
+      "BD-263",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-RISK-TAIL-01",
+      "BD-383",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-RISK-BACKBONE-01",
+      "BD-384",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-RISK-ABS-01",
+      "BD-385",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-OBL-01",
+      "BD-386",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-OBL-02",
+      "BD-387",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-OBL-03",
+      "BD-388",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-FIELD-04",
+      "BD-412",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GYM-POSCTL-01",
+      "BD-262",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-GROW-VOI-01",
+      "BD-228",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-LIFT-01",
+      "BD-188",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-LIVE-01",
+      "BD-436",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SCHED-YIELD-01",
+      "BD-364",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M2",
+      "GATE-SLICE-01",
+      "BD-609",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-FCST-03",
+      "BD-495",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-WOOD-02",
+      "BD-473",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-MILL-02",
+      "BD-377",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-REVIEW-01",
+      "BD-416",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-AGENT-01",
+      "BD-496",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M3",
+      "GATE-PARITY-01",
+      "BD-497",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-CARB-01",
+      "BD-482",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-CARB-02",
+      "BD-483",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-CARB-03",
+      "BD-484",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-SOV-01",
+      "BD-486",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-FIELD-01",
+      "BD-490",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M3",
+      "GATE-FIELD-02",
+      "BD-491",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M3",
+      "GATE-FIELD-03",
+      "BD-492",
+      "open",
+      true,
+      false,
+      []
+    ],
+    [
+      "M3",
+      "GATE-SEAL-01",
+      "BD-498",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-OPEX-01",
+      "BD-418",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-SLICE-01",
+      "BD-610",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-GROW-FS2-ORACLE-01",
+      "BD-681",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M3",
+      "GATE-GROW-FS2-HOLDOUT-01",
+      "BD-682",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-VAL-02",
+      "BD-523",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-FA-01",
+      "BD-508",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-FA-03",
+      "BD-507",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-ACCT-01",
+      "BD-513",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-ACCT-02",
+      "BD-517",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-DEC-04",
+      "BD-517",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-MKT-02",
+      "BD-526",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-FCST-03",
+      "BD-495",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-MKT-01",
+      "BD-525",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-SEAL-01",
+      "BD-528",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-LIVE-01",
+      "BD-437",
+      "open",
+      true,
+      true,
+      []
+    ],
+    [
+      "M4",
+      "GATE-SLICE-01",
+      "BD-611",
+      "open",
+      true,
+      true,
+      []
+    ]
+  ],
+  "offline_steps": {
+    "data_week1_capture": [
+      {
+        "step": "manifest_parse",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "capture_run",
+        "verdict": "pass",
+        "exit_code": 4
+      },
+      {
+        "step": "identity",
+        "verdict": "pass",
+        "exit_code": 4
+      },
+      {
+        "step": "rehash",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "tamper",
+        "verdict": "pass",
+        "exit_code": 8
+      },
+      {
+        "step": "pin_mismatch",
+        "verdict": "pass",
+        "exit_code": 6
+      },
+      {
+        "step": "rerun_idempotent",
+        "verdict": "pass",
+        "exit_code": 4
+      },
+      {
+        "step": "layout",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "terms_change",
+        "verdict": "pass",
+        "exit_code": 4
+      },
+      {
+        "step": "redirect_off_list",
+        "verdict": "pass",
+        "exit_code": 4
+      },
+      {
+        "step": "role_check",
+        "verdict": "pass",
+        "exit_code": 7
+      },
+      {
+        "step": "mirror_user_dry_run",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "stall_timeout",
+        "verdict": "pass",
+        "exit_code": 4
+      }
+    ],
+    "data_bootchain": [
+      {
+        "step": "golden_write",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "golden_verify",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "neg_seq_gap",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "neg_broken_prev",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "neg_edited_line",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "late_receipt",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "info_files",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "archive_drill",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "no_prospective_spend",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "daily_push",
+        "verdict": "pass",
+        "exit_code": 0
+      },
+      {
+        "step": "archive_inputs",
+        "verdict": "pass",
+        "exit_code": 0
+      }
+    ],
+    "data_week1_subexit": [
+      {
+        "step": "identity",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "gate_data_01_bound",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "gate_data_01_missing",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "rehash_clean",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "flip_218",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "terms_218",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "missing_267",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "edition_standin",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "ldaf_key_vintage",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "sections_separate",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "witness_null",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "deterministic",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "info_set_coverage",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "no_protected_payload",
+        "verdict": "blocked",
+        "exit_code": 8
+      }
+    ],
+    "wedge_data_sufficiency": [
+      {
+        "step": "verify_bd114_digests",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "run_pinned_sqlite3_query",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "quarantine_ttpt_issues",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "compute_verdict",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "register_and_record_gate",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "write_bet5_adr",
+        "verdict": "blocked",
+        "exit_code": 8
+      },
+      {
+        "step": "dry_rerun_determinism",
+        "verdict": "blocked",
+        "exit_code": 8
+      }
+    ]
+  },
+  "plan_verifier": {
+    "exit": 8,
+    "command": [
+      "python3",
+      "-BI",
+      "planning/tools/verify_all.py",
+      "--out-dir",
+      "<scratch>"
+    ],
+    "diagnostics": [
+      "DRIFT FF-SIM-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''",
+      "DRIFT FF-FA-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''"
+    ]
+  },
+  "cli_tests": {
+    "rch_id": "30155592936986537",
+    "scope": "Five completed groups in the pinned main test log, excluding zero-test binaries. No conclusion about other targets or terminal status.",
+    "passed": {
+      "lib": [
+        "data::exchange::tests::adapters_promote_withdraw",
+        "data::exchange::tests::agent_330_exchange_unchanged",
+        "data::exchange::tests::allowlist_exact",
+        "data::exchange::tests::atomic_install_crash",
+        "data::exchange::tests::cas_checks_via_s0",
+        "data::exchange::tests::datasrc_decode_conservation",
+        "data::exchange::tests::corpus_decode_and_roots",
+        "data::exchange::tests::dictionary_scan_before_install",
+        "data::exchange::tests::exact_retry_same_receipt",
+        "data::exchange::tests::datatomb_chain",
+        "data::exchange::tests::lb1_promote_for_bd131",
+        "data::exchange::tests::listed_from_crossings_toml",
+        "data::exchange::tests::main_recheck_on_open_218",
+        "data::exchange::tests::mill_universe_2county_promotes",
+        "data::exchange::tests::notice_decode_recompute",
+        "data::exchange::tests::pin_mismatch_518_exchange_unchanged",
+        "data::exchange::tests::membership_only_formats",
+        "data::exchange::tests::presale_listed_and_decoded",
+        "data::exchange::tests::prop_promote_idempotent",
+        "data::exchange::tests::prop_refusal_never_mutates_exchange",
+        "data::exchange::tests::receipt_layout_and_checks",
+        "data::exchange::tests::snap_decode_snapshot_id_218",
+        "data::exchange::tests::snap_listed_and_digest_checked",
+        "data::exchange::tests::symlink_not_followed",
+        "data::exchange::tests::tamper_218_exchange_unchanged",
+        "data::exchange::tests::unlisted_format_522_exchange_unchanged",
+        "data::exchange::tests::verbatim_over_cap_264",
+        "data::exchange::tests::verbs_rows_promote_withdraw",
+        "data::exchange::tests::withdraw_appends_then_moves",
+        "data::exchange::tests::withdraw_source_closure",
+        "data::exchange::tests::withdrawn_open_275",
+        "data::tests::adapters_all_ten",
+        "data::tests::catalog_role_aliases_and_product_methods",
+        "data::tests::catalog_role_is_validated_before_reading_the_registry",
+        "data::tests::catalog_sourcerow_fields",
+        "data::tests::corpus_build_m0_sync",
+        "data::tests::ingest_result_line_218",
+        "data::tests::leaves_via_generated_bin",
+        "data::tests::m0_stdout_is_p8",
+        "data::tests::quarantine_custody_input_330",
+        "data::tests::quarantine_no_cap_flags",
+        "data::tests::resolver_list_domain_filter",
+        "data::tests::resolver_list_fields",
+        "data::tests::resolver_mixed_domains_262",
+        "data::tests::role_by_effective_uid",
+        "data::tests::snapshot_agent_330_zero_bytes",
+        "data::tests::snapshot_mirror_principal_human",
+        "data::tests::verbs_rows_all_ten",
+        "data::tests::verbs_rows_resolver_leaves",
+        "data::tests::verify_rejects_both_selectors_and_custody",
+        "verbs::generated::parser::tests::discovery_effects_follow_the_declared_kind",
+        "verbs::generated::parser::tests::invalid_environment_only_matters_when_world_fallback_is_used",
+        "data::exchange::tests::prop_order_independent"
+      ],
+      "decisions": [
+        "settlements_reverse_the_treatment_and_fund_the_crew",
+        "buyer_collection_must_precede_the_load",
+        "shared_capacity_changes_the_selected_stands",
+        "survey_decision_respects_the_worst_case_budget"
+      ],
+      "forest_verbs": [
+        "async_job_rows_default_timeout_30",
+        "async_verbs_take_wait_and_async",
+        "class_compile::process_class_compile_refuses_missing_or_invalid_members_before_any_publication",
+        "class_compile::process_class_compile_checks_later_saved_conflicts_before_publishing_earlier_members",
+        "class_compile::process_class_compile_replays_every_stand_and_preserves_single_outputs",
+        "cruise::posterior_project::process_posterior_projection_applies_the_horizon_to_each_complete_harvest_path",
+        "cruise::posterior_project::process_posterior_projection_requires_declared_compatible_inputs_without_writes",
+        "cruise::posterior_project::process_posterior_projection_keeps_all_paths_and_updates_weighted_production",
+        "cruise::process_cruise_ownership_checks_each_assignment_at_the_later_boundary",
+        "cruise::process_inline_cruise_preserves_the_digest_only_record_and_cut",
+        "cruise::process_inline_cruise_validates_the_batch_before_writing",
+        "cruise::process_ownership_rejects_shared_faces",
+        "cruise::process_ownership_weights_stands_by_sealed_area",
+        "cruise::process_cruise_supplies_the_opening_and_replays_after_correction",
+        "cruise::process_posterior_accumulates_cruises_and_replays_the_old_selection",
+        "cruise::process_posterior_refuses_invalid_sequences_and_never_reports_a_prefix",
+        "cruise::process_posterior_requires_exact_prior_model_and_active_cruise",
+        "cruise::process_posterior_weights_product_stock_and_reopens_without_writes",
+        "forest_growth_family_show_redacts_sealed_members_and_paginates",
+        "growth_contrast_h_cal_zero_without_holdout_record",
+        "growth_contrast_uses_latest_holdout_record",
+        "growth_envelope_fields_present",
+        "growth_fit_persists_fit_receipt_in_cas",
+        "growth_project_rejects_priced_currency",
+        "inventory_drain_against_opening_stock_over_5y",
+        "cruise::process_retained_cruise_replays_only_the_selected_record",
+        "inventory_voi_locked_before_m2_322",
+        "may_not_set_site_index_621",
+        "mcp_subclusters_7_each",
+        "next_actions_after_143_suggests_treatments",
+        "inventory_verbs_append_evidence_to_cell_evid",
+        "process_assimilation_reproduces_the_committed_cut",
+        "process_evidence_batch_enforces_the_single_item_guards_before_any_append",
+        "process_evidence_cut_checks_only_visible_bodies_and_recovers_after_repair",
+        "process_correction_cites_the_record_and_preserves_historical_cuts",
+        "process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema",
+        "process_evidence_equal_clock_cannot_invalidate_prior_cut",
+        "process_evidence_loss_blocks_inventory_and_compilation_on_the_affected_cut",
+        "process_projection_and_explanation_use_the_same_physical_run",
+        "process_production_uses_pinned_cards_and_replays_after_registry_change",
+        "process_unwritable_evidence_leaves_no_tally_cut_or_cas_payload",
+        "reconcile_chain_mill_refused_110",
+        "regime_envelope_fields_present",
+        "regime_real_world_refused_308",
+        "regime_search_row_async_job",
+        "same_label_stores_are_private_and_cleaned_independently",
+        "search_4097_refused_139",
+        "search_freeze_before_holdout",
+        "search_holdout_seed_blake3_seed_root_holdout",
+        "search_incumbent_retained",
+        "search_race_keeps_quarter_then_half_ties_by_id",
+        "search_spec_draws_98816",
+        "stand_type_and_class_take_class_key",
+        "verbs_toml_forest_row_values",
+        "verbs_toml_rows_forest_21",
+        "process_rotations_replay_committed_cuts_and_successor_stock"
+      ],
+      "m0_verbs": [
+        "built_verbs_exposes_all_57_wired_m0_leaves_and_keeps_locked_rows_absent",
+        "claim_absence_refclass_and_support_verbs",
+        "claim_show_parity_views_card_alias_world_aoa_and_g_exec_redaction",
+        "substrate_all_five_read_verbs_inspect_live_registries",
+        "substrate_card_and_ask_m0_verbs_end_to_end",
+        "units_all_seven_m0_verbs_and_raw_factor_109_refusal",
+        "forecast_m0_adapters_call_verbs"
+      ],
+      "read_surface": [
+        "cas_get_and_verify_return_canonical_results_without_writes",
+        "cas_payload_budget_and_corruption_have_distinct_failures",
+        "empty_store_inspection_does_not_provision_a_ledger_or_cas",
+        "generated_help_exposes_built_commands_and_omits_unavailable_names",
+        "cas_byte_windows_verify_all_leaves_and_keep_absolute_offsets",
+        "handlers::ledger_own_adapters",
+        "handlers::replay_adapter",
+        "ledger_verification_checks_retained_evidence_and_never_repairs_it",
+        "malformed_arguments_refuse_before_any_store_access",
+        "missing_requested_cas_root_is_dangling_but_missing_child_is_corruption",
+        "offline_committed_fixture_is_readable_without_recovery_or_tail_changes",
+        "handlers::bundle_verify_adapter",
+        "selected_world_is_checked_against_stored_identity_in_every_cell",
+        "world_binding_uses_valid_selection_and_requires_explicit_real",
+        "selectors_preserve_complete_world_metadata_from_committed_headers"
+      ]
+    },
+    "total": 135
+  }
+}

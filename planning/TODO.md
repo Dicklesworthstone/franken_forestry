@@ -34,6 +34,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Check day-one availability of a different funded split when
   automatic selection would wait until day 61. Reject eight altered
   comparisons and keep disputed and older principal out of cash.
+- [x] **ff-wp-07-i05.32** Price the deadline between ledger events.
+  Check both day-one phases, day 60 versus 61 and the last day before
+  the day-365 bill. A day-730 collection cannot erase that shortfall.
+  Reject six malformed days and an application after the deadline.
+- [x] [Rehearse the day-60 payment](../docs/delivery/artifacts/adf019feeb9b1972e079e282a2b446eb768b7ef0bd759b5bd7b6348918aeeb83)
+  and verify both exported balances after the book is removed.
+  Compare the windows with a day-by-day calculation and check the
+  F5 test map. Keep live permissions and waiting costs with .16.
 
 ## Trace a timber invoice to the next buyer decision, 2026-12-14
 

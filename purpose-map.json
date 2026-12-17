@@ -153,7 +153,7 @@
       "name": "Sell and route a cut against buyer limits",
       "door": "cargo run -j 2 -p fforest-cli --example episode_value -- --mills … --debtors … [--roads …]",
       "real_inputs": "A 3,200-tonne cut, three mills, shared debtor exposure and a dated collection",
-      "effects": "Check mill allocation, stranded tonnes, proceeds and harvest versus hold before and after the collection. Refuse overpayment.",
+      "effects": "Check mill allocation, stranded tonnes, proceeds and harvest versus hold before and after the collection. Find the smallest payment that funds a winning harvest by the supplied deadline. Refuse overpayment.",
       "tests": [
         {
           "id": "e2e/oracle_haul.py::settlement",
@@ -186,9 +186,21 @@
           ]
         },
         {
+          "id": "mills::tests::the_cheapest_winning_mix_collects_before_both_annual_bills",
+          "stand_ins": [
+            "The paired scorer compares a complete Sim sale with holding. Buyer limits, the timing of the earlier sale and the eligible principal are supplied."
+          ]
+        },
+        {
+          "id": "e2e/mill_cash_fa.py::check_collectible",
+          "stand_ins": [
+            "Enumerate the three-mill splits at the winning budget and one cent below. FA checks the invoices, buyer limits and operating bills. The test holds the bids and the two payment calendars fixed."
+          ]
+        },
+        {
           "id": "e2e/next_cut.py::check_owner",
           "stand_ins": [
-            "Independent Sim cuts share one owner floor. First-cut bills are reserved in full. Only new timber receipts already collected enter second-cut cash."
+            "Independent Sim cuts share one owner floor. First-cut bills are reserved in full. Only collected timber receipts enter the scheduled cash balance. Conditional payments use separate replays. Waiting has no modeled cost."
           ]
         },
         {

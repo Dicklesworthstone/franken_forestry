@@ -1,0 +1,12 @@
+test_bad_terms_or_modes_do_not_produce_a_ranking (__main__.Financing.test_bad_terms_or_modes_do_not_produce_a_ranking) ... ok
+test_credit_reverses_cash_choice_without_creating_income (__main__.Financing.test_credit_reverses_cash_choice_without_creating_income) ... ok
+test_due_date_is_inclusive_later_receipts_cannot_rescue (__main__.Financing.test_due_date_is_inclusive_later_receipts_cannot_rescue) ... ok
+test_first_payment_before_opening_is_never_assumed (__main__.Financing.test_first_payment_before_opening_is_never_assumed) ... ok
+test_maximum_fee_and_cash_counteroffer_replay (__main__.Financing.test_maximum_fee_and_cash_counteroffer_replay) ... ok
+test_no_credit_parity_and_missing_baseline (__main__.Financing.test_no_credit_parity_and_missing_baseline) ... ok
+test_partial_interest_and_rounding_conserve_cents (__main__.Financing.test_partial_interest_and_rounding_conserve_cents) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.304s
+
+OK

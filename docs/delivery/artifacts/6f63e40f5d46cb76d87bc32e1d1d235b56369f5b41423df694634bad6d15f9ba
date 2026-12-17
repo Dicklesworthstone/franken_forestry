@@ -1,0 +1,22 @@
+Sim working capital  |  Pine40  |  available $125,000.00  |  target net $100,000.00
+Best without credit  Oak  $103,500.00
+Highest mean  Ridge via Bridge  $116,410.39
+  Base (50.00%)  net $118,902.00  |  draw $0.00  |  interest $0.00  |  change from Oak cash $15,402.00
+  High (25.00%)  net $151,263.56  |  draw $15,500.00  |  interest $276.44  |  change from Oak cash $47,763.56
+  Low (25.00%)  net $76,574.00  |  draw $0.00  |  interest $0.00  |  change from Oak cash -$26,926.00
+Gain over cash only  $12,910.39
+First cash lump sum to beat this mean  Oak  $123,589.89
+
+Creek
+  Cash  |  fee $0.00  |  peak draw $0.00  |  mean interest $0.00  |  mean net $102,711.25  |  worst $68,640.00  |  below target 25.00%
+
+Oak
+  Cash  |  fee $0.00  |  peak draw $0.00  |  mean interest $0.00  |  mean net $103,500.00  |  worst $103,500.00  |  below target 0.00%
+
+Ridge
+  Bridge  |  fee $500.00  |  peak draw $15,500.00  |  mean interest $69.11  |  mean net $116,410.39  |  worst $76,574.00  |  below target 25.00%  |  fee ceiling vs cash $5,000.00
+  Cash  |  fee $0.00  |  High short $15,000.00 upfront
+  Harvest  |  fee $1,600.00  |  peak draw $16,600.00  |  mean interest $56.83  |  mean net $115,322.67  |  worst $75,474.00  |  below target 25.00%  |  fee ceiling vs cash $13,368.01
+  Lean  |  fee $1.00  |  High short $1.00 upfront  |  fee ceiling vs cash $0.00
+  Quick  |  fee $90.00  |  High short $15,116.87 on day 10
+Fee paid at signing. Interest on actual draws. Collections repay debt first. Nominal USD before tax.

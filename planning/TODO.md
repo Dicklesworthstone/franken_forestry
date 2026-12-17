@@ -6,7 +6,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Timber sale financing and purchase price
 
 - [x] Recheck readiness and scope the two cash decisions independently of blocked company and auction gates.
-- [ ] **ff-wp-06-fyq.7** Compare financed sales with the best cash alternative.
+- [x] **ff-wp-06-fyq.7** Compare financed sales with the best cash alternative.
   - [x] Bind local credit offers and full installment schedules to the sale and validate duplicate, missing and conflicting inputs.
   - [x] Charge setup fees, fund outlays and accrue interest on outstanding principal. Reconcile receipts, debt service and owner cash.
   - [x] Require funding in every volume outcome, disclose maturity shortfalls and prevent later receipts from curing earlier defaults.

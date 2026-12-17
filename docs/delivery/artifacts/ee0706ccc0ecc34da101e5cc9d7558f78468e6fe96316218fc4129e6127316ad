@@ -1,0 +1,10 @@
+test_can_neither_switch_banks_after_purchase_nor_roll_over_maturity (__main__.Coverage.test_can_neither_switch_banks_after_purchase_nor_roll_over_maturity) ... ok
+test_combined_cuts_different_backup_borrowing_and_one_thousandth_of_capacity (__main__.Coverage.test_combined_cuts_different_backup_borrowing_and_one_thousandth_of_capacity) ... ok
+test_no_route_picking_after_volume_reveals_the_product_mix (__main__.Coverage.test_no_route_picking_after_volume_reveals_the_product_mix) ... ok
+test_one_outlet_pass_and_input_order (__main__.Coverage.test_one_outlet_pass_and_input_order) ... ok
+test_quota_strands_the_pair_and_exact_loss_threshold_switches_the_cut (__main__.Coverage.test_quota_strands_the_pair_and_exact_loss_threshold_switches_the_cut) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.424s
+
+OK

@@ -1,0 +1,17 @@
+Sim timber purchases  |  Winter  |  cash $350,000.00  |  worst loss allowed $20,000.00
+Without requiring cover  |  Creek -> Ridge, Hill -> Fork via Short  |  mean $85,951.18
+  If Fork closes this purchase fails  |  insufficient remaining mill capacity
+  If Ridge closes this purchase fails  |  insufficient remaining mill capacity
+With single-mill cover  |  mean profit given up in normal operation $42,111.94
+Hill -> Ridge via Cash  |  purchase $85,000.00  |  crew 38/80 days
+Mean profit $43,839.25  |  worst $11,466.00  |  chance of loss 0.00%  |  peak draw $0.00
+  Base (50.00%)  |  profit $44,488.00  |  draw $0.00  |  interest $0.00
+  High (25.00%)  |  profit $74,915.00  |  draw $0.00  |  interest $0.00
+  Low (25.00%)  |  profit $11,466.00  |  draw $0.00  |  interest $0.00
+  If Ridge closes  |  Hill -> Fork via Cash  |  mean $33,564.00  |  worst $3,912.00  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit $3,912.00  |  peak draw $0.00
+At most one tract  |  Hill -> Ridge via Cash  |  mean $43,839.25  |  gain over this alternative $0.00
+Without borrowing  |  Hill -> Ridge via Cash  |  mean $43,839.25  |  gain over this alternative $0.00
+  Ridge  Pulpwood  |  peak 2050.000 / 2600.000 green_short_ton
+  Ridge  Sawlog  |  peak 3600.000 / 6300.000 green_short_ton
+One purchase decision across all supplied cases. Assumes full payment on schedule. Before tax.

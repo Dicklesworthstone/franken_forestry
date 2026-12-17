@@ -1,0 +1,14 @@
+Sim timber purchases  |  Winter  |  cash $350,000.00  |  worst loss allowed $20,000.00
+One mill per tract  |  Creek -> Ridge, Hill -> Fork via Short  |  mean $85,951.18
+Gain from sorting before any extra sorting charge  |  $35,567.91
+Creek Pulpwood -> Fiber, Creek Sawlog -> Ridge, Hill Pulpwood -> Fiber, Hill Sawlog -> Fork via Short  |  purchase $189,000.00  |  crew 77/80 days
+Mean profit $121,519.10  |  worst $42,128.00  |  chance of loss 0.00%  |  peak draw $75,300.00
+  Base (50.00%)  |  profit $128,610.53  |  draw $41,150.00  |  interest $101.47
+  High (25.00%)  |  profit $186,727.33  |  draw $75,300.00  |  interest $185.67
+  Low (25.00%)  |  profit $42,128.00  |  draw $0.00  |  interest $0.00
+At most one tract  |  Longleaf Pulpwood -> Fiber, Longleaf Sawlog -> Ridge via Short  |  mean $80,190.48  |  gain over this alternative $41,328.62
+Without borrowing  |  Creek Pulpwood -> Fiber, Creek Sawlog -> Ridge via Cash  |  mean $68,439.50  |  gain over this alternative $53,079.60
+  Fiber  Pulpwood  |  peak 3750.000 / 3750.000 green_short_ton
+  Fork  Sawlog  |  peak 3600.000 / 6000.000 green_short_ton
+  Ridge  Sawlog  |  peak 4200.000 / 6300.000 green_short_ton
+One purchase decision across all supplied cases. Assumes full payment on schedule. Before tax.

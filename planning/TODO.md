@@ -6,12 +6,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Price product sorting before buying timber
 
 - [x] Check current Beads and the gap between a pre-purchase decision and truck dispatch.
-- [ ] **ff-wp-06-fyq.20** Find the value of product-specific outlets.
+- [x] **ff-wp-06-fyq.20** Find the value of product-specific outlets.
   - [x] Validate specialty bids, capacities, dates and units alongside existing delivered terms.
   - [x] Choose routes before volumes. Charge asks and days once and pool the correctly rounded contracts.
   - [x] Compare with unsplit purchases. Check lost mills, ceilings and quota changes on real outlet IDs.
   - [x] Reprice complete alternatives independently, including timing, allocation and malformed inputs.
-  - [ ] Document a public decision and retain CLI and test evidence.
+  - [x] Document a public decision and retain CLI and test evidence.
 - [ ] **ff-wp-06-fyq.21** Negotiate the price of sorting.
   - [ ] Compare the quoted cash fee with whole-tract alternatives and enforce the loss and loan limits.
   - [ ] Find and retry the last improving cent and first refusal across purchases and loans.

@@ -1,0 +1,12 @@
+test_bad_specialty_data_cannot_leak_into_ordinary_reports_or_return_partial_quotes (__main__.Sorting.test_bad_specialty_data_cannot_leak_into_ordinary_reports_or_return_partial_quotes) ... ok
+test_closures_remove_the_actual_mill_from_all_products (__main__.Sorting.test_closures_remove_the_actual_mill_from_all_products) ... ok
+test_contract_level_rounding_pooled_dates_and_measured_improvement (__main__.Sorting.test_contract_level_rounding_pooled_dates_and_measured_improvement) ... ok
+test_expansion_limit_applies_before_creating_product_combinations (__main__.Sorting.test_expansion_limit_applies_before_creating_product_combinations) ... ok
+test_independently_reprice_all_individual_limits_and_first_refusals (__main__.Sorting.test_independently_reprice_all_individual_limits_and_first_refusals) ... ok
+test_no_specialty_required_and_only_one_setup_per_mill_and_tract (__main__.Sorting.test_no_specialty_required_and_only_one_setup_per_mill_and_tract) ... ok
+test_shared_capacity_crew_and_specialty_day_affect_the_same_purchase (__main__.Sorting.test_shared_capacity_crew_and_specialty_day_affect_the_same_purchase) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 4.308s
+
+OK

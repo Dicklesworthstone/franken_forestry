@@ -12,12 +12,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Select terms before volumes and closures across whole and sorted purchases, loans and passing.
   - [x] Report seller and buyer outcomes, reconcile each route sheet and document the example.
   - [x] Cross-check with a separate decimal ledger and retain tests and operator reports.
-- [ ] **ff-wp-06-fyq.23** Calculate the bargaining range on each guaranteed minimum.
+- [x] **ff-wp-06-fyq.23** Calculate the bargaining range on each guaranteed minimum.
   - [x] Find the first cent that matches expected fixed seller receipts.
   - [x] Reprice each buyer opportunity against every alternative without that per-unit agreement.
   - [x] Retry the next cent, identify binding constraints and export ranges or gaps.
   - [x] Check every affordable cent in small portfolios and replay full-sized decisions.
-  - [ ] Retain representative quotes, regressions and documented limits.
+  - [x] Retain representative quotes, regressions and documented limits.
+- [ ] **ff-wp-06-fyq.24** Try a higher rate on one product when no guarantee alone works.
+  - [ ] Hold the guarantee at the original buyer limit and find the first rate cent matching the seller mean.
+  - [ ] Test each product separately against all partners, fixed asks, loans and required reroutes.
+  - [ ] Rank only funded results, show the change in downside and label rejected offers.
+  - [ ] Export the preferred terms, verify independent repricing and retry the previous cent.
+  - [ ] Retain full-suite results and the zero-loss example, including refusal when rates cannot help.
 - [ ] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
 
 ## Price product sorting before buying timber

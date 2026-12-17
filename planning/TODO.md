@@ -45,6 +45,16 @@ AST searches found zero `todo!` and zero `unimplemented!` invocations. All 170 s
 parsed. Nevertheless the Week-1 subexit and wedge scripts returned 8 with every step blocked
 (14 and seven). Both emit fixed answers. They will still do so when the inputs arrive.
 
+| CLI family | Dispatch / registered | What the available path establishes |
+|---|---:|---|
+| [Claim](../crates/fforest-cli/src/handlers/claim.rs) | 6/6 | Show, absence, reference class and support views. The earlier tests exercise world and applicability redaction. A well-formed card cannot supply missing field observations. |
+| [Data](../crates/fforest-cli/src/handlers/data.rs) | 12/12 | Thin adapters delegate to the data module. Check the effective role, ingest child, notices and exchange contents separately. Live release capture remains open. |
+| [Forecast](../crates/fforest-cli/src/handlers/forecast.rs) | 4/4 | Registration, due, resolution and ledger adapters exist. WP-08 .10/.11/.14 cover snapshot, revision and pair consistency. Worker-supplied time still requires an independent witness. |
+| [Forest](../crates/fforest-cli/src/handlers/forest.rs) | 9/21 | Nine supplied-input paths include inventory, regime and growth work. The twelve locked paths include fitting, skill, VOI, roll-forward, comparison, flip and search. An example solver cannot be invoked as a locked command. |
+| [Ledger](../crates/fforest-cli/src/handlers/ledger.rs) | 10/10 | Real store reads, certificate and bundle checks, commit and operator-guarded anchor paths. The retained-evidence test rejects damage without repairing the store. Still require an independently controlled deployment. |
+| [Substrate](../crates/fforest-cli/src/handlers/substrate.rs) | 9/11 | Registry reads, cards and asks are usable. The missing record and verification paths above remain separate from inspection. |
+| [Units](../crates/fforest-cli/src/handlers/units.rs) | 7/7 | Seven lookup and mapping paths with a raw-factor refusal control. Test the physical basis end to end at the mill before relying on a buyer bill. |
+
 #### Decisions a user can and cannot make
 
 These rows refine the goals below. Critical gaps can change a decision or admit a false result.
@@ -177,8 +187,8 @@ four were returned by `br ready`. Use the latter to start work.
 - **The cash tools have earned a place in the experiment.** On the README's 20 synthetic acres
   at $2.30/t, 3,200 t yield $7,360. The stated cash difference is −340 − (−700) = +$360.
   Add $162…810 of replanted timber and subtract $2,592 standing and the difference becomes
-  −$2,070…−$1,422. The recommendation reverses. This is an arithmetic check on the documented
-  example. The interval comes from the supplied table. It says nothing about Gulf South fit.
+  −$2,070…−$1,422. The recommendation reverses. The example's embedded test reproduced
+  those amounts at `ed74d05`. The interval comes from the supplied table. It says nothing about Gulf South fit.
   Keep this as a control when hooking up the [real terminal scorer](../crates/fforest-gym/src/score/terminal/paired.rs).
 - **Recent effort is concentrated downstream.** Of the last 100 subjects through the baseline,
   64 matched `balance|cash|timber|cut|mill|settle|journal|buyer|recei|bill|sale|payment|invoic`
@@ -364,8 +374,15 @@ the existing live obligations. Pick up the mapping and timing work in parallel.
   4 decision, 56 forest, 7 M0 verb and 15 read-surface tests. They exercise saved
   projections, credit before loading, treatment changes, shared limits, survey budgets
   and refusal behavior. A single successful invocation cannot establish all the operating
-  roles or the real data path. The separate `episode_value --settled 230` invocation timed
-  out before remote Cargo started. The calculation above remains a document check.
+  roles or the real data path.
+- The [example index](../docs/delivery/artifacts/56f981f898627442f29c524ecb9e5ea59ecb005097528da968d4446e497430d1)
+  resolves all 107 README `--example` mentions to 41 distinct source targets. In the
+  earlier main run, `episode_value` passed 58/58 and `forest_stand` passed 28/28. These
+  groups count within the 4,039, separately from the 135 above. The [embedded tests](../crates/fforest-cli/examples/episode_value.rs#L891)
+  run the settled case twice and verify hold at 274 cents, overlap at 275 and 294,
+  harvest at 295. The CLI subtree matches between `ed74d05` and `de3a344`. The separate
+  `episode_value --settled 230` shell invocation timed out before remote Cargo started.
+  Target discovery does not prove every README command was exercised.
 - Use `python3 -I planning/tools/m0_inventory.py`. The 57 dispatched leaves comprise
   6 claim, 12 data, 4 forecast, 9 forest, 10 ledger, 9 substrate and 7 units. By declared
   kind there are 41 reads, two explanations, five administrative, two prepare and seven

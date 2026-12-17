@@ -1,0 +1,494 @@
+{
+ "earlier_rch_job": "30155592936986537",
+ "earlier_tests_at": "ed74d0590acf8136abd89f60f395109c844e08f6",
+ "note": "Example targets resolved by path. Named tests are only the two highlighted Cargo unit-test groups included in the earlier main totals. CLI subtree unchanged between those revisions. No shell invocation, delivery claim or default feature availability inferred from a source target.",
+ "readme_at": "de3a344",
+ "targets": {
+  "allocation_custody_probe": {
+   "lines": [
+    1809
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/allocation_custody_probe.rs",
+   "requires": []
+  },
+  "allocation_probe": {
+   "lines": [
+    1808
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/allocation_probe.rs",
+   "requires": []
+  },
+  "annual_policy": {
+   "lines": [
+    1802
+   ],
+   "package": "fforest-gym",
+   "path": "crates/fforest-gym/examples/annual_policy.rs",
+   "requires": []
+  },
+  "basket_probe": {
+   "lines": [
+    1819
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/basket_probe.rs",
+   "requires": []
+  },
+  "bounded_comparison_probe": {
+   "lines": [
+    1804
+   ],
+   "package": "fforest-gym",
+   "path": "crates/fforest-gym/examples/bounded_comparison_probe.rs",
+   "requires": []
+  },
+  "bucking_probe": {
+   "lines": [
+    1810
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/bucking_probe.rs",
+   "requires": []
+  },
+  "bucking_quota_probe": {
+   "lines": [
+    1811
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/bucking_quota_probe.rs",
+   "requires": []
+  },
+  "causal_probe": {
+   "lines": [
+    1793
+   ],
+   "package": "fforest-claim",
+   "path": "crates/fforest-claim/examples/causal_probe.rs",
+   "requires": []
+  },
+  "claim_probe": {
+   "lines": [
+    1792
+   ],
+   "package": "fforest-claim",
+   "path": "crates/fforest-claim/examples/claim_probe.rs",
+   "requires": []
+  },
+  "contract_cash_json": {
+   "lines": [
+    450
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/contract_cash_json.rs",
+   "requires": []
+  },
+  "custody_probe": {
+   "lines": [
+    1816
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/custody_probe.rs",
+   "requires": []
+  },
+  "dated_dcf_probe": {
+   "lines": [
+    1823
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/dated_dcf_probe.rs",
+   "requires": []
+  },
+  "degrade_probe": {
+   "lines": [
+    1817
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/degrade_probe.rs",
+   "requires": []
+  },
+  "drift_probe": {
+   "lines": [
+    1831
+   ],
+   "package": "fforest-verify",
+   "path": "crates/fforest-verify/examples/drift_probe.rs",
+   "requires": []
+  },
+  "episode_cash": {
+   "lines": [
+    1805
+   ],
+   "package": "fforest-gym",
+   "path": "crates/fforest-gym/examples/episode_cash.rs",
+   "requires": []
+  },
+  "episode_value": {
+   "earlier_passes": [
+    "clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price",
+    "clearing::tests::malformed_offers_are_not_simulated",
+    "clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision",
+    "clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves",
+    "coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget",
+    "coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report",
+    "clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing",
+    "fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity",
+    "fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale",
+    "fleet::tests::wood_already_sold_is_never_revalued",
+    "mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot",
+    "fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing",
+    "mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber",
+    "mills::tests::a_funded_overlap_one_cent_below_is_not_a_harvest",
+    "mills::tests::a_shared_limit_can_bind_while_both_mills_are_open",
+    "mills::tests::annual_carry_is_due_before_same_day_receipts",
+    "mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit",
+    "mills::tests::accelerating_a_buyers_old_principal_never_funds_the_owner",
+    "mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs",
+    "mills::tests::capture_rejects_missing_costs_and_non_improvements",
+    "mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight",
+    "mills::tests::collectible_principal_requires_one_open_snapshot_per_buyer",
+    "mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood",
+    "mills::tests::dated_bids_require_payment_dates_and_unambiguous_options",
+    "mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries",
+    "mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt",
+    "mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances",
+    "mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill",
+    "mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut",
+    "mills::tests::malformed_or_ambiguous_bids_are_refused",
+    "mills::tests::equal_present_value_prefers_less_collection_before_nominal_order",
+    "mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut",
+    "mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship",
+    "mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash",
+    "mills::tests::owner_cash_uses_the_same_deliveries_and_never_spends_the_ending_forest",
+    "mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice",
+    "mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged",
+    "mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties",
+    "mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value",
+    "tests::a_second_split_keeps_the_original_cohort_and_cut_date",
+    "tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood",
+    "tests::an_empty_shift_neither_duplicates_nor_settles_sales",
+    "tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking",
+    "mills::tests::the_cheapest_winning_mix_collects_before_both_annual_bills",
+    "tests::changing_payment_time_keeps_the_same_physical_replay",
+    "tests::explicit_zero_rate_reproduces_each_original_report",
+    "tests::late_and_open_payments_do_not_remove_wood_from_the_basket",
+    "tests::impact_reverses_the_decision_through_both_actual_invoices",
+    "tests::one_more_queue_minute_can_strand_part_of_the_second_lot",
+    "tests::one_open_invoice_withholds_the_pair_in_either_position",
+    "tests::overdue_invoices_do_not_become_cash",
+    "tests::price_floor_and_half_cent_do_not_create_a_paid_sale",
+    "tests::providing_for_an_open_duty_does_not_satisfy_it",
+    "tests::require_one_mode_and_one_positive_whole_cent_quote",
+    "tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value",
+    "tests::return_collects_exact_remainder_without_rewriting_the_first_invoices",
+    "tests::settlement_dates_alone_can_reverse_the_guarded_decision",
+    "tests::return_cash_is_separate_even_when_collection_crosses_both_origins"
+   ],
+   "lines": [
+    625,
+    660,
+    688,
+    722,
+    747,
+    770,
+    807,
+    835,
+    871,
+    889,
+    920,
+    1045,
+    1090,
+    1139,
+    1170,
+    1220,
+    1268,
+    1309,
+    1332,
+    1378,
+    1491,
+    1500,
+    1526,
+    1572,
+    1605,
+    1622,
+    1659
+   ],
+   "package": "fforest-cli",
+   "path": "crates/fforest-cli/examples/episode_value.rs",
+   "requires": [],
+   "summary": "ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.05s"
+  },
+  "forest_cycle": {
+   "lines": [
+    1799
+   ],
+   "package": "fforest-growth",
+   "path": "crates/fforest-growth/examples/forest_cycle.rs",
+   "requires": []
+  },
+  "forest_stand": {
+   "earlier_passes": [
+    "cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting",
+    "compare_live_ownership_reproduces_saved_stand_and_reverses",
+    "inventory_value_requires_coverage_and_the_opening_product_quote",
+    "compare_retained_prescriptions_with_one_common_posterior",
+    "paired_cruises_reprice_complete_lists",
+    "posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock",
+    "posterior_example_reopens_the_retained_cruise",
+    "paid_survey_follows_only_the_observed_path",
+    "refuse_mismatched_openings_horizons_and_units",
+    "posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value",
+    "value::feedback::cut::tests::only_complete_unambiguous_splits_support_funding",
+    "value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis",
+    "value::feedback::cut::tests::verified_stand_feedback_stops_at_the_inventory_cut",
+    "value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent",
+    "value::feedback::cut::variance::tests::implied_rates_keep_their_denominator_through_interaction",
+    "stocked_stand_values_a_noisy_check_before_harvest",
+    "value::feedback::tests::a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value",
+    "value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption",
+    "value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate",
+    "value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements",
+    "value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value",
+    "value::feedback::tests::a_common_carry_revision_can_price_out_confirmation",
+    "value::property_budget_rejects_wrong_basis_or_loss_of_precision",
+    "value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall",
+    "value_the_timber_left_on_each_saved_stand",
+    "value_saved_rotations_and_change_one_product_quote",
+    "volume_plan_buys_confirmation_only_after_a_positive_screen",
+    "volume_check_and_carry_share_one_opening_reserve"
+   ],
+   "lines": [
+    1853,
+    1893,
+    1894,
+    2003,
+    2028,
+    2033,
+    2061,
+    2090,
+    2116,
+    2150,
+    2187,
+    2207,
+    2250,
+    2278,
+    2312,
+    2314,
+    2443,
+    2521,
+    2525,
+    2578,
+    2582,
+    2640,
+    2644,
+    2690,
+    2730,
+    2762,
+    2793,
+    2846,
+    2893,
+    2920,
+    2951,
+    2989,
+    3009,
+    3042,
+    3119,
+    3156,
+    3206,
+    3229,
+    3254,
+    3256
+   ],
+   "package": "fforest-cli",
+   "path": "crates/fforest-cli/examples/forest_stand/main.rs",
+   "requires": [],
+   "summary": "ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.55s"
+  },
+  "growth_posterior_probe": {
+   "lines": [
+    1806
+   ],
+   "package": "fforest-growth",
+   "path": "crates/fforest-growth/examples/growth_posterior_probe.rs",
+   "requires": []
+  },
+  "growth_run": {
+   "lines": [
+    1800
+   ],
+   "package": "fforest-runtime",
+   "path": "crates/fforest-runtime/examples/growth_run.rs",
+   "requires": []
+  },
+  "harvest_bucking_probe": {
+   "lines": [
+    1812
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/harvest_bucking_probe.rs",
+   "requires": []
+  },
+  "harvest_cash_probe": {
+   "lines": [
+    1813
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/harvest_cash_probe.rs",
+   "requires": []
+  },
+  "harvest_path_probe": {
+   "lines": [
+    1827
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/harvest_path_probe.rs",
+   "requires": []
+  },
+  "harvest_stock_probe": {
+   "lines": [
+    1814
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/harvest_stock_probe.rs",
+   "requires": []
+  },
+  "haul_probe": {
+   "lines": [
+    289,
+    1807
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/haul_probe.rs",
+   "requires": []
+  },
+  "inventory_probe": {
+   "lines": [
+    1796
+   ],
+   "package": "fforest-growth",
+   "path": "crates/fforest-growth/examples/inventory_probe.rs",
+   "requires": []
+  },
+  "lev_probe": {
+   "lines": [
+    1822
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/lev_probe.rs",
+   "requires": []
+  },
+  "market_clearing_probe": {
+   "lines": [
+    1818
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/market_clearing_probe.rs",
+   "requires": []
+  },
+  "micro_basket": {
+   "lines": [
+    1803
+   ],
+   "package": "fforest-gym",
+   "path": "crates/fforest-gym/examples/micro_basket.rs",
+   "requires": []
+  },
+  "money_probe": {
+   "lines": [
+    1821
+   ],
+   "package": "fforest-core",
+   "path": "crates/fforest-core/examples/money_probe.rs",
+   "requires": []
+  },
+  "monitors_probe": {
+   "lines": [
+    1830
+   ],
+   "package": "fforest-verify",
+   "path": "crates/fforest-verify/examples/monitors_probe.rs",
+   "requires": []
+  },
+  "owner_capture_probe": {
+   "lines": [
+    1824
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/owner_capture_probe.rs",
+   "requires": []
+  },
+  "physical_cash_probe": {
+   "lines": [
+    1825
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/physical_cash_probe.rs",
+   "requires": []
+  },
+  "physical_rotation": {
+   "lines": [
+    1815
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/physical_rotation.rs",
+   "requires": []
+  },
+  "policy_probe": {
+   "lines": [
+    1801
+   ],
+   "package": "fforest-gym",
+   "path": "crates/fforest-gym/examples/policy_probe.rs",
+   "requires": []
+  },
+  "price_policy_replay": {
+   "lines": [
+    1828
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/price_policy_replay.rs",
+   "requires": []
+  },
+  "price_process_probe": {
+   "lines": [
+    1820
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/price_process_probe.rs",
+   "requires": []
+  },
+  "regeneration_cycle": {
+   "lines": [
+    1798
+   ],
+   "package": "fforest-growth",
+   "path": "crates/fforest-growth/examples/regeneration_cycle.rs",
+   "requires": []
+  },
+  "scores_probe": {
+   "lines": [
+    1829
+   ],
+   "package": "fforest-verify",
+   "path": "crates/fforest-verify/examples/scores_probe.rs",
+   "requires": []
+  },
+  "stand_projection": {
+   "lines": [
+    1797
+   ],
+   "package": "fforest-growth",
+   "path": "crates/fforest-growth/examples/stand_projection.rs",
+   "requires": []
+  },
+  "timing_probe": {
+   "lines": [
+    1826
+   ],
+   "package": "fforest-market",
+   "path": "crates/fforest-market/examples/timing_probe.rs",
+   "requires": []
+  }
+ }
+}

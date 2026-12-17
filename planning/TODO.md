@@ -12,14 +12,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Keep unverified bills out of collection calls and show receipts, disputes and holdbacks separately.
   - [x] Export a prioritized correction sheet and screened collection list with dates and identifiers.
   - [x] Check alternate dates, changed data, malformed books, price arithmetic, corrections and retained output.
-- [ ] **ff-wp-06-fyq.12** Route the next trucks under conservative buyer limits.
+- [x] **ff-wp-06-fyq.12** Route the next trucks under conservative buyer limits.
   - [x] Reserve gross positive gaps per buyer and prevent negative adjustments from financing a shipment.
   - [x] Exclude held invoices and their pending splits from what-if collections.
   - [x] Price pending funds separately and allocate any remaining gap to eligible invoice parts, oldest first.
   - [x] Verify the same balance as a ticket becomes billed, clears, and is returned.
   - [x] Compare all eligible assignments and check the dispatch export on both sides of the change.
-  - [ ] Document results, run integrated tests and check historical command output.
-- [ ] Verify exact artifacts, B3, dependencies and branch tips.
+  - [x] Document results, run integrated tests and check historical command output.
+- [x] Verify exact artifacts, B3, dependencies and branch tips.
+
+At `3101d95`, [six tests](../docs/delivery/artifacts/0cc5a6f575a8b1dd85ee77f5b52c02622d2e5ed4e0f42c35185dfbcf0fa35726) check the [ticket corrections](../docs/delivery/artifacts/2d354f98bea4768c16d513535a7edfe36c9ae5b9f289feca77ceac1f58ac1939)
+and the [screened follow-up queue](../docs/delivery/artifacts/267fe6a45203c1cb7077bba9649b68a543258caa62f3818347262ac8295fea24). At `ffeec48`, the
+[book and ticket report](../docs/delivery/artifacts/dccabd10ef970a7e56feb0fa6af523521e8e24adaeec3757aa62452d7fddeffb) separates $3,128 for review from amounts due.
+The [current routes](../docs/delivery/artifacts/e78e39df6f5b88d30747099b3f4e0c780340e94eaad744443e2438e175c86967) net $8,334.96. The [collection alternatives](../docs/delivery/artifacts/0762d4abfa697b9a192f889b65bb826954a9d2b6dcf5f28f000a7950589397a8)
+show the $445.84 gain if B-2 clears and another $392 if the eligible balances on R-1 and R-2 clear as modeled.
+The [91-test suite](../docs/delivery/artifacts/799037cf4d0c4e63f667bfc40564b557644a76f0d9922c145bf2bca20f51a367) and [30 tests on Python 3.9](../docs/delivery/artifacts/ae8e4120752cafb010427f5f2a235435e00331dccd3e5e1756ac86f249bbe942) passed.
+Solo Sim verification. The reserve is a conservative assumption. Field completeness and actual recovery remain unverified.
 
 ## Collecting overdue sales before the next dispatch
 

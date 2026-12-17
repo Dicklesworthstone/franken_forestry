@@ -1,0 +1,13 @@
+sale,scenario,scenario_bid,credit_as_of,buyer,credit_basis,load,product,unit,current_bid,locked,bid,quantity,price_usd,gross_usd,logging_usd,haul_usd,commission_usd,before_fixed_usd,fixed_on_first_load_usd,net_usd
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T01,ChipNSaw,green_short_ton,Ridge,0,Fork,25.500,46.00,1173.00,306.00,204.00,23.46,639.54,180.00,459.54
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T02,ChipNSaw,green_short_ton,Ridge,0,Fork,25.000,46.00,1150.00,300.00,200.00,23.00,627.00,0.00,627.00
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T03,ChipNSaw,green_short_ton,Ridge,0,Fork,24.750,46.00,1138.50,297.00,198.00,22.77,620.73,0.00,620.73
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T04,ChipNSaw,green_short_ton,Ridge,0,Fork,26.000,46.00,1196.00,312.00,208.00,23.92,652.08,0.00,652.08
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T05,Sawlog,green_short_ton,Fork,0,Valley,24.000,60.00,1440.00,312.00,336.00,28.80,763.20,85.00,678.20
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T06,Sawlog,green_short_ton,Fork,0,Fork,25.000,56.00,1400.00,325.00,200.00,28.00,847.00,0.00,847.00
+South80,optimal,,2026-12-15,PineCo,invoices_plus_ticket_reserve,T07,Sawlog,green_short_ton,Fork,0,Ridge,26.100,72.00,1879.20,339.30,208.80,37.58,1293.52,200.00,1093.52
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T08,Sawlog,green_short_ton,Fork,0,Fork,25.250,56.00,1414.00,328.25,202.00,28.28,855.47,0.00,855.47
+South80,optimal,,2026-12-15,PineCo,invoices_plus_ticket_reserve,T09,Sawlog,green_short_ton,Fork,0,Ridge,26.000,72.00,1872.00,338.00,208.00,37.44,1288.56,0.00,1288.56
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T10,Pulpwood,green_short_ton,Valley,0,Valley,25.000,36.00,900.00,300.00,175.00,18.00,407.00,0.00,407.00
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T11,Pulpwood,green_short_ton,Valley,0,Valley,25.000,36.00,900.00,300.00,175.00,18.00,407.00,0.00,407.00
+South80,optimal,,2026-12-15,Union,invoices_plus_ticket_reserve,T12,Pulpwood,green_short_ton,Valley,0,Valley,24.500,36.00,882.00,294.00,171.50,17.64,398.86,0.00,398.86

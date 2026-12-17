@@ -1,0 +1,35 @@
+test_ambiguous_data_never_releases_credit (__main__.Collections) ... ok
+test_clearance_and_return_replay_at_close_of_day (__main__.Collections) ... ok
+test_excludes_future_activity_and_ages_principal_and_holdbacks (__main__.Collections) ... ok
+test_order_and_queue_export (__main__.Collections) ... ok
+test_replacement_requires_the_original_to_return_first (__main__.Collections) ... ok
+test_shared_credit_unapplied_and_postdated_allocation (__main__.Collections) ... ok
+test_120_trucks_under_a_binding_credit_limit (__main__.CreditDispatch) ... ok
+test_all_157464_grade_eligible_routes (__main__.CreditDispatch) ... ok
+test_csv_exports_only_current_credit_and_is_stable (__main__.CreditDispatch) ... ok
+test_interchangeable_trucks_share_credit_across_different_mills (__main__.CreditDispatch) ... ok
+test_payment_clears_and_returns_with_one_load_at_stake (__main__.CreditDispatch) ... ok
+test_payment_must_cover_prior_excess_and_cannot_use_hold_or_dispute (__main__.CreditDispatch) ... ok
+test_pending_receipt_counts_only_due_splits_toward_the_shortfall (__main__.CreditDispatch) ... ok
+test_physical_shortage_has_no_credit_solution (__main__.CreditDispatch) ... ok
+test_same_net_prefers_smaller_payment_even_if_a_truck_must_move (__main__.CreditDispatch) ... ok
+test_shared_buyer_can_block_a_batch_and_only_one_payment_releases_it (__main__.CreditDispatch) ... ok
+test_small_markets_changing_prices_limits_and_commitments (__main__.CreditDispatch) ... ok
+test_billing_moves_exposure_then_clearance_and_return_replay (__main__.ReconciledDispatch) ... ok
+test_exhaustive_routes_for_today_pending_only_and_additional_collection (__main__.ReconciledDispatch) ... ok
+test_export_today_and_replan_after_payment (__main__.ReconciledDispatch) ... ok
+test_mismatched_invoice_cannot_release_conditional_credit (__main__.ReconciledDispatch) ... ok
+test_pay_exact_parts_then_withhold_a_penny (__main__.ReconciledDispatch) ... ok
+test_pending_only_can_fail_and_no_gain_is_stated_for_an_infeasible_batch (__main__.ReconciledDispatch) ... ok
+test_shared_room_no_netting_and_no_false_rescue (__main__.ReconciledDispatch) ... ok
+test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment (__main__.Reconciliation) ... ok
+test_corrected_books_release_only_the_matching_invoice (__main__.Reconciliation) ... ok
+test_delivery_before_billing_and_no_future_invoice_leak (__main__.Reconciliation) ... ok
+test_independent_repricing_and_detect_changed_rates (__main__.Reconciliation) ... ok
+test_reject_ambiguous_or_unbalanced_evidence_before_any_export (__main__.Reconciliation) ... ok
+test_screened_invoice_queue_and_delivery_exceptions (__main__.Reconciliation) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 33.223s
+
+OK

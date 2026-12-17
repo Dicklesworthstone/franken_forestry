@@ -1,0 +1,9 @@
+sale,as_of,bid,ticket,service,issues,delivered,product,unit,quantity,rate_usd,expected_usd,billed_usd,excess_usd,unmatched_usd,unbilled_usd,reserve_usd,bill_lines
+South80,2026-12-15,Fork,099,haul,unmatched,,,,,,,200.00,0.00,200.00,0.00,200.00,RoadTwo / H1 line 2 Pulpwood 25.000 green_short_ton at $8.00 = $200.00
+South80,2026-12-15,Ridge,001,haul,duplicate,2026-09-29,Sawlog,green_short_ton,24.000,8.00,192.00,384.00,192.00,0.00,0.00,384.00,RoadOne / H1 line 1 Sawlog 24.000 green_short_ton at $8.00 = $192.00 | RoadTwo / H1 line 1 Sawlog 24.000 green_short_ton at $8.00 = $192.00
+South80,2026-12-15,Valley,002,haul,rate,2026-11-29,Sawlog,green_short_ton,25.000,14.00,350.00,400.00,50.00,0.00,0.00,400.00,RoadOne / H1 line 11 Sawlog 25.000 green_short_ton at $16.00 = $400.00
+South80,2026-12-15,Fork,001,haul,quantity,2026-10-12,Sawlog,green_short_ton,25.000,8.00,200.00,208.00,8.00,0.00,0.00,208.00,RoadOne / H1 line 7 Sawlog 26.000 green_short_ton at $8.00 = $208.00
+South80,2026-12-15,Fork,004,haul,missing,2026-10-13,Pulpwood,green_short_ton,25.000,8.00,200.00,0.00,0.00,0.00,200.00,200.00,
+South80,2026-12-15,Ridge,007,haul,missing,2026-11-11,Sawlog,green_short_ton,24.000,8.00,192.00,0.00,0.00,0.00,192.00,192.00,
+South80,2026-12-15,Valley,001,logging,rate,2026-11-29,ChipNSaw,green_short_ton,25.000,12.00,300.00,250.00,0.00,0.00,50.00,300.00,TimberWorks / L2 line 1 ChipNSaw 25.000 green_short_ton at $10.00 = $250.00
+South80,2026-12-15,Ridge,006,haul,quantity,2026-11-09,Pulpwood,green_short_ton,28.900,8.00,231.20,223.20,0.00,0.00,8.00,231.20,RoadOne / H1 line 6 Pulpwood 27.900 green_short_ton at $8.00 = $223.20

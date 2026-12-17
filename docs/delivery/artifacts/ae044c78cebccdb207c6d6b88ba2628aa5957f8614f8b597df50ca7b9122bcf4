@@ -1,0 +1,24 @@
+Sim contractor bills  |  South80 through 2026-12-15  |  14 tickets
+Expected $7,364.78  |  billed $7,364.78  |  reserve pending review $7,814.78
+Above terms $250.00  |  unmatched $200.00  |  work still unbilled $450.00
+8 ticket services to check
+  Fork 099 haul  |  unmatched  |  expected unknown  |  billed $200.00
+    RoadTwo / H1 line 2  |  $200.00
+  Ridge 001 haul  |  duplicate  |  expected $192.00  |  billed $384.00
+    RoadOne / H1 line 1  |  $192.00
+    RoadTwo / H1 line 1  |  $192.00
+  Valley 002 haul  |  rate  |  expected $350.00  |  billed $400.00
+    RoadOne / H1 line 11  |  $400.00
+  Fork 001 haul  |  quantity  |  expected $200.00  |  billed $208.00
+    RoadOne / H1 line 7  |  $208.00
+  Fork 004 haul  |  missing  |  expected $200.00  |  billed $0.00
+  Ridge 007 haul  |  missing  |  expected $192.00  |  billed $0.00
+  Valley 001 logging  |  rate  |  expected $300.00  |  billed $250.00
+    TimberWorks / L2 line 1  |  $250.00
+  Ridge 006 haul  |  quantity  |  expected $231.20  |  billed $223.20
+    RoadOne / H1 line 6  |  $223.20
+Review these whole bills before payment  |  face value $3,951.71
+  RoadOne / H1  |  $2,684.71
+  RoadTwo / H1  |  $392.00
+  TimberWorks / L2  |  $875.00
+Bill face values include all lines. Verify tickets and terms before acting.

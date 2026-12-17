@@ -1,0 +1,16 @@
+test_boundaries_replay_all_seven_counteroffers (__main__.Compare.test_boundaries_replay_all_seven_counteroffers) ... ok
+test_exact_ties_and_unrounded_ranking (__main__.Compare.test_exact_ties_and_unrounded_ranking) ... ok
+test_half_even_mixed_units_and_negative_cash (__main__.Compare.test_half_even_mixed_units_and_negative_cash) ... ok
+test_invariance_and_human_readout (__main__.Compare.test_invariance_and_human_readout) ... ok
+test_lump_only_explicit_fee_rounding (__main__.Compare.test_lump_only_explicit_fee_rounding) ... ok
+test_no_liquid_offer_and_fee_unfunded (__main__.Compare.test_no_liquid_offer_and_fee_unfunded) ... ok
+test_observable_information_against_all_policies (__main__.Compare.test_observable_information_against_all_policies) ... ok
+test_one_cent_of_cash_changes_winner_and_fee_limit (__main__.Compare.test_one_cent_of_cash_changes_winner_and_fee_limit) ... ok
+test_owner_net_and_downside (__main__.Compare.test_owner_net_and_downside) ... ok
+test_refusals_leave_stdout_empty (__main__.Compare.test_refusals_leave_stdout_empty) ... ok
+test_zero_quantity_cannot_make_losing_bid_win (__main__.Compare.test_zero_quantity_cannot_make_losing_bid_win) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.835s
+
+OK

@@ -6,14 +6,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## From bid to settlement on one timber sale
 
 - [x] Check readiness and isolate two WP-06 tasks from blocked field admissions. Keep the existing contract and custody gates intact.
-- [ ] **ff-wp-06-fyq.4** Compare competing bids.
+- [x] **ff-wp-06-fyq.4** Compare competing bids.
   - [x] Build editable sale, volume and rate sheets with explicit sale, product and measurement identity.
   - [x] Reconcile per-case gross, seller fees, logging, haul, cash needed in advance and owner net.
   - [x] Compare exact expectations, the lowest outcome, probability below a target and funding shortfalls.
   - [x] Identify the smallest winning lump price or product rate and check both sides of each switch.
   - [x] Value a further cruise with pooled signals, a fee and a perfect-information upper bound.
   - [x] Exercise changed inputs, invalid schedules, no affordable bids, ties, rounding and repeatability.
-  - [ ] Document the decision, rerun the operator example and retain the output.
+  - [x] Document the decision, rerun the operator example and retain the output.
 - [ ] **ff-wp-06-fyq.5** Check the statement against the same rate sheet.
   - [ ] Bind the selected sale and bid to accepted tickets and statement lines.
   - [ ] Separate missing and extra rows, quantity, grade, price and arithmetic differences.

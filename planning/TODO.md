@@ -12,13 +12,25 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Compare with unsplit purchases. Check lost mills, ceilings and quota changes on real outlet IDs.
   - [x] Reprice complete alternatives independently, including timing, allocation and malformed inputs.
   - [x] Document a public decision and retain CLI and test evidence.
-- [ ] **ff-wp-06-fyq.21** Negotiate the price of sorting.
+- [x] **ff-wp-06-fyq.21** Negotiate the price of sorting.
   - [x] Compare the quoted cash fee with whole-tract alternatives and enforce the loss and loan limits.
   - [x] Find and retry the last improving cent and first refusal across purchases and loans.
   - [x] Export a grade and volume sheet for the selected routes, with closure plans separated.
   - [x] Verify fee, routing, conservation and decline decisions with direct calculations.
-  - [ ] Replay earlier reports and retain full tests and public examples.
-- [ ] Verify tracker, hashes, committed source and branch state.
+  - [x] Replay earlier reports and retain full tests and public examples.
+- [x] Verify tracker, hashes, committed source and branch state.
+
+At `3b3faf0`, the [seven routing checks](../docs/delivery/artifacts/a94d29fcbd26f1efcd62740c4e284c5163646a933ce59944ffbf52225a9edd4f) cover [separate destinations](../docs/delivery/artifacts/447a9012d2f5f66e4baa5638ac1c32c78db1068a387db0fde5369da629a7ace9),
+[single-mill closures](../docs/delivery/artifacts/eacfa496eb608e70184e63677a53d10969a4535860a6f686147d446312b15625) and [revised bid ceilings](../docs/delivery/artifacts/df324038ee7ac60ea4125cb3816226076deb07802c8d07c1165e91c1b3cf3f72). Before extra sorting charges,
+the normal mean gain is $35,567.91. The [$10,000 contract](../docs/delivery/artifacts/bbd9fdee6ad39a483612d236500ada4cb9b9eee28bb994338c66c1e3d76b18fe) at `cf85274` leaves
+a $25,549.14 gain after financing. The [covered alternative](../docs/delivery/artifacts/1f25adcee590311f76493ca963a1e701556d6310cad3aa1b97e7eb3008d930ca) gains $14,600.25.
+The [route sheet](../docs/delivery/artifacts/554ee354e48d5321893ea177986bddfd974d015707cfcf86adcfc341972df2f9) reconciles each case separately. The [$34,700.01 offer](../docs/delivery/artifacts/06ec8517281bf3e203ef336774e623c754d9dd4fa0b4b29ab37d33e7a8feb547)
+forces a more expensive loan and loses to one mill per tract.
+
+The [143-test suite](../docs/delivery/artifacts/8637a05d64a1f66d733eaa69eb353b2e2b95125aac1afb9c2e6cc094786cd23f) and [39 portfolio tests on Python 3.9](../docs/delivery/artifacts/545560e151d833ddb63bc62f5bcc672006d2b61777bdf96e8e3e9b459ecccdd9) passed.
+All 37 earlier reports matched. The tracker check found zero problems and no
+unclaimed ready task. Supplied Sim cases only. No field data, commercial offer,
+permission to split contracts or independent review was verified.
 
 ## Verify contractor bills and cash from delivered wood
 

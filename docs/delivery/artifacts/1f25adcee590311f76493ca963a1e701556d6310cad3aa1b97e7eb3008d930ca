@@ -1,0 +1,11 @@
+Sim product sorting  |  Winter  |  single-mill cover  |  cash $350,000.00  |  worst loss allowed $20,000.00
+One mill per tract  |  Hill -> Ridge via Cash  |  mean $43,839.25
+Change in mean profit if the package is free  |  $24,600.25
+Reserve the package at $10,000.00 upfront
+  If paid  |  Creek Pulpwood -> Fiber, Creek Sawlog -> Ridge via Cash  |  mean $58,439.50  |  change $14,600.25  |  worst $13,932.00  |  peak draw $0.00
+  If Fiber closes  |  Creek Pulpwood -> Ridge, Creek Sawlog -> Ridge via Cash  |  mean $42,864.50  |  worst $2,932.00  |  peak draw $0.00
+  If Ridge closes  |  Creek Pulpwood -> Fiber, Creek Sawlog -> Fork via Cash  |  mean $20,472.00  |  worst -$14,498.00  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit -$14,498.00  |  peak draw $0.00
+Highest fee that improves mean profit  |  $19,997.49  |  Hill Pulpwood -> Fiber, Hill Sawlog -> Ridge via Cash
+  At $19,997.50 these purchases and terms fail  |  no improvement over whole-tract sales
+One cash fee for the entire package. Assumes payment on schedule. Before tax.

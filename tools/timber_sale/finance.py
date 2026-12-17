@@ -125,7 +125,10 @@ def bid_flows(bid, cases, schedule):
 
 
 def evaluate_flows(flows, weights, line, cash, purchase, target=0, *, reservation=0):
-    results = {k: funded_case(flow, receipts, line, cash, purchase, reservation)
+    # A per-unit purchase commits to the same rates across cases, but the
+    # amount to fund changes with the wood cut. Never finance the mean.
+    results = {k: funded_case(flow, receipts, line, cash,
+                              purchase[k] if isinstance(purchase, dict) else purchase, reservation)
                for k, (flow, receipts) in flows.items()}
     failures = {k: s["status"] for k, s in results.items() if s["status"] != "funded"}
     if failures:

@@ -18,6 +18,7 @@ from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
 from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
+from stumpage import compare_stumpage, display_stumpage
 
 
 def main():
@@ -40,6 +41,8 @@ def main():
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
     funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
+    parser.add_argument("--stumpage", action="store_true",
+                        help="compare fixed asks with per-unit offers in stumpage.csv")
     parser.add_argument("--split-products", action="store_true",
                         help="allow each product to ship separately under the supplied delivered terms")
     parser.add_argument("--sorting-fee", metavar="USD", type=number,
@@ -70,6 +73,9 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
+    if args.stumpage and (not args.portfolio or args.reserve_quota is not None or args.sorting_fee is not None
+                          or args.quotes or args.quotes_csv):
+        parser.error("--stumpage requires --portfolio without package fees or quotes")
     if args.split_products and not args.portfolio:
         parser.error("--split-products requires --portfolio")
     if args.sorting_fee is not None and (not args.split_products or args.reserve_quota is not None
@@ -140,7 +146,9 @@ def main():
         elif args.portfolio:
             book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss,
                              args.cover_closures, args.split_products)
-            if args.sorting_fee is not None:
+            if args.stumpage:
+                report = compare_stumpage(book, args.directory)
+            elif args.sorting_fee is not None:
                 report = price_sorting(book, args.sorting_fee)
             elif args.reserve_quota is not None:
                 report = price_quota(book, args.directory, args.reserve_quota)
@@ -181,6 +189,8 @@ def main():
         export_exceptions(report)
     elif checking:
         display_audit(report)
+    elif args.stumpage:
+        display_stumpage(report)
     elif args.quotes_csv:
         export_quotes(report)
     elif args.reserve_quota is not None or args.sorting_fee is not None:

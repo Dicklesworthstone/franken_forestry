@@ -188,8 +188,9 @@ class Portfolio:
     def evaluate(self, bundle, facility, price, reservation=0):
         result = evaluate_flows(bundle.flows, self.weights, self.lines[facility], self.cash, price,
                                 reservation=reservation)
-        return dict(**result, outlets=bundle.outlets, purchase_cents=price, crew_days=bundle.crew,
-                    facility=facility)
+        purchase_key = "purchase_by_case_cents" if isinstance(price, dict) else "purchase_cents"
+        result[purchase_key] = price
+        return dict(**result, outlets=bundle.outlets, crew_days=bundle.crew, facility=facility)
 
     def blocker(self, plan, benchmark=None):
         if "route_failures" in plan:
@@ -526,6 +527,11 @@ def route_rows(book, report):
             for name, outlet in route["outlets"].items():
                 tract = book.tracts[name]
                 purchase, crew = tract.ask, tract.days
+                extra = []
+                if "seller_payments" in plan:
+                    seller = plan["seller_payments"][name]
+                    purchase = seller["by_case_cents"][case]
+                    extra = [seller["form"]]
                 for mill, flow, receipts in book.contract_flows(name, outlet, case):
                     terms = book.split.terms[name] if book.split else tract.contracts
                     bid, _ = terms[mill]
@@ -540,7 +546,7 @@ def route_rows(book, report):
                                    line_fee, package_fee, draw, interest, net)
                         yield [book.name, package, quote, decision, cover, closed, case, decimal_text(book.weights[case], 2),
                                route["facility"], name, grade, mill, tract.products[grade], decimal_text(qty, 3),
-                               *(decimal_text(v, 2) for v in amounts), crew, payments]
+                               *(decimal_text(v, 2) for v in amounts), crew, payments, *extra]
                         setup = commission = purchase = crew = line_fee = package_fee = draw = interest = 0
                         payments = ""
             if remaining:
@@ -551,11 +557,12 @@ def export_routes(book, report):
     # Verify every state before writing even the header.
     data = list(route_rows(book, report))
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    extra = ["purchase_form"] if "stumpage" in report else []
     writer.writerow(["sale", "package", "quoted_fee_usd", "decision", "required_cover", "closed_mill", "case",
                      "probability_pct", "facility",
                      "tract", "product", "mill", "unit", "quantity", "rate_usd", "gross_usd", "logging_usd",
                      "haul_usd", "setup_usd", "commission_usd", "purchase_usd", "bank_fee_usd", "package_fee_usd",
-                     "draw_usd", "interest_usd", "net_usd", "crew_days", "contract_receipts_day_usd"])
+                     "draw_usd", "interest_usd", "net_usd", "crew_days", "contract_receipts_day_usd", *extra])
     writer.writerows(data)
     return 0
 

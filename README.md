@@ -25,6 +25,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [Check whether the same purchases can ship if a mill closes](#what-if-a-mill-closes-after-i-buy-the-timber)
 > and [price a reservation for extra mill capacity](#what-is-extra-mill-capacity-worth)
 > before committing to a loan.
+> [Compare a pay-as-cut offer with a fixed purchase](#can-a-pay-as-cut-offer-work-for-both-sides)
+> and check what the landowner would receive.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
@@ -484,6 +486,44 @@ sets and facilities. A reroute assumes the closure is known before volumes,
 operating costs and draws, with the alternate terms and capacity still available.
 Confirm those terms with the mills. This scenario excludes work already in progress,
 simultaneous closures and buyer nonpayment.
+
+
+### Can a pay-as-cut offer work for both sides?
+
+Keep the same $20,000 loss limit and backup requirement. Try paying Creek
+$25 per green short ton of sawlogs and $8 per green short ton of pulpwood
+with a $94,000 guaranteed minimum for the whole tract.
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures --stumpage
+```
+
+| Purchase | Mean profit with both mills open | Worst profit including a closure |
+| --- | ---: | ---: |
+| Hill at its fixed ask | $43,839.25 | $3,912 |
+| Creek paid as cut | $51,864.50 | −$12,478 |
+
+Creek now qualifies. The buyer gains **$8,025.25** in mean profit while
+accepting more risk if Ridge closes. The landowner receives $94,000,
+$103,700 or $118,600 depending on the harvest. That averages $105,000,
+$1,000 above the fixed ask, but the low case pays $10,000 less. Confirm
+the scale, the seller's willingness to share that risk and the backup outlet.
+With `--max-loss 0` the buyer keeps Hill.
+
+Edit [stumpage.csv](tools/timber_sale/portfolio_example/stumpage.csv) to add
+one optional offer per tract. Use the portfolio sale ID, the tract name
+and every product with its exact unit from that tract. Repeat the same
+`minimum_usd` on each row. Extend each rate by the case quantity and round
+to cents, ties to even. Pay the larger of the total and the minimum once,
+even if the harvest is zero. Omitted tracts retain only their fixed asks.
+
+The calculator chooses one agreement per purchase before seeing volumes
+or closures. It funds the entire case payment before any mill receipts,
+so it assumes no credit from the seller. Add `--split-products` to compare
+separate outlets or `--routes-csv` to reconcile purchases by case and closure.
+`--json` includes every proposed payment and the chosen agreements in
+`best.seller_payments`. Run sorting fee and quota fee comparisons separately.
 
 
 ### When should I walk away from an asking price?

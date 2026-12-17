@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Negotiate a timber purchase that shares volume risk
+
+- [x] Recheck current Beads, the closure example and the fixed-price restriction in the buyer calculation.
+- [ ] **ff-wp-06-fyq.22** Compare pay-as-cut offers with buying at fixed asks.
+  - [x] Validate complete per-product prices, units, common tract minimum and bounded search size.
+  - [x] Extend quantities in cents and fund one payment per tract before mill receipts.
+  - [x] Select terms before volumes and closures across whole and sorted purchases, loans and passing.
+  - [x] Report seller and buyer outcomes, reconcile each route sheet and document the example.
+  - [ ] Cross-check with a separate decimal ledger and retain tests and operator reports.
+- [ ] **ff-wp-06-fyq.23** Calculate the bargaining range on each guaranteed minimum.
+  - [ ] Find the first cent that matches expected fixed seller receipts.
+  - [ ] Reprice each buyer opportunity against every alternative without that per-unit agreement.
+  - [ ] Retry the next cent, identify binding constraints and export ranges or gaps.
+  - [ ] Check every affordable cent in small portfolios and replay full-sized decisions.
+  - [ ] Retain representative quotes, regressions and documented limits.
+- [ ] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
+
 ## Price product sorting before buying timber
 
 - [x] Check current Beads and the gap between a pre-purchase decision and truck dispatch.

@@ -26,9 +26,11 @@ def cents(value):
     return round(100 * D(value))
 
 
-def enumerate_plans(folder, cash, days, loss, override=None, reservation=None, *, split=False, sorting_fee=0):
+def enumerate_plans(folder, cash, days, loss, override=None, reservation=None, *, split=False, sorting_fee=0,
+                    stumpage=None):
     """An independent ledger in cents. Enumerate combinations in a different order."""
     lots = read(folder, "tracts")
+    standing = {(r["tract"], r["product"]): D(r["rate_usd"]) for r in read(folder, "stumpage")} if stumpage else {}
     if override:
         name, ask = override
         for lot in lots:
@@ -76,7 +78,11 @@ def enumerate_plans(folder, cash, days, loss, override=None, reservation=None, *
             if not routes:
                 continue
             key = lot["tract"]
-            paid += cents(lot["ask_usd"])
+            if stumpage and key in stumpage:
+                scaled = sum(cents(size * standing[key, grade]) for grade, size in volumes[key, case].items())
+                paid += max(stumpage[key], scaled)
+            else:
+                paid += cents(lot["ask_usd"])
             for grade, size in volumes[key, case].items():
                 mill = routes[grade]
                 used[mill, grade] += size
@@ -634,6 +640,134 @@ class Quotes(Files):
 
 def split_key(plan):
     return tuple(sorted(((t, g), m) for t, grades in plan["outlets"].items() for g, m in grades.items())), plan["facility"]
+
+
+def stumpage_plans(folder, cash, days, loss, cover=False, split=False, override=None):
+    floors = {r["tract"]: cents(r["minimum_usd"]) for r in read(folder, "stumpage")}
+    if override:
+        floors.update([override])
+    # Exhaust entire markets with forms locked, including for backup
+    # eligibility. Only then compete those markets against each other.
+    for flags in product([False, True], repeat=len(floors)):
+        selected = {k: floors[k] for k, take in zip(floors, flags) if take}
+        plans = enumerate_plans(folder, cash, days, loss, split=split, stumpage=selected)
+        pool = covered_plans(plans) if cover else plans
+        for (pairs, bank), (value, profits) in pool.items():
+            bought = {k[0] if split else k for k, _ in pairs}
+            if selected.keys() <= bought:
+                yield frozenset(selected), pairs, bank, value, profits
+
+
+class Stumpage(Files):
+    def verify(self, cover=False, split=False, cash="350000", days=80, loss="20000"):
+        flags = ["--stumpage"]
+        if cover:
+            flags.append("--cover-closures")
+        if split:
+            flags.append("--split-products")
+        report = json.loads(self.cli(*flags, "--json", cash=cash, days=days, loss=loss))
+        pool = list(stumpage_plans(self.folder, cents(cash), days, cents(loss), cover, split))
+        for field in ("fixed", "best"):
+            plan = report[field]
+            forms = {k for k, p in plan["seller_payments"].items() if p["form"] == "pay_as_cut"}
+            self.assertEqual(plan["weighted_net_cent_bp"], max(v for f, _, _, v, _ in pool if not f or field == "best"))
+            self.assertEqual(plan["seller_payments"].keys(), plan["outlets"].keys())
+            for closed, state in [("", plan), *plan.get("fallbacks", {}).items()]:
+                key = split_key(state)[0] if split else tuple(sorted(state["outlets"].items()))
+                self.assertNotIn(closed, dict(key).values())
+                self.assertEqual(state["facility"], plan["facility"])
+                self.assertEqual(state["outlets"].keys(), plan["outlets"].keys())
+                profits = next(p for f, r, bank, _, p in pool
+                               if f == forms and r == key and bank == state["facility"])
+                for case, row in state["by_case"].items():
+                    self.assertEqual(row["net_cents"], profits[case])
+                    self.assertEqual(row["purchase_cents"],
+                                     sum(s["by_case_cents"][case] for s in plan["seller_payments"].values()))
+        return report
+
+    def test_risk_sharing_makes_a_better_covered_purchase_possible(self):
+        result = self.verify(cover=True)
+        self.assertEqual(result["fixed"]["outlets"], {"Hill": "Ridge"})
+        self.assertEqual(result["fixed"]["covered_worst_net_cents"], 391200)
+        self.assertEqual(result["gain_over_fixed_cent_bp"], 802525 * 10000)
+        best = result["best"]
+        self.assertEqual(best["outlets"], {"Creek": "Ridge"})
+        self.assertEqual(best["covered_worst_net_cents"], -1247800)
+        seller = best["seller_payments"]["Creek"]
+        self.assertEqual(seller["change_from_ask_cent_bp"], 100000 * 10000)
+        self.assertEqual(seller["by_case_cents"], dict(Low=9400000, Base=10370000, High=11860000))
+        self.assertEqual(best["fallbacks"]["Ridge"]["purchase_by_case_cents"], seller["by_case_cents"])
+        self.assertIn("Creek", self.verify(True, loss="12478")["best"]["outlets"])
+        self.assertEqual(self.verify(True, loss="12477.99")["gain_over_fixed_cent_bp"], 0)
+        self.assertEqual(self.verify()["best"]["seller_payments"]["Creek"]["form"], "fixed")
+
+    def test_multiple_sellers_and_loans_with_and_without_sorting(self):
+        self.edit("stumpage", "94000", "80000")
+        with (self.folder / "stumpage.csv").open("a") as stream:
+            stream.write("Winter,Hill,Sawlog,green_short_ton,18,64000\nWinter,Hill,Pulpwood,green_short_ton,8,64000\n")
+        pair = self.verify()["best"]
+        self.assertEqual(pair["facility"], "Short")
+        self.assertEqual({k: p["form"] for k, p in pair["seller_payments"].items()},
+                         {"Creek": "pay_as_cut", "Hill": "pay_as_cut"})
+        for cash in ("120000", "290000", "350000"):
+            for cover in (False, True):
+                self.verify(cover, True, cash=cash)
+        self.edit("stumpage", ",18,", ",80,")
+        mixed = self.verify()["best"]
+        self.assertEqual({k: p["form"] for k, p in mixed["seller_payments"].items()},
+                         {"Creek": "pay_as_cut", "Hill": "fixed"})
+
+    def test_one_floor_including_empty_cut_and_half_even_product_rounding(self):
+        self.write("Creek/volumes", [f"Creek,{case},{w},x,{g},green_short_ton,{q}"
+                                     for case, w, q in [("Low", 25, "0"), ("Base", 50, "0.005"), ("High", 25, "0.015")]
+                                     for g in ["Sawlog", "Pulpwood"]])
+        self.edit("stumpage", "94000", "0.02")
+        self.edit("stumpage", ",25,", ",1,")
+        self.edit("stumpage", ",8,", ",3,")
+        report = self.verify(days=0)
+        offer = report["stumpage"]["Creek"]
+        self.assertEqual(offer["scaled_cents"], dict(Low=0, Base=2, High=6))
+        self.assertEqual(offer["proposed"]["by_case_cents"], dict(Low=2, Base=2, High=6))
+        self.assertEqual(report["best"]["seller_payments"], {})
+
+    def test_route_sheet_counts_the_seller_once_in_each_state(self):
+        self.edit("stumpage", "94000", "80000")
+        for split in (False, True):
+            flags = ["--split-products"] if split else []
+            best = self.verify(True, split)["best"]
+            rows = list(csv.DictReader(StringIO(self.cli("--stumpage", "--cover-closures", *flags, "--routes-csv"))))
+            self.assertEqual({r["purchase_form"] for r in rows}, {"pay_as_cut"})
+            for closed, state in [("", best), *best["fallbacks"].items()]:
+                for case, ledger in state["by_case"].items():
+                    group = [r for r in rows if (r["closed_mill"], r["case"]) == (closed, case)]
+                    self.assertEqual(sum(cents(r["purchase_usd"]) for r in group), ledger["purchase_cents"])
+                    self.assertEqual(sum(cents(r["net_usd"]) for r in group), ledger["net_cents"])
+
+    def test_malformed_offers_are_opt_in_and_never_produce_partial_output(self):
+        ordinary = self.cli("--json")
+        row = "Winter,Creek,Sawlog,green_short_ton,25,94000"
+        other = row.replace("Sawlog", "Pulpwood")
+        for bad in ([], [row], [row, row, other], [row, other.replace("94000", "0")],
+                    [row, other.replace("Winter", "X")], [row, other.replace("Creek", "X")],
+                    [row, other.replace("_ton", "_lb")], [row, other.replace("25", "25.001")]):
+            self.write("stumpage", bad)
+            self.assertIn("stumpage.csv", self.cli("--stumpage", "--routes-csv", status=2))
+        self.assertEqual(ordinary, self.cli("--json"))
+        for args in [("--reserve-quota", "0"), ("--split-products", "--sorting-fee", "0")]:
+            self.assertIn("--stumpage requires", self.cli("--stumpage", *args, status=2))
+
+    def test_size_limit_includes_optional_purchase_forms(self):
+        for k in range(5):
+            name = f"West{k}"
+            (self.folder / name).mkdir()
+            for src in (self.folder / "Creek").glob("*.csv"):
+                (self.folder / name / src.name).write_text(src.read_text().replace("Creek", name))
+            with (self.folder / "tracts.csv").open("a") as f:
+                f.write(f"Winter,{name},90000,5\n")
+            with (self.folder / "stumpage.csv").open("a") as f:
+                for g in ("Sawlog", "Pulpwood"):
+                    f.write(f"Winter,{name},{g},green_short_ton,25,94000\n")
+        self.assertIn("stumpage combinations", self.cli("--stumpage", "--json", status=2))
 
 
 class Sorting(Files):

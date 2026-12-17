@@ -18,14 +18,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Expose the worst covered profit, borrowing and alternate routes in text, JSON and CSV.
   - [x] Recompute small markets cent by cent and replay the full example.
   - [x] Run regressions and compare earlier reports. Retain the commands and outputs.
-- [ ] **ff-wp-06-fyq.17** Value a package of additional mill capacity.
+- [x] **ff-wp-06-fyq.17** Value a package of additional mill capacity.
   - [x] Validate the proposed increases against sale, mill, grade and unit. Leave existing terms intact.
   - [x] Charge cash once before opening the line. Include the fee in all outcomes and backup limits.
   - [x] Reoptimize at the quoted fee, at zero, at the last profitable cent and just above.
   - [x] Show the added volume actually used, any changed financing and the profit effect of paying.
   - [x] Check bounds with direct ledgers, bad inputs, limited cash, ties, and repriced examples.
-  - [ ] Retain the clean source, public comparisons and regression results.
-- [ ] Verify hashes, tracker, source revision and branch tips.
+  - [x] Retain the clean source, public comparisons and regression results.
+- [x] Verify hashes, tracker, source revision and branch tips.
+
+At `054b626`, [five closure tests](../docs/delivery/artifacts/ee0706ccc0ecc34da101e5cc9d7558f78468e6fe96316218fc4129e6127316ad) check the [Hill fallback](../docs/delivery/artifacts/710121a325fdf4ff49c0c08d188689453956cdb8d32715fc252d23bde16377f9) and the
+[$22,478 Creek loss boundary](../docs/delivery/artifacts/9a28bdd22c600df3bdf25b5e912873ce8f041922b4db4856c5901db1f1756b24). At `868872d`, the [covered prices](../docs/delivery/artifacts/bf6928ca547560500dfec5327382228c105bb29dc279c67b818d199bbf4d0eb9) and
+[negotiation CSV](../docs/delivery/artifacts/7eab6955d2677e7ba44def1e834e819879174809c814137ef2c2c1c57334b77d) show why a $2,478 discount helps Creek while Longleaf still needs capacity.
+
+At `b549554`, the [$150 package](../docs/delivery/artifacts/7015b7ca58ae4be29f6c3a85830273f58bbf80fdc7ea07f2893be2ebc142d0e8) adds $51,026.42 of normal mean profit over Hill alone
+with single-mill cover. At [$178.39](../docs/delivery/artifacts/6b52797463a9ad663b88ebfa14137b9e21ddceb19a2daa102926e2f8ffcf4b1a) the covered pair fails its loss limit.
+The [ordinary fee ceiling](../docs/delivery/artifacts/013b9007ae5cca337fbb1f931c2b25c060adb5698a63d2a62df3601b062fee0c) is $8,981.60 under the less restrictive policy.
+The [119-test suite](../docs/delivery/artifacts/c3201e967fbb762800291908a893c700c0b6fc11deb6a0f9f892ddd01520c8ab) and [28 portfolio tests on Python 3.9](../docs/delivery/artifacts/6d4c048c31578d0a5b30d48062e265ea3ee64c6676b1e27a42682cd72f3fde7e) passed.
+All 27 prior CLI outputs matched. The B3 tracker check found zero problems. The 26 items
+in the suggested work plan are 21 epics and five active tasks. No unclaimed task was ready.
+These are supplied Sim inputs. No field result, commercial commitment or independent review was verified.
 
 ## Buying timber across competing tracts
 

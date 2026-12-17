@@ -1,0 +1,15 @@
+Sim mill capacity  |  Winter  |  single-mill cover  |  cash $350,000.00  |  worst loss allowed $20,000.00
+Current quotas  |  Hill -> Ridge via Cash  |  mean $43,839.25
+Change in mean profit if the package is free  |  $51,177.67
+Decline the package at $178.39 upfront
+  If paid  |  Hill -> Ridge via Cash  |  mean $43,660.86  |  change -$178.39  |  worst $11,287.61  |  peak draw $0.00
+  If Ridge closes  |  Hill -> Fork via Cash  |  mean $33,385.61  |  worst $3,733.61  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit $3,733.61  |  peak draw $0.00
+Highest fee that improves mean profit  |  $178.38  |  Creek -> Ridge, Hill -> Ridge via Bridge
+  At $178.39 these purchases and terms fail  |  Ridge closed (maximum loss)
+Extra capacity needed at the fee ceiling
+  Fork  Pulpwood  |  1250.000 / 1250.000 green_short_ton
+  Fork  Sawlog  |  1800.000 / 1800.000 green_short_ton
+  Ridge  Pulpwood  |  1150.000 / 1150.000 green_short_ton
+  Ridge  Sawlog  |  1500.000 / 1500.000 green_short_ton
+One cash fee for the entire package. Assumes payment on schedule. Before tax.

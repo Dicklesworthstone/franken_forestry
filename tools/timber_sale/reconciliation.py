@@ -9,17 +9,24 @@ from sale import dollars, iso_day, label, rows, same_sale
 from settlement import compare_load, ticket_amounts
 
 
-def read_deliveries(directory, sale, units, bids, owners):
-    deliveries = {}
+def delivery_rows(directory, sale):
+    seen = set()
     header = "sale bid ticket delivered product unit quantity"
     for where, row in rows(directory / "deliveries.csv", header, allow_empty=True):
         same_sale(row, sale, where)
-        bid = row["bid"]
-        key = bid, label(row["ticket"])
-        if bid not in owners or key in deliveries:
-            raise ValueError(f"{where} unknown buyer mapping or duplicate delivery")
-        day = iso_day(row["delivered"])
-        deliveries[key] = day, ticket_amounts(row, where, units, bids[bid], False)
+        key = label(row["bid"]), label(row["ticket"])
+        if key in seen:
+            raise ValueError(f"{where} duplicate delivery")
+        seen.add(key)
+        yield where, row, key, iso_day(row["delivered"])
+
+
+def read_deliveries(directory, sale, units, bids, owners):
+    deliveries = {}
+    for where, row, key, day in delivery_rows(directory, sale):
+        if key[0] not in owners:
+            raise ValueError(f"{where} unknown buyer mapping")
+        deliveries[key] = day, ticket_amounts(row, where, units, bids[key[0]], False)
     return deliveries
 
 

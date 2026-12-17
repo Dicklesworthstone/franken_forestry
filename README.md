@@ -33,6 +33,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
 > [Check logging and hauling bills](#did-i-get-charged-twice-for-the-same-truck) before paying contractors.
+> [Reconcile landowner balances](#how-much-is-still-open-on-each-timber-purchase)
+> against accepted scale, advances and outstanding checks.
 > [Compare what each mill earns with what has cleared](#does-the-cash-from-each-mill-cover-the-work)
 > and see which invoices could cover a shortfall.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
@@ -933,6 +935,56 @@ Split or consolidated tickets need reconciliation at source. A later invoice lea
 the earlier delivery unbilled until its issue date. The tool checks all input rows,
 then reports activity through the cutoff. Ticket errors remain visible after payment.
 This comparison cannot establish that the supplied delivery list is complete.
+
+
+### How much is still open on each timber purchase?
+
+South80 has issued checks totaling **$7,900.93**, exactly the price of the
+timber accepted through December 15. Check CK-25 for $250.93 is pending
+on South, which has already been paid in full. North still has $250.93
+uncovered even if its own pending check clears. Confirm the two payments
+separately before issuing any more money.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --settle 2026-12-15
+python3 -BI tools/timber_sale "$sale" --settle 2026-12-15 --settlement-csv > owner-review.csv
+```
+
+Both commands exit 1 to flag the excess. On December 16 both pending checks
+clear. On December 18 North's $250 check comes back, reopening its balance
+to $500.93. The balance on South stays unchanged.
+
+Use a private folder for one sale. The owner check needs no forecasts,
+mill prices or invoices.
+
+* [purchases.csv](tools/timber_sale/dispatch_example/purchases.csv) gives
+  the signed date, owner and form for each tract. Use `fixed` with the
+  agreed `fixed_usd` or `pay_as_cut` with that amount blank. A fixed price
+  or guaranteed minimum counts from signing, even before the first load.
+* [stumpage.csv](tools/timber_sale/dispatch_example/stumpage.csv) uses
+  the negotiation format. Include only signed pay-as-cut tracts and use
+  the agreed rates and minimums. Omit this file for fixed purchases only.
+* [deliveries.csv](tools/timber_sale/dispatch_example/deliveries.csv)
+  supplies accepted mill scale. Match every mill and ticket pair to exactly
+  one tract in [origins.csv](tools/timber_sale/dispatch_example/origins.csv).
+  Keep leading zeros. The same local ticket number may occur at other mills.
+  The check sums each tract's quantity per product across mills before
+  multiplying by its rate and rounding to cents, ties to even. The tract
+  charge is the greater of the sum of those extensions and its minimum.
+* [owner_payments.csv](tools/timber_sale/dispatch_example/owner_payments.csv)
+  lists advances and subsequent checks. Use one unique reference per
+  payment to one owner on one tract. Leave future or unknown clearing and
+  return dates blank. A header alone means no payments. An advance counts
+  toward the purchase price. A full return removes the credit on that date.
+
+`open_usd` subtracts cleared payments. `uncommitted_usd` also accounts for
+pending checks. `excess_usd` includes pending amounts and already cleared
+excess. The reserve is the larger of the purchase and all outstanding or
+cleared checks on that tract. Use `--json` for product scale, tickets and
+individual checks. Exit 0 means no excess, 1 flags excess on at least
+one tract and 2 rejects invalid inputs. This cumulative comparison cannot
+establish when a balance is due, authenticate loads or confirm bank activity.
 
 
 ### Does the cash from each mill cover the work?

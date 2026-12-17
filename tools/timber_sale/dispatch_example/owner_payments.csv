@@ -1,0 +1,6 @@
+sale,tract,owner,payment,issued,cleared,returned,amount_usd
+South80,North,Maple,CK-21,2026-09-01,2026-09-04,,3100
+South80,South,Oak,CK-22,2026-10-01,2026-10-02,,3500
+South80,North,Maple,CK-23,2026-11-01,2026-11-02,,800
+South80,North,Maple,CK-24,2026-12-14,2026-12-16,2026-12-18,250
+South80,South,Oak,CK-25,2026-12-14,2026-12-16,,250.93

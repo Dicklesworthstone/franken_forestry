@@ -11,6 +11,7 @@ from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from margins import display_margins, export_margins, margins
+from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
 from quota import display_access, price_quota, price_sorting
@@ -27,6 +28,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
+    mode.add_argument("--settle", metavar="YYYY-MM-DD", type=iso_day,
+                      help="check signed tract purchases against accepted mill tickets and owner payments")
     mode.add_argument("--cost-audit", metavar="YYYY-MM-DD", type=iso_day,
                       help="check logging and haul bills against accepted deliveries")
     mode.add_argument("--margins", metavar="YYYY-MM-DD", type=iso_day,
@@ -64,6 +67,7 @@ def main():
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
+    output.add_argument("--settlement-csv", action="store_true", help="export --settle balances by tract")
     output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
     output.add_argument("--routes-csv", action="store_true", help="export portfolio routes and contract cash by case")
     scenario = parser.add_mutually_exclusive_group()
@@ -116,6 +120,8 @@ def main():
         parser.error("--queue-csv requires --collections")
     if args.margins_csv and not args.margins:
         parser.error("--margins-csv requires --margins")
+    if args.settlement_csv and not args.settle:
+        parser.error("--settlement-csv requires --settle")
     if args.credit_as_of and (not args.dispatch or args.closed is not None or args.extra_slot is not None):
         parser.error("--credit-as-of requires --dispatch without --closed or --extra-slot")
     if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
@@ -134,6 +140,8 @@ def main():
                 if args.extra_slot is not None:
                     return export_dispatch(report, "extra_slot", args.extra_slot)
                 return export_dispatch(report, "optimal", None)
+        elif args.settle:
+            report = settle(args.directory, args.settle)
         elif args.cost_audit:
             report = audit_costs(args.directory, args.cost_audit)
         elif args.margins:
@@ -171,6 +179,10 @@ def main():
         display_dispatch(report)
     elif args.queue_csv:
         export_queue(report)
+    elif args.settlement_csv:
+        export_settlement(report)
+    elif args.settle:
+        display_settlement(report)
     elif args.margins_csv:
         export_margins(report)
     elif args.margins:
@@ -216,7 +228,7 @@ def main():
         return 0 if report["best_plans"] else 1
     if buying:
         return 1 if report["highest_ceiling_cents"] is None else 0
-    return 1 if (checking or args.cost_audit or args.margins) and report["exception_count"] else 0
+    return 1 if (checking or args.cost_audit or args.margins or args.settle) and report["exception_count"] else 0
 
 
 if __name__ == "__main__":

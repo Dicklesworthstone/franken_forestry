@@ -1,0 +1,4 @@
+sale,tract,product,unit,rate_usd,minimum_usd
+South80,North,Sawlog,green_short_ton,33.50,4100
+South80,North,ChipNSaw,green_short_ton,20,4100
+South80,North,Pulpwood,green_short_ton,8.75,4100

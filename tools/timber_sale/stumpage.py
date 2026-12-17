@@ -11,7 +11,7 @@ from dispatch import decimal_text
 from finance import CASH, last_passing
 from portfolio import (BLOCKERS, MAX_CASE_PLANS, MAX_QUOTE_CASES, constraints, describe, display_backups,
                        limiting_terms, prefer, rank)
-from sale import BASIS, MAX_PRICE, amount, dollars, extension, product_key, rows, same_sale
+from sale import BASIS, MAX_PRICE, dollars, extension, stumpage_terms
 
 
 def payment(book, name, scaled=None, minimum=None):
@@ -27,29 +27,17 @@ def payment(book, name, scaled=None, minimum=None):
 
 
 def read_offers(directory, book):
-    rates, minimums = {}, {}
-    header = "sale tract product unit rate_usd minimum_usd"
-    for where, row in rows(directory / "stumpage.csv", header):
-        same_sale(row, book.name, where)
-        name = row["tract"]
-        if name not in book.tracts:
-            raise ValueError(f"{where} unknown tract")
-        grade = product_key(row, book.tracts[name].products, where)
-        prices = rates.setdefault(name, {})
-        minimum = amount(row, "minimum_usd", where)
-        if minimums.setdefault(name, minimum) != minimum or grade in prices:
-            raise ValueError(f"{where} repeated product or inconsistent tract minimum")
-        prices[grade] = amount(row, "rate_usd", where)
-
+    terms = stumpage_terms(directory, book.name, book.tracts)
     offers = {}
-    for name, prices in sorted(rates.items()):
+    for name, entry in sorted(terms.items()):
         tract = book.tracts[name]
-        if prices.keys() != tract.products.keys():
-            raise ValueError(f"stumpage.csv needs a rate for every product on {name}")
+        prices = entry["rates_cents"]
+        if entry["units"] != tract.products:
+            raise ValueError(f"stumpage.csv needs a matching rate and unit for every product on {name}")
         scaled = {k: sum(extension(q, prices[g]) for g, q in c.quantities.items())
                   for k, c in tract.cases.items()}
         offers[name] = dict(rates_cents=prices, units=tract.products, scaled_cents=scaled,
-                            proposed=payment(book, name, scaled, minimums[name]))
+                            proposed=payment(book, name, scaled, entry["minimum_cents"]))
     return offers
 
 

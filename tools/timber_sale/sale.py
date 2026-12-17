@@ -117,6 +117,24 @@ def product_key(row, units, where):
     return product
 
 
+def stumpage_terms(directory, sale, tracts):
+    """Agreed units, prices and one minimum across all products of a tract."""
+    terms = {}
+    for where, row in rows(directory / "stumpage.csv", "sale tract product unit rate_usd minimum_usd"):
+        same_sale(row, sale, where)
+        name = row["tract"]
+        if name not in tracts:
+            raise ValueError(f"{where} unknown tract or fixed purchase")
+        grade = label(row["product"])
+        minimum = amount(row, "minimum_usd", where)
+        entry = terms.setdefault(name, dict(minimum_cents=minimum, rates_cents={}, units={}))
+        if entry["minimum_cents"] != minimum or grade in entry["rates_cents"]:
+            raise ValueError(f"{where} repeated product or inconsistent tract minimum")
+        entry["rates_cents"][grade] = amount(row, "rate_usd", where)
+        entry["units"][grade] = label(row["unit"])
+    return terms
+
+
 def load(directory):
     sale, cases, units = None, {}, {}
     for where, row in rows(directory / "volumes.csv", "sale case probability_pct signal product unit quantity"):

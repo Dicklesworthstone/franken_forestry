@@ -188,6 +188,127 @@ class ContractorBills(Books):
 
 
 
+class OwnerSettlement(Books):
+    def write(self, sheet, *rows):
+        path = self.folder / (sheet + ".csv")
+        path.write_text("\n".join([path.read_text().splitlines()[0], *rows]) + "\n")
+
+    def statement(self, day=DAY, status=1):
+        data = json.loads(self.cli("--settle", day, "--json", status=status))
+        tracts = data["by_tract"]
+        for key, total in data["totals"].items():
+            self.assertEqual(total, sum(t[key] for t in tracts.values()))
+        for t in tracts.values():
+            self.assertEqual(t["purchase_cents"] + t["excess_cents"], t["reserve_cents"])
+            self.assertEqual(t["reserve_cents"], t["cleared_cents"] + t["pending_cents"] + t["uncommitted_cents"])
+            self.assertEqual(t["purchase_cents"] + t["cleared_excess_cents"], t["cleared_cents"] + t["open_cents"])
+        return data
+
+    def test_balanced_checks_hide_excess_and_underpayment_on_different_tracts(self):
+        report = self.statement()
+        t = report["totals"]
+        self.assertEqual(t["purchase_cents"], t["cleared_cents"] + t["pending_cents"])
+        self.assertEqual((t["purchase_cents"], t["excess_cents"], t["uncommitted_cents"]), (790093, 25093, 25093))
+        self.assertEqual(report["exception_count"], 1)
+        self.assertEqual(report["by_tract"]["South"]["excess_cents"], 25093)
+        north = report["by_tract"]["North"]
+        self.assertEqual((north["open_cents"], north["uncommitted_cents"]), (50093, 25093))
+        rates = {r["product"]: Decimal(r["rate_usd"]) for r in self.read("stumpage")}
+        sources = {(r["bid"], r["ticket"]): r["tract"] for r in self.read("origins")}
+        self.assertEqual(len(sources), 14)
+        qty = {g: Decimal(0) for g in rates}
+        for row in self.read("deliveries"):
+            if sources[row["bid"], row["ticket"]] == "North":
+                qty[row["product"]] += Decimal(row["quantity"])
+        self.assertEqual(north["purchase_cents"], sum(round(qty[g] * r * 100) for g, r in rates.items()))
+        self.assertEqual(north["products"]["Sawlog"]["quantity_thousandths"], 73000)
+        self.assertIn("CK-25  pending", self.cli("--settle", DAY, status=1))
+
+    def test_returns_reopen_only_the_original_balance_and_pending_dates_are_private(self):
+        earlier = self.statement("2026-12-13", 0)["totals"]
+        self.assertEqual((earlier["uncommitted_cents"], earlier["excess_cents"]), (50093, 0))
+        pending = self.statement()["by_tract"]["North"]["payments"][-1]
+        self.assertEqual((pending["status"], pending["cleared"], pending["returned"]), ("pending", None, None))
+        paid = self.statement("2026-12-16")["by_tract"]
+        self.assertEqual(paid["North"]["open_cents"], 25093)
+        self.assertEqual(paid["South"]["cleared_excess_cents"], 25093)
+        self.assertIsNone(paid["North"]["payments"][-1]["returned"])
+        back = self.statement("2026-12-18")["by_tract"]
+        self.assertEqual(back["North"]["returned_cents"], 25000)
+        self.assertEqual(back["North"]["uncommitted_cents"], 50093)
+        self.assertEqual(paid["South"], back["South"])
+        self.append("owner_payments", "South80,North,Maple,CK-26,2026-12-18,,,500.93")
+        replaced = self.statement("2026-12-18")["by_tract"]["North"]
+        self.assertEqual((replaced["uncommitted_cents"], replaced["open_cents"]), (0, 50093))
+
+    def test_contract_effective_at_signature_and_minimum_absorbs_early_volume(self):
+        self.assertEqual(self.statement("2026-08-31", 0)["by_tract"], {})
+        first = self.statement("2026-09-01", 0)["by_tract"]
+        self.assertEqual(list(first), ["North"])
+        self.assertEqual((first["North"]["top_up_cents"], first["North"]["pending_cents"]), (410000, 310000))
+        self.assertEqual(self.statement("2026-09-29", 0)["totals"]["top_up_cents"], 281600)
+        signed = self.statement("2026-10-01", 0)["by_tract"]["South"]
+        self.assertFalse(signed["tickets"])
+        self.assertEqual(signed["purchase_cents"], 350000)
+        self.assertEqual(self.statement()["totals"]["top_up_cents"], 0)
+
+    def test_round_aggregate_per_product_across_mills_before_guarantee(self):
+        self.write("owner_payments")
+        self.write("stumpage", "South80,North,Sawlog,ton,1,0.01", "South80,North,Pulp,ton,3,0.01")
+        self.write("deliveries", "South80,A,001,2026-10-01,Sawlog,ton,0.005",
+                   "South80,B,001,2026-10-01,Sawlog,ton,0.005", "South80,B,002,2026-10-01,Pulp,ton,0.015")
+        self.write("origins", "South80,A,001,North", "South80,B,001,North", "South80,B,002,North")
+        row = self.statement(status=0)["by_tract"]["North"]
+        self.assertEqual(row["purchase_cents"], 5)  # 1 cent sawlog and 4.5 cents rounded down
+        self.assertEqual(row["products"]["Sawlog"]["scaled_cents"], 1)
+        self.edit("stumpage", ",0.01", ",0.06")
+        self.assertEqual(self.statement(status=0)["by_tract"]["North"]["top_up_cents"], 1)
+
+    def test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices(self):
+        portfolio = TOOL / "portfolio_example"
+        cmd = [sys.executable, "-BI", str(TOOL), str(portfolio), "--cash", "350000", "--portfolio",
+               "--crew-days", "80", "--max-loss", "0", "--cover-closures", "--stumpage", "--quotes", "--json"]
+        q = json.loads(subprocess.check_output(cmd))["guarantees"]["Creek"]
+        offer = q["counteroffers"][q["best_counter_product"]]
+        rate = Decimal(offer["rate_cents"]) / 100
+        minimum = Decimal(q["buyer_limit_cents"]) / 100
+        self.write("purchases", "Winter,Creek,Maple,2026-09-01,pay_as_cut,")
+        self.write("stumpage", f"Winter,Creek,Sawlog,green_short_ton,25,{minimum}",
+                   f"Winter,Creek,Pulpwood,green_short_ton,{rate},{minimum}")
+        self.write("owner_payments", f"Winter,Creek,Maple,0001,2026-09-01,2026-09-02,,{minimum}")
+        self.write("origins", "Winter,Ridge,001,Creek", "Winter,Fork,001,Creek")
+        for case, saw, pulp in [("Low", 2700, 1000), ("Base", 3700, 1400), ("High", 4200, 1700)]:
+            self.write("deliveries", f"Winter,Ridge,001,2026-09-30,Sawlog,green_short_ton,{saw}",
+                       f"Winter,Fork,001,2026-10-01,Pulpwood,green_short_ton,{pulp}")
+            totals = self.statement(status=0)["totals"]
+            self.assertEqual(totals["purchase_cents"], offer["seller"]["by_case_cents"][case])
+            self.assertEqual(totals["open_cents"], totals["purchase_cents"] - q["buyer_limit_cents"])
+
+    def test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology(self):
+        args = ("--settle", DAY, "--settlement-csv")
+        original = self.cli(*args, status=1)
+        data = list(csv.DictReader(StringIO(original)))
+        self.assertEqual([r["reserve_usd"] for r in data], ["4400.93", "3750.93"])
+        self.reverse("purchases", "deliveries", "origins", "owner_payments", "stumpage")
+        self.assertEqual(original, self.cli(*args, status=1))
+        self.cli("--margins", DAY, "--settlement-csv", status=2)
+        self.cli("--settle", DAY, "--margins-csv", status=2)
+        for edit in [("purchases", "fixed,3500", "fixed,"), ("purchases", "pay_as_cut,", "pay_as_cut,1"),
+                     ("origins", "Ridge,001", "Ridge,002"), ("origins", "Fork,001", "Fork,0001"),
+                     ("deliveries", "Fork,001", "Fork,002"), ("deliveries", "2026-09-29", "2026-08-29"),
+                     ("stumpage", "Sawlog", "Other"), ("stumpage", "green_short_ton", "lb"),
+                     ("owner_payments", "Oak", "Maple"), ("owner_payments", "CK-22", "CK-21"),
+                     ("owner_payments", "2026-12-18", "2026-12-15"), ("owner_payments", "2026-10-01", "2026-09-30"),
+                     ("owner_payments", "South80", "Other"), ("owner_payments", ",250.93", ",0")]:
+            with self.subTest(edit=edit):
+                self.reset()
+                self.edit(*edit)
+                self.cli(*args, status=2)
+        self.reset()
+        self.append("origins", "South80,Ridge,missing,North")
+        self.cli(*args, status=2)
+
+
 class MillMargins(Books):
     def check(self, day=DAY, status=1):
         report = json.loads(self.cli("--margins", day, "--json", status=status))

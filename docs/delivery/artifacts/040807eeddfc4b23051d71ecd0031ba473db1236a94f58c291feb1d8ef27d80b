@@ -1,0 +1,11 @@
+test_malformed_offers_are_opt_in_and_never_produce_partial_output (__main__.Stumpage.test_malformed_offers_are_opt_in_and_never_produce_partial_output) ... ok
+test_multiple_sellers_and_loans_with_and_without_sorting (__main__.Stumpage.test_multiple_sellers_and_loans_with_and_without_sorting) ... ok
+test_one_floor_including_empty_cut_and_half_even_product_rounding (__main__.Stumpage.test_one_floor_including_empty_cut_and_half_even_product_rounding) ... ok
+test_risk_sharing_makes_a_better_covered_purchase_possible (__main__.Stumpage.test_risk_sharing_makes_a_better_covered_purchase_possible) ... ok
+test_route_sheet_counts_the_seller_once_in_each_state (__main__.Stumpage.test_route_sheet_counts_the_seller_once_in_each_state) ... ok
+test_size_limit_includes_optional_purchase_forms (__main__.Stumpage.test_size_limit_includes_optional_purchase_forms) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.126s
+
+OK

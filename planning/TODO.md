@@ -6,12 +6,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Negotiate a timber purchase that shares volume risk
 
 - [x] Recheck current Beads, the closure example and the fixed-price restriction in the buyer calculation.
-- [ ] **ff-wp-06-fyq.22** Compare pay-as-cut offers with buying at fixed asks.
+- [x] **ff-wp-06-fyq.22** Compare pay-as-cut offers with buying at fixed asks.
   - [x] Validate complete per-product prices, units, common tract minimum and bounded search size.
   - [x] Extend quantities in cents and fund one payment per tract before mill receipts.
   - [x] Select terms before volumes and closures across whole and sorted purchases, loans and passing.
   - [x] Report seller and buyer outcomes, reconcile each route sheet and document the example.
-  - [ ] Cross-check with a separate decimal ledger and retain tests and operator reports.
+  - [x] Cross-check with a separate decimal ledger and retain tests and operator reports.
 - [ ] **ff-wp-06-fyq.23** Calculate the bargaining range on each guaranteed minimum.
   - [ ] Find the first cent that matches expected fixed seller receipts.
   - [ ] Reprice each buyer opportunity against every alternative without that per-unit agreement.

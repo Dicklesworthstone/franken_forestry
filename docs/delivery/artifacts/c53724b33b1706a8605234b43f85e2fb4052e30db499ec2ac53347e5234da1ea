@@ -1,0 +1,123 @@
+ff-wp-07-i05.40 9dbfe59b780512ca1595bf2dffae560a554ab232
+Four prior pinned Sim exports, a fresh local fixed Sim book and a separate local verifier. Local binaries are identified by hash. No production book, identity check, independent delivery allocation, real collections or CI claim.
+Save the following files as fixtures81.py and fixed81.py. Run from the Forestry root on the tested commit using python3 -BI fixtures81.py test and python3 -BI fixed81.py. The supplied local FA executables must be trusted. Run python3 -BI -m unittest discover -s tests -v. The earlier run used argument before at 34d61d6.
+fixtures81.py
+import base64,hashlib,io,json,os,subprocess,sys,tempfile,zipfile
+from pathlib import Path
+src = Path('docs/delivery/artifacts/af5bffb5303492dcea46bff8a524feba7453afcd782b76b8bd6c92196d6cc7e0')
+assert subprocess.check_output(['b3sum','--no-names',src],text=True).strip()==src.name
+verifier=Path.home()/'projects/franken_accounting/target/debug/fa-verify'
+print("Verifier SHA256",hashlib.sha256(verifier.read_bytes()).hexdigest())
+for name, case in json.loads(src.read_bytes())['cases'].items():
+    payload=base64.b64decode(case['archive_base64'])
+    assert hashlib.sha256(payload).hexdigest()==case['archive_sha256']
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(io.BytesIO(payload)) as z:
+        root=Path(tmp).resolve()
+        proof=root/'proof'
+        proof.mkdir()
+        for k in z.namelist():
+            p=(root/k).resolve()
+            assert p.is_relative_to(root)
+            p.write_bytes(z.read(k))
+        path=root/'trusted.json'
+        raw=path.read_bytes()
+        cmd=[sys.executable,'-BI','e2e/fa_scratch.py','--verify-proof',path,proof,verifier]
+        if sys.argv[1]=='test':
+            answer=json.loads(subprocess.check_output(cmd))
+            print(name,json.dumps(answer,sort_keys=True,separators=(',',':')))
+            tests=json.loads(subprocess.check_output([sys.executable,'-BI','e2e/check_fa_export.py',path,proof,verifier]))
+            assert tests['stages']==case['stdout']['stages']
+            assert set(case['stdout']['refused'])<=set(tests['refused'])
+            assert len(tests['row_refusals'])==6
+            print(name,"ROW REFUSALS",','.join(tests['row_refusals']))
+            print(name,"REJECTED",len(tests['refused']),','.join(tests['refused']))
+        for target in ('cash','sequence'):
+            doc=json.loads(raw)
+            example=doc['example']
+            if target=='cash':
+                last=example['snapshots'][-1]
+                last['received_cents']-=1
+                last['open_cents']+=1
+            else:
+                example['report']['closing']['known_at']+=1
+            altered=root/'changed.json'
+            altered.write_text(json.dumps(doc))
+            r=subprocess.run([*cmd[:4],altered,proof,verifier],capture_output=True,text=True)
+            print(name,target,'exit',r.returncode,r.stderr.strip() or json.loads(r.stdout)['status'])
+            if sys.argv[1]=='test':
+                assert r.returncode==1 and not r.stdout
+            else: assert r.returncode==0
+        assert path.read_bytes()==raw
+fixed81.py
+from pathlib import Path
+import json,sys,tempfile,subprocess
+sys.path.insert(0,"e2e")
+import fa_scratch as journal
+with tempfile.TemporaryDirectory(prefix="forest-sim-") as tmp:
+    root=Path(tmp)
+    programs=tuple(Path.home()/("projects/franken_accounting/target/debug/"+n) for n in ("fa","fa-verify"))
+    identity=[journal.sha(p) for p in programs]
+    print("Local programs (separate from pinned production of prior proofs)", identity)
+    dest=root/"proof"
+    fixed=journal.session(root,programs,[],dest)
+    assert fixed["verified_after_removal"]
+    result=root/"saved.json"
+    result.write_text(json.dumps({"example":fixed}))
+    report=journal.verify_export(result,dest,programs[1])
+    assert report["balances"]["closing"]==dict(invoiced_cents=960000,cash_cents=959999,new_cash_cents=959999,open_cents=1)
+    print("FIXED",json.dumps(report,sort_keys=True))
+    subprocess.run([sys.executable,"-BI","e2e/check_fa_export.py",result,dest,programs[1]],check=True)
+    assert [journal.sha(p) for p in programs]==identity
+Observed before the change
+Verifier SHA256 b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31
+deadline cash exit 0 verified_sim_reports
+deadline sequence exit 0 verified_sim_reports
+interior cash exit 0 verified_sim_reports
+interior sequence exit 0 verified_sim_reports
+joint cash exit 0 verified_sim_reports
+joint sequence exit 0 verified_sim_reports
+staggered cash exit 0 verified_sim_reports
+staggered sequence exit 0 verified_sim_reports
+Observed after the change
+Verifier SHA256 b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31
+deadline {"balances":{"closing":{"cash_cents":720000,"invoiced_cents":960000,"new_cash_cents":720000,"open_cents":240000},"invoiced":{"cash_cents":0,"invoiced_cents":960000,"new_cash_cents":0,"open_cents":960000}},"comparison_sha256":"b9f358f4df6c5f031c40d8b58d9a90c7df0568946a5a3c6d145743433c4ec066","public_key":"0f6c547857b43d8463faf69513b2b9a1733d8137eddced341c8601050e1c3035","reports":[{"certificate":"b8f3403fae41faf5bbb57d864484aab8629b72b822f60ef92af4aa0c1da94df5","known_at":10,"stage":"invoiced"},{"certificate":"afa5a687e96c35d7a341ea57b1bb07b40aaa28b3ea61b0fec571f80d6444aa6e","known_at":17,"stage":"closing"}],"status":"verified_sim_reports","verifier_sha256":"b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+deadline ROW REFUSALS unit,code,debits_pending,credits,debits,duplicate
+deadline REJECTED 18 extra,swapped,missing-closing.fab,damaged-closing.fab,missing-closing.receipt,damaged-closing.receipt,missing-invoiced.fab,damaged-invoiced.fab,missing-invoiced.receipt,damaged-invoiced.receipt,duplicate,skipped,no-verifier,order,false-sequence,false-cash,public_key,certificate
+deadline cash exit 1 scratch comparison failed: incorrect timber snapshots
+deadline sequence exit 1 scratch comparison failed: FA report identity or sequence differs
+interior {"balances":{"closing":{"cash_cents":403800,"invoiced_cents":960000,"new_cash_cents":403800,"open_cents":556200},"invoiced":{"cash_cents":0,"invoiced_cents":960000,"new_cash_cents":0,"open_cents":960000}},"comparison_sha256":"f235d40a19b73ec3ed2f7b338e73f38b1eeaa5d1b1a898be48a8971dffd5a6d1","public_key":"2fd7563aad1346b2fe2b9e43d257443f2fcec85e696dc073888d73dc50e0f8d3","reports":[{"certificate":"2f078841aadb30aab0695d33bf0b99a04cf9b20bf675c55a3a2cd27c08502929","known_at":16,"stage":"invoiced"},{"certificate":"baec7b82732b3f53bdd5c8edb65b2b402278060a7430015ffa98e1a0ac51bd6a","known_at":26,"stage":"closing"}],"status":"verified_sim_reports","verifier_sha256":"b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+interior ROW REFUSALS unit,code,debits_pending,credits,debits,duplicate
+interior REJECTED 18 extra,swapped,missing-closing.fab,damaged-closing.fab,missing-closing.receipt,damaged-closing.receipt,missing-invoiced.fab,damaged-invoiced.fab,missing-invoiced.receipt,damaged-invoiced.receipt,duplicate,skipped,no-verifier,order,false-sequence,false-cash,public_key,certificate
+interior cash exit 1 scratch comparison failed: incorrect timber snapshots
+interior sequence exit 1 scratch comparison failed: FA report identity or sequence differs
+joint {"balances":{"closing":{"cash_cents":960000,"invoiced_cents":960000,"new_cash_cents":556200,"open_cents":0},"conditional":{"cash_cents":403800,"invoiced_cents":960000,"new_cash_cents":403800,"open_cents":556200},"invoiced":{"cash_cents":0,"invoiced_cents":960000,"new_cash_cents":0,"open_cents":960000}},"comparison_sha256":"397013f47bd4ab3f3ba8f56699ff6dadc6d5c7178e84e699e0e2515ab429ca47","public_key":"40c9cb5cd8235f85d22479c9b75949d92351fc10d2dd9644a7fe6fac3797bbcd","reports":[{"certificate":"3b001356fe56a2b30d92b74545743c679c871a5bd259835313c0b720ba9b6250","known_at":17,"stage":"invoiced"},{"certificate":"39d17696223f8b92fa272f7ca389386071f28d260ae747367864839c05dd076e","known_at":27,"stage":"conditional"},{"certificate":"2e4440b535c3276697ee8d6d14f636d1c39d462939e9528a9a91b28a324da30d","known_at":40,"stage":"closing"}],"status":"verified_sim_reports","verifier_sha256":"b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+joint ROW REFUSALS unit,code,debits_pending,credits,debits,duplicate
+joint REJECTED 24 extra,swapped,missing-closing.fab,damaged-closing.fab,missing-closing.receipt,damaged-closing.receipt,missing-conditional.fab,damaged-conditional.fab,missing-conditional.receipt,damaged-conditional.receipt,missing-invoiced.fab,damaged-invoiced.fab,missing-invoiced.receipt,damaged-invoiced.receipt,duplicate,skipped,no-verifier,order,false-sequence,false-cash,downgrade,false-remainder,public_key,certificate
+joint cash exit 1 scratch comparison failed: incorrect timber snapshots
+joint sequence exit 1 scratch comparison failed: FA report identity or sequence differs
+staggered {"balances":{"closing":{"cash_cents":960000,"invoiced_cents":960000,"new_cash_cents":240000,"open_cents":0},"conditional":{"cash_cents":720000,"invoiced_cents":960000,"new_cash_cents":720000,"open_cents":240000},"invoiced":{"cash_cents":0,"invoiced_cents":960000,"new_cash_cents":0,"open_cents":960000}},"comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","public_key":"37e943a2c75ee4700f359994e7f86b3ad76a49017f0d96825c3744fcd4024409","reports":[{"certificate":"cecafbd2c825cffe171a1e615d6d7c79244db26d25ac62df009549e06dca2864","known_at":11,"stage":"invoiced"},{"certificate":"46c89f758af8392dd9313012defd893978c86307eaab811d926ec02f7552831b","known_at":18,"stage":"conditional"},{"certificate":"143e1712419d8411c1a437a84651f9aa554b038af466cd98a735631bbe6cda90","known_at":22,"stage":"closing"}],"status":"verified_sim_reports","verifier_sha256":"b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+staggered ROW REFUSALS unit,code,debits_pending,credits,debits,duplicate
+staggered REJECTED 24 extra,swapped,missing-closing.fab,damaged-closing.fab,missing-closing.receipt,damaged-closing.receipt,missing-conditional.fab,damaged-conditional.fab,missing-conditional.receipt,damaged-conditional.receipt,missing-invoiced.fab,damaged-invoiced.fab,missing-invoiced.receipt,damaged-invoiced.receipt,duplicate,skipped,no-verifier,order,false-sequence,false-cash,downgrade,false-remainder,public_key,certificate
+staggered cash exit 1 scratch comparison failed: incorrect timber snapshots
+staggered sequence exit 1 scratch comparison failed: FA report identity or sequence differs
+Local programs (separate from pinned production of prior proofs) ['a3a9b4ad139b7b2740f6115fdf4fd3a1d5de906043b716e1c065e9e30f824b28', 'b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31']
+FIXED {"balances": {"closing": {"cash_cents": 959999, "invoiced_cents": 960000, "new_cash_cents": 959999, "open_cents": 1}, "invoiced": {"cash_cents": 0, "invoiced_cents": 960000, "new_cash_cents": 0, "open_cents": 960000}}, "comparison_sha256": "d83e664edc930c901c42d48f8aaabdc568072904523b2991793eadb5b209b1c3", "public_key": "a760b4ed7f9951911c33756475f11af36c358b706a78c7e1ea06da0e8d7b128a", "reports": [{"certificate": "94d49bce12b3d4cd0f7f538d85e290f5302f63f6fd13f318ed0286dbac049653", "known_at": 7, "stage": "invoiced"}, {"certificate": "ea9d7ac516b625422665c6322eb1965c826f165f9c0c3933a1b8667cfb63ec9b", "known_at": 11, "stage": "closing"}], "status": "verified_sim_reports", "verifier_sha256": "b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+{"comparison_sha256": "d83e664edc930c901c42d48f8aaabdc568072904523b2991793eadb5b209b1c3", "refused": ["extra", "swapped", "missing-closing.fab", "damaged-closing.fab", "missing-closing.receipt", "damaged-closing.receipt", "missing-invoiced.fab", "damaged-invoiced.fab", "missing-invoiced.receipt", "damaged-invoiced.receipt", "duplicate", "skipped", "no-verifier", "order", "false-sequence", "false-cash", "public_key", "certificate"], "row_refusals": ["unit", "code", "debits_pending", "credits", "debits", "duplicate"], "stages": ["invoiced", "closing"], "verifier_sha256": "b98d51081b603c0ea31f02c5175e5ddeefc2a2c8bffe8696fd2cc9dd5b99ed31"}
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+test_each_unpaid_cent_settles_at_most_once (test_next_cut.SettlementTests.test_each_unpaid_cent_settles_at_most_once) ... ok
+test_refuse_changed_payment_and_missing_event (test_next_cut.SettlementTests.test_refuse_changed_payment_and_missing_event) ... ok
+test_reject_invalid_horizon_before_build (test_next_cut.SettlementTests.test_reject_invalid_horizon_before_build) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.306s
+
+OK
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+12 report balances passed. 102 invalid CLI trials failed as expected, including the eight previous accepted cases. 30 altered recomputed row tests also failed separately.

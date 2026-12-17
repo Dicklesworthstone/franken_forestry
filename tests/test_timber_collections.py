@@ -188,6 +188,122 @@ class ContractorBills(Books):
 
 
 
+class MillMargins(Books):
+    def check(self, day=DAY, status=1):
+        report = json.loads(self.cli("--margins", day, "--json", status=status))
+        t = report["totals"]
+        for key, value in t.items():
+            self.assertEqual(sum(m[key] for m in report["by_mill"].values()), value, key)
+        for m in [t, *report["by_mill"].values()]:
+            self.assertEqual(m["applied_cents"], m["usable_cents"] + m["restricted_applied_cents"]
+                             + m["review_applied_cents"])
+            self.assertEqual(m["accepted_cents"], m["invoiced_cents"] + m["buyer_gap_cents"]
+                             - m["buyer_excess_cents"] - m["buyer_unmatched_cents"])
+            self.assertEqual(m["cost_reserve_cents"], m["contract_cost_cents"]
+                             + m["service_excess_cents"] + m["service_unmatched_cents"])
+            self.assertEqual(m["cost_reserve_cents"], m["service_billed_cents"] + m["service_unbilled_cents"]
+                             + m["commission_cents"] + m["setup_cents"])
+            self.assertEqual(m["after_reserve_cents"], m["usable_cents"] - m["cost_reserve_cents"])
+        self.assertEqual(report["receipts"]["cleared_cents"],
+                         t["applied_cents"] + report["receipts"]["unapplied_cents"])
+        recovered = sum(r["target_cents"] for r in report["collection_targets"])
+        self.assertEqual(recovered + report["uncovered_cents"], max(0, -t["after_reserve_cents"]))
+        self.assertEqual(report["uncovered_cents"], max(0, -t["after_follow_up_cents"]))
+        return report
+
+    def correct_buyer(self):
+        self.edit("invoice_lines", "F-1,099", "F-1,004")
+        self.edit("invoice_lines", "F-1,001,Pulpwood,green_short_ton,25,30,750",
+                  "F-1,001,Sawlog,green_short_ton,25,56,1400")
+        self.edit("invoices", "3000,500", "3650,500")
+        self.append("invoices", "South80,Ridge,R-3,2026-12-15,2026-12-30,1728,0,,0")
+        self.append("invoice_lines", "South80,Ridge,R-3,007,Sawlog,green_short_ton,24,72,1728")
+
+    def test_price_each_accepted_load_independently_and_charge_setup_only_once(self):
+        r = self.check()
+        rates = {(q["bid"], q["product"]): q for q in self.read("rates")}
+        for bid in self.read("bids"):
+            key = bid["bid"]
+            net = -round(100 * Decimal(bid["fixed_cost_usd"]))
+            for delivery in self.read("deliveries"):
+                if delivery["bid"] != key:
+                    continue
+                row = rates[key, delivery["product"]]
+                price, logging, haul = [round(100 * Decimal(delivery["quantity"]) * Decimal(row[k + "_usd"]))
+                                        for k in ("price", "logging", "haul")]
+                net += price - logging - haul - round(Decimal(bid["commission_pct"]) * price / 100)
+            self.assertEqual(r["by_mill"][key]["contribution_cents"], net)
+        self.assertEqual(r["totals"]["contribution_cents"], 773067)
+        self.assertEqual(r["totals"]["after_reserve_cents"], -539734)
+        self.assertEqual(r["uncovered_cents"], 361654)
+        self.assertEqual(r["totals"]["buyer_gap_cents"], 312800)
+        self.assertEqual(r["by_mill"]["Fork"]["review_applied_cents"], 275000)
+        self.assertEqual(r["by_mill"]["Valley"]["usable_cents"], 20000)
+        self.assertEqual([q["target_cents"] for q in r["collection_targets"]], [140000, 38080])
+        self.assertIn("Still uncovered", self.cli("--margins", DAY, status=1))
+
+    def test_correct_both_sides_and_collect_exact_target_no_speculative_cash(self):
+        self.correct_costs()
+        self.assertEqual(self.check()["totals"]["after_reserve_cents"], -494734)
+        self.correct_buyer()
+        r = self.check(status=0)
+        self.assertEqual(r["totals"]["contribution_cents"], 773067)
+        self.assertEqual(r["totals"]["after_reserve_cents"], -219734)
+        self.assertEqual(r["uncovered_cents"], 0)
+        self.assertLess(r["collection_targets"][-1]["target_cents"], r["collection_targets"][-1]["follow_up_cents"])
+        for i, row in enumerate(r["collection_targets"]):
+            usd = Decimal(row["target_cents"]) / 100
+            self.append("receipts", f"South80,{row['buyer']},T{i},{DAY},{DAY},,{usd}")
+            self.append("applications", f"South80,T{i},{row['invoice']},{row['part']},{DAY},{usd}")
+        paid = self.check(status=0)
+        self.assertEqual(paid["totals"]["after_reserve_cents"], 0)
+        self.assertFalse(paid["collection_targets"])
+
+    def test_pending_then_clear_then_return_no_double_collection(self):
+        waiting, clear, returned = (self.check("2026-12-" + day) for day in ("15", "16", "18"))
+        self.assertEqual(clear["totals"]["usable_cents"], 456921)
+        self.assertEqual(waiting["totals"]["usable_cents"], returned["totals"]["usable_cents"])
+        self.assertEqual(returned["receipts"]["returned_cents"], 136921)
+        self.assertEqual(returned["totals"]["follow_up_cents"], 315001)
+        self.assertEqual(clear["uncovered_cents"], returned["uncovered_cents"])
+        self.assertEqual(clear["totals"]["contribution_cents"], returned["totals"]["contribution_cents"])
+
+    def test_cleared_holdback_and_dispute_do_not_release_cash_early(self):
+        self.append("receipts", f"South80,PineCo,B-4,{DAY},{DAY},,750")
+        self.append("applications", f"South80,B-4,R-1,holdback,{DAY},500")
+        self.append("applications", f"South80,B-4,R-1,disputed,{DAY},250")
+        t = self.check()["totals"]
+        self.assertEqual((t["restricted_applied_cents"], t["usable_cents"]), (75000, 320000))
+        released = self.check("2026-12-20")["totals"]
+        self.assertEqual((released["restricted_applied_cents"], released["usable_cents"]), (25000, 370000))
+
+    def test_empty_window_writes_no_phantom_setup_and_exposes_loss(self):
+        empty = self.check("2026-09-28", 0)
+        self.assertFalse(any(empty["totals"].values()))
+        first = self.check("2026-09-29")
+        self.assertEqual(first["totals"]["setup_cents"], 20000)
+        self.assertEqual(first["totals"]["service_unbilled_cents"], 98400)
+        self.assertFalse(first["collection_targets"])
+        self.edit("bids", "Fork,delivered,,180", "Fork,delivered,,2000")
+        self.assertEqual(self.check()["by_mill"]["Fork"]["contribution_cents"], -44800)
+
+    def test_sheet_is_additive_stable_and_bad_inputs_do_not_produce_partial_output(self):
+        args = ("--margins", DAY, "--margins-csv")
+        raw = self.cli(*args, status=1)
+        records = list(csv.DictReader(StringIO(raw)))
+        self.assertEqual([row["bid"] for row in records], ["Fork", "Ridge", "Valley"])
+        self.assertEqual(sum(Decimal(row["after_reserve_usd"]) for row in records), Decimal("-5397.34"))
+        self.reverse("invoices", "invoice_lines", "cost_lines", "cost_bills", "receipts", "applications", "buyers")
+        self.assertEqual(self.cli(*args, status=1), raw)
+        self.cli("--collections", DAY, "--margins-csv", status=2)
+        self.cli("--margins", DAY, "--exceptions-csv", status=2)
+        self.edit("cost_bills", "392", "391")
+        self.cli(*args, status=2)
+        self.reset()
+        self.edit("invoices", "5000.01", "5000.02")
+        self.cli(*args, status=2)
+
+
 class Collections(Books):
     def test_clearance_and_return_replay_at_close_of_day(self):
         for day, pending, credited, returned, follow in [

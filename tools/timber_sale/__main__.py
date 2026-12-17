@@ -10,6 +10,7 @@ from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
+from margins import display_margins, export_margins, margins
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes
 from purchase import display_purchase, purchase
 from quota import display_quota, price_quota
@@ -27,6 +28,8 @@ def main():
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--cost-audit", metavar="YYYY-MM-DD", type=iso_day,
                       help="check logging and haul bills against accepted deliveries")
+    mode.add_argument("--margins", metavar="YYYY-MM-DD", type=iso_day,
+                      help="compare contract contribution and cleared receipts after cost reserves by mill")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
@@ -53,6 +56,7 @@ def main():
     output.add_argument("--exceptions-csv", action="store_true", help="export audit or reconciliation discrepancies")
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
+    output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
     output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument("--closed", metavar="BID", help="export the plan with this mill closed")
@@ -93,6 +97,8 @@ def main():
         parser.error("--dispatch-csv requires --dispatch")
     if args.queue_csv and not args.collections:
         parser.error("--queue-csv requires --collections")
+    if args.margins_csv and not args.margins:
+        parser.error("--margins-csv requires --margins")
     if args.credit_as_of and (not args.dispatch or args.closed is not None or args.extra_slot is not None):
         parser.error("--credit-as-of requires --dispatch without --closed or --extra-slot")
     if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
@@ -113,6 +119,8 @@ def main():
                 return export_dispatch(report, "optimal", None)
         elif args.cost_audit:
             report = audit_costs(args.directory, args.cost_audit)
+        elif args.margins:
+            report = margins(args.directory, args.margins)
         elif args.collections:
             report = balances(args.directory, args.collections, reconcile=args.reconcile)
         elif checking:
@@ -139,6 +147,10 @@ def main():
         display_dispatch(report)
     elif args.queue_csv:
         export_queue(report)
+    elif args.margins_csv:
+        export_margins(report)
+    elif args.margins:
+        display_margins(report)
     elif args.cost_audit:
         if args.exceptions_csv:
             export_costs(report)
@@ -174,7 +186,7 @@ def main():
         return 0 if report["best_plans"] else 1
     if buying:
         return 1 if report["highest_ceiling_cents"] is None else 0
-    return 1 if (checking or args.cost_audit) and report["exception_count"] else 0
+    return 1 if (checking or args.cost_audit or args.margins) and report["exception_count"] else 0
 
 
 if __name__ == "__main__":

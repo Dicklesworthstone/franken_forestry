@@ -29,6 +29,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
 > [Check logging and hauling bills](#did-i-get-charged-twice-for-the-same-truck) before paying contractors.
+> [Compare what each mill earns with what has cleared](#does-the-cash-from-each-mill-cover-the-work)
+> and see which invoices could cover a shortfall.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -738,6 +740,55 @@ Split or consolidated tickets need reconciliation at source. A later invoice lea
 the earlier delivery unbilled until its issue date. The tool checks all input rows,
 then reports activity through the cutoff. Ticket errors remain visible after payment.
 This comparison cannot establish that the supplied delivery list is complete.
+
+
+### Does the cash from each mill cover the work?
+
+South80 shows **$7,730.67 of contribution** from accepted wood. On December 15,
+cleared receipts that can be attributed to verified invoices still fall
+**$5,397.34 short** of covering the work. The two numbers answer different questions.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --margins 2026-12-15
+python3 -BI tools/timber_sale "$sale" --margins 2026-12-15 --margins-csv > mill-margins.csv
+```
+
+| Mill | Contribution at agreed rates | Usable receipts | Cost reserve | Receipts less reserve |
+| --- | ---: | ---: | ---: | ---: |
+| Fork | $1,372.00 | $0 | $2,486.00 | −$2,486.00 |
+| Ridge | $4,738.67 | $3,000.00 | $4,181.34 | −$1,181.34 |
+| Valley | $1,620.00 | $200.00 | $1,930.00 | −$1,730.00 |
+
+Of $6,050 cleared, $100 is unapplied and $2,750 belongs to Fork invoice F-1
+under review. Check the $100 first. Collecting all $1,780.80 currently flagged
+for follow-up would still leave $3,616.54 uncovered. Rerun on December 16
+and 18 to see the effect of a check clearing and then being returned.
+
+Use the [buyer reconciliation](#which-deliveries-never-made-it-onto-a-bill)
+and [contractor bill](#did-i-get-charged-twice-for-the-same-truck) sheets together.
+Both checks run automatically. Use `--json` for the supporting tickets, receipts,
+bill lines and collection targets. The CSV has one additive row per mill.
+Exit 1 flags exceptions on either side, 0 means both comparisons agree and
+2 indicates invalid inputs. A loss alone does not trigger an exception.
+
+* **Contribution** uses accepted volume at agreed prices, less logging, hauling,
+  commission rounded per ticket and one setup charge per mill with accepted wood.
+* **Usable receipts** include cleared amounts applied to matching invoices. An
+  invoice with a ticket discrepancy stays out in full. Disputed parts and early
+  holdbacks stay out until resolved or released. Unapplied, pending and returned
+  funds cannot cover the work.
+* **Cost reserve** includes commission, setup and the higher of submitted and
+  expected cost per ticket and service. It includes unsupported charges for review.
+  Counting the entire face value of a flagged bill again would overstate costs.
+* **Collection targets** assume proceeds can be pooled across this sale. They
+  start with the largest eligible due parts and stop when the gap is covered or
+  no more eligible parts remain. Confirm the invoice and any unapplied cash
+  before requesting payment. A target never increases usable receipts.
+
+This cumulative comparison deducts the whole cost of the work, including bills
+already paid. It cannot establish today's bank balance. Timber acquisition,
+financing, overhead and taxes are outside the comparison.
 
 
 ### What can ship before the buyer pays?

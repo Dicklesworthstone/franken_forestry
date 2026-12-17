@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check a balanced but incorrect batch, corrections, date changes, rounding and invalid rows.
   - [x] Retain public output and focused test evidence.
 - [ ] **ff-wp-06-fyq.19** Explain the contribution and cash from each mill.
-  - [ ] Connect reviewed buyer invoices and cleared applications to accepted tickets and contractor bills.
-  - [ ] Reconcile commissions, setup, logging and haul to each mill and the whole cut.
-  - [ ] Reserve ticket costs and disputed claims once. Separate receipts under review from clean funds.
-  - [ ] Export mill results and check returns, overdue bills, corrections, losses and rounding.
+  - [x] Connect reviewed buyer invoices and cleared applications to accepted tickets and contractor bills.
+  - [x] Reconcile commissions, setup, logging and haul to each mill and the whole cut.
+  - [x] Reserve ticket costs and disputed claims once. Separate receipts under review from clean funds.
+  - [x] Export mill results and check returns, overdue bills, corrections, losses and rounding.
   - [ ] Replay earlier commands and retain regression and public example evidence.
 - [ ] Verify the Beads graph, retained hashes, commits and branch tips.
 

@@ -1,0 +1,266 @@
+ff-wp-07-i05.35 ff-wp-07-i05.36 3a716c0f2fec9d786688165d7d5d8ba39100432d
+Sim only on supplied bids, calendar, owner funds and buyer limits. Includes pinned disposable FA builds and verifier. Excludes observed payments, real company approvals, a cost of waiting and a release gate.
+Replay on the tested revision. Create candidate.bundle with git bundle create candidate.bundle HEAD using the tested commit. Put it and the following test.sh in a clean directory, regenerate inputs with sha256sum candidate.bundle test.sh > inputs and run rch exec --job --result-dir early-proof --result-dir coordinated-proof -- bash test.sh with two slots.
+RCH 30155592936985386 ts1 exit 0. Terminal acknowledged, sources and pair released, tree retired.
+Raw RCH transcript SHA-256 c0c75cbbac7231f32e1f3852135c3650d33cadb8b6f4041f2ef76e74920e48f6
+Input SHA-256
+d0310f0ff7d8b2504cabea7a678d5113cfc973e22ea6bfa4cb9f025fd94758c9  candidate.bundle
+876e4dfe094f12318f15d2319cf9bc63673e4e0ec5f23449e85a7b1abce9196e  test.sh
+test.sh
+#!/bin/bash
+set -euo pipefail
+sha256sum -c inputs
+git init -q -b main source
+cd source
+git fetch -q ../candidate.bundle HEAD
+test "$(git rev-parse FETCH_HEAD)" = 3a716c0f2fec9d786688165d7d5d8ba39100432d
+git read-tree FETCH_HEAD
+git checkout-index -a
+git update-ref HEAD "$(git rev-parse FETCH_HEAD)"
+git rev-parse HEAD
+export CARGO_TERM_COLOR=never CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2 RUST_TEST_THREADS=2
+export CARGO_TARGET_DIR="$PWD/target/tests-main" CARGO_BUILD_BUILD_DIR="$PWD/target/tests-main"
+rustc --version
+cargo --version
+test ! -e target/lifts
+sha256sum Cargo.lock ingest/Cargo.lock franken-stack.lock registries/lifts.toml .beads/issues.jsonl
+
+cargo test -j 2 --locked -p fforest-cli --example episode_value
+cargo build -j 2 --locked -p fforest-cli --example episode_value
+export EXE="$CARGO_TARGET_DIR/debug/examples/episode_value"
+"$EXE" --mills --funds 1470100 100 43 10 1000 2 A:320:10:1600:30 B:320:10:1600:61 --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B > ../prior.json
+"$EXE" --mills --funds 1470100 100 43 10 1000 2 A:320:10:1000:61 B:320:10:1000:61 C:320:10:1200:61 --debtors P:660000:0:0:0:0:0:A Q:660000:0:0:0:0:0:B R:720000:0:0:0:0:0:C > ../three.json
+sha256sum ../prior.json ../three.json | tee ../prior.sha
+python3 -I -u - <<'PY'
+import hashlib,json,sys,tempfile
+from pathlib import Path
+sys.path.insert(0,'e2e')
+import fa_scratch as journal
+import mill_cash_fa as audit
+reports={}
+args="--least-payment - contingency ../prior.json nominal --by-day 60 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61".split()
+with tempfile.TemporaryDirectory(prefix="forestry-proof-") as folder:
+    root=Path(folder)
+    build,example=journal.run_session(root,args,Path("../early-proof").absolute())
+    reports["DEADLINE"]=dict(build=build,example=example)
+    programs=tuple(root/"native"/"debug"/n for n in ("fa","fa-verify"))
+    assert all(journal.sha(p)==build['sha256'][p.name] for p in programs)
+    native=journal.native_models(root)
+    audit.self_test(native)
+    triple=[("../three.json" if arg=="../prior.json" else arg) for arg in args]+["C:320:10:3200:475"]
+    prepared=journal.prepare_mills(native,triple)
+    second=journal.session(root,programs,triple,Path("../coordinated-proof").absolute(),prepared=prepared)
+    reports["INTERIOR"]=dict(build=build,example=second)
+    controls=journal.session(root,programs,["--self-test"])
+    assert controls["verified_after_removal"]
+    checks=controls["comparisons"]
+    assert len(checks["verified"])==4 and checks["early"]["refused"]==6
+    assert checks["deadline"]["skipped"]==checks["deadline"]["refused"]==4
+    print("FA CONTROLS PASS ordinary=4 manual_refused=6 deadline_skipped=4 deadline_refused=4")
+for name, folder, prior, paid, outstanding in [
+        ("DEADLINE","early-proof","prior",240000,240000),
+        ("INTERIOR","coordinated-proof","three",403800,556200)]:
+    doc=reports[name]
+    data=doc["example"]
+    assert doc["build"]["commit"]=="b91345bc593669140b3b748cac98781b3ece8c92"
+    assert doc["build"]["tree"]=="368682bbdf1024dc279d5e8095302211725dfc11"
+    assert data['status']=='verified_sim_early_payment' and data['verified_after_removal']
+    assert data['report_sha256']==hashlib.sha256((Path('..')/(prior+'.json')).read_bytes()).hexdigest()
+    choice=data["collection_choice"]
+    early=data["early_payment"]
+    assert early["target"]==choice["target"]=="contingency"
+    assert choice["status"]=="conditional" and choice["deadline"]==60 and choice["minimum_proven"]
+    assert choice["when"]==early["when"]==choice["least_payment"]["from"]
+    assert choice["least_payment"]["through"]=={"day":60,"phase":"after_collections"}
+    assert data["snapshots"][0]["open_cents"]==960000 and data["snapshots"][-1]["conditional"]
+    assert data["snapshots"][-1]["open_cents"]==outstanding
+    offer=early["offer"]
+    assert offer["lower_bound_cents"]==offer["payment_cents"]==choice["least_payment"]["payment_cents"]==paid
+    assert offer["one_cent_below"]["budget_cents"]==paid-1
+    assert all(p["target"]["guarded_difference_cents"]["lower"]>0 and p["funding"]["funded_choice"]=="harvest" for p in offer["plans"])
+    if name=="DEADLINE":
+        assert choice["at_issue_cents"]==480000 and choice["early_payment_reduction_cents"]==240000
+        assert early["when"]=={"day":30,"phase":"after_collections"}
+        assert [r["received_cents"] for r in data["snapshots"]]==[0,480000,240000]
+        assert [(p["debtor"],p["payment_cents"]) for p in offer["payments"]]==[("Q",240000)]
+    else:
+        assert early["when"]=={"day":1,"phase":"after_invoices"}
+        assert [r["received_cents"] for r in data["snapshots"]]==[0,403800]
+        assert offer["bound_trial"]["rejected_closures"]==["A","B"] and offer["bound_trial"]["payment_cents"]==360000
+        assert offer["fixed_menu_cents"]==480000 and offer["saving_cents"]==76200
+        assert offer["credit_by_buyer_cents"]==offer["one_cent_below"]["minimum_credit_by_buyer_cents"]==dict(P=163800,Q=163800,R=76200)
+        assert all(e["minimum_tonnes"]==1746 and e["winning_lower_cents"]>0>=e["one_tonne_less_lower_cents"] for e in offer["winning_edges"])
+        assert len(offer["winning_edges"])==2
+        assert [p["target"]["assigned_tonnes"]["C"] for p in offer["plans"] if p["closed"] in ("A","B")]==[1454,1454]
+    assert sum(p["payment_cents"] for p in offer["payments"])==paid
+    proof=data['report']
+    assert proof['invoiced']['known_at']==data['historical_at']<proof['closing']['known_at']
+    assert proof['verified_exit']==0 and proof['modified_exit']==8
+    path=Path('..')/folder
+    assert sorted(f.name for f in path.iterdir())==['closing.fab','closing.receipt','invoiced.fab','invoiced.receipt']
+    for phase in ('invoiced','closing'):
+        for suffix,field in (('fab','bundle_sha256'),('receipt','receipt_sha256')):
+            assert hashlib.sha256((path/(phase+'.'+suffix)).read_bytes()).hexdigest()==proof[phase][field]
+    print("FA",name,"PASS",paid,outstanding,"cold=true")
+    encoded=(json.dumps(doc,sort_keys=True,separators=(',',':'))+'\n').encode()
+    print("FA",name,"OUTPUT",encoded.decode().strip())
+    print("FA",name,"SHA256",hashlib.sha256(encoded).hexdigest())
+PY
+python3 -I -u e2e/fa_scratch.py --proof-out ../no-payment --least-payment - contingency ../prior.json nominal --by-day 61 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 > ../wait.json
+test ! -e ../no-payment
+python3 -I - <<'PY'
+import json,pathlib
+doc=json.loads(pathlib.Path("../wait.json").read_bytes())
+a=doc["example"]
+assert a["status"]=="sim_wait" and a["report"] is None and a["fa_calls"]==0
+assert a["collection_choice"]["when"]=={"day":61,"phase":"after_collections"}
+assert a["collection_choice"]["early_payment_reduction_cents"]==480000
+assert a["collection_choice"]["least_payment"]["payment_cents"]==0
+assert "fa" not in doc["build"]["sha256"] and "fa-verify" not in doc["build"]["sha256"]
+print("FA WAIT PASS scheduled_day=61 early=0 journal_calls=0 exports=0")
+PY
+sha256sum -c ../prior.sha
+cargo build -j 2 --locked -p xtask --config profile.dev.package.xtask.opt-level=0
+tool="$CARGO_TARGET_DIR/debug/xtask"
+failed=0
+for c in allowlist artifacts caps contracts crossings deny features formats generated layers licences names refusals registries runtime-ids stack verbs close-reasons claims partners programs; do
+  args=()
+  if [[ $c = verbs ]]; then args=(--static); fi
+  rc=0
+  "$tool" "check-$c" "${args[@]}" > "../$c.log" 2>&1 || rc=$?
+  echo "STATIC $c $rc $(tail -1 "../$c.log"|cut -c1-153)"
+  if [[ "$rc" != 0 ]];then failed=1;head -18 "../$c.log"; fi
+done
+test "$failed" = 0
+Retained output. Regular compiler progress and build paths omitted.
+3a716c0f2fec9d786688165d7d5d8ba39100432d
+rustc 1.100.0-nightly (908501772 2026-08-30)
+cargo 1.100.0-nightly (e8cb624d5 2026-08-22)
+running 58 tests
+test clearing::tests::fractional_crossing_bills_only_the_accepted_split_at_the_exported_price ... ok
+test clearing::tests::malformed_offers_are_not_simulated ... ok
+test clearing::tests::both_capacity_prices_use_the_same_stock_and_can_reverse_the_decision ... ok
+test clearing::tests::mill_and_fleet_limit_both_evaluate_the_original_curves ... ok
+test coverage::tests::an_unavailable_rule_or_an_expired_cut_cannot_free_the_haul_budget ... ok
+test coverage::tests::two_exits_and_one_preexisting_payable_survive_an_empty_report ... ok
+test clearing::tests::no_trade_zero_trucks_and_zero_crossings_issue_nothing ... ok
+test fleet::tests::partial_pickup_prices_only_delivered_tonnes_and_preserves_cut_identity ... ok
+test fleet::tests::downgrade_and_expiry_leave_physical_stock_and_no_return_sale ... ok
+test fleet::tests::wood_already_sold_is_never_revalued ... ok
+test mills::tests::a_cent_of_old_principal_can_complete_the_cut_but_a_holdback_cannot ... ok
+test fleet::tests::pine_price_uses_the_cut_clock_and_rounds_before_billing ... ok
+test mills::tests::a_complete_sale_can_be_ranked_when_the_receipt_winner_strands_timber ... ok
+test mills::tests::a_funded_overlap_one_cent_below_is_not_a_harvest ... ok
+test mills::tests::a_shared_limit_can_bind_while_both_mills_are_open ... ok
+test mills::tests::annual_carry_is_due_before_same_day_receipts ... ok
+test mills::tests::buyer_limits_keep_orders_ties_unpaid_balances_and_stranding_explicit ... ok
+test mills::tests::accelerating_a_buyers_old_principal_never_funds_the_owner ... ok
+test mills::tests::capture_discounts_payments_after_zero_margin_and_binds_only_changed_inputs ... ok
+test mills::tests::capture_rejects_missing_costs_and_non_improvements ... ok
+test mills::tests::capture_charges_once_and_only_delivered_sales_pass_on_freight ... ok
+test mills::tests::collectible_principal_requires_one_open_snapshot_per_buyer ... ok
+test mills::tests::capture_splits_actual_cash_from_open_principal_and_stranded_wood ... ok
+test mills::tests::dated_bids_require_payment_dates_and_unambiguous_options ... ok
+test mills::tests::credit_shortfall_uses_the_preferred_mill_before_restricting_deliveries ... ok
+test mills::tests::dated_bids_still_consume_nominal_room_before_any_same_day_receipt ... ok
+test mills::tests::debtor_map_must_cover_each_mill_once_with_supported_balances ... ok
+test mills::tests::dated_choice_changes_the_guarded_decision_without_closing_a_mill ... ok
+test mills::tests::fleet_bound_applies_once_and_a_closure_can_strand_the_whole_cut ... ok
+test mills::tests::malformed_or_ambiguous_bids_are_refused ... ok
+test mills::tests::equal_present_value_prefers_less_collection_before_nominal_order ... ok
+test mills::tests::nearby_lower_bid_wins_and_each_missing_buyer_restarts_the_same_cut ... ok
+test mills::tests::no_payment_is_invented_for_zero_netback_and_losses_do_not_ship ... ok
+test mills::tests::one_lot_can_supply_two_buyers_and_open_debt_is_not_cash ... ok
+test mills::tests::owner_cash_uses_the_same_deliveries_and_never_spends_the_ending_forest ... ok
+test mills::tests::principal_cannot_release_a_held_cent_or_be_collected_twice ... ok
+test mills::tests::saved_terms_bind_the_rate_even_when_invoices_are_unchanged ... ok
+test mills::tests::receipt_order_uses_unrounded_values_and_proves_annual_ties ... ok
+test mills::tests::tied_netbacks_use_name_and_changing_payment_day_only_changes_value ... ok
+test tests::a_second_split_keeps_the_original_cohort_and_cut_date ... ok
+test tests::a_truck_slot_never_creates_an_invoice_for_undelivered_wood ... ok
+test tests::an_empty_shift_neither_duplicates_nor_settles_sales ... ok
+test tests::both_sales_settle_but_retained_forest_reverses_the_cash_ranking ... ok
+test tests::changing_payment_time_keeps_the_same_physical_replay ... ok
+test mills::tests::the_cheapest_winning_mix_collects_before_both_annual_bills ... ok
+test tests::explicit_zero_rate_reproduces_each_original_report ... ok
+test tests::late_and_open_payments_do_not_remove_wood_from_the_basket ... ok
+test tests::impact_reverses_the_decision_through_both_actual_invoices ... ok
+test tests::one_more_queue_minute_can_strand_part_of_the_second_lot ... ok
+test tests::overdue_invoices_do_not_become_cash ... ok
+test tests::one_open_invoice_withholds_the_pair_in_either_position ... ok
+test tests::price_floor_and_half_cent_do_not_create_a_paid_sale ... ok
+test tests::providing_for_an_open_duty_does_not_satisfy_it ... ok
+test tests::require_one_mode_and_one_positive_whole_cent_quote ... ok
+test tests::price_changes_the_ranking_with_fixed_policies_stock_and_hold_value ... ok
+test tests::return_collects_exact_remainder_without_rewriting_the_first_invoices ... ok
+test tests::settlement_dates_alone_can_reverse_the_guarded_decision ... ok
+test tests::return_cash_is_separate_even_when_collection_crosses_both_origins ... ok
+test result: ok. 58 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.01s
+BUYER FA NATIVE PASS overapplication=072 limit=091
+running 1 test
+test staging_cli_keeps_first_capture_and_refuses_partial_retry ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.13s
+ROAD SALE PASS root=55ac9894b9d8dd18403a819d4ed6f02717de3981c0f1e335af348cab0fc2811a terms=109b0e393ff9105264cf91f85beb9890d238ab41101369196785269fd0a25bbd M2=1120000 harvest M1=960000 hold M3=Closed
+ROAD TIMING PASS queue=11 shipped=2150 open=345000 receipt_pv=hold-to-harvest
+ROAD CREDIT PASS complete=960000 early_collection=160000 best=1120000
+ROAD BOUNDARY PASS minus_half=0t plus_half=3200t closed=0t
+ROAD CAPTURE PASS savings=32000 delivered_net=25000 fixed_owner=0
+ROAD REFUSALS PASS 15 invalid cases with no output
+MILL TERMS PASS formatted=1 wrong_digest=1 changed_rate=1
+BUYER FA PASS statements=75 refused=14 prior=104350 early=55650 unpaid=600000
+MILL FA PASS b91345bc593669140b3b748cac98781b3ece8c92 reports=14 cases=95 invoices=167 refused=16 batch_refusal=1
+OWNER FA PASS reports=5 cases=24 first_short_by=1 carry_gap=365 refused=13
+FUNDED WIN THREE PASS assignments=25326 budgets=2 tonnes=2908+120+172 refused=8
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+NEXT CUT PASS room=0,960000,1120000 complete=day1 harvest=day61 earlier=55650 closures=2 direct=9 mixes=28809
+NEXT CUT REFUSED 9 stale or conflicting inputs
+NEXT CUT BOUNDARY PASS held=1 released=7 unpaid=960000
+OWNER NEXT PASS collected=0,420000,420000,1020000 gaps=420001,1,1,0 credit_day=1 funded_day=61 plus_one_cent_day=1 closures=2
+OWNER NEXT PASS dated=61 historical_gap=1 unpaid=600000
+EARLY DATES PASS payments=420001,1,1,0 past_gap=1 undated=conditional
+EARLY REPLAY PASS cash=770000 credit=855650 paid=855650 remaining=104350 harvest=1113+2087 complete=840000 rerouted=800
+FUNDED WIN PASS payment=770000 tonnes=2966+234 automatic_gap=70000 overlap=855649 win=855650 ready_day=1 automatic_day=61
+FUNDED WIN INTERIOR PASS splits=3201 budgets=2 lower=-17,75 threshold=791800
+FUNDED MIX REPLAY PASS original=840000 minimum=805000 saving=35000 closures=840000,960000 automatic_gap=70000
+FUNDED MIX THREE PASS all=805000 closed_A=840000 closed_B=805000 closed_C=805000
+EARLY REFUSAL PASS older=55650 same_day_past_gap=35000
+FUNDED DEADLINE PASS days=1,60,61,364,365,730 same_day=420001,1 wait=855650,0 expired=365 refused=6
+CONTINGENCY PASS independent=0,240000,240000 joint=480000 shared=240000 cash=600000 slow=840000 blocked=A paid_day=61
+CONTINGENCY THREE PASS independent=240000 fixed=480000 coordinated=360000 rejected=A,B
+JOINT BOUNDARY PASS lower=360000 fixed=480000 minimum=403800 below=403799 loads=1746+1454
+FA CONTROLS PASS ordinary=4 manual_refused=6 deadline_skipped=4 deadline_refused=4
+FA DEADLINE PASS 240000 240000 cold=true
+FA DEADLINE OUTPUT {"build":{"cargo":"cargo 1.100.0-nightly (e8cb624d5 2026-08-22)\n","commit":"b91345bc593669140b3b748cac98781b3ece8c92","profile":"dev","rustc":"rustc 1.100.0-nightly (908501772 2026-08-30)\nbinary: rustc\ncommit-hash: 90850177249efe0321573c569aec5d12b257f8d6\ncommit-date: 2026-08-30\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n","sha256":{"Cargo.lock":"c3b3aa9c39a4bea9be77ebcc296dc36e74afd90312b6056d4bbe7051c4559339","conversion_laws.toml":"72c91175cf9c67ed828126555c71a4ade12267461d0a0981404f7e5b0441ee8c","exit_codes.toml":"265aafbff90b28e2cc20b25e67595bdff6612eeab9804cb6817c393acad833cb","fa":"4fc3b69b6e3c8f76edbcbddab1a8e38198d0ee56d0350fa9a3314e94eac7b22f","fa-verify":"227178db556b5accbc4701bc0832777a5b1e027e2b056807c29bb94415d244d9","rounding_laws.toml":"64677c165bd34e8bde15c83c8c279671269c8005bcd2c367f45a187037c4ab21","rust-toolchain.toml":"50ebba01eb3679ec984620994ff870731011fca0db20750d0a9993550ba2eda6","units.toml":"f4c90ea9b45af5a3adc9c6ccb5b9e97e9a00e3e7c5574384613a9d6bcd12dbe3"},"tree":"368682bbdf1024dc279d5e8095302211725dfc11"},"example":{"checked_sale":{"buyers":[{"additional_day0_cents":0,"collections":[{"day":30,"held_cents":0,"new_cents":0,"new_paid_cents":480000,"prior_cents":0,"prior_paid_cents":0,"released_cents":0,"room_cents":1200000}],"day0_principal_cents":0,"day0_release_cents":0,"debtor":"P","held_cents":0,"limit_cents":1200000,"mills":["A"],"new_cents":480000,"prior_cents":0,"room_cents":720000,"unpaid_invoices":{}},{"additional_day0_cents":0,"collections":[{"day":61,"held_cents":0,"new_cents":0,"new_paid_cents":480000,"prior_cents":0,"prior_paid_cents":0,"released_cents":0,"room_cents":1200000}],"day0_principal_cents":0,"day0_release_cents":0,"debtor":"Q","held_cents":0,"limit_cents":1200000,"mills":["B"],"new_cents":480000,"prior_cents":0,"room_cents":720000,"unpaid_invoices":{}}],"calendar":[{"day":1,"invoiced_cents":960000,"open_cents":960000,"received_cents":0},{"day":30,"invoiced_cents":0,"open_cents":480000,"received_cents":480000},{"day":61,"invoiced_cents":0,"open_cents":0,"received_cents":480000}],"cash_troughs":[[0,770100],[30,770100],[61,1250100],[365,1695100],[730,1660100]],"choice":"nominal","closed":null,"funding":{"funded_choice":"harvest","harvest":{"ending_cents":1660100,"first_gap_at":null,"funded":true,"outlays_cents":770000,"required_cents":700100,"worst_gap_cents":0},"hold":{"ending_cents":1400100,"first_gap_at":null,"funded":true,"outlays_cents":70000,"required_cents":70100,"worst_gap_cents":0}},"invoiced_cents":960000,"invoices":2,"open_cents":0,"received_cents":960000,"timber_items":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":480000,"scheduled_day":30},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":480000,"scheduled_day":61}]},"choice":"nominal","collection_choice":{"at_issue_cents":480000,"closed":null,"deadline":60,"early_payment_reduction_cents":240000,"first_missed_bill_day":null,"least_payment":{"from":{"day":30,"phase":"after_collections"},"lower_bound_cents":240000,"minimum_proven":true,"payment_cents":240000,"saving_cents":0,"through":{"day":60,"phase":"after_collections"}},"lower_bound_cents":240000,"minimum_proven":true,"report_sha256":"53d4cd4146bab356605766b601b9397eda73aa48f3ecfc69f09ee1a9f21520c8","status":"conditional","target":"contingency","terms":"472ea944bc06d46baf5fd72282e0fd7102a659dd2ddd679f4c1585bc435c2096","when":{"day":30,"phase":"after_collections"},"windows":[{"from":{"day":1,"phase":"after_invoices"},"lower_bound_cents":480000,"minimum_proven":true,"payment_cents":480000,"saving_cents":0,"through":{"day":29,"phase":"after_collections"}},{"from":{"day":30,"phase":"after_collections"},"lower_bound_cents":240000,"minimum_proven":true,"payment_cents":240000,"saving_cents":0,"through":{"day":60,"phase":"after_collections"}}]},"deliveries":[{"invoice":"6868686868686868686868686868686868686868686868686868686868686868","invoiced_cents":480000,"mill":"A","payment_day":30,"receipt":{"certificate":"137a3b3a7c8e50a7148363e1daa668c0b7ef54605e04a3d2be7715cdec5f6f4f","entry":"ed11aa830b867ce2a91ed79403d6681c","evidence":{"doc_commit":"c3aa6d88ea4bd80cfbea519399cdb49cc7d7bd24b30dbcb52425f1cab55eaca9","document_oid":"86b06335936b05c334e43ea2214811e7d2e7a020e8cf6ab1acebb4281c7f9599","role":1},"recorded_at":14},"sale":{"certificate":"6bc6335c0da712eab5f5e2700515c11eea6eb9a3d143ac316405077301842d43","entry":"75941b7c74a4c549f971afb4cc6dda4d","evidence":{"doc_commit":"ea8f17feb23fe9d78077260bbdfd8ad26e9b8ea6ee02b118cf1b3fcae7a36d34","document_oid":"e32624e6b13a2b97c284d18ddfb8ba821cedb3eff14c5eb881f14b421aae7380","role":1},"recorded_at":7},"tonnes":1600},{"applied_cents":240000,"invoice":"7272727272727272727272727272727272727272727272727272727272727272","invoiced_cents":480000,"mill":"B","payment_day":61,"receipt":{"certificate":"54fe28dc246cf7ebf3b7e470b7e2dfa5e2b885be0d81abc9cf3859fa5bde9075","entry":"2c609395710b86838029214c2c3cb63a","evidence":{"doc_commit":"d3d2e007ca68a22e0938190e223d3ae0d73ef68f837064bbce1b5231782cb468","document_oid":"9b6925ddd2596f53a489ea5114fb7637640991ac4865a4b74f79d88bfd7813ae","role":1},"recorded_at":17},"sale":{"certificate":"4b9478b53b25e546ba020cacc5ef6da2fde85b7b0a49fc16e1d37757cba0f34f","entry":"2ce1985135b524b041c2d05f91904289","evidence":{"doc_commit":"f60e0254efbdf4c621ebd73665e4fba91f9ca2c5f04d7fea5a84d0dd3fed2511","document_oid":"24e2fbf45105b248269e70cda9b67184e05485f9ac952820ed78062974c752fb","role":1},"recorded_at":10},"tonnes":1600}],"early_payment":{"before_at":14,"closed":null,"collected_cents":480000,"offer":{"cash_cents":0,"credit_by_buyer_cents":{"P":0,"Q":240000},"credit_cents":240000,"fixed_menu_cents":240000,"lower_bound_cents":240000,"minimum_proven":true,"missing_by_buyer_cents":{},"missing_cash_cents":0,"one_cent_below":{"blocked_closures":["A"],"budget_cents":239999,"reason":"independent_harvest"},"past_gap_cents":0,"payment_cents":240000,"payments":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":480000,"payment_cents":240000,"remaining_cents":240000,"scheduled_day":61}],"plans":[{"automatic":{"assigned_tonnes":{"A":3200,"B":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":null,"credit_by_buyer_cents":{"P":0,"Q":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":0,"target":{"assigned_tonnes":{"A":3200,"B":0},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"automatic":{"assigned_tonnes":{"A":0,"B":3200},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":"A","credit_by_buyer_cents":{"P":0,"Q":240000},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":240000,"target":{"assigned_tonnes":{"A":0,"B":3200},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"automatic":{"assigned_tonnes":{"A":3200,"B":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":"B","credit_by_buyer_cents":{"P":0,"Q":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":750100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":0,"target":{"assigned_tonnes":{"A":3200,"B":0},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}}],"replay":{"automatic_funded":true,"report_sha256":"81dd2f43c5a99f3c8893c30a0f0c8afddb111afc1007758035c3c923b5ea13f3","room_by_buyer_cents":{"P":1200000,"Q":960000},"second_opening_cents":1420100,"terms":"aa95424548a4816b512dace7f2742cbfb98a5bf4cb751fe08ac0edd7c3ce06e8"},"saving_cents":0,"status":"conditional"},"scheduled":[{"closed":null,"selected":{"assigned_tonnes":{"A":3200,"B":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":990100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"closed":"A","selected":null},{"closed":"B","selected":{"assigned_tonnes":{"A":3200,"B":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":990100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}}],"target":"contingency","when":{"day":30,"phase":"after_collections"}},"fa_calls":76,"historical_at":10,"outcome":"harvest","report":{"closing":{"bundle_sha256":"26a6bcacff12de2707a19c4b24f82fc172273d65c02e6483cb0203abd12e7d9c","certificate":"afa5a687e96c35d7a341ea57b1bb07b40aaa28b3ea61b0fec571f80d6444aa6e","known_at":17,"receipt_sha256":"173955c4b6b6bf5cc4eab553a3aa39c1956201e22b5fd791aca730983013646d","report_sha256":"67699a79ed609ac081f068a7fd9cf5a2964ce59646534a080cce575812916d51"},"invoiced":{"bundle_sha256":"10837a276548b7bb731a19ae7ee58c58c443d416ea9587bfd0733d4ff87d5aaf","certificate":"b8f3403fae41faf5bbb57d864484aab8629b72b822f60ef92af4aa0c1da94df5","known_at":10,"receipt_sha256":"ead566e8a6dc105431ad4376c03d363cb4b56a3081f046644b30075ee0f07618","report_sha256":"0bc61744aba707b68889cda98029852c12f6f559c42fbafcadfdfee607aea74c"},"modified_exit":8,"public_key":"0f6c547857b43d8463faf69513b2b9a1733d8137eddced341c8601050e1c3035","verified_exit":0},"report_sha256":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555","shipped_tonnes":3200,"snapshots":[{"day":1,"invoiced_cents":960000,"open_cents":960000,"received_cents":0},{"day":30,"invoiced_cents":0,"open_cents":480000,"received_cents":480000},{"conditional":true,"day":30,"invoiced_cents":0,"open_cents":240000,"received_cents":240000}],"status":"verified_sim_early_payment","stranded_tonnes":0,"terms":"4b86a990c9f3974fb008ab3c178f6094d46257436e18aa722ba19af0f6839de1","verified_after_removal":true}}
+FA DEADLINE SHA256 b9f358f4df6c5f031c40d8b58d9a90c7df0568946a5a3c6d145743433c4ec066
+FA INTERIOR PASS 403800 556200 cold=true
+FA INTERIOR OUTPUT {"build":{"cargo":"cargo 1.100.0-nightly (e8cb624d5 2026-08-22)\n","commit":"b91345bc593669140b3b748cac98781b3ece8c92","profile":"dev","rustc":"rustc 1.100.0-nightly (908501772 2026-08-30)\nbinary: rustc\ncommit-hash: 90850177249efe0321573c569aec5d12b257f8d6\ncommit-date: 2026-08-30\nhost: x86_64-unknown-linux-gnu\nrelease: 1.100.0-nightly\nLLVM version: 23.1.0\n","sha256":{"Cargo.lock":"c3b3aa9c39a4bea9be77ebcc296dc36e74afd90312b6056d4bbe7051c4559339","conversion_laws.toml":"72c91175cf9c67ed828126555c71a4ade12267461d0a0981404f7e5b0441ee8c","exit_codes.toml":"265aafbff90b28e2cc20b25e67595bdff6612eeab9804cb6817c393acad833cb","fa":"4fc3b69b6e3c8f76edbcbddab1a8e38198d0ee56d0350fa9a3314e94eac7b22f","fa-verify":"227178db556b5accbc4701bc0832777a5b1e027e2b056807c29bb94415d244d9","rounding_laws.toml":"64677c165bd34e8bde15c83c8c279671269c8005bcd2c367f45a187037c4ab21","rust-toolchain.toml":"50ebba01eb3679ec984620994ff870731011fca0db20750d0a9993550ba2eda6","units.toml":"f4c90ea9b45af5a3adc9c6ccb5b9e97e9a00e3e7c5574384613a9d6bcd12dbe3"},"tree":"368682bbdf1024dc279d5e8095302211725dfc11"},"example":{"checked_sale":{"buyers":[{"additional_day0_cents":0,"collections":[{"day":61,"held_cents":0,"new_cents":0,"new_paid_cents":300000,"prior_cents":0,"prior_paid_cents":0,"released_cents":0,"room_cents":660000}],"day0_principal_cents":0,"day0_release_cents":0,"debtor":"P","held_cents":0,"limit_cents":660000,"mills":["A"],"new_cents":300000,"prior_cents":0,"room_cents":360000,"unpaid_invoices":{}},{"additional_day0_cents":0,"collections":[{"day":61,"held_cents":0,"new_cents":0,"new_paid_cents":300000,"prior_cents":0,"prior_paid_cents":0,"released_cents":0,"room_cents":660000}],"day0_principal_cents":0,"day0_release_cents":0,"debtor":"Q","held_cents":0,"limit_cents":660000,"mills":["B"],"new_cents":300000,"prior_cents":0,"room_cents":360000,"unpaid_invoices":{}},{"additional_day0_cents":0,"collections":[{"day":61,"held_cents":0,"new_cents":0,"new_paid_cents":360000,"prior_cents":0,"prior_paid_cents":0,"released_cents":0,"room_cents":720000}],"day0_principal_cents":0,"day0_release_cents":0,"debtor":"R","held_cents":0,"limit_cents":720000,"mills":["C"],"new_cents":360000,"prior_cents":0,"room_cents":360000,"unpaid_invoices":{}}],"calendar":[{"day":1,"invoiced_cents":960000,"open_cents":960000,"received_cents":0},{"day":61,"invoiced_cents":0,"open_cents":0,"received_cents":960000}],"cash_troughs":[[0,770100],[61,770100],[365,1695100],[730,1660100]],"choice":"nominal","closed":null,"funding":{"funded_choice":"harvest","harvest":{"ending_cents":1660100,"first_gap_at":null,"funded":true,"outlays_cents":770000,"required_cents":700100,"worst_gap_cents":0},"hold":{"ending_cents":1400100,"first_gap_at":null,"funded":true,"outlays_cents":70000,"required_cents":70100,"worst_gap_cents":0}},"invoiced_cents":960000,"invoices":4,"open_cents":0,"received_cents":960000,"timber_items":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":300000,"scheduled_day":61},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":180000,"scheduled_day":61},{"debtor":"Q","invoice":"7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c","mill":"B","open_cents":120000,"scheduled_day":61},{"debtor":"R","invoice":"8686868686868686868686868686868686868686868686868686868686868686","mill":"C","open_cents":360000,"scheduled_day":61}]},"choice":"nominal","collection_choice":{"at_issue_cents":403800,"closed":null,"deadline":60,"early_payment_reduction_cents":0,"first_missed_bill_day":null,"least_payment":{"from":{"day":1,"phase":"after_invoices"},"lower_bound_cents":403800,"minimum_proven":true,"payment_cents":403800,"saving_cents":76200,"through":{"day":60,"phase":"after_collections"}},"lower_bound_cents":403800,"minimum_proven":true,"report_sha256":"109aaaebbab8595531322dbe45f23c11fbc5feb5923af81ed19016b2cbdfdeb4","status":"conditional","target":"contingency","terms":"ed52a2f84e54765fc59f24cc829e925e98a711d93f4061efc30014271b8d4021","when":{"day":1,"phase":"after_invoices"},"windows":[{"from":{"day":1,"phase":"after_invoices"},"lower_bound_cents":403800,"minimum_proven":true,"payment_cents":403800,"saving_cents":76200,"through":{"day":60,"phase":"after_collections"}}]},"deliveries":[{"applied_cents":163800,"invoice":"6868686868686868686868686868686868686868686868686868686868686868","invoiced_cents":300000,"mill":"A","payment_day":61,"receipt":{"certificate":"d04e8a3fefc71e1558196f9ee289a5662447e49d9b416dc1e22dac06619ecc23","entry":"0b6df365b79204642302991ec877b9d3","evidence":{"doc_commit":"50152da464c279f97689a0cb8ae21f31391b44a499d9d369d9f5500dfbed0dc2","document_oid":"ab0df89fded665842ddc9c77e5d97d6560b1b6ba944f9877cc548a416dc85dce","role":1},"recorded_at":20},"sale":{"certificate":"7672d7bfca0d7585e0482c9af2d4f20458af8ac4212005bc7dfd5baefd0b1c7b","entry":"7b90f53f7ae56acc4ba1fc36333d6480","evidence":{"doc_commit":"fe381e8bfcc067ad210d7e1cacaac077f139757c4f30801f2e52c81d4986da88","document_oid":"a77acaa3a9bb8d7c71ee26645866b22785c14153c43e18f152e11d7e2602f663","role":1},"recorded_at":7},"tonnes":1000},{"applied_cents":163800,"invoice":"7272727272727272727272727272727272727272727272727272727272727272","invoiced_cents":180000,"mill":"B","payment_day":61,"receipt":{"certificate":"dfda58869bec2d329be38596f489b76cc4b8aecf7bdbcf2855add8b69539dea1","entry":"c21db5af1f6a86f33d9dc11858011ff4","evidence":{"doc_commit":"bca6612656e8bcb48dc9d2570174d6d3254089f492471a951da15930f72c4f6f","document_oid":"e80612ebf8606aaa11a694936094f0140942f1213d28d3b43f1da9b8aed460cb","role":1},"recorded_at":23},"sale":{"certificate":"6b42bd95e81f4199cee08a66cbda6a237eec3bc287434df76736b83f36dbb390","entry":"1a4b4a21ac4c861282fc9e94bb8b165a","evidence":{"doc_commit":"00574ff18db8301eea34687b484e9150f3b74d314047f78c8be53cfe0abd29d9","document_oid":"e3b384216141c43319c8323cc6a756d309cabcaacaad0edcf5e9eeb98f1d54b2","role":1},"recorded_at":10},"tonnes":600},{"invoice":"7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c","invoiced_cents":120000,"mill":"B","payment_day":61,"receipt":null,"sale":{"certificate":"df4e26bc08cb8af136c047f5ac84b68f9a4ac75ddf40e068700456f5c658ebf6","entry":"1b4210a1e559f7fa8ba7a1a687aea2d5","evidence":{"doc_commit":"2ed1db9ee5c902928537199d2fa0e8952b5ca8121afb49500a53f12d74e78c6f","document_oid":"1744bbc0385511ad0fa9e13c0c057d54a96fd0e42abaa3e63e9d648a69bd9b84","role":1},"recorded_at":13},"tonnes":400},{"applied_cents":76200,"invoice":"8686868686868686868686868686868686868686868686868686868686868686","invoiced_cents":360000,"mill":"C","payment_day":61,"receipt":{"certificate":"3f2484dd6c1263efc333edb5370d4f757120874930f5855d4448b5dfd1a7324b","entry":"89903a0b482b13959263a6b64d669049","evidence":{"doc_commit":"6aa997ae4acd98e77d2b292662d978429f5d9c0740ecd6574512a8f61e0078da","document_oid":"e7c538e5dfcf97d9c8a483d1c51691265476c948c20a6641e1ad8d8e16c5ac30","role":1},"recorded_at":26},"sale":{"certificate":"00cd33839a374a250fa1f498ff788c2be8779a2c1208dba7e68ecd6a06080f01","entry":"1aa51f77b1e2c3fc13c36aa404c08a7c","evidence":{"doc_commit":"d9624a74c0003af33f54dafb81131f33d75a2563693bb8aa55082749056f8b1a","document_oid":"5164a670b2785ff74cf73a893fe396d4afdab7e8a32ec487e50d3aed1d6ea1bf","role":1},"recorded_at":16},"tonnes":1200}],"early_payment":{"before_at":17,"closed":null,"collected_cents":0,"offer":{"bound_trial":{"payment_cents":360000,"rejected_closures":["A","B"],"report_sha256":"e8d03cf9fcbf0e75809154b38ae15f27e28efe53d3cee201f2f6a72f36906848"},"cash_cents":0,"credit_by_buyer_cents":{"P":163800,"Q":163800,"R":76200},"credit_cents":403800,"fixed_menu_cents":480000,"further_trials":[{"payment_cents":403800,"rejected_closures":[],"report_sha256":"58667b063ea0387baa161c918d57a54a062294297fd6244b6f96c75b94154977"}],"lower_bound_cents":403800,"minimum_proven":true,"missing_by_buyer_cents":{},"missing_cash_cents":0,"one_cent_below":{"budget_cents":403799,"minimum_credit_by_buyer_cents":{"P":163800,"Q":163800,"R":76200},"reason":"buyer_credit"},"past_gap_cents":0,"payment_cents":403800,"payments":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":300000,"payment_cents":163800,"remaining_cents":136200,"scheduled_day":61},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":180000,"payment_cents":163800,"remaining_cents":16200,"scheduled_day":61},{"debtor":"R","invoice":"8686868686868686868686868686868686868686868686868686868686868686","mill":"C","open_cents":360000,"payment_cents":76200,"remaining_cents":283800,"scheduled_day":61}],"plans":[{"automatic":{"assigned_tonnes":{"A":1746,"B":1454,"C":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":null,"credit_by_buyer_cents":{"P":163800,"Q":76200,"R":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":0,"target":{"assigned_tonnes":{"A":1746,"B":1454,"C":0},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"automatic":{"assigned_tonnes":{"A":0,"B":1746,"C":1454},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":13,"upper":53568},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":"A","credit_by_buyer_cents":{"P":0,"Q":163800,"R":76200},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":240000,"target":{"assigned_tonnes":{"A":0,"B":1746,"C":1454},"guarded_difference_cents":{"lower":13,"upper":53568},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"automatic":{"assigned_tonnes":{"A":1746,"B":0,"C":1454},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":13,"upper":53568},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":"B","credit_by_buyer_cents":{"P":163800,"Q":0,"R":76200},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":240000,"target":{"assigned_tonnes":{"A":1746,"B":0,"C":1454},"guarded_difference_cents":{"lower":13,"upper":53568},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"automatic":{"assigned_tonnes":{"A":1746,"B":1454,"C":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200},"cash_cents":0,"changed":false,"closed":"C","credit_by_buyer_cents":{"P":163800,"Q":76200,"R":0},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1066300,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":700100,"second_required_cents":70100,"shortfall_cents":0}},"independent_payment_cents":240000,"target":{"assigned_tonnes":{"A":1746,"B":1454,"C":0},"guarded_difference_cents":{"lower":44003,"upper":97558},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}}],"replay":{"automatic_funded":true,"report_sha256":"b3b3e6aac1dfe4a06f4c3aed5def1cc7a78d7fe1bd43a5a0128ccc78765e2a4a","room_by_buyer_cents":{"P":523800,"Q":523800,"R":436200},"second_opening_cents":1103900,"terms":"c535b40d4e6627df1db7e6aeaecd3acd437ca3cfee4464e6fb0f1edab4fbb9f0"},"saving_cents":76200,"status":"conditional","winning_edges":[{"closed":"A","mill":"B","minimum_tonnes":1746,"one_tonne_less_lower_cents":-17,"winning_lower_cents":13},{"closed":"B","mill":"A","minimum_tonnes":1746,"one_tonne_less_lower_cents":-17,"winning_lower_cents":13}]},"scheduled":[{"closed":null,"selected":{"assigned_tonnes":{"A":1200,"B":1200,"C":800},"funding":{"funded_choice":"harvest","harvest":{"funded":true,"joint_required_cents":1470100,"second_required_cents":700100,"shortfall_cents":0},"hold":{"funded":true,"joint_required_cents":840100,"second_required_cents":70100,"shortfall_cents":0}},"guarded_difference_cents":{"lower":19799,"upper":73354},"invoiced_cents":960000,"outcome":"harvest","shipped_tonnes":3200}},{"closed":"A","selected":null},{"closed":"B","selected":null},{"closed":"C","selected":null}],"target":"contingency","when":{"day":1,"phase":"after_invoices"}},"fa_calls":110,"historical_at":16,"outcome":"harvest","report":{"closing":{"bundle_sha256":"971e88c122ce8c2a41310e1fe5922b2e22f49ca00ca17d6e90551a6e934ce805","certificate":"baec7b82732b3f53bdd5c8edb65b2b402278060a7430015ffa98e1a0ac51bd6a","known_at":26,"receipt_sha256":"c317c5820325e8ecaa5a2b5ad76a3168396613b29483c71d27855f3ba1ddbb16","report_sha256":"add1a86eaecfcc229aec298bd7ed654b5d3de99e81bfc677ad3dd9367f6fac2e"},"invoiced":{"bundle_sha256":"5eb08ee1bdc17618d6f8cf4837f78a33a54b937f916cf153d12cc854f66b9fa8","certificate":"2f078841aadb30aab0695d33bf0b99a04cf9b20bf675c55a3a2cd27c08502929","known_at":16,"receipt_sha256":"3c618f1eda11d77f390707ee6d65037338cec8459dd566be85d9cc80e14a5bb3","report_sha256":"088af8f3714fc174bd8f50781cf0bc4a5dd5e2e5da8c473612171c4391f2992f"},"modified_exit":8,"public_key":"2fd7563aad1346b2fe2b9e43d257443f2fcec85e696dc073888d73dc50e0f8d3","verified_exit":0},"report_sha256":"b41fb6f454557458a0581884c780a9b75783f8c1c1dfe92b735814cedaca6e89","shipped_tonnes":3200,"snapshots":[{"day":1,"invoiced_cents":960000,"open_cents":960000,"received_cents":0},{"conditional":true,"day":1,"invoiced_cents":0,"open_cents":556200,"received_cents":403800}],"status":"verified_sim_early_payment","stranded_tonnes":0,"terms":"1dc3f0e8ee725279241181796d0e86931f7e8750c62ffde725fba41a35f91581","verified_after_removal":true}}
+FA INTERIOR SHA256 f235d40a19b73ec3ed2f7b338e73f38b1eeaa5d1b1a898be48a8971dffd5a6d1
+FA WAIT PASS scheduled_day=61 early=0 journal_calls=0 exports=0
+STATIC allowlist 0 ingest: fforest-geo, fforest-ingest
+STATIC artifacts 0 check-artifacts: ok: 809 beads (186 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0
+STATIC caps 0 check-caps: ok: 13 packages, 934 files, 206647 resolved paths, 0 findings
+STATIC contracts 0 check-contracts: ok: 20 inventory contracts, 34 contracts checked
+STATIC crossings 0 check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1085 files; 0 findings
+STATIC deny 0 check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+STATIC features 0 check-features: ok: 13 forestry packages, 927 .rs files, 0 #![feature] gates
+STATIC formats 0 check-formats: ok: 3459 types, 196 persisted-format types, 0 findings
+STATIC generated 0 check-generated: ok: 4 deterministic artifacts
+STATIC layers 0 check-layers: ok: 13 packages, 289 targets, 38 cargo edges, 22873 module edges, 0 violations
+STATIC licences 0 check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+STATIC names 0 check-names: ok: 13 packages, 4 bins, 1168 files scanned
+STATIC refusals 0 check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+STATIC registries 0 check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+STATIC runtime-ids 0 check-runtime-ids: experimental: not participating (no Cargo.toml)
+STATIC stack 0 check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+STATIC verbs 0 check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+STATIC close-reasons 0 check-close-reasons: 809 rows, 173 closed: 173 pass, 0 failures; 636 open rows unchecked
+STATIC claims 0 check-claims: ok (3982 public S0/K functions scanned, 86 allowlisted dimensionless params)
+STATIC partners 0 check-partners: ok (0 rows, 0 live)
+STATIC programs 0 check-programs: ok (10 programs, 0 outcomes)
+[RCH] exec done: exit=0 in 1036160ms
+[RCH] result dir 'early-proof': 4 files, 6206 bytes
+[RCH] result dir 'coordinated-proof': 4 files, 7550 bytes

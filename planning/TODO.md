@@ -20,9 +20,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Compare all 550,760 phases of 2,156 calendars and check same-day
   ties. Verify 15 CLI refusals and nine valid dates. Catch the old
   parser error, late tie choice and missed-bill fault twice each.
-- [ ] Verify both conditional payments with pinned FA, compare the
-  exported balances after book removal, check for zero postings on
-  day 61 and retain the corrected run before closing .35 and .36.
+- [x] [Verify both collections on the corrected commit](../docs/delivery/artifacts/cd54a9fd103fa473d36c8d1d18999d9d8b7ca2ab3ca5a5d8c93fd7f7d353ec97).
+  The $3,600 split failed two closures. Collect $1,638 apiece from P
+  and Q and $762 from R. Both fast mills need 1,746 tonnes when paired
+  with C. Moving one tonne changes the lower margin from 13 cents to
+  −17 cents. Exclude $4,037.99 and verify $5,562 left open.
+- [x] In the two-mill case, check P's scheduled $4,800 before Q's
+  conditional $2,400 on day 30. Verify $2,400 open through day 60.
+  Wait through day 61 with no early payment, journal calls or exports.
+- [x] Remove both scratch books, verify the four saved balances and
+  eight file hashes, then close .35 and .36. Leave **ff-wp-16-tcb.16**
+  open for company inputs, authority, waiting costs and observed review.
 
 ## Collect once before a possible mill closure, 2026-12-16
 

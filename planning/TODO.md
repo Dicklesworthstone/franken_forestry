@@ -3,6 +3,30 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Collect once before a possible mill closure, 2026-12-16
+
+- [x] **ff-wp-07-i05.33** Check each debtor's highest credit need and
+  the largest cash need across the full dispatch and every single
+  closure. Match 9,216 menus against nine payment splits apiece.
+- [x] Reapply the same partial receipts to every dispatch through FA.
+  Show the automatic choices on restored capacities. Check the extra
+  cash when only a slow mill remains. Withhold the offer if a fallback
+  loses to holding or a first-cut bill has already been missed.
+- [x] Reconcile $4,800 across two buyers versus $2,400 on a shared line.
+  Check the $6,000 cash requirement and day 61 with no early payment.
+  Compare deadline windows with 550,760 phases on 2,156 calendars.
+- [x] **ff-wp-07-i05.34** Compare the credit bound for every surviving
+  pair to 1,200 exhaustive small instances, including 319 feasible ones.
+  Score the coordinated loads with no additional collection available.
+- [x] Verify three $1,200 payments and a 1,600 tonne load per surviving
+  mill. Keep the original loads when a later payment defeats the cheaper
+  plan in two closures. Show the unresolved gap to the lower bound.
+- [x] [Rehearse both collections in separate FA books](../docs/delivery/artifacts/8334361817ecb6b6c92e6b4d9f6b19c44e7d2c68c169b8d987c24fa5fc4d37ec).
+  On `8e4543c`, both opening balances were $9,600. The remaining
+  receivables were $4,800 and $6,000. Check the four exported balances
+  after removing the books, the altered reports and all eight file hashes.
+  Keep **ff-wp-16-tcb.16** open for actual company inputs and permissions.
+
 ## Collect before the next Sim cut, 2026-12-16
 
 - [x] **ff-wp-07-i05.26** Check open timber invoices by debtor at issue,

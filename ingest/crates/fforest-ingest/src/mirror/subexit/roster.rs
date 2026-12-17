@@ -2,6 +2,7 @@
 //! The handoff is an input from the mirror role, not proof of owner approval or of that role.
 use super::*;
 use fforest_core::data_contract::{decode_resolvers_toml, decode_sources_toml};
+use fforest_core::time::TimeBounds;
 
 const GA: &str = "ga.fia.plot_grm";
 const LA: &str = "la.ldaf.pine_saw";
@@ -161,6 +162,26 @@ impl Week1Roster {
             .then_some((&binding.catalog, &binding.vintage))
     }
 
+    /// Pending rows come from the verified statuses. Never fall back to a leftover
+    /// receipt from an earlier successful retrieval of the same release.
+    pub fn pending_rows(&self) -> Vec<PendingSubexitInput> {
+        self.releases
+            .iter()
+            .filter_map(|((source, release), b)| {
+                let Evidence::Pending(reason) = &b.evidence else {
+                    return None;
+                };
+                Some(PendingSubexitInput {
+                    source_id: source.clone(),
+                    release: release.clone(),
+                    refusal: ref_at(REF_268, "mirror.week1.pending"),
+                    missed_release_event: reason.clone(),
+                    held: b.held.clone(),
+                })
+            })
+            .collect()
+    }
+
     /// Verify the current receipt and bytes before writing any first marker.
     /// The caller supplies publication bounds separately from the receipt's retrieval clock.
     #[allow(clippy::too_many_arguments)]
@@ -173,7 +194,7 @@ impl Week1Roster {
         raw_receipt: &[u8],
         body: &[u8],
         terms: &[u8],
-        published: fforest_core::time::TimeBounds,
+        published: TimeBounds,
         operator: &str,
     ) -> Result<StagedSnapshotInput, Refusal> {
         if !caller_is_mirror {
@@ -221,5 +242,162 @@ impl Week1Roster {
             release: release.into(),
             snapshot_p8,
         })
+    }
+}
+
+fn read_regular(path: &Path, limit: u64) -> Result<Vec<u8>, Refusal> {
+    use std::io::Read;
+    let missing = |_| ref_at(REF_267, "mirror.week1.raw_missing");
+    if !fs::symlink_metadata(path).map_err(missing)?.is_file() {
+        return Err(ref_at(REF_218, "mirror.week1.raw_type"));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .map_err(missing)?
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(missing)?;
+    if bytes.len() as u64 > limit {
+        return Err(ref_at(REF_218, "mirror.week1.size_limit"));
+    }
+    Ok(bytes)
+}
+
+impl SubexitRequest {
+    /// Read the verified Week-1 store under the Python writer's directory lock, in
+    /// manifest order. Keep publication evidence separate from retrieval times.
+    /// A failed attempt may leave reusable CAS objects but never partial request lists.
+    pub fn prepare_week1(
+        &mut self,
+        staging: &Path,
+        operator: &str,
+        max_bytes: u64,
+        published: &BTreeMap<(String, String), TimeBounds>,
+    ) -> Result<(), Refusal> {
+        mirror_role_check_uids(self.caller_euid, self.expected_mirror_uid)?;
+        if !self.allow_synthetic_fixture {
+            super::super::mirror_role_check(self.expected_mirror_uid)?;
+        }
+        if !matches!(&self.firewall, Some(fw) if fw.verdict == Verdict::Pass) {
+            return Err(ref_at(super::REF_240, "mirror.subexit.firewall_required"));
+        }
+        let mismatch = || ref_at(REF_218, "mirror.week1.stale_handoff");
+        if self.roster.manifest != sha256(&self.manifest_bytes)
+            || !self.captured.is_empty()
+            || !self.pending.is_empty()
+            || !self.staged_snapshots.is_empty()
+        {
+            return Err(mismatch());
+        }
+        let mirror = self.mirror_store_root.join("week1");
+        let lock =
+            fs::File::open(&mirror).map_err(|_| ref_at(REF_267, "mirror.week1.missing_store"))?;
+        lock.lock_shared()
+            .map_err(|_| ref_at(REF_218, "mirror.week1.store_lock"))?;
+        let store = CasStore::new(&self.mirror_store_root);
+        let mut captures = Vec::new();
+        let mut snapshots = Vec::new();
+        for row in decode_week1_manifest_toml(&self.manifest_bytes)? {
+            let key = (row.source_id, row.release);
+            let b = self.roster.releases.get(&key).ok_or_else(mismatch)?;
+            if !key
+                .0
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+            {
+                return Err(mismatch());
+            }
+            let name = format!("{}__{}.json", key.0, key.1);
+            let status = canonical::decode(&read_regular(
+                &mirror.join("status").join(&name),
+                max_bytes,
+            )?)
+            .map_err(|_| mismatch())?;
+            if status.get("source_id").and_then(Value::as_str) != Some(key.0.as_str())
+                || status.get("release").and_then(Value::as_str) != Some(key.1.as_str())
+            {
+                return Err(mismatch());
+            }
+            let state = status.get("status").and_then(Value::as_str);
+            let digest = match &b.evidence {
+                Evidence::Pending(reason) => {
+                    if state != Some("pending")
+                        || status
+                            .get("refusal")
+                            .and_then(|v| v.get("reason"))
+                            .and_then(Value::as_str)
+                            != Some(reason.as_str())
+                    {
+                        return Err(mismatch());
+                    }
+                    continue;
+                }
+                Evidence::Receipt(sha) => *sha,
+            };
+            if state != Some("captured")
+                || status.get("custody").and_then(Value::as_bool) != Some(b.protected)
+                || status.get("receipt_sha256") != Some(&digest.to_value())
+                || (row.protected && !b.protected)
+            {
+                return Err(mismatch());
+            }
+            let raw = read_regular(&mirror.join("receipts").join(name), max_bytes)?;
+            if sha256(&raw) != digest {
+                return Err(mismatch());
+            }
+            let receipt: MirrorReceipt = fforest_core::data_contract::decode(&raw)?;
+            receipt.validate()?;
+            if receipt.source_id != key.0 || receipt.terms_sha256 != row.terms_sha256 {
+                return Err(mismatch());
+            }
+            let zone = if b.protected {
+                &self.custody_root
+            } else {
+                &self.mirror_store_root
+            };
+            let payload = format!("week1/raw/{}", receipt.content_sha256);
+            let licence = format!("week1/raw/{}", receipt.terms_sha256);
+            let body = read_regular(&zone.join(&payload), max_bytes)?;
+            let terms = read_regular(&zone.join(&licence), max_bytes)?;
+            if receipt.body_bytes != body.len() as u64
+                || sha256(&body) != receipt.content_sha256
+                || sha256(&terms) != receipt.terms_sha256
+            {
+                return Err(mismatch());
+            }
+            if b.stream != "none" {
+                let bounds = published
+                    .get(&key)
+                    .ok_or_else(|| ref_at(REF_267, "mirror.week1.publication_bounds"))?;
+                snapshots.push(self.roster.stage_capture(
+                    staging, true, &key.0, &key.1, &raw, &body, &terms, *bounds, operator,
+                )?);
+            }
+            captures.push(CapturedSubexitInput {
+                manifest_source_id: key.0.clone(),
+                manifest_release: key.1.clone(),
+                source_id: key.0,
+                release: key.1,
+                canonical_url: row.url,
+                receipt,
+                receipt_digest: CasStore::compute_root(&raw)?,
+                content_cas_root: (!b.protected).then(|| store.put_bytes(&body)).transpose()?,
+                terms_cas_root: (!b.protected)
+                    .then(|| store.put_bytes(&terms))
+                    .transpose()?,
+                custody_locator: b.protected.then(|| format!("custody://{payload}")),
+                custody_payload_relpath: b.protected.then_some(payload),
+                custody_terms_relpath: b.protected.then_some(licence),
+                protected: b.protected,
+                synthetic: self.allow_synthetic_fixture,
+                vintage: b.vintage.clone(),
+                mirror_written: true,
+                max_bytes,
+            });
+        }
+        self.captured = captures;
+        self.staged_snapshots = snapshots;
+        self.pending = self.roster.pending_rows();
+        Ok(())
     }
 }

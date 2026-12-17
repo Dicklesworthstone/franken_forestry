@@ -28,7 +28,7 @@ fn load(dir: &Path) -> SubexitRequest {
             gate_record_id: Digest32([0xab; 32]),
             verdict: Verdict::Pass,
         }),
-        mirror_store_root: dir.join("objects"),
+        mirror_store_root: dir.join("mirror"),
         custody_root: dir.join("unused"),
         expected_mirror_uid: 9001,
         caller_euid: Some(9001),
@@ -39,11 +39,13 @@ fn load(dir: &Path) -> SubexitRequest {
         out_path: None,
         allow_synthetic_fixture: true,
     };
+    let mut prepared = req.clone();
+    let mut published = std::collections::BTreeMap::new();
     let store = CasStore::new(&req.mirror_store_root);
     for row in decode_week1_manifest_toml(&req.manifest_bytes).unwrap() {
         let (publisher, release) = (&row.source_id, &row.release);
         let name = format!("{publisher}__{release}.json");
-        let status = canonical::decode(&read(&format!("week1/status/{name}"))).unwrap();
+        let status = canonical::decode(&read(&format!("mirror/week1/status/{name}"))).unwrap();
         let target = req.roster.snapshot_target(publisher, release);
         if status.get("status").unwrap().as_str() == Some("pending") {
             assert!(target.is_none());
@@ -63,14 +65,16 @@ fn load(dir: &Path) -> SubexitRequest {
             });
             continue;
         }
-        let raw = read(&format!("week1/receipts/{name}"));
+        let raw = read(&format!("mirror/week1/receipts/{name}"));
         let receipt: MirrorReceipt = decode(&raw).unwrap();
-        let body = read(&format!("week1/raw/{}", receipt.content_sha256));
-        let terms = read(&format!("week1/raw/{}", receipt.terms_sha256));
+        let body = read(&format!("mirror/week1/raw/{}", receipt.content_sha256));
+        let terms = read(&format!("mirror/week1/raw/{}", receipt.terms_sha256));
         let vintage = format!("{release}-first");
         // Texas FIADB is deliberately selected alongside Georgia and must not be staged.
         assert_eq!(target.is_some(), release != "TX-2026");
         if let Some((catalog, tag)) = target {
+            // Only this fixture defines the loopback publication at retrieval.
+            published.insert((publisher.clone(), release.clone()), receipt.retrieved);
             assert_eq!(tag, vintage);
             let stage = |terms: &[u8]| {
                 req.roster.stage_capture(
@@ -115,7 +119,32 @@ fn load(dir: &Path) -> SubexitRequest {
             max_bytes: 1024 * 1024,
         });
     }
-    req
+    let mut denied = prepared.clone();
+    denied.caller_euid = None;
+    denied.mirror_store_root = dir.join("absent");
+    assert_eq!(
+        denied
+            .prepare_week1(dir, "scratch-mirror", 1024 * 1024, &published)
+            .unwrap_err()
+            .code(),
+        fforest_core::refusal::REF_330
+    );
+    prepared
+        .prepare_week1(
+            &dir.join("prepared"),
+            "scratch-mirror",
+            1024 * 1024,
+            &published,
+        )
+        .unwrap();
+    assert_eq!(prepared.captured, req.captured);
+    assert_eq!(prepared.staged_snapshots, req.staged_snapshots);
+    assert_eq!(prepared.pending.len(), req.pending.len());
+    for (actual, expected) in prepared.pending.iter().zip(&req.pending) {
+        assert_eq!(actual.held, expected.held);
+        assert_eq!(actual.missed_release_event, expected.missed_release_event);
+    }
+    prepared
 }
 
 fn exercise(settled: bool) {

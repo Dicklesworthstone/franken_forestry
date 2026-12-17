@@ -94,7 +94,7 @@ def exercise(out, settled=False, reverse=False):
             (out / "handoff.json").write_bytes(store.p8(result[-1]))
             for name in ("m.toml", "sources.toml", "resolvers.toml"):
                 shutil.copyfile(Path(env.dir) / name, out / name)
-            shutil.copytree(Path(env.root) / "mirror/week1", out / "week1")
+            shutil.copytree(Path(env.root) / "mirror/week1", out / "mirror/week1")
             print(json.dumps(dict(expected=sorted(expected.elements()), observed=sorted(observed.elements()),
                                   manifest_sha256=sha(Path(env.manifest).read_bytes()), missing=list((expected-observed).elements()),
                                   handoff_sha256=sha((out / "handoff.json").read_bytes()), exit=code), sort_keys=True))

@@ -103,13 +103,13 @@ pub struct CapturedSubexitInput {
     pub receipt_digest: Digest32,
     /// `Some(root)` for T1/T2 payloads stored in `mirror/` CAS; MUST be `None` for protected rows.
     pub content_cas_root: Option<Digest32>,
-    /// Optional `mirror/` CAS root holding captured terms bytes (for non-protected rows).
+    /// Required `mirror/` CAS root for public terms. Absent for protected rows.
     pub terms_cas_root: Option<Digest32>,
     /// Custody locator recorded in `mirror/` for protected rows (`None` for public T1/T2 rows).
     pub custody_locator: Option<String>,
     /// Relative path under `custody_root` to raw payload bytes (protected rows only).
     pub custody_payload_relpath: Option<String>,
-    /// Relative path under `custody_root` to terms bytes (optional for protected rows).
+    /// Relative path under `custody_root` to terms bytes (required for protected rows).
     pub custody_terms_relpath: Option<String>,
     pub protected: bool,
     pub synthetic: bool,

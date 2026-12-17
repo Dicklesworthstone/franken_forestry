@@ -18,13 +18,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Retry the next cent, identify binding constraints and export ranges or gaps.
   - [x] Check every affordable cent in small portfolios and replay full-sized decisions.
   - [x] Retain representative quotes, regressions and documented limits.
-- [ ] **ff-wp-06-fyq.24** Try a higher rate on one product when no guarantee alone works.
+- [x] **ff-wp-06-fyq.24** Try a higher rate on one product when no guarantee alone works.
   - [x] Hold the guarantee at the original buyer limit and find the first rate cent matching the seller mean.
   - [x] Test each product separately against all partners, fixed asks, loans and required reroutes.
   - [x] Rank only funded results, show the change in downside and label rejected offers.
   - [x] Export the preferred terms, verify independent repricing and retry the previous cent.
-  - [ ] Retain full-suite results and the zero-loss example, including refusal when rates cannot help.
-- [ ] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
+  - [x] Retain full-suite results and the zero-loss example, including refusal when rates cannot help.
+- [x] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
+
+At `d8e0623` the [submitted purchase](../docs/delivery/artifacts/b5c3f723ffca147003c5bc99b702211567df3b7c0b09ead198e8bcc5c026fd1c) and [route sheet](../docs/delivery/artifacts/a2cc8357bc4313588f88007ba9b23b2ed30093af15629d5063e478add8e5db2d) show how the payment follows the cut.
+At `5753d81` the [guarantee range](../docs/delivery/artifacts/34c5eeae4942e0fc3b7b751800454d1a284bd83811f90e86e2704ea5caf9d585) reaches the buyer's loss limit at $101,522.
+At `3846377` the [zero-loss counteroffers](../docs/delivery/artifacts/50b8ac283ebbd54fd80a2e369e079f08faca08ca612c9cc52be08799ab1a5640) and [negotiation sheet](../docs/delivery/artifacts/3fcb6de20c128ce8bea13787ff3c8b47879cbbf263542e81702d8c6ebea9a561) give the buyer $9,018.50 more
+in modeled mean profit than Hill. The seller still risks $22,478 against the fixed ask.
+The [fixed pair](../docs/delivery/artifacts/671f96c4814a5c4247cf5a431d6ec255a15d3819ffb1270059afba410b8914c2) wins without closure protection.
+[Python 3.15](../docs/delivery/artifacts/7d29c44892e06b5ddd5d3ab389c2f1c1b8eea8c943a1b66760e7cb47bb6725ec) passed 160/160 and the [Python 3.9 portfolio suite](../docs/delivery/artifacts/c00d4e6cc17abf47e6d5bb2a2224a52555653d6aae801208fe5e243cd1c52d5d) passed 56/56.
+The examples use supplied terms. Field confirmation and operating approval remain open.
 
 ## Price product sorting before buying timber
 

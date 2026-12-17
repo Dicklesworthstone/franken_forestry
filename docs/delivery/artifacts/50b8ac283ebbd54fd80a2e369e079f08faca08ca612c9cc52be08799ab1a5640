@@ -1,0 +1,32 @@
+Sim timber purchases  |  Winter  |  cash $350,000.00  |  worst loss allowed $0.00
+Means assume open mills. Worst profit and peak draw include any single closure.
+Fixed asks only  |  Hill -> Ridge via Cash  |  mean $43,839.25  |  worst $3,912.00
+Selected  |  Hill -> Ridge via Cash  |  crew 38/80 days
+Mean profit $43,839.25  |  gain over fixed $0.00  |  worst $3,912.00  |  peak draw $0.00
+  Hill fixed purchase $85,000.00
+  Creek pay as cut (unused)  |  minimum $94,000.00  |  seller mean $105,000.00 vs fixed $104,000.00  |  change $1,000.00
+    Base $103,700.00  |  High $118,600.00  |  Low $94,000.00
+  Base (50.00%)  |  total purchase $85,000.00  |  profit $44,488.00  |  draw $0.00
+  High (25.00%)  |  total purchase $85,000.00  |  profit $74,915.00  |  draw $0.00
+  Low (25.00%)  |  total purchase $85,000.00  |  profit $11,466.00  |  draw $0.00
+  If Ridge closes  |  Hill -> Fork via Cash  |  mean $33,564.00  |  worst $3,912.00  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit $3,912.00  |  peak draw $0.00
+Full purchase funded before receipts. Confirm seller terms and scale. Before tax.
+
+Guaranteed minimums  |  vary one tract at a time with rates fixed. Ties qualify.
+
+Creek  |  minimum to match seller's fixed ask in expectation $90,000.00
+  Buyer alternative  |  Hill -> Ridge via Cash  |  mean $43,839.25
+  No overlap  |  gap $8,478.00
+  Buyer limit $81,522.00  |  Creek -> Ridge via Cash (pay as cut on Creek)
+  At limit  |  buyer mean $54,984.00  |  seller mean $101,880.50
+  If Ridge closes  |  Creek -> Fork via Cash  |  mean $7,419.00  |  worst $0.00  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit $0.00  |  peak draw $0.00
+  One cent more on this purchase fails  |  Ridge closed (maximum loss)
+  Try one rate change at $81,522.00 guaranteed. Keep all other rates fixed.
+    Best buyer offer  |  Pulpwood $8.00 to $9.89 per green_short_ton  |  Creek -> Ridge via Cash (pay as cut on Creek)
+      Buyer mean $52,857.75  |  gain $9,018.50  |  worst $0.00  |  seller mean $104,006.75
+    Alternative  |  Sawlog $25.00 to $25.74 per green_short_ton  |  Creek -> Ridge via Cash (pay as cut on Creek)
+      Buyer mean $52,838.00  |  gain $8,998.75  |  worst $0.00  |  seller mean $104,026.50
+  If Ridge closes  |  Creek -> Fork via Cash  |  mean $5,292.75  |  worst $0.00  |  peak draw $0.00
+  Across normal operation and any one closure  |  worst profit $0.00  |  peak draw $0.00

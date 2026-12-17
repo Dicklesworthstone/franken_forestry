@@ -1,0 +1,24 @@
+Sim timber purchases  |  Winter  |  cash $350,000.00  |  worst loss allowed $20,000.00
+Fixed asks only  |  Creek -> Ridge, Hill -> Fork via Short  |  mean $85,951.18  |  worst $16,494.00
+Selected  |  Creek -> Ridge, Hill -> Fork via Short  |  crew 77/80 days
+Mean profit $85,951.18  |  gain over fixed $0.00  |  worst $16,494.00  |  peak draw $74,600.00
+  Creek fixed purchase $104,000.00
+  Hill fixed purchase $85,000.00
+  Creek pay as cut (unused)  |  minimum $94,000.00  |  seller mean $105,000.00 vs fixed $104,000.00  |  change $1,000.00
+    Base $103,700.00  |  High $118,600.00  |  Low $94,000.00
+  Base (50.00%)  |  total purchase $189,000.00  |  profit $91,976.00  |  draw $40,150.00
+  High (25.00%)  |  total purchase $189,000.00  |  profit $143,358.74  |  draw $74,600.00
+  Low (25.00%)  |  total purchase $189,000.00  |  profit $16,494.00  |  draw $0.00
+Full purchase funded before receipts. Confirm seller terms and scale. Before tax.
+
+Guaranteed minimums  |  vary one tract at a time with rates fixed. Ties qualify.
+
+Creek  |  minimum to match seller's fixed ask in expectation $90,000.00
+  Buyer alternative  |  Creek -> Ridge, Hill -> Fork via Short  |  mean $85,951.18
+  No overlap  |  gap $46.02
+  Buyer limit $89,953.98  |  Creek -> Ridge, Hill -> Fork via Short (pay as cut on Creek)
+  At limit  |  buyer mean $85,951.18  |  seller mean $103,988.50
+  One cent more on this purchase fails  |  higher expected profit elsewhere
+  Try one rate change at $89,953.98 guaranteed. Keep all other rates fixed.
+    Decline Pulpwood $8.00 to $8.02 per green_short_ton  |  higher expected profit elsewhere, opening cash or credit limit
+    Decline Sawlog $25.00 to $25.01 per green_short_ton  |  higher expected profit elsewhere, opening cash or credit limit

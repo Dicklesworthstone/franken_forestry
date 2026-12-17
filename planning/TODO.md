@@ -21,6 +21,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Check 600 exhaustive cases, all 3,201 splits around $8,050, three mill
   closures and a slower automatic allocation. Verify the $350 saving and
   $1,550 remaining receivable in a disposable journal. Holding still wins.
+- [x] **ff-wp-07-i05.30** Check every bill before same-day receipts and
+  cap each buyer at its own open timber principal. Keep the original
+  limits, sale identity and unconditioned choices unchanged.
+- [x] Compare 25,326 three-mill assignments and 3,201 two-mill splits
+  at two budgets each. At $7,917.99 the lower bound is −17¢. At $7,918
+  it is +75¢ with 2,959 tonnes to A and 241 to B.
+- [x] **ff-wp-07-i05.31** Reconcile the [first winning split and payment](../docs/delivery/artifacts/bc4d1325cca209b6fc69fb0c0c78306a4a4ae5b421635a2b06ca0002a7d17a82)
+  against FA. Check $4,800 and $3,118 applied, $1,682 still open, the
+  $482 gap after automatic reselection, and both exported balances
+  after removing the disposable book.
+- [x] Check day-one availability of a different funded split when
+  automatic selection would wait until day 61. Reject eight altered
+  comparisons and keep disputed and older principal out of cash.
 
 ## Trace a timber invoice to the next buyer decision, 2026-12-14
 

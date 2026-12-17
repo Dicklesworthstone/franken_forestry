@@ -1,0 +1,24 @@
+test_balanced_total_hides_duplicate_and_unmatched_work (__main__.ContractorBills) ... ok
+test_csv_priority_line_references_and_stable_input_order (__main__.ContractorBills) ... ok
+test_equal_value_differences_and_duplicate_split_still_hold_bill (__main__.ContractorBills) ... ok
+test_future_bill_does_not_hide_unbilled_work (__main__.ContractorBills) ... ok
+test_half_cents_and_zero_rate_without_any_buyer_invoices (__main__.ContractorBills) ... ok
+test_independent_extensions_and_corrected_batch (__main__.ContractorBills) ... ok
+test_invalid_control_totals_identifiers_and_units_give_no_partial_list (__main__.ContractorBills) ... ok
+test_cleared_holdback_and_dispute_do_not_release_cash_early (__main__.MillMargins) ... ok
+test_correct_both_sides_and_collect_exact_target_no_speculative_cash (__main__.MillMargins) ... ok
+test_empty_window_writes_no_phantom_setup_and_exposes_loss (__main__.MillMargins) ... ok
+test_pending_then_clear_then_return_no_double_collection (__main__.MillMargins) ... ok
+test_price_each_accepted_load_independently_and_charge_setup_only_once (__main__.MillMargins) ... ok
+test_sheet_is_additive_stable_and_bad_inputs_do_not_produce_partial_output (__main__.MillMargins) ... ok
+test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment (__main__.Reconciliation) ... ok
+test_corrected_books_release_only_the_matching_invoice (__main__.Reconciliation) ... ok
+test_delivery_before_billing_and_no_future_invoice_leak (__main__.Reconciliation) ... ok
+test_independent_repricing_and_detect_changed_rates (__main__.Reconciliation) ... ok
+test_reject_ambiguous_or_unbalanced_evidence_before_any_export (__main__.Reconciliation) ... ok
+test_screened_invoice_queue_and_delivery_exceptions (__main__.Reconciliation) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 18.681s
+
+OK

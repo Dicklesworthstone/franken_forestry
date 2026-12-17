@@ -12,13 +12,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Show ticket references, amounts and reasons in text, JSON and a prioritized exception sheet.
   - [x] Check a balanced but incorrect batch, corrections, date changes, rounding and invalid rows.
   - [x] Retain public output and focused test evidence.
-- [ ] **ff-wp-06-fyq.19** Explain the contribution and cash from each mill.
+- [x] **ff-wp-06-fyq.19** Explain the contribution and cash from each mill.
   - [x] Connect reviewed buyer invoices and cleared applications to accepted tickets and contractor bills.
   - [x] Reconcile commissions, setup, logging and haul to each mill and the whole cut.
   - [x] Reserve ticket costs and disputed claims once. Separate receipts under review from clean funds.
   - [x] Export mill results and check returns, overdue bills, corrections, losses and rounding.
-  - [ ] Replay earlier commands and retain regression and public example evidence.
-- [ ] Verify the Beads graph, retained hashes, commits and branch tips.
+  - [x] Replay earlier commands and retain regression and public example evidence.
+- [x] Verify the Beads graph, retained hashes, commits and branch tips.
+
+At `d454179`, the [contractor audit](../docs/delivery/artifacts/ae044c78cebccdb207c6d6b88ba2628aa5957f8614f8b597df50ca7b9122bcf4) and [ticket exception sheet](../docs/delivery/artifacts/74460c31634dee625cf582386e117613ffd3ece2f4fb9779292333558b73f757)
+explain how two $7,364.78 totals can hide $450 of excess or unsupported claims.
+The [13 focused checks](../docs/delivery/artifacts/f0d6fa494b49eac4e8e61de538e98ee07818f38ce1368fa7081cb8f7b23e114c) include a corrected batch and cutoff changes.
+
+At `813e66c`, the [cash comparison](../docs/delivery/artifacts/15c4f1801dd2bd7eb25273e929f2730fa20d699ec072022484e6d4cabe56b307) and [mill totals](../docs/delivery/artifacts/64313622521c1fa6b7a4d60f7ef710fa332df3b3c427a07d5292ce33e05ed1b3) show a $5,397.34
+gap after reserving operating costs. Correcting both sets of bills in a test copy
+leaves $2,197.34 to collect. The [132-test suite](../docs/delivery/artifacts/1f78a6b52a1ae139a609c6e85def4fc9cb8f01de05a7c1c21ce5519d001423ed) and
+[19 checks on Python 3.9](../docs/delivery/artifacts/be06f384d0a36375668a501b814f644504783cc6cb94b3f15f959f56d6c7514d) passed. All 32 earlier CLI reports matched.
+The tracker check found zero problems and no new unclaimed task was ready.
+These are supplied Sim examples. No vendor, bank or independent review was obtained.
 
 ## Keeping purchases viable when a mill closes
 

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from compare import compare, display
+from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
@@ -24,6 +25,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
+    mode.add_argument("--cost-audit", metavar="YYYY-MM-DD", type=iso_day,
+                      help="check logging and haul bills against accepted deliveries")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
@@ -47,7 +50,7 @@ def main():
     parser.add_argument("--cruise-fee", type=number, help="USD paid from cash before bidding (default 0)")
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
-    output.add_argument("--exceptions-csv", action="store_true", help="export discrepancies for --audit or reconciled collections")
+    output.add_argument("--exceptions-csv", action="store_true", help="export audit or reconciliation discrepancies")
     output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
@@ -84,8 +87,8 @@ def main():
         parser.error("--reconcile requires --collections or --dispatch with --credit-as-of")
     if not checking and args.statement:
         parser.error("--statement requires --audit")
-    if args.exceptions_csv and not (checking or (args.collections and args.reconcile)):
-        parser.error("--exceptions-csv requires --audit or --collections with --reconcile")
+    if args.exceptions_csv and not (checking or args.cost_audit or (args.collections and args.reconcile)):
+        parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
     if args.dispatch_csv and not args.dispatch:
         parser.error("--dispatch-csv requires --dispatch")
     if args.queue_csv and not args.collections:
@@ -108,6 +111,8 @@ def main():
                 if args.extra_slot is not None:
                     return export_dispatch(report, "extra_slot", args.extra_slot)
                 return export_dispatch(report, "optimal", None)
+        elif args.cost_audit:
+            report = audit_costs(args.directory, args.cost_audit)
         elif args.collections:
             report = balances(args.directory, args.collections, reconcile=args.reconcile)
         elif checking:
@@ -134,6 +139,11 @@ def main():
         display_dispatch(report)
     elif args.queue_csv:
         export_queue(report)
+    elif args.cost_audit:
+        if args.exceptions_csv:
+            export_costs(report)
+        else:
+            display_costs(report)
     elif args.collections and args.exceptions_csv:
         export_corrections(report)
     elif args.collections:
@@ -164,7 +174,7 @@ def main():
         return 0 if report["best_plans"] else 1
     if buying:
         return 1 if report["highest_ceiling_cents"] is None else 0
-    return 1 if checking and report["exception_count"] else 0
+    return 1 if (checking or args.cost_audit) and report["exception_count"] else 0
 
 
 if __name__ == "__main__":

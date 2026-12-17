@@ -28,6 +28,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
+> [Check logging and hauling bills](#did-i-get-charged-twice-for-the-same-truck) before paying contractors.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -605,6 +606,47 @@ Each statement amount is gross before any commission, costs, taxes, advances or 
 
 The check cannot authenticate tickets, resolve split payments or prove an amount is due.
 It does not apply cash or write to a ledger.
+
+
+### Did I get charged twice for the same truck?
+
+The contractor bills in South80 total **$7,364.78**, exactly what the agreed
+rates predict. Two vendors both claim $192 for hauling Ridge ticket 001.
+Neither bills for Ridge 007. Comparing totals misses both problems.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --cost-audit 2026-12-15
+python3 -BI tools/timber_sale "$sale" --cost-audit 2026-12-15 --exceptions-csv > contractor-review.csv
+```
+
+The example flags $250 above terms, including the duplicate, and $200 without
+an accepted ticket. Another $450 of work is missing or billed short. Pending
+review, reserving the higher amount on each ticket and service gives $7,814.78.
+The three bills marked for review also contain valid lines. Their face value
+is neither the disputed amount nor an extra cost to add to the reserve.
+
+Use a private copy with `bids.csv`, `rates.csv` and `deliveries.csv` for one sale.
+No buyer invoices or forecasts are required. Use two sheets for the contractor bills.
+
+* [cost_bills.csv](tools/timber_sale/dispatch_example/cost_bills.csv) gives the
+  vendor, bill identifier, date issued and total of the service lines in USD.
+  Each vendor may reuse another vendor's bill number.
+* [cost_lines.csv](tools/timber_sale/dispatch_example/cost_lines.csv) gives each
+  line a unique ID within its bill. Enter the contractor's actual mill, ticket,
+  service (`logging` or `haul`), product, unit, quantity, rate and amount.
+  Preserve leading zeros. The detail must sum to the header total.
+
+Supply one charge per mill, ticket and service. The check prices the accepted
+quantity at the agreed rate and rounds to cents, ties to even. It flags repeated
+charges across vendors even when the amounts offset. Legitimate splits also need
+review. Omit taxes, fuel surcharges, flat fees and reversals from both sheets.
+Only deliveries and bills through the selected date enter the comparison.
+
+Exit 1 flags exceptions. The CSV lists each affected service once with all bill
+references. Exit 0 means the supplied lines agree. Exit 2 rejects invalid data
+without exporting a partial list. Use `--json` for all services and bill totals.
+The check cannot verify who performed the work or whether a bill has been paid.
 
 
 ### What is still owed on the last cut?

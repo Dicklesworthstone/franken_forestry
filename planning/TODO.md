@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Verify contractor bills and cash from delivered wood
+
+- [x] Check the active queue, existing ticket and payment checks and the remaining cost gap.
+- [ ] **ff-wp-06-fyq.18** Check logging and haul bills before paying.
+  - [x] Reuse accepted deliveries. Validate bill control totals, sale, service, units, dates and line identity.
+  - [x] Reprice each service once. Group repeats across vendors, hold affected bills and separate missing work.
+  - [x] Show ticket references, amounts and reasons in text, JSON and a prioritized exception sheet.
+  - [x] Check a balanced but incorrect batch, corrections, date changes, rounding and invalid rows.
+  - [ ] Retain public output and focused test evidence.
+- [ ] **ff-wp-06-fyq.19** Explain the contribution and cash from each mill.
+  - [ ] Connect reviewed buyer invoices and cleared applications to accepted tickets and contractor bills.
+  - [ ] Reconcile commissions, setup, logging and haul to each mill and the whole cut.
+  - [ ] Reserve ticket costs and disputed claims once. Separate receipts under review from clean funds.
+  - [ ] Export mill results and check returns, overdue bills, corrections, losses and rounding.
+  - [ ] Replay earlier commands and retain regression and public example evidence.
+- [ ] Verify the Beads graph, retained hashes, commits and branch tips.
+
 ## Keeping purchases viable when a mill closes
 
 - [x] Check the queue, company dependencies, mill quotas and current acquisition decision.

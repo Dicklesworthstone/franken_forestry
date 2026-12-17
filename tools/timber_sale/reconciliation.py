@@ -9,9 +9,8 @@ from sale import dollars, iso_day, label, rows, same_sale
 from settlement import compare_load, ticket_amounts
 
 
-def read_delivery_lines(directory, sale, units, bids, owners, invoices):
-    deliveries, billed = {}, {}
-    totals = Counter()
+def read_deliveries(directory, sale, units, bids, owners):
+    deliveries = {}
     header = "sale bid ticket delivered product unit quantity"
     for where, row in rows(directory / "deliveries.csv", header, allow_empty=True):
         same_sale(row, sale, where)
@@ -21,7 +20,12 @@ def read_delivery_lines(directory, sale, units, bids, owners, invoices):
             raise ValueError(f"{where} unknown buyer mapping or duplicate delivery")
         day = iso_day(row["delivered"])
         deliveries[key] = day, ticket_amounts(row, where, units, bids[bid], False)
+    return deliveries
 
+
+def read_delivery_lines(directory, sale, units, bids, owners, invoices):
+    deliveries = read_deliveries(directory, sale, units, bids, owners)
+    billed, totals = {}, Counter()
     header = "sale bid invoice ticket product unit quantity price_usd gross_usd"
     for where, row in rows(directory / "invoice_lines.csv", header, allow_empty=True):
         same_sale(row, sale, where)

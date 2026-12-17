@@ -57,6 +57,136 @@ class Books(unittest.TestCase):
     def report(self, day=DAY):
         return json.loads(self.cli("--collections", day, "--json"))
 
+    def correct_costs(self):
+        self.edit("cost_lines", "RoadTwo,H1,1,Ridge,001", "RoadTwo,H1,1,Ridge,007")
+        self.edit("cost_lines", "RoadTwo,H1,2,Fork,099", "RoadTwo,H1,2,Fork,004")
+        self.edit("cost_lines", "27.9,8,223.20", "28.9,8,231.20")
+        self.edit("cost_lines", "26,8,208", "25,8,200")
+        self.edit("cost_lines", "25,16,400", "25,14,350")
+        self.edit("cost_lines", "25,10,250", "25,12,300")
+        self.edit("cost_bills", "2684.71", "2634.71")
+        self.edit("cost_bills", "875", "925")
+
+    def read(self, sheet):
+        with (self.folder / (sheet + ".csv")).open() as stream:
+            return list(csv.DictReader(stream))
+
+
+class ContractorBills(Books):
+    def audit(self, day=DAY, status=1):
+        return json.loads(self.cli("--cost-audit", day, "--json", status=status))
+
+    def test_balanced_total_hides_duplicate_and_unmatched_work(self):
+        report = self.audit()
+        self.assertEqual(report["totals"], dict(expected_cents=736478, billed_cents=736478,
+                         excess_cents=25000, unbilled_cents=45000, unmatched_cents=20000, reserve_cents=781478))
+        self.assertEqual(report["exception_count"], 8)
+        self.assertEqual(report["review_bill_cents"], 395171)
+        held = [(r["vendor"], r["bill"]) for r in report["bills"] if r["review"]]
+        self.assertEqual(held, [("RoadOne", "H1"), ("RoadTwo", "H1"), ("TimberWorks", "L2")])
+        lines = {(r["bid"], r["ticket"], r["service"]): r for r in report["lines"]}
+        repeated = lines["Ridge", "001", "haul"]
+        self.assertEqual(repeated["issues"], ["duplicate"])
+        self.assertEqual(repeated["excess_cents"], 19200)
+        self.assertEqual(len(repeated["charges"]), 2)
+        self.assertEqual(lines["Fork", "001", "haul"]["issues"], ["quantity"])
+        self.assertEqual(lines["Ridge", "001", "logging"]["issues"], [])
+        self.assertIsNone(lines["Fork", "099", "haul"]["expected_cents"])
+        self.assertIn("RoadTwo / H1 line 1", self.cli("--cost-audit", DAY, status=1))
+
+    def test_independent_extensions_and_corrected_batch(self):
+        self.correct_costs()
+        report = self.audit(status=0)
+        self.assertFalse(report["review_bill_cents"])
+        self.assertEqual(report["totals"]["reserve_cents"], 736478)
+        self.assertEqual(len(report["lines"]), 28)
+        rates = {(r["bid"], r["product"]): r for r in self.read("rates")}
+        accepted = {(r["bid"], r["ticket"]): r for r in self.read("deliveries")}
+        for line in report["lines"]:
+            ticket = accepted[line["bid"], line["ticket"]]
+            price = rates[line["bid"], ticket["product"]][line["service"] + "_usd"]
+            expected = round(100 * Decimal(price) * Decimal(ticket["quantity"]))
+            self.assertEqual(line["expected_cents"], expected)
+            self.assertEqual(line["billed_cents"], expected)
+        self.assertEqual(len(self.cli("--cost-audit", DAY, "--exceptions-csv").splitlines()), 1)
+
+    def test_half_cents_and_zero_rate_without_any_buyer_invoices(self):
+        self.edit("rates", "72,13,8", "72,1,0")
+        self.edit("deliveries", "Ridge,001,2026-09-29,Sawlog,green_short_ton,24",
+                  "Ridge,001,2026-09-28,Sawlog,green_short_ton,0.025")
+        self.edit("invoices", "R-1", "unused")
+        r = self.audit("2026-09-28")
+        self.assertEqual(len(r["lines"]), 1)
+        self.assertEqual(r["totals"]["expected_cents"], 2)
+        self.edit("deliveries", "0.025", "0.035")
+        self.assertEqual(self.audit("2026-09-28")["totals"]["expected_cents"], 4)
+
+    def test_future_bill_does_not_hide_unbilled_work(self):
+        self.correct_costs()
+        early = self.audit("2026-09-29")
+        self.assertFalse(early["bills"])
+        self.assertEqual(early["deliveries"], 2)
+        self.assertEqual(early["totals"]["unbilled_cents"], 98400)
+        self.assertEqual(self.audit("2026-12-04")["totals"]["unbilled_cents"], 39200)
+        self.assertEqual(self.audit("2026-12-05", 0)["totals"]["unbilled_cents"], 0)
+        self.edit("cost_bills", "RoadTwo,H1,2026-12-05", "RoadTwo,H1,2026-10-20")
+        before = self.audit("2026-10-20")
+        unseen = next(r for r in before["lines"] if r["ticket"] == "007")
+        self.assertEqual(unseen["issues"], ["unmatched"])
+        self.assertIsNone(unseen["delivered"])
+        self.assertEqual([r["issues"] for r in self.audit()["lines"] if r["issues"]], [["before_delivery"]])
+
+    def test_equal_value_differences_and_duplicate_split_still_hold_bill(self):
+        self.correct_costs()
+        self.edit("cost_lines", "24,8,192", "24,7.99,192")
+        self.edit("cost_lines", "1,Ridge,001,haul,Sawlog", "1,Ridge,001,haul,ChipNSaw")
+        first = self.audit()
+        line = next(r for r in first["lines"] if r["bid"] == "Ridge" and r["ticket"] == "001" and r["service"] == "haul")
+        self.assertEqual(line["issues"], ["arithmetic", "product", "rate"])
+        self.assertEqual(first["totals"]["excess_cents"], 0)
+        self.reset()
+        self.correct_costs()
+        self.edit("cost_lines", "1,Ridge,007,haul,Sawlog,green_short_ton,24,8,192",
+                  "1,Ridge,007,haul,Sawlog,green_short_ton,12,8,96")
+        self.append("cost_lines", "South80,RoadTwo,H1,3,Ridge,007,haul,Sawlog,green_short_ton,12,8,96")
+        split = self.audit()
+        self.assertEqual(split["totals"]["reserve_cents"], 736478)
+        self.assertEqual(split["exception_count"], 1)
+        self.assertEqual(split["review_bill_cents"], 39200)
+
+    def test_csv_priority_line_references_and_stable_input_order(self):
+        args = ("--cost-audit", DAY, "--exceptions-csv")
+        raw = self.cli(*args, status=1)
+        rows = list(csv.DictReader(StringIO(raw)))
+        self.assertEqual(len(rows), 8)
+        self.assertEqual((rows[0]["ticket"], rows[0]["expected_usd"]), ("099", ""))
+        self.assertEqual(rows[1]["excess_usd"], "192.00")
+        self.assertIn("RoadTwo / H1 line 1", rows[1]["bill_lines"])
+        self.assertIn("RoadOne / H1 line 1", rows[1]["bill_lines"])
+        self.assertEqual(sum(Decimal(r["unbilled_usd"]) for r in rows), 450)
+        first = self.audit()
+        self.reverse("cost_bills", "cost_lines", "deliveries", "rates", "bids")
+        self.assertEqual(self.cli(*args, status=1), raw)
+        self.assertEqual(self.audit(), first)
+
+    def test_invalid_control_totals_identifiers_and_units_give_no_partial_list(self):
+        for sheet, old, new in [
+            ("cost_bills", "2684.71", "2684.70"), ("cost_bills", "South80", "North"),
+            ("cost_bills", "RoadTwo", "RoadOne"), ("cost_bills", "12-05", "13-05"),
+            ("cost_lines", "RoadOne,H1,2", "RoadOne,H1,1"), ("cost_lines", "RoadTwo", "Other"),
+            ("cost_lines", ",logging,", ",cut,"), ("cost_lines", "green_short_ton", "dry_ton"),
+            ("cost_lines", "25.439", "25.4391"), ("cost_lines", "24,13,312", "24,-13,312"),
+            ("cost_lines", "Ridge", "Elsewhere"), ("deliveries", "Ridge,007", "Ridge,001"),
+        ]:
+            with self.subTest(old=old):
+                self.reset()
+                self.edit(sheet, old, new)
+                self.cli("--cost-audit", DAY, "--exceptions-csv", status=2)
+        self.reset()
+        self.cli("--cost-audit", DAY, "--queue-csv", status=2)
+        self.cli("--cost-audit", DAY, "--reconcile", status=2)
+
+
 
 class Collections(Books):
     def test_clearance_and_return_replay_at_close_of_day(self):

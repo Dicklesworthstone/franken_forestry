@@ -1,0 +1,40 @@
+Credit through 2026-12-15  |  only cleared and applied receipts count
+Sim mill dispatch  |  South80  |  12 whole loads  |  0 committed
+Current net $7,766.40  |  improvement $1,014.40  |  7 changes
+Best net $8,780.80  |  gross $15,652.70  |  commission $313.05
+Upfront $6,558.85  |  logging $3,751.55  |  haul $2,342.30  |  fixed $465.00
+
+Mill totals  |  assigned / available loads
+  Fork  6/6  |  gross $7,401.50  |  net $4,019.47
+  Ridge  3/4  |  gross $5,569.20  |  net $3,633.47
+  Valley  3/7  |  gross $2,682.00  |  net $1,127.86
+
+Destinations  |  contribution before mill setup fees
+  T01  ChipNSaw  25.500 green_short_ton  Ridge -> Fork  $639.54
+  T02  ChipNSaw  25.000 green_short_ton  Ridge -> Fork  $627.00
+  T03  ChipNSaw  24.750 green_short_ton  Ridge -> Fork  $620.73
+  T04  ChipNSaw  26.000 green_short_ton  Ridge -> Fork  $652.08
+  T05  Sawlog  24.000 green_short_ton  Fork  $813.12
+  T06  Sawlog  25.000 green_short_ton  Fork  $847.00
+  T07  Sawlog  26.100 green_short_ton  Fork -> Ridge  $1,293.52
+  T08  Sawlog  25.250 green_short_ton  Fork -> Ridge  $1,251.39
+  T09  Sawlog  26.000 green_short_ton  Fork -> Ridge  $1,288.56
+  T10  Pulpwood  25.000 green_short_ton  Valley  $407.00
+  T11  Pulpwood  25.000 green_short_ton  Valley  $407.00
+  T12  Pulpwood  24.500 green_short_ton  Valley  $398.86
+
+Shared buyer exposure
+  PineCo  |  already open $4,000.01  |  limit $10,000.00  |  new gross $5,569.20  |  remaining $430.79
+  Union  |  already open $4,800.00  |  limit $20,000.00  |  new gross $10,083.50  |  remaining $5,116.50
+
+If due receipts clear before dispatch, one buyer at a time
+  PineCo  |  due $3,150.01  |  pending $1,369.21
+    Check B-2  |  pending against due invoices $1,369.21
+    Minimum to reach best net $1,369.21  |  conditional net $9,172.80
+    Gap beyond pending amounts on due items $0.00
+    Additional dispatch net $392.00
+    T06  Fork -> Ridge
+  Union  |  due $250.00  |  pending $0.00
+    Check $100.00 in unapplied receipts before requesting payment
+    No increase in dispatch net
+Old payments release credit. Only new delivery margins count as earnings.

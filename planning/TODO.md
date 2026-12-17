@@ -12,13 +12,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Separate disputes and holdbacks, calculate due dates and aggregate exposure across affiliated mills.
   - [x] Export the invoice queue and verify changed cutoffs and invalid data.
   - [x] Document the operator example and retain fresh command output.
-- [ ] **ff-wp-06-fyq.10** Connect open invoices to the next batch.
+- [x] **ff-wp-06-fyq.10** Connect open invoices to the next batch.
   - [x] Enforce buyer limits on gross new exposure, including locked trucks, split destinations and shared limits.
   - [x] Optimize the credit-feasible plan, then price a separate collection from each buyer to the penny.
   - [x] Keep proposed collections out of current cash and withhold partial plans and unsupported profit deltas.
   - [x] Verify against exhaustive small markets and a dated before-and-after dispatch.
-  - [ ] Document the decision, recheck prior workflows and retain evidence.
-- [ ] Verify the final suite, tracker, artifact contents and branch tips.
+  - [x] Document the decision, recheck prior workflows and retain evidence.
+- [x] Verify the final suite, tracker, artifact contents and branch tips.
+
+At `b1a1a4f`, [six tests](../docs/delivery/artifacts/a459291956e9fc38c9274ad88b553740f934703d5f6b481541e9100d1b0b1130) check the
+[balances](../docs/delivery/artifacts/c263f7928367fcb8260f7460bc7aa42c076af1193f31a82c5d06f8e823b692c2) behind the [collection queue](../docs/delivery/artifacts/a378f39b41e17ebf0b604d64855a3320e60ee7668c1fe7ebcfa1a90a5b6af022).
+At `6f8d251`, T06 goes to Fork while [B-2 is pending](../docs/delivery/artifacts/cbc0abf83bf186f5770d1560945db3b4b38a512271ade62c5737ab12e71ce783),
+to Ridge on [clearance](../docs/delivery/artifacts/66a89f162e366b896bee18277f75386cbc60d7127316a0cbe303530e59305dc7) and back to Fork on
+[return](../docs/delivery/artifacts/1b68d5978d8918b52bfc6f70d2295ebb01d81a5b695d4f47a49493544f000040). Clearing $1,369.21 increases modeled delivery margin by $392.
+The [78-test suite](../docs/delivery/artifacts/4994415b75ed0037bf2fc9227e339efd5ae61710a76cf1cea6d95b4c6306fb7c) includes exhaustive pricing of 157,464 routes,
+a 120-truck shift and an underpayment by one cent. The [17 collections and dispatch tests](../docs/delivery/artifacts/6b83152906070c730eada838a60de89769630ac92da76847eb48c73164081746)
+also passed on Python 3.9. Eleven earlier report exports matched byte for byte.
+Solo Sim checks only. Real payment status, credit authority and field delivery remain unverified.
 
 ## Timber sale financing and purchase price
 

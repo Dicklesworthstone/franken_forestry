@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Price product sorting before buying timber
+
+- [x] Check current Beads and the gap between a pre-purchase decision and truck dispatch.
+- [ ] **ff-wp-06-fyq.20** Find the value of product-specific outlets.
+  - [x] Validate specialty bids, capacities, dates and units alongside existing delivered terms.
+  - [x] Choose routes before volumes. Charge asks and days once and pool the correctly rounded contracts.
+  - [x] Compare with unsplit purchases. Check lost mills, ceilings and quota changes on real outlet IDs.
+  - [x] Reprice complete alternatives independently, including timing, allocation and malformed inputs.
+  - [ ] Document a public decision and retain CLI and test evidence.
+- [ ] **ff-wp-06-fyq.21** Negotiate the price of sorting.
+  - [ ] Compare the quoted cash fee with whole-tract alternatives and enforce the loss and loan limits.
+  - [ ] Find and retry the last improving cent and first refusal across purchases and loans.
+  - [ ] Export a grade and volume sheet for the selected routes, with closure plans separated.
+  - [ ] Verify fee, routing, conservation and decline decisions with direct calculations.
+  - [ ] Replay earlier reports and retain full tests and public examples.
+- [ ] Verify tracker, hashes, committed source and branch state.
+
 ## Verify contractor bills and cash from delivered wood
 
 - [x] Check the active queue, existing ticket and payment checks and the remaining cost gap.

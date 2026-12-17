@@ -20,6 +20,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > With multiple offers, [choose which tracts to buy](#which-tracts-can-i-buy-together)
 > and [set a walk-away price for each seller](#when-should-i-walk-away-from-an-asking-price)
 > under one cash balance, crew calendar and set of mill quotas.
+> [Price separate destinations for sawlogs and pulpwood](#should-i-send-pulpwood-to-a-different-mill)
+> before bidding on the timber.
 > [Check whether the same purchases can ship if a mill closes](#what-if-a-mill-closes-after-i-buy-the-timber)
 > and [price a reservation for extra mill capacity](#what-is-extra-mill-capacity-worth)
 > before committing to a loan.
@@ -369,6 +371,50 @@ Exit 0 includes passing. Exit 2 indicates invalid input or a search exceeding
 This nominal, pretax Sim comparison assumes full payment and transferable pooled
 funds. It checks aggregate crew days only. It cannot validate rights, loan approval,
 road access, actual calendars or default risk.
+
+
+### Should I send pulpwood to a different mill?
+
+In the Winter example, Fiber will take pulpwood for $42 per green short ton and
+pay on day 15. Send both tracts' pulpwood there, Creek sawlogs to Ridge and Hill
+sawlogs to Fork. This raises mean profit by **$35,567.91** before any additional
+sorting fee. The high-volume case uses all 3,750 tons of Fiber's quota. Its first
+payment covers the $75,300 draw on the Short facility.
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --split-products
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --split-products --cover-closures
+```
+
+| Requirement | One mill per tract | Sorting allowed | Mean gain before extra sorting cost |
+| --- | ---: | ---: | ---: |
+| Normal operation | $85,951.18 | $121,519.10 | $35,567.91 |
+| Can reroute after any single closure | $43,839.25 | $68,439.50 | $24,600.25 |
+
+Gains use unrounded expected profit. With closure protection the buyer takes
+only Creek. If Fiber closes, Ridge takes both products. If Ridge closes,
+Fork takes the sawlogs while Fiber still takes the pulpwood.
+
+Use `--split-products` only if **all** delivered offers in the tract folders
+allow separate products on the stated terms. Each tract's entire volume of a
+product goes to one mill in every joint volume case. The tool charges the ask
+and crew days once per purchase. Each selected tract and mill pair incurs one
+setup charge even in a zero-volume case. Commission and installments apply to
+the combined products on that contract. Mill limits still span all tracts.
+
+Optionally list separate mills accepting only a subset of the products in
+[specialty.csv](tools/timber_sale/portfolio_example/specialty.csv). Use a new
+mill ID and one row per eligible tract, mill and product. Repeat the same
+unit and shared capacity for the same mill and product. Repeat its setup,
+commission and single payment day within each tract. Keep full-tract offers
+in the original sheets. Omit the specialty file to sort among existing mills.
+The ordinary command ignores this file.
+
+Add `--quotes` for seller ceilings or `--reserve-quota` for a capacity comparison.
+Use `--json` to see each contract's costs, commission and receipt dates. This
+estimates the value of sorting before purchase. Check physical access and
+truck availability separately.
 
 
 ### What if a mill closes after I buy the timber?

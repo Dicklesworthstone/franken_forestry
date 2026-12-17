@@ -26,7 +26,7 @@ def cents(value):
     return round(100 * D(value))
 
 
-def enumerate_plans(folder, cash, days, loss, override=None, reservation=None):
+def enumerate_plans(folder, cash, days, loss, override=None, reservation=None, *, split=False, sorting_fee=0):
     """An independent ledger in cents. Enumerate combinations in a different order."""
     lots = read(folder, "tracts")
     if override:
@@ -39,11 +39,12 @@ def enumerate_plans(folder, cash, days, loss, override=None, reservation=None):
         for r in read(folder, "extra_capacity"):
             caps[r["bid"], r["product"]] += D(r["extra_capacity"])
     lines = read(folder, "credit") + [dict(facility="Cash", limit_usd="0", fee_usd="0", annual_pct="0", maturity_day="0")]
-    choices, volumes, weights, rates, schedules = {}, {}, {}, {}, {}
+    choices, volumes, weights, rates, schedules, contracts = {}, {}, {}, {}, {}, {}
     for lot in lots:
         key = lot["tract"]
         src = folder / key
-        choices[key] = [r for r in read(src, "bids") if r["form"] == "delivered"] + [None]
+        mills = [r for r in read(src, "bids") if r["form"] == "delivered"]
+        contracts.update({(key, r["bid"]): r for r in mills})
         for r in read(src, "volumes"):
             weights[r["case"]] = cents(r["probability_pct"])
             volumes.setdefault((key, r["case"]), {})[r["product"]] = D(r["quantity"])
@@ -51,27 +52,43 @@ def enumerate_plans(folder, cash, days, loss, override=None, reservation=None):
             rates[key, r["bid"], r["product"]] = r
         for r in read(src, "payments"):
             schedules.setdefault((key, r["bid"]), {})[int(r["day"])] = D(r["share_pct"])
+        grades = list(volumes[key, next(iter(weights))])
+        options = {g: [r["bid"] for r in mills] for g in grades}
+        if split and (folder / "specialty.csv").exists():
+            for r in read(folder, "specialty"):
+                if r["tract"] == key:
+                    mill, grade = r["bid"], r["product"]
+                    contracts[key, mill] = rates[key, mill, grade] = r
+                    caps[mill, grade] = D(r["capacity"])
+                    schedules[key, mill] = {int(r["payment_day"]): D(100)}
+                    options[grade].append(mill)
+        choices[key] = ([dict(zip(grades, names)) for names in product(*options.values())] if split
+                        else [dict.fromkeys(grades, r["bid"]) for r in mills]) + [None]
 
     def profit(picks, bank, case):
         used = Counter()
-        paid = cents(bank["fee_usd"]) + (reservation or 0)
+        paid = cents(bank["fee_usd"]) + (reservation or 0) + sorting_fee
         if paid > cash:
             return None
         checks = Counter()
-        for lot, bid in zip(lots, picks):
-            if not bid:
+        gross = Counter()
+        for lot, routes in zip(lots, picks):
+            if not routes:
                 continue
-            key, mill = lot["tract"], bid["bid"]
-            paid += cents(lot["ask_usd"]) + cents(bid["fixed_cost_usd"])
-            gross = 0
+            key = lot["tract"]
+            paid += cents(lot["ask_usd"])
             for grade, size in volumes[key, case].items():
+                mill = routes[grade]
                 used[mill, grade] += size
                 if used[mill, grade] > caps[mill, grade]:
                     return None
                 r = rates[key, mill, grade]
-                gross += cents(size * D(r["price_usd"]))
+                gross[key, mill] += cents(size * D(r["price_usd"]))
                 paid += cents(size * D(r["logging_usd"])) + cents(size * D(r["haul_usd"]))
-            net = gross - round(gross * D(bid["commission_pct"]) / 100)
+        for (key, mill), revenue in gross.items():
+            bid = contracts[key, mill]
+            paid += cents(bid["fixed_cost_usd"])
+            net = revenue - round(revenue * D(bid["commission_pct"]) / 100)
             share = prior = 0
             for date, pct in sorted(schedules[key, mill].items()):
                 share += pct
@@ -103,8 +120,11 @@ def enumerate_plans(folder, cash, days, loss, override=None, reservation=None):
     for picks in product(*choices.values()):
         if sum(int(r["crew_days"]) for r, bid in zip(lots, picks) if bid) > days:
             continue
-        assignment = tuple(sorted((k, b["bid"]) for k, b in zip(choices, picks) if b))
-        if reservation is not None and not assignment:
+        if split:
+            assignment = tuple(sorted(((k, g), m) for k, b in zip(choices, picks) if b for g, m in b.items()))
+        else:
+            assignment = tuple(sorted((k, next(iter(b.values()))) for k, b in zip(choices, picks) if b))
+        if (reservation is not None or sorting_fee) and not assignment:
             continue
         for bank in lines:
             if not assignment and bank["facility"] != "Cash":
@@ -610,6 +630,140 @@ class Quotes(Files):
         self.assertEqual(self.cli("--quotes-csv"), raw)
         self.assertIn("never combine", self.cli("--quotes"))
         self.cli("--quotes-csv", "--json", status=2)
+
+
+def split_key(plan):
+    return tuple(sorted(((t, g), m) for t, grades in plan["outlets"].items() for g, m in grades.items())), plan["facility"]
+
+
+class Sorting(Files):
+    def verify(self, cover=False, cash="350000", days=80, loss="20000"):
+        flags = ["--cover-closures"] if cover else []
+        report = json.loads(self.cli("--split-products", "--json", *flags, cash=cash, days=days, loss=loss))
+        args = self.folder, cents(cash), days, cents(loss)
+        raw = enumerate_plans(*args, split=True)
+        whole = enumerate_plans(*args)
+        choices = covered_plans(raw) if cover else raw
+        base = covered_plans(whole) if cover else whole
+        plan = report["best"]
+        self.assertEqual(max(v[0] for v in base.values()), report["best_whole"]["weighted_net_cent_bp"])
+        self.assertGreaterEqual(report["gain_over_whole_cent_bp"], 0)
+        for name in ("best", "best_single", "best_cash"):
+            p = report[name]
+            key = split_key(p)
+            eligible = {k: v for k, v in choices.items() if (name != "best_cash" or k[1] == "Cash")
+                        and (name != "best_single" or len({t for (t, _), _ in k[0]}) <= 1)}
+            self.assertEqual(max(v[0] for v in eligible.values()), eligible[key][0])
+            self.assertEqual(eligible[key][0], p["weighted_net_cent_bp"])
+            self.assertEqual(eligible[key][1], {k: v["net_cents"] for k, v in p["by_case"].items()})
+        if cover:
+            route, line = split_key(plan)
+            self.assertEqual(set(dict(route).values()), set(plan["fallbacks"]))
+            for closed, backup in plan["fallbacks"].items():
+                possible = {k: v for k, v in raw.items() if k[1] == line and dict(k[0]).keys() == dict(route).keys()
+                            and closed not in dict(k[0]).values()}
+                self.assertEqual(possible[split_key(backup)][0], max(v[0] for v in possible.values()))
+                self.assertEqual(backup["weighted_net_cent_bp"], possible[split_key(backup)][0])
+        return report
+
+    def test_contract_level_rounding_pooled_dates_and_measured_improvement(self):
+        report = self.verify()
+        self.assertEqual(report["assignments"], 343)
+        self.assertEqual(report["gain_over_whole_cent_bp"], 35567912500)
+        p = report["best"]
+        self.assertEqual((p["purchase_cents"], p["crew_days"], p["facility"]), (18900000, 77, "Short"))
+        self.assertEqual(p["outlets"]["Hill"], {"Sawlog": "Fork", "Pulpwood": "Fiber"})
+        self.assertEqual(p["outlets"]["Creek"], {"Sawlog": "Ridge", "Pulpwood": "Fiber"})
+        self.assertEqual(p["by_case"]["High"]["events"][0]["principal_paid_cents"], 7530000)
+        for case, row in p["by_case"].items():
+            flows = [f for tract in report["selected_flows"].values() for f in tract[case].values()]
+            self.assertEqual(sum(f["upfront_cents"] for f in flows), row["operating_cents"])
+            self.assertEqual(sum(sum(f["receipts_cents"].values()) for f in flows),
+                             sum(event["receipt_cents"] for event in row["events"]))
+        self.edit("Creek/rates", "62,13,7", "62.17,13.39,7.14")
+        self.edit("Creek/volumes", ",3700", ",3700.123")
+        self.edit("Hill/volumes", ",3600", ",3600.507")
+        self.verify()
+
+    def test_shared_capacity_crew_and_specialty_day_affect_the_same_purchase(self):
+        self.edit("specialty", ",3750,", ",3749.999,")
+        p = self.verify()["best"]
+        self.assertEqual(sum(r["Pulpwood"] == "Fiber" for r in p["outlets"].values()), 1)
+        self.reset()
+        self.edit("specialty", ",1,15", ",1,31")
+        self.assertEqual(self.verify(days=76)["best"]["facility"], "Bridge")
+        self.edit("specialty", ",1,31", ",1,30")
+        self.assertEqual(self.verify(days=76)["best"]["facility"], "Short")
+        self.assertFalse(self.verify(days=0)["best"]["outlets"])
+
+    def test_closures_remove_the_actual_mill_from_all_products(self):
+        report = self.verify(True)
+        self.assertEqual(report["gain_over_whole_cent_bp"], 24600250000)
+        plan = report["best"]
+        self.assertEqual(plan["covered_worst_net_cents"], -449800)
+        self.assertEqual(plan["fallbacks"]["Fiber"]["outlets"]["Creek"], {"Pulpwood": "Ridge", "Sawlog": "Ridge"})
+        self.assertEqual(plan["fallbacks"]["Ridge"]["outlets"]["Creek"]["Sawlog"], "Fork")
+        self.expand()
+        self.verify(True)
+        self.reset()
+        result = json.loads(self.cli("--split-products", "--cover-closures", "--reserve-quota", "150", "--json"))
+        alternatives = covered_plans(enumerate_plans(self.folder, 35000000, 80, 2000000, reservation=15000, split=True))
+        self.assertEqual(result["at_fee"]["weighted_net_cent_bp"], max(v[0] for v in alternatives.values()))
+        self.assertEqual(result["decision"], "reserve")
+        self.assertEqual(len(result["at_fee"]["outlets"]), 2)
+
+    def test_independently_reprice_all_individual_limits_and_first_refusals(self):
+        for cover in (False, True):
+            flags = ["--cover-closures"] if cover else []
+            quotes = json.loads(self.cli("--split-products", "--quotes", "--json", *flags))["quotes"]
+            for name, quote in quotes.items():
+                cap = quote["ceiling_cents"]
+                for value in ([0] if cap is None else [cap, cap + 1]):
+                    raw = enumerate_plans(self.folder, 35000000, 80, 2000000, (name, value), split=True)
+                    plans = covered_plans(raw) if cover else raw
+                    with_tract, without = [], []
+                    for (pairs, _), (score, _) in plans.items():
+                        (with_tract if name in {t for (t, _), _ in pairs} else without).append(score)
+                    self.assertEqual(quote["best_without"]["weighted_net_cent_bp"], max(without))
+                    self.assertEqual(bool(with_tract) and max(with_tract) >= max(without), value == cap)
+        self.assertIn("Pulpwood -> Fiber", self.cli("--split-products", "--quotes-csv"))
+
+    def test_no_specialty_required_and_only_one_setup_per_mill_and_tract(self):
+        self.write("specialty", [])
+        self.edit("Hill/rates", "30,12,7", "54,12,7")
+        p = self.verify(days=38)["best"]
+        self.assertEqual(p["outlets"]["Hill"], {"Pulpwood": "Fork", "Sawlog": "Ridge"})
+        self.assertNotIn("Fiber", str(p["outlets"]))
+        self.edit("Creek/bids", ",4500,", ",40000,")
+        self.verify()
+        self.reset()
+        self.edit("specialty", ",1200,", ",90000,")
+        self.assertEqual(self.verify()["gain_over_whole_cent_bp"], 0)
+
+    def test_bad_specialty_data_cannot_leak_into_ordinary_reports_or_return_partial_quotes(self):
+        plain = self.cli("--json")
+        before = self.cli("--split-products", "--json")
+        for path in self.folder.rglob("*.csv"):
+            header, *records = path.read_text().splitlines()
+            path.write_text("\n".join([header, *reversed(records)]) + "\n")
+        self.assertEqual(before, self.cli("--split-products", "--json"))
+        for old, new in [("Winter", "Other"), ("Fiber", "Ridge"), ("Creek", "Hill"), ("Creek", "Missing"),
+                         ("Pulpwood", "Pine"), ("green_short_ton", "ton"), ("3750,42,12,6", "3751,42,12,6"),
+                         (",1,15", ",1,-1"), (",1,15", ",100,15"), ("42,12", "42.001,12")]:
+            self.reset()
+            self.edit("specialty", old, new)
+            self.cli("--split-products", "--quotes-csv", status=2)
+            self.assertEqual(plain, self.cli("--json"))
+
+    def test_expansion_limit_applies_before_creating_product_combinations(self):
+        for k in range(8):
+            grade = "Other" + str(k)
+            for sheet in ("Creek/rates", "Creek/volumes", "mill_limits"):
+                path = self.folder / (sheet + ".csv")
+                copies = [r.replace("Sawlog", grade) for r in path.read_text().splitlines() if ",Sawlog," in r]
+                with path.open("a") as stream:
+                    stream.write("\n".join(copies) + "\n")
+        self.assertIn("no optimum established", self.cli("--split-products", "--json", status=2))
 
 
 class Quota(Files):

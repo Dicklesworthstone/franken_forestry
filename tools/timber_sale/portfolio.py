@@ -1,6 +1,7 @@
 """Choose whole timber cuts and mills for one jointly funded operating window."""
 
 from collections import Counter
+from copy import copy
 import csv
 from dataclasses import asdict, dataclass
 from itertools import groupby, product
@@ -13,6 +14,7 @@ from compare import mean, percent
 from dispatch import decimal_text
 from finance import CASH, bid_flows, evaluate_flows, last_passing, read_facilities, read_payments
 from sale import MAX_PRICE, amount, dollars, label, load, rows, same_sale
+from sorting import ProductMarket
 
 
 MAX_CASE_PLANS = 500_000
@@ -31,6 +33,8 @@ class Tract:
     days: int
     cases: dict
     flows: dict
+    products: dict
+    contracts: dict
 
 
 @dataclass
@@ -73,7 +77,8 @@ def read_tracts(directory):
         crew = days(row["crew_days"])
         if not flows or not crew:
             raise ValueError(f"{where} expected a delivered outlet and positive crew days")
-        tracts[tract] = Tract(amount(row, "ask_usd", where), crew, cases, flows)
+        contracts = {m: (bids[m], schedules[m]) for m in flows}
+        tracts[tract] = Tract(amount(row, "ask_usd", where), crew, cases, flows, products, contracts)
 
     limits = {}
     for where, row in rows(directory / "mill_limits.csv", "sale bid product unit capacity"):
@@ -87,11 +92,17 @@ def read_tracts(directory):
     return book, dict(sorted(tracts.items())), weights, units, limits
 
 
+def destinations(outlet):
+    return set(outlet.values()) if isinstance(outlet, dict) else {outlet}
+
+
 def rank(plan):
     # Minimize this tuple. Keep all financial comparisons in unrounded units.
+    outlets = plan["outlets"]
+    names = tuple((k, tuple(v.items()) if isinstance(v, dict) else v) for k, v in outlets.items())
     return (-plan["weighted_net_cent_bp"], -plan["worst_net_cents"],
-            plan["peak_draw_cents"], plan["crew_days"], len(plan["outlets"]),
-            tuple(plan["outlets"].items()), plan["facility"] != CASH, plan["facility"])
+            plan["peak_draw_cents"], plan["crew_days"], len(outlets),
+            sum(len(destinations(v)) for v in outlets.values()), names, plan["facility"] != CASH, plan["facility"])
 
 
 def prefer(current, candidate):
@@ -99,20 +110,27 @@ def prefer(current, candidate):
 
 
 class Portfolio:
-    def __init__(self, directory, cash, crew, loss, cover_closures=False):
+    def __init__(self, directory, cash, crew, loss, cover_closures=False, split_products=False):
         self.name, self.tracts, self.weights, self.units, self.limits = read_tracts(directory)
         self.lines = read_facilities(directory, self.name)
         self.cash, self.crew, self.loss = cash, crew, loss
         self.cover_closures = cover_closures
+        self.split = None
         self.assignments = prod(1 + len(t.flows) for t in self.tracts.values())
+        if split_products:
+            self.whole = copy(self)
+            self.units, self.limits = self.units.copy(), self.limits.copy()
+            self.split = ProductMarket(directory, self)
+            self.assignments = self.split.assignments
         total = (self.assignments - 1) * len(self.lines) * len(self.weights)
         if total > MAX_CASE_PLANS:
             raise ValueError(f"{total} case and plan combinations exceed {MAX_CASE_PLANS}, no optimum established")
 
     def usage(self, outlets, case):
         usage = Counter()
-        for tract, mill in outlets.items():
+        for tract, outlet in outlets.items():
             for grade, quantity in self.tracts[tract].cases[case].quantities.items():
+                mill = outlet[grade] if self.split else outlet
                 usage[mill, grade] += quantity
         return usage
 
@@ -120,8 +138,18 @@ class Portfolio:
         # Keep alternative routes for identical purchases consecutive.
         for flags in product((False, True), repeat=len(self.tracts)):
             bought = [k for k, selected in zip(self.tracts, flags) if selected]
+            if self.split:
+                yield from self.split.routes(bought)
+                continue
             for mills in product(*(self.tracts[k].flows for k in bought)):
                 yield dict(zip(bought, mills))
+
+    def contract_flows(self, name, outlet, case):
+        tract = self.tracts[name]
+        if self.split:
+            yield from self.split.flows(name, outlet, tract.cases[case])
+        else:
+            yield outlet, *tract.flows[outlet][case]
 
     def bundles(self, rejected):
         """Select outlets before observing any joint volume case."""
@@ -139,11 +167,11 @@ class Portfolio:
                 # contract's installments before pooling money by date.
                 flow = dict(gross_cents=0, commission_cents=0, upfront_cents=0)
                 receipts = Counter()
-                for tract, mill in outlets.items():
-                    detail, calendar = self.tracts[tract].flows[mill][case]
-                    for key in flow:
-                        flow[key] += detail[key]
-                    receipts.update(calendar)
+                for tract, outlet in outlets.items():
+                    for _, detail, calendar in self.contract_flows(tract, outlet, case):
+                        for key in flow:
+                            flow[key] += detail[key]
+                        receipts.update(calendar)
                 combined[case] = flow, receipts
             else:
                 yield Bundle(outlets, sum(self.tracts[k].ask for k in outlets), crew, combined)
@@ -193,7 +221,7 @@ class Portfolio:
         for route in routes:
             plan = self.evaluate(route, facility, price, reservation)
             reason = self.blocker(plan)
-            mills = set(route.outlets.values())
+            mills = set().union(*(destinations(v) for v in route.outlets.values()))
             if reason:
                 failures[reason] += 1
                 for mill in mills:
@@ -214,7 +242,10 @@ class Portfolio:
             if alternate is None:
                 reasons = failures - using.get(mill, Counter())
                 if not reasons:
-                    only = any(len(self.tracts[k].flows) == 1 and m == mill for k, m in best["outlets"].items())
+                    if self.split:
+                        only = any([mill] in self.split.choices[k].values() for k in best["outlets"])
+                    else:
+                        only = any(len(self.tracts[k].flows) == 1 and m == mill for k, m in best["outlets"].items())
                     reasons["no_outlet" if only else "mill_capacity"] += 1
                 uncovered[mill] = reasons
         best.update(fallbacks={m: p for m, p in backups.items() if p}, uncovered=uncovered)
@@ -255,9 +286,13 @@ class Portfolio:
                     for k in sorted(self.limits)]
         offers = {k: dict(ask_cents=t.ask, crew_days=t.days, outlets=sorted(t.flows))
                   for k, t in self.tracts.items()}
-        selected = {k: {case: dict(**flow, receipts_cents=payments)
-                        for case, (flow, payments) in self.tracts[k].flows[mill].items()}
-                    for k, mill in best["outlets"].items()}
+        selected = {}
+        for name, outlet in best["outlets"].items():
+            selected[name] = {}
+            for case in self.weights:
+                contracts = {mill: dict(**flow, receipts_cents=payments)
+                             for mill, flow, payments in self.contract_flows(name, outlet, case)}
+                selected[name][case] = contracts if self.split else contracts[outlet]
         report = dict(sale=self.name, cash_cents=self.cash, crew_days=self.crew, max_loss_cents=self.loss,
                       probabilities_bp=self.weights, facilities={k: asdict(v) for k, v in self.lines.items()},
                       offers=offers, assignments=self.assignments, rejected_assignments=physical,
@@ -265,6 +300,12 @@ class Portfolio:
                       gain_over_single_cent_bp=best["weighted_net_cent_bp"] - single["weighted_net_cent_bp"],
                       gain_over_cash_cent_bp=best["weighted_net_cent_bp"] - cash["weighted_net_cent_bp"],
                       capacity=capacity, selected_flows=selected)
+        if self.split:
+            whole = self.whole.compare()["best"]
+            for name, choices in self.split.choices.items():
+                offers[name]["product_outlets"] = choices
+            report.update(split_products=True, best_whole=whole,
+                          gain_over_whole_cent_bp=best["weighted_net_cent_bp"] - whole["weighted_net_cent_bp"])
         if self.cover_closures:
             report.update(ordinary=ordinary, cover_closures=True,
                           foregone_cent_bp=ordinary["weighted_net_cent_bp"] - best["weighted_net_cent_bp"])
@@ -364,8 +405,13 @@ class Portfolio:
 def describe(plan):
     if not plan["outlets"]:
         return "Pass on all tracts"
-    routes = ", ".join(f"{tract} -> {mill}" for tract, mill in plan["outlets"].items())
-    return f"{routes} via {plan['facility']}"
+    routes = []
+    for tract, outlet in plan["outlets"].items():
+        if isinstance(outlet, dict):
+            routes.extend(f"{tract} {grade} -> {mill}" for grade, mill in outlet.items())
+        else:
+            routes.append(f"{tract} -> {outlet}")
+    return f"{', '.join(routes)} via {plan['facility']}"
 
 
 BLOCKERS = {
@@ -462,6 +508,10 @@ def display_portfolio(report):
     plan = report["best"]
     print(f"Sim timber purchases  |  {report['sale']}  |  cash {dollars(report['cash_cents'])}"
           f"  |  worst loss allowed {dollars(report['max_loss_cents'])}")
+    if report.get("split_products"):
+        whole = report["best_whole"]
+        print(f"One mill per tract  |  {describe(whole)}  |  mean {mean(whole['weighted_net_cent_bp'])}")
+        print(f"Gain from sorting before any extra sorting charge  |  {mean(report['gain_over_whole_cent_bp'])}")
     if report.get("cover_closures"):
         ordinary = report["ordinary"]
         print(f"Without requiring cover  |  {describe(ordinary)}  |  mean {mean(ordinary['weighted_net_cent_bp'])}")

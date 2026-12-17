@@ -40,6 +40,8 @@ def main():
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
     funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
+    parser.add_argument("--split-products", action="store_true",
+                        help="allow each product to ship separately under the supplied delivered terms")
     parser.add_argument("--cover-closures", action="store_true",
                         help="require a funded reroute after any one mill closes before operations")
     parser.add_argument("--reserve-quota", metavar="USD", type=number,
@@ -65,6 +67,8 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
+    if args.split_products and not args.portfolio:
+        parser.error("--split-products requires --portfolio")
     if args.cover_closures and not args.portfolio:
         parser.error("--cover-closures requires --portfolio")
     if args.reserve_quota is not None and (not args.portfolio or args.quotes or args.quotes_csv):
@@ -126,7 +130,8 @@ def main():
         elif checking:
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif args.portfolio:
-            book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss, args.cover_closures)
+            book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss,
+                             args.cover_closures, args.split_products)
             if args.reserve_quota is not None:
                 report = price_quota(book, args.directory, args.reserve_quota)
             else:

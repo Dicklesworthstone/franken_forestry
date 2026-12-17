@@ -1,0 +1,4 @@
+sale,tract,bid,product,unit,capacity,price_usd,logging_usd,haul_usd,fixed_cost_usd,commission_pct,payment_day
+Winter,Creek,Fiber,Pulpwood,green_short_ton,3750,42,12,6,1200,1,15
+Winter,Hill,Fiber,Pulpwood,green_short_ton,3750,42,12,7,1200,1,15
+Winter,Longleaf,Fiber,Pulpwood,green_short_ton,3750,42,12,7,1200,1,15

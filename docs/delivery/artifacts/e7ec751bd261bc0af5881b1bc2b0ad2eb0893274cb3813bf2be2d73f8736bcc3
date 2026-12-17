@@ -1,0 +1,24 @@
+test_boundaries_replay_all_seven_counteroffers (__main__.Compare) ... ok
+test_exact_ties_and_unrounded_ranking (__main__.Compare) ... ok
+test_half_even_mixed_units_and_negative_cash (__main__.Compare) ... ok
+test_invariance_and_human_readout (__main__.Compare) ... ok
+test_lump_only_explicit_fee_rounding (__main__.Compare) ... ok
+test_no_liquid_offer_and_fee_unfunded (__main__.Compare) ... ok
+test_observable_information_against_all_policies (__main__.Compare) ... ok
+test_one_cent_of_cash_changes_winner_and_fee_limit (__main__.Compare) ... ok
+test_owner_net_and_downside (__main__.Compare) ... ok
+test_refusals_leave_stdout_empty (__main__.Compare) ... ok
+test_zero_quantity_cannot_make_losing_bid_win (__main__.Compare) ... ok
+test_all_missing_and_free_grade (__main__.Settlement) ... ok
+test_correction_needs_no_forecast (__main__.Settlement) ... ok
+test_export_with_empty_cells_and_reverse_order (__main__.Settlement) ... ok
+test_independent_batch_reprices_fractional_loads (__main__.Settlement) ... ok
+test_input_and_mode_refusals (__main__.Settlement) ... ok
+test_pay_as_cut_uses_selected_terms (__main__.Settlement) ... ok
+test_subcent_and_offsetting_errors_survive (__main__.Settlement) ... ok
+test_zero_net_still_has_four_exceptions (__main__.Settlement) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 15.308s
+
+OK

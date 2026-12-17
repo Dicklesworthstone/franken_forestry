@@ -14,13 +14,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Value a further cruise with pooled signals, a fee and a perfect-information upper bound.
   - [x] Exercise changed inputs, invalid schedules, no affordable bids, ties, rounding and repeatability.
   - [x] Document the decision, rerun the operator example and retain the output.
-- [ ] **ff-wp-06-fyq.5** Check the statement against the same rate sheet.
+- [x] **ff-wp-06-fyq.5** Check the statement against the same rate sheet.
   - [x] Bind the selected sale and bid to accepted tickets and statement lines.
   - [x] Separate missing and extra rows, quantity, grade, price and arithmetic differences.
   - [x] Reconcile gross shortages, overages and unmatched money without netting away exceptions.
   - [x] Test offsetting errors, mixed units, duplicate tickets, empty statements and a corrected replay.
-  - [ ] Document operator commands and retain the discrepancy and correction evidence.
-- [ ] Verify the combined test suite, tracker, retained bytes and branch tips.
+  - [x] Document operator commands and retain the discrepancy and correction evidence.
+- [x] Verify the combined test suite, tracker, retained bytes and branch tips.
+
+At `d9f5148`, [11 tests](../docs/delivery/artifacts/b658e4839e326fa9c71e45d2b5e0e5998aca8cd226de0211c28aae9fccb518df)
+exercise the [funded](../docs/delivery/artifacts/5454b1e7ac6a6e3f864bac60e86ba767d881bc319211f8df07e720f5b96ac34c)
+and [cash-constrained](../docs/delivery/artifacts/efc29e3a28421456cda38fe1198fbeb62a7f011f223ffe761a9572a238201b66)
+examples. At `c3bd43f`, [36 Python tests](../docs/delivery/artifacts/543810e7d13a23f439689491ac0d03cbacd97dd8dadce4c3088dbba84bf69c47)
+passed, including a 500-load Decimal cross-check. All [19 sale tests on Python 3.9](../docs/delivery/artifacts/e7ec751bd261bc0af5881b1bc2b0ad2eb0893274cb3813bf2be2d73f8736bcc3)
+also passed. The [balanced statement](../docs/delivery/artifacts/03f3d89b39b29dae9daa1be867639d87d2300bf6d541187d504a091c5e947803)
+has four exceptions and $1,180 gross short. The [correction](../docs/delivery/artifacts/fe00d5f5b3f9cf80040f306f0b949d5ea8efb6cc9f106dd0da0e7257a34b86d1)
+matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor ticket provenance was independently verified.
+
 
 ## Week-1 release handoff
 

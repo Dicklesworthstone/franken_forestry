@@ -227,13 +227,21 @@ class Selection:
 _FIELD = re.compile(r"^(tier|verified|terms|note|catalog|stream|vintage|state)=(.*)$")
 
 
+class SelectionRows(dict):
+    """Keep the decision and the releases from one read of the same selection."""
+
+    reviewed = False
+
+
 def load_selection(path):
     """(source_id, release) -> Selection from the markdown rationale file. A missing file is an empty selection."""
-    out = {}
+    out = SelectionRows()
     try:
         text = _read(path).decode("utf-8")
     except FileNotFoundError:
         return out
+    decisions = [line for line in text.splitlines() if line.startswith("**Owner review:")]
+    out.reviewed = len(decisions) == 1 and bool(re.fullmatch(r"\*\*Owner review: approved\*\* \S.*", decisions[0]))
     for n, raw in enumerate(text.splitlines(), 1):
         if not raw.startswith("- "):
             continue
@@ -322,10 +330,10 @@ def _tables(path, name):
         yield from tables
 
 
-def reconcile(rows, selection, selection_path, sources, resolvers, consumers):
+def reconcile(rows, selection, sources, resolvers, consumers):
     """Resolve exact releases, never prefixes. Rust checks the full registry schemas before use."""
     problems, bindings = [], []
-    if not re.search(r"(?m)^\*\*Owner review: approved\*\* \S.*$", Path(selection_path).read_text()):
+    if not selection.reviewed:
         problems.append("selection lacks recorded owner review")
     catalog, streams, by_source = set(), {}, defaultdict(set)
     for table in _tables(sources, "source"):
@@ -369,7 +377,7 @@ def reconcile(rows, selection, selection_path, sources, resolvers, consumers):
     expected = {row.key for row in rows}
     for key in sorted(set(selection) - expected):
         problems.append(f"unlisted selection {'/'.join(key)}")
-    identities, seen, families = set(), set(), {}
+    identities, seen, families, publishers = set(), set(), {}, {}
     for publisher, release in sorted(expected):
         label = f"{publisher}/{release}"
         sel = selection.get((publisher, release))
@@ -397,7 +405,8 @@ def reconcile(rows, selection, selection_path, sources, resolvers, consumers):
         if "BD-110" not in holds[publisher]:
             problems.append(f"missing exact consumer holds {label}")
             continue
-        if (key, release) in identities or families.setdefault((publisher, sel.state), key) != key:
+        if ((key, release) in identities or families.setdefault((publisher, sel.state), key) != key
+                or publishers.setdefault(key, publisher) != publisher):
             problems.append(f"ambiguous source or release {label}")
             continue
         identities.add((key, release))

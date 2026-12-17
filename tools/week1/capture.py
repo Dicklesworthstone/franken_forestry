@@ -266,7 +266,7 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
         contacts = manifest.load_identity(args.identity)
         selection = manifest.load_selection(args.selection)
         if args.handoff:
-            roster = manifest.reconcile(rows, selection, args.selection, args.sources, args.resolvers, args.consumers)
+            roster = manifest.reconcile(rows, selection, args.sources, args.resolvers, args.consumers)
             if roster["problems"] or args.manifest_sha != store.sha256_file(args.manifest):
                 return run.fail(refusal(218, "ReleaseBindingMismatch", 8, "review the release bindings",
                                         problems=roster["problems"], missing=roster["missing"]))
@@ -326,6 +326,7 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
         for binding in args.bindings:
             row = by_key[binding["publisher"], binding["release"]]
             status = st.read_json(st.status, row.stem)
+            binding["status_sha256"] = store.sha256_bytes(store.p8(status))
             if status["status"] == "pending":
                 reason = status["refusal"]
                 if (reason.get("retryable") is not True or reason.get("exit") != 5
@@ -335,7 +336,9 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
             else:
                 if len(status.get("observations", [])) > 1:
                     return run.fail(refusal(218, "AmbiguousVintage", 8, row.stem))
-                if status["custody"] != binding["protected"] or not status.get("receipt_sha256"):
+                sel = selection[row.key]
+                if (not sel.verified or not sel.terms_url or status["tier"] != (sel.tier or "UNSET")
+                        or status["custody"] != binding["protected"] or not status.get("receipt_sha256")):
                     return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
                 binding["receipt_sha256"] = status["receipt_sha256"]
         run.out.write(store.p8(dict(manifest_sha256=args.manifest_sha, bindings=args.bindings)).decode() + "\n")

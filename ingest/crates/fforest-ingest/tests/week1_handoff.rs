@@ -21,6 +21,7 @@ fn load(dir: &Path) -> SubexitRequest {
         &read("resolvers.toml"),
     )
     .unwrap();
+    let scratch_uid = fforest_ingest::mirror::current_euid().unwrap();
     let mut req = SubexitRequest {
         manifest_bytes,
         roster,
@@ -30,8 +31,8 @@ fn load(dir: &Path) -> SubexitRequest {
         }),
         mirror_store_root: dir.join("mirror"),
         custody_root: dir.join("unused"),
-        expected_mirror_uid: 9001,
-        caller_euid: Some(9001),
+        expected_mirror_uid: scratch_uid,
+        caller_euid: Some(scratch_uid),
         captured: vec![],
         pending: vec![],
         staged_snapshots: vec![],
@@ -167,6 +168,35 @@ fn exercise(settled: bool) {
         String::from_utf8(output.stdout).unwrap().trim_end()
     );
     let req = load(&dir);
+    // The Python lock was released between export and Rust admission. A
+    // changed status with the same receipt must invalidate that export.
+    let mut stale = req.clone();
+    stale.captured.clear();
+    stale.pending.clear();
+    stale.staged_snapshots.clear();
+    let first = decode_week1_manifest_toml(&stale.manifest_bytes)
+        .unwrap()
+        .remove(0);
+    let path = dir.join(format!(
+        "mirror/week1/status/{}__{}.json",
+        first.source_id, first.release
+    ));
+    let mut bytes = fs::read(&path).unwrap();
+    fs::rename(&path, dir.join("original-status")).unwrap();
+    bytes.push(b'\n');
+    fs::write(&path, bytes).unwrap();
+    let err = stale
+        .prepare_week1(
+            &dir.join("stale"),
+            "scratch-mirror",
+            1024 * 1024,
+            &Default::default(),
+        )
+        .unwrap_err();
+    assert_eq!(err.code(), REF_218);
+    assert_eq!(err.where_().as_str(), "mirror.week1.stale_handoff");
+    assert!(stale.captured.is_empty() && !dir.join("stale").exists());
+    fs::rename(dir.join("original-status"), path).unwrap();
     let build = |req: &SubexitRequest| {
         let result = build_week1_subexit(req);
         assert_eq!(result.exit_code(), 0, "{:?}", result.refusals);

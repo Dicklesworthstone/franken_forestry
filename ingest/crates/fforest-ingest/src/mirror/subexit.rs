@@ -1306,6 +1306,7 @@ mod tests {
                 roster::Binding {
                     catalog: cap.source_id.clone(),
                     terms: cap.receipt.terms_sha256,
+                    status_sha256: sha256(b"unit fixture without raw store"),
                     stream: stream.into(),
                     vintage: cap.vintage.clone(),
                     protected: cap.protected,
@@ -1322,6 +1323,7 @@ mod tests {
                 roster::Binding {
                     catalog: p.source_id.clone(),
                     terms: sha256(b"unused pending fixture"),
+                    status_sha256: sha256(b"unit fixture without raw store"),
                     stream: "none".into(),
                     vintage: p.release.clone(),
                     protected: false,

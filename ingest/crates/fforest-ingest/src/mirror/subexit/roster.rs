@@ -27,6 +27,7 @@ pub(super) struct Binding {
     pub stream: String,
     pub vintage: String,
     pub terms: Sha256,
+    pub status_sha256: Sha256,
     pub protected: bool,
     pub held: Vec<String>,
     pub evidence: Evidence,
@@ -90,6 +91,7 @@ impl Week1Roster {
                     "vintage",
                     "protected",
                     "held",
+                    "status_sha256",
                     if pending { "pending" } else { "receipt_sha256" },
                 ],
             )
@@ -128,6 +130,8 @@ impl Week1Roster {
                 Binding {
                     catalog: catalog.into(),
                     terms,
+                    status_sha256: Sha256::from_hex_full(text("status_sha256")?)
+                        .map_err(|_| bad())?,
                     stream: stream.into(),
                     vintage: text("vintage")?.into(),
                     protected: row
@@ -275,9 +279,7 @@ impl SubexitRequest {
         published: &BTreeMap<(String, String), TimeBounds>,
     ) -> Result<(), Refusal> {
         mirror_role_check_uids(self.caller_euid, self.expected_mirror_uid)?;
-        if !self.allow_synthetic_fixture {
-            super::super::mirror_role_check(self.expected_mirror_uid)?;
-        }
+        super::super::mirror_role_check(self.expected_mirror_uid)?;
         if !matches!(&self.firewall, Some(fw) if fw.verdict == Verdict::Pass) {
             return Err(ref_at(super::REF_240, "mirror.subexit.firewall_required"));
         }
@@ -308,11 +310,11 @@ impl SubexitRequest {
                 return Err(mismatch());
             }
             let name = format!("{}__{}.json", key.0, key.1);
-            let status = canonical::decode(&read_regular(
-                &mirror.join("status").join(&name),
-                max_bytes,
-            )?)
-            .map_err(|_| mismatch())?;
+            let bytes = read_regular(&mirror.join("status").join(&name), max_bytes)?;
+            if sha256(&bytes) != b.status_sha256 {
+                return Err(mismatch());
+            }
+            let status = canonical::decode(&bytes).map_err(|_| mismatch())?;
             if status.get("source_id").and_then(Value::as_str) != Some(key.0.as_str())
                 || status.get("release").and_then(Value::as_str) != Some(key.1.as_str())
             {

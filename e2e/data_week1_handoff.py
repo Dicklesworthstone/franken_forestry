@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import shutil
 import sys
 from collections import Counter
@@ -102,11 +103,48 @@ def exercise(out, settled=False, reverse=False):
             env.cleanup()
 
 
+def check_log(log):
+    """Reconcile libtest output against the declared population, independent of the builder."""
+    require("FAILED" not in log and log.count("test python_to_staged_week1 ...") == 1, "one clean rehearsal")
+    require(re.search(r"^test result: ok\. 1 passed; 0 failed; 0 ignored;", log, re.M), "terminal test result")
+    rosters = [json.loads(line.split("ROSTER ", 1)[1]) for line in log.splitlines() if "ROSTER {" in line]
+    require(len(rosters) == 2, "both pending and recovered rosters")
+    for run, report in enumerate(rosters):
+        keys = sorted([p, r, k, s, r + "-first", run == 0 and (p, r) == PENDING] for p, r, k, s, _ in POPULATION)
+        require(report["exit"] == (4 if run == 0 else 0) and not report["missing"]
+                and keys == report["observed"] == report["expected"], "observed roster differs")
+    records = re.findall(r"REPLAY record=([0-9a-f]{64}) captured=(\d+) pending=(\d+) exit=0", log)
+    require([(c, p) for _, c, p in records] == [("9", "1"), ("10", "0")], "sub-exit partitions")
+    cases = Counter(dict(receipt_source=2, receipt_digest=2, same_bytes_missing_release=2,
+                         wrong_state=2, missing_hold=1, wrong_reason=1))
+    negatives = re.findall(r"REFUSAL (\w+) expected=FFOREST-REF-(\d+) observed=FFOREST-REF-(\d+) .*exit=8", log)
+    require(Counter(case for case, _, _ in negatives) == cases, "missing or surplus negative")
+    for case, expected, got in negatives:
+        require(expected == got == ("267" if case == "same_bytes_missing_release" else "218"), case)
+    snaps = [json.loads(line[5:]) for line in log.splitlines() if line.startswith("SNAP ")]
+    expected = Counter((key, rel, rel + "-first", sha(body.encode()), sha(TERMS_BODY))
+                       for _, rel, key, stream, body in POPULATION if stream != "none")
+    observed = Counter((s["source"], s["release"], s["vintage"]["tag"], s["sha256"], s["terms_sha256"]) for s in snaps)
+    require(observed == expected, "staged identity, content, or terms mismatch")
+    require(all(s["witness"] is None and s["vintage"]["source"] == s["source"] for s in snaps), "staged witness or source")
+    boots = [json.loads(line[5:]) for line in log.splitlines() if line.startswith("BOOT ")]
+    require(boots == [sorted({sha(body.encode()) for *_, body in POPULATION})], "bootstrap projection")
+    return dict(snapshots=snaps, boot=boots[0])
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("out", type=Path, help="new scratch directory")
+    parser.add_argument("out", type=Path, nargs="?", help="new scratch directory")
+    parser.add_argument("--check-log", type=Path, help="check a completed --test week1_handoff -- --nocapture log")
     parser.add_argument("--settled", action="store_true")
     parser.add_argument("--reverse", action="store_true")
     options = parser.parse_args()
-    options.out.mkdir()
-    exercise(options.out, options.settled, options.reverse)
+    if options.check_log:
+        checked = check_log(options.check_log.read_text())
+        print(json.dumps(dict(staged=len(checked["snapshots"]), boot_hashes=len(checked["boot"]),
+                              transfer_sha256=sha(store.p8(checked)))))
+    elif options.out:
+        options.out.mkdir()
+        exercise(options.out, options.settled, options.reverse)
+    else:
+        parser.error("provide an output directory or --check-log")

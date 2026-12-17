@@ -13,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[2]
 def diagnostic(root=ROOT):
     selection = root / "docs/delivery/m0_week1_selection.md"
     registry = root / "registries"
-    return manifest.reconcile(manifest.load_manifest(registry / "m0_week1_mirror.toml"),
-                     manifest.load_selection(selection), selection, registry / "sources.toml",
-                     registry / "resolvers.toml", root / "docs/delivery/data/source_consumers.csv")
+    return manifest.reconcile(
+        manifest.load_manifest(registry / "m0_week1_mirror.toml"), manifest.load_selection(selection),
+        registry / "sources.toml", registry / "resolvers.toml", root / "docs/delivery/data/source_consumers.csv",
+    )
 
 
 if __name__ == "__main__":

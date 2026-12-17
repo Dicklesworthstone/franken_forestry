@@ -22,7 +22,7 @@ class HandoffTests(testsupport.Base):
 
     def check(self):
         return manifest.reconcile(manifest.load_manifest(self.env.manifest), manifest.load_selection(self.sel),
-                                 self.sel, self.sources, self.resolvers, self.consumers)
+                                  self.sources, self.resolvers, self.consumers)
 
     def test_explicit_rename_and_two_vintages(self):
         result = self.check()
@@ -47,6 +47,7 @@ class HandoffTests(testsupport.Base):
 
     def test_single_changes(self):
         for path, old, new in (
+            (self.sel, "**Owner", "**Owner review: unresolved**\n**Owner"),
             (self.sel, "approved", "unreviewed"),
             (self.sel, "state=GA", "state=TX"),
             (self.sel, "catalog=tx.tfs.ttpt", "catalog=tamu.ttpt"),
@@ -77,6 +78,11 @@ class HandoffTests(testsupport.Base):
         self.server.routes["/pine-old"] = {"body": b"first"}
         self.assertEqual(self.env.run()[0], 4)
         self.assertEqual(self.env.run(*self.args)[0], 4)
+        reviewed = self.sel.read_text()
+        for field in ("verified=2026-11-28", "tier=T1"):
+            self.sel.write_text(reviewed.replace(field, "", 1))
+            self.assertEqual(self.env.run(*self.args)[0], 8)
+        self.sel.write_text(reviewed)
         self.server.routes["/pine-old"] = {"body": b"revision"}
         self.assertEqual(self.env.run()[0], 4)
         code, result, _ = self.env.run(*self.args)

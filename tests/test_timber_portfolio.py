@@ -914,6 +914,95 @@ class Guarantees(Files):
         self.assertEqual(refusal["purchase_by_case_cents"], {"Low": 1001, "High": 1001})
 
 
+class Counteroffers(Files):
+    def quotes(self, *args, **kwargs):
+        return json.loads(self.cli("--stumpage", "--quotes", "--json", *args, **kwargs))["guarantees"]["Creek"]
+
+    def test_both_rate_counters_replay_and_beat_the_next_best_covered_purchase(self):
+        q = self.quotes("--cover-closures", loss="0")
+        self.assertEqual(q["outcome"], "gap")
+        self.assertEqual(q["best_counter_product"], "Pulpwood")
+        for grade, price, gain in [("Pulpwood", 989, 901850), ("Sawlog", 2574, 899875)]:
+            self.reset()
+            row = q["counteroffers"][grade]
+            self.assertEqual(row["rate_cents"], price)
+            self.assertEqual(row["gain_cent_bp"], gain * 10000)
+            self.assertEqual(row["plan"]["covered_worst_net_cents"], 0)
+            self.assertEqual(row["plan"]["fallbacks"]["Ridge"]["outlets"], {"Creek": "Fork"})
+            # Rebuild payments with Decimal and check every lower rate down to the submitted one.
+            volumes = read(self.folder / "Creek", "volumes")
+            rates = {r["product"]: D(r["rate_usd"]) for r in read(self.folder, "stumpage")}
+            for trial in range(cents(rates[grade]), price + 1):
+                rates[grade] = D(trial) / 100
+                scaled, weights = Counter(), {}
+                for r in volumes:
+                    scaled[r["case"]] += cents(rates[r["product"]] * D(r["quantity"]))
+                    weights[r["case"]] = cents(r["probability_pct"])
+                receipts = sum(max(8152200, x) * weights[k] for k, x in scaled.items())
+                self.assertEqual(receipts >= 10400000 * 10000, trial == price)
+                if trial == price - 1:
+                    self.assertEqual(row["previous_change_cent_bp"], receipts - 10400000 * 10000)
+            self.assertEqual(row["seller"]["expected_cent_bp"], receipts)
+            self.write("stumpage", [f"Winter,Creek,{g},green_short_ton,{r},81522" for g, r in rates.items()])
+            replay = json.loads(self.cli("--stumpage", "--cover-closures", "--json", loss="0"))
+            self.assertEqual(row["plan"], replay["best"])
+            pool = list(stumpage_plans(self.folder, 35000000, 80, 0, cover=True))
+            self.assertEqual(row["plan"]["weighted_net_cent_bp"], max(p[3] for p in pool))
+
+    def test_price_changes_cannot_displace_better_competing_purchase(self):
+        q = self.quotes()
+        self.assertIsNone(q["best_counter_product"])
+        for grade, row in q["counteroffers"].items():
+            self.assertEqual(row["outcome"], "decline")
+            self.assertIn("better_alternative", row["blockers"])
+            self.reset()
+            rates = {r["product"]: D(r["rate_usd"]) for r in read(self.folder, "stumpage")}
+            rates[grade] = D(row["rate_cents"]) / 100
+            self.write("stumpage", [f"Winter,Creek,{g},green_short_ton,{r},89953.98" for g, r in rates.items()])
+            pool = list(stumpage_plans(self.folder, 35000000, 80, 2000000))
+            self.assertLess(max(p[3] for p in pool if p[0]), q["alternative"]["weighted_net_cent_bp"])
+
+    def test_counter_extension_rounds_the_new_rate_and_handles_zero_volume(self):
+        Quotes.one(self, low="0.5", high="1.5")
+        self.write("tracts", ["Winter,Creek,1.01,1"])
+        self.write("Creek/volumes", [f"Creek,{case},50,x,{grade},ton,{q}" for case, qty in [("Low", ".5"), ("High", "1.5")]
+                                     for grade, q in [("Sawlog", str(D(qty))), ("Pulp", "0")]])
+        self.write("Creek/rates", ["Creek,Ridge,Sawlog,ton,1,0,0", "Creek,Ridge,Pulp,ton,0,0,0"])
+        self.write("mill_limits", ["Winter,Ridge,Sawlog,ton,100", "Winter,Ridge,Pulp,ton,0"])
+        self.write("stumpage", ["Winter,Creek,Sawlog,ton,0.03,0", "Winter,Creek,Pulp,ton,1,0"])
+        q = self.quotes(loss="0")
+        self.assertEqual(q["buyer_limit_cents"], 50)
+        row = q["counteroffers"]["Sawlog"]
+        self.assertEqual(row["rate_cents"], 101)
+        self.assertEqual(row["seller"]["by_case_cents"], {"Low": 50, "High": 152})
+        self.assertEqual(row["previous_change_cent_bp"], -10000)
+        self.assertIn("loss_limit", row["blockers"])
+        self.assertEqual(q["counteroffers"]["Pulp"]["outcome"], "no_volume")
+        self.assertIn("zero volume", self.cli("--stumpage", "--quotes", loss="0"))
+
+    def test_export_identifies_the_covered_counter_and_leaves_rejected_terms_blank(self):
+        def export(*args, **kwargs):
+            rows = list(csv.DictReader(StringIO(self.cli("--stumpage", "--quotes-csv", *args, **kwargs))))
+            self.assertEqual(len(rows), 1)
+            self.assertNotIn(None, rows[0])
+            self.assertNotIn(None, rows[0].values())
+            return rows[0]
+
+        result = export("--cover-closures", loss="0")
+        self.assertEqual(result["counter_status"], "competitive")
+        self.assertEqual(result["outcome"], "gap")
+        self.assertEqual((result["counter_product"], result["unit"]), ("Pulpwood", "green_short_ton"))
+        self.assertEqual((result["counter_rate_usd"], result["counter_minimum_usd"]), ("9.89", "81522.00"))
+        self.assertEqual(result["counter_seller_mean_usd"], "104006.750000")
+        self.assertEqual(result["counter_buyer_gain_usd"], "9018.500000")
+        self.assertEqual(result["counter_worst_usd"], "0.00")
+        self.assertEqual(export()["counter_status"], "none_competitive")
+        self.assertEqual(export()["counter_product"], "")
+        self.assertEqual(export("--cover-closures")["counter_status"], "not_tested")
+        self.assertNotIn("counteroffers", self.quotes("--cover-closures"))
+        self.assertNotIn("counteroffers", self.quotes(days=0))
+
+
 class Sorting(Files):
     def verify(self, cover=False, cash="350000", days=80, loss="20000"):
         flags = ["--cover-closures"] if cover else []

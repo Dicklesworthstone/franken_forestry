@@ -559,6 +559,42 @@ backups under `guarantees`. The quote search stops without reporting prices
 if it would exceed two million case evaluations.
 
 
+#### Can I close a gap by paying more for one product?
+
+Try the same negotiation with no loss permitted in any supplied case.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/portfolio_example --cash 350000 --portfolio --crew-days 80 --max-loss 0 --cover-closures --stumpage --quotes
+```
+
+Keep Creek's guarantee at $81,522. A higher unit price rewards a larger
+harvest while the guarantee still determines the low payment. Each row
+below changes **one** price per green short ton.
+
+| Sawlogs | Pulpwood | Seller mean | Buyer mean with mills open | Gain over Hill | Worst buyer result including closure |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| $25.00 | $9.89 | $104,006.75 | $52,857.75 | $9,018.50 | $0 |
+| $25.74 | $8.00 | $104,026.50 | $52,838.00 | $8,998.75 | $0 |
+
+At $9.88 for pulpwood the seller would average $4.50 below the ask. Even
+at $9.89 the seller could receive $22,478 less than the fixed ask in a low
+harvest. The buyer breaks even in that case if Ridge closes. There is no
+allowance for an unexpected cost or missed payment.
+
+For each `gap`, the calculator holds the guarantee at the original buyer
+limit and tries the smallest increase to each product price that would
+meet the seller's mean. It rechecks all purchasing, financing and delivery
+choices, then ranks qualifying changes by buyer profit. It does not search
+combinations of rate changes or lower guarantees. Without closure protection
+both changes tested at the new buyer limit lose to the fixed-price pair.
+
+The `counter_` columns of `--quotes-csv` show the best qualifying change.
+Use `--json` for each price and its checks under `guarantees` → tract →
+`counteroffers`. To replay a proposal, edit that rate and every copy of
+the tract minimum in your own `stumpage.csv`, then rerun with `--stumpage`.
+The calculator leaves the submitted terms untouched.
+
+
 ### When should I walk away from an asking price?
 
 Longleaf looks profitable at $166,000. Buying it would give up Creek and Hill,

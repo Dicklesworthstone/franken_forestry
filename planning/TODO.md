@@ -19,10 +19,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check every affordable cent in small portfolios and replay full-sized decisions.
   - [x] Retain representative quotes, regressions and documented limits.
 - [ ] **ff-wp-06-fyq.24** Try a higher rate on one product when no guarantee alone works.
-  - [ ] Hold the guarantee at the original buyer limit and find the first rate cent matching the seller mean.
-  - [ ] Test each product separately against all partners, fixed asks, loans and required reroutes.
-  - [ ] Rank only funded results, show the change in downside and label rejected offers.
-  - [ ] Export the preferred terms, verify independent repricing and retry the previous cent.
+  - [x] Hold the guarantee at the original buyer limit and find the first rate cent matching the seller mean.
+  - [x] Test each product separately against all partners, fixed asks, loans and required reroutes.
+  - [x] Rank only funded results, show the change in downside and label rejected offers.
+  - [x] Export the preferred terms, verify independent repricing and retry the previous cent.
   - [ ] Retain full-suite results and the zero-loss example, including refusal when rates cannot help.
 - [ ] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
 

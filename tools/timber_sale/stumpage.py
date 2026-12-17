@@ -9,7 +9,8 @@ import sys
 from compare import mean, percent
 from dispatch import decimal_text
 from finance import CASH, last_passing
-from portfolio import MAX_CASE_PLANS, MAX_QUOTE_CASES, constraints, describe, display_backups, limiting_terms, prefer
+from portfolio import (BLOCKERS, MAX_CASE_PLANS, MAX_QUOTE_CASES, constraints, describe, display_backups,
+                       limiting_terms, prefer, rank)
 from sale import BASIS, MAX_PRICE, amount, dollars, extension, product_key, rows, same_sale
 
 
@@ -108,6 +109,35 @@ def seller_minimum(book, name, scaled):
     return ask - last_passing(ask, matches)
 
 
+def counter_rates(book, name, offer, minimum):
+    """Raise just one rate at the original buyer limit. Re-extend each
+    product from scratch because rounding the rate change can lose a cent.
+    """
+    tract = book.tracts[name]
+    counters = {}
+    for grade in tract.products:
+        old = offer["rates_cents"][grade]
+        quantities = {k: c.quantities[grade] for k, c in tract.cases.items()}
+        rest = {k: v - extension(quantities[k], old) for k, v in offer["scaled_cents"].items()}
+
+        def seller(rate):
+            scaled = {k: rest[k] + extension(qty, rate) for k, qty in quantities.items()}
+            return payment(book, name, scaled, minimum)
+
+        # A gap means the current rate fails. At a fixed guarantee a higher
+        # rate cannot improve any buyer case, so try the first matching cent.
+        discount = last_passing(MAX_PRICE - old, lambda d: seller(MAX_PRICE - d)["change_from_ask_cent_bp"] >= 0)
+        row = dict(unit=tract.products[grade], old_rate_cents=old, rate_cents=None, plan=None, blockers=Counter())
+        if discount is None:
+            row["outcome"] = "rate_limit" if any(quantities.values()) else "no_volume"
+        else:
+            rate = MAX_PRICE - discount
+            row.update(outcome="decline", rate_cents=rate, seller=seller(rate),
+                       previous_change_cent_bp=seller(rate - 1)["change_from_ask_cent_bp"])
+        counters[grade] = row
+    return counters
+
+
 def price_guarantees(book, offers, rivals):
     quotes = {}
     for name, offer in offers.items():
@@ -124,13 +154,14 @@ def price_guarantees(book, offers, rivals):
                     others = {k: v - p["by_case_cents"][k] for k, v in totals.items()}
                     yield name, routes, bank, sellers, others
 
-    def evaluate(trial, minimum):
+    def evaluate(trial, minimum, pay=None):
         nonlocal remaining
         name, routes, bank, sellers, others = trial
         remaining -= len(routes) * len(book.weights)
         if remaining < 0:
             raise ValueError(f"guarantee search exceeded {MAX_QUOTE_CASES} case evaluations, no quotes established")
-        pay = payment(book, name, offers[name]["scaled_cents"], minimum)
+        if pay is None:
+            pay = payment(book, name, offers[name]["scaled_cents"], minimum)
         totals = {k: v + pay["by_case_cents"][k] for k, v in others.items()}
         plan = book.select(routes, bank, totals)
         reason = book.blocker(plan, rivals[name]["weighted_net_cent_bp"])
@@ -162,7 +193,7 @@ def price_guarantees(book, offers, rivals):
         prior = q["at_limit"] if limit == q["buyer_limit_cents"] else None
         q.update(buyer_limit_cents=limit, at_limit=prefer(prior, plan))
 
-    for q in quotes.values():
+    for name, q in quotes.items():
         limit = q["buyer_limit_cents"]
         floor = q["seller_minimum_cents"]
         q["tested_price_cents"] = None if limit == MAX_PRICE else (0 if limit is None else limit + 1)
@@ -170,12 +201,22 @@ def price_guarantees(book, offers, rivals):
         q["gap_cents"] = None if limit is None else max(0, floor - limit)
         if (q["outcome"] == "overlap") != bool(q["at_seller_minimum"]):
             raise ValueError("inconsistent guarantee endpoints")
+        if q["outcome"] == "gap":
+            q["counteroffers"] = counter_rates(book, name, offers[name], limit)
 
     # At the next cent, try every eligible partner form and every lender
     # again. If there is no ceiling even a zero minimum must fail.
     for trial in trials():
         name, routes, bank, sellers, _ = trial
         q = quotes[name]
+        for row in q.get("counteroffers", {}).values():
+            if row["rate_cents"] is None:
+                continue
+            plan, reason = evaluate(trial, q["buyer_limit_cents"], row["seller"])
+            if reason is None:
+                row.update(plan=prefer(row["plan"], plan), outcome="competitive")
+            else:
+                row["blockers"].update(plan.get("route_failures", {reason: 1}))
         if q["tested_price_cents"] is None:
             continue
         plan, reason = evaluate(trial, q["tested_price_cents"])
@@ -188,6 +229,14 @@ def price_guarantees(book, offers, rivals):
         if (winner and bank == winner["facility"] and any(r.outlets == winner["outlets"] for r in routes)
                 and all(p == winner["seller_payments"].get(k) for k, p in sellers.items() if k != name)):
             q["next_plan"] = dict(**plan, blocker=reason)
+    for q in quotes.values():
+        if "counteroffers" in q:
+            eligible = {}
+            for grade, row in q["counteroffers"].items():
+                if row["plan"]:
+                    eligible[grade] = rank(row["plan"])
+                    row["gain_cent_bp"] = row["plan"]["weighted_net_cent_bp"] - q["alternative"]["weighted_net_cent_bp"]
+            q["best_counter_product"] = min(eligible, key=eligible.get, default=None)
     return quotes
 
 
@@ -234,6 +283,27 @@ def binding(q):
     return constraints(refused.get("route_failures", [refused["blocker"]]), refused.get("uncovered", {}))
 
 
+def display_counters(q, cover):
+    print(f"  Try one rate change at {dollars(q['buyer_limit_cents'])} guaranteed. Keep all other rates fixed.")
+    for grade, row in q["counteroffers"].items():
+        if row["rate_cents"] is None:
+            reason = "zero volume" if row["outcome"] == "no_volume" else "rate exceeds input limit"
+            print(f"    {grade} cannot close the gap  |  {reason}")
+            continue
+        change = f"{grade} {dollars(row['old_rate_cents'])} to {dollars(row['rate_cents'])} per {row['unit']}"
+        plan = row["plan"]
+        if plan is None:
+            print(f"    Decline {change}  |  {', '.join(BLOCKERS[k] for k in sorted(row['blockers']))}")
+            continue
+        label = "Best buyer offer" if grade == q["best_counter_product"] else "Alternative"
+        worst = plan["covered_worst_net_cents" if cover else "worst_net_cents"]
+        print(f"    {label}  |  {change}  |  {terms(plan)}")
+        print(f"      Buyer mean {mean(plan['weighted_net_cent_bp'])}  |  gain {mean(row['gain_cent_bp'])}"
+              f"  |  worst {dollars(worst)}  |  seller mean {mean(row['seller']['expected_cent_bp'])}")
+    if cover and q["best_counter_product"]:
+        display_backups(q["counteroffers"][q["best_counter_product"]]["plan"])
+
+
 def display_guarantees(report):
     print("\nGuaranteed minimums  |  vary one tract at a time with rates fixed. Ties qualify.")
     for name, q in report["guarantees"].items():
@@ -260,6 +330,8 @@ def display_guarantees(report):
             print(f"  One cent more on this purchase fails  |  {binding(q)}")
         else:
             print("  Reached maximum input price")
+        if "counteroffers" in q:
+            display_counters(q, report["cover_closures"])
 
 
 def export_guarantees(report):
@@ -269,7 +341,9 @@ def export_guarantees(report):
                      "alternative_mean_usd", "buyer_mean_at_seller_minimum_usd", "plan_at_limit",
                      "buyer_mean_at_limit_usd", "seller_mean_at_limit_usd", "required_cover",
                      "worst_at_limit_usd", "peak_draw_at_limit_usd", "tested_minimum_usd", "blocking_constraints",
-                     "all_constraints"])
+                     "all_constraints", "counter_status", "counter_product", "unit", "counter_rate_usd",
+                     "counter_minimum_usd", "counter_seller_mean_usd", "counter_buyer_mean_usd",
+                     "counter_buyer_gain_usd", "counter_worst_usd", "counter_plan"])
 
     def money(value, places=2):
         return "" if value is None else decimal_text(value, places)
@@ -280,6 +354,14 @@ def export_guarantees(report):
     for name, q in report["guarantees"].items():
         p = report["stumpage"][name]["proposed"]
         rival, start, win = q["alternative"], q["at_seller_minimum"], q["at_limit"]
+        grade = q.get("best_counter_product")
+        counter = ["none_competitive" if "counteroffers" in q else "not_tested"] + [""] * 9
+        if grade:
+            row = q["counteroffers"][grade]
+            plan = row["plan"]
+            counter = ["competitive", grade, row["unit"], money(row["rate_cents"]), money(q["buyer_limit_cents"]),
+                       money(row["seller"]["expected_cent_bp"], 6), money(plan["weighted_net_cent_bp"], 6),
+                       money(row["gain_cent_bp"], 6), money(plan[worst]), terms(plan)]
         writer.writerow([report["sale"], name, money(p["ask_cents"]), money(p["minimum_cents"]),
                          money(p["expected_cent_bp"], 6), money(q["seller_minimum_cents"]),
                          money(q["buyer_limit_cents"]), q["outcome"], money(q["gap_cents"]), terms(rival),
@@ -287,4 +369,5 @@ def export_guarantees(report):
                          terms(win) if win else "", money(win["weighted_net_cent_bp"], 6) if win else "",
                          money(win["seller_payments"][name]["expected_cent_bp"], 6) if win else "",
                          "any_one_mill" if cover else "none", money(win[worst]) if win else "",
-                         money(win[draw]) if win else "", money(q["tested_price_cents"]), binding(q), limiting_terms(q)])
+                         money(win[draw]) if win else "", money(q["tested_price_cents"]), binding(q), limiting_terms(q),
+                         *counter])

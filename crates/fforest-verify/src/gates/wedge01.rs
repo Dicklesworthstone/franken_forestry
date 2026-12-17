@@ -4,8 +4,8 @@
 //! renderer (`BD-331`, layer T under `t-layer`, `B3D-WP-00F-a`, `B3D-WP-03-14`, `-37`, `-58`,
 //! `B3D-WP-04-40`, `B3D-WP-08-11`, `B3D-WP-10-40`, `-41`, `-42`, `-43`).
 //!
-//! Completes the fourth and final M0 Data exit gate (§40.2: `GATE-DATA-01`, `GATE-DATA-02`,
-//! `GATE-WEDGE-01`, `GATE-INT-FSQL-02`). Delegates `KILL-DATA-01` branch evaluation directly to
+//! Evaluates the wedge predicates in memory. A live M0 exit still requires independent
+//! receipts and a gate record. Delegates `KILL-DATA-01` branch evaluation directly to
 //! [`super::kill_data::evaluate_kd01`] and `FMT-GATE-1` registration to
 //! [`super::data01::register_run_slot_in_memory`].
 //!
@@ -20,7 +20,7 @@
 //!   while live `BD-114` FIADB/TTPT snapshots, `BD-179` fact receipts, and owner `OPEN-DATA-1`
 //!   W. LA thresholds remain pending.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fforest_core::assurance::{ClaimType, FMT_GATEREC_DOMAIN, GateDef, Verdict};
 use fforest_core::canonical::{self, Canonical, Value, obj};
@@ -45,8 +45,7 @@ pub const GATE_WEDGE_01_OWNER: &str = "2";
 /// M0 run slot scope (`B3D-WP-10-43`).
 pub const GATE_WEDGE_01_SCOPE: &str = "wedge";
 /// Verbatim §36 register line threshold text.
-pub const GATE_WEDGE_01_THRESHOLD: &str =
-    "Pinned EVALID: >= 20 TX counties, >= 200 §14 pairs; last 2 expected TTPT issues <= 50% suppressed (M0)";
+pub const GATE_WEDGE_01_THRESHOLD: &str = "Pinned EVALID: ≥ 20 TX counties, ≥ 200 §14 pairs; TTPT not suspended and ≤ 50% Redacted in at least 1 of the last 2 expected issues (M0)";
 /// Minimum inclusive `MEASYEAR` under the §14.1/§14.4 predicate (`B3D-WP-10-41`).
 pub const PAIR_MIN_MEASYEAR: u16 = 2015;
 /// Maximum inclusive `MEASYEAR` under the §14.1/§14.4 predicate (`B3D-WP-10-41`).
@@ -94,6 +93,7 @@ fn r259(loc: &str) -> Refusal {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FiaConditionRow {
     pub state_cd: u16,
+    /// Canonical postal abbreviation for the numeric state ("TX" or "LA").
     pub state: String,
     pub county_cd: u16,
     pub is_east_tx: bool,
@@ -135,10 +135,7 @@ fn format_fips(state_cd: u16, county_cd: u16) -> String {
 
 /// Verify that a query result table mixes zero `EVALID`s; any distinct `EVALID != pinned_evalid`
 /// refuses `FFOREST-REF-257` (exit 3).
-pub fn check_single_evalid(
-    pinned_evalid: &str,
-    observed_evalids: &[&str],
-) -> Result<(), Refusal> {
+pub fn check_single_evalid(pinned_evalid: &str, observed_evalids: &[&str]) -> Result<(), Refusal> {
     if pinned_evalid.trim().is_empty() || observed_evalids.is_empty() {
         return Err(r257("gates.wedge01.evalid.missing"));
     }
@@ -155,7 +152,8 @@ pub fn check_single_evalid(
 ///   query claims to return a single EVALID);
 /// - at least one current-visit condition has `STDORGCD == 1`, `FORTYPCD == 161`,
 ///   `REMPER > 0`, `MEASYEAR` in `[2015, 2025]`, non-empty `plt_cn` and `prev_plt_cn`;
-/// - deduplicated once per `(state, plt_cn, prev_plt_cn)`;
+/// - deduplicated once per `(state, plt_cn, prev_plt_cn)`. Qualifying conditions must agree
+///   on the current visit's predecessor, year and geography or the count refuses 218;
 /// - county cluster `(state_cd, county_cd)` counted only when it contains `>= 1` valid pair;
 /// - TX counts are statewide, with East TX and W. LA reported as separate subtotals.
 pub fn count_fia_pairs(
@@ -165,11 +163,12 @@ pub fn count_fia_pairs(
     if pinned_evalid.trim().is_empty() {
         return Err(r257("gates.wedge01.evalid.empty"));
     }
-    let mut tx_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut visits = BTreeMap::new();
+    let mut tx_pairs = 0;
     let mut tx_fips: BTreeSet<String> = BTreeSet::new();
-    let mut east_tx_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut east_tx_pairs = 0;
     let mut east_tx_fips: BTreeSet<String> = BTreeSet::new();
-    let mut w_la_pairs: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
+    let mut w_la_pairs = 0;
     let mut w_la_fips: BTreeSet<String> = BTreeSet::new();
 
     for row in rows {
@@ -178,26 +177,46 @@ pub fn count_fia_pairs(
             && row.fortypcd == LOBLOLLY_FORTYPCD
             && row.remper_thousandths > 0
             && (PAIR_MIN_MEASYEAR..=PAIR_MAX_MEASYEAR).contains(&row.measyear)
-            && !row.plt_cn.is_empty()
-            && !row.prev_plt_cn.is_empty();
+            && !row.plt_cn.trim().is_empty()
+            && !row.prev_plt_cn.trim().is_empty();
         if !qualifies {
             continue;
         }
-        let key = (
-            row.state.as_str(),
-            row.plt_cn.as_str(),
-            row.prev_plt_cn.as_str(),
+        let state = match row.state_cd {
+            STATECD_TX => "TX",
+            STATECD_LA => "LA",
+            _ => continue,
+        };
+        if row.state != state || (row.is_east_tx && state != "TX") || (row.is_w_la && state != "LA")
+        {
+            return Err(r218("gates.wedge01.inconsistent_state"));
+        }
+        // Count counties and pairs from the same visits. A second condition on the
+        // same visit cannot introduce a new cluster, predecessor or region.
+        let key = (row.state_cd, row.plt_cn.trim());
+        let visit = (
+            row.prev_plt_cn.trim(),
+            row.measyear,
+            row.county_cd,
+            row.is_east_tx,
+            row.is_w_la,
         );
+        if let Some(previous) = visits.insert(key, visit) {
+            if previous != visit {
+                return Err(r218("gates.wedge01.conflicting_visit"));
+            }
+            continue;
+        }
         let fips = format_fips(row.state_cd, row.county_cd);
         if row.state_cd == STATECD_TX {
-            tx_pairs.insert(key);
+            tx_pairs += 1;
             tx_fips.insert(fips.clone());
             if row.is_east_tx {
-                east_tx_pairs.insert(key);
+                east_tx_pairs += 1;
                 east_tx_fips.insert(fips);
             }
-        } else if row.state_cd == STATECD_LA && row.is_w_la {
-            w_la_pairs.insert(key);
+        } else if row.is_w_la {
+            w_la_pairs += 1;
             w_la_fips.insert(fips);
         }
     }
@@ -205,13 +224,13 @@ pub fn count_fia_pairs(
     Ok(FiaCountSummary {
         pinned_evalid: pinned_evalid.to_owned(),
         tx_counties: tx_fips.len() as u64,
-        tx_valid_pairs: tx_pairs.len() as u64,
+        tx_valid_pairs: tx_pairs,
         tx_county_fips: tx_fips.into_iter().collect(),
         east_tx_counties: east_tx_fips.len() as u64,
-        east_tx_valid_pairs: east_tx_pairs.len() as u64,
+        east_tx_valid_pairs: east_tx_pairs,
         east_tx_county_fips: east_tx_fips.into_iter().collect(),
         w_la_counties: w_la_fips.len() as u64,
-        w_la_valid_pairs: w_la_pairs.len() as u64,
+        w_la_valid_pairs: w_la_pairs,
         w_la_county_fips: w_la_fips.into_iter().collect(),
     })
 }
@@ -518,8 +537,12 @@ pub fn register_wedge01_row_in_memory(
     candidate_toml: &[u8],
     has_exported_record: bool,
 ) -> Result<RegisterOutcome, Refusal> {
-    let outcome =
-        register_run_slot_in_memory(existing, GATE_WEDGE_01_ID, candidate_toml, has_exported_record)?;
+    let outcome = register_run_slot_in_memory(
+        existing,
+        GATE_WEDGE_01_ID,
+        candidate_toml,
+        has_exported_record,
+    )?;
     let row = existing
         .iter()
         .find(|g| g.id.as_str() == GATE_WEDGE_01_ID)
@@ -542,9 +565,7 @@ pub fn register_wedge01_row_in_memory(
 /// - `!counts_recomputed_under_s14` refuses `FFOREST-REF-218` (`B3D-WP-03-14`).
 /// - Any failed `snapshot_pins` entry refuses `258` (exit 6) or `218` (exit 8).
 /// - Never swaps `ldaf.quarterly` for TTPT (`ldaf_role` is structurally [`LdafRole::ValidationOnly`]).
-pub fn evaluate_gate_wedge_01(
-    input: &GateWedge01Input,
-) -> Result<GateWedge01Evaluation, Refusal> {
+pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Evaluation, Refusal> {
     if input.synthetic {
         return Err(r259("gates.wedge01.synthetic_input"));
     }
@@ -557,6 +578,21 @@ pub fn evaluate_gate_wedge_01(
     for pin in &input.snapshot_pins {
         check_snapshot_pin(pin)?;
     }
+
+    // No TTPT kill is insufficient for a positive BD-331 result. The caller
+    // supplies the expected calendar, including positions still Pending/268.
+    let mut seen = BTreeSet::new();
+    for issue in &input.ttpt_issues {
+        let id = issue.issue_id.trim();
+        if id.is_empty() || !seen.insert(id) {
+            return Err(r218("gates.wedge01.invalid_issue_identity"));
+        }
+    }
+    let has_usable_issue = input.ttpt_issues.len() >= 2
+        && input.ttpt_issues.iter().rev().take(2).any(|issue| {
+            matches!(&issue.status, TtptIssueStatus::Observed { share, .. }
+                if share.denominator() > 0 && !share.exceeds_half())
+        });
 
     let query_log = OpenData1QueryLog {
         evalid: input.fia_counts.pinned_evalid.clone(),
@@ -620,6 +656,8 @@ pub fn evaluate_gate_wedge_01(
         Verdict::Pending
     } else if kd01.fired {
         Verdict::Fail
+    } else if !has_usable_issue {
+        Verdict::Pending
     } else {
         Verdict::Pass
     };
@@ -634,8 +672,10 @@ pub fn evaluate_gate_wedge_01(
         if let Some(dec) = input.fallback_decision_entry {
             dispositions.push(format!("decision_entry:{dec}"));
         }
-    } else if verdict == Verdict::Pending {
+    } else if input.missing_required_snapshot_pending {
         dispositions.push("pending:missing_required_bd114_snapshot".to_owned());
+    } else if !has_usable_issue {
+        dispositions.push("pending:insufficient_ttpt_evidence".to_owned());
     } else {
         dispositions.push(format!("kill:{KILL_DATA_01_ID}:not_fired"));
     }
@@ -661,7 +701,10 @@ pub fn evaluate_gate_wedge_01(
 
     let meas_val = obj([
         ("alpha_run", Value::Null),
-        ("calibration_class", kd01.fallback.calibration_class.to_value()),
+        (
+            "calibration_class",
+            kd01.fallback.calibration_class.to_value(),
+        ),
         (
             "current_prices_indeterminate",
             Value::Bool(current_prices_indeterminate),
@@ -785,7 +828,9 @@ mod tests {
     use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, SourceId};
     use fforest_core::sha256::sha256;
     use fforest_core::snapshot::Snapshot;
-    use fforest_core::time::{CivilDate, ForestTime, TimeBounds, TimeEvidence, TimeSource, VintageRef};
+    use fforest_core::time::{
+        CivilDate, ForestTime, TimeBounds, TimeEvidence, TimeSource, VintageRef,
+    };
 
     use super::*;
 
@@ -919,9 +964,24 @@ mod tests {
 
     #[test]
     fn wedge01_fia_pass_at_threshold() {
-        assert_eq!(evaluate_gate_wedge_01(&base_input(20, 200)).unwrap().verdict, Verdict::Pass);
-        assert_eq!(evaluate_gate_wedge_01(&base_input(19, 200)).unwrap().verdict, Verdict::Fail);
-        assert_eq!(evaluate_gate_wedge_01(&base_input(20, 199)).unwrap().verdict, Verdict::Fail);
+        assert_eq!(
+            evaluate_gate_wedge_01(&base_input(20, 200))
+                .unwrap()
+                .verdict,
+            Verdict::Pass
+        );
+        assert_eq!(
+            evaluate_gate_wedge_01(&base_input(19, 200))
+                .unwrap()
+                .verdict,
+            Verdict::Fail
+        );
+        assert_eq!(
+            evaluate_gate_wedge_01(&base_input(20, 199))
+                .unwrap()
+                .verdict,
+            Verdict::Fail
+        );
     }
 
     #[test]
@@ -929,7 +989,10 @@ mod tests {
         let ev = evaluate_gate_wedge_01(&base_input(19, 250)).unwrap();
         assert_eq!(ev.verdict, Verdict::Fail);
         assert_eq!(ev.scope_doc.fia_geography, FiaGeography::PooledGulfSouth);
-        assert!(matches!(ev.calibration_class, EvidenceClass::Transferred { .. }));
+        assert!(matches!(
+            ev.calibration_class,
+            EvidenceClass::Transferred { .. }
+        ));
     }
 
     #[test]
@@ -1036,9 +1099,80 @@ mod tests {
             },
         ];
         let ev = evaluate_gate_wedge_01(&inp).unwrap();
-        assert_eq!(ev.verdict, Verdict::Pass);
+        assert_eq!(ev.verdict, Verdict::Pending);
+        assert_eq!(ev.dispositions, ["pending:insufficient_ttpt_evidence"]);
+        assert_eq!(ev.scope_doc.price_mode, PriceMode::Current);
         assert!(!ev.kd01.ttpt_suspended);
         assert!(!ev.kd01.ttpt_two_consecutive_over_half);
+    }
+
+    #[test]
+    fn wedge01_positive_evidence_matrix() {
+        use Verdict::{Fail, Pass, Pending};
+        let observed = |r, e, n| TtptIssueStatus::Observed {
+            share: TtptRedactedShare::new(r, e, n),
+            archived: true,
+        };
+        let states = [
+            observed(u64::MAX, u64::MAX - 1, 1),
+            observed(51, 49, 0),
+            TtptIssueStatus::Pending268,
+            observed(0, 0, 0),
+        ];
+        let expected = [
+            [Pass, Pass, Pass, Pass],
+            [Pass, Fail, Pending, Pending],
+            [Pass, Pending, Pending, Pending],
+            [Pass, Pending, Pending, Pending],
+        ];
+        for (i, left) in states.iter().enumerate() {
+            for (j, right) in states.iter().enumerate() {
+                let mut input = base_input(20, 200);
+                input.ttpt_issues[0].status = left.clone();
+                input.ttpt_issues[1].status = right.clone();
+                let ev = evaluate_gate_wedge_01(&input).unwrap();
+                assert_eq!(ev.verdict, expected[i][j], "cell {i},{j}");
+                assert_eq!(ev.kd01.fired, ev.verdict == Fail);
+                assert_eq!(
+                    ev.scope_doc.price_mode == PriceMode::FrozenReplay,
+                    ev.kd01.fired
+                );
+                if ev.verdict == Pending {
+                    assert_eq!(ev.dispositions, ["pending:insufficient_ttpt_evidence"]);
+                }
+                input.fia_counts = counts(19, 200, 8, 90);
+                assert_eq!(evaluate_gate_wedge_01(&input).unwrap().verdict, Fail);
+                input.missing_required_snapshot_pending = true;
+                let missing = evaluate_gate_wedge_01(&input).unwrap();
+                assert_eq!(missing.verdict, Pending);
+                assert!(missing.kd01.fired);
+            }
+        }
+    }
+
+    #[test]
+    fn wedge01_expected_issue_window() {
+        let mut input = base_input(20, 200);
+        input.ttpt_issues[1].status = TtptIssueStatus::Pending268;
+        input.ttpt_issues.push(TtptIssue {
+            issue_id: "2026-05".to_owned(),
+            status: TtptIssueStatus::Pending268,
+        });
+        assert_eq!(
+            evaluate_gate_wedge_01(&input).unwrap().verdict,
+            Verdict::Pending
+        );
+        for id in ["2026-01", " 2026-03 ", " "] {
+            input.ttpt_issues[2].issue_id = id.to_owned();
+            assert_eq!(evaluate_gate_wedge_01(&input).unwrap_err().code(), REF_218);
+        }
+        for n in [1, 0] {
+            input.ttpt_issues.truncate(n);
+            assert_eq!(
+                evaluate_gate_wedge_01(&input).unwrap().verdict,
+                Verdict::Pending
+            );
+        }
     }
 
     #[test]
@@ -1046,7 +1180,12 @@ mod tests {
         let ev = evaluate_gate_wedge_01(&base_input(20, 200)).unwrap();
         assert_eq!(ev.la_branch_status, LaBranchStatus::Untested);
         assert_eq!(ev.verdict, Verdict::Pass);
-        assert_eq!(evaluate_gate_wedge_01(&base_input(19, 200)).unwrap().verdict, Verdict::Fail);
+        assert_eq!(
+            evaluate_gate_wedge_01(&base_input(19, 200))
+                .unwrap()
+                .verdict,
+            Verdict::Fail
+        );
     }
 
     #[test]
@@ -1136,7 +1275,10 @@ mod tests {
             },
         ];
         let s = compute_ttpt_issue_share(&rows, &["*"]).unwrap();
-        assert_eq!((s.redacted_qty, s.emitted_qty, s.not_observable_qty), (2, 1, 1));
+        assert_eq!(
+            (s.redacted_qty, s.emitted_qty, s.not_observable_qty),
+            (2, 1, 1)
+        );
         assert!(!s.exceeds_half()); // 2 / 4 == 1/2, not strictly > 1/2
     }
 
@@ -1157,6 +1299,48 @@ mod tests {
         let sum = count_fia_pairs("482025", &rows).unwrap();
         assert_eq!(sum.tx_valid_pairs, 2);
         assert_eq!(sum.tx_counties, 1);
+    }
+
+    #[test]
+    fn wedge01_conflicting_visits_cannot_add_a_county() {
+        let row = cond_row(48, 101, "current", "prev", "482025", 1, 2020);
+        for change in 0..6 {
+            let mut other = row.clone();
+            match change {
+                0 => other.county_cd = 103,
+                1 => other.measyear += 1,
+                2 => other.is_east_tx = false,
+                3 => other.state = "LA".to_owned(),
+                4 => other.prev_plt_cn = "different".to_owned(),
+                _ => other.is_w_la = true,
+            }
+            let mut rows = [row.clone(), other];
+            for _ in 0..2 {
+                let err = count_fia_pairs("482025", &rows).unwrap_err();
+                assert_eq!((err.code(), err.exit().0), (REF_218, 8));
+                rows.reverse();
+            }
+        }
+        let mut excluded = row.clone();
+        excluded.county_cd = 103;
+        excluded.stdorgcd = 0;
+        let mut duplicate = row.clone();
+        duplicate.plt_cn = " current ".to_owned();
+        let rows = [
+            row,
+            excluded,
+            duplicate,
+            cond_row(48, 101, "next", "prev", "482025", 1, 2020),
+            cond_row(48, 103, " ", "prev", "482025", 1, 2020),
+            cond_row(22, 85, "current", "prev", "482025", 1, 2020),
+        ];
+        let counts = count_fia_pairs("482025", &rows).unwrap();
+        assert_eq!((counts.tx_counties, counts.tx_valid_pairs), (1, 2));
+        assert_eq!(
+            (counts.east_tx_counties, counts.east_tx_valid_pairs),
+            (1, 2)
+        );
+        assert_eq!((counts.w_la_counties, counts.w_la_valid_pairs), (1, 1));
     }
 
     #[test]
@@ -1190,6 +1374,9 @@ mod tests {
         assert!(rows.iter().all(|g| g.id.as_str() != GATE_WEDGE_01_ID));
 
         let cand = render_wedge01_gate_toml();
+        assert!(cand.contains(
+            "TTPT not suspended and ≤ 50% Redacted in at least 1 of the last 2 expected issues"
+        ));
         let out = register_wedge01_row_in_memory(&mut rows, cand.as_bytes(), false).unwrap();
         assert_eq!(out, RegisterOutcome::Inserted);
 
@@ -1198,15 +1385,17 @@ mod tests {
         assert_eq!((dup.code(), dup.exit().0), (REF_240, 8));
 
         // `argv` forbidden -> 240/8.
-        let with_argv = cand.replace("operating_curve = []", "operating_curve = []\nargv = [\"bash\"]");
+        let with_argv = cand.replace(
+            "operating_curve = []",
+            "operating_curve = []\nargv = [\"bash\"]",
+        );
         let bad_argv =
             register_wedge01_row_in_memory(&mut rows, with_argv.as_bytes(), false).unwrap_err();
         assert_eq!((bad_argv.code(), bad_argv.exit().0), (REF_240, 8));
 
         // Insert after export -> 240/8.
         let mut fresh = parse_gates_toml("registries/gates.toml", gates_toml).unwrap();
-        let after =
-            register_wedge01_row_in_memory(&mut fresh, cand.as_bytes(), true).unwrap_err();
+        let after = register_wedge01_row_in_memory(&mut fresh, cand.as_bytes(), true).unwrap_err();
         assert_eq!((after.code(), after.exit().0), (REF_240, 8));
     }
 

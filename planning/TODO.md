@@ -18,6 +18,160 @@ published GitHub release, remote tag or installed `fforest` on this PATH. A chec
 considerably more than those distribution facts establish. No current two-host qualification
 or shipped version was demonstrated. Counts below precede the six tasks added by this review.
 
+### Second review at `6adedb0`
+
+Read the earlier counts below as a dated baseline. At this cut both origin heads have advanced
+to `3573c3e`, one commit behind local main and master. Still no remote tags or GitHub releases.
+The [coverage index](../docs/delivery/artifacts/9bcd7c439123a0047c6e4d47c497ba6e03e0800dde57edf76d05f5115c599ea0)
+joins all 624 plan acceptances to the live tasks, each registered command to its placement
+and handler, and the twelve [purpose tests](../purpose-map.json) to earlier run names.
+It inventories all 449 tracked Markdown files by digest, including the 19 plan parts, drafts,
+reviews and old snapshots. Use the assembled plan and accepted decisions to resolve conflicts.
+The inventory is mechanical. An old research proposal does not create a release requirement.
+
+At entry 181 of 820 issues were closed. The same 35 original tasks were closed. The 633 open,
+five active and one blocked include epics. The 2,508 blocking edges have no cycle. Only the
+expected-release roster and wedge rehearsal were ready. The forecast of about 305 days at
+0.545 confidence has no measured basis for the timing of owner admission or publication.
+A single late release can determine the outcome. Keep the dated R6 findings on
+`ff-wp-00-a5b.1`. The full plan check again returned 8 on those two observations alone.
+
+**Reachability.** The 57 dispatch entries all resolve to source functions. The exceptions
+among M0 names are `substrate drift record` and `substrate lift verify`. All eleven M1 names
+and the M2 name lack dispatch. For example, the data handlers delegate to process boundaries.
+A callable function does not establish permission, admitted input or an effect. Across 1,085
+tracked Rust files 156 had candidate words such as “placeholder”, “stub” or “mock”.
+AST searches found zero `todo!` and zero `unimplemented!` invocations. All 170 shell harnesses
+parsed. Nevertheless the Week-1 subexit and wedge scripts returned 8 with every step blocked
+(14 and seven). Both emit fixed answers. They will still do so when the inputs arrive.
+
+#### Decisions a user can and cannot make
+
+These rows refine the goals below. Critical gaps can change a decision or admit a false result.
+Major gaps restrict reuse or scale. The last column names the first work and the evidence needed
+before broadening the claim. The 31 test references include 19 unique Rust leaf-name matches
+in the earlier runs and 12 script or Python references. A name match alone proves no effect.
+
+| Flow and source | Usable today | Remaining work and test |
+|---|---|---|
+| F1 · oracle_lane, LandbaseView | Partial. Prepared CSVs, synthetic pin, real loader and replay. | Critical. BD-128/135/141 must compile the bounded source with independently admitted tools. Alter a seasonal edge and verify the downstream reachable set. |
+| F2 · forest_verbs | Working on supplied Sim histories. Physical removals and retained explanation agree. | Major. BD-156/162/168 need held-out real clusters, an explicit null and a retained failure on invalid histories. |
+| F3 · decisions | Working for the dated synthetic crew bill and receipts. | Critical. BD-223/335 must bind a real cut to the settlement clock. Move receipt availability across payroll by one tick and test a one-cent deficit. |
+| F4 · decisions | Working for the enumerated shared constraint. | Major. BD-360/363/369 must certify feasible alternatives and bounds. Reconcile the same acreage and capacity when two stands compete. |
+| F5 · episode_value, next_cut | Partial. Small buyer calendars, route and payment frontiers, nine Python tests here. | Critical. BD-335 and `ff-wp-16-tcb.15` must carry the prior debtor exposure into a new load. Prove a collection changes the feasible set exactly once. |
+| F6 · delivery_invoicing | Working on supplied accepted deliveries, replay and duplicate refusal. | Critical. BD-373/376/507 must preserve physical and economic identity after processing, split settlement and correction. Reconcile both per lot and consolidated. |
+| F7 · forest_verbs | Working for local evidence loss and byte restoration. | Critical. BD-087/109/141 need independent custody. Restore stale content under the same path and require refusal before reading a cut. |
+| F8 · decisions | Working on supplied survey costs, worst-case budget and paid result. | Major. BD-600–611 need independent owner arithmetic and a matched comprehension experiment. Include decisions to decline the survey. |
+| F9 · episode_cash | Partial. Operating cash, trace identity and truncation control. | Critical. BD-342/347 and `ff-wp-10-o5t.5` must include ending rights and common continuation. Reproduce the reversal below without leaking a future observation. |
+| F10 · forecast_registry | Partial. Adapters and staged outcomes. | Critical. BD-345 and `ff-wp-08-w8c.5–6` require witnessed ordering, an actually later release and independent resolution. Test identical bytes republished later. |
+| F11 · FA bridge | End-to-end posting unproven. No purpose-map test. | Critical. BD-500/507–508/513/522–524 and `ff-wp-16-tcb.8/.14` must carry a corrected close into a funded next opening. Check missing and duplicate source work separately. |
+| F12 · arena | Partial protocol. No purpose-map confirmation test. | Critical. BD-241/244/245/247/342/346 must show fresh sealed worlds, one spend, refusal after exposure, correct error allocation and independent replay. |
+
+#### Gaps left by doing the original tasks literally
+
+All six goals have owners. Four **joint tests** need explicit ownership even if every component
+passes. Each proposed change belongs beside the named code with an independent test driver.
+These are supplements. Preserve the approved milestone definitions and existing data gates.
+
+1. **Wedge evidence, critical, M0.** In `gates/wedge01.rs`, `wedge01_pending_issue_neither`
+   accepted 80% suppression plus Pending at the review cut. B3D-WP-10-42 fixes the failure rule. BD-331 also
+   requires at least one usable issue for success. Separate insufficient evidence from fallback.
+   In the same evaluator, conflicting counties on one pair can inflate the county total.
+   Reconcile current-visit identity before adding a county. Test the numerical boundary against
+   an independent query, then replace the seven fixed blocks only with real admitted receipts.
+2. **Researcher retry, critical, M1.** Extend the agent harness after BD-245/314. Restart
+   discovery with only generated help and an interrupted submission. Compare the externally
+   observable effects and permitted recovery advice across two otherwise identical histories.
+3. **Authority recovery, critical, M2.** Alongside BD-410–412 replay a copied stale local
+   acknowledgement store after a budget change. Check the independent effect journal and
+   principal binding before allowing another attempt. A correct error message is insufficient.
+4. **Products and money, major, M2.** Join the typed moisture conversion in core to BD-373/374
+   and delivery settlement. Re-express the same material on both moisture bases. The buyer's
+   bill, residue credit and terminal rights must reconcile after an interrupted split. Keep the
+   pack migration and acceptance decision separate.
+
+#### Order of work and stop conditions
+
+| When | Owner and input | Decision and rollback |
+|---|---|---|
+| Before Week-1 closes, small local changes | WP-10 `ff-wp-10-o5t.10–13` plus the existing rehearsal .8–9, independently of the live clock | Run the two numerical controls against a scratch query. Withhold a positive result on any contradiction. Keep the current gate runner blocked. |
+| In parallel, external critical path | Operator on 021/029, data lead on 115/099/101–104/109, registry owner on WP-03 .10–11 | Admit only reviewed sources with an independent expected calendar. Until the firewall and both host receipts are real, retain quarantine. Do not spend the decision window on setup. |
+| From the original BD-114 close | WP-05 on 179 and WP-10 on 331, within two weeks | Recompute on final receipts. Record failure and the appropriate regional or pricing fallback when observed. Report missing evidence and elapsed time separately. A retry cannot change the start. |
+| Before the M1 and M2 campaigns, medium integration work | Agent harness, effect receiver and mill owners on the three independent replays above | Stop interpretation at the first unaccounted effect, hidden disclosure or missing right. Preserve both branches and original inputs. Fix and rerun on fresh fixtures before drawing a new sample. |
+
+#### Evidence that survives a restart
+
+Use a fresh root and an independent observer for each challenge. For the agent, freeze a map of
+opaque identifiers **before** comparing the replies. Compare visible field names, refusals,
+retry advice, cost and status polling before reveal. A one-field disclosure is a failed control
+even when the policy takes identical actions. Compare response timing on matched repeated runs
+as a separate diagnostic. A clock difference alone is inconclusive. Preserve the first mismatch.
+For the authority test keep the receiver outside the restored store. Restore both before and
+after a lost acknowledgement. Count sends, charges and reservations independently. A receiver
+that cannot answer leaves a visible reservation. For the mill, swap the allocation of proceeds
+between two debtors without changing the consolidated total. Require a failed lot-to-invoice
+join. A comparison that cannot detect its planted error supplies no positive evidence.
+
+#### Independent calculations that could overturn the result
+
+* For TTPT classify observed issues as U (D > 0 and 2R ≤ D) or H (2R > D), where D counts
+  Emitted + Redacted + NotObservable and R includes suppressed quantity tokens. Classify
+  missing or zero-denominator evidence as ?. Enumerate the nine ordered pairs. With no
+  suspension, required snapshot block or FIA failure, any U passes (five pairs), HH fails,
+  H?, ?H and ?? are pending. An older U cannot rescue H?. A verified suspension overrides
+  the price comparison. Keep the existing independent kill assessment.
+* For FIA compare the set of qualifying pairs and its projection onto current counties.
+  A 200-pair file in 19 counties fails even when one pair is repeated with a twentieth
+  county label. Reject the contradiction before projection. Hold the count fixed and
+  substitute one eligible visit to test that the independent membership check detects it.
+* For the mill, 12 green tonnes at 25% wet basis = 9 dry tonnes at 1/3 water per dry tonne.
+  Track the three tonnes of water separately. Split, permute and recombine before comparing
+  the bill. Round once at the declared billing boundary. Preserve a residual explicitly when
+  line items round separately. Compare debit and credit by debtor before summing the owner.
+* For decisions whose terminal difference lies in [L,U] with dated net cash difference C,
+  report a robust win only if C + L > 0 and a robust loss only if C + U < 0. Preserve ties and
+  overlap. Test exact equality and one-cent neighbors in `ff-wp-10-o5t.5`. Use feasible joint
+  continuations. Summing independently optimal stands can spend one mill slot twice.
+* For BD-262 record the denominator of completed arms, failed attempts, restarts and discarded
+  work. Report the union of wall intervals separately from summed CPU. An interrupted run
+  with fewer arms cannot qualify on speed. Keep the existing host and workload limits.
+
+#### Work and evidence from the second review
+
+The new task pairs are WP-10 `ff-wp-10-o5t.10 → .11` (prices) and `.12 → .13` (visits),
+WP-09 `ff-wp-09-zki.5 → .6` (agent), WP-12 `ff-wp-12-z8m.1 → .2` (recovery) and
+WP-11 `ff-wp-11-a07.2 → .3` (mill). BD-331 now depends on both evaluator corrections.
+Each WP-10 test also uses the independent rehearsal. The later pairs wait on their actual
+interfaces. They add no new release gate. The three revisions above changed the sequence,
+independent observables and falsifying calculations. The five subsequent checks addressed
+missing dependencies, live versus fixture scope, incomplete windows and late retries, then
+conflicting predecessors and negative controls. The last check found no further revisions.
+All 809 tasks had their required headings, parent and acceptance. All 820 prior descriptions
+retained every original line and all acceptances were unchanged. The pre-implementation
+graph passed B3 with 830 issues and no cycles. Of 29 items counted as actionable by bv, only
+four were returned by `br ready`. Use the latter to start work.
+
+* [Offline runner](../e2e/wedge_rehearsal.py) and [tests](../tests/test_wedge_rehearsal.py)
+  close `ff-wp-10-o5t.8–9`. Reproduce with `python3 -BI tests/test_wedge_rehearsal.py`.
+  The [eight tests](../docs/delivery/artifacts/933bee1552016c0c03d7bb0328850a29023f601cff7a88c80586e4a31b385eb0)
+  cover the 3×3 count grid, two independent unknown states in a 4×4 price grid, release
+  order, bad evidence, fresh roots and interrupted log writes. The full tests directory
+  passed 17/17. Separate runs passed 90 Week-1 tests and ten inventory tests.
+* [All 21 runs](../docs/delivery/artifacts/636f19ca8aa93910ddeb167ffe1910da053fecd034067fe8e63d97904f509f5c)
+  retain the exact argv and 147 NDJSON stage entries as JSON. Ten processes exited zero
+  for determinate results, including five unfavorable ones. Eleven returned 8 as expected.
+  The late probe still shows the underlying arithmetic and refuses completion. A deliberately
+  wrong expectation fails. The driver writes neither a gate nor an ADR. Its clock begins at
+  a fixed synthetic UTC instant and treats exactly 14 days as on time. The fixture's simplified
+  FIADB table, manually supplied token strings and invented LA shortfall are diagnostic only.
+  Neither the real publication calendar nor the operator's deadline convention is established.
+* [The Rust evaluator](../crates/fforest-verify/src/gates/wedge01.rs) now separates observed
+  failure, absence of positive evidence and verified success. It checks unique issue keys
+  and one consistent predecessor, county, measurement year and regional assignment per
+  eligible current visit. The proposed registration text follows the accepted §36 row.
+  No registry was changed. The caller still supplies the calendar, aggregate counts,
+  source hashes and snapshot list. An empty supplied pin list alone proves no receipt.
+
 ### What matters for the next decision
 
 - **The cash tools have earned a place in the experiment.** On the README's 20 synthetic acres

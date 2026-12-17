@@ -447,7 +447,7 @@ def run(native, audit, exe, args):
     return simulate(native, audit, exe, source, choice, terms, deadline)
 
 
-def simulate(native, audit, exe, source, choice, terms, deadline=None):
+def simulate(native, audit, exe, source, choice, terms, deadline=None, *, certified=None):
     terms = list(terms)
     split = terms.index("--roads") if "--roads" in terms else len(terms)
     prior = next((c for c in source["cases"] if c["closed"] is None and c["choice"] == choice), None)
@@ -500,11 +500,20 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None):
         return priced[key]
 
     snapshots = []
-    for when, balances in openings(buyers, deadline):
-        owner = owner_at(prior, funds, when) if funds is not None else None
+    if certified is None:
+        points = openings(buyers, deadline)
+    else:
+        require(deadline is None and funds is not None, "expected one funded balance")
+        points = [(certified["when"], certified["buyers"])]
+    for when, balances in points:
+        owner = None
         carry = None
-        if owner is not None:
-            items = early_collection.open_items(prior, when)
+        if funds is not None:
+            if certified is None:
+                owner = owner_at(prior, funds, when)
+                items = early_collection.open_items(prior, when)
+            else:
+                owner, items = certified["owner"], certified["items"]
             if owner["required_through_cents"] <= funds["opening_cents"]:
                 carry = {
                     "prior_outlays_cents": owner["first_outlays_cents"],
@@ -560,6 +569,14 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None):
             snapshots[-1]["owner"] = owner
             snapshots[-1]["contingency"] = contingency(
                 native[1], balances, items, owner, funds["opening_cents"], priced_snapshot, price)
+    if certified is not None:
+        return {"scope": "Sim only at the selected first-sale balance. The proof covers aggregate timber "
+                         "cash and receivables. Party allocations and dates use the supplied scenario. "
+                         "All first-sale costs reserved. Further collections are separate what-ifs. "
+                         "No standing inventory carry, waiting costs, dispatch or book changes.",
+                "fa_revision": source["fa_revision"], "prior_report_sha256": source["report_sha256"],
+                "prior_terms": source["terms"], "prior_choice": choice, "funds": funds,
+                "proof": certified["proof"], "open_timber": certified["items"], "snapshot": snapshots[0]}
     answer = {"scope": "Sim independent cuts at fixed prices, roads and relative dates. "
                         "No standing inventory carry, waiting costs, dispatch or book changes.",
                   "fa_revision": source["fa_revision"], "prior_report_sha256": source["report_sha256"],

@@ -21,16 +21,22 @@ def sha(path):
         return digest.hexdigest()
 
 
-def binaries(scratch, pinned=None):
-    source, tree = pinned if pinned is not None else export_source(scratch)
+def build_programs(scratch, source, *, journal):
     target = scratch / "native"
     env = dict(os.environ, CARGO_TARGET_DIR=str(target), CARGO_BUILD_BUILD_DIR=str(target),
                CARGO_INCREMENTAL="0", CARGO_PROFILE_DEV_DEBUG="0")
-    subprocess.run(["cargo", "build", "-j", "2", "--locked", "-p", "fa-cli", "--bin", "fa",
+    cli = ["-p", "fa-cli", "--bin", "fa"] if journal else []
+    subprocess.run(["cargo", "build", "-j", "2", "--locked", *cli,
                     "-p", "fa-verify", "--bin", "fa-verify",
                     "--config", 'profile.dev.package."*".opt-level=0'],
                    cwd=source, env=env, check=True)
-    programs = [target / "debug" / name for name in ("fa", "fa-verify")]
+    return target / "debug"
+
+
+def binaries(scratch, pinned=None):
+    source, tree = pinned if pinned is not None else export_source(scratch)
+    built = build_programs(scratch, source, journal=True)
+    programs = [built / name for name in ("fa", "fa-verify")]
     tables = [source / "registries" / f"{name}.toml"
               for name in ("units", "conversion_laws", "rounding_laws", "exit_codes")]
     files = [*programs, *tables, source / "Cargo.lock", source / "rust-toolchain.toml"]
@@ -299,10 +305,13 @@ def cold_check(verifier, destination, proof, controls=False):
 
 def verify_export(comparison, directory, verifier):
     """Check a complete export against a separately retained issuer result."""
+    return verify_comparison(comparison.read_bytes(), directory, verifier)
+
+
+def verify_comparison(raw, directory, verifier):
     import timber_balance
     from mill_cash_fa import digest, integer, unique
 
-    raw = comparison.read_bytes()
     example = json.loads(raw, object_pairs_hook=unique)["example"]
     require(isinstance(example, dict) and example.get("verified_after_removal") is True
             and isinstance(example.get("report"), dict), "no exported reports")
@@ -698,6 +707,12 @@ def native_models(root):
     return build_oracle(root), buyer_balances.reference(root)
 
 
+def pricing_tools(root):
+    source, _ = export_source(root)
+    verifier = build_programs(root, source, journal=False) / "fa-verify"
+    return native_models(root), verifier
+
+
 def check_deadlines(programs, native, root):
     import mill_cash_fa as audit
 
@@ -895,6 +910,14 @@ def run_session(root, args, destination):
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--reprice-proof"]:
+        import verified_cut
+
+        verified_cut.parse(args[1:])
+        with tempfile.TemporaryDirectory(prefix="forest-reprice-") as tmp:
+            result = verified_cut.reprice(*pricing_tools(Path(tmp)), args[1:])
+        print(json.dumps(result, sort_keys=True))
+        return
     if args[:1] == ["--verify-proof"]:
         require(len(args) == 4, "expected --verify-proof TRUSTED.json PROOF_DIR FA_VERIFY")
         print(json.dumps(verify_export(*map(Path, args[1:])), sort_keys=True))

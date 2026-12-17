@@ -13,6 +13,7 @@ sys.path.insert(0, str(E2E))
 import early_collection
 import fa_scratch
 import next_cut
+import verified_cut
 
 
 def schedule(dates, opening, deadline, limit=1200000):
@@ -173,6 +174,38 @@ def shared_buyer(dates, advances, at_issue=True):
              "replay": {"room_by_buyer_cents": {"P": 4 + collected + sum(advances)}}}
     when = {"day": 1, "phase": "after_invoices" if at_issue else "after_collections"}
     return prior, {"when": when, "collected_cents": collected, "offer": offer}
+
+
+class VerifiedCutTests(unittest.TestCase):
+    def test_advance_preserves_a_missed_bill_and_only_helps_until_due(self):
+        funds = {"opening_cents": 100, "floor_cents": 10}
+        prior = {"funding": {"harvest": {"outlays_cents": 120, "required_cents": 155}},
+                 "calendar": [{"day": 6, "received_cents": 60}],
+                 "cash_troughs": [(0, 20), (2, 9), (3, -5), (6, -10), (7, 50)]}
+        advance = {"when": {"day": 2}, "offer": {"payments": [{"payment_cents": 20, "scheduled_day": 6}]}}
+        for d, cash in [(2, 20), (3, 20), (6, 60), (7, 60)]:
+            when = {"day": d, "phase": "after_collections"}
+            result = verified_cut.owner_balance(prior, funds, when, cash, advance)
+            self.assertEqual(result["first_required_cents"], 101)
+            self.assertEqual(result["required_through_cents"], 101)
+            self.assertEqual(result["second_opening_cents"], cash - 20)
+        prior["cash_troughs"][-1] = (7, 8)
+        self.assertEqual(verified_cut.owner_balance(prior, funds, when, cash, advance)["first_required_cents"], 102)
+
+    def test_bad_repricing_requests_fail_without_a_build(self):
+        start = ["--reprice-proof", "trusted.json", "proof"]
+        bids = ["--mills", "43", "10", "1000", "2", "A:320:10:3200:61"]
+        for args, reason in [
+                (["forecast", "prior.json", "nominal"], "expected TRUSTED.json"),
+                (["invoiced", "prior.json", "nominal", "--by-day", "30"], "without --by-day"),
+                (["closing", "prior.json", "nominal", *bids, "--funds", "1", "1"], "supply only bids")]:
+            with tempfile.TemporaryDirectory() as folder:
+                p = subprocess.run([sys.executable, "-BI", E2E / "fa_scratch.py", *start, *args, *bids],
+                                   cwd=folder, env={"PATH": ""}, timeout=10,
+                                   text=True, capture_output=True, check=False)
+                self.assertEqual((p.returncode, p.stdout), (1, ""))
+                self.assertIn(reason, p.stderr)
+                self.assertEqual(list(Path(folder).iterdir()), [])
 
 
 class SettlementTests(unittest.TestCase):

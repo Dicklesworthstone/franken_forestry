@@ -1,0 +1,142 @@
+"""Reprice an independent Sim assignment at one verified first-sale balance."""
+import json
+from pathlib import Path
+
+import early_collection
+import mill_cash_fa
+import next_cut
+from stand_cash_fa import require
+
+
+def parse(args):
+    require(len(args) >= 4 and args[2] in ("invoiced", "conditional", "closing"),
+            "expected TRUSTED.json PROOF_DIR STAGE PRIOR.json CHOICE --mills ...")
+    path, choice, terms, deadline = next_cut.parse(args[3:])
+    require(deadline is None, "select one certified balance without --by-day")
+    return path, choice, terms
+
+
+def owner_balance(prior, funds, when, paid, advances):
+    """Subtract the reserve once. An advance cannot cure a gap at or before its receipt."""
+    owner = next_cut.owner_at(prior, funds, when)
+    if advances:
+        # Costs precede receipts. On the original due date the advance is
+        # still available before bills, but contributes nothing extra afterward.
+        def extra(day):
+            return sum(p["payment_cents"] for p in advances["offer"]["payments"]
+                       if advances["when"]["day"] < day
+                       and (p["scheduled_day"] is None or day <= p["scheduled_day"]))
+
+        needs = [(d, funds["opening_cents"] + funds["floor_cents"] - low - extra(d))
+                 for d, low in prior["cash_troughs"]]
+        owner["required_through_cents"] = max(n for d, n in needs if d <= when["day"])
+        owner["first_required_cents"] = max(n for _, n in needs)
+    owner["collected_cents"] = paid
+    owner["second_opening_cents"] = funds["opening_cents"] - owner["first_outlays_cents"] + paid
+    return owner
+
+
+def applications(example, prior, stage, at):
+    """Match the selected payment to the original debit and the supplied delivery links."""
+    early = example.get("early_payment")
+    if early:
+        early_collection.remaining_schedule(prior, early, early["when"]["day"])
+    offered = {p["invoice"]: p for p in early["offer"]["payments"]} if early else {}
+    links = [link for link in example["deliveries"] if link["invoiced_cents"]]
+    require(len(links) == len(prior["timber_items"]), "changed delivery count")
+    receipts, entries, sequences = {}, set(), set()
+
+    def entry(row, low, high):
+        seq = mill_cash_fa.integer(row["recorded_at"], low, high)
+        require(row["entry"] not in entries and seq not in sequences, "repeated journal entry")
+        entries.add(row["entry"])
+        sequences.add(seq)
+        return seq
+
+    for link, item in zip(links, prior["timber_items"], strict=True):
+        key, gross = item["invoice"], item["open_cents"]
+        mill_cash_fa.expect(link, invoice=key, mill=item["mill"], invoiced_cents=gross,
+                            payment_day=item["scheduled_day"])
+        entry(link["sale"], 1, example["historical_at"])
+        first = offered[key]["payment_cents"] if key in offered else None
+        require(link.get("applied_cents") == first and type(link.get("applied_cents")) is type(first),
+                "changed early application")
+        if first is not None:
+            require(link["receipt"] is not None and early["before_at"] < link["receipt"]["recorded_at"]
+                    <= example["report"].get("conditional", example["report"]["closing"])["known_at"],
+                    "wrong early receipt sequence")
+        parts = [(link["receipt"], first or gross)]
+        if "settlement" in link:
+            require(first and 0 < link["settled_cents"] == gross - first
+                    and link["settlement"]["recorded_at"] > example["report"]["conditional"]["known_at"],
+                    "changed remaining application")
+            parts.append((link["settlement"], gross - first))
+        for record, amount in parts:
+            if record is None:
+                continue
+            seq = entry(record, example["historical_at"] + 1, example["report"]["closing"]["known_at"])
+            if seq <= at:
+                receipts[key] = receipts.get(key, 0) + amount
+    if stage == "invoiced":
+        return {"day": 1, "phase": "after_invoices"}, receipts, None
+    if early and (stage == "conditional" or "conditional" not in example["report"]):
+        return early["when"], receipts, early
+    rows = example["snapshots"]
+    when = {"day": rows[-1]["day"], "phase": "after_collections" if len(rows) > 1 else "after_invoices"}
+    return when, receipts, early
+
+
+def opening(model, prior, funds, example, verified, stage):
+    record = next(r for r in verified["reports"] if r["stage"] == stage)
+    amounts = verified["balances"][stage]
+    when, receipts, early = applications(example, prior, stage, record["known_at"])
+    # Include the selected day even when it fell between buyer events.
+    points = next_cut.openings(prior["buyers"], when["day"])
+    balances = next((b for t, b in points if t == when), None)
+    require(balances is not None, "unknown reporting phase")
+    items = early_collection.open_items(prior, when)
+    open_ids = {i["invoice"] for i in items}
+    ahead = [p for p in early["offer"]["payments"] if p["invoice"] in open_ids] if early else []
+    # Only early payments on still-outstanding items add to scheduled cash.
+    # All others are already included in the original buyer statement.
+    proposal = {"payment_cents": sum(p["payment_cents"] for p in ahead), "payments": ahead}
+    balances = early_collection.apply(model, balances, items, proposal)
+    prepaid = {p["invoice"]: p["payment_cents"] for p in ahead}
+    for item in prior["timber_items"]:
+        key = item["invoice"]
+        amount = item["open_cents"] - receipts.get(key, 0)
+        expected = item["open_cents"] - prepaid.get(key, 0) if key in open_ids else 0
+        require(amount == expected, "delivery differs from recorded receipt")
+    left = [dict(i, open_cents=i["open_cents"] - prepaid.get(i["invoice"], 0))
+            for i in items if i["open_cents"] > prepaid.get(i["invoice"], 0)]
+    require(sum(receipts.values()) == amounts["cash_cents"] and
+            sum(i["open_cents"] for i in left) == amounts["open_cents"], "wrong verified opening")
+    owner = owner_balance(prior, funds, when, amounts["cash_cents"], early)
+    proof = {**record, **amounts, "comparison_sha256": verified["comparison_sha256"],
+             "verifier_sha256": verified["verifier_sha256"]}
+    return {"when": when, "buyers": balances, "owner": owner, "items": left, "proof": proof}
+
+
+def reprice(native, verifier, args):
+    import fa_scratch
+
+    path, choice, terms = parse(args)
+    raw = Path(args[0]).read_bytes()
+    verified = fa_scratch.verify_comparison(raw, Path(args[1]), verifier)
+    example = json.loads(raw)["example"]
+    stage = args[2]
+    require(stage in verified["balances"], "no such certified stage")
+    source = mill_cash_fa.audit(native, path.read_bytes(), carry=choice)
+    require(source["report_sha256"] == example.get("report_sha256") and source["terms"] == example["terms"]
+            and choice == example["choice"], "wrong prior sale or assignment")
+    prior = next(c for c in source["cases"] if c["closed"] is None and c["choice"] == choice)
+    require(source.get("funds") and prior.get("buyers") and prior.get("timber_items"),
+            "expected a funded prior sale with buyer limits")
+    # Ordinary journal runs omit the two carry-only fields.
+    expected = prior if "early_payment" in example else {
+        k: v for k, v in prior.items() if k not in ("timber_items", "cash_troughs")}
+    require(json.dumps(expected, sort_keys=True) == json.dumps(example["checked_sale"], sort_keys=True),
+            "changed audited prior statement")
+    point = opening(native[1], prior, source["funds"], example, verified, stage)
+    return next_cut.simulate(native, mill_cash_fa.audit, mill_cash_fa.episode(), source, choice, terms,
+                             certified=point)

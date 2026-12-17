@@ -170,7 +170,7 @@
         {
           "id": "e2e/fa_scratch.py --self-test",
           "stand_ins": [
-            "The pinned accounting CLI and separate verifier run on temporary books. The reviewer is a synthetic fixture. Simulated invoices and payments exclude earlier work and company balances."
+            "The pinned accounting CLI and separate verifier run on temporary books. The reviewer is a synthetic fixture. The first-sale journal applies early and remaining receipts to the same invoice, preserving the earlier balance. It excludes older work and company balances."
           ]
         },
         {
@@ -201,6 +201,12 @@
           "id": "tests/test_next_cut.py::NextCutTests",
           "stand_ins": [
             "Compare all phases of a two-buyer Sim calendar with daily cash and credit, including same-day bills. Enumerate bounded payment splits and check malformed commands in the real CLI. This offline tier excludes native scoring and accounting."
+          ]
+        },
+        {
+          "id": "tests/test_next_cut.py::SettlementTests",
+          "stand_ins": [
+            "A shared buyer has two small invoices, an older balance and a hold. Compare each scheduled cent, unpaid invoice, buyer room and timing difference with direct enumeration including undated items. No posting or interest calculation."
           ]
         },
         {

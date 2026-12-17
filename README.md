@@ -1416,7 +1416,7 @@ scratch book only for a conditional result. The first sale creates
 $10,200 in receivables. A pays $4,200 and the simulated cent from B
 leaves $5,999.99 open. Only the last snapshot is conditional.
 
-The journal stops there. It excludes the later payment, older debt,
+By default the journal stops there. It excludes the later payment, older debt,
 the next delivery and the owner's starting balance. An invoice ID
 identifies a delivery slot within a single assignment. Keep the prior
 report hash and selected choice with it. The two exported proofs cover
@@ -1424,6 +1424,39 @@ the balance at invoicing and after the conditional payment. Use the
 [offline verification steps](#follow-the-deliveries-into-a-disposable-accounting-book)
 with `early-proof` and `early.json`. These simulated balances give no
 evidence that a buyer has agreed to pay.
+
+#### How much will still arrive on the original payment date?
+
+Use the [staggered sale](#which-payment-should-i-rehearse-before-the-deadline)
+above. Add `--settle-through 61` before `--least-payment` or
+`--early-payment` to follow the first sale through the end of day 61.
+The dispatch deadline stays at day 60.
+
+```bash
+rch exec --job --result-dir settled-proof -- python3 -I e2e/fa_scratch.py \
+  --proof-out settled-proof --settle-through 61 --least-payment - contingency \
+  staggered.json nominal --by-day 60 --mills 43 10 1000 2 \
+  A:320:10:3200:61 B:320:10:3200:61 > settled.json
+jq '.example | {snapshots, settlement, verified_after_removal}' settled.json
+```
+
+Q pays $2,400 early on day 30. Only **$2,400** of the original $4,800
+arrives on day 61. The two receipts apply to the same delivery.
+The cash lead lasts 31 days, or 7,440,000 cent-days. This measures
+timing only. The simulation assigns no interest or waiting cost.
+
+`settlement.events` compares scheduled and adjusted timber cash and
+shows credit available per buyer before any second sale. Older payments
+and released holds free credit only. An undated balance stays open.
+Choose a day from the selected payment through day 730, inclusive.
+A day-one payment after invoicing precedes that day's scheduled receipts.
+The simulation stops at the chosen day even if some invoices remain open.
+
+When another receipt posts, verify `invoiced`, `conditional` and `closing`
+using the [offline steps](#follow-the-deliveries-into-a-disposable-accounting-book).
+Otherwise `closing` already covers the early payment. Read
+`settlement.payment_balance` for the applicable proof name.
+The ready, wait and unavailable choices still produce no journal.
 
 ### Can an omitted haul bill make the next job look affordable?
 

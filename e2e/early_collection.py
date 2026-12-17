@@ -284,3 +284,103 @@ def apply(model, balances, items, proposal, target=None):
         total += paid
     require(total == proposal["payment_cents"], "unreconciled early cash")
     return adjusted
+
+
+def remaining_schedule(prior, early, through):
+    """Compare the original and conditional first sale after the selected receipt.
+
+    Only the portion still ahead of schedule increases the original buyer
+    room. An undated item never catches up merely because time has passed.
+    """
+    when, offer = early["when"], early["offer"]
+    start = when["day"]
+    require(type(through) is int and start <= through <= 730, "settlement before payment or past day 730")
+    items = open_items(prior, when)
+    indexed = {i["invoice"]: i for i in items}
+    require(len(indexed) == len(items), "duplicate outstanding invoice")
+    prepaid = {}
+    for p in offer["payments"]:
+        key, amount = p["invoice"], p["payment_cents"]
+        item = indexed.get(key)
+        require(item and key not in prepaid and all(p[k] == v for k, v in item.items())
+                and type(amount) is int and 0 < amount <= item["open_cents"]
+                and p["remaining_cents"] == item["open_cents"] - amount,
+                "invalid conditional invoice")
+        prepaid[key] = amount
+    paid = sum(prepaid.values())
+    require(0 < paid == offer["payment_cents"], "incorrect payment total")
+    first = start if when["phase"] == "after_invoices" else start + 1
+    states = {b["debtor"]: b for b in prior["buyers"]}
+    changes = {}
+    for b in prior["buyers"]:
+        for event in b["collections"]:
+            if event["day"] < first:
+                states[b["debtor"]] = event
+            elif event["day"] <= through:
+                changes.setdefault(event["day"], {})[b["debtor"]] = event
+
+    room = offer["replay"]["room_by_buyer_cents"].copy()
+    for name, state in states.items():
+        extra = sum(prepaid.get(i["invoice"], 0) for i in items if i["debtor"] == name)
+        require(room[name] == state["room_cents"] + extra, "incorrect opening buyer credit")
+    ahead = paid
+    outstanding = {k: i["open_cents"] - prepaid.get(k, 0) for k, i in indexed.items()}
+    require(sum(outstanding.values()) + paid + early["collected_cents"] == prior["invoiced_cents"],
+            "incorrect opening receivable")
+    rows = []
+    cent_days, previous = 0, start
+    for day in sorted(changes):
+        cent_days += (day - previous) * ahead
+        previous = day
+        due = [i for i in items if i["scheduled_day"] == day]
+        amounts = {i["invoice"]: outstanding.pop(i["invoice"]) for i in due}
+        for name, event in changes[day].items():
+            owing = [i for i in due if i["debtor"] == name]
+            require(sum(i["open_cents"] for i in owing) == event["new_paid_cents"],
+                    "incorrect scheduled buyer collection")
+            # Older principal and released holds free room, never timber cash.
+            room[name] += (event["prior_paid_cents"] + event["released_cents"]
+                           + sum(amounts[i["invoice"]] for i in owing))
+            extra = sum(prepaid.get(k, 0) for k in outstanding if indexed[k]["debtor"] == name)
+            require(room[name] == event["room_cents"] + extra, "buyer credit drift")
+        scheduled = sum(i["open_cents"] for i in due)
+        received = sum(amounts.values())
+        ahead -= scheduled - received
+        rows.append({"day": day, "original_receipt_cents": scheduled, "received_cents": received,
+                     "by_invoice_cents": {k: v for k, v in amounts.items() if v},
+                     "open_cents": sum(outstanding.values()), "cash_ahead_cents": ahead,
+                     "room_by_buyer_cents": room.copy()})
+    cent_days += (through - previous) * ahead
+    require(all(indexed[k]["scheduled_day"] is None or indexed[k]["scheduled_day"] > through
+                for k in outstanding), "missing scheduled collection")
+    return {"through_day": through, "events": rows, "cash_ahead_cents": ahead,
+            "cash_ahead_cent_days": cent_days, "room_by_buyer_cents": room,
+            "open_cents": sum(outstanding.values()),
+            "open_by_invoice_cents": {k: v for k, v in outstanding.items() if v}}
+
+
+def verify_schedule(model, prior, early, schedule):
+    """Replay each buyer from issue through the requested date in fa-reference."""
+    when = early["when"]
+    for b in prior["buyers"]:
+        name = b["debtor"]
+        items = {i["invoice"]: i["open_cents"] for i in prior["timber_items"] if i["debtor"] == name}
+        moves = [(0, "prior", b["prior_cents"]), (0, "held", b["held_cents"])]
+        moves.extend((2, k, amount) for k, amount in items.items())
+        for event in b["collections"]:
+            day = event["day"]
+            if day > schedule["through_day"]:
+                break
+            slot = 2 * day + 1
+            moves.extend([(slot, "prior", -event["prior_paid_cents"]), (slot, "held", -event["released_cents"])])
+            if day < when["day"] or (day == when["day"] and when["phase"] == "after_collections"):
+                moves.extend((slot, i["invoice"], -i["open_cents"]) for i in prior["timber_items"]
+                             if i["invoice"] in items and i["scheduled_day"] == day)
+        moves.extend((2 * when["day"] + 1, p["invoice"], -p["payment_cents"])
+                     for p in early["offer"]["payments"] if p["debtor"] == name)
+        moves.extend((2 * row["day"] + 1, k, -amount) for row in schedule["events"]
+                     for k, amount in row["by_invoice_cents"].items() if k in items)
+        remaining = verify_items(model, b["limit_cents"], moves)
+        require(b["limit_cents"] - sum(remaining.values()) == schedule["room_by_buyer_cents"][name]
+                and all(remaining.get(k, 0) == schedule["open_by_invoice_cents"].get(k, 0) for k in items),
+                "FA differs from remaining timber schedule")

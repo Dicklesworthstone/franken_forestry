@@ -198,13 +198,18 @@ class Scratch:
                 and info["oid"] == info["bytes"][-64:], "wrong report identity")
         return "C:" + info["oid"], lines[0]
 
-    def verify(self, locator, original):
+    def verify(self, locator, original, conditional=None):
         closing, final = self.certificate(self.head())
         require(locator != closing, "missing later snapshot")
         state = self.one("checkpoint", "create", "--grant", "witness", event="checkpoint_created")
         head = self.head()
         proof = {"public_key": state["public_key"]}
-        for phase, which, expected in [("invoiced", locator, original), ("closing", closing, final)]:
+        reports = [("invoiced", locator, original)]
+        if conditional is not None:
+            require(conditional[0] not in (locator, closing), "missing intermediate receipt")
+            reports.append(("conditional", *conditional))
+        reports.append(("closing", closing, final))
+        for phase, which, expected in reports:
             [replayed], _ = self.run("replay", which)
             require(replayed == expected, "historical certificate output changed")
             bundle = self.root / f"{phase}.fab"
@@ -248,11 +253,15 @@ def verify_report(verifier, bundle, receipt, key, expected, refused=False):
                 <= {c["check"] for c in verdict["checks"]}, "incomplete offline verification")
 
 
+def proof_phases(proof):
+    return ("invoiced", "conditional", "closing") if "conditional" in proof else ("invoiced", "closing")
+
+
 def export_proofs(source, destination, proof):
     # Nothing else from the scratch directory is exportable. In particular,
     # never copy the book directory, a secret, or a plan by walking the tree.
     files = {}
-    for phase in ("invoiced", "closing"):
+    for phase in proof_phases(proof):
         for suffix, field in [("fab", "bundle_sha256"), ("receipt", "receipt_sha256")]:
             name = f"{phase}.{suffix}"
             data = (source / name).read_bytes()
@@ -265,7 +274,7 @@ def export_proofs(source, destination, proof):
 
 
 def cold_check(verifier, destination, proof, controls=False):
-    for phase in ("invoiced", "closing"):
+    for phase in proof_phases(proof):
         bundle = destination / f"{phase}.fab"
         receipt = destination / f"{phase}.receipt"
         key = proof["public_key"]
@@ -335,6 +344,15 @@ def mill_command(args):
     return choice, command
 
 
+def settlement_args(args):
+    if args[:1] != ["--settle-through"]:
+        return None, args
+    require(len(args) > 2 and args[1].isascii() and args[1].isdecimal() and 1 <= int(args[1]) <= 730,
+            "expected settlement day from 1 through 730")
+    require(args[2] in ("--early-payment", "--least-payment"), "settlement requires a payment selection")
+    return int(args[1]), args[2:]
+
+
 def early_command(args):
     import next_cut
 
@@ -383,9 +401,9 @@ def select_payment(answer, when, closed, target):
 def check_items(book, links):
     rows = book.one("open-items", "--account", "1200", event="open_items")["items"]
     items = {row["entry"]: row for row in rows}
-    expected = {record["entry"] for link in links for record in (link["sale"], link["receipt"])
-                if record is not None}
-    require(len(items) == len(rows) == len(expected) and items.keys() == expected,
+    expected = [record["entry"] for link in links
+                for record in (link["sale"], link["receipt"], link.get("settlement")) if record is not None]
+    require(len(items) == len(rows) == len(expected) and items.keys() == set(expected),
             "missing or extra receivable leg")
     for link in links:
         invoice, payment = link["sale"], link["receipt"]
@@ -393,19 +411,24 @@ def check_items(book, links):
             continue
         debit = items[invoice["entry"]]
         gross = link["invoiced_cents"]
-        amount = link.get("applied_cents", gross) if payment else 0
+        amounts = {}
+        if payment:
+            amounts[payment["entry"]] = link.get("applied_cents", gross)
+        if "settlement" in link:
+            amounts[link["settlement"]["entry"]] = link["settled_cents"]
+        amount = sum(amounts.values())
         require(debit["original"] == usd(gross) and debit["open"] == usd(gross - amount)
                 and debit["applied"] == usd(amount) and debit["side"] == "debit",
                 "incorrect amount applied to delivery")
-        if not payment:
-            require(not debit["applications"], "unexplained application")
-            continue
-        [applied] = debit["applications"]
-        credit = items[payment["entry"]]
-        require(applied["live"] is True and applied["entry"] == payment["entry"]
-                and applied["amount"] == usd(amount) and credit["side"] == "credit"
-                and credit["applied_out"] == usd(amount) and credit["open"] == usd(0),
-                "payment applied to wrong invoice")
+        applied = {a["entry"]: a for a in debit["applications"]}
+        require(len(applied) == len(debit["applications"]) and applied.keys() == amounts.keys(),
+                "missing or duplicate invoice application")
+        for entry, cents in amounts.items():
+            credit = items[entry]
+            require(applied[entry]["live"] is True and applied[entry]["amount"] == usd(cents)
+                    and credit["side"] == "credit" and credit["original"] == usd(cents)
+                    and credit["applied_out"] == usd(cents) and credit["open"] == usd(0),
+                    "payment applied to wrong invoice")
 
 
 def deadline_choice(answer, closed, target):
@@ -443,9 +466,11 @@ def deadline_choice(answer, closed, target):
 
 
 def prepare_mills(native, args):
+    import early_collection
     import mill_cash_fa as audit
 
     early = decision = None
+    through, args = settlement_args(args)
     if args[:1] in (["--early-payment"], ["--least-payment"]):
         when, closed, target, (path, choice, terms, deadline) = early_command(args)
         raw = path.read_bytes()
@@ -474,6 +499,10 @@ def prepare_mills(native, args):
             return result
     if early:
         result["early_payment"] = early
+        if through is not None:
+            schedule = early_collection.remaining_schedule(summary, early, through)
+            early_collection.verify_schedule(native[1], summary, early, schedule)
+            result["settlement"] = schedule
     links = result["deliveries"]
     for row in case["comparison"]["sales"]:
         paid = row["paid_at"]
@@ -495,6 +524,8 @@ def post_mills(programs, directory, result):
         return result
     summary = result["checked_sale"]
     early = result.get("early_payment")
+    schedule = result.get("settlement")
+    later = [r for r in schedule["events"] if r["received_cents"]] if schedule else []
     links, snapshots = result["deliveries"], result["snapshots"]
     epoch = date(2029, 1, 1)
 
@@ -502,7 +533,7 @@ def post_mills(programs, directory, result):
     # released holds and second-cut invoices never enter timber revenue.
     days = sorted({x["payment_day"] for x in links if x["payment_day"] is not None})
     calendar = summary["calendar"]
-    needed = {1}
+    needed = {1, *(row["day"] for row in later)}
     if early:
         day = early["when"]["day"]
         needed.add(day)
@@ -514,15 +545,17 @@ def post_mills(programs, directory, result):
     book = Scratch(directory, *programs, periods)
     gross = received = 0
 
-    def record(link, day, part):
+    def record(link, day, part, amount):
         when = dates[day].isoformat()
         key = wire(f"fforest1:sim:txn:{link['invoice']}:harvest:{when[:7]}:g0:p{part}")
         target = link["sale"]["entry"] if part else None
-        request = journal(when, key, link.get("applied_cents", link["invoiced_cents"]), target)
+        request = journal(when, key, amount, target)
         detail = {"report": result["report_sha256"], "invoice": link["invoice"], "choice": result["choice"]}
-        if part == 2:
+        if part in (2, 3):
             detail.update(conditional=True, when=early["when"], closed=early["closed"],
                           target=early["target"], replay=early["offer"]["replay"]["report_sha256"])
+        if part == 3:
+            detail.update(earlier_receipt=link["receipt"]["entry"], scheduled_day=day)
         return book.post(f"{link['invoice']}-{part}", request, detail)
 
     def snapshot(day, issued, collected):
@@ -533,7 +566,7 @@ def post_mills(programs, directory, result):
 
     for link in links:
         if link["invoiced_cents"]:
-            link["sale"] = record(link, 1, 0)
+            link["sale"] = record(link, 1, 0, link["invoiced_cents"])
             gross += link["invoiced_cents"]
     snapshot(1, gross, 0)
     at = book.head()
@@ -543,15 +576,14 @@ def post_mills(programs, directory, result):
         before = received
         for link in links:
             if link["payment_day"] == day:
-                link["receipt"] = record(link, day, 1)
+                link["receipt"] = record(link, day, 1, link["invoiced_cents"])
                 received += link["invoiced_cents"]
         snapshot(day, 0, received-before)
     require(snapshots == calendar and gross == summary["invoiced_cents"]
             and received == (early["collected_cents"] if early else summary["received_cents"]),
             "native and independent calendars differ")
+    conditional = None
     if early:
-        # Stop at the selected boundary. The outstanding remainder stays
-        # open even if the original scenario pays it in full later.
         before = book.head()
         scheduled = book.balance(gross, received, before)
         prior_cash = received
@@ -564,16 +596,43 @@ def post_mills(programs, directory, result):
                     and link["invoiced_cents"] == item["open_cents"] == cents + item["remaining_cents"]
                     and 0 < cents <= link["invoiced_cents"], "invalid conditional application")
             link["applied_cents"] = cents
-            link["receipt"] = record(link, early["when"]["day"], 2)
+            link["receipt"] = record(link, early["when"]["day"], 2, cents)
             received += cents
         require(received - prior_cash == early["offer"]["payment_cents"]
                 and scheduled == book.balance(gross, prior_cash, before), "conditional receipt drift")
         snapshot(early["when"]["day"], 0, received-prior_cash)
         snapshots[-1]["conditional"] = True
         early["before_at"] = before
+        if later:
+            paid_at = book.head()
+            saved = book.balance(gross, received, paid_at)
+            conditional = book.certificate(paid_at)
+            paid_total = received
+            for event in later:
+                day, before_day = event["day"], received
+                for key, cents in event["by_invoice_cents"].items():
+                    link = by_id[key]
+                    require(link["payment_day"] == day and "settlement" not in link
+                            and cents == link["invoiced_cents"] - link.get("applied_cents", 0) > 0,
+                            "incorrect remaining invoice amount")
+                    if link["receipt"] is None:
+                        link["receipt"] = record(link, day, 1, cents)
+                    else:
+                        require("applied_cents" in link, "repeated scheduled receipt")
+                        link["settled_cents"] = cents
+                        link["settlement"] = record(link, day, 3, cents)
+                    received += cents
+                require(received - before_day == event["received_cents"] and gross - received == event["open_cents"],
+                        "scheduled settlement drift")
+                snapshot(day, 0, received - before_day)
+                snapshots[-1]["conditional"] = True
+            require(book.balance(gross, paid_total, paid_at) == saved, "conditional balance drifted")
+        if schedule:
+            require(gross - received == schedule["open_cents"], "wrong closing receivable")
+            schedule["payment_balance"] = "conditional" if later else "closing"
     book.check_sales([x["sale"] for x in links if x["sale"]])
     require(frozen == book.balance(gross, 0, at), "early receivable drifted")
-    result.update(report=book.verify(locator, original),
+    result.update(report=book.verify(locator, original, conditional),
                   status="verified_sim_early_payment" if early else "verified_sim_sale",
                   historical_at=at, fa_calls=book.calls)
     return result
@@ -606,6 +665,23 @@ def check_deadlines(programs, native, root):
             and payment["offer"]["payments"][0]["debtor"] == "Q"
             and [s["open_cents"] for s in result["snapshots"]] == [960000, 480000, 240000]
             and result["snapshots"][-1]["conditional"], "incorrect deadline journal")
+    settled = compare_mills(programs, native, root / "settled", ["--settle-through", "61", *command("60")])
+    schedule = settled["settlement"]
+    [last] = schedule["events"]
+    [partial] = [d for d in settled["deliveries"] if "settlement" in d]
+    proof = settled["report"]
+    require(settled["snapshots"][:-1] == result["snapshots"]
+            and settled["snapshots"][-1] == {"day": 61, "received_cents": 240000,
+                                             "open_cents": 0, "invoiced_cents": 0, "conditional": True}
+            and partial["applied_cents"] == partial["settled_cents"] == 240000
+            and last["by_invoice_cents"] == {partial["invoice"]: 240000}
+            and last["original_receipt_cents"] == 480000
+            and schedule["cash_ahead_cent_days"] == 31 * 240000
+            and schedule["cash_ahead_cents"] == schedule["open_cents"] == 0
+            and schedule["room_by_buyer_cents"] == {"P": 1200000, "Q": 1200000}
+            and proof["invoiced"]["known_at"] < partial["receipt"]["recorded_at"]
+            == proof["conditional"]["known_at"] < partial["settlement"]["recorded_at"]
+            == proof["closing"]["known_at"], "duplicate receipt or missing conditional balance")
     idle = root / "no-payment"
     for cmd, status in [(command("61"), "wait"), (command("60", "-", "minimum_harvest"), "ready"),
                         (command("60", "B", "minimum_harvest"), "wait"),
@@ -630,6 +706,7 @@ def check_deadlines(programs, native, root):
             raise ValueError("accepted invalid deadline selection")
     require(prior.read_bytes() == raw, "prior changed during deadline choice")
     return {"selected_day": 30, "payment_cents": 240000, "skipped": 4, "refused": len(invalid),
+            "settlement": schedule, "settled_proof": proof,
             "snapshots": result["snapshots"], "proof": result["report"]}
 
 
@@ -747,7 +824,7 @@ def session(root, programs, args, destination=None, *, prepared=None):
 
 def run_session(root, args, destination):
     pinned = prepared = None
-    if args[:1] == ["--least-payment"]:
+    if args[:1] in (["--least-payment"], ["--settle-through"]):
         # Score before compiling the journal tools. A ready, wait or
         # unavailable answer needs no book and cannot issue a proof.
         pinned = export_source(root)
@@ -769,8 +846,11 @@ def main():
         destination = Path(args[1]).absolute()
         require(not destination.exists() and not destination.is_symlink(), "proof path already exists")
         args = args[2:]
-    if args[:1] in (["--early-payment"], ["--least-payment"]):
-        early_command(args)
+    through, selection = settlement_args(args)
+    if selection[:1] in (["--early-payment"], ["--least-payment"]):
+        when, *_ = early_command(selection)
+        if through is not None and when:
+            require(through >= when["day"], "settlement before payment")
     elif args and args != ["--self-test"]:
         mill_command(args)
     with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:

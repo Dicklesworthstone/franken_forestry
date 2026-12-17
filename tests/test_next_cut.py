@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from itertools import product
 from pathlib import Path
 
@@ -150,3 +151,89 @@ class NextCutTests(unittest.TestCase):
         next_cut.check_mixes()
         next_cut.check_survivors()
         next_cut.check_joint_budget()
+
+
+def shared_buyer(dates, advances, at_issue=True):
+    """Two invoices on one limit. Older work and a hold free five cents on day 2."""
+    items = [{"invoice": m, "mill": m, "debtor": "P", "open_cents": 3, "scheduled_day": day}
+             for m, day in zip("AB", dates, strict=True)]
+    buyer = {"debtor": "P", "mills": ["A", "B"], "limit_cents": 15, "room_cents": 4,
+             "prior_cents": 2, "held_cents": 3, "new_cents": 6, "collections": []}
+    for day in sorted({2, *dates} - {None}):
+        paid = 3 * sum(1 for d in dates if d is not None and d <= day)
+        buyer["collections"].append({"day": day, "prior_paid_cents": 2 if day == 2 else 0,
+                                     "released_cents": 3 if day == 2 else 0, "new_cents": 6 - paid,
+                                     "new_paid_cents": 3 * dates.count(day),
+                                     "room_cents": 4 + paid + (5 if day >= 2 else 0)})
+    prior = {"invoiced_cents": 6, "timber_items": items, "buyers": [buyer]}
+    payments = [dict(i, payment_cents=p, remaining_cents=3-p)
+                for i, p in zip(items, advances, strict=True) if p]
+    collected = 0 if at_issue else 3 * dates.count(1)
+    offer = {"payments": payments, "payment_cents": sum(advances),
+             "replay": {"room_by_buyer_cents": {"P": 4 + collected + sum(advances)}}}
+    when = {"day": 1, "phase": "after_invoices" if at_issue else "after_collections"}
+    return prior, {"when": when, "collected_cents": collected, "offer": offer}
+
+
+class SettlementTests(unittest.TestCase):
+    def test_each_unpaid_cent_settles_at_most_once(self):
+        checked = 0
+        for a, b, x, y, issue, end in product((1, 2, 3, None), (1, 2, 3, None), range(4), range(4),
+                                             (True, False), (1, 2, 3, 730)):
+            if not x + y or (not issue and ((a == 1 and x) or (b == 1 and y))):
+                continue
+            prior, early = shared_buyer((a, b), (x, y), issue)
+            before = deepcopy((prior, early))
+            result = early_collection.remaining_schedule(prior, early, end)
+            self.assertEqual((prior, early), before)
+            outstanding = {}
+            expected = {}
+            days = ahead = 0
+            for m, due, prepaid in [("A", a, x), ("B", b, y)]:
+                days += prepaid * (min(end, due or end) - 1)
+                if due is None or due > end:
+                    ahead += prepaid
+                    if prepaid < 3:
+                        outstanding[m] = 3 - prepaid
+                elif (issue or due > 1) and prepaid < 3:
+                    expected[due, m] = 3 - prepaid
+            actual = {(r["day"], m): cents for r in result["events"] for m, cents in r["by_invoice_cents"].items()}
+            self.assertEqual(actual, expected)
+            self.assertEqual(result["open_by_invoice_cents"], outstanding)
+            self.assertEqual(result["open_cents"] + early["collected_cents"] + x + y
+                             + sum(r["received_cents"] for r in result["events"]), 6)
+            self.assertEqual(result["room_by_buyer_cents"], {"P": (10 if end < 2 else 15) - sum(outstanding.values())})
+            self.assertEqual((result["cash_ahead_cents"], result["cash_ahead_cent_days"]), (ahead, days))
+            checked += 1
+        self.assertEqual(checked, 1572)
+
+    def test_refuse_changed_payment_and_missing_event(self):
+        for field, value in [("debtor", "Q"), ("invoice", "B"), ("mill", "B"), ("payment_cents", True),
+                             ("scheduled_day", 2), ("remaining_cents", 3)]:
+            prior, early = shared_buyer((3, None), (1, 0))
+            early["offer"]["payments"][0][field] = value
+            with self.assertRaisesRegex(ValueError, "invalid conditional invoice"):
+                early_collection.remaining_schedule(prior, early, 3)
+        prior, early = shared_buyer((3, None), (1, 0))
+        early["offer"]["payments"] *= 2
+        with self.assertRaisesRegex(ValueError, "invalid conditional invoice"):
+            early_collection.remaining_schedule(prior, early, 3)
+        prior, early = shared_buyer((3, None), (1, 0))
+        prior["buyers"][0]["collections"].pop()
+        with self.assertRaisesRegex(ValueError, "missing scheduled collection"):
+            early_collection.remaining_schedule(prior, early, 3)
+
+    def test_reject_invalid_horizon_before_build(self):
+        args = ["--early-payment", "30", "after_collections", "-", "contingency", "prior.json",
+                "nominal", "--mills", "43", "10", "1000", "2", "A:320:10:3200:61"]
+        for bad, reason in [
+                (["0", *args], "expected settlement day"), (["731", *args], "expected settlement day"),
+                (["-2", *args], "expected settlement day"), (["29", *args], "settlement before payment"),
+                (["30", "--self-test"], "settlement requires a payment selection")]:
+            with tempfile.TemporaryDirectory() as folder:
+                p = subprocess.run([sys.executable, "-BI", E2E / "fa_scratch.py", "--settle-through", *bad],
+                                   cwd=folder, env={**os.environ, "PATH": folder}, timeout=10,
+                                   text=True, capture_output=True, check=False)
+                self.assertEqual((p.returncode, p.stdout), (1, ""))
+                self.assertIn(reason, p.stderr)
+                self.assertEqual(list(Path(folder).iterdir()), [])

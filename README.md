@@ -1011,17 +1011,18 @@ In this fixed case, the first balance has $9,600 receivable. The closing
 balance has $9,599.99 cash and 1¢ receivable. Keep the original
 `comparison.json` separately. It contains the expected certificate IDs
 and the scratch checkpoint's public key. With a trusted `fa-verify`
-from the recorded source, a recipient can check both reports offline.
+from the recorded source, a recipient can check the whole export offline.
 
 ```bash
-for stage in invoiced closing; do
-  fa-verify report "timber-proof/$stage.fab" \
-    --receipt "timber-proof/$stage.receipt" \
-    --key "$(jq -r '.example.report.public_key' comparison.json)" \
-    --expect "$(jq -r --arg s "$stage" '.example.report[$s].certificate' comparison.json)" \
-    --json || exit 1
-done
+python3 -BI e2e/fa_scratch.py --verify-proof comparison.json timber-proof "$(command -v fa-verify)"
 ```
+
+Use a directory containing only the exported files. The command checks
+their names and hashes, then runs the supplied verifier against each
+expected certificate and signed receipt. It prints `verified_sim_reports`,
+the stages, and the hashes of the saved result and verifier on success.
+It needs no book, network or build. This checks the balance reports.
+It does not validate the rest of the simulation or establish actual payment.
 
 The same option works before `nominal` or `receipt_pv`. A run without a
 positive invoice produces no proof files. A recipient who gets the key
@@ -1452,9 +1453,14 @@ Choose a day from the selected payment through day 730, inclusive.
 A day-one payment after invoicing precedes that day's scheduled receipts.
 The simulation stops at the chosen day even if some invoices remain open.
 
-When another receipt posts, verify `invoiced`, `conditional` and `closing`
-using the [offline steps](#follow-the-deliveries-into-a-disposable-accounting-book).
-Otherwise `closing` already covers the early payment. Read
+When another receipt posts, the [offline check](#follow-the-deliveries-into-a-disposable-accounting-book)
+requires `invoiced`, `conditional` and `closing` together.
+
+```bash
+python3 -BI e2e/fa_scratch.py --verify-proof settled.json settled-proof "$(command -v fa-verify)"
+```
+
+With no further receipt, `closing` already covers the early payment. Read
 `settlement.payment_balance` for the applicable proof name.
 The ready, wait and unavailable choices still produce no journal.
 

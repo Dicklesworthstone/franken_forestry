@@ -292,6 +292,54 @@ def cold_check(verifier, destination, proof, controls=False):
                 verify_report(verifier, damaged, receipt, key, digest, refused=True)
 
 
+def verify_export(comparison, directory, verifier):
+    """Check a complete export against a separately retained issuer result."""
+    from mill_cash_fa import digest, integer, unique
+
+    raw = comparison.read_bytes()
+    example = json.loads(raw, object_pairs_hook=unique)["example"]
+    require(isinstance(example, dict) and example.get("verified_after_removal") is True
+            and isinstance(example.get("report"), dict), "no exported reports")
+    proof = example["report"]
+    key = digest(proof["public_key"])
+    phases = proof_phases(proof)
+    # A partial handoff must never downgrade a three-report run to two.
+    later = False
+    if "settlement" in example:
+        schedule = example["settlement"]
+        require(isinstance(schedule["events"], list), "invalid settlement events")
+        later = sum(integer(row["received_cents"]) for row in schedule["events"]) > 0
+        require(schedule["payment_balance"] == ("conditional" if later else "closing"),
+                "inconsistent payment balance")
+    require(later == ("conditional" in proof), "incorrect conditional report coverage")
+    require(set(proof) == {*phases, "public_key", "verified_exit", "modified_exit"},
+            "unexpected report fields")
+    expected = {f"{stage}.{suffix}" for stage in phases for suffix in ("fab", "receipt")}
+    require({p.name for p in directory.iterdir()} == expected, "incomplete or extra proof files")
+    reports = []
+    seen = set()
+    previous = 0
+    for stage in phases:
+        record = proof[stage]
+        at = integer(record["known_at"], previous + 1)
+        certificate = digest(record["certificate"])
+        require(certificate not in seen, "repeated balance certificate")
+        seen.add(certificate)
+        previous = at
+        for suffix, field in (("fab", "bundle_sha256"), ("receipt", "receipt_sha256")):
+            path = directory / f"{stage}.{suffix}"
+            require(not path.is_symlink() and path.is_file() and sha(path) == digest(record[field]),
+                    f"changed {stage}.{suffix}")
+        reports.append({"stage": stage, "certificate": certificate, "known_at": at})
+    require(reports[0]["known_at"] == integer(example["historical_at"]), "wrong invoicing snapshot")
+    require(verifier.is_file() and os.access(verifier, os.X_OK), "expected an executable fa-verify")
+    identity = sha(verifier)
+    cold_check(verifier.absolute(), directory.absolute(), proof)
+    require(sha(verifier) == identity, "verifier changed")
+    return {"status": "verified_sim_reports", "reports": reports, "public_key": key,
+            "comparison_sha256": hashlib.sha256(raw).hexdigest(), "verifier_sha256": identity}
+
+
 def exercise(cli, verifier, directory):
     book = Scratch(directory, cli, verifier, ["FY2027-P01"])
     path = ROOT / "tests/fa_probe/sale.json"
@@ -840,6 +888,10 @@ def run_session(root, args, destination):
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--verify-proof"]:
+        require(len(args) == 4, "expected --verify-proof TRUSTED.json PROOF_DIR FA_VERIFY")
+        print(json.dumps(verify_export(*map(Path, args[1:])), sort_keys=True))
+        return
     destination = None
     if args[:1] == ["--proof-out"]:
         require(len(args) >= 2 and not args[1].startswith("--"), "expected a new proof directory")

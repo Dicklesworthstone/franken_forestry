@@ -174,6 +174,12 @@
           ]
         },
         {
+          "id": "e2e/check_fa_export.py",
+          "stand_ins": [
+            "A separately saved Sim result supplies the key and certificate identities. A standalone FA verifier checks two or three exported balances after removal of the book. Altered copies test refusal. The issuer and simulated events are outside the proof."
+          ]
+        },
+        {
           "id": "mills::tests::annual_carry_is_due_before_same_day_receipts",
           "stand_ins": [
             "The Sim owner pays the fixture's actual harvest, planting and carry bills. Opening cash and reserve are supplied."

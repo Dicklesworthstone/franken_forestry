@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Report seller and buyer outcomes, reconcile each route sheet and document the example.
   - [x] Cross-check with a separate decimal ledger and retain tests and operator reports.
 - [ ] **ff-wp-06-fyq.23** Calculate the bargaining range on each guaranteed minimum.
-  - [ ] Find the first cent that matches expected fixed seller receipts.
-  - [ ] Reprice each buyer opportunity against every alternative without that per-unit agreement.
-  - [ ] Retry the next cent, identify binding constraints and export ranges or gaps.
-  - [ ] Check every affordable cent in small portfolios and replay full-sized decisions.
+  - [x] Find the first cent that matches expected fixed seller receipts.
+  - [x] Reprice each buyer opportunity against every alternative without that per-unit agreement.
+  - [x] Retry the next cent, identify binding constraints and export ranges or gaps.
+  - [x] Check every affordable cent in small portfolios and replay full-sized decisions.
   - [ ] Retain representative quotes, regressions and documented limits.
 - [ ] Check earlier report bytes, Bead integrity, artifact hashes, tested source and local mirrors.
 

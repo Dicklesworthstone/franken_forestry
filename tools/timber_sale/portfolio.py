@@ -236,8 +236,9 @@ class Portfolio:
                     backups[mill] = prefer(backups[mill], plan)
 
         if best is None:
-            return dict(feasible=False, facility=facility, purchase_cents=price,
-                        tracts=list(routes[0].outlets), route_failures=failures)
+            failed = dict(feasible=False, facility=facility, tracts=list(routes[0].outlets), route_failures=failures)
+            failed["purchase_by_case_cents" if isinstance(price, dict) else "purchase_cents"] = price
+            return failed
         uncovered = {}
         for mill, alternate in backups.items():
             if alternate is None:

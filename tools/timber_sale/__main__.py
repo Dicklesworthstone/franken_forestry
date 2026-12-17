@@ -18,7 +18,7 @@ from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
 from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
-from stumpage import compare_stumpage, display_stumpage
+from stumpage import compare_stumpage, display_guarantees, display_stumpage, export_guarantees
 
 
 def main():
@@ -51,7 +51,7 @@ def main():
                         help="require a funded reroute after any one mill closes before operations")
     parser.add_argument("--reserve-quota", metavar="USD", type=number,
                         help="value extra_capacity.csv at this one-time cash fee and find the fee limit")
-    parser.add_argument("--quotes", action="store_true", help="price each tract against competing uses of the budget")
+    parser.add_argument("--quotes", action="store_true", help="price fixed asks or --stumpage guarantees individually")
     parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
     parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
     parser.add_argument("--max-loss", type=number, help="largest permitted USD loss in any purchase case")
@@ -73,9 +73,8 @@ def main():
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)
-    if args.stumpage and (not args.portfolio or args.reserve_quota is not None or args.sorting_fee is not None
-                          or args.quotes or args.quotes_csv):
-        parser.error("--stumpage requires --portfolio without package fees or quotes")
+    if args.stumpage and (not args.portfolio or args.reserve_quota is not None or args.sorting_fee is not None):
+        parser.error("--stumpage requires --portfolio without package fees")
     if args.split_products and not args.portfolio:
         parser.error("--split-products requires --portfolio")
     if args.sorting_fee is not None and (not args.split_products or args.reserve_quota is not None
@@ -147,7 +146,7 @@ def main():
             book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss,
                              args.cover_closures, args.split_products)
             if args.stumpage:
-                report = compare_stumpage(book, args.directory)
+                report = compare_stumpage(book, args.directory, quotes=args.quotes or args.quotes_csv)
             elif args.sorting_fee is not None:
                 report = price_sorting(book, args.sorting_fee)
             elif args.reserve_quota is not None:
@@ -189,8 +188,12 @@ def main():
         export_exceptions(report)
     elif checking:
         display_audit(report)
+    elif args.stumpage and args.quotes_csv:
+        export_guarantees(report)
     elif args.stumpage:
         display_stumpage(report)
+        if args.quotes:
+            display_guarantees(report)
     elif args.quotes_csv:
         export_quotes(report)
     elif args.reserve_quota is not None or args.sorting_fee is not None:

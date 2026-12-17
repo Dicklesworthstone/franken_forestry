@@ -526,6 +526,39 @@ separate outlets or `--routes-csv` to reconcile purchases by case and closure.
 `best.seller_payments`. Run sorting fee and quota fee comparisons separately.
 
 
+#### How much can I guarantee the landowner?
+
+```bash
+book=tools/timber_sale/portfolio_example
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures --stumpage --quotes
+python3 -BI tools/timber_sale "$book" --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures --stumpage --quotes-csv > guarantees.csv
+```
+
+At Creek's supplied rates the two tests overlap from **$90,000 to $101,522**.
+
+* At $90,000 the landowner's mean payment reaches the $104,000 fixed ask.
+  A cent less misses by a quarter of a cent in expectation. The buyer
+  averages $52,864.50 with both mills open.
+* At $101,522 the buyer averages $49,984 and the seller averages $106,880.50.
+  If Ridge closes, the low harvest loses exactly $20,000 at Fork. A cent
+  more breaks the buyer's limit. With `--max-loss 0` the ceiling drops to
+  $81,522, leaving an $8,478 gap between the two guarantees.
+
+The seller test compares expected gross payments only. The buyer test
+requires at least the mean profit of the best alternative, including that
+tract's fixed ask, other offers or passing. Ties qualify. The comparison
+varies one guarantee at a time and keeps other offers at their submitted
+terms. Recalculate before combining changes. The selected purchase above
+the quotes uses the submitted guarantees.
+
+`gap` gives the distance between the endpoints. `no_bid` means the buyer
+cannot compete even at zero guarantee, when the per-unit rates still apply.
+The sheet separates the constraint on the winning purchase from all reasons
+the next cent fails. Add `--json` for the alternatives, case payments and
+backups under `guarantees`. The quote search stops without reporting prices
+if it would exceed two million case evaluations.
+
+
 ### When should I walk away from an asking price?
 
 Longleaf looks profitable at $166,000. Buying it would give up Creek and Hill,

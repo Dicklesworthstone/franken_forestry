@@ -770,6 +770,150 @@ class Stumpage(Files):
         self.assertIn("stumpage combinations", self.cli("--stumpage", "--json", status=2))
 
 
+class Guarantees(Files):
+    def quote(self, *args, **kwargs):
+        return json.loads(self.cli("--stumpage", "--quotes", "--json", *args, **kwargs))["guarantees"]["Creek"]
+
+    def test_full_sized_endpoints_and_replay_of_seller_and_buyer_boundary(self):
+        q = self.quote("--cover-closures")
+        self.assertEqual((q["seller_minimum_cents"], q["buyer_limit_cents"]), (9000000, 10152200))
+        self.assertEqual(q["outcome"], "overlap")
+        self.assertEqual(q["at_limit"]["covered_worst_net_cents"], -2000000)
+        self.assertEqual(q["next_plan"]["uncovered"], {"Ridge": {"loss_limit": 1}})
+        self.assertEqual(q["at_seller_minimum"]["weighted_net_cent_bp"], 5286450 * 10000)
+        for floor in (8999999, 9000000, 10152200, 10152201):
+            self.reset()
+            self.edit("stumpage", "94000", str(D(floor) / 100))
+            report = json.loads(self.cli("--stumpage", "--cover-closures", "--json"))
+            change = report["stumpage"]["Creek"]["proposed"]["change_from_ask_cent_bp"]
+            self.assertEqual(change >= 0, floor >= 9000000)
+            self.assertEqual("Creek" in report["best"]["outlets"], floor <= 10152200)
+            if floor == 8999999:
+                self.assertEqual(change, -2500)  # 1/4 cent below equivalent even when displayed means tie
+            answers = list(stumpage_plans(self.folder, 35000000, 80, 2000000, True))
+            self.assertEqual(report["best"]["weighted_net_cent_bp"], max(a[3] for a in answers))
+
+    def test_fixed_price_stays_available_and_loan_cost_blocks_mean_equivalence(self):
+        q = self.quote()
+        self.assertEqual(q["outcome"], "gap")
+        self.assertEqual(q["gap_cents"], 4602)
+        self.assertEqual(q["buyer_limit_cents"], 8995398)
+        self.assertEqual(q["alternative"]["seller_payments"]["Creek"]["form"], "fixed")
+        self.assertEqual(q["at_limit"]["weighted_net_cent_bp"], q["alternative"]["weighted_net_cent_bp"])
+        self.assertEqual(q["next_plan"]["blocker"], "better_alternative")
+        self.assertIsNone(q["at_seller_minimum"])
+        for minimum in (8995398, 8995399):
+            pool = list(stumpage_plans(self.folder, 35000000, 80, 2000000, override=("Creek", minimum)))
+            self.assertEqual(max(a[3] for a in pool if a[0]) >= max(a[3] for a in pool if not a[0]),
+                             minimum == 8995398)
+
+    def test_exact_tie_with_split_routes_and_gap_when_all_losses_excluded(self):
+        tie = self.quote("--split-products", "--cover-closures")
+        self.assertEqual(tie["outcome"], "overlap")
+        self.assertEqual(tie["buyer_limit_cents"], tie["seller_minimum_cents"])
+        self.assertEqual(tie["at_limit"]["weighted_net_cent_bp"], tie["alternative"]["weighted_net_cent_bp"])
+        self.assertEqual(set(tie["at_limit"]["fallbacks"]), {"Fiber", "Ridge"})
+        q = self.quote("--cover-closures", loss="0")
+        self.assertEqual(q["buyer_limit_cents"], 8152200)
+        self.assertEqual(q["gap_cents"], 847800)
+        self.assertEqual(q["at_limit"]["covered_worst_net_cents"], 0)
+        self.assertIn("No overlap", self.cli("--cover-closures", "--stumpage", "--quotes", loss="0"))
+
+    def test_no_bid_and_zero_are_distinct_and_maximum_input_is_allowed(self):
+        Quotes.one(self, low="1", high="1")
+        self.write("stumpage", ["Winter,Creek,Sawlog,ton,2,0"])
+        no = self.quote()
+        self.assertEqual((no["outcome"], no["buyer_limit_cents"], no["tested_price_cents"]), ("no_bid", None, 0))
+        self.assertIn("better_alternative", no["blockers"])
+        self.assertIn("No competitive offer", self.cli("--stumpage", "--quotes"))
+        self.assertEqual(self.quote(days=0)["blockers"], {})
+        self.write("stumpage", ["Winter,Creek,Sawlog,ton,0,0"])
+        self.edit("tracts", ",11,", ",0,")
+        zero = self.quote()
+        self.assertEqual((zero["seller_minimum_cents"], zero["buyer_limit_cents"], zero["outcome"]), (0, 0, "overlap"))
+        maximum = "999999999999.99"
+        self.write("tracts", [f"Winter,Creek,{maximum},1"])
+        self.write("Creek/rates", [f"Creek,Ridge,Sawlog,ton,{maximum},0,0"])
+        q = self.quote(cash=maximum)
+        self.assertEqual((q["buyer_limit_cents"], q["tested_price_cents"]), (cents(maximum), None))
+        self.assertEqual(q["seller_minimum_cents"], cents(maximum))
+        self.assertIn("maximum input price", self.cli("--stumpage", "--quotes-csv", cash=maximum))
+
+    def test_all_pennies_with_other_sellers_loans_and_optional_closure_protection(self):
+        self.write("tracts", ["Winter,Creek,0.07,1", "Winter,Hill,0.05,1"])
+        self.write("mill_limits", ["Winter,A,Sawlog,ton,6", "Winter,B,Sawlog,ton,7"])
+        self.write("stumpage", ["Winter,Creek,Sawlog,ton,0.02,0.06", "Winter,Hill,Sawlog,ton,0.01,0.03"])
+        for name, low, high in [("Creek", 1, 4), ("Hill", 3, 2)]:
+            self.write(name + "/volumes", [f"{name},Dry,25,x,Sawlog,ton,{low}", f"{name},Wet,75,x,Sawlog,ton,{high}"])
+            self.write(name + "/bids", [f"{name},A,delivered,,0.01,5", f"{name},B,delivered,,0,0"])
+            self.write(name + "/rates", [f"{name},A,Sawlog,ton,0.08,0.01,0.01", f"{name},B,Sawlog,ton,0.05,0.01,0"])
+            self.write(name + "/payments", [f"{name},A,20,100", f"{name},B,25,100"])
+        for cover in (False, True):
+            for cash, days, maturity in [(7, 1, 20), (10, 2, 24), (12, 2, 25)]:
+                self.write("credit", [f"Winter,L,0.16,75,0.01,{maturity}"])
+                extra = ["--cover-closures"] if cover else []
+                quotes = json.loads(self.cli("--stumpage", "--json", "--quotes", *extra, cash=str(D(cash) / 100),
+                                             days=days, loss="0.02"))["guarantees"]
+                for name, ask, dry, wet in [("Creek", 7, 2, 8), ("Hill", 5, 3, 2)]:
+                    q = quotes[name]
+                    lower = next(i for i in range(ask + 1) if max(dry, i) + 3 * max(wet, i) >= 4 * ask)
+                    self.assertEqual(q["seller_minimum_cents"], lower)
+                    approved = {}
+                    for guarantee in range(cash + 17):
+                        candidates = list(stumpage_plans(self.folder, cash, days, 2, cover, override=(name, guarantee)))
+                        rival = max(v for f, _, _, v, _ in candidates if name not in f)
+                        self.assertEqual(q["alternative"]["weighted_net_cent_bp"], rival)
+                        qualified = [v for f, _, _, v, _ in candidates if name in f and v >= rival]
+                        if qualified:
+                            approved[guarantee] = max(qualified)
+                    self.assertEqual(q["buyer_limit_cents"], max(approved, default=None))
+                    self.assertEqual(list(approved), list(range(len(approved))))
+                    self.assertEqual(q["outcome"] == "overlap", lower in approved)
+                    if approved:
+                        self.assertEqual(q["at_limit"]["weighted_net_cent_bp"], approved[max(approved)])
+                        self.assertTrue(q["next_plan"]["blocker"])
+                    if lower in approved:
+                        self.assertEqual(q["at_seller_minimum"]["weighted_net_cent_bp"], approved[lower])
+
+    def test_export_preserves_fractional_means_and_distinguishes_refusal_causes(self):
+        def sheet(*args, **kwargs):
+            output = self.cli("--stumpage", "--quotes-csv", *args, **kwargs)
+            return list(csv.DictReader(StringIO(output)))[0]
+
+        ordinary = sheet()
+        self.assertEqual(ordinary["seller_mean_at_limit_usd"], "103988.495000")
+        self.assertEqual(ordinary["gap_usd"], "46.02")
+        self.assertEqual(ordinary["blocking_constraints"], "higher expected profit elsewhere")
+        covered = sheet("--cover-closures")
+        self.assertEqual(covered["blocking_constraints"], "Ridge closed (maximum loss)")
+        self.assertIn("opening cash", covered["all_constraints"])
+        self.assertEqual(covered["tested_minimum_usd"], "101522.01")
+        self.assertEqual(covered["worst_at_limit_usd"], "-20000.00")
+        self.assertEqual(covered["required_cover"], "any_one_mill")
+        skipped = sheet(days=0)
+        self.assertEqual((skipped["outcome"], skipped["buyer_limit_usd"]), ("no_bid", ""))
+        self.assertEqual(skipped["blocking_constraints"], "crew or mill capacity")
+        self.assertEqual(skipped["tested_minimum_usd"], "0.00")
+        self.write("stumpage", list(reversed((self.folder / "stumpage.csv").read_text().splitlines()[1:])))
+        self.assertEqual(covered, sheet("--cover-closures"))
+
+    def test_all_routes_fail_at_first_unfunded_cent_with_unchanged_seller_terms(self):
+        self.write("tracts", ["Winter,Creek,11,1"])
+        self.write("credit", [])
+        self.write("mill_limits", [f"Winter,{m},Sawlog,ton,20" for m in "AB"])
+        self.write("Creek/bids", [f"Creek,{m},delivered,,0,0" for m in "AB"])
+        self.write("Creek/rates", [f"Creek,{m},Sawlog,ton,2,0,0" for m in "AB"])
+        self.write("Creek/payments", [f"Creek,{m},30,100" for m in "AB"])
+        self.write("Creek/volumes", ["Creek,Low,50,x,Sawlog,ton,10", "Creek,High,50,x,Sawlog,ton,20"])
+        self.write("stumpage", ["Winter,Creek,Sawlog,ton,0.50,8"])
+        q = self.quote("--cover-closures", cash="10")
+        self.assertEqual(q["buyer_limit_cents"], 1000)
+        refusal = q["next_plan"]
+        self.assertEqual(refusal["route_failures"], {"opening_shortfall": 2})
+        self.assertEqual(refusal["seller_payments"]["Creek"]["minimum_cents"], 1001)
+        self.assertEqual(refusal["purchase_by_case_cents"], {"Low": 1001, "High": 1001})
+
+
 class Sorting(Files):
     def verify(self, cover=False, cash="350000", days=80, loss="20000"):
         flags = ["--cover-closures"] if cover else []

@@ -3,6 +3,35 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Follow the early timber payment through settlement, 2026-12-17
+
+- [x] **ff-wp-07-i05.38** Add `--settle-through` to both payment
+  selectors in `5ab0a8d`. Keep the existing stop at the early receipt
+  when omitted. Reject a date before that receipt or beyond day 730.
+- [x] Track each outstanding invoice, available credit and the cash
+  lead in cent-days. Leave undated balances open. Keep prior principal
+  and hold releases out of timber receipts.
+- [x] Compare 1,572 shared-limit cases and 103,576 three-delivery
+  calendars. Check 155,844 events, including 54,036 that only free
+  credit. Replay 16 shared-limit cases in the pinned FA model.
+- [x] [Replay the journals](../docs/delivery/artifacts/1a92f75d8ec662a6ff44c92f48fbf4958f75a553385ad22fd08b741d19a1a69a)
+  from the original sale hashes. Confirm every application, retry,
+  open item and prior balance. The day-30 payment of $2,400 leaves
+  $2,400 for day 61. The three-mill payment of $4,038 leaves $5,562
+  over four invoices. Both reach zero with no duplicate sale.
+- [x] Keep $2,400 open when stopping on day 60. Test a same-day
+  payment before scheduled collections and a wait without a book.
+  Verify each report after removing the book and match the 12
+  returned files to the two complete examples.
+- [x] **ff-wp-07-i05.39** Add `--verify-proof` in `af98a15`. Supply
+  the trusted result and verifier separately. Require the intermediate
+  balance whenever a later receipt posts.
+- [x] [Retain four replayable exports](../docs/delivery/artifacts/af5bffb5303492dcea46bff8a524feba7453afcd782b76b8bd6c92196d6cc7e0).
+  Check 10 balances with the installed verifier and an empty PATH.
+  Require all 74 invalid handoffs to fail without changing inputs.
+  The fixtures cover Sim reports only. Company opening balances,
+  real collections and approvals remain under **ff-wp-16-tcb.15**.
+
 ## Choose how much to collect by a dispatch deadline, 2026-12-16
 
 - [x] **ff-wp-07-i05.35** Bound each pair's feasible whole tonnes by

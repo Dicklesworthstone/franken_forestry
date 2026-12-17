@@ -26,7 +26,7 @@ def cents(value):
     return round(100 * D(value))
 
 
-def enumerate_plans(folder, cash, days, loss, override=None):
+def enumerate_plans(folder, cash, days, loss, override=None, reservation=None):
     """An independent ledger in cents. Enumerate combinations in a different order."""
     lots = read(folder, "tracts")
     if override:
@@ -35,6 +35,9 @@ def enumerate_plans(folder, cash, days, loss, override=None):
             if lot["tract"] == name:
                 lot["ask_usd"] = str(D(ask) / 100)
     caps = {(r["bid"], r["product"]): D(r["capacity"]) for r in read(folder, "mill_limits")}
+    if reservation is not None:
+        for r in read(folder, "extra_capacity"):
+            caps[r["bid"], r["product"]] += D(r["extra_capacity"])
     lines = read(folder, "credit") + [dict(facility="Cash", limit_usd="0", fee_usd="0", annual_pct="0", maturity_day="0")]
     choices, volumes, weights, rates, schedules = {}, {}, {}, {}, {}
     for lot in lots:
@@ -51,7 +54,7 @@ def enumerate_plans(folder, cash, days, loss, override=None):
 
     def profit(picks, bank, case):
         used = Counter()
-        paid = cents(bank["fee_usd"])
+        paid = cents(bank["fee_usd"]) + (reservation or 0)
         if paid > cash:
             return None
         checks = Counter()
@@ -101,6 +104,8 @@ def enumerate_plans(folder, cash, days, loss, override=None):
         if sum(int(r["crew_days"]) for r, bid in zip(lots, picks) if bid) > days:
             continue
         assignment = tuple(sorted((k, b["bid"]) for k, b in zip(choices, picks) if b))
+        if reservation is not None and not assignment:
+            continue
         for bank in lines:
             if not assignment and bank["facility"] != "Cash":
                 continue
@@ -605,6 +610,128 @@ class Quotes(Files):
         self.assertEqual(self.cli("--quotes-csv"), raw)
         self.assertIn("never combine", self.cli("--quotes"))
         self.cli("--quotes-csv", "--json", status=2)
+
+
+class Quota(Files):
+    def value(self, fee, cover=True, **kwargs):
+        extra = ["--cover-closures"] if cover else []
+        return json.loads(self.cli("--reserve-quota", str(D(fee)/100), "--json", *extra, **kwargs))
+
+    def test_same_package_priced_with_and_without_contingencies(self):
+        for cover, cap in [(True, 17838), (False, 898160)]:
+            def ledger(price=None):
+                plans = enumerate_plans(self.folder, 35000000, 80, 2000000, reservation=price)
+                return covered_plans(plans) if cover else plans
+
+            baseline = max(v[0] for v in ledger().values())
+            for fee in [0, 15000, cap, cap + 1]:
+                r = self.value(fee, cover)
+                options = ledger(fee)
+                actual = r["at_fee"]
+                key = tuple(sorted(actual["outlets"].items())), actual["facility"]
+                optimal = max(v[0] for v in options.values())
+                self.assertEqual(options[key][0], optimal)
+                self.assertEqual(actual["weighted_net_cent_bp"], optimal)
+                self.assertEqual(r["current"]["weighted_net_cent_bp"], baseline)
+                self.assertEqual(r["offered_gain_cent_bp"], optimal - baseline)
+                self.assertEqual(r["decision"], "reserve" if optimal > baseline else "decline")
+                self.assertEqual(r["decision"] == "reserve", fee <= cap)
+                self.assertEqual((r["ceiling_cents"], r["tested_fee_cents"]), (cap, cap + 1))
+                for plan in [actual, *actual.get("fallbacks", {}).values()]:
+                    key = tuple(sorted(plan["outlets"].items())), plan["facility"]
+                    for case, row in plan["by_case"].items():
+                        self.assertEqual(row["net_cents"], options[key][1][case])
+                        self.assertEqual(row["reservation_cents"] if fee else 0, fee)
+                        self.assertEqual(row["events"][-1]["cash_cents"], row["net_cents"] + 35000000)
+            self.assertEqual(r["next_plan"]["blocker"], "no_backup" if cover else "no_gain")
+
+    def test_paid_once_in_every_state_and_capacity_is_never_summed_across_states(self):
+        r = self.value(15000)
+        self.assertEqual(r["offered_gain_cent_bp"], 51026420000)
+        p = r["at_fee"]
+        self.assertEqual((p["facility"], p["purchase_cents"]), ("Bridge", 18900000))
+        low = p["fallbacks"]["Ridge"]["by_case"]["Low"]
+        self.assertEqual((low["fee_cents"], low["reservation_cents"]), (120000, 15000))
+        self.assertEqual((low["draw_cents"], low["interest_cents"], low["net_cents"]), (1125000, 5548, -1997148))
+        self.assertEqual(p["covered_peak_draw_cents"], 11000000)
+        self.assertEqual(r["next_plan"]["uncovered"], {"Ridge": {"loss_limit": 1}})
+        for row in r["capacity_at_fee"]:
+            self.assertEqual(row["needed_thousandths"], row["offered_thousandths"])
+        self.edit("extra_capacity", ",1800", ",1800.001")
+        self.assertEqual(self.value(15000)["capacity_at_fee"][1]["needed_thousandths"], 1800000)
+        normal = self.value(15000, False)["capacity_at_fee"]
+        self.assertFalse(any(row["needed_thousandths"] for row in normal if row["bid"] == "Fork"))
+        self.assertIn("Decline the package", self.cli("--reserve-quota", "178.39", "--cover-closures"))
+
+    def miniature(self):
+        self.write("tracts", ["Winter,Hill,0.08,1"])
+        self.write("credit", ["Winter,Line,0.30,39,0.02,40"])
+        self.write("Hill/bids", [f"Hill,{m},delivered,,0,0" for m in "AB"])
+        self.write("Hill/rates", ["Hill,A,Sawlog,ton,0.25,0.05,0", "Hill,B,Sawlog,ton,0.14,0.05,0"])
+        self.write("Hill/payments", ["Hill,A,30,100", "Hill,B,35,100"])
+        self.write("Hill/volumes", ["Hill,Low,25,x,Sawlog,ton,1", "Hill,High,75,x,Sawlog,ton,2"])
+        self.write("mill_limits", ["Winter,A,Sawlog,ton,1", "Winter,B,Sawlog,ton,2"])
+        self.write("extra_capacity", ["Winter,A,Sawlog,ton,1"])
+
+    def test_enumerate_all_fees_when_loan_and_reservation_must_both_fit_cash(self):
+        self.miniature()
+        for cover in (False, True):
+            for cash in (2, 8, 19):
+                def best(fee):
+                    plans = enumerate_plans(self.folder, cash, 1, 6, reservation=fee)
+                    if cover:
+                        plans = covered_plans(plans)
+                    return max((v[0] for v in plans.values()), default=None)
+
+                base = best(None)
+                improving = [fee for fee in range(cash + 2) if (best(fee) or 0) > base]
+                self.assertEqual(improving, list(range(len(improving))))
+                cap = max(improving, default=None)
+                for fee in (0, len(improving), cash + 1):
+                    r = self.value(fee, cover, cash=str(D(cash)/100), days=1, loss="0.06")
+                    self.assertEqual(r["ceiling_cents"], cap)
+                    self.assertEqual(r["decision"] == "reserve", fee in improving)
+                    self.assertEqual(r["at_fee"] is None, best(fee) is None)
+                    if fee > cash:
+                        self.assertEqual(r["decision"], "decline")
+                if cash == 2:
+                    self.assertEqual(cap, 0)
+                if cash == 8 and cover:
+                    self.assertIsNotNone(cap)
+                    self.assertLessEqual(cap, 6)
+
+    def test_identical_payoffs_decline_and_zero_only_improvement(self):
+        self.miniature()
+        self.edit("Hill/rates", ",0.25,", ",0.14,")
+        tied = self.value(0, False)
+        self.assertEqual(tied["decision"], "decline")
+        self.assertIsNone(tied["ceiling_cents"])
+        self.assertEqual(tied["tested_fee_cents"], 0)
+        self.edit("Hill/rates", "A,Sawlog,ton,0.14", "A,Sawlog,ton,0.15")
+        self.write("Hill/volumes", ["Hill,Only,100,x,Sawlog,ton,1"])
+        self.edit("mill_limits", "A,Sawlog,ton,1", "A,Sawlog,ton,0")
+        self.assertEqual(self.value(0, False)["ceiling_cents"], 0)
+        self.assertEqual(self.value(1, False)["decision"], "decline")
+        idle = self.value(0, days=0)
+        self.assertIsNone(idle["at_fee"])
+        self.assertIsNone(idle["ceiling_cents"])
+        self.assertEqual(idle["decision"], "decline")
+
+    def test_requires_valid_named_capacity_terms_and_fixed_asks(self):
+        raw = self.cli("--reserve-quota", "150", "--cover-closures", "--json")
+        for path in self.folder.rglob("*.csv"):
+            header, *records = path.read_text().splitlines()
+            path.write_text("\n".join([header, *reversed(records)]) + "\n")
+        self.assertEqual(self.cli("--reserve-quota", "150", "--cover-closures", "--json"), raw)
+        row = "Winter,Ridge,Sawlog,green_short_ton,9"
+        for bad in [[], [row, row], [row.replace("Winter", "Other")], [row.replace("Ridge", "Other")],
+                    [row.replace("Sawlog", "Other")], [row.replace("green", "dry")],
+                    [row + ".0001"], [row.replace("9", "0")], [row.replace("9", "-1")]]:
+            self.write("extra_capacity", bad)
+            self.cli("--reserve-quota", "150", "--json", status=2)
+        self.cli("--json")
+        for flag in ["--quotes", "--quotes-csv"]:
+            self.assertIn("fixed asks", self.cli("--reserve-quota", "0", flag, status=2))
 
 
 if __name__ == "__main__":

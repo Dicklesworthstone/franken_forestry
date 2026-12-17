@@ -68,15 +68,17 @@ def installments(total, schedule):
     return result
 
 
-def funded_case(flow, receipts, line, cash, purchase):
-    # The fee must come from cash. The line funds only the remaining bill.
+def funded_case(flow, receipts, line, cash, purchase, reservation=0):
+    # Both fees must come from cash. The line funds only the remaining bill.
     outlay = flow["upfront_cents"] + purchase
-    fee = line.fee_cents
+    fee = line.fee_cents + reservation
     need = max(0, outlay + fee - cash)
     gap = max(0, fee - cash, need - line.limit_cents)
     opening = dict(gross_cents=flow["gross_cents"], commission_cents=flow["commission_cents"],
-                   operating_cents=flow["upfront_cents"], purchase_cents=purchase, fee_cents=fee,
+                   operating_cents=flow["upfront_cents"], purchase_cents=purchase, fee_cents=line.fee_cents,
                    cash_gap_cents=gap, required_draw_cents=need)
+    if reservation:
+        opening["reservation_cents"] = reservation
     if gap:
         return dict(**opening, status="opening_shortfall", net_cents=None, events=[])
 
@@ -122,8 +124,8 @@ def bid_flows(bid, cases, schedule):
     return flows
 
 
-def evaluate_flows(flows, weights, line, cash, purchase, target=0):
-    results = {k: funded_case(flow, receipts, line, cash, purchase)
+def evaluate_flows(flows, weights, line, cash, purchase, target=0, *, reservation=0):
+    results = {k: funded_case(flow, receipts, line, cash, purchase, reservation)
                for k, (flow, receipts) in flows.items()}
     failures = {k: s["status"] for k, s in results.items() if s["status"] != "funded"}
     if failures:

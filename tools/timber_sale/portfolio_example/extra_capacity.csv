@@ -1,0 +1,5 @@
+sale,bid,product,unit,extra_capacity
+Winter,Ridge,Sawlog,green_short_ton,1500
+Winter,Ridge,Pulpwood,green_short_ton,1150
+Winter,Fork,Sawlog,green_short_ton,1800
+Winter,Fork,Pulpwood,green_short_ton,1250

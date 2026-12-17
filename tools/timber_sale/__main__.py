@@ -11,6 +11,7 @@ from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes
 from purchase import display_purchase, purchase
+from quota import display_quota, price_quota
 from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
 from sale import iso_day, load, number
@@ -35,6 +36,8 @@ def main():
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
     parser.add_argument("--cover-closures", action="store_true",
                         help="require a funded reroute after any one mill closes before operations")
+    parser.add_argument("--reserve-quota", metavar="USD", type=number,
+                        help="value extra_capacity.csv at this one-time cash fee and find the fee limit")
     parser.add_argument("--quotes", action="store_true", help="price each tract against competing uses of the budget")
     parser.add_argument("--ask", type=number, help="standing cut price in USD for --buy")
     parser.add_argument("--min-profit", type=number, help="minimum expected USD profit for --buy")
@@ -57,6 +60,8 @@ def main():
     hurdles = (args.ask, args.min_profit, args.max_loss)
     if args.cover_closures and not args.portfolio:
         parser.error("--cover-closures requires --portfolio")
+    if args.reserve_quota is not None and (not args.portfolio or args.quotes or args.quotes_csv):
+        parser.error("--reserve-quota compares capacity at fixed asks and requires --portfolio without quotes")
     if not args.portfolio and (args.crew_days is not None or args.quotes or args.quotes_csv):
         parser.error("--crew-days, --quotes and --quotes-csv require --portfolio")
     if args.portfolio:
@@ -109,7 +114,10 @@ def main():
             report = audit(args.directory, args.audit, args.statement or args.directory / "statement.csv")
         elif args.portfolio:
             book = Portfolio(args.directory, args.cash, args.crew_days, args.max_loss, args.cover_closures)
-            report = book.compare(quotes=args.quotes or args.quotes_csv)
+            if args.reserve_quota is not None:
+                report = price_quota(book, args.directory, args.reserve_quota)
+            else:
+                report = book.compare(quotes=args.quotes or args.quotes_csv)
         elif buying:
             report = purchase(Sale(args.directory, args.cash), args.buy, *hurdles)
         elif args.finance:
@@ -136,6 +144,8 @@ def main():
         display_audit(report)
     elif args.quotes_csv:
         export_quotes(report)
+    elif args.reserve_quota is not None:
+        display_quota(report)
     elif args.portfolio:
         display_portfolio(report)
         if args.quotes:

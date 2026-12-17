@@ -19,11 +19,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Recompute small markets cent by cent and replay the full example.
   - [x] Run regressions and compare earlier reports. Retain the commands and outputs.
 - [ ] **ff-wp-06-fyq.17** Value a package of additional mill capacity.
-  - [ ] Validate the proposed increases against sale, mill, grade and unit. Leave existing terms intact.
-  - [ ] Charge cash once before opening the line. Include the fee in all outcomes and backup limits.
-  - [ ] Reoptimize at the quoted fee, at zero, at the last profitable cent and just above.
-  - [ ] Show the added volume actually used, any changed financing and the profit effect of paying.
-  - [ ] Check bounds with direct ledgers, bad inputs, limited cash, ties, and repriced examples.
+  - [x] Validate the proposed increases against sale, mill, grade and unit. Leave existing terms intact.
+  - [x] Charge cash once before opening the line. Include the fee in all outcomes and backup limits.
+  - [x] Reoptimize at the quoted fee, at zero, at the last profitable cent and just above.
+  - [x] Show the added volume actually used, any changed financing and the profit effect of paying.
+  - [x] Check bounds with direct ledgers, bad inputs, limited cash, ties, and repriced examples.
   - [ ] Retain the clean source, public comparisons and regression results.
 - [ ] Verify hashes, tracker, source revision and branch tips.
 

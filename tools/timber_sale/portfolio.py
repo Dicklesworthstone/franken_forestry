@@ -157,8 +157,9 @@ class Portfolio:
             for bundle in bundles:
                 yield (bundle,)
 
-    def evaluate(self, bundle, facility, price):
-        result = evaluate_flows(bundle.flows, self.weights, self.lines[facility], self.cash, price)
+    def evaluate(self, bundle, facility, price, reservation=0):
+        result = evaluate_flows(bundle.flows, self.weights, self.lines[facility], self.cash, price,
+                                reservation=reservation)
         return dict(**result, outlets=bundle.outlets, purchase_cents=price, crew_days=bundle.crew,
                     facility=facility)
 
@@ -176,10 +177,10 @@ class Portfolio:
             return "better_alternative"
         return None
 
-    def select(self, routes, facility, price):
+    def select(self, routes, facility, price, reservation=0):
         """Fix purchases and facility, then select routes before seeing volumes."""
         if not self.cover_closures:
-            return self.evaluate(routes[0], facility, price)
+            return self.evaluate(routes[0], facility, price, reservation)
 
         # A route is admissible after a closure iff it was admissible before
         # and uses no closed mill. Evaluate each route only once. When a new
@@ -190,7 +191,7 @@ class Portfolio:
         failures = Counter()
         using = {}
         for route in routes:
-            plan = self.evaluate(route, facility, price)
+            plan = self.evaluate(route, facility, price, reservation)
             reason = self.blocker(plan)
             mills = set(route.outlets.values())
             if reason:

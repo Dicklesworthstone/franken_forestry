@@ -21,6 +21,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and [set a walk-away price for each seller](#when-should-i-walk-away-from-an-asking-price)
 > under one cash balance, crew calendar and set of mill quotas.
 > [Check whether the same purchases can ship if a mill closes](#what-if-a-mill-closes-after-i-buy-the-timber)
+> and [price a reservation for extra mill capacity](#what-is-extra-mill-capacity-worth)
 > before committing to a loan.
 > If the mills accept split deliveries, [choose a destination for each truck](#which-loads-should-go-to-each-mill)
 > and see what one more intake slot would earn.
@@ -464,6 +465,43 @@ Use `--quotes-csv` in place of `--quotes` for the sheet. The extra columns give
 the cover requirement, backup routes, worst profit and peak draw across normal
 and backup plans at each ceiling. The blocking constraints summarize all tested
 alternatives at the next cent, or at zero for a no-bid result.
+
+
+### What is extra mill capacity worth?
+
+Suppose the mills will take enough extra volume to let either one handle Creek
+and Hill. The fee buys the whole package up front, even if one mill closes.
+Try a hypothetical $150 fee with the same $20,000 loss limit.
+
+```bash
+python3 -BI tools/timber_sale tools/timber_sale/portfolio_example --cash 350000 --portfolio --crew-days 80 --max-loss 20000 --cover-closures --reserve-quota 150
+```
+
+| Winter decision | Normal mean profit | Worst profit including a closure | Peak draw including a closure |
+| --- | ---: | ---: | ---: |
+| Keep existing quotas and buy Hill | $43,839.25 | $3,912.00 | $0 |
+| Pay $150 and buy Creek and Hill with Bridge | $94,865.67 | −$19,971.48 | $110,000 |
+
+The package adds **$51,026.42** in normal mean profit at this price. Deliver both
+cuts to Ridge, or both to Fork if Ridge closes. **$178.38 is the last fee that
+works.** Try `--reserve-quota 178.39`. With that extra cent, the pair breaches
+the loss limit at Fork. The buyer does better keeping the original quotas and
+taking Hill alone. Without `--cover-closures`, the comparison starts with both
+cuts already purchased on the Short line and the fee limit changes to $8,981.60.
+
+In a private copy, edit [extra_capacity.csv](tools/timber_sale/portfolio_example/extra_capacity.csv).
+Use the same sale, mill, grade and unit as `mill_limits.csv`. Enter **additional**
+volume to three decimal places or fewer, once per affected mill and grade. Omit
+unchanged rows. The report shows the increase required by the chosen routes,
+taking the peak across mutually exclusive cases. Confirm the entire package is
+available on the quoted terms, including in a disruption.
+
+The reservation and loan fees both come from opening cash. The comparison holds
+seller asks fixed, reselects purchases, outlets and credit for each fee and
+requires a strict gain over keeping current quotas. A tie means decline.
+Use `--json` for the free, quoted, ceiling and next-cent calculations. As with
+seller quotes, the extra search stops at two million case evaluations. Run
+`--quotes` separately. No contract is made.
 
 
 ### Which loads should go to each mill?

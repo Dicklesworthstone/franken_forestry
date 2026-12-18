@@ -22,6 +22,7 @@ import os
 from pathlib import Path
 from random import Random
 import re
+import stat
 import struct
 import subprocess
 import sys
@@ -441,14 +442,35 @@ def _existing_lines(raw: bytes) -> list[tuple[bytes, dict[str, Any], str]]:
     return out
 
 
+def _chain_file(path: Path) -> os.stat_result | None:
+    """Replacing one name must never fork an aliased forecast history."""
+    try:
+        current = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(current.st_mode) or current.st_nlink != 1:
+        raise ref218("bootchain.append.path", "expected a regular chain file with a single link")
+    return current
+
+
 def _append_if_current(path: Path, expected: bytes, lines: list[bytes],
                        info_files: dict[Path, bytes] | None = None) -> None:
     """Serialize the final comparison and append, without holding a lock across Git or the hook."""
+    _chain_file(path)
     with path.open("r+b" if expected else "a+b") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
-        fh.seek(0)
-        if fh.read() != expected or not os.path.samestat(os.fstat(fh.fileno()), path.stat()):
-            raise ref218("bootchain.append.changed", "chain changed before append")
+
+        def check_predecessor() -> os.stat_result:
+            # A writer waiting on the old inode must lose after another writer
+            # publishes a successor, even if its open descriptor still matches.
+            fh.seek(0)
+            current = _chain_file(path)
+            if (current is None or not os.path.samestat(os.fstat(fh.fileno()), current)
+                    or fh.read() != expected):
+                raise ref218("bootchain.append.changed", "chain changed before append")
+            return current
+
+        predecessor = check_predecessor()
         for target, raw in (info_files or {}).items():
             target.parent.mkdir(parents=True, exist_ok=True)
             # An interrupted write must never leave a partial file at a write-once
@@ -461,10 +483,19 @@ def _append_if_current(path: Path, expected: bytes, lines: list[bytes],
                     os.link(info.name, target)
                 except FileExistsError as exc:
                     raise ref218("bootchain.append.changed", f"{target.name} appeared before append") from exc
-        fh.seek(0, os.SEEK_END)
-        fh.write(b"".join(line + b"\n" for line in lines))
-        fh.flush()
-        os.fsync(fh.fileno())
+        # A failed write directly to the chain can strand a partial final
+        # line. Keep the previous prefix readable until all new bytes sync.
+        with tempfile.TemporaryDirectory(dir=path.parent, prefix=".bootchain-") as work:
+            successor = Path(work) / "chain"
+            with successor.open("xb") as staged:
+                staged.write(expected)
+                for line in lines:
+                    staged.write(line + b"\n")
+                staged.flush()
+                os.fchmod(staged.fileno(), stat.S_IMODE(predecessor.st_mode) & 0o777)
+                os.fsync(staged.fileno())
+            check_predecessor()
+            os.replace(successor, path)
 
 
 def append_batch(
@@ -484,9 +515,7 @@ def append_batch(
     verify_vectors()
     if type(batch_num) is not int or not 0 <= batch_num < 2**64 or not records:
         raise ref218("bootchain.append.batch", "expected a u64 batch number and at least one record")
-    if chain_path.is_symlink() or (chain_path.exists() and not chain_path.is_file()):
-        raise ref218("bootchain.append.path", "expected a regular chain file")
-    before = chain_path.read_bytes() if chain_path.exists() else b""
+    before = chain_path.read_bytes() if _chain_file(chain_path) else b""
     existing = _existing_lines(before)
     if existing:
         # A publisher may have revised a release. Check old information files
@@ -777,7 +806,7 @@ def append_receipt(
     at = {"evidence": {"receipt": evidence_receipt, "source": time_source}, "hi": at_hi_us, "lo": at_lo_us}
     _check_witness_time(at, tok["received_us"], "bootchain.receipt.at")
     if expected_chain is None:
-        expected_chain = chain_path.read_bytes() if chain_path.exists() else b""
+        expected_chain = chain_path.read_bytes() if _chain_file(chain_path) else b""
     existing = _existing_lines(expected_chain)
     head_seq, head_dig, isets_hex, expected_manifest = _pending_inputs(existing, covered_head_seq)
     if tok["manifest"] != expected_manifest:
@@ -1538,7 +1567,7 @@ def daily_push(
     rel = Path(chain_rel)
     chain_path = repo_dir / rel
     if (rel.is_absolute() or ".." in rel.parts or chain_path.resolve() != chain_path
-            or not chain_path.is_file()):
+            or not _chain_file(chain_path)):
         raise ref218("bootchain.daily_push.path", "expected a regular chain file relative to the repository")
     if not token_hook_cmd:
         raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
@@ -1575,8 +1604,13 @@ def daily_push(
     token = decode_git_receive_token(token_bytes)
     if token["commit_id"] != commit_id or token["refname"] != refname:
         raise ref218("bootchain.daily_push.target", "GitReceive token does not match the pushed commit and ref")
-    rec_dig = append_receipt(chain_path, token_bytes, resp.get("at_lo_us"), resp.get("at_hi_us"),
-                             expected_chain=snapshot, covered_head_seq=head_seq)
+    try:
+        rec_dig = append_receipt(chain_path, token_bytes, resp.get("at_lo_us"), resp.get("at_hi_us"),
+                                 expected_chain=snapshot, covered_head_seq=head_seq)
+    except OSError as exc:
+        raise RefusalError(5, 5, "bootchain.io",
+                           f"{exc.strerror or 'I/O failure'} storing receipt. "
+                           f"Check the chain and recover with --resume-commit {commit_id}") from exc
     return {
         "commit_id": commit_id,
         "deferred_seqs": [seq for seq in report["deferred_seqs"] if seq > head_seq],

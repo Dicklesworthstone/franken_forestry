@@ -161,14 +161,20 @@ class DailyPush(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", "-C", self.repo, *args], env=self.env)
 
-    def push(self, mode="good", expected=0, *, resume=None, pin=None):
+    def push(self, mode="good", expected=0, *, resume=None, pin=None, file_limit=None):
         args = []
         if resume is not None:
             args.extend(["--resume-commit", resume])
         if pin is not None:
             args.extend(["--expected-head", pin])
+        python = [sys.executable, "-BI"]
+        if file_limit is not None:
+            python.extend(["-c",
+                           "import os,resource,signal,sys; signal.signal(signal.SIGXFSZ,signal.SIG_IGN); "
+                           f"resource.setrlimit(resource.RLIMIT_FSIZE,({file_limit},{file_limit})); "
+                           "os.execv(sys.executable,[sys.executable,'-BI',*sys.argv[1:]])"])
         result = subprocess.run(
-            [sys.executable, "-BI", TOOL / "bootchain.py", "daily-push", "--repo", self.repo,
+            [*python, TOOL / "bootchain.py", "daily-push", "--repo", self.repo,
              "--chain-rel", self.chain.name, "--refname", REF, *args, "--token-hook",
              sys.executable, "-BI", Path(__file__).resolve(), "--fixture", mode, self.chain],
             env=self.env, capture_output=True, timeout=30)
@@ -178,10 +184,31 @@ class DailyPush(unittest.TestCase):
         if expected:
             self.assertEqual(result.stdout, b"")
             refusal = json.loads(result.stderr)
-            self.assertEqual(refusal["code"], "FFOREST-REF-218")
+            self.assertEqual(refusal["code"], "FFOREST-REF-5" if expected == 5 else "FFOREST-REF-218")
             self.detail = refusal["detail"]
             return refusal["locator"]
         return json.loads(result.stdout)
+
+    def test_interrupted_receipt_can_resume_the_same_commit(self):
+        self.assertEqual(self.push(expected=5, file_limit=len(self.before) + 128), "bootchain.io")
+        tip = self.git("rev-parse", "HEAD").decode().strip()
+        self.assertIn("--resume-commit " + tip, self.detail)
+        self.assertEqual(self.git("ls-remote", "origin", REF).decode(), f"{tip}\t{REF}\n")
+        self.assertEqual(self.chain.read_bytes(), self.before)
+        self.assertEqual(list(self.repo.glob(".bootchain-*")), [])
+        recovered = self.push(resume=tip)
+        self.assertEqual(recovered["commit_id"], tip)
+        self.assertEqual(self.git("rev-parse", "HEAD").decode().strip(), tip)
+        self.assertEqual(self.git("ls-remote", "origin", REF).decode(), f"{tip}\t{REF}\n")
+        self.assertEqual(self.chain.read_bytes().splitlines(keepends=True)[:-1],
+                         self.before.splitlines(keepends=True))
+        self.assertEqual(boot.verify_chain(self.chain, self.repo / "info")["receipts"], 1)
+
+    def test_hard_link_refused_before_git_writes(self):
+        (self.repo / "alias").hardlink_to(self.chain)
+        self.assertEqual(self.push(expected=8), "bootchain.append.path")
+        self.assertEqual(self.git("ls-remote", "origin", REF), b"")
+        self.assertEqual(self.git("ls-files"), b"unrelated\n")
 
     def lose_reply(self):
         self.first = b"".join(self.before.splitlines(keepends=True)[:2])

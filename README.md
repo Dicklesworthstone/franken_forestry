@@ -4822,6 +4822,20 @@ Only the chain goes to Git. Its information digests commit to the cited inputs.
 The full capture lists remain operator-supplied evidence and cannot prove when
 the publisher made a file available.
 
+### What if a forecast or receipt write runs out of space?
+
+Keep the chain in a writable directory as a regular file with a single name.
+Allow space for a second complete copy. The registrar locks the chain, writes
+and syncs the new copy beside it, then replaces the path after rechecking the
+previous bytes. Readers should reopen the path to see a new batch or receipt.
+Symbolic links and hard links to the chain are refused.
+
+If a write fails, restore space and verify the current head. Repeat the same
+registration with its original inputs. A complete capture or information file
+may already be there. If the witness accepted a push before the receipt write
+failed, use the reported commit with [daily push recovery](#how-do-i-recover-a-daily-push-if-the-witness-reply-is-lost).
+This protects against a partial write. Power-loss recovery depends on the filesystem.
+
 ### Did the forecast reach the witness in time?
 
 Run `verify` with `--availability "$availability"` to compare each forecast's first covering

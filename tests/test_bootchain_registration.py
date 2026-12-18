@@ -156,13 +156,11 @@ class Register(unittest.TestCase):
         self.assertEqual(self.history()["head_digest"], json.loads(results[winner][0])["line_digests"][-1])
         self.assertEqual(len(list(self.info.iterdir())), 1)
 
-    def test_short_write_never_publishes_a_partial_capture_and_retry_recovers(self):
-        self.supply(self.doc["questions"][0]["inputs"] + [f"{i:064x}" for i in range(128)])
-        self.request.write_text(json.dumps(self.doc))
-        # Limit only the registrar process. The real filesystem returns EFBIG
-        # partway through the capture file, before the chain can be appended.
+    def interrupt_registration(self, document, size):
+        self.request.write_text(json.dumps(document))
+        # Limit the child only. The real filesystem returns EFBIG at this offset.
         limit = ("import os,resource,signal,sys; signal.signal(signal.SIGXFSZ,signal.SIG_IGN); "
-                 "resource.setrlimit(resource.RLIMIT_FSIZE,(4096,4096)); "
+                 f"resource.setrlimit(resource.RLIMIT_FSIZE,({size},{size})); "
                  "os.execv(sys.executable,[sys.executable,'-BI',*sys.argv[1:]])")
         result = subprocess.run([sys.executable, "-BI", "-c", limit, TOOL / "bootchain.py", "register",
                                  "--batch", self.request, "--chain", self.chain, "--ids-csv", self.ids,
@@ -170,11 +168,50 @@ class Register(unittest.TestCase):
                                 capture_output=True, env=self.env, timeout=30)
         self.assertEqual(result.returncode, 5, result.stderr)
         self.assertEqual(json.loads(result.stderr)["code"], "FFOREST-REF-5")
+        self.assertEqual(list(self.repo.glob(".bootchain-*")), [])
+
+    def test_short_write_never_publishes_a_partial_capture_and_retry_recovers(self):
+        self.supply(self.doc["questions"][0]["inputs"] + [f"{i:064x}" for i in range(128)])
+        self.interrupt_registration(self.doc, 4096)
         self.assertEqual(list(self.captures.iterdir()), [])
         self.assertEqual(self.chain.read_bytes(), b"")
         self.register(self.doc, retain=True)
         self.assertEqual((self.captures / "0.json").read_bytes(), self.inputs.read_bytes())
         self.assertEqual(self.history()["forecasts"], 2)
+
+    def test_short_chain_write_keeps_exact_prefix_and_retry_reuses_evidence(self):
+        self.interrupt_registration(self.doc, 4096)
+        self.assertEqual(self.chain.read_bytes(), b"")
+        first_capture = (self.captures / "0.json").stat().st_ino
+        self.register(self.doc, retain=True)
+        self.assertEqual((self.captures / "0.json").stat().st_ino, first_capture)
+        prefix = b"".join(LINES[:2])
+        self.assertEqual(self.chain.read_bytes(), prefix)
+        self.chain.chmod(0o640)
+        first_head = self.history()["head_digest"]
+        second = dict(batch=1, questions=[auction()])
+        # One complete new forecast, then a partial second line.
+        self.interrupt_registration(second, len(prefix) + len(LINES[2]) + 80)
+        self.assertEqual(self.chain.read_bytes(), prefix)
+        self.assertEqual(self.history()["head_digest"], first_head)
+        self.register(second, retain=True, head=first_head)
+        self.assertEqual(self.chain.read_bytes(), b"".join(LINES[:4]))
+        self.assertEqual(self.chain.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(self.history()["verified_capture_batches"], [0, 1])
+
+    def test_append_cannot_fork_a_linked_chain(self):
+        self.register(self.doc)
+        original = self.chain
+        linked = self.root / "linked"
+        linked.hardlink_to(original)
+        second = dict(batch=1, questions=[auction()])
+        self.register(second, error=218)
+        self.assertEqual(linked.read_bytes(), b"".join(LINES[:2]))
+        linked.unlink()
+        self.chain = self.root / "alias"
+        self.chain.symlink_to(original)
+        self.register(second, error=218)
+        self.assertEqual(original.read_bytes(), b"".join(LINES[:2]))
 
     def test_chain_cannot_also_be_a_capture_file_or_its_directory(self):
         for self.chain in (self.captures, self.captures / "0.json"):

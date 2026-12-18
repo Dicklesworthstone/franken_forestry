@@ -2376,13 +2376,13 @@ mod tests {
         assert_eq!(checked, 5);
         let mut altered = original.clone();
         let auction = altered.stream_csvs.remove("bc.bcts.auction").unwrap();
-        let refused = |archive| {
+        fn refused(archive: &ArchiveInputs) -> String {
             verify_archive_drill(archive)
                 .unwrap_err()
                 .where_()
                 .as_str()
                 .to_owned()
-        };
+        }
         assert_eq!(refused(&altered), "bootchain.archive.stream_roster");
         altered.stream_csvs.insert("other".into(), auction.clone());
         assert_eq!(refused(&altered), "bootchain.archive.stream_roster");

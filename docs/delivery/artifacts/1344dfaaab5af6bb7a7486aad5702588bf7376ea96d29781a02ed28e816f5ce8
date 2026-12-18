@@ -1,0 +1,51 @@
+running 43 tests
+test ci::tests::canonical_build_args_drop_debug_info_and_incremental_state ... ok
+test ci::tests::check_artifacts_is_a_step ... ok
+test ci::tests::clean_fixture_exits_0 ... ok
+test ci::tests::clean_commit_change_cannot_certify_the_original_candidate ... ok
+test ci::tests::clean_status_cannot_hide_changed_files_or_a_replaced_xtask ... ok
+test ci::tests::closure_timing_rfc3339_utc_z ... ok
+test ci::tests::dirty_receipt_rejected_240 ... ok
+test ci::tests::dirty_tree_refuses_240 ... ok
+test ci::tests::every_step_runs_after_failure ... ok
+test ci::tests::exit_is_first_failing_steps_exit ... ok
+test ci::tests::consecutive_runs_identical_but_host_and_timings ... ok
+test ci::tests::exit_never_1 ... ok
+test ci::tests::host_arch_mismatch_refuses_240 ... ok
+test ci::tests::host_os_mismatch_refuses_240 ... ok
+test ci::tests::github_workflows_planted_fails_523 ... ok
+test ci::tests::malformed_notes_refuse_to_decode ... ok
+test ci::tests::missing_fforest_host_env_refuses_240 ... ok
+test ci::tests::only_main_tests_put_both_cargo_directories_on_the_checkout ... ok
+test ci::tests::next_step_never_runs_on_a_different_commit ... ok
+test ci::tests::receipt_p8_ndjson_lines ... ok
+test ci::tests::receipt_written_as_git_note_refs_notes_fforest_ci ... ok
+test ci::tests::registered_later_step_takes_bead_position ... ok
+test ci::tests::repository_has_no_github_workflows ... ok
+test ci::tests::schedule_is_not_a_step ... ok
+test ci::tests::step_order_matches_31_10 ... ok
+test ci::tests::step_that_dirties_the_checkout_leaves_no_receipt ... ok
+test ci::tests::union_merged_notes_decode ... ok
+test ci::tests::receipts_agree_except_host_and_timings ... ok
+test ci::tests::unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_checks_first_parent_only ... ok
+test ci::tests::verify_receipt_accepts_passing_chain ... ok
+test ci::tests::verify_receipt_failing_receipt_with_other_xtask_refuses_240 ... ok
+test ci::tests::verify_receipt_failing_receipt_refuses_240 ... ok
+test ci::tests::verify_receipt_missing_note_refuses_240 ... ok
+test ci::tests::verify_receipt_other_platform_is_not_rederived ... ok
+test ci::tests::verify_receipt_other_toolchain_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuild_failure_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuilds_once_per_commit ... ok
+test ci::tests::verify_receipt_requires_a_run_with_distinct_steps_and_matching_timings ... ok
+test ci::tests::verify_receipt_wrong_tree_refuses_240 ... ok
+test ci::tests::verify_receipt_unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_xtask_digest_mismatch_refuses_240 ... ok
+test ci::tests::xtask_digest_is_running_binary ... ok
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 1125 filtered out; finished in 3.32s
+running 2 tests
+test ci_preflight_rejects_bad_inputs_before_building ... ok
+test compare_requires_registered_local_and_build_receipts_for_the_named_commit ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.10s
+[RCH] remote ovh-a (113.7s)
+[RCH] clean-overlay receipt: base=a9795153de5311efa3b0bf20706199ebe7fa5777 overlay-fingerprint=1d02276d62bcdcfebac8a27c03ca3174288e76e2533d802d64f2d4e7d9f35c94 tree=6a3dfb50342410872c7869f62ae272c06bcfa5ec

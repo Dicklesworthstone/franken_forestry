@@ -22,6 +22,13 @@ Actions workflow: a `.github/workflows` file fails GATE-SCOPE-01 with FFOREST-RE
 
 ## One candidate revision
 
+`xtask ci` checks the host registration and clean checkout before building the
+canonical binary. It matches the full commit, tree and tracked files again
+after the build and before writing a receipt. It also checks `HEAD` before
+each step and the binary digest at the end. A mismatch refuses with
+FFOREST-REF-240 (exit 8) and leaves no new receipt or note. Even an empty
+commit changes the candidate. Use a dedicated checkout for the whole run.
+
 ```bash
 # local: a fresh checkout of the candidate commit
 FFOREST_HOST=<local id> cargo run -q -p xtask --locked -- ci        # exit = first failing step's; note written
@@ -70,7 +77,7 @@ The canonical xtask, ingest and planted fixtures keep their own build paths.
 ## The xtask digest: canonical build and re-derivation
 
 Every receipt binds the SHA-256 of the xtask binary that ran its steps, and `compare` treats it as a bound field.
-`xtask ci` first builds the checkout's canonical xtask (`ci::build_xtask`): `cargo build -p xtask --locked` into
+After validating the checkout and host, `xtask ci` builds the canonical xtask with `cargo build -p xtask --locked` into
 `target/ci/xtask` with `profile.dev.debug=0`, `strip=true` and `incremental=false`, `CARGO_ENCODED_RUSTFLAGS` set
 empty (no rustflags from the environment or any cargo config) and `CARGO_INCREMENTAL`/`CARGO_BUILD_TARGET` removed. It
 runs every xtask step with that binary and binds its digest. A plain dev build embeds its checkout and target paths

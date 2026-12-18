@@ -245,6 +245,80 @@ fn step_that_dirties_the_checkout_leaves_no_receipt() {
 }
 
 #[test]
+fn clean_commit_change_cannot_certify_the_original_candidate() {
+    for script in [
+        "git commit -q --no-gpg-sign --allow-empty -m moved",
+        "echo changed >> README.md && git commit -q --no-gpg-sign -am moved",
+    ] {
+        let (repo, original) = fixture("moved", 0);
+        let r = run(&ctx(&repo, Some("local-1")), &[step("advance", script)]);
+        let moved = candidate(&repo)
+            .expect("step left a clean commit")
+            .commit
+            .hex();
+        assert_ne!(original, moved);
+        refused_240(&r, &format!("from {original} to {moved}"));
+        assert_eq!(note(&repo, &original), None);
+        assert_eq!(note(&repo, &moved), None);
+        let dir = repo.join(RUN_DIR).join(original).join("run-1-local-1");
+        assert!(dir.join("01-advance.stdout").is_file());
+        assert!(!dir.join("receipt.ndjson").exists());
+    }
+}
+
+#[test]
+fn next_step_never_runs_on_a_different_commit() {
+    let (repo, original) = fixture("between-steps", 0);
+    let r = run(
+        &ctx(&repo, Some("local-1")),
+        &[
+            step(
+                "advance",
+                "git commit -q --no-gpg-sign --allow-empty -m moved",
+            ),
+            step("later", "echo ran > target/later"),
+        ],
+    );
+    refused_240(&r, "HEAD changed before later");
+    assert!(!repo.join("target/later").exists());
+    assert_eq!(note(&repo, &original), None);
+}
+
+#[test]
+fn clean_status_cannot_hide_changed_files_or_a_replaced_xtask() {
+    for (script, reason) in [
+        (
+            "git update-index --assume-unchanged README.md && echo changed >> README.md",
+            "differs from HEAD",
+        ),
+        (
+            "echo changed > target/fixture-xtask",
+            "changed the xtask binary",
+        ),
+    ] {
+        let (repo, c) = fixture("hidden-edit", 0);
+        write(&repo, "target/fixture-xtask", "original");
+        let ctx = ctx_with(
+            &repo,
+            Some("local-1"),
+            "fixture",
+            repo.join("target/fixture-xtask"),
+        );
+        let r = run(&ctx, &[step("edit", script)]);
+        require_clean(&repo).expect("git status alone misses the change");
+        refused_240(&r, reason);
+        assert_eq!(note(&repo, &c), None);
+        assert!(
+            !repo
+                .join(RUN_DIR)
+                .join(c)
+                .join("run-1-local-1/receipt.ndjson")
+                .exists()
+        );
+    }
+}
+
+#[test]
 fn unregistered_host_refuses_240() {
     let (repo, c) = fixture("host-unregistered", 0);
     refused_240(

@@ -1144,18 +1144,67 @@ fn file_name(step: &str) -> String {
         .collect()
 }
 
-/// Run `steps` on `ctx.repo` and append the receipt to HEAD's note. Refuses 240 (nothing run, no receipt) for a
-/// dirty tree, a checkout whose files differ from HEAD's tree, or a host that is unset, unregistered, or registered
-/// with another os or arch; also when a step leaves the checkout dirty (no receipt).
-pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
-    let repo = &ctx.repo;
+fn candidate(repo: &Path) -> Result<gates::Checkout, Refusal> {
+    // CI also rejects new gate exports and drift records, which clean_checkout permits for gate recording.
     require_clean(repo)?;
-    let checkout = gates::clean_checkout(repo).map_err(gate)?;
-    let hosts = fs::read(repo.join(gates::HOSTS_TOML))
+    gates::clean_checkout(repo).map_err(gate)
+}
+
+fn admit(ctx: &Ctx) -> Result<(gates::Checkout, gates::Host), Refusal> {
+    let checkout = candidate(&ctx.repo)?;
+    let hosts = fs::read(ctx.repo.join(gates::HOSTS_TOML))
         .map_err(|e| rejected(format!("cannot read {}: {e}", gates::HOSTS_TOML)))?;
     let hosts = gates::parse_hosts(gates::HOSTS_TOML, &hosts).map_err(gate)?;
     let host =
         gates::resolve_host(&hosts, ctx.host.as_deref(), &ctx.os, &ctx.arch).map_err(gate)?;
+    Ok((checkout, host))
+}
+
+fn require_same_candidate(
+    repo: &Path,
+    expected: &gates::Checkout,
+    phase: &str,
+) -> Result<(), Refusal> {
+    let current = candidate(repo).map_err(|r| {
+        rejected(format!(
+            "{phase} changed the checkout, so no receipt is written ({})",
+            r.line
+        ))
+    })?;
+    if &current != expected {
+        return Err(rejected(format!(
+            "{phase} changed the checkout from {} to {}, so no receipt is written",
+            expected.commit.hex(),
+            current.commit.hex()
+        )));
+    }
+    Ok(())
+}
+
+fn xtask_digest(path: &Path) -> Result<String, Refusal> {
+    let exe = fs::read(path).map_err(|e| {
+        rejected(format!(
+            "cannot read the xtask binary {}: {e}",
+            path.display()
+        ))
+    })?;
+    Ok(sha256::hex(&exe))
+}
+
+/// Run `steps` with the supplied binary on a clean checkout and registered host. Refuse 240 without
+/// writing a receipt if the checkout or binary no longer matches the candidate.
+pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
+    let (checkout, host) = admit(ctx)?;
+    run_admitted(ctx, steps, checkout, host)
+}
+
+fn run_admitted(
+    ctx: &Ctx,
+    steps: &[Step],
+    checkout: gates::Checkout,
+    host: gates::Host,
+) -> Result<Ran, Refusal> {
+    let repo = &ctx.repo;
     let toolchain = ctx
         .tools
         .command(&ctx.tools.toolchain)
@@ -1175,19 +1224,13 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
         })?;
     let lock = fs::read(repo.join("Cargo.lock"))
         .map_err(|e| rejected(format!("cannot read Cargo.lock: {e}")))?;
-    let exe = fs::read(&ctx.tools.xtask).map_err(|e| {
-        rejected(format!(
-            "cannot read the xtask binary {}: {e}",
-            ctx.tools.xtask.display()
-        ))
-    })?;
     let header = Header {
         commit: checkout.commit.hex(),
         tree: checkout.tree.hex(),
         argv: ctx.argv.clone(),
         toolchain,
         cargo_lock_sha256: sha256::hex(&lock),
-        xtask_sha256: sha256::hex(&exe),
+        xtask_sha256: xtask_digest(&ctx.tools.xtask)?,
         host: host.id,
     };
     // This run's outputs: target/ci/<commit>/run-<n>-<host>/, n counting the receipts already in the note, so a
@@ -1207,6 +1250,13 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
     let mut lines = Vec::new();
     let mut closures: Vec<Timing> = Vec::new();
     for (i, s) in steps.iter().enumerate() {
+        // Do not run a later step on another commit, even if it would restore HEAD before the final check.
+        if commit_id(repo, "HEAD").as_ref() != Some(&header.commit) {
+            return Err(rejected(format!(
+                "HEAD changed before {}, expected {}, so no receipt is written",
+                s.name, header.commit
+            )));
+        }
         let start = crate::drift::probe::now_utc();
         let stem = dir.join(format!("{:02}-{}", i + 1, file_name(&s.name)));
         let stream_stderr = s.name == "planted" || s.name.starts_with("cargo-test-");
@@ -1316,14 +1366,12 @@ pub fn run(ctx: &Ctx, steps: &[Step]) -> Result<Ran, Refusal> {
             stderr_sha256: sha256::hex(&stderr),
         });
     }
-    // A step may write only ignored output: a receipt certifies the commit's tree, so a step that changed the
-    // checkout leaves no receipt.
-    require_clean(repo).map_err(|r| {
-        rejected(format!(
-            "a step changed the checkout, so no receipt is written ({})",
-            r.line
-        ))
-    })?;
+    require_same_candidate(repo, &checkout, "a step")?;
+    if xtask_digest(&ctx.tools.xtask)? != header.xtask_sha256 {
+        return Err(rejected(
+            "a step changed the xtask binary, so no receipt is written",
+        ));
+    }
     let exits: Vec<i32> = lines.iter().map(|l| l.exit).collect();
     let close = Close {
         exit: run_exit(&exits),
@@ -1542,12 +1590,24 @@ fn run_command() -> u8 {
         Ok(r) => r,
         Err(e) => return refuse(&gate(e)),
     };
-    let mut tools = match Tools::current() {
+    let tools = match Tools::current() {
         Ok(t) => t,
         Err(e) => return refuse(&unwritable(e)),
     };
+    let mut ctx = Ctx {
+        repo,
+        host: std::env::var(gates::HOST_ENV).ok(),
+        os: std::env::consts::OS.to_owned(),
+        arch: std::env::consts::ARCH.to_owned(),
+        argv: vec!["xtask".to_owned(), "ci".to_owned()],
+        tools,
+    };
+    let (checkout, host) = match admit(&ctx) {
+        Ok(candidate) => candidate,
+        Err(r) => return refuse(&r),
+    };
     // The steps run, and the receipt binds, the canonical xtask of this checkout, which `verify-receipt` re-derives.
-    tools.xtask = match build_xtask(&tools.cargo, &repo) {
+    ctx.tools.xtask = match build_xtask(&ctx.tools.cargo, &ctx.repo) {
         Ok(b) => b,
         Err(e) => {
             return refuse(&rejected(format!(
@@ -1555,15 +1615,10 @@ fn run_command() -> u8 {
             )));
         }
     };
-    let ctx = Ctx {
-        repo: repo.clone(),
-        host: std::env::var(gates::HOST_ENV).ok(),
-        os: std::env::consts::OS.to_owned(),
-        arch: std::env::consts::ARCH.to_owned(),
-        argv: vec!["xtask".to_owned(), "ci".to_owned()],
-        tools,
-    };
-    match run(&ctx, &steps(&repo)) {
+    if let Err(r) = require_same_candidate(&ctx.repo, &checkout, "the canonical build") {
+        return refuse(&r);
+    }
+    match run_admitted(&ctx, &steps(&ctx.repo), checkout, host) {
         Ok(ran) => {
             let c = &ran.receipt.close;
             println!(

@@ -3,6 +3,19 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Bind CI to the admitted candidate (ff-bd-021-6mo, IcySpire)
+
+- [x] Check the ready queue, robot plan, triage and impact. BD-021 is the last prerequisite of BD-029.
+- [x] Confirm the missing build role, claim the existing issue and coordinate the CI files with peers.
+- [x] Refuse an invalid host or dirty tree before the canonical build. Test the real CLI with unavailable Cargo.
+- [x] Compare the original commit, tree and files after the build and before writing either copy of the receipt.
+- [x] Exercise an empty commit, changed tree, concealed edit and replacement of the ignored executable.
+- [x] Retain the [43 unit and two CLI passes](../docs/delivery/artifacts/1344dfaaab5af6bb7a7486aad5702588bf7376ea96d29781a02ed28e816f5ce8)
+  from RCH job `30155592936989115` on the three Rust changes over `a979515`. Terminal exit 0 acknowledged,
+  sources, worker pair and staging released. Ordinary failing steps still run to completion.
+- [ ] Run the full ordered fixture with `bash e2e/xtask_ci.sh`, including a successful canonical build and planted failures.
+- [ ] Compare dsr receipts on a single candidate once the owner registers a build host. Keep BD-029 dependent.
+
 ## Exercise the two M0 handoffs before the first live Week-1 close
 
 - [x] **ff-wp-10-o5t.14** Bind the private computation to the wedge decision.

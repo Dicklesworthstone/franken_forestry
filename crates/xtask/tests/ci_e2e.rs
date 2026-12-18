@@ -303,6 +303,40 @@ fn receipts(dir: &Path, commit: &str) -> Vec<ci::Receipt> {
     }
 }
 
+#[test]
+fn ci_preflight_rejects_bad_inputs_before_building() {
+    let dir = temp("preflight");
+    fs::create_dir(dir.join("registries")).unwrap();
+    fs::write(
+        dir.join("registries/hosts.toml"),
+        format!("[[host]]\nid = \"here\"\nkind = \"local\"\nos = \"{OS}\"\narch = \"{ARCH}\"\n"),
+    )
+    .unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "user.name", "ci-preflight"]);
+    git(&dir, &["config", "user.email", "fixture@example.invalid"]);
+    let c = commit(&dir, "fixture");
+    let check = |host: &str, reason: &str| {
+        let out = Command::new(BIN)
+            .arg("ci")
+            .current_dir(&dir)
+            .env("FFOREST_HOST", host)
+            .env("CARGO", dir.join("missing-cargo"))
+            .output()
+            .expect("xtask ci");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_eq!(out.status.code(), Some(8), "{stderr}");
+        assert!(stderr.starts_with("FFOREST-REF-240 "), "{stderr}");
+        assert!(stderr.contains(reason), "{stderr}");
+        assert!(note(&dir, &c).is_empty());
+        assert!(!dir.join(ci::RUN_DIR).exists());
+    };
+    check("unknown", "has no registries/hosts.toml row");
+    check("here", "cannot build the canonical xtask");
+    fs::write(dir.join("stray"), "dirty").unwrap();
+    check("here", "dirty tree");
+}
+
 /// Short command-level check with fixture notes. The full run below exercises
 /// receipt production, including the separate canonical build.
 #[test]

@@ -1,4 +1,6 @@
 //! Public synthetic releases only. Use the real Python reader and loopback capture.
+use super::subexit::*;
+use super::{CasStore, decode_week1_manifest_toml};
 use std::{fs, path::Path, process::Command};
 
 use fforest_core::assurance::Verdict;
@@ -8,8 +10,6 @@ use fforest_core::ids::Digest32;
 use fforest_core::refusal::{REF_218, REF_267, REF_268, Refusal};
 use fforest_core::sha256::sha256;
 use fforest_core::snapshot::Snapshot;
-use fforest_ingest::mirror::subexit::*;
-use fforest_ingest::mirror::{CasStore, decode_week1_manifest_toml};
 
 fn load(dir: &Path) -> SubexitRequest {
     let read = |name: &str| fs::read(dir.join(name)).unwrap();
@@ -21,7 +21,7 @@ fn load(dir: &Path) -> SubexitRequest {
         &read("resolvers.toml"),
     )
     .unwrap();
-    let scratch_uid = fforest_ingest::mirror::current_euid().unwrap();
+    let scratch_uid = super::current_euid().unwrap();
     let mut req = SubexitRequest {
         manifest_bytes,
         roster,

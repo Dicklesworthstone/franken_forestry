@@ -105,7 +105,9 @@ def exercise(out, settled=False, reverse=False):
 
 def check_log(log):
     """Reconcile libtest output against the declared population, independent of the builder."""
-    require("FAILED" not in log and log.count("test python_to_staged_week1 ...") == 1, "one clean rehearsal")
+    # The retained integration log predates moving the loopback into mirror.
+    runs = re.findall(r"^test (?:mirror::week1_handoff::)?python_to_staged_week1 \.\.\. (\w+)$", log, re.M)
+    require("FAILED" not in log and runs == ["ok"], "one clean rehearsal")
     require(re.search(r"^test result: ok\. 1 passed; 0 failed; 0 ignored;", log, re.M), "terminal test result")
     rosters = [json.loads(line.split("ROSTER ", 1)[1]) for line in log.splitlines() if "ROSTER {" in line]
     require(len(rosters) == 2, "both pending and recovered rosters")
@@ -135,7 +137,7 @@ def check_log(log):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, nargs="?", help="new scratch directory")
-    parser.add_argument("--check-log", type=Path, help="check a completed --test week1_handoff -- --nocapture log")
+    parser.add_argument("--check-log", type=Path, help="check a completed --lib week1_handoff -- --nocapture log")
     parser.add_argument("--settled", action="store_true")
     parser.add_argument("--reverse", action="store_true")
     options = parser.parse_args()

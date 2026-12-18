@@ -8,6 +8,14 @@ from week1_forecast_inputs import CAPTURE, check_log, reconcile
 
 
 class Population(unittest.TestCase):
+    def test_mirror_test_and_retained_integration_log(self):
+        old = CAPTURE.read_text()
+        new = old.replace("test python_to_staged_week1", "test mirror::week1_handoff::python_to_staged_week1")
+        self.assertEqual(check_log(new), check_log(old))
+        for invalid in (new + old, new.replace("... ok", "... ignored"), new.replace("mirror::", "other::")):
+            with self.assertRaises(RuntimeError):
+                check_log(invalid)
+
     def test_reference_multiset(self):
         snaps = check_log(CAPTURE.read_text())["snapshots"]
         self.assertEqual(reconcile(list(reversed(snaps))), 9)

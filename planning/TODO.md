@@ -18,8 +18,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Check all 153 buyer splits from zero to 16 cents against all assignments in the three-load market.
 - [x] Reapply both proposed payments and one cent less to copies of South80. Test interest of 70.5 cents.
 - [x] Run the README example and all 27 next-load tests. Check the $5,175 goal with and without a delay.
-- [ ] Rerun full discovery on committed code, retain evidence and update the tracker.
-- [ ] Check for a terminal result from the remote-only repricing test. Keep the native claim open on refusal.
+- [x] Rerun full discovery on `a208375`. All 217 passed. Retain the [27 next-load tests](../docs/delivery/artifacts/30ec55f34903f9906ba089418667289eace672fb7e482df3fd3557ad1fa921c3)
+  and the [South80 result](../docs/delivery/artifacts/f096450ecd890744141c6b44ed8e251a27b57329ce1e42f1ca82af56514a5210). Close **ff-wp-06-fyq.31**.
+- [x] Compare the minimum with 13,440 ordinary financed decisions across 32 more small markets.
+  All 768 target comparisons matched, including 264 out of reach.
+- [x] Check the native replay separately. RCH found no eligible worker during this pass.
+  The native run on **ff-wp-07-i05.41** remains open below.
 
 ## Which old invoices could pay for better next loads?
 

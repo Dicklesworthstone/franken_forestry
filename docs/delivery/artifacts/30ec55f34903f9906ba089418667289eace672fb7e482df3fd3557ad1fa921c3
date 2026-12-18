@@ -1,0 +1,32 @@
+test_cash_tie_and_finance_inputs (test_timber_next_loads.NextLoads.test_cash_tie_and_finance_inputs) ... ok
+test_collections_cannot_evade_locks_or_replace_a_real_dispatch (test_timber_next_loads.NextLoads.test_collections_cannot_evade_locks_or_replace_a_real_dispatch) ... ok
+test_dated_offers_against_all_assignments (test_timber_next_loads.NextLoads.test_dated_offers_against_all_assignments) ... ok
+test_dated_shift_and_delay_protection (test_timber_next_loads.NextLoads.test_dated_shift_and_delay_protection) ... ok
+test_dated_solver_recovers_route_dominated_on_price_and_cost (test_timber_next_loads.NextLoads.test_dated_solver_recovers_route_dominated_on_price_and_cost) ... ok
+test_due_dates_clearance_return_and_holdback_change_eligibility (test_timber_next_loads.NextLoads.test_due_dates_clearance_return_and_holdback_change_eligibility) ... ok
+test_equal_contribution_prefers_least_spend (test_timber_next_loads.NextLoads.test_equal_contribution_prefers_least_spend) ... ok
+test_equal_loads_and_search_limit (test_timber_next_loads.NextLoads.test_equal_loads_and_search_limit) ... ok
+test_every_cent_and_buyer_split_against_every_assignment (test_timber_next_loads.NextLoads.test_every_cent_and_buyer_split_against_every_assignment) ... ok
+test_every_funding_step_by_enumeration (test_timber_next_loads.NextLoads.test_every_funding_step_by_enumeration) ... ok
+test_funding_boundaries_and_full_export (test_timber_next_loads.NextLoads.test_funding_boundaries_and_full_export) ... ok
+test_funding_shortfall_with_and_without_physical_room (test_timber_next_loads.NextLoads.test_funding_shortfall_with_and_without_physical_room) ... ok
+test_goal_against_all_splits_and_routes_at_every_earnings_cent (test_timber_next_loads.NextLoads.test_goal_against_all_splits_and_routes_at_every_earnings_cent) ... ok
+test_goal_cannot_export_conditional_loads_or_override_a_lock (test_timber_next_loads.NextLoads.test_goal_cannot_export_conditional_loads_or_override_a_lock) ... ok
+test_goal_existing_finance_cash_fees_and_unreachable_target (test_timber_next_loads.NextLoads.test_goal_existing_finance_cash_fees_and_unreachable_target) ... ok
+test_goal_requires_rounded_interest_to_clear_the_exact_target (test_timber_next_loads.NextLoads.test_goal_requires_rounded_interest_to_clear_the_exact_target) ... ok
+test_input_failures (test_timber_next_loads.NextLoads.test_input_failures) ... ok
+test_locked_draw_capacity_fee_and_deadline (test_timber_next_loads.NextLoads.test_locked_draw_capacity_fee_and_deadline) ... ok
+test_locks_and_shared_buyer_credit_to_the_cent (test_timber_next_loads.NextLoads.test_locks_and_shared_buyer_credit_to_the_cent) ... ok
+test_maximum_and_route_comparison_by_enumeration (test_timber_next_loads.NextLoads.test_maximum_and_route_comparison_by_enumeration) ... ok
+test_one_cent_gain_and_required_loss (test_timber_next_loads.NextLoads.test_one_cent_gain_and_required_loss) ... ok
+test_reapply_minimum_for_after_finance_goal (test_timber_next_loads.NextLoads.test_reapply_minimum_for_after_finance_goal) ... ok
+test_replay_collection_steps_on_cleared_sheets (test_timber_next_loads.NextLoads.test_replay_collection_steps_on_cleared_sheets) ... ok
+test_replay_selected_loads_through_job_and_collections (test_timber_next_loads.NextLoads.test_replay_selected_loads_through_job_and_collections) ... ok
+test_shift_and_holds (test_timber_next_loads.NextLoads.test_shift_and_holds) ... ok
+test_small_scale_every_cent (test_timber_next_loads.NextLoads.test_small_scale_every_cent) ... ok
+test_unused_guarantee_and_setup_once (test_timber_next_loads.NextLoads.test_unused_guarantee_and_setup_once) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 20.079s
+
+OK

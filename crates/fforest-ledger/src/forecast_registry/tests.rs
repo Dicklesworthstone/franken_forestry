@@ -1,3 +1,5 @@
+mod week1;
+
 use super::baselines::{build_persistence_dirac, build_seasonal_naive_dirac, store_reference_basis};
 use super::eligibility::{Eligibility, InfoSetSnapshots, batch_eligibility};
 use super::resolve::{

@@ -2631,6 +2631,9 @@ mod tests {
                     let tok = GitReceiveToken::decode(&rcpt.token)
                         .expect("BD-068 binary GitReceiveToken decode");
                     assert_eq!(tok.manifest, expected_manifest);
+                    assert_eq!(rcpt.at.lo, tok.received);
+                    assert_eq!(rcpt.at.hi, tok.received);
+                    assert_eq!(rcpt.at.evidence.source, TimeSource::Witness);
                     uncovered_info_sets.clear();
                 }
             }
@@ -2640,7 +2643,7 @@ mod tests {
         assert_eq!(
             prev,
             Digest32::from_hex_full(
-                "eb70daaff07455d61853aa44a020087bf6c2c9d18f7a7a884dfdca136d1cbb6f"
+                "ba5b77ac463d7128dadaad4471ebec9113098a356d7d44a330113902c5b51758"
             )
             .unwrap()
         );

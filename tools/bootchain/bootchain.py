@@ -172,7 +172,7 @@ def encode_git_receive_token(
     """
     if not _HEX64_RE.fullmatch(manifest_hex) or not _HEX64_RE.fullmatch(key_id_hex):
         raise ref218("bootchain.token.hex", "manifest and key_id must be 64-hex")
-    if not _COMMIT_HEX_RE.match(commit_id):
+    if not _COMMIT_HEX_RE.fullmatch(commit_id):
         raise ref218("bootchain.token.commit_id", "commit_id must be 40- or 64-char lower hex")
     if not refname:
         raise ref218("bootchain.token.refname", "refname must be non-empty")
@@ -193,6 +193,13 @@ def encode_git_receive_token(
     )
 
 
+def _token_text(raw: bytes, field: str) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ref218(f"bootchain.token.{field}", "invalid UTF-8 in GitReceive token") from exc
+
+
 def decode_git_receive_token(token_bytes: bytes) -> dict[str, Any]:
     """Decode BD-068 GitReceiveToken binary format and expose its manifest field for 218 check."""
     min_len = 2 + 32 + 4 + 4 + 8 + 32 + 64
@@ -209,15 +216,15 @@ def decode_git_receive_token(token_bytes: bytes) -> dict[str, Any]:
     off += 4
     if off + cid_len + 4 > len(token_bytes) - (8 + 32 + 64):
         raise ref218("bootchain.token.commit_bounds", "truncated commit_id")
-    commit_id = token_bytes[off : off + cid_len].decode("utf-8", errors="strict")
+    commit_id = _token_text(token_bytes[off : off + cid_len], "commit_id")
     off += cid_len
-    if not _COMMIT_HEX_RE.match(commit_id):
+    if not _COMMIT_HEX_RE.fullmatch(commit_id):
         raise ref218("bootchain.token.commit_hex", f"bad commit_id {commit_id!r}")
     (ref_len,) = struct.unpack_from("<I", token_bytes, off)
     off += 4
     if off + ref_len + 8 + 32 + 64 != len(token_bytes):
         raise ref218("bootchain.token.length", "GitReceiveToken trailing/missing bytes")
-    refname = token_bytes[off : off + ref_len].decode("utf-8", errors="strict")
+    refname = _token_text(token_bytes[off : off + ref_len], "refname")
     off += ref_len
     if not refname:
         raise ref218("bootchain.token.refname", "empty refname")
@@ -235,6 +242,18 @@ def decode_git_receive_token(token_bytes: bytes) -> dict[str, Any]:
         "signature": signature_hex,
         "version": ver,
     }
+
+
+def _check_witness_time(at: Any, received_us: int, where: str) -> None:
+    """BD-068 GitReceive is a point witness. Bounds outside the token cannot establish eligibility."""
+    if (not isinstance(at, dict) or set(at) != {"evidence", "hi", "lo"}
+            or any(type(at[k]) is not int or at[k] != received_us for k in ("lo", "hi"))):
+        raise ref218(where, "both receipt bounds must equal the GitReceive token time")
+    ev = at["evidence"]
+    if (not isinstance(ev, dict) or set(ev) != {"source", "receipt"} or ev["source"] != "Witness"
+            or (ev["receipt"] is not None and
+                (not isinstance(ev["receipt"], str) or not _HEX64_RE.fullmatch(ev["receipt"])))):
+        raise ref218(where, "invalid GitReceive witness evidence")
 
 
 def validate_record_sans_world(
@@ -482,10 +501,13 @@ def compute_pending_receipt_inputs(chain_path: Path) -> tuple[int, str, str, str
     head_seq = len(existing) - 1
     head_dig = existing[-1][2]
     since_info_sets: list[str] = []
-    for _, obj, _ in reversed(existing):
+    # A receipt may cover a prefix ending before the receipt line itself.
+    previous = next((obj["body"]["Receipt"]["head_seq"] for _, obj, _ in reversed(existing)
+                     if "Receipt" in obj["body"]), -1)
+    for _, obj, _ in existing[previous + 1:]:
         body = obj["body"]
         if "Receipt" in body:
-            break
+            continue
         rec_bytes = bytes.fromhex(body["Forecast"]["record"])
         rec = decode_strict(rec_bytes)
         since_info_sets.append(rec["info_set"])
@@ -504,10 +526,10 @@ def append_receipt(
 ) -> str:
     """Validate token manifest binding and append a canonical GitReceive Receipt line."""
     verify_vectors()
-    if at_hi_us < at_lo_us:
-        raise ref218("bootchain.receipt.time_bounds", "at.hi < at.lo")
-    head_seq, head_dig, isets_hex, expected_manifest = compute_pending_receipt_inputs(chain_path)
     tok = decode_git_receive_token(token_bytes)
+    at = {"evidence": {"receipt": evidence_receipt, "source": time_source}, "hi": at_hi_us, "lo": at_lo_us}
+    _check_witness_time(at, tok["received_us"], "bootchain.receipt.at")
+    head_seq, head_dig, isets_hex, expected_manifest = compute_pending_receipt_inputs(chain_path)
     if tok["manifest"] != expected_manifest:
         raise ref218(
             "bootchain.receipt.manifest_mismatch",
@@ -517,11 +539,7 @@ def append_receipt(
     line_obj = {
         "body": {
             "Receipt": {
-                "at": {
-                    "evidence": {"receipt": evidence_receipt, "source": time_source},
-                    "hi": at_hi_us,
-                    "lo": at_lo_us,
-                },
+                "at": at,
                 "head": head_dig,
                 "head_seq": head_seq,
                 "info_sets": isets_hex,
@@ -580,7 +598,7 @@ def verify_chain(
     unpairable_224: list[dict[str, Any]] = []
     forecasts: list[dict[str, Any]] = []
     receipts: list[dict[str, Any]] = []
-    since_info_sets: list[str] = []
+    covered_forecasts = 0
 
     for idx, obj, dig in parsed_lines:
         seq = obj["seq"]
@@ -624,7 +642,6 @@ def verify_chain(
                         "code": "FFOREST-REF-224", "exit": 3, "seq": idx,
                         "baseline_seq": base_seq, "mismatches": mismatches,
                     })
-            since_info_sets.append(iset_hex)
             forecasts.append(
                 {
                     "batch": batch,
@@ -648,23 +665,28 @@ def verify_chain(
             # 4. receipt head equals digest of line head_seq.
             if rc["head"] != digests[h_seq]:
                 raise ref218(f"bootchain.line_{idx}.head", "receipt head digest mismatch")
-            # 5. receipt info_sets recomputes from forecast lines since previous receipt.
-            expected_isets = receipt_info_sets_hex(since_info_sets)
+            # 5. Use the newly covered prefix, as BD-289 does. A deferred
+            # forecast stays uncovered until a later receipt reaches it.
+            if receipts and h_seq < receipts[-1]["head_seq"]:
+                raise ref218(f"bootchain.line_{idx}.head_seq", "receipt head regressed")
+            newly_covered = []
+            while covered_forecasts < len(forecasts) and forecasts[covered_forecasts]["seq"] <= h_seq:
+                newly_covered.append(forecasts[covered_forecasts]["info_set"])
+                covered_forecasts += 1
+            expected_isets = receipt_info_sets_hex(newly_covered)
             if rc["info_sets"] != expected_isets:
                 raise ref218(f"bootchain.line_{idx}.info_sets", "receipt info_sets digest mismatch")
             # 8. receipt token manifest equals derive_key("FMT-BOOTCHAIN-1/receipt", [head_seq, head, info_sets]).
             tok_hex = rc["token"]
-            if not isinstance(tok_hex, str) or not _HEX_EVEN_RE.match(tok_hex):
+            if not isinstance(tok_hex, str) or not _HEX_EVEN_RE.fullmatch(tok_hex):
                 raise ref218(f"bootchain.line_{idx}.token_hex", "token must be lower hex")
             tok = decode_git_receive_token(bytes.fromhex(tok_hex))
             expected_manifest = receipt_manifest_hex(h_seq, rc["head"], rc["info_sets"])
             if tok["manifest"] != expected_manifest:
                 raise ref218(f"bootchain.line_{idx}.manifest", "token manifest binding mismatch")
             at = rc["at"]
-            if not isinstance(at, dict) or at["hi"] < at["lo"]:
-                raise ref218(f"bootchain.line_{idx}.at", "invalid receipt TimeBounds")
+            _check_witness_time(at, tok["received_us"], f"bootchain.line_{idx}.at")
             receipts.append({"at_hi": at["hi"], "at_lo": at["lo"], "digest": dig, "head_seq": h_seq, "seq": seq})
-            since_info_sets = []
         else:
             raise ref218(f"bootchain.line_{idx}.variant", "unknown BootBody variant")
 
@@ -973,7 +995,7 @@ def build_golden_bundle(out_dir: Path) -> dict[str, Any]:
     append_receipt(
         chain_path,
         tok,
-        at_lo_us=t_start - 3_605_000_000,
+        at_lo_us=t_start - 3_600_000_000,
         at_hi_us=t_start - 3_600_000_000,
     )
 
@@ -1010,7 +1032,7 @@ def build_golden_bundle(out_dir: Path) -> dict[str, Any]:
         key_id_hex=hashlib.sha256(b"fixture-receive-pubkey").hexdigest(),
         signature_bytes=b"\x43" * 64,
     )
-    append_receipt(late_path, late_tok, at_lo_us=late_at - 1_000_000, at_hi_us=late_at)
+    append_receipt(late_path, late_tok, at_lo_us=late_at, at_hi_us=late_at)
     availability = {
         "1": {"available_lo": t_end, "valid_lo": t_start},
         "3": {"available_lo": t_end, "valid_lo": t_start},

@@ -176,7 +176,7 @@ tok = encode_git_receive_token(
     hashlib.sha256(b"fixture-hook-key").hexdigest(),
     b"\x55" * 64,
 )
-print(json.dumps({"token_hex": tok.hex(), "at_lo_us": ts - 1_000_000, "at_hi_us": ts}))
+print(json.dumps({"token_hex": tok.hex(), "at_lo_us": ts, "at_hi_us": ts}))
 PY
 PUSH_OUT="$(python3 -I "${TOOL}" daily-push \
   --repo "${WORK}" \

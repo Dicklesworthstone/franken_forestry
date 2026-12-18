@@ -10,6 +10,7 @@ use property::*;
 
 fn limits(cap: u64, minimum: u64) -> HarvestLimits {
     HarvestLimits {
+        separation: vec![],
         annual_capacity_ft3: cap,
         products: vec![ProductFlow {
             year: 1,
@@ -529,6 +530,15 @@ fn offer_opening_ranges_include_the_fee_and_share_all_nodes() {
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
 fn compare_every_assignment_on_small_signed_schedules() {
+    compare_assignments(false);
+}
+
+#[test]
+fn compare_every_assignment_with_two_overlapping_harvest_restrictions() {
+    compare_assignments(true);
+}
+
+fn compare_assignments(separated: bool) {
     const ACRE: i128 = 316_160_658 * 10_000;
     let mut checked = 0;
     let mut capacities = 0;
@@ -556,9 +566,13 @@ fn compare_every_assignment_on_small_signed_schedules() {
         for minimum in [0, 2] {
             let cap = 8 + (seed % 6) as u64;
             let options = [offer(cap / 2, 0), offer(cap - 1, 1), offer(cap, 2)];
+            let mut fixed = limits(cap, minimum);
+            if separated {
+                fixed.separation = vec![gap(3, 2, 1), gap(1, 2, 2)];
+            }
             let base = HarvestLimits {
                 annual_capacity_ft3: 0,
-                ..limits(cap, minimum)
+                ..fixed.clone()
             };
             let priced =
                 offer_opening_bands(&pairs, &base, funds(13, 1), 0, None, &options, 1000).unwrap();
@@ -568,8 +582,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                 assert_eq!(w[0].last_cents + 1, w[1].first_cents);
                 assert_ne!(w[0].selected, w[1].selected);
             }
-            let bands =
-                opening_bands(&pairs, &limits(cap, minimum), funds(13, 1), 0, None, 200).unwrap();
+            let bands = opening_bands(&pairs, &fixed, funds(13, 1), 0, None, 200).unwrap();
             assert_eq!(bands.first().unwrap().first_cents, 0);
             assert_eq!(bands.last().unwrap().last_cents, 13);
             for w in bands.windows(2) {
@@ -593,6 +606,12 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     let mut balance = initial;
                     let mut lowest = initial;
                     let mut valid = balance >= ACRE && sales[1] >= i128::from(minimum) * ACRE;
+                    if separated {
+                        // The bits select S1, S2 and S3. Check the raw sale
+                        // dates independently of the optimizer's row encoding.
+                        valid &= mask & 0b110 != 0b110 || data[0].1.abs_diff(data[1].1) >= 2;
+                        valid &= mask & 0b011 != 0b011 || data[1].1 != data[2].1;
+                    }
                     for t in 0..4 {
                         balance -= payments[t];
                         lowest = lowest.min(balance);
@@ -612,9 +631,7 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     }
                     checked += 1;
                 }
-                let result =
-                    plan_funded_mapped(&pairs, &limits(cap, minimum), funds(opening, 1), 100)
-                        .unwrap();
+                let result = plan_funded_mapped(&pairs, &fixed, funds(opening, 1), 100).unwrap();
                 let got = result
                     .plan
                     .selected
@@ -693,14 +710,8 @@ fn compare_every_assignment_on_small_signed_schedules() {
                     expected
                 );
                 assert_eq!(band.assignments.is_empty(), expected.is_none());
-                let sweep = plan_funded_range(
-                    &pairs,
-                    &limits(cap, minimum),
-                    funds(opening, 1),
-                    Some(0),
-                    200,
-                )
-                .unwrap();
+                let sweep =
+                    plan_funded_range(&pairs, &fixed, funds(opening, 1), Some(0), 200).unwrap();
                 let ranges = sweep.capacity_range.unwrap();
                 // Independently try every possible payment against all
                 // assignments. Only whole-cent fees are available.
@@ -752,4 +763,134 @@ fn compare_every_assignment_on_small_signed_schedules() {
     assert_eq!(checked, 2688);
     assert_eq!(menus, 336);
     assert_eq!(capacities, 3864);
+}
+
+fn gap(first: u8, second: u8, minimum_years: u16) -> HarvestSeparation {
+    use fforest_core::ids::StandId;
+    HarvestSeparation {
+        first: StandId::new(format!("S{first}")).unwrap(),
+        second: StandId::new(format!("S{second}")).unwrap(),
+        minimum_years,
+    }
+}
+
+#[test]
+fn harvest_gap_includes_both_endpoints_and_later_unpriced_cuts_on_either_arm() {
+    use fforest_market::regime::CashItem;
+    let mut x = Parcel::new(1, 2026, 2026, 12);
+    let mut y = Parcel::new(2, 2026, 2029, 18);
+    let run = |x: &Parcel, y: &Parcel, years| {
+        let mut request = limits(100, 0);
+        request.separation = vec![gap(2, 1, years)];
+        plan_mapped(&[x.offer(), y.offer()], &request, 100).unwrap()
+    };
+    assert!(run(&x, &y, 3).all_a_feasible);
+    let closer = run(&x, &y, 4);
+    assert!(!closer.all_a_feasible);
+    assert!(closer.all_b_feasible);
+    assert_eq!(closer.independent.separation[0].rule, gap(1, 2, 4));
+    assert!(!closer.independent.separation[0].within_limits);
+    assert_eq!(
+        closer.selected.unwrap().assignments,
+        [x.choose(false), y.choose(true)]
+    );
+
+    // Add a terminal biomass cut which produces no cash, even rounded.
+    for p in [&mut x, &mut y] {
+        p.terms.cents_per_ccf.push((ProductClass::Biomass, 0));
+    }
+    let mut cut = x.a.events[2].clone();
+    cut.at = at(2029);
+    cut.item = CashItem::Removal {
+        product: ProductClass::Biomass,
+    };
+    cut.qty.v = 0.00001;
+    x.a.removals[3].0[5] = cut.qty.v;
+    x.a.events.push(cut);
+    for _ in 0..2 {
+        for _ in 0..2 {
+            let plan = run(&x, &y, 1);
+            assert!(plan.independent.flows.iter().all(|f| f.within_limits));
+            assert!(!plan.independent.separation[0].within_limits);
+            let best = plan.selected.unwrap();
+            assert_eq!(best.allocation.pv_cents, 14);
+            assert!(best.allocation.separation[0].within_limits);
+            std::mem::swap(&mut y.a, &mut y.b);
+            // All mapped pairs must offer the same two regimes in order.
+            std::mem::swap(&mut y.a.regime, &mut y.b.regime);
+        }
+        std::mem::swap(&mut x.a, &mut x.b);
+        std::mem::swap(&mut x.a.regime, &mut x.b.regime);
+    }
+}
+
+#[test]
+fn harvest_gap_refuses_bad_pairs_and_changed_limits_and_preserves_infeasibility() {
+    let x = Parcel::new(1, 2026, 2027, 11);
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let mut request = limits(40, 0);
+    for rules in [
+        vec![gap(1, 2, 0)],
+        vec![gap(1, 1, 2)],
+        vec![gap(2, 3, 1)],
+        vec![gap(1, 2, 1), gap(2, 1, 3)],
+    ] {
+        request.separation = rules;
+        assert_eq!(
+            plan_mapped(&pairs, &request, 50).err().unwrap().code().0,
+            110
+        );
+    }
+    request.separation = vec![gap(2, 1, 1)];
+    assert_eq!(
+        plan_mapped(&pairs, &request, 0).err().unwrap().code().0,
+        242
+    );
+    let prior = plan_mapped(&pairs, &request, 50).unwrap();
+    assert_eq!(
+        prior.selected.as_ref().unwrap().assignments,
+        [x.choose(true), y.choose(false)]
+    );
+    request.separation = vec![gap(1, 2, 1)];
+    assert_eq!(
+        replan_mapped(&pairs, &request, &prior, 50).unwrap().1,
+        Some(7)
+    );
+    request.separation[0].minimum_years = 2;
+    assert!(replan_mapped(&pairs, &request, &prior, 50).is_err());
+    request.products[0].minimum_ft3 = 12;
+    assert!(
+        plan_mapped(&pairs, &request, 50)
+            .unwrap()
+            .selected
+            .is_none()
+    );
+    request.separation.clear();
+    assert!(plan_mapped(&pairs, &request, 50).unwrap().all_a_feasible);
+}
+
+#[test]
+fn committed_offer_keeps_harvest_gap_through_settlement_repricing() {
+    let x = Parcel::new(1, 2026, 2027, 18);
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let mut request = limits(40, 0);
+    request.annual_capacity_ft3 = 0;
+    request.separation = vec![gap(1, 2, 1)];
+    let bid = offer(40, 2);
+    let result = replan_funded_study(
+        &[x.offer(), y.offer()],
+        &request,
+        funds(30, 1),
+        &new_thin_cost(5),
+        CapacityStudy::Offers(&[bid]),
+        200,
+    )
+    .unwrap();
+    let paid = result.capacity_commitment.unwrap();
+    assert_eq!(paid.held.offer, bid);
+    assert_eq!(paid.held.assignments, [x.choose(true), y.choose(false)]);
+    assert_eq!(paid.rate_change_cents, -1);
+    assert_eq!(paid.replanned.unwrap().assignments, paid.held.assignments);
+    assert_eq!(paid.flexibility_value_cents, Some(0));
 }

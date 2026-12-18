@@ -9,6 +9,7 @@ use pooled::{Scale, overflow};
 pub(super) struct UpgradeSearch<'a> {
     pub pairs: &'a [MappedPair<'a>],
     pub limits: &'a HarvestLimits,
+    pub rules: &'a [separation::Rule],
     pub budget: PropertyFunding,
     pub choices: &'a [StandChoice],
     pub bands: Vec<Band>,
@@ -24,7 +25,7 @@ impl UpgradeSearch<'_> {
         scale: Scale,
         work: &mut WorkBudget,
     ) -> Result<bool, DcfError> {
-        let physical = self.pairs[0].a.removals.len() + self.limits.products.len();
+        let physical = self.limits.physical_rows(self.pairs[0].a.removals.len());
         let change = WideFrac::integer(scale.units(extra)?);
         for row in &mut self.bands[physical..] {
             row.maximum = row.maximum.sub(&change, work)?;
@@ -41,6 +42,9 @@ impl UpgradeSearch<'_> {
             .solve(self.nodes, work)
             .map_err(harvest::search_error)?;
         self.nodes -= report.visited;
+        if let Some(best) = &report.optimum {
+            separation::verify(self.pairs, self.rules, &best.selected)?;
+        }
         Ok(report.optimum)
     }
 
@@ -52,7 +56,7 @@ impl UpgradeSearch<'_> {
         work: &mut WorkBudget,
     ) -> Result<CapacityUpgrade, DcfError> {
         let years = self.pairs[0].a.removals.len();
-        let physical = years + self.limits.products.len();
+        let physical = self.limits.physical_rows(years);
         for row in &mut self.bands[..years] {
             row.maximum = WideFrac::integer(self.limits.annual_capacity_ft3.into());
         }
@@ -218,7 +222,7 @@ pub(super) fn verify(
 ) -> Result<PooledCash, DcfError> {
     let cash = pooled::replay(pairs, assignments, budget)?;
     let years = cash.before_receipts.len();
-    let n = years + limits.products.len();
+    let n = limits.physical_rows(years);
     let mismatch = || invalid(218, "funded harvest disagrees with independent replay");
     if cash.minimum_headroom_units < 0
         || bands.len() != years
@@ -275,7 +279,10 @@ pub(super) fn verify(
     }
     let mut products = limits.products.clone();
     products.sort_by_key(|p| (p.year, PRODUCTS.iter().position(|&k| k == p.product)));
-    for (p, reported) in products.iter().zip(&check.totals[years..n]) {
+    for (p, reported) in products
+        .iter()
+        .zip(&check.totals[years..years + products.len()])
+    {
         let j = PRODUCTS
             .iter()
             .position(|&k| k == p.product)

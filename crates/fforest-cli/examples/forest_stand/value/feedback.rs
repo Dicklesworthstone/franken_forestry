@@ -713,6 +713,7 @@ mod tests {
             p.terms.cents_per_ccf.push((ProductClass::ChipNSaw, 100));
         }
         let limits = |minimum| HarvestLimits {
+            separation: vec![],
             annual_capacity_ft3: 200,
             products: vec![ProductFlow {
                 year: 3,

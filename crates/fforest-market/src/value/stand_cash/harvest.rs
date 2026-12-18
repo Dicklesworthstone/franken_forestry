@@ -20,6 +20,18 @@ pub struct ProductFlow {
 pub struct HarvestLimits {
     pub annual_capacity_ft3: u64,
     pub products: Vec<ProductFlow>,
+    /// Optional pairwise restrictions on the years of actual removals.
+    pub separation: Vec<HarvestSeparation>,
+}
+
+impl HarvestLimits {
+    /// Annual and product volume rows, then two exclusions per pair.
+    /// Only rows after these are affected by a change in opening cash.
+    pub(super) fn physical_rows(&self, dates: usize) -> usize {
+        dates
+            .saturating_add(self.products.len())
+            .saturating_add(self.separation.len().saturating_mul(2))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +49,7 @@ pub struct FlowCheck {
 pub struct HarvestAllocation {
     pub pv_cents: i128,
     pub flows: Vec<FlowCheck>,
+    pub separation: Vec<SeparationCheck>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -570,10 +583,13 @@ fn solve(
         .first()
         .ok_or_else(|| invalid(110, "no mapped stands"))?;
     let times = dates(first.a)?;
+    let physical = limits.physical_rows(times.len());
+    let cash_rows = if funding.is_some() { times.len() } else { 0 };
     if limits.products.len() > times.len() * PRODUCTS.len()
-        || pairs.len().saturating_mul(
-            times.len() * if funding.is_some() { 2 } else { 1 } + limits.products.len(),
-        ) > 262_144
+        || pairs
+            .len()
+            .saturating_mul(physical.saturating_add(cash_rows))
+            > 262_144
     {
         return Err(invalid(242, "too many harvest coefficients"));
     }
@@ -599,6 +615,7 @@ fn solve(
     }
     // Reuse all shared scenario, cut, horizon, stock and cash-event checks.
     let comparison = compare_mapped(pairs)?;
+    let rules = separation::ordered(pairs, &limits.separation)?;
     let mut work = WorkBudget::default();
     let (registry, scale) = gis_scale(&mut work)?;
     let mut choices = Vec::with_capacity(pairs.len());
@@ -606,7 +623,7 @@ fn solve(
         let area = gis_weight(&registry, pair.area)?.mul(&scale, &mut work)?;
         let mut column = |path: &StandPath, arm: &StandValue| -> Result<Column, DcfError> {
             let dollars = exact_dollars(arm, &mut work)?.mul(&area, &mut work)?;
-            let mut uses = Vec::with_capacity(rows.len());
+            let mut uses = Vec::with_capacity(physical + cash_rows);
             for &(_, year, product, _, _) in &rows {
                 let vector = path.removals[usize::from(year)];
                 let mut sum = WideFrac::integer(0);
@@ -617,6 +634,7 @@ fn solve(
                 }
                 uses.push(sum.mul(&area, &mut work)?);
             }
+            uses.resize(physical, WideFrac::integer(0));
             Ok(Column {
                 id: path.column,
                 value: dollars,
@@ -635,6 +653,7 @@ fn solve(
             maximum: WideFrac::integer(i128::from(max)),
         })
         .collect();
+    separation::append(pairs, &rules, &mut choices, &mut bands);
     let impossible_at = if let Some(budget) = funding {
         funded::append(pairs, &times, budget, &mut choices, &mut bands, &mut work)?
     } else {
@@ -673,7 +692,7 @@ fn solve(
         let checked = problem.check(&ids, &mut work).map_err(search_error)?;
         // The held choice must still satisfy every physical row. Funding
         // violations are precisely what the repricing comparison measures.
-        if checked.violations.iter().any(|&i| i < rows.len()) || assign(&ids) != old.assignments {
+        if checked.violations.iter().any(|&i| i < physical) || assign(&ids) != old.assignments {
             return Err(invalid(
                 703,
                 "previous harvest does not match these choices and limits",
@@ -695,6 +714,7 @@ fn solve(
         }
         let mut first = low;
         let (pv_cents, assignments) = if let Some(solution) = &winner {
+            separation::verify(pairs, &rules, &solution.selected)?;
             for total in &solution.checked.totals[..times.len()] {
                 let need = u64::try_from(total.round(RoundingRule::Ceiling, &mut work)?)
                     .map_err(|_| invalid(218, "invalid peak harvest"))?;
@@ -719,7 +739,7 @@ fn solve(
                 pairs,
                 &assignments,
                 budget,
-                &bands[rows.len()..],
+                &bands[physical..],
                 &solution.checked,
                 &HarvestLimits {
                     annual_capacity_ft3: first,
@@ -758,6 +778,7 @@ fn solve(
     let search = |budget| funded::UpgradeSearch {
         pairs,
         limits,
+        rules: &rules,
         budget,
         choices: &choices,
         bands,
@@ -809,11 +830,28 @@ fn solve(
                 },
             )
             .collect();
-        Ok(HarvestAllocation { pv_cents, flows })
+        let separation = rules
+            .iter()
+            .enumerate()
+            .map(|(i, rule)| {
+                let start = rows.len() + 2 * i;
+                SeparationCheck {
+                    rule: rule.limit.clone(),
+                    within_limits: (start..start + 2)
+                        .all(|j| check.violations.binary_search(&j).is_err()),
+                }
+            })
+            .collect();
+        Ok(HarvestAllocation {
+            pv_cents,
+            flows,
+            separation,
+        })
     };
     let previous_cents = if let Some((old, checked)) = prior {
         let revised = allocation(checked)?;
-        if revised.flows != old.allocation.flows {
+        if revised.flows != old.allocation.flows || revised.separation != old.allocation.separation
+        {
             return Err(invalid(
                 703,
                 "repricing changed physical harvest flows or limits",

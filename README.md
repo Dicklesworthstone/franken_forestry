@@ -3770,7 +3770,22 @@ If no combination satisfies every limit, the result has
 `status: infeasible_for_offered_pairs` and `selected: null`. A search
 that exceeds its work limit returns an error. This fixed-price Sim
 calculation covers only the two offered prescriptions per stand. It
-doesn't check adjacency rules, truck availability or operating authority.
+doesn't infer neighbors from a map, check truck availability or confer
+operating authority.
+
+### Can two stands be cut in the same year?
+
+Use `--separate-harvest S1 S2 1` to prevent cuts on S1 and S2 at the
+same annual boundary. A value of 2 allows cuts in years 0 and 2 but
+rules out years 0 and 1. Every positive standing removal counts, including
+thinning, zero-priced products and the final boundary. Holding one stand
+throughout always satisfies this rule.
+
+Supply each pair once, in either order, with a positive whole number of
+years. Repeat the option alongside product limits before capacity offers
+or funding. The same rules apply to cash and capacity comparisons and
+settlement repricing. You choose the pairs and intervals. The calculation
+doesn't establish compliance with local harvesting rules.
 
 ### Can the property pay for that harvest?
 
@@ -3857,6 +3872,19 @@ The planner prices the columns once, then finds the lowest integer limit
 that still accommodates each winning schedule. All product bands remain
 in force. An infeasible interval has no assignments and a null value.
 The detailed `harvest_plan` describes the upper endpoint.
+
+If S1 and S2 cannot both be thinned in the same year, the last increase
+in capacity buys nothing. The best plan from 666 through 1,000 ft³ holds
+S1 and thins S2 for $1,643.06. The `separation` rows show which pairs
+would conflict under independent choices and whether the selected plan
+satisfies each rule. The selected result is null when no plan fits.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --capacity-range-ft3 0 1000 --separate-harvest S1 S2 1 | \
+  jq '{capacity_range, separation: .harvest_plan.separation}'
+```
 
 Add `--property-funding "$funding"` to see which of those opportunities
 the property can afford. The top-level `capacity_range` still shows the

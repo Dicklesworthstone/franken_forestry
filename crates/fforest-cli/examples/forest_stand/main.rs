@@ -66,7 +66,8 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback SETTLEMENTS.json --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... [--property-funding FILE]
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback PREPARED.json --settlement-source SNAPSHOT.json RULES.json CUTOFF_US --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE
        --property-funding uses opening and floor in whole-property USD@v0 cents, costs before receipts
-       after --annual-cap-ft3 N and any flows, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
+       with either capacity option, repeat --separate-harvest STAND_A STAND_B YEARS alongside flows before offers or funding
+       after --annual-cap-ft3 N and any harvest limits, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
        with offers, --settlement-feedback also tests keeping the original purchase and --opening-range-cents sweeps the budget before purchase
        with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
        append --opening-range-cents LOW HIGH after --property-funding FILE for inclusive cash breakpoints
@@ -743,6 +744,48 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     let switched = bands[2].get("assignments").unwrap().as_array().unwrap();
     assert_eq!(switched[0].get("regime"), Some(&Value::str(&args[2])));
     assert_eq!(switched[1].get("regime"), Some(&Value::str(&args[1])));
+    assert!(
+        report
+            .get("harvest_plan")
+            .unwrap()
+            .get("separation")
+            .is_none()
+    );
+    trial.extend(["--separate-harvest", "S2", "S1", "1"].map(str::to_owned));
+    let spaced = run(&trial).unwrap();
+    let range = spaced.get("capacity_range").unwrap().as_array().unwrap();
+    assert_eq!(range.len(), 3);
+    assert_eq!(range[2].get("first_ft3"), Some(&666_u64.to_value()));
+    assert_eq!(range[2].get("last_ft3"), Some(&1000_u64.to_value()));
+    let plan = spaced.get("harvest_plan").unwrap();
+    let rule = &plan.get("separation").unwrap().as_array().unwrap()[0];
+    assert_eq!(rule.get("first"), Some(&Value::str("S1")));
+    assert_eq!(rule.get("second"), Some(&Value::str("S2")));
+    assert_eq!(
+        rule.get("independent_within_limits"),
+        Some(&false.to_value())
+    );
+    assert_eq!(rule.get("selected_within_limits"), Some(&true.to_value()));
+    let selected = plan.get("selected").unwrap();
+    assert_eq!(selected.get("assignments"), bands[2].get("assignments"));
+    assert_eq!(selected.get("pv_cents"), Some(&164306_i128.to_value()));
+    assert_eq!(
+        plan.get("independent_pv_cents"),
+        Some(&172481_i128.to_value())
+    );
+    trial.extend(["--flow-ft3", "0", "Sawlog", "1000", "1000"].map(str::to_owned));
+    let blocked = run(&trial).unwrap();
+    let plan = blocked.get("harvest_plan").unwrap();
+    assert_eq!(plan.get("selected"), Some(&Value::Null));
+    assert_eq!(
+        plan.get("separation").unwrap().as_array().unwrap()[0].get("selected_within_limits"),
+        Some(&Value::Null)
+    );
+    for invalid in ["-1", "0", "0.5", "65536"] {
+        trial[9] = invalid.to_owned();
+        assert!(run(&trial).is_err());
+    }
+    assert!(run(&trial[..9]).is_err());
     assert!(run(&args[..2]).is_err());
     args[0] = "0y".into();
     assert!(run(&args).is_err());

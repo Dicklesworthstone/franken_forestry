@@ -13,11 +13,11 @@ use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
     AnnualCarry, CapacityMenu, CapacityOffer, CapacityStudy, CashReserve, HarvestAllocation,
-    HarvestLimits, HarvestPlan, MappedPair, MappedQuote, OfferOutcome, OpeningStock, ProductFlow,
-    StandPath, StandPricePoint, StandTerms, StandValue, StockMarks, StockTerms, VolumeCheck,
-    VolumePlan, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands,
-    plan_funded_study, plan_mapped, posterior_price_bands, stand_price_bands, value_opening,
-    value_stand_pair,
+    HarvestLimits, HarvestPlan, HarvestSeparation, MappedPair, MappedQuote, OfferOutcome,
+    OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
+    StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped, compare_posterior,
+    mapped_price_bands, plan_funded_study, plan_mapped, posterior_price_bands, stand_price_bands,
+    value_opening, value_stand_pair,
 };
 use std::cmp::Ordering;
 
@@ -569,6 +569,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         _ => return Err("expected --annual-cap-ft3 N or --capacity-range-ft3 LOW HIGH".into()),
     };
     let mut products = Vec::new();
+    let mut separation = Vec::new();
     let mut offers = Vec::new();
     while !rest.is_empty() {
         if let [flag, cap, fee, remaining @ ..] = rest
@@ -587,7 +588,21 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
             continue;
         }
         if !offers.is_empty() || rest[0] == "--capacity-offer" {
-            return Err("expected --capacity-offer FT3 UPFRONT_CENTS after flow limits".into());
+            return Err("expected --capacity-offer FT3 UPFRONT_CENTS after harvest limits".into());
+        }
+        if rest[0] == "--separate-harvest" {
+            let [_, first, second, years, remaining @ ..] = rest else {
+                return Err("expected --separate-harvest STAND_A STAND_B YEARS".into());
+            };
+            separation.push(HarvestSeparation {
+                first: StandId::new(first.as_str()).map_err(|e| e.to_string())?,
+                second: StandId::new(second.as_str()).map_err(|e| e.to_string())?,
+                minimum_years: years
+                    .parse()
+                    .map_err(|_| format!("invalid separation years {years}"))?,
+            });
+            rest = remaining;
+            continue;
         }
         let [flag, year, product, min, max, remaining @ ..] = rest else {
             return Err("expected --flow-ft3 YEAR PRODUCT MIN MAX".into());
@@ -607,6 +622,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         limits: HarvestLimits {
             annual_capacity_ft3: cubic(capacity)?,
             products,
+            separation,
         },
         low,
         offers,
@@ -680,7 +696,7 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
     } else {
         Value::Null
     };
-    Ok(obj([
+    let mut fields = vec![
         (
             "status",
             Value::str(if plan.selected.is_some() {
@@ -695,7 +711,31 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
         ("independent_flows", flows(&plan.independent)?),
         ("search_nodes", plan.search_nodes.to_value()),
         ("selected", selected),
-    ]))
+    ];
+    if !plan.independent.separation.is_empty() {
+        let checks = plan
+            .independent
+            .separation
+            .iter()
+            .enumerate()
+            .map(|(i, check)| {
+                obj([
+                    ("first", check.rule.first.to_value()),
+                    ("second", check.rule.second.to_value()),
+                    ("minimum_years", check.rule.minimum_years.to_value()),
+                    ("independent_within_limits", check.within_limits.to_value()),
+                    (
+                        "selected_within_limits",
+                        plan.selected
+                            .as_ref()
+                            .map(|s| s.allocation.separation[i].within_limits)
+                            .to_value(),
+                    ),
+                ])
+            });
+        fields.push(("separation", Value::Array(checks.collect())));
+    }
+    Ok(obj(fields))
 }
 
 fn capacity_report(

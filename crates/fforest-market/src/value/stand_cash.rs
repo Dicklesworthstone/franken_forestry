@@ -9,6 +9,7 @@ mod pooled;
 mod posterior;
 mod reserve;
 mod sensitivity;
+mod separation;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::{
@@ -23,6 +24,7 @@ pub use pooled::{PooledCash, PropertyFunding, dated_property_cash, pooled_cash};
 pub use posterior::value_posterior;
 pub use reserve::CashReserve;
 pub use sensitivity::posterior_price_bands;
+pub use separation::{HarvestSeparation, SeparationCheck};
 pub use volume_check::{VolumeCheck, VolumePlan};
 
 use super::{CashBasis, CashDenominator, ValuationError, dcf::*};

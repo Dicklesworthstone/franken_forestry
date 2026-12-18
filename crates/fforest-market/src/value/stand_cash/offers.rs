@@ -86,7 +86,7 @@ impl funded::UpgradeSearch<'_> {
         work: &mut WorkBudget,
     ) -> Result<CapacityCommitment, DcfError> {
         let years = self.pairs[0].a.removals.len();
-        let physical = years + self.limits.products.len();
+        let physical = self.limits.physical_rows(years);
         for row in &mut self.bands[..years] {
             row.maximum = WideFrac::integer(old.offer.annual_capacity_ft3.into());
         }
@@ -156,7 +156,7 @@ impl funded::UpgradeSearch<'_> {
         };
         let mut commitment = prior.map(|old| self.hold(old, work)).transpose()?;
         let years = self.pairs[0].a.removals.len();
-        let physical = years + self.limits.products.len();
+        let physical = self.limits.physical_rows(years);
         let scale = pooled::Scale::new(work)?;
         let mut alternatives = Vec::with_capacity(1 + menu.len());
         let mut previous_fee = 0;

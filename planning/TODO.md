@@ -6,15 +6,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Limit changes to outstanding dispatch instructions (ff-wp-06-fyq.39)
 
 - [x] Trace the original instructions through the T05 replay and identify three changed loads.
-- [ ] Compare only unfinished trucks against their original ship or hold decisions.
-  - [ ] Validate a whole count, including zero. Preserve all existing locks and search limits.
-  - [ ] Count a reroute once. Keep identical trucks distinct when original assignments differ.
-- [ ] Enforce the limit inside cash, funding, collection, financing and deadline searches.
-  - [ ] Check every repriced winner. Treat an unavailable reference comparison separately.
-  - [ ] Explain infeasibility and withhold both dispatch and changed instructions.
-- [ ] Export only changes and reapply them to reconstruct the full dispatch.
-- [ ] Compare all small assignments and exercise zero, one, nonbinding and unfunded cases.
-- [ ] Document the decision, retain the tests and worked comparison and verify the Beads graph.
+- [x] Compare only unfinished trucks against their original ship or hold decisions.
+  - [x] Validate a whole count, including zero. Preserve all existing locks and search limits.
+  - [x] Count a reroute once. Keep identical trucks distinct when original assignments differ.
+- [x] Enforce the limit inside cash, funding, collection, financing and deadline searches.
+  - [x] Check every repriced winner. Treat an unavailable reference comparison separately.
+  - [x] Explain infeasibility and withhold both dispatch and changed instructions.
+- [x] Export only changes and reapply them to reconstruct the full dispatch.
+- [x] Compare all small assignments and exercise zero, one, nonbinding and unfunded cases.
+- [x] Document the crew decision and close `ff-wp-06-fyq.39` on `4beb184`.
+  The [independent comparison](../docs/delivery/artifacts/510c708b76fa24f72dd6d87a7ecc8aaaa5926342c67881f79a1569fe0c00aaf6)
+  checked 65,536 assignments and all 27 choices across three funding scenarios and nine limits.
+  One case was infeasible. Reapplying the exports recovered the 26 feasible dispatches.
+  Checking all 25 single changes or unchanged plans at each neighboring cent confirmed
+  $1,248.98 needed to earn $2,806.72. No orders were issued.
 
 ## Reserve trucks on the road before issuing new work (ff-wp-06-fyq.38)
 
@@ -30,7 +35,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Compare pending trucks with subsequent matching and changed scale.
   - [x] Verify fee and credit boundaries, carry through the stumpage minimum and test locked work.
   - [x] Check empty and malformed files, capacity, ordering, CSV output and manual equivalence.
-- [ ] Document and reproduce a running example. Retain tests, update the tracker and verify artifacts.
+- [x] Close `ff-wp-06-fyq.38` on `4beb184`. All [310 tests](../docs/delivery/artifacts/c4956dfe137603f616ab59f3727c1b2b0832e405a89a4787bbd3af2ce37cf6c1)
+  passed. The README replay reserves $530.88 and $1,344 of credit for T05 without
+  issuing it twice. Verify all 369 artifact hashes, both close records and the Beads graph.
+  The ready queue is empty. The replay requires explicit truck identities and a cash origin.
 
 ## Compare planned loads with scale, invoices and revised earnings (ff-wp-06-fyq.37)
 

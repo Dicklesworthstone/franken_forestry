@@ -20,6 +20,8 @@
 //!   while live `BD-114` FIADB/TTPT snapshots, `BD-179` fact receipts, and owner `OPEN-DATA-1`
 //!   W. LA thresholds remain pending.
 
+pub mod evidence;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use fforest_core::assurance::{ClaimType, FMT_GATEREC_DOMAIN, GateDef, Verdict};
@@ -569,6 +571,11 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
     if input.synthetic {
         return Err(r259("gates.wedge01.synthetic_input"));
     }
+    evaluate_arithmetic(input)
+}
+
+// Kept private so the synthetic path can return only a fixture diagnostic.
+fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation, Refusal> {
     if !input.counts_recomputed_under_s14 {
         return Err(r218("gates.wedge01.provisional_counts_not_recomputed"));
     }
@@ -615,7 +622,7 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
         la_sources: input.la_sources.clone(),
         gulf_south_sources: input.gulf_south_sources.clone(),
     };
-    let kd01 = evaluate_kd01(&kd01_in, false)?;
+    let kd01 = evaluate_kd01(&kd01_in, input.synthetic)?;
 
     let fia_geography = if kd01.fallback.pooled_gulf_south {
         FiaGeography::PooledGulfSouth
@@ -751,7 +758,7 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
             input.provisional_log_sha256.to_value(),
         ),
         ("recomputed_under_s14", Value::Bool(true)),
-        ("synthetic", Value::Bool(false)),
+        ("synthetic", Value::Bool(input.synthetic)),
         ("verdict", verdict.to_value()),
         (
             "w_la_subtotal",

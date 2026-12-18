@@ -26,6 +26,10 @@ name = "gates_probe"
 required-features = ["t-layer"]
 
 [[example]]
+name = "wedge_join"
+required-features = ["t-layer"]
+
+[[example]]
 name = "testpit_probe"
 required-features = ["t-layer"]
 

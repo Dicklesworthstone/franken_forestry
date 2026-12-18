@@ -1,0 +1,3 @@
+sale,as_of,tract,owner,signed,form,tickets,fixed_usd,minimum_usd,scaled_usd,top_up_usd,purchase_usd,cleared_usd,pending_usd,returned_usd,open_usd,uncommitted_usd,cleared_excess_usd,excess_usd,reserve_usd
+South80,2026-12-15,North,Maple,2026-09-01,pay_as_cut,8,,4100.00,4400.93,0.00,4400.93,3900.00,250.00,0.00,500.93,250.93,0.00,0.00,4400.93
+South80,2026-12-15,South,Oak,2026-10-01,fixed,6,3500.00,,0.00,0.00,3500.00,3500.00,250.93,0.00,0.00,0.00,0.00,250.93,3750.93

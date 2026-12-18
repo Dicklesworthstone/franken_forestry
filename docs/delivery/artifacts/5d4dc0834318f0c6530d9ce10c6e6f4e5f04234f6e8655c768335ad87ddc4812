@@ -1,0 +1,11 @@
+test_balanced_checks_hide_excess_and_underpayment_on_different_tracts (__main__.OwnerSettlement.test_balanced_checks_hide_excess_and_underpayment_on_different_tracts) ... ok
+test_contract_effective_at_signature_and_minimum_absorbs_early_volume (__main__.OwnerSettlement.test_contract_effective_at_signature_and_minimum_absorbs_early_volume) ... ok
+test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology (__main__.OwnerSettlement.test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology) ... ok
+test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices (__main__.OwnerSettlement.test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices) ... ok
+test_returns_reopen_only_the_original_balance_and_pending_dates_are_private (__main__.OwnerSettlement.test_returns_reopen_only_the_original_balance_and_pending_dates_are_private) ... ok
+test_round_aggregate_per_product_across_mills_before_guarantee (__main__.OwnerSettlement.test_round_aggregate_per_product_across_mills_before_guarantee) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.730s
+
+OK

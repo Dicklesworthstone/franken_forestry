@@ -6,12 +6,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 ## Follow purchased timber through settlement and job earnings
 
 - [x] Recheck the Beads queue and trace the missing purchase charge from signed terms to accepted scale and cash.
-- [ ] **ff-wp-06-fyq.25** Reconcile what each landowner has earned against checks in flight.
+- [x] **ff-wp-06-fyq.25** Reconcile what each landowner has earned against checks in flight.
   - [x] Validate unique signed contracts, accepted ticket origins and owner-specific payment history.
   - [x] Combine accepted quantities by product across mills and apply each fixed price or guarantee once.
   - [x] Separate pending, cleared, returned, uncommitted balances and excess by tract.
   - [x] Ship the statement and CSV, test cutoff dates, offsets and fractional amounts, and replay negotiated terms.
-  - [ ] Retain public results and arithmetic checks with their limits.
+  - [x] Retain public results and arithmetic checks with their limits.
 - [ ] **ff-wp-06-fyq.26** Calculate job margin and cash coverage after timber purchases.
   - [ ] Match gross, commission, logging and haul by accepted ticket and isolate shared mill setup.
   - [ ] Reconcile every tract to the sale after purchases, including signed cuts with no loads.

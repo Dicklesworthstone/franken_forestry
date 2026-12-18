@@ -875,10 +875,10 @@ fn required_thinning_needs_the_full_opening_after_paying_for_capacity() {
     assert_eq!(bands.len(), 2);
     assert_eq!(bands[0].get("selected"), Some(&Value::Null));
     let winner = bands[1].get("selected").unwrap();
-    assert_eq!(winner.get("net_pv_cents"), Some(&Value::Int(129471)));
+    assert_eq!(winner.get("net_pv_cents"), Some(&129471_i128.to_value()));
     assert_eq!(
         winner.get("required_opening_cents"),
-        Some(&Value::Int(2000))
+        Some(&2000_i128.to_value())
     );
     let jobs = winner.get("assignments").unwrap();
     assert_eq!(menu.get("selected").unwrap().get("assignments"), Some(jobs));

@@ -42,9 +42,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   [11 bootstrap steps](../docs/delivery/artifacts/1d3f6cf6c53d15fb5fcbbbd39f3053c4bcaec474bce0d05c25e849996aa53bc4) with synthetic tokens at `8e39322`.
   Registrar self-tests passed 31/31, Week-1 passed 106/106 and repository Python passed 225/225.
 - [x] Close the offline bead. Check 871 issues and all 340 artifact hashes. Notify both peers.
-- [ ] Check the 18 static commands on `8e39322` with its own Git history and Beads file.
-  RCH exhausted three disk reservations, last job `30155592936989646` acknowledged exit 120.
-  None of the 18 checks ran.
+- [x] Pass the [18 static checks](../docs/delivery/artifacts/106667d6c586ca3976da667f01cf3b881a50d97347fc26ed440f19d93465d94a)
+  on `f378fe8` with its own Git history and Beads file. RCH `30155592936990057` exited 0,
+  acknowledged with source, pair and staging released. All 227 closure checks and 71 verb rows passed.
+  - [x] Allow time for Cargo metadata. Scope Git trust to the verb probe's private temporary directory
+    for that process on the shared Mac volume. No global changes. Keep dsr qualification separate.
+  RCH exhausted three disk reservations on `8e39322`, last job `30155592936989646`.
+  Job `30155592936989805` on `f378fe8` also stopped before Cargo. Both exits 120 acknowledged.
 
 ## Obtain the first terms pin for an approved release (ff-wp-03-bmd.15)
 
@@ -158,9 +162,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     for the sale, including transfers of a tonne between invoices at the same mill.
   - [x] Pass all [15 next-cut tests](../docs/delivery/artifacts/c4a0ed84509a880c825952386ce7ad9c5997114af185edee1cdb4192598eb9fb) including the four archived handoffs and the new negative cases.
     Full Python discovery passed 212 tests on `00df8cb`.
-  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
-    RCH job `30155592936989233` stopped during the initial disk scan on `00df8cb`. Job `30155592936989413`
+  - [x] Check RCH admission. Job `30155592936989233` stopped during the initial disk scan on `00df8cb`. Job `30155592936989413`
     on `6aa9477` could not reserve disk space. Both exited 120 before the test, acknowledged with source and pair released.
+  - [x] Follow the admitted `94f84b6` job `30155592936989551` through the 32m10s xtask build into the
+    simulation build. The session ended at two hours without a verdict. Recover the same wrapper, verify
+    terminal exit 255 and confirm acknowledgement, source and pair release. Zero repricing rows returned.
+  - [x] Try the direct replay with the same accounting code at `f378fe8`. RCH job `30155592936990039`
+    exited 1 in 789 ms, acknowledged. The wrapper returned 103. No test rows were available.
+  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
     Run `rch exec --require-remote -- cargo test -j 2 --locked -p xtask --test verified_cut_e2e -- --ignored --nocapture`
     to check each mill closure, total tonnes and newly received cash at the unchanged FA pin.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.

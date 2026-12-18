@@ -1,0 +1,41 @@
+HEAD f378fe8f8b52ec58d80003044f6684979106fbda
+INDEX 4138 missing 0 []
+XTASK allowlist 0
+check-allowlist: ok: active M0, 11 main crates (cap 12), 2 ingest crates, 0 experimental
+XTASK artifacts 0
+check-artifacts: ok: 872 beads (249 declared, 623 undeclared open), 22 check-table rows, 248 implementation edges; blocks edges: technical 3, epistemic 0, legal 0, sequencing 0, none 2588; 2527 unexplained (267 between declared beads)
+XTASK caps 0
+ check-caps: ok: 13 packages, 943 files, 207245 resolved paths, 0 findings
+XTASK contracts 0
+check-contracts: ok: 20 inventory contracts, 34 contracts checked
+XTASK crossings 0
+check-crossings: ok: 16 crossing rows; workspaces [main, ingest], 13 crates, 1094 files; 0 findings
+XTASK features 0
+check-features: ok: 13 forestry packages, 936 .rs files, 0 #![feature] gates
+XTASK formats 0
+check-formats: ok: 3465 types, 196 persisted-format types, 0 findings
+XTASK generated 0
+check-generated: ok: 4 deterministic artifacts
+XTASK layers 0
+check-layers: ok: 13 packages, 292 targets, 38 cargo edges, 22917 module edges, 0 violations
+XTASK names 0
+check-names: ok: 13 packages, 4 bins, 1177 files scanned
+XTASK refusals 0
+check-refusals: ok: registries/refusals.toml matches crates/xtask/tests/fixtures/refusals/appendix_i.tsv
+XTASK registries 0
+check-registries: ok: 53 App. H.1 rows, 1348 register lines, 107 gate rows (16 §36 gates pending); asks: 34 expected, 34 present, 0 omitted, 0 extra
+XTASK stack 0
+check-stack: ok: franken-stack.lock: 9 rows (9 candidate, 0 admitted), 1 archive_licence rows
+XTASK verbs 0
+check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked
+XTASK close-reasons 0
+check-close-reasons: 872 rows, 227 closed: 227 pass, 0 failures; 645 open rows unchecked
+XTASK deny 0
+check-deny: ok: ./Cargo.lock: 190 packages (179 external), 9 duplicated crate names, 9 skips (9 proved), 1 rider crates; cargo-deny not run
+XTASK licences 0
+ check-licences: ok: 179 external packages, 1 rider crates, 1 archive rows, 0 findings
+XTASK runtime-ids 0
+check-runtime-ids: main: 1 asupersync id(s) [asupersync 0.7.0 (registry+https://github.com/rust-lang/crates.io-index)]; row FF-AS-00 (at most one); ok
+check-runtime-ids: ingest: 0 asupersync id(s) []; row FF-SQL-00 (at most one); ok
+XTASK_SUMMARY 18 18 []
+[RCH] clean-overlay receipt: base=f378fe8f8b52ec58d80003044f6684979106fbda overlay-fingerprint=faa8c16cc03e64b897cda0c69848b1e3b439c1259554e4a6cd3fa4ef801a90c0 tree=767027736ed7295011c6301286d857c015943697

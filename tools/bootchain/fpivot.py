@@ -7,13 +7,14 @@ using modified Lentz continued fraction evaluation (never Monte Carlo).
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterator
+from datetime import date
 import math
 import re
 from typing import Any
 
 from p8 import ref218
 
-_QUARTER_RE = re.compile(r"^[0-9]{4}Q[1-4]$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
 REQUIRED_ARCHIVE_COLUMNS = (
@@ -139,25 +140,32 @@ def compute_out_of_span_rate(diffs: list[float], spans: list[float]) -> float:
     return breaches / len(diffs)
 
 
-def parse_ids_csv(text: str) -> dict[str, dict[str, str]]:
-    """Parse frozen docs/delivery/archive_drill/ids.csv (B3D-WP-03-52, -11).
+def _csv_rows(text: str) -> Iterator[list[str]]:
+    """Keep one record per line so a broken quote cannot swallow the next sale."""
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.strip():
+            try:
+                yield [cell.strip() for cell in next(csv.reader([line], strict=True))]
+            except csv.Error as exc:
+                raise ref218("bootchain.archive.csv_row", f"line {number}: {exc}") from exc
 
-    Matches crates/fforest-ledger/src/forecast_registry/bootchain.rs::verify_archive_drill.
-    """
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    if not lines:
+
+def parse_ids_csv(text: str) -> dict[str, dict[str, str]]:
+    """Parse frozen docs/delivery/archive_drill/ids.csv (B3D-WP-03-52, -11)."""
+    reader = _csv_rows(text)
+    header = next(reader, None)
+    if not header:
         raise ref218("bootchain.archive.ids_empty", "ids.csv is empty")
-    reader = csv.reader(lines)
-    header = [c.strip() for c in next(reader)]
     expected = ["stream_id", "resolver_id", "lane_id", "series_id", "region_id"]
     if header != expected:
         raise ref218("bootchain.archive.ids_header", f"expected {expected}, got {header}")
     out: dict[str, dict[str, str]] = {}
-    for row in reader:
-        cells = [c.strip() for c in row]
+    for cells in reader:
         if len(cells) != 5 or any(not c for c in cells):
-            raise ref218("bootchain.archive.ids_row", f"incomplete ids.csv row: {row!r}")
+            raise ref218("bootchain.archive.ids_row", f"incomplete ids.csv row: {cells!r}")
         sid = cells[0]
+        if "/" in sid or "\\" in sid or "\0" in sid:
+            raise ref218("bootchain.archive.ids_row", f"invalid stream filename {sid!r}")
         if sid in out:
             raise ref218("bootchain.archive.ids_dup", f"duplicate stream_id {sid!r}")
         out[sid] = {
@@ -167,7 +175,19 @@ def parse_ids_csv(text: str) -> dict[str, dict[str, str]]:
             "series_id": cells[3],
             "stream_id": sid,
         }
+    if not out:
+        raise ref218("bootchain.archive.ids_empty", "ids.csv has no streams")
     return out
+
+
+def _number(text: str, field: str) -> float:
+    try:
+        value = float(text)
+    except ValueError as exc:
+        raise ref218("bootchain.archive.bad_number", f"invalid {field}: {text!r}") from exc
+    if not math.isfinite(value):
+        raise ref218("bootchain.archive.bad_number", f"non-finite {field}")
+    return value
 
 
 def load_archive_stream_csv(
@@ -176,25 +196,39 @@ def load_archive_stream_csv(
     expected_stream: str | None = None,
 ) -> list[dict[str, Any]]:
     """Load and validate one transcribed archive CSV against BD-115 content_sha256s (218)."""
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    if not lines:
+    reader = _csv_rows(text)
+    fields = next(reader, None)
+    if not fields:
         raise ref218("bootchain.archive.csv_empty", "archive CSV is empty")
-    reader = csv.DictReader(lines)
-    if reader.fieldnames is None:
-        raise ref218("bootchain.archive.csv_header", "missing archive CSV header")
-    fields = [f.strip() for f in reader.fieldnames]
+    if len(set(fields)) != len(fields) or "" in fields:
+        raise ref218("bootchain.archive.csv_header", "duplicate or empty column")
+    if ("baseline_score" in fields) != ("forecast_score" in fields):
+        raise ref218("bootchain.archive.bad_score", "supply both score columns or neither")
     for req in REQUIRED_ARCHIVE_COLUMNS:
         if req not in fields:
             raise ref218("bootchain.archive.csv_col", f"missing column {req!r}")
     rows: list[dict[str, Any]] = []
-    for raw in reader:
-        row = {k.strip(): (v.strip() if v is not None else "") for k, v in raw.items() if k is not None}
+    seen: set[tuple[str, str]] = set()
+    for number, cells in enumerate(reader, 2):
+        if len(cells) != len(fields):
+            raise ref218("bootchain.archive.csv_row", f"wrong field count at row {number}")
+        row = dict(zip(fields, cells))
+        if any(not row[key] for key in REQUIRED_ARCHIVE_COLUMNS):
+            raise ref218("bootchain.archive.csv_row", f"missing evidence at row {number}")
         sid = row["stream_id"]
         if expected_stream is not None and sid != expected_stream:
             raise ref218("bootchain.archive.stream_mismatch", f"expected {expected_stream!r}, got {sid!r}")
         q = row["quarter"]
-        if not _QUARTER_RE.match(q):
-            raise ref218("bootchain.archive.bad_quarter", f"invalid quarter {q!r}")
+        try:
+            day = date.fromisoformat(row["date"])
+        except ValueError as exc:
+            raise ref218("bootchain.archive.bad_date", f"invalid date {row['date']!r}") from exc
+        if day.isoformat() != row["date"] or q != f"{day.year:04d}Q{(day.month - 1) // 3 + 1}":
+            raise ref218("bootchain.archive.bad_quarter", f"expected YYYY-MM-DD in {q!r}, got {row['date']!r}")
+        key = (sid, row["outcome_id"])
+        if key in seen:
+            raise ref218("bootchain.archive.duplicate", f"repeated outcome {key!r}")
+        seen.add(key)
         digest = row["content_sha256"]
         if not _HEX64_RE.match(digest):
             raise ref218("bootchain.archive.bad_sha256", f"invalid sha256 {digest!r}")
@@ -203,12 +237,6 @@ def load_archive_stream_csv(
                 "bootchain.archive.digest_not_capture",
                 f"cited content_sha256 {digest} absent from BD-115 receipts",
             )
-        try:
-            val = float(row["value"])
-        except ValueError as exc:
-            raise ref218("bootchain.archive.bad_value", f"non-numeric value {row['value']!r}") from exc
-        if not math.isfinite(val):
-            raise ref218("bootchain.archive.bad_value", "non-finite outcome value")
         entry: dict[str, Any] = {
             "content_sha256": digest,
             "date": row["date"],
@@ -217,21 +245,22 @@ def load_archive_stream_csv(
             "quarter": q,
             "stream_id": sid,
             "unit": row["unit"],
-            "value": val,
+            "value": _number(row["value"], "value"),
         }
         # Optional pre-evaluated retrospective score difference columns (baseline_score, forecast_score, span).
-        if "baseline_score" in row and "forecast_score" in row and row["baseline_score"] and row["forecast_score"]:
-            bs = float(row["baseline_score"])
-            fs_v = float(row["forecast_score"])
-            if not (math.isfinite(bs) and math.isfinite(fs_v)):
-                raise ref218("bootchain.archive.bad_score", "non-finite retrospective score")
-            entry["diff"] = bs - fs_v
+        if "baseline_score" in row:
+            entry["diff"] = (_number(row["baseline_score"], "baseline_score")
+                             - _number(row["forecast_score"], "forecast_score"))
+            if not math.isfinite(entry["diff"]):
+                raise ref218("bootchain.archive.bad_score", "non-finite score difference")
         if "span" in row and row["span"]:
-            sp = float(row["span"])
-            if not (math.isfinite(sp) and sp > 0.0):
+            sp = _number(row["span"], "span")
+            if sp <= 0.0:
                 raise ref218("bootchain.archive.bad_span", "invalid per-slot span")
             entry["span"] = sp
         rows.append(entry)
+    if not rows:
+        raise ref218("bootchain.archive.csv_empty", f"no outcomes for {expected_stream!r}")
     return rows
 
 
@@ -244,8 +273,9 @@ def balance_by_quarter(
         by_q.setdefault(r["quarter"], []).append(r)
     if not by_q:
         return {}, [], 0, 0
+    joint = len({r["stream_id"] for r in rows}) > 1
     for q in by_q:
-        by_q[q].sort(key=lambda r: (r["date"], r["outcome_id"]))
+        by_q[q].sort(key=lambda r: (r["date"], r["outcome_id"], r["stream_id"]))
     q_count = len(by_q)
     m = min(len(v) for v in by_q.values())
     kept: dict[str, list[dict[str, Any]]] = {}
@@ -260,6 +290,7 @@ def balance_by_quarter(
                     "outcome_id": d["outcome_id"],
                     "quarter": q,
                     "reason": "truncated_to_min_quarter_count",
+                    **({"stream_id": d["stream_id"]} if joint else {}),
                 }
             )
     return kept, dropped, q_count, m
@@ -268,14 +299,19 @@ def balance_by_quarter(
 def run_lane_drill(
     lane_name: str,
     rows: list[dict[str, Any]],
-    constant_span: float,
+    constant_span: float | None = None,
 ) -> dict[str, Any]:
     """Compute exact balanced archive-drill outputs for one lane without spending live resolutions."""
     kept, dropped, q_count, m = balance_by_quarter(rows)
+    scored = all("diff" in r for r in rows)
+    if not scored and any("diff" in r for r in rows):
+        raise ref218("bootchain.archive.bad_score", f"mixed scored and unscored outcomes in {lane_name!r}")
+    reason = None
     if q_count < 2 or m < 2:
-        reason = (
-            f"inadmissible archive: Q={q_count}, m={m} (requires Q >= 2 and m >= 2)"
-        )
+        reason = f"inadmissible archive: Q={q_count}, m={m} (requires Q >= 2 and m >= 2)"
+    elif not scored and len({r["unit"] for r in rows}) > 1:
+        reason = "different outcome units require comparable retrospective scores"
+    if reason:
         return {
             "dropped_rows": dropped,
             "f_0_05": None,
@@ -293,30 +329,29 @@ def run_lane_drill(
         }
 
     # Build retrospective score differences d_i = S(B_i, y) - S(F_i, y).
-    # If explicit retrospective baseline/forecast scores are absent, derive a simple
-    # deterministic persistence-vs-trailing-mean absolute error difference on archived values.
+    # With only raw outcomes, compare persistence to the prior mean within each
+    # stream for diagnosis. The first observation ties and enters history once.
     quarter_diffs: list[list[float]] = []
     all_diffs: list[float] = []
     all_spans: list[float] = []
-    ordered_kept = [r for q in sorted(kept) for r in kept[q]]
-    prev_val = ordered_kept[0]["value"]
-    running_sum = ordered_kept[0]["value"]
-    running_cnt = 1
+    history: dict[str, tuple[float, float, int]] = {}
     for q in sorted(kept):
         q_list: list[float] = []
         for r in kept[q]:
-            if "diff" in r:
+            if scored:
                 d_val = r["diff"]
             else:
                 y = r["value"]
-                mean_pred = running_sum / running_cnt
+                sid = r["stream_id"]
+                prev_val, total, count = history.get(sid, (y, 0.0, 0))
+                mean_pred = total / count if count else y
                 d_val = abs(y - prev_val) - abs(y - mean_pred)
-                prev_val = y
-                running_sum += y
-                running_cnt += 1
+                history[sid] = (y, total + y, count + 1)
             q_list.append(d_val)
             all_diffs.append(d_val)
-            all_spans.append(r.get("span", constant_span))
+            span = r.get("span", constant_span)
+            if span is not None:
+                all_spans.append(span)
         quarter_diffs.append(q_list)
 
     n = len(all_diffs)
@@ -324,14 +359,15 @@ def run_lane_drill(
     ss_total = math.fsum((d - grand_mean) ** 2 for d in all_diffs)
     sd_d = math.sqrt(ss_total / (n - 1)) if n > 1 else 0.0
     max_abs = max(abs(d) for d in all_diffs)
-    out_of_span = compute_out_of_span_rate(all_diffs, all_spans)
+    out_of_span = compute_out_of_span_rate(all_diffs, all_spans) if len(all_spans) == n else None
+    if not scored:
+        reason = "diagnostic persistence versus trailing mean, retrospective scores absent"
+    elif out_of_span is None:
+        reason = "missing registered span for one or more retained outcomes"
 
-    ss_between = m * math.fsum(
-        (math.fsum(qd) / m - grand_mean) ** 2 for qd in quarter_diffs
-    )
-    ss_within = math.fsum(
-        (d - math.fsum(qd) / m) ** 2 for qd in quarter_diffs for d in qd
-    )
+    means = [math.fsum(qd) / m for qd in quarter_diffs]
+    ss_between = m * math.fsum((mean - grand_mean) ** 2 for mean in means)
+    ss_within = math.fsum((d - mean) ** 2 for qd, mean in zip(quarter_diffs, means) for d in qd)
     ms_between = ss_between / (q_count - 1)
     ms_within = ss_within / (q_count * (m - 1))
     if sd_d == 0.0 or ms_within == 0.0:
@@ -344,7 +380,7 @@ def run_lane_drill(
             "n": n,
             "out_of_span_rate": out_of_span,
             "quarter_design": {"m": m, "q": q_count},
-            "reason": "inadmissible archive: zero within-quarter variance",
+            "reason": reason or "inadmissible archive: zero within-quarter variance",
             "rho_hat": None,
             "rho_upper": None,
             "sd_d": sd_d,
@@ -364,9 +400,9 @@ def run_lane_drill(
         "n": n,
         "out_of_span_rate": out_of_span,
         "quarter_design": {"m": m, "q": q_count},
-        "reason": None,
+        "reason": reason,
         "rho_hat": rho_hat,
         "rho_upper": rho_upper,
         "sd_d": sd_d,
-        "status": "admissible",
+        "status": "descriptive" if reason else "admissible",
     }

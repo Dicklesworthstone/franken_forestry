@@ -17,6 +17,7 @@ import fcntl
 from fractions import Fraction
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 from random import Random
@@ -1138,6 +1139,13 @@ def build_golden_bundle(out_dir: Path) -> dict[str, Any]:
     return {"files": len(rel_files), "golden_chain_sha256": hashlib.sha256(chain_path.read_bytes()).hexdigest()}
 
 
+def _csv_text(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ref218("bootchain.archive.csv_utf8", str(exc)) from exc
+
+
 def run_archive_drill_dir(
     archive_dir: Path,
     ids_csv_path: Path,
@@ -1146,22 +1154,38 @@ def run_archive_drill_dir(
 ) -> dict[str, Any]:
     """Run archive drill strictly over transcribed CSVs; never opens or spends any chain file."""
     ids_raw = ids_csv_path.read_bytes()
-    ids_table = parse_ids_csv(ids_raw.decode("utf-8"))
-    spans = constant_spans or {}
-    lanes: dict[str, Any] = {}
+    ids_table = parse_ids_csv(_csv_text(ids_raw))
+    spans = {} if constant_spans is None else constant_spans
+    if not isinstance(spans, dict) or not spans.keys() <= ids_table.keys():
+        raise ref218("bootchain.archive.bad_span", "expected spans keyed by a frozen stream id")
+    for sid, span in spans.items():
+        if type(span) not in (int, float) or span <= 0 or not math.isfinite(span):
+            raise ref218("bootchain.archive.bad_span", f"expected a positive finite span for {sid!r}")
+    by_lane: dict[str, list[dict[str, Any]]] = {}
     input_digests: dict[str, str] = {"ids.csv": hashlib.sha256(ids_raw).hexdigest()}
+    used_constants = False
     for sid in sorted(ids_table):
         csv_path = archive_dir / f"{sid}.csv"
         if not csv_path.is_file():
-            continue
+            raise ref218("bootchain.archive.missing_stream", f"missing archive for {sid!r}")
         raw = csv_path.read_bytes()
         input_digests[f"{sid}.csv"] = hashlib.sha256(raw).hexdigest()
-        rows = load_archive_stream_csv(raw.decode("utf-8"), bd115_sha256s, expected_stream=sid)
-        lanes[ids_table[sid]["lane_id"]] = run_lane_drill(
-            ids_table[sid]["lane_id"],
-            rows,
-            constant_span=spans.get(sid, 1.0),
-        )
+        rows = load_archive_stream_csv(_csv_text(raw), bd115_sha256s, expected_stream=sid)
+        if sid in spans:
+            for row in rows:
+                if "span" not in row:
+                    row["span"] = spans[sid]
+                    used_constants = True
+        by_lane.setdefault(ids_table[sid]["lane_id"], []).extend(rows)
+
+    # A lane can span markets (WA DNR and BCTS). Choose m across the
+    # complete lane only after each stream has supplied its own evidence.
+    if used_constants:
+        input_digests["spans.json"] = hashlib.sha256(encode_bytes(spans)).hexdigest()
+    try:
+        lanes = {name: run_lane_drill(name, rows) for name, rows in by_lane.items()}
+    except OverflowError as exc:
+        raise ref218("bootchain.archive.overflow", "archive statistics exceed the numeric range") from exc
     return {
         "input_digests": input_digests,
         "lanes": lanes,
@@ -1759,7 +1783,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "verify":
             avail = decode_strict(args.availability.read_bytes().strip()) if args.availability else None
             allowed = read_bd115_receipts(args.bd115_receipts) if args.bd115_receipts else None
-            ids_tbl = parse_ids_csv(args.ids_csv.read_text(encoding="utf-8")) if args.ids_csv else None
+            ids_tbl = parse_ids_csv(_csv_text(args.ids_csv.read_bytes())) if args.ids_csv else None
             res = verify_chain(
                 args.chain,
                 args.info_dir,
@@ -1774,7 +1798,9 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.cmd == "archive-drill":
             allowed = read_bd115_receipts(args.bd115_receipts)
-            spans = decode_strict(args.spans_json.read_bytes().strip()) if args.spans_json else None
+            spans = decode_strict(args.spans_json.read_bytes().strip()) if args.spans_json else {}
+            if spans is None:
+                raise ref218("bootchain.archive.bad_span", "expected a stream-to-span map")
             res = run_archive_drill_dir(args.archive_dir, args.ids_csv, allowed, constant_spans=spans)
             payload = encode_bytes(res) + b"\n"
             if args.out:

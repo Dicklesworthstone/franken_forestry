@@ -1,0 +1,17 @@
+test_auction_balances_after_combining_markets (test_bootchain_archive.Archive.test_auction_balances_after_combining_markets) ... ok
+test_duplicate_cannot_turn_one_sale_per_quarter_into_two (test_bootchain_archive.Archive.test_duplicate_cannot_turn_one_sale_per_quarter_into_two) ... ok
+test_frozen_report_unchanged (test_bootchain_archive.Archive.test_frozen_report_unchanged) ... ok
+test_invalid_registered_spans (test_bootchain_archive.Archive.test_invalid_registered_spans) ... ok
+test_invalid_rows_include_ones_that_would_be_dropped (test_bootchain_archive.Archive.test_invalid_rows_include_ones_that_would_be_dropped) ... ok
+test_missing_market_does_not_publish_a_partial_report (test_bootchain_archive.Archive.test_missing_market_does_not_publish_a_partial_report) ... ok
+test_no_empty_or_ambiguous_mapping (test_bootchain_archive.Archive.test_no_empty_or_ambiguous_mapping) ... ok
+test_no_implicit_currency_conversion_or_mixed_score_methods (test_bootchain_archive.Archive.test_no_implicit_currency_conversion_or_mixed_score_methods) ... ok
+test_per_slot_span_and_missing_span (test_bootchain_archive.Archive.test_per_slot_span_and_missing_span) ... ok
+test_tied_market_ids_at_the_cutoff_drop_deterministically (test_bootchain_archive.Archive.test_tied_market_ids_at_the_cutoff_drop_deterministically) ... ok
+test_unreadable_or_empty_transcriptions (test_bootchain_archive.Archive.test_unreadable_or_empty_transcriptions) ... ok
+test_unscored_history_uses_only_prior_values_once (test_bootchain_archive.Archive.test_unscored_history_uses_only_prior_values_once) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 3.669s
+
+OK

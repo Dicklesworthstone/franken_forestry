@@ -4655,6 +4655,29 @@ Keep the array with the corresponding chain and source evidence. Later exports c
 a publisher revises a release. The array checks membership only. Proving availability at forecast
 time still requires a witness.
 
+To rehearse the retrospective drill with synthetic outcomes, run
+
+```bash
+gold=tools/bootchain/goldens
+python3 -I tools/bootchain/bootchain.py archive-drill \
+  --archive-dir "$gold/archive" --ids-csv "$gold/ids.csv" \
+  --bd115-receipts "$gold/bd115_receipts.json"
+```
+
+For owner data use the frozen `ids.csv`, one `<stream_id>.csv` per listed stream and the corresponding
+capture array. Give WA DNR and BCTS the same lane ID for a joint auction study. The drill combines
+their rows **before** balancing the quarters. It keeps the earliest sales by date and outcome ID,
+breaking ties by stream ID. A sale ID may recur in the other market, but only once per stream.
+Use `YYYY-MM-DD` dates in the stated calendar quarter. A missing file or invalid row stops the drill
+with `FFOREST-REF-218` even when balancing would have dropped the row.
+
+The [example CSV](tools/bootchain/goldens/archive/bc.bcts.auction.csv) includes the eight transcription
+columns plus `baseline_score`, `forecast_score` and `span`. Supply both scores on a common scale across
+the lane. For constant spans, `--spans-json` accepts a canonical JSON object keyed by stream ID.
+Per-row spans take precedence. A missing span leaves the breach rate undefined and the lane descriptive.
+With raw outcomes alone, the drill can compare persistence to the prior mean within each stream
+for diagnosis. It leaves mixed-unit prices unpooled. The drill spends no prospective resolutions.
+
 To exercise the handoffs without a mirror account, run these from the repository root.
 The deadline rehearsal needs Python with SQLite serialization support. The other two
 commands use RCH for Rust, and the wedge check also uses `b3sum`.

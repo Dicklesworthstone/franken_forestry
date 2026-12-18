@@ -3,6 +3,24 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep WA DNR and BCTS in the same auction sample (ff-wp-03-bmd.17)
+
+- [x] Recheck the BD-116 input columns, B3D-WP-03-52 and the combined auction design in §10.9.
+- [x] Reproduce the double-counted initial observation and a duplicated sample becoming admissible.
+- [x] Claim this offline slice, reserve the two new paths and inform both peers.
+- [x] Reproduce one stream replacing the other through the CLI at `d990fe6`. Keep original file digests.
+- [x] Group by frozen lane and balance once. Test reversed order, equal sale IDs, ties and auditable drops.
+  The same inputs now keep four outcomes in two quarters. Previously the tool kept just the two WA sales.
+- [x] Preserve each stream's spans. Check SD = √(35/3), F = 5, estimated correlation = 2/3 and
+  the upper limit by inversion of the F(1,2) CDF. Check 256 shuffled samples independently.
+- [x] Validate required rows, sale uniqueness, chronology, score pairs, units, span inputs and missing files.
+- [x] Check the eight-column diagnostic on known values. Avoid pooling raw monetary prices across units.
+  Values 1, 5, 9, 1 give differences 0, 0, −2, 4. SD is 2.517, previously 3.202.
+- [x] Verify the original report bytes and the Week-1 handoff. Week-1 passed 106/106, repository discovery
+  passed 237/237, the registrar passed 31/31 self-tests and the bootstrap harness passed 11/11 steps.
+- [x] Retain [12 CLI tests](../docs/delivery/artifacts/ec323f74e8dc120ca412d76b0550bd14f34f849f0b35b54af95e80109aed7ebe), check
+  872 issues and all 341 artifact hashes. Notify peers. Owner inputs and native import remain open.
+
 ## Keep the first forecast witness valid at import (ff-wp-03-bmd.16)
 
 - [x] Refresh robot rankings, host roles and RCH capacity. Claim the offline handoff and notify peers.
@@ -25,6 +43,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Registrar self-tests passed 31/31, Week-1 passed 106/106 and repository Python passed 225/225.
 - [x] Close the offline bead. Check 871 issues and all 340 artifact hashes. Notify both peers.
 - [ ] Check the 18 static commands on `8e39322` with its own Git history and Beads file.
+  RCH exhausted three disk reservations, last job `30155592936989646` acknowledged exit 120.
+  None of the 18 checks ran.
 
 ## Obtain the first terms pin for an approved release (ff-wp-03-bmd.15)
 

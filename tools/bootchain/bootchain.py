@@ -13,6 +13,7 @@ Full Ed25519 signature verification runs at import inside BD-289 (`fforest-ledge
 from __future__ import annotations
 
 import argparse
+import fcntl
 from fractions import Fraction
 import hashlib
 import json
@@ -47,6 +48,7 @@ from p8 import (
     P8_GOLDEN_SHA256,
     QuotedInt,
     RefusalError,
+    _reject_duplicate_keys,
     decode_strict,
     encode_bytes,
     encode_str,
@@ -256,6 +258,10 @@ def _check_witness_time(at: Any, received_us: int, where: str) -> None:
         raise ref218(where, "invalid GitReceive witness evidence")
 
 
+def _is_time(value: Any) -> bool:
+    return type(value) is int and -(1 << 63) <= value < (1 << 63)
+
+
 def validate_record_sans_world(
     rec: dict[str, Any],
     ids_table: dict[str, dict[str, str]] | None = None,
@@ -276,6 +282,10 @@ def validate_record_sans_world(
         raise ref218("bootchain.record.info_set", "info_set must be 64-hex")
     if rec["rule"] not in ("Strict", "Availability"):
         raise ref218("bootchain.record.rule", f"invalid rule {rec['rule']!r}")
+    window = rec["window"]
+    if (not isinstance(window, dict) or set(window) != {"lo", "hi"}
+            or not all(_is_time(t) for t in window.values()) or window["hi"] < window["lo"]):
+        raise ref218("bootchain.record.window", "invalid registration window")
     if not isinstance(rec["baselines"], list):
         raise ref218("bootchain.record.baselines", "baselines must be an array")
     for b in rec["baselines"]:
@@ -412,10 +422,7 @@ def _check_info_set(info_dir: Path, digest: str, allowed: set[str] | None, where
         raise ref218(f"{where}.info_digest", "info_set rehash mismatch")
 
 
-def _read_existing_chain(chain_path: Path) -> list[tuple[bytes, dict[str, Any], str]]:
-    if not chain_path.exists():
-        return []
-    raw = chain_path.read_bytes()
+def _existing_lines(raw: bytes) -> list[tuple[bytes, dict[str, Any], str]]:
     if not raw:
         return []
     if not raw.endswith(b"\n"):
@@ -425,6 +432,19 @@ def _read_existing_chain(chain_path: Path) -> list[tuple[bytes, dict[str, Any], 
         obj = decode_strict(ln)
         out.append((ln, obj, line_digest_hex(ln)))
     return out
+
+
+def _append_if_current(path: Path, expected: bytes, lines: list[bytes]) -> None:
+    """Serialize the final comparison and append, without holding a lock across Git or the hook."""
+    with path.open("r+b" if expected else "a+b") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        if fh.read() != expected or not os.path.samestat(os.fstat(fh.fileno()), path.stat()):
+            raise ref218("bootchain.append.changed", "chain changed before append")
+        fh.seek(0, os.SEEK_END)
+        fh.write(b"".join(line + b"\n" for line in lines))
+        fh.flush()
+        os.fsync(fh.fileno())
 
 
 def append_batch(
@@ -438,7 +458,8 @@ def append_batch(
 ) -> list[str]:
     """Append one atomic registration batch enforcing INV-FCST-4 same-tx baselines."""
     verify_vectors()
-    existing = _read_existing_chain(chain_path)
+    before = chain_path.read_bytes() if chain_path.exists() else b""
+    existing = _existing_lines(before)
     seq = len(existing)
     prev = existing[-1][2] if existing else ZERO_DIGEST
 
@@ -487,15 +508,17 @@ def append_batch(
         with (info_dir / f"{hx}.json").open("xb") as fh:
             fh.write(raw)
     chain_path.parent.mkdir(parents=True, exist_ok=True)
-    with chain_path.open("ab") as fh:
-        for lb in new_lines:
-            fh.write(lb + b"\n")
+    _append_if_current(chain_path, before, new_lines)
     return new_digests
 
 
 def compute_pending_receipt_inputs(chain_path: Path) -> tuple[int, str, str, str]:
     """Return (head_seq, head_digest, info_sets_digest, manifest_digest) for next Receipt."""
-    existing = _read_existing_chain(chain_path)
+    return _pending_inputs(chain_path.read_bytes() if chain_path.exists() else b"")
+
+
+def _pending_inputs(snapshot: bytes) -> tuple[int, str, str, str]:
+    existing = _existing_lines(snapshot)
     if not existing:
         raise ref218("bootchain.receipt.empty_chain", "cannot witness an empty chain")
     head_seq = len(existing) - 1
@@ -523,13 +546,17 @@ def append_receipt(
     at_hi_us: int,
     time_source: str = "Witness",
     evidence_receipt: str | None = None,
+    *,
+    expected_chain: bytes | None = None,
 ) -> str:
     """Validate token manifest binding and append a canonical GitReceive Receipt line."""
     verify_vectors()
     tok = decode_git_receive_token(token_bytes)
     at = {"evidence": {"receipt": evidence_receipt, "source": time_source}, "hi": at_hi_us, "lo": at_lo_us}
     _check_witness_time(at, tok["received_us"], "bootchain.receipt.at")
-    head_seq, head_dig, isets_hex, expected_manifest = compute_pending_receipt_inputs(chain_path)
+    if expected_chain is None:
+        expected_chain = chain_path.read_bytes() if chain_path.exists() else b""
+    head_seq, head_dig, isets_hex, expected_manifest = _pending_inputs(expected_chain)
     if tok["manifest"] != expected_manifest:
         raise ref218(
             "bootchain.receipt.manifest_mismatch",
@@ -552,9 +579,26 @@ def append_receipt(
     }
     line_bytes = encode_bytes(line_obj)
     dig = line_digest_hex(line_bytes)
-    with chain_path.open("ab") as fh:
-        fh.write(line_bytes + b"\n")
+    _append_if_current(chain_path, expected_chain, [line_bytes])
     return dig
+
+
+def _cutoff(fc: dict[str, Any], availability: dict[str, dict[str, int]]) -> int | None:
+    # The committed start is binding even before the first publication is known.
+    # A later external date must never extend that window.
+    strict = fc["rule"] == "Strict"
+    bounds = [fc["window_lo"]] if strict else []
+    for key in (str(fc["seq"]), fc["digest"], fc["question"]):
+        if key not in availability:
+            continue
+        row = availability[key]
+        if (not isinstance(row, dict) or not _is_time(row.get("available_lo"))
+                or ("valid_lo" in row and not _is_time(row["valid_lo"]))):
+            raise ref218("bootchain.availability", f"invalid availability for line {fc['seq']}")
+        bounds.append(row["available_lo"])
+        if strict and "valid_lo" in row:
+            bounds.append(row["valid_lo"])
+    return min(bounds, default=None)
 
 
 def verify_chain(
@@ -649,6 +693,7 @@ def verify_chain(
                     "info_set": iset_hex,
                     "question": rec["question"],
                     "rule": rec["rule"],
+                    "window_lo": rec["window"]["lo"],
                     "seq": seq,
                 }
             )
@@ -692,29 +737,27 @@ def verify_chain(
 
     # Report FFOREST-REF-225 ineligible forecasts (exit 0; kept and never deleted).
     ineligible_225: list[dict[str, Any]] = []
-    if availability:
-        for fc in forecasts:
-            covering = next((r for r in receipts if r["head_seq"] >= fc["seq"]), None)
-            if covering is None:
-                continue
-            av = availability.get(str(fc["seq"])) or availability.get(fc["digest"]) or availability.get(fc["question"])
-            if not av:
-                continue
-            cutoff = av["available_lo"]
-            if fc["rule"] == "Strict" and "valid_lo" in av:
-                cutoff = min(cutoff, av["valid_lo"])
-            if covering["at_hi"] >= cutoff:
-                ineligible_225.append(
-                    {
-                        "code": "FFOREST-REF-225",
-                        "cutoff_us": cutoff,
-                        "exit": 3,
-                        "line_digest": fc["digest"],
-                        "receipt_at_hi_us": covering["at_hi"],
-                        "rule": fc["rule"],
-                        "seq": fc["seq"],
-                    }
-                )
+    if availability is not None and not isinstance(availability, dict):
+        raise ref218("bootchain.availability", "expected a map keyed by sequence, line digest or question")
+    missing_availability = []
+    receipt_index = 0
+    for fc in forecasts[:covered_forecasts]:
+        while receipts[receipt_index]["head_seq"] < fc["seq"]:
+            receipt_index += 1
+        covering = receipts[receipt_index]
+        cutoff = _cutoff(fc, availability or {})
+        if cutoff is None:
+            missing_availability.append(fc["seq"])
+        elif covering["at_hi"] >= cutoff:
+            ineligible_225.append({
+                "code": "FFOREST-REF-225",
+                "cutoff_us": cutoff,
+                "exit": 3,
+                "line_digest": fc["digest"],
+                "receipt_at_hi_us": covering["at_hi"],
+                "rule": fc["rule"],
+                "seq": fc["seq"],
+            })
 
     if expected_head is not None and digests[-1] != expected_head:
         last_idx = len(digests) - 1
@@ -732,6 +775,8 @@ def verify_chain(
 
     return {
         "forecasts": len(forecasts),
+        "deferred_seqs": [fc["seq"] for fc in forecasts[covered_forecasts:]],
+        "missing_availability": missing_availability,
         "unpairable_224": unpairable_224,
         "head_digest": digests[-1],
         "head_seq": len(digests) - 1,
@@ -1130,43 +1175,57 @@ def daily_push(
     remote: str,
     refname: str,
     token_hook_cmd: list[str],
+    info_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Commit chain file, push to agent-unwritable remote, collect GitReceive token, append Receipt."""
-    verify_vectors()
-    chain_path = repo_dir / chain_rel
-    head_seq, head_dig, isets_hex, manifest_hex = compute_pending_receipt_inputs(chain_path)
-    subprocess.run(["git", "-C", str(repo_dir), "add", chain_rel], check=True)
-    status = subprocess.run(
-        ["git", "-C", str(repo_dir), "diff", "--cached", "--quiet"],
-        check=False,
-    )
-    if status.returncode != 0:
-        subprocess.run(
-            ["git", "-C", str(repo_dir), "commit", "-m", f"bootchain: head_seq {head_seq}"],
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-    commit_id = subprocess.check_output(
-        ["git", "-C", str(repo_dir), "rev-parse", "HEAD"], text=True
-    ).strip()
-    subprocess.run(
-        ["git", "-C", str(repo_dir), "push", remote, f"HEAD:{refname}"],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    hook_out = subprocess.check_output(
-        token_hook_cmd + [manifest_hex, commit_id, refname],
-        text=True,
-    )
-    resp = json.loads(hook_out)
+    repo_dir = repo_dir.resolve()
+    rel = Path(chain_rel)
+    chain_path = repo_dir / rel
+    if (rel.is_absolute() or ".." in rel.parts or chain_path.resolve() != chain_path
+            or not chain_path.is_file()):
+        raise ref218("bootchain.daily_push.path", "expected a regular chain file relative to the repository")
+    if not token_hook_cmd:
+        raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
+    chain_rel = rel.as_posix()
+    git = ["git", "-C", str(repo_dir), "--literal-pathspecs"]
+    snapshot = chain_path.read_bytes()
+    report = verify_chain(chain_path, info_dir or chain_path.parent / "info")
+    if chain_path.read_bytes() != snapshot:
+        raise ref218("bootchain.daily_push.changed", "chain changed during verification")
+    head_seq, head_dig, isets_hex, manifest_hex = _pending_inputs(snapshot)
+    if head_dig != report["head_digest"]:
+        raise ref218("bootchain.daily_push.changed", "verified head changed")
+    try:
+        subprocess.run(git + ["check-ref-format", refname], check=True)
+        subprocess.run(git + ["add", "--", chain_rel], check=True)
+        status = subprocess.run(git + ["diff", "--cached", "--quiet", "--", chain_rel], check=False)
+        if status.returncode == 1:
+            subprocess.run(git + ["commit", "--only", "-m", f"bootchain: head_seq {head_seq}", "--", chain_rel],
+                           check=True, stdout=subprocess.DEVNULL)
+        elif status.returncode:
+            raise ref218("bootchain.daily_push.index", "cannot check staged chain")
+        commit_id = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
+        committed = subprocess.check_output(git + ["cat-file", "blob", f"{commit_id}:{chain_rel}"])
+        if committed != snapshot or chain_path.read_bytes() != snapshot:
+            raise ref218("bootchain.daily_push.blob", "committed chain differs from verified bytes")
+        subprocess.run(git + ["push", "--", remote, f"{commit_id}:{refname}"], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as exc:
+        raise ref218("bootchain.daily_push.git", f"Git {exc.cmd[len(git)]} failed, no receipt appended") from exc
+    try:
+        hook_out = subprocess.check_output(token_hook_cmd + [manifest_hex, commit_id, refname])
+        resp = json.loads(hook_out, object_pairs_hook=_reject_duplicate_keys)
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        raise ref218("bootchain.daily_push.hook", "push completed but the token hook failed or sent invalid JSON") from exc
+    if (not isinstance(resp, dict) or not isinstance(resp.get("token_hex"), str)
+            or not _HEX_EVEN_RE.fullmatch(resp["token_hex"])):
+        raise ref218("bootchain.daily_push.hook", "missing or malformed GitReceive token")
     token_bytes = bytes.fromhex(resp["token_hex"])
-    rec_dig = append_receipt(
-        chain_path,
-        token_bytes,
-        at_lo_us=int(resp["at_lo_us"]),
-        at_hi_us=int(resp["at_hi_us"]),
-    )
+    token = decode_git_receive_token(token_bytes)
+    if token["commit_id"] != commit_id or token["refname"] != refname:
+        raise ref218("bootchain.daily_push.target", "GitReceive token does not match the pushed commit and ref")
+    rec_dig = append_receipt(chain_path, token_bytes, resp.get("at_lo_us"), resp.get("at_hi_us"),
+                             expected_chain=snapshot)
     return {
         "commit_id": commit_id,
         "head_seq": head_seq,
@@ -1519,7 +1578,9 @@ def _selftest_cases() -> dict[str, Any]:
             avail = decode_strict((d / "availability.json").read_bytes().strip())
             rep = verify_chain(d / "neg_late_receipt.ndjson", d / "info", availability=avail)
             assert rep["status"] == "ok"
-            assert len(rep["ineligible_225"]) == 3
+            # The three supplied publication checks plus the Strict baseline
+            # whose committed window opened before the receipt (no lookup row).
+            assert [row["seq"] for row in rep["ineligible_225"]] == [1, 2, 3, 4]
             assert all(x["code"] == "FFOREST-REF-225" for x in rep["ineligible_225"])
 
     def fpivot_kat_q40() -> None:
@@ -1668,6 +1729,7 @@ def main(argv: list[str] | None = None) -> int:
     p_dp = sub.add_parser("daily-push", help="Commit/push chain and append GitReceive Receipt")
     p_dp.add_argument("--repo", required=True, type=Path)
     p_dp.add_argument("--chain-rel", required=True)
+    p_dp.add_argument("--info-dir", type=Path, help="information files (default: info beside the chain)")
     p_dp.add_argument("--remote", default="origin")
     p_dp.add_argument("--refname", default="refs/heads/bootchain")
     p_dp.add_argument("--token-hook", required=True, nargs=argparse.REMAINDER)
@@ -1727,12 +1789,16 @@ def main(argv: list[str] | None = None) -> int:
                 hook_cmd = hook_cmd[1:]
             if not hook_cmd:
                 raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
-            res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd)
+            res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd, args.info_dir)
             print(encode_str(res))
             return 0
     except RefusalError as exc:
         print(encode_str(exc.to_dict()), file=sys.stderr)
         return exc.exit_code
+    except OSError as exc:
+        err = RefusalError(5, 5, "bootchain.io", exc.strerror or "I/O failure")
+        print(encode_str(err.to_dict()), file=sys.stderr)
+        return err.exit_code
     return 0
 
 

@@ -4681,6 +4681,27 @@ The frozen example illustrates why this matters. Its PPI forecast at sequence 4 
 BCTS auction baseline at sequence 2. The chain is intact, but both fields differ, so
 `--require-pairable` returns FFOREST-REF-224 (exit 3).
 
+### Did the forecast reach the witness in time?
+
+Run `verify` with `--availability "$availability"` to compare each forecast's first covering
+receipt with the outcome's earliest publication time. The [example availability file](tools/bootchain/goldens/availability.json)
+uses forecast sequence numbers as keys and Unix microseconds as values inside each row.
+For a strict registration, the committed window start still applies when publication time
+is unknown. A receipt at the cutoff is already late.
+
+Check the report even on exit 0. The verifier lists late registrations in `ineligible_225`,
+forecasts awaiting a covering receipt in `deferred_seqs`, and covered availability-rule
+forecasts with no supplied publication date in `missing_availability`. None of those lists
+proves that a forecast is eligible for a gate.
+
+The owner's `daily-push` checks the chain and its information files before committing the
+chain path. By default it looks for `info/` beside the chain. Use `--info-dir` for another
+location. The hook must return the pushed commit and ref in its token, with `at_lo_us` and
+`at_hi_us` both equal to the token's receive time. If the hook fails after the push, the remote
+may already have the commit. An unchanged chain can retry that commit. The registrar refuses
+to append a mismatched receipt or overwrite a concurrent edit. The Rust importer verifies
+the signature against the registered witness key.
+
 To try the handoff without publisher access, run
 `python3 -I -m unittest discover -s tools/week1 -k BootstrapInputsTests -v`. This captures three
 fixture sources on loopback and checks the frozen chain and archive results.

@@ -36,28 +36,48 @@ def owner_balance(prior, funds, when, paid, advances):
     return owner
 
 
+def posting_order(example, prior, early):
+    """Reconstruct post_mills order independently of each link's journal sequence."""
+    items = prior["timber_items"]
+    order = [item["invoice"] for item in items]
+    # Each group keeps the original assignment order for same-day receipts.
+    due = [item for item in items if item["scheduled_day"] is not None]
+    due.sort(key=lambda item: item["scheduled_day"])
+    if not early:
+        return order + [item["invoice"] for item in due]
+    when = early["when"]
+    cutoff = when["day"] if when["phase"] == "after_collections" else 0
+    order.extend(item["invoice"] for item in due if item["scheduled_day"] <= cutoff)
+    order.extend(payment["invoice"] for payment in early["offer"]["payments"])
+    through = example.get("settlement", {}).get("through_day", when["day"])
+    schedule = early_collection.remaining_schedule(prior, early, through)
+    if "settlement" in example:
+        for event in schedule["events"]:
+            order.extend(event["by_invoice_cents"])
+    return order
+
+
 def applications(example, prior, stage, at):
     """Match the selected payment to the original debit and the supplied delivery links."""
     early = example.get("early_payment")
-    if early:
-        early_collection.remaining_schedule(prior, early, early["when"]["day"])
+    expected = posting_order(example, prior, early)
     offered = {p["invoice"]: p for p in early["offer"]["payments"]} if early else {}
     links = [link for link in example["deliveries"] if link["invoiced_cents"]]
     require(len(links) == len(prior["timber_items"]), "changed delivery count")
-    receipts, entries, sequences = {}, set(), set()
+    receipts, entries, sequences = {}, set(), {}
 
-    def entry(row, low, high):
+    def entry(key, row, low, high):
         seq = mill_cash_fa.integer(row["recorded_at"], low, high)
         require(row["entry"] not in entries and seq not in sequences, "repeated journal entry")
         entries.add(row["entry"])
-        sequences.add(seq)
+        sequences[seq] = key
         return seq
 
     for link, item in zip(links, prior["timber_items"], strict=True):
         key, gross = item["invoice"], item["open_cents"]
         mill_cash_fa.expect(link, invoice=key, mill=item["mill"], invoiced_cents=gross,
                             payment_day=item["scheduled_day"])
-        entry(link["sale"], 1, example["historical_at"])
+        entry(key, link["sale"], 1, example["historical_at"])
         first = offered[key]["payment_cents"] if key in offered else None
         require(link.get("applied_cents") == first and type(link.get("applied_cents")) is type(first),
                 "changed early application")
@@ -74,9 +94,10 @@ def applications(example, prior, stage, at):
         for record, amount in parts:
             if record is None:
                 continue
-            seq = entry(record, example["historical_at"] + 1, example["report"]["closing"]["known_at"])
+            seq = entry(key, record, example["historical_at"] + 1, example["report"]["closing"]["known_at"])
             if seq <= at:
                 receipts[key] = receipts.get(key, 0) + amount
+    require([sequences[seq] for seq in sorted(sequences)] == expected, "wrong invoice posting order")
     if stage == "invoiced":
         return {"day": 1, "phase": "after_invoices"}, receipts, None
     if early and (stage == "conditional" or "conditional" not in example["report"]):

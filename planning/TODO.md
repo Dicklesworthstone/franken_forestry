@@ -31,9 +31,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Both [registry runs](../docs/delivery/artifacts/216d497a99269f290a3b3382af0d9d947d7a752d0031e646f76d215f687e844a) kept the January cut and returned ambiguity for the two identical Washington payloads. The [18 checks](../docs/delivery/artifacts/92e4edc1e6d337327f6db3f21ab8ea40676820a03d339d9e52c6a5b60f7c5b0f) reproduced across two loopback runs.
 - [ ] **ff-wp-07-i05.41** Run the existing locked Sim repricing test at the unchanged accounting pin.
   - [x] Locate the retained two- and three-stage examples, prior sale proof and buyer audit in `e2e/check_verified_cut.py`.
+  - [x] Reproduce a swap of two 163,800-cent receipts between P and Q that kept the aggregate balance unchanged.
+  - [x] Reconstruct posting order from sale order, scheduled day, selected advances and the remaining schedule.
+  - [x] Check per-invoice allocations at all ten cuts across four retained exports. Refuse swapped sales, receipts
+    and settlements, including a bad settlement later than the requested cut. These three controls all failed before the fix.
   - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and five wrong-proof controls.
-- [ ] Retain verified outputs, run regressions, reconcile open dependencies and check the local mirrors.
-  - [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
+- [x] Retain all six completed handoffs and replays. Rehash the 195 distinct artifacts cited by 215 output closures.
+- [x] Verify the 624 original plan rows and check for cycles and unclaimed ready work.
+- [ ] Complete the additional remote regressions and check the local mirrors.
+- [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
 
 ## Choose the next loads and a way to pay for them
 

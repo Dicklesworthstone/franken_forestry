@@ -1,15 +1,20 @@
 """Offline checks for Sim dispatch. Run python3 -BI -m unittest discover -s tests."""
+import base64
+import io
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from copy import deepcopy
 from itertools import product
 from pathlib import Path
 
 E2E = Path(__file__).resolve().parents[1] / "e2e"
 sys.path.insert(0, str(E2E))
+import check_verified_cut
 import early_collection
 import fa_scratch
 import next_cut
@@ -177,6 +182,47 @@ def shared_buyer(dates, advances, at_issue=True):
 
 
 class VerifiedCutTests(unittest.TestCase):
+    @staticmethod
+    def saved(name):
+        saved = check_verified_cut.archives()[name]
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(saved["archive_base64"]))) as archive:
+            return json.loads(archive.read("trusted.json"))["example"]
+
+    def test_each_saved_invoice_at_each_cut(self):
+        # These are allocations in the trusted comparison. The RCH run also
+        # checks the original sale and signed aggregate balances with FA.
+        paid = [480000, 240000]
+        advance = [163800, 163800, 0, 76200]
+        for name, stages in [
+                ("deadline", {"closing": paid}), ("interior", {"closing": advance}),
+                ("staggered", {"conditional": paid, "closing": [480000, 480000]}),
+                ("joint", {"conditional": advance, "closing": [300000, 180000, 120000, 360000]})]:
+            example = self.saved(name)
+            prior = example["checked_sale"]
+            keys = [row["invoice"] for row in prior["timber_items"]]
+            stages["invoiced"] = [0] * len(keys)
+            for stage, amounts in stages.items():
+                with self.subTest(name=name, stage=stage):
+                    at = example["report"][stage]["known_at"]
+                    _, applied, _ = verified_cut.applications(example, prior, stage, at)
+                    self.assertEqual(applied, {k: v for k, v in zip(keys, amounts, strict=True) if v})
+
+    def test_swapped_postings_preserve_totals_but_change_the_invoice(self):
+        for field in ("sale", "receipt", "settlement"):
+            with self.subTest(field=field):
+                example = self.saved("joint")
+                p, q = example["deliveries"][:2]
+                self.assertEqual(p["applied_cents"], q["applied_cents"])
+                p[field], q[field] = q[field], p[field]
+                with self.assertRaisesRegex(ValueError, "posting order"):
+                    verified_cut.applications(example, example["checked_sale"], "conditional",
+                                              example["report"]["conditional"]["known_at"])
+
+    def test_regular_sale_uses_receipt_day_then_delivery_order(self):
+        items = [{"invoice": key, "scheduled_day": day}
+                 for key, day in zip("ABCD", [30, None, 1, 1], strict=True)]
+        self.assertEqual(verified_cut.posting_order({}, {"timber_items": items}, None), list("ABCDCDA"))
+
     def test_advance_preserves_a_missed_bill_and_only_helps_until_due(self):
         funds = {"opening_cents": 100, "floor_cents": 10}
         prior = {"funding": {"harvest": {"outlays_cents": 120, "required_cents": 155}},

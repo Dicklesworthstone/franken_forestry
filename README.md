@@ -2652,7 +2652,10 @@ jq '{proof, open_timber, buyers: .snapshot.buyers, contingency: .snapshot.contin
 ```
 
 The command verifies the exported reports, checks the original assignment
-and prices the next cut with the remaining invoices. Look at `open_timber`
+and prices the next cut with the remaining invoices. The reports certify
+aggregate balances. The simulation takes the invoice allocations from the
+trusted comparison and checks their posting order against the sale and
+payment schedule. Look at `open_timber`
 to see what Q still owes. A payment proposed under `contingency` is a new
 scenario. The command makes no journal entry. Use only simulated inputs
 on the remote worker.

@@ -20,10 +20,15 @@ TWO = ["--mills", "43", "10", "1000", "2", "A:320:10:3200:61", "B:321:10:3200:61
 THREE = [*TWO[:-1], "B:320:10:3200:61", "C:320:10:3200:475"]
 
 
-def fixtures(root):
+def archives():
     data = (fa_scratch.ROOT / "docs/delivery/artifacts" / ARCHIVE).read_bytes()
-    assert hashlib.sha256(data).hexdigest() == "0d64ae441ee0b3dd10a09e77cac4a9100a1e9ee4fe7d7d173f5269be72c4138a"
-    cases = json.loads(data)["cases"]
+    if hashlib.sha256(data).hexdigest() != "0d64ae441ee0b3dd10a09e77cac4a9100a1e9ee4fe7d7d173f5269be72c4138a":
+        raise ValueError("wrong saved timber export")
+    return json.loads(data)["cases"]
+
+
+def fixtures(root):
+    cases = archives()
     for name in ("deadline", "staggered", "joint"):
         folder = root / name
         (folder / "proof").mkdir(parents=True)
@@ -92,6 +97,14 @@ def check(root, native, verifier):
     wrong = args("staggered", "conditional", TWO)
     wrong[3] = str(root / "trio.json")
     tests = [(wrong, "wrong prior sale"), (args("deadline", "conditional", TWO), "no such certified stage")]
+    swapped = args("joint", "conditional", THREE)
+    doc = json.loads(Path(swapped[0]).read_bytes())
+    p, q = doc["example"]["deliveries"][:2]
+    assert p["applied_cents"] == q["applied_cents"] == 163800
+    p["receipt"], q["receipt"] = q["receipt"], p["receipt"]
+    swapped[0] = str(root / "swapped.json")
+    Path(swapped[0]).write_text(json.dumps(doc))
+    tests.append((swapped, "wrong invoice posting order"))
     for index, reason in enumerate(["changed early application", "changed audited prior statement",
                                     "repeated journal entry"]):
         cmd = args("staggered", "conditional", TWO)
@@ -119,6 +132,8 @@ def check(root, native, verifier):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run with assertions enabled")
+    print("REPRICE SOURCE", mill_cash_fa.PIN, hashlib.sha256(Path(verified_cut.__file__).read_bytes()).hexdigest(),
+          flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         fixtures(root)

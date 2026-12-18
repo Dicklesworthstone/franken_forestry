@@ -40,6 +40,7 @@ class Register(unittest.TestCase):
         self.doc = json.loads((TOOL / "registration.json").read_bytes())
         self.ids = GOLD / "ids.csv"
         self.inputs = GOLD / "bd115_receipts.json"
+        self.captures = self.root / "captures"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
@@ -52,15 +53,134 @@ class Register(unittest.TestCase):
         else:
             return json.loads(proc.stdout)
 
-    def register(self, doc, error=None, head=None):
+    def register(self, doc, error=None, head=None, *, retain=False):
         self.request.write_bytes(doc if isinstance(doc, bytes) else json.dumps(doc, indent=2).encode())
         pin = [] if head is None else ["--expected-head", head]
+        history = ["--batch-receipts", self.captures] if retain else []
         return self.invoke("register", "--batch", self.request, "--chain", self.chain,
-                           "--ids-csv", self.ids, "--bd115-receipts", self.inputs, *pin, error=error)
+                           "--ids-csv", self.ids, "--bd115-receipts", self.inputs, *pin, *history, error=error)
 
     def verify(self, error=None):
         return self.invoke("verify", "--chain", self.chain, "--info-dir", self.info,
                            "--ids-csv", self.ids, "--require-pairable", error=error)
+
+    def history(self, error=None):
+        return self.invoke("verify", "--chain", self.chain, "--info-dir", self.info, "--ids-csv", self.ids,
+                           "--require-pairable", "--batch-receipts", self.captures, error=error)
+
+    def supply(self, values):
+        self.inputs = self.root / "today.json"
+        self.inputs.write_text(json.dumps(sorted(values), separators=(",", ":")) + "\n")
+
+    def test_history_binds_each_batch_even_when_information_files_repeat(self):
+        self.supply(self.doc["questions"][0]["inputs"])
+        first = self.register(self.doc, retain=True)
+        original = self.inputs.read_bytes()
+        self.supply(auction()["inputs"])
+        second = self.register(dict(batch=1, questions=[auction()]), retain=True)
+        self.assertEqual(self.chain.read_bytes(), b"".join(LINES[:4]))
+        self.assertEqual((self.captures / "0.json").read_bytes(), original)
+        self.assertEqual((self.captures / "1.json").read_bytes(), self.inputs.read_bytes())
+        report = self.history()
+        self.assertEqual(report.pop("verified_capture_batches"), [0, 1])
+        self.assertEqual(report, self.verify())
+        self.assertEqual(report["head_digest"], second["line_digests"][-1])
+        self.register(dict(self.doc, batch=2), error=218, retain=True)
+        self.assertFalse((self.captures / "2.json").exists())
+        self.inputs.write_bytes(original)
+        self.assertEqual(self.register(self.doc, retain=True), first)
+        self.register(dict(self.doc, batch=9), retain=True)
+        self.assertEqual(self.history()["verified_capture_batches"], [0, 1, 9])
+        # The file is valid for batch 1, but not for the same info digest used by both 0 and 9.
+        (self.captures / "9.json").write_bytes((self.captures / "1.json").read_bytes())
+        self.history(error=218)
+        before = self.chain.read_bytes()
+        self.register(dict(self.doc, batch=10), error=218, retain=True)
+        self.assertFalse((self.captures / "10.json").exists())
+        self.assertEqual(self.chain.read_bytes(), before)
+
+    def test_retain_requires_complete_history_and_retries_cannot_rewrite_it(self):
+        self.register(self.doc)
+        before = self.chain.read_bytes()
+        self.register(self.doc, error=218, retain=True)
+        self.history(error=218)
+        self.assertFalse(self.captures.exists())
+        self.captures.mkdir()
+        saved = self.captures / "0.json"
+        for invalid in (b"", b"{}", b'["not a digest"]', b"[]"):
+            saved.write_bytes(invalid)
+            self.history(error=218)
+            self.register(self.doc, error=218, retain=True)
+            self.assertEqual(saved.read_bytes(), invalid)
+        saved.unlink()
+        saved.symlink_to(self.inputs)
+        self.history(error=218)
+        saved.unlink()
+        saved.write_bytes(self.inputs.read_bytes())
+        self.assertEqual(self.history()["verified_capture_batches"], [0])
+        self.supply(self.doc["questions"][0]["inputs"])
+        self.register(self.doc, error=218, retain=True)
+        self.assertEqual(saved.read_bytes(), (GOLD / "bd115_receipts.json").read_bytes())
+        self.assertEqual(self.chain.read_bytes(), before)
+
+    def test_interrupted_capture_publication_and_conflicting_new_batch(self):
+        self.captures.mkdir()
+        saved = self.captures / "0.json"
+        saved.write_bytes(self.inputs.read_bytes())
+        self.supply(self.doc["questions"][0]["inputs"])
+        self.register(self.doc, error=218, retain=True)
+        self.assertFalse(self.chain.exists())
+        self.assertFalse(self.info.exists())
+        identity = saved.stat().st_ino
+        self.inputs = GOLD / "bd115_receipts.json"
+        self.register(self.doc, retain=True)
+        self.assertEqual(saved.stat().st_ino, identity)
+        self.assertEqual(self.chain.read_bytes(), b"".join(LINES[:2]))
+        self.assertEqual(self.history()["forecasts"], 2)
+
+    def test_racing_registrations_retain_only_the_winning_capture(self):
+        jobs = []
+        for i, group in enumerate((self.doc["questions"][0], auction())):
+            request = self.root / f"request-{i}.json"
+            request.write_text(json.dumps(dict(batch=0, questions=[group])))
+            supplied = self.root / f"input-{i}.json"
+            supplied.write_text(json.dumps(sorted(group["inputs"]), separators=(",", ":")) + "\n")
+            jobs.append(subprocess.Popen([*CLI, "register", "--batch", request, "--chain", self.chain,
+                                          "--ids-csv", self.ids, "--bd115-receipts", supplied,
+                                          "--batch-receipts", self.captures],
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env))
+        results = [p.communicate(timeout=30) for p in jobs]
+        self.assertEqual(sorted(p.returncode for p in jobs), [0, 8], results)
+        winner = next(i for i, p in enumerate(jobs) if not p.returncode)
+        self.assertEqual((self.captures / "0.json").read_bytes(), (self.root / f"input-{winner}.json").read_bytes())
+        self.assertEqual(self.history()["head_digest"], json.loads(results[winner][0])["line_digests"][-1])
+        self.assertEqual(len(list(self.info.iterdir())), 1)
+
+    def test_short_write_never_publishes_a_partial_capture_and_retry_recovers(self):
+        self.supply(self.doc["questions"][0]["inputs"] + [f"{i:064x}" for i in range(128)])
+        self.request.write_text(json.dumps(self.doc))
+        # Limit only the registrar process. The real filesystem returns EFBIG
+        # partway through the capture file, before the chain can be appended.
+        limit = ("import os,resource,signal,sys; signal.signal(signal.SIGXFSZ,signal.SIG_IGN); "
+                 "resource.setrlimit(resource.RLIMIT_FSIZE,(4096,4096)); "
+                 "os.execv(sys.executable,[sys.executable,'-BI',*sys.argv[1:]])")
+        result = subprocess.run([sys.executable, "-BI", "-c", limit, TOOL / "bootchain.py", "register",
+                                 "--batch", self.request, "--chain", self.chain, "--ids-csv", self.ids,
+                                 "--bd115-receipts", self.inputs, "--batch-receipts", self.captures],
+                                capture_output=True, env=self.env, timeout=30)
+        self.assertEqual(result.returncode, 5, result.stderr)
+        self.assertEqual(json.loads(result.stderr)["code"], "FFOREST-REF-5")
+        self.assertEqual(list(self.captures.iterdir()), [])
+        self.assertEqual(self.chain.read_bytes(), b"")
+        self.register(self.doc, retain=True)
+        self.assertEqual((self.captures / "0.json").read_bytes(), self.inputs.read_bytes())
+        self.assertEqual(self.history()["forecasts"], 2)
+
+    def test_chain_cannot_also_be_a_capture_file_or_its_directory(self):
+        for self.chain in (self.captures, self.captures / "0.json"):
+            with self.subTest(chain=self.chain):
+                self.register(self.doc, error=218, retain=True)
+                self.assertFalse(self.captures.exists())
 
     def test_golden_bytes_across_two_batches_and_retries(self):
         first = self.register(self.doc)
@@ -189,7 +309,7 @@ class Register(unittest.TestCase):
             self.assertEqual(self.chain.read_bytes(), broken)
             self.assertEqual(len(list(self.info.iterdir())), 1)
 
-    def test_local_witness_and_retry_keep_first_coverage(self):
+    def witness(self):
         remote = self.root / "witness.git"
         def git(*args):
             return subprocess.check_output(["git", "-C", self.repo, *args], env=self.env)
@@ -199,13 +319,53 @@ class Register(unittest.TestCase):
         git("config", "user.name", "Fixture")
         git("config", "user.email", "fixture@example.invalid")
         git("remote", "add", "origin", remote)
-        report = self.register(self.doc)
-        initial = self.chain.read_bytes()
+
         def push(head, mode="good", *options, error=None):
             return self.invoke("daily-push", "--repo", self.repo, "--chain-rel", self.chain.name,
                                "--expected-head", head, *options, "--token-hook", sys.executable, "-BI",
                                Path(__file__).with_name("test_bootchain_receipts.py"), "--fixture", mode,
                                self.chain, error=error)
+        return git, remote, push
+
+    def test_daily_push_and_recovery_require_each_selected_capture(self):
+        git, remote, push = self.witness()
+        flags = ["--batch-receipts", self.captures]
+        self.supply(self.doc["questions"][0]["inputs"])
+        head = self.register(self.doc, retain=True)["line_digests"][-1]
+        original = self.chain.read_bytes()
+        saved = self.captures / "0.json"
+        first = saved.read_bytes()
+        saved.write_text("[]")
+        # An invalid prefix must not even create the first local chain commit.
+        push(head, "edit", *flags, error=218)
+        self.assertEqual(git("for-each-ref"), b"")
+        self.assertEqual(git("--git-dir", remote, "for-each-ref"), b"")
+        self.assertEqual(self.chain.read_bytes(), original)
+        saved.write_bytes(first)
+        push(head, "fail", *flags, error=218)
+        commit = git("rev-parse", "HEAD").decode().strip()
+        self.assertEqual(git("--git-dir", remote, "ls-tree", "-r", "--name-only", commit), b"chain.ndjson\n")
+        self.supply(auction()["inputs"])
+        next_head = self.register(dict(batch=1, questions=[auction()]), retain=True)["line_digests"][-1]
+        pending = self.chain.read_bytes()
+        resume = [*flags, "--resume-commit", commit]
+        saved.write_bytes(self.inputs.read_bytes())
+        push(next_head, "edit", *resume, error=218)
+        self.assertEqual(self.chain.read_bytes(), pending)
+        saved.write_bytes(first)
+        recovered = push(next_head, "good", *resume)
+        self.assertEqual(self.history()["deferred_seqs"], [2, 3])
+        push(recovered["receipt_digest"], "good", *flags)
+        report = self.history()
+        self.assertEqual((report["receipts"], report["deferred_seqs"], report["verified_capture_batches"]),
+                         (2, [], [0, 1]))
+        self.assertEqual(git("--git-dir", remote, "ls-tree", "-r", "--name-only", "refs/heads/bootchain"),
+                         b"chain.ndjson\n")
+
+    def test_local_witness_and_retry_keep_first_coverage(self):
+        git, remote, push = self.witness()
+        report = self.register(self.doc)
+        initial = self.chain.read_bytes()
 
         pushed = push(report["line_digests"][-1])
         self.assertEqual(git("--git-dir", remote, "show", "refs/heads/bootchain:chain.ndjson"), initial)

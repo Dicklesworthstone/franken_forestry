@@ -125,6 +125,14 @@ def read_bd115_receipts(path: Path) -> set[str]:
     return set(values)
 
 
+def _batch_file(directory: Path, batch: int) -> Path:
+    """One operator-supplied capture per validated u64 batch, outside the witness commit."""
+    path = directory / f"{batch}.json"
+    if (directory.exists() and not directory.is_dir()) or path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ref218("bootchain.bd115.path", f"expected regular capture file {path}")
+    return path
+
+
 def encode_info_set(sha256_list: list[str], allowed_bd115: set[str] | None = None) -> tuple[str, bytes]:
     """Encode sorted unique lowercase-hex BD-115 content_sha256 values and return (hex, bytes)."""
     verify_vectors()
@@ -443,10 +451,16 @@ def _append_if_current(path: Path, expected: bytes, lines: list[bytes],
             raise ref218("bootchain.append.changed", "chain changed before append")
         for target, raw in (info_files or {}).items():
             target.parent.mkdir(parents=True, exist_ok=True)
-            with target.open("xb") as info:
+            # An interrupted write must never leave a partial file at a write-once
+            # name. Link within this directory so an existing file still wins.
+            with tempfile.NamedTemporaryFile(dir=target.parent) as info:
                 info.write(raw)
                 info.flush()
                 os.fsync(info.fileno())
+                try:
+                    os.link(info.name, target)
+                except FileExistsError as exc:
+                    raise ref218("bootchain.append.changed", f"{target.name} appeared before append") from exc
         fh.seek(0, os.SEEK_END)
         fh.write(b"".join(line + b"\n" for line in lines))
         fh.flush()
@@ -464,6 +478,7 @@ def append_batch(
     *,
     baseline_rows: list[list[int]] | None = None,
     expected_head: str | None = None,
+    batch_receipts: Path | None = None,
 ) -> list[str]:
     """Append one atomic registration batch enforcing INV-FCST-4 same-tx baselines."""
     verify_vectors()
@@ -476,7 +491,7 @@ def append_batch(
     if existing:
         # A publisher may have revised a release. Check old information files
         # against their committed digests, new inputs against today's capture.
-        _verify_lines(existing, info_dir, ids_table=ids_table)
+        _verify_lines(existing, info_dir, ids_table=ids_table, batch_receipts=batch_receipts)
     previous = [i for i, (_, obj, _) in enumerate(existing)
                 if obj["body"].get("Forecast", {}).get("batch") == batch_num]
     seq = previous[0] if previous else len(existing)
@@ -486,6 +501,20 @@ def append_batch(
 
     # Prepare info/<hex>.json files and verify digests before touching the chain.
     info_payloads: dict[Path, bytes] = {}
+    if batch_receipts is not None:
+        if allowed_bd115 is None:
+            raise ref218("bootchain.bd115.missing", "registration needs the current capture")
+        capture = _batch_file(batch_receipts, batch_num)
+        if capture.resolve().is_relative_to(chain_path.resolve()):
+            raise ref218("bootchain.bd115.path", "keep batch captures separate from the chain file")
+        if capture.exists():
+            # Even an identical forecast cannot replace its original input population.
+            if read_bd115_receipts(capture) != allowed_bd115:
+                raise ref218("bootchain.bd115.conflict", f"capture differs for batch {batch_num}")
+        elif previous:
+            raise ref218("bootchain.bd115.missing", f"missing capture for batch {batch_num}")
+        else:
+            info_payloads[capture] = encode_bytes(sorted(allowed_bd115)) + b"\n"
     for expected_hex, shas in info_sets_map.items():
         computed, raw = encode_info_set(shas, allowed_bd115=allowed_bd115)
         if computed != expected_hex:
@@ -630,7 +659,7 @@ def _check_price_rule(rule: Any, where: str) -> None:
 
 
 def register(chain: Path, info: Path, batch: Any, ids: dict[str, dict[str, str]],
-             allowed: set[str], expected_head: str | None = None) -> dict[str, Any]:
+             allowed: set[str], expected_head: str | None = None, *, batch_receipts: Path | None = None) -> dict[str, Any]:
     """Compile regional price questions and their comparators into one FMT-BOOTCHAIN-1 batch."""
     _fields(batch, "batch questions", "bootchain.register")
     if not isinstance(batch["questions"], list) or not batch["questions"]:
@@ -695,7 +724,7 @@ def register(chain: Path, info: Path, batch: Any, ids: dict[str, dict[str, str]]
             raise RefusalError(224, 3, where, "expected at least one candidate after the comparators")
 
     digests = append_batch(chain, info, batch["batch"], records, inputs, allowed, ids,
-                           baseline_rows=baseline_rows, expected_head=expected_head)
+                           baseline_rows=baseline_rows, expected_head=expected_head, batch_receipts=batch_receipts)
     return {"batch": batch["batch"], "questions": questions, "info_sets": sorted(inputs), "line_digests": digests}
 
 
@@ -804,11 +833,13 @@ def verify_chain(
     ids_table: dict[str, dict[str, str]] | None = None,
     expected_head: str | None = None,
     require_pairable: bool = False,
+    *,
+    batch_receipts: Path | None = None,
 ) -> dict[str, Any]:
     """Check BD-116 §7 integrity and report incompatible pairs and late receipts."""
     verify_vectors()
     return _verify_lines(_existing_lines(chain_path.read_bytes()), info_dir, availability, allowed_bd115,
-                         ids_table, expected_head, require_pairable)
+                         ids_table, expected_head, require_pairable, batch_receipts=batch_receipts)
 
 
 def _verify_lines(
@@ -819,9 +850,13 @@ def _verify_lines(
     ids_table: dict[str, dict[str, str]] | None = None,
     expected_head: str | None = None,
     require_pairable: bool = False,
+    *,
+    batch_receipts: Path | None = None,
 ) -> dict[str, Any]:
     if not lines:
         raise ref218("bootchain.verify.empty", "chain file is empty")
+    if batch_receipts is not None and allowed_bd115 is not None:
+        raise ref218("bootchain.bd115.scope", "choose a single capture or per-batch captures")
 
     # Pass 1: strict P-8 canonical framing, contiguous seq, and prev digest links (always 218).
     digests: list[str] = []
@@ -839,6 +874,7 @@ def _verify_lines(
         expected_prev = dig
 
     batch_baselines: dict[int, _Baselines] = {}
+    captures: dict[int, set[str]] = {}
     unpairable_224: list[dict[str, Any]] = []
     forecasts: list[dict[str, Any]] = []
     receipts: list[dict[str, Any]] = []
@@ -870,7 +906,17 @@ def _verify_lines(
             # 6. info/<hex>.json exists, is strict P-8 sorted unique sha256s, and rehashes.
             iset_hex = rec["info_set"]
             where = f"bootchain.line_{idx}"
-            _check_info_set(info_dir, iset_hex, allowed_bd115, where)
+            allowed = allowed_bd115
+            if batch_receipts is not None:
+                if batch not in captures:
+                    captures[batch] = read_bd115_receipts(_batch_file(batch_receipts, batch))
+                allowed = captures[batch]
+            try:
+                _check_info_set(info_dir, iset_hex, allowed, where)
+            except RefusalError as exc:
+                if batch_receipts is None:
+                    raise
+                raise ref218(where, f"batch {batch}: {exc.detail}") from exc
 
             # 7. Check the links before evaluating the comparisons. Historical
             # chains can be intact even when a pair cannot be scored together.
@@ -974,6 +1020,7 @@ def _verify_lines(
         )
 
     return {
+        **({"verified_capture_batches": sorted(captures)} if batch_receipts is not None else {}),
         "forecasts": len(forecasts),
         "deferred_seqs": [fc["seq"] for fc in forecasts[covered_forecasts:]],
         "missing_availability": missing_availability,
@@ -1484,6 +1531,7 @@ def daily_push(
     *,
     expected_head: str | None = None,
     resume_commit: str | None = None,
+    batch_receipts: Path | None = None,
 ) -> dict[str, Any]:
     """Commit chain file, push to agent-unwritable remote, collect GitReceive token, append Receipt."""
     repo_dir = repo_dir.resolve()
@@ -1499,7 +1547,8 @@ def daily_push(
     verify_vectors()
     snapshot = chain_path.read_bytes()
     lines = _existing_lines(snapshot)
-    report = _verify_lines(lines, info_dir or chain_path.parent / "info", expected_head=expected_head)
+    report = _verify_lines(lines, info_dir or chain_path.parent / "info", expected_head=expected_head,
+                           batch_receipts=batch_receipts)
     try:
         subprocess.run(git + ["check-ref-format", refname], check=True, stderr=subprocess.DEVNULL)
         target, tip = _receive_target(git, remote, refname)
@@ -2018,13 +2067,18 @@ def main(argv: list[str] | None = None) -> int:
     p_reg.add_argument("--batch", required=True, type=Path, help="operator batch JSON")
     p_reg.add_argument("--ids-csv", required=True, type=Path)
     p_reg.add_argument("--bd115-receipts", required=True, type=Path)
+    p_reg.add_argument("--batch-receipts", type=Path, metavar="DIR",
+                       help="check earlier captures and retain this batch's Week-1 array in DIR/<batch>.json")
     p_reg.add_argument("--expected-head", help="pin the digest immediately before this batch")
 
     p_ver = sub.add_parser("verify", help="Verify an FMT-BOOTCHAIN-1 NDJSON chain")
     p_ver.add_argument("--chain", required=True, type=Path)
     p_ver.add_argument("--info-dir", required=True, type=Path)
     p_ver.add_argument("--availability", type=Path)
-    p_ver.add_argument("--bd115-receipts", type=Path)
+    membership = p_ver.add_mutually_exclusive_group()
+    membership.add_argument("--bd115-receipts", type=Path)
+    membership.add_argument("--batch-receipts", type=Path, metavar="DIR",
+                            help="check each batch against its own Week-1 array in DIR/<batch>.json")
     p_ver.add_argument("--ids-csv", type=Path)
     p_ver.add_argument("--expected-head")
     p_ver.add_argument("--require-pairable", action="store_true",
@@ -2041,6 +2095,8 @@ def main(argv: list[str] | None = None) -> int:
     p_dp.add_argument("--repo", required=True, type=Path)
     p_dp.add_argument("--chain-rel", required=True)
     p_dp.add_argument("--info-dir", type=Path, help="information files (default: info beside the chain)")
+    p_dp.add_argument("--batch-receipts", type=Path, metavar="DIR",
+                      help="check all batch captures in DIR before contacting the witness")
     p_dp.add_argument("--remote", default="origin")
     p_dp.add_argument("--refname", default="refs/heads/bootchain")
     p_dp.add_argument("--expected-head", help="pin the current local chain digest, including any later batches")
@@ -2073,7 +2129,8 @@ def main(argv: list[str] | None = None) -> int:
             result = register(args.chain, args.info_dir or args.chain.parent / "info",
                               decode_input(args.batch.read_bytes()),
                               parse_ids_csv(_csv_text(args.ids_csv.read_bytes())),
-                              read_bd115_receipts(args.bd115_receipts), args.expected_head)
+                              read_bd115_receipts(args.bd115_receipts), args.expected_head,
+                              batch_receipts=args.batch_receipts)
             print(encode_str(result))
             return 0
 
@@ -2089,6 +2146,7 @@ def main(argv: list[str] | None = None) -> int:
                 ids_table=ids_tbl,
                 expected_head=args.expected_head,
                 require_pairable=args.require_pairable,
+                batch_receipts=args.batch_receipts,
             )
             print(encode_str(res))
             return 0
@@ -2113,7 +2171,8 @@ def main(argv: list[str] | None = None) -> int:
             if not hook_cmd:
                 raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
             res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd, args.info_dir,
-                             expected_head=args.expected_head, resume_commit=args.resume_commit)
+                             expected_head=args.expected_head, resume_commit=args.resume_commit,
+                             batch_receipts=args.batch_receipts)
             print(encode_str(res))
             return 0
     except RefusalError as exc:

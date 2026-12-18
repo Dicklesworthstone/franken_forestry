@@ -4791,6 +4791,37 @@ receipt. Reusing the number with changed records fails. Each registration checks
 the supplied inputs against the current capture array and earlier information
 files against their own committed digests.
 
+### How do I verify forecasts after a publisher revises an input?
+
+Keep one private capture directory per chain. Pass `--batch-receipts` from the first
+registration onward. Set `$today` to the Week-1 `--bootchain-inputs` export used to
+prepare this batch, and `$captures` to a directory outside the witness repository.
+
+```bash
+python3 -I tools/bootchain/bootchain.py register --chain "$chain" --batch "$batch" \
+  --ids-csv "$ids" --bd115-receipts "$today" --batch-receipts "$captures" &&
+python3 -I tools/bootchain/bootchain.py verify --chain "$chain" \
+  --info-dir "$(dirname "$chain")/info" --ids-csv "$ids" \
+  --batch-receipts "$captures" --require-pairable
+```
+
+Batch 7 saves the sorted, deduplicated export in `$captures/7.json`. Register batch 8
+with its own export. If a price changed overnight, each batch can now cite the version
+it used. Combining the lists would let a withdrawn price pass the later check.
+The verifier reports the batch numbers in `verified_capture_batches`. A missing file or
+an input absent from its batch's list stops verification with FFOREST-REF-218.
+
+For a retry, supply the original batch and its original export. The registrar refuses
+to replace a different saved list. For an existing chain, copy each retained export
+to its batch number before enabling the option. If those exports are lost, the chain
+alone cannot reconstruct them. Keep the original publisher receipts with your records.
+
+Pass the same `--batch-receipts "$captures"` before `--token-hook` on `daily-push`,
+including recovery. It checks the whole local chain before contacting the witness.
+Only the chain goes to Git. Its information digests commit to the cited inputs.
+The full capture lists remain operator-supplied evidence and cannot prove when
+the publisher made a file available.
+
 ### Did the forecast reach the witness in time?
 
 Run `verify` with `--availability "$availability"` to compare each forecast's first covering

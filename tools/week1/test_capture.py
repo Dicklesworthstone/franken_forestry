@@ -640,6 +640,47 @@ class BootstrapInputsTests(Base):
             self.consume(verb, 8)
         self.assertEqual(chain.read_bytes(), ttpt)
 
+    def test_two_capture_dates_feed_one_forecast_chain_without_union(self):
+        root = self.inputs.parent
+        chain, captures = root / "prices.ndjson", root / "captures"
+        batch = root / "batch.json"
+        request = json.loads((self.boot / "registration.json").read_bytes())
+        self.env.write([ROW], self.contacts("usfs"))
+
+        def run(verb, *args, expected=0):
+            result = subprocess.run(
+                [sys.executable, "-BI", self.boot / "bootchain.py", verb, "--chain", chain,
+                 "--ids-csv", self.gold / "ids.csv", *args], capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, expected, result.stderr)
+            if expected:
+                self.assertEqual(json.loads(result.stderr)["code"], "FFOREST-REF-218")
+            else:
+                return json.loads(result.stdout)
+
+        register = ["--batch", batch, "--bd115-receipts", self.inputs, "--batch-receipts", captures]
+        verify = ["--info-dir", root / "info", "--require-pairable"]
+        for number, body in enumerate((b"fixture-bd115-ttpt-2026-01", b"revised TTPT")):
+            self.server.routes["/data.bin"] = {"body": body}
+            self.assertEqual(self.env.run()[0], 0)
+            exported = self.export()
+            self.assertEqual(json.loads(exported), [sha(body)])
+            request["batch"] = number
+            request["questions"][0]["inputs"] = [sha(body)]
+            batch.write_bytes(store.p8(request))
+            run("register", *register)
+            self.assertEqual((captures / f"{number}.json").read_bytes(), exported)
+        before = chain.read_bytes()
+        self.assertTrue(before.startswith(b"".join((self.gold / "golden.ndjson").read_bytes().splitlines(True)[:2])))
+        run("verify", *verify, "--bd115-receipts", self.inputs, expected=8)
+        report = run("verify", *verify, "--batch-receipts", captures)
+        self.assertEqual((report["verified_capture_batches"], report["forecasts"]), ([0, 1], 4))
+        request["batch"] = 2
+        request["questions"][0]["inputs"] = json.loads((captures / "0.json").read_bytes())
+        batch.write_bytes(store.p8(request))
+        run("register", *register, expected=8)
+        self.assertFalse((captures / "2.json").exists())
+        self.assertEqual(chain.read_bytes(), before)
+
     def test_no_consumer_treats_object_keys_as_receipts(self):
         hashes = json.loads((self.gold / "bd115_receipts.json").read_bytes())
         for verb in ["verify", "archive-drill", "register"]:

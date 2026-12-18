@@ -7,8 +7,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Confirm the ordinary journal requires re-entering bids on `f52269d`. Claim the handoff and
   coordinate with peers. Keep the native checks serial.
-- [ ] Read an ordinary sale once before starting Git or Cargo. Reuse its original bytes and selector.
-  - [ ] Reject unsupported combinations, duplicate fields, unknown policies, bad terms and missing cases.
+- [x] Read an ordinary sale once before starting Git or Cargo. Reuse its original bytes and selector.
+  - [x] Reject unsupported combinations, duplicate fields, unknown policies, bad terms and missing cases.
+    On `c68db3f`, 14 rejected requests with an empty executable path produced no proof. All 281
+    Python tests passed. That run preceded the cleanup repair.
   - [ ] Preserve the first report identity even if its file is replaced during a build.
   - [ ] Use the same pinned native terms check, FA arithmetic and journal path as a generated sale.
 - [ ] Check the exact saved report and a formatting-only variation against the same bids.
@@ -25,11 +27,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Match the native mill name grammar and reject unknown or ambiguous assignments.
   - [x] Bind the delivery rows, debtor schedule, cash troughs and invoice slots to the same case.
   - [x] Keep every second-cut closure separate from the selected first-cut closure.
-- [ ] Carry the selector through ordinary and advance receipts, settlement and proof verification.
+- [x] Carry the selector through ordinary and advance receipts, settlement and proof verification.
   - [x] Reject the wrong assignment before any build. All 22 next-cut tests passed at `a3d930e`.
-  - [ ] Recheck statement, deliveries, applications and closing balances after native verification.
+  - [x] Recheck statement, deliveries, applications and closing balances after native verification.
 - [ ] Compare both policies and simulate an actual change of debtor and scheduled date.
-  - [ ] Check scheduled cash, a partial early payment, remaining invoices and credit before and after.
+  - [x] Check scheduled cash, a partial early payment, remaining invoices and credit before and after.
+    The first run on `f52269d` observed 960,000 cents from P on day 30 with A open, and none from Q
+    with A closed. Q paid 720,000 cents early and the remaining 240,000 on day 61.
+  - [x] Diagnose the first RCH job `30158497307952345`. It reached all four new balances and all
+    six archived comparisons, then exited 1 on a stale NFS handle during checkout disposal.
+    Failure acknowledged and staging released. No gate or completion credit from that attempt.
+  - [x] Bound retries to temporary checkout disposal on ESTALE only. Check that the directory is
+    actually gone. Test permanent failure, other I/O errors and a replay failure on `cc22c8e`.
   - [ ] Run the prior archived scenarios and the new scratch journal on RCH with one episode build.
   - [ ] Run the CLI refusal and Python suites, record native results and document the worked scenario.
 - [ ] Check Beads, hashes and worktree. Record any outstanding evidence and communicate the result.

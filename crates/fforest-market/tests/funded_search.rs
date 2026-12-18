@@ -11,6 +11,7 @@ use property::*;
 fn limits(cap: u64, minimum: u64) -> HarvestLimits {
     HarvestLimits {
         separation: vec![],
+        required_regimes: vec![],
         annual_capacity_ft3: cap,
         products: vec![ProductFlow {
             year: 1,
@@ -530,15 +531,20 @@ fn offer_opening_ranges_include_the_fee_and_share_all_nodes() {
 // helper or DCF. At zero interest the final change in cash is exact PV.
 #[test]
 fn compare_every_assignment_on_small_signed_schedules() {
-    compare_assignments(false);
+    compare_assignments(false, false);
 }
 
 #[test]
 fn compare_every_assignment_with_two_overlapping_harvest_restrictions() {
-    compare_assignments(true);
+    compare_assignments(true, false);
 }
 
-fn compare_assignments(separated: bool) {
+#[test]
+fn compare_every_assignment_with_fixed_treatments_and_overlapping_harvest_restrictions() {
+    compare_assignments(true, true);
+}
+
+fn compare_assignments(separated: bool, required: bool) {
     const ACRE: i128 = 316_160_658 * 10_000;
     let mut checked = 0;
     let mut capacities = 0;
@@ -569,6 +575,12 @@ fn compare_assignments(separated: bool) {
             let mut fixed = limits(cap, minimum);
             if separated {
                 fixed.separation = vec![gap(3, 2, 1), gap(1, 2, 2)];
+            }
+            let stand = seed % 3;
+            let active = seed % 2 == 0;
+            if required {
+                let (id, regime, _) = parcels[stand].choose(active);
+                fixed.required_regimes.push((id, regime));
             }
             let base = HarvestLimits {
                 annual_capacity_ft3: 0,
@@ -606,6 +618,9 @@ fn compare_assignments(separated: bool) {
                     let mut balance = initial;
                     let mut lowest = initial;
                     let mut valid = balance >= ACRE && sales[1] >= i128::from(minimum) * ACRE;
+                    if required {
+                        valid &= (mask & (4 >> stand) != 0) == active;
+                    }
                     if separated {
                         // The bits select S1, S2 and S3. Check the raw sale
                         // dates independently of the optimizer's row encoding.
@@ -893,4 +908,77 @@ fn committed_offer_keeps_harvest_gap_through_settlement_repricing() {
     assert_eq!(paid.rate_change_cents, -1);
     assert_eq!(paid.replanned.unwrap().assignments, paid.held.assignments);
     assert_eq!(paid.flexibility_value_cents, Some(0));
+}
+
+#[test]
+fn required_prescriptions_keep_their_costs_and_never_invent_an_idle_alternative() {
+    let x = Parcel::new(1, 2026, 2027, 18);
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let pairs = [x.offer(), y.offer()];
+    let mut request = limits(40, 0);
+    let hold_x = (x.b.belief.stand.clone(), x.b.regime);
+    let cut_y = (y.a.belief.stand.clone(), y.a.regime);
+    request.required_regimes = vec![cut_y.clone(), hold_x.clone()];
+    let prior = plan_mapped(&pairs, &request, 0).unwrap();
+    assert_eq!(prior.required_regimes, [hold_x.clone(), cut_y.clone()]);
+    assert!(!prior.all_a_feasible && !prior.all_b_feasible);
+    assert_eq!(prior.independent.pv_cents, 7);
+    assert_eq!(
+        prior.selected.as_ref().unwrap().assignments,
+        [x.choose(false), y.choose(true)]
+    );
+    let blocked = plan_funded_mapped(&pairs, &request, funds(4, 1), 10).unwrap();
+    assert_eq!(blocked.impossible_at, Some(at(2026)));
+    assert!(blocked.plan.selected.is_none());
+    request.required_regimes.reverse();
+    assert_eq!(
+        replan_mapped(&pairs, &request, &prior, 10).unwrap().1,
+        Some(7)
+    );
+    request.required_regimes.pop();
+    assert!(replan_mapped(&pairs, &request, &prior, 10).is_err());
+    let relaxed = plan_mapped(&pairs, &request, 10).unwrap();
+    assert!(relaxed.all_b_feasible && !relaxed.all_a_feasible);
+    assert_eq!(relaxed.selected, prior.selected);
+    let mut outside = cut_y.clone();
+    outside.1 = fforest_core::ids::RegimeId(fforest_core::ids::Digest32([99; 32]));
+    for bad in [
+        vec![hold_x.clone(), hold_x],
+        vec![cut_y, (y.b.belief.stand.clone(), y.b.regime)],
+        vec![outside],
+        vec![(gap(1, 3, 1).second, x.a.regime)],
+    ] {
+        request.required_regimes = bad;
+        assert_eq!(
+            plan_mapped(&pairs, &request, 10).err().unwrap().code().0,
+            110
+        );
+    }
+}
+
+#[test]
+fn offer_can_enable_a_required_cut_and_repricing_can_make_it_unaffordable() {
+    let x = Parcel::new(1, 2026, 2027, 18);
+    let y = Parcel::new(2, 2026, 2027, 11);
+    let mut request = limits(40, 0);
+    request.annual_capacity_ft3 = 0;
+    request.separation = vec![gap(1, 2, 1)];
+    request.required_regimes = vec![(y.a.belief.stand.clone(), y.a.regime)];
+    let bid = offer(40, 2);
+    let result = replan_funded_study(
+        &[x.offer(), y.offer()],
+        &request,
+        funds(7, 1),
+        &new_thin_cost(5),
+        CapacityStudy::Offers(&[bid]),
+        200,
+    )
+    .unwrap();
+    assert!(result.original.plan.selected.is_none());
+    let paid = result.capacity_commitment.unwrap();
+    assert_eq!(paid.held.offer, bid);
+    assert_eq!(paid.held.assignments, [x.choose(false), y.choose(true)]);
+    assert_eq!(paid.additional_opening_cents, 1);
+    assert!(paid.replanned.is_none());
+    assert!(result.revised.capacity_offers.unwrap().selected.is_none());
 }

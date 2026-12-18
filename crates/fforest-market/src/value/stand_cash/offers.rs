@@ -91,7 +91,7 @@ impl funded::UpgradeSearch<'_> {
             row.maximum = WideFrac::integer(old.offer.annual_capacity_ft3.into());
         }
         let ids: Vec<_> = old.assignments.iter().map(|a| a.2).collect();
-        let check = Selection::new(self.choices, &self.bands, work)
+        let check = Selection::from_menus(self.choices, &self.bands, work)
             .and_then(|p| p.check(&ids, work))
             .map_err(harvest::search_error)?;
         if check.violations.iter().any(|&i| i < physical) {

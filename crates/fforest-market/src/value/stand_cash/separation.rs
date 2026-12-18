@@ -1,6 +1,6 @@
 //! Pairwise restrictions on realized Sim removal dates.
 use super::*;
-use crate::regime::rows::{Band, StandChoice};
+use crate::regime::rows::{Band, StandMenu};
 
 /// Every positive removal on one stand must be at least this many
 /// annual boundaries from every positive removal on the other stand.
@@ -85,7 +85,7 @@ fn conflicts(a: &StandPath, b: &StandPath, minimum: u16) -> bool {
 pub(super) fn append(
     pairs: &[MappedPair<'_>],
     rules: &[Rule],
-    choices: &mut [StandChoice],
+    choices: &mut [StandMenu],
     bands: &mut Vec<Band>,
 ) {
     // For each left arm: choosing it plus a conflicting right arm costs

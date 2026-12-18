@@ -1,7 +1,7 @@
 //! Stand-specific assignment over an actual mapped Sim comparison.
 use super::*;
 use crate::regime::rows::{
-    Band, Column, Method, RowCheck, SearchError, SearchReport, Selection, StandChoice,
+    Band, Column, Method, RowCheck, SearchError, SearchReport, Selection, StandMenu,
 };
 
 /// Bounds on a product's standing removals, in solid ft³ across the property.
@@ -22,6 +22,8 @@ pub struct HarvestLimits {
     pub products: Vec<ProductFlow>,
     /// Optional pairwise restrictions on the years of actual removals.
     pub separation: Vec<HarvestSeparation>,
+    /// At most one required regime per stand, from its two projections.
+    pub required_regimes: Vec<(StandId, RegimeId)>,
 }
 
 impl HarvestLimits {
@@ -31,6 +33,35 @@ impl HarvestLimits {
         dates
             .saturating_add(self.products.len())
             .saturating_add(self.separation.len().saturating_mul(2))
+    }
+
+    // Keep the original column identities and tie order. Restrict menus
+    // before forming dated cash rows so unavoidable costs are recognized.
+    fn restrict(
+        &self,
+        pairs: &[MappedPair<'_>],
+        menus: &mut [StandMenu],
+    ) -> Result<Vec<(StandId, RegimeId)>, DcfError> {
+        if self.required_regimes.len() > pairs.len() {
+            return Err(invalid(110, "more required regimes than stands"));
+        }
+        let mut required = self.required_regimes.clone();
+        required.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        if required.windows(2).any(|w| w[0].0 == w[1].0) {
+            return Err(invalid(110, "duplicate stand in required regimes"));
+        }
+        for (id, regime) in &required {
+            let i = menus
+                .binary_search_by(|m| m.stand.cmp(id))
+                .map_err(|_| invalid(110, format!("unknown required stand {id:?}")))?;
+            let pair = &pairs[i];
+            let path = [pair.a, pair.b]
+                .into_iter()
+                .find(|s| s.regime == *regime)
+                .ok_or_else(|| invalid(110, format!("required regime not offered for {id:?}")))?;
+            menus[i].alternatives.retain(|c| c.id == path.column);
+        }
+        Ok(required)
     }
 }
 
@@ -61,6 +92,8 @@ pub struct HarvestSelection {
 
 pub struct HarvestPlan {
     pub comparison: MappedComparison,
+    /// The independent optimum below already respects these requirements.
+    pub required_regimes: Vec<(StandId, RegimeId)>,
     pub independent: HarvestAllocation,
     pub all_a_feasible: bool,
     pub all_b_feasible: bool,
@@ -514,6 +547,9 @@ pub fn replan_mapped(
         },
         None,
     )?;
+    if result.plan.required_regimes != previous.required_regimes {
+        return Err(invalid(703, "repricing changed required regimes"));
+    }
     if result.plan.selected.is_some() != previous.selected.is_some() {
         return Err(invalid(703, "repricing changed harvest feasibility"));
     }
@@ -641,9 +677,9 @@ fn solve(
                 uses,
             })
         };
-        choices.push(StandChoice {
+        choices.push(StandMenu {
             stand: pair.a.belief.stand.clone(),
-            alternatives: [column(pair.a, &values[0])?, column(pair.b, &values[1])?],
+            alternatives: vec![column(pair.a, &values[0])?, column(pair.b, &values[1])?],
         });
     }
     let mut bands: Vec<_> = rows
@@ -654,14 +690,22 @@ fn solve(
         })
         .collect();
     separation::append(pairs, &rules, &mut choices, &mut bands);
+    let required_regimes = limits.restrict(pairs, &mut choices)?;
     let impossible_at = if let Some(budget) = funding {
         funded::append(pairs, &times, budget, &mut choices, &mut bands, &mut work)?
     } else {
         None
     };
-    let problem = Selection::new(&choices, &bands, &mut work).map_err(search_error)?;
+    let problem = Selection::from_menus(&choices, &bands, &mut work).map_err(search_error)?;
     let mut uniform = |arm: usize| -> Result<bool, DcfError> {
-        let ids: Vec<_> = choices.iter().map(|s| s.alternatives[arm].id).collect();
+        let mut ids = Vec::with_capacity(pairs.len());
+        for (pair, menu) in pairs.iter().zip(&choices) {
+            let id = [pair.a, pair.b][arm].column;
+            if !menu.alternatives.iter().any(|c| c.id == id) {
+                return Ok(false);
+            }
+            ids.push(id);
+        }
         Ok(problem
             .check(&ids, &mut work)
             .map_err(search_error)?
@@ -765,7 +809,7 @@ fn solve(
         for row in &mut bands[..times.len()] {
             row.maximum = WideFrac::integer(i128::from(last));
         }
-        let tighter = Selection::new(&choices, &bands, &mut work)
+        let tighter = Selection::from_menus(&choices, &bands, &mut work)
             .map_err(search_error)?
             .solve(max_nodes - visited, &mut work)
             .map_err(search_error)?;
@@ -877,6 +921,7 @@ fn solve(
         impossible_at,
         plan: HarvestPlan {
             comparison,
+            required_regimes,
             independent,
             all_a_feasible,
             all_b_feasible,

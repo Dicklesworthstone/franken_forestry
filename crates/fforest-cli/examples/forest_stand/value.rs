@@ -570,6 +570,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
     };
     let mut products = Vec::new();
     let mut separation = Vec::new();
+    let mut required_regimes = Vec::new();
     let mut offers = Vec::new();
     while !rest.is_empty() {
         if let [flag, cap, fee, remaining @ ..] = rest
@@ -589,6 +590,17 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         }
         if !offers.is_empty() || rest[0] == "--capacity-offer" {
             return Err("expected --capacity-offer FT3 UPFRONT_CENTS after harvest limits".into());
+        }
+        if rest[0] == "--require-regime" {
+            let [_, stand, regime, remaining @ ..] = rest else {
+                return Err("expected --require-regime STAND REGIME_ID".into());
+            };
+            required_regimes.push((
+                StandId::new(stand.as_str()).map_err(|e| e.to_string())?,
+                RegimeId::from_value(&Value::str(regime)).map_err(|e| e.to_string())?,
+            ));
+            rest = remaining;
+            continue;
         }
         if rest[0] == "--separate-harvest" {
             let [_, first, second, years, remaining @ ..] = rest else {
@@ -623,6 +635,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
             annual_capacity_ft3: cubic(capacity)?,
             products,
             separation,
+            required_regimes,
         },
         low,
         offers,
@@ -712,6 +725,13 @@ fn plan_report(plan: &HarvestPlan) -> Result<Value, String> {
         ("search_nodes", plan.search_nodes.to_value()),
         ("selected", selected),
     ];
+    if !plan.required_regimes.is_empty() {
+        let required = plan
+            .required_regimes
+            .iter()
+            .map(|(id, regime)| obj([("stand", id.to_value()), ("regime", regime.to_value())]));
+        fields.push(("required_regimes", Value::Array(required.collect())));
+    }
     if !plan.independent.separation.is_empty() {
         let checks = plan
             .independent

@@ -67,6 +67,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        forest_stand --compare-ownership STORE TERMS.json HORIZON REGIME_A REGIME_B --settlement-feedback PREPARED.json --settlement-source SNAPSHOT.json RULES.json CUTOFF_US --annual-cap-ft3 N [--flow-ft3 YEAR PRODUCT MIN MAX]... --property-funding FILE
        --property-funding uses opening and floor in whole-property USD@v0 cents, costs before receipts
        with either capacity option, repeat --separate-harvest STAND_A STAND_B YEARS alongside flows before offers or funding
+       repeat --require-regime STAND REGIME_ID with the harvest limits to fix a stand to one of the two offered regimes
        after --annual-cap-ft3 N and any harvest limits, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
        with offers, --settlement-feedback also tests keeping the original purchase and --opening-range-cents sweeps the budget before purchase
        with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
@@ -773,6 +774,27 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
         plan.get("independent_pv_cents"),
         Some(&172481_i128.to_value())
     );
+    let mut fixed = trial.clone();
+    fixed.extend(["--require-regime", "S1", &args[1]].map(str::to_owned));
+    for _ in 0..2 {
+        let committed = run(&fixed).unwrap();
+        let plan = committed.get("harvest_plan").unwrap();
+        let required = &plan.get("required_regimes").unwrap().as_array().unwrap()[0];
+        assert_eq!(required.get("stand"), Some(&Value::str("S1")));
+        assert_eq!(required.get("regime"), Some(&Value::str(&args[1])));
+        let chosen = plan.get("selected").unwrap();
+        assert_eq!(chosen.get("pv_cents"), Some(&129591_i128.to_value()));
+        assert_eq!(chosen.get("assignments"), bands[1].get("assignments"));
+        let range = committed.get("capacity_range").unwrap().as_array().unwrap();
+        assert_eq!(range.len(), 2);
+        assert_eq!(range[0].get("pv_cents"), Some(&Value::Null));
+        assert_eq!(range[1].get("first_ft3"), Some(&217_u64.to_value()));
+        fixed.swap(1, 2);
+    }
+    fixed.pop();
+    assert!(run(&fixed).is_err());
+    fixed.push("unknown-regime".into());
+    assert!(run(&fixed).is_err());
     trial.extend(["--flow-ft3", "0", "Sawlog", "1000", "1000"].map(str::to_owned));
     let blocked = run(&trial).unwrap();
     let plan = blocked.get("harvest_plan").unwrap();

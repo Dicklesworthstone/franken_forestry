@@ -880,6 +880,7 @@ fn feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits() {
     };
     let limits = HarvestLimits {
         separation: vec![],
+        required_regimes: vec![],
         annual_capacity_ft3: 23,
         products: vec![],
     };
@@ -894,6 +895,7 @@ fn feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits() {
     assert_eq!(plan.selected.unwrap().allocation.pv_cents, hold);
     let changed = HarvestLimits {
         separation: vec![],
+        required_regimes: vec![],
         annual_capacity_ft3: 24,
         products: vec![],
     };
@@ -956,6 +958,7 @@ fn mapped_schedule_respects_exact_areas_timing_and_product_floors() {
             &pairs,
             &HarvestLimits {
                 separation: vec![],
+                required_regimes: vec![],
                 annual_capacity_ft3: cap,
                 products,
             },
@@ -1050,6 +1053,7 @@ fn mapped_schedule_respects_exact_areas_timing_and_product_floors() {
             &pairs,
             &HarvestLimits {
                 separation: vec![],
+                required_regimes: vec![],
                 annual_capacity_ft3: cap,
                 products,
             },

@@ -1,7 +1,7 @@
 //! Fixed, additive receipts and costs only. A receipt changes the next
 //! checkpoint. This encoding cannot represent contingent borrowing.
 use super::*;
-use crate::regime::rows::{Band, RowCheck, Selection, Solution, StandChoice};
+use crate::regime::rows::{Band, RowCheck, Selection, Solution, StandMenu};
 use pooled::{Scale, overflow};
 
 // The column values and dated withdrawals are independent of the fee.
@@ -11,7 +11,7 @@ pub(super) struct UpgradeSearch<'a> {
     pub limits: &'a HarvestLimits,
     pub rules: &'a [separation::Rule],
     pub budget: PropertyFunding,
-    pub choices: &'a [StandChoice],
+    pub choices: &'a [StandMenu],
     pub bands: Vec<Band>,
     pub nodes: u64,
 }
@@ -37,7 +37,7 @@ impl UpgradeSearch<'_> {
     }
 
     pub(super) fn select(&mut self, work: &mut WorkBudget) -> Result<Option<Solution>, DcfError> {
-        let report = Selection::new(self.choices, &self.bands, work)
+        let report = Selection::from_menus(self.choices, &self.bands, work)
             .map_err(harvest::search_error)?
             .solve(self.nodes, work)
             .map_err(harvest::search_error)?;
@@ -166,13 +166,13 @@ fn withdrawals(
 }
 
 /// Exactly one prescription must be chosen per stand. Subtracting the
-/// lesser withdrawal from both options and the cap preserves every slack,
-/// even when both options have already produced a surplus.
+/// minimum eligible withdrawal from each option and the cap preserves
+/// every slack, including the case of a single required prescription.
 pub(super) fn append(
     pairs: &[MappedPair<'_>],
     times: &[ForestTime],
     budget: PropertyFunding,
-    choices: &mut [StandChoice],
+    choices: &mut [StandMenu],
     bands: &mut Vec<Band>,
     work: &mut WorkBudget,
 ) -> Result<Option<ForestTime>, DcfError> {
@@ -182,16 +182,31 @@ pub(super) fn append(
     let scale = Scale::new(work)?;
     let mut caps = vec![scale.units(budget.opening_cents - budget.floor_cents)?; times.len()];
     let mut shifted = Vec::with_capacity(pairs.len());
-    for pair in pairs {
-        let mut a = withdrawals(pair.a, pair, times, scale)?;
-        let mut b = withdrawals(pair.b, pair, times, scale)?;
-        for ((left, right), cap) in a.iter_mut().zip(&mut b).zip(&mut caps) {
-            let free = (*left).min(*right);
+    for (pair, menu) in pairs.iter().zip(choices.iter()) {
+        let mut arms = menu
+            .alternatives
+            .iter()
+            .map(|column| {
+                let path = if column.id == pair.a.column {
+                    pair.a
+                } else {
+                    pair.b
+                };
+                withdrawals(path, pair, times, scale)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        for (i, cap) in caps.iter_mut().enumerate() {
+            let free = arms
+                .iter()
+                .map(|arm| arm[i])
+                .min()
+                .ok_or_else(|| invalid(110, "empty prescription menu"))?;
             *cap = cap.checked_sub(free).ok_or_else(overflow)?;
-            *left = left.checked_sub(free).ok_or_else(overflow)?;
-            *right = right.checked_sub(free).ok_or_else(overflow)?;
+            for arm in &mut arms {
+                arm[i] = arm[i].checked_sub(free).ok_or_else(overflow)?;
+            }
         }
-        shifted.push([a, b]);
+        shifted.push(arms);
     }
     // Only the final sum is decisive. Later stands may finance earlier ones.
     if let Some(i) = caps.iter().position(|&cap| cap < 0) {

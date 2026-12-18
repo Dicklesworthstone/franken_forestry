@@ -3886,6 +3886,25 @@ cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
   jq '{capacity_range, separation: .harvest_plan.separation}'
 ```
 
+If the crew has already agreed to thin S1, keep the separation rule
+and require that stand's thinning regime. The property needs at least
+217 ft³ of annual capacity. Above that threshold it thins S1 and holds
+S2 for $1,295.91. Even 1,000 ft³ cannot justify switching the job to S2.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --capacity-range-ft3 0 1000 --separate-harvest S1 S2 1 \
+  --require-regime S1 "$a" | jq '{capacity_range, harvest_plan}'
+```
+
+Repeat `--require-regime STAND REGIME_ID` for other stands before
+offers or funding. Each requested ID must match one of the two offered
+regimes. Reversing the pair keeps the same requirement. The independent
+value respects `required_regimes` before checking shared limits. A
+capacity purchase or a change in settlement prices keeps those jobs
+fixed. If they cannot be funded, the funded plan is infeasible.
+
 Add `--property-funding "$funding"` to see which of those opportunities
 the property can afford. The top-level `capacity_range` still shows the
 physical choices. Each interval in `funded_harvest.capacity_range` shows

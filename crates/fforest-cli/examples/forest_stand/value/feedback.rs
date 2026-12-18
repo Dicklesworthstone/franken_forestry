@@ -714,6 +714,7 @@ mod tests {
         }
         let limits = |minimum| HarvestLimits {
             separation: vec![],
+            required_regimes: vec![],
             annual_capacity_ft3: 200,
             products: vec![ProductFlow {
                 year: 3,

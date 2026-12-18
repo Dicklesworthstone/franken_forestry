@@ -18,7 +18,7 @@ import capture
 import manifest
 import store
 import verify
-from testsupport import Base, Env, BODY, GZ_BODY, TERMS_BODY, sha
+from testsupport import Base, Env, BODY, GZ_BODY, TERMS_BODY, real_curl_pin_lines, sha
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROW = {"source_id": "usfs.fixture", "release": "1", "path": "/data.bin"}
@@ -82,6 +82,141 @@ class RoleTests(Base):
         self.assertIn("FFOREST-REF-330", proc.stderr)
         self.assertEqual(self.server.requests, 0)
         self.assertEqual(os.listdir(self.env.root), [])
+
+
+class TermsObservationTests(Base):
+    observe = ("--observe-terms", "usfs.fixture", "1")
+
+    def setUp(self):
+        super().setUp()
+        self.env.write([ROW], self.contacts("usfs"))
+        self.selection = Path(self.env.selection)
+        self.root = Path(self.env.root)
+
+    def test_unreviewed_or_ambiguous_list_makes_no_requests_or_writes(self):
+        ok = self.selection.read_text()
+        row = next(line for line in ok.splitlines() if line.startswith("- "))
+        for decision in ("", "**Owner review: NOT YET RECORDED.**", "**Owner review: approved**",
+                         "**Owner review: approved** synthetic\n  **Owner review: withdrawn**"):
+            with self.subTest(decision=decision):
+                self.selection.write_text(decision + "\n" + row + "\n")
+                for mode in ((), self.observe, ("--bootchain-inputs",)):
+                    code, lines, _ = self.env.run(*mode)
+                    self.assertEqual((code, lines[0]["refusal"]["name"]), (8, "SelectionUnreviewed"))
+        self.assertEqual(self.server.requests, 0)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_withdrawn_review_or_changed_tier_blocks_exports_but_preserves_offline_rehash(self):
+        self.assertEqual(self.env.run()[0], 0)
+        original = self.selection.read_text()
+        for old, new in (("approved", "withdrawn"), ("tier=T1", "tier=T3"),
+                         ("verified=2026-11-28", "verified=2026-02-29"), ("terms=", "missing=")):
+            with self.subTest(old=old):
+                self.selection.write_text(original.replace(old, new))
+                self.assertEqual(self.env.run("--verify-only")[0], 0)
+                code, lines, _ = self.env.run("--bootchain-inputs")
+                self.assertEqual((code, lines[0]["refusal"]["code"]), (8, "FFOREST-REF-218"))
+        self.assertEqual(self.server.requests, 2)
+
+    def test_private_terms_without_manifest_then_activation_and_changed_terms(self):
+        # A second release has a different endpoint. Request exactly the chosen release.
+        self.env.write([dict(ROW, release="10", terms_path="/gone"), ROW], self.contacts("usfs", ua="test-agent"))
+        self.env.manifest = str(self.root.parent / "not-yet-activated.toml")
+        body = b"terms v1\r\n\xff"
+        self.server.routes["/terms.html"] = {"body": body, "headers": {"X-Test": "private-header"}}
+        code, lines, err = self.env.run(*self.observe)
+        self.assertEqual((code, err, len(lines)), (0, "", 1))
+        self.assertFalse(Path(self.env.manifest).exists())
+        result = lines[0]
+        self.assertEqual([x[2:] for x in self.server.log], [("/terms.html", "test-agent")])
+        self.assertLessEqual(result["retrieved"]["lo"], self.server.log[0][1])
+        self.assertGreaterEqual(result["retrieved"]["hi"], self.server.log[0][1])
+        self.assertEqual(result["tool"]["id"], "FF-ORA-CURL")
+        self.assertIn(result["tool"]["binary_sha256"], Path(self.env.lock).read_text())
+        self.assertEqual((result["source_id"], result["release"], result["terms_sha256"], result["body_bytes"]),
+                         ("usfs.fixture", "1", sha(body), len(body)))
+        self.assertNotIn("private-header", str(result))
+        self.assertNotIn(self.server.base, str(result))
+        raw = self.root / "custody/week1/raw"
+        self.assertEqual({self.root / name for name in self.env.tree()},
+                         {raw / sha(body), raw / result["headers_sha256"]})
+        self.assertEqual((raw / sha(body)).read_bytes(), body)
+        self.assertEqual((raw / sha(body)).stat().st_mode & 0o777, 0o400)
+        headers = (raw / result["headers_sha256"]).read_bytes()
+        self.assertEqual(sha(headers), result["headers_sha256"])
+        self.assertIn(b"private-header", headers)
+
+        self.env.write([dict(ROW, terms_sha=result["terms_sha256"])], self.contacts("usfs"))
+        self.assertEqual(self.env.run("--bootchain-inputs")[0], 8)
+        self.assertEqual(self.env.run()[0], 0)
+        self.assertEqual([x[2] for x in self.server.log], ["/terms.html", "/data.bin", "/terms.html"])
+        public = self.root / "mirror"
+        before = {p: p.read_bytes() for p in public.rglob("*") if p.is_file()}
+        self.server.routes["/terms.html"] = {"body": b"new terms"}
+        self.assertEqual(self.env.run(*self.observe)[1][0]["terms_sha256"], sha(b"new terms"))
+        self.assertEqual({p: p.read_bytes() for p in public.rglob("*") if p.is_file()}, before)
+        self.assertEqual(self.env.run("--bootchain-inputs")[:2], (0, [[sha(BODY)]]))
+        code, lines, _ = self.env.run()
+        self.assertEqual(code, 4)
+        pending = lines[0]["summary"]["pending_rows"][0]
+        self.assertEqual(pending["events"][0]["kind"], "TermsChange")
+        status = json.loads((public / "week1/status/usfs.fixture__1.json").read_bytes())
+        self.assertTrue(status["custody"])
+        self.assertEqual([item["custody"] for item in status["observations"]], [False, True])
+        self.assertEqual((raw / sha(BODY)).read_bytes(), BODY)
+        self.assertEqual(self.env.run("--bootchain-inputs")[0], 4)
+
+    def test_observation_requires_role_exact_rationale_and_real_curl_pin(self):
+        self.assertEqual(self.env.run(*self.observe, expected_uid=4242, euid=501)[0], 7)
+        for sid, rel, expected in (("usfs.fixture", "10", 267), ("usfs.fixture.extra", "1", 267),
+                                   ("usfs.fixture", "../1", 218)):
+            code, lines, _ = self.env.run("--observe-terms", sid, rel)
+            self.assertEqual((code, lines[0]["refusal"]["code"]), (8, f"FFOREST-REF-{expected}"))
+        Path(self.env.lock).write_text(real_curl_pin_lines(digest="0" * 64))
+        self.assertEqual(self.env.run(*self.observe)[0], 6)
+        self.selection.write_text(self.selection.read_text().replace("fixture rationale", ""))
+        self.assertEqual(self.env.run(*self.observe)[1][0]["refusal"]["code"], "FFOREST-REF-267")
+        self.assertEqual((self.server.requests, list(self.root.iterdir())), (0, []))
+
+    def test_unverified_or_invalid_terms_never_start_either_transfer(self):
+        ok = self.selection.read_text()
+        for bad in ("--version", "file:///terms", "http://[", "https://", "https://invalid:99999/"):
+            self.selection.write_text(ok.replace(self.server.base + "/terms.html", bad))
+            self.assertEqual(self.env.run(*self.observe)[0], 5)
+            self.assertEqual(self.env.run()[0], 4)
+        for row, contacts in ((ROW, {}), (ROW, self.contacts("usfs", ua=" ")),
+                              (dict(ROW, verified="2026-02-29"), self.contacts("usfs")),
+                              (dict(ROW, terms_path=None), self.contacts("usfs"))):
+            self.env.write([row], contacts)
+            self.assertEqual(self.env.run(*self.observe)[0], 5)
+            self.assertEqual(self.env.run()[0], 4)
+        self.assertEqual(self.server.requests, 0)
+
+    def test_refused_redirect_http_error_and_empty_body_offer_no_digest(self):
+        self.server.routes["/redirect"] = {"status": 302, "headers": {"Location": self.server.alt_base + "/data.bin"}}
+        self.server.routes["/empty"] = {"body": b""}
+        for path in ("/redirect", "/gone", "/empty"):
+            self.env.write([dict(ROW, terms_path=path + "?token=private")], self.contacts("usfs"))
+            code, lines, err = self.env.run(*self.observe)
+            self.assertEqual((code, lines[0]["refusal"]["code"]), (5, "FFOREST-REF-268"))
+            self.assertNotIn("terms_sha256", lines[0])
+            self.assertNotIn("private", err + str(lines))
+        self.assertEqual((self.server.requests, self.env.tree()), (3, []))
+
+    def test_literal_terms_url_and_damaged_private_copy(self):
+        self.env.write([dict(ROW, terms_path="/terms.html?q={a,b}")], self.contacts("usfs"))
+        self.assertEqual(self.env.run(*self.observe)[0], 0)
+        self.assertEqual([x[2] for x in self.server.log], ["/terms.html?q={a,b}"])
+        flip_first_byte(self.root / "custody/week1/raw" / sha(TERMS_BODY))
+        code, lines, _ = self.env.run(*self.observe)
+        self.assertEqual((code, lines[0]["refusal"]["name"]), (5, "FoundationIoFailure"))
+
+    def test_observation_cannot_be_combined_with_manifest_or_offline_flags(self):
+        for flags in (["--manifest", "x"], ["--verify-only"], ["--bootchain-inputs"],
+                      ["--handoff"], ["--require-expected-issues"]):
+            with self.subTest(flags=flags), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                capture.parse_args([*self.observe, *flags])
+            self.assertEqual(cm.exception.code, 2)
 
 
 class TermsTests(Base):
@@ -331,6 +466,11 @@ class BootstrapInputsTests(Base):
             self.server.routes[path] = {"body": f"fixture-bd115-{lane}-2026-01".encode()}
             rows.append(dict(ROW, release=str(i), path=path))
         self.env.write(rows, self.contacts("usfs"))
+        # Obtain the pin before activating the four rows for the two real bootstrap commands.
+        Path(self.env.manifest).write_text("")
+        code, observed, _ = self.env.run("--observe-terms", ROW["source_id"], "0")
+        self.assertEqual((code, self.server.requests), (0, 1))
+        self.env.write([dict(row, terms_sha=observed[0]["terms_sha256"]) for row in rows], self.contacts("usfs"))
         self.assertEqual(self.env.run()[0], 0)
         original = self.export()
         self.assertEqual(original, (self.gold / "bd115_receipts.json").read_bytes())

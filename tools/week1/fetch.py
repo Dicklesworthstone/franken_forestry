@@ -74,16 +74,21 @@ def _expected_pin(lock_path):
         root = tomlsubset.parse(os.path.basename(lock_path), data)
     except tomlsubset.SubsetViolation as v:
         raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: the stack lock is unreadable ({v})") from None
+    found = None
     for key, value, _ in root.entries:
         if key != "foundation" or not isinstance(value, list):
             continue
         for table in value:
             if table.get("id") == STACK_LOCK_ROW:
+                if found is not None:
+                    raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: duplicate {STACK_LOCK_ROW} row")
                 version, digest = table.get("version"), table.get("binary_sha256")
-                if isinstance(version, str) and isinstance(digest, str) and version and len(digest) == 64:
-                    return version, digest
-                raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: row {STACK_LOCK_ROW} lacks version or binary_sha256")
-    raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: no {STACK_LOCK_ROW} row in {lock_path}")
+                if not (isinstance(version, str) and isinstance(digest, str) and version and len(digest) == 64):
+                    raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: row {STACK_LOCK_ROW} lacks version or binary_sha256")
+                found = version, digest
+    if found is None:
+        raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: no {STACK_LOCK_ROW} row in {lock_path}")
+    return found
 
 
 def resolve_pin(lock_path, curl_path=None):
@@ -92,7 +97,12 @@ def resolve_pin(lock_path, curl_path=None):
     path = curl_path or _find_curl()
     if path is None or not os.access(path, os.X_OK):
         raise PinError("FFOREST-REF-526 OracleToolUnpinned: no curl binary found")
-    digest = _file_sha256(path)
+    try:
+        digest = _file_sha256(path)
+    except OSError as e:
+        raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: cannot hash curl: {e.strerror}") from None
+    if digest != want_digest:
+        raise PinError(f"FFOREST-REF-526 OracleToolUnpinned: curl sha256 {digest} differs from {want_digest}")
     try:
         out = subprocess.run([path, "--version"], capture_output=True, env=_clean_env(), timeout=30, check=False)
     except (OSError, subprocess.SubprocessError) as e:
@@ -100,7 +110,7 @@ def resolve_pin(lock_path, curl_path=None):
     first = out.stdout.decode("utf-8", "replace").splitlines()[:1]
     tokens = first[0].split() if first else []
     version = tokens[1] if len(tokens) > 1 and tokens[0] == "curl" else ""
-    if version != want_version or digest != want_digest:
+    if version != want_version:
         raise PinError(
             "FFOREST-REF-526 OracleToolUnpinned: curl "
             f"version {version or '?'} sha256 {digest} differs from the {STACK_LOCK_ROW} row "
@@ -146,7 +156,7 @@ def _scrub(text, url):
 def curl_argv(pin, url, user_agent, stall_s, max_time):
     argv = [
         pin.path, "-q", "--silent", "--show-error",
-        "--proto", "=http,https",
+        "--proto", "=http,https", "--globoff",  # one literal request per rate-limited hop
         "--connect-timeout", "30",
         "--speed-limit", "1", "--speed-time", str(stall_s),
         "--user-agent", user_agent,
@@ -156,7 +166,7 @@ def curl_argv(pin, url, user_agent, stall_s, max_time):
     ]
     if max_time:
         argv += ["--max-time", str(max_time)]
-    return argv + [url]
+    return argv + ["--", url]
 
 
 def fetch(pin, url, contact, publisher, limiter, workdir, stall_s=60, max_time=None):

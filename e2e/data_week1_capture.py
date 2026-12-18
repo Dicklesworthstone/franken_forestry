@@ -70,7 +70,7 @@ def parse_out(stdout):
             obj = json.loads(line)
         except ValueError:
             continue
-        if "summary" in obj or "refusal" in obj:
+        if "summary" in obj or "refusal" in obj or "terms_sha256" in obj:
             return obj
     return {}
 
@@ -141,7 +141,8 @@ def request_count(req_log):
 
 
 def steps(work, base, req_log, control):
-    terms_sha = sha_file(os.path.join(FIX, "terms.html"))
+    expected_terms = sha_file(os.path.join(FIX, "terms.html"))
+    terms_sha = None  # populated by the operator command below
     lock = os.path.join(work, "stack.lock")
     curl = None
     for d in ("/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin"):
@@ -153,9 +154,10 @@ def steps(work, base, req_log, control):
         f.write(f'[[foundation]]\nid = "FF-ORA-CURL"\nversion = "{version}"\nbinary_sha256 = "{sha_file(curl)}"\n')
 
     def write_inputs(tag, rows, contacts):
-        man, sel, ids = [], ["# e2e selection\n"], []
+        man, sel, ids = [], ["# e2e selection\n", "**Owner review: approved** synthetic test only\n"], []
         for sid, rel, path, tier in rows:
-            man.append(f'[[source]]\nsource_id = "{sid}"\nurl = "{base}{path}"\nrelease = "{rel}"\nterms_sha256 = "{terms_sha}"\n')
+            if terms_sha is not None:
+                man.append(f'[[source]]\nsource_id = "{sid}"\nurl = "{base}{path}"\nrelease = "{rel}"\nterms_sha256 = "{terms_sha}"\n')
             sel.append(f"- {sid} {rel} | tier={tier} | verified=2026-11-28 | terms={base}/terms.html | fixture row\n")
         for pub, hosts in contacts.items():
             ids.append(f'[[contact]]\npublisher = "{pub}"\nuser_agent = "week1-e2e-fixture/0"\n'
@@ -167,13 +169,29 @@ def steps(work, base, req_log, control):
         return paths
 
     def args(paths, root, *extra):
-        return ["--manifest", paths["manifest"], "--identity", paths["identity"], "--selection", paths["selection"],
+        mode = [] if "--observe-terms" in extra else ["--manifest", paths["manifest"]]
+        return [*mode, "--identity", paths["identity"], "--selection", paths["selection"],
                 "--stack-lock", lock, "--root", root, "--stall-timeout", "2", *extra]
 
     four = [("usfs.fixture_ok", "1", "/normal.txt", "T1"), ("usfs.fixture_gz", "1", "/sample.csv.gz", "T3"),
             ("usfs.fixture_404", "1", "/missing", "T1"), ("nopub.fixture_nocontact", "1", "/normal.txt", "T1")]
-    p4 = write_inputs("four", four, {"usfs": []})  # a contact file lacking the `nopub` publisher
     root1 = os.path.join(work, "run1")
+    draft = write_inputs("before_pin", four, {"usfs": []})
+    code, out, _ = run_capture(args(draft, root1, "--observe-terms", "usfs.fixture_ok", "1"))
+    terms_sha = out.get("terms_sha256")
+    with open(req_log, encoding="utf-8") as f:
+        requests = [json.loads(line)["path"] for line in f]
+    private = os.path.join(root1, "custody", "week1", "raw", expected_terms)
+    emit("observe_terms", sha_file(draft["selection"]),
+         {"exit": 0, "requests": ["/terms.html"], "terms_sha256": expected_terms,
+          "private_copy": True, "manifest_empty": True, "public_files": []},
+         {"exit": code, "requests": requests, "terms_sha256": terms_sha,
+          "private_copy": os.path.isfile(private) and sha_file(private) == expected_terms,
+          "manifest_empty": os.path.getsize(draft["manifest"]) == 0,
+          "public_files": [n for _, _, names in os.walk(os.path.join(root1, "mirror")) for n in names]}, code)
+    if terms_sha != expected_terms:
+        return
+    p4 = write_inputs("four", four, {"usfs": []})  # a contact file lacking the `nopub` publisher
     man_sha = sha_file(p4["manifest"])
 
     # 1

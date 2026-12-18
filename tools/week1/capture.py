@@ -2,7 +2,11 @@
 
 Run as the `fforest-mirror` OS account, from the repository root:
 
+    python3 -I tools/week1/capture.py --observe-terms SOURCE_ID RELEASE
     python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml
+
+Observation returns a proposed terms digest for one reviewed selection before activation. It never writes a
+release receipt. Exit 5 also covers a terms observation that could not obtain the selected terms (268).
 
 Bytes are stored as received, named by their SHA-256. Each status/<source>__<release>.json record
 retains the earliest complete receipt for each distinct content/terms pair, in observation order. These are mirror
@@ -22,6 +26,7 @@ import os
 import pwd
 import shutil
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:  # `python3 -I` does not put the script directory on sys.path
@@ -81,6 +86,49 @@ def _status(row, sel, state, custody, receipt, refusal_rec, events, **extra):
     return s
 
 
+def request_problem(sel, contact):
+    if contact is None or contact.user_agent is None:
+        publisher = sel.source_id.split(".", 1)[0]
+        return f"no declared User-Agent for publisher `{publisher}` in mirror_identity.toml; no request made"
+    if not sel.verified:
+        return "no Data-Lead verification date on the rationale line for this URL; no request made"
+    if not sel.terms_url:
+        return "no valid HTTP(S) terms URL recorded on the rationale line; no request made"
+    return None
+
+
+def tool_identity(pin):
+    return {"id": store.TOOL, "version": pin.version if pin else None, "binary_sha256": pin.sha256 if pin else None}
+
+
+def observe_terms(run, st, pin, sel, contacts):
+    """Collect only the terms under the same lock and transport policy as normal capture."""
+    publisher = sel.source_id.split(".", 1)[0]
+    contact = contacts.get(publisher)
+    problem = request_problem(sel, contact)
+    if problem:
+        return run.fail(pending_refusal(problem))
+    with tempfile.TemporaryDirectory(dir=st.tmp) as work:
+        lo = store.now_us_floor()
+        try:
+            got = fetch.fetch(pin, sel.terms_url, contact, publisher, fetch.RateLimiter(), work,
+                              run.args.stall_timeout, run.args.max_time)
+        except fetch.FetchFailure as error:
+            reason = f"HTTP {error.http_status}" if error.http_status else "transport failure"
+            return run.fail(pending_refusal(f"terms unavailable ({reason})"))
+        hi = store.now_us_ceil()
+        if not os.path.getsize(got.body_path):
+            return run.fail(pending_refusal("empty terms response"))
+        digest, size, path = st.put_file(got.body_path, True)
+        headers, _, header_path = st.put_bytes(got.header_bytes, True)
+        if store.sha256_file(path) != digest or store.sha256_file(header_path) != headers:
+            raise ObservationError("stored terms or headers differ from the response")
+    run.emit({"source_id": sel.source_id, "release": sel.release, "terms_sha256": digest,
+              "body_bytes": size, "headers_sha256": headers, "tool": tool_identity(pin),
+              "retrieved": {"lo": lo, "hi": max(lo, hi)}})
+    return 0
+
+
 def capture_row(row, sel, contact, ctx):
     """Capture one row. Return the status and receipt after storing their raw objects."""
     st, pin, limiter, args = ctx["store"], ctx["pin"], ctx["limiter"], ctx["args"]
@@ -88,12 +136,9 @@ def capture_row(row, sel, contact, ctx):
     def pending(reason, **extra):
         return _status(row, sel, "pending", sel.protected, None, pending_refusal(reason), [], **extra), None
 
-    if contact is None or contact.user_agent is None:
-        return pending(f"no declared User-Agent for publisher `{row.publisher}` in mirror_identity.toml; no request made")
-    if sel.verified is None:
-        return pending("no Data-Lead verification date on the rationale line for this URL; no request made")
-    if not sel.terms_url:
-        return pending("no terms URL recorded on the rationale line; no request made")
+    problem = request_problem(sel, contact)
+    if problem:
+        return pending(problem)
 
     lo = store.now_us_floor()
     work = st.workdir(row.stem)
@@ -215,14 +260,17 @@ def build_summary(counts, problems, pin):
         "digest_mismatches": [p for p in problems if p["code"] == "FFOREST-REF-218"],
         "missing_objects": [p for p in problems if p["code"] == "FFOREST-REF-267"],
         "revised_rows": counts["revised_rows"],
-        "tool": {"id": store.TOOL, "version": pin.version if pin else None, "binary_sha256": pin.sha256 if pin else None},
+        "tool": tool_identity(pin),
     }
     return summary
 
 
 def parse_args(argv):
     p = argparse.ArgumentParser(prog="capture.py", description="BD-115 Week-1 raw capture (no parsing).")
-    p.add_argument("--manifest", required=True, help="registries/m0_week1_mirror.toml")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--manifest", help="registries/m0_week1_mirror.toml")
+    source.add_argument("--observe-terms", nargs=2, metavar=("SOURCE_ID", "RELEASE"),
+                        help="fetch only this reviewed selection's terms into custody and print their SHA-256")
     p.add_argument("--identity", default=os.path.join(REPO, "registries", "mirror_identity.toml"))
     p.add_argument("--selection", default=os.path.join(REPO, "docs", "delivery", "m0_week1_selection.md"))
     p.add_argument("--stack-lock", default=os.path.join(REPO, "franken-stack.lock"))
@@ -243,6 +291,8 @@ def parse_args(argv):
     args = p.parse_args(argv)
     if args.bootchain_inputs or args.handoff:
         args.verify_only = True
+    if args.observe_terms and (args.verify_only or args.require_expected_issues):
+        p.error("verification, export and expected-issue checks require --manifest")
     return args
 
 
@@ -262,9 +312,11 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
     try:
         if args.handoff:
             args.manifest_sha = store.sha256_file(args.manifest)
-        rows = manifest.load_manifest(args.manifest)
+        rows = manifest.load_manifest(args.manifest) if args.manifest is not None else []
         contacts = manifest.load_identity(args.identity)
         selection = manifest.load_selection(args.selection)
+        if args.observe_terms:
+            selected = selection.for_terms(*args.observe_terms)
         if args.handoff:
             roster = manifest.reconcile(rows, selection, args.sources, args.resolvers, args.consumers)
             if roster["problems"] or args.manifest_sha != store.sha256_file(args.manifest):
@@ -277,7 +329,7 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
         return run.fail(refusal(e.code, "RegistryRefusal", e.exit_code, str(e)))
     except OSError as e:
         return run.fail(refusal(218, "RegistryUnreadable", 8, f"{e.filename}: {e.strerror}"))
-    if not rows:
+    if not rows and not args.observe_terms:
         return run.fail(refusal(218, "ManifestEmpty", 8, "the manifest has no [[source]] rows; nothing to capture"))
     missing = manifest.rows_without_rationale(rows, selection)
     if missing:
@@ -288,6 +340,9 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
     issues = manifest.expected_issue_errors(rows, args.require_expected_issues)
     if issues:
         return run.fail(refusal(218, "ExpectedIssuesMissing", 8, "; ".join(issues)))
+    if not selection.reviewed and (not args.verify_only or args.bootchain_inputs):
+        return run.fail(refusal(218, "SelectionUnreviewed", 8,
+                                "expected one recorded owner approval with a reference in the selection"))
 
     st = store.Store(args.root)
     pin = None
@@ -304,11 +359,19 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
 
     try:
         with st.run_lock(exclusive=not args.verify_only):
+            if args.observe_terms:
+                return observe_terms(run, st, pin, selected, contacts)
             return run_locked(run, args, st, rows, selection, contacts, pin)
     except (OSError, store.StoreError) as e:
         return run.fail(refusal(5, "FoundationIoFailure", 5, str(e)))
     except ObservationError as e:
         return run.fail(refusal(218, "DigestMismatch", 8, str(e)))
+
+
+def matches_selection(status, sel):
+    """Both exports require today's verified selection and the recorded storage tier to agree."""
+    return (sel.verified is not None and sel.terms_url is not None
+            and status.get("tier") == (sel.tier or "UNSET") and status["custody"] == sel.protected)
 
 
 def run_locked(run, args, st, rows, selection, contacts, pin):
@@ -336,9 +399,7 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
             else:
                 if len(status.get("observations", [])) > 1:
                     return run.fail(refusal(218, "AmbiguousVintage", 8, row.stem))
-                sel = selection[row.key]
-                if (not sel.verified or not sel.terms_url or status["tier"] != (sel.tier or "UNSET")
-                        or status["custody"] != binding["protected"] or not status.get("receipt_sha256")):
+                if not matches_selection(status, selection[row.key]) or not status.get("receipt_sha256"):
                     return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
                 binding["receipt_sha256"] = status["receipt_sha256"]
         run.out.write(store.p8(dict(manifest_sha256=args.manifest_sha, bindings=args.bindings)).decode() + "\n")
@@ -346,6 +407,10 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
     # Export exactly the current receipts checked under this shared lock.
     # Pending or damaged stores retain the usual diagnostics and nonzero exit.
     if args.bootchain_inputs and counts["content_sha256"] is not None:
+        for row in rows:
+            status = st.read_json(st.status, row.stem)
+            if not matches_selection(status, selection[row.key]):
+                return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
         run.emit(counts["content_sha256"])
         return 0
     summary = build_summary(counts, problems, pin)

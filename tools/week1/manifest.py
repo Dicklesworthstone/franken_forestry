@@ -8,7 +8,9 @@ terms_sha256 that is not 64 lowercase hex) are FFOREST-REF-218 (exit 8), naming 
 import os
 import re
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import tomlsubset
 
@@ -232,6 +234,26 @@ class SelectionRows(dict):
 
     reviewed = False
 
+    def for_terms(self, source_id, release):
+        if not _SOURCE_ID.fullmatch(source_id) or not _RELEASE.fullmatch(release):
+            raise RegistryError(218, "expected a manifest source_id and release")
+        row = self.get((source_id, release))
+        if not row or not row.rationale:
+            raise RegistryError(267, f"no rationale line for {source_id}/{release}")
+        return row
+
+
+def _terms_url(url):
+    if not url or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        return None
+    try:
+        parts = urlsplit(url)
+        if parts.scheme in ("http", "https") and parts.hostname and parts.port != 0:
+            return url
+    except ValueError:  # malformed host or port
+        pass
+    return None
+
 
 def load_selection(path):
     """(source_id, release) -> Selection from the markdown rationale file. A missing file is an empty selection."""
@@ -240,7 +262,7 @@ def load_selection(path):
         text = _read(path).decode("utf-8")
     except FileNotFoundError:
         return out
-    decisions = [line for line in text.splitlines() if line.startswith("**Owner review:")]
+    decisions = [line.strip() for line in text.splitlines() if line.lstrip().startswith("**Owner review:")]
     out.reviewed = len(decisions) == 1 and bool(re.fullmatch(r"\*\*Owner review: approved\*\* \S.*", decisions[0]))
     for n, raw in enumerate(text.splitlines(), 1):
         if not raw.startswith("- "):
@@ -261,13 +283,15 @@ def load_selection(path):
         tier = fields.get("tier", "").upper() or None
         if tier is not None and tier not in TIERS:
             tier = "PROTECTED"  # an unknown tier spelling fails closed into custody
-        verified = fields.get("verified") or None
-        if verified is not None and not _DATE.match(verified):
+        verified = fields.get("verified", "")
+        try:
+            verified = date.fromisoformat(verified).isoformat() if _DATE.fullmatch(verified) else None
+        except ValueError:
             verified = None
         if tuple(head) in out:
             raise RegistryError(218, f"{path}:{n}: duplicate selection for {head[0]}/{head[1]}")
         selected = Selection(
-            head[0], head[1], tier, verified, fields.get("terms") or None, fields.get("note") or None,
+            head[0], head[1], tier, verified, _terms_url(fields.get("terms")), fields.get("note") or None,
             " | ".join(texts), n,
         )
         for field in ("catalog", "stream", "vintage", "state"):

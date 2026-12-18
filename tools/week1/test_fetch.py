@@ -83,10 +83,17 @@ class FetchTests(Base):
     def test_a_substitute_curl_binary_fails_the_pin(self):
         substitute = os.path.join(self.env.dir, "curl")
         with open(substitute, "w") as f:
-            f.write('#!/bin/sh\necho "curl 8.7.1 (substitute)"\n')
+            f.write('#!/bin/sh\necho ran > "$0.ran"\necho "curl 8.7.1 (substitute)"\n')
         os.chmod(substitute, 0o755)
         with self.assertRaises(fetch.PinError):
             fetch.resolve_pin(self.env.lock, substitute)
+        self.assertFalse(os.path.exists(substitute + ".ran"))
+
+    def test_ambiguous_curl_pin_never_selects_first_row(self):
+        with open(self.env.lock, "a") as f:
+            f.write(testsupport.real_curl_pin_lines(digest="0" * 64))
+        with self.assertRaisesRegex(fetch.PinError, "duplicate"):
+            fetch.resolve_pin(self.env.lock)
 
     def test_redirect_outside_hosts_pending_268(self):
         self.server.routes["/hop"] = {"status": 302, "headers": {"Location": f"{self.server.alt_base}/data.bin"}}

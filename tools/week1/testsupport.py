@@ -144,6 +144,8 @@ class Env:
     def write(self, rows, contacts, selection_lines=None):
         """rows: dicts source_id, release, path, [terms_sha, tier, verified, terms_path, rationale, note, url]."""
         man, sel = [], ["# selection\n"]
+        if selection_lines is None:
+            sel.append("**Owner review: approved** synthetic test only\n")
         for r in rows:
             url = r.get("url") or self.server.base + r["path"]
             terms_sha = r.get("terms_sha") or sha(TERMS_BODY)
@@ -178,8 +180,9 @@ class Env:
                 f.write(text)
 
     def args(self, *extra):
+        mode = [] if "--observe-terms" in extra else ["--manifest", self.manifest]
         return [
-            "--manifest", self.manifest, "--identity", self.identity, "--selection", self.selection,
+            *mode, "--identity", self.identity, "--selection", self.selection,
             "--stack-lock", self.lock, "--root", self.root, "--stall-timeout", "2", *extra,
         ]
 

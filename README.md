@@ -4604,6 +4604,36 @@ cutoff, a receipt at the target start is too late for every linked forecast.
 Filtering `forecast ledger` changes which rows you see. It cannot relax the
 deadline. Unrelated forecasts recorded at the same time keep their own deadlines.
 
+### How do I pin the first copy of a publisher's terms?
+
+The [Week-1 manifest](registries/m0_week1_mirror.toml) starts empty. Before activating a release,
+the Data Lead records its source ID, release, rationale, tier, verification date and terms URL in the
+[selection](docs/delivery/m0_week1_selection.md). The owner records one approval with its dated
+reference there. The command checks that record but cannot authenticate the reviewer.
+
+On the data host, the `fforest-mirror` account needs the publisher's declared contact in
+`mirror_identity.toml` and the approved `FF-ORA-CURL` pin in `franken-stack.lock`. With
+`$root` set to the store directory and the two names copied from the reviewed selection, run
+
+```bash
+python3 -I tools/week1/capture.py --root "$root" --observe-terms "$source_id" "$release"
+```
+
+This fetches only the terms. The JSON includes the tool pin and retrieval bounds in Unix
+microseconds. Check the bytes under `$root/custody/week1/raw/<terms_sha256>` against the intended
+terms page before copying the returned `terms_sha256` into the matching manifest row. The observation
+leaves activation, release receipts and forecast inputs unchanged. After activating the reviewed
+rows, including the expected TTPT and LDAF issues, run
+
+```bash
+python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" --require-expected-issues
+```
+
+Capture rechecks the terms. If they changed, the release stays pending in custody.
+To try the sequence locally with synthetic data, run `bash e2e/data_week1_capture.sh`.
+
+### How do I check the forecast inputs against the mirror?
+
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.
 As the `fforest-mirror` account, select a manifest covering the releases you want to verify. With
 the store root in `$root`, the chain in `$chain` and its information sets in `$info_dir`, run
@@ -4616,7 +4646,9 @@ python3 -I tools/bootchain/bootchain.py verify --chain "$chain" --info-dir "$inf
   --bd115-receipts "$inputs_dir/contents.json"
 ```
 
-`--bootchain-inputs` reads the store without fetching. It rehashes objects and emits a sorted,
+`--bootchain-inputs` reads the store without fetching. It requires current selection approval,
+verification dates and terms URLs, and checks that each recorded tier still agrees. Use
+`--verify-only` for an offline rehash if approval has been withdrawn. A successful export emits a sorted,
 deduplicated array of **current captured content** hashes. Pending releases or damaged records
 return diagnostics and a nonzero exit. The same array works with `archive-drill --bd115-receipts`.
 Keep the array with the corresponding chain and source evidence. Later exports can change when

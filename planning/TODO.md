@@ -3,6 +3,24 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## How much must clear to earn a target after financing? (ff-wp-06-fyq.31)
+
+- [x] Recheck `bv`, ready work, host registration, `ff-wp-07-i05.41` admission and both prior shift decisions.
+- [x] Claim the collection and financing work and coordinate shared files with the other agents.
+- [x] Find the least total payment under the buyer limits, invoice eligibility and signed shift costs.
+  - [x] Compare cash alone with one facility at a time. Keep the fee in cash and the draw within the line.
+  - [x] Require all new debt paid by maturity. Test every single-mill delay on unchanged routes when requested.
+  - [x] Check cents around a repayment or target boundary and reproduce the winning allocation from the tickets.
+- [x] Show the proposed receipts, draw, fees, contribution and routes separately from today's plan.
+  - [x] Keep current dispatch, exit status and CSV exports safe when only the conditional plan can ship.
+  - [x] Handle locked credit shortfalls, unavailable plans, cash ties, existing earnings and zero collections.
+  - [x] Reuse today's decision if it already qualifies. Show what fails one cent below a proposed payment.
+- [x] Check all 153 buyer splits from zero to 16 cents against all assignments in the three-load market.
+- [x] Reapply both proposed payments and one cent less to copies of South80. Test interest of 70.5 cents.
+- [x] Run the README example and all 27 next-load tests. Check the $5,175 goal with and without a delay.
+- [ ] Rerun full discovery on committed code, retain evidence and update the tracker.
+- [ ] Check for a terminal result from the remote-only repricing test. Keep the native claim open on refusal.
+
 ## Which old invoices could pay for better next loads?
 
 - [x] Recheck the graph, host roles and M1 and capture prerequisites. Resume **ff-wp-07-i05.41** below.

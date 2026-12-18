@@ -45,6 +45,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
 > and see how the choice changes.
+> [Find how much to collect to earn a target after loan costs](#how-much-must-clear-to-earn-a-target-after-financing).
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1258,6 +1259,42 @@ interest and `decision_net_cents` is the amount used to rank it. The CSV
 identifies the facility and delay setting and keeps loan charges separate
 from each truck's contribution. Exit 1 withholds dispatch if the commitments
 cannot be funded. These are supplied scenarios. No credit is granted or drawn.
+
+#### How much must clear to earn a target after financing?
+
+Suppose South80 needs **$5,175** in contribution from the next shift after
+fees and interest. With $3,000 on hand, how much more must PineCo pay before
+the trucks leave?
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --collect-for 5175
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --collect-for 5175 --cover-late
+```
+
+| Payment assumption | Least to collect | Draw on Local | Loads | Shift contribution |
+| --- | ---: | ---: | ---: | ---: |
+| Mills pay on schedule | $588.01 | $5,083.54 | 11 | $5,184.66 |
+| Any one mill a day late | $883.82 | $3,397.58 | 10 | $5,195.63 worst case |
+| Cash alone | $1,207.21 | $0 | 7 | $5,178.26 |
+
+The first plan leaves **$666.71 unpaid** at maturity if Valley slips a
+day. For the second plan, apply $380.80 to R-1 and $503.02 to R-2. If
+Valley is late, Fork's day 10 receipt of $3,404.10 covers the $3,397.58
+draw and $6.52 interest exactly. Collecting a cent less leaves a cent
+unpaid on day 15.
+
+`--collect-for` compares eligible invoice parts across routes and loans.
+The old receipts supply cash and restore credit at the paying buyer.
+Only new work earns the target. In `--json`, `collection_goal.minimum`
+gives the proposed payments, routes, loan events and what fails one cent
+below the minimum. Compare `cash_only` to see whether a loan is needed.
+Zero means today's plan already qualifies. A null plan means the target
+is out of reach under those terms.
+
+The current plan and exit status still use cleared funds. This comparison
+cannot export a dispatch. After payment clears, update the receipt and
+application sheets, recheck available cash and rerun without `--collect-for`.
 
 
 ### What can ship before the buyer pays?

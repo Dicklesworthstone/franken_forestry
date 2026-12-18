@@ -10,7 +10,7 @@ from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
-from load_finance import display_financed_loads, financed_loads
+from load_finance import display_collection_goal, display_financed_loads, financed_loads
 from margins import display_margins, export_margins, export_tracts, margins
 from next_loads import display_collections, display_funding, display_next, export_next, export_steps, next_loads
 from owners import display_settlement, export_settlement, settle
@@ -44,6 +44,8 @@ def main():
                         help="price improvements at other budgets for --next-loads")
     parser.add_argument("--collection-steps", action="store_true",
                         help="show due invoice payments that would enable better next loads")
+    parser.add_argument("--collect-for", type=number, metavar="USD",
+                        help="least collection to earn this much on the next shift after financing")
     parser.add_argument("--cover-late", action="store_true",
                         help="require repayment with any one mill one day late for --next-loads --finance")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
@@ -134,6 +136,8 @@ def main():
     steps = args.funding_steps or args.steps_csv
     if args.collection_steps and (not args.next_loads or args.dispatch_csv or args.steps_csv or args.finance):
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
+    if args.collect_for is not None and (not args.next_loads or not args.finance or args.dispatch_csv):
+        parser.error("--collect-for requires --next-loads with --finance and no CSV export")
     if args.cover_late and not (args.next_loads and args.finance):
         parser.error("--cover-late requires --next-loads with --finance")
     if steps and (not args.next_loads or args.dispatch_csv or args.finance):
@@ -157,7 +161,7 @@ def main():
     try:
         if args.next_loads:
             if args.finance:
-                report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late)
+                report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
                                     funding=steps, collections=args.collection_steps)
@@ -213,6 +217,8 @@ def main():
         print(json.dumps(report, indent=2, sort_keys=True))
     elif args.next_loads and args.finance:
         display_financed_loads(report)
+        if args.collect_for is not None:
+            display_collection_goal(report)
     elif args.next_loads:
         display_next(report)
         if steps:

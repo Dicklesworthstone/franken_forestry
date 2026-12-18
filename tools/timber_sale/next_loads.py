@@ -266,12 +266,14 @@ class CollectionSteps(Funding):
         self.queue = sorted((r for r in shift.book["queue"] if r["follow_up_cents"]),
                             key=lambda r: (r["due"], r["invoice"], r["part"]))
 
+    def credit_gap(self):
+        return sum(max(0, cap - self.room[b] - self.credit[b])
+                   for b, cap in self.ceiling.items() if self.room[b] < cap)
+
     def threshold(self, cost):
         # Both lower bounds are monotone as trucks are added. Each required
         # buyer payment also funds the shift, so only the larger bound binds.
-        required = sum(max(0, cap - self.room[b] - self.credit[b])
-                       for b, cap in self.ceiling.items() if self.room[b] < cap)
-        return max(required, cost - self.cash)
+        return max(self.credit_gap(), cost - self.cash)
 
     def allocate(self, amount, needed):
         # Reserve each buyer's minimum first. Allocate the rest to the oldest
@@ -294,27 +296,31 @@ class CollectionSteps(Funding):
             raise ValueError("insufficient eligible invoice parts")
         return targets
 
+    def apply_collection(self, amount, score, routes):
+        """Rebuild credit needs from tickets, then reprice with exactly those payments."""
+        plan = self.shift.price(routes, room=self.ceiling)
+        gross = plan["gross_by_buyer_cents"]
+        needed = {b: max(0, gross[b] - room) if gross[b] else 0 for b, room in self.credit.items()}
+        targets = self.allocate(amount, needed.copy())
+        paid = Counter()
+        for t in targets:
+            paid[t["buyer"]] += t["target_cents"]
+        room = {b: max(0, c + paid[b]) for b, c in self.credit.items()}
+        check = self.shift.price(routes, room=room)
+        if (sum(paid.values()) != amount or check["violations"]
+                or score[:2] != (check["net_cents"], -check["cost_cents"])):
+            raise ValueError("conditional shift failed repricing")
+        return check, needed, targets
+
     def compare(self, report):
         self.visit(0, 0, 0, 0)
         best = report["best"]
         steps = []
         for amount, (score, routes) in zip(self.costs, self.points, strict=True):
-            # Independently rebuild the credit requirement from the chosen tickets.
-            plan = self.shift.price(routes, room=self.ceiling)
-            gross = plan["gross_by_buyer_cents"]
-            needed = {b: max(0, gross[b] - room) if gross[b] else 0 for b, room in self.credit.items()}
-            gap = max(0, plan["cost_cents"] - self.cash)
+            check, needed, targets = self.apply_collection(amount, score, routes)
+            gap = max(0, check["cost_cents"] - self.cash)
             if amount != max(gap, sum(needed.values())):
                 raise ValueError("collection threshold disagrees with ticket totals")
-            targets = self.allocate(amount, needed.copy())
-            paid = Counter()
-            for t in targets:
-                paid[t["buyer"]] += t["target_cents"]
-            room = {b: max(0, c + paid[b]) for b, c in self.credit.items()}
-            check = self.shift.price(routes, room=room)
-            if (sum(paid.values()) != amount or check["cost_cents"] > self.cash + amount
-                    or check["violations"] or score[:2] != (check["net_cents"], -check["cost_cents"])):
-                raise ValueError("conditional shift failed repricing")
             if not amount:
                 if check != best:
                     raise ValueError("zero collection changed the current shift")

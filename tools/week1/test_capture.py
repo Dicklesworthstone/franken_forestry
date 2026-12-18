@@ -263,6 +263,153 @@ class TermsTests(Base):
         self.assertEqual(self.server.requests, 0)
 
 
+class PendingRetryTests(Base):
+    missing = dict(ROW, release="2", path="/gone")
+
+    def snapshot(self):
+        return {name: (Path(self.env.root) / name).read_bytes() for name in self.env.tree()}
+
+    def retry(self, expected):
+        start = self.server.requests
+        result = subprocess.run(
+            [sys.executable, "-I", Path(HERE) / "inject_role.py", *self.env.args("--retry-pending")],
+            capture_output=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, expected, result.stderr)
+        return json.loads(result.stdout), [r[2] for r in self.server.log[start:]]
+
+    def test_only_pending_retried_with_revisions_and_another_outage(self):
+        protected = dict(ROW, release="3", path="/data.csv.gz", tier="T3")
+        self.env.write([ROW, self.missing, protected], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        before = self.snapshot()
+        self.server.routes["/data.bin"] = {"body": b"revised"}
+        self.server.routes["/data.csv.gz"] = {"status": 503}
+        self.env.write([protected, self.missing, ROW], self.contacts("usfs"))
+        result, paths = self.retry(4)
+        self.assertEqual(paths, ["/gone"])
+        summary = result["summary"]
+        self.assertEqual(summary["retried_rows"], [{"source_id": "usfs.fixture", "release": "2"}])
+        self.assertEqual(summary["dependent_gates_held"], ["BD-110"])
+        self.assertEqual(summary["pending_rows"][0]["refusal"]["code"], "FFOREST-REF-268")
+        self.assertEqual(self.env.run("--bootchain-inputs")[0], 4)
+
+        self.server.routes["/gone"] = {"body": b"restored"}
+        result, paths = self.retry(0)
+        self.assertEqual(paths, ["/gone", "/terms.html"])
+        summary = result["summary"]
+        self.assertEqual((summary["captured"], summary["pending"], summary["manifest_len"]), (3, 0, 3))
+        self.assertEqual((summary["dependent_gates_held"], summary["revised_rows"]), ([], []))
+        self.assertEqual(self.env.run("--bootchain-inputs")[:2],
+                         (0, [sorted([sha(BODY), sha(GZ_BODY), sha(b"restored")])]))
+        after = self.snapshot()
+        for name, data in before.items():
+            if not name.endswith(("summary.json", "__2.json")):
+                self.assertEqual(after[name], data, name)
+        result, paths = self.retry(0)
+        self.assertEqual((result["summary"]["retried_rows"], paths, self.snapshot()), ([], [], after))
+        # An ordinary run still records the revision and the new outage.
+        code, lines, _ = self.env.run()
+        self.assertEqual(code, 4)
+        self.assertEqual(lines[0]["summary"]["revised_rows"][0]["release"], "1")
+        self.assertEqual(lines[0]["summary"]["pending_rows"][0]["release"], "3")
+
+    def test_repin_needs_fresh_content_and_terms_and_retains_custody(self):
+        self.env.write([dict(ROW, terms_sha=sha(b"old"))], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        original = self.env.receipt("usfs.fixture", "1")[1]
+        self.env.write([ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run("--verify-only")[0], 8)
+        self.server.routes["/data.bin"] = {"body": b"fresh"}
+        result, paths = self.retry(0)
+        self.assertEqual(paths, ["/data.bin", "/terms.html"])
+        self.assertEqual(result["summary"]["revised_rows"][0]["distinct_vintages"], 2)
+        self.assertEqual(self.env.run("--bootchain-inputs")[:2], (0, [[sha(b"fresh")]]))
+        st = store.Store(self.env.root)
+        self.assertFalse(Path(st.object_path(sha(BODY), False)).exists())
+        self.assertEqual(Path(st.object_path(sha(BODY), True)).read_bytes(), BODY)
+        earlier, current = st.read_json(st.status, "usfs.fixture__1")["observations"]
+        self.assertEqual((earlier["receipt"], earlier["custody"], current["custody"]), (original, True, False))
+
+    def test_outage_after_success_never_reuses_the_old_receipt(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 0)
+        first = self.env.receipt("usfs.fixture", "1")
+        self.server.routes["/data.bin"] = {"status": 503}
+        self.assertEqual(self.env.run()[0], 4)
+        self.assertEqual(self.retry(4)[1], ["/data.bin"])
+        self.assertEqual(self.env.receipt("usfs.fixture", "1"), first)
+        self.assertEqual(self.env.run("--bootchain-inputs")[0], 4)
+        self.server.routes["/data.bin"] = {"body": b"recovered"}
+        result, paths = self.retry(0)
+        self.assertEqual(paths, ["/data.bin", "/terms.html"])
+        self.assertEqual(result["summary"]["revised_rows"][0]["distinct_vintages"], 2)
+        self.assertEqual(self.env.run("--bootchain-inputs")[:2], (0, [[sha(b"recovered")]]))
+
+    def test_late_orphan_receipt_stops_the_whole_retry_before_fetch(self):
+        self.env.write([self.missing, ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        self.server.routes["/data.bin"] = {"status": 503}
+        self.assertEqual(self.env.run()[0], 4)
+        st = store.Store(self.env.root)
+        legacy = st.read_json(st.status, "usfs.fixture__1")
+        del legacy["observations"], legacy["observations_sha256"]
+        st.write_status("usfs.fixture__1", legacy)
+        self.server.routes["/gone"] = {"body": b"restored"}
+        before = self.snapshot()
+        self.assertEqual(self.retry(8)[1], [])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_refuse_changed_completed_row_before_pending_request(self):
+        self.env.write([self.missing, ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        before = self.snapshot()
+        for changes in (dict(tier="T3"), dict(path="/different"), dict(verified=None),
+                        dict(terms_sha=sha(b"different")), dict(terms_path=None)):
+            with self.subTest(changes=changes):
+                self.env.write([self.missing, dict(ROW, **changes)], self.contacts("usfs"))
+                self.assertEqual(self.retry(8)[1], [])
+                self.assertEqual(self.snapshot(), before)
+
+    def test_verify_all_rows_before_retry_even_when_damage_could_be_refetched(self):
+        self.env.write([self.missing, ROW], self.contacts("usfs"))
+        self.assertEqual(self.env.run()[0], 4)
+        self.server.routes["/gone"] = {"body": BODY}
+        path = Path(store.Store(self.env.root).object_path(sha(BODY), False))
+        flip_first_byte(path)
+        for key in ("digest_mismatches", "missing_objects"):
+            if key == "missing_objects":
+                path.unlink()
+            before = self.snapshot()
+            result, paths = self.retry(8)
+            self.assertEqual(paths, [])
+            self.assertEqual(result["summary"][key][0]["path"], str(path.relative_to(self.env.root)))
+            self.assertEqual(self.snapshot(), before)
+
+    def test_retry_requires_previous_pass_review_role_and_pin(self):
+        self.env.write([self.missing], self.contacts("usfs"))
+        result, paths = self.retry(8)
+        self.assertEqual(paths, [])
+        self.assertEqual(result["summary"]["missing_objects"][0]["code"], "FFOREST-REF-267")
+        self.assertEqual(self.env.run()[0], 4)
+        before = self.snapshot()
+        requests = self.server.requests
+        self.assertEqual(self.env.run("--retry-pending", expected_uid=42, euid=1)[0], 7)
+        Path(self.env.lock).write_text(real_curl_pin_lines(digest="0" * 64))
+        self.assertEqual(self.retry(6)[1], [])
+        sel = Path(self.env.selection)
+        sel.write_text(sel.read_text().replace("approved", "unreviewed"))
+        self.assertEqual(self.retry(8)[1], [])
+        self.assertEqual((self.server.requests, self.snapshot()), (requests, before))
+
+    def test_incompatible_modes(self):
+        for mode in (["--verify-only"], ["--handoff"], ["--bootchain-inputs"],
+                     ["--observe-terms", "usfs.fixture", "1"]):
+            with self.subTest(mode=mode), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                capture.parse_args(self.env.args(*mode, "--retry-pending"))
+            self.assertEqual(error.exception.code, 2)
+
+
 class RetainedObservationsTests(Base):
     stem = "usfs.fixture__1"
 

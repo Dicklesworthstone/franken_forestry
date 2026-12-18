@@ -76,8 +76,14 @@ def exercise(out, settled=False, reverse=False):
             code, result, _ = env.run("--bootchain-inputs")
             require(code == 4 and result[-1]["summary"]["pending"] == 1, "pending exported as complete")
             if settled:
+                completed = {(pub, rel): env.receipt(pub, rel)[0] for pub, rel, *_ in population
+                             if (pub, rel) != PENDING}
+                server.routes["/pine-old"] = {"body": b"later publication"}
                 server.routes["/bc-results"] = {"body": b"bc-results"}
-                require(env.run()[0] == 0, "retry")
+                start = server.requests
+                require(env.run("--retry-pending")[0] == 0, "retry")
+                require([r[2] for r in server.log[start:]] == ["/bc-results", "/terms"], "unexpected retry requests")
+                require(all(env.receipt(*key)[0] == raw for key, raw in completed.items()), "receipt changed on retry")
                 code, result, _ = env.run("--bootchain-inputs")
                 require(code == 0 and result[-1] == sorted({sha(p[-1].encode()) for p in population}), "bootstrap")
                 (out / "boot.json").write_bytes(store.p8(result[-1]))

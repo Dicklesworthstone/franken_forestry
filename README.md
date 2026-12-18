@@ -4649,6 +4649,24 @@ python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" --requir
 Capture rechecks the terms. If they changed, the release stays pending in custody.
 To try the sequence locally with synthetic data, run `bash e2e/data_week1_capture.sh`.
 
+### How do I retry an outage without refreshing completed releases?
+
+After a pass that wrote a status for every release, use the same reviewed manifest and store.
+
+```bash
+python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" \
+  --require-expected-issues --retry-pending
+```
+
+The command rehashes the supplied releases before fetching. Missing or damaged records stop the
+retry with exit 8. Completed receipts stay untouched, even if a publisher has since revised a file.
+The summary lists `retried_rows`. With no pending rows the command makes no requests and leaves the
+previous summary on disk. Omit `--retry-pending` for a full refresh that records new vintages.
+
+After the owner reviews changed terms and re-pins the observed digest, a retry fetches the release
+and terms again. A failed fetch keeps the release pending (exit 4) and its dependent gates held.
+An earlier receipt cannot satisfy the retry.
+
 ### How do I check the forecast inputs against the mirror?
 
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.

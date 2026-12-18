@@ -4,6 +4,7 @@ Run as the `fforest-mirror` OS account, from the repository root:
 
     python3 -I tools/week1/capture.py --observe-terms SOURCE_ID RELEASE
     python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml
+    python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml --retry-pending
 
 Observation returns a proposed terms digest for one reviewed selection before activation. It never writes a
 release receipt. Exit 5 also covers a terms observation that could not obtain the selected terms (268).
@@ -279,6 +280,8 @@ def parse_args(argv):
     p.add_argument("--stall-timeout", type=int, default=60, help="seconds below 1 B/s before a transfer is abandoned")
     p.add_argument("--max-time", type=int, default=None, help="optional total seconds per request")
     p.add_argument("--verify-only", action="store_true", help="re-hash what is stored; fetch nothing")
+    p.add_argument("--retry-pending", action="store_true",
+                   help="verify a previous pass, then fetch only its pending releases")
     export = p.add_mutually_exclusive_group()
     export.add_argument("--bootchain-inputs", action="store_true",
                    help="verify only, emitting the current content SHA-256 array for --bd115-receipts on success")
@@ -291,6 +294,8 @@ def parse_args(argv):
     args = p.parse_args(argv)
     if args.bootchain_inputs or args.handoff:
         args.verify_only = True
+    if args.retry_pending and (args.verify_only or args.observe_terms):
+        p.error("--retry-pending requires a capture with --manifest and cannot verify or export only")
     if args.observe_terms and (args.verify_only or args.require_expected_issues):
         p.error("verification, export and expected-issue checks require --manifest")
     return args
@@ -374,11 +379,53 @@ def matches_selection(status, sel):
             and status.get("tier") == (sel.tier or "UNSET") and status["custody"] == sel.protected)
 
 
+def before_repin(st, row):
+    """Verify a pending terms-change receipt against the pin it actually failed."""
+    status, _ = verifier._load(st.status, row.stem)
+    if isinstance(status, dict) and status.get("status") == "pending" and status.get("receipt"):
+        events = status.get("events")
+        if isinstance(events, list) and len(events) == 1 and isinstance(events[0], dict):
+            previous = events[0].get("pinned_terms_sha256")
+            if verifier._digest(previous) and events[0].get("observed_terms_sha256") == row.terms_sha256:
+                # Only the preflight sees this row. Both the fresh fetch and the final
+                # verification use the operator's manifest, even on another outage.
+                return manifest.Row(row.source_id, row.url, row.release, previous, row.line)
+    return row
+
+
+def retry_rows(st, rows, selection, counts):
+    pending = {(s["source_id"], s["release"]) for s in counts["pending_statuses"]}
+    retry = []
+    for row in rows:
+        if row.key in pending:
+            # A prior outage can leave a receipt beside a pending status. Check
+            # every such history before the first retry can modify the store.
+            retry.append((row, retained_observations(st, row)))
+            continue
+        status = st.read_json(st.status, row.stem)
+        # A redacted argument cannot establish that the requested URL stayed the same.
+        if (not matches_selection(status, selection[row.key]) or not status.get("receipt_sha256")
+                or store.redact_argv([row.url])[0] == store.REDACTED):
+            raise ObservationError(f"{row.stem}: cannot bind completed receipt to the current selection")
+    return retry
+
+
 def run_locked(run, args, st, rows, selection, contacts, pin):
+    retried = None
+    if args.retry_pending:
+        problems, counts = verifier.verify(st, [before_repin(st, row) for row in rows])
+        if problems or not counts["identity"]:
+            return report(run, st, counts, problems, pin, write=False)
+        targets = retry_rows(st, rows, selection, counts)
+        if not targets:
+            return report(run, st, counts, problems, pin, write=False, retried=[])
+        retried = [row for row, _ in targets]
+    elif not args.verify_only:
+        targets = ((row, retained_observations(st, row)) for row in rows)
+
     if not args.verify_only:
         ctx = {"store": st, "pin": pin, "limiter": fetch.RateLimiter(), "args": args}
-        for row in rows:
-            retained = retained_observations(st, row)
+        for row, retained in targets:
             status, receipt = capture_row(row, selection[row.key], contacts.get(row.publisher), ctx)
             publish_row(st, row, retained, status, receipt)
 
@@ -413,10 +460,16 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
                 return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
         run.emit(counts["content_sha256"])
         return 0
+    return report(run, st, counts, problems, pin, write=not args.verify_only, retried=retried)
+
+
+def report(run, st, counts, problems, pin, *, write, retried=None):
     summary = build_summary(counts, problems, pin)
+    if retried is not None:
+        summary["retried_rows"] = [{"source_id": r.source_id, "release": r.release} for r in retried]
     code = 8 if (problems or not counts["identity"]) else (4 if counts["pending"] else 0)
     summary["exit_code"] = code
-    if not args.verify_only and os.path.isdir(st.mirror):
+    if write and os.path.isdir(st.mirror):
         try:
             st._write(st.mirror, "summary.json", store.p8(summary), 0o444)
         except store.StoreError as e:

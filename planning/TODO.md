@@ -25,8 +25,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Use the archived source evidence in the Rust forecast importer (ff-wp-08-w8c.15)
 
-- [x] Locate the missing connection. The owner example always passes default import options.
-- [x] Claim the offline work, reserve the Rust paths and coordinate one remote build at a time.
+- [x] Locate the missing connection. The owner example always passed default import options.
+- [x] Claim the offline work, reserve the Rust paths and coordinate the builds with peers.
+  After an hour on the earlier revision, request a separate worker for the changed importer.
 - [x] Read the complete archive input set before opening the store. Reject incomplete options.
 - [x] Load the exact frozen stream population with safe filenames and real content SHA-256 values.
 - [x] Use one archive check for command-line inputs and the library recheck during import.
@@ -35,11 +36,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check calendar dates against quarters, finite values, paired scores and positive spans.
   - [x] Add cases for corrupt capture arrays, duplicate IDs and the original no-archive command.
 - [x] Document operator usage and include the command's tests in the ledger suite at `fa1b8dd`.
-- [ ] Run the Python golden archive and command argument tests on RCH, including a read-only
+- [x] Run the Python golden archive and command argument tests on RCH, including a read-only
   registry import that must stop on an incorrect region before creating any files.
-- [ ] Exercise the two ledger writer tests on ext4. Check an unchanged head on a bad citation or
+- [x] Exercise the two ledger writer tests on ext4. Check an unchanged head on a bad citation or
   later market mismatch and four registrations after correcting the region.
-- [ ] Retain results, recheck tracker consistency and report evidence and limits to peers.
+- [x] Fix the test helper's overlapping borrows from job `30158497307952078` in `14ec885`.
+  The first retry stopped at disk admission. RCH job `30158497307952100` then passed
+  [32/32 bootstrap library cases and 1/1 command case](../docs/delivery/artifacts/014b517d2ed74895ceaf9e36016012705cc066881e997cbb2a72560193f24a9e)
+  on that revision. Exit 0 acknowledged. The filter excludes 344 other ledger library tests.
+- [x] Retain results, recheck tracker consistency and report evidence and limits to peers.
+  The archive tests use frozen and synthetic inputs. No owner import or live witness took place.
 
 ## Verify multi-day forecast inputs across publisher revisions (ff-wp-03-bmd.20)
 
@@ -83,9 +89,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   at `da0d80a`. The 260 repository tests and 11 bootstrap steps passed. Each retry requested only
   BCTS and its terms. The same nine original receipts survived in each manifest order.
 - [x] Rehash 349 retained artifacts and check all 874 issues. No mismatches or dependency cycles.
-- [ ] Run the full ingest library on `da0d80a` and the ledger golden decode attempted at `dba054d`.
-  RCH ingest builds `30158497307951827` and `30158497307951831`, and ledger build
-  `30158497307951811`, all acknowledged exit 120 at disk admission before Cargo started.
+- [x] Confirm the ledger golden decode attempted at `dba054d`. It passed on `14ec885` above.
+  Cancel the superseded decoder-only run on `2c2f7bc` after the newer revision passed.
+  RCH recovery on `30158497307951878` acknowledged 120. That run has no test result.
+- [x] Run the full ingest library from the Week-1 retry work. After earlier disk refusals,
+  RCH job `30158497307952113` on `14ec885` reached Cargo and exited 0, acknowledged.
+  [415 passed, 0 failed, 1 ignored](../docs/delivery/artifacts/09f7bb5b00dd3fc1335aadac29391e0e199f684ef423d95f8127044ffe66b485).
+  This includes the Python-to-staging handoff. The held-out corpus access test requires
+  a second OS user without custody access and an isolated directory provisioned by the host.
 - [ ] Live BD-115 still needs the approved population, publisher contacts, terms pins, approved curl
   and a capture by the mirror role. No sources are active. The handoff refuses with six missing
   launch streams, an unreviewed selection and a draft consumer map. BD-110 verifies separately.
@@ -207,8 +218,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Regenerate examples. Forecast and archive bytes are unchanged. Independent `b3sum` and Python agree
   on the final line digest `ba5b77ac463d7128dadaad4471ebec9113098a356d7d44a330113902c5b51758`.
   - [x] Check point times in the Rust fixture reader at `126d328` and submit the native test on RCH.
-  - [ ] Confirm `bd116_python_goldens_decode_in_rust` on an admitted worker. The first request stopped
-    at disk admission (120, acknowledged) and the retry exhausted remote attempts (103). No native pass.
+  - [x] Confirm `bd116_python_goldens_decode_in_rust` on an admitted worker. It passed on
+    `14ec885` in `30158497307952100` above. The first request stopped at disk admission
+    (120, acknowledged) and the retry exhausted remote attempts (103).
     At `271a2ed`, worker selection succeeded but the disk reservation refused job `30158497307951175`
     before Cargo started. Exit 120 acknowledged, source and pair released.
     At `6b8a58b`, RCH refused both attempts at admission before Cargo started. The selected worker

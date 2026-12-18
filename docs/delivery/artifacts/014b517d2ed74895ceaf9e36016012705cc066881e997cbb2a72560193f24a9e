@@ -1,0 +1,40 @@
+running 32 tests
+test forecast_registry::bootchain::tests::archive_digest_not_capture_218 ... ok
+test forecast_registry::bootchain::tests::archive_load_preserves_quoted_commas_and_refuses_incomplete_inputs ... ok
+test forecast_registry::bootchain::tests::archive_load_rechecks_frozen_population_and_every_citation ... ok
+test forecast_registry::bootchain::tests::archive_load_wrong_market_stops_import_before_cas_or_journal ... ok
+test forecast_registry::bootchain::tests::bad_token_218 ... ok
+test forecast_registry::bootchain::tests::archive_import_checks_one_frozen_market_before_any_registration ... ok
+test forecast_registry::bootchain::tests::baseline_other_batch_224 ... ok
+test forecast_registry::bootchain::tests::bd116_python_goldens_decode_in_rust ... ok
+test forecast_registry::bootchain::tests::bootreceipt_manifest_golden ... ok
+test forecast_registry::bootchain::tests::batch_is_one_transaction ... ok
+test forecast_registry::bootchain::tests::broken_prev_218 ... ok
+test forecast_registry::bootchain::tests::edited_line_218 ... ok
+test forecast_registry::bootchain::tests::golden_chain_imports ... ok
+test forecast_registry::bootchain::tests::import_binds_study ... ok
+test forecast_registry::bootchain::tests::import_checks_later_question_before_first_batch_and_on_retry ... ok
+test forecast_registry::bootchain::tests::import_forecast_id_public_tenant ... ok
+test forecast_registry::bootchain::tests::info_file_rehash ... ok
+test forecast_registry::bootchain::tests::import_records_layout ... ok
+test forecast_registry::bootchain::tests::info_set_unsnapshotted_225 ... ok
+test forecast_registry::bootchain::tests::input_evidence_checked_before_import_without_question_map ... ok
+test forecast_registry::bootchain::tests::input_evidence_rechecked_at_original_registration_on_retry ... ok
+test forecast_registry::bootchain::tests::input_evidence_requires_one_release_before_import ... ok
+test forecast_registry::bootchain::tests::late_receipt_225_never_imports ... ok
+test forecast_registry::bootchain::tests::m0_studies_purpose_calibration ... ok
+test forecast_registry::bootchain::tests::noncanonical_line_218 ... ok
+test forecast_registry::bootchain::tests::original_bounds_kept ... ok
+test forecast_registry::bootchain::tests::receipt_info_sets_recompute ... ok
+test forecast_registry::bootchain::tests::reimport_idempotent ... ok
+test forecast_registry::bootchain::tests::seq_gap_218 ... ok
+test forecast_registry::bootchain::tests::uncovered_line_deferred ... ok
+test forecast_registry::bootchain::tests::witness_bounds_first_covering_receipt ... ok
+test forecast_registry::bootchain::tests::prop::reencode_identity ... ok
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 344 filtered out; finished in 10.97s
+running 1 test
+test tests::archive_flags_are_complete_and_checked_before_store_open ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[W] Worker: ovh-a | Job: j-30158497307952100
+[RCH] remote ovh-a (37.1s)
+[RCH] clean-overlay receipt: base=14ec885bfc7f8ab99f9cb4d5d5a690fd8376d8d9 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=c8e4cad7011dffbf3dd411b46fa51fe8cc397d26

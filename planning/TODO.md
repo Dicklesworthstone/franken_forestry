@@ -3,17 +3,43 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep the last complete forecast chain after a short write (ff-wp-03-bmd.21)
+
+- [x] Reproduce the partial batch on `fa1b8dd`. A 4,096-byte process limit leaves a partial line.
+  The first command exits 5 and the unbounded retry refuses 218 for a missing LF.
+- [x] Claim the bug and coordinate the shared Python paths.
+- [x] Preserve the old prefix and publish only a complete, synced successor under the chain lock.
+  - [x] Reject hard links and symbolic links before a local witness push or file replacement.
+  - [x] Preserve access mode and recheck the exact prefix and locked file before publication.
+- [x] Interrupt both a first and a subsequent batch with real file limits. Check exact golden bytes on retry.
+  At `64acf04` the first failure leaves zero bytes. Retry writes 4,546 bytes. The next interruption
+  occurs 80 bytes into the second new forecast. Only the two original forecasts remain visible.
+- [x] Interrupt receipt publication after a local Git push. Recover the original commit and one receipt.
+- [x] Verify competing writers, stale hooks, retries, daily push and the Week-1 handoff at `64acf04`.
+  [271/271 repository tests](../docs/delivery/artifacts/7c138e3044959819833a46260aa6e71e24f205e4ca88efb664417e8f76b06c24) include 50 bootstrap tests.
+  [117/117 Week-1 tests](../docs/delivery/artifacts/7158730fa4948b82a87c24510c688c784f529ed00d1dd9db9e638793c9d38279),
+  [31/31 self-tests](../docs/delivery/artifacts/7c273d8e64a588e632ad45191aab8d4e6d26e265f18b5f101dab7382be12b3b1) and
+  [11/11 end-to-end steps](../docs/delivery/artifacts/1b748b84c4b43ad395d9b2f66b54af1c907cb9e6108ebfd53a081cc6fcc9ac3b) passed.
+- [x] Document space needs and limits. These tests use local Git fixtures and process file limits.
+  Live delivery, owner-approved inputs and storage recovery after a power failure remain unverified.
+
 ## Use the archived source evidence in the Rust forecast importer (ff-wp-08-w8c.15)
 
 - [x] Locate the missing connection. The owner example always passes default import options.
 - [x] Claim the offline work, reserve the Rust paths and coordinate one remote build at a time.
-- [ ] Read the complete archive input set before opening the store. Reject incomplete options.
-- [ ] Load the exact frozen stream population with safe filenames and real content SHA-256 values.
-- [ ] Use one archive check for command-line inputs and the library recheck during import.
-  - [ ] Preserve quoted commas, validate the cited column and reject missing or swapped releases.
-  - [ ] Cover corrupt capture arrays, duplicate IDs and the previously valid no-archive command.
-- [ ] Exercise the native command with project fixtures, verify no writes on invalid input and record limits.
-- [ ] Update operator examples, recheck tracker consistency and report evidence to peers.
+- [x] Read the complete archive input set before opening the store. Reject incomplete options.
+- [x] Load the exact frozen stream population with safe filenames and real content SHA-256 values.
+- [x] Use one archive check for command-line inputs and the library recheck during import.
+  - [x] Preserve quoted commas, validate the cited column and reject missing or swapped releases.
+  - [x] Match the resolver, lane and region together and check the segment lane before writing to CAS.
+  - [x] Check calendar dates against quarters, finite values, paired scores and positive spans.
+  - [x] Add cases for corrupt capture arrays, duplicate IDs and the original no-archive command.
+- [x] Document operator usage and include the command's tests in the ledger suite at `fa1b8dd`.
+- [ ] Run the Python golden archive and command argument tests on RCH, including a read-only
+  registry import that must stop on an incorrect region before creating any files.
+- [ ] Exercise the two ledger writer tests on ext4. Check an unchanged head on a bad citation or
+  later market mismatch and four registrations after correcting the region.
+- [ ] Retain results, recheck tracker consistency and report evidence and limits to peers.
 
 ## Verify multi-day forecast inputs across publisher revisions (ff-wp-03-bmd.20)
 

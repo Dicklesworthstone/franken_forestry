@@ -7,17 +7,25 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Confirm South80 has $1,780.80 eligible at PineCo. At `169c696` a $900 promise cannot cover
   either the $1,207.21 cash plan or the $1,074.01 six-day target. Claim the gap and notify peers.
-- [ ] Validate repeatable limits by known buyer and exact cents. Reject misuse, duplicates, unknowns,
+- [x] Validate repeatable limits by known buyer and exact cents. Reject misuse, duplicates, unknowns,
   invalid amounts, and CSV export of proposed shipments.
-- [ ] Keep eligible balances and current cash unchanged. Limit new receipts across all invoice parts.
-  - [ ] Restrict the cash and buyer credit used during the search, including over-limit buyers.
-  - [ ] Reserve the minimum required from each buyer, then use oldest eligible parts for the rest.
-  - [ ] Rebuild buyer headroom and verify ticket costs and each payment against the allowed amount.
-- [ ] Apply the same limits to cash steps, dated loans, delayed payments and the cash alternative.
-- [ ] Find the best feasible shift when the target is out of reach and show the remaining gap.
-- [ ] Reapply example payments, verify present decisions stay unchanged, check caps one cent apart
+- [x] Keep eligible balances and current cash unchanged. Limit new receipts across all invoice parts.
+  - [x] Restrict the cash and buyer credit used during the search, including over-limit buyers.
+  - [x] Reserve the minimum required from each buyer, then use oldest eligible parts for the rest.
+  - [x] Rebuild buyer headroom and verify ticket costs and each payment against the allowed amount.
+- [x] Apply the same limits to cash steps, dated loans, delayed payments and the cash alternative.
+- [x] Find the best feasible shift when the target is out of reach and show the remaining gap.
+- [x] Reapply example payments, verify present decisions stay unchanged, check caps one cent apart
   and enumerate constrained splits, including a buyer who pays nothing.
-- [ ] Document the example, compare previous output bytes and retain the regression and CLI results.
+  At `56a3dd9` the six-day plan returned $5,113.38 at $898.94 and $5,113.39 at both $898.95 and $900.
+  A separate 96-case cross-check of two competing credit lines compared 2,390 payment splits,
+  28,241 feasible route assignments before funding and 131,140 schedules. No mismatches.
+- [x] Document the example and retain the [capped shift calculation](../docs/delivery/artifacts/f489da41c18ed4d67acd0cd59e0fd3d6c8c590cb3f10bfa8e9bec1b8c726bb2e)
+  and [277 passing Python tests](../docs/delivery/artifacts/8ea3701f9e6cbb3edd6dff5590bcb72b874e9230dd53329786212427d27ed52f)
+  at `56a3dd9`, including 33 next-load tests. Five uncapped reports matched earlier bytes.
+  The combined 365-day and single-mill stress case also ran on the example. All amounts are simulated.
+- [x] Recheck 879 issues, 624 plan beads and 361 artifact hashes. No structural problems, cycles or
+  mismatched hashes. The ready queue was empty. Live Week-1 evidence and registered CI remain open.
 
 ## Check all mills paid by one buyer before financing a shift (ff-wp-06-fyq.32)
 

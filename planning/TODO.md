@@ -35,10 +35,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reconstruct posting order from sale order, scheduled day, selected advances and the remaining schedule.
   - [x] Check per-invoice allocations at all ten cuts across four retained exports. Refuse swapped sales, receipts
     and settlements, including a bad settlement later than the requested cut. These three controls all failed before the fix.
-  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and five wrong-proof controls.
+  - [x] Pass the 12 next-cut Python tests, including the ordinary same-day order and an undated delivery.
+  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and six wrong-proof controls.
+    Use `rch exec --job -- python3 -BI e2e/check_verified_cut.py`. The worker disk monitor refused four
+    launches before the first assertion. The saved allocations alone do not establish native pricing.
+- [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.
+  - [x] Reproduce all six capability refusals at `4d92ee4`. Move file and argument reads to the T gate driver.
+  - [x] Keep subprocess creation inside private mirror tests. Retain both loops, real CAS staging and stale-status detection.
+  - [x] Check the old and new test names and reject duplicate, unrelated or ignored runs.
+  - [x] Run the unchanged 18 static checks against `2cd346d` with its Git history and matching tracker.
+    All 221 closures passed, including the six historical gate records.
+  - [x] Replay the same 40 wedge inputs. Each output byte matched the run at `7b6228a`.
+  - [x] Check the moved loopback on RCH and compare the roster, ten refusals, nine snapshots and bootstrap inputs.
+  - [x] Retain the [outputs and command](../docs/delivery/artifacts/6070df8c2349d3e49f61a3db441335def97eed5c8bc742c8cc1853c3dcd17d1f) and reconcile the tracker after verification.
 - [x] Retain all six completed handoffs and replays. Rehash the 195 distinct artifacts cited by 215 output closures.
 - [x] Verify the 624 original plan rows and check for cycles and unclaimed ready work.
-- [ ] Complete the additional remote regressions and check the local mirrors.
+- [x] Pass all 205 repository Python tests, 97 Week-1 tests and ten planning inventory tests.
+- [ ] Finish the remote wedge unit run and check the local mirrors.
 - [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
 
 ## Choose the next loads and a way to pay for them
@@ -400,9 +413,10 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
     on the clean source tree at `ffd08ca1815321a81f36c37070ea5072639af912`. RCH confirmed exit 0 and release.
   - [x] Format the changed staging expressions and [repeat the remote type check](../docs/delivery/artifacts/d6becdd312aee9b17861004bdd64fda2aa9b453b52f7afbafccd4350faf0af3e)
     on `8b756322f94da84ae97a6a86cdee544c0b7df9af`. Both workers acknowledged completion and released their resources.
-  - [ ] Run the combined ingest tests on `8b75632` or its successor. The [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
-    on `ffd08ca` occurred before Cargo started. The final admission check found no eligible worker.
-    See `ff-wp-03-bmd.10` for the command. Update its base to the code revision being tested.
+  - [ ] Run the combined ingest library tests. Earlier attempts hit a [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
+    or source-transfer timeout before Cargo started. Since `2cd346d` the mirror loopback runs in the library suite.
+    Use `rch exec --require-remote -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib`.
+    Append `week1_handoff -- --nocapture` for the isolated transfer log.
   - [x] Check the direct store reader against the independent row-by-row construction, including stale statuses.
   - [x] Verify the sub-exit on disk, re-stage and reverse order. Recompute the snapshot multiset from the declared population.
     Run `python3 -I e2e/data_week1_handoff.py --check-log LOG` on the completed Rust log.

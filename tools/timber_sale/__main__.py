@@ -48,6 +48,8 @@ def main():
                         help="least collection to earn this much on the next shift after financing")
     parser.add_argument("--cover-late", action="store_true",
                         help="require repayment with any one mill one day late for --next-loads --finance")
+    parser.add_argument("--cover-buyer-late", metavar="DAYS", type=days,
+                        help="require repayment if all mills of one buyer pay 1 to DAYS late (1–365)")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
     parser.add_argument("--purchases", action="store_true", help="include signed purchases in --margins")
@@ -140,6 +142,11 @@ def main():
         parser.error("--collect-for requires --next-loads with --finance and no CSV export")
     if args.cover_late and not (args.next_loads and args.finance):
         parser.error("--cover-late requires --next-loads with --finance")
+    if args.cover_buyer_late is not None:
+        if not (args.next_loads and args.finance):
+            parser.error("--cover-buyer-late requires --next-loads with --finance")
+        if not 1 <= args.cover_buyer_late <= 365:
+            parser.error("--cover-buyer-late requires 1 to 365 days")
     if steps and (not args.next_loads or args.dispatch_csv or args.finance):
         parser.error("funding steps require --next-loads without --dispatch-csv or --finance")
     if args.dispatch_csv and not (args.dispatch or args.next_loads):
@@ -161,7 +168,8 @@ def main():
     try:
         if args.next_loads:
             if args.finance:
-                report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for)
+                report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for,
+                                        buyer_days=args.cover_buyer_late or 0)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
                                     funding=steps, collections=args.collection_steps)

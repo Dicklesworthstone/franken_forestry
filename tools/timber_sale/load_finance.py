@@ -2,41 +2,102 @@
 
 from collections import Counter
 from dataclasses import asdict
+from itertools import chain
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
 from next_loads import CollectionSteps, Search, Shift, display_routes
 from sale import dollars
 
 
-def service(plan, schedules, line, cash):
-    """Reserve all costs at opening, including commission, then collect gross."""
-    gross = Counter()
-    for row in plan["lines"]:
-        if row["bid"]:
-            gross[row["bid"]] += row["gross_cents"]
-    receipts = Counter()
-    for mill, amount in gross.items():
-        receipts.update(installments(amount, schedules[mill]))
-    flow = dict(gross_cents=plan["gross_cents"], commission_cents=plan["commission_cents"],
-                upfront_cents=plan["cost_cents"] - plan["purchase_cents"])
-    return funded_case(flow, receipts, line, cash, plan["purchase_cents"])
+class Payments:
+    """One fixed shift. Round each mill's installments before pooling by date."""
+
+    def __init__(self, plan, schedules):
+        gross = Counter()
+        buyers = {}
+        for row in plan["lines"]:
+            if row["bid"]:
+                gross[row["bid"]] += row["gross_cents"]
+                buyers.setdefault(row["buyer"], set()).add(row["bid"])
+        self.by_buyer = {buyer: sorted(mills) for buyer, mills in sorted(buyers.items())}
+        self.by_mill = {m: installments(gross[m], schedules[m]) for m in sorted(gross)}
+        self.receipts = Counter()
+        for payments in self.by_mill.values():
+            self.receipts.update(payments)
+        self.purchase = plan["purchase_cents"]
+        self.flow = dict(gross_cents=plan["gross_cents"], commission_cents=plan["commission_cents"],
+                         upfront_cents=plan["cost_cents"] - self.purchase)
+
+    def scheduled(self, line, cash):
+        return funded_case(self.flow, self.receipts, line, cash, self.purchase)
+
+    def delays(self, line, cash, cover_late, buyer_days):
+        """Shift one mill or one buyer at a time. Recombine before accruing interest."""
+        def pay(mills, days):
+            receipts = self.receipts.copy()
+            for mill in mills:
+                for due, amount in self.by_mill[mill].items():
+                    receipts[due] -= amount
+                    receipts[due + days] += amount
+            return funded_case(self.flow, receipts, line, cash, self.purchase)
+
+        if cover_late:
+            for mill in self.by_mill:
+                yield dict(delayed_mill=mill), pay([mill], 1)
+        if not buyer_days:
+            return
+        for buyer, mills in self.by_buyer.items():
+            # Due dates can merge or cross. Interest rounds on each payment
+            # date, so testing only the last day can miss a worse result.
+            # Once every installment is past maturity, further slips leave
+            # both repayment and total gross unchanged.
+            first = min(min(self.by_mill[m]) for m in mills)
+            last = min(buyer_days, max(1, line.maturity_day - first + 1))
+            for days in range(1, last + 1):
+                yield dict(delayed_buyer=buyer, delayed_mills=mills, delay_days=days), pay(mills, days)
+
+    def report(self, line, cash, buyer_days):
+        """Keep the existing mill sensitivity and the worst dated replay per buyer."""
+        result = {"one_day_delay": {}}
+        if buyer_days:
+            result.update(buyer_delay_days=buyer_days, buyer_delays={})
+        if line is None:
+            return result
+        for delay, row in self.delays(line, cash, True, buyer_days):
+            if "delayed_mill" in delay:
+                result["one_day_delay"][delay["delayed_mill"]] = row
+            else:
+                buyer = delay["delayed_buyer"]
+                prior = result["buyer_delays"].get(buyer)
+                # Only funded plans reach this replay. Keep the first tie.
+                if row["status"] != "funded":
+                    raise ValueError("selected buyer delay fails repayment")
+                if prior is None or row["net_cents"] < prior["net_cents"]:
+                    result["buyer_delays"][buyer] = dict(row, **delay)
+        return result
 
 
-def delayed_payments(plan, schedules, line, cash):
-    """Hold the draw and shipments fixed. Slip all installments from one mill."""
-    for mill in sorted(set(plan["routes"].values())):
-        late = schedules.copy()
-        late[mill] = {day + 1: share for day, share in schedules[mill].items()}
-        yield mill, service(plan, late, line, cash)
+def missed_deadline(schedules, buyers, line, buyer_days):
+    """Can a required case put every possible receipt after maturity?"""
+    early = {m: min(days) for m, days in schedules.items() if min(days) <= line.maturity_day}
+    if not early:
+        return dict(status="no_receipts_by_maturity")
+    payers = {buyers[m] for m in early}
+    if buyer_days and len(payers) == 1:
+        days = line.maturity_day + 1 - min(early.values())
+        if days <= buyer_days:
+            return dict(status="no_receipts_by_maturity", delayed_buyer=next(iter(payers)),
+                        delayed_mills=sorted(early), delay_days=days)
+    return None
 
 
 class DatedSearch(Search):
     """A higher undated margin can miss maturity. Check each candidate's own receipts."""
 
-    def __init__(self, shift, schedules, line, cash, cover_late):
+    def __init__(self, shift, schedules, line, cash, cover_late, buyer_days):
         super().__init__(shift, cash + line.limit_cents - line.fee_cents)
         self.schedules, self.line, self.cash = schedules, line, cash
-        self.cover_late = cover_late
+        self.cover_late, self.buyer_days = cover_late, buyer_days
         self.shortfall = None
         # A facility is useful only for work outside the cash budget. Even
         # the dearest routes, all setup fees and rounding both scale
@@ -60,19 +121,22 @@ class DatedSearch(Search):
         if -score[1] <= self.cash:
             return
         plan = self.reprice(score, self.routes)
-        result = service(plan, self.schedules, self.line, self.cash)
-        cases = {None: result}
-        if self.cover_late:
-            cases.update(delayed_payments(plan, self.schedules, self.line, self.cash))
-        if any(row["status"] == "opening_shortfall" for row in cases.values()):
+        payments = Payments(plan, self.schedules)
+        result = payments.scheduled(self.line, self.cash)
+        if result["status"] == "opening_shortfall":
             raise ValueError("loan draw exceeds the searched spending limit")
-        worst = max(cases, key=lambda k: cases[k]["maturity_gap_cents"])
-        gap = cases[worst]["maturity_gap_cents"]
+        cause, worst = dict(delayed_mill=None), result
+        minimum = result["net_cents"]
+        for delay, row in payments.delays(self.line, self.cash, self.cover_late, self.buyer_days):
+            if row["maturity_gap_cents"] > worst["maturity_gap_cents"]:
+                cause, worst = delay, row
+            if not worst["maturity_gap_cents"]:
+                minimum = min(minimum, row["net_cents"])
+        gap = worst["maturity_gap_cents"]
         if gap:
             if self.shortfall is None or gap < self.shortfall["maturity_gap_cents"]:
-                self.shortfall = dict(cases[worst], routes=self.routes.copy(), delayed_mill=worst)
+                self.shortfall = dict(worst, routes=self.routes.copy(), **cause)
             return
-        minimum = min(row["net_cents"] for row in cases.values())
         rank = (minimum, result["net_cents"], *score[1:])
         if self.best is None or rank > self.best[0]:
             self.best = rank, dict(result, routes=self.routes.copy(), decision_net_cents=minimum)
@@ -84,8 +148,9 @@ class DatedSearch(Search):
             return dict(status="opening_shortfall", cash_gap_cents=required["cost_cents"] - self.budget)
         if self.budget <= self.cash:
             return dict(status="no_additional_capacity")
-        if all(min(days) > self.line.maturity_day for days in self.schedules.values()):
-            return dict(status="no_receipts_by_maturity")
+        missed = missed_deadline(self.schedules, self.shift.buyer, self.line, self.buyer_days)
+        if missed:
+            return missed
         self.visit(0, 0, 0, 0)
         if self.best:
             return self.best[1]
@@ -95,13 +160,12 @@ class DatedSearch(Search):
 class CollectionGoal(CollectionSteps):
     """Smallest collection reaching a net target, even if today's loans cannot fund the locks."""
 
-    def __init__(self, shift, cash, schedules, facilities, cover_late, target):
+    def __init__(self, shift, cash, schedules, facilities, cover_late, target, buyer_days):
         super().__init__(shift, cash)
         self.schedules, self.facilities = schedules, facilities
-        self.cover_late, self.target = cover_late, target
-        first_receipt = min((day for payments in schedules.values() for day in payments), default=None)
+        self.cover_late, self.target, self.buyer_days = cover_late, target, buyer_days
         self.loans = {name: f for name, f in facilities.items()
-                      if f.limit_cents > f.fee_cents and first_receipt is not None and first_receipt <= f.maturity_day}
+                      if f.limit_cents > f.fee_cents and not missed_deadline(schedules, shift.buyer, f, buyer_days)}
         self.capacity = max((f.limit_cents - f.fee_cents for f in self.loans.values()), default=0)
         self.budget += self.capacity
         self.limit = sum(self.eligible.values())
@@ -115,14 +179,14 @@ class CollectionGoal(CollectionSteps):
         least = max(self.credit_gap(), cost - self.cash - self.capacity)
         return least > self.limit or (least == self.limit and upper < self.at_limit)
 
-    def evaluate(self, plan, line, amount):
+    def evaluate(self, payments, line, amount):
         opening = self.cash + amount
-        scheduled = service(plan, self.schedules, line, opening)
+        scheduled = payments.scheduled(line, opening)
         if scheduled["status"] != "funded" or scheduled["net_cents"] < self.target:
             return None
         worst = scheduled["net_cents"]
-        if self.cover_late and scheduled["draw_cents"]:
-            for _, late in delayed_payments(plan, self.schedules, line, opening):
+        if scheduled["draw_cents"]:
+            for _, late in payments.delays(line, opening, self.cover_late, self.buyer_days):
                 if late["status"] != "funded" or late["net_cents"] < self.target:
                     return None
                 worst = min(worst, late["net_cents"])
@@ -136,7 +200,7 @@ class CollectionGoal(CollectionSteps):
         high = min(self.limit, cost - self.cash - 1)
         if credit > high:
             return
-        plan = None
+        payments = None
         for name, line in self.loans.items():
             if net - line.fee_cents < self.target:
                 continue
@@ -144,19 +208,19 @@ class CollectionGoal(CollectionSteps):
             right = min(high, self.limit)
             if low > right or (low == self.limit and net - line.fee_cents < self.at_limit):
                 continue
-            if plan is None:
-                plan = self.shift.price(self.routes, room=self.ceiling)
+            if payments is None:
+                payments = Payments(self.shift.price(self.routes, room=self.ceiling), self.schedules)
             # With fixed shipments the receipts never change. More cash
             # reduces the draw. At each event, rounded interest and unpaid
             # principal cannot increase, including in each delayed case.
-            result = self.evaluate(plan, line, low)
+            result = self.evaluate(payments, line, low)
             if result is None:
-                result = self.evaluate(plan, line, right) if right > low else None
+                result = self.evaluate(payments, line, right) if right > low else None
                 if result is None:
                     continue
                 while right - low > 1:
                     mid = (low + right) // 2
-                    trial = self.evaluate(plan, line, mid)
+                    trial = self.evaluate(payments, line, mid)
                     if trial is None:
                         low = mid
                     else:
@@ -175,7 +239,7 @@ class CollectionGoal(CollectionSteps):
             elif amount == self.limit:
                 self.at_limit = max(self.at_limit, worst)
 
-    def one_cent_less(self, name, plan, amount, gaps):
+    def one_cent_less(self, name, payments, amount, gaps):
         """Explain the shortfall on the same routes. The search also tried different routes."""
         if not amount:
             return None
@@ -183,20 +247,18 @@ class CollectionGoal(CollectionSteps):
             return dict(reason="buyer_credit", gap_cents=1)
         opening = self.cash + amount - 1
         line = self.facilities[name]
-        scheduled = service(plan, self.schedules, line, opening)
+        scheduled = payments.scheduled(line, opening)
         if scheduled["status"] == "opening_shortfall":
             reason = "signing_fee" if opening < line.fee_cents else "draw_limit"
             if name == CASH:
                 reason = "cash_budget"
             return dict(reason=reason, gap_cents=scheduled["cash_gap_cents"])
-        cases = {None: scheduled}
-        if self.cover_late and scheduled["draw_cents"]:
-            cases.update(delayed_payments(plan, self.schedules, line, opening))
-        for mill, case in cases.items():
+        late = payments.delays(line, opening, self.cover_late, self.buyer_days)
+        for delay, case in chain([(dict(delayed_mill=None), scheduled)], late):
             if case["maturity_gap_cents"]:
-                return dict(reason="maturity", gap_cents=case["maturity_gap_cents"], delayed_mill=mill)
+                return dict(reason="maturity", gap_cents=case["maturity_gap_cents"], **delay)
             if case["net_cents"] < self.target:
-                return dict(reason="contribution", gap_cents=self.target - case["net_cents"], delayed_mill=mill)
+                return dict(reason="contribution", gap_cents=self.target - case["net_cents"], **delay)
         raise ValueError("a smaller collection still meets the goal")
 
     def result(self, name):
@@ -204,15 +266,16 @@ class CollectionGoal(CollectionSteps):
         amount = -rank[0]
         plan, gaps, targets = self.apply_collection(amount, score, routes)
         line = self.facilities[name]
-        replay = self.evaluate(plan, line, amount)
+        payments = Payments(plan, self.schedules)
+        replay = self.evaluate(payments, line, amount)
         if not replay or (replay[1], replay[0]["net_cents"], replay[0]["draw_cents"]) != (*rank[1:3], draw):
             raise ValueError("collection and debt service disagree")
         scheduled, worst = replay
-        delayed = dict(delayed_payments(plan, self.schedules, line, self.cash + amount)) if draw else {}
+        delayed = payments.report(line if draw else None, self.cash + amount, self.buyer_days)
         return dict(collection_cents=amount, targets=targets, credit_gap_by_buyer_cents=gaps,
                     routes=routes, cost_cents=plan["cost_cents"], facility=name, scheduled=scheduled,
-                    decision_net_cents=worst, one_day_delay=delayed,
-                    one_cent_less=self.one_cent_less(name, plan, amount, gaps))
+                    decision_net_cents=worst, **delayed,
+                    one_cent_less=self.one_cent_less(name, payments, amount, gaps))
 
     def solve(self, report):
         # Price the cash alternative directly from the existing exact frontier.
@@ -254,19 +317,21 @@ class CollectionGoal(CollectionSteps):
                     minimum=minimum, cash_only=cash_only)
 
 
-def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None):
+def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0):
+    if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
+        raise ValueError("buyer delay must be a whole number of days from 0 through 365")
     shift = Shift(directory, cutoff)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
-    report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff)
+    report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days)
     if collect_for is not None:
-        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for)
+        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days)
         report["collection_goal"] = goal.solve(report)
     return report
 
 
-def current_financing(shift, schedules, facilities, cash, cover_late, cutoff):
+def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days=0):
     locks = {k: v.current for k, v in shift.market.loads.items() if v.locked}
     required = shift.price(locks)
     report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=cash, locked=locks,
@@ -275,18 +340,20 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff):
                   facilities={k: asdict(v) for k, v in facilities.items()}, offers={},
                   selected=None, best=None, gain_over_cash_cents=None, projected_job_after_finance_cents=None,
                   cover_late=cover_late, one_day_delay={})
+    if buyer_days:
+        report.update(buyer_delay_days=buyer_days, buyer_delays={})
     if report["violations"]:
         return report
     offers = report["offers"]
     base = Search(shift, cash).solve()
     if base:
-        offers[CASH] = dict(service(base, schedules, facilities[CASH], cash), routes=base["routes"],
+        offers[CASH] = dict(Payments(base, schedules).scheduled(facilities[CASH], cash), routes=base["routes"],
                              decision_net_cents=base["net_cents"])
     else:
         offers[CASH] = dict(status="opening_shortfall", cash_gap_cents=required["cost_cents"] - cash)
     for name, line in facilities.items():
         if name != CASH:
-            offers[name] = DatedSearch(shift, schedules, line, cash, cover_late).offer(required)
+            offers[name] = DatedSearch(shift, schedules, line, cash, cover_late, buyer_days).offer(required)
     feasible = [name for name, row in offers.items() if row["status"] == "funded"]
     if feasible:
         # Cash precedes equally profitable loans. Prefer smaller draws and then name order.
@@ -300,13 +367,31 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff):
         report.update(selected=winner, best=best, projected_job_after_finance_cents=shift.earnings + net,
                       gain_over_cash_cents=decision - base["net_cents"] if base else None)
         if winner != CASH:
-            report["one_day_delay"] = dict(delayed_payments(best, schedules, facilities[winner], cash))
-        if cover_late:
-            cases = [result, *report["one_day_delay"].values()]
+            report.update(Payments(best, schedules).report(facilities[winner], cash, buyer_days))
+        if cover_late or buyer_days:
+            cases = [result, *report.get("buyer_delays", {}).values()]
+            if cover_late:
+                cases.extend(report["one_day_delay"].values())
             if any(r["status"] != "funded" for r in cases) or min(r["net_cents"] for r in cases) != decision:
                 raise ValueError("repayment check failed for the selected routes")
             report["worst_projected_job_cents"] = shift.earnings + decision
     return report
+
+
+def delay_description(row):
+    if row.get("delayed_buyer"):
+        days = row["delay_days"]
+        mills = ", ".join(row["delayed_mills"])
+        return f"{row['delayed_buyer']} {days} day{'s' if days != 1 else ''} late ({mills})"
+    return f"{row['delayed_mill']} late" if row.get("delayed_mill") else ""
+
+
+def display_buyer_delays(report):
+    if report.get("buyer_delays"):
+        print("Lowest contribution for each buyer delay on these routes")
+        for row in report["buyer_delays"].values():
+            payoff = next(e["day"] for e in row["events"] if not e["principal_cents"])
+            print(f"  {delay_description(row)}  |  repaid day {payoff}  |  after financing {dollars(row['net_cents'])}")
 
 
 def display_collection_goal(report):
@@ -337,12 +422,14 @@ def display_collection_goal(report):
                     print(f"  {mill} a day late  |  short {dollars(late['maturity_gap_cents'])} at maturity")
                 elif late["net_cents"] < goal["target_cents"]:
                     print(f"  {mill} a day late  |  misses target by {dollars(goal['target_cents'] - late['net_cents'])}")
-    label = "worst" if report["cover_late"] else "scheduled"
+        display_buyer_delays(result)
+    label = "worst" if report["cover_late"] or report.get("buyer_delay_days") else "scheduled"
     print(f"  {result['facility']}  |  {label} contribution {dollars(result['decision_net_cents'])}")
     print("  Cash alone  |  " + (dollars(cash["collection_cents"]) + " to collect" if cash else "target out of reach"))
     if result["collection_cents"]:
         why = result["one_cent_less"]
-        late = f" with {why['delayed_mill']} late" if why.get("delayed_mill") else ""
+        delay = delay_description(why)
+        late = f" with {delay}" if delay else ""
         gap = dollars(why["gap_cents"])
         if why["reason"] == "maturity":
             print(f"  One cent less leaves {gap} unpaid at maturity{late}.")
@@ -356,7 +443,13 @@ def display_financed_loads(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  cash {dollars(report['budget_cents'])}")
     print(f"Job contribution so far {dollars(report['job_before_cents'])}"
           f"  |  prior exceptions to review {report['prior_exceptions']}")
-    if report["cover_late"]:
+    days = report.get("buyer_delay_days")
+    covered = report["cover_late"] or days
+    if days:
+        duration = "one day" if days == 1 else f"up to {days} days"
+        extra = " Also test one mill a day late separately." if report["cover_late"] else ""
+        print(f"Require repayment with all mills of any one buyer {duration} late.{extra}")
+    elif report["cover_late"]:
         print("Rank by worst contribution with any one mill a day late. All cases must repay on time.")
     else:
         print("Compare cash with plans requiring an additional draw. Assume all scheduled payments clear.")
@@ -366,13 +459,14 @@ def display_financed_loads(report):
             reason = status.replace("_", " ")
             if status == "maturity_shortfall":
                 reason = f"smallest gap at maturity {dollars(row['maturity_gap_cents'])}"
-                if row["delayed_mill"]:
-                    reason += f" with {row['delayed_mill']} late"
             elif "cash_gap_cents" in row:
                 reason += " " + dollars(row["cash_gap_cents"])
+            delay = delay_description(row)
+            if delay:
+                reason += f" with {delay}"
             print(f"  {name}  |  {reason}")
             continue
-        worst = f"  |  worst {dollars(row['decision_net_cents'])}" if report["cover_late"] else ""
+        worst = f"  |  worst {dollars(row['decision_net_cents'])}" if covered else ""
         print(f"  {name}  |  draw {dollars(row['draw_cents'])}  |  fee {dollars(row['fee_cents'])}"
               f"  |  interest {dollars(row['interest_cents'])}  |  after financing {dollars(row['net_cents'])}{worst}")
     if not report["best"]:
@@ -383,10 +477,10 @@ def display_financed_loads(report):
     print(f"Ship {len(plan['routes'])} of {len(plan['lines'])}  |  opening cost {dollars(plan['cost_cents'])}"
           f"  |  gross {dollars(plan['gross_cents'])}  |  before financing {dollars(plan['net_cents'])}")
     print(f"Choose {name}  |  projected job contribution {dollars(report['projected_job_after_finance_cents'])}")
-    if report["cover_late"]:
+    if covered:
         print(f"Worst projected job contribution {dollars(report['worst_projected_job_cents'])}")
     if report["gain_over_cash_cents"] is not None:
-        label = "Worst gain" if report["cover_late"] else "Gain"
+        label = "Worst gain" if covered else "Gain"
         print(f"{label} over cash {dollars(report['gain_over_cash_cents'])}")
     if name != CASH:
         print(f"Repay by day {report['facilities'][name]['maturity_day']}")
@@ -394,6 +488,7 @@ def display_financed_loads(report):
             print(f"  Day {event['day']}  |  receipt {dollars(event['receipt_cents'])}"
                   f"  |  interest paid {dollars(event['interest_paid_cents'])}"
                   f"  |  principal left {dollars(event['principal_cents'])}")
+        display_buyer_delays(report)
         print("If one mill pays a day late on these same routes")
         for mill, case in report["one_day_delay"].items():
             if case["maturity_gap_cents"]:

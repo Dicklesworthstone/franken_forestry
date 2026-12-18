@@ -551,21 +551,40 @@ class NextLoads(unittest.TestCase):
 
     def test_reapply_minimum_for_after_finance_goal(self):
         receipts, applications = self.read("receipts"), self.read("applications")
-        for late, amount, draw, net in [(False, 58801, 508354, 518466), (True, 88382, 339758, 519563)]:
+        for flags, facility, amount, draw, net in [
+                ([], "Local", 58801, 508354, 518466),
+                (["--cover-late"], "Local", 88382, 339758, 519563),
+                (["--cover-buyer-late", "1"], "Local", 88447, 339693, 519563),
+                (["--cover-late", "--cover-buyer-late", "6"], "Season", 107401, 507063, 529232)]:
             self.write("receipts", receipts)
             self.write("applications", applications)
-            mode = ["--finance"] + (["--cover-late"] if late else [])
+            mode = ["--finance", *flags]
             data = self.report(*mode, "--collect-for", "5175")
             goal = data.pop("collection_goal")
             self.assertEqual(data, self.report(*mode))
             answer = goal["minimum"]
             self.assertEqual((answer["facility"], answer["collection_cents"], answer["decision_net_cents"],
-                              answer["scheduled"]["draw_cents"]), ("Local", amount, net, draw))
+                              answer["scheduled"]["draw_cents"]), (facility, amount, net, draw))
             self.assertEqual(goal["cash_only"]["collection_cents"], 120721)
             self.assertEqual([(p["invoice"], p["target_cents"]) for p in answer["targets"]],
                              [("R-1", 38080), ("R-2", amount - 38080)])
             valley = answer["one_day_delay"]["Valley"]
-            if late:
+            if "--cover-buyer-late" in flags:
+                union = answer["buyer_delays"]["Union"]
+                self.assertEqual(union["delayed_mills"], ["Fork", "Valley"])
+                self.assertEqual(union["delay_days"], int(flags[-1]))
+                self.assertEqual(union["net_cents"], net)
+                if facility == "Local":
+                    self.assertEqual(answer["one_cent_less"], dict(reason="maturity", gap_cents=1,
+                                     delayed_buyer="Union", delayed_mills=["Fork", "Valley"], delay_days=1))
+                    first = union["events"][0]
+                    self.assertEqual((first["day"], first["receipt_cents"], first["interest_paid_cents"],
+                                      first["principal_paid_cents"]), (11, 340410, 717, draw))
+                else:
+                    self.assertEqual(answer["one_cent_less"], dict(reason="buyer_credit", gap_cents=1))
+                    self.assertEqual(data["offers"]["Local"], dict(status="no_receipts_by_maturity",
+                                     delayed_buyer="Union", delayed_mills=["Fork", "Valley"], delay_days=6))
+            elif flags:
                 # At the binding cent Fork pays off the entire loan, before Valley is due.
                 self.assertEqual(answer["one_cent_less"], dict(reason="maturity", gap_cents=1, delayed_mill="Valley"))
                 event = valley["events"][0]
@@ -591,6 +610,107 @@ class NextLoads(unittest.TestCase):
                     self.assertEqual(selected, dict(answer["scheduled"], routes=answer["routes"],
                                                      decision_net_cents=net))
                     self.assertEqual(replay["one_day_delay"], answer["one_day_delay"])
+                    self.assertEqual(replay.get("buyer_delays"), answer.get("buyer_delays"))
+
+    def test_single_mill_minimum_fails_on_the_same_routes_when_union_is_late(self):
+        old = self.report("--finance", "--cover-late", "--collect-for", "5175")["collection_goal"]["minimum"]
+        routes = old["routes"]
+        self.select(*routes)
+        self.write("loads", [dict(r, current_bid=routes[r["load"]], locked="1") for r in self.read("loads")])
+        self.write("credit", [r for r in self.read("credit") if r["facility"] == "Local"])
+        self.write("receipts", self.read("receipts") + [dict(sale="South80", buyer="PineCo", receipt="NEW",
+                   received=DAY, cleared=DAY, returned="", amount_usd="883.82")])
+        self.write("applications", self.read("applications") + [
+            dict(sale="South80", receipt="NEW", invoice=p["invoice"], part=p["part"], applied=DAY,
+                 amount_usd=Decimal(p["target_cents"]) / 100) for p in old["targets"]])
+        budget = "3883.82"
+        self.assertEqual(self.report("--finance", "--cover-late", budget=budget)["selected"], "Local")
+        for days, gap in [(1, 65), (2, 130), (5, 325)]:
+            flags = ["--finance", "--cover-buyer-late", str(days)]
+            plan = self.report(*flags, budget=budget, status=1)
+            loan = plan["offers"]["Local"]
+            self.assertEqual((loan["routes"], loan["draw_cents"]), (routes, 339758))
+            self.assertEqual((loan["delayed_buyer"], loan["delay_days"], loan["maturity_gap_cents"]),
+                             ("Union", days, gap))
+            self.assertEqual(self.cli(*flags, "--dispatch-csv", budget=budget, status=1), "")
+        # Replay the six-day slip on the original schedule through the ordinary solver.
+        self.write("payments", [dict(r, day=str(int(r["day"]) + 6)) if r["bid"] in ("Fork", "Valley") else r
+                                for r in self.read("payments")])
+        replay = self.report("--finance", budget=budget, status=1)
+        self.assertEqual(replay["offers"]["Local"]["status"], "no_receipts_by_maturity")
+        draw = old["scheduled"]["draw_cents"]
+        terms = replay["facilities"]["Local"]
+        interest = Decimal(draw) * terms["annual_bp"] * terms["maturity_day"] / 3650000
+        self.assertEqual(draw + round(interest), 340735)
+
+    def test_buyer_delay_moves_both_mills_and_preserves_dispatch_limits(self):
+        self.select("T02", "T11")
+        self.change("loads", lambda r: r["load"] == "T02", current_bid="Fork")
+        self.change("loads", lambda _: True, locked="1")
+        self.loan("200", "0", "10")
+        self.write("payments", [dict(sale="South80", bid=m, day="10", share_pct="100")
+                                for m in ("Fork", "Valley", "Ridge")])
+        # Both loads are payable by Union. Either one would cover the draw.
+        self.assertEqual(self.report("--finance", "--cover-late", budget=900)["selected"], "Draw")
+        flags = ["--finance", "--cover-buyer-late", "1"]
+        failure = self.report(*flags, budget=900, status=1)
+        self.assertIsNone(failure["best"])
+        short = failure["offers"]["Draw"]
+        self.assertEqual(short["status"], "maturity_shortfall")
+        self.assertEqual(short["delayed_buyer"], "Union")
+        self.assertEqual(short["maturity_gap_cents"], short["draw_cents"])
+        self.assertEqual(self.cli(*flags, "--dispatch-csv", budget=900, status=1), "")
+        self.assertIn("Union 1 day late", self.cli(*flags, budget=900, status=1))
+        self.change("credit", lambda _: True, maturity_day="11")
+        winner = self.report(*flags, budget=900)
+        receipts = winner["buyer_delays"]["Union"]["events"]
+        self.assertEqual(len(receipts), 1)
+        self.assertEqual((receipts[0]["day"], receipts[0]["receipt_cents"]), (11, 205000))
+        self.assertEqual(receipts[0]["principal_cents"], 0)
+        self.assertEqual(winner["best"]["routes"], {"T02": "Fork", "T11": "Valley"})
+        self.assertEqual(self.report(*flags, budget=2000)["selected"], "Cash")
+
+    def test_buyer_delay_checks_intermediate_days_at_rounded_interest_boundaries(self):
+        self.select("T07", "T11")
+        self.change("loads", lambda r: r["load"] == "T07", current_bid="Ridge")
+        self.change("loads", lambda _: True, locked="1")
+        self.loan("500", "0", "35")
+        self.change("credit", lambda _: True, annual_pct="10")
+        self.write("payments", [dict(sale="South80", bid=m, day=str(day), share_pct=str(share))
+                                for m, day, share in [("Valley", 10, 1), ("Valley", 40, 99),
+                                                      ("Ridge", 15, 100), ("Fork", 10, 100)]])
+        data = self.report("--finance", "--cover-buyer-late", "5", budget="578.85")
+        # Interest is rounded twice when the small payment precedes Ridge.
+        # At five days both receipts coincide, with only one rounding.
+        self.assertEqual(data["offers"]["Draw"]["draw_cents"], 49983)
+        charges = []
+        for slip in range(6):
+            first = round(Decimal(49983) * (10 + slip) / 3650)
+            charges.append(first + round(Decimal(49983 + first - 900) * (5 - slip) / 3650))
+        self.assertEqual(charges, [204, 205, 204, 205, 206, 205])
+        union = data["buyer_delays"]["Union"]
+        self.assertEqual((union["delay_days"], union["interest_cents"]), (4, 206))
+        self.assertEqual([e["day"] for e in union["events"]], [14, 15, 44])
+
+    def test_buyer_delay_cli_order_and_coverage_on_export(self):
+        flags = ["--finance", "--cover-buyer-late", "6"]
+        data = self.report(*flags)
+        for sheet in ("loads", "payments", "credit", "buyers", "load_origins"):
+            self.write(sheet, reversed(self.read(sheet)))
+        self.assertEqual(data, self.report(*flags))
+        self.assertEqual(data["buyer_delay_days"], 6)
+        rows = list(csv.DictReader(io.StringIO(self.cli(*flags, "--dispatch-csv"))))
+        self.assertEqual({(r["facility"], r["cover_late"], r["buyer_delay_days"]) for r in rows},
+                         {("Season", "0", "6")})
+        self.assertEqual({r["load"]: r["bid"] for r in rows if r["action"] == "ship"}, data["best"]["routes"])
+        self.assertNotIn("buyer_delay_days", self.cli("--finance", "--dispatch-csv"))
+        self.assertNotIn("buyer_delays", self.report("--finance", "--cover-late"))
+        self.assertIn("Union 6 days late (Fork, Valley)", self.cli(*flags))
+        for bad in ("0", "-1", "1.5", "366", "1_0", "+1"):
+            self.cli("--finance", "--cover-buyer-late", bad, status=2)
+        self.cli("--cover-buyer-late", "1", status=2)
+        self.run_tool("--cash", "3000", *flags, status=2)
+        self.cli(*flags, "--collect-for", "5175", "--dispatch-csv", status=2)
 
     def test_goal_cannot_export_conditional_loads_or_override_a_lock(self):
         self.select("T11")
@@ -669,7 +789,7 @@ class NextLoads(unittest.TestCase):
         # to repayment. Ten days of interest are exactly 10% before rounding.
         loads = {r["load"]: r["product"] for r in self.read("loads")}
         prices = {(r["bid"], r["product"]): Decimal(r["price_usd"]) for r in self.read("rates")}
-        choices = {False: [], True: []}
+        choices = {(): [], ("--cover-late",): [], ("--cover-buyer-late", "1"): []}
         # The three loads together cannot gross more than 16 cents, so
         # 16 new cents cover even routing every load to a single buyer.
         for total in range(17):
@@ -686,16 +806,21 @@ class NextLoads(unittest.TestCase):
                         gross[mill] += round(prices[mill, loads[key]] / 10)
                     interest = round(Decimal(draw) / 10)
                     earned = net - int(bool(draw)) - interest
-                    for late in choices:
-                        received = sum(gross.values()) - (max(gross.values(), default=0) if late else 0)
+                    for flags in choices:
+                        lost = 0
+                        if "--cover-late" in flags:
+                            lost = max(gross.values(), default=0)
+                        if "--cover-buyer-late" in flags:
+                            lost = max(gross["Ridge"], gross["Fork"] + gross["Valley"])
+                        received = sum(gross.values()) - lost
                         if received >= draw + interest:
-                            choices[late].append(((total, -earned, draw), split, routes))
+                            choices[flags].append(((total, -earned, draw), split, routes))
 
         winners = set()
-        for late, options in choices.items():
-            mode = ["--finance"] + (["--cover-late"] if late else [])
+        for flags, options in choices.items():
+            mode = ["--finance", *flags]
             for target in range(max(-key[1] for key, _, _ in options) + 2):
-                with self.subTest(late=late, target=target):
+                with self.subTest(flags=flags, target=target):
                     goal = self.report(*mode, "--collect-for", str(Decimal(target) / 100),
                                        budget="0.01")["collection_goal"]
                     for name in ("minimum", "cash_only"):
@@ -712,9 +837,10 @@ class NextLoads(unittest.TestCase):
                         self.assertEqual(actual, best)
                         self.assertIn((best, dict(PineCo=paid["PineCo"], Union=paid["Union"]), answer["routes"]), options)
                         if name == "minimum":
-                            winners.add((late, answer["facility"]))
-        self.assertIn((False, "Draw"), winners)
-        self.assertIn((True, "Cash"), winners)
+                            winners.add((flags, answer["facility"]))
+        self.assertIn(((), "Draw"), winners)
+        self.assertIn((("--cover-late",), "Cash"), winners)
+        self.assertIn((("--cover-buyer-late", "1"), "Cash"), winners)
 
     def test_dated_offers_against_all_assignments(self):
         self.small_market()
@@ -733,11 +859,13 @@ class NextLoads(unittest.TestCase):
                 load = loads[key]
                 gross[mill] += cents(rate[mill, load["product"]] * Decimal(load["quantity"]))
             fork = round(gross["Fork"] * Decimal("0.70"))
-            receipts = [(10 + (delayed == "Fork"), fork), (15 + (delayed == "Valley"), gross["Valley"]),
-                        (30 + (delayed == "Ridge"), gross["Ridge"]),
-                        (45 + (delayed == "Fork"), gross["Fork"] - fork)]
+            receipts = Counter()
+            receipts[10 + delayed.get("Fork", 0)] += fork
+            receipts[15 + delayed.get("Valley", 0)] += gross["Valley"]
+            receipts[30 + delayed.get("Ridge", 0)] += gross["Ridge"]
+            receipts[45 + delayed.get("Fork", 0)] += gross["Fork"] - fork
             last = carry = charges = 0
-            for day, payment in receipts:
+            for day, payment in sorted(receipts.items()):
                 if day > int(terms["maturity_day"]) or not draw:
                     break
                 if not payment:
@@ -752,13 +880,20 @@ class NextLoads(unittest.TestCase):
                 return score[0] - cents(terms["fee_usd"]) - charges
             return None
 
-        for args in (("--finance",), ("--finance", "--cover-late")):
+        for args in (("--finance",), ("--finance", "--cover-late"),
+                     ("--finance", "--cover-buyer-late", "1"),
+                     ("--finance", "--cover-late", "--cover-buyer-late", "20")):
             data = self.report(*args, budget=1350)
+            cases = [{}]
+            if "--cover-late" in args:
+                cases.extend({m: 1} for m in ("Fork", "Valley", "Ridge"))
+            if "--cover-buyer-late" in args:
+                for days in range(1, int(args[-1]) + 1):
+                    cases.extend([{"Ridge": days}, {"Fork": days, "Valley": days}])
             for terms in self.read("credit"):
                 result = data["offers"][terms["facility"]]
                 candidates = []
                 for score, routes in choices:
-                    cases = [None, *set(routes.values())] if data["cover_late"] else [None]
                     values = [payoff(terms, score, routes, late) for late in cases]
                     if None not in values:
                         candidates.append((min(values), values[0], routes))

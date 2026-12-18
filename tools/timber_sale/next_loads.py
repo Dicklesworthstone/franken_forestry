@@ -477,6 +477,9 @@ def export_next(report):
     extra = [report["selected"], int(report["cover_late"])] if financed else []
     if financed:
         fields.extend(["facility", "cover_late"])
+        if "buyer_delay_days" in report:
+            fields.append("buyer_delay_days")
+            extra.append(report["buyer_delay_days"])
     writer.writerow(["sale", "as_of", "load", "tract", "product", "unit", "quantity", "current_bid", "locked",
                      "action", "bid", "buyer", *fields])
     for r in plan["lines"]:

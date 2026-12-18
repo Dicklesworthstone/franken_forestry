@@ -46,6 +46,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
 > and see how the choice changes.
 > [Find how much to collect to earn a target after loan costs](#how-much-must-clear-to-earn-a-target-after-financing).
+> [Test a delay across every mill paid by the same buyer](#what-if-one-buyer-pays-several-mills-late).
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1251,7 +1252,7 @@ the winning loan. `--cover-late` also requires the same routes and draw
 to repay when all installments from any **one** mill slip by one day.
 It maximizes the lowest contribution across those cases and the original
 schedule. Season adds at least **$638.07 over cash** in these cases.
-Longer delays, simultaneous delays and defaults remain outside the test.
+This single-mill test leaves the other mills on schedule, even when they share a buyer.
 
 In `--json`, `best` prices the loads before financing. For the selected
 offer, `events` tracks repayment, `net_cents` includes the fee and scheduled
@@ -1296,6 +1297,42 @@ The current plan and exit status still use cleared funds. This comparison
 cannot export a dispatch. After payment clears, update the receipt and
 application sheets, recheck available cash and rerun without `--collect-for`.
 
+#### What if one buyer pays several mills late?
+
+Union pays both Fork and Valley in the South80 example. If both payments
+slip a day, the $883.82 plan above leaves **$0.65 unpaid**. Fork's first
+receipt arrives on day 11, when interest has grown from $6.52 to $7.17.
+Six days late, neither mill pays by Local's day 15 deadline. The full
+draw plus interest, **$3,407.35**, is still due.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --collect-for 5175 --cover-buyer-late 1
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --collect-for 5175 --cover-buyer-late 6
+```
+
+| Delay at any one buyer | Least to collect from PineCo | Draw | Worst shift contribution |
+| --- | ---: | ---: | ---: |
+| One day | $884.47 | $3,396.93 on Local | $5,195.63 |
+| Up to six days | $1,074.01 | $5,070.63 on Season | $5,292.32 |
+
+For the six-day case, $380.80 on R-1 and $693.21 on R-2 free enough
+credit to send the new loads. Season is repaid on day 21 if Union pays
+six days late. These routes depend on the old payments clearing first.
+
+`--cover-buyer-late DAYS` accepts 1 through 365. It checks the schedule
+and every whole-day delay through that limit, moving all installments
+of one buyer together using `buyers.csv`. Routes and draw stay fixed.
+Receipts on the same day are pooled before paying interest. Rounding
+can make an intermediate day the most expensive. Add `--cover-late`
+to require the separate one-mill cases too. Neither option models
+defaults or concurrent delays at multiple buyers.
+
+In `--json`, `buyer_delays` shows each buyer's lowest contribution,
+affected mills, delay and repayment events for the winning loan.
+`collection_goal.minimum` includes the same detail for a conditional
+loan. Only a funded current plan can export a dispatch. With buyer
+coverage the CSV adds `buyer_delay_days`.
 
 ### What can ship before the buyer pays?
 

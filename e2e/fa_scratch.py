@@ -430,6 +430,41 @@ def settlement_args(args):
     return int(args[1]), args[2:]
 
 
+def saved_input(args):
+    """Pin the requested episode before fetching FA or building any programs."""
+    import mill_cash_fa
+    import next_cut
+
+    _, selection = settlement_args(args)
+    if selection[:1] == ["--from-sale"]:
+        require(len(selection) == 3 and not selection[1].startswith("--"),
+                "expected --from-sale PRIOR.json nominal[:MILL]|receipt_pv[:MILL]")
+        _, filename, choice = selection
+        path = Path(filename)
+    else:
+        path, choice, _, _ = early_command(selection)[-1]
+    next_cut.assignment(choice)
+    raw = path.read_bytes()
+
+    def invalid_constant(value):
+        raise ValueError(f"non-finite sale value {value}")
+
+    doc = json.loads(raw, object_pairs_hook=mill_cash_fa.unique, parse_constant=invalid_constant)
+    require(isinstance(doc, dict) and isinstance(doc.get("inputs"), dict), "expected a saved mill sale")
+    mill_cash_fa.digest(doc.get("terms"))
+    mill_cash_fa.expect(doc["inputs"], cut_tonnes=3200)
+    bids = doc["inputs"].get("bids")
+    require(isinstance(bids, list) and 1 <= len(bids) <= 5
+            and all(isinstance(bid, dict) and isinstance(bid.get("mill"), str) for bid in bids),
+            "invalid saved mill bids")
+    case = next_cut.delivery_case(doc, choice)
+    require(isinstance(case.get("comparison"), dict) and isinstance(case["comparison"].get("sales"), list),
+            "missing prior deliveries")
+    # This validates the request only. Native terms, arithmetic and buyer
+    # reconciliation still have to succeed for the entire original file.
+    return raw
+
+
 def early_command(args):
     import next_cut
 
@@ -542,25 +577,29 @@ def deadline_choice(answer, closed, target):
     return result, selected
 
 
-def prepare_mills(native, args, *, exe=None):
+def prepare_mills(native, args, *, exe=None, saved=None):
     from functools import partial
     import early_collection
     import mill_cash_fa as audit
 
     early = decision = None
     through, args = settlement_args(args)
+    if args[:1] in (["--from-sale"], ["--early-payment"], ["--least-payment"]):
+        raw = saved_input(args) if saved is None else saved
     if exe is None:
         exe = audit.episode()
     check = partial(audit.audit, exe=exe)
     if args[:1] in (["--early-payment"], ["--least-payment"]):
-        when, closed, target, (path, choice, terms, deadline) = early_command(args)
-        raw = path.read_bytes()
+        when, closed, target, (_, choice, terms, deadline) = early_command(args)
         verified = check(native, raw, carry=choice)
         answer = audit.next_cut.simulate(native, check, exe, verified, choice, terms, deadline)
         if when is None:
             decision, early = deadline_choice(answer, closed, target)
         else:
             early = select_payment(answer, when, closed, target)
+    elif args[:1] == ["--from-sale"]:
+        choice = args[2]
+        verified = check(native, raw)
     else:
         choice, command = mill_command(args)
         raw = subprocess.check_output([exe, *command], timeout=120)
@@ -909,12 +948,13 @@ def session(root, programs, args, destination=None, *, prepared=None):
 
 def run_session(root, args, destination):
     pinned = prepared = None
-    if args[:1] in (["--least-payment"], ["--settle-through"]):
-        # Score before compiling the journal tools. A ready, wait or
-        # unavailable answer needs no book and cannot issue a proof.
+    if args[:1] in (["--from-sale"], ["--early-payment"], ["--least-payment"], ["--settle-through"]):
+        # Don't compile the journal tools for a refused or empty sale,
+        # or when the planner recommends no advance.
+        raw = saved_input(args)
         pinned = export_source(root)
         native = native_models(root)
-        prepared = prepare_mills(native, args)
+        prepared = prepare_mills(native, args, saved=raw)
         if "status" in prepared:
             build = {"commit": PIN, "tree": pinned[1], "profile": "dev",
                      "sha256": {p.name: sha(p) for p in native}}
@@ -948,7 +988,7 @@ def main():
         when, *_ = early_command(selection)
         if through is not None and when:
             require(through >= when["day"], "settlement before payment")
-    elif args and args != ["--self-test"]:
+    elif args and args != ["--self-test"] and args[0] != "--from-sale":
         mill_command(args)
     with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:
         root = Path(tmp)

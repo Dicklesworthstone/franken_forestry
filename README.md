@@ -2349,6 +2349,33 @@ The same option works before `nominal` or `receipt_pv`. A run without a
 positive invoice produces no proof files. A recipient who gets the key
 and files from one untrusted source can check internal consistency only.
 
+#### Can I journal the sale I already saved?
+
+Use `--from-sale` with the original episode report and the assignment you
+want to try. For example, start with [the two buyers and A closed](#what-if-a-mill-was-closed-on-the-first-cut).
+Keep the original `sale.json` in the project directory and choose a new
+proof directory.
+
+```bash
+rch exec --job --result-dir sale-proof -- python3 -I e2e/fa_scratch.py \
+  --proof-out sale-proof --from-sale sale.json receipt_pv:A > comparison.json
+jq '.example | {choice, report_sha256, shipped_tonnes, stranded_tonnes, snapshots}' comparison.json
+rch exec --job -- python3 -I e2e/fa_scratch.py --reprice-proof \
+  comparison.json sale-proof invoiced sale.json receipt_pv:A \
+  --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 > next.json
+```
+
+The journal reads the report once before building. It checks the terms,
+invoices, buyer limits and payment calendar, then posts just the selected
+assignment. Carry the same bytes and assignment into `--reprice-proof`.
+Even changing indentation changes the report hash. Use `closing` in the
+last command to see the position after scheduled payments.
+
+For a plain nominal sale, use `nominal`. A dated selection requires a
+report with `--receipt-pv`. Repricing also needs `--funds`, `--debtors`
+and positive invoices on the first sale. This is a consistency check on
+a supplied simulation. It does not authenticate who produced the file.
+
 ### Which mill should I choose if payment dates matter?
 
 Append `--receipt-pv` after the bids to compare the usual invoice choice

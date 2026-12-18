@@ -238,6 +238,40 @@ def shared_buyer(dates, advances, at_issue=True):
 
 
 class VerifiedCutTests(unittest.TestCase):
+    def test_invalid_saved_sales_leave_no_proof_or_build(self):
+        # Deliberately incomplete documents only exercise the read-before-build check.
+        # The native runner supplies an actual sale for posting and verification.
+        header = {"terms": "a" * 64, "inputs": {"cut_tonnes": 3200, "bids": [{"mill": "A"}]}}
+        suffix = ["--from-sale", "prior.json", "nominal:A"]
+        cases = [
+            (suffix[:1], "", "expected --from-sale"),
+            ([*suffix, "--mills"], "", "expected --from-sale"),
+            (["--from-sale", "prior.json", "nominal:landing"], "", "invalid first-sale mill"),
+            (["--settle-through", "1", *suffix], "", "settlement requires a payment selection"),
+            (suffix, "[]", "expected a saved mill sale"),
+            (suffix, '{"terms":"bad","inputs":{}}', "invalid digest"),
+            (suffix, '{"inputs":{},"inputs":{}}', "duplicate JSON field"),
+            (suffix, '{"inputs":{"a":NaN}}', "non-finite sale value"),
+            (suffix, json.dumps(dict(header, cases=None)), "invalid prior delivery cases"),
+            (suffix, json.dumps(dict(header, cases=[{}])), "invalid prior delivery cases"),
+            (suffix, json.dumps(dict(header, cases=[{"closed": None}])), "missing or repeated prior delivery case"),
+            (suffix, json.dumps(dict(header, cases=[{"closed": "A"}] * 2)), "missing or repeated prior delivery case"),
+            (suffix, json.dumps(dict(header, cases=[{"closed": "A"}])), "missing prior deliveries"),
+            (["--from-sale", "prior.json", "receipt_pv:A"], json.dumps(header), "missing or repeated prior delivery case"),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "prior.json"
+            for args, data, reason in cases:
+                with self.subTest(reason=reason, args=args):
+                    path.write_text(data)
+                    result = subprocess.run([sys.executable, "-BI", E2E / "fa_scratch.py", "--proof-out", "proof", *args],
+                                            cwd=folder, env={"PATH": ""}, text=True, capture_output=True, timeout=10)
+                    self.assertEqual((result.returncode, result.stdout), (1, ""))
+                    self.assertIn(reason, result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertEqual(list(Path(folder).iterdir()), [path])
+                    self.assertEqual(path.read_text(), data)
+
     @staticmethod
     def saved(name):
         saved = check_verified_cut.archives()[name]

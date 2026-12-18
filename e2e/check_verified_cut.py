@@ -206,8 +206,7 @@ def check_closed_sale(root, native, programs, exe):
         assert [case["closed"] for case in day30["cases"]] == [None, "A", "B"]
         print("FIRST SALE", selector, buyer, "at_day_30", paid, "advance", need, flush=True)
 
-    def rehearse(name, args):
-        prepared = fa_scratch.prepare_mills(native, args, exe=exe)
+    def rehearse(name, args, prepared):
         assert prepared["report_sha256"] == fa_scratch.sha(prior)
         assert prepared["checked_sale"]["closed"] == "A"
         assert sum(r["tonnes"] for r in prepared["deliveries"]) == 3200
@@ -218,9 +217,32 @@ def check_closed_sale(root, native, programs, exe):
         trusted.write_text(json.dumps({"example": example}))
         return [str(trusted), str(proof)]
 
-    ordinary = rehearse("ordinary", request)
-    advanced = rehearse("advanced", ["--settle-through", "61", "--early-payment", "30", "after_collections",
-                                     "-", "contingency", str(prior), request[0], "--by-day", "30", *bids])
+    # The operator can have the same sale in a different byte representation.
+    # A replacement during compilation must not change the journal input.
+    generated = fa_scratch.prepare_mills(native, request, exe=exe)
+    original = prior.read_bytes()
+    assert generated["report_sha256"] == fa_scratch.sha(prior)
+    saved_args = ["--from-sale", str(prior), request[0]]
+    formatted = json.dumps(json.loads(original), indent=3, sort_keys=True).encode() + b"\n"
+    assert formatted != original
+    prior.write_bytes(formatted)
+    pinned = fa_scratch.saved_input(saved_args)
+    prior.write_bytes(original)
+    saved = fa_scratch.prepare_mills(native, saved_args, exe=exe, saved=pinned)
+    assert saved == dict(generated, report_sha256=hashlib.sha256(formatted).hexdigest())
+    prior.write_bytes(formatted)
+    ordinary = rehearse("ordinary", saved_args, saved)
+    prior.write_bytes(original)
+    try:
+        verified_cut.preflight([*ordinary, "invoiced", str(prior), request[0], *bids])
+    except ValueError as error:
+        assert "wrong prior sale or assignment" in str(error)
+    else:
+        raise AssertionError("accepted a regenerated file for the saved journal")
+    prior.write_bytes(formatted)
+    advance_args = ["--settle-through", "61", "--early-payment", "30", "after_collections",
+                    "-", "contingency", str(prior), request[0], "--by-day", "30", *bids]
+    advanced = rehearse("advanced", advance_args, fa_scratch.prepare_mills(native, advance_args, exe=exe))
     for pair, stage, day, paid, need in [(ordinary, "invoiced", 1, 0, 720000),
                                           (ordinary, "closing", 61, 960000, 0),
                                           (advanced, "conditional", 30, 720000, 0),
@@ -246,6 +268,25 @@ def check_closed_sale(root, native, programs, exe):
         else:
             raise AssertionError("accepted another assignment of the same sale")
     print("FIRST SALE PASS schedules=4 journals=2 verified=4 wrong_assignment_refused=3", flush=True)
+
+    edited = json.loads(formatted)
+    next_cut.delivery_case(edited, request[0])["invoiced_cents"] -= 1
+    prior.write_text(json.dumps(edited))
+    try:
+        fa_scratch.prepare_mills(native, saved_args, exe=exe)
+    except ValueError as error:
+        assert "mismatch in invoiced_cents" in str(error), str(error)
+    else:
+        raise AssertionError("accepted a missing cent from the saved report")
+    for tonnes in (1600, 0):
+        partial_command = [f"B:320:10:{tonnes}:61" if arg == bids[-1] else arg for arg in command]
+        prior.write_bytes(subprocess.check_output([exe, *partial_command], timeout=120))
+        sale = fa_scratch.prepare_mills(native, saved_args, exe=exe)
+        assert sale["shipped_tonnes"] == tonnes and sale["stranded_tonnes"] == 3200-tonnes
+        assert sale["checked_sale"]["invoiced_cents"] == 300 * tonnes
+        if not tonnes:
+            assert sale["status"] == "no_positive_invoice" and not sale["report"] and not sale["fa_calls"]
+    print("SAVED SALE PASS pinned_bytes=1 regenerated_refused=1 missing_cent_refused=1 partial=1600 idle=0", flush=True)
 
 
 if __name__ == "__main__":

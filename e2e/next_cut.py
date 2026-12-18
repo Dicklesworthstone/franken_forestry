@@ -30,6 +30,9 @@ def select_sale(rows, selector):
 def delivery_case(doc, selector):
     policy, closed = assignment(selector)
     section = doc if policy == "nominal" else doc.get(policy, {})
+    require(isinstance(section, dict) and isinstance(section.get("cases", []), list)
+            and all(isinstance(c, dict) and "closed" in c for c in section.get("cases", [])),
+            "invalid prior delivery cases")
     matches = [c for c in section.get("cases", []) if c["closed"] == closed]
     require(len(matches) == 1, "missing or repeated prior delivery case")
     return matches[0]

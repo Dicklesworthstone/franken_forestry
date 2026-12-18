@@ -10,7 +10,7 @@ from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
-from margins import display_margins, export_margins, margins
+from margins import display_margins, export_margins, export_tracts, margins
 from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
@@ -37,6 +37,7 @@ def main():
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
+    parser.add_argument("--purchases", action="store_true", help="include signed purchases in --margins")
     parser.add_argument("--credit-as-of", metavar="YYYY-MM-DD", type=iso_day,
                         help="enforce remaining buyer credit with --dispatch")
     funding = parser.add_mutually_exclusive_group()
@@ -68,6 +69,7 @@ def main():
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
     output.add_argument("--settlement-csv", action="store_true", help="export --settle balances by tract")
+    output.add_argument("--tracts-csv", action="store_true", help="export tract and mill costs with --margins --purchases")
     output.add_argument("--quotes-csv", action="store_true", help="export individual portfolio price ceilings")
     output.add_argument("--routes-csv", action="store_true", help="export portfolio routes and contract cash by case")
     scenario = parser.add_mutually_exclusive_group()
@@ -122,6 +124,10 @@ def main():
         parser.error("--margins-csv requires --margins")
     if args.settlement_csv and not args.settle:
         parser.error("--settlement-csv requires --settle")
+    if args.purchases and (not args.margins or args.margins_csv):
+        parser.error("--purchases requires --margins, use --tracts-csv for the purchase breakdown")
+    if args.tracts_csv and not args.purchases:
+        parser.error("--tracts-csv requires --margins and --purchases")
     if args.credit_as_of and (not args.dispatch or args.closed is not None or args.extra_slot is not None):
         parser.error("--credit-as-of requires --dispatch without --closed or --extra-slot")
     if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
@@ -145,7 +151,7 @@ def main():
         elif args.cost_audit:
             report = audit_costs(args.directory, args.cost_audit)
         elif args.margins:
-            report = margins(args.directory, args.margins)
+            report = margins(args.directory, args.margins, purchases=args.purchases)
         elif args.collections:
             report = balances(args.directory, args.collections, reconcile=args.reconcile)
         elif checking:
@@ -183,6 +189,8 @@ def main():
         export_settlement(report)
     elif args.settle:
         display_settlement(report)
+    elif args.tracts_csv:
+        export_tracts(report)
     elif args.margins_csv:
         export_margins(report)
     elif args.margins:

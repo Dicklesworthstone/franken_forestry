@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Ship the statement and CSV, test cutoff dates, offsets and fractional amounts, and replay negotiated terms.
   - [x] Retain public results and arithmetic checks with their limits.
 - [ ] **ff-wp-06-fyq.26** Calculate job margin and cash coverage after timber purchases.
-  - [ ] Match gross, commission, logging and haul by accepted ticket and isolate shared mill setup.
-  - [ ] Reconcile every tract to the sale after purchases, including signed cuts with no loads.
-  - [ ] Include payment exposure once, retarget eligible collections and retain invoice and cost holds.
-  - [ ] Test the loss, export, cash boundary and rejection paths on the public command.
+  - [x] Match gross, commission, logging and haul by accepted ticket and isolate shared mill setup.
+  - [x] Reconcile every tract to the sale after purchases, including signed cuts with no loads.
+  - [x] Include payment exposure once, retarget eligible collections and retain invoice and cost holds.
+  - [x] Test the loss, export, cash boundary and rejection paths on the public command.
   - [ ] Replay earlier reports and retain full regression evidence.
 - [ ] Verify task closures, graph, hashes, unchanged earlier Beads, tested source and local mirrors.
 

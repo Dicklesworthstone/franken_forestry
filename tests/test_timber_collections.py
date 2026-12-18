@@ -425,6 +425,130 @@ class MillMargins(Books):
         self.cli(*args, status=2)
 
 
+class JobMargins(Books):
+    def job(self, day=DAY, status=1):
+        report = json.loads(self.cli("--margins", day, "--purchases", "--json", status=status))
+        t, job = report["totals"], report["job"]
+        j, s = job["totals"], job["settlement"]["totals"]
+        self.assertEqual(j["contribution_cents"], t["contribution_cents"] - s["purchase_cents"])
+        self.assertEqual(j["reserve_cents"], t["cost_reserve_cents"] + s["reserve_cents"])
+        self.assertEqual(j["after_reserve_cents"], t["usable_cents"] - j["reserve_cents"])
+        self.assertEqual(j["after_follow_up_cents"], j["after_reserve_cents"] + t["follow_up_cents"])
+        targets = sum(x["target_cents"] for x in report["collection_targets"])
+        self.assertEqual(targets + report["uncovered_cents"], max(0, -j["after_reserve_cents"]))
+        self.assertEqual(report["uncovered_cents"], max(0, -j["after_follow_up_cents"]))
+        return report
+
+    def test_reprice_tracts_independently_and_identify_loss_hidden_by_mill_margins(self):
+        report = self.job()
+        job = report["job"]
+        self.assertEqual(report["exception_count"], 13)
+        self.assertTrue(all(row["contribution_cents"] > 0 for row in report["by_mill"].values()))
+        origins = {(r["bid"], r["ticket"]): r["tract"] for r in self.read("origins")}
+        rates = {(r["bid"], r["product"]): r for r in self.read("rates")}
+        commission = {r["bid"]: Decimal(r["commission_pct"]) / 100 for r in self.read("bids")}
+        prices = {r["product"]: Decimal(r["rate_usd"]) for r in self.read("stumpage")}
+        quantity = {g: Decimal(0) for g in prices}
+        earnings = {"North": 0, "South": 0}
+        for line in self.read("deliveries"):
+            mill, grade, size = line["bid"], line["product"], Decimal(line["quantity"])
+            tract = origins[mill, line["ticket"]]
+            gross, log, haul = [round(size * Decimal(rates[mill, grade][k + "_usd"]) * 100)
+                                for k in ("price", "logging", "haul")]
+            earnings[tract] += gross - log - haul - round(gross * commission[mill])
+            if tract == "North":
+                quantity[grade] += size
+        earnings["North"] -= max(410000, sum(round(100 * qty * prices[g]) for g, qty in quantity.items()))
+        earnings["South"] -= 350000
+        self.assertEqual(earnings, {"North": 133274, "South": -103800})
+        self.assertEqual({k: r["contribution_cents"] for k, r in job["by_tract"].items()}, earnings)
+        self.assertEqual(sum(r["setup_cents"] for r in job["mill_costs"].values()), 46500)
+        self.assertEqual(job["mill_costs"]["Fork"]["service_unmatched_cents"], 20000)
+        self.assertEqual(job["totals"]["contribution_cents"], -17026)
+        self.assertEqual(job["totals"]["after_reserve_cents"], -1354920)
+        self.assertEqual(report["uncovered_cents"], 1176840)
+        self.assertIn("Job contribution after purchases -$170.26", self.cli("--margins", DAY, "--purchases", status=1))
+
+    def test_receipt_holds_and_owner_check_returns_affect_coverage_once(self):
+        report = self.job()
+        original = report["job"]["totals"]
+        self.assertEqual(report["totals"]["review_applied_cents"], 275000)
+        self.assertEqual(report["totals"]["usable_cents"], 320000)
+        self.assertEqual(original["owner_excess_cents"], 25093)
+        self.assertEqual(original["reserve_cents"], 1674920)
+        self.assertEqual(self.job("2026-12-16")["job"]["totals"]["after_reserve_cents"], -1354920 + 136921)
+        self.assertEqual(self.job("2026-12-18")["job"]["totals"]["reserve_cents"], 1674920)
+        self.edit("owner_payments", "2026-12-16,,250.93", "2026-12-16,2026-12-18,250.93")
+        cleared = self.job("2026-12-16")["job"]["totals"]
+        reversed_check = self.job("2026-12-18")["job"]["totals"]
+        self.assertEqual(cleared["reserve_cents"] - reversed_check["reserve_cents"], 25093)
+        self.assertEqual(reversed_check["after_reserve_cents"], -1354920 + 25093)
+        self.assertEqual(reversed_check["contribution_cents"], original["contribution_cents"])
+        self.assertEqual(reversed_check["owner_excess_cents"], 0)
+
+    def test_retarget_only_the_remaining_gap_after_checking_purchase_exposure(self):
+        self.correct_costs()
+        MillMargins.correct_buyer(self)
+        self.assertEqual(self.job()["exception_count"], 1)
+        # A small fixed purchase keeps enough eligible invoice parts to cover
+        # the enlarged gap exactly, including a partial last collection.
+        OwnerSettlement.write(self, "owner_payments")
+        OwnerSettlement.write(self, "purchases", "South80,North,Maple,2026-09-01,fixed,51.01",
+                              "South80,South,Oak,2026-10-01,fixed,49")
+        report = self.job(status=0)
+        self.assertEqual(report["totals"]["after_reserve_cents"], -219734)
+        self.assertEqual(report["job"]["totals"]["after_reserve_cents"], -229735)
+        self.assertFalse(report["uncovered_cents"])
+        self.assertEqual(sum(x["target_cents"] for x in report["collection_targets"]), 229735)
+        self.assertNotIn("disputed", {r["part"] for r in report["collection_targets"]})
+        self.assertLess(report["collection_targets"][-1]["target_cents"], report["collection_targets"][-1]["follow_up_cents"])
+        for i, r in enumerate(report["collection_targets"]):
+            usd = Decimal(r["target_cents"]) / 100
+            self.append("receipts", f"South80,{r['buyer']},New{i},{DAY},{DAY},,{usd}")
+            self.append("applications", f"South80,New{i},{r['invoice']},{r['part']},{DAY},{usd}")
+        paid = self.job(status=0)
+        self.assertEqual(paid["job"]["totals"]["after_reserve_cents"], 0)
+        self.assertFalse(paid["collection_targets"])
+        self.edit("purchases", ",51.01", ",51.02")
+        self.assertEqual(self.job(status=0)["collection_targets"][0]["target_cents"], 1)
+
+    def test_zero_load_minimum_counts_at_signing_without_artificial_setup(self):
+        before = self.job("2026-08-31", 0)["job"]
+        self.assertEqual(before["by_tract"], {})
+        self.assertFalse(any(before["totals"].values()))
+        signed = self.job("2026-09-01", 0)["job"]
+        self.assertEqual(signed["by_tract"]["North"]["contribution_cents"], -410000)
+        self.assertFalse(signed["mill_costs"])
+        self.assertEqual(signed["totals"]["reserve_cents"], 410000)
+        self.assertEqual(self.job("2026-10-01")["job"]["by_tract"]["South"]["reserve_cents"], 350000)
+
+    def test_additive_export_and_refusals_do_not_change_the_original_report(self):
+        args = ("--margins", DAY, "--purchases", "--tracts-csv")
+        ordinary = self.cli("--margins", DAY, "--json", status=1)
+        raw = self.cli(*args, status=1)
+        rows = list(csv.DictReader(StringIO(raw)))
+        self.assertEqual([r["scope"] for r in rows], ["tract"] * 2 + ["mill_cost"] * 3)
+        self.assertEqual(sum(int(r["tickets"]) for r in rows), 14)
+        totals = self.job()["job"]["totals"]
+        for key in rows[0]:
+            if key.endswith("_usd"):
+                self.assertEqual(sum(Decimal(r[key]) * 100 for r in rows), totals[key[:-4] + "_cents"])
+        self.reverse("purchases", "owner_payments", "deliveries", "origins", "stumpage")
+        self.assertEqual(self.cli(*args, status=1), raw)
+        self.cli("--settle", DAY, "--purchases", status=2)
+        self.cli("--margins", DAY, "--tracts-csv", status=2)
+        self.cli("--margins", DAY, "--purchases", "--margins-csv", status=2)
+        self.edit("origins", "Valley,001", "Valley,999")
+        self.cli(*args, status=2)
+        self.assertEqual(self.cli("--margins", DAY, "--json", status=1), ordinary)
+        self.reset()
+        self.edit("owner_payments", "CK-25", "CK-24")
+        self.cli(*args, status=2)
+        self.reset()
+        self.edit("cost_bills", "392", "391")
+        self.cli(*args, status=2)
+
+
 class Collections(Books):
     def test_clearance_and_return_replay_at_close_of_day(self):
         for day, pending, credited, returned, follow in [

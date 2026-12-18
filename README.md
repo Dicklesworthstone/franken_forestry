@@ -37,6 +37,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > against accepted scale, advances and outstanding checks.
 > [Compare what each mill earns with what has cleared](#does-the-cash-from-each-mill-cover-the-work)
 > and see which invoices could cover a shortfall.
+> [Check whether the job made money after buying the timber](#did-the-job-make-money-after-buying-the-timber)
+> and identify losses by tract.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1034,6 +1036,46 @@ Exit 1 flags exceptions on either side, 0 means both comparisons agree and
 This cumulative comparison deducts the whole cost of the work, including bills
 already paid. It cannot establish today's bank balance. Timber acquisition,
 financing, overhead and taxes are outside the comparison.
+
+
+### Did the job make money after buying the timber?
+
+Every mill shows a positive contribution on December 15. Include the
+signed purchase prices and South80 **loses $170.26** through that date.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --margins 2026-12-15 --purchases
+python3 -BI tools/timber_sale "$sale" --margins 2026-12-15 --purchases --tracts-csv > job.csv
+```
+
+| Source | Accepted gross | Logging, haul and commission | Timber purchase | Contribution |
+| --- | ---: | ---: | ---: | ---: |
+| North | $10,228.01 | $4,494.34 | $4,400.93 | $1,332.74 |
+| South | $5,650.00 | $3,188.00 | $3,500.00 | −$1,038.00 |
+| Mill setup | | | | −$465.00 |
+| **Job** | **$15,878.01** | **$7,682.34** | **$7,900.93** | **−$170.26** |
+
+Use the [owner settlement](#how-much-is-still-open-on-each-timber-purchase)
+and [mill margin](#does-the-cash-from-each-mill-cover-the-work) sheets
+for the same sale. Each accepted ticket carries its revenue and direct
+charges back to one tract. Fixed prices and guarantees enter on signing.
+Sum all rows of `--tracts-csv` to include the separate `mill_cost` rows for
+setup and contractor claims without a matching ticket. No shared cost is
+arbitrarily assigned to a tract.
+
+The job needs **$16,749.20** to cover its cumulative costs and reserves.
+That includes the $250.93 excess check for review, plus $450 of excess or
+unmatched service claims. With $3,200 in usable receipts, **$13,549.20**
+remains uncovered. Collecting all $1,780.80 eligible for follow-up would
+leave $11,768.40 uncovered. Costs already paid count once. This measures
+coverage from the sale's own receipts, before financing, overhead and tax.
+
+In `--json`, `totals` retains the original mill figures. Use `job.totals`
+for the purchase-inclusive results and `job.settlement` for supporting
+checks. Collection targets use the full reserve. Exit 1 flags invoice,
+service or owner payment exceptions, 0 means the checks agree even on a
+loss, and 2 rejects invalid inputs.
 
 
 ### What can ship before the buyer pays?

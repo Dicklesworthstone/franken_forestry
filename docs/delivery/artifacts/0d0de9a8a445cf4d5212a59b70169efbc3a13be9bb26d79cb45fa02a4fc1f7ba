@@ -1,0 +1,177 @@
+ff-wp-06-fyq.34 and ff-wp-06-fyq.35. Supplied offline simulation only.
+Replay from 76dc4552f0d1eeb4177b902b089b56d2c7e9e9bb. The exhaustive comparison enumerates assignments with the test helper. Debt service is independently calculated below.
+Python 3.15.0
+
+python3 -BI - <<'PY'
+"""Synthetic timber shift cross-check for ff-wp-06-fyq.34 and .35. Run from repository root."""
+import csv
+from collections import Counter
+from decimal import Decimal
+import json
+from pathlib import Path
+import subprocess
+import sys
+sys.path.insert(0, str(Path("tests").resolve()))
+from test_timber_next_loads import NextLoads, DAY, cents, TOOL
+
+def run(args):
+    cmd = [sys.executable, "-BI", str(TOOL), str(TOOL/"dispatch_example"), *args.split(), "--json"]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, text=True, check=False, timeout=20)
+    assert r.returncode in (0,1), r.returncode
+    doc = json.loads(r.stdout)
+    print("python3 -BI tools/timber_sale tools/timber_sale/dispatch_example",args,"--json")
+    print("exit",r.returncode,"budget",doc["budget_cents"],"cash",doc["job_cash"])
+    name = doc.get("selected")
+    if doc["best"]:
+        plan = doc["best"]
+        print("ship",len(plan["routes"]),"routes",plan["routes"],"projected_job",plan["projected_job_cents"])
+        if name:
+            choice = doc["offers"][name]
+            print(name,"draw",choice["draw_cents"], "decision_net",choice["decision_net_cents"],"by_day",choice["cash_by"])
+        else:
+            print("new work cost",plan["cost_cents"],"net",plan["net_cents"])
+    else:
+        print("No current dispatch",doc["violations"])
+    if "collection_goal" in doc:
+        goal = doc["collection_goal"]
+        result = goal["minimum"] or goal["best_within_caps"]
+        print("goal",goal["target_cents"],"reachable",bool(goal["minimum"]),"conditional", result["facility"],
+              result["collection_cents"],"earnings",result["decision_net_cents"],"one_cent_less",result["one_cent_less"])
+    return doc
+
+print("Revision",subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip())
+print("Synthetic example only. Amounts in cents. Commands shown use the project root as cwd.")
+for day, budget, count, net in [(15,300000,5,442920),(16,436921,7,517826),(18,300000,5,442920)]:
+    result=run(f"--next-loads 2026-12-{day} --job-cash 17049.20 --cash-floor 500")
+    assert (result["budget_cents"],len(result["best"]["routes"]),result["best"]["net_cents"]) == (budget,count,net)
+for cap, ok in [("134.99",False),("135",True)]:
+    result=run(f"--next-loads {DAY} --job-cash 13449.20 --finance --collect-for 500 --collection-cap PineCo {cap}")
+    assert not result["best"] and bool(result["collection_goal"]["minimum"]) == ok
+for extra, net in [("",505920),("--cover-late",407219),("--cover-buyer-late 6 --collect-for 400",0)]:
+    result=run(f"--next-loads {DAY} --job-cash 17049.20 --cash-floor 500 --finance --cash-by 15 3000 {extra}")
+    choice=result["offers"][result["selected"]]
+    assert choice["decision_net_cents"] == net and choice["cash_by"]["minimum_cents"] >= 300000
+print("PASS 8 original CLI comparisons")
+
+# Cross-check disjoint, staggered installments. The independent test helper
+# enumerates loads and recalculates stumpage and route costs from the CSVs.
+test=NextLoads()
+test.setUp()
+try:
+    test.select("T01","T02","T07","T11")
+    test.change("loads",lambda r:r["load"]=="T07",quantity="26.107")
+    credit=test.read("credit")
+    prices={(r["bid"],r["product"]):Decimal(r["price_usd"]) for r in test.read("rates")}
+    loads={r["load"]:r for r in test.read("loads")}
+    assignments=list(test.enumerate_small_market())
+    delays=[{}, *[{m:1} for m in ("Fork","Valley","Ridge")]]
+    for slip in range(1,7):
+        delays.extend([dict(Ridge=slip),dict(Fork=slip,Valley=slip)])
+    def simulate(routes,score,terms,cash,when,delay):
+        cost=-score[1]
+        fee=cents(terms["fee_usd"]) if terms else 0
+        debt=cost+fee-cash if terms else 0
+        if terms and (cost<=cash or fee>cash or debt>cents(terms["limit_usd"])):
+            return None
+        if not terms and cost>cash:
+            return None
+        gross=Counter()
+        for key,mill in routes.items():
+            item=loads[key]
+            gross[mill]+=cents(Decimal(item["quantity"])*prices[mill,item["product"]])
+        receipts=Counter()
+        fork=round(Decimal("0.70")*gross["Fork"])
+        for mill,day,paid in [("Ridge",30,gross["Ridge"]),("Fork",10,fork),
+                              ("Fork",45,gross["Fork"]-fork),("Valley",15,gross["Valley"])]:
+            receipts[day+delay.get(mill,0)]+=paid
+        free=cash+debt-cost-fee
+        balance=free
+        last=carry=0
+        for day,amount in sorted(receipts.items()):
+            if not amount:
+                continue
+            if debt and int(terms["maturity_day"]) < day:
+                return None
+            if debt:
+                carry+=round(debt*Decimal(terms["annual_pct"])*(day-last)/36500)
+                last=day
+            service=min(amount,carry)
+            carry-=service
+            repaid=min(amount-service,debt)
+            debt-=repaid
+            free+=amount-service-repaid
+            if day<=when:
+                balance=free
+        return None if debt or carry else (free-cash,balance)
+    count=funded=0
+    for cash in [75000,135000]:
+        for when in [0,10,15,16,21,30,31,36,45,51]:
+            required=cash if when<16 else cash+32500
+            expected={}
+            for terms in [None,*credit]:
+                name=terms["facility"] if terms else "Cash"
+                valid=[]
+                for score,routes in assignments:
+                    results=[simulate(routes,score,terms,cash,when,d) for d in delays]
+                    if None in results:
+                        continue
+                    lowest=min(x[1] for x in results)
+                    if lowest>=required:
+                        valid.append(((min(x[0] for x in results),results[0][0],*score[1:]),routes,lowest))
+                if valid:
+                    expected[name]=valid
+            actual=test.report("--finance","--cash-by",str(when),str(Decimal(required)/100),
+                               "--cover-buyer-late","6","--cover-late",budget=Decimal(cash)/100,
+                               status=0 if expected else 1)
+            assert {k for k,v in actual["offers"].items() if v["status"]=="funded"}==expected.keys()
+            count+=len(credit)+1
+            for name,opts in expected.items():
+                offer=actual["offers"][name]
+                high=max(o[0] for o in opts)
+                assert (offer["decision_net_cents"],offer["net_cents"])==high[:2]
+                assert (high,offer["routes"],offer["cash_by"]["minimum_cents"]) in opts
+                funded+=1
+    print("PASS independent comparison. Legal assignments",len(assignments),"schedules",len(delays),
+          "offer checks",count,"feasible",funded,"unavailable",count-funded)
+finally:
+    test.doCleanups()
+PY
+
+Observed output (exit 0)
+Revision 76dc4552f0d1eeb4177b902b089b56d2c7e9e9bb
+Synthetic example only. Amounts in cents. Commands shown use the project root as cwd.
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 17049.20 --cash-floor 500 --json
+exit 0 budget 300000 cash {'after_reserve_cents': 350000, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+ship 5 routes {'T02': 'Fork', 'T05': 'Fork', 'T07': 'Ridge', 'T09': 'Ridge', 'T11': 'Valley'} projected_job 425894
+new work cost 271600 net 442920
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-16 --job-cash 17049.20 --cash-floor 500 --json
+exit 0 budget 436921 cash {'after_reserve_cents': 486921, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 456921, 'work_reserve_cents': 859734}
+ship 7 routes {'T02': 'Fork', 'T05': 'Ridge', 'T07': 'Ridge', 'T09': 'Ridge', 'T10': 'Valley', 'T11': 'Valley', 'T12': 'Valley'} projected_job 500800
+new work cost 413294 net 517826
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-18 --job-cash 17049.20 --cash-floor 500 --json
+exit 0 budget 300000 cash {'after_reserve_cents': 350000, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+ship 5 routes {'T02': 'Fork', 'T05': 'Fork', 'T07': 'Ridge', 'T09': 'Ridge', 'T11': 'Valley'} projected_job 425894
+new work cost 271600 net 442920
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 13449.20 --finance --collect-for 500 --collection-cap PineCo 134.99 --json
+exit 1 budget -10000 cash {'after_reserve_cents': -10000, 'excluded_cleared_cents': 285000, 'floor_cents': 0, 'opening_cents': 1344920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 10000, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+No current dispatch ['prior reserves and cash floor short $100.00']
+goal 50000 reachable False conditional Small 13485 earnings 38504 one_cent_less {'delayed_mill': None, 'gap_cents': 1, 'reason': 'contribution'}
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 13449.20 --finance --collect-for 500 --collection-cap PineCo 135 --json
+exit 1 budget -10000 cash {'after_reserve_cents': -10000, 'excluded_cleared_cents': 285000, 'floor_cents': 0, 'opening_cents': 1344920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 10000, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+No current dispatch ['prior reserves and cash floor short $100.00']
+goal 50000 reachable True conditional Local 13500 earnings 488656 one_cent_less {'gap_cents': 1, 'reason': 'signing_fee'}
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 17049.20 --cash-floor 500 --finance --cash-by 15 3000  --json
+exit 0 budget 300000 cash {'after_reserve_cents': 350000, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+ship 10 routes {'T01': 'Fork', 'T02': 'Fork', 'T03': 'Fork', 'T04': 'Fork', 'T05': 'Ridge', 'T07': 'Ridge', 'T09': 'Valley', 'T10': 'Valley', 'T11': 'Valley', 'T12': 'Valley'} projected_job 493359
+Local draw 443785 decision_net 505920 by_day {'day': 15, 'gap_cents': 0, 'minimum_cents': 305475, 'required_cents': 300000, 'scheduled_cents': 305475}
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 17049.20 --cash-floor 500 --finance --cash-by 15 3000 --cover-late --json
+exit 0 budget 300000 cash {'after_reserve_cents': 350000, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+ship 7 routes {'T01': 'Fork', 'T02': 'Fork', 'T04': 'Fork', 'T05': 'Fork', 'T07': 'Ridge', 'T09': 'Fork', 'T11': 'Fork'} projected_job 394088
+Local draw 187206 decision_net 407219 by_day {'day': 15, 'delayed_mill': 'Fork', 'gap_cents': 0, 'minimum_cents': 307229, 'required_cents': 300000, 'scheduled_cents': 307265}
+python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --job-cash 17049.20 --cash-floor 500 --finance --cash-by 15 3000 --cover-buyer-late 6 --collect-for 400 --json
+exit 0 budget 300000 cash {'after_reserve_cents': 350000, 'excluded_cleared_cents': 285000, 'floor_cents': 50000, 'opening_cents': 1704920, 'purchase_reserve_cents': 815186, 'shortfall_cents': 0, 'usable_cents': 320000, 'work_reserve_cents': 859734}
+ship 0 routes {} projected_job -17026
+Cash draw 0 decision_net 0 by_day {'day': 15, 'gap_cents': 0, 'minimum_cents': 300000, 'required_cents': 300000, 'scheduled_cents': 300000}
+goal 40000 reachable True conditional Cash 49300 earnings 40700 one_cent_less {'day': 15, 'delay_days': 1, 'delayed_buyer': 'Union', 'delayed_mills': ['Valley'], 'gap_cents': 1, 'minimum_cents': 299999, 'reason': 'cash_by', 'required_cents': 300000, 'scheduled_cents': 389999}
+PASS 8 original CLI comparisons
+PASS independent comparison. Legal assignments 189 schedules 16 offer checks 100 feasible 48 unavailable 52

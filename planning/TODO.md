@@ -3,6 +3,45 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Protect spendable cash by a deadline (ff-wp-06-fyq.35)
+
+- [x] Confirm Local wins on earnings but has only $2,176.65 free at day 15 on `86ce5b1`.
+- [x] Read a day and exact USD floor with financing. Preserve existing behavior without a deadline.
+- [x] Search other routes within each facility and for cash alone. Reprice the winner.
+  - [x] Count available opening money and released receipts through the requested day.
+  - [x] Include day zero, payment rounding, the worst covered delays and slips beyond maturity.
+  - [x] Carry the same condition into capped collection goals and one-cent explanations.
+  - [x] Identify the binding case in the report. Prevent an infeasible dispatch export.
+- [x] Test the real example and contrast with exhaustive small assignments.
+  - [x] Check day and cent boundaries, shared payers, locks, replay and invalid arguments.
+- [x] Keep the original two-million-node limit. The first six-day delay search hit it.
+  Prune branches that cannot cover the deadline even before interest. Confirm the held
+  shift and the exact $493 collection needed to earn at least $400 on one truck.
+- [x] Close `ff-wp-06-fyq.35` on `76dc455`. The [executable comparison and output](../docs/delivery/artifacts/0d0de9a8a445cf4d5212a59b70169efbc3a13be9bb26d79cb45fa02a4fc1f7ba)
+  replayed eight CLI examples and checked 189 legal assignments across 16 schedules.
+  All 100 offer decisions matched, including 48 feasible offers. A second run gave identical output.
+
+## Use the job's reconciled cash to plan a shift (ff-wp-06-fyq.34)
+
+- [x] Recheck Agent Mail, history, recent work and the ready queue. Claim the missing handoff.
+- [x] Reproduce the rejected `--job-cash` option on `d20ec6a`. Trace receipts, disputed items,
+  service claims, purchase reserves and buyer credit to the same cutoff.
+- [x] Accept either a net budget or capital at inception. Protect an optional cash floor.
+  - [x] Show the receipt and reserve breakdown, signed remainder and shortfall.
+  - [x] Reuse one reconciliation in cash, finance, funding and collection decisions.
+  - [x] Make cash deficits bind before a draw, including a zero fee and no committed trucks.
+  - [x] Preserve conditional credit restoration and apply each payment to cash once.
+  - [x] Keep current dispatch separate from hypothetical collections and label both CSV modes.
+- [x] Compare with manual net budgets and replay clearance, return and restricted funds.
+  - [x] Reprice a signed deficit and exact rescue, including one cent less, caps and locks.
+  - [x] Check excess cash, zero, input errors, reserves and CSV refusal.
+- [x] Close `ff-wp-06-fyq.34` on `76dc455`. All [292 tests](../docs/delivery/artifacts/2392f798b4b45d1c9172b1a7c0c9ec7367fab0f14559a1411b32c1a18d3f1cfb)
+  passed, including 43 next-load tests. At the same $500 floor, five loads fit before
+  clearance, seven at clearance and five on return. The $100 deficit must clear before
+  the $35 fee. The initial fee search hit the node limit. Exclude unaffordable fees before routing.
+- [x] Document both workflows in README. Verify all 365 artifact hashes, both close records,
+  the dependency graph and the empty ready queue. These are offline scenarios only.
+
 ## Journal the exact saved episode (ff-wp-07-i05.43)
 
 - [x] Confirm the ordinary journal requires re-entering bids on `f52269d`. Claim the handoff and

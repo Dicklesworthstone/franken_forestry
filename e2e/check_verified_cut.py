@@ -30,7 +30,14 @@ def archives():
     return json.loads(data)["cases"]
 
 
-def fixtures(root, exe):
+def handoff_dir():
+    # Shared macOS volumes can add AppleDouble files next to every receipt.
+    # Keep only these small fixtures on local storage. The verifier must
+    # still reject any extra entry, including hidden ones, in a handoff.
+    return tempfile.TemporaryDirectory(dir="/private/tmp" if sys.platform == "darwin" else None)
+
+
+def restore_handoffs(root):
     cases = archives()
     for name in ("deadline", "staggered", "joint"):
         folder = root / name
@@ -40,6 +47,11 @@ def fixtures(root, exe):
                 target = (folder / member).resolve()
                 assert target.is_relative_to(folder.resolve())
                 target.write_bytes(z.read(member))
+        fa_scratch.inspect_comparison((folder / "trusted.json").read_bytes(), folder / "proof")
+
+
+def fixtures(root, exe):
+    restore_handoffs(root)
     for name, bids in [
         ("pair", "A:320:10:1600:30 B:320:10:1600:61 --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B"),
         ("trio", ("A:320:10:1000:61 B:320:10:1000:61 C:320:10:1200:61 --debtors "
@@ -182,7 +194,7 @@ if __name__ == "__main__":
     print("REPRICE SOURCE", mill_cash_fa.PIN, hashlib.sha256(Path(verified_cut.__file__).read_bytes()).hexdigest(),
           flush=True)
     print("REPRICE EPISODE", fa_scratch.sha(exe), flush=True)
-    with tempfile.TemporaryDirectory() as tmp:
+    with handoff_dir() as tmp, tempfile.TemporaryDirectory() as build:
         root = Path(tmp)
         fixtures(root, exe)
-        check(root, *fa_scratch.pricing_tools(root), exe=exe)
+        check(root, *fa_scratch.pricing_tools(Path(build)), exe=exe)

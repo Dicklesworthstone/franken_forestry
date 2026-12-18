@@ -207,6 +207,18 @@ class VerifiedCutTests(unittest.TestCase):
                     _, applied, _ = verified_cut.applications(example, prior, stage, at)
                     self.assertEqual(applied, {k: v for k, v in zip(keys, amounts, strict=True) if v})
 
+    def test_archived_handoffs_require_an_exact_inventory_even_on_shared_storage(self):
+        with check_verified_cut.handoff_dir() as folder:
+            root = Path(folder)
+            check_verified_cut.restore_handoffs(root)
+            for name, count in (("deadline", 4), ("staggered", 6), ("joint", 6)):
+                proof = root / name / "proof"
+                self.assertEqual(len(list(proof.iterdir())), count)
+                (proof / "._closing.receipt").write_bytes(b"metadata")
+                trusted = (proof.parent / "trusted.json").read_bytes()
+                with self.assertRaisesRegex(ValueError, "incomplete or extra proof files"):
+                    fa_scratch.inspect_comparison(trusted, proof)
+
     def test_unusable_handoff_refuses_before_git_or_cargo(self):
         for name, problem, reason in [
                 ("deadline", "absent-stage", "no such certified stage"),

@@ -1,0 +1,16 @@
+test_balanced_checks_hide_excess_and_underpayment_on_different_tracts (__main__.OwnerSettlement) ... ok
+test_contract_effective_at_signature_and_minimum_absorbs_early_volume (__main__.OwnerSettlement) ... ok
+test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology (__main__.OwnerSettlement) ... ok
+test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices (__main__.OwnerSettlement) ... ok
+test_returns_reopen_only_the_original_balance_and_pending_dates_are_private (__main__.OwnerSettlement) ... ok
+test_round_aggregate_per_product_across_mills_before_guarantee (__main__.OwnerSettlement) ... ok
+test_additive_export_and_refusals_do_not_change_the_original_report (__main__.JobMargins) ... ok
+test_receipt_holds_and_owner_check_returns_affect_coverage_once (__main__.JobMargins) ... ok
+test_reprice_tracts_independently_and_identify_loss_hidden_by_mill_margins (__main__.JobMargins) ... ok
+test_retarget_only_the_remaining_gap_after_checking_purchase_exposure (__main__.JobMargins) ... ok
+test_zero_load_minimum_counts_at_signing_without_artificial_setup (__main__.JobMargins) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 12.848s
+
+OK

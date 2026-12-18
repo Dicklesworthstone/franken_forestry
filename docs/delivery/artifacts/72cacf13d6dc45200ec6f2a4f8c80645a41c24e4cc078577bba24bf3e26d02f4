@@ -1,0 +1,6 @@
+sale,as_of,scope,tract,mill,owner,tickets,accepted_usd,commission_usd,logging_usd,haul_usd,purchase_usd,setup_usd,contribution_usd,service_excess_usd,service_unmatched_usd,owner_excess_usd,reserve_usd
+South80,2026-12-15,tract,North,,Maple,8,10228.01,204.56,2513.07,1776.71,4400.93,0.00,1332.74,242.00,0.00,0.00,9137.27
+South80,2026-12-15,tract,South,,Oak,6,5650.00,113.00,1825.00,1250.00,3500.00,0.00,-1038.00,8.00,0.00,250.93,6946.93
+South80,2026-12-15,mill_cost,,Fork,,0,0.00,0.00,0.00,0.00,0.00,180.00,-180.00,0.00,200.00,0.00,380.00
+South80,2026-12-15,mill_cost,,Ridge,,0,0.00,0.00,0.00,0.00,0.00,200.00,-200.00,0.00,0.00,0.00,200.00
+South80,2026-12-15,mill_cost,,Valley,,0,0.00,0.00,0.00,0.00,0.00,85.00,-85.00,0.00,0.00,0.00,85.00

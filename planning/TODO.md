@@ -12,13 +12,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Separate pending, cleared, returned, uncommitted balances and excess by tract.
   - [x] Ship the statement and CSV, test cutoff dates, offsets and fractional amounts, and replay negotiated terms.
   - [x] Retain public results and arithmetic checks with their limits.
-- [ ] **ff-wp-06-fyq.26** Calculate job margin and cash coverage after timber purchases.
+- [x] **ff-wp-06-fyq.26** Calculate job margin and cash coverage after timber purchases.
   - [x] Match gross, commission, logging and haul by accepted ticket and isolate shared mill setup.
   - [x] Reconcile every tract to the sale after purchases, including signed cuts with no loads.
   - [x] Include payment exposure once, retarget eligible collections and retain invoice and cost holds.
   - [x] Test the loss, export, cash boundary and rejection paths on the public command.
-  - [ ] Replay earlier reports and retain full regression evidence.
-- [ ] Verify task closures, graph, hashes, unchanged earlier Beads, tested source and local mirrors.
+  - [x] Replay earlier reports and retain full regression evidence.
+- [x] Verify task closures, graph, hashes, unchanged earlier Beads, tested source and local mirrors.
+
+At `1ab09ba` the [owner statement](../docs/delivery/artifacts/65567002839f1f77758859ca7ca68f66ab4ab69e6fcf0b7c41577856938b64d7) and [tract balances](../docs/delivery/artifacts/a66287c5623ebd62f73fef3c30404c3d5475dd455e9c3449b328a0a976ad13da) expose a $250.93 excess hidden by the combined checks.
+At `beafc53` the [job report](../docs/delivery/artifacts/99c31cec31d471a5c2ab980666800b44d020360486605fda868eb39fc5f67af2) and [tract breakdown](../docs/delivery/artifacts/72cacf13d6dc45200ec6f2a4f8c80645a41c24e4cc078577bba24bf3e26d02f4) show a $170.26 loss after purchase and $13,549.20
+uncovered by usable receipts. These supplied examples cannot verify scale, payment or due dates.
+[Python 3.15](../docs/delivery/artifacts/30fc9a4fe6e7d49b75b1abe4f5d4d5428a509c4aafb7098fc6bf66fb5ae2c487) passed 171/171 and [the focused Python 3.9 checks](../docs/delivery/artifacts/e1dd179bf0531334db46522a01aa1d5d82ce7e3ad434e0c1d3f561d33932e4c3) passed 11/11.
 
 ## Negotiate a timber purchase that shares volume risk
 

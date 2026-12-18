@@ -1,0 +1,1031 @@
+{
+  "as_of": "2026-12-15",
+  "best": {
+    "commission_cents": 14290,
+    "cost_cents": 271600,
+    "gross_by_buyer_cents": {
+      "PineCo": 375120,
+      "Union": 339400
+    },
+    "gross_cents": 714520,
+    "haul_cents": 98380,
+    "lines": [
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T01",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 25500,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 62700,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2300,
+        "cost_cents": 52300,
+        "current_bid": "Ridge",
+        "gross_cents": 115000,
+        "haul_cents": 20000,
+        "load": "T02",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 62700,
+        "price_cents": 4600,
+        "product": "ChipNSaw",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T03",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 24750,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T04",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 26000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 81312,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2688,
+        "cost_cents": 53088,
+        "current_bid": "Fork",
+        "gross_cents": 134400,
+        "haul_cents": 19200,
+        "load": "T05",
+        "locked": false,
+        "logging_cents": 31200,
+        "net_cents": 81312,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 24000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Fork",
+        "load": "T06",
+        "locked": false,
+        "product": "Sawlog",
+        "quantity_thousandths": 25000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 129352,
+        "bid": "Ridge",
+        "buyer": "PineCo",
+        "commission_cents": 3758,
+        "cost_cents": 58568,
+        "current_bid": "Fork",
+        "gross_cents": 187920,
+        "haul_cents": 20880,
+        "load": "T07",
+        "locked": false,
+        "logging_cents": 33930,
+        "net_cents": 129352,
+        "price_cents": 7200,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26100,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Fork",
+        "load": "T08",
+        "locked": false,
+        "product": "Sawlog",
+        "quantity_thousandths": 25250,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 128856,
+        "bid": "Ridge",
+        "buyer": "PineCo",
+        "commission_cents": 3744,
+        "cost_cents": 58344,
+        "current_bid": "Fork",
+        "gross_cents": 187200,
+        "haul_cents": 20800,
+        "load": "T09",
+        "locked": false,
+        "logging_cents": 33800,
+        "net_cents": 128856,
+        "price_cents": 7200,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Valley",
+        "load": "T10",
+        "locked": false,
+        "product": "Pulpwood",
+        "quantity_thousandths": 25000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 40700,
+        "bid": "Valley",
+        "buyer": "Union",
+        "commission_cents": 1800,
+        "cost_cents": 49300,
+        "current_bid": "Valley",
+        "gross_cents": 90000,
+        "haul_cents": 17500,
+        "load": "T11",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 40700,
+        "price_cents": 3600,
+        "product": "Pulpwood",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Valley",
+        "load": "T12",
+        "locked": false,
+        "product": "Pulpwood",
+        "quantity_thousandths": 24500,
+        "tract": "North",
+        "unit": "green_short_ton"
+      }
+    ],
+    "logging_cents": 158930,
+    "net_cents": 442920,
+    "projected_job_cents": 425894,
+    "purchase_cents": 0,
+    "routes": {
+      "T02": "Fork",
+      "T05": "Fork",
+      "T07": "Ridge",
+      "T09": "Ridge",
+      "T11": "Valley"
+    },
+    "setup_cents": 0,
+    "violations": []
+  },
+  "budget_cents": 300000,
+  "collection_steps": {
+    "eligible_by_buyer_cents": {
+      "PineCo": 178080,
+      "Union": 0
+    },
+    "steps": [
+      {
+        "cash_gap_cents": 41284,
+        "collection_cents": 41284,
+        "cost_cents": 341284,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 15156,
+        "net_cents": 458076,
+        "projected_job_cents": 441050,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Ridge",
+          "T07": "Fork",
+          "T09": "Ridge",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 3204
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 41287,
+        "collection_cents": 41287,
+        "cost_cents": 341287,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 15313,
+        "net_cents": 458233,
+        "projected_job_cents": 441207,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Ridge",
+          "T07": "Ridge",
+          "T09": "Fork",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 3207
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 41351,
+        "collection_cents": 41351,
+        "cost_cents": 341351,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 18449,
+        "net_cents": 461369,
+        "projected_job_cents": 444343,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Fork",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 3271
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 42775,
+        "collection_cents": 42775,
+        "cost_cents": 342775,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 18825,
+        "net_cents": 461745,
+        "projected_job_cents": 444719,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Fork",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 4695
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 42808,
+        "collection_cents": 52801,
+        "cost_cents": 342808,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 52801,
+          "Union": 0
+        },
+        "gain_cents": 20432,
+        "net_cents": 463352,
+        "projected_job_cents": 446326,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Ridge",
+          "T07": "Fork",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 14721
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 42811,
+        "collection_cents": 53521,
+        "cost_cents": 342811,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 53521,
+          "Union": 0
+        },
+        "gain_cents": 20589,
+        "net_cents": 463509,
+        "projected_job_cents": 446483,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Ridge",
+          "T07": "Ridge",
+          "T09": "Fork",
+          "T10": "Valley",
+          "T11": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 15441
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 42875,
+        "collection_cents": 67921,
+        "cost_cents": 342875,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 67921,
+          "Union": 0
+        },
+        "gain_cents": 23725,
+        "net_cents": 466645,
+        "projected_job_cents": 449619,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Fork",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 29841
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112459,
+        "collection_cents": 112459,
+        "cost_cents": 412459,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 33981,
+        "net_cents": 476901,
+        "projected_job_cents": 459875,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Ridge",
+          "T07": "Fork",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74379
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112462,
+        "collection_cents": 112462,
+        "cost_cents": 412462,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 34138,
+        "net_cents": 477058,
+        "projected_job_cents": 460032,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Ridge",
+          "T07": "Ridge",
+          "T09": "Fork",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74382
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112526,
+        "collection_cents": 112526,
+        "cost_cents": 412526,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 0,
+          "Union": 0
+        },
+        "gain_cents": 37274,
+        "net_cents": 480194,
+        "projected_job_cents": 463168,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Fork",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74446
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112559,
+        "collection_cents": 112559,
+        "cost_cents": 412559,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 52801,
+          "Union": 0
+        },
+        "gain_cents": 38881,
+        "net_cents": 481801,
+        "projected_job_cents": 464775,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Ridge",
+          "T07": "Fork",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74479
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112562,
+        "collection_cents": 112562,
+        "cost_cents": 412562,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 53521,
+          "Union": 0
+        },
+        "gain_cents": 39038,
+        "net_cents": 481958,
+        "projected_job_cents": 464932,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Ridge",
+          "T07": "Ridge",
+          "T09": "Fork",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74482
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 112626,
+        "collection_cents": 112626,
+        "cost_cents": 412626,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 67921,
+          "Union": 0
+        },
+        "gain_cents": 42174,
+        "net_cents": 485094,
+        "projected_job_cents": 468068,
+        "routes": {
+          "T02": "Ridge",
+          "T05": "Fork",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 74546
+          }
+        ]
+      },
+      {
+        "cash_gap_cents": 113294,
+        "collection_cents": 120721,
+        "cost_cents": 413294,
+        "credit_gap_by_buyer_cents": {
+          "PineCo": 120721,
+          "Union": 0
+        },
+        "gain_cents": 74906,
+        "net_cents": 517826,
+        "projected_job_cents": 500800,
+        "routes": {
+          "T02": "Fork",
+          "T05": "Ridge",
+          "T07": "Ridge",
+          "T09": "Ridge",
+          "T10": "Valley",
+          "T11": "Valley",
+          "T12": "Valley"
+        },
+        "targets": [
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-11-01",
+            "eligible_cents": 38080,
+            "invoice": "R-1",
+            "part": "principal",
+            "target_cents": 38080
+          },
+          {
+            "bid": "Ridge",
+            "buyer": "PineCo",
+            "due": "2026-12-15",
+            "eligible_cents": 140000,
+            "invoice": "R-2",
+            "part": "principal",
+            "target_cents": 82641
+          }
+        ]
+      }
+    ],
+    "unapplied_by_buyer_cents": {
+      "PineCo": 0,
+      "Union": 10000
+    }
+  },
+  "credit_room_cents": {
+    "PineCo": 427199,
+    "Union": 1380000
+  },
+  "job_before_cents": -17026,
+  "keep_destinations": {
+    "commission_cents": 12723,
+    "cost_cents": 270033,
+    "gross_by_buyer_cents": {
+      "PineCo": 120000,
+      "Union": 516160
+    },
+    "gross_cents": 636160,
+    "haul_cents": 98380,
+    "lines": [
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T01",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 25500,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 67600,
+        "bid": "Ridge",
+        "buyer": "PineCo",
+        "commission_cents": 2400,
+        "cost_cents": 52400,
+        "current_bid": "Ridge",
+        "gross_cents": 120000,
+        "haul_cents": 20000,
+        "load": "T02",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 67600,
+        "price_cents": 4800,
+        "product": "ChipNSaw",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T03",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 24750,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Ridge",
+        "load": "T04",
+        "locked": false,
+        "product": "ChipNSaw",
+        "quantity_thousandths": 26000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 81312,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2688,
+        "cost_cents": 53088,
+        "current_bid": "Fork",
+        "gross_cents": 134400,
+        "haul_cents": 19200,
+        "load": "T05",
+        "locked": false,
+        "logging_cents": 31200,
+        "net_cents": 81312,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 24000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Fork",
+        "load": "T06",
+        "locked": false,
+        "product": "Sawlog",
+        "quantity_thousandths": 25000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 88427,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2923,
+        "cost_cents": 57733,
+        "current_bid": "Fork",
+        "gross_cents": 146160,
+        "haul_cents": 20880,
+        "load": "T07",
+        "locked": false,
+        "logging_cents": 33930,
+        "net_cents": 88427,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26100,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Fork",
+        "load": "T08",
+        "locked": false,
+        "product": "Sawlog",
+        "quantity_thousandths": 25250,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 88088,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2912,
+        "cost_cents": 57512,
+        "current_bid": "Fork",
+        "gross_cents": 145600,
+        "haul_cents": 20800,
+        "load": "T09",
+        "locked": false,
+        "logging_cents": 33800,
+        "net_cents": 88088,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Valley",
+        "load": "T10",
+        "locked": false,
+        "product": "Pulpwood",
+        "quantity_thousandths": 25000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 40700,
+        "bid": "Valley",
+        "buyer": "Union",
+        "commission_cents": 1800,
+        "cost_cents": 49300,
+        "current_bid": "Valley",
+        "gross_cents": 90000,
+        "haul_cents": 17500,
+        "load": "T11",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 40700,
+        "price_cents": 3600,
+        "product": "Pulpwood",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Valley",
+        "load": "T12",
+        "locked": false,
+        "product": "Pulpwood",
+        "quantity_thousandths": 24500,
+        "tract": "North",
+        "unit": "green_short_ton"
+      }
+    ],
+    "logging_cents": 158930,
+    "net_cents": 366127,
+    "projected_job_cents": 349101,
+    "purchase_cents": 0,
+    "routes": {
+      "T02": "Ridge",
+      "T05": "Fork",
+      "T07": "Fork",
+      "T09": "Fork",
+      "T11": "Valley"
+    },
+    "setup_cents": 0,
+    "violations": []
+  },
+  "locked": {},
+  "prior_exceptions": 13,
+  "rerouting_gain_cents": 76793,
+  "sale": "South80",
+  "violations": []
+}

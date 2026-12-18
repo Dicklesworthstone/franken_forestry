@@ -14,7 +14,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Show the first and peak alternatives, costs, gains, invoice parts, routes and unavailable cases in the CLI.
 - [x] Enumerate small markets independently. Check shared buyers, locked shortfalls, cents, ties and order.
 - [x] Apply all 14 proposed receipts to copied sheets. Replay the optimum and check one cent less at each.
-- [ ] Document an actual example, rerun the full Python suite on committed source, retain outputs and reconcile Beads.
+- [x] Document the [14 alternatives](../docs/delivery/artifacts/c01d88c417ab49593e97da0ec9cc2ccabc26c26686ba56f773fb5b898a5f5bdc) for the $3,000 example.
+  The first needs $412.84. At the peak, PineCo credit requires $1,207.21 even though cash needs only $1,132.94.
+- [x] Pass [209 tests](../docs/delivery/artifacts/4f5a8ff1074eb1d58977eb24458965be24e69cd184806add056890633351217d) on `86652dc`, including all 22 next-load cases. Close **ff-wp-06-fyq.30** for simulated collections only.
 
 ## Bind CI to the admitted candidate (ff-bd-021-6mo, IcySpire)
 

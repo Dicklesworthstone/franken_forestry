@@ -1,0 +1,18 @@
+test_equal_contribution_prefers_least_spend (__main__.NextLoads) ... ok
+test_equal_loads_and_search_limit (__main__.NextLoads) ... ok
+test_every_funding_step_by_enumeration (__main__.NextLoads) ... ok
+test_funding_boundaries_and_full_export (__main__.NextLoads) ... ok
+test_funding_shortfall_with_and_without_physical_room (__main__.NextLoads) ... ok
+test_input_failures (__main__.NextLoads) ... ok
+test_locks_and_shared_buyer_credit_to_the_cent (__main__.NextLoads) ... ok
+test_maximum_and_route_comparison_by_enumeration (__main__.NextLoads) ... ok
+test_one_cent_gain_and_required_loss (__main__.NextLoads) ... ok
+test_replay_selected_loads_through_job_and_collections (__main__.NextLoads) ... ok
+test_shift_and_holds (__main__.NextLoads) ... ok
+test_small_scale_every_cent (__main__.NextLoads) ... ok
+test_unused_guarantee_and_setup_once (__main__.NextLoads) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 17.179s
+
+OK

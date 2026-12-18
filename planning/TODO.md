@@ -12,13 +12,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Optimize deferrals and routes against the best subset keeping current destinations.
   - [x] Export shipped and held loads and explain an infeasible commitment without partial instructions.
   - [x] Cross-check exhaustive small markets, replay new tickets through settlement and retain results.
-- [ ] **ff-wp-06-fyq.28** Calculate the useful increments of working capital.
+- [x] **ff-wp-06-fyq.28** Calculate the useful increments of working capital.
   - [x] Find each least spend that improves the attainable return, including break-even or no recovery.
   - [x] Compare the next improvement and peak with the current budget and a fee after collections.
   - [x] Export attainable thresholds and their routes separately from the live budget decision.
   - [x] Retry cent boundaries and check the whole curve against direct enumeration.
-  - [ ] Retain results and compare earlier public outputs with the final source.
-- [ ] Check task history, graph, evidence hashes, source and local branch mirrors.
+  - [x] Retain results and compare earlier public outputs with the final source.
+- [x] Check task history, graph, evidence hashes, source and local branch mirrors.
+
+At `a313257` the [cash plan](../docs/delivery/artifacts/2ff755e7c1066e6a3f46dc7ba8ec4be6d301773d9223891d117d9ccc9bf5a096) and [dispatch](../docs/delivery/artifacts/172f60de1758ea714f177826a2b61d753359ec39bbd3cb10c2cdff4424efb613) add $767.93 over the best affordable subset keeping the proposed mills.
+At `55f2266` the [funding comparison](../docs/delivery/artifacts/4cd4da384b92cd978ac9e6aa951687f314d815a932885b3fa055767e6d2c620c) and [65 attainable spending levels](../docs/delivery/artifacts/b9578ae59ef9cca5e14012a18f04c317b936f335607d7690da9cd3808680e4f7) show that an extra $413.51 adds $184.49 under full collection.
+The [full suite](../docs/delivery/artifacts/c78fb1bc391d4a2f7843285d9f84555c2428392e6a4dc6f11941cfcd958e3355) passed 184/184 and [Python 3.9](../docs/delivery/artifacts/1979c21916289040fb930a8587f0adc5527d707f4bb05d485760c6592d8afb1e) passed 13/13. All 59 earlier command outputs matched. Supplied Sim terms only. No field, lender or release verification.
 
 ## Follow purchased timber through settlement and job earnings
 

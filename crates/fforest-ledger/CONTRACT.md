@@ -268,6 +268,11 @@ These are disposable derived bytes, not a new authoritative ledger format.
 - `forecast_registry::eligibility`: `Eligibility` (`Eligible`, `Exempt`, `Ineligible`), `BatchEligibilityReport`, `InfoSetSnapshots`, `batch_eligibility` (reusing BD-068's `witness::gate_eligible` and `witness::gate_eligible_for_manifest`, enforcing `225` on missing/late/tampered/overlapping receipts, `info_set` input-cut violations, outcome-cut violations, `Replay` batches, and exempting `Sim`).
 - `forecast_registry::bootchain` (BD-289): `BootLine`, `BootBody`, `BootRecord`, `BootReceipt`, `BootRegistrationBinding`, `ArchiveInputs`, `IdMappingRow`, `verify_archive_drill`, `line_digest`, `info_set_digest`, `receipt_info_sets_digest`, `bootreceipt_manifest`, `encode_boot_line`, `decode_boot_line`, `import`, `import_observed` (enforcing `218` on noncanonical/gap/broken-prev/rehash/bad-signature/archive-mismatch with zero commits, `225` on INV-FCST-1 or unsnapshotted info-sets retaining bytes in CAS, `224` on cross-batch baselines, and atomic one-tx-per-batch commits keeping original `BootReceipt.at` bounds).
 - `forecast_registry::verbs` (BD-289): canonical P-8 JSON S1 leaf functions `register`, `due`, `resolve`, `ledger`, plus `commit_study_json`, `resolve_confirm_digest`, and typed CLI parsers/sidecars.
+- `forecast_registry::bootchain::ArchiveInputs::load` reads the frozen IDs, each named stream CSV
+  and the BD-115 capture array before the owner command opens the store. With an ID table,
+  `verify_archive_drill` requires the exact stream population and checks every citation.
+  Import checks the forecast resolver, lane and region together against a single frozen row
+  before committing any registrations. These checks do not compute retrospective scores.
 - `forecast_registry::inputs::retain_info_set` publishes the canonical sorted, unique SHA-256 list under
   `info/<FMT-BOOTCHAIN-1 digest>.json`. Read joins verify the digest and resolve each member against the
   pre-registration import prefix. The known empty list has a unique digest. Missing membership denies

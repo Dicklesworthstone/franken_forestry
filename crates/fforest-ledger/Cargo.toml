@@ -12,6 +12,10 @@ fforest-verify = { path = "../fforest-verify" }
 
 # Run the embedded tests in the default Cargo suite.
 [[example]]
+name = "bootchain_import"
+test = true
+
+[[example]]
 name = "bundle_probe"
 test = true
 

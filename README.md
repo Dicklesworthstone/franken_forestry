@@ -4871,6 +4871,33 @@ To try the handoff without publisher access, run
 `python3 -I -m unittest discover -s tools/week1 -k BootstrapInputsTests -v`. This captures three
 fixture sources on loopback and checks the frozen chain and archive results.
 
+### How do I recheck the archive when importing the forecast chain?
+
+The [Rust importer](crates/fforest-ledger/examples/bootchain_import.rs) can register
+forecasts in the public real-world ledger. Run the built executable on the prepared
+data host with the intended writable store, imported snapshots, storage evidence,
+resolver configuration and witness keys. Give it a directory containing the exact
+witnessed chain as `chain.ndjson` and the corresponding `info/` files.
+
+To recheck the retrospective evidence, use the same three inputs you supplied to
+`archive-drill`. The receipts file here is the archive's Week-1 content array.
+
+```bash
+"$bootchain_import" "$chain_dir" --store "$store" --keys "$witness_keys" \
+  --remote "$witness_remote" --archive-dir "$archive" --ids-csv "$ids" \
+  --bd115-receipts "$archive_receipts"
+```
+
+The importer opens one CSV per frozen stream and checks every citation, including
+rows dropped when balancing quarters. It checks that dates fall in the stated
+quarter, values and optional scores are finite, and any supplied span is positive.
+It checks each forecast's resolver, lane and
+region against one row of `ids.csv`. A mismatched stream, market or citation stops
+registration with FFOREST-REF-218. The `archive_streams` list identifies the streams
+checked. Review `imported`, `already_present`, `deferred_seqs` and `ineligible`
+separately. Omit all three archive flags to import without the retrospective check.
+The importer does not recompute the drill statistics or authenticate the source files.
+
 Run `python3 -I planning/tools/m0_inventory.py` from the repository root with Python 3.11 or later for a
 read-only JSON inventory. It reports M0 commands by family and kind, lists locked names and highlights
 prepare, admin and commit operations. See `known_ingest_effects` for output files and possible CAS writes.

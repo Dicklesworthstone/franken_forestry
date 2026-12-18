@@ -3,12 +3,13 @@
 //!
 //! `cargo run -q -p fforest-ledger --example bootchain_import -- <chain-dir> [--store <dir>] [--keys <witness_keys.toml>] [--remote <name>]`
 //!
+//! Supply `--archive-dir`, `--ids-csv` and `--bd115-receipts` together for the original drill.
 //! Runs as `Principal::Human` and calls `forecast_registry::bootchain::import`.
 
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::ids::Digest32;
 use fforest_ledger::forecast_registry::FcstRegistry;
-use fforest_ledger::forecast_registry::bootchain::{BootImportOptions, import};
+use fforest_ledger::forecast_registry::bootchain::{ArchiveInputs, BootImportOptions, import};
 use fforest_ledger::forecast_registry::verbs::load_store_resolvers;
 use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
 use fforest_ledger::witness::WitnessKeys;
@@ -18,12 +19,32 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.is_empty() || args.iter().any(|a| a == "--help" || a == "-h") {
+    match prepare_import(&std::env::args().skip(1).collect::<Vec<_>>()) {
+        Ok(inputs) => run(inputs),
+        Err(exit) => exit,
+    }
+}
+
+struct ImportInputs {
+    chain_dir: PathBuf,
+    store_dir: PathBuf,
+    keys_path: Option<PathBuf>,
+    remote: String,
+    archive: Option<ArchiveInputs>,
+}
+
+fn prepare_import(args: &[String]) -> Result<ImportInputs, ExitCode> {
+    let help = args.iter().any(|a| a == "--help" || a == "-h");
+    if help
+        || args
+            .first()
+            .is_none_or(|a| a.is_empty() || a.starts_with("--"))
+    {
         eprintln!(
-            "usage: bootchain_import <chain-dir> [--store <dir>] [--keys <witness_keys.toml>] [--remote <name>]"
+            "usage: bootchain_import <chain-dir> [--store <dir>] [--keys <witness_keys.toml>] [--remote <name>] \
+             [--archive-dir <dir> --ids-csv <file> --bd115-receipts <file>]"
         );
-        return ExitCode::from(if args.is_empty() { 2 } else { 0 });
+        return Err(ExitCode::from(if help { 0 } else { 2 }));
     }
     let chain_dir = PathBuf::from(&args[0]);
     let mut store_dir = std::env::var("FFOREST_STORE")
@@ -32,45 +53,83 @@ fn main() -> ExitCode {
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     let mut keys_path: Option<PathBuf> = None;
+    let mut archive_dir = None;
+    let mut ids_csv = None;
+    let mut receipts = None;
     let mut remote = std::env::var("FFOREST_WITNESS_REMOTE")
         .ok()
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "origin".to_string());
 
-    let mut i = 1;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--store" => {
-                let Some(v) = args.get(i + 1) else {
-                    eprintln!("missing value for --store");
-                    return ExitCode::from(2);
+    for pair in args[1..].chunks(2) {
+        let flag = pair[0].as_str();
+        let Some(value) = pair
+            .get(1)
+            .filter(|v| !v.is_empty() && !v.starts_with("--"))
+        else {
+            eprintln!("missing value for {flag}");
+            return Err(ExitCode::from(2));
+        };
+        match flag {
+            "--store" => store_dir = PathBuf::from(value),
+            "--keys" => keys_path = Some(PathBuf::from(value)),
+            "--remote" => remote = value.clone(),
+            flag @ ("--archive-dir" | "--ids-csv" | "--bd115-receipts") => {
+                let slot = match flag {
+                    "--archive-dir" => &mut archive_dir,
+                    "--ids-csv" => &mut ids_csv,
+                    _ => &mut receipts,
                 };
-                store_dir = PathBuf::from(v);
-                i += 2;
-            }
-            "--keys" => {
-                let Some(v) = args.get(i + 1) else {
-                    eprintln!("missing value for --keys");
-                    return ExitCode::from(2);
-                };
-                keys_path = Some(PathBuf::from(v));
-                i += 2;
-            }
-            "--remote" => {
-                let Some(v) = args.get(i + 1) else {
-                    eprintln!("missing value for --remote");
-                    return ExitCode::from(2);
-                };
-                remote = v.clone();
-                i += 2;
+                if slot.replace(PathBuf::from(value)).is_some() {
+                    eprintln!("repeated {flag}");
+                    return Err(ExitCode::from(2));
+                }
             }
             other => {
                 eprintln!("unknown argument: {other}");
-                return ExitCode::from(2);
+                return Err(ExitCode::from(2));
             }
         }
     }
 
+    // Even opening the target registry can initialize files. Resolve and check
+    // the complete owner archive first, then pass exactly those bytes to import.
+    let archive = match (archive_dir, ids_csv, receipts) {
+        (None, None, None) => None,
+        (Some(dir), Some(ids), Some(captures)) => {
+            match ArchiveInputs::load(&dir, &ids, &captures) {
+                Ok(inputs) => Some(inputs),
+                Err(refusal) => {
+                    println!(
+                        "{}",
+                        String::from_utf8_lossy(&canonical::encode(&refusal.to_value()).unwrap())
+                    );
+                    return Err(ExitCode::from(refusal.exit().0));
+                }
+            }
+        }
+        _ => {
+            eprintln!("supply --archive-dir, --ids-csv and --bd115-receipts together");
+            return Err(ExitCode::from(2));
+        }
+    };
+    Ok(ImportInputs {
+        chain_dir,
+        store_dir,
+        keys_path,
+        remote,
+        archive,
+    })
+}
+
+fn run(inputs: ImportInputs) -> ExitCode {
+    let ImportInputs {
+        chain_dir,
+        store_dir,
+        keys_path,
+        remote,
+        archive,
+    } = inputs;
     let opts = if let Ok(hex) = std::env::var("FFOREST_STORAGE_EVIDENCE")
         && !hex.is_empty()
     {
@@ -124,10 +183,13 @@ fn main() -> ExitCode {
         &mut reg,
         &chain_dir,
         expected,
-        &BootImportOptions::default(),
+        &BootImportOptions {
+            archive: archive.as_ref(),
+            ..BootImportOptions::default()
+        },
     ) {
         Ok(report) => {
-            let out = obj([
+            let mut fields = vec![
                 (
                     "already_present",
                     Value::Array(report.already_present.iter().map(|id| id.to_value()).collect()),
@@ -173,7 +235,15 @@ fn main() -> ExitCode {
                             .collect(),
                     ),
                 ),
-            ]);
+            ];
+            if archive.is_some() {
+                let streams = report
+                    .archive_ids
+                    .iter()
+                    .map(|row| Value::Str(row.stream_id.clone()));
+                fields.push(("archive_streams", Value::Array(streams.collect())));
+            }
+            let out = obj(fields);
             println!("{}", String::from_utf8_lossy(&canonical::encode(&out).unwrap()));
             ExitCode::SUCCESS
         }
@@ -186,5 +256,47 @@ fn main() -> ExitCode {
             println!("{}", String::from_utf8_lossy(&canonical::encode(&out).unwrap()));
             ExitCode::from(refusal.exit().0)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archive_flags_are_complete_and_checked_before_store_open() {
+        let gold = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/bootchain/goldens");
+        let store = std::env::temp_dir().join(format!(
+            "fforest-unused-archive-store-{}",
+            std::process::id()
+        ));
+        assert!(!store.exists());
+        let mut args = vec![
+            gold.display().to_string(),
+            "--store".into(),
+            store.display().to_string(),
+            "--archive-dir".into(),
+            gold.join("archive").display().to_string(),
+            "--ids-csv".into(),
+            gold.join("ids.csv").display().to_string(),
+        ];
+        let plain = prepare_import(&args[..3]).unwrap();
+        assert!(plain.archive.is_none());
+        assert_eq!(plain.store_dir, store);
+        assert_eq!(prepare_import(&args).err(), Some(ExitCode::from(2)));
+        args.extend([
+            "--bd115-receipts".into(),
+            gold.join("availability.json").display().to_string(),
+        ]);
+        assert_eq!(prepare_import(&args).err(), Some(ExitCode::from(8)));
+        *args.last_mut().unwrap() = gold.join("bd115_receipts.json").display().to_string();
+        let prepared = prepare_import(&args).unwrap();
+        assert_eq!(prepared.archive.unwrap().stream_csvs.len(), 3);
+        args.extend(["--archive-dir".into(), gold.display().to_string()]);
+        assert_eq!(prepare_import(&args).err(), Some(ExitCode::from(2)));
+        assert!(
+            prepare_import(&["chain".into(), "--keys".into(), "--archive-dir".into()]).is_err()
+        );
+        assert!(!store.exists());
     }
 }

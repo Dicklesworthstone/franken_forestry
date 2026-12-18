@@ -324,69 +324,266 @@ pub struct IdMappingRow {
     pub region_id: String,
 }
 
+// The archive drill uses one record per physical line. In particular a quoted
+// outcome name may contain commas, and a broken quote must not consume another sale.
+fn archive_fields(line: &str) -> Result<Vec<String>, Refusal> {
+    let mut chars = line.chars().peekable();
+    let mut fields = Vec::new();
+    loop {
+        let mut field = String::new();
+        if chars.next_if_eq(&'"').is_some() {
+            loop {
+                match chars.next() {
+                    Some('"') if chars.next_if_eq(&'"').is_some() => field.push('"'),
+                    Some('"') => break,
+                    Some(c) => field.push(c),
+                    None => return Err(ref_218("bootchain.archive.quote")),
+                }
+            }
+        } else {
+            while let Some(c) = chars.next_if(|c| *c != ',') {
+                field.push(c);
+            }
+        }
+        fields.push(field.trim().to_owned());
+        match chars.next() {
+            None => return Ok(fields),
+            Some(',') => {}
+            _ => return Err(ref_218("bootchain.archive.quote")),
+        }
+    }
+}
+
+fn archive_ids(raw: &[u8]) -> Result<Vec<IdMappingRow>, Refusal> {
+    let text = std::str::from_utf8(raw).map_err(|_| ref_218("bootchain.archive.ids_utf8"))?;
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let header = lines
+        .next()
+        .ok_or_else(|| ref_218("bootchain.archive.ids_empty"))?;
+    if archive_fields(header)?
+        != [
+            "stream_id",
+            "resolver_id",
+            "lane_id",
+            "series_id",
+            "region_id",
+        ]
+    {
+        return Err(ref_218("bootchain.archive.ids_header"));
+    }
+    let mut mappings = Vec::new();
+    let mut seen = BTreeSet::new();
+    for line in lines {
+        let cells = archive_fields(line)?;
+        if cells.len() != 5 || cells.iter().any(String::is_empty) {
+            return Err(ref_218("bootchain.archive.ids_row"));
+        }
+        let stream = &cells[0];
+        if stream.contains(['/', '\\', '\0']) || !seen.insert(stream.clone()) {
+            return Err(ref_218("bootchain.archive.ids_stream"));
+        }
+        mappings.push(IdMappingRow {
+            stream_id: stream.clone(),
+            resolver_id: cells[1].clone(),
+            lane_id: cells[2].clone(),
+            series_id: cells[3].clone(),
+            region_id: cells[4].clone(),
+        });
+    }
+    if mappings.is_empty() {
+        return Err(ref_218("bootchain.archive.ids_empty"));
+    }
+    Ok(mappings)
+}
+
+impl ArchiveInputs {
+    /// Freeze the same three inputs as the BD-116 archive drill before opening
+    /// the store. Import checks these bytes again without reopening any paths.
+    pub fn load(directory: &Path, ids: &Path, receipts: &Path) -> Result<Self, Refusal> {
+        let ids_csv = read_regular_file(ids, "bootchain.archive.read_ids")?;
+        let mappings = archive_ids(&ids_csv)?;
+        let raw = read_regular_file(receipts, "bootchain.archive.read_receipts")?;
+        let bytes = raw.strip_suffix(b"\n").unwrap_or(&raw);
+        let array = canonical::decode(bytes).map_err(|_| ref_218("bootchain.archive.receipts"))?;
+        let items = array
+            .as_array()
+            .ok_or_else(|| ref_218("bootchain.archive.receipts"))?;
+        let mut capture_sha256s = BTreeSet::new();
+        for item in items {
+            capture_sha256s.insert(
+                Sha256::from_value(item)
+                    .map_err(|_| ref_218("bootchain.archive.capture_sha256"))?,
+            );
+        }
+        let mut stream_csvs = BTreeMap::new();
+        for mapping in mappings {
+            let name = mapping.stream_id;
+            let csv = read_regular_file(
+                &directory.join(format!("{name}.csv")),
+                "bootchain.archive.read_stream",
+            )?;
+            stream_csvs.insert(name, csv);
+        }
+        let inputs = Self {
+            capture_sha256s,
+            stream_csvs,
+            ids_csv: Some(ids_csv),
+        };
+        verify_archive_drill(&inputs)?;
+        Ok(inputs)
+    }
+}
+
+fn archive_quarter(date: &str) -> Option<String> {
+    let mut parts = date.split('-');
+    let year: i32 = parts.next()?.parse().ok()?;
+    let month = parts.next()?.parse().ok()?;
+    let day = parts.next()?.parse().ok()?;
+    let civil = fforest_core::time::CivilDate::new(year, month, day).ok()?;
+    if date.len() != 10 || year < 1 || civil.to_string() != date {
+        return None;
+    }
+    Some(format!("{year:04}Q{}", (month - 1) / 3 + 1))
+}
+
+// As in fpivot.load_archive_stream_csv, check the inputs before balancing
+// quarters. These numbers are never used to score or register a forecast.
+fn check_archive_row(row: &BTreeMap<&str, &str>) -> Result<(), Refusal> {
+    for col in [
+        "stream_id",
+        "quarter",
+        "outcome_id",
+        "date",
+        "value",
+        "unit",
+        "content_sha256",
+        "locator",
+    ] {
+        if row.get(col).is_none_or(|v| v.is_empty()) {
+            return Err(ref_218("bootchain.archive.csv_row"));
+        }
+    }
+    if archive_quarter(row["date"]).as_deref() != Some(row["quarter"]) {
+        return Err(ref_218("bootchain.archive.bad_quarter"));
+    }
+    let number = |s: &str| {
+        s.parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| ref_218("bootchain.archive.bad_number"))
+    };
+    number(row["value"])?;
+    match (row.get("baseline_score"), row.get("forecast_score")) {
+        (None, None) => {}
+        (Some(base), Some(forecast)) => {
+            if !(number(base)? - number(forecast)?).is_finite() {
+                return Err(ref_218("bootchain.archive.bad_score"));
+            }
+        }
+        _ => return Err(ref_218("bootchain.archive.bad_score")),
+    }
+    if let Some(span) = row.get("span")
+        && !span.is_empty()
+        && number(span)? <= 0.0
+    {
+        return Err(ref_218("bootchain.archive.bad_span"));
+    }
+    Ok(())
+}
+
 /// Re-derive and verify archive drill CSVs and `ids.csv` at import (B3D-WP-03-52):
 /// any cited 64-hex digest not in `capture_sha256s`, or any malformed CSV row, refuses `218`.
 pub fn verify_archive_drill(inputs: &ArchiveInputs) -> Result<Vec<IdMappingRow>, Refusal> {
+    let mappings = match &inputs.ids_csv {
+        Some(raw) => {
+            let rows = archive_ids(raw)?;
+            if rows.len() != inputs.stream_csvs.len()
+                || rows
+                    .iter()
+                    .any(|row| !inputs.stream_csvs.contains_key(&row.stream_id))
+            {
+                return Err(ref_218("bootchain.archive.stream_roster"));
+            }
+            rows
+        }
+        None => Vec::new(),
+    };
     for (stream_id, raw) in &inputs.stream_csvs {
-        let text = std::str::from_utf8(raw)
-            .map_err(|_| ref_218("bootchain.archive.csv_utf8"))?;
-        let mut lines = text.lines();
+        let text = std::str::from_utf8(raw).map_err(|_| ref_218("bootchain.archive.csv_utf8"))?;
+        let mut lines = text.lines().filter(|line| !line.trim().is_empty());
         let header = lines
             .next()
             .ok_or_else(|| ref_218("bootchain.archive.csv_empty"))?;
-        let cols: Vec<&str> = header.split(',').map(str::trim).collect();
-        let digest_col = cols
-            .iter()
-            .position(|c| *c == "content_sha256" || *c == "sha256")
-            .ok_or_else(|| ref_218("bootchain.archive.missing_sha256_col"))?;
-        for row in lines {
-            if row.trim().is_empty() {
-                continue;
+        let cols = archive_fields(header)?;
+        let names: BTreeSet<&str> = cols.iter().map(String::as_str).collect();
+        if names.len() != cols.len()
+            || names.contains("")
+            || (names.contains("sha256") && names.contains("content_sha256"))
+        {
+            return Err(ref_218("bootchain.archive.csv_header"));
+        }
+        let mut outcomes = BTreeSet::new();
+        let mut lines = lines.peekable();
+        if lines.peek().is_none() {
+            return Err(ref_218("bootchain.archive.csv_empty"));
+        }
+        for line in lines {
+            let cells = archive_fields(line)?;
+            if cells.len() != cols.len() {
+                return Err(ref_218("bootchain.archive.csv_row"));
             }
-            let cells: Vec<&str> = row.split(',').map(str::trim).collect();
-            let raw_hex = cells
-                .get(digest_col)
-                .ok_or_else(|| ref_218("bootchain.archive.short_row"))?;
-            let dig = Digest32::from_hex_full(raw_hex)
+            let row: BTreeMap<_, _> = cols
+                .iter()
+                .map(String::as_str)
+                .zip(cells.iter().map(String::as_str))
+                .collect();
+            if inputs.ids_csv.is_some() {
+                check_archive_row(&row)?;
+            }
+            if row
+                .get("stream_id")
+                .is_some_and(|&id| id != stream_id.as_str())
+            {
+                return Err(ref_218("bootchain.archive.stream_mismatch"));
+            }
+            if row
+                .get("outcome_id")
+                .is_some_and(|&id| !outcomes.insert(id.to_owned()))
+            {
+                return Err(ref_218("bootchain.archive.duplicate"));
+            }
+            let digest = row
+                .get("content_sha256")
+                .or_else(|| row.get("sha256"))
+                .ok_or_else(|| ref_218("bootchain.archive.missing_sha256_col"))?;
+            let sha = Sha256::from_hex_full(digest)
                 .map_err(|_| ref_218("bootchain.archive.bad_sha256"))?;
-            let sha = Sha256(dig.0);
             if !inputs.capture_sha256s.contains(&sha) {
-                let _ = stream_id;
                 return Err(ref_218("bootchain.archive.digest_not_capture"));
             }
         }
     }
 
-    let mut mappings = Vec::new();
-    if let Some(ids_raw) = &inputs.ids_csv {
-        let text = std::str::from_utf8(ids_raw)
-            .map_err(|_| ref_218("bootchain.archive.ids_utf8"))?;
-        let mut lines = text.lines();
-        let header = lines
-            .next()
-            .ok_or_else(|| ref_218("bootchain.archive.ids_empty"))?;
-        let cols: Vec<&str> = header.split(',').map(str::trim).collect();
-        if cols != ["stream_id", "resolver_id", "lane_id", "series_id", "region_id"] {
-            return Err(ref_218("bootchain.archive.ids_header"));
-        }
-        for row in lines {
-            if row.trim().is_empty() {
-                continue;
-            }
-            let cells: Vec<&str> = row.split(',').map(str::trim).collect();
-            if cells.len() != 5 || cells.iter().any(|c| c.is_empty()) {
-                return Err(ref_218("bootchain.archive.ids_row"));
-            }
-            mappings.push(IdMappingRow {
-                stream_id: cells[0].to_owned(),
-                resolver_id: cells[1].to_owned(),
-                lane_id: cells[2].to_owned(),
-                series_id: cells[3].to_owned(),
-                region_id: cells[4].to_owned(),
-            });
-        }
-    }
     Ok(mappings)
+}
+
+fn check_archive_identity(
+    mappings: &[IdMappingRow],
+    record: &fforest_verify::forecast::ForecastRecordSansWorld,
+) -> Result<(), Refusal> {
+    // Match the Python registrar's frozen row, never a mix of columns from
+    // different streams. An import without an ids table keeps its old behavior.
+    if !mappings.is_empty()
+        && (record.lane != record.segment.lane
+            || !mappings.iter().any(|row| {
+                row.resolver_id == record.resolver.as_str()
+                    && row.lane_id == record.lane.as_str()
+                    && row.region_id == record.segment.region.as_str()
+            }))
+    {
+        return Err(ref_218("bootchain.ids.stream"));
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------------------------------------------ CELL-FCST Registration Binding (B3D-WP-08-65)
@@ -646,6 +843,7 @@ pub fn import_observed(
                 if reencoded != record.0 {
                     return Err(ref_218("bootchain.record.reencode_mismatch"));
                 }
+                check_archive_identity(&archive_ids, &sans)?;
 
                 // Step 4: Verify info/<hex>.json rehashes under FMT-BOOTCHAIN-1/info (218).
                 let info_hex = sans.info_set.0.to_hex();
@@ -2141,6 +2339,230 @@ mod tests {
     }
 
     #[test]
+    fn archive_load_rechecks_frozen_population_and_every_citation() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/bootchain/goldens");
+        let ids = root.join("ids.csv");
+        let captures = root.join("bd115_receipts.json");
+        let archive = root.join("archive");
+        let original = ArchiveInputs::load(&archive, &ids, &captures).unwrap();
+        let mappings = verify_archive_drill(&original).unwrap();
+        assert_eq!(mappings.len(), 3);
+        assert_eq!(original.capture_sha256s.len(), 3);
+        assert_eq!(mappings[0].stream_id, "tx.ttpt.pine_saw");
+        let golden = fs::read(root.join("golden.ndjson")).unwrap();
+        let mut checked = 0;
+        for line in golden
+            .split(|b| *b == b'\n')
+            .filter(|line| !line.is_empty())
+        {
+            if let BootBody::Forecast { record, .. } = decode_boot_line(line).unwrap().body {
+                let mut forecast = decode_without_world(&record.0).unwrap();
+                check_archive_identity(&mappings, &forecast).unwrap();
+                let other = mappings
+                    .iter()
+                    .find(|row| row.region_id != forecast.segment.region.as_str())
+                    .unwrap();
+                forecast.segment.region = RegionId::new(other.region_id.clone()).unwrap();
+                assert_eq!(
+                    check_archive_identity(&mappings, &forecast)
+                        .unwrap_err()
+                        .code(),
+                    REF_218
+                );
+                check_archive_identity(&[], &forecast).unwrap();
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 5);
+        let mut altered = original.clone();
+        let auction = altered.stream_csvs.remove("bc.bcts.auction").unwrap();
+        let refused = |archive| {
+            verify_archive_drill(archive)
+                .unwrap_err()
+                .where_()
+                .as_str()
+                .to_owned()
+        };
+        assert_eq!(refused(&altered), "bootchain.archive.stream_roster");
+        altered.stream_csvs.insert("other".into(), auction.clone());
+        assert_eq!(refused(&altered), "bootchain.archive.stream_roster");
+        let mut swapped = original.clone();
+        swapped
+            .stream_csvs
+            .insert("tx.ttpt.pine_saw".into(), auction);
+        assert_eq!(refused(&swapped), "bootchain.archive.stream_mismatch");
+        let mut changed = original;
+        changed.capture_sha256s.clear();
+        assert_eq!(refused(&changed), "bootchain.archive.digest_not_capture");
+    }
+
+    #[test]
+    fn archive_load_wrong_market_stops_import_before_cas_or_journal() {
+        let gold = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/bootchain/goldens");
+        let dir = ScratchDir::new("archive-no-writes");
+        let store = dir.0.join("store");
+        fs::create_dir(&store).unwrap();
+        let mut reg =
+            FcstRegistry::open_existing(&store, public_real_world(), StoreOptions::default())
+                .unwrap();
+        let ids = dir.0.join("ids.csv");
+        let swapped = fs::read_to_string(gold.join("ids.csv"))
+            .unwrap()
+            .replace("tx-east", "bc-interior");
+        fs::write(&ids, swapped).unwrap();
+        let inputs = ArchiveInputs::load(
+            &gold.join("archive"),
+            &ids,
+            &gold.join("bd115_receipts.json"),
+        )
+        .unwrap();
+        fs::copy(gold.join("golden.ndjson"), dir.0.join("chain.ndjson")).unwrap();
+        let opts = BootImportOptions {
+            questions: None,
+            archive: Some(&inputs),
+        };
+        // A refusal on the first forecast must precede even an info file
+        // lookup. There is deliberately no info directory or genesis here.
+        let unused = ExpectedHead {
+            epoch: 0,
+            seq: 0,
+            digest: Digest32([0; 32]),
+        };
+        let err = import(&mut reg, &dir.0, unused, &opts).unwrap_err();
+        assert_eq!(err.where_().as_str(), "bootchain.ids.stream");
+        assert_eq!(fs::read_dir(&store).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn archive_load_preserves_quoted_commas_and_refuses_incomplete_inputs() {
+        let dir = ScratchDir::new("archive-files");
+        let ids = dir.0.join("ids.csv");
+        let captures = dir.0.join("receipts.json");
+        let sale = dir.0.join("auction.csv");
+        let load = || ArchiveInputs::load(&dir.0, &ids, &captures);
+        let refused = || load().unwrap_err().where_().as_str().to_owned();
+        let id_header = "stream_id,resolver_id,lane_id,series_id,region_id\n";
+        let id_row = "auction,resolver,lane,\"series, one\",region\n";
+        let header = "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator\n";
+        let digest = Sha256([0xab; 32]).to_hex();
+        let row = format!("auction,2024Q1,\"sale, \"\"A\"\"\",2024-01-01,12,ratio,{digest},p1\n");
+        fs::write(&ids, format!("{id_header}{id_row}")).unwrap();
+        fs::write(&captures, format!("[\"{digest}\"]\n")).unwrap();
+        assert_eq!(refused(), "bootchain.archive.read_stream");
+        fs::write(&sale, format!("{header}{row}")).unwrap();
+        let snapshot = load().unwrap();
+        assert_eq!(
+            verify_archive_drill(&snapshot).unwrap()[0].series_id,
+            "series, one"
+        );
+        assert_eq!(archive_quarter("2024-02-29").as_deref(), Some("2024Q1"));
+        assert_eq!(archive_quarter("2024-04-01").as_deref(), Some("2024Q2"));
+        for bad in [
+            header.to_owned(),
+            format!("{header}{row}{row}"),
+            format!("{header}{row}auction,\"not closed\n{row}"),
+            format!("{header}{row}short,row\n"),
+            format!("{}{row}", header.replace("unit", "content_sha256")),
+            format!("{header}{}", row.replace("auction,", "other,")),
+            format!("{header}{}", row.replace("2024-01-01", "2023-02-29")),
+            format!("{header}{}", row.replace("2024Q1", "2024Q2")),
+            format!("{header}{}", row.replace(",12,", ",NaN,")),
+            format!("{},span\n{},0\n", header.trim_end(), row.trim_end()),
+            format!(
+                "{},baseline_score\n{},1\n",
+                header.trim_end(),
+                row.trim_end()
+            ),
+            format!(
+                "{},baseline_score,forecast_score\n{},1e308,-1e308\n",
+                header.trim_end(),
+                row.trim_end()
+            ),
+            format!(
+                "{header}{}",
+                row.replace(&digest, &Sha256([0; 32]).to_hex())
+            ),
+        ] {
+            fs::write(&sale, bad).unwrap();
+            assert_eq!(load().unwrap_err().code(), REF_218);
+        }
+        // A path change cannot substitute bytes after the owner's preflight.
+        assert_eq!(verify_archive_drill(&snapshot).unwrap().len(), 1);
+        fs::write(&sale, format!("{header}{row}")).unwrap();
+        for bad in [
+            format!("{id_row}{id_row}"),
+            id_row.replace("auction", "../auction"),
+            String::new(),
+        ] {
+            fs::write(&ids, format!("{id_header}{bad}")).unwrap();
+            assert_eq!(load().unwrap_err().code(), REF_218);
+        }
+        fs::write(&ids, format!("{id_header}{id_row}")).unwrap();
+        for bad in ["{}", "[]", "[\"bad\"]", "not JSON"] {
+            fs::write(&captures, bad).unwrap();
+            assert_eq!(load().unwrap_err().code(), REF_218);
+        }
+        // The older in-memory hash-only check has no frozen roster.
+        let mut hashes_only = snapshot;
+        hashes_only.ids_csv = None;
+        hashes_only.stream_csvs.insert(
+            "auction".into(),
+            format!("release,sha256\nsale,{digest}\n").into_bytes(),
+        );
+        assert!(verify_archive_drill(&hashes_only).unwrap().is_empty());
+    }
+
+    #[test]
+    fn archive_import_checks_one_frozen_market_before_any_registration() {
+        let dir = ScratchDir::new("archive-import");
+        let chain = dir.0.join("chain");
+        let mut reg = open_public_registry(&dir.0.join("store"));
+        let (_, price, auction, sha) = build_two_batch_chain(&mut reg, chain.clone());
+        let questions = BTreeMap::from([
+            (question_id(&price), price),
+            (question_id(&auction), auction),
+        ]);
+        let ids = dir.0.join("ids.csv");
+        let receipts = dir.0.join("receipts.json");
+        let rows = "stream_id,resolver_id,lane_id,series_id,region_id\n\
+                    tx.ttpt.pine_saw,tx.ttpt.pine_saw,ttpt.pine_saw,tx.ttpt.pine_saw,tx-east\n\
+                    bc.bcts.auction,bc.bcts.auction,bcts.auction,bc.bcts.auction,bc-coast\n";
+        fs::write(&receipts, format!("[\"{sha}\"]\n")).unwrap();
+        for stream in ["tx.ttpt.pine_saw", "bc.bcts.auction"] {
+            fs::write(
+                dir.0.join(format!("{stream}.csv")),
+                format!(
+                    "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator\n\
+                         {stream},2025Q4,id1,2025-12-01,10,units,{sha},p1\n"
+                ),
+            )
+            .unwrap();
+        }
+        let head = reg.expected_head().unwrap();
+        fs::write(&ids, rows.replace("bc-coast", "tx-east")).unwrap();
+        let wrong = ArchiveInputs::load(&dir.0, &ids, &receipts).unwrap();
+        let opts = BootImportOptions {
+            questions: Some(&questions),
+            archive: Some(&wrong),
+        };
+        let err = import(&mut reg, &chain, head, &opts).unwrap_err();
+        assert_eq!(err.where_().as_str(), "bootchain.ids.stream");
+        assert_eq!(reg.expected_head().unwrap(), head);
+
+        fs::write(&ids, rows).unwrap();
+        let matched = ArchiveInputs::load(&dir.0, &ids, &receipts).unwrap();
+        let opts = BootImportOptions {
+            questions: Some(&questions),
+            archive: Some(&matched),
+        };
+        let report = import(&mut reg, &chain, head, &opts).unwrap();
+        assert_eq!(report.archive_ids.len(), 2);
+        assert_eq!(report.imported.len(), 4);
+        assert!(report.ineligible.is_empty());
+        assert!(report.deferred_seqs.is_empty());
+    }
+
+    #[test]
     fn archive_digest_not_capture_218() {
         let dir = ScratchDir::new("archive-218");
         let mut reg = open_public_registry(&dir.0.join("store"));
@@ -2152,7 +2574,12 @@ mod tests {
         let mut csvs = BTreeMap::new();
         csvs.insert(
             "tx.ttpt.pine_saw".into(),
-            format!("release,content_sha256\n2026-01,{}\n", bogus.to_hex()).into_bytes(),
+            format!(
+                "stream_id,quarter,outcome_id,date,value,unit,content_sha256,locator\n\
+                 tx.ttpt.pine_saw,2026Q1,issue-1,2026-01-01,32,usd,{},p1\n",
+                bogus.to_hex()
+            )
+            .into_bytes(),
         );
         let archive = ArchiveInputs {
             capture_sha256s: captures,
@@ -2174,6 +2601,10 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code(), REF_218);
+        assert_eq!(
+            err.where_().as_str(),
+            "bootchain.archive.digest_not_capture"
+        );
         assert_eq!(err.exit().0, 8);
         assert_eq!(reg.expected_head().unwrap(), before);
     }

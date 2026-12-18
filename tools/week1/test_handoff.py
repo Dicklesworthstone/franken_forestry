@@ -38,6 +38,43 @@ class HandoffTests(testsupport.Base):
         self.assertEqual(self.env.run(*self.args)[0], 8)
         self.assertEqual(self.server.requests, 0)
 
+    def test_pending_holds_follow_exact_map_until_both_issues_recover(self):
+        for pub, _, _, _, label in POPULATION:
+            if pub != "tamu.ttpt":
+                self.server.routes["/" + label] = {"body": label.encode()}
+        self.server.routes["/terms"] = {"body": testsupport.TERMS_BODY}
+        self.consumers.write_text(self.consumers.read_text() +
+                                  "tamu.ttpt,GATE-FCST-01,forecast, eligibility\n"
+                                  "tamu.ttptx,BD-999,unrelated source\n")
+        args = ["--consumers", str(self.consumers)]
+        holds = ["BD-103", "BD-110", "BD-114", "GATE-FCST-01"]
+        for mode in ([], ["--verify-only"], ["--retry-pending"]):
+            code, lines, _ = self.env.run(*args, *mode)
+            self.assertEqual(code, 4)
+            summary = lines[0]["summary"]
+            self.assertEqual(summary["dependent_gates_held"], holds)
+            self.assertEqual([r["dependents_held"] for r in summary["pending_rows"]], [holds, holds])
+        self.server.routes["/pine-old"] = {"body": b"first"}
+        code, lines, _ = self.env.run(*args, "--retry-pending")
+        self.assertEqual(code, 4)
+        self.assertEqual(lines[0]["summary"]["pending"], 1)
+        self.assertEqual(lines[0]["summary"]["dependent_gates_held"], holds)
+        self.server.routes["/pine-new"] = {"body": b"second"}
+        code, lines, _ = self.env.run(*args, "--retry-pending")
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[0]["summary"]["dependent_gates_held"], [])
+
+    def test_invalid_consumer_map_stops_before_capture_or_retry(self):
+        original = self.consumers.read_text()
+        for invalid in ("# STATUS: DRAFT\n" + original, original.replace("tamu.ttpt,", "tamu.ttptx,"),
+                        original + "tamu.ttpt,BD-110,duplicate\n", original + "bad row\n"):
+            self.consumers.write_text(invalid)
+            for mode in ([], ["--retry-pending"]):
+                code, lines, _ = self.env.run("--consumers", str(self.consumers), *mode)
+                self.assertEqual(code, 8)
+                self.assertEqual(lines[0]["refusal"]["name"], "ReleaseBindingMismatch")
+                self.assertEqual((self.server.requests, self.env.tree()), (0, []))
+
     def test_ambiguous_selection_refuses_before_io(self):
         original = self.sel.read_text()
         for bad in (original + original, original.replace("tier=T1", "tier=T1 | tier=T3", 1)):

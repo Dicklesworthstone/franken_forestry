@@ -354,6 +354,30 @@ def _tables(path, name):
         yield from tables
 
 
+def consumer_holds(consumers):
+    """Read exact publisher keys for both the capture summary and the handoff."""
+    problems, holds = [], defaultdict(set)
+    lines = Path(consumers).read_text().splitlines()
+    if any("STATUS: DRAFT" in line.upper() for line in lines):
+        problems.append("consumer map is draft")
+    # The consumer registry has two unquoted identifier columns. The remaining
+    # rationale is opaque, including any punctuation. Never decode publisher CSV.
+    reader = ((n, line) for n, line in enumerate(lines, 1) if line.strip() and not line.startswith("#"))
+    if next(reader, (0, ""))[1] != "source_key,consumer,use":
+        problems.append("invalid consumer header")
+    for n, line in reader:
+        key, _, rest = line.partition(",")
+        consumer, _, purpose = rest.partition(",")
+        if (not _SOURCE_ID.fullmatch(key) or not re.fullmatch("[A-Z0-9-]+", consumer)
+                or not purpose.strip()):
+            problems.append(f"invalid consumer row {n}")
+            continue
+        if consumer in holds[key]:
+            problems.append(f"duplicate consumer {key}/{consumer}")
+        holds[key].add(consumer)
+    return holds, problems
+
+
 def reconcile(rows, selection, sources, resolvers, consumers):
     """Resolve exact releases, never prefixes. Rust checks the full registry schemas before use."""
     problems, bindings = [], []
@@ -378,25 +402,8 @@ def reconcile(rows, selection, sources, resolvers, consumers):
         if stream in LAUNCH:
             by_source[key].add(stream)
 
-    holds = defaultdict(set)
-    lines = Path(consumers).read_text().splitlines()
-    if any("STATUS: DRAFT" in line.upper() for line in lines):
-        problems.append("consumer map is draft")
-    # The consumer registry has two unquoted identifier columns. The remaining
-    # rationale is opaque, including any punctuation. Never decode publisher CSV.
-    reader = ((n, line) for n, line in enumerate(lines, 1) if line.strip() and not line.startswith("#"))
-    if next(reader, (0, ""))[1] != "source_key,consumer,use":
-        problems.append("invalid consumer header")
-    for n, line in reader:
-        key, _, rest = line.partition(",")
-        consumer, _, purpose = rest.partition(",")
-        if (not _SOURCE_ID.fullmatch(key) or not re.fullmatch("[A-Z0-9-]+", consumer)
-                or not purpose.strip()):
-            problems.append(f"invalid consumer row {n}")
-            continue
-        if consumer in holds[key]:
-            problems.append(f"duplicate consumer {key}/{consumer}")
-        holds[key].add(consumer)
+    holds, errors = consumer_holds(consumers)
+    problems.extend(errors)
 
     expected = {row.key for row in rows}
     for key in sorted(set(selection) - expected):

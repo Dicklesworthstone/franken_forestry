@@ -39,6 +39,7 @@ import store  # noqa: E402
 import verify as verifier  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
+DEFAULT_CONSUMERS = os.path.join(REPO, "docs", "delivery", "data", "source_consumers.csv")
 MIRROR_ACCOUNT = "fforest-mirror"
 FIX_HINT = "log missed-release event; check KILL-DATA-01/02"
 _LOOKUP = object()
@@ -244,10 +245,11 @@ def publish_row(st, row, retained, status, receipt):
         st.write_receipt(row.stem, receipt)
 
 
-def build_summary(counts, problems, pin):
+def build_summary(counts, problems, pin, consumer_holds):
     pending_rows, held = [], set()
     for status in counts["pending_statuses"]:
-        gates = manifest.dependents_held(status["source_id"])
+        source_id = status["source_id"]
+        gates = sorted(set(manifest.dependents_held(source_id)).union(consumer_holds.get(source_id, ())))
         held.update(gates)
         pending_rows.append({
             "source_id": status["source_id"], "release": status["release"], "refusal": status["refusal"],
@@ -288,7 +290,8 @@ def parse_args(argv):
     export.add_argument("--handoff", action="store_true", help="verify and export reviewed release bindings for BD-114")
     p.add_argument("--sources", default=os.path.join(REPO, "registries", "sources.toml"))
     p.add_argument("--resolvers", default=os.path.join(REPO, "registries", "resolvers.toml"))
-    p.add_argument("--consumers", default=os.path.join(REPO, "docs", "delivery", "data", "source_consumers.csv"))
+    p.add_argument("--consumers", help="include the reviewed consumer map in pending holds (required for handoff,"
+                                      " which defaults to docs/delivery/data/source_consumers.csv)")
     p.add_argument("--require-expected-issues", action="store_true",
                    help="require the TTPT and LDAF expected-issue rows to be present (B3D-WP-03-37)")
     args = p.parse_args(argv)
@@ -320,14 +323,23 @@ def main(argv=None, *, expected_uid=_LOOKUP, euid=None, stdout=None, stderr=None
         rows = manifest.load_manifest(args.manifest) if args.manifest is not None else []
         contacts = manifest.load_identity(args.identity)
         selection = manifest.load_selection(args.selection)
+        args.consumer_holds = {}
         if args.observe_terms:
             selected = selection.for_terms(*args.observe_terms)
-        if args.handoff:
-            roster = manifest.reconcile(rows, selection, args.sources, args.resolvers, args.consumers)
+        elif args.handoff:
+            consumers = DEFAULT_CONSUMERS if args.consumers is None else args.consumers
+            roster = manifest.reconcile(rows, selection, args.sources, args.resolvers, consumers)
             if roster["problems"] or args.manifest_sha != store.sha256_file(args.manifest):
                 return run.fail(refusal(218, "ReleaseBindingMismatch", 8, "review the release bindings",
                                         problems=roster["problems"], missing=roster["missing"]))
             args.bindings = roster["bindings"]
+        elif args.consumers is not None:
+            args.consumer_holds, errors = manifest.consumer_holds(args.consumers)
+            for source_id in sorted({row.source_id for row in rows}):
+                if "BD-110" not in args.consumer_holds[source_id]:
+                    errors.append(f"missing exact consumer holds {source_id}")
+            if errors:
+                return run.fail(refusal(218, "ReleaseBindingMismatch", 8, "review the consumer map", problems=errors))
     except ValueError as e:
         return run.fail(refusal(218, "RegistryUnreadable", 8, str(e)))
     except manifest.RegistryError as e:
@@ -464,7 +476,7 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
 
 
 def report(run, st, counts, problems, pin, *, write, retried=None):
-    summary = build_summary(counts, problems, pin)
+    summary = build_summary(counts, problems, pin, run.args.consumer_holds)
     if retried is not None:
         summary["retried_rows"] = [{"source_id": r.source_id, "release": r.release} for r in retried]
     code = 8 if (problems or not counts["identity"]) else (4 if counts["pending"] else 0)

@@ -71,8 +71,11 @@ def exercise(out, settled=False, reverse=False):
         env = Env(server)
         try:
             args = inputs(env, population)
-            code, _, _ = env.run()
+            consumers = args[args.index("--consumers"):]
+            code, result, _ = env.run(*consumers)
             require(code == 4, f"pending capture exit {code}")
+            require(result[-1]["summary"]["dependent_gates_held"] == ["BD-104", "BD-110", "BD-114"],
+                    "BCTS capture holds")
             code, result, _ = env.run("--bootchain-inputs")
             require(code == 4 and result[-1]["summary"]["pending"] == 1, "pending exported as complete")
             if settled:
@@ -81,7 +84,8 @@ def exercise(out, settled=False, reverse=False):
                 server.routes["/pine-old"] = {"body": b"later publication"}
                 server.routes["/bc-results"] = {"body": b"bc-results"}
                 start = server.requests
-                require(env.run("--retry-pending")[0] == 0, "retry")
+                code, result, _ = env.run("--retry-pending", *consumers)
+                require(code == 0 and result[-1]["summary"]["dependent_gates_held"] == [], "retry")
                 require([r[2] for r in server.log[start:]] == ["/bc-results", "/terms"], "unexpected retry requests")
                 require(all(env.receipt(*key)[0] == raw for key, raw in completed.items()), "receipt changed on retry")
                 code, result, _ = env.run("--bootchain-inputs")

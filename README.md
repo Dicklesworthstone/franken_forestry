@@ -4667,6 +4667,13 @@ After the owner reviews changed terms and re-pins the observed digest, a retry f
 and terms again. A failed fetch keeps the release pending (exit 4) and its dependent gates held.
 An earlier receipt cannot satisfy the retry.
 
+If a reviewed source-to-consumer map is available, pass `--consumers "$map"` on each capture, retry
+or verification. Pending rows then list the consumers for the exact source ID alongside the built-in
+admission and BD-110 holds. The supplied map must cover every requested source with a BD-110 entry.
+A draft or incomplete map stops the run before any requests. Without this option, the capture
+summary lists only the built-in holds. The separate `--handoff` export always requires a map and
+defaults to [the repository copy](docs/delivery/data/source_consumers.csv).
+
 ### How do I check the forecast inputs against the mirror?
 
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.

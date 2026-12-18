@@ -65,6 +65,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > You can [compare capacity offers](#which-capacity-offer-should-i-take) against the cash
 > available before timber sales and [replan after paying the fee](#what-if-i-already-paid-for-capacity)
 > if crew costs change.
+> Find the [lowest quote that beats retaining the sawlogs](#what-price-makes-cutting-sawlogs-worthwhile)
+> or [reaches a property value target](#what-quote-reaches-a-specific-property-value).
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. You can
@@ -3979,6 +3981,65 @@ Supply up to 16 distinct capacity and fee pairs after any product limits.
 Use whole ft³ above the current limit and nonnegative whole cents. Exact
 net PV determines the winner before rounding. Ties favor the lower fee,
 then the smaller limit. The comparison leaves the saved property unchanged.
+
+### What price makes cutting sawlogs worthwhile?
+
+Start with the [two simulated stands](#how-does-thinning-compare-with-holding-across-the-property)
+and double the harvest quotes. With $20 on hand and a $1 reserve, the
+owner can keep zero capacity or buy 1,000 ft³ per year for $1.20.
+S1 and S2 cannot be cut at the same annual boundary.
+
+```bash
+funding=crates/fforest-cli/examples/forest_stand/funding.json
+jq -cS '.cents_per_ccf |= with_entries(.value *= 2)' "$terms" > higher.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --annual-cap-ft3 0 --separate-harvest S1 S2 1 \
+  --price-to-cut Sawlog 13000 --capacity-offer 1000 120 \
+  --property-funding "$funding" | jq '.price_to_cut'
+```
+
+`retention` is the best feasible plan with no Sawlog removal at any
+date. It may earn money from other products. `minimum` gives the first
+whole-cent Sawlog price per CCF that **strictly improves** on that plan,
+after paying any capacity fee. `last_miss` shows the result one cent
+below it. An exact tie favors retention for this decision, even if the
+planner's ordinary tie order selects a cut. A positive gain can round
+to zero cents. Check `meets_goal`.
+
+If another constraint forces a Sawlog cut, the alternative may be
+infeasible. In that case the result says `no_feasible_retention_plan`
+and withholds a break-even quote. If no price through $130 per CCF
+improves on retention, `last_miss` describes the ceiling.
+
+### What quote reaches a specific property value?
+
+Use the [same capacity offer and funding](#what-price-makes-cutting-sawlogs-worthwhile).
+Now the crew must thin S2 and the owner wants at least $1,400 in
+whole-property present value, including the timber left standing.
+
+```bash
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --annual-cap-ft3 0 --separate-harvest S1 S2 1 --require-regime S2 "$a" \
+  --price-for-pv Sawlog 140000 13000 --capacity-offer 1000 120 \
+  --property-funding "$funding" | jq '.price_for_pv'
+```
+
+Only the removal quote changes. Closing prices stay fixed. Each price
+gets a fresh choice of capacity and assignments. Compare `net_pv_floor_cents`
+with the target to avoid mistaking a rounded-up value for a qualifying
+one. When even the ceiling falls short, a null `last_miss.selected` means
+no plan fits. Otherwise it shows the best plan below the target. A zero
+quote can succeed without a sale. Check `removes_product`.
+
+Use either option before capacity offers and funding. Without funding,
+only physical limits apply. A capacity range uses its high endpoint and
+an opening range leaves the file's balance in force for this decision.
+The ordinary reports retain the supplied prices. Settlement feedback
+also produces `updated_price_to_cut` or `updated_price_for_pv` under
+`settlement_feedback`. Both searches compare choices before purchase.
+They do not change the separate analysis of an already paid fee.
 
 ### What if I already paid for capacity?
 

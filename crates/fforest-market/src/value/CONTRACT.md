@@ -351,6 +351,25 @@ rounding. An unfunded held choice has no reallocation gain. If no plan
 works at the locked offer there is no flexibility value. A missing
 original choice gives no commitment.
 
+`price_for_pv` varies one quoted removal product in whole cents per
+CCF, from zero through the supplied ceiling, after validating the
+original comparison. Closing marks are fixed. Compare the exact
+property value less the upfront capacity fee against a whole-cent
+target or strictly against the best assignment with zero removal of
+that product on every date. Preserve other product rows, required
+regimes, separation, and any dated funding checks. A positive product
+floor can rule out retention. Without a feasible retention alternative
+there is no comparative threshold.
+
+Increasing a quote cannot reduce a fixed schedule's proceeds or the
+balance available before later costs. A qualifying plan therefore stays
+available at every higher quote, although a different offer or schedule
+can win. Use at most 66 price trials and one additional retention solve.
+All base and upgrade searches for one threshold share a node budget.
+Refuse exhaustion. Report the adjacent miss unless zero qualifies,
+or the ceiling if even that falls short. The optional settlement
+comparison revises operating assumptions before the same search.
+
 `offer_opening_bands` sweeps pre-purchase cash. A selected offer and
 assignment remain optimal down to the fee plus the minimum opening on
 their post-fee replay. Below that threshold, recompute all choices,

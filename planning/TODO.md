@@ -3,6 +3,37 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Journal the exact saved episode (ff-wp-07-i05.43)
+
+- [x] Confirm the ordinary journal requires re-entering bids on `f52269d`. Claim the handoff and
+  coordinate with peers. Keep the native checks serial.
+- [ ] Read an ordinary sale once before starting Git or Cargo. Reuse its original bytes and selector.
+  - [ ] Reject unsupported combinations, duplicate fields, unknown policies, bad terms and missing cases.
+  - [ ] Preserve the first report identity even if its file is replaced during a build.
+  - [ ] Use the same pinned native terms check, FA arithmetic and journal path as a generated sale.
+- [ ] Check the exact saved report and a formatting-only variation against the same bids.
+  - [ ] Verify the invoice and closing exports after removing the scratch journal.
+  - [ ] Check altered totals, wrong file digest, partial shipments and zero invoices.
+- [ ] Exercise the documented interface, run regressions and retain the outcome and limits.
+
+## Carry a prior mill closure into the next cut (ff-wp-07-i05.42)
+
+- [x] Check the active gates, recent sessions and commits. Claim the missing Sim handoff and reserve paths.
+- [x] Reproduce rejection of `nominal:A` on `a3c1fcc`. Find the three all-open selections in the
+  first-sale audit, journal and verified repricing.
+- [x] Select one audited assignment by policy and closed mill. Retain ordinary all-open selectors.
+  - [x] Match the native mill name grammar and reject unknown or ambiguous assignments.
+  - [x] Bind the delivery rows, debtor schedule, cash troughs and invoice slots to the same case.
+  - [x] Keep every second-cut closure separate from the selected first-cut closure.
+- [ ] Carry the selector through ordinary and advance receipts, settlement and proof verification.
+  - [x] Reject the wrong assignment before any build. All 22 next-cut tests passed at `a3d930e`.
+  - [ ] Recheck statement, deliveries, applications and closing balances after native verification.
+- [ ] Compare both policies and simulate an actual change of debtor and scheduled date.
+  - [ ] Check scheduled cash, a partial early payment, remaining invoices and credit before and after.
+  - [ ] Run the prior archived scenarios and the new scratch journal on RCH with one episode build.
+  - [ ] Run the CLI refusal and Python suites, record native results and document the worked scenario.
+- [ ] Check Beads, hashes and worktree. Record any outstanding evidence and communicate the result.
+
 ## Limit collections to the amount each buyer can pay (ff-wp-06-fyq.33)
 
 - [x] Confirm South80 has $1,780.80 eligible at PineCo. At `169c696` a $900 promise cannot cover

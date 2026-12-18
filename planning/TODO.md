@@ -3,6 +3,35 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Limit changes to outstanding dispatch instructions (ff-wp-06-fyq.39)
+
+- [x] Trace the original instructions through the T05 replay and identify three changed loads.
+- [ ] Compare only unfinished trucks against their original ship or hold decisions.
+  - [ ] Validate a whole count, including zero. Preserve all existing locks and search limits.
+  - [ ] Count a reroute once. Keep identical trucks distinct when original assignments differ.
+- [ ] Enforce the limit inside cash, funding, collection, financing and deadline searches.
+  - [ ] Check every repriced winner. Treat an unavailable reference comparison separately.
+  - [ ] Explain infeasibility and withhold both dispatch and changed instructions.
+- [ ] Export only changes and reapply them to reconstruct the full dispatch.
+- [ ] Compare all small assignments and exercise zero, one, nonbinding and unfunded cases.
+- [ ] Document the decision, retain the tests and worked comparison and verify the Beads graph.
+
+## Reserve trucks on the road before issuing new work (ff-wp-06-fyq.38)
+
+- [x] Recheck active agents, recent changes, CASS and the dependency queue.
+- [x] Reproduce T05 being sent again on November 30 at `aa605d6` with $3,500.93 still available.
+- [x] Accept explicit loads on the road with a verified original dispatch.
+  - [x] Validate identity, committed mill, locks and exclusivity with accepted tickets.
+  - [x] Charge common and grade slots at the actual destination. Block accidental full redispatch.
+- [x] Reuse ticket pricing to reserve commissions, logging, haul, first setup and marginal timber.
+  - [x] Deduct from opening job cash only. A net budget already excludes earlier costs.
+  - [x] Preserve buyer overages in collection targets and shared credit limits.
+  - [x] Keep estimated earnings separate from accepted results, invoices and debt service.
+- [x] Compare pending trucks with subsequent matching and changed scale.
+  - [x] Verify fee and credit boundaries, carry through the stumpage minimum and test locked work.
+  - [x] Check empty and malformed files, capacity, ordering, CSV output and manual equivalence.
+- [ ] Document and reproduce a running example. Retain tests, update the tracker and verify artifacts.
+
 ## Compare planned loads with scale, invoices and revised earnings (ff-wp-06-fyq.37)
 
 - [x] Identify the cutoff gap between three accepted Valley tickets and the December 1 invoice.

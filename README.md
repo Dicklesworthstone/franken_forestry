@@ -2294,8 +2294,10 @@ from earlier work frees credit but stays out of the new-sale journal.
 The [independent calendar](e2e/mill_cash_fa.py) and the journal must agree
 after invoicing and after each day of collections.
 
-Choose `nominal` or `receipt_pv` before `--mills`. The script selects the
-case with all mills open. It supplies the discounting flag when needed.
+Choose `nominal` or `receipt_pv` before `--mills` for the case with all
+mills open. Append the closed mill's name as in `receipt_pv:A` to journal
+the [sale with A closed](#what-if-a-mill-was-closed-on-the-first-cut).
+The script supplies the discounting flag when needed.
 Use the usual bids, optional `--debtors` and optional `--roads` last.
 Add `--funds OPENING FLOOR` immediately after `--mills` to include the
 owner's cash check. Both numbers are cents. The journal covers timber
@@ -2445,8 +2447,9 @@ new timber revenue. No collection or load is dispatched.
 ### When would a second cut fit the same buyer limits?
 
 Save one simulated sale with buyer limits, then supply the next bids. Choose
-`nominal` or `receipt_pv` from the first report. The command uses that choice
-with all mills open and carries the buyer assignments and limits forward.
+`nominal` or `receipt_pv` from the first report, optionally followed by
+`:MILL` for a closure on that sale. The command carries the selected
+invoices, buyer assignments and credit limits forward.
 
 ```bash
 cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
@@ -2473,6 +2476,38 @@ command supplies `--full-cut` and `--debtors`. Each snapshot compares a
 separate standardized cut with payment dates relative to that cut. Prices,
 the January road season and the truck cycle stay fixed. This comparison
 omits changes in standing inventory, waiting costs and actual dispatch dates.
+
+#### What if a mill was closed on the first cut?
+
+Two buyers offer the same $9,600 after freight. P pays on day 30 at A.
+Q pays on day 61 at B. Closing A changes the next cut's financing even
+though the first sale has exactly the same invoice total.
+
+```bash
+rch exec --require-remote -- cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --mills --funds 1470100 100 43 10 1000 2 A:320:10:3200:30 B:320:10:3200:61 --receipt-pv \
+  --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B > sale.json
+rch exec --job -- python3 -I e2e/mill_cash_fa.py --next-cut sale.json receipt_pv:A \
+  --by-day 30 --mills 43 10 1000 2 A:320:10:3200:61 B:320:10:3200:61 \
+  | jq '{prior_choice, prior_closed, prior_invoiced_cents,
+         day30: .snapshots[-1] | {owner, buyers, advance: .contingency.payment_cents}}'
+```
+
+| First sale | Timber cash by day 30 | Owner cash after reserving first-cut costs | Early payment to keep both destinations available |
+|---|---:|---:|---:|
+| Both open or B closed | $9,600 | $16,601 | $0 |
+| A closed | $0 | $7,001 | $7,200 from Q |
+
+When A closes, Q owes $9,600 against its $12,000 limit. That leaves
+$2,400 of room. An early $7,200 restores enough credit to send the next
+3,200 tonnes to B if A closes again. The next cut still considers both
+mills open, A closed and B closed. Keep both names in the new bids.
+
+To rehearse that payment and the $2,400 still due on day 61, use
+`--settle-through 61 --early-payment 30 after_collections - contingency`
+with `sale.json receipt_pv:A` and the same deadline and next bids.
+Keep `receipt_pv:A` when [repricing a verified balance](#how-much-will-still-arrive-on-the-original-payment-date).
+Invoice IDs can repeat in different assignments of the same sale.
 
 #### When buyer credit returns before owner cash
 
@@ -2824,6 +2859,8 @@ To rehearse the two- and three-mill examples from the archived Sim reports,
 run the following on RCH with Python 3.10 or newer. Cargo passes the freshly
 built example to the replay. The same executable checks the original terms,
 prices the revised bids and reruns each single-mill closure.
+Add `"--settle-closures"` before `"--cargo-episode"` in the runner list to
+also build the scratch journal CLI and replay the two first-sale journals above.
 
 ```bash
 rch exec --require-remote -- cargo run -j 2 --locked -p fforest-cli --example episode_value \

@@ -69,6 +69,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        with either capacity option, repeat --separate-harvest STAND_A STAND_B YEARS alongside flows before offers or funding
        repeat --require-regime STAND REGIME_ID with the harvest limits to fix a stand to one of the two offered regimes
        add --price-for-pv PRODUCT TARGET_CENTS MAX_CENTS_PER_CCF before offers or funding for the lowest qualifying removal quote
+       or --price-to-cut PRODUCT MAX_CENTS_PER_CCF for the first quote that beats retaining all of that product
        after --annual-cap-ft3 N and any harvest limits, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
        with offers, --settlement-feedback also tests keeping the original purchase and --opening-range-cents sweeps the budget before purchase
        with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
@@ -943,8 +944,33 @@ fn minimum_sawlog_quote_prices_the_purchase_and_rechecks_the_crew_bill() {
     .map(str::to_owned);
     let run = |args: &[String]| value::compare_ownership(base, &terms, args);
     let ordinary = run(&[args.as_slice(), &payment].concat()).unwrap();
+    let cut = ["--price-to-cut", "Sawlog", "13000"].map(str::to_owned);
+    let forced = run(&[args.as_slice(), &cut, &payment].concat()).unwrap();
+    assert_eq!(
+        forced.get("price_to_cut").unwrap().get("status"),
+        Some(&Value::str("no_feasible_retention_plan"))
+    );
+    let free = run(&[&args[..args.len() - 3], &cut, &payment].concat()).unwrap();
+    let retention = free.get("price_to_cut").unwrap();
+    assert_eq!(
+        retention.get("retention").unwrap().get("removes_product"),
+        Some(&false.to_value())
+    );
+    assert_eq!(
+        free.get("settlement_feedback")
+            .unwrap()
+            .get("updated_price_to_cut")
+            .unwrap()
+            .get("status"),
+        Some(&Value::str("no_improvement_at_ceiling"))
+    );
+    println!(
+        "SAWLOG_RETENTION {}",
+        String::from_utf8(canonical::encode(retention).unwrap()).unwrap()
+    );
     let request = ["--price-for-pv", "Sawlog", "140000", "13000"].map(str::to_owned);
     args.extend(request.clone());
+    assert!(run(&[args.as_slice(), &cut].concat()).is_err());
     assert!(run(&args[..args.len() - 1]).is_err());
     assert!(run(&[args.as_slice(), &request].concat()).is_err());
     args.extend(payment);
@@ -956,6 +982,18 @@ fn minimum_sawlog_quote_prices_the_purchase_and_rechecks_the_crew_bill() {
     let hit = report.get("minimum").unwrap();
     let miss = report.get("last_miss").unwrap();
     let price = |row: &Value| u64::from_value(row.get("cents_per_ccf").unwrap()).unwrap();
+    let first_cut = retention.get("minimum").unwrap();
+    assert_eq!(first_cut.get("meets_goal"), Some(&true.to_value()));
+    assert_eq!(
+        first_cut.get("selected").unwrap().get("removes_product"),
+        Some(&true.to_value())
+    );
+    if price(first_cut) > 0 {
+        assert_eq!(
+            price(first_cut),
+            price(retention.get("last_miss").unwrap()) + 1
+        );
+    }
     let floor = |row: &Value| {
         i128::from_value(
             row.get("selected")

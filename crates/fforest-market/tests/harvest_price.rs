@@ -16,7 +16,7 @@ fn limits(cap: u64) -> HarvestLimits {
 fn target(cents: i128, ceiling: u64) -> HarvestPriceTarget {
     HarvestPriceTarget {
         product: ProductClass::Sawlog,
-        target_cents: cents,
+        goal: HarvestPriceGoal::AtLeastCents(cents),
         max_cents_per_ccf: ceiling,
     }
 }
@@ -26,6 +26,101 @@ fn offer(cap: u64, fee: u64) -> CapacityOffer {
         annual_capacity_ft3: cap,
         upfront_cents: fee,
     }
+}
+
+fn beat(ceiling: u64) -> HarvestPriceTarget {
+    HarvestPriceTarget {
+        goal: HarvestPriceGoal::BeatRetention,
+        ..target(0, ceiling)
+    }
+}
+
+#[test]
+fn only_a_strict_gain_can_displace_retention_even_when_both_round_to_zero() {
+    let mut x = Parcel::new(1, 2026, 2027, 100);
+    x.area = fforest_core::units::ExactQty::new(1, 4, fforest_landbase::UNIT_SQUARE_METRE);
+    let run =
+        |max| price_for_pv(&[x.offer()], &limits(1), None, &[], beat(max), None, 100).unwrap();
+    let result = run(10);
+    assert_eq!(result.retention.unwrap().assignments, [x.choose(false)]);
+    let tie = result.last_miss.unwrap();
+    assert_eq!(tie.cents_per_ccf, 4);
+    assert!(!tie.meets_goal);
+    // The exact tie favors the first offered (active) prescription.
+    assert!(tie.selected.unwrap().removes_product);
+    let hit = result.minimum.unwrap();
+    assert_eq!(hit.cents_per_ccf, 5);
+    assert!(hit.meets_goal);
+    assert_eq!(hit.gain_vs_retention_cents, Some(0));
+    assert_eq!(hit.selected.unwrap().net_pv_cents, 0);
+    assert_eq!(run(4).minimum, None);
+}
+
+#[test]
+fn retention_reoptimizes_other_products_and_detects_forced_sales() {
+    use fforest_market::regime::CashItem;
+    let mut x = Parcel::new(1, 2026, 2026, 10);
+    let mut y = Parcel::new(2, 2026, 2029, 12);
+    // S2 removes only chips. S1 also earns enough on chips to cut at a
+    // zero sawlog quote. Only S2 can be cut when retaining all sawlogs.
+    for p in [&mut x, &mut y] {
+        p.terms.cents_per_ccf.push((ProductClass::ChipNSaw, 100));
+    }
+    let chip = CashItem::Removal {
+        product: ProductClass::ChipNSaw,
+    };
+    y.a.events[2].item = chip.clone();
+    y.a.removals[3].0[0] = 0.;
+    y.a.removals[3].0[1] = 12.;
+    let mut extra = x.a.events[2].clone();
+    extra.item = chip;
+    extra.qty.v = 8.;
+    x.a.events.push(extra);
+    x.a.removals[0].0[1] = 8.;
+    let pairs = [x.offer(), y.offer()];
+    let mut rules = limits(20);
+    rules.products.push(ProductFlow {
+        year: 3,
+        product: ProductClass::ChipNSaw,
+        minimum_ft3: 11,
+        maximum_ft3: 20,
+    });
+    let run = |limits: &HarvestLimits, nodes| {
+        price_for_pv(
+            &pairs,
+            limits,
+            Some(funds(10, 1)),
+            &[],
+            beat(50),
+            None,
+            nodes,
+        )
+    };
+    let out = run(&rules, 100).unwrap();
+    assert_eq!(
+        out.retention.unwrap().assignments,
+        [x.choose(false), y.choose(true)]
+    );
+    assert_eq!(out.minimum.unwrap().cents_per_ccf, 0);
+    assert_eq!(out.last_miss, None);
+    assert_eq!(out.evaluations, 2);
+    assert!(out.search_nodes > 0);
+    assert_eq!(run(&rules, out.search_nodes - 1).unwrap_err().code().0, 242);
+    rules
+        .required_regimes
+        .push((x.a.belief.stand.clone(), x.a.regime));
+    let forced = run(&rules, 100).unwrap();
+    assert_eq!(forced.retention, None);
+    assert_eq!(forced.minimum, None);
+    assert_eq!(forced.last_miss, None);
+    rules.required_regimes.clear();
+    rules.products.push(ProductFlow {
+        year: 0,
+        product: ProductClass::Sawlog,
+        minimum_ft3: 1,
+        maximum_ft3: 20,
+    });
+    assert_eq!(run(&rules, 100).unwrap().retention, None);
 }
 
 #[test]
@@ -262,6 +357,28 @@ fn every_price_offer_and_assignment_against_direct_integer_cash_and_value() {
                 }
                 best.push(winner);
             }
+            let cut = price_for_pv(
+                &pairs,
+                &request,
+                Some(funds(opening, 1)),
+                &bids[1..],
+                beat(100),
+                None,
+                1000,
+            )
+            .unwrap();
+            // Every active column removes sawlogs. In the first two modes,
+            // retaining all of them leaves exactly the zero-value free base.
+            assert_eq!(cut.retention.is_some(), mode < 2);
+            let first_cut = if mode < 2 {
+                best.iter().position(|v| v.is_some_and(|(net, _)| net > 0))
+            } else {
+                None
+            };
+            assert_eq!(
+                cut.minimum.map(|t| t.cents_per_ccf),
+                first_cut.map(|i| i as u64)
+            );
             for goal in [-3, 0, 2, 7, 15, 30] {
                 let quote = price_for_pv(
                     &pairs,

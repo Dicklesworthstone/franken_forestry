@@ -13,14 +13,12 @@ use fforest_growth::state::{PRODUCTS, ProductVec};
 use fforest_landbase::UNIT_SQUARE_METRE;
 use fforest_market::value::stand_cash::{
     AnnualCarry, CapacityMenu, CapacityOffer, CapacityStudy, CashReserve, HarvestAllocation,
-    HarvestLimits, HarvestPlan, HarvestSeparation, MappedPair, MappedQuote, OfferOutcome,
-    OpeningStock, ProductFlow, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks,
-    StockTerms, VolumeCheck, VolumePlan, capacity_bands, compare_mapped, compare_posterior,
-    mapped_price_bands, plan_funded_study, plan_mapped, posterior_price_bands, stand_price_bands,
+    HarvestLimits, HarvestPlan, HarvestPriceGoal, HarvestPriceTarget, HarvestSeparation,
+    MappedPair, MappedQuote, OfferOutcome, OpeningStock, PriceDecision, PriceTrial, ProductFlow,
+    PropertyFunding, StandPath, StandPricePoint, StandTerms, StandValue, StockMarks, StockTerms,
+    VolumeCheck, VolumePlan, capacity_bands, compare_mapped, compare_posterior, mapped_price_bands,
+    plan_funded_study, plan_mapped, posterior_price_bands, price_for_pv, stand_price_bands,
     value_opening, value_stand_pair,
-};
-use fforest_market::value::stand_cash::{
-    HarvestPriceTarget, PriceTrial, PropertyFunding, price_for_pv,
 };
 use std::cmp::Ordering;
 
@@ -596,21 +594,26 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         if !offers.is_empty() || rest[0] == "--capacity-offer" {
             return Err("expected --capacity-offer FT3 UPFRONT_CENTS after harvest limits".into());
         }
-        if rest[0] == "--price-for-pv" {
-            let [_, product, target, ceiling, remaining @ ..] = rest else {
-                return Err(
-                    "expected --price-for-pv PRODUCT TARGET_CENTS MAX_CENTS_PER_CCF".into(),
-                );
-            };
+        if matches!(rest[0].as_str(), "--price-for-pv" | "--price-to-cut") {
             if price_target.is_some() {
-                return Err("expected only one --price-for-pv".into());
+                return Err("expected one of --price-for-pv or --price-to-cut".into());
             }
+            let (product, goal, ceiling, remaining) = match rest {
+                [flag, product, target, ceiling, remaining @ ..] if flag == "--price-for-pv" => (
+                    product,
+                    HarvestPriceGoal::AtLeastCents(target.parse().map_err(|_| "expected whole-property PV in cents")?),
+                    ceiling,
+                    remaining,
+                ),
+                [flag, product, ceiling, remaining @ ..] if flag == "--price-to-cut" => (
+                    product, HarvestPriceGoal::BeatRetention, ceiling, remaining,
+                ),
+                _ => return Err("expected --price-for-pv PRODUCT TARGET_CENTS MAX_CENTS_PER_CCF or --price-to-cut PRODUCT MAX_CENTS_PER_CCF".into()),
+            };
             price_target = Some(HarvestPriceTarget {
                 product: ProductClass::from_value(&Value::str(product))
                     .map_err(|e| e.to_string())?,
-                target_cents: target
-                    .parse()
-                    .map_err(|_| "expected whole-property PV in cents")?,
+                goal,
                 max_cents_per_ccf: ceiling
                     .parse()
                     .map_err(|_| "expected a nonnegative price ceiling in cents per CCF")?,
@@ -670,6 +673,15 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
     })
 }
 
+fn target_key(target: HarvestPriceTarget, updated: bool) -> &'static str {
+    match (target.goal, updated) {
+        (HarvestPriceGoal::AtLeastCents(_), false) => "price_for_pv",
+        (HarvestPriceGoal::AtLeastCents(_), true) => "updated_price_for_pv",
+        (HarvestPriceGoal::BeatRetention, false) => "price_to_cut",
+        (HarvestPriceGoal::BeatRetention, true) => "updated_price_to_cut",
+    }
+}
+
 fn target_report(
     pairs: &[MappedPair<'_>],
     limits: &HarvestLimits,
@@ -681,34 +693,44 @@ fn target_report(
 ) -> Result<Value, String> {
     let threshold = price_for_pv(pairs, limits, funding, offers, target, revised, max_nodes)
         .map_err(|e| e.to_string())?;
-    let trial = |t: PriceTrial| {
-        let selected = t.selected.map_or(Value::Null, |s| {
-            obj([
-                (
-                    "annual_capacity_ft3",
-                    s.offer.annual_capacity_ft3.to_value(),
-                ),
-                (
-                    "upfront_cents",
-                    i128::from(s.offer.upfront_cents).to_value(),
-                ),
-                (
-                    "required_opening_cents",
-                    s.required_opening_cents.to_value(),
-                ),
-                ("net_pv_cents", s.net_pv_cents.to_value()),
-                ("net_pv_floor_cents", s.net_pv_floor_cents.to_value()),
-                ("removes_product", s.removes_product.to_value()),
-                ("assignments", schedule_assignments(&s.assignments)),
-            ])
-        });
+    let choice = |s: PriceDecision| {
         obj([
-            ("cents_per_ccf", t.cents_per_ccf.to_value()),
-            ("selected", selected),
+            (
+                "annual_capacity_ft3",
+                s.offer.annual_capacity_ft3.to_value(),
+            ),
+            (
+                "upfront_cents",
+                i128::from(s.offer.upfront_cents).to_value(),
+            ),
+            (
+                "required_opening_cents",
+                s.required_opening_cents.to_value(),
+            ),
+            ("net_pv_cents", s.net_pv_cents.to_value()),
+            ("net_pv_floor_cents", s.net_pv_floor_cents.to_value()),
+            ("removes_product", s.removes_product.to_value()),
+            ("assignments", schedule_assignments(&s.assignments)),
         ])
     };
-    let status = if threshold.minimum.is_some() {
+    let trial = |t: PriceTrial| {
+        obj([
+            ("cents_per_ccf", t.cents_per_ccf.to_value()),
+            ("meets_goal", t.meets_goal.to_value()),
+            (
+                "gain_vs_retention_cents",
+                t.gain_vs_retention_cents.to_value(),
+            ),
+            ("selected", t.selected.map_or(Value::Null, choice)),
+        ])
+    };
+    let status = if target.goal == HarvestPriceGoal::BeatRetention && threshold.retention.is_none()
+    {
+        "no_feasible_retention_plan"
+    } else if threshold.minimum.is_some() {
         "target_met"
+    } else if target.goal == HarvestPriceGoal::BeatRetention {
+        "no_improvement_at_ceiling"
     } else if threshold
         .last_miss
         .as_ref()
@@ -718,17 +740,23 @@ fn target_report(
     } else {
         "no_feasible_plan_at_ceiling"
     };
-    Ok(obj([
+    let mut fields = vec![
         ("status", Value::str(status)),
         ("product", target.product.to_value()),
-        ("target_cents", target.target_cents.to_value()),
         ("max_cents_per_ccf", target.max_cents_per_ccf.to_value()),
         ("funding_checked", funding.is_some().to_value()),
         ("minimum", threshold.minimum.map_or(Value::Null, trial)),
         ("last_miss", threshold.last_miss.map_or(Value::Null, trial)),
         ("evaluations", threshold.evaluations.to_value()),
         ("search_nodes", threshold.search_nodes.to_value()),
-    ]))
+    ];
+    fields.push(match target.goal {
+        HarvestPriceGoal::AtLeastCents(amount) => ("target_cents", amount.to_value()),
+        HarvestPriceGoal::BeatRetention => {
+            ("retention", threshold.retention.map_or(Value::Null, choice))
+        }
+    });
+    Ok(obj(fields))
 }
 
 fn schedule_assignments(choices: &[(StandId, RegimeId, Digest32)]) -> Value {
@@ -1279,7 +1307,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         };
         if let Some(target) = price_target {
             fields.push((
-                "price_for_pv",
+                target_key(target, false),
                 target_report(&pairs, &limits, funding, &offers, target, None, 100_000)?,
             ));
         }

@@ -504,7 +504,7 @@ pub(super) fn replan(
     ];
     if let Some(target) = price_target {
         fields.push((
-            "updated_price_for_pv",
+            super::target_key(target, true),
             super::target_report(&offers, limits, None, &[], target, None, 100_000)?,
         ));
     }
@@ -661,7 +661,7 @@ pub(super) fn funded_replan(
             _ => &[],
         };
         fields.push((
-            "updated_price_for_pv",
+            super::target_key(target, true),
             super::target_report(
                 pairs,
                 limits,

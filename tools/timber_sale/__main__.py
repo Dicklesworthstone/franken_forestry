@@ -12,7 +12,7 @@ from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from load_finance import display_financed_loads, financed_loads
 from margins import display_margins, export_margins, export_tracts, margins
-from next_loads import display_funding, display_next, export_next, export_steps, next_loads
+from next_loads import display_collections, display_funding, display_next, export_next, export_steps, next_loads
 from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
@@ -42,6 +42,8 @@ def main():
     parser.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     parser.add_argument("--funding-steps", action="store_true",
                         help="price improvements at other budgets for --next-loads")
+    parser.add_argument("--collection-steps", action="store_true",
+                        help="show due invoice payments that would enable better next loads")
     parser.add_argument("--cover-late", action="store_true",
                         help="require repayment with any one mill one day late for --next-loads --finance")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
@@ -130,6 +132,8 @@ def main():
     if bool(args.next_loads) != (args.budget is not None):
         parser.error("--next-loads and --budget must be supplied together")
     steps = args.funding_steps or args.steps_csv
+    if args.collection_steps and (not args.next_loads or args.dispatch_csv or args.steps_csv or args.finance):
+        parser.error("--collection-steps requires --next-loads without finance or CSV export")
     if args.cover_late and not (args.next_loads and args.finance):
         parser.error("--cover-late requires --next-loads with --finance")
     if steps and (not args.next_loads or args.dispatch_csv or args.finance):
@@ -155,7 +159,8 @@ def main():
             if args.finance:
                 report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late)
             else:
-                report = next_loads(args.directory, args.next_loads, args.budget, funding=steps)
+                report = next_loads(args.directory, args.next_loads, args.budget,
+                                    funding=steps, collections=args.collection_steps)
             if args.steps_csv:
                 return export_steps(report)
             if args.dispatch_csv:
@@ -212,6 +217,8 @@ def main():
         display_next(report)
         if steps:
             display_funding(report)
+        if args.collection_steps:
+            display_collections(report)
     elif args.credit_as_of:
         display_credit_dispatch(report)
     elif args.dispatch:

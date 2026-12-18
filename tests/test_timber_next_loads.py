@@ -68,11 +68,13 @@ class NextLoads(unittest.TestCase):
     def report(self, *args, **kwargs):
         return json.loads(self.cli("--json", *args, **kwargs))
 
-    def enumerate_small_market(self):
+    def enumerate_small_market(self, paid=None):
         """All legal assignments at DAY. Independently price the *whole* North purchase twice."""
         loads = self.read("loads")
         mills = {r["bid"]: r["buyer"] for r in self.read("buyers")}
         exposure = {"PineCo": 572801, "Union": 620000}  # Includes unbilled accepted wood.
+        for buyer, amount in (paid or {}).items():
+            exposure[buyer] -= amount
         room = {r["buyer"]: max(0, cents(r["limit_usd"]) - exposure[r["buyer"]]) for r in self.read("buyers")}
         rates = {(r["bid"], r["product"]): r for r in self.read("rates")}
         fee = {r["bid"]: Decimal(r["commission_pct"]) / 100 for r in self.read("bids")}
@@ -358,6 +360,114 @@ class NextLoads(unittest.TestCase):
         steps = self.report("--funding-steps", budget=0)["funding"]["steps"]
         self.assertEqual([(s["cost_cents"], s["net_cents"]) for s in steps], [(0, 0), (2, 2)])
         self.assertEqual(steps[1]["routes"], {"T02": "Valley"})
+
+    def test_replay_collection_steps_on_cleared_sheets(self):
+        current = self.report()
+        result = self.report("--collection-steps")
+        options = result.pop("collection_steps")
+        self.assertEqual(result, current)
+        self.assertEqual(options["eligible_by_buyer_cents"], {"PineCo": 178080, "Union": 0})
+        self.assertEqual(options["unapplied_by_buyer_cents"], {"PineCo": 0, "Union": 10000})
+        steps = options["steps"]
+        self.assertEqual((len(steps), steps[0]["collection_cents"], steps[0]["gain_cents"]),
+                         (14, 41284, 15156))
+        self.assertEqual((steps[-1]["collection_cents"], steps[-1]["gain_cents"]), (120721, 74906))
+        self.assertEqual([t["target_cents"] for t in steps[-1]["targets"]], [38080, 82641])
+        self.assertIn("gain $749.06", self.cli("--collection-steps"))
+        for name in ("receipts", "applications", "loads", "invoices", "buyers"):
+            self.write(name, reversed(self.read(name)))
+        self.assertEqual(options, self.report("--collection-steps")["collection_steps"])
+        receipts, applications = self.read("receipts"), self.read("applications")
+        previous = current["best"]["net_cents"]
+        for step in steps:
+            self.assertGreater(step["net_cents"], previous)
+            for short in (0, 1):
+                links = []
+                for i, t in enumerate(step["targets"]):
+                    self.assertIn(t["invoice"], ("R-1", "R-2"))
+                    self.assertEqual((t["buyer"], t["part"]), ("PineCo", "principal"))
+                    amount = t["target_cents"] - (short if i == 0 else 0)
+                    links.append(dict(sale="South80", receipt="NEW", invoice=t["invoice"], part=t["part"],
+                                      applied=DAY, amount_usd=Decimal(amount) / 100))
+                dollars = Decimal(step["collection_cents"] - short) / 100
+                self.write("receipts", receipts + [dict(sale="South80", buyer="PineCo", receipt="NEW",
+                           received=DAY, cleared=DAY, returned="", amount_usd=dollars)])
+                self.write("applications", applications + links)
+                replay = self.report(budget=3000 + dollars)["best"]
+                if short:
+                    self.assertEqual(replay["net_cents"], previous)
+                else:
+                    for field in ("routes", "cost_cents", "net_cents", "projected_job_cents"):
+                        self.assertEqual(replay[field], step[field])
+            previous = step["net_cents"]
+
+    def test_every_cent_and_buyer_split_against_every_assignment(self):
+        # A cent of old excess at PineCo and two cents free across both Union mills.
+        self.select("T02", "T07", "T11")
+        self.change("loads", lambda _: True, quantity="0.001")
+        self.change("buyers", lambda r: r["buyer"] == "Union", limit_usd="6200.02")
+        self.change("buyers", lambda r: r["buyer"] == "PineCo", limit_usd="5728")
+        self.change("invoices", lambda r: r["invoice"] == "V-1", due=DAY)
+        # Enumerate payments beyond the largest possible gross + excess.
+        feasible = []
+        for total in range(21):
+            for p in range(total + 1):
+                split = {"PineCo": p, "Union": total - p}
+                for score, routes in self.enumerate_small_market(split):
+                    if -score[1] <= total:
+                        feasible.append((total, split, score, routes))
+        result = self.report("--collection-steps", budget=0)
+        options = result["collection_steps"]
+        self.assertEqual(options["eligible_by_buyer_cents"], {"PineCo": 178080, "Union": 330000})
+        previous = result["best"]["net_cents"]
+        expected = []
+        for total in range(21):
+            score = max(s for n, _, s, _ in feasible if n == total)
+            if score[0] > previous:
+                expected.append((total, score))
+                previous = score[0]
+        self.assertTrue(expected)
+        for (amount, score), step in zip(expected, options["steps"], strict=True):
+            self.assertEqual((amount, *score[:2]),
+                             (step["collection_cents"], step["net_cents"], -step["cost_cents"]))
+            paid = Counter()
+            for t in step["targets"]:
+                paid[t["buyer"]] += t["target_cents"]
+            self.assertIn((amount, dict(PineCo=paid["PineCo"], Union=paid["Union"]), score, step["routes"]), feasible)
+
+    def test_collections_cannot_evade_locks_or_replace_a_real_dispatch(self):
+        self.select("T02", "T11")
+        self.change("loads", lambda r: r["load"] == "T02", current_bid="Fork")
+        self.change("loads", lambda _: True, locked="1")
+        self.change("buyers", lambda r: r["buyer"] == "Union", limit_usd="8249.99")
+        blocked = self.report("--collection-steps", status=1)
+        self.assertIsNone(blocked["best"])
+        self.assertEqual(blocked["collection_steps"]["steps"], [])  # No use of PineCo cash as Union credit.
+        self.change("invoices", lambda r: r["invoice"] == "V-1", due=DAY)
+        [step] = self.report("--collection-steps", status=1)["collection_steps"]["steps"]
+        self.assertEqual((step["collection_cents"], step["targets"][0]["invoice"], step["gain_cents"]),
+                         (1, "V-1", None))
+        self.assertEqual(step["routes"], {"T02": "Fork", "T11": "Valley"})
+        self.change("intake", lambda r: r["bid"] == "Fork", slots="0")
+        self.assertFalse(self.report("--collection-steps", status=1)["collection_steps"]["steps"])
+        for other in ("--dispatch-csv", "--steps-csv", "--finance"):
+            self.assertIn("--collection-steps", self.cli("--collection-steps", other, status=2))
+        self.assertIn("--next-loads", self.run_tool("--collections", DAY, "--collection-steps", status=2))
+
+    def test_due_dates_clearance_return_and_holdback_change_eligibility(self):
+        for day, room, eligible in [(14, 427199, 38080), (15, 427199, 178080),
+                                    (16, 564120, 178080), (18, 427199, 315001), (20, 427199, 365001)]:
+            with self.subTest(day=day):
+                report = self.report("--collection-steps", day=f"2026-12-{day}")
+                self.assertEqual(report["credit_room_cents"]["PineCo"], room)
+                options = report["collection_steps"]
+                self.assertEqual(options["eligible_by_buyer_cents"], {"PineCo": eligible, "Union": 0})
+                if day == 14:
+                    self.assertFalse(options["steps"])
+                else:
+                    targets = options["steps"][-1]["targets"]
+                    self.assertEqual(any(t["part"] == "holdback" for t in targets), day == 20)
+                    self.assertTrue(all(t["target_cents"] <= t["eligible_cents"] for t in targets))
 
     def test_dated_shift_and_delay_protection(self):
         data = self.report("--finance")

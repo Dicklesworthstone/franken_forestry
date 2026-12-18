@@ -52,7 +52,7 @@ class Shift:
         if self.origins.keys() != market.loads.keys():
             raise ValueError("load_origins.csv must cover every proposed load")
 
-    def price(self, routes):
+    def price(self, routes, *, room=None):
         """Rebuild costs in load ID order, separately from the search order."""
         mills, lanes, gross = Counter(), Counter(), Counter()
         qty, unused = self.quantities.copy(), self.unused.copy()
@@ -90,9 +90,9 @@ class Shift:
             for grade, limit in sorted(mill.limits.items()):
                 if lanes[key, grade] > limit:
                     violations.append(f"{key} short {lanes[key, grade] - limit} {grade} slots")
-        for buyer, room in self.room.items():
-            if gross[buyer] > room:
-                violations.append(f"{buyer} short {dollars(gross[buyer] - room)} credit")
+        for buyer, available in (self.room if room is None else room).items():
+            if gross[buyer] > available:
+                violations.append(f"{buyer} short {dollars(gross[buyer] - available)} credit")
         totals = {k + "_cents": sum(r.get(k + "_cents", 0) for r in lines) for k in MONEY}
         return dict(**totals, routes=routes, lines=lines, violations=violations,
                     gross_by_buyer_cents=gross, projected_job_cents=self.earnings + totals["net_cents"])
@@ -203,14 +203,17 @@ class Funding(Search):
         self.costs = []
         self.points = []
 
+    def threshold(self, cost):
+        return cost
+
     def dominated(self, cost, upper):
         # Direct costs, setup and additional stumpage are nonnegative.
         # Only a plan affordable *already* can dominate every continuation.
-        i = bisect_right(self.costs, cost) - 1
+        i = bisect_right(self.costs, self.threshold(cost)) - 1
         return i >= 0 and self.points[i][0][:2] > (upper, -cost)
 
     def record(self, score):
-        net, cost = score[0], -score[1]
+        net, cost = score[0], self.threshold(-score[1])
         i = bisect_left(self.costs, cost)
         if i and self.points[i - 1][0][0] >= net:
             return
@@ -246,7 +249,87 @@ class Funding(Search):
                     next=later[0] if later else None, best_per_dollar=efficient)
 
 
-def next_loads(directory, cutoff, budget, *, funding=False):
+class CollectionSteps(Funding):
+    """Minimum new receipts for each improvement, including buyer-specific credit gaps."""
+
+    def __init__(self, shift, cash):
+        super().__init__(shift)
+        self.cash = cash
+        accounts = shift.book["buyers"]
+        self.eligible = {b: a["follow_up_cents"] for b, a in accounts.items()}
+        # Headroom clips at zero. A buyer over its limit must first cover
+        # that excess before another cent of gross can go to any of its mills.
+        self.credit = {b: a["limit_cents"] - a["exposure_cents"] for b, a in accounts.items()}
+        self.ceiling = {b: max(0, room + self.eligible[b]) for b, room in self.credit.items()}
+        self.room = self.ceiling.copy()
+        self.budget = cash + sum(self.eligible.values())
+        self.queue = sorted((r for r in shift.book["queue"] if r["follow_up_cents"]),
+                            key=lambda r: (r["due"], r["invoice"], r["part"]))
+
+    def threshold(self, cost):
+        # Both lower bounds are monotone as trucks are added. Each required
+        # buyer payment also funds the shift, so only the larger bound binds.
+        required = sum(max(0, cap - self.room[b] - self.credit[b])
+                       for b, cap in self.ceiling.items() if self.room[b] < cap)
+        return max(required, cost - self.cash)
+
+    def allocate(self, amount, needed):
+        # Reserve each buyer's minimum first. Allocate the rest to the oldest
+        # eligible parts across the sale, using only their unreserved cents.
+        left = amount - sum(needed.values())
+        if left < 0:
+            raise ValueError("collection below required buyer payments")
+        targets = []
+        for row in self.queue:
+            buyer = row["buyer"]
+            required = min(row["follow_up_cents"], needed[buyer])
+            needed[buyer] -= required
+            extra = min(row["follow_up_cents"] - required, left)
+            left -= extra
+            if required + extra:
+                targets.append(dict(buyer=buyer, bid=row["bid"], invoice=row["invoice"], part=row["part"],
+                                    due=row["due"], eligible_cents=row["follow_up_cents"],
+                                    target_cents=required + extra))
+        if left or any(needed.values()):
+            raise ValueError("insufficient eligible invoice parts")
+        return targets
+
+    def compare(self, report):
+        self.visit(0, 0, 0, 0)
+        best = report["best"]
+        steps = []
+        for amount, (score, routes) in zip(self.costs, self.points, strict=True):
+            # Independently rebuild the credit requirement from the chosen tickets.
+            plan = self.shift.price(routes, room=self.ceiling)
+            gross = plan["gross_by_buyer_cents"]
+            needed = {b: max(0, gross[b] - room) if gross[b] else 0 for b, room in self.credit.items()}
+            gap = max(0, plan["cost_cents"] - self.cash)
+            if amount != max(gap, sum(needed.values())):
+                raise ValueError("collection threshold disagrees with ticket totals")
+            targets = self.allocate(amount, needed.copy())
+            paid = Counter()
+            for t in targets:
+                paid[t["buyer"]] += t["target_cents"]
+            room = {b: max(0, c + paid[b]) for b, c in self.credit.items()}
+            check = self.shift.price(routes, room=room)
+            if (sum(paid.values()) != amount or check["cost_cents"] > self.cash + amount
+                    or check["violations"] or score[:2] != (check["net_cents"], -check["cost_cents"])):
+                raise ValueError("conditional shift failed repricing")
+            if not amount:
+                if check != best:
+                    raise ValueError("zero collection changed the current shift")
+                continue
+            steps.append(dict(collection_cents=amount, cash_gap_cents=gap, credit_gap_by_buyer_cents=needed,
+                              targets=targets, routes=routes, cost_cents=check["cost_cents"],
+                              net_cents=check["net_cents"], projected_job_cents=check["projected_job_cents"],
+                              gain_cents=check["net_cents"] - best["net_cents"] if best else None))
+        if bool(best) != bool(self.costs and self.costs[0] == 0):
+            raise ValueError("collection search disagrees with current feasibility")
+        return dict(eligible_by_buyer_cents=self.eligible, steps=steps,
+                    unapplied_by_buyer_cents={b: a["unapplied_cents"] for b, a in self.shift.book["buyers"].items()})
+
+
+def next_loads(directory, cutoff, budget, *, funding=False, collections=False):
     shift = Shift(directory, cutoff)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
@@ -266,7 +349,32 @@ def next_loads(directory, cutoff, budget, *, funding=False):
             report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
     if funding:
         report["funding"] = Funding(shift).compare(report)
+    if collections:
+        report["collection_steps"] = CollectionSteps(shift, budget).compare(report)
     return report
+
+
+def display_collections(report):
+    options = report["collection_steps"]
+    print("If additional receipts clear and can fund new work")
+    for buyer, due in options["eligible_by_buyer_cents"].items():
+        unapplied = options["unapplied_by_buyer_cents"][buyer]
+        print(f"  {buyer}  |  eligible {dollars(due)}  |  check unapplied cash {dollars(unapplied)}")
+    steps = options["steps"]
+    if not steps:
+        print("No improvement from eligible collections." if report["best"] else
+              "Even full collection cannot cover commitments.")
+    for step in (steps if len(steps) <= 2 else [steps[0], steps[-1]]):
+        gain = step["gain_cents"]
+        change = f"gain {dollars(gain)}" if gain is not None else "covers commitments"
+        print(f"  If {dollars(step['collection_cents'])} clears  |  {change}"
+              f"  |  shift contribution {dollars(step['net_cents'])}")
+        print(f"    Cost {dollars(step['cost_cents'])}  |  extra cash {dollars(step['cash_gap_cents'])}"
+              f"  |  buyer credit gap {dollars(sum(step['credit_gap_by_buyer_cents'].values()))}")
+        for t in step["targets"]:
+            print(f"    {t['buyer']}  |  {t['invoice']} {t['part']}  |  {dollars(t['target_cents'])}")
+        print("    Ship " + ", ".join(f"{k} to {v}" for k, v in sorted(step["routes"].items())))
+    print("Check unapplied cash first. Rerun with cleared receipts before dispatch.")
 
 
 def display_funding(report):

@@ -41,6 +41,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and identify losses by tract.
 > [Choose the next loads to cut, reroute or hold](#which-loads-should-i-cut-with-the-cash-i-have)
 > after reserving the cost of harvesting, hauling and buying that wood.
+> [Find the smallest collection that improves the next shift](#which-invoices-could-fund-a-better-shift)
+> when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
 > and see how the choice changes.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
@@ -1167,6 +1169,43 @@ prevents a commitment, exit 1 still reports conditional spending levels
 without gains or fee ceilings. If no budget can satisfy the commitments,
 there are no steps. Recheck actual funds and run `--dispatch-csv` at the
 chosen budget for a complete list of shipments and holds.
+
+
+#### Which invoices could fund a better shift?
+
+On South80, a $3,000 budget covers five loads. If **$412.84** more from
+PineCo clears, six loads earn an extra **$151.56**. The best shift within
+reach of today's due invoices earns an extra **$749.06**.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --collection-steps
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --collection-steps --json \
+  | jq '.collection_steps.steps[] | {collection_cents, gain_cents, targets, routes}'
+```
+
+| Alternative | R-1 principal | R-2 principal | Extra cash needed | Credit needed at PineCo | Loads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First improvement | $380.80 | $32.04 | $412.84 | $0 | 6 |
+| Highest contribution | $380.80 | $826.41 | $1,132.94 | $1,207.21 | 7 |
+
+The seven loads cost $4,132.94. Applying **$1,207.21** to PineCo's
+invoices covers the cash gap and frees enough credit for three loads
+at Ridge. The same dollars do both jobs. A payment from another buyer
+could fund the work but would leave Ridge short of credit.
+
+Each row is a separate alternative to the current plan. JSON gives every
+strict improvement at its least total collection. The calculation reserves
+what each buyer must pay first, then fills the remaining cash gap from
+the oldest eligible invoice parts. It excludes pending amounts, disputes,
+unreleased holds, future payments and invoices under review. Check
+unapplied cash before following up. The estimate assumes earlier obligations
+are separately funded and cleared proceeds can be used for new work.
+
+Today's dispatch and exit status stay unchanged. If commitments cannot
+ship today, exit 1 can still show what would cover them. After a receipt
+clears, update the receipt and application sheets and the available
+budget. Run `--next-loads` again with `--dispatch-csv` to issue a plan.
 
 
 #### Will the mills pay in time to repay the draw?

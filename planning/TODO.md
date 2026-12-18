@@ -3,6 +3,19 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Which old invoices could pay for better next loads?
+
+- [x] Recheck the graph, host roles and M1 and capture prerequisites. Resume **ff-wp-07-i05.41** below.
+- [x] Claim **ff-wp-06-fyq.30**. Trace ticket reconciliation, receipts, gross exposure, purchase costs and routing.
+- [x] Search whole-load alternatives against cash and each buyer's credit after its own eligible collections.
+  - [x] Exclude disputed, held, future, under-review and pending amounts. Keep unbilled delivery reserves.
+  - [x] Cover existing over-limit balances before new gross. Allocate mandatory amounts before pooled cash.
+  - [x] Reprice each threshold, retain the present dispatch and separate conditional routes from CSV dispatch.
+- [x] Show the first and peak alternatives, costs, gains, invoice parts, routes and unavailable cases in the CLI.
+- [x] Enumerate small markets independently. Check shared buyers, locked shortfalls, cents, ties and order.
+- [x] Apply all 14 proposed receipts to copied sheets. Replay the optimum and check one cent less at each.
+- [ ] Document an actual example, rerun the full Python suite on committed source, retain outputs and reconcile Beads.
+
 ## Bind CI to the admitted candidate (ff-bd-021-6mo, IcySpire)
 
 - [x] Check the ready queue, robot plan, triage and impact. BD-021 is the last prerequisite of BD-029.
@@ -50,8 +63,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     and settlements, including a bad settlement later than the requested cut. These three controls all failed before the fix.
   - [x] Pass the 12 next-cut Python tests, including the ordinary same-day order and an undated delivery.
   - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and six wrong-proof controls.
-    Use `rch exec --job -- python3 -BI e2e/check_verified_cut.py`. The worker disk monitor refused five
-    launches before the first assertion. The saved allocations alone do not establish native pricing.
+    Two more direct jobs stopped before the first assertion. Both released their sources. Run the same replay
+    with the opt-in `xtask` integration test, checking every mill closure, total tonnes and newly received cash.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.
   - [x] Reproduce all six capability refusals at `4d92ee4`. Move file and argument reads to the T gate driver.
   - [x] Keep subprocess creation inside private mirror tests. Retain both loops, real CAS staging and stale-status detection.

@@ -2727,6 +2727,10 @@ rch exec --job -- python3 -I e2e/fa_scratch.py --reprice-proof \
 jq '{proof, open_timber, buyers: .snapshot.buyers, contingency: .snapshot.contingency}' revised.json
 ```
 
+Keep only the exported `.fab` and `.receipt` files in the proof directory.
+If a shared Mac volume adds files such as `._closing.receipt`, restore the
+original export on a filesystem that preserves the exact file list.
+
 Before fetching the accounting tools, the command checks that the selected
 stage exists, all proof files match the trusted comparison, and the original
 sale bytes and assignment match. It keeps those two input documents in memory.

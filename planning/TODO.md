@@ -22,10 +22,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
     with an empty executable search path. Leave a post-build replacement check for the native run.
 - [x] Pass [18 next-cut tests](../docs/delivery/artifacts/fc22b7636fadf05d76a09fdb537ff6d71b9808066b79fff33f60a315aa3285ea) and
   240 repository Python tests. The separate scenario suite detected all 62 seeded defects.
-- [ ] Verify the native result, all six scenarios, nine refusal controls and the two schedule comparisons.
-  - [ ] Check invoiced, conditional and closing cash, the one-cent bid change and the joint minimum.
-  - [ ] Record the exact source, terminal state, output and any limit on its use.
-- [ ] Update usage, Beads and handoff notes. Recheck the tree, artifact hashes and static results.
+- [x] Trace the refusal in RCH job `30155592936990073`. The episode, verifier, money oracle and
+  reference built. The first inventory failed before pricing. Exit 1 acknowledged, source and pair released.
+- [x] Reproduce a single write creating both `closing.receipt` and `._closing.receipt` on the worker volume.
+  - [x] Separate the small local handoffs from the assigned build space. Inspect them before building FA.
+  - [x] Restore the three archived handoffs and plant a hidden file in each. Keep all three refusals.
+  - [x] Pass 19 focused tests, all 241 Python tests and 62/62 seeded defects at `201ac9b`.
+- [x] Verify all six scenarios, nine refusals, a replaced closing receipt and both schedule endpoints.
+  - [x] At issue, day 30 and closing the receipts total $0, $7,200 and $9,600. Only $2,400 arrived at closing.
+    Q still owed $2,400 on day 30. B's extra cent per tonne required another $32 with A closed.
+  - [x] Reconcile all 19 plans to 3,200 tonnes and zero at each closed mill. The $4,038 joint collection
+    covers all four three-mill plans without a new payment.
+  - [x] Retain the [native output, source, runner and commands](../docs/delivery/artifacts/e0be88f48315070c056ce531b49c2cb9aa89f1e888ede213668841bc9793d618).
+    RCH `30158497307951201` on `201ac9b` exited 0, acknowledged with source, pair and staging released.
+    Cargo ran the example directly. The separate ignored xtask wrapper was not exercised.
+- [x] Update usage, close the Sim bead and notify both peers. Check 872 issues, 344 artifact hashes and
+  222 output references. Leave real payments, authority and production books outside this evidence.
 
 ## Keep WA DNR and BCTS in the same auction sample (ff-wp-03-bmd.17)
 
@@ -62,6 +74,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check point times in the Rust fixture reader at `126d328` and submit the native test on RCH.
   - [ ] Confirm `bd116_python_goldens_decode_in_rust` on an admitted worker. The first request stopped
     at disk admission (120, acknowledged) and the retry exhausted remote attempts (103). No native pass.
+    At `271a2ed`, worker selection succeeded but the disk reservation refused job `30158497307951175`
+    before Cargo started. Exit 120 acknowledged, source and pair released.
 - [x] Pass the [eight receipt tests](../docs/delivery/artifacts/c8853f3fd339adddf54d5c79cb670abf092efa4abec3b23d6a9b1edbe2efc66c) and
   [11 bootstrap steps](../docs/delivery/artifacts/1d3f6cf6c53d15fb5fcbbbd39f3053c4bcaec474bce0d05c25e849996aa53bc4) with synthetic tokens at `8e39322`.
   Registrar self-tests passed 31/31, Week-1 passed 106/106 and repository Python passed 225/225.
@@ -116,7 +130,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Compare the minimum with 13,440 ordinary financed decisions across 32 more small markets.
   All 768 target comparisons matched, including 264 out of reach.
 - [x] Check the native replay separately. RCH found no eligible worker during this pass.
-  The native run on **ff-wp-07-i05.41** remains open below.
+  The later direct run on **ff-wp-07-i05.41** passed at `201ac9b`.
 
 ## Which old invoices could pay for better next loads?
 
@@ -174,7 +188,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Exercise missing bindings and equal-byte substitutions, preserving the original reader and ledger resolver.
   - [x] Verify two native imports, witness isolation, damaged bytes, stale terms and the two information sets on RCH.
     Both [registry runs](../docs/delivery/artifacts/216d497a99269f290a3b3382af0d9d947d7a752d0031e646f76d215f687e844a) kept the January cut and returned ambiguity for the two identical Washington payloads. The [18 checks](../docs/delivery/artifacts/92e4edc1e6d337327f6db3f21ab8ea40676820a03d339d9e52c6a5b60f7c5b0f) reproduced across two loopback runs.
-- [ ] **ff-wp-07-i05.41** Run the existing locked Sim repricing test at the unchanged accounting pin.
+- [x] **ff-wp-07-i05.41** Run the existing locked Sim repricing test at the unchanged accounting pin.
   - [x] Locate the retained two- and three-stage examples, prior sale proof and buyer audit in `e2e/check_verified_cut.py`.
   - [x] Reproduce a swap of two 163,800-cent receipts between P and Q that kept the aggregate balance unchanged.
   - [x] Reconstruct posting order from sale order, scheduled day, selected advances and the remaining schedule.
@@ -193,9 +207,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     terminal exit 255 and confirm acknowledgement, source and pair release. Zero repricing rows returned.
   - [x] Try the direct replay with the same accounting code at `f378fe8`. RCH job `30155592936990039`
     exited 1 in 789 ms, acknowledged. The wrapper returned 103. No test rows were available.
-  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
-    Run `rch exec --require-remote -- cargo test -j 2 --locked -p xtask --test verified_cut_e2e -- --ignored --nocapture`
-    to check each mill closure, total tonnes and newly received cash at the unchanged FA pin.
+  - [x] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
+    See the [direct replay](../docs/delivery/artifacts/e0be88f48315070c056ce531b49c2cb9aa89f1e888ede213668841bc9793d618) at the original FA pin.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.
   - [x] Reproduce all six capability refusals at `4d92ee4`. Move file and argument reads to the T gate driver.
   - [x] Keep subprocess creation inside private mirror tests. Retain both loops, real CAS staging and stale-status detection.

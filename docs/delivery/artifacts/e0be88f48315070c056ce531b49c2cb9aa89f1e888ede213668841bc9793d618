@@ -1,0 +1,111 @@
+ff-wp-07-i05.41
+Sim sales only. The reports verify aggregate balances. Invoice allocations and buyer limits come from the supplied comparison and audited simulation. No real collections, postings, authorization, production book, dsr qualification or independent field validation.
+Native replay on 201ac9b8802fbf4fceac1ca70e81fac21a90741f, with only the Cargo runner below added.
+RCH job 30158497307951201 wrapper rchw-bfd5fddb-554a-4145-a8d7-6bb2b48746f2
+Terminal exit 0 acknowledged. Sources, worker pair and staging released.
+FA b91345bc593669140b3b748cac98781b3ece8c92 tree 368682bbdf1024dc279d5e8095302211725dfc11
+The command builds episode_value and runs e2e/check_verified_cut.py directly. The separate ignored xtask wrapper was not run.
+RCH_TIMING_SCALE=3 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --worker mac-mini-max --require-remote --base 201ac9b8802fbf4fceac1ca70e81fac21a90741f --clean-overlay --overlay-path .scratch/ff-reprice-r1/run.py -- cargo run -j 2 --locked --target aarch64-apple-darwin --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value --config 'target.aarch64-apple-darwin.runner=["python3","-BI",".scratch/ff-reprice-r1/run.py"]'
+
+.scratch/ff-reprice-r1/run.py
+import os, sys, shutil, subprocess
+from pathlib import Path
+import tempfile
+
+for storage, directory in [("worker", None), ("local", "/private/tmp")]:
+    with tempfile.TemporaryDirectory(dir=directory) as workspace:
+        here = Path(workspace)
+        (here / "closing.receipt").write_bytes(b"inventory probe")
+        print("INVENTORY", storage, sorted(p.name for p in here.iterdir()), flush=True)
+
+possibilities = [sys.executable, "/opt/homebrew/bin/python3", "/usr/local/bin/python3"]
+for minor in range(14, 9, -1):
+    cmd = "python3." + str(minor)
+    possibilities.extend([shutil.which(cmd), "/opt/homebrew/bin/" + cmd])
+for binary in possibilities:
+    if not binary or not os.access(binary, os.X_OK):
+        continue
+    ok = subprocess.run([binary, "-BI", "-c", "import sys; sys.exit(sys.version_info < (3,10))"])
+    if not ok.returncode:
+        print("Python", subprocess.check_output([binary,"-V"],text=True).strip(), flush=True)
+        os.execv(binary, [binary, "-BI", "e2e/check_verified_cut.py", "--cargo-episode", sys.argv[1]])
+sys.exit("Need Python 3.10 for strict-length zip. Found " + sys.version.split()[0])
+
+SHA-256 of the runner and replay inputs
+1271cb46389c6cd7994507bfe8c0224a3aa29de8014576cec61a41e1443ba82b  .scratch/ff-reprice-r1/run.py
+838f2364550ff7246d6046d698cf975291b16ffaad615ac1472f50a505bfcf8e  e2e/check_verified_cut.py
+f9d08ae0b64ca006d7fc0803b90de33284ed355284f31646d2605b8e4d3474ad  e2e/verified_cut.py
+53d38d382e3ed195cbdfc2c4e8bc04fe1b06e01cc1240b56db59f6a511f05810  e2e/fa_scratch.py
+6512e81435f9aca2426cfe3d1653a7a80c3de74c2d190568add1a7bda40a2935  e2e/stand_cash_fa.py
+d1088b4052d6cfae8e02de1482db874c533e93b914fa8655258c26e3098c3bba  e2e/mill_cash_fa.py
+8b830e741fa388b44bd7899ee0bbae8d0ce39421ea5ba7a6abcc4f9778c373dc  e2e/buyer_balances.py
+6fbc7e3c46989687ad85d44e500aceab9ddb863f3f59bf19e63d47713483c472  e2e/timber_balance.py
+71d30287bef2e7782dea50f410441b7d067aebcd361efada142467158f64d7fa  e2e/next_cut.py
+69921fa71888d9690b68635768fdeb9388c1a392211886b5aa72f4070d1da30c  e2e/early_collection.py
+0d64ae441ee0b3dd10a09e77cac4a9100a1e9ee4fe7d7d173f5269be72c4138a  docs/delivery/artifacts/af5bffb5303492dcea46bff8a524feba7453afcd782b76b8bd6c92196d6cc7e0
+
+Retained replay output and remote receipt
+    Finished `dev` profile [unoptimized] target(s) in 1.81s
+INVENTORY worker ['._closing.receipt', 'closing.receipt']
+INVENTORY local ['closing.receipt']
+Python Python 3.14.6
+REPRICE SOURCE b91345bc593669140b3b748cac98781b3ece8c92 f9d08ae0b64ca006d7fc0803b90de33284ed355284f31646d2605b8e4d3474ad
+REPRICE EPISODE 25f6cc12eb857c0a5e2d9ee3f66a65c1af1f04ef1d66770d57323de0d2615a0c
+    Finished `dev` profile [unoptimized] target(s) in 21.66s
+    Finished `dev` profile [unoptimized] target(s) in 3m 02s
+    Finished `dev` profile [unoptimized] target(s) in 19.70s
+REPRICE staggered invoiced {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":480000,"scheduled_day":30},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":480000,"scheduled_day":61}],"owner":{"collected_cents":0,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":700100},"payment":483200,"proof":{"cash_cents":0,"certificate":"cecafbd2c825cffe171a1e615d6d7c79244db26d25ac62df009549e06dca2864","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":11,"new_cash_cents":0,"open_cents":960000,"stage":"invoiced","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9f3783d5571d0b0a746f10336cacee96fbe2e71dc09fabaa7666848b5eebecad","room":[720000,720000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered conditional {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":3200,"proof":{"cash_cents":720000,"certificate":"46c89f758af8392dd9313012defd893978c86307eaab811d926ec02f7552831b","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":18,"new_cash_cents":720000,"open_cents":240000,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9ff7aab0088c16cb43738c0cfd9c8decd3c795d8e259080f70cdeea09d88a051","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered closing {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[],"owner":{"collected_cents":960000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1660100},"payment":0,"proof":{"cash_cents":960000,"certificate":"143e1712419d8411c1a437a84651f9aa554b038af466cd98a735631bbe6cda90","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":22,"new_cash_cents":240000,"open_cents":0,"stage":"closing","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"faf2cb466935a5a69cead76ce37db33b6dff5a52e433ffe2df2f9b1189ccc13f","room":[1200000,1200000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE deadline closing {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":3200,"proof":{"cash_cents":720000,"certificate":"afa5a687e96c35d7a341ea57b1bb07b40aaa28b3ea61b0fec571f80d6444aa6e","comparison_sha256":"b9f358f4df6c5f031c40d8b58d9a90c7df0568946a5a3c6d145743433c4ec066","invoiced_cents":960000,"known_at":17,"new_cash_cents":720000,"open_cents":240000,"stage":"closing","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9ff7aab0088c16cb43738c0cfd9c8decd3c795d8e259080f70cdeea09d88a051","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered conditional {"fallbacks":[{"A":3200,"B":0},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":0,"proof":{"cash_cents":720000,"certificate":"46c89f758af8392dd9313012defd893978c86307eaab811d926ec02f7552831b","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":18,"new_cash_cents":720000,"open_cents":240000,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"31a55d03a80787005f474d5ad98d6fa794e62dde6363f2035d009e2dbd349ccf","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE joint conditional {"fallbacks":[{"A":1746,"B":1454,"C":0},{"A":0,"B":1746,"C":1454},{"A":1746,"B":0,"C":1454},{"A":1746,"B":1454,"C":0}],"open":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":136200,"scheduled_day":61},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":16200,"scheduled_day":61},{"debtor":"Q","invoice":"7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c","mill":"B","open_cents":120000,"scheduled_day":61},{"debtor":"R","invoice":"8686868686868686868686868686868686868686868686868686868686868686","mill":"C","open_cents":283800,"scheduled_day":61}],"owner":{"collected_cents":403800,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1103900},"payment":0,"proof":{"cash_cents":403800,"certificate":"39d17696223f8b92fa272f7ca389386071f28d260ae747367864839c05dd076e","comparison_sha256":"397013f47bd4ab3f3ba8f56699ff6dadc6d5c7178e84e699e0e2515ab429ca47","invoiced_cents":960000,"known_at":27,"new_cash_cents":403800,"open_cents":556200,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"ddf3adb06c38814ef1a3732ed0bc7f97d6f59873b9b1fe36aaa4af9213c329a4","room":[523800,523800,436200],"source":"b41fb6f454557458a0581884c780a9b75783f8c1c1dfe92b735814cedaca6e89"}
+REPRICE ORIGINAL PASS first=matching closing=matching joint=4
+REPRICE PREFLIGHT PASS replaced_closing_receipt=rejected
+REPRICE REFUSED wrong prior sale
+REPRICE REFUSED no such certified stage
+REPRICE REFUSED wrong invoice posting order
+REPRICE REFUSED changed early application
+REPRICE REFUSED changed audited prior statement
+REPRICE REFUSED repeated journal entry
+REPRICE REFUSED invalid journal entry
+REPRICE REFUSED wrong scheduled receipt sequence
+REPRICE REFUSED mismatch in tonnes
+[RCH] remote mac-mini-max (467.9s)
+[RCH] clean-overlay receipt: base=201ac9b8802fbf4fceac1ca70e81fac21a90741f overlay-fingerprint=d7db533a4d94fd9d59448ce83921b1ba04f79dc0377f41db40e8460646f7c1ad tree=51f5359512a6b21ae0e2e377ddbd859700b34e10
+
+python3 -BI -m unittest discover -s tests -p test_next_cut.py -v
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+test_each_unpaid_cent_settles_at_most_once (test_next_cut.SettlementTests.test_each_unpaid_cent_settles_at_most_once) ... ok
+test_refuse_changed_payment_and_missing_event (test_next_cut.SettlementTests.test_refuse_changed_payment_and_missing_event) ... ok
+test_reject_invalid_horizon_before_build (test_next_cut.SettlementTests.test_reject_invalid_horizon_before_build) ... ok
+test_advance_preserves_a_missed_bill_and_only_helps_until_due (test_next_cut.VerifiedCutTests.test_advance_preserves_a_missed_bill_and_only_helps_until_due) ... ok
+test_archived_handoffs_require_an_exact_inventory_even_on_shared_storage (test_next_cut.VerifiedCutTests.test_archived_handoffs_require_an_exact_inventory_even_on_shared_storage) ... ok
+test_bad_repricing_requests_fail_without_a_build (test_next_cut.VerifiedCutTests.test_bad_repricing_requests_fail_without_a_build) ... ok
+test_each_saved_invoice_at_each_cut (test_next_cut.VerifiedCutTests.test_each_saved_invoice_at_each_cut) ... ok
+test_every_posting_needs_a_complete_distinct_journal_reference (test_next_cut.VerifiedCutTests.test_every_posting_needs_a_complete_distinct_journal_reference) ... ok
+test_regular_sale_uses_receipt_day_then_delivery_order (test_next_cut.VerifiedCutTests.test_regular_sale_uses_receipt_day_then_delivery_order) ... ok
+test_remaining_application_requires_integer_cents_even_at_an_earlier_balance (test_next_cut.VerifiedCutTests.test_remaining_application_requires_integer_cents_even_at_an_earlier_balance) ... ok
+test_replay_rejects_a_missing_or_unrelated_example_before_building (test_next_cut.VerifiedCutTests.test_replay_rejects_a_missing_or_unrelated_example_before_building) ... ok
+test_same_mill_cannot_move_tonnes_between_invoices (test_next_cut.VerifiedCutTests.test_same_mill_cannot_move_tonnes_between_invoices) ... ok
+test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff (test_next_cut.VerifiedCutTests.test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff) ... ok
+test_swapped_postings_preserve_totals_but_change_the_invoice (test_next_cut.VerifiedCutTests.test_swapped_postings_preserve_totals_but_change_the_invoice) ... ok
+test_unusable_handoff_refuses_before_git_or_cargo (test_next_cut.VerifiedCutTests.test_unusable_handoff_refuses_before_git_or_cargo) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 6.002s
+
+OK
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+
+python3 -BI -m unittest discover -s tests -v
+Ran 241 tests in 148.211s
+OK
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches

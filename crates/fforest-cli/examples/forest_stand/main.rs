@@ -617,6 +617,14 @@ fn paired_cruises_reprice_complete_lists() {
     assert_eq!(mark.get("p95_cents"), Some(&Value::Int(85765)));
 }
 
+#[cfg(test)]
+fn doubled_harvest_quotes() -> String {
+    include_str!("stock_terms.json")
+        .replacen("\"ChipNSaw\":4500", "\"ChipNSaw\":9000", 1)
+        .replacen("\"Sawlog\":6500", "\"Sawlog\":13000", 1)
+        .replacen("\"Pulpwood\":1800", "\"Pulpwood\":3600", 1)
+}
+
 #[test]
 fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     let scratch = support::TestDir::new("ownership-comparison");
@@ -721,11 +729,7 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     }
     let mut trial = args.to_vec();
     trial.extend(["--capacity-range-ft3", "0", "1000"].map(str::to_owned));
-    let higher = include_str!("stock_terms.json")
-        .replacen("\"ChipNSaw\":4500", "\"ChipNSaw\":9000", 1)
-        .replacen("\"Sawlog\":6500", "\"Sawlog\":13000", 1)
-        .replacen("\"Pulpwood\":1800", "\"Pulpwood\":3600", 1);
-    fs::write(&file, higher).unwrap();
+    fs::write(&file, doubled_harvest_quotes()).unwrap();
     let report = run(&trial).unwrap();
     let bands = report.get("capacity_range").unwrap().as_array().unwrap();
     assert_eq!(bands.len(), 4);
@@ -814,6 +818,73 @@ fn compare_live_ownership_reproduces_saved_stand_and_reverses() {
     args[0] = "2y".into();
     args[1] = args[2].clone();
     assert!(run(&args).is_err());
+}
+
+#[test]
+fn required_thinning_needs_the_full_opening_after_paying_for_capacity() {
+    let scratch = support::TestDir::new("required-thin");
+    let root = scratch.path().join("paired");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned(), "--two-stands".into()]).unwrap();
+    let file = scratch.path().join("terms.json");
+    fs::write(&file, doubled_harvest_quotes()).unwrap();
+    let funding = scratch.path().join("funding.json");
+    fs::write(&funding, include_str!("funding.json")).unwrap();
+    let price = file.to_str().unwrap();
+    let saved = value::compare(base, price, &[]).unwrap();
+    let arm = |key| {
+        saved
+            .get(key)
+            .unwrap()
+            .get("regime")
+            .unwrap()
+            .as_str()
+            .unwrap()
+    };
+    let args = [
+        "2y",
+        arm("a"),
+        arm("b"),
+        "--annual-cap-ft3",
+        "0",
+        "--require-regime",
+        "S1",
+        arm("a"),
+        "--separate-harvest",
+        "S1",
+        "S2",
+        "1",
+        "--capacity-offer",
+        "1000",
+        "120",
+        "--property-funding",
+        funding.to_str().unwrap(),
+        "--opening-range-cents",
+        "1999",
+        "2000",
+    ]
+    .map(str::to_owned);
+    let result = value::compare_ownership(base, price, &args).unwrap();
+    let funded = result.get("funded_harvest").unwrap();
+    assert_eq!(
+        funded.get("plan").unwrap().get("selected"),
+        Some(&Value::Null)
+    );
+    let menu = funded.get("capacity_offers").unwrap();
+    let bands = menu.get("opening_range").unwrap().as_array().unwrap();
+    assert_eq!(bands.len(), 2);
+    assert_eq!(bands[0].get("selected"), Some(&Value::Null));
+    let winner = bands[1].get("selected").unwrap();
+    assert_eq!(winner.get("net_pv_cents"), Some(&Value::Int(129471)));
+    assert_eq!(
+        winner.get("required_opening_cents"),
+        Some(&Value::Int(2000))
+    );
+    let jobs = winner.get("assignments").unwrap();
+    assert_eq!(menu.get("selected").unwrap().get("assignments"), Some(jobs));
+    let jobs = jobs.as_array().unwrap();
+    assert_eq!(jobs[0].get("regime"), Some(&Value::str(arm("a"))));
+    assert_eq!(jobs[1].get("regime"), Some(&Value::str(arm("b"))));
 }
 
 #[test]

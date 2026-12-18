@@ -286,6 +286,22 @@ at each boundary. Product floors and ceilings apply to the same unrounded
 quantities. The winning ownership DCF rounds once to nominal USD cents.
 An infeasible pair set has no selection. A resource refusal yields no optimum.
 
+`HarvestLimits.required_regimes` fixes at most one offered regime per
+mapped stand, by ID in either arm order. Restrict the menu before
+computing the independent optimum and the minimum withdrawals used to
+shift dated cash rows. Both uniform plans still describe the original
+arm order. A uniform plan that omits a required regime is infeasible.
+
+Each `HarvestLimits.separation` entry specifies a distinct unordered
+stand pair and a positive minimum gap in years. Every positive removal
+counts, including unpriced products and both end dates. For each arm
+of the first stand, at most one of that arm and the conflicting arms
+of the second stand may be chosen. Replay the selected years directly.
+These two rows per pair and any required regimes stay fixed throughout
+capacity, cash, fee and repricing comparisons. Empty lists preserve
+the unrestricted menus. Pairs come from the caller. This calculation
+does not certify spatial opening or green-up rules.
+
 `replan_mapped` repeats that solve at updated prices. Recheck each
 prior column, stand and regime against the offered choices and the exact
 flows against the prior limits. Reprice the prior assignment from the

@@ -22,7 +22,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     and an out-of-range numerator. Check 41 null substitutions before any chain or information file appears.
   - [x] Rehearse register, verify, local Git push, synthetic receipt and retry. Confirm first coverage.
   - [x] Run the documented example. Pass 10 new CLI tests, 31 self-tests, 11 bootstrap steps and 106 Week-1 tests.
-- [ ] Retain results and limits. Recheck Beads, artifacts, static checks, mirrors and peer handoff.
+- [x] Pass 251 repository tests and all 62 seeded defects. Match all 14 frozen file checksums.
+- [x] Close the offline bead with [commands and results](../docs/delivery/artifacts/4a388dfc539265ba1a1291be423ff67c939c55817c282fbf1885ea52cb816f8e)
+  on `306a066`. Recheck 873 issues and all 345 artifact hashes. Notify both peers.
+  Live capture, actual witness signatures, native import and prospective eligibility remain unverified.
 
 ## Replay the verified timber balances with a single episode build (ff-wp-07-i05.41)
 

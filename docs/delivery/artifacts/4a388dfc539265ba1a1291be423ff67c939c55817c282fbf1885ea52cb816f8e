@@ -1,0 +1,107 @@
+ff-wp-03-bmd.18
+Source 306a0663578b0403bf6e98154f90b2a8572eebdd
+Offline registration of supplied regional price forecasts. The local Git witness used a synthetic token and the Week-1 capture used a loopback publisher. No owner data or live push. Signature and CAS verification, native ledger import, field outcomes and prospective eligibility are separate.
+python3 -BI -m unittest discover -s tests -p test_bootchain_registration.py -v
+test_bad_forecast_values_never_start_a_chain (test_bootchain_registration.Register.test_bad_forecast_values_never_start_a_chain) ... ok
+test_concurrent_conflicting_batches_cannot_interleave (test_bootchain_registration.Register.test_concurrent_conflicting_batches_cannot_interleave) ... ok
+test_current_capture_applies_to_new_inputs_only (test_bootchain_registration.Register.test_current_capture_applies_to_new_inputs_only) ... ok
+test_earlier_comparators_are_local_to_each_question (test_bootchain_registration.Register.test_earlier_comparators_are_local_to_each_question) ... ok
+test_frozen_columns_must_match_one_market (test_bootchain_registration.Register.test_frozen_columns_must_match_one_market) ... ok
+test_golden_bytes_across_two_batches_and_retries (test_bootchain_registration.Register.test_golden_bytes_across_two_batches_and_retries) ... ok
+test_invalid_last_question_cannot_publish_first (test_bootchain_registration.Register.test_invalid_last_question_cannot_publish_first) ... ok
+test_local_witness_and_retry_keep_first_coverage (test_bootchain_registration.Register.test_local_witness_and_retry_keep_first_coverage) ... ok
+test_pin_detects_a_replaced_unwitnessed_tail_and_accepts_a_retry (test_bootchain_registration.Register.test_pin_detects_a_replaced_unwitnessed_tail_and_accepts_a_retry) ... ok
+test_reused_number_damaged_prefix_and_changed_inputs (test_bootchain_registration.Register.test_reused_number_damaged_prefix_and_changed_inputs) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 6.963s
+
+OK
+
+run_dir="$(mktemp -d)" &&
+gold=tools/bootchain/goldens &&
+python3 -I tools/bootchain/bootchain.py register --batch tools/bootchain/registration.json \
+  --chain "$run_dir/forecasts.ndjson" --ids-csv "$gold/ids.csv" \
+  --bd115-receipts "$gold/bd115_receipts.json" &&
+python3 -I tools/bootchain/bootchain.py verify --chain "$run_dir/forecasts.ndjson" \
+  --info-dir "$run_dir/info" --ids-csv "$gold/ids.csv" \
+  --bd115-receipts "$gold/bd115_receipts.json" --require-pairable
+{"batch":0,"info_sets":["1c3c3426cae47dfffbc60f446e16c817d25853fce59f7dc5b95fa7fbb6815180"],"line_digests":["c4c7249b11ae1b3c6354c725fa409e020545628c48a856f3502d7704bd5cbf1b","977475087ca4f38f2ea9b6b2b5cac2fdc18204a7a252e2c71ab1ab1ea4f55210"],"questions":["a400ac111d03223a077ffea104d89331fa886f0f4fb492bf7614770ce0002852"]}
+{"deferred_seqs":[0,1],"forecasts":2,"head_digest":"977475087ca4f38f2ea9b6b2b5cac2fdc18204a7a252e2c71ab1ab1ea4f55210","head_seq":1,"ineligible_225":[],"lines":2,"missing_availability":[],"receipts":0,"status":"ok","unpairable_224":[]}
+README PASS exact first two lines and information file
+
+python3 -BI tools/bootchain/bootchain.py selftest all
+ok p8_golden_137b
+ok ratio_lowest_terms
+ok neg_zero_and_nan
+ok blake3_derive_key_vectors
+ok receipt_manifest_binding
+ok status_p_forms
+ok info_set_is_content_sha256
+ok archive_digest_not_bd115_218
+ok archive_truncate_min_m
+ok tool_home_bootchain
+ok ids_from_ids_csv
+ok line_digest_context
+ok seq0_prev_zero
+ok bootrecord_is_hex
+ok bootline_key_order
+ok replay_baseline_authors_and_pairing
+ok append_checks_reused_inputs
+ok baseline_same_batch_same_info
+ok receipt_binds_head
+ok question_id_context
+ok verify_seq_gap_218
+ok verify_broken_prev_218
+ok verify_edited_line_218
+ok late_receipt_225
+ok fpivot_kat_q40
+ok fpivot_kat_q50
+ok rho_hat_form
+ok out_of_span_rate
+ok prop_byte_identical_reencode
+ok prop_tamper_localisation
+ok prop_pivot_monotonicity
+selftest result: ok. 31 passed; 0 failed
+
+bash e2e/data_bootchain.sh
+golden_write pass db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9 exit 0
+golden_verify pass db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9 exit 0
+neg_seq_gap pass 3c2e41ef0e0682d2c711b86f6ad2698ced08d5e76590022f3e63d2662f221bb7 exit 0
+neg_broken_prev pass e807d24ac33bedd9883158e88d53141be3ed47f64f5069fd371eadaf75934d3e exit 0
+neg_edited_line pass 9f65095cb61c18d34cdd670fbcc27c3d75d09efd08fa14c66c0b0e0a90bcfa53 exit 0
+late_receipt pass 4d913e67c573cfaab9e415a66e33dd9e848adddbdab864bb6b08e94e5c0bf8f8 exit 0
+info_files pass 249b97643d4f49e871d1a984292e316a17a7cf96d614fc5a55ed1ce3206dc48c exit 0
+archive_drill pass 63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13 exit 0
+no_prospective_spend pass 63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13 exit 0
+daily_push pass 07c8292c164b298fd21fed692e0a14ed13d14b9e5b2edc4cfa9d8018c8d9631f exit 0
+archive_inputs pass 964dc7937ef5800cf92bf951cfbc160158602f49a2994dd2b1993d38de2c1dfb exit 0
+
+cd tools/bootchain/goldens && shasum -a 256 -c SHA256SUMS
+archive/bc.bcts.auction.csv: OK
+archive/tx.ttpt.pine_saw.csv: OK
+archive/us.bls.wpu0811.csv: OK
+archive_drill_report.golden.json: OK
+availability.json: OK
+bd115_receipts.json: OK
+golden.ndjson: OK
+ids.csv: OK
+info/1c3c3426cae47dfffbc60f446e16c817d25853fce59f7dc5b95fa7fbb6815180.json: OK
+info/893fc9da99487bc6cda12e366fb4f65ca4abe20cb21baa0d78d72fa4e2b2543a.json: OK
+neg_broken_prev.ndjson: OK
+neg_edited_line.ndjson: OK
+neg_late_receipt.ndjson: OK
+neg_seq_gap.ndjson: OK
+
+From the project root
+python3 -BI -m unittest discover -s tools/week1 -v
+test_capture_to_frozen_forecasts_and_archive (test_capture.BootstrapInputsTests.test_capture_to_frozen_forecasts_and_archive) ... ok
+test_no_consumer_treats_object_keys_as_receipts (test_capture.BootstrapInputsTests.test_no_consumer_treats_object_keys_as_receipts) ... ok
+test_role_pending_terms_and_corrupt_store_never_export_partial_inputs (test_capture.BootstrapInputsTests.test_role_pending_terms_and_corrupt_store_never_export_partial_inputs) ... ok
+Ran 106 tests in 68.082s
+OK
+
+python3 -BI -m unittest discover -s tests -v
+Ran 251 tests in 157.583s
+OK
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches

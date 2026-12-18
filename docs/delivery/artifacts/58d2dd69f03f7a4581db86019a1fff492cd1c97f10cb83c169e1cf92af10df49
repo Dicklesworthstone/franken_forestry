@@ -1,0 +1,1416 @@
+{
+  "as_of": "2026-12-15",
+  "best": {
+    "commission_cents": 27697,
+    "cost_cents": 864982,
+    "gross_by_buyer_cents": {
+      "PineCo": 375120,
+      "Union": 1009750
+    },
+    "gross_cents": 1384870,
+    "haul_cents": 214230,
+    "lines": [
+      {
+        "action": "ship",
+        "before_fixed_cents": 63954,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2346,
+        "cost_cents": 104346,
+        "current_bid": "Ridge",
+        "gross_cents": 117300,
+        "haul_cents": 20400,
+        "load": "T01",
+        "locked": false,
+        "logging_cents": 30600,
+        "net_cents": 12954,
+        "price_cents": 4600,
+        "product": "ChipNSaw",
+        "purchase_cents": 51000,
+        "quantity_thousandths": 25500,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 62700,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2300,
+        "cost_cents": 52300,
+        "current_bid": "Ridge",
+        "gross_cents": 115000,
+        "haul_cents": 20000,
+        "load": "T02",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 62700,
+        "price_cents": 4600,
+        "product": "ChipNSaw",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 62073,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2277,
+        "cost_cents": 101277,
+        "current_bid": "Ridge",
+        "gross_cents": 113850,
+        "haul_cents": 19800,
+        "load": "T03",
+        "locked": false,
+        "logging_cents": 29700,
+        "net_cents": 12573,
+        "price_cents": 4600,
+        "product": "ChipNSaw",
+        "purchase_cents": 49500,
+        "quantity_thousandths": 24750,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 65208,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2392,
+        "cost_cents": 106392,
+        "current_bid": "Ridge",
+        "gross_cents": 119600,
+        "haul_cents": 20800,
+        "load": "T04",
+        "locked": false,
+        "logging_cents": 31200,
+        "net_cents": 13208,
+        "price_cents": 4600,
+        "product": "ChipNSaw",
+        "purchase_cents": 52000,
+        "quantity_thousandths": 26000,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 81312,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2688,
+        "cost_cents": 53088,
+        "current_bid": "Fork",
+        "gross_cents": 134400,
+        "haul_cents": 19200,
+        "load": "T05",
+        "locked": false,
+        "logging_cents": 31200,
+        "net_cents": 81312,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 24000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "hold",
+        "bid": null,
+        "buyer": null,
+        "current_bid": "Fork",
+        "load": "T06",
+        "locked": false,
+        "product": "Sawlog",
+        "quantity_thousandths": 25000,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 129352,
+        "bid": "Ridge",
+        "buyer": "PineCo",
+        "commission_cents": 3758,
+        "cost_cents": 58568,
+        "current_bid": "Fork",
+        "gross_cents": 187920,
+        "haul_cents": 20880,
+        "load": "T07",
+        "locked": false,
+        "logging_cents": 33930,
+        "net_cents": 129352,
+        "price_cents": 7200,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26100,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 85547,
+        "bid": "Fork",
+        "buyer": "Union",
+        "commission_cents": 2828,
+        "cost_cents": 140441,
+        "current_bid": "Fork",
+        "gross_cents": 141400,
+        "haul_cents": 20200,
+        "load": "T08",
+        "locked": false,
+        "logging_cents": 32825,
+        "net_cents": 959,
+        "price_cents": 5600,
+        "product": "Sawlog",
+        "purchase_cents": 84588,
+        "quantity_thousandths": 25250,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 128856,
+        "bid": "Ridge",
+        "buyer": "PineCo",
+        "commission_cents": 3744,
+        "cost_cents": 58344,
+        "current_bid": "Fork",
+        "gross_cents": 187200,
+        "haul_cents": 20800,
+        "load": "T09",
+        "locked": false,
+        "logging_cents": 33800,
+        "net_cents": 128856,
+        "price_cents": 7200,
+        "product": "Sawlog",
+        "purchase_cents": 0,
+        "quantity_thousandths": 26000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 40700,
+        "bid": "Valley",
+        "buyer": "Union",
+        "commission_cents": 1800,
+        "cost_cents": 71175,
+        "current_bid": "Valley",
+        "gross_cents": 90000,
+        "haul_cents": 17500,
+        "load": "T10",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 18825,
+        "price_cents": 3600,
+        "product": "Pulpwood",
+        "purchase_cents": 21875,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 40700,
+        "bid": "Valley",
+        "buyer": "Union",
+        "commission_cents": 1800,
+        "cost_cents": 49300,
+        "current_bid": "Valley",
+        "gross_cents": 90000,
+        "haul_cents": 17500,
+        "load": "T11",
+        "locked": false,
+        "logging_cents": 30000,
+        "net_cents": 40700,
+        "price_cents": 3600,
+        "product": "Pulpwood",
+        "purchase_cents": 0,
+        "quantity_thousandths": 25000,
+        "setup_cents": 0,
+        "tract": "South",
+        "unit": "green_short_ton"
+      },
+      {
+        "action": "ship",
+        "before_fixed_cents": 39886,
+        "bid": "Valley",
+        "buyer": "Union",
+        "commission_cents": 1764,
+        "cost_cents": 69751,
+        "current_bid": "Valley",
+        "gross_cents": 88200,
+        "haul_cents": 17150,
+        "load": "T12",
+        "locked": false,
+        "logging_cents": 29400,
+        "net_cents": 18449,
+        "price_cents": 3600,
+        "product": "Pulpwood",
+        "purchase_cents": 21437,
+        "quantity_thousandths": 24500,
+        "setup_cents": 0,
+        "tract": "North",
+        "unit": "green_short_ton"
+      }
+    ],
+    "logging_cents": 342655,
+    "net_cents": 519888,
+    "projected_job_cents": 502862,
+    "purchase_cents": 280400,
+    "routes": {
+      "T01": "Fork",
+      "T02": "Fork",
+      "T03": "Fork",
+      "T04": "Fork",
+      "T05": "Fork",
+      "T07": "Ridge",
+      "T08": "Fork",
+      "T09": "Ridge",
+      "T10": "Valley",
+      "T11": "Valley",
+      "T12": "Valley"
+    },
+    "setup_cents": 0,
+    "violations": []
+  },
+  "budget_cents": 300000,
+  "buyer_delay_days": 6,
+  "buyer_delays": {
+    "PineCo": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "delay_days": 1,
+      "delayed_buyer": "PineCo",
+      "delayed_mills": [
+        "Ridge"
+      ],
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 1894,
+          "cash_cents": 0,
+          "day": 10,
+          "interest_paid_cents": 1894,
+          "principal_cents": 58791,
+          "principal_paid_cents": 517191,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 97,
+          "cash_cents": 209312,
+          "day": 15,
+          "interest_paid_cents": 97,
+          "principal_cents": 0,
+          "principal_paid_cents": 58791,
+          "receipt_cents": 268200,
+          "released_cents": 209312,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 584432,
+          "day": 31,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 806897,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 1991,
+      "maturity_gap_cents": 0,
+      "net_cents": 506897,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "status": "funded"
+    },
+    "Union": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "delay_days": 6,
+      "delayed_buyer": "Union",
+      "delayed_mills": [
+        "Fork",
+        "Valley"
+      ],
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 3030,
+          "cash_cents": 0,
+          "day": 16,
+          "interest_paid_cents": 3030,
+          "principal_cents": 59927,
+          "principal_paid_cents": 516055,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 99,
+          "cash_cents": 208174,
+          "day": 21,
+          "interest_paid_cents": 99,
+          "principal_cents": 0,
+          "principal_paid_cents": 59927,
+          "receipt_cents": 268200,
+          "released_cents": 208174,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 583294,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 805759,
+          "day": 51,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 3129,
+      "maturity_gap_cents": 0,
+      "net_cents": 505759,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "status": "funded"
+    }
+  },
+  "collection_goal": {
+    "cash_only": {
+      "buyer_delay_days": 6,
+      "buyer_delays": {},
+      "collection_cents": 120721,
+      "cost_cents": 413294,
+      "credit_gap_by_buyer_cents": {
+        "PineCo": 120721,
+        "Union": 0
+      },
+      "decision_net_cents": 517826,
+      "facility": "Cash",
+      "one_cent_less": {
+        "gap_cents": 1,
+        "reason": "buyer_credit"
+      },
+      "one_day_delay": {},
+      "routes": {
+        "T02": "Fork",
+        "T05": "Ridge",
+        "T07": "Ridge",
+        "T09": "Ridge",
+        "T10": "Valley",
+        "T11": "Valley",
+        "T12": "Valley"
+      },
+      "scheduled": {
+        "cash_gap_cents": 0,
+        "commission_cents": 18622,
+        "draw_cents": 0,
+        "events": [
+          {
+            "accrued_cents": 0,
+            "cash_cents": 87927,
+            "day": 10,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 80500,
+            "released_cents": 80500,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 0,
+            "cash_cents": 356127,
+            "day": 15,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 268200,
+            "released_cents": 268200,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 0,
+            "cash_cents": 904047,
+            "day": 30,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 547920,
+            "released_cents": 547920,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 0,
+            "cash_cents": 938547,
+            "day": 45,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 34500,
+            "released_cents": 34500,
+            "unpaid_interest_cents": 0
+          }
+        ],
+        "fee_cents": 0,
+        "gross_cents": 931120,
+        "interest_cents": 0,
+        "maturity_gap_cents": 0,
+        "net_cents": 517826,
+        "operating_cents": 369982,
+        "purchase_cents": 43312,
+        "required_draw_cents": 0,
+        "status": "funded"
+      },
+      "targets": [
+        {
+          "bid": "Ridge",
+          "buyer": "PineCo",
+          "due": "2026-11-01",
+          "eligible_cents": 38080,
+          "invoice": "R-1",
+          "part": "principal",
+          "target_cents": 38080
+        },
+        {
+          "bid": "Ridge",
+          "buyer": "PineCo",
+          "due": "2026-12-15",
+          "eligible_cents": 140000,
+          "invoice": "R-2",
+          "part": "principal",
+          "target_cents": 82641
+        }
+      ]
+    },
+    "eligible_by_buyer_cents": {
+      "PineCo": 178080,
+      "Union": 0
+    },
+    "minimum": {
+      "buyer_delay_days": 6,
+      "buyer_delays": {
+        "PineCo": {
+          "cash_gap_cents": 0,
+          "commission_cents": 28929,
+          "delay_days": 1,
+          "delayed_buyer": "PineCo",
+          "delayed_mills": [
+            "Ridge"
+          ],
+          "draw_cents": 507063,
+          "events": [
+            {
+              "accrued_cents": 1667,
+              "cash_cents": 0,
+              "day": 10,
+              "interest_paid_cents": 1667,
+              "principal_cents": 58168,
+              "principal_paid_cents": 448895,
+              "receipt_cents": 450562,
+              "released_cents": 0,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 96,
+              "cash_cents": 209936,
+              "day": 15,
+              "interest_paid_cents": 96,
+              "principal_cents": 0,
+              "principal_paid_cents": 58168,
+              "receipt_cents": 268200,
+              "released_cents": 209936,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 744536,
+              "day": 31,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 534600,
+              "released_cents": 534600,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 937634,
+              "day": 45,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 193098,
+              "released_cents": 193098,
+              "unpaid_interest_cents": 0
+            }
+          ],
+          "fee_cents": 11000,
+          "gross_cents": 1446460,
+          "interest_cents": 1763,
+          "maturity_gap_cents": 0,
+          "net_cents": 530233,
+          "operating_cents": 588814,
+          "purchase_cents": 314650,
+          "required_draw_cents": 507063,
+          "status": "funded"
+        },
+        "Union": {
+          "cash_gap_cents": 0,
+          "commission_cents": 28929,
+          "delay_days": 6,
+          "delayed_buyer": "Union",
+          "delayed_mills": [
+            "Fork",
+            "Valley"
+          ],
+          "draw_cents": 507063,
+          "events": [
+            {
+              "accrued_cents": 2667,
+              "cash_cents": 0,
+              "day": 16,
+              "interest_paid_cents": 2667,
+              "principal_cents": 59168,
+              "principal_paid_cents": 447895,
+              "receipt_cents": 450562,
+              "released_cents": 0,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 97,
+              "cash_cents": 208935,
+              "day": 21,
+              "interest_paid_cents": 97,
+              "principal_cents": 0,
+              "principal_paid_cents": 59168,
+              "receipt_cents": 268200,
+              "released_cents": 208935,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 743535,
+              "day": 30,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 534600,
+              "released_cents": 534600,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 936633,
+              "day": 51,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 193098,
+              "released_cents": 193098,
+              "unpaid_interest_cents": 0
+            }
+          ],
+          "fee_cents": 11000,
+          "gross_cents": 1446460,
+          "interest_cents": 2764,
+          "maturity_gap_cents": 0,
+          "net_cents": 529232,
+          "operating_cents": 588814,
+          "purchase_cents": 314650,
+          "required_draw_cents": 507063,
+          "status": "funded"
+        }
+      },
+      "collection_cents": 107401,
+      "cost_cents": 903464,
+      "credit_gap_by_buyer_cents": {
+        "PineCo": 107401,
+        "Union": 0
+      },
+      "decision_net_cents": 529232,
+      "facility": "Season",
+      "one_cent_less": {
+        "gap_cents": 1,
+        "reason": "buyer_credit"
+      },
+      "one_day_delay": {
+        "Fork": {
+          "cash_gap_cents": 0,
+          "commission_cents": 28929,
+          "draw_cents": 507063,
+          "events": [
+            {
+              "accrued_cents": 1834,
+              "cash_cents": 0,
+              "day": 11,
+              "interest_paid_cents": 1834,
+              "principal_cents": 58335,
+              "principal_paid_cents": 448728,
+              "receipt_cents": 450562,
+              "released_cents": 0,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 77,
+              "cash_cents": 209788,
+              "day": 15,
+              "interest_paid_cents": 77,
+              "principal_cents": 0,
+              "principal_paid_cents": 58335,
+              "receipt_cents": 268200,
+              "released_cents": 209788,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 744388,
+              "day": 30,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 534600,
+              "released_cents": 534600,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 937486,
+              "day": 46,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 193098,
+              "released_cents": 193098,
+              "unpaid_interest_cents": 0
+            }
+          ],
+          "fee_cents": 11000,
+          "gross_cents": 1446460,
+          "interest_cents": 1911,
+          "maturity_gap_cents": 0,
+          "net_cents": 530085,
+          "operating_cents": 588814,
+          "purchase_cents": 314650,
+          "required_draw_cents": 507063,
+          "status": "funded"
+        },
+        "Ridge": {
+          "cash_gap_cents": 0,
+          "commission_cents": 28929,
+          "draw_cents": 507063,
+          "events": [
+            {
+              "accrued_cents": 1667,
+              "cash_cents": 0,
+              "day": 10,
+              "interest_paid_cents": 1667,
+              "principal_cents": 58168,
+              "principal_paid_cents": 448895,
+              "receipt_cents": 450562,
+              "released_cents": 0,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 96,
+              "cash_cents": 209936,
+              "day": 15,
+              "interest_paid_cents": 96,
+              "principal_cents": 0,
+              "principal_paid_cents": 58168,
+              "receipt_cents": 268200,
+              "released_cents": 209936,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 744536,
+              "day": 31,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 534600,
+              "released_cents": 534600,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 937634,
+              "day": 45,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 193098,
+              "released_cents": 193098,
+              "unpaid_interest_cents": 0
+            }
+          ],
+          "fee_cents": 11000,
+          "gross_cents": 1446460,
+          "interest_cents": 1763,
+          "maturity_gap_cents": 0,
+          "net_cents": 530233,
+          "operating_cents": 588814,
+          "purchase_cents": 314650,
+          "required_draw_cents": 507063,
+          "status": "funded"
+        },
+        "Valley": {
+          "cash_gap_cents": 0,
+          "commission_cents": 28929,
+          "draw_cents": 507063,
+          "events": [
+            {
+              "accrued_cents": 1667,
+              "cash_cents": 0,
+              "day": 10,
+              "interest_paid_cents": 1667,
+              "principal_cents": 58168,
+              "principal_paid_cents": 448895,
+              "receipt_cents": 450562,
+              "released_cents": 0,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 115,
+              "cash_cents": 209917,
+              "day": 16,
+              "interest_paid_cents": 115,
+              "principal_cents": 0,
+              "principal_paid_cents": 58168,
+              "receipt_cents": 268200,
+              "released_cents": 209917,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 744517,
+              "day": 30,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 534600,
+              "released_cents": 534600,
+              "unpaid_interest_cents": 0
+            },
+            {
+              "accrued_cents": 0,
+              "cash_cents": 937615,
+              "day": 45,
+              "interest_paid_cents": 0,
+              "principal_cents": 0,
+              "principal_paid_cents": 0,
+              "receipt_cents": 193098,
+              "released_cents": 193098,
+              "unpaid_interest_cents": 0
+            }
+          ],
+          "fee_cents": 11000,
+          "gross_cents": 1446460,
+          "interest_cents": 1782,
+          "maturity_gap_cents": 0,
+          "net_cents": 530214,
+          "operating_cents": 588814,
+          "purchase_cents": 314650,
+          "required_draw_cents": 507063,
+          "status": "funded"
+        }
+      },
+      "routes": {
+        "T01": "Fork",
+        "T02": "Fork",
+        "T04": "Fork",
+        "T05": "Ridge",
+        "T06": "Ridge",
+        "T07": "Fork",
+        "T08": "Ridge",
+        "T09": "Fork",
+        "T10": "Valley",
+        "T11": "Valley",
+        "T12": "Valley"
+      },
+      "scheduled": {
+        "cash_gap_cents": 0,
+        "commission_cents": 28929,
+        "draw_cents": 507063,
+        "events": [
+          {
+            "accrued_cents": 1667,
+            "cash_cents": 0,
+            "day": 10,
+            "interest_paid_cents": 1667,
+            "principal_cents": 58168,
+            "principal_paid_cents": 448895,
+            "receipt_cents": 450562,
+            "released_cents": 0,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 96,
+            "cash_cents": 209936,
+            "day": 15,
+            "interest_paid_cents": 96,
+            "principal_cents": 0,
+            "principal_paid_cents": 58168,
+            "receipt_cents": 268200,
+            "released_cents": 209936,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 0,
+            "cash_cents": 744536,
+            "day": 30,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 534600,
+            "released_cents": 534600,
+            "unpaid_interest_cents": 0
+          },
+          {
+            "accrued_cents": 0,
+            "cash_cents": 937634,
+            "day": 45,
+            "interest_paid_cents": 0,
+            "principal_cents": 0,
+            "principal_paid_cents": 0,
+            "receipt_cents": 193098,
+            "released_cents": 193098,
+            "unpaid_interest_cents": 0
+          }
+        ],
+        "fee_cents": 11000,
+        "gross_cents": 1446460,
+        "interest_cents": 1763,
+        "maturity_gap_cents": 0,
+        "net_cents": 530233,
+        "operating_cents": 588814,
+        "purchase_cents": 314650,
+        "required_draw_cents": 507063,
+        "status": "funded"
+      },
+      "targets": [
+        {
+          "bid": "Ridge",
+          "buyer": "PineCo",
+          "due": "2026-11-01",
+          "eligible_cents": 38080,
+          "invoice": "R-1",
+          "part": "principal",
+          "target_cents": 38080
+        },
+        {
+          "bid": "Ridge",
+          "buyer": "PineCo",
+          "due": "2026-12-15",
+          "eligible_cents": 140000,
+          "invoice": "R-2",
+          "part": "principal",
+          "target_cents": 69321
+        }
+      ]
+    },
+    "target_cents": 517500,
+    "unapplied_by_buyer_cents": {
+      "PineCo": 0,
+      "Union": 10000
+    }
+  },
+  "cover_late": false,
+  "credit_room_cents": {
+    "PineCo": 427199,
+    "Union": 1380000
+  },
+  "facilities": {
+    "Cash": {
+      "annual_bp": 0,
+      "fee_cents": 0,
+      "limit_cents": 0,
+      "maturity_day": 0
+    },
+    "Early": {
+      "annual_bp": 500,
+      "fee_cents": 2500,
+      "limit_cents": 600000,
+      "maturity_day": 5
+    },
+    "Local": {
+      "annual_bp": 700,
+      "fee_cents": 3500,
+      "limit_cents": 600000,
+      "maturity_day": 15
+    },
+    "Season": {
+      "annual_bp": 1200,
+      "fee_cents": 11000,
+      "limit_cents": 600000,
+      "maturity_day": 60
+    },
+    "Small": {
+      "annual_bp": 1000,
+      "fee_cents": 2000,
+      "limit_cents": 50000,
+      "maturity_day": 30
+    }
+  },
+  "gain_over_cash_cents": 62839,
+  "job_before_cents": -17026,
+  "locked": {},
+  "offers": {
+    "Cash": {
+      "cash_gap_cents": 0,
+      "commission_cents": 14290,
+      "decision_net_cents": 442920,
+      "draw_cents": 0,
+      "events": [
+        {
+          "accrued_cents": 0,
+          "cash_cents": 202980,
+          "day": 10,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 174580,
+          "released_cents": 174580,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 292980,
+          "day": 15,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 90000,
+          "released_cents": 90000,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 668100,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 742920,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 74820,
+          "released_cents": 74820,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 0,
+      "gross_cents": 714520,
+      "interest_cents": 0,
+      "maturity_gap_cents": 0,
+      "net_cents": 442920,
+      "operating_cents": 271600,
+      "purchase_cents": 0,
+      "required_draw_cents": 0,
+      "routes": {
+        "T02": "Fork",
+        "T05": "Fork",
+        "T07": "Ridge",
+        "T09": "Ridge",
+        "T11": "Valley"
+      },
+      "status": "funded"
+    },
+    "Early": {
+      "status": "no_receipts_by_maturity"
+    },
+    "Local": {
+      "delay_days": 6,
+      "delayed_buyer": "Union",
+      "delayed_mills": [
+        "Fork",
+        "Valley"
+      ],
+      "status": "no_receipts_by_maturity"
+    },
+    "Season": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "decision_net_cents": 505759,
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 1894,
+          "cash_cents": 0,
+          "day": 10,
+          "interest_paid_cents": 1894,
+          "principal_cents": 58791,
+          "principal_paid_cents": 517191,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 97,
+          "cash_cents": 209312,
+          "day": 15,
+          "interest_paid_cents": 97,
+          "principal_cents": 0,
+          "principal_paid_cents": 58791,
+          "receipt_cents": 268200,
+          "released_cents": 209312,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 584432,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 806897,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 1991,
+      "maturity_gap_cents": 0,
+      "net_cents": 506897,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "routes": {
+        "T01": "Fork",
+        "T02": "Fork",
+        "T03": "Fork",
+        "T04": "Fork",
+        "T05": "Fork",
+        "T07": "Ridge",
+        "T08": "Fork",
+        "T09": "Ridge",
+        "T10": "Valley",
+        "T11": "Valley",
+        "T12": "Valley"
+      },
+      "status": "funded"
+    },
+    "Small": {
+      "cash_gap_cents": 0,
+      "commission_cents": 16090,
+      "decision_net_cents": 459549,
+      "draw_cents": 44775,
+      "events": [
+        {
+          "accrued_cents": 123,
+          "cash_cents": 129682,
+          "day": 10,
+          "interest_paid_cents": 123,
+          "principal_cents": 0,
+          "principal_paid_cents": 44775,
+          "receipt_cents": 174580,
+          "released_cents": 129682,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 309682,
+          "day": 15,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 180000,
+          "released_cents": 180000,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 684802,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 759622,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 74820,
+          "released_cents": 74820,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 2000,
+      "gross_cents": 804520,
+      "interest_cents": 123,
+      "maturity_gap_cents": 0,
+      "net_cents": 459622,
+      "operating_cents": 320900,
+      "purchase_cents": 21875,
+      "required_draw_cents": 44775,
+      "routes": {
+        "T02": "Fork",
+        "T05": "Fork",
+        "T07": "Ridge",
+        "T09": "Ridge",
+        "T10": "Valley",
+        "T11": "Valley"
+      },
+      "status": "funded"
+    }
+  },
+  "one_day_delay": {
+    "Fork": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 2083,
+          "cash_cents": 0,
+          "day": 11,
+          "interest_paid_cents": 2083,
+          "principal_cents": 58980,
+          "principal_paid_cents": 517002,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 78,
+          "cash_cents": 209142,
+          "day": 15,
+          "interest_paid_cents": 78,
+          "principal_cents": 0,
+          "principal_paid_cents": 58980,
+          "receipt_cents": 268200,
+          "released_cents": 209142,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 584262,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 806727,
+          "day": 46,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 2161,
+      "maturity_gap_cents": 0,
+      "net_cents": 506727,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "status": "funded"
+    },
+    "Ridge": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 1894,
+          "cash_cents": 0,
+          "day": 10,
+          "interest_paid_cents": 1894,
+          "principal_cents": 58791,
+          "principal_paid_cents": 517191,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 97,
+          "cash_cents": 209312,
+          "day": 15,
+          "interest_paid_cents": 97,
+          "principal_cents": 0,
+          "principal_paid_cents": 58791,
+          "receipt_cents": 268200,
+          "released_cents": 209312,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 584432,
+          "day": 31,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 806897,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 1991,
+      "maturity_gap_cents": 0,
+      "net_cents": 506897,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "status": "funded"
+    },
+    "Valley": {
+      "cash_gap_cents": 0,
+      "commission_cents": 27697,
+      "draw_cents": 575982,
+      "events": [
+        {
+          "accrued_cents": 1894,
+          "cash_cents": 0,
+          "day": 10,
+          "interest_paid_cents": 1894,
+          "principal_cents": 58791,
+          "principal_paid_cents": 517191,
+          "receipt_cents": 519085,
+          "released_cents": 0,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 116,
+          "cash_cents": 209293,
+          "day": 16,
+          "interest_paid_cents": 116,
+          "principal_cents": 0,
+          "principal_paid_cents": 58791,
+          "receipt_cents": 268200,
+          "released_cents": 209293,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 584413,
+          "day": 30,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 375120,
+          "released_cents": 375120,
+          "unpaid_interest_cents": 0
+        },
+        {
+          "accrued_cents": 0,
+          "cash_cents": 806878,
+          "day": 45,
+          "interest_paid_cents": 0,
+          "principal_cents": 0,
+          "principal_paid_cents": 0,
+          "receipt_cents": 222465,
+          "released_cents": 222465,
+          "unpaid_interest_cents": 0
+        }
+      ],
+      "fee_cents": 11000,
+      "gross_cents": 1384870,
+      "interest_cents": 2010,
+      "maturity_gap_cents": 0,
+      "net_cents": 506878,
+      "operating_cents": 584582,
+      "purchase_cents": 280400,
+      "required_draw_cents": 575982,
+      "status": "funded"
+    }
+  },
+  "prior_exceptions": 13,
+  "projected_job_after_finance_cents": 489871,
+  "sale": "South80",
+  "selected": "Season",
+  "violations": [],
+  "worst_projected_job_cents": 488733
+}

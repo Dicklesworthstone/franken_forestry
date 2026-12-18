@@ -3,6 +3,44 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Limit collections to the amount each buyer can pay (ff-wp-06-fyq.33)
+
+- [x] Confirm South80 has $1,780.80 eligible at PineCo. At `169c696` a $900 promise cannot cover
+  either the $1,207.21 cash plan or the $1,074.01 six-day target. Claim the gap and notify peers.
+- [ ] Validate repeatable limits by known buyer and exact cents. Reject misuse, duplicates, unknowns,
+  invalid amounts, and CSV export of proposed shipments.
+- [ ] Keep eligible balances and current cash unchanged. Limit new receipts across all invoice parts.
+  - [ ] Restrict the cash and buyer credit used during the search, including over-limit buyers.
+  - [ ] Reserve the minimum required from each buyer, then use oldest eligible parts for the rest.
+  - [ ] Rebuild buyer headroom and verify ticket costs and each payment against the allowed amount.
+- [ ] Apply the same limits to cash steps, dated loans, delayed payments and the cash alternative.
+- [ ] Find the best feasible shift when the target is out of reach and show the remaining gap.
+- [ ] Reapply example payments, verify present decisions stay unchanged, check caps one cent apart
+  and enumerate constrained splits, including a buyer who pays nothing.
+- [ ] Document the example, compare previous output bytes and retain the regression and CLI results.
+
+## Check all mills paid by one buyer before financing a shift (ff-wp-06-fyq.32)
+
+- [x] Check the ready queue, borrower and buyer paths, prior issues and mail. Claim the offline gap.
+- [x] Reprice the existing $5,175 example at `68dcdf7`. The $883.82 collection works if either
+  mill pays a day late. When Union delays both, the draw misses maturity by $0.65 on day one
+  of delay and $3,407.35 on day six.
+- [x] Connect `buyers.csv` to the receipts used for debt service.
+  - [x] Round the installments of each routed mill once. Move every installment of one buyer together.
+  - [x] Aggregate coincident payments and check every whole-day slip through the requested duration.
+  - [x] Preserve single-mill cases, current limits and cash options. Test combined coverage independently.
+- [x] Apply the same repayment cases to loan choice, the least collection, replay and the one-cent check.
+- [x] Report buyer, mills, delay and payment events. Export only current, feasible routes and label coverage.
+- [x] Check deadlines, cash ties, fees, locks, rejected flags, shuffled sheets and the old output format.
+- [x] Compare with exhaustive small markets, including split collections. Apply the example payments to
+  copied sheets and rerun the ordinary solver both at the minimum and a cent below.
+- [x] Document and verify the $5,175 example on `169c696`. With up to six days of delay,
+  the [repayment and invoice detail](../docs/delivery/artifacts/58d2dd69f03f7a4581db86019a1fff492cd1c97f10cb83c169e1cf92af10df49)
+  shows $1,074.01 to clear and a $5,070.63 Season draw. Worst case $5,292.32.
+  [All 275 Python tests passed](../docs/delivery/artifacts/a749b6ef2c1803d7ac8e04a893d790512082d5e33e6b3bcd6ddeedcf0b790221).
+  Original scheduled and single-mill JSON and single-mill CSV matched `68dcdf7` byte for byte.
+  These are supplied terms for one delayed buyer at a time. No defaults, actual loans or live deliveries.
+
 ## Keep the last complete forecast chain after a short write (ff-wp-03-bmd.21)
 
 - [x] Reproduce the partial batch on `fa1b8dd`. A 4,096-byte process limit leaves a partial line.

@@ -1,0 +1,25 @@
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+test_each_unpaid_cent_settles_at_most_once (test_next_cut.SettlementTests.test_each_unpaid_cent_settles_at_most_once) ... ok
+test_refuse_changed_payment_and_missing_event (test_next_cut.SettlementTests.test_refuse_changed_payment_and_missing_event) ... ok
+test_reject_invalid_horizon_before_build (test_next_cut.SettlementTests.test_reject_invalid_horizon_before_build) ... ok
+test_advance_preserves_a_missed_bill_and_only_helps_until_due (test_next_cut.VerifiedCutTests.test_advance_preserves_a_missed_bill_and_only_helps_until_due) ... ok
+test_bad_repricing_requests_fail_without_a_build (test_next_cut.VerifiedCutTests.test_bad_repricing_requests_fail_without_a_build) ... ok
+test_each_saved_invoice_at_each_cut (test_next_cut.VerifiedCutTests.test_each_saved_invoice_at_each_cut) ... ok
+test_every_posting_needs_a_complete_distinct_journal_reference (test_next_cut.VerifiedCutTests.test_every_posting_needs_a_complete_distinct_journal_reference) ... ok
+test_regular_sale_uses_receipt_day_then_delivery_order (test_next_cut.VerifiedCutTests.test_regular_sale_uses_receipt_day_then_delivery_order) ... ok
+test_same_mill_cannot_move_tonnes_between_invoices (test_next_cut.VerifiedCutTests.test_same_mill_cannot_move_tonnes_between_invoices) ... ok
+test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff (test_next_cut.VerifiedCutTests.test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff) ... ok
+test_swapped_postings_preserve_totals_but_change_the_invoice (test_next_cut.VerifiedCutTests.test_swapped_postings_preserve_totals_but_change_the_invoice) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.899s
+
+OK
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3

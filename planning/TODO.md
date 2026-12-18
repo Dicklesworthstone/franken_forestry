@@ -17,6 +17,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Document the [14 alternatives](../docs/delivery/artifacts/c01d88c417ab49593e97da0ec9cc2ccabc26c26686ba56f773fb5b898a5f5bdc) for the $3,000 example.
   The first needs $412.84. At the peak, PineCo credit requires $1,207.21 even though cash needs only $1,132.94.
 - [x] Pass [209 tests](../docs/delivery/artifacts/4f5a8ff1074eb1d58977eb24458965be24e69cd184806add056890633351217d) on `86652dc`, including all 22 next-load cases. Close **ff-wp-06-fyq.30** for simulated collections only.
+- [x] Cross-check 64 more four-load markets against enumerated payments and routes. The separate sweep
+  on `00df8cb` matched 319 plans. Of 33 markets with a shortfall on locked loads, eight had no solution.
 
 ## Bind CI to the admitted candidate (ff-bd-021-6mo, IcySpire)
 
@@ -67,10 +69,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reproduce a receipt crossing the recorded advance cutoff and an empty entry ID. Bind the cutoff,
     posting IDs and certificates to their sequence. Compare each load with the same original bytes audited
     for the sale, including transfers of a tonne between invoices at the same mill.
-  - [x] Pass all 15 next-cut tests including the four archived handoffs and the new negative cases.
+  - [x] Pass all [15 next-cut tests](../docs/delivery/artifacts/c4a0ed84509a880c825952386ce7ad9c5997114af185edee1cdb4192598eb9fb) including the four archived handoffs and the new negative cases.
+    Full Python discovery passed 212 tests on `00df8cb`.
   - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
-    Two more direct jobs stopped before the first assertion. Both released their sources. Run the same replay
-    with the opt-in `xtask` integration test, checking every mill closure, total tonnes and newly received cash.
+    On `00df8cb`, RCH job `30155592936989233` stopped during the initial disk scan even with
+    `RCH_TIMING_SCALE=4`. Exit 120 acknowledged, source and worker pair released. No test started.
+    Run `rch exec --require-remote -- cargo test -j 2 --locked -p xtask --test verified_cut_e2e -- --ignored --nocapture`
+    to check each mill closure, total tonnes and newly received cash at the unchanged FA pin.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.
   - [x] Reproduce all six capability refusals at `4d92ee4`. Move file and argument reads to the T gate driver.
   - [x] Keep subprocess creation inside private mirror tests. Retain both loops, real CAS staging and stale-status detection.

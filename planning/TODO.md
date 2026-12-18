@@ -3,6 +3,32 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep agreed stand treatments fixed (ff-wp-05-5uf.51)
+
+- [x] Locate the tested singleton menu solver and the two-arm property adapter.
+- [x] Validate unique stand requirements against projected regime IDs in either order.
+- [x] Restrict each affected menu before pricing withdrawals and checking annual limits.
+  - [x] Apply the same eligible columns to uniform and independent comparisons.
+  - [x] Preserve pair restrictions, funding replay, capacity prices and paid commitments.
+- [x] Surface requirements in the CLI and reject changes during repricing.
+- [ ] Check a $1.20 capacity purchase at $19.99 and $20.00 on the two-stand fixture.
+- [ ] Record the fixed menu, dated cash and harvest rules in the valuation contract.
+- [ ] Exercise the S1 commitment and compare menus against exhaustive funded choices.
+- [ ] Retain RCH results and close `ff-wp-05-5uf.51` with the simulation limits.
+
+## Separate harvests across specified stands (ff-wp-05-5uf.50)
+
+- [x] Check the ready queue, peer ownership, previous property work and physical search.
+- [x] Validate named unordered pairs and positive intervals against the mapped stands.
+  - [x] Count every boundary with positive removal across all products, including year zero.
+  - [x] Compile incompatible arms into bounded rows. Preserve the original solver work limit.
+- [x] Keep volume, conflict and funded rows distinct through search and repricing.
+  - [x] Recheck the chosen paths, including revised schedules and paid capacity offers.
+  - [x] Report pair compliance for the independent plan and any feasible selection.
+- [x] Expose repeatable controls on the ownership example and document a reproducible run.
+- [ ] Check exact optima, infeasibility, malformed inputs, funding, offers and the example via RCH.
+- [ ] Retain results, verify hashes and close `ff-wp-05-5uf.50` with limitations.
+
 ## Limit changes to outstanding dispatch instructions (ff-wp-06-fyq.39)
 
 - [x] Trace the original instructions through the T05 replay and identify three changed loads.

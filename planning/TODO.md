@@ -3,6 +3,39 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Use the archived source evidence in the Rust forecast importer (ff-wp-08-w8c.15)
+
+- [x] Locate the missing connection. The owner example always passes default import options.
+- [x] Claim the offline work, reserve the Rust paths and coordinate one remote build at a time.
+- [ ] Read the complete archive input set before opening the store. Reject incomplete options.
+- [ ] Load the exact frozen stream population with safe filenames and real content SHA-256 values.
+- [ ] Use one archive check for command-line inputs and the library recheck during import.
+  - [ ] Preserve quoted commas, validate the cited column and reject missing or swapped releases.
+  - [ ] Cover corrupt capture arrays, duplicate IDs and the previously valid no-archive command.
+- [ ] Exercise the native command with project fixtures, verify no writes on invalid input and record limits.
+- [ ] Update operator examples, recheck tracker consistency and report evidence to peers.
+
+## Verify multi-day forecast inputs across publisher revisions (ff-wp-03-bmd.20)
+
+- [x] Check the live graph, coordinate the build lane, reserve the files and claim the offline integration.
+- [x] Reproduce the two-batch failure with the current capture and the stale-input false positive with a union.
+- [x] Keep the chain, info files and witness protocol byte-compatible.
+  - [x] Register a per-batch copy of the supplied capture under the existing append lock.
+  - [x] Recheck prior batches, handle an interrupted write and reject a conflicting retry without replacing bytes.
+  - [x] Check each batch separately during verification, even if its information set was already seen.
+  - [x] Check the history before a daily push or recovery, keeping capture files out of Git.
+- [x] Test a real loopback revision, frozen forecast bytes and a disposable bare witness.
+  - [x] Exercise missing, swapped, invalid, shared and conflicting input arrays, including identical retries.
+  - [x] Confirm that two new writers cannot mix a chain and a capture list.
+  - [x] Force a 4,096-byte file limit. Initially the truncated capture made a retry fail. Publish only
+    fully written files by hard link and recover without removing evidence.
+  - [x] Recheck old single-array verification, snapshot hashes, baseline pairing and the golden archive drill.
+- [x] Document the operator commands, evidence limits and previous-chain migration.
+- [x] Close with the [267 repository tests](../docs/delivery/artifacts/7d25d12b1ed5caedf2884c5d58f4b9cb71aee081e9f603ea26c8779e2aecf439)
+  and [117 Week-1 tests](../docs/delivery/artifacts/55ad192364758eaca029c2f19c60b11d4941f759db129165ec1db62cc6afed70)
+  on `271bfae`. The 46 bootchain cases are included in the 267. Self-tests passed 31/31 and
+  archive steps 11/11. The graph check covered 876 issues. Native tests are tracked separately.
+
 ## Retry pending Week-1 releases without revising completed captures (ff-bd-115-btm)
 
 - [x] Claim the unassigned Week-1 work. Reproduce the full retry on `a17466e` with nine captures and

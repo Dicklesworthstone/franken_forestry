@@ -416,24 +416,28 @@ class NextLoads(unittest.TestCase):
                 for score, routes in self.enumerate_small_market(split):
                     if -score[1] <= total:
                         feasible.append((total, split, score, routes))
-        result = self.report("--collection-steps", budget=0)
-        options = result["collection_steps"]
-        self.assertEqual(options["eligible_by_buyer_cents"], {"PineCo": 178080, "Union": 330000})
-        previous = result["best"]["net_cents"]
-        expected = []
-        for total in range(21):
-            score = max(s for n, _, s, _ in feasible if n == total)
-            if score[0] > previous:
-                expected.append((total, score))
-                previous = score[0]
-        self.assertTrue(expected)
-        for (amount, score), step in zip(expected, options["steps"], strict=True):
-            self.assertEqual((amount, *score[:2]),
-                             (step["collection_cents"], step["net_cents"], -step["cost_cents"]))
-            paid = Counter()
-            for t in step["targets"]:
-                paid[t["buyer"]] += t["target_cents"]
-            self.assertIn((amount, dict(PineCo=paid["PineCo"], Union=paid["Union"]), score, step["routes"]), feasible)
+        for limits in ({}, {"PineCo": 0}, {"Union": 0}, {"PineCo": 5, "Union": 6}, {"PineCo": 1, "Union": 0}):
+            args = [arg for b, cap in limits.items() for arg in ("--collection-cap", b, str(Decimal(cap) / 100))]
+            allowed = [entry for entry in feasible if all(entry[1][b] <= cap for b, cap in limits.items())]
+            result = self.report("--collection-steps", *args, budget=0)
+            options = result["collection_steps"]
+            self.assertEqual(options["eligible_by_buyer_cents"], {"PineCo": 178080, "Union": 330000})
+            previous = result["best"]["net_cents"]
+            expected = []
+            for total in sorted({entry[0] for entry in allowed}):
+                score = max(s for n, _, s, _ in allowed if n == total)
+                if score[0] > previous:
+                    expected.append((total, score))
+                    previous = score[0]
+            if not limits:
+                self.assertTrue(expected)
+            for (amount, score), step in zip(expected, options["steps"], strict=True):
+                self.assertEqual((amount, *score[:2]),
+                                 (step["collection_cents"], step["net_cents"], -step["cost_cents"]))
+                paid = Counter()
+                for t in step["targets"]:
+                    paid[t["buyer"]] += t["target_cents"]
+                self.assertIn((amount, dict(PineCo=paid["PineCo"], Union=paid["Union"]), score, step["routes"]), allowed)
 
     def test_collections_cannot_evade_locks_or_replace_a_real_dispatch(self):
         self.select("T02", "T11")
@@ -712,6 +716,74 @@ class NextLoads(unittest.TestCase):
         self.run_tool("--cash", "3000", *flags, status=2)
         self.cli(*flags, "--collect-for", "5175", "--dispatch-csv", status=2)
 
+    def test_capped_alternative_replays_on_receipts_and_preserves_the_current_plan(self):
+        mode = ["--finance", "--cover-buyer-late", "6"]
+        cap = ["--collection-cap", "PineCo", "900"]
+        request = ["--collect-for", "5175", *cap]
+        current = self.report(*mode)
+        data = self.report(*mode, *request)
+        goal = data.pop("collection_goal")
+        self.assertEqual(data, current)
+        self.assertIsNone(goal["minimum"])
+        self.assertIsNone(goal["cash_only"])
+        self.assertEqual(goal["collection_caps_cents"], {"PineCo": 90000})
+        self.assertEqual(goal["eligible_by_buyer_cents"], {"PineCo": 178080, "Union": 0})
+        self.assertEqual(goal["available_by_buyer_cents"], {"PineCo": 90000, "Union": 0})
+        best = goal["best_within_caps"]
+        self.assertEqual((best["decision_net_cents"], best["collection_cents"], best["facility"],
+                          best["scheduled"]["draw_cents"]), (511339, 89895, "Season", 486191))
+        self.assertEqual([(t["invoice"], t["target_cents"]) for t in best["targets"]],
+                         [("R-1", 38080), ("R-2", 51815)])
+        self.assertEqual(best["one_cent_less"], dict(reason="contribution", gap_cents=1, delayed_buyer="Union",
+                                                     delayed_mills=["Fork", "Valley"], delay_days=6))
+        self.assertEqual(self.report(*mode, *cap, "--collect-for", "5113.39")["collection_goal"]["minimum"], best)
+        self.assertIn("short of target by $61.61", self.cli(*mode, *request))
+        steps = self.report("--collection-steps", *cap)
+        comparison = steps.pop("collection_steps")
+        self.assertEqual(steps, self.report())
+        self.assertEqual(comparison["steps"], [s for s in self.report("--collection-steps")["collection_steps"]["steps"]
+                                               if s["collection_cents"] <= 90000])
+        self.assertEqual(comparison["steps"][-1]["collection_cents"], 67921)
+        receipts, applications = self.read("receipts"), self.read("applications")
+        for amount in (89894, 89895, 90000):
+            paid = Decimal(amount) / 100
+            self.write("receipts", receipts + [dict(sale="South80", buyer="PineCo", receipt="NEW",
+                       received=DAY, cleared=DAY, returned="", amount_usd=paid)])
+            self.write("applications", applications + [
+                dict(sale="South80", receipt="NEW", invoice=key, part="principal", applied=DAY,
+                     amount_usd=Decimal(value) / 100) for key, value in (("R-1", 38080), ("R-2", amount - 38080))])
+            replay = self.report(*mode, budget=3000 + paid)
+            selected = replay["offers"][replay["selected"]]
+            self.assertEqual(selected["decision_net_cents"], 511338 if amount < 89895 else 511339)
+            if amount == 89895:
+                self.assertEqual(selected, dict(best["scheduled"], routes=best["routes"], decision_net_cents=511339))
+                self.assertEqual(replay["buyer_delays"], best["buyer_delays"])
+
+    def test_collection_caps_exact_cents_and_invalid_terms(self):
+        mode = ["--finance", "--collect-for", "5175", "--cover-buyer-late", "1"]
+        cap = ["--collection-cap", "PineCo"]
+        default = self.report(*mode)["collection_goal"]
+        at = self.report(*mode, *cap, "884.47")["collection_goal"]
+        self.assertEqual(at["minimum"], default["minimum"])
+        self.assertIsNone(at["cash_only"])
+        self.assertNotIn("best_within_caps", at)
+        self.assertIsNone(self.report(*mode, *cap, "884.46")["collection_goal"]["minimum"])
+        above = self.report(*mode, *cap, "9999", "--collection-cap", "Union", "20")["collection_goal"]
+        self.assertEqual(above.pop("available_by_buyer_cents"), default["eligible_by_buyer_cents"])
+        self.assertEqual(above.pop("collection_caps_cents"), {"PineCo": 999900, "Union": 2000})
+        self.assertEqual(above, default)
+        zero = self.report(*mode, *cap, "0")["collection_goal"]["best_within_caps"]
+        self.assertEqual((zero["collection_cents"], zero["targets"]), (0, []))
+        self.assertNotIn("meets the target", self.cli(*mode, *cap, "0"))
+        self.assertEqual(self.report("--collection-steps", *cap, "0")["collection_steps"]["steps"], [])
+        for args in [[], ["--finance"], ["--funding-steps"], [*mode, "--dispatch-csv"],
+                     ["--collection-steps", "--steps-csv"], [*mode, *cap, "1"]]:
+            self.cli(*args, *cap, "0", status=2)
+        for args in (mode, ["--collection-steps"]):
+            self.assertIn("unknown buyer", self.cli(*args, "--collection-cap", "Ridge", "1", status=2))
+            for bad in ("-1", "0.001", "NaN", "1e2", "1,000"):
+                self.cli(*args, *cap, bad, status=2)
+
     def test_goal_cannot_export_conditional_loads_or_override_a_lock(self):
         self.select("T11")
         self.change("loads", lambda _: True, locked="1")
@@ -727,13 +799,24 @@ class NextLoads(unittest.TestCase):
 
         self.assertIsNone(compare()["minimum"])  # PineCo cash cannot cover Union credit.
         self.change("invoices", lambda r: r["invoice"] == "V-1", due=DAY)
+        blocked = compare("--collection-cap", "Union", "0")
+        self.assertIsNone(blocked["minimum"])
+        self.assertIsNone(blocked["best_within_caps"])
         answer = compare()["minimum"]
+        self.assertEqual(compare("--collection-cap", "Union", "0.01")["minimum"], answer)
         self.assertEqual((answer["collection_cents"], answer["scheduled"]["draw_cents"],
                           answer["decision_net_cents"], answer["targets"][0]["invoice"]), (1, 4999, 40000, "V-1"))
         covered = compare("--cover-late")
         self.assertEqual(covered["cash_only"], covered["minimum"])
         self.assertEqual(covered["minimum"]["collection_cents"], 4300)
         self.assertEqual(covered["minimum"]["one_cent_less"]["reason"], "cash_budget")
+        caps = ["--collection-cap", "Union", "0.01", "--collection-cap", "PineCo", "42.99"]
+        shared = compare("--cover-late", *caps)
+        self.assertEqual(shared["minimum"], shared["cash_only"])
+        self.assertEqual([(p["buyer"], p["target_cents"]) for p in shared["minimum"]["targets"]],
+                         [("PineCo", 4299), ("Union", 1)])
+        self.assertEqual(compare("--cover-late", *caps[3:], *caps[:3]), shared)
+        self.assertIsNone(compare("--cover-late", *caps[:-1], "42.98")["minimum"])
         self.assertIn("Conditional routes", self.cli(*mode, budget=450, status=1))
         self.assertIn("--collect-for", self.cli(*mode, "--dispatch-csv", budget=450, status=2))
         self.change("intake", lambda r: r["bid"] == "Valley", slots="0")
@@ -816,17 +899,29 @@ class NextLoads(unittest.TestCase):
                         if received >= draw + interest:
                             choices[flags].append(((total, -earned, draw), split, routes))
 
+        for flags, options in list(choices.items()):
+            for pine, union in ((0, 7), (3, 2), (6, 0)):
+                caps = ("--collection-cap", "PineCo", str(Decimal(pine) / 100),
+                        "--collection-cap", "Union", str(Decimal(union) / 100))
+                choices[flags + caps] = [o for o in options if o[1]["PineCo"] <= pine and o[1]["Union"] <= union]
         winners = set()
         for flags, options in choices.items():
             mode = ["--finance", *flags]
-            for target in range(max(-key[1] for key, _, _ in options) + 2):
+            ceiling = max(-key[1] for key, _, _ in options)
+            for target in range(ceiling + 2):
                 with self.subTest(flags=flags, target=target):
                     goal = self.report(*mode, "--collect-for", str(Decimal(target) / 100),
                                        budget="0.01")["collection_goal"]
-                    for name in ("minimum", "cash_only"):
+                    outputs = ["minimum", "cash_only"]
+                    if target > ceiling and "--collection-cap" in flags:
+                        outputs.append("best_within_caps")
+                    else:
+                        self.assertNotIn("best_within_caps", goal)
+                    for name in outputs:
                         answer = goal[name]
-                        best = min((key for key, _, _ in options if -key[1] >= target
-                                    and (name == "minimum" or not key[2])), default=None)
+                        required = ceiling if name == "best_within_caps" else target
+                        best = min((key for key, _, _ in options if -key[1] >= required
+                                    and (name != "cash_only" or not key[2])), default=None)
                         if not best:
                             self.assertIsNone(answer)
                             continue

@@ -46,6 +46,8 @@ def main():
                         help="show due invoice payments that would enable better next loads")
     parser.add_argument("--collect-for", type=number, metavar="USD",
                         help="least collection to earn this much on the next shift after financing")
+    parser.add_argument("--collection-cap", action="append", nargs=2, metavar=("BUYER", "USD"), default=[],
+                        help="limit new receipts from one buyer for --collection-steps or --collect-for (repeatable)")
     parser.add_argument("--cover-late", action="store_true",
                         help="require repayment with any one mill one day late for --next-loads --finance")
     parser.add_argument("--cover-buyer-late", metavar="DAYS", type=days,
@@ -140,6 +142,8 @@ def main():
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
     if args.collect_for is not None and (not args.next_loads or not args.finance or args.dispatch_csv):
         parser.error("--collect-for requires --next-loads with --finance and no CSV export")
+    if args.collection_cap and not (args.collection_steps or args.collect_for is not None):
+        parser.error("--collection-cap requires --collection-steps or --collect-for")
     if args.cover_late and not (args.next_loads and args.finance):
         parser.error("--cover-late requires --next-loads with --finance")
     if args.cover_buyer_late is not None:
@@ -167,12 +171,17 @@ def main():
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
         if args.next_loads:
+            caps = {}
+            for buyer, amount in args.collection_cap:
+                if buyer in caps:
+                    parser.error(f"duplicate --collection-cap for {buyer}")
+                caps[buyer] = number(amount)
             if args.finance:
                 report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for,
-                                        buyer_days=args.cover_buyer_late or 0)
+                                        buyer_days=args.cover_buyer_late or 0, collection_caps=caps)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
-                                    funding=steps, collections=args.collection_steps)
+                                    funding=steps, collections=args.collection_steps, collection_caps=caps)
             if args.steps_csv:
                 return export_steps(report)
             if args.dispatch_csv:

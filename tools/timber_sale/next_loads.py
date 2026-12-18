@@ -252,19 +252,34 @@ class Funding(Search):
 class CollectionSteps(Funding):
     """Minimum new receipts for each improvement, including buyer-specific credit gaps."""
 
-    def __init__(self, shift, cash):
+    def __init__(self, shift, cash, caps=None):
         super().__init__(shift)
         self.cash = cash
         accounts = shift.book["buyers"]
         self.eligible = {b: a["follow_up_cents"] for b, a in accounts.items()}
+        self.caps = dict(caps or {})
+        self.available = self.eligible.copy()
+        for buyer, limit in self.caps.items():
+            if buyer not in accounts:
+                raise ValueError(f"unknown buyer for --collection-cap: {buyer}")
+            if type(limit) is not int or limit < 0:
+                raise ValueError(f"invalid collection cap for {buyer}")
+            self.available[buyer] = min(limit, self.eligible[buyer])
         # Headroom clips at zero. A buyer over its limit must first cover
         # that excess before another cent of gross can go to any of its mills.
         self.credit = {b: a["limit_cents"] - a["exposure_cents"] for b, a in accounts.items()}
-        self.ceiling = {b: max(0, room + self.eligible[b]) for b, room in self.credit.items()}
+        self.ceiling = {b: max(0, room + self.available[b]) for b, room in self.credit.items()}
         self.room = self.ceiling.copy()
-        self.budget = cash + sum(self.eligible.values())
+        self.budget = cash + sum(self.available.values())
         self.queue = sorted((r for r in shift.book["queue"] if r["follow_up_cents"]),
                             key=lambda r: (r["due"], r["invoice"], r["part"]))
+
+    def collection_terms(self):
+        terms = dict(eligible_by_buyer_cents=self.eligible,
+                     unapplied_by_buyer_cents={b: a["unapplied_cents"] for b, a in self.shift.book["buyers"].items()})
+        if self.caps:
+            terms.update(collection_caps_cents=self.caps, available_by_buyer_cents=self.available)
+        return terms
 
     def credit_gap(self):
         return sum(max(0, cap - self.room[b] - self.credit[b])
@@ -281,12 +296,16 @@ class CollectionSteps(Funding):
         left = amount - sum(needed.values())
         if left < 0:
             raise ValueError("collection below required buyer payments")
+        spare = {b: limit - needed[b] for b, limit in self.available.items()}
+        if min(spare.values(), default=0) < 0:
+            raise ValueError("required buyer payments exceed available collections")
         targets = []
         for row in self.queue:
             buyer = row["buyer"]
             required = min(row["follow_up_cents"], needed[buyer])
             needed[buyer] -= required
-            extra = min(row["follow_up_cents"] - required, left)
+            extra = min(row["follow_up_cents"] - required, spare[buyer], left)
+            spare[buyer] -= extra
             left -= extra
             if required + extra:
                 targets.append(dict(buyer=buyer, bid=row["bid"], invoice=row["invoice"], part=row["part"],
@@ -307,7 +326,8 @@ class CollectionSteps(Funding):
             paid[t["buyer"]] += t["target_cents"]
         room = {b: max(0, c + paid[b]) for b, c in self.credit.items()}
         check = self.shift.price(routes, room=room)
-        if (sum(paid.values()) != amount or check["violations"]
+        if (sum(paid.values()) != amount or any(paid[b] > cap for b, cap in self.available.items())
+                or check["violations"]
                 or score[:2] != (check["net_cents"], -check["cost_cents"])):
             raise ValueError("conditional shift failed repricing")
         return check, needed, targets
@@ -331,11 +351,12 @@ class CollectionSteps(Funding):
                               gain_cents=check["net_cents"] - best["net_cents"] if best else None))
         if bool(best) != bool(self.costs and self.costs[0] == 0):
             raise ValueError("collection search disagrees with current feasibility")
-        return dict(eligible_by_buyer_cents=self.eligible, steps=steps,
-                    unapplied_by_buyer_cents={b: a["unapplied_cents"] for b, a in self.shift.book["buyers"].items()})
+        return dict(steps=steps, **self.collection_terms())
 
 
-def next_loads(directory, cutoff, budget, *, funding=False, collections=False):
+def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None):
+    if collection_caps and not collections:
+        raise ValueError("collection limits require collection steps")
     shift = Shift(directory, cutoff)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
@@ -356,8 +377,14 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False):
     if funding:
         report["funding"] = Funding(shift).compare(report)
     if collections:
-        report["collection_steps"] = CollectionSteps(shift, budget).compare(report)
+        report["collection_steps"] = CollectionSteps(shift, budget, collection_caps).compare(report)
     return report
+
+
+def display_caps(options):
+    for buyer, limit in sorted(options.get("collection_caps_cents", {}).items()):
+        available = options["available_by_buyer_cents"][buyer]
+        print(f"  {buyer}  |  collection cap {dollars(limit)}  |  can count up to {dollars(available)}")
 
 
 def display_collections(report):
@@ -366,10 +393,15 @@ def display_collections(report):
     for buyer, due in options["eligible_by_buyer_cents"].items():
         unapplied = options["unapplied_by_buyer_cents"][buyer]
         print(f"  {buyer}  |  eligible {dollars(due)}  |  check unapplied cash {dollars(unapplied)}")
+    display_caps(options)
     steps = options["steps"]
     if not steps:
-        print("No improvement from eligible collections." if report["best"] else
-              "Even full collection cannot cover commitments.")
+        if "collection_caps_cents" in options:
+            print("No improvement within those limits." if report["best"] else
+                  "Collections within those limits cannot cover commitments.")
+        else:
+            print("No improvement from eligible collections." if report["best"] else
+                  "Even full collection cannot cover commitments.")
     for step in (steps if len(steps) <= 2 else [steps[0], steps[-1]]):
         gain = step["gain_cents"]
         change = f"gain {dollars(gain)}" if gain is not None else "covers commitments"

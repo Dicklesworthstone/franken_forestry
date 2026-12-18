@@ -47,6 +47,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and see how the choice changes.
 > [Find how much to collect to earn a target after loan costs](#how-much-must-clear-to-earn-a-target-after-financing).
 > [Test a delay across every mill paid by the same buyer](#what-if-one-buyer-pays-several-mills-late).
+> [Plan around a partial payment](#what-if-the-buyer-can-only-pay-part-of-the-bill).
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1333,6 +1334,41 @@ affected mills, delay and repayment events for the winning loan.
 `collection_goal.minimum` includes the same detail for a conditional
 loan. Only a funded current plan can export a dispatch. With buyer
 coverage the CSV adds `buyer_delay_days`.
+
+#### What if the buyer can only pay part of the bill?
+
+PineCo has $1,780.80 eligible for follow-up, but suppose it can pay at
+most $900 before the next shift. The $1,074.01 payment above is out of
+reach. Set a limit without editing the invoices or counting a promise
+as cash.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --collection-steps --collection-cap PineCo 900
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --collect-for 5175 \
+  --cover-buyer-late 6 --collection-cap PineCo 900
+```
+
+| South80 with the $900 limit | Least payment for the best shift | Shift contribution |
+| --- | ---: | ---: |
+| Cash alone | $679.21 | $4,666.45 |
+| Season, up to six days late at one buyer | $898.95 | $5,113.39 worst case |
+
+That leaves the financed plan **$61.61 short** of the $5,175 goal. Apply
+$380.80 to R-1 and $518.15 to R-2 in this scenario. The last $1.05 of the
+$900 would earn nothing extra on this shift. A cent below $898.95 costs
+a cent of contribution when Union is six days late.
+
+Repeat `--collection-cap BUYER USD` once per buyer you want to limit.
+Zero excludes a buyer from new collections. A cap applies across all
+eligible invoice parts. Other buyers retain their normal eligibility.
+Each payment adds cash once and restores credit only at its own buyer.
+
+In JSON, compare `eligible_by_buyer_cents` with `available_by_buyer_cents`.
+If a capped goal fails, `collection_goal.minimum` stays null.
+`best_within_caps` gives the best attainable contribution and the least
+payment to earn it, or null if commitments still cannot ship. This is
+a conditional comparison. Today's dispatch still uses only cleared funds.
 
 ### What can ship before the buyer pays?
 

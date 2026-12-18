@@ -1,11 +1,12 @@
 """Joint choice of a timber shift and one dated working capital offer."""
 
 from collections import Counter
+from copy import copy
 from dataclasses import asdict
 from itertools import chain
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
-from next_loads import CollectionSteps, Search, Shift, display_routes
+from next_loads import CollectionSteps, Search, Shift, display_caps, display_routes
 from sale import dollars
 
 
@@ -160,15 +161,15 @@ class DatedSearch(Search):
 class CollectionGoal(CollectionSteps):
     """Smallest collection reaching a net target, even if today's loans cannot fund the locks."""
 
-    def __init__(self, shift, cash, schedules, facilities, cover_late, target, buyer_days):
-        super().__init__(shift, cash)
+    def __init__(self, shift, cash, schedules, facilities, cover_late, target, buyer_days, caps):
+        super().__init__(shift, cash, caps)
         self.schedules, self.facilities = schedules, facilities
         self.cover_late, self.target, self.buyer_days = cover_late, target, buyer_days
         self.loans = {name: f for name, f in facilities.items()
                       if f.limit_cents > f.fee_cents and not missed_deadline(schedules, shift.buyer, f, buyer_days)}
         self.capacity = max((f.limit_cents - f.fee_cents for f in self.loans.values()), default=0)
         self.budget += self.capacity
-        self.limit = sum(self.eligible.values())
+        self.limit = sum(self.available.values())
         self.at_limit = target
         self.winners = {}
 
@@ -286,7 +287,7 @@ class CollectionGoal(CollectionSteps):
         if base and base["net_cents"] >= self.target:
             step = base
         else:
-            options = CollectionSteps(self.shift, self.cash).compare({"best": base})
+            options = CollectionSteps(self.shift, self.cash, self.caps).compare({"best": base})
             step = next((s for s in options["steps"] if s["net_cents"] >= self.target), None)
         if step:
             net = step["net_cents"]
@@ -312,12 +313,35 @@ class CollectionGoal(CollectionSteps):
         cash_only = None
         if CASH in self.winners:
             cash_only = minimum if chosen == CASH else self.result(CASH)
-        return dict(target_cents=self.target, eligible_by_buyer_cents=self.eligible,
-                    unapplied_by_buyer_cents={b: a["unapplied_cents"] for b, a in self.shift.book["buyers"].items()},
-                    minimum=minimum, cash_only=cash_only)
+        return dict(target_cents=self.target, minimum=minimum, cash_only=cash_only, **self.collection_terms())
+
+    def best_within_caps(self, report, cutoff):
+        # More cleared cash only reduces draw and interest on the same
+        # routes. A buyer's payment can only increase its credit room.
+        # Solve at the ceiling, then find the least payment earning that much.
+        funded = report
+        total = sum(self.available.values())
+        if total:
+            shift = copy(self.shift)
+            shift.room = self.ceiling
+            funded = current_financing(shift, self.schedules, self.facilities, self.cash + total,
+                                       self.cover_late, cutoff, self.buyer_days)
+        if not funded["selected"]:
+            return None
+        best = funded["offers"][funded["selected"]]["decision_net_cents"]
+        if best >= self.target:
+            raise ValueError("full collection meets a supposedly unreachable target")
+        goal = CollectionGoal(self.shift, self.cash, self.schedules, self.facilities, self.cover_late,
+                              best, self.buyer_days, self.caps)
+        result = goal.solve(report)["minimum"]
+        if not result or result["decision_net_cents"] != best:
+            raise ValueError("capped contribution failed collection replay")
+        return result
 
 
-def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0):
+def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None):
+    if collection_caps and collect_for is None:
+        raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
     shift = Shift(directory, cutoff)
@@ -326,8 +350,11 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     schedules = read_payments(directory, sale, shift.market.mills)
     report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days)
     if collect_for is not None:
-        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days)
-        report["collection_goal"] = goal.solve(report)
+        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days, collection_caps)
+        comparison = goal.solve(report)
+        if collection_caps and comparison["minimum"] is None:
+            comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
+        report["collection_goal"] = comparison
     return report
 
 
@@ -398,15 +425,26 @@ def display_collection_goal(report):
     goal = report["collection_goal"]
     result, cash = goal["minimum"], goal["cash_only"]
     print(f"Collection needed for {dollars(goal['target_cents'])} in shift contribution after charges")
+    display_caps(goal)
     for buyer, amount in goal["unapplied_by_buyer_cents"].items():
         if amount:
             print(f"  Check unapplied cash at {buyer}  |  {dollars(amount)}")
-    if result is None:
+    target = goal["target_cents"]
+    fallback = "best_within_caps" in goal
+    if fallback:
+        result = goal["best_within_caps"]
+        if result is None:
+            print("Even with all available receipts, the commitments cannot be funded within those limits.")
+            return
+        target = result["decision_net_cents"]
+        print(f"Best within limits {dollars(target)}  |  short of target by {dollars(goal['target_cents'] - target)}")
+    elif result is None:
         eligible = sum(goal["eligible_by_buyer_cents"].values())
         print(f"Even collecting all {dollars(eligible)} of eligible invoices cannot reach this target.")
         return
     if not result["collection_cents"]:
-        print("Today's plan already meets the target.")
+        print("Today's plan is already the best within those limits." if fallback else
+              "Today's plan already meets the target.")
     else:
         print(f"  If {dollars(result['collection_cents'])} clears before opening")
         for part in result["targets"]:
@@ -420,12 +458,14 @@ def display_collection_goal(report):
             for mill, late in result["one_day_delay"].items():
                 if late["maturity_gap_cents"]:
                     print(f"  {mill} a day late  |  short {dollars(late['maturity_gap_cents'])} at maturity")
-                elif late["net_cents"] < goal["target_cents"]:
-                    print(f"  {mill} a day late  |  misses target by {dollars(goal['target_cents'] - late['net_cents'])}")
+                elif late["net_cents"] < target:
+                    loss = "below that contribution" if fallback else "misses target"
+                    print(f"  {mill} a day late  |  {loss} by {dollars(target - late['net_cents'])}")
         display_buyer_delays(result)
     label = "worst" if report["cover_late"] or report.get("buyer_delay_days") else "scheduled"
     print(f"  {result['facility']}  |  {label} contribution {dollars(result['decision_net_cents'])}")
-    print("  Cash alone  |  " + (dollars(cash["collection_cents"]) + " to collect" if cash else "target out of reach"))
+    if not fallback:
+        print("  Cash alone  |  " + (dollars(cash["collection_cents"]) + " to collect" if cash else "target out of reach"))
     if result["collection_cents"]:
         why = result["one_cent_less"]
         delay = delay_description(why)

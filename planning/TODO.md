@@ -37,7 +37,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     and settlements, including a bad settlement later than the requested cut. These three controls all failed before the fix.
   - [x] Pass the 12 next-cut Python tests, including the ordinary same-day order and an undated delivery.
   - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and six wrong-proof controls.
-    Use `rch exec --job -- python3 -BI e2e/check_verified_cut.py`. The worker disk monitor refused four
+    Use `rch exec --job -- python3 -BI e2e/check_verified_cut.py`. The worker disk monitor refused five
     launches before the first assertion. The saved allocations alone do not establish native pricing.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.
   - [x] Reproduce all six capability refusals at `4d92ee4`. Move file and argument reads to the T gate driver.
@@ -51,7 +51,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Retain all six completed handoffs and replays. Rehash the 195 distinct artifacts cited by 215 output closures.
 - [x] Verify the 624 original plan rows and check for cycles and unclaimed ready work.
 - [x] Pass all 205 repository Python tests, 97 Week-1 tests and ten planning inventory tests.
-- [ ] Finish the remote wedge unit run and check the local mirrors.
+- [x] Run the 30 wedge unit tests on RCH. Build `30155592936988653` passed all 30 with 212 filtered
+  on the verifier overlay at `2727eb9`. The layer-T batch reader was tested separately at `2cd346d`.
+- [x] Check the local mirrors and all 196 distinct files named by 216 output closures after the seventh close.
 - [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
 
 ## Choose the next loads and a way to pay for them
@@ -414,7 +416,9 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
   - [x] Format the changed staging expressions and [repeat the remote type check](../docs/delivery/artifacts/d6becdd312aee9b17861004bdd64fda2aa9b453b52f7afbafccd4350faf0af3e)
     on `8b756322f94da84ae97a6a86cdee544c0b7df9af`. Both workers acknowledged completion and released their resources.
   - [ ] Run the combined ingest library tests. Earlier attempts hit a [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
-    or source-transfer timeout before Cargo started. Since `2cd346d` the mirror loopback runs in the library suite.
+    or source-transfer timeout before Cargo started. The later requests hit a queue timeout and a capacity
+    refusal (77 GiB required with reservations, 63 GiB available). Build `30155592936989040` also stopped
+    before execution when active reservations exceeded headroom. Since `2cd346d` the mirror loopback runs in the library suite.
     Use `rch exec --require-remote -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib`.
     Append `week1_handoff -- --nocapture` for the isolated transfer log.
   - [x] Check the direct store reader against the independent row-by-row construction, including stale statuses.

@@ -39,6 +39,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and see which invoices could cover a shortfall.
 > [Check whether the job made money after buying the timber](#did-the-job-make-money-after-buying-the-timber)
 > and identify losses by tract.
+> [Choose the next loads to cut, reroute or hold](#which-loads-should-i-cut-with-the-cash-i-have)
+> after reserving the cost of harvesting, hauling and buying that wood.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1076,6 +1078,54 @@ for the purchase-inclusive results and `job.settlement` for supporting
 checks. Collection targets use the full reserve. Exit 1 flags invoice,
 service or owner payment exceptions, 0 means the checks agree even on a
 loss, and 2 rejects invalid inputs.
+
+
+### Which loads should I cut with the cash I have?
+
+With **$3,000 available for new work** on South80, send T02 and T05
+to Fork, T07 and T09 to Ridge, and T11 to Valley. Hold the other seven.
+Those five loads would bring in $7,145.20 against $2,716.00 of new costs.
+They add **$4,429.20** to the job, $767.93 more than the best affordable
+subset keeping the proposed destinations. If the mills pay in full, the
+job moves from a $170.26 loss to a **$4,258.94 contribution** before
+overhead, financing and tax.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --dispatch-csv > shift.csv
+```
+
+Use the [job sheets](#did-the-job-make-money-after-buying-the-timber)
+plus [loads and mill intake](#which-loads-should-go-to-each-mill).
+Enter **remaining** mill and product slots. Add `load_origins.csv` with
+header `sale,load,tract` and one signed source per new load, for example
+`South80,T02,South`. Keep the sale's rates and units consistent. Each load
+represents new work after the cutoff. Remove already delivered wood from
+the proposal yourself. Load IDs and mill ticket numbers are separate.
+
+- Only propose uncut loads that can wait at no cost, or mark a commitment
+  with `locked=1` and its required `current_bid`. Give every load a current
+  destination for the comparison, or leave them all blank. When the whole
+  batch must ship, use `--dispatch`.
+- Set aside money for **all prior obligations first**. Review the 13 earlier
+  exceptions in this example. No expected receipt or disputed amount
+  finances the next cut. The plan reserves logging, haul, commission, new
+  mill setup and any increase in the owner's contract price before collection.
+  It counts unbilled deliveries against the same buyer limit as open invoices.
+- South's signed fixed price is already in the job. North earns stumpage on
+  cumulative scale by product above the tract guarantee. The calculator
+  charges only the change in total liability. It assigns that change and
+  first-use setup in load ID order for reporting.
+
+The search maximizes additional contribution, then prefers lower cost,
+fewer destination changes and fewer shipments. `--json` includes both
+plans when comparable. The CSV marks each load `ship` or `hold`.
+Exit 0 means a feasible plan, even if all loads wait. Exit 1 explains
+infeasible commitments and withholds the dispatch CSV. Exit 2 rejects
+invalid inputs or a search over 200 proposed loads or two million search
+nodes. Confirm scale, access, actual slots and ability to collect before
+acting. This offline simulation sends no orders.
 
 
 ### What can ship before the buyer pays?

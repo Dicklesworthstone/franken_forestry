@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Choose the next profitable loads on signed timber
+
+- [x] Check the live queue, mandatory dispatch assumptions and the gap between past job results and future work.
+- [ ] **ff-wp-06-fyq.27** Choose which new loads to cut and route under a cash limit.
+  - [x] Map each prospective load to a signed tract and reuse reconciled gross buyer exposure.
+  - [x] Price new scale above existing guarantees, prior mill setup, direct charges and locks.
+  - [x] Optimize deferrals and routes against the best subset keeping current destinations.
+  - [x] Export shipped and held loads and explain an infeasible commitment without partial instructions.
+  - [ ] Cross-check exhaustive small markets, replay new tickets through settlement and retain results.
+- [ ] **ff-wp-06-fyq.28** Calculate the useful increments of working capital.
+  - [ ] Find each least spend that improves the attainable return, including break-even or no recovery.
+  - [ ] Compare the next improvement and peak with the current budget and a fee after collections.
+  - [ ] Export attainable thresholds and their routes separately from the live budget decision.
+  - [ ] Retry cent boundaries and check the whole curve against direct enumeration.
+  - [ ] Retain results and compare earlier public outputs with the final source.
+- [ ] Check task history, graph, evidence hashes, source and local branch mirrors.
+
 ## Follow purchased timber through settlement and job earnings
 
 - [x] Recheck the Beads queue and trace the missing purchase charge from signed terms to accepted scale and cash.

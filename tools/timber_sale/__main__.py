@@ -11,6 +11,7 @@ from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from margins import display_margins, export_margins, export_tracts, margins
+from next_loads import display_next, export_next, next_loads
 from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
@@ -35,6 +36,9 @@ def main():
     mode.add_argument("--margins", metavar="YYYY-MM-DD", type=iso_day,
                       help="compare contract contribution and cleared receipts after cost reserves by mill")
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
+    mode.add_argument("--next-loads", metavar="YYYY-MM-DD", type=iso_day,
+                      help="choose which new loads to harvest after checking purchases and credit")
+    parser.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
     parser.add_argument("--purchases", action="store_true", help="include signed purchases in --margins")
@@ -65,7 +69,7 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
     output.add_argument("--exceptions-csv", action="store_true", help="export audit or reconciliation discrepancies")
-    output.add_argument("--dispatch-csv", action="store_true", help="export the optimized whole-load plan")
+    output.add_argument("--dispatch-csv", action="store_true", help="export the --dispatch or --next-loads plan")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
     output.add_argument("--settlement-csv", action="store_true", help="export --settle balances by tract")
@@ -116,8 +120,10 @@ def main():
         parser.error("--statement requires --audit")
     if args.exceptions_csv and not (checking or args.cost_audit or (args.collections and args.reconcile)):
         parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
-    if args.dispatch_csv and not args.dispatch:
-        parser.error("--dispatch-csv requires --dispatch")
+    if bool(args.next_loads) != (args.budget is not None):
+        parser.error("--next-loads and --budget must be supplied together")
+    if args.dispatch_csv and not (args.dispatch or args.next_loads):
+        parser.error("--dispatch-csv requires --dispatch or --next-loads")
     if args.queue_csv and not args.collections:
         parser.error("--queue-csv requires --collections")
     if args.margins_csv and not args.margins:
@@ -130,10 +136,14 @@ def main():
         parser.error("--tracts-csv requires --margins and --purchases")
     if args.credit_as_of and (not args.dispatch or args.closed is not None or args.extra_slot is not None):
         parser.error("--credit-as-of requires --dispatch without --closed or --extra-slot")
-    if not args.dispatch_csv and (args.closed is not None or args.extra_slot is not None):
+    if not (args.dispatch_csv and args.dispatch) and (args.closed is not None or args.extra_slot is not None):
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
-        if args.credit_as_of:
+        if args.next_loads:
+            report = next_loads(args.directory, args.next_loads, args.budget)
+            if args.dispatch_csv:
+                return export_next(report)
+        elif args.credit_as_of:
             report = credit_dispatch(args.directory, args.credit_as_of,
                                      current_only=args.dispatch_csv, reconcile=args.reconcile)
             if args.dispatch_csv:
@@ -179,6 +189,8 @@ def main():
         parser.error(str(error))
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
+    elif args.next_loads:
+        display_next(report)
     elif args.credit_as_of:
         display_credit_dispatch(report)
     elif args.dispatch:
@@ -230,6 +242,8 @@ def main():
         display(report)
     if args.dispatch:
         return 0 if report["optimal"]["feasible"] else 1
+    if args.next_loads:
+        return int(report["best"] is None)
     if args.reconcile:
         return int(bool(report["reconciliation"]["exception_count"]))
     if args.finance:

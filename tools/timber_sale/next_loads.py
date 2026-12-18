@@ -1,0 +1,249 @@
+"""Choose the next uncut loads using remaining credit and an incremental cost budget."""
+
+from collections import Counter
+import csv
+import sys
+
+from dispatch import Market, decimal_text, read_dispatch, ticket
+from margins import margins
+from sale import dollars, extension, load_terms, rows, same_sale
+
+
+MAX_LOADS = 200
+MAX_NODES = 2_000_000
+MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
+
+
+class Shift:
+    def __init__(self, directory, cutoff):
+        terms = load_terms(directory)
+        market = self.market = Market(*read_dispatch(directory, terms))
+        if len(market.loads) > MAX_LOADS:
+            raise ValueError(f"at most {MAX_LOADS} proposed loads for subset search")
+        report = margins(directory, cutoff, purchases=True, terms=terms)
+        self.book = report["collections"]
+        self.exceptions = report["exception_count"]
+        self.earnings = report["job"]["totals"]["contribution_cents"]
+        self.buyer = self.book["buyer_by_bid"]
+        if not market.mills.keys() <= self.buyer.keys():
+            raise ValueError("every intake mill needs a buyer mapping")
+        self.room = {k: v["headroom_cents"] for k, v in self.book["buyers"].items()}
+        # Setup is charged once per mill and sale, including previous work.
+        self.setup = {k: 0 if report["by_mill"][k]["tickets"] else bid.fixed for k, bid in market.bids.items()}
+        signed = report["job"]["settlement"]["by_tract"]
+        self.origins, self.rates, self.quantities = {}, {}, {}
+        self.unused = {name: t["top_up_cents"] for name, t in signed.items()}
+        for where, row in rows(directory / "load_origins.csv", "sale load tract"):
+            same_sale(row, market.sale, where)
+            key, name = row["load"], row["tract"]
+            if name not in signed or key not in market.loads or key in self.origins:
+                raise ValueError(f"{where} expected a signed tract and unique proposed load")
+            self.origins[key] = name
+            tract, grade = signed[name], market.loads[key].product
+            if tract["form"] == "pay_as_cut":
+                details = tract["products"].get(grade)
+                if not details or details["unit"] != market.units[grade]:
+                    raise ValueError(f"{where} expected an agreed stumpage rate and matching unit")
+                self.rates[name, grade] = details["rate_cents"]
+                self.quantities[name, grade] = details["quantity_thousandths"]
+        if self.origins.keys() != market.loads.keys():
+            raise ValueError("load_origins.csv must cover every proposed load")
+
+    def price(self, routes):
+        """Rebuild costs in load ID order, separately from the search order."""
+        mills, lanes, gross = Counter(), Counter(), Counter()
+        qty, unused = self.quantities.copy(), self.unused.copy()
+        lines, violations = [], []
+        for key, load in self.market.loads.items():
+            mill, name = routes.get(key), self.origins[key]
+            row = dict(load=key, tract=name, product=load.product, quantity_thousandths=load.quantity,
+                       unit=self.market.units[load.product], locked=load.locked, current_bid=load.current,
+                       bid=mill, buyer=self.buyer.get(mill), action="ship" if mill else "hold")
+            lines.append(row)
+            if load.locked and mill != load.current:
+                raise ValueError(f"commitment changed for {key}")
+            if not mill:
+                continue
+            detail = ticket(self.market.bids[mill], load)
+            setup = self.setup[mill] if not mills[mill] else 0
+            mills[mill] += 1
+            lanes[mill, load.product] += 1
+            gross[self.buyer[mill]] += detail["gross_cents"]
+            source = name, load.product
+            purchase = 0
+            if source in self.rates:
+                rate = self.rates[source]
+                before = extension(qty[source], rate)
+                qty[source] += load.quantity
+                change = extension(qty[source], rate) - before
+                purchase = max(0, change - unused[name])
+                unused[name] = max(0, unused[name] - change)
+            net = detail["before_fixed_cents"] - setup - purchase
+            row.update(**detail, setup_cents=setup, purchase_cents=purchase, net_cents=net,
+                       cost_cents=detail["gross_cents"] - net)
+        for key, mill in self.market.mills.items():
+            if mills[key] > mill.slots:
+                violations.append(f"{key} short {mills[key] - mill.slots} slots")
+            for grade, limit in sorted(mill.limits.items()):
+                if lanes[key, grade] > limit:
+                    violations.append(f"{key} short {lanes[key, grade] - limit} {grade} slots")
+        for buyer, room in self.room.items():
+            if gross[buyer] > room:
+                violations.append(f"{buyer} short {dollars(gross[buyer] - room)} credit")
+        totals = {k + "_cents": sum(r.get(k + "_cents", 0) for r in lines) for k in MONEY}
+        return dict(**totals, routes=routes, lines=lines, violations=violations,
+                    gross_by_buyer_cents=gross, projected_job_cents=self.earnings + totals["net_cents"])
+
+
+class Search:
+    """Branch over whole-load choices, bounding with unconstrained ticket values."""
+
+    def __init__(self, shift, budget, keep=False):
+        market = shift.market
+        self.shift, self.budget = shift, budget
+        self.room = shift.room.copy()
+        self.slots = {m: v.slots for m, v in market.mills.items()}
+        self.lanes = {(m, g): n for m, v in market.mills.items() for g, n in v.limits.items()}
+        self.qty, self.unused = shift.quantities.copy(), shift.unused.copy()
+        self.routes = {}
+        self.nodes = 0
+        self.best = None
+        self.tasks = []
+        for key, load in market.loads.items():
+            options = []
+            for mill in market.mills:
+                price = market.prices.get((load, mill))
+                if price is None or (keep and mill != load.current):
+                    continue
+                gross, net = price["gross_cents"], price["before_fixed_cents"]
+                options.append((mill, gross, gross - net, int(bool(load.current) and mill != load.current)))
+            options.sort(key=lambda o: (o[2] - o[1], o[3], o[0]))
+            tract = shift.origins[key]
+            source = tract, load.product
+            # Even after rounding both endpoints the extension changes by
+            # at least ceil(quantity * rate / 1000) - 1 cents. Give every
+            # remaining load the entire unused floor for an optimistic bound.
+            minimum = max(0, (load.quantity * shift.rates.get(source, 0) - 1) // 1000 - shift.unused[tract])
+            upper = max([0] + [gross - cost - minimum for _, gross, cost, _ in options])
+            self.tasks.append((key, load, source, options, upper))
+        self.tasks.sort(key=lambda t: (not t[1].locked, -t[4], t[2], t[1].quantity, t[1].current, t[0]))
+        self.bound = [0] * (len(self.tasks) + 1)
+        for i in reversed(range(len(self.tasks))):
+            self.bound[i] = self.bound[i + 1] + self.tasks[i][4]
+
+    def visit(self, i, cost, net, moves, first=0):
+        self.nodes += 1
+        if self.nodes > MAX_NODES:
+            raise ValueError(f"next-load search exceeded {MAX_NODES} nodes, no optimum established")
+        if self.best and net + self.bound[i] < self.best[0][0]:
+            return
+        if i == len(self.tasks):
+            score = net, -cost, -moves, -len(self.routes)
+            if self.best is None or score > self.best[0]:
+                self.best = score, self.routes.copy()
+            return
+
+        key, load, source, options, _ = self.tasks[i]
+        tract, grade = source
+        rate = self.shift.rates.get(source, 0)
+        before, unused = self.qty.get(source, 0), self.unused[tract]
+        after = before + load.quantity
+        delta = extension(after, rate) - extension(before, rate)
+        purchase = max(0, delta - unused)
+        # Equal loads on the same tract are interchangeable. Order their
+        # destinations (hold last) to avoid searching every permutation.
+        repeated = i + 1 < len(self.tasks) and self.tasks[i + 1][1:3] == (load, source)
+        for index in range(first, len(options)):
+            mill, gross, direct, move = options[index]
+            buyer = self.shift.buyer[mill]
+            if not self.slots[mill] or not self.lanes[mill, grade] or gross > self.room[buyer]:
+                continue
+            setup = self.shift.setup[mill] if self.slots[mill] == self.shift.market.mills[mill].slots else 0
+            extra = direct + setup + purchase
+            if cost + extra > self.budget:
+                continue
+            self.slots[mill] -= 1
+            self.lanes[mill, grade] -= 1
+            self.room[buyer] -= gross
+            self.routes[key] = mill
+            self.qty[source], self.unused[tract] = after, max(0, unused - delta)
+            self.visit(i + 1, cost + extra, net + gross - extra, moves + move, index if repeated else 0)
+            self.qty[source], self.unused[tract] = before, unused
+            del self.routes[key]
+            self.room[buyer] += gross
+            self.lanes[mill, grade] += 1
+            self.slots[mill] += 1
+        if not load.locked:
+            self.visit(i + 1, cost, net, moves, len(options) if repeated else 0)
+
+    def solve(self):
+        self.visit(0, 0, 0, 0)
+        if self.best is None:
+            return None
+        score, routes = self.best
+        plan = self.shift.price(routes)
+        if plan["violations"] or score[:2] != (plan["net_cents"], -plan["cost_cents"]):
+            raise ValueError("next-load plan failed repricing")
+        return plan
+
+
+def next_loads(directory, cutoff, budget):
+    shift = Shift(directory, cutoff)
+    loads = shift.market.loads
+    locks = {k: v.current for k, v in loads.items() if v.locked}
+    required = shift.price(locks)
+    violations = list(required["violations"])
+    if required["cost_cents"] > budget:
+        violations.append(f"locked work short {dollars(required['cost_cents'] - budget)} cash")
+    report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=locks,
+                  job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
+                  credit_room_cents=shift.room, violations=violations, best=None,
+                  keep_destinations=None, rerouting_gain_cents=None)
+    if violations:
+        return report
+    best = Search(shift, budget).solve()
+    report["best"] = best
+    if all(v.current for v in loads.values()):
+        keep = Search(shift, budget, keep=True).solve()
+        report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
+    return report
+
+
+def display_next(report):
+    print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  budget {dollars(report['budget_cents'])}")
+    print(f"Job contribution so far {dollars(report['job_before_cents'])}"
+          f"  |  prior exceptions to review {report['prior_exceptions']}")
+    best = report["best"]
+    if best is None:
+        print("No feasible shift  |  " + ", ".join(report["violations"]))
+        return
+    if report["keep_destinations"]:
+        current = report["keep_destinations"]
+        print(f"Best subset keeping proposed destinations {dollars(current['net_cents'])}"
+              f"  |  rerouting gain {dollars(report['rerouting_gain_cents'])}")
+    print(f"Ship {len(best['routes'])} of {len(best['lines'])}  |  added cost {dollars(best['cost_cents'])}"
+          f"  |  new gross {dollars(best['gross_cents'])}  |  additional timber {dollars(best['purchase_cents'])}")
+    print(f"Incremental contribution {dollars(best['net_cents'])}"
+          f"  |  projected job contribution {dollars(best['projected_job_cents'])}")
+    for line in best["lines"]:
+        action = f"to {line['bid']}" if line["bid"] else "hold"
+        print(f"  {line['load']}  {line['tract']}  {line['product']}  |  {action}")
+    for buyer, room in report["credit_room_cents"].items():
+        used = best["gross_by_buyer_cents"][buyer]
+        print(f"  {buyer}  |  new gross {dollars(used)}  |  credit left {dollars(room - used)}")
+    print("Future work only. Assumes full collection and separate funding for earlier obligations.")
+
+
+def export_next(report):
+    plan = report["best"]
+    if plan is None:
+        print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
+        return 1
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["sale", "as_of", "load", "tract", "product", "unit", "quantity", "current_bid", "locked",
+                     "action", "bid", "buyer", *(k + "_usd" for k in MONEY)])
+    for r in plan["lines"]:
+        writer.writerow([report["sale"], report["as_of"], r["load"], r["tract"], r["product"], r["unit"],
+                         decimal_text(r["quantity_thousandths"], 3), r["current_bid"], int(r["locked"]),
+                         r["action"], r["bid"], r["buyer"], *(decimal_text(r.get(k + "_cents", 0), 2) for k in MONEY)])
+    return 0

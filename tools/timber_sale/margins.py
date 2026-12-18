@@ -72,8 +72,9 @@ def job_margin(owners, deliveries, bids, costs, by_mill, totals):
     return dict(by_tract=tracts, mill_costs=mills, totals=combined, settlement=owners)
 
 
-def margins(directory, cutoff, *, purchases=False):
-    terms = load_terms(directory)
+def margins(directory, cutoff, *, purchases=False, terms=None):
+    if terms is None:
+        terms = load_terms(directory)
     _, _, bids = terms
     book = balances(directory, cutoff, terms, reconcile=True)
     detail = book["reconciliation"]

@@ -7,6 +7,34 @@ import early_collection
 from stand_cash_fa import require
 
 
+def assignment(selector):
+    """A first-sale policy and, optionally, the mill closed on that sale."""
+    policy, sep, closed = selector.partition(":")
+    require(policy in ("nominal", "receipt_pv"), "expected nominal or receipt_pv with optional :MILL")
+    if not sep:
+        return policy, None
+    # Match episode_value's Bid names. The second cut has its own closure.
+    require(closed.isascii() and closed.isalnum() and len(closed) <= 32 and closed != "landing",
+            "invalid first-sale mill")
+    return policy, closed
+
+
+def select_sale(rows, selector):
+    """Invoice IDs can repeat in other assignments from the same report."""
+    policy, closed = assignment(selector)
+    matches = [c for c in rows if c["choice"] == policy and c["closed"] == closed]
+    require(len(matches) == 1, "missing or repeated prior assignment")
+    return matches[0]
+
+
+def delivery_case(doc, selector):
+    policy, closed = assignment(selector)
+    section = doc if policy == "nominal" else doc.get(policy, {})
+    matches = [c for c in section.get("cases", []) if c["closed"] == closed]
+    require(len(matches) == 1, "missing or repeated prior delivery case")
+    return matches[0]
+
+
 def openings(buyers, deadline=None):
     # Prior invoices consume credit before EVEN a day-one receipt can release
     # it. A single snapshot after each whole day avoids intra-day assumptions.
@@ -433,11 +461,15 @@ def parse(args):
                 and 1 <= int(args[3]) <= 730, "invalid dispatch day")
         deadline = int(args[3])
         args = [*args[:2], *args[4:]]
-    if len(args) < 8 or args[1] not in ("nominal", "receipt_pv") or args[2] != "--mills":
-        raise ValueError("expected PRIOR.json nominal|receipt_pv [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
+    if len(args) < 8 or args[2] != "--mills":
+        raise ValueError("expected PRIOR.json nominal[:MILL]|receipt_pv[:MILL] [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     path, choice, *terms = args
+    _, closed = assignment(choice)
     require(all(not s.startswith("--") or s == "--roads" for s in terms[1:])
             and terms.count("--roads") <= 1, "supply only bids and optional roads")
+    end = terms.index("--roads") if "--roads" in terms else len(terms)
+    require(closed is None or any(bid.startswith(closed + ":") for bid in terms[5:end]),
+            "first-sale mill missing from bid roster")
     return Path(path), choice, terms, deadline
 
 
@@ -450,8 +482,8 @@ def run(native, audit, exe, args):
 def simulate(native, audit, exe, source, choice, terms, deadline=None, *, certified=None):
     terms = list(terms)
     split = terms.index("--roads") if "--roads" in terms else len(terms)
-    prior = next((c for c in source["cases"] if c["closed"] is None and c["choice"] == choice), None)
-    require(prior is not None and prior.get("buyers"), "prior case requires audited buyer limits")
+    prior = select_sale(source["cases"], choice)
+    require(prior.get("buyers"), "prior case requires audited buyer limits")
     buyers = prior["buyers"]
     mills = sorted(m for b in buyers for m in b["mills"])
     require(sorted(s.split(":")[0] for s in terms[5:split]) == mills, "changed mill roster")
@@ -569,18 +601,20 @@ def simulate(native, audit, exe, source, choice, terms, deadline=None, *, certif
             snapshots[-1]["owner"] = owner
             snapshots[-1]["contingency"] = contingency(
                 native[1], balances, items, owner, funds["opening_cents"], priced_snapshot, price)
+    identity = {"prior_report_sha256": source["report_sha256"], "prior_terms": source["terms"],
+                "prior_choice": choice}
+    if prior["closed"] is not None:
+        identity.update(prior_closed=prior["closed"], prior_invoiced_cents=prior["invoiced_cents"])
     if certified is not None:
         return {"scope": "Sim only at the selected first-sale balance. The proof covers aggregate timber "
                          "cash and receivables. Party allocations and dates use the supplied scenario. "
                          "All first-sale costs reserved. Further collections are separate what-ifs. "
                          "No standing inventory carry, waiting costs, dispatch or book changes.",
-                "fa_revision": source["fa_revision"], "prior_report_sha256": source["report_sha256"],
-                "prior_terms": source["terms"], "prior_choice": choice, "funds": funds,
+                "fa_revision": source["fa_revision"], **identity, "funds": funds,
                 "proof": certified["proof"], "open_timber": certified["items"], "snapshot": snapshots[0]}
     answer = {"scope": "Sim independent cuts at fixed prices, roads and relative dates. "
                         "No standing inventory carry, waiting costs, dispatch or book changes.",
-                  "fa_revision": source["fa_revision"], "prior_report_sha256": source["report_sha256"],
-                  "prior_terms": source["terms"], "prior_choice": choice, "first": list(first.values()),
+                  "fa_revision": source["fa_revision"], **identity, "first": list(first.values()),
                   "snapshots": snapshots}
     if funds is not None:
         answer["funds"] = funds

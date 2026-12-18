@@ -399,9 +399,12 @@ def exercise(cli, verifier, directory):
 
 
 def mill_command(args):
-    if len(args) < 7 or args[0] not in ("nominal", "receipt_pv") or args[1] != "--mills":
-        raise ValueError("expected nominal|receipt_pv --mills TRUCKS QUEUE BPS FREIGHT BID...")
+    import next_cut
+
+    if len(args) < 7 or args[1] != "--mills":
+        raise ValueError("expected nominal[:MILL]|receipt_pv[:MILL] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     choice, *command = args
+    policy, closed = next_cut.assignment(choice)
     start = 1
     if command[1] == "--funds":
         require(len(command) >= 9 and all(s.isascii() and s.isdecimal() for s in command[2:4]),
@@ -410,9 +413,11 @@ def mill_command(args):
     flags = [a for a in command[start:] if a.startswith("--")]
     require(flags in ([], ["--debtors"], ["--roads"], ["--debtors", "--roads"]),
             "allow only bids, optional debtors and roads")
-    if choice == "receipt_pv":
-        command.insert(next((i for i, a in enumerate(command) if a in flags), len(command)),
-                       "--receipt-pv")
+    end = command.index(flags[0]) if flags else len(command)
+    require(closed is None or any(bid.startswith(closed + ":") for bid in command[start+4:end]),
+            "first-sale mill missing from bid roster")
+    if policy == "receipt_pv":
+        command.insert(end, "--receipt-pv")
     return choice, command
 
 
@@ -430,7 +435,7 @@ def early_command(args):
 
     if args[:1] == ["--least-payment"]:
         require(len(args) >= 5, "expected --least-payment CLOSED|- minimum_harvest|contingency "
-                "PRIOR.json nominal|receipt_pv --by-day DAY --mills TRUCKS QUEUE BPS FREIGHT BID...")
+                "PRIOR.json nominal[:MILL]|receipt_pv[:MILL] --by-day DAY --mills TRUCKS QUEUE BPS FREIGHT BID...")
         _, closed, target, *rest = args
         require(target in ("minimum_harvest", "contingency"), "expected a funded harvest target")
         require(target != "contingency" or closed == "-", "contingency covers every closure")
@@ -439,7 +444,7 @@ def early_command(args):
 
     require(len(args) >= 13, "expected --early-payment DAY PHASE CLOSED|- "
             "complete|harvest|minimum_funded|minimum_harvest|contingency "
-            "PRIOR.json nominal|receipt_pv [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
+            "PRIOR.json nominal[:MILL]|receipt_pv[:MILL] [--by-day DAY] --mills TRUCKS QUEUE BPS FREIGHT BID...")
     _, day, phase, closed, target, *rest = args
     require(day.isascii() and day.isdecimal() and 1 <= int(day) <= 730
             and phase in ("after_invoices", "after_collections")
@@ -537,29 +542,31 @@ def deadline_choice(answer, closed, target):
     return result, selected
 
 
-def prepare_mills(native, args):
+def prepare_mills(native, args, *, exe=None):
+    from functools import partial
     import early_collection
     import mill_cash_fa as audit
 
     early = decision = None
     through, args = settlement_args(args)
+    if exe is None:
+        exe = audit.episode()
+    check = partial(audit.audit, exe=exe)
     if args[:1] in (["--early-payment"], ["--least-payment"]):
         when, closed, target, (path, choice, terms, deadline) = early_command(args)
         raw = path.read_bytes()
-        verified = audit.audit(native, raw, carry=choice)
-        answer = audit.next_cut.simulate(native, audit.audit, audit.episode(), verified, choice, terms, deadline)
+        verified = check(native, raw, carry=choice)
+        answer = audit.next_cut.simulate(native, check, exe, verified, choice, terms, deadline)
         if when is None:
             decision, early = deadline_choice(answer, closed, target)
         else:
             early = select_payment(answer, when, closed, target)
     else:
         choice, command = mill_command(args)
-        raw = subprocess.check_output([audit.episode(), *command], timeout=120)
-        verified = audit.audit(native, raw)
-    summary = next(c for c in verified["cases"] if c["closed"] is None and c["choice"] == choice)
-    doc = json.loads(raw)
-    case = (doc if choice == "nominal" else doc[choice])["cases"][0]
-    require(case["closed"] is None, "expected the all-open assignment")
+        raw = subprocess.check_output([exe, *command], timeout=120)
+        verified = check(native, raw)
+    summary = audit.next_cut.select_sale(verified["cases"], choice)
+    case = audit.next_cut.delivery_case(json.loads(raw), choice)
     result = {"choice": choice, "report_sha256": verified["report_sha256"], "terms": verified["terms"],
                   "shipped_tonnes": case["shipped_tonnes"], "stranded_tonnes": case["stranded_tonnes"],
                   "outcome": case["comparison"]["outcome"], "checked_sale": summary, "deliveries": [],

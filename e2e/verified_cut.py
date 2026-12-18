@@ -178,7 +178,11 @@ def preflight(args):
     raw = Path(args[0]).read_bytes()
     example, reports = fa_scratch.inspect_comparison(raw, Path(args[1]))
     require(any(r["stage"] == args[2] for r in reports), "no such certified stage")
-    require(choice == example.get("choice"), "wrong prior sale or assignment")
+    policy, closed = next_cut.assignment(choice)
+    checked = example.get("checked_sale")
+    require(choice == example.get("choice") and isinstance(checked, dict)
+            and checked.get("choice") == policy and "closed" in checked and checked["closed"] == closed,
+            "wrong prior sale or assignment")
     prior_bytes = path.read_bytes()
     require(hashlib.sha256(prior_bytes).hexdigest() == example.get("report_sha256"),
             "wrong prior sale or assignment")
@@ -202,7 +206,7 @@ def reprice(native, verifier, args, *, exe=None, inputs=None):
     source = audit(native, prior_bytes, carry=choice)
     require(source["report_sha256"] == example.get("report_sha256") and source["terms"] == example["terms"]
             and choice == example["choice"], "wrong prior sale or assignment")
-    prior = next(c for c in source["cases"] if c["closed"] is None and c["choice"] == choice)
+    prior = next_cut.select_sale(source["cases"], choice)
     require(source.get("funds") and prior.get("buyers") and prior.get("timber_items"),
             "expected a funded prior sale with buyer limits")
     # Ordinary journal runs omit the two carry-only fields.
@@ -211,6 +215,6 @@ def reprice(native, verifier, args, *, exe=None, inputs=None):
     require(json.dumps(expected, sort_keys=True) == json.dumps(example["checked_sale"], sort_keys=True),
             "changed audited prior statement")
     doc = json.loads(prior_bytes)
-    check_deliveries(example, (doc if choice == "nominal" else doc[choice])["cases"][0])
+    check_deliveries(example, next_cut.delivery_case(doc, choice))
     point = opening(native[1], prior, source["funds"], example, verified, stage)
     return next_cut.simulate(native, audit, exe, source, choice, terms, certified=point)

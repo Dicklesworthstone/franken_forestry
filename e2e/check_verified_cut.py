@@ -182,12 +182,80 @@ def check(root, native, verifier, *, exe):
         print("REPRICE REFUSED", reason)
 
 
+def check_closed_sale(root, native, programs, exe):
+    """Same gross and invoice slots, but a different buyer and payment day."""
+    bids = ["--mills", "43", "10", "1000", "2", "A:320:10:3200:61", "B:320:10:3200:61"]
+    request = ["receipt_pv:A", "--mills", "--funds", "1470100", "100", *bids[1:5],
+               "A:320:10:3200:30", bids[-1], "--debtors", "P:1200000:0:0:0:0:0:A", "Q:1200000:0:0:0:0:0:B"]
+    prior = root / "sale.json"
+    _, command = fa_scratch.mill_command(request)
+    prior.write_bytes(subprocess.check_output([exe, *command], timeout=120))
+    check = partial(mill_cash_fa.audit, exe=exe)
+    for selector, buyer, paid, need in [
+            ("nominal", "P", 960000, 0), ("nominal:A", "Q", 0, 720000),
+            ("receipt_pv:B", "P", 960000, 0), ("receipt_pv:A", "Q", 0, 720000)]:
+        answer = next_cut.run(native, check, exe, [str(prior), selector, "--by-day", "30", *bids])
+        assert answer["prior_choice"] == selector
+        assert answer.get("prior_closed") == next_cut.assignment(selector)[1]
+        issued, day30 = answer["snapshots"][0], answer["snapshots"][-1]
+        assert day30["when"] == {"day": 30, "phase": "after_collections"}
+        assert {b["debtor"]: b["room_cents"] for b in issued["buyers"]} == {
+            b: 1200000 - (960000 if b == buyer else 0) for b in "PQ"}
+        assert day30["owner"]["second_opening_cents"] == 700100 + paid
+        assert day30["contingency"]["payment_cents"] == need
+        assert [case["closed"] for case in day30["cases"]] == [None, "A", "B"]
+        print("FIRST SALE", selector, buyer, "at_day_30", paid, "advance", need, flush=True)
+
+    def rehearse(name, args):
+        prepared = fa_scratch.prepare_mills(native, args, exe=exe)
+        assert prepared["report_sha256"] == fa_scratch.sha(prior)
+        assert prepared["checked_sale"]["closed"] == "A"
+        assert sum(r["tonnes"] for r in prepared["deliveries"]) == 3200
+        assert all(r["mill"] == "B" and r["payment_day"] == 61 for r in prepared["deliveries"])
+        proof = root / name
+        example = fa_scratch.session(root, programs, args, proof, prepared=prepared)
+        trusted = root / (name + ".json")
+        trusted.write_text(json.dumps({"example": example}))
+        return [str(trusted), str(proof)]
+
+    ordinary = rehearse("ordinary", request)
+    advanced = rehearse("advanced", ["--settle-through", "61", "--early-payment", "30", "after_collections",
+                                     "-", "contingency", str(prior), request[0], "--by-day", "30", *bids])
+    for pair, stage, day, paid, need in [(ordinary, "invoiced", 1, 0, 720000),
+                                          (ordinary, "closing", 61, 960000, 0),
+                                          (advanced, "conditional", 30, 720000, 0),
+                                          (advanced, "closing", 61, 960000, 0)]:
+        cmd = [*pair, stage, str(prior), request[0], *bids]
+        replay = verified_cut.reprice(native, programs[1], cmd, exe=exe)
+        point = replay["snapshot"]
+        assert replay["prior_closed"] == "A" and replay["prior_invoiced_cents"] == 960000
+        assert replay["proof"]["cash_cents"] == paid and point["when"]["day"] == day
+        assert point["owner"]["second_opening_cents"] == 700100 + paid
+        assert {b["debtor"]: b["room_cents"] for b in point["buyers"]} == {"P": 1200000, "Q": 240000 + paid}
+        assert all(i["debtor"] == "Q" and i["mill"] == "B" for i in replay["open_timber"])
+        assert sum(i["open_cents"] for i in replay["open_timber"]) == 960000 - paid
+        assert point["contingency"]["payment_cents"] == need
+        if pair == advanced and stage == "closing":
+            assert replay["proof"]["new_cash_cents"] == 240000
+        print("FIRST SALE VERIFIED", Path(pair[1]).name, stage, day, paid, 960000 - paid, flush=True)
+    for wrong in ("receipt_pv", "nominal:A", "receipt_pv:B"):
+        try:
+            verified_cut.preflight([*advanced, "closing", str(prior), wrong, *bids])
+        except ValueError as error:
+            assert "wrong prior sale or assignment" in str(error)
+        else:
+            raise AssertionError("accepted another assignment of the same sale")
+    print("FIRST SALE PASS schedules=4 journals=2 verified=4 wrong_assignment_refused=3", flush=True)
+
+
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run with assertions enabled")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cargo-episode", type=Path, help="episode_value executable supplied by Cargo")
-    supplied = parser.parse_args().cargo_episode
+    parser.add_argument("--settle-closures", action="store_true", help="also create two disposable FA journals")
+    args = parser.parse_args()
+    supplied = args.cargo_episode
     if supplied is not None and (supplied.name != "episode_value" or not supplied.is_file()):
         parser.error("expected the episode_value example built by Cargo")
     exe = supplied.resolve() if supplied else Path(mill_cash_fa.episode()).resolve()
@@ -197,4 +265,10 @@ if __name__ == "__main__":
     with handoff_dir() as tmp, tempfile.TemporaryDirectory() as build:
         root = Path(tmp)
         fixtures(root, exe)
-        check(root, *fa_scratch.pricing_tools(Path(build)), exe=exe)
+        if args.settle_closures:
+            cli, verifier, _ = fa_scratch.binaries(Path(build))
+            native = fa_scratch.native_models(Path(build))
+            check_closed_sale(root, native, (cli, verifier), exe)
+        else:
+            native, verifier = fa_scratch.pricing_tools(Path(build))
+        check(root, native, verifier, exe=exe)

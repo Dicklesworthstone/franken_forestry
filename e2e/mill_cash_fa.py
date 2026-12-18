@@ -345,6 +345,7 @@ def owner_funding(money, funds, comparison):
 
 
 def audit(native, raw, *, carry=None, dispatch=False, exe=None):
+    selected = next_cut.assignment(carry) if carry is not None else None
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
     expect(inputs, cut_tonnes=3200)
@@ -369,7 +370,7 @@ def audit(native, raw, *, carry=None, dispatch=False, exe=None):
                 digest(case["exposure"]["unconstrained_allocation"])
             totals["buyers"] = buyer_balances.reconcile(
                 model, buyers, inputs, exact, prices, closed, choice, case)
-            if choice == carry and closed is None and "funds" in doc:
+            if (choice, closed) == selected and "funds" in doc:
                 # Keep the exact items and pre-receipt troughs from the audited
                 # first sale. A later file read could describe another sale.
                 debtors = {m: b["debtor"] for b in buyers for m in b["mills"]}
@@ -388,6 +389,8 @@ def audit(native, raw, *, carry=None, dispatch=False, exe=None):
             received = totals["received_cents"]
             expect(case, lost_receipts_cents=baseline.setdefault(choice, received) - received)
         summary.append(dict(choice=choice, **totals))
+    if carry is not None:
+        next_cut.select_sale(summary, carry)
     result = dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
                   fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
                   terms=checked_terms(doc, exe=exe), cases=summary)
@@ -699,7 +702,12 @@ def self_test(native):
 if __name__ == "__main__":
     if not sys.argv[1:]:
         raise SystemExit("usage: mill_cash_fa.py REPORT.json ... | --self-test | "
-                         "--next-cut PRIOR.json nominal|receipt_pv [--by-day DAY] --mills ...")
+                         "--next-cut PRIOR.json nominal[:MILL]|receipt_pv[:MILL] [--by-day DAY] --mills ...")
+    if sys.argv[1] == "--next-cut":
+        try:
+            next_cut.parse(sys.argv[2:])
+        except ValueError as error:
+            raise SystemExit(f"mill sale check failed: {error}") from error
     with TemporaryDirectory(prefix="mill-fa-") as scratch:
         native = oracle(Path(scratch)), buyer_balances.reference(Path(scratch))
         if sys.argv[1:] == ["--self-test"]:

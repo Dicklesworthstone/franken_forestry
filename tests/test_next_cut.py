@@ -87,6 +87,62 @@ def slot(point):
 
 
 class NextCutTests(unittest.TestCase):
+    def test_first_assignment_is_independent_of_next_cut_closure_and_payment_day(self):
+        bids = [*check_verified_cut.TWO, "--debtors", "P:1200000:0:0:0:0:0:A", "Q:1200000:0:0:0:0:0:B"]
+        for policy, closed in product(("nominal", "receipt_pv"), (None, "A", "B")):
+            selector = policy if closed is None else f"{policy}:{closed}"
+            self.assertEqual(next_cut.assignment(selector), (policy, closed))
+            choice, command = fa_scratch.mill_command([selector, *bids])
+            self.assertEqual(choice, selector)
+            expected = bids.copy()
+            if policy == "receipt_pv":
+                expected.insert(expected.index("--debtors"), "--receipt-pv")
+            self.assertEqual(command, expected)
+            request = ["prior.json", selector, "--by-day", "60", *check_verified_cut.TWO]
+            for next_closed in ("A", "B", "-"):
+                args = ["--least-payment", next_closed, "minimum_harvest", *request]
+                when, mill, target, parsed = fa_scratch.early_command(args)
+                self.assertIsNone(when)
+                self.assertEqual((mill, target), (None if next_closed == "-" else next_closed, "minimum_harvest"))
+                self.assertEqual(parsed, (Path("prior.json"), selector, check_verified_cut.TWO, 60))
+
+    def test_delivery_and_audited_sale_choose_the_same_prior_case_by_identity(self):
+        rows = [dict(choice=policy, closed=closed) for policy, closed in
+                product(("nominal", "receipt_pv"), ("B", None, "A"))]
+        doc = {"cases": rows[:3], "receipt_pv": {"cases": rows[3:]}}
+        for row in rows:
+            selector = row["choice"] + (":" + row["closed"] if row["closed"] else "")
+            self.assertIs(next_cut.select_sale(reversed(rows), selector), row)
+            self.assertIs(next_cut.delivery_case(doc, selector), row)
+        for bad in ([], rows[:3], rows + [rows[-1]]):
+            with self.assertRaisesRegex(ValueError, "missing or repeated"):
+                next_cut.select_sale(bad, "receipt_pv:A")
+        for bad in ({}, {"receipt_pv": {"cases": [rows[5], rows[5]]}}):
+            with self.assertRaisesRegex(ValueError, "missing or repeated"):
+                next_cut.delivery_case(bad, "receipt_pv:A")
+
+    def test_invalid_prior_closures_refuse_without_git_or_cargo(self):
+        for value in ("nominal:", "nominal:-", "receipt_pv:A:B", "nominal:Ä", "nominal:landing",
+                      "nominal:" + "A" * 33, "nominal: A", "nominal:AA", "receipt_pv:a"):
+            with self.subTest(selector=value):
+                bids = check_verified_cut.TWO
+                with self.assertRaises(ValueError):
+                    next_cut.parse(["prior.json", value, *bids, "--roads", "AA:1:2"])
+                with self.assertRaises(ValueError):
+                    fa_scratch.mill_command([value, *bids, "--debtors", "AA:1:0:0:0:0:0:A+B"])
+        with tempfile.TemporaryDirectory() as folder:
+            for script, prefix in [("mill_cash_fa.py", ["--next-cut", "prior.json"]),
+                                   ("fa_scratch.py", []),
+                                   ("fa_scratch.py", ["--early-payment", "1", "after_invoices", "-",
+                                                      "contingency", "prior.json"])]:
+                result = subprocess.run([sys.executable, "-BI", E2E / script, *prefix, "nominal:X",
+                                         *check_verified_cut.TWO], cwd=folder, env={"PATH": ""},
+                                        text=True, capture_output=True, timeout=10)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn("first-sale mill missing from bid roster", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(list(Path(folder).iterdir()), [])
+
     def test_deadline_errors_before_build(self):
         with tempfile.TemporaryDirectory() as directory:
             for count in (1, 2, 3):
@@ -225,6 +281,9 @@ class VerifiedCutTests(unittest.TestCase):
                 ("staggered", "missing", "incomplete or extra proof files"),
                 ("joint", "changed", "changed closing.receipt"),
                 ("joint", "prior", "wrong prior sale or assignment"),
+                ("staggered", "closure", "wrong prior sale or assignment"),
+                ("staggered", "relabelled", "wrong prior sale or assignment"),
+                ("staggered", "statement", "wrong prior sale or assignment"),
                 ("staggered", "choice", "wrong prior sale or assignment")]:
             with self.subTest(problem=problem), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
@@ -242,6 +301,16 @@ class VerifiedCutTests(unittest.TestCase):
                 if problem == "prior":
                     (root / "prior.json").write_bytes(b"{}")
                 choice = "receipt_pv" if problem == "choice" else "nominal"
+                if problem in ("closure", "relabelled"):
+                    choice = "nominal:A"
+                if problem in ("relabelled", "statement"):
+                    trusted = root / "trusted.json"
+                    doc = json.loads(trusted.read_bytes())
+                    if problem == "relabelled":
+                        doc["example"]["choice"] = choice
+                    else:
+                        doc["example"]["checked_sale"]["closed"] = "A"
+                    trusted.write_text(json.dumps(doc))
                 cmd = [sys.executable, "-BI", E2E / "fa_scratch.py", "--reprice-proof", "trusted.json",
                        "proof", "conditional", "prior.json", choice, *check_verified_cut.TWO]
                 result = subprocess.run(cmd, cwd=root, env={"PATH": ""}, text=True, capture_output=True, timeout=10)

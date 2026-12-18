@@ -39,6 +39,8 @@ def main():
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--next-loads", metavar="YYYY-MM-DD", type=iso_day,
                       help="choose which new loads to harvest after checking purchases and credit")
+    parser.add_argument("--resume-from", type=Path, metavar="DISPATCH.csv",
+                        help="match load_tickets.csv to an original cash dispatch before choosing remaining loads")
     spending = parser.add_mutually_exclusive_group()
     spending.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     spending.add_argument("--job-cash", type=number, metavar="USD",
@@ -143,6 +145,8 @@ def main():
         parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
     if bool(args.next_loads) != (args.budget is not None or args.job_cash is not None):
         parser.error("supply --next-loads with either --budget or --job-cash")
+    if args.resume_from and not args.next_loads:
+        parser.error("--resume-from requires --next-loads")
     if args.cash_floor is not None and args.job_cash is None:
         parser.error("--cash-floor requires --job-cash")
     if args.cash_by and not (args.next_loads and args.finance):
@@ -186,7 +190,8 @@ def main():
                 if buyer in caps:
                     parser.error(f"duplicate --collection-cap for {buyer}")
                 caps[buyer] = number(amount)
-            funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps)
+            funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps,
+                         resume_from=args.resume_from)
             if args.finance:
                 deadline = None
                 if args.cash_by:

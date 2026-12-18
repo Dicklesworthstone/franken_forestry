@@ -1,0 +1,116 @@
+"""Match an original dispatch to accepted scale in one intake window."""
+
+import csv
+
+from dispatch import Intake, Market, decimal_text
+from sale import iso_day, number, rows, same_sale
+
+
+MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
+IDENTITY = "sale as_of load tract product unit quantity current_bid locked action bid buyer".split()
+JOB_FIELDS = ["job_cash_usd", "cash_floor_usd", "budget_usd"]
+
+
+def dispatch_values(sale, day, line):
+    return [sale, day, line["load"], line["tract"], line["product"], line["unit"],
+            decimal_text(line["quantity_thousandths"], 3), line["current_bid"], str(int(line["locked"])),
+            line["action"], line["bid"] or "", line["buyer"] or "",
+            *(decimal_text(line.get(k + "_cents", 0), 2) for k in MONEY)]
+
+
+def read_original(path, market, cutoff):
+    fields = [*IDENTITY, *(k + "_usd" for k in MONEY)]
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        header = next(csv.reader(stream, strict=True), [])
+    if header not in (fields, fields + JOB_FIELDS):
+        raise ValueError(f"{path.name} needs an original --next-loads --dispatch-csv without --finance")
+    plan = {}
+    for where, row in rows(path, " ".join(header)):
+        same_sale(row, market.sale, where)
+        key = row["load"]
+        if key not in market.loads or key in plan or (row["bid"] and row["bid"] not in market.mills):
+            raise ValueError(f"{where} unknown load or mill, or duplicate load")
+        plan[key] = row
+    if plan.keys() != market.loads.keys():
+        raise ValueError(f"{path.name} must cover the original proposal including held loads")
+    day = iso_day(next(iter(plan.values()))["as_of"])
+    if day >= cutoff:
+        raise ValueError("resume after the original dispatch cutoff")
+    return day, plan
+
+
+def verify_original(original, day, plan):
+    """Reprice at the old cutoff. Never take costs or available money from a CSV."""
+    priced = original.price({k: r["bid"] for k, r in plan.items() if r["bid"]})
+    if priced["violations"]:
+        raise ValueError("original dispatch exceeds the supplied intake or buyer credit")
+    first = next(iter(plan.values()))
+    extra = []
+    if "job_cash_usd" in first:
+        capital, floor = number(first["job_cash_usd"]), number(first["cash_floor_usd"])
+        budget, _ = original.spending(None, capital, floor)
+        if priced["cost_cents"] > budget:
+            raise ValueError("original dispatch exceeds job cash")
+        extra = [decimal_text(v, 2) for v in (capital, floor, budget)]
+    for line in priced["lines"]:
+        expected = dispatch_values(original.market.sale, day.isoformat(), line) + extra
+        if list(plan[line["load"]].values()) != expected:
+            raise ValueError(f"original dispatch does not match proposal or pricing for {line['load']}")
+    return {r["load"]: r for r in priced["lines"]}
+
+
+def remaining_market(path, shift, day, planned):
+    market = shift.market
+    # Accepted scale controls completion, even before an invoice is issued.
+    tracts = {(t["bid"], t["ticket"]): name for name, tract in shift.signed.items() for t in tract["tickets"]}
+    accepted = {(t["bid"], t["ticket"]): t for t in shift.book["reconciliation"]["lines"]
+                if t["accepted"] and t["delivered"] > day.isoformat()}
+    mills = {k: Intake(v.slots, v.limits.copy()) for k, v in market.mills.items()}
+    loads, completed = market.loads.copy(), []
+    for where, row in rows(path, "sale load bid ticket", allow_empty=True):
+        same_sale(row, market.sale, where)
+        key, bid, ticket = row["load"], row["bid"], row["ticket"]
+        load = loads.pop(key, None)
+        line = accepted.pop((bid, ticket), None)
+        if not load or not line:
+            raise ValueError(f"{where} expected a unique load and unique new accepted ticket")
+        if tracts.get((bid, ticket)) != shift.origins[key]:
+            raise ValueError(f"{where} ticket tract differs from the source of {key}")
+        if load.locked and bid != load.current:
+            raise ValueError(f"{where} delivery conflicts with commitment for {key}")
+        actual = line["accepted"]
+        mill, grade = mills.get(bid), actual["product"]
+        if not mill or not mill.slots or not mill.limits.get(grade):
+            raise ValueError(f"{where} no remaining intake for {bid} {grade}")
+        mill.slots -= 1
+        mill.limits[grade] -= 1
+        prior = planned[key]
+        changes = []
+        if not prior["bid"]:
+            changes.append("originally held")
+        elif prior["bid"] != bid:
+            changes.append("rerouted")
+        if grade != load.product:
+            changes.append("product changed")
+        if actual["unit"] != prior["unit"] or actual["quantity_thousandths"] != load.quantity:
+            changes.append("scale changed")
+        completed.append(dict(load=key, tract=shift.origins[key], planned_bid=prior["bid"],
+                              planned_product=load.product, planned_unit=prior["unit"],
+                              planned_quantity_thousandths=load.quantity, changes=changes,
+                              bid=bid, ticket=ticket, delivered=line["delivered"], **actual))
+    if accepted:
+        bid, ticket = min(accepted)
+        raise ValueError(f"{path.name} missing new accepted ticket {bid} {ticket}")
+    progress = dict(original_as_of=day.isoformat(), remaining=len(loads),
+                    completed=sorted(completed, key=lambda r: r["load"]),
+                    intake={k: dict(slots=v.slots, product_slots=v.limits) for k, v in mills.items()})
+    return Market(market.sale, market.units, market.bids, mills, loads), progress
+
+
+def display_progress(progress):
+    print(f"Since {progress['original_as_of']}  |  {len(progress['completed'])} delivered"
+          f"  |  {progress['remaining']} remaining")
+    for line in progress["completed"]:
+        note = ", ".join(line["changes"]) or "as planned"
+        print(f"  {line['load']}  |  {line['planned_bid'] or 'hold'} to {line['bid']} ticket {line['ticket']}"
+              f"  |  {line['product']} {decimal_text(line['quantity_thousandths'], 3)} {line['unit']}  |  {note}")

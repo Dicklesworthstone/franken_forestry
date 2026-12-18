@@ -6,7 +6,7 @@ from dataclasses import asdict
 from itertools import chain
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
-from next_loads import CollectionSteps, Search, Shift, display_caps, display_job_cash, display_routes
+from next_loads import CollectionSteps, Search, display_caps, display_context, display_routes, prepare_shift
 from sale import BASIS, dollars, rounded
 
 
@@ -505,18 +505,18 @@ class CollectionGoal(CollectionSteps):
 
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
-                   job_cash=None, cash_floor=None, deadline=None):
+                   job_cash=None, cash_floor=None, deadline=None, resume_from=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
-    shift = Shift(directory, cutoff)
+    shift, context = prepare_shift(directory, cutoff, resume_from)
     cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
     report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, deadline)
-    report.update(funds)
+    report.update(funds, **context)
     if collect_for is not None:
         goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
                               collection_caps, deadline)
@@ -677,7 +677,7 @@ def display_collection_goal(report):
 
 def display_financed_loads(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  cash {dollars(report['budget_cents'])}")
-    display_job_cash(report)
+    display_context(report)
     if "cash_by" in report:
         point = report["cash_by"]
         print(f"Require {dollars(point['required_cents'])} free at the end of day {point['day']} after debt service.")

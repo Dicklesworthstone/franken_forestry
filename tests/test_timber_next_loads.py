@@ -71,6 +71,116 @@ class NextLoads(unittest.TestCase):
     def job_funded(self, capital, *args, day=DAY, status=0):
         return json.loads(self.run_tool("--next-loads", day, "--job-cash", capital, "--json", *args, status=status))
 
+    def original_dispatch(self, *options, links=("T02,Valley,001", "T06,Valley,002", "T11,Valley,003")):
+        path = self.folder / "first.csv"
+        text = self.run_tool("--next-loads", "2026-11-28", "--dispatch-csv", *(options or ("--budget", "3000")))
+        path.write_text(text)
+        (self.folder / "load_tickets.csv").write_text(
+            "sale,load,bid,ticket\n" + "".join(f"South80,{link}\n" for link in links))
+        return "--resume-from", str(path)
+
+    def test_resume_matches_manually_reduced_proposal(self):
+        self.assertTrue({"T02", "T11"} <= self.report()["best"]["routes"].keys())
+        resume = self.original_dispatch()
+        day = "2026-11-30"
+        result = self.report(*resume, day=day)
+        progress = result.pop("progress")
+        self.assertEqual((progress["original_as_of"], progress["remaining"]), ("2026-11-28", 9))
+        self.assertEqual([(r["load"], r["planned_bid"], r["ticket"], r["changes"]) for r in progress["completed"]],
+                         [("T02", "Fork", "001", ["rerouted"]), ("T06", None, "002", ["originally held"]),
+                          ("T11", None, "003", ["originally held"])])
+        self.assertEqual(progress["intake"]["Valley"], dict(slots=4, product_slots=dict(ChipNSaw=2, Sawlog=2, Pulpwood=2)))
+        self.assertEqual(progress["intake"]["Fork"]["slots"], 6)
+        self.assertEqual(result["best"]["routes"], dict(T05="Fork", T07="Ridge", T09="Ridge", T10="Valley"))
+        self.assertEqual((result["best"]["net_cents"], result["best"]["projected_job_cents"]), (358345, 341319))
+        self.assertIn("3 delivered  |  9 remaining", self.cli(*resume, day=day))
+        self.assertIn("requires --resume-from", self.cli("--dispatch-csv", status=2))
+        options = [("--funding-steps", "--collection-steps", "--collection-cap", "PineCo", "900"),
+                   ("--finance", "--cover-buyer-late", "2", "--cash-by", "15", "1500")]
+        funded = [self.job_funded("16549.2", *resume, *opt) for opt in options]
+        for data in funded:
+            data.pop("progress")
+        self.write("load_tickets", reversed(self.read("load_tickets")))
+        self.write("first", reversed(self.read("first")))
+        self.assertEqual(self.report(*resume, day=day), dict(result, progress=progress))
+        exported = self.cli(*resume, "--dispatch-csv")
+        (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
+        self.select(*(r["load"] for r in self.read("loads") if r["load"] not in {"T02", "T06", "T11"}))
+        self.change("intake", lambda r: r["bid"] == "Valley", slots="4", product_slots="2")
+        self.assertEqual(self.report(day=day), result)
+        self.assertEqual(self.cli("--dispatch-csv"), exported)
+        for opt, data in zip(options, funded):
+            self.assertEqual(self.job_funded("16549.2", *opt), data)
+
+    def test_resume_progressive_cutoffs_locks_and_last_truck(self):
+        self.select("T02", "T06", "T11")
+        self.change("loads", lambda r: r["load"] != "T06", current_bid="Valley", locked="1")
+        resume = self.original_dispatch("--job-cash", "20000", "--cash-floor", "500")
+        links = self.read("load_tickets")
+        self.write("load_tickets", links[:2])
+        self.assertIn("missing new accepted ticket Valley 003", self.cli(*resume, "--dispatch-csv", status=2))
+        first = self.report(*resume, day="2026-11-29")
+        self.assertEqual(first["locked"], dict(T11="Valley"))
+        self.assertEqual(first["best"]["routes"], first["locked"])
+        self.assertEqual(self.cli(*resume, "--dispatch-csv", day="2026-11-29", budget=0, status=1), "")
+        (self.folder / "partial.csv").write_text(self.cli(*resume, "--dispatch-csv", day="2026-11-29"))
+        self.write("load_tickets", links)
+        self.assertIn("original proposal", self.cli("--resume-from", "partial.csv", "--dispatch-csv", status=2))
+        for opt in [(), ("--finance", "--cash-by", "0", "3000"), ("--funding-steps", "--collection-steps")]:
+            done = self.report(*resume, *opt)
+            self.assertEqual((done["locked"], done["best"]["lines"], done["best"]["cost_cents"]), ({}, [], 0))
+            self.assertEqual(done["progress"]["remaining"], 0)
+        self.assertEqual(len(self.cli(*resume, "--dispatch-csv").splitlines()), 1)
+
+    def test_resume_uses_accepted_grade_scale_and_capacity(self):
+        self.change("deliveries", lambda r: r["bid"] == "Valley" and r["ticket"] == "001",
+                    product="Sawlog", quantity="24.875")
+        resume = self.original_dispatch()
+        data = self.report(*resume)
+        line = data["progress"]["completed"][0]
+        self.assertEqual(line["changes"], ["rerouted", "product changed", "scale changed"])
+        self.assertEqual((line["product"], line["quantity_thousandths"]), ("Sawlog", 24875))
+        self.assertEqual(data["progress"]["intake"]["Valley"]["product_slots"], dict(Sawlog=1, ChipNSaw=3, Pulpwood=2))
+        self.assertEqual(data["job_before_cents"], self.job()["job"]["totals"]["contribution_cents"])
+        self.change("intake", lambda r: r["bid"] == "Valley" and r["product"] == "Sawlog", product_slots="1")
+        self.assertIn("no remaining intake", self.cli(*resume, "--dispatch-csv", status=2))
+        self.change("intake", lambda r: r["bid"] == "Valley", product_slots="3", slots="2")
+        self.assertIn("no remaining intake", self.cli(*resume, "--dispatch-csv", status=2))
+
+    def test_resume_rejects_ambiguous_or_stale_links(self):
+        resume = self.original_dispatch()
+        links = self.read("load_tickets")
+        for fields in [dict(sale="Other"), dict(load="T06"), dict(load="Other"), dict(load="T01"),
+                       dict(ticket="1"), dict(ticket="002"), dict(bid="Ridge"), dict(ticket="099")]:
+            with self.subTest(fields=fields):
+                self.write("load_tickets", [dict(links[0], **fields), *links[1:]])
+                self.cli(*resume, "--dispatch-csv", status=2)
+        self.write("load_tickets", links)
+        for day in ("2026-11-28", "2026-11-29"):
+            self.cli(*resume, "--dispatch-csv", day=day, status=2)
+        self.run_tool("--dispatch", *resume, "--dispatch-csv", status=2)
+        (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
+        self.cli(*resume, "--dispatch-csv", status=2)
+        self.change("loads", lambda r: r["load"] == "T02", locked="1")
+        resume = self.original_dispatch()
+        self.assertIn("conflicts with commitment", self.cli(*resume, "--dispatch-csv", status=2))
+
+    def test_resume_checks_whole_original_export(self):
+        resume = self.original_dispatch("--job-cash", "20000")
+        rows = self.read("first")
+        for fields in [dict(sale="Other"), dict(as_of="2026-11-27"), dict(load="T03"), dict(tract="North"),
+                       dict(product="Pulpwood"), dict(unit="Ton"), dict(quantity="25.01"), dict(current_bid="Valley"),
+                       dict(locked="1"), dict(action="bad"), dict(bid="Other"), dict(buyer="Other"),
+                       dict(gross_usd="0.01"), dict(cost_usd="9999999"), dict(budget_usd="0.00")]:
+            with self.subTest(fields=fields):
+                self.write("first", [rows[0], dict(rows[1], **fields), *rows[2:]])
+                self.cli(*resume, "--dispatch-csv", status=2)
+        self.write("first", rows[:-1])
+        self.cli(*resume, "--dispatch-csv", status=2)
+        (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
+        resume = self.original_dispatch("--budget", "3000", "--finance")
+        self.assertIn("without --finance", self.cli(*resume, "--dispatch-csv", status=2))
+
     def test_job_cash_reconciles_reserves_and_tracks_a_return(self):
         expected = dict(opening_cents=1704920, usable_cents=320000, excluded_cleared_cents=285000,
                         work_reserve_cents=859734, purchase_reserve_cents=815186,

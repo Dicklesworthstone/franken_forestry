@@ -10,11 +10,12 @@ import sys
 from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins
 from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
+from shift_progress import (IDENTITY, MONEY, dispatch_values, display_progress, read_original,
+                            remaining_market, verify_original)
 
 
 MAX_LOADS = 200
 MAX_NODES = 2_000_000
-MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
 
 
 class Shift:
@@ -38,7 +39,7 @@ class Shift:
         self.room = {k: v["headroom_cents"] for k, v in self.book["buyers"].items()}
         # Setup is charged once per mill and sale, including previous work.
         self.setup = {k: 0 if report["by_mill"][k]["tickets"] else bid.fixed for k, bid in market.bids.items()}
-        signed = report["job"]["settlement"]["by_tract"]
+        signed = self.signed = report["job"]["settlement"]["by_tract"]
         self.origins, self.rates, self.quantities = {}, {}, {}
         self.unused = {name: t["top_up_cents"] for name, t in signed.items()}
         for where, row in rows(directory / "load_origins.csv", "sale load tract"):
@@ -118,6 +119,21 @@ class Shift:
         totals = {k + "_cents": sum(r.get(k + "_cents", 0) for r in lines) for k in MONEY}
         return dict(**totals, routes=routes, lines=lines, violations=violations,
                     gross_by_buyer_cents=gross, projected_job_cents=self.earnings + totals["net_cents"])
+
+
+def prepare_shift(directory, cutoff, resume_from):
+    links = directory / "load_tickets.csv"
+    if resume_from is None and links.exists():
+        raise ValueError("load_tickets.csv requires --resume-from with the original dispatch")
+    shift = Shift(directory, cutoff)
+    if resume_from is None:
+        return shift, {}
+    day, plan = read_original(resume_from, shift.market, cutoff)
+    planned = verify_original(Shift(directory, day), day, plan)
+    # The current job already includes these tickets in setup, stumpage,
+    # credit and reserves. Only the physical proposal still needs adjusting.
+    shift.market, progress = remaining_market(links, shift, day, planned)
+    return shift, dict(progress=progress)
 
 
 class Search:
@@ -380,10 +396,10 @@ class CollectionSteps(Funding):
 
 
 def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None,
-               job_cash=None, cash_floor=None):
+               job_cash=None, cash_floor=None, resume_from=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
-    shift = Shift(directory, cutoff)
+    shift, context = prepare_shift(directory, cutoff, resume_from)
     budget, funds = shift.spending(budget, job_cash, cash_floor)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
@@ -396,7 +412,7 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
     report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=locks,
                   job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
                   credit_room_cents=shift.room, violations=violations, best=None,
-                  keep_destinations=None, rerouting_gain_cents=None, **funds)
+                  keep_destinations=None, rerouting_gain_cents=None, **funds, **context)
     if not violations:
         best = Search(shift, budget).solve()
         report["best"] = best
@@ -509,7 +525,9 @@ def export_steps(report):
     return int(report["best"] is None)
 
 
-def display_job_cash(report):
+def display_context(report):
+    if "progress" in report:
+        display_progress(report["progress"])
     if "job_cash" in report:
         detail = report["job_cash"]
         print(f"Opening job cash {dollars(detail['opening_cents'])}  |  usable receipts {dollars(detail['usable_cents'])}"
@@ -521,7 +539,7 @@ def display_job_cash(report):
 
 def display_next(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  budget {dollars(report['budget_cents'])}")
-    display_job_cash(report)
+    display_context(report)
     print(f"Job contribution so far {dollars(report['job_before_cents'])}"
           f"  |  prior exceptions to review {report['prior_exceptions']}")
     best = report["best"]
@@ -581,11 +599,7 @@ def export_next(report):
             fields.extend(["cash_day", "required_cash_usd", "minimum_cash_usd"])
             extra.extend([point["day"], decimal_text(point["required_cents"], 2),
                           decimal_text(point["minimum_cents"], 2)])
-    writer.writerow(["sale", "as_of", "load", "tract", "product", "unit", "quantity", "current_bid", "locked",
-                     "action", "bid", "buyer", *fields])
+    writer.writerow([*IDENTITY, *fields])
     for r in plan["lines"]:
-        writer.writerow([report["sale"], report["as_of"], r["load"], r["tract"], r["product"], r["unit"],
-                         decimal_text(r["quantity_thousandths"], 3), r["current_bid"], int(r["locked"]),
-                         r["action"], r["bid"], r["buyer"], *(decimal_text(r.get(k + "_cents", 0), 2) for k in MONEY),
-                         *extra])
+        writer.writerow([*dispatch_values(report["sale"], report["as_of"], r), *extra])
     return 0

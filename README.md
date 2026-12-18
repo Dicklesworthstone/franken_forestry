@@ -41,6 +41,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and identify losses by tract.
 > [Choose the next loads to cut, reroute or hold](#which-loads-should-i-cut-with-the-cash-i-have)
 > after reserving the cost of harvesting, hauling and buying that wood.
+> [Resume a dispatch after trucks reach the mill](#what-is-left-to-ship-after-the-first-tickets-arrive)
+> using accepted scale to update mill slots and remove delivered loads.
 > [Find the smallest collection that improves the next shift](#which-invoices-could-fund-a-better-shift)
 > when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
@@ -1111,8 +1113,8 @@ plus [loads and mill intake](#which-loads-should-go-to-each-mill).
 Enter **remaining** mill and product slots. Add `load_origins.csv` with
 header `sale,load,tract` and one signed source per new load, for example
 `South80,T02,South`. Keep the sale's rates and units consistent. Each load
-represents new work after the cutoff. Remove already delivered wood from
-the proposal yourself. Load IDs and mill ticket numbers are separate.
+represents new work after the cutoff. To continue the same shift, keep
+the original sheets and [match tickets to the first dispatch](#what-is-left-to-ship-after-the-first-tickets-arrive).
 
 - Only propose uncut loads that can wait at no cost, or mark a commitment
   with `locked=1` and its required `current_bid`. Give every load a current
@@ -1137,6 +1139,48 @@ invalid inputs or a search over 200 proposed loads or two million search
 nodes. Confirm scale, access, actual slots and ability to collect before
 acting. This offline simulation sends no orders.
 
+
+#### What is left to ship after the first tickets arrive?
+
+On November 28 the $3,000 plan sent T02 to Fork and held T06 and T11.
+Suppose all three reached Valley instead. With **$3,000 available for
+the remaining work** on November 30, send T05 to Fork, T07 and T09 to
+Ridge and T10 to Valley. Those four add **$3,583.45** on $2,411.75 of
+new spending. Valley has four slots left, with two per grade.
+
+This example supplies the three load IDs for tickets already in the
+sample records. Use a copy so the original example stays unchanged.
+
+```bash
+work=$(mktemp -d)
+sale="$work/sale"
+cp -R tools/timber_sale/dispatch_example "$sale"
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-28 --budget 3000 --dispatch-csv > "$work/first.csv"
+cat > "$sale/load_tickets.csv" <<'CSV'
+sale,load,bid,ticket
+South80,T02,Valley,001
+South80,T06,Valley,002
+South80,T11,Valley,003
+CSV
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 --resume-from "$work/first.csv"
+```
+
+Keep the **first** cash dispatch (exported without `--finance`), loads,
+sources, terms and initial intake for one window. Update the job sheets
+as usual. In `load_tickets.csv` pair every accepted delivery after the
+first cutoff through the new date with exactly one load. Preserve leading
+zeros. Include unbilled tickets and loads that shipped despite a hold.
+Use a header alone if none shipped. Split tickets, a different tract,
+a broken destination lock or an intake overrun stop the export.
+
+The tool reprices the original routes at the old cutoff. It charges slots
+to the **actual** mill and grade. Job costs, credit and receipts come from
+the updated records. Supply a fresh net budget or keep the opening
+`--job-cash` unchanged. Financing and cash deadlines apply to new work only.
+Confirm that no trucks are in transit and all unlinked loads can still wait.
+With a link sheet present, `--next-loads` requires `--resume-from`.
+Append new links for each replay. Save the new `--dispatch-csv` separately.
+It lists only unfinished loads and has just the header once all have arrived.
 
 #### How much of the original job cash is still available?
 

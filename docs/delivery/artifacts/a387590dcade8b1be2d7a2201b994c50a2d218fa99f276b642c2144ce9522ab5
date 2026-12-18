@@ -1,0 +1,36 @@
+Sim next loads  |  South80 after 2026-12-15  |  cash $3,000.00
+Job contribution so far -$170.26  |  prior exceptions to review 13
+Rank by worst contribution with any one mill a day late. All cases must repay on time.
+  Cash  |  draw $0.00  |  fee $0.00  |  interest $0.00  |  after financing $4,429.20  |  worst $4,429.20
+  Early  |  no receipts by maturity
+  Local  |  draw $3,267.64  |  fee $35.00  |  interest $6.27  |  after financing $5,022.29  |  worst $5,021.67
+  Season  |  draw $5,759.82  |  fee $110.00  |  interest $19.91  |  after financing $5,068.97  |  worst $5,067.27
+  Small  |  draw $447.75  |  fee $20.00  |  interest $1.23  |  after financing $4,596.22  |  worst $4,596.10
+Ship 11 of 12  |  opening cost $8,649.82  |  gross $13,848.70  |  before financing $5,198.88
+Choose Season  |  projected job contribution $4,898.71
+Worst projected job contribution $4,897.01
+Worst gain over cash $638.07
+Repay by day 60
+  Day 10  |  receipt $5,190.85  |  interest paid $18.94  |  principal left $587.91
+  Day 15  |  receipt $2,682.00  |  interest paid $0.97  |  principal left $0.00
+  Day 30  |  receipt $3,751.20  |  interest paid $0.00  |  principal left $0.00
+  Day 45  |  receipt $2,224.65  |  interest paid $0.00  |  principal left $0.00
+If one mill pays a day late on these same routes
+  Fork  |  repaid  |  after financing $5,067.27
+  Ridge  |  repaid  |  after financing $5,068.97
+  Valley  |  repaid  |  after financing $5,068.78
+  T01  North  ChipNSaw  |  to Fork
+  T02  South  ChipNSaw  |  to Fork
+  T03  North  ChipNSaw  |  to Fork
+  T04  North  ChipNSaw  |  to Fork
+  T05  South  Sawlog  |  to Fork
+  T06  North  Sawlog  |  hold
+  T07  South  Sawlog  |  to Ridge
+  T08  North  Sawlog  |  to Fork
+  T09  South  Sawlog  |  to Ridge
+  T10  North  Pulpwood  |  to Valley
+  T11  South  Pulpwood  |  to Valley
+  T12  North  Pulpwood  |  to Valley
+  PineCo  |  new gross $3,751.20  |  credit left $520.79
+  Union  |  new gross $10,097.50  |  credit left $3,702.50
+Future work only. Assumes full collection and separate funding for earlier obligations.

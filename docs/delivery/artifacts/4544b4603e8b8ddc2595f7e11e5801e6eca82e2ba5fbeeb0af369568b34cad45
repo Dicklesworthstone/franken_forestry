@@ -1,0 +1,13 @@
+sale,as_of,load,tract,product,unit,quantity,current_bid,locked,action,bid,buyer,gross_usd,commission_usd,logging_usd,haul_usd,setup_usd,purchase_usd,cost_usd,before_finance_usd,facility,cover_late
+South80,2026-12-15,T01,North,ChipNSaw,green_short_ton,25.500,Ridge,0,ship,Fork,Union,1173.00,23.46,306.00,204.00,0.00,510.00,1043.46,129.54,Season,1
+South80,2026-12-15,T02,South,ChipNSaw,green_short_ton,25.000,Ridge,0,ship,Fork,Union,1150.00,23.00,300.00,200.00,0.00,0.00,523.00,627.00,Season,1
+South80,2026-12-15,T03,North,ChipNSaw,green_short_ton,24.750,Ridge,0,ship,Fork,Union,1138.50,22.77,297.00,198.00,0.00,495.00,1012.77,125.73,Season,1
+South80,2026-12-15,T04,North,ChipNSaw,green_short_ton,26.000,Ridge,0,ship,Fork,Union,1196.00,23.92,312.00,208.00,0.00,520.00,1063.92,132.08,Season,1
+South80,2026-12-15,T05,South,Sawlog,green_short_ton,24.000,Fork,0,ship,Fork,Union,1344.00,26.88,312.00,192.00,0.00,0.00,530.88,813.12,Season,1
+South80,2026-12-15,T06,North,Sawlog,green_short_ton,25.000,Fork,0,hold,,,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,Season,1
+South80,2026-12-15,T07,South,Sawlog,green_short_ton,26.100,Fork,0,ship,Ridge,PineCo,1879.20,37.58,339.30,208.80,0.00,0.00,585.68,1293.52,Season,1
+South80,2026-12-15,T08,North,Sawlog,green_short_ton,25.250,Fork,0,ship,Fork,Union,1414.00,28.28,328.25,202.00,0.00,845.88,1404.41,9.59,Season,1
+South80,2026-12-15,T09,South,Sawlog,green_short_ton,26.000,Fork,0,ship,Ridge,PineCo,1872.00,37.44,338.00,208.00,0.00,0.00,583.44,1288.56,Season,1
+South80,2026-12-15,T10,North,Pulpwood,green_short_ton,25.000,Valley,0,ship,Valley,Union,900.00,18.00,300.00,175.00,0.00,218.75,711.75,188.25,Season,1
+South80,2026-12-15,T11,South,Pulpwood,green_short_ton,25.000,Valley,0,ship,Valley,Union,900.00,18.00,300.00,175.00,0.00,0.00,493.00,407.00,Season,1
+South80,2026-12-15,T12,North,Pulpwood,green_short_ton,24.500,Valley,0,ship,Valley,Union,882.00,17.64,294.00,171.50,0.00,214.37,697.51,184.49,Season,1

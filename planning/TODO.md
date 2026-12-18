@@ -5,7 +5,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Choose the next loads and a way to pay for them
 
-- [ ] **ff-wp-06-fyq.29** Compare dated offers with available cash under the same delivery constraints.
+- [x] **ff-wp-06-fyq.29** Compare dated offers with available cash under the same delivery constraints.
   - [x] Read the existing facility and installment sheets and reserve commission once.
   - [x] Check repayment from new receipts through maturity for each candidate assignment.
   - [x] Select a plan after fees and interest, prefer cash on ties and preserve mandatory work.
@@ -13,8 +13,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reprice each mill paying one day late with the winning facility and routes fixed.
   - [x] Find a single dispatch that clears even when any one mill pays one day late.
   - [x] Test a switch to a faster mill, late and partial receipts, offer limits and exact ties.
-  - [ ] Independently price complete small markets, run regressions and retain the outputs.
-  - [ ] Recheck the Beads graph, hashes, original rows, tested paths and branch mirrors.
+  - [x] Independently price complete small markets, run regressions and retain the outputs.
+  - [x] Recheck the Beads graph, hashes, original rows, tested paths and branch mirrors.
+
+At `a61205a` the [scheduled plan](../docs/delivery/artifacts/04f557e4069eab2872f976428117763e1e8096d2bac2b1edf83f6cd74cbd9c57) shows a $505.35 maturity shortfall if Valley pays a day late.
+The [alternative covering a delay](../docs/delivery/artifacts/a387590dcade8b1be2d7a2201b994c50a2d218fa99f276b642c2144ce9522ab5) and [dispatch](../docs/delivery/artifacts/4544b4603e8b8ddc2595f7e11e5801e6eca82e2ba5fbeeb0af369568b34cad45) leave at least $638.07 more than cash with any one mill a day late.
+The [full Python suite](../docs/delivery/artifacts/172e8ab335e4b423b46e2896be8b973127de528e5b0d582b49c6198d5fca678f) passed 189/189 and [Python 3.9](../docs/delivery/artifacts/00ee3ca5456697e6ae5dbd3108f05104aa00cd41eb2d01337fa0762ec0b33618) passed 18/18. All 62 earlier outputs matched.
+Replayed 65 thresholds at 129 budgets and checked full repayment under the delay requirement at 20 budgets.
+Supplied Sim inputs only. No lender approval, actual payments, longer delays, default or release qualification verified.
 
 ## Choose the next profitable loads on signed timber
 

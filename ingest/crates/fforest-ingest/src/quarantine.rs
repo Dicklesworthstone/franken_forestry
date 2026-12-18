@@ -5,6 +5,8 @@
 //! `FMT-DATASRC-1` [`QuarantineReport`] plus one P-8 canonical JSON array of [`EmittedRow`]s
 //! stored in [`IngestCasStore`] (`FMT-CAS-1`).
 
+pub mod wedge;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;

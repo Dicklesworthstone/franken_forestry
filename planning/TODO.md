@@ -3,6 +3,34 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Retry pending Week-1 releases without revising completed captures (ff-bd-115-btm)
+
+- [x] Claim the unassigned Week-1 work. Reproduce the full retry on `a17466e` with nine captures and
+  one outage. Twenty requests replaced the TTPT receipt and the handoff refused the new vintage.
+- [x] Verify the prior receipt and status population under the writer lock before requesting a retry.
+- [x] Fetch only pending rows, including a fresh transfer after a terms re-pin. Preserve holds on failure.
+- [x] Exercise the ten-release handoff in both orders. Compare receipt bytes and bootstrap hashes.
+- [x] Check corrupt and missing evidence, changed inputs, repeated retries and the ordinary refresh path.
+  All 114 Week-1 tests passed on the code committed as `dba054d`. The repository suite passed 260 tests.
+- [x] Include all mapped consumers on pending rows. On `dba054d` the BCTS outage omitted BD-114 from
+  the summary even with the same explicit consumer file that held BD-114 in the handoff. On `da0d80a`
+  the report holds BD-104, BD-110 and BD-114 until recovery. Both TTPT releases must recover
+  before their shared forecast hold clears.
+- [x] Verify the [Rust handoff](../docs/delivery/artifacts/3af3a8344717c11bcb029f85446fd612d82a46f499c32701af704472c082a81e)
+  at `dba054d` on RCH. Job `30158497307951794` finished and was acknowledged with exit 0.
+  The log checker reconciled both ten-release rosters, nine staged rows and nine distinct boot hashes.
+- [x] Retain [116 Week-1 tests](../docs/delivery/artifacts/11cf6667668ed9f5f00e9c9b928a3053b5f0d004e4176528e8bc983bbdcc5afa)
+  and [14 loopback steps](../docs/delivery/artifacts/b30852dad8c58b75343a72c0f4ed1bbc8cdc1dad186ebbaa2facc3bc379d167f)
+  at `da0d80a`. The 260 repository tests and 11 bootstrap steps passed. Each retry requested only
+  BCTS and its terms. The same nine original receipts survived in each manifest order.
+- [x] Rehash 349 retained artifacts and check all 874 issues. No mismatches or dependency cycles.
+- [ ] Run the full ingest library on `da0d80a` and the ledger golden decode attempted at `dba054d`.
+  RCH ingest builds `30158497307951827` and `30158497307951831`, and ledger build
+  `30158497307951811`, all acknowledged exit 120 at disk admission before Cargo started.
+- [ ] Live BD-115 still needs the approved population, publisher contacts, terms pins, approved curl
+  and a capture by the mirror role. No sources are active. The handoff refuses with six missing
+  launch streams, an unreviewed selection and a draft consumer map. BD-110 verifies separately.
+
 ## Recover a received forecast after the next batch arrives (ff-wp-03-bmd.19)
 
 - [x] Check robot triage, plan, ready tasks and available hosts. Keep the live requirements open.

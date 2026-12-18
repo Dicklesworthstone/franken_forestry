@@ -1,0 +1,168 @@
+ff-wp-06-fyq.36 and ff-wp-06-fyq.37. Offline South80 simulation. No live deliveries, payment verification or release gate.
+Replay at 45082342005117a270a0bf479f29169bf53efbe0. Exhaustive assignment check and 11 successive dispatch updates.
+Python 3.15.0
+
+python3 -BI - <<'PY'
+"""Reproduce the South80 replay and enumerate every remaining assignment. Run at repository root."""
+import csv, io, itertools, json, shutil, subprocess, sys, tempfile
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+
+tool = Path("tools/timber_sale")
+with tempfile.TemporaryDirectory() as temp:
+    folder = Path(temp) / "sale"
+    shutil.copytree(tool / "dispatch_example", folder)
+    def run(day, *args, status=0):
+        result = subprocess.run([sys.executable, "-BI", tool, folder, "--next-loads", day, "--budget", "3000", *args],
+                                text=True, capture_output=True, check=False)
+        assert result.returncode == status, result.stderr
+        return result.stdout
+
+    before, after = "2026-11-28", "2026-11-30"
+    first = Path(temp) / "first.csv"
+    first.write_text(run(before, "--dispatch-csv"))
+    replay = ("--resume-from", first)
+    naive = json.loads(run(after, "--json"))
+    assert {"T02", "T11"} <= naive["best"]["routes"].keys()
+    links = folder / "load_tickets.csv"
+    links.write_text("sale,load,bid,ticket\nSouth80,T02,Valley,001\nSouth80,T06,Valley,002\nSouth80,T11,Valley,003\n")
+    assert run(after, "--dispatch-csv", status=2) == ""
+    print(run(after, *replay), end="")
+    data = json.loads(run(after, *replay, "--json"))
+    planned = list(csv.DictReader(io.StringIO(run(after, *replay, "--dispatch-csv"))))
+    for day, posted in [(after, False), ("2026-12-01", True)]:
+        sheet = list(csv.DictReader(io.StringIO(run(day, *replay, "--progress-csv"))))
+        assert [(r["load"], r["ticket"]) for r in sheet] == [("T02","001"),("T06","002"),("T11","003")]
+        assert [r["invoice"] for r in sheet] == ["V-1" if posted else ""] * 3
+        assert all(r["billed_usd"] == (r["gross_usd"] if posted else "") for r in sheet)
+        print(day, [(r["load"], r["gross_change_usd"], r["billed_usd"]) for r in sheet])
+    # Signed North scale before the added sawlogs was $3563.43 against a $4100 minimum.
+    increase = max(0, 356343 + 25*3350 - 410000)
+    earned = 350000 - 8500 - 7000 - 25*(2300 + 2700 + 1900) - increase
+    assert earned == data["progress"]["job_change_cents"] == 131907
+
+    # Independent remaining capacity, including three Valley loads. Setup already paid at each mill.
+    shared = {"Ridge":4, "Fork":6, "Valley":4}
+    products = ("Sawlog", "ChipNSaw", "Pulpwood")
+    lanes = {(m, grade): n for m, limits in zip(shared, [(5,4,0),(5,4,3),(2,2,2)])
+             for grade, n in zip(products, limits)}
+    room = {"PineCo": 1000000 - 400001 - 24*7200, "Union": 2000000 - 125000 - 300000 - 350000 - 25*5600}
+    assert data["credit_room_cents"] == room
+    def read(name):
+        with (folder / (name + ".csv")).open() as stream:
+            return list(csv.DictReader(stream))
+    north = {r["load"] for r in read("load_origins") if r["tract"] == "North"}
+    remaining = [r for r in read("loads") if r["load"] not in {"T02","T06","T11"}]
+    assert [r["load"] for r in remaining] == [r["load"] for r in planned]
+    rates = {(r["bid"],r["product"]): r for r in read("rates")}
+    base = dict(zip(products, map(Decimal, ["73","72.441","57.898"])))
+    stump = dict(zip(products, [3350,2000,875]))
+    choices = []
+    for row in remaining:
+        key, grade, qty = row["load"], row["product"], Decimal(row["quantity"])
+        options = [None]
+        for m in shared:
+            price = rates[m, grade]
+            gross, logging, haul = [round(qty*Decimal(price[f+"_usd"])*100) for f in ("price","logging","haul")]
+            cost = logging + haul + round(Decimal("0.02") * gross)
+            options.append((key, m, grade, qty, cost, gross, int(m != row["current_bid"])))
+        choices.append(options)
+
+    best, winners, valid, count = None, [], 0, 0
+    for candidate in itertools.product(*choices):
+        count += 1
+        trucks = [v for v in candidate if v]
+        cost = sum(v[4] for v in trucks)
+        if cost > 300000:
+            continue
+        slots, per_grade, quantity, credit = Counter(), Counter(), Counter(), Counter()
+        for key, m, grade, qty, _, gross, _ in trucks:
+            slots[m] += 1
+            per_grade[m,grade] += 1
+            credit["PineCo" if m == "Ridge" else "Union"] += gross
+            if key in north:
+                quantity[grade] += qty
+        if not (slots <= Counter(shared) and per_grade <= Counter(lanes) and credit <= Counter(room)):
+            continue
+        cost += sum(round((base[g]+q)*stump[g]) - round(base[g]*stump[g]) for g,q in quantity.items())
+        if cost > 300000:
+            continue
+        valid += 1
+        score = (sum(credit.values()) - cost, -cost, -sum(v[6] for v in trucks), -len(trucks))
+        if best is None or score > best:
+            best, winners = score, []
+        if score == best:
+            winners.append({v[0]: v[1] for v in trucks})
+    assert count == 4**9 and best[:2] == (358345,-241175)
+    assert data["best"]["routes"] in winners and data["best"]["net_cents"] == best[0]
+    assert data["progress"]["revised_projection_cents"] == -148933 + earned + best[0] == 341319
+    print("Assignments examined", count, "feasible", valid, "best score", best, "optimal routes", winners)
+    print("Matched remaining dispatch, contribution, mill slots, buyer credit, invoice posting and job projection.")
+
+# Now follow the optimizer's own cash dispatch, one accepted load at a time.
+with tempfile.TemporaryDirectory() as temp:
+    folder = Path(temp) / "sale"
+    shutil.copytree(tool / "dispatch_example", folder)
+    first = Path(temp) / "funded.csv"
+    def funded(day, *args):
+        return subprocess.check_output([sys.executable, "-BI", tool, folder, "--next-loads", day,
+                                        "--job-cash", "30000", *args], text=True)
+    first.write_text(funded("2026-12-21", "--dispatch-csv"))
+    start = json.loads(funded("2026-12-21", "--json"))
+    sent = [r for r in csv.DictReader(io.StringIO(first.read_text())) if r["action"] == "ship"]
+    assert len(sent) == 11
+    (folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+    seen = Counter()
+    for i, row in enumerate(sent, 1):
+        bid = row["bid"]
+        seen[bid] += 1
+        ticket = "X%02d" % seen[bid]  # Different mills reuse the same number.
+        for name, cols in [
+            ("deliveries", [bid, ticket, "2026-12-22", row["product"], row["unit"], row["quantity"]]),
+            ("origins", [bid, ticket, row["tract"]]),
+            ("load_tickets", [row["load"], bid, ticket])]:
+            with (folder / (name + ".csv")).open("a", newline="") as f:
+                csv.writer(f).writerow(["South80", *cols])
+        data = json.loads(funded("2026-12-22", "--resume-from", first, "--json"))
+        p = data["progress"]
+        assert p["remaining"] == 12-i and all(not r["changes"] for r in p["completed"])
+        assert p["projection_change_cents"] == 0
+        assert data["budget_cents"] - data["best"]["cost_cents"] == start["budget_cents"] - start["best"]["cost_cents"]
+        assert set(data["best"]["routes"]) == {r["load"] for r in sent[i:]}
+        assert p["totals"]["unbilled_cents"] == sum(round(Decimal(r["gross_usd"]) * 100) for r in sent[:i])
+    assert not data["best"]["routes"] and data["job_before_cents"] == start["best"]["projected_job_cents"]
+    print("Conserved cash, credit-constrained shipments and job projection at", i, "successive partial replays.",
+          "Delivered by mill", dict(seen), "final contribution in cents", data["job_before_cents"])
+PY
+
+Sim next loads  |  South80 after 2026-11-30  |  budget $3,000.00
+Since 2026-11-28  |  3 delivered  |  9 remaining
+  T02  |  Fork to Valley ticket 001  |  ChipNSaw 25.000 green_short_ton  |  rerouted  |  gross $1,100.00  |  unbilled
+  T06  |  hold to Valley ticket 002  |  Sawlog 25.000 green_short_ton  |  originally held  |  gross $1,500.00  |  unbilled
+  T11  |  hold to Valley ticket 003  |  Pulpwood 25.000 green_short_ton  |  originally held  |  gross $900.00  |  unbilled
+Delivered loads  |  planned gross $1,150.00  |  scheduled load change -$50.00  |  extra loads $2,400.00  |  accepted $3,500.00
+Billed $0.00  |  unbilled $3,500.00  |  short $0.00  |  excess $0.00
+Job contribution change so far $1,319.07  |  original projection $3,184.95
+Revised projection $3,413.19  |  change $228.24
+Job contribution so far -$170.26  |  prior exceptions to review 24
+Best subset keeping proposed destinations $2,766.52  |  rerouting gain $816.93
+Ship 4 of 9  |  added cost $2,411.75  |  new gross $5,995.20  |  additional timber $218.75
+Incremental contribution $3,583.45  |  projected job contribution $3,413.19
+  T01  North  ChipNSaw  |  hold
+  T03  North  ChipNSaw  |  hold
+  T04  North  ChipNSaw  |  hold
+  T05  South  Sawlog  |  to Fork
+  T07  South  Sawlog  |  to Ridge
+  T08  North  Sawlog  |  hold
+  T09  South  Sawlog  |  to Ridge
+  T10  North  Pulpwood  |  to Valley
+  T12  North  Pulpwood  |  hold
+  PineCo  |  new gross $3,751.20  |  credit left $520.79
+  Union  |  new gross $2,244.00  |  credit left $8,606.00
+Future work only. Assumes full collection and separate funding for earlier obligations.
+2026-11-30 [('T02', '-50.00', ''), ('T06', '1500.00', ''), ('T11', '900.00', '')]
+2026-12-01 [('T02', '-50.00', '1100.00'), ('T06', '1500.00', '1500.00'), ('T11', '900.00', '900.00')]
+Assignments examined 262144 feasible 2427 best score (358345, -241175, -2, -4) optimal routes [{'T05': 'Fork', 'T07': 'Ridge', 'T09': 'Ridge', 'T10': 'Valley'}]
+Matched remaining dispatch, contribution, mill slots, buyer credit, invoice posting and job projection.
+Conserved cash, credit-constrained shipments and job projection at 11 successive partial replays. Delivered by mill {'Fork': 6, 'Ridge': 2, 'Valley': 3} final contribution in cents 502862

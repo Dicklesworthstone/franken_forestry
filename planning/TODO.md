@@ -3,6 +3,42 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Compare planned loads with scale, invoices and revised earnings (ff-wp-06-fyq.37)
+
+- [x] Identify the cutoff gap between three accepted Valley tickets and the December 1 invoice.
+- [x] Tie each actual delivery to original dispatch gross, grade, quantity and destination.
+  - [x] Separate scheduled changes from additional wood sent despite a hold.
+  - [x] Check invoice identity, missing and zero amounts, underbilling, excess and review status.
+- [x] Compare the original job projection to the current contribution and feasible new plan.
+  - [x] Include loan charges and covered delays. Suppress projections for unfunded shifts.
+- [x] Export a separate progress sheet and exercise the human view and JSON amounts.
+  - [x] Check offsetting errors, empty periods, reordered sheets and both sides of posting.
+- [x] Close `ff-wp-06-fyq.37` on `4508234`. All [300 tests](../docs/delivery/artifacts/ffbb481b655cd5b8153496005068f833fc2504cb9c6f9bf869d54113e15283b4)
+  passed. The three tickets moved from $3,500 unbilled to invoiced on December 1.
+  Moving $1,100 between lines left the invoice total unchanged and flagged the entire bill.
+- [x] Verify both closure records, all 367 artifact hashes, the dependency graph and the empty ready queue.
+  Keep the static check run separate so it can cover the committed tracker and evidence.
+
+## Resume dispatch after accepted deliveries (ff-wp-06-fyq.36)
+
+- [x] Review the queue, recent commits, session history, peer activity and outstanding gates.
+- [x] Reproduce T02 and T11 appearing again on November 30 with the unchanged $3,000 proposal.
+- [x] Read the original cash dispatch, with or without opening job capital.
+  - [x] Check every load, source, route, commitment, amount and cutoff against original pricing.
+  - [x] Refuse unsupported prior financing, changed input or a partial replacement dispatch.
+- [x] Match all newly accepted deliveries, including those without invoices.
+  - [x] Require one load per mill and ticket, preserve ticket zeros and check signed tract.
+  - [x] Charge actual mill and product capacity and reject overruns or broken locks.
+  - [x] Show changed destinations, grades, weights and loads originally held.
+- [x] Run the existing cash, credit, funding and financing logic on unfinished loads only.
+  - [x] Compare with manually reduced inputs and verify job reserves stay counted once.
+  - [x] Exercise progressive dates, a completed shift, locked work and unsafe inputs.
+- [x] Document the replay and reproduce it from the example sheets.
+- [x] Close `ff-wp-06-fyq.36` on `4508234`. The [replay and exhaustive comparison](../docs/delivery/artifacts/3e56f29b1f1c58dfcbdfea4cd0e1b53d456b7313cc0c486bd7693e121bb3fb64)
+  found 2,427 feasible assignments out of 262,144 and exactly one best plan at $3,583.45.
+  A second dispatch conserved available cash and projected job contribution through 11 deliveries.
+  The original dispatch must use cash. Confirmation of physical ticket identity remains with the operator.
+
 ## Protect spendable cash by a deadline (ff-wp-06-fyq.35)
 
 - [x] Confirm Local wins on earnings but has only $2,176.65 free at day 15 on `86ce5b1`.

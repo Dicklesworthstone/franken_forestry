@@ -28,6 +28,8 @@ class Shift:
         self.book = report["collections"]
         self.exceptions = report["exception_count"]
         self.earnings = report["job"]["totals"]["contribution_cents"]
+        self.projected = self.earnings
+        self.transit_cost = 0
         self.usable = report["totals"]["usable_cents"]
         self.excluded = report["receipts"]["cleared_cents"] - self.usable
         self.work_reserve = report["totals"]["cost_reserve_cents"]
@@ -36,7 +38,8 @@ class Shift:
         self.buyer = self.book["buyer_by_bid"]
         if not market.mills.keys() <= self.buyer.keys():
             raise ValueError("every intake mill needs a buyer mapping")
-        self.room = {k: v["headroom_cents"] for k, v in self.book["buyers"].items()}
+        self.credit = {k: v["limit_cents"] - v["exposure_cents"] for k, v in self.book["buyers"].items()}
+        self.room = {k: max(0, v) for k, v in self.credit.items()}
         # Setup is charged once per mill and sale, including previous work.
         self.setup = {k: 0 if report["by_mill"][k]["tickets"] else bid.fixed for k, bid in market.bids.items()}
         signed = self.signed = report["job"]["settlement"]["by_tract"]
@@ -73,14 +76,35 @@ class Shift:
                       work_reserve_cents=self.work_reserve, purchase_reserve_cents=self.purchase_reserve,
                       after_reserve_cents=job_cash + self.after_reserve, floor_cents=floor,
                       shortfall_cents=max(0, -cash))
+        if self.transit_cost:
+            detail["in_transit_reserve_cents"] = self.transit_cost
         return cash, dict(job_cash=detail)
 
     def price(self, routes, *, room=None):
+        plan, _, _ = self._price(self.market.loads, routes, self.room if room is None else room)
+        return plan
+
+    def reserve_transit(self, routes):
+        """Reserve what left the landing without creating scale tickets or receipts."""
+        loads = {key: self.market.loads[key] for key in sorted(routes)}
+        plan, self.quantities, self.unused = self._price(loads, routes, self.room)
+        for line in plan["lines"]:
+            line["action"] = "in_transit"
+            self.setup[line["bid"]] = 0
+        for buyer, gross in plan["gross_by_buyer_cents"].items():
+            self.credit[buyer] -= gross
+            self.room[buyer] = max(0, self.credit[buyer])
+        self.transit_cost = plan["cost_cents"]
+        self.after_reserve -= self.transit_cost
+        self.projected = plan["projected_job_cents"]
+        return plan
+
+    def _price(self, loads, routes, room):
         """Rebuild costs in load ID order, separately from the search order."""
         mills, lanes, gross = Counter(), Counter(), Counter()
         qty, unused = self.quantities.copy(), self.unused.copy()
         lines, violations = [], []
-        for key, load in self.market.loads.items():
+        for key, load in loads.items():
             mill, name = routes.get(key), self.origins[key]
             row = dict(load=key, tract=name, product=load.product, quantity_thousandths=load.quantity,
                        unit=self.market.units[load.product], locked=load.locked, current_bid=load.current,
@@ -113,18 +137,21 @@ class Shift:
             for grade, limit in sorted(mill.limits.items()):
                 if lanes[key, grade] > limit:
                     violations.append(f"{key} short {lanes[key, grade] - limit} {grade} slots")
-        for buyer, available in (self.room if room is None else room).items():
+        for buyer, available in room.items():
             if gross[buyer] > available:
                 violations.append(f"{buyer} short {dollars(gross[buyer] - available)} credit")
         totals = {k + "_cents": sum(r.get(k + "_cents", 0) for r in lines) for k in MONEY}
-        return dict(**totals, routes=routes, lines=lines, violations=violations,
-                    gross_by_buyer_cents=gross, projected_job_cents=self.earnings + totals["net_cents"])
+        plan = dict(**totals, routes=routes, lines=lines, violations=violations,
+                    gross_by_buyer_cents=gross, projected_job_cents=self.projected + totals["net_cents"])
+        return plan, qty, unused
 
 
 def prepare_shift(directory, cutoff, resume_from):
     links = directory / "load_tickets.csv"
-    if resume_from is None and links.exists():
-        raise ValueError("load_tickets.csv requires --resume-from with the original dispatch")
+    if resume_from is None:
+        for path in (links, directory / "in_transit.csv"):
+            if path.exists():
+                raise ValueError(f"{path.name} requires --resume-from with the original dispatch")
     shift = Shift(directory, cutoff)
     if resume_from is None:
         return shift, None
@@ -304,7 +331,7 @@ class CollectionSteps(Funding):
             self.available[buyer] = min(limit, self.eligible[buyer])
         # Headroom clips at zero. A buyer over its limit must first cover
         # that excess before another cent of gross can go to any of its mills.
-        self.credit = {b: a["limit_cents"] - a["exposure_cents"] for b, a in accounts.items()}
+        self.credit = shift.credit
         self.ceiling = {b: max(0, room + self.available[b]) for b, room in self.credit.items()}
         self.room = self.ceiling.copy()
         self.budget = cash + sum(self.available.values())

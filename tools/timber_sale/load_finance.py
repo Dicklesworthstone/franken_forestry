@@ -574,7 +574,7 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
         if best["violations"] or best["net_cents"] != net + result["fee_cents"] + result["interest_cents"]:
             raise ValueError("funded receipts do not reconcile to shift contribution")
         decision = result["decision_net_cents"]
-        report.update(selected=winner, best=best, projected_job_after_finance_cents=shift.earnings + net,
+        report.update(selected=winner, best=best, projected_job_after_finance_cents=shift.projected + net,
                       gain_over_cash_cents=decision - base["net_cents"] if base else None)
         if winner != CASH:
             report.update(Payments(best, schedules).report(facilities[winner], cash, buyer_days))
@@ -584,7 +584,7 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
                 cases.extend(report["one_day_delay"].values())
             if any(r["status"] != "funded" for r in cases) or min(r["net_cents"] for r in cases) != decision:
                 raise ValueError("repayment check failed for the selected routes")
-            report["worst_projected_job_cents"] = shift.earnings + decision
+            report["worst_projected_job_cents"] = shift.projected + decision
     return report
 
 

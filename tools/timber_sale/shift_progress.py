@@ -69,6 +69,30 @@ def billing(line, review):
                 excess_cents=max(-gap, 0))
 
 
+def take_slot(mills, bid, grade, where):
+    mill = mills.get(bid)
+    if not mill or not mill.slots or not mill.limits.get(grade):
+        raise ValueError(f"{where} no remaining intake for {bid} {grade}")
+    mill.slots -= 1
+    mill.limits[grade] -= 1
+
+
+def pending_routes(path, sale, mills, loads):
+    routes = {}
+    if path.exists():
+        for where, row in rows(path, "sale load bid", allow_empty=True):
+            same_sale(row, sale, where)
+            key, bid = row["load"], row["bid"]
+            load = loads.pop(key, None)
+            if not load:
+                raise ValueError(f"{where} unknown, duplicate or already accepted load {key}")
+            if load.locked and bid != load.current:
+                raise ValueError(f"{where} destination conflicts with commitment for {key}")
+            take_slot(mills, bid, load.product, where)
+            routes[key] = bid
+    return routes
+
+
 def remaining_market(path, shift, day, original, plan):
     market = shift.market
     priced = verify_original(original, day, plan)
@@ -94,11 +118,8 @@ def remaining_market(path, shift, day, original, plan):
         if load.locked and bid != load.current:
             raise ValueError(f"{where} delivery conflicts with commitment for {key}")
         actual = line["accepted"]
-        mill, grade = mills.get(bid), actual["product"]
-        if not mill or not mill.slots or not mill.limits.get(grade):
-            raise ValueError(f"{where} no remaining intake for {bid} {grade}")
-        mill.slots -= 1
-        mill.limits[grade] -= 1
+        grade = actual["product"]
+        take_slot(mills, bid, grade, where)
         prior = planned[key]
         changes = []
         if not prior["bid"]:
@@ -118,6 +139,7 @@ def remaining_market(path, shift, day, original, plan):
     if accepted:
         bid, ticket = min(accepted)
         raise ValueError(f"{path.name} missing new accepted ticket {bid} {ticket}")
+    transit = pending_routes(path.with_name("in_transit.csv"), market.sale, mills, loads)
     fields = ("planned_gross", "gross", "billed", "unbilled", "short", "excess")
     totals = {k + "_cents": sum(r[k + "_cents"] or 0 for r in completed) for k in fields}
     totals["scheduled_change_cents"] = sum(r["gross_change_cents"] for r in completed if r["planned_bid"])
@@ -127,6 +149,10 @@ def remaining_market(path, shift, day, original, plan):
                     job_change_cents=shift.earnings - original.earnings,
                     completed=sorted(completed, key=lambda r: r["load"]),
                     intake={k: dict(slots=v.slots, product_slots=v.limits) for k, v in mills.items()})
+    if transit:
+        reserved = progress["in_transit"] = shift.reserve_transit(transit)
+        for r in reserved["lines"]:
+            r["planned_bid"] = planned[r["load"]]["bid"]
     return Market(market.sale, market.units, market.bids, mills, loads), progress
 
 
@@ -160,6 +186,15 @@ def display_progress(progress):
           f"  |  extra loads {dollars(t['additional_gross_cents'])}  |  accepted {dollars(t['gross_cents'])}")
     print(f"Billed {dollars(t['billed_cents'])}  |  unbilled {dollars(t['unbilled_cents'])}"
           f"  |  short {dollars(t['short_cents'])}  |  excess {dollars(t['excess_cents'])}")
+    if "in_transit" in progress:
+        pending = progress["in_transit"]
+        print(f"On the road {len(pending['lines'])}  |  reserve {dollars(pending['cost_cents'])}"
+              f"  |  estimated contribution {dollars(pending['net_cents'])}  |  no receipts counted")
+        for r in pending["lines"]:
+            print(f"  {r['load']} to {r['bid']}  |  originally {r['planned_bid'] or 'hold'}"
+                  f"  |  {r['buyer']} credit used {dollars(r['gross_cents'])}")
+        for warning in pending["violations"]:
+            print(f"  Review in-transit exposure  |  {warning}")
     print(f"Job contribution change so far {dollars(progress['job_change_cents'])}"
           f"  |  original projection {dollars(progress['original_projection_cents'])}")
     if "projection_change_cents" in progress:

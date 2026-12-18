@@ -1177,10 +1177,12 @@ The tool reprices the original routes at the old cutoff. It charges slots
 to the **actual** mill and grade. Job costs, credit and receipts come from
 the updated records. Supply a fresh net budget or keep the opening
 `--job-cash` unchanged. Financing and cash deadlines apply to new work only.
-Confirm that no trucks are in transit and all unlinked loads can still wait.
-With a link sheet present, `--next-loads` requires `--resume-from`.
+List any [trucks on the road](#what-if-a-truck-has-left-but-the-mill-hasnt-weighed-it)
+and confirm all other unlinked loads can still wait. With either progress
+sheet present, use `--next-loads` with `--resume-from`. Full `--dispatch`
+is disabled for that folder to avoid sending the same load twice.
 Append new links for each replay. Save the new `--dispatch-csv` separately.
-It lists only unfinished loads and has just the header once all have arrived.
+It lists only loads still at the landing and has just the header once all have left.
 
 To check billing against the loads that arrived, use the same files
 and compare two cutoffs.
@@ -1206,6 +1208,34 @@ includes changed work and the new budget. With `--finance` the comparison
 includes fees and interest and shows the worst covered delay when requested.
 If the shift is infeasible, `--progress-csv` still reports past deliveries
 and exits 1. No new projection or dispatch is available in that case.
+
+#### What if a truck has left but the mill hasn't weighed it?
+
+In the [replay above](#what-is-left-to-ship-after-the-first-tickets-arrive),
+suppose T05 is already on the road to Fork. Add the optional sheet
+`in_transit.csv` with one row per truck awaiting scale. Use its **actual
+destination** even if the original plan held the load or sent it elsewhere.
+
+```bash
+printf '%s\n' sale,load,bid South80,T05,Fork > "$sale/in_transit.csv"
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --job-cash 16549.20 --resume-from "$work/first.csv"
+```
+
+T05 uses one Fork sawlog slot, one shared slot and $1,344 of Union credit
+across Fork and Valley. Its $530.88 cost reserve leaves **$2,970.05**
+for new work. Send T07 and T09 to Ridge and T10 and T12 to Valley.
+The $3,597.68 projected job contribution includes an estimated $813.12
+from T05. No proposed receipt from that truck funds a loan or a cash deadline.
+
+- The estimate uses the original product and weight until scale arrives.
+  It charges setup once and updates cumulative stumpage before pricing new
+  loads. Outstanding exceptions stay reserved until reconciled. For a net
+  `--budget`, set aside transit costs yourself before entering the amount.
+  With `--job-cash`, the tool reserves them automatically.
+- Check `progress.in_transit` in JSON. These loads appear in neither the
+  new dispatch nor the accepted ticket export. When scale arrives, move
+  the load from `in_transit.csv` to `load_tickets.csv` and record its
+  delivery and source. A load cannot be on both lists.
 
 #### How much of the original job cash is still available?
 

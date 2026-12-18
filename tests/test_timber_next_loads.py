@@ -253,6 +253,136 @@ class NextLoads(unittest.TestCase):
         resume = self.original_dispatch("--budget", "3000", "--finance")
         self.assertIn("without --finance", self.cli(*resume, "--dispatch-csv", status=2))
 
+    def transit(self, *links):
+        (self.folder / "in_transit.csv").write_text("sale,load,bid\n" + "".join(f"{s}\n" for s in links))
+
+    def test_transit_reprices_as_scale_without_repeating_the_truck(self):
+        resume = self.original_dispatch()
+        day = "2026-11-30"
+        opening = self.job_funded("16549.20", *resume, day=day)
+        self.assertEqual(opening["best"]["routes"]["T05"], "Fork")
+        self.transit("South80,T05,Fork")
+        pending = self.job_funded("16549.20", *resume, day=day)
+        held = pending["progress"]["in_transit"]
+        self.assertEqual((held["cost_cents"], held["gross_cents"], held["net_cents"]), (53088, 134400, 81312))
+        self.assertEqual((held["lines"][0]["action"], held["routes"]), ("in_transit", {"T05": "Fork"}))
+        self.assertEqual(pending["job_cash"]["in_transit_reserve_cents"], 53088)
+        self.assertEqual((pending["budget_cents"], pending["credit_room_cents"]["Union"]), (297005, 950600))
+        self.assertEqual(pending["progress"]["intake"]["Fork"]["slots"], 5)
+        self.assertEqual(pending["progress"]["intake"]["Fork"]["product_slots"]["Sawlog"], 4)
+        self.assertEqual(pending["job_before_cents"], opening["job_before_cents"])
+        self.assertEqual(pending["progress"]["totals"], opening["progress"]["totals"])
+        self.assertEqual(pending["best"]["projected_job_cents"], opening["best"]["projected_job_cents"])
+        self.assertEqual(pending["best"], self.report(*resume, day=day, budget="2970.05")["best"])
+        self.assertEqual(self.report(*resume, day=day)["budget_cents"], 300000)
+        self.assertIn("On the road 1  |  reserve $530.88", self.cli(*resume, day=day))
+        for kind, count in [("--dispatch-csv", 8), ("--progress-csv", 3)]:
+            sheet = list(csv.DictReader(io.StringIO(self.cli(*resume, kind, day=day))))
+            self.assertEqual(len(sheet), count)
+            self.assertNotIn("T05", {r["load"] for r in sheet})
+        options = [("--funding-steps", "--collection-steps"), ("--finance", "--cover-buyer-late", "2",
+                    "--cash-by", "15", "1500", "--collect-for", "3500")]
+        reports = [self.job_funded("16549.20", *resume, *opt, day=day) for opt in options]
+        self.transit()
+        ref = dict(sale="South80", bid="Fork", ticket="005")
+        self.write("deliveries", self.read("deliveries") + [dict(**ref, delivered=day, product="Sawlog",
+                                                                unit="green_short_ton", quantity="24")])
+        self.write("origins", self.read("origins") + [dict(**ref, tract="South")])
+        self.write("load_tickets", self.read("load_tickets") + [dict(**ref, load="T05")])
+        for flags, data in zip(options, reports):
+            accepted = self.job_funded("16549.20", *resume, *flags, day=day)
+            self.assertNotIn("in_transit", accepted["progress"])
+            self.assertEqual(accepted["job_before_cents"], data["job_before_cents"] + 81312)
+            self.assertEqual(accepted["job_cash"]["work_reserve_cents"], data["job_cash"]["work_reserve_cents"] + 53088)
+            for name in ("budget_cents", "credit_room_cents", "best", "funding", "collection_steps", "offers",
+                         "collection_goal", "projected_job_after_finance_cents", "worst_projected_job_cents"):
+                self.assertEqual(accepted.get(name), data.get(name), name)
+        self.change("deliveries", lambda r: r["ticket"] == "005" and r["bid"] == "Fork", quantity="23")
+        lighter = self.job_funded("16549.2", *resume, day=day)
+        self.assertEqual(lighter["budget_cents"], 297005 + 2212)
+        self.assertEqual(lighter["credit_room_cents"]["Union"], 950600 + 5600)
+        self.assertEqual(lighter["job_before_cents"], pending["job_before_cents"] + 81312 - 3388)
+
+    def test_transit_carries_first_setup_and_stumpage_across_acceptance(self):
+        original = self.cli("--dispatch-csv", day="2026-11-27")
+        (self.folder / "original.csv").write_text(original)
+        args = ("--resume-from", "original.csv")
+        links = self.folder / "load_tickets.csv"
+        links.write_text("sale,load,bid,ticket\n")
+        self.transit("South80,T06,Valley", "South80,T02,Valley")
+        pending = self.job_funded("16549.2", *args, day="2026-11-28")
+        held = pending["progress"]["in_transit"]
+        self.assertEqual([(r["load"], r["setup_cents"], r["purchase_cents"]) for r in held["lines"]],
+                         [("T02", 8500, 0), ("T06", 0, 30093)])
+        self.assertEqual(held["lines"][1]["planned_bid"], None)
+        self.assertEqual(pending["best"]["setup_cents"], 0)
+        self.write("in_transit", reversed(self.read("in_transit")))
+        self.assertEqual(self.job_funded("16549.2", *args, day="2026-11-28"), pending)
+        self.transit()
+        links.write_text("sale,load,bid,ticket\nSouth80,T02,Valley,001\nSouth80,T06,Valley,002\n")
+        arrived = self.job_funded("16549.2", *args, day="2026-11-29")
+        for name in ("budget_cents", "credit_room_cents", "best", "keep_destinations"):
+            self.assertEqual(pending[name], arrived[name], name)
+
+    def test_transit_shared_overage_before_collection_can_fund_locked_truck(self):
+        self.select("T02", "T05", "T06", "T10", "T11")
+        self.change("loads", lambda r: r["load"] == "T10", locked="1")
+        self.change("buyers", lambda r: r["buyer"] == "Union", limit_usd="7543.99")
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        day = "2027-01-01"
+        report = self.report(*resume, "--collection-steps", day=day, status=1)
+        self.assertEqual(report["credit_room_cents"]["Union"], 0)
+        self.assertEqual(report["progress"]["in_transit"]["violations"], ["Union short $0.01 credit"])
+        step, = report["collection_steps"]["steps"]
+        self.assertEqual(step["credit_gap_by_buyer_cents"]["Union"], 90001)
+        self.assertEqual(step["routes"], {"T10": "Valley"})
+        self.assertEqual(step["targets"][0]["invoice"], "V-1")
+        for cap, feasible in [("900", False), ("900.01", True)]:
+            args = (*resume, "--collection-cap", "Union", cap)
+            options = self.report(*args, "--collection-steps", day=day, status=1)
+            self.assertEqual(bool(options["collection_steps"]["steps"]), feasible)
+            goal = self.report(*args, "--finance", "--collect-for", "100", day=day, status=1)
+            self.assertEqual(bool(goal["collection_goal"]["minimum"]), feasible)
+        self.assertEqual(self.cli(*resume, "--dispatch-csv", day=day, status=1), "")
+
+    def test_transit_receipts_never_service_new_debt_or_release_the_floor(self):
+        self.select("T02", "T05", "T06", "T07", "T11")
+        self.change("loads", lambda r: r["load"] == "T07", locked="1", current_bid="Ridge")
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        self.loan("700", "35", "15")
+        args = (*resume, "--finance", "--cash-floor", "500")
+        # Fork pays on day 10 but that truck left earlier. Ridge pays on day 30.
+        missed = self.job_funded("14615.08", *args, status=1)
+        self.assertEqual(missed["budget_cents"], 3500)
+        self.assertEqual(missed["offers"]["Draw"]["status"], "maturity_shortfall")
+        self.loan("700", "35", "30")
+        too_low = self.job_funded("14615.07", *args, status=1)
+        self.assertEqual(too_low["offers"]["Draw"]["cash_gap_cents"], 1)
+        funded = self.job_funded("14615.08", *args)
+        self.assertEqual(funded["selected"], "Draw")
+        self.assertEqual(funded["offers"]["Draw"]["gross_cents"], 187920)
+        self.assertEqual(funded["best"]["routes"], {"T07": "Ridge"})
+        self.assertIsNone(self.job_funded("14615.08", *args, "--cash-by", "15", "0.01", status=1)["best"])
+
+    def test_transit_invalid_replays_withhold_dispatch(self):
+        self.change("loads", lambda r: r["load"] == "T07", current_bid="Ridge", locked="1")
+        resume = self.original_dispatch()
+        self.transit()
+        self.assertNotIn("in_transit", self.report(*resume)["progress"])
+        for links in [("Other,T05,Fork",), ("South80,T02,Fork",), ("South80,T07,Fork",),
+                      ("South80,T05,Mill",), ("South80,T00,Fork",), ("South80,T10,Ridge",),
+                      ("South80,T05,Fork", "South80,T05,Valley")]:
+            with self.subTest(links=links):
+                self.transit(*links)
+                self.cli(*resume, "--dispatch-csv", status=2)
+        self.transit("South80,T07,Ridge")
+        self.assertEqual(self.report(*resume)["locked"], {})
+        self.assertIn("repeat dispatch", self.run_tool("--dispatch", "--dispatch-csv", status=2))
+        (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
+        self.assertIn("in_transit.csv requires --resume-from", self.cli("--dispatch-csv", status=2))
+
     def test_job_cash_reconciles_reserves_and_tracks_a_return(self):
         expected = dict(opening_cents=1704920, usable_cents=320000, excluded_cleared_cents=285000,
                         work_reserve_cents=859734, purchase_reserve_cents=815186,

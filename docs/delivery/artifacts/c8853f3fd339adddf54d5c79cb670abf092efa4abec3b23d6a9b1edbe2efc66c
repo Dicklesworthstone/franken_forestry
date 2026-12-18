@@ -1,0 +1,13 @@
+test_bad_chain_and_missing_information_never_reach_git (test_bootchain_receipts.DailyPush.test_bad_chain_and_missing_information_never_reach_git) ... ok
+test_hook_time_chain_change_does_not_append_or_undo_the_edit (test_bootchain_receipts.DailyPush.test_hook_time_chain_change_does_not_append_or_undo_the_edit) ... ok
+test_wrong_hook_responses_preserve_chain_then_retry_the_pushed_commit (test_bootchain_receipts.DailyPush.test_wrong_hook_responses_preserve_chain_then_retry_the_pushed_commit) ... ok
+test_delayed_coverage_retains_first_witness_and_uses_exact_info_sets (test_bootchain_receipts.Receipts.test_delayed_coverage_retains_first_witness_and_uses_exact_info_sets) ... ok
+test_earlier_publication_applies_even_if_another_lookup_key_is_later (test_bootchain_receipts.Receipts.test_earlier_publication_applies_even_if_another_lookup_key_is_later) ... ok
+test_late_receipt_cannot_be_backdated_or_widened (test_bootchain_receipts.Receipts.test_late_receipt_cannot_be_backdated_or_widened) ... ok
+test_refused_append_leaves_the_chain_unchanged (test_bootchain_receipts.Receipts.test_refused_append_leaves_the_chain_unchanged) ... ok
+test_strict_deadline_cannot_be_extended_by_a_missing_or_later_publication (test_bootchain_receipts.Receipts.test_strict_deadline_cannot_be_extended_by_a_missing_or_later_publication) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 5.228s
+
+OK

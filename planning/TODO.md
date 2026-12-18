@@ -3,6 +3,29 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep the first forecast witness valid at import (ff-wp-03-bmd.16)
+
+- [x] Refresh robot rankings, host roles and RCH capacity. Claim the offline handoff and notify peers.
+- [x] Reproduce three late registrations becoming zero after editing only the final receipt's time at `94f84b6`.
+- [x] Require the witness source and both timestamp bounds to match the GitReceive token on append and replay.
+  - [x] Refuse shifted, widened, ill-typed and incomplete evidence. Keep genuine late receipts and report 225.
+  - [x] Check monotone heads and compute the exact set of information files covered by each receipt.
+  - [x] Check 225 overlapping prefixes. Compare deferred forecasts, next information sets and first witnesses.
+  - [x] Enforce the committed Strict start without a publication date. Reject equality at the deadline.
+    The three supplied availability rows remain late. The baseline at sequence 2 is late too.
+- [x] Check the chain before the daily push. Commit just the chain and check the pushed blob, commit and ref.
+  - [x] Exercise staged unrelated work, a retry, an invalid chain, seven hook failures and a concurrent edit.
+- [x] Regenerate examples. Forecast and archive bytes are unchanged. Independent `b3sum` and Python agree
+  on the final line digest `ba5b77ac463d7128dadaad4471ebec9113098a356d7d44a330113902c5b51758`.
+  - [x] Check point times in the Rust fixture reader at `126d328` and submit the native test on RCH.
+  - [ ] Confirm `bd116_python_goldens_decode_in_rust` on an admitted worker. The first request stopped
+    at disk admission (120, acknowledged) and the retry exhausted remote attempts (103). No native pass.
+- [x] Pass the [eight receipt tests](../docs/delivery/artifacts/c8853f3fd339adddf54d5c79cb670abf092efa4abec3b23d6a9b1edbe2efc66c) and
+  [11 bootstrap steps](../docs/delivery/artifacts/1d3f6cf6c53d15fb5fcbbbd39f3053c4bcaec474bce0d05c25e849996aa53bc4) with synthetic tokens at `8e39322`.
+  Registrar self-tests passed 31/31, Week-1 passed 106/106 and repository Python passed 225/225.
+- [x] Close the offline bead. Check 871 issues and all 340 artifact hashes. Notify both peers.
+- [ ] Check the 18 static commands on `8e39322` with its own Git history and Beads file.
+
 ## Obtain the first terms pin for an approved release (ff-wp-03-bmd.15)
 
 - [x] Check robot rankings, the host list and BD-115. Claim the offline work and coordinate files.

@@ -11,7 +11,7 @@ from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins
 from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
 from shift_progress import (IDENTITY, MONEY, dispatch_values, display_progress, read_original,
-                            remaining_market, verify_original)
+                            remaining_market, with_progress)
 
 
 MAX_LOADS = 200
@@ -127,13 +127,12 @@ def prepare_shift(directory, cutoff, resume_from):
         raise ValueError("load_tickets.csv requires --resume-from with the original dispatch")
     shift = Shift(directory, cutoff)
     if resume_from is None:
-        return shift, {}
+        return shift, None
     day, plan = read_original(resume_from, shift.market, cutoff)
-    planned = verify_original(Shift(directory, day), day, plan)
     # The current job already includes these tickets in setup, stumpage,
     # credit and reserves. Only the physical proposal still needs adjusting.
-    shift.market, progress = remaining_market(links, shift, day, planned)
-    return shift, dict(progress=progress)
+    shift.market, progress = remaining_market(links, shift, day, Shift(directory, day), plan)
+    return shift, progress
 
 
 class Search:
@@ -399,7 +398,7 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
                job_cash=None, cash_floor=None, resume_from=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
-    shift, context = prepare_shift(directory, cutoff, resume_from)
+    shift, progress = prepare_shift(directory, cutoff, resume_from)
     budget, funds = shift.spending(budget, job_cash, cash_floor)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
@@ -412,7 +411,7 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
     report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=locks,
                   job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
                   credit_room_cents=shift.room, violations=violations, best=None,
-                  keep_destinations=None, rerouting_gain_cents=None, **funds, **context)
+                  keep_destinations=None, rerouting_gain_cents=None, **funds)
     if not violations:
         best = Search(shift, budget).solve()
         report["best"] = best
@@ -423,7 +422,7 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
         report["funding"] = Funding(shift, budget).compare(report)
     if collections:
         report["collection_steps"] = CollectionSteps(shift, budget, collection_caps).compare(report)
-    return report
+    return with_progress(report, progress)
 
 
 def display_caps(options):

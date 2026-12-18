@@ -1182,6 +1182,31 @@ With a link sheet present, `--next-loads` requires `--resume-from`.
 Append new links for each replay. Save the new `--dispatch-csv` separately.
 It lists only unfinished loads and has just the header once all have arrived.
 
+To check billing against the loads that arrived, use the same files
+and compare two cutoffs.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 --resume-from "$work/first.csv" --progress-csv
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-01 --budget 3000 --resume-from "$work/first.csv" --progress-csv
+```
+
+T02 brought $1,100 at scale, **$50 below** the original Fork route.
+The two trucks sent despite a hold added $2,400 gross. All $3,500 was
+unbilled on November 30. Invoice V-1 covers it on December 1. A blank
+billed amount means the line was missing. An explicit zero stays zero.
+Check short and excess amounts separately. A discrepancy anywhere on an
+invoice flags the entire invoice for review. Posting a bill does not
+establish payment.
+
+The text and JSON reports compare job contribution against the first
+projection. In this example the job earned another $1,319.07 on contract
+terms through November 30. Completing the revised plan would bring the
+job to $3,413.19, compared with $3,184.95 on the first plan. The difference
+includes changed work and the new budget. With `--finance` the comparison
+includes fees and interest and shows the worst covered delay when requested.
+If the shift is infeasible, `--progress-csv` still reports past deliveries
+and exits 1. No new projection or dispatch is available in that case.
+
 #### How much of the original job cash is still available?
 
 Use `--job-cash` for the money allocated **at the beginning of the sale**,

@@ -8,6 +8,7 @@ from itertools import chain
 from finance import CASH, funded_case, installments, read_facilities, read_payments
 from next_loads import CollectionSteps, Search, display_caps, display_context, display_routes, prepare_shift
 from sale import BASIS, dollars, rounded
+from shift_progress import with_progress
 
 
 class Payments:
@@ -510,13 +511,13 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
-    shift, context = prepare_shift(directory, cutoff, resume_from)
+    shift, progress = prepare_shift(directory, cutoff, resume_from)
     cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
     report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, deadline)
-    report.update(funds, **context)
+    report.update(funds)
     if collect_for is not None:
         goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
                               collection_caps, deadline)
@@ -524,7 +525,7 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
         if collection_caps and comparison["minimum"] is None:
             comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
         report["collection_goal"] = comparison
-    return report
+    return with_progress(report, progress)
 
 
 def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days=0, deadline=None):

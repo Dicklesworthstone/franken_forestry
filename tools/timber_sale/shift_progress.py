@@ -1,9 +1,10 @@
 """Match an original dispatch to accepted scale in one intake window."""
 
 import csv
+import sys
 
 from dispatch import Intake, Market, decimal_text
-from sale import iso_day, number, rows, same_sale
+from sale import dollars, iso_day, number, rows, same_sale
 
 
 MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
@@ -56,15 +57,29 @@ def verify_original(original, day, plan):
         expected = dispatch_values(original.market.sale, day.isoformat(), line) + extra
         if list(plan[line["load"]].values()) != expected:
             raise ValueError(f"original dispatch does not match proposal or pricing for {line['load']}")
-    return {r["load"]: r for r in priced["lines"]}
+    return priced
 
 
-def remaining_market(path, shift, day, planned):
+def billing(line, review):
+    stated, gap = line["stated"], line["difference_cents"]
+    return dict(buyer=line["buyer"], invoice=line["invoice"], issues=line["issues"],
+                invoice_review=line["invoice"] in review,
+                billed_cents=stated["gross_cents"] if stated else None,
+                unbilled_cents=gap if not stated else 0, short_cents=max(gap, 0) if stated else 0,
+                excess_cents=max(-gap, 0))
+
+
+def remaining_market(path, shift, day, original, plan):
     market = shift.market
+    priced = verify_original(original, day, plan)
+    planned = {r["load"]: r for r in priced["lines"]}
     # Accepted scale controls completion, even before an invoice is issued.
     tracts = {(t["bid"], t["ticket"]): name for name, tract in shift.signed.items() for t in tract["tickets"]}
-    accepted = {(t["bid"], t["ticket"]): t for t in shift.book["reconciliation"]["lines"]
-                if t["accepted"] and t["delivered"] > day.isoformat()}
+    book = shift.book["reconciliation"]
+    review = set(book["review_invoices"])
+    start = day.isoformat()
+    accepted = {(t["bid"], t["ticket"]): t for t in book["lines"]
+                if t["accepted"] and t["delivered"] > start}
     mills = {k: Intake(v.slots, v.limits.copy()) for k, v in market.mills.items()}
     loads, completed = market.loads.copy(), []
     for where, row in rows(path, "sale load bid ticket", allow_empty=True):
@@ -94,17 +109,38 @@ def remaining_market(path, shift, day, planned):
             changes.append("product changed")
         if actual["unit"] != prior["unit"] or actual["quantity_thousandths"] != load.quantity:
             changes.append("scale changed")
+        expected = prior.get("gross_cents", 0)
         completed.append(dict(load=key, tract=shift.origins[key], planned_bid=prior["bid"],
                               planned_product=load.product, planned_unit=prior["unit"],
                               planned_quantity_thousandths=load.quantity, changes=changes,
-                              bid=bid, ticket=ticket, delivered=line["delivered"], **actual))
+                              planned_gross_cents=expected, gross_change_cents=actual["gross_cents"] - expected,
+                              bid=bid, ticket=ticket, delivered=line["delivered"], **actual, **billing(line, review)))
     if accepted:
         bid, ticket = min(accepted)
         raise ValueError(f"{path.name} missing new accepted ticket {bid} {ticket}")
-    progress = dict(original_as_of=day.isoformat(), remaining=len(loads),
+    fields = ("planned_gross", "gross", "billed", "unbilled", "short", "excess")
+    totals = {k + "_cents": sum(r[k + "_cents"] or 0 for r in completed) for k in fields}
+    totals["scheduled_change_cents"] = sum(r["gross_change_cents"] for r in completed if r["planned_bid"])
+    totals["additional_gross_cents"] = sum(r["gross_cents"] for r in completed if not r["planned_bid"])
+    progress = dict(original_as_of=start, remaining=len(loads), totals=totals,
+                    original_projection_cents=priced["projected_job_cents"],
+                    job_change_cents=shift.earnings - original.earnings,
                     completed=sorted(completed, key=lambda r: r["load"]),
                     intake={k: dict(slots=v.slots, product_slots=v.limits) for k, v in mills.items()})
     return Market(market.sale, market.units, market.bids, mills, loads), progress
+
+
+def with_progress(report, progress):
+    if progress is not None:
+        report["progress"] = progress
+        if report["best"]:
+            projection = report.get("projected_job_after_finance_cents", report["best"]["projected_job_cents"])
+            baseline = progress["original_projection_cents"]
+            progress["revised_projection_cents"] = projection
+            progress["projection_change_cents"] = projection - baseline
+            if "worst_projected_job_cents" in report:
+                progress["worst_change_cents"] = report["worst_projected_job_cents"] - baseline
+    return report
 
 
 def display_progress(progress):
@@ -112,5 +148,42 @@ def display_progress(progress):
           f"  |  {progress['remaining']} remaining")
     for line in progress["completed"]:
         note = ", ".join(line["changes"]) or "as planned"
+        bill = f"{line['invoice']} {dollars(line['billed_cents'])}" if line["invoice"] else "unbilled"
+        if line["invoice_review"]:
+            bill += " (review invoice)"
         print(f"  {line['load']}  |  {line['planned_bid'] or 'hold'} to {line['bid']} ticket {line['ticket']}"
-              f"  |  {line['product']} {decimal_text(line['quantity_thousandths'], 3)} {line['unit']}  |  {note}")
+              f"  |  {line['product']} {decimal_text(line['quantity_thousandths'], 3)} {line['unit']}  |  {note}"
+              f"  |  gross {dollars(line['gross_cents'])}  |  {bill}")
+    t = progress["totals"]
+    print(f"Delivered loads  |  planned gross {dollars(t['planned_gross_cents'])}"
+          f"  |  scheduled load change {dollars(t['scheduled_change_cents'])}"
+          f"  |  extra loads {dollars(t['additional_gross_cents'])}  |  accepted {dollars(t['gross_cents'])}")
+    print(f"Billed {dollars(t['billed_cents'])}  |  unbilled {dollars(t['unbilled_cents'])}"
+          f"  |  short {dollars(t['short_cents'])}  |  excess {dollars(t['excess_cents'])}")
+    print(f"Job contribution change so far {dollars(progress['job_change_cents'])}"
+          f"  |  original projection {dollars(progress['original_projection_cents'])}")
+    if "projection_change_cents" in progress:
+        print(f"Revised projection {dollars(progress['revised_projection_cents'])}"
+              f"  |  change {dollars(progress['projection_change_cents'])}")
+        if "worst_change_cents" in progress:
+            print(f"Change under worst covered delay {dollars(progress['worst_change_cents'])}")
+
+
+def export_progress(report):
+    progress = report["progress"]
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    fields = ("load", "tract", "planned_bid", "planned_product", "planned_unit")
+    actual = ("bid", "buyer", "ticket", "delivered", "product", "unit")
+    writer.writerow(["sale", "original_as_of", "as_of", *fields, "planned_quantity", "planned_gross_usd",
+                     *actual, "quantity", "gross_usd", "gross_change_usd", "changes", "invoice", "billed_usd",
+                     "unbilled_usd", "short_usd", "excess_usd", "issues", "invoice_review"])
+    for r in progress["completed"]:
+        writer.writerow([report["sale"], progress["original_as_of"], report["as_of"], *(r[k] for k in fields),
+                         decimal_text(r["planned_quantity_thousandths"], 3), decimal_text(r["planned_gross_cents"], 2),
+                         *(r[k] for k in actual), decimal_text(r["quantity_thousandths"], 3),
+                         decimal_text(r["gross_cents"], 2), decimal_text(r["gross_change_cents"], 2),
+                         "|".join(r["changes"]), r["invoice"],
+                         decimal_text(r["billed_cents"], 2) if r["billed_cents"] is not None else "",
+                         *(decimal_text(r[k + "_cents"], 2) for k in ("unbilled", "short", "excess")),
+                         "|".join(r["issues"]), int(r["invoice_review"])])
+    return int(report["best"] is None)

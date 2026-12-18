@@ -21,6 +21,7 @@ from receivables import balances, display_balances, export_queue
 from reconciliation import export_corrections
 from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
+from shift_progress import export_progress
 from stumpage import compare_stumpage, display_guarantees, display_stumpage, export_guarantees
 
 
@@ -92,6 +93,8 @@ def main():
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
     output.add_argument("--exceptions-csv", action="store_true", help="export audit or reconciliation discrepancies")
     output.add_argument("--dispatch-csv", action="store_true", help="export the --dispatch or --next-loads plan")
+    output.add_argument("--progress-csv", action="store_true",
+                        help="export delivered loads, gross changes and invoice gaps with --resume-from")
     output.add_argument("--steps-csv", action="store_true", help="export funding thresholds for --next-loads")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
@@ -147,6 +150,8 @@ def main():
         parser.error("supply --next-loads with either --budget or --job-cash")
     if args.resume_from and not args.next_loads:
         parser.error("--resume-from requires --next-loads")
+    if args.progress_csv and not args.resume_from:
+        parser.error("--progress-csv requires --resume-from")
     if args.cash_floor is not None and args.job_cash is None:
         parser.error("--cash-floor requires --job-cash")
     if args.cash_by and not (args.next_loads and args.finance):
@@ -208,6 +213,8 @@ def main():
                                     funding=steps, collections=args.collection_steps, **funds)
             if args.steps_csv:
                 return export_steps(report)
+            if args.progress_csv:
+                return export_progress(report)
             if args.dispatch_csv:
                 return export_next(report)
         elif args.credit_as_of:

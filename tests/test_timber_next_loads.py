@@ -112,6 +112,78 @@ class NextLoads(unittest.TestCase):
         for opt, data in zip(options, funded):
             self.assertEqual(self.job_funded("16549.2", *opt), data)
 
+    def test_resume_traces_gross_and_job_contribution_before_and_after_posting(self):
+        original = self.report(day="2026-11-28")
+        resume = self.original_dispatch()
+        for day, posted in [("2026-11-30", False), ("2026-12-01", True)]:
+            report = self.report(*resume, day=day)
+            progress = report["progress"]
+            expected = dict(planned_gross_cents=115000, scheduled_change_cents=-5000,
+                            additional_gross_cents=240000, gross_cents=350000, short_cents=0, excess_cents=0,
+                            unbilled_cents=0 if posted else 350000, billed_cents=350000 if posted else 0)
+            self.assertEqual(progress["totals"], expected)
+            self.assertEqual(progress["original_projection_cents"], original["best"]["projected_job_cents"])
+            self.assertEqual(progress["job_change_cents"], report["job_before_cents"] - original["job_before_cents"])
+            self.assertEqual((progress["job_change_cents"], progress["projection_change_cents"]), (131907, 22824))
+            sheet = list(csv.DictReader(io.StringIO(self.cli(*resume, "--progress-csv", day=day))))
+            self.assertEqual([(r["ticket"], r["gross_change_usd"]) for r in sheet],
+                             [("001", "-50.00"), ("002", "1500.00"), ("003", "900.00")])
+            for row, line in zip(sheet, progress["completed"]):
+                self.assertEqual(row["invoice"], "V-1" if posted else "")
+                self.assertEqual(row["billed_usd"], row["gross_usd"] if posted else "")
+                self.assertEqual(row["issues"], "" if posted else "missing")
+                self.assertEqual(line["billed_cents"], line["gross_cents"] if posted else None)
+            text = self.cli(*resume, day=day)
+            self.assertIn("Revised projection $3,413.19  |  change $228.24", text)
+            self.assertIn("Billed $3,500.00" if posted else "unbilled $3,500.00", text)
+        data = self.job_funded("16549.20", *resume, "--finance", "--cover-buyer-late", "2")
+        self.assertEqual(data["selected"], "Local")
+        progress = data["progress"]
+        self.assertEqual(progress["revised_projection_cents"], data["projected_job_after_finance_cents"])
+        self.assertEqual(progress["worst_change_cents"], data["worst_projected_job_cents"] - 318495)
+        self.assertEqual((progress["projection_change_cents"], progress["worst_change_cents"]), (75882, 75757))
+
+    def test_resume_zero_dollar_invoice_line_and_offsetting_excess(self):
+        resume = self.original_dispatch()
+        for key, gross in (("001", "0"), ("002", "2600")):
+            self.change("invoice_lines", lambda r: r["bid"] == "Valley" and r["ticket"] == key, gross_usd=gross)
+        report = self.report(*resume)
+        progress = report["progress"]
+        t = progress["totals"]
+        self.assertEqual(t["gross_cents"], t["billed_cents"])
+        self.assertEqual((t["unbilled_cents"], t["short_cents"], t["excess_cents"]), (0, 110000, 110000))
+        lines = progress["completed"]
+        self.assertEqual([r["issues"] for r in lines], [["arithmetic"], ["arithmetic"], []])
+        self.assertTrue(all(r["invoice_review"] for r in lines))
+        sheet = list(csv.DictReader(io.StringIO(self.cli(*resume, "--progress-csv"))))
+        self.assertEqual(sheet[0]["billed_usd"], "0.00")
+        self.assertEqual(sheet[0]["short_usd"], "1100.00")
+        self.assertEqual(sheet[1]["excess_usd"], "1100.00")
+        self.assertEqual(sheet[2]["invoice_review"], "1")
+        self.assertIn("review invoice", self.cli(*resume))
+        for options in [(), ("--finance",)]:
+            args = ("--next-loads", DAY, "--job-cash", "0", *resume, *options)
+            data = json.loads(self.run_tool(*args, "--json", status=1))
+            self.assertNotIn("revised_projection_cents", data["progress"])
+            self.assertEqual(self.run_tool(*args, "--dispatch-csv", status=1), "")
+            self.assertEqual(self.run_tool(*args, "--progress-csv", status=1).splitlines()[1:],
+                             self.cli(*resume, "--progress-csv").splitlines()[1:])
+
+    def test_resume_no_deliveries_since_dispatch(self):
+        self.assertIn("requires --resume-from", self.cli("--progress-csv", status=2))
+        self.change("loads", lambda _: True, current_bid="")
+        first = self.report(day="2026-12-01")
+        path = self.folder / "empty.csv"
+        path.write_text(self.cli("--dispatch-csv", day="2026-12-01"))
+        (self.folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+        args = ("--resume-from", str(path))
+        report = self.report(*args, day="2026-12-02")
+        self.assertEqual(report["best"], first["best"])
+        self.assertEqual(report["progress"]["completed"], [])
+        self.assertEqual(set(report["progress"]["totals"].values()), {0})
+        self.assertEqual(report["progress"]["job_change_cents"], 0)
+        self.assertEqual(len(self.cli(*args, "--progress-csv", day="2026-12-02").splitlines()), 1)
+
     def test_resume_progressive_cutoffs_locks_and_last_truck(self):
         self.select("T02", "T06", "T11")
         self.change("loads", lambda r: r["load"] != "T06", current_bid="Valley", locked="1")

@@ -1,0 +1,32 @@
+{
+  "batch": 0,
+  "questions": [
+    {
+      "stream_id": "tx.ttpt.pine_saw",
+      "source": "tamu.ttpt",
+      "method": "tamu.ttpt.volwt.2026",
+      "window": {"lo": 1772323200000000, "hi": 1777593600000000},
+      "horizon_days": 60,
+      "rule": "Availability",
+      "scoring": {"Crps": {"span": {"Constant": 20}, "weights": "Equal"}},
+      "inputs": ["b6e2d7befd30198773a7ac79286d2650c0808353ad6ccc149f15a84b902aa992"],
+      "records": [
+        {
+          "author": {"Baseline": {"id": "persistence"}},
+          "procedure": "2359ebc8025796c5856f639fb31e5507d98393be00eec31929ee1bb56e970489",
+          "dist": {"Dirac": {
+            "at": {"mantissa": "315", "scale": 1, "unit": 21},
+            "basis": "29b298e9ab9e515b00a5a13bc77a03abc119f1ae91a25cb2729690d5b870b283"
+          }},
+          "status_p": null
+        },
+        {
+          "author": {"Human": {"person": "owner-lead", "role": "forecaster"}},
+          "procedure": "2359ebc8025796c5856f639fb31e5507d98393be00eec31929ee1bb56e970489",
+          "dist": {"Normal": {"mu": 32.5, "sd": 4}},
+          "status_p": null
+        }
+      ]
+    }
+  ]
+}

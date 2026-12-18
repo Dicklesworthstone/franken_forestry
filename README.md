@@ -4721,6 +4721,51 @@ The frozen example illustrates why this matters. Its PPI forecast at sequence 4 
 BCTS auction baseline at sequence 2. The chain is intact, but both fields differ, so
 `--require-pairable` returns FFOREST-REF-224 (exit 3).
 
+### How do I register a forecast and its baselines?
+
+Use `register` to write one local batch of Week-2 price forecasts. This
+[sample batch](tools/bootchain/registration.json) compares a TTPT forecast
+with a persistence baseline. Try it in a temporary directory from the repository root.
+
+```bash
+run_dir="$(mktemp -d)" &&
+gold=tools/bootchain/goldens &&
+python3 -I tools/bootchain/bootchain.py register --batch tools/bootchain/registration.json \
+  --chain "$run_dir/forecasts.ndjson" --ids-csv "$gold/ids.csv" \
+  --bd115-receipts "$gold/bd115_receipts.json" &&
+python3 -I tools/bootchain/bootchain.py verify --chain "$run_dir/forecasts.ndjson" \
+  --info-dir "$run_dir/info" --ids-csv "$gold/ids.csv" \
+  --bd115-receipts "$gold/bd115_receipts.json" --require-pairable
+```
+
+The two lines match the first two lines of `golden.ndjson`. Both appear in
+`deferred_seqs` because this command makes no push and issues no witness receipt.
+
+For a new batch, use your own chain path, frozen `ids.csv` and the Week-1 content
+array described above. Write ordinary JSON following the sample. The registrar
+produces canonical P-8 bytes and the `info/` files beside the chain.
+
+- Give each batch its own unsigned 64-bit number. Each question supplies a source,
+  method edition, target window in Unix microseconds, horizon in days, registration
+  rule, scoring rule and the content hashes actually read. The stream selects
+  the series, resolver, lane and region from a single frozen row.
+- Put all `Baseline` or `Reference` records first in each question. Each following
+  candidate cites all of them. Use another question group if the inputs or
+  comparator set differ. Supply the actual procedure digest for each record.
+- The command covers raw regional price forecasts for the stated window under
+  `FirstPublicationHashed`. Supply a Normal, LogNormal, Uniform, Bernoulli or Dirac
+  law. Dirac requires an exact quantity and basis digest. An auction also needs
+  `status_p` in the declared status order. Native import checks the basis in CAS
+  and verifies the witness signature.
+
+Keep the returned line digests. To detect an edit to an unwitnessed last line,
+pass the previously saved head to `register --expected-head` when adding the
+next batch. After a daily push, use its `receipt_digest`. Retrying an identical
+batch with its original predecessor leaves the chain unchanged, even after a
+receipt. Reusing the number with changed records fails. Each registration checks
+the supplied inputs against the current capture array and earlier information
+files against their own committed digests.
+
 ### Did the forecast reach the witness in time?
 
 Run `verify` with `--availability "$availability"` to compare each forecast's first covering

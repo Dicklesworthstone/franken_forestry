@@ -3,6 +3,27 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Register a supplied forecast before the first witness (ff-wp-03-bmd.18)
+
+- [x] Recheck robot triage, plan, ready work, host roles and the Week-1 decisions. Keep BD-021, 115,
+  116 and 444 open for their own inputs. Claim the offline registration work and notify both peers.
+- [x] Trace BD-116 into BD-289. On `73c965b` the public registrar could only write fixtures. Reproduce
+  a broken first sequence growing to two lines and a resolver accepting a different market's lane.
+- [x] Read an operator batch through the existing CLI. Keep the generated line and information formats.
+  - [x] Read frozen identifiers as rows. Bind each question to source, series and window.
+  - [x] Register from a loopback Week-1 export. Reject the old TTPT hash after the publisher revises it.
+  - [x] Link candidates to earlier comparators in the same question without precomputing hashes.
+  - [x] Check the whole prefix and proposed batch before writing. Keep previous input files across revisions.
+  - [x] Distinguish an identical retry from conflicting reuse, including after a receipt. Test concurrent calls.
+- [x] Match the first four retained forecast lines and both information files byte for byte.
+  - [x] Refuse malformed laws, identifiers, order, input sets and changed or damaged history.
+  - [x] Alter the unwitnessed last forecast while keeping every link valid. Refuse it with a retained head.
+  - [x] Reproduce a trailing newline and an oversized denominator passing the ratio decoder. Refuse both
+    and an out-of-range numerator. Check 41 null substitutions before any chain or information file appears.
+  - [x] Rehearse register, verify, local Git push, synthetic receipt and retry. Confirm first coverage.
+  - [x] Run the documented example. Pass 10 new CLI tests, 31 self-tests, 11 bootstrap steps and 106 Week-1 tests.
+- [ ] Retain results and limits. Recheck Beads, artifacts, static checks, mirrors and peer handoff.
+
 ## Replay the verified timber balances with a single episode build (ff-wp-07-i05.41)
 
 - [x] Refresh both robot rankings, ready work, host roles and the original terminal records.

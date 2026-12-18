@@ -71,11 +71,16 @@ def parse_ratio(raw: Any, locator: str = "p8.ratio") -> Fraction:
     """Strictly parse a lowest-terms 'num/den' string; refuse non-canonical spellings with 218."""
     if not isinstance(raw, str):
         raise ref218(locator, "ratio must be a string")
-    m = _RATIO_RE.match(raw)
+    m = _RATIO_RE.fullmatch(raw)
     if not m:
         raise ref218(locator, f"non-canonical ratio spelling {raw!r}")
+    # Native Ratio stores an i64 numerator and a nonzero u64 denominator.
+    if max(len(m.group(1)), len(m.group(2))) > 20:
+        raise ref218(locator, "ratio exceeds native storage bounds")
     num = int(m.group(1))
     den = int(m.group(2))
+    if not -(1 << 63) <= num < 1 << 63 or den >= 1 << 64:
+        raise ref218(locator, "ratio exceeds native storage bounds")
     if num == 0 and den != 1:
         raise ref218(locator, f"zero ratio must be '0/1', got {raw!r}")
     if math.gcd(abs(num), den) != 1:
@@ -216,16 +221,14 @@ def _parse_int_strict(token: str) -> int:
     return int(token)
 
 
-def decode_strict(raw: bytes) -> Any:
-    """Decode UTF-8 bytes as strict P-8 JSON, verifying byte-identical re-encoding (218)."""
+def decode_input(raw: bytes) -> Any:
+    """Read operator JSON with P-8 number, Unicode and duplicate-key checks."""
     if raw.startswith(b"\xef\xbb\xbf"):
         raise ref218("p8.decode.bom", "UTF-8 BOM forbidden in P-8")
     try:
         text = raw.decode("utf-8", errors="strict")
     except UnicodeDecodeError as exc:
         raise ref218("p8.decode.utf8", f"invalid UTF-8: {exc}") from exc
-    if not text or text != text.strip():
-        raise ref218("p8.decode.whitespace", "empty input or surrounding whitespace forbidden")
     try:
         value = json.loads(
             text,
@@ -239,6 +242,14 @@ def decode_strict(raw: bytes) -> Any:
     except (json.JSONDecodeError, ValueError) as exc:
         raise ref218("p8.decode.syntax", f"invalid JSON: {exc}") from exc
     _check_no_surrogates(value)
+    return value
+
+
+def decode_strict(raw: bytes) -> Any:
+    """Decode UTF-8 bytes as strict P-8 JSON, verifying byte-identical re-encoding (218)."""
+    if not raw or raw != raw.strip():
+        raise ref218("p8.decode.whitespace", "empty input or surrounding whitespace forbidden")
+    value = decode_input(raw)
     reencoded = encode_bytes(value)
     if reencoded != raw:
         raise ref218("p8.decode.noncanonical", "input JSON does not match canonical P-8 bytes")

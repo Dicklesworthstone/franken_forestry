@@ -50,6 +50,7 @@ from p8 import (
     QuotedInt,
     RefusalError,
     _reject_duplicate_keys,
+    decode_input,
     decode_strict,
     encode_bytes,
     encode_str,
@@ -328,6 +329,8 @@ def validate_record_sans_world(
     status_p = rec["status_p"]
     if isinstance(scoring, dict) and "AuctionOutcome" in scoring:
         ao = scoring["AuctionOutcome"]
+        if not isinstance(ao, dict):
+            raise ref239("bootchain.record.auction", "expected an auction scoring rule")
         statuses = ao.get("statuses")
         if not isinstance(statuses, list) or not statuses:
             raise ref239("bootchain.record.statuses", "AuctionOutcome requires non-empty statuses")
@@ -361,20 +364,17 @@ def validate_record_sans_world(
         if status_p is not None:
             raise ref239("bootchain.record.status_p_unexpected", "status_p must be null off-auction")
         if isinstance(scoring, dict) and "Interval" in scoring:
+            if not isinstance(scoring["Interval"], dict):
+                raise ref239("bootchain.record.interval", "expected an interval scoring rule")
             parse_ratio(scoring["Interval"].get("level"), "bootchain.record.interval_level")
 
     # Optional frozen ids.csv membership check (B3D-WP-03-52, -11).
     if ids_table is not None:
-        valid_resolvers = {r["resolver_id"] for r in ids_table.values()}
-        valid_lanes = {r["lane_id"] for r in ids_table.values()}
-        valid_regions = {r["region_id"] for r in ids_table.values()}
-        if rec["resolver"] not in valid_resolvers:
-            raise ref218("bootchain.ids.resolver", f"resolver {rec['resolver']!r} not in ids.csv")
-        if rec["lane"] not in valid_lanes:
-            raise ref218("bootchain.ids.lane", f"lane {rec['lane']!r} not in ids.csv")
-        seg_region = rec["segment"].get("region")
-        if seg_region not in valid_regions:
-            raise ref218("bootchain.ids.region", f"region {seg_region!r} not in ids.csv")
+        identity = (rec["resolver"], rec["lane"], seg.get("region"))
+        if seg.get("lane") != rec["lane"] or not any(
+            identity == (r["resolver_id"], r["lane_id"], r["region_id"]) for r in ids_table.values()
+        ):
+            raise ref218("bootchain.ids.stream", "resolver, lane and region must match one frozen row")
 
 
 def is_baseline_author(author: Any) -> bool:
@@ -385,9 +385,7 @@ def is_baseline_author(author: Any) -> bool:
     keys = {"id"} if tag == "Baseline" else {"institution", "series"}
     fields = author[tag]
     if (len(author) != 1 or not isinstance(fields, dict) or fields.keys() != keys
-            or any(not isinstance(v, str) or not v or v != v.strip()
-                   or any(unicodedata.category(c) == "Cc" for c in v)
-                   for v in fields.values())):
+            or not all(map(_identifier, fields.values()))):
         raise ref218("bootchain.record.author", f"invalid {tag} principal")
     return True
 
@@ -435,13 +433,20 @@ def _existing_lines(raw: bytes) -> list[tuple[bytes, dict[str, Any], str]]:
     return out
 
 
-def _append_if_current(path: Path, expected: bytes, lines: list[bytes]) -> None:
+def _append_if_current(path: Path, expected: bytes, lines: list[bytes],
+                       info_files: dict[Path, bytes] | None = None) -> None:
     """Serialize the final comparison and append, without holding a lock across Git or the hook."""
     with path.open("r+b" if expected else "a+b") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         fh.seek(0)
         if fh.read() != expected or not os.path.samestat(os.fstat(fh.fileno()), path.stat()):
             raise ref218("bootchain.append.changed", "chain changed before append")
+        for target, raw in (info_files or {}).items():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as info:
+                info.write(raw)
+                info.flush()
+                os.fsync(info.fileno())
         fh.seek(0, os.SEEK_END)
         fh.write(b"".join(line + b"\n" for line in lines))
         fh.flush()
@@ -456,16 +461,31 @@ def append_batch(
     info_sets_map: dict[str, list[str]],
     allowed_bd115: set[str] | None = None,
     ids_table: dict[str, dict[str, str]] | None = None,
+    *,
+    baseline_rows: list[list[int]] | None = None,
+    expected_head: str | None = None,
 ) -> list[str]:
     """Append one atomic registration batch enforcing INV-FCST-4 same-tx baselines."""
     verify_vectors()
+    if type(batch_num) is not int or not 0 <= batch_num < 2**64 or not records:
+        raise ref218("bootchain.append.batch", "expected a u64 batch number and at least one record")
+    if chain_path.is_symlink() or (chain_path.exists() and not chain_path.is_file()):
+        raise ref218("bootchain.append.path", "expected a regular chain file")
     before = chain_path.read_bytes() if chain_path.exists() else b""
     existing = _existing_lines(before)
-    seq = len(existing)
-    prev = existing[-1][2] if existing else ZERO_DIGEST
+    if existing:
+        # A publisher may have revised a release. Check old information files
+        # against their committed digests, new inputs against today's capture.
+        _verify_lines(existing, info_dir, ids_table=ids_table)
+    previous = [i for i, (_, obj, _) in enumerate(existing)
+                if obj["body"].get("Forecast", {}).get("batch") == batch_num]
+    seq = previous[0] if previous else len(existing)
+    prev = existing[seq - 1][2] if seq else ZERO_DIGEST
+    if expected_head is not None and prev != expected_head:
+        raise ref218("bootchain.append.head_pin", "batch predecessor differs from pinned head")
 
     # Prepare info/<hex>.json files and verify digests before touching the chain.
-    info_payloads: dict[str, bytes] = {}
+    info_payloads: dict[Path, bytes] = {}
     for expected_hex, shas in info_sets_map.items():
         computed, raw = encode_info_set(shas, allowed_bd115=allowed_bd115)
         if computed != expected_hex:
@@ -475,14 +495,17 @@ def append_batch(
             if not path.is_file() or path.read_bytes() != raw:
                 raise ref218("bootchain.info_set.mismatch", f"existing bytes differ for {computed}")
         else:
-            info_payloads[computed] = raw
+            info_payloads[path] = raw
 
     checked_info = set(info_sets_map)
     batch_baselines: _Baselines = {}
     new_lines: list[bytes] = []
     new_digests: list[str] = []
 
-    for rec in records:
+    for i, rec in enumerate(records):
+        if baseline_rows is not None:
+            # The line identities depend on the chain tip, sequence and batch.
+            rec = dict(rec, baselines=[new_digests[j] for j in baseline_rows[i]])
         validate_record_sans_world(rec, ids_table=ids_table)
         iset = rec["info_set"]
         if iset not in checked_info:
@@ -504,13 +527,176 @@ def append_batch(
         prev = dig
         seq += 1
 
-    info_dir.mkdir(parents=True, exist_ok=True)
-    for hx, raw in info_payloads.items():
-        with (info_dir / f"{hx}.json").open("xb") as fh:
-            fh.write(raw)
+    if previous:
+        if new_lines != [existing[i][0] for i in previous]:
+            raise ref218("bootchain.append.conflict", f"batch {batch_num} already has different records")
+        return new_digests
     chain_path.parent.mkdir(parents=True, exist_ok=True)
-    _append_if_current(chain_path, before, new_lines)
+    _append_if_current(chain_path, before, new_lines, info_payloads)
     return new_digests
+
+
+def _fields(obj: Any, keys: str, where: str) -> None:
+    if not isinstance(obj, dict) or obj.keys() != set(keys.split()):
+        raise ref218(where, f"expected exactly {keys}")
+
+
+def _identifier(value: Any) -> bool:
+    return (isinstance(value, str) and bool(value) and value == value.strip()
+            and not any(unicodedata.category(c) == "Cc" for c in value))
+
+
+def _candidate(author: Any, where: str) -> None:
+    if not isinstance(author, dict) or len(author) != 1:
+        raise ref218(where, "expected one forecast author")
+    tag, fields = next(iter(author.items()))
+    keys = {"Human": "person role", "Agent": "program model version session", "Model": "id version"}
+    if tag not in keys:
+        raise ref218(where, "expected a Human, Agent or Model")
+    _fields(fields, keys[tag], where)
+    if tag == "Model":
+        _fields(fields["version"], "major minor patch", where)
+        if any(type(v) is not int or not 0 <= v < 2**16 for v in fields["version"].values()):
+            raise ref218(where, "invalid model version")
+        fields = {"id": fields["id"]}
+    if not all(map(_identifier, fields.values())):
+        raise ref218(where, "empty or invalid author identifier")
+
+
+def _number(x: Any) -> bool:
+    return type(x) is float and math.isfinite(x) or type(x) is int and abs(x) <= 2**53
+
+
+def _check_price_law(dist: Any, scoring: Any, where: str) -> None:
+    """Week-2 closed laws accepted by the native predictive-law guard."""
+    if not isinstance(dist, dict) or len(dist) != 1:
+        raise ref239(where, "expected one closed price law")
+    tag, params = next(iter(dist.items()))
+    if "Brier" in scoring and tag != "Bernoulli":
+        raise ref239(where, "Brier requires Bernoulli")
+    if tag == "Dirac":
+        _fields(params, "at basis", where)
+        at, basis = params["at"], params["basis"]
+        _fields(at, "mantissa scale unit", where)
+        m = at["mantissa"]
+        if not (isinstance(m, str) and re.fullmatch(r"0|-?[1-9][0-9]{0,38}", m)
+                and -(2**127) <= int(m) < 2**127
+                and type(at["scale"]) is int and 0 <= at["scale"] < 256
+                and type(at["unit"]) is int and 0 <= at["unit"] < 2**32
+                and isinstance(basis, str) and _HEX64_RE.fullmatch(basis) and basis != ZERO_DIGEST):
+            raise ref239(where, "Dirac needs an exact quantity and a nonzero basis digest")
+    elif tag == "Bernoulli":
+        _fields(params, "p", where)
+        if not 0 <= parse_ratio(params["p"], where) <= 1:
+            raise ref239(where, "invalid Bernoulli probability")
+    elif tag in ("Normal", "LogNormal", "Uniform"):
+        names = {"Normal": "mu sd", "LogNormal": "mu sigma", "Uniform": "lo hi"}
+        _fields(params, names[tag], where)
+        lower, upper = (params[k] for k in names[tag].split())
+        if not (_number(lower) and _number(upper) and upper > (lower if tag == "Uniform" else 0)):
+            raise ref239(where, "expected a finite, nondegenerate price distribution")
+    else:
+        raise ref239(where, "unsupported Week-2 price law")
+
+
+def _check_price_rule(rule: Any, where: str) -> None:
+    if not isinstance(rule, dict) or len(rule) != 1:
+        raise ref239(where, "expected one price scoring rule")
+    tag, args = next(iter(rule.items()))
+    if tag == "Interval":
+        _fields(args, "level", where)
+        if not 0 < parse_ratio(args["level"], where) < 1:
+            raise ref239(where, "invalid interval level")
+        return
+    if tag == "AuctionOutcome":
+        _fields(args, "norm span statuses w weights", where)
+        statuses = args["statuses"]
+        if (not isinstance(statuses, list) or not statuses
+                or [s for s in AUCTION_STATUSES if s in statuses] != statuses
+                or args["norm"] not in ("UpsetRate", "PublishedAppraisal")
+                or parse_ratio(args["w"], where) < 0):
+            raise ref239(where, "invalid auction scoring rule or status order")
+    elif tag in ("Brier", "Crps"):
+        _fields(args, "span weights", where)
+    else:
+        raise ref239(where, "unsupported Week-2 price scoring rule")
+    span = args["span"]
+    if span != "PerSlot":
+        _fields(span, "Constant", where)
+        if not _number(span["Constant"]) or span["Constant"] <= 0:
+            raise ref239(where, "expected a positive loss span")
+    if args["weights"] not in ("Equal", "Volume"):
+        raise ref239(where, "unknown slot weights")
+
+
+def register(chain: Path, info: Path, batch: Any, ids: dict[str, dict[str, str]],
+             allowed: set[str], expected_head: str | None = None) -> dict[str, Any]:
+    """Compile regional price questions and their comparators into one FMT-BOOTCHAIN-1 batch."""
+    _fields(batch, "batch questions", "bootchain.register")
+    if not isinstance(batch["questions"], list) or not batch["questions"]:
+        raise ref218("bootchain.register", "expected at least one question")
+    inputs = {}
+    records = []
+    baseline_rows = []
+    questions = []
+    for i, group in enumerate(batch["questions"]):
+        where = f"bootchain.register.questions[{i}]"
+        _fields(group, "stream_id source method window horizon_days rule scoring inputs records", where)
+        stream = group["stream_id"]
+        if not _identifier(stream) or stream not in ids:
+            raise ref218(where, "unknown stream in ids.csv")
+        row = ids[stream]
+        if not all(map(_identifier, [*row.values(), group["source"], group["method"]])):
+            raise ref218(where, "invalid market, source or method identifier")
+        window, horizon = group["window"], group["horizon_days"]
+        _fields(window, "lo hi", where)
+        if (not all(map(_is_time, window.values())) or window["lo"] >= window["hi"]
+                or type(horizon) is not int or not 0 <= horizon < 2**32):
+            raise ref218(where, "invalid target window or horizon")
+        question = question_id_hex(group["source"], row["series_id"], window["lo"], window["hi"])
+        questions.append(question)
+        if not isinstance(group["inputs"], list) or not group["inputs"]:
+            raise ref218(where, "expected captured SHA-256 inputs")
+        digest, _ = encode_info_set(group["inputs"], allowed)
+        inputs[digest] = group["inputs"]
+        _check_price_rule(group["scoring"], where)
+        lane, region = row["lane_id"], row["region_id"]
+        estimand = {"kind": "Price", "method": group["method"], "bases": []}
+        comparators = []
+        if not isinstance(group["records"], list):
+            raise ref218(where, "expected records in forecast order")
+        candidates = 0
+        for j, item in enumerate(group["records"]):
+            loc = f"{where}.records[{j}]"
+            _fields(item, "author procedure dist status_p", loc)
+            if not isinstance(item["procedure"], str) or not _HEX64_RE.fullmatch(item["procedure"]):
+                raise ref218(loc, "invalid procedure digest")
+            _check_price_law(item["dist"], group["scoring"], loc)
+            if is_baseline_author(item["author"]):
+                if candidates:
+                    raise RefusalError(224, 3, loc, "put every comparator before the candidates")
+                baseline_rows.append([])
+                comparators.append(len(records))
+            else:
+                _candidate(item["author"], loc)
+                if not comparators:
+                    raise RefusalError(224, 3, loc, "missing earlier comparator for this question")
+                baseline_rows.append(comparators)
+                candidates += 1
+            records.append(dict(
+                question=question, lane=lane, resolver=row["resolver_id"], info_set=digest, window=window,
+                estimand=estimand, scoring=group["scoring"], rule=group["rule"], vintage="FirstPublicationHashed",
+                support=dict(cluster=None, landbase=None, space={"Region": region}, time={"Span": window}),
+                segment=dict(correction={"kind": "Raw"}, estimand=estimand, family="World", horizon=horizon,
+                             lane=lane, procedure=item["procedure"], region=region),
+                author=item["author"], dist={"Closed": item["dist"]}, status_p=item["status_p"],
+            ))
+        if not candidates:
+            raise RefusalError(224, 3, where, "expected at least one candidate after the comparators")
+
+    digests = append_batch(chain, info, batch["batch"], records, inputs, allowed, ids,
+                           baseline_rows=baseline_rows, expected_head=expected_head)
+    return {"batch": batch["batch"], "questions": questions, "info_sets": sorted(inputs), "line_digests": digests}
 
 
 def compute_pending_receipt_inputs(chain_path: Path) -> tuple[int, str, str, str]:
@@ -613,19 +799,26 @@ def verify_chain(
 ) -> dict[str, Any]:
     """Check BD-116 §7 integrity and report incompatible pairs and late receipts."""
     verify_vectors()
-    raw = chain_path.read_bytes()
-    if not raw:
+    return _verify_lines(_existing_lines(chain_path.read_bytes()), info_dir, availability, allowed_bd115,
+                         ids_table, expected_head, require_pairable)
+
+
+def _verify_lines(
+    lines: list[tuple[bytes, dict[str, Any], str]],
+    info_dir: Path,
+    availability: dict[str, dict[str, int]] | None = None,
+    allowed_bd115: set[str] | None = None,
+    ids_table: dict[str, dict[str, str]] | None = None,
+    expected_head: str | None = None,
+    require_pairable: bool = False,
+) -> dict[str, Any]:
+    if not lines:
         raise ref218("bootchain.verify.empty", "chain file is empty")
-    if not raw.endswith(b"\n"):
-        raise ref218("bootchain.verify.trailing_lf", "chain NDJSON missing trailing LF")
-    raw_lines = raw[:-1].split(b"\n")
 
     # Pass 1: strict P-8 canonical framing, contiguous seq, and prev digest links (always 218).
-    parsed_lines: list[tuple[int, dict[str, Any], str]] = []
     digests: list[str] = []
     expected_prev = ZERO_DIGEST
-    for idx, ln in enumerate(raw_lines):
-        obj = decode_strict(ln)
+    for idx, (_, obj, dig) in enumerate(lines):
         if not isinstance(obj, dict) or tuple(obj.keys()) != ("body", "prev", "seq"):
             raise ref218(f"bootchain.line_{idx}.keys", "BootLine keys must be body, prev, seq")
         seq = obj["seq"]
@@ -634,9 +827,7 @@ def verify_chain(
             raise ref218(f"bootchain.line_{idx}.seq", f"expected seq {idx}, got {seq!r}")
         if not isinstance(prev, str) or prev != expected_prev:
             raise ref218(f"bootchain.line_{idx}.prev", f"prev mismatch at seq {idx}")
-        dig = line_digest_hex(ln)
         digests.append(dig)
-        parsed_lines.append((idx, obj, dig))
         expected_prev = dig
 
     batch_baselines: dict[int, _Baselines] = {}
@@ -645,7 +836,7 @@ def verify_chain(
     receipts: list[dict[str, Any]] = []
     covered_forecasts = 0
 
-    for idx, obj, dig in parsed_lines:
+    for idx, (_, obj, dig) in enumerate(lines):
         seq = obj["seq"]
         body = obj["body"]
         if not isinstance(body, dict) or len(body) != 1:
@@ -657,7 +848,7 @@ def verify_chain(
                 raise ref218(f"bootchain.line_{idx}.forecast_keys", "bad Forecast keys")
             batch = fc["batch"]
             rec_hex = fc["record"]
-            if not isinstance(batch, int) or isinstance(batch, bool) or batch < 0:
+            if type(batch) is not int or not 0 <= batch < 2**64:
                 raise ref218(f"bootchain.line_{idx}.batch", "bad batch number")
             if not isinstance(rec_hex, str) or not _HEX_EVEN_RE.match(rec_hex):
                 raise ref218(f"bootchain.line_{idx}.record_hex", "record must be lower hex")
@@ -1733,6 +1924,14 @@ def main(argv: list[str] | None = None) -> int:
     p_wg = sub.add_parser("write-goldens", help="Generate deterministic golden bundle")
     p_wg.add_argument("--out", required=True, type=Path)
 
+    p_reg = sub.add_parser("register", help="Register a batch of paired Week-2 price forecasts locally")
+    p_reg.add_argument("--chain", required=True, type=Path)
+    p_reg.add_argument("--info-dir", type=Path, help="default: info beside the chain")
+    p_reg.add_argument("--batch", required=True, type=Path, help="operator batch JSON")
+    p_reg.add_argument("--ids-csv", required=True, type=Path)
+    p_reg.add_argument("--bd115-receipts", required=True, type=Path)
+    p_reg.add_argument("--expected-head", help="pin the digest immediately before this batch")
+
     p_ver = sub.add_parser("verify", help="Verify an FMT-BOOTCHAIN-1 NDJSON chain")
     p_ver.add_argument("--chain", required=True, type=Path)
     p_ver.add_argument("--info-dir", required=True, type=Path)
@@ -1778,6 +1977,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "write-goldens":
             res = build_golden_bundle(args.out)
             print(encode_str(res))
+            return 0
+
+        if args.cmd == "register":
+            result = register(args.chain, args.info_dir or args.chain.parent / "info",
+                              decode_input(args.batch.read_bytes()),
+                              parse_ids_csv(_csv_text(args.ids_csv.read_bytes())),
+                              read_bd115_receipts(args.bd115_receipts), args.expected_head)
+            print(encode_str(result))
             return 0
 
         if args.cmd == "verify":

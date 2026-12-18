@@ -442,6 +442,8 @@ class BootstrapInputsTests(Base):
     def consume(self, verb, expected=0):
         if verb == "verify":
             args = ["--chain", self.gold / "golden.ndjson", "--info-dir", self.gold / "info"]
+        elif verb == "register":
+            args = ["--chain", self.inputs.parent / "forecasts.ndjson", "--batch", self.boot / "registration.json"]
         else:
             spans = Path(self.env.dir) / "spans.json"
             spans.write_bytes(store.p8({"bc.bcts.auction": 1, "tx.ttpt.pine_saw": 5, "us.bls.wpu0811": 10}))
@@ -466,7 +468,7 @@ class BootstrapInputsTests(Base):
             self.server.routes[path] = {"body": f"fixture-bd115-{lane}-2026-01".encode()}
             rows.append(dict(ROW, release=str(i), path=path))
         self.env.write(rows, self.contacts("usfs"))
-        # Obtain the pin before activating the four rows for the two real bootstrap commands.
+        # Obtain the pin before activating the four rows for the bootstrap commands.
         Path(self.env.manifest).write_text("")
         code, observed, _ = self.env.run("--observe-terms", ROW["source_id"], "0")
         self.assertEqual((code, self.server.requests), (0, 1))
@@ -474,6 +476,10 @@ class BootstrapInputsTests(Base):
         self.assertEqual(self.env.run()[0], 0)
         original = self.export()
         self.assertEqual(original, (self.gold / "bd115_receipts.json").read_bytes())
+        self.assertEqual(len(json.loads(self.consume("register"))["line_digests"]), 2)
+        chain = self.inputs.parent / "forecasts.ndjson"
+        ttpt = b"".join((self.gold / "golden.ndjson").read_bytes().splitlines(keepends=True)[:2])
+        self.assertEqual(chain.read_bytes(), ttpt)
         self.assertEqual(json.loads(self.consume("verify"))["forecasts"], 5)
         self.assertEqual(self.consume("archive-drill"), (self.gold / "archive_drill_report.golden.json").read_bytes())
 
@@ -483,12 +489,13 @@ class BootstrapInputsTests(Base):
         updated = json.loads(self.export())
         self.assertIn(sha(b"revised TTPT"), updated)
         self.assertNotIn(sha(b"fixture-bd115-ttpt-2026-01"), updated)
-        for verb in ["verify", "archive-drill"]:
+        for verb in ["verify", "archive-drill", "register"]:
             self.consume(verb, 8)
+        self.assertEqual(chain.read_bytes(), ttpt)
 
-    def test_neither_consumer_treats_object_keys_as_receipts(self):
+    def test_no_consumer_treats_object_keys_as_receipts(self):
         hashes = json.loads((self.gold / "bd115_receipts.json").read_bytes())
-        for verb in ["verify", "archive-drill"]:
+        for verb in ["verify", "archive-drill", "register"]:
             self.consume(verb, 8)  # missing file
             for bad in [dict.fromkeys(hashes, False), hashes + [[]], hashes + ["A" * 64]]:
                 self.inputs.write_bytes(store.p8(bad))

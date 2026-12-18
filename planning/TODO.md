@@ -7,21 +7,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [ ] **ff-wp-10-o5t.14** Bind the private computation to the wedge decision.
   - [x] Trace the existing query, the arithmetic API, both pending rules and the gate writer boundary.
-  - [ ] Check the selected release cut, issue order, source, vintage, terms, CAS, query, tool and both receipts.
-  - [ ] Validate typed county membership and visit consistency before counting. Keep identifiers in ingest.
-  - [ ] Derive every subtotal, issue share, scope and provenance from the same evidence.
+  - [x] Check the selected release cut, issue order, source, vintage, terms, CAS, query, tool and both receipts.
+  - [x] Validate typed county membership and visit consistency before counting. Keep identifiers in ingest.
+  - [x] Derive every subtotal, issue share, scope and provenance from the same evidence.
   - [ ] Exercise the real Rust evaluator with synthetic inputs while leaving live writes disabled.
 - [ ] **ff-wp-10-o5t.15** Challenge the handoff independently after .14.
   - [ ] Hand-count support and match every issue to a separate manifest. Rotate pins at equal counts.
   - [ ] Check three equivalent histories, invalid joins, all fallbacks, store inventories and log completeness.
-- [ ] **ff-wp-03-bmd.12** Recover the original deadline for the fact check and wedge.
-  - [ ] Verify identity, authority head, sub-exit, event order and calendar in an isolated fixture.
-  - [ ] Derive due and elapsed intervals. Keep science, missing proof, ambiguity and lateness separate.
-  - [ ] Exercise persistence, competing claims, failures, retries, corrections and rollback.
-- [ ] **ff-wp-03-bmd.13** Replay the timeline outside the driver after .12.
-  - [ ] Restart from read-only history and compare exact bounds, head, event count and unchanged stores.
-  - [ ] Challenge step order, duplicates, missing evidence and seeded errors. Repeat from retained inputs.
-- [ ] Revisit **ff-wp-03-bmd.10** with the actual Python-to-Rust runtime test on RCH.
+- [x] **ff-wp-03-bmd.12** Recover the original deadline for the fact check and wedge.
+  - [x] Verify identity, authority head, sub-exit, event order and calendar in an isolated fixture.
+  - [x] Derive due and elapsed intervals. Keep science, missing proof, ambiguity and lateness separate.
+  - [x] Exercise persistence, competing claims, failures, retries, corrections and rollback in [25 steps](../docs/delivery/artifacts/efefa4209ac0f7eb7498b578c1860f43dc515334b3f88a3457f7eca2926309bc).
+- [x] **ff-wp-03-bmd.13** Replay the timeline outside the driver after .12.
+  - [x] Restart from read-only history and compare exact bounds, head, event count and unchanged stores.
+  - [x] Challenge step order, duplicates, missing evidence and seeded errors. [Caught 18/18](../docs/delivery/artifacts/273f774fe97bbf30a6fae11f50463510e63fedd94280793a74867c9279a21e3c).
+- [x] Revisit **ff-wp-03-bmd.10** with the [Python-to-Rust runtime test](../docs/delivery/artifacts/550b913089551b7fb5480148c9e60a514b90eb44200aad9486e158c233bf12c4) on RCH.
+- [ ] **ff-wp-03-bmd.11** Import the staged snapshots into a scratch forecast registry and replay the original cut.
 - [ ] Retain verified outputs, run regressions, reconcile open dependencies and check the local mirrors.
   - [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
 
@@ -372,9 +373,9 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
 - [x] Recheck the dependency graph and claim the ready release binding task (`ff-wp-03-bmd.10`).
 - [x] Read exact publisher/release selections, source and resolver identities and independent consumer holds.
 - [x] Reject duplicate, missing, surplus, draft, conflicting and prefix-only mappings. Separate Georgia from other states.
-- [ ] Require the correct witness-free snapshot per captured stream release and preserve validation-only LDAF.
-- [ ] Recompute receipt identity, check retained content and terms, and verify pending reasons and holds.
-- [ ] Run a Python-to-Rust rehearsal, including shared bytes, and retain evidence before closing the task.
+- [x] Require the correct witness-free snapshot per captured stream release and preserve validation-only LDAF.
+- [x] Recompute receipt identity, check retained content and terms, and verify pending reasons and holds.
+- [x] Run a Python-to-Rust rehearsal, including shared bytes, and retain evidence before closing the task.
   - [x] Exercise both loopback capture states. Ten rows went from one pending to all captured, with nine distinct content hashes.
   - [x] Preserve the no-decoder rule in the capture tool. The first Python run caught a forbidden CSV import.
   - [x] Run [97 Python tests](../docs/delivery/artifacts/a8dde362ae5486b49f9a69ccf5f39632036ba8286edb297cbe43308e1dd84f74) and
@@ -387,10 +388,10 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
   - [ ] Run the combined ingest tests on `8b75632` or its successor. The [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
     on `ffd08ca` occurred before Cargo started. The final admission check found no eligible worker.
     See `ff-wp-03-bmd.10` for the command. Update its base to the code revision being tested.
-  - [ ] Check the direct store reader against the independent row-by-row construction, including stale statuses.
-  - [ ] Verify the sub-exit on disk, re-stage and reverse order. Recompute the snapshot multiset from the declared population.
+  - [x] Check the direct store reader against the independent row-by-row construction, including stale statuses.
+  - [x] Verify the sub-exit on disk, re-stage and reverse order. Recompute the snapshot multiset from the declared population.
     Run `python3 -I e2e/data_week1_handoff.py --check-log LOG` on the completed Rust log.
-- [ ] Claim dependent `ff-wp-03-bmd.11` when ready. Capture loopback releases, a revision and a retrieval failure.
+- [x] Claim dependent `ff-wp-03-bmd.11` when ready. Capture loopback releases, a revision and a retrieval failure.
 - [ ] Compare actual staging and bootstrap inputs with an independently counted population before and after restart.
 - [ ] Exercise original forecast eligibility and subsequent resolution at separate cuts, including missing and ambiguous evidence.
 - [ ] Check each isolated mutation, reverse order, retain case output, refresh readiness and reconcile outstanding work.

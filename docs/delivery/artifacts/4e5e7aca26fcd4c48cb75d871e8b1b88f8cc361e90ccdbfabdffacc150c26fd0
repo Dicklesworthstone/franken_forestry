@@ -1,0 +1,75 @@
+ff-wp-07-i05.42 and ff-wp-07-i05.43
+Supplied Sim episodes only. No real payments, production book or release claim.
+Candidate cc22c8ecf78353fd537f5d446de48d66489b39e3. RCH job metadata and replay output.
+{"identity":{"local_wrapper_id":"rchw-38e59799-2dc8-4851-a6ca-55bdee9951b3","remote_build_id":30158497307952408},"worker_id":"mac-mini-max","state":"finished","phase":"finished","terminal_acknowledged":true,"strict_remote":true,"exit_code":0,"recovery":{"execution_started":true,"exit_code":0,"tree_retired":true,"pair_released":true,"retired":true,"sources_released":true}}
+{"local_wrapper_id":"rchw-38e59799-2dc8-4851-a6ca-55bdee9951b3","remote_build_id":"30158497307952408","phase":"finished","state":"finished","exit_code":0,"terminal_acknowledged":true,"owner_presence":"absent"}
+Command and the only overlay file
+RCH_TIMING_SCALE=3 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --worker mac-mini-max --require-remote --base cc22c8ecf78353fd537f5d446de48d66489b39e3 --clean-overlay --overlay-path .scratch/ff-closure-ruby/run.py -- cargo run -j 2 --locked --target aarch64-apple-darwin --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value --config 'target.aarch64-apple-darwin.runner=["python3","-BI",".scratch/ff-closure-ruby/run.py"]'
+import os, shutil, subprocess, sys
+for cmd in ["/opt/homebrew/bin/python3", *["python3." + str(m) for m in range(14, 9, -1)], "python3"]:
+    executable = shutil.which(cmd) or shutil.which("/opt/homebrew/bin/" + cmd)
+    if executable and not subprocess.run([executable, "-BI", "-c", "import sys; sys.exit(sys.version_info < (3,10))"]).returncode:
+        print(subprocess.check_output([executable, "-V"], text=True).strip(), flush=True)
+        os.execv(executable, [executable, "-BI", "e2e/check_verified_cut.py", "--settle-closures", "--cargo-episode", sys.argv[1]])
+sys.exit("Need Python 3.10 or newer")
+Source SHA-256 at the tested revision
+33604de879288f391f5d3a2e3f726c012a1e97475a0a8144e42c6154da67936b  e2e/check_verified_cut.py
+f8d091ad1be9965c7c5a954fc65ebd76b662848e7f51d56361391e1f33a079b0  e2e/next_cut.py
+cfca76d3cd94b558d3a72667384d52f7cb6e8d595a9a189f59bfeddcdd33ccae  e2e/mill_cash_fa.py
+4df1c10bab2c1a471fdafd2c0fecdfd4fef7b1e94521ac05ffd86e93cf4f2594  e2e/fa_scratch.py
+58739742c8445189aa2047a8d6e595d7a88a48204bb9424e6fca4bdf1991002d  e2e/verified_cut.py
+6fbc7e3c46989687ad85d44e500aceab9ddb863f3f59bf19e63d47713483c472  e2e/timber_balance.py
+8b830e741fa388b44bd7899ee0bbae8d0ce39421ea5ba7a6abcc4f9778c373dc  e2e/buyer_balances.py
+69921fa71888d9690b68635768fdeb9388c1a392211886b5aa72f4070d1da30c  e2e/early_collection.py
+6512e81435f9aca2426cfe3d1653a7a80c3de74c2d190568add1a7bda40a2935  e2e/stand_cash_fa.py
+2498b11d32e7aa2c6debc5d73cd550460ed51f8dc7b21752916866c3ebc8fe45  tests/test_next_cut.py
+Original terminal output excerpt. Build progress and transfer diagnostics omitted.
+warning: function `filesystem_from_mountinfo` is never used
+warning: function `cas_mounts_admitted` is never used
+warning: function `unescape_mount_path` is never used
+warning: `fforest-ledger` (lib) generated 3 warnings
+    Finished `dev` profile [unoptimized] target(s) in 2.56s
+Python 3.14.6
+REPRICE SOURCE b91345bc593669140b3b748cac98781b3ece8c92 58739742c8445189aa2047a8d6e595d7a88a48204bb9424e6fca4bdf1991002d
+REPRICE EPISODE b03e88826e367181ad5428c4578ba8e9eebf191d85a41c3b7e36a7ef07519ed3
+warning: linker stderr: ld: __eh_frame section too large (max 16MB) to encode dwarf unwind offsets in compact unwind table, performance of exception handling might be affected
+warning: `fa-cli` (bin "fa") generated 1 warning
+    Finished `dev` profile [unoptimized] target(s) in 5m 01s
+    Finished `dev` profile [unoptimized] target(s) in 1m 37s
+    Finished `dev` profile [unoptimized] target(s) in 15.46s
+FIRST SALE nominal P at_day_30 960000 advance 0
+FIRST SALE nominal:A Q at_day_30 0 advance 720000
+FIRST SALE receipt_pv:B P at_day_30 960000 advance 0
+FIRST SALE receipt_pv:A Q at_day_30 0 advance 720000
+FIRST SALE VERIFIED ordinary invoiced 1 0 960000
+FIRST SALE VERIFIED ordinary closing 61 960000 0
+FIRST SALE VERIFIED advanced conditional 30 720000 240000
+FIRST SALE VERIFIED advanced closing 61 960000 0
+FIRST SALE PASS schedules=4 journals=2 verified=4 wrong_assignment_refused=3
+SAVED SALE PASS pinned_bytes=1 regenerated_refused=1 missing_cent_refused=1 partial=1600 idle=0
+REPRICE staggered invoiced {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":480000,"scheduled_day":30},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":480000,"scheduled_day":61}],"owner":{"collected_cents":0,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":700100},"payment":483200,"proof":{"cash_cents":0,"certificate":"cecafbd2c825cffe171a1e615d6d7c79244db26d25ac62df009549e06dca2864","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":11,"new_cash_cents":0,"open_cents":960000,"stage":"invoiced","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9f3783d5571d0b0a746f10336cacee96fbe2e71dc09fabaa7666848b5eebecad","room":[720000,720000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered conditional {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":3200,"proof":{"cash_cents":720000,"certificate":"46c89f758af8392dd9313012defd893978c86307eaab811d926ec02f7552831b","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":18,"new_cash_cents":720000,"open_cents":240000,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9ff7aab0088c16cb43738c0cfd9c8decd3c795d8e259080f70cdeea09d88a051","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered closing {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[],"owner":{"collected_cents":960000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1660100},"payment":0,"proof":{"cash_cents":960000,"certificate":"143e1712419d8411c1a437a84651f9aa554b038af466cd98a735631bbe6cda90","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":22,"new_cash_cents":240000,"open_cents":0,"stage":"closing","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"faf2cb466935a5a69cead76ce37db33b6dff5a52e433ffe2df2f9b1189ccc13f","room":[1200000,1200000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE deadline closing {"fallbacks":[{"A":0,"B":3200},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":3200,"proof":{"cash_cents":720000,"certificate":"afa5a687e96c35d7a341ea57b1bb07b40aaa28b3ea61b0fec571f80d6444aa6e","comparison_sha256":"b9f358f4df6c5f031c40d8b58d9a90c7df0568946a5a3c6d145743433c4ec066","invoiced_cents":960000,"known_at":17,"new_cash_cents":720000,"open_cents":240000,"stage":"closing","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"9ff7aab0088c16cb43738c0cfd9c8decd3c795d8e259080f70cdeea09d88a051","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE staggered conditional {"fallbacks":[{"A":3200,"B":0},{"A":0,"B":3200},{"A":3200,"B":0}],"open":[{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":240000,"scheduled_day":61}],"owner":{"collected_cents":720000,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1420100},"payment":0,"proof":{"cash_cents":720000,"certificate":"46c89f758af8392dd9313012defd893978c86307eaab811d926ec02f7552831b","comparison_sha256":"8f0fd035761b1202707b1a0d5e34cd4b3b9908460c141eea0205b0e783965aa1","invoiced_cents":960000,"known_at":18,"new_cash_cents":720000,"open_cents":240000,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"31a55d03a80787005f474d5ad98d6fa794e62dde6363f2035d009e2dbd349ccf","room":[1200000,960000],"source":"6fa78f923f29d733938c7a9aea1c834a20c7a2d9410400caa7f4a1a4252eb555"}
+REPRICE joint conditional {"fallbacks":[{"A":1746,"B":1454,"C":0},{"A":0,"B":1746,"C":1454},{"A":1746,"B":0,"C":1454},{"A":1746,"B":1454,"C":0}],"open":[{"debtor":"P","invoice":"6868686868686868686868686868686868686868686868686868686868686868","mill":"A","open_cents":136200,"scheduled_day":61},{"debtor":"Q","invoice":"7272727272727272727272727272727272727272727272727272727272727272","mill":"B","open_cents":16200,"scheduled_day":61},{"debtor":"Q","invoice":"7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c","mill":"B","open_cents":120000,"scheduled_day":61},{"debtor":"R","invoice":"8686868686868686868686868686868686868686868686868686868686868686","mill":"C","open_cents":283800,"scheduled_day":61}],"owner":{"collected_cents":403800,"first_outlays_cents":770000,"first_required_cents":700100,"required_through_cents":700100,"second_opening_cents":1103900},"payment":0,"proof":{"cash_cents":403800,"certificate":"39d17696223f8b92fa272f7ca389386071f28d260ae747367864839c05dd076e","comparison_sha256":"397013f47bd4ab3f3ba8f56699ff6dadc6d5c7178e84e699e0e2515ab429ca47","invoiced_cents":960000,"known_at":27,"new_cash_cents":403800,"open_cents":556200,"stage":"conditional","verifier_sha256":"c8f6f6ebb6cff48c6fff0bc1239a4b717a9cdf30bd715963afbd124c324f8fab"},"replay":"ddf3adb06c38814ef1a3732ed0bc7f97d6f59873b9b1fe36aaa4af9213c329a4","room":[523800,523800,436200],"source":"b41fb6f454557458a0581884c780a9b75783f8c1c1dfe92b735814cedaca6e89"}
+REPRICE ORIGINAL PASS first=matching closing=matching joint=4
+REPRICE PREFLIGHT PASS replaced_closing_receipt=rejected
+REPRICE REFUSED wrong prior sale
+REPRICE REFUSED no such certified stage
+REPRICE REFUSED wrong invoice posting order
+REPRICE REFUSED changed early application
+REPRICE REFUSED changed audited prior statement
+REPRICE REFUSED repeated journal entry
+REPRICE REFUSED invalid journal entry
+REPRICE REFUSED wrong scheduled receipt sequence
+REPRICE REFUSED mismatch in tonnes
+[RCH] remote mac-mini-max (683.3s)
+[RCH] clean-overlay receipt: base=cc22c8ecf78353fd537f5d446de48d66489b39e3 overlay-fingerprint=d4c7b6ba3b8638aafd518a10a3098593ae24ba7c8f48c496b04685d1fbc4cbb9 tree=c0c860f8b98808b9f6925226238ad2d9d2aeee6d
+Prior run f52269d reached the assertions then failed disposing of the checkout. Superseded.
+{"identity":{"local_wrapper_id":"rchw-683b2438-c7a2-4a50-a34b-6b23fbca7aa4","remote_build_id":30158497307952345},"worker_id":"mac-mini-max","state":"finished","phase":"finished","terminal_acknowledged":true,"strict_remote":true,"exit_code":1,"recovery":{"execution_started":true,"exit_code":1,"tree_retired":true,"pair_released":true,"retired":true,"sources_released":true}}
+FIRST SALE PASS schedules=4 journals=2 verified=4 wrong_assignment_refused=3
+OSError: [Errno 70] Stale NFS file handle: '
+[RCH] remote mac-mini-max failed (exit 1)
+Second job on cc22c8e lost disk monitoring after execution began. No assertion result.
+{"identity":{"local_wrapper_id":"rchw-ffc32b65-202a-4a41-a6be-b7cd7025eb75","remote_build_id":30158497307952383},"worker_id":"mac-mini-max","state":"finished","phase":"finished","terminal_acknowledged":true,"strict_remote":true,"exit_code":120,"recovery":{"execution_started":true,"exit_code":120,"tree_retired":true,"pair_released":true,"retired":true,"sources_released":true}}

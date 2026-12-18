@@ -71,9 +71,10 @@ class NextLoads(unittest.TestCase):
     def job_funded(self, capital, *args, day=DAY, status=0):
         return json.loads(self.run_tool("--next-loads", day, "--job-cash", capital, "--json", *args, status=status))
 
-    def original_dispatch(self, *options, links=("T02,Valley,001", "T06,Valley,002", "T11,Valley,003")):
+    def original_dispatch(self, *options, day="2026-11-28",
+                          links=("T02,Valley,001", "T06,Valley,002", "T11,Valley,003")):
         path = self.folder / "first.csv"
-        text = self.run_tool("--next-loads", "2026-11-28", "--dispatch-csv", *(options or ("--budget", "3000")))
+        text = self.run_tool("--next-loads", day, "--dispatch-csv", *(options or ("--budget", "3000")))
         path.write_text(text)
         (self.folder / "load_tickets.csv").write_text(
             "sale,load,bid,ticket\n" + "".join(f"South80,{link}\n" for link in links))
@@ -314,7 +315,7 @@ class NextLoads(unittest.TestCase):
         held = pending["progress"]["in_transit"]
         self.assertEqual([(r["load"], r["setup_cents"], r["purchase_cents"]) for r in held["lines"]],
                          [("T02", 8500, 0), ("T06", 0, 30093)])
-        self.assertEqual(held["lines"][1]["planned_bid"], None)
+        self.assertIsNone(held["lines"][1]["planned_bid"])
         self.assertEqual(pending["best"]["setup_cents"], 0)
         self.write("in_transit", reversed(self.read("in_transit")))
         self.assertEqual(self.job_funded("16549.2", *args, day="2026-11-28"), pending)
@@ -382,6 +383,128 @@ class NextLoads(unittest.TestCase):
         self.assertIn("repeat dispatch", self.run_tool("--dispatch", "--dispatch-csv", status=2))
         (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
         self.assertIn("in_transit.csv requires --resume-from", self.cli("--dispatch-csv", status=2))
+
+    def test_revision_changes_reconstruct_full_dispatch(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        original = dict(T04="Fork", T07="Ridge", T09="Ridge")
+        for cap, changed, net in [(0, [], 271416), (1, ["T10"], 290241), (2, ["T10"], 290241),
+                                  (3, ["T04", "T10", "T12"], 295482), (None, ["T04", "T10", "T12"], 295482)]:
+            flags = ("--max-changes", str(cap)) if cap is not None else ()
+            args = ("--next-loads", "2026-11-30", "--job-cash", "16549.20", *resume, *flags)
+            data = json.loads(self.run_tool(*args, "--json"))
+            self.assertEqual(data["progress"].get("max_changes"), cap)
+            self.assertEqual(data["progress"]["original_routes"], original)
+            self.assertEqual(data["best"]["net_cents"], net)
+            sheet = list(csv.DictReader(io.StringIO(self.run_tool(*args, "--changes-csv"))))
+            self.assertEqual([r["load"] for r in sheet], changed)
+            rebuilt = original.copy()
+            for row in sheet:
+                key = row["load"]
+                self.assertEqual(row["original_as_of"], "2026-11-28")
+                self.assertEqual(rebuilt.pop(key, ""), row["previous_bid"])
+                self.assertEqual(row["change"], "hold" if key == "T04" else "start")
+                if row["bid"]:
+                    rebuilt[key] = row["bid"]
+            self.assertEqual(rebuilt, data["best"]["routes"])
+            full = list(csv.DictReader(io.StringIO(self.run_tool(*args, "--dispatch-csv"))))
+            self.assertEqual(len(full), 8)
+            self.assertEqual({r["load"]: r["bid"] for r in full if r["bid"]}, rebuilt)
+
+    def test_revision_identical_trucks_with_distinct_instructions(self):
+        self.select("T05", "T07", "T02")
+        self.change("loads", lambda r: r["load"] == "T07", quantity="24")
+        self.change("intake", lambda r: r["bid"] == "Ridge", slots="1")
+        resume = self.original_dispatch("--budget", "1200", links=(), day="2026-12-14")
+        self.transit("South80,T02,Ridge")
+        # T02 filled Ridge. To honor the one-change limit the first identical
+        # truck must wait while the second keeps its original order.
+        zero = (*resume, "--max-changes", "0")
+        refused = self.report(*zero, "--funding-steps", "--collection-steps", status=1)
+        self.assertEqual(refused["progress"]["original_routes"], dict(T05="Ridge", T07="Fork"))
+        self.assertEqual(refused["funding"]["steps"], [])
+        self.assertEqual(refused["collection_steps"]["steps"], [])
+        self.assertNotIn("changes", refused["progress"])
+        self.assertIn("change limit", self.cli(*zero, status=1))
+        for output in ("--changes-csv", "--dispatch-csv"):
+            self.assertEqual(self.cli(*zero, output, status=1), "")
+        one = (*resume, "--max-changes", "1")
+        kept = self.report(*one, budget=531)
+        self.assertEqual(kept["best"]["routes"], {"T07": "Fork"})
+        self.assertEqual(kept["progress"]["changes"], [dict(load="T05", previous_bid="Ridge", bid=None, change="hold")])
+        reroute, = csv.DictReader(io.StringIO(self.cli(*one, "--changes-csv", budget=1100)))
+        self.assertEqual((reroute["load"], reroute["change"], reroute["previous_bid"], reroute["bid"]),
+                         ("T05", "reroute", "Ridge", "Fork"))
+
+    def test_revision_all_assignments_and_funding_steps(self):
+        self.small_market()
+        resume = self.original_dispatch("--budget", "1350", links=(), day="2026-12-14")
+        saved = {r["load"]: r["bid"] for r in self.read("first") if r["bid"]}
+        choices = list(self.enumerate_small_market())
+        for limit in (0, 1, 2, 3, 6):
+            allowed = [(s, r) for s, r in choices
+                       if sum(saved.get(k) != r.get(k) for k in saved.keys() | r.keys()) <= limit]
+            frontier = {}
+            for score, routes in allowed:
+                cost = -score[1]
+                frontier[cost] = max(frontier.get(cost, score), score)
+            expected = []
+            for cost, score in sorted(frontier.items()):
+                if not expected or score[0] > expected[-1][1]:
+                    expected.append((cost, score[0]))
+            for budget in (0, 900, 1350, 5000):
+                possible = [(s, r) for s, r in allowed if -s[1] <= budget * 100]
+                result = self.report(*resume, "--max-changes", str(limit), "--funding-steps",
+                                     budget=budget, status=0 if possible else 1)
+                steps = result["funding"]["steps"]
+                self.assertEqual([(r["cost_cents"], r["net_cents"]) for r in steps], expected)
+                for row in steps:
+                    self.assertIn(row["routes"], [r for s, r in allowed if s == frontier[row["cost_cents"]]])
+                keep = [(s, r) for s, r in possible if not s[2]]
+                for key, candidates in [("best", possible), ("keep_destinations", keep)]:
+                    if not candidates:
+                        self.assertIsNone(result[key])
+                        continue
+                    best = max(s for s, _ in candidates)
+                    self.assertIn(result[key]["routes"], [r for s, r in candidates if s == best])
+                    self.assertEqual((result[key]["net_cents"], result[key]["cost_cents"]), (best[0], -best[1]))
+
+    def test_revision_finance_collections_deadlines_and_earlier_instructions(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        mode = (*resume, "--finance", "--cover-buyer-late", "2", "--cash-by", "15", "500")
+        cap = ("--collect-for", "3100", "--collection-cap", "PineCo", "1250")
+        fixed = self.report(*mode, *cap, "--max-changes", "0", budget=1200, status=1)
+        self.assertIsNone(fixed["best"])
+        self.assertEqual(self.cli(*mode, "--changes-csv", "--max-changes", "0", budget=1200, status=1), "")
+        fallback = fixed["collection_goal"]["best_within_caps"]
+        self.assertEqual(fallback["routes"], fixed["progress"]["original_routes"])
+        self.assertEqual(fallback["collection_cents"], 103304)
+        one = (*mode, "--max-changes", "1")
+        report = self.report(*one, *cap, budget=1200)
+        self.assertEqual(report["selected"], "Local")
+        change, = csv.DictReader(io.StringIO(self.cli(*one, "--changes-csv", budget=1200)))
+        self.assertEqual((change["load"], change["previous_bid"], change["bid"], change["facility"]),
+                         ("T09", "Ridge", "Fork", "Local"))
+        self.assertEqual(change["required_cash_usd"], "500.00")
+        self.assertIsNone(report["collection_goal"]["minimum"])
+        fallback = report["collection_goal"]["best_within_caps"]
+        self.assertEqual(fallback["routes"], dict(report["progress"]["original_routes"], T01="Fork"))
+        self.assertEqual(fallback["decision_net_cents"], 280672)
+        for cents_paid, ok in [(124897, False), (124898, True)]:
+            goal = self.report(*one, "--collect-for", "2806.72", "--collection-cap", "PineCo",
+                               str(Decimal(cents_paid) / 100), budget=1200)["collection_goal"]
+            self.assertEqual(goal["minimum"] is not None, ok)
+
+    def test_revision_rejects_unknown_or_conflicting_limits(self):
+        for flags in [("--changes-csv",), ("--max-changes", "1")]:
+            self.assertIn("--resume-from", self.cli(*flags, status=2))
+        resume = self.original_dispatch()
+        for bad in ["-1", "1.5", "201", "1_0", "two", "１"]:
+            self.cli(*resume, "--max-changes", bad, "--changes-csv", status=2)
+        self.cli(*resume, "--max-changes", "2", "--max-changes", "4", status=2)
+        for flags in [("--funding-steps",), ("--collection-steps",), ("--finance", "--collect-for", "2000")]:
+            self.cli(*resume, *flags, "--changes-csv", status=2)
 
     def test_job_cash_reconciles_reserves_and_tracks_a_return(self):
         expected = dict(opening_cents=1704920, usable_cents=320000, excluded_cleared_cents=285000,

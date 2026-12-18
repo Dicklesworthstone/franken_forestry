@@ -1237,6 +1237,39 @@ from T05. No proposed receipt from that truck funds a loan or a cash deadline.
   the load from `in_transit.csv` to `load_tickets.csv` and record its
   delivery and source. A load cannot be on both lists.
 
+#### What if I can change only one truck's instructions?
+
+Continue the [T05 example](#what-if-a-truck-has-left-but-the-mill-hasnt-weighed-it)
+with the same opening cash. Ask for the best plan the crew can carry out
+with one change, then export just that instruction.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --max-changes 1
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --max-changes 1 --changes-csv
+```
+
+| Maximum changes | Changes from the first dispatch | New work cost | Projected job contribution |
+| ---: | --- | ---: | ---: |
+| 0 | Keep T04 at Fork and T07 and T09 at Ridge | $2,233.04 | $3,357.02 |
+| 1 or 2 | Add T10 to Valley | $2,944.79 | $3,545.27 |
+| 3 or more | Hold T04 and add T10 and T12 to Valley | $2,578.38 | $3,597.68 |
+
+Count each start, hold or reroute once, relative to the **original
+dispatch**. The comparison excludes delivered loads and trucks already
+on the road. The old `current_bid` column still identifies the proposal
+before the first optimization. Use `previous_bid` and `bid` on the
+changes sheet to see the instructions before and after revision. A blank
+destination means hold. Header alone means no changes.
+
+The limit accepts 0 through 200 and applies to cash, financing, deadlines,
+funding steps and collection comparisons. Omitting the limit allows any
+number of changes while preserving locks. With either setting,
+`--dispatch-csv` gives the full replacement list. Use `--changes-csv`
+only if the crew still has the original instructions for outstanding loads.
+If no plan fits, neither export issues instructions and the command exits 1.
+
 #### How much of the original job cash is still available?
 
 Use `--job-cash` for the money allocated **at the beginning of the sale**,

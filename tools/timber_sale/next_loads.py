@@ -30,6 +30,8 @@ class Shift:
         self.earnings = report["job"]["totals"]["contribution_cents"]
         self.projected = self.earnings
         self.transit_cost = 0
+        self.original_routes = {}
+        self.max_changes = None
         self.usable = report["totals"]["usable_cents"]
         self.excluded = report["receipts"]["cleared_cents"] - self.usable
         self.work_reserve = report["totals"]["cost_reserve_cents"]
@@ -81,8 +83,18 @@ class Shift:
         return cash, dict(job_cash=detail)
 
     def price(self, routes, *, room=None):
+        if self.max_changes is not None:
+            keys = routes.keys() | self.original_routes.keys()
+            if sum(routes.get(k) != self.original_routes.get(k) for k in keys) > self.max_changes:
+                raise ValueError("repriced plan exceeds the dispatch change limit")
         plan, _, _ = self._price(self.market.loads, routes, self.room if room is None else room)
         return plan
+
+    def commitments(self):
+        # A lower bound on costs and slots, not a candidate dispatch. With a
+        # change limit the crew may also have to keep some unlocked routes.
+        routes = {k: v.current for k, v in self.market.loads.items() if v.locked}
+        return self._price(self.market.loads, routes, self.room)[0]
 
     def reserve_transit(self, routes):
         """Reserve what left the landing without creating scale tickets or receipts."""
@@ -146,8 +158,11 @@ class Shift:
         return plan, qty, unused
 
 
-def prepare_shift(directory, cutoff, resume_from):
+def prepare_shift(directory, cutoff, resume_from, max_changes):
     links = directory / "load_tickets.csv"
+    if max_changes is not None:
+        if resume_from is None or type(max_changes) is not int or not 0 <= max_changes <= MAX_LOADS:
+            raise ValueError(f"--max-changes needs --resume-from and a whole count from 0 to {MAX_LOADS}")
     if resume_from is None:
         for path in (links, directory / "in_transit.csv"):
             if path.exists():
@@ -159,6 +174,9 @@ def prepare_shift(directory, cutoff, resume_from):
     # The current job already includes these tickets in setup, stumpage,
     # credit and reserves. Only the physical proposal still needs adjusting.
     shift.market, progress = remaining_market(links, shift, day, Shift(directory, day), plan)
+    shift.original_routes = progress["original_routes"]
+    if max_changes is not None:
+        shift.max_changes = progress["max_changes"] = max_changes
     return shift, progress
 
 
@@ -173,6 +191,9 @@ class Search:
         self.lanes = {(m, g): n for m, v in market.mills.items() for g, n in v.limits.items()}
         self.qty, self.unused = shift.quantities.copy(), shift.unused.copy()
         self.routes = {}
+        self.changes_left = shift.max_changes
+        if self.changes_left is not None and self.changes_left >= len(market.loads):
+            self.changes_left = None
         self.nodes = 0
         self.best = None
         self.tasks = []
@@ -222,11 +243,17 @@ class Search:
         after = before + load.quantity
         delta = extension(after, rate) - extension(before, rate)
         purchase = max(0, delta - unused)
-        # Equal loads on the same tract are interchangeable. Order their
-        # destinations (hold last) to avoid searching every permutation.
+        # With a revision cap, identical loads with different instructions
+        # are no longer interchangeable. Otherwise order destinations, hold last.
         repeated = i + 1 < len(self.tasks) and self.tasks[i + 1][1:3] == (load, source)
+        limit = self.changes_left
+        original = self.shift.original_routes.get(key) if limit is not None else None
+        if repeated and limit is not None and self.shift.original_routes.get(self.tasks[i + 1][0]) != original:
+            repeated = False
         for index in range(first, len(options)):
             mill, gross, direct, move = options[index]
+            if limit == 0 and original != mill:
+                continue
             buyer = self.shift.buyer[mill]
             if not self.slots[mill] or not self.lanes[mill, grade] or gross > self.room[buyer]:
                 continue
@@ -239,14 +266,20 @@ class Search:
             self.room[buyer] -= gross
             self.routes[key] = mill
             self.qty[source], self.unused[tract] = after, max(0, unused - delta)
+            if limit is not None:
+                self.changes_left = limit - (original != mill)
             self.visit(i + 1, cost + extra, net + gross - extra, moves + move, index if repeated else 0)
+            self.changes_left = limit
             self.qty[source], self.unused[tract] = before, unused
             del self.routes[key]
             self.room[buyer] += gross
             self.lanes[mill, grade] += 1
             self.slots[mill] += 1
-        if not load.locked:
+        if not load.locked and (limit != 0 or original is None):
+            if limit is not None:
+                self.changes_left = limit - (original is not None)
             self.visit(i + 1, cost, net, moves, len(options) if repeated else 0)
+            self.changes_left = limit
 
     def solve(self):
         self.visit(0, 0, 0, 0)
@@ -422,29 +455,31 @@ class CollectionSteps(Funding):
 
 
 def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None,
-               job_cash=None, cash_floor=None, resume_from=None):
+               job_cash=None, cash_floor=None, resume_from=None, max_changes=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
-    shift, progress = prepare_shift(directory, cutoff, resume_from)
+    shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes)
     budget, funds = shift.spending(budget, job_cash, cash_floor)
     loads = shift.market.loads
-    locks = {k: v.current for k, v in loads.items() if v.locked}
-    required = shift.price(locks)
+    required = shift.commitments()
     violations = list(required["violations"])
     if budget < 0:
         violations.append(f"prior reserves and cash floor short {dollars(-budget)}")
     if required["cost_cents"] > max(0, budget):
         violations.append(f"locked work short {dollars(required['cost_cents'] - max(0, budget))} cash")
-    report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=locks,
+    report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=required["routes"],
                   job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
                   credit_room_cents=shift.room, violations=violations, best=None,
                   keep_destinations=None, rerouting_gain_cents=None, **funds)
     if not violations:
         best = Search(shift, budget).solve()
         report["best"] = best
-        if all(v.current for v in loads.values()):
+        if best is None:
+            violations.append("no affordable plan within the dispatch change limit")
+        elif all(v.current for v in loads.values()):
             keep = Search(shift, budget, keep=True).solve()
-            report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
+            if keep is not None:
+                report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
     if funding:
         report["funding"] = Funding(shift, budget).compare(report)
     if collections:
@@ -597,11 +632,13 @@ def display_routes(report):
         print("Future work only. Assumes full collection and separate funding for earlier obligations.")
 
 
-def export_next(report):
+def export_next(report, *, changes_only=False):
     plan = report["best"]
     if plan is None:
         if report["budget_cents"] < 0:
             print("Prior reserves and cash floor are not covered. No dispatch exported.", file=sys.stderr)
+        elif "max_changes" in report.get("progress", {}):
+            print("No shift within the change limit meets all requirements. No dispatch exported.", file=sys.stderr)
         elif "cash_by" in report:
             print("No shift meets all cash and repayment requirements. No dispatch exported.", file=sys.stderr)
         else:
@@ -625,7 +662,17 @@ def export_next(report):
             fields.extend(["cash_day", "required_cash_usd", "minimum_cash_usd"])
             extra.extend([point["day"], decimal_text(point["required_cents"], 2),
                           decimal_text(point["minimum_cents"], 2)])
+    if changes_only:
+        progress = report["progress"]
+        changes = {r["load"]: r for r in progress["changes"]}
+        fields.extend(["original_as_of", "previous_bid", "change"])
     writer.writerow([*IDENTITY, *fields])
     for r in plan["lines"]:
-        writer.writerow([*dispatch_values(report["sale"], report["as_of"], r), *extra])
+        revision = []
+        if changes_only:
+            if r["load"] not in changes:
+                continue
+            change = changes[r["load"]]
+            revision = [progress["original_as_of"], change["previous_bid"], change["change"]]
+        writer.writerow([*dispatch_values(report["sale"], report["as_of"], r), *extra, *revision])
     return 0

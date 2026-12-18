@@ -42,6 +42,8 @@ def main():
                       help="choose which new loads to harvest after checking purchases and credit")
     parser.add_argument("--resume-from", type=Path, metavar="DISPATCH.csv",
                         help="match load_tickets.csv to an original cash dispatch before choosing remaining loads")
+    parser.add_argument("--max-changes", action="append", metavar="COUNT",
+                        help="limit changes to unshipped loads in the original --resume-from dispatch")
     spending = parser.add_mutually_exclusive_group()
     spending.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     spending.add_argument("--job-cash", type=number, metavar="USD",
@@ -95,6 +97,8 @@ def main():
     output.add_argument("--dispatch-csv", action="store_true", help="export the --dispatch or --next-loads plan")
     output.add_argument("--progress-csv", action="store_true",
                         help="export delivered loads, gross changes and invoice gaps with --resume-from")
+    output.add_argument("--changes-csv", action="store_true",
+                        help="export only changed instructions for unshipped loads with --resume-from")
     output.add_argument("--steps-csv", action="store_true", help="export funding thresholds for --next-loads")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
@@ -152,14 +156,22 @@ def main():
         parser.error("--resume-from requires --next-loads")
     if args.progress_csv and not args.resume_from:
         parser.error("--progress-csv requires --resume-from")
+    if (args.changes_csv or args.max_changes) and not args.resume_from:
+        parser.error("--changes-csv and --max-changes require --resume-from")
+    if args.max_changes:
+        value = args.max_changes[0]
+        if len(args.max_changes) != 1 or not value.isascii() or not value.isdigit() or len(value) > 3:
+            parser.error("give --max-changes once as a whole count from 0 to 200")
+        args.max_changes = int(value)
     if args.cash_floor is not None and args.job_cash is None:
         parser.error("--cash-floor requires --job-cash")
     if args.cash_by and not (args.next_loads and args.finance):
         parser.error("--cash-by requires --next-loads with --finance")
     steps = args.funding_steps or args.steps_csv
-    if args.collection_steps and (not args.next_loads or args.dispatch_csv or args.steps_csv or args.finance):
+    dispatch_output = args.dispatch_csv or args.changes_csv
+    if args.collection_steps and (not args.next_loads or dispatch_output or args.steps_csv or args.finance):
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
-    if args.collect_for is not None and (not args.next_loads or not args.finance or args.dispatch_csv):
+    if args.collect_for is not None and (not args.next_loads or not args.finance or dispatch_output):
         parser.error("--collect-for requires --next-loads with --finance and no CSV export")
     if args.collection_cap and not (args.collection_steps or args.collect_for is not None):
         parser.error("--collection-cap requires --collection-steps or --collect-for")
@@ -170,7 +182,7 @@ def main():
             parser.error("--cover-buyer-late requires --next-loads with --finance")
         if not 1 <= args.cover_buyer_late <= 365:
             parser.error("--cover-buyer-late requires 1 to 365 days")
-    if steps and (not args.next_loads or args.dispatch_csv or args.finance):
+    if steps and (not args.next_loads or dispatch_output or args.finance):
         parser.error("funding steps require --next-loads without --dispatch-csv or --finance")
     if args.dispatch_csv and not (args.dispatch or args.next_loads):
         parser.error("--dispatch-csv requires --dispatch or --next-loads")
@@ -198,7 +210,7 @@ def main():
                     parser.error(f"duplicate --collection-cap for {buyer}")
                 caps[buyer] = number(amount)
             funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps,
-                         resume_from=args.resume_from)
+                         resume_from=args.resume_from, max_changes=args.max_changes)
             if args.finance:
                 deadline = None
                 if args.cash_by:
@@ -217,8 +229,8 @@ def main():
                 return export_steps(report)
             if args.progress_csv:
                 return export_progress(report)
-            if args.dispatch_csv:
-                return export_next(report)
+            if dispatch_output:
+                return export_next(report, changes_only=args.changes_csv)
         elif args.credit_as_of:
             report = credit_dispatch(args.directory, args.credit_as_of,
                                      current_only=args.dispatch_csv, reconcile=args.reconcile)

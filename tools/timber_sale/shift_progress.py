@@ -145,6 +145,7 @@ def remaining_market(path, shift, day, original, plan):
     totals["scheduled_change_cents"] = sum(r["gross_change_cents"] for r in completed if r["planned_bid"])
     totals["additional_gross_cents"] = sum(r["gross_cents"] for r in completed if not r["planned_bid"])
     progress = dict(original_as_of=start, remaining=len(loads), totals=totals,
+                    original_routes={k: planned[k]["bid"] for k in loads if planned[k]["bid"]},
                     original_projection_cents=priced["projected_job_cents"],
                     job_change_cents=shift.earnings - original.earnings,
                     completed=sorted(completed, key=lambda r: r["load"]),
@@ -160,6 +161,12 @@ def with_progress(report, progress):
     if progress is not None:
         report["progress"] = progress
         if report["best"]:
+            changes = progress["changes"] = []
+            for r in report["best"]["lines"]:
+                prior = progress["original_routes"].get(r["load"])
+                if prior != r["bid"]:
+                    action = "start" if not prior else "reroute" if r["bid"] else "hold"
+                    changes.append(dict(load=r["load"], previous_bid=prior, bid=r["bid"], change=action))
             projection = report.get("projected_job_after_finance_cents", report["best"]["projected_job_cents"])
             baseline = progress["original_projection_cents"]
             progress["revised_projection_cents"] = projection
@@ -202,6 +209,12 @@ def display_progress(progress):
               f"  |  change {dollars(progress['projection_change_cents'])}")
         if "worst_change_cents" in progress:
             print(f"Change under worst covered delay {dollars(progress['worst_change_cents'])}")
+    if "max_changes" in progress:
+        print(f"Limit on changed instructions {progress['max_changes']}")
+    if "changes" in progress:
+        print(f"Changed instructions {len(progress['changes'])}")
+        for r in progress["changes"]:
+            print(f"  {r['load']}  |  {r['previous_bid'] or 'hold'} to {r['bid'] or 'hold'}")
 
 
 def export_progress(report):

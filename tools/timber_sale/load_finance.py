@@ -506,12 +506,12 @@ class CollectionGoal(CollectionSteps):
 
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
-                   job_cash=None, cash_floor=None, deadline=None, resume_from=None):
+                   job_cash=None, cash_floor=None, deadline=None, resume_from=None, max_changes=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
-    shift, progress = prepare_shift(directory, cutoff, resume_from)
+    shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes)
     cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
@@ -529,9 +529,8 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
 
 
 def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days=0, deadline=None):
-    locks = {k: v.current for k, v in shift.market.loads.items() if v.locked}
-    required = shift.price(locks)
-    report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=cash, locked=locks,
+    required = shift.commitments()
+    report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=cash, locked=required["routes"],
                   credit_room_cents=shift.room, prior_exceptions=shift.exceptions,
                   job_before_cents=shift.earnings, violations=required["violations"],
                   facilities={k: asdict(v) for k, v in facilities.items()}, offers={},
@@ -557,6 +556,8 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
             if point["gap_cents"]:
                 raise ValueError("cash route missed the deadline on replay")
             offers[CASH]["cash_by"] = point
+    elif shift.max_changes is not None and required["cost_cents"] <= cash:
+        offers[CASH] = dict(status="no_cash_plan_within_change_limit_and_requirements")
     elif deadline and required["cost_cents"] <= cash:
         offers[CASH] = dict(status="cash_deadline_unreachable")
     else:
@@ -565,6 +566,8 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
         if name != CASH:
             offers[name] = DatedSearch(shift, schedules, line, cash, cover_late, buyer_days, deadline).offer(required)
     feasible = [name for name, row in offers.items() if row["status"] == "funded"]
+    if not feasible and shift.max_changes is not None:
+        report["violations"].append("no funded plan meets the change limit and repayment requirements")
     if feasible:
         # Cash precedes equally profitable loans. Prefer smaller draws and then name order.
         winner = max(feasible, key=lambda k: (offers[k]["decision_net_cents"], -offers[k]["draw_cents"]))

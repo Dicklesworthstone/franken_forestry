@@ -558,6 +558,8 @@ def export_next(report):
     if plan is None:
         if report["budget_cents"] < 0:
             print("Prior reserves and cash floor are not covered. No dispatch exported.", file=sys.stderr)
+        elif "cash_by" in report:
+            print("No shift meets all cash and repayment requirements. No dispatch exported.", file=sys.stderr)
         else:
             print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
         return 1
@@ -574,6 +576,11 @@ def export_next(report):
         if "buyer_delay_days" in report:
             fields.append("buyer_delay_days")
             extra.append(report["buyer_delay_days"])
+        if "cash_by" in report:
+            point = report["offers"][report["selected"]]["cash_by"]
+            fields.extend(["cash_day", "required_cash_usd", "minimum_cash_usd"])
+            extra.extend([point["day"], decimal_text(point["required_cents"], 2),
+                          decimal_text(point["minimum_cents"], 2)])
     writer.writerow(["sale", "as_of", "load", "tract", "product", "unit", "quantity", "current_bid", "locked",
                      "action", "bid", "buyer", *fields])
     for r in plan["lines"]:

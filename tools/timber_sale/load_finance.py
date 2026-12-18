@@ -7,7 +7,7 @@ from itertools import chain
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
 from next_loads import CollectionSteps, Search, Shift, display_caps, display_job_cash, display_routes
-from sale import dollars
+from sale import BASIS, dollars, rounded
 
 
 class Payments:
@@ -32,7 +32,7 @@ class Payments:
     def scheduled(self, line, cash):
         return funded_case(self.flow, self.receipts, line, cash, self.purchase)
 
-    def delays(self, line, cash, cover_late, buyer_days):
+    def delays(self, line, cash, cover_late, buyer_days, *, deadline=None):
         """Shift one mill or one buyer at a time. Recombine before accruing interest."""
         def pay(mills, days):
             receipts = self.receipts.copy()
@@ -56,6 +56,31 @@ class Payments:
             last = min(buyer_days, max(1, line.maturity_day - first + 1))
             for days in range(1, last + 1):
                 yield dict(delayed_buyer=buyer, delayed_mills=mills, delay_days=days), pay(mills, days)
+            # Later receipts cannot change debt service once they all miss
+            # maturity. They can still cross a later cash deadline. The
+            # largest slip gives the lowest balance in that remaining range.
+            if deadline is not None and last < buyer_days and deadline >= first + last:
+                yield dict(delayed_buyer=buyer, delayed_mills=mills, delay_days=buyer_days), pay(mills, buyer_days)
+
+    def checkpoint(self, line, cash, scheduled, cover_late, buyer_days, deadline):
+        """Minimum released cash at close of day among the required schedules."""
+        day, required = deadline
+        opening = (cash + scheduled["draw_cents"] - scheduled["fee_cents"]
+                   - scheduled["operating_cents"] - scheduled["purchase_cents"])
+
+        def balance(row):
+            return next((event["cash_cents"] for event in reversed(row["events"]) if event["day"] <= day), opening)
+
+        scheduled_cash = lowest = balance(scheduled)
+        cause = {}
+        for delay, case in self.delays(line, cash, cover_late, buyer_days, deadline=day):
+            if case["status"] != "funded":
+                raise ValueError("unfunded schedule in cash checkpoint")
+            value = balance(case)
+            if value < lowest:
+                lowest, cause = value, delay
+        return dict(day=day, required_cents=required, scheduled_cents=scheduled_cash,
+                    minimum_cents=lowest, gap_cents=max(0, required - lowest), **cause)
 
     def report(self, line, cash, buyer_days):
         """Keep the existing mill sensitivity and the worst dated replay per buyer."""
@@ -92,13 +117,117 @@ def missed_deadline(schedules, buyers, line, buyer_days):
     return None
 
 
+class CashBound:
+    """Receipts through the deadline, before paying any lender."""
+
+    def __init__(self, search, schedules, cover_late, buyer_days, deadline):
+        self.cases = []
+        if not deadline or not deadline[1]:
+            return
+        day, self.required = deadline
+        self.gross = {(key, mill): gross for key, _, _, options, _ in search.tasks
+                      for mill, gross, _, _ in options}
+        profiles = [(set(), 0)]
+        if cover_late:
+            profiles.extend(({mill}, 1) for mill in schedules)
+        if buyer_days:
+            buyers = {}
+            for mill in schedules:
+                buyers.setdefault(search.shift.buyer[mill], set()).add(mill)
+            profiles.extend((mills, buyer_days) for mills in buyers.values())
+        seen = set()
+        for delayed, days in profiles:
+            shares = {m: sum(v for d, v in schedule.items() if d + (days if m in delayed else 0) <= day)
+                      for m, schedule in schedules.items()}
+            key = tuple(shares.values())
+            if key in seen:
+                continue
+            seen.add(key)
+            # Ceiling per truck bounds the rounded cumulative installment
+            # on the entire mill. Ignore future setup, timber and slot limits.
+            tail = [0] * (len(search.tasks) + 1)
+            for i in reversed(range(len(search.tasks))):
+                options = search.tasks[i][3]
+                best = 0
+                for mill, gross, direct, _ in options:
+                    early = (gross * shares[mill] + BASIS - 1) // BASIS
+                    best = max(best, early - direct)
+                tail[i] = tail[i + 1] + best
+            self.cases.append((tail, shares))
+        self.cases.sort(key=lambda pair: pair[0][0])
+
+    def possible(self, routes, i, cost, cash):
+        # Positive free cash on a draw requires all principal to have
+        # cleared. A zero requirement imposes no such condition.
+        for tail, shares in self.cases:
+            early = sum((self.gross[k, m] * shares[m] + BASIS - 1) // BASIS for k, m in routes.items())
+            if cash + tail[i] + early < cost + self.required:
+                return False
+        return True
+
+    def minimum_receipts(self, routes):
+        # Installments round cumulative entitlement once per mill. With
+        # no loan, the largest permitted slip minimizes receipts to date.
+        if not self.cases:
+            return 0
+        gross = Counter()
+        for key, mill in routes.items():
+            gross[mill] += self.gross[key, mill]
+        return min(sum(rounded(total * shares[m], BASIS) for m, total in gross.items())
+                   for _, shares in self.cases)
+
+
+class CashBySearch(CollectionSteps):
+    """Optimize cash routes, optionally minimizing collections for a contribution target."""
+
+    def __init__(self, shift, cash, schedules, cover_late, buyer_days, deadline, *, target=None, caps=None):
+        # For today's comparison, no new payments may restore cash or credit.
+        super().__init__(shift, cash, {b: 0 for b in shift.room} if target is None else caps)
+        if target is None:
+            # The capped fallback also compares a shift with payments
+            # already applied. Its available credit is in shift.room.
+            self.credit = self.ceiling = shift.room
+            self.room = shift.room.copy()
+        self.required = deadline[1]
+        self.target = target
+        self.limit = sum(self.available.values())
+        self.boundary = CashBound(self, schedules, cover_late, buyer_days, deadline)
+
+    def visit(self, i, cost, net, moves, first=0):
+        if self.boundary.possible(self.routes, i, cost, self.cash + self.limit):
+            super().visit(i, cost, net, moves, first)
+
+    def dominated(self, cost, upper):
+        if self.target is not None and upper < self.target:
+            return True
+        least = max(self.threshold(cost), self.required - self.cash - upper)
+        return least > self.limit or (least == self.limit and self.best is not None and upper < self.best[0][0])
+
+    def record(self, score):
+        received = self.boundary.minimum_receipts(self.routes)
+        cost = -score[1]
+        amount = max(self.threshold(cost), self.required - received + cost - self.cash)
+        if amount <= self.limit and (not self.best or amount < self.limit or score > self.best[0]):
+            self.limit = amount
+            self.best = score, self.routes.copy()
+
+    def minimum(self):
+        if self.budget >= 0:
+            self.visit(0, 0, 0, 0)
+        if self.best:
+            plan, _, _ = self.apply_collection(self.limit, *self.best)
+            return dict(plan, collection_cents=self.limit)
+
+
 class DatedSearch(Search):
     """A higher undated margin can miss maturity. Check each candidate's own receipts."""
 
-    def __init__(self, shift, schedules, line, cash, cover_late, buyer_days):
+    def __init__(self, shift, schedules, line, cash, cover_late, buyer_days, deadline=None):
         super().__init__(shift, cash + line.limit_cents - line.fee_cents)
         self.schedules, self.line, self.cash = schedules, line, cash
         self.cover_late, self.buyer_days = cover_late, buyer_days
+        self.deadline = deadline
+        self.boundary = CashBound(self, schedules, cover_late, buyer_days, deadline)
         self.shortfall = None
         # A facility is useful only for work outside the cash budget. Even
         # the dearest routes, all setup fees and rounding both scale
@@ -110,11 +239,14 @@ class DatedSearch(Search):
             self.max_spend[i] = self.max_spend[i + 1] + timber + max((o[2] for o in options), default=0)
 
     def visit(self, i, cost, net, moves, first=0):
-        if cost + self.max_spend[i] > self.cash:
+        if (cost + self.max_spend[i] > self.cash
+                and self.boundary.possible(self.routes, i, cost, self.cash - self.line.fee_cents)):
             super().visit(i, cost, net, moves, first)
 
     def dominated(self, cost, upper):
         # All remaining interest charges are nonnegative.
+        if self.deadline and self.cash + upper - self.line.fee_cents < self.deadline[1]:
+            return True
         return super().dominated(cost, upper - self.line.fee_cents)
 
     def record(self, score):
@@ -140,6 +272,11 @@ class DatedSearch(Search):
             return
         rank = (minimum, result["net_cents"], *score[1:])
         if self.best is None or rank > self.best[0]:
+            if self.deadline:
+                point = payments.checkpoint(self.line, self.cash, result, self.cover_late, self.buyer_days, self.deadline)
+                if point["gap_cents"]:
+                    return
+                result["cash_by"] = point
             self.best = rank, dict(result, routes=self.routes.copy(), decision_net_cents=minimum)
 
     def offer(self, required):
@@ -155,16 +292,19 @@ class DatedSearch(Search):
         self.visit(0, 0, 0, 0)
         if self.best:
             return self.best[1]
+        if self.deadline:
+            return dict(status="no_draw_meets_all_requirements")
         return self.shortfall or dict(status="no_additional_load_plan")
 
 
 class CollectionGoal(CollectionSteps):
     """Smallest collection reaching a net target, even if today's loans cannot fund the locks."""
 
-    def __init__(self, shift, cash, schedules, facilities, cover_late, target, buyer_days, caps):
+    def __init__(self, shift, cash, schedules, facilities, cover_late, target, buyer_days, caps, deadline=None):
         super().__init__(shift, cash, caps)
         self.schedules, self.facilities = schedules, facilities
         self.cover_late, self.target, self.buyer_days = cover_late, target, buyer_days
+        self.deadline = deadline
         # A draw covers new work only. Even the cheapest line requires
         # cleared cash for its fee *after* covering any earlier shortfall.
         self.loans = {name: f for name, f in facilities.items()
@@ -176,12 +316,19 @@ class CollectionGoal(CollectionSteps):
         self.limit = sum(self.available.values())
         self.at_limit = target
         self.winners = {}
+        self.boundary = CashBound(self, schedules, cover_late, buyer_days, deadline)
+
+    def visit(self, i, cost, net, moves, first=0):
+        if self.boundary.possible(self.routes, i, cost, self.cash + self.limit - self.min_fee):
+            super().visit(i, cost, net, moves, first)
 
     def dominated(self, cost, upper):
         if upper < self.target:
             return True
         # No continuation can reduce the credit gap or the opening cash needed.
         least = max(self.credit_gap(), cost - self.cash - self.capacity, self.min_fee - self.cash)
+        if self.deadline:
+            least = max(least, self.deadline[1] - self.cash + self.min_fee - upper)
         return least > self.limit or (least == self.limit and upper < self.at_limit)
 
     def evaluate(self, payments, line, amount):
@@ -195,6 +342,11 @@ class CollectionGoal(CollectionSteps):
                 if late["status"] != "funded" or late["net_cents"] < self.target:
                     return None
                 worst = min(worst, late["net_cents"])
+        if self.deadline:
+            point = payments.checkpoint(line, opening, scheduled, self.cover_late, self.buyer_days, self.deadline)
+            if point["gap_cents"]:
+                return None
+            scheduled["cash_by"] = point
         return scheduled, worst
 
     def record(self, score):
@@ -266,6 +418,10 @@ class CollectionGoal(CollectionSteps):
                 return dict(reason="maturity", gap_cents=case["maturity_gap_cents"], **delay)
             if case["net_cents"] < self.target:
                 return dict(reason="contribution", gap_cents=self.target - case["net_cents"], **delay)
+        if self.deadline:
+            point = payments.checkpoint(line, opening, scheduled, self.cover_late, self.buyer_days, self.deadline)
+            if point["gap_cents"]:
+                return dict(reason="cash_by", **point)
         raise ValueError("a smaller collection still meets the goal")
 
     def result(self, name):
@@ -292,6 +448,9 @@ class CollectionGoal(CollectionSteps):
         base = self.shift.price(cash["routes"]) if cash and cash["status"] == "funded" else None
         if base and base["net_cents"] >= self.target:
             step = base
+        elif self.deadline:
+            step = CashBySearch(self.shift, self.cash, self.schedules, self.cover_late, self.buyer_days,
+                                self.deadline, target=self.target, caps=self.caps).minimum()
         else:
             options = CollectionSteps(self.shift, self.cash, self.caps).compare({"best": base})
             step = next((s for s in options["steps"] if s["net_cents"] >= self.target), None)
@@ -331,14 +490,14 @@ class CollectionGoal(CollectionSteps):
             shift = copy(self.shift)
             shift.room = self.ceiling
             funded = current_financing(shift, self.schedules, self.facilities, self.cash + total,
-                                       self.cover_late, cutoff, self.buyer_days)
+                                       self.cover_late, cutoff, self.buyer_days, self.deadline)
         if not funded["selected"]:
             return None
         best = funded["offers"][funded["selected"]]["decision_net_cents"]
         if best >= self.target:
             raise ValueError("full collection meets a supposedly unreachable target")
         goal = CollectionGoal(self.shift, self.cash, self.schedules, self.facilities, self.cover_late,
-                              best, self.buyer_days, self.caps)
+                              best, self.buyer_days, self.caps, self.deadline)
         result = goal.solve(report)["minimum"]
         if not result or result["decision_net_cents"] != best:
             raise ValueError("capped contribution failed collection replay")
@@ -346,7 +505,7 @@ class CollectionGoal(CollectionSteps):
 
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
-                   job_cash=None, cash_floor=None):
+                   job_cash=None, cash_floor=None, deadline=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
@@ -356,10 +515,11 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
-    report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days)
+    report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, deadline)
     report.update(funds)
     if collect_for is not None:
-        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days, collection_caps)
+        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
+                              collection_caps, deadline)
         comparison = goal.solve(report)
         if collection_caps and comparison["minimum"] is None:
             comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
@@ -367,7 +527,7 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     return report
 
 
-def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days=0):
+def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days=0, deadline=None):
     locks = {k: v.current for k, v in shift.market.loads.items() if v.locked}
     required = shift.price(locks)
     report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=cash, locked=locks,
@@ -378,20 +538,31 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
                   cover_late=cover_late, one_day_delay={})
     if buyer_days:
         report.update(buyer_delay_days=buyer_days, buyer_delays={})
+    if deadline:
+        report["cash_by"] = dict(day=deadline[0], required_cents=deadline[1])
     if cash < 0:
         report["violations"].append(f"prior reserves and cash floor short {dollars(-cash)}")
     if report["violations"]:
         return report
     offers = report["offers"]
-    base = Search(shift, cash).solve()
+    base = (CashBySearch(shift, cash, schedules, cover_late, buyer_days, deadline).minimum()
+            if deadline else Search(shift, cash).solve())
     if base:
-        offers[CASH] = dict(Payments(base, schedules).scheduled(facilities[CASH], cash), routes=base["routes"],
-                             decision_net_cents=base["net_cents"])
+        payments = Payments(base, schedules)
+        offers[CASH] = dict(payments.scheduled(facilities[CASH], cash), routes=base["routes"],
+                            decision_net_cents=base["net_cents"])
+        if deadline:
+            point = payments.checkpoint(facilities[CASH], cash, offers[CASH], cover_late, buyer_days, deadline)
+            if point["gap_cents"]:
+                raise ValueError("cash route missed the deadline on replay")
+            offers[CASH]["cash_by"] = point
+    elif deadline and required["cost_cents"] <= cash:
+        offers[CASH] = dict(status="cash_deadline_unreachable")
     else:
         offers[CASH] = dict(status="opening_shortfall", cash_gap_cents=required["cost_cents"] - cash)
     for name, line in facilities.items():
         if name != CASH:
-            offers[name] = DatedSearch(shift, schedules, line, cash, cover_late, buyer_days).offer(required)
+            offers[name] = DatedSearch(shift, schedules, line, cash, cover_late, buyer_days, deadline).offer(required)
     feasible = [name for name, row in offers.items() if row["status"] == "funded"]
     if feasible:
         # Cash precedes equally profitable loans. Prefer smaller draws and then name order.
@@ -422,6 +593,14 @@ def delay_description(row):
         mills = ", ".join(row["delayed_mills"])
         return f"{row['delayed_buyer']} {days} day{'s' if days != 1 else ''} late ({mills})"
     return f"{row['delayed_mill']} late" if row.get("delayed_mill") else ""
+
+
+def display_checkpoint(result):
+    if "cash_by" in result:
+        point = result["cash_by"]
+        cause = delay_description(point)
+        print(f"    Day {point['day']} free cash after debt service  |  scheduled {dollars(point['scheduled_cents'])}"
+              f"  |  minimum {dollars(point['minimum_cents'])}" + (f" with {cause}" if cause else ""))
 
 
 def display_buyer_delays(report):
@@ -475,6 +654,7 @@ def display_collection_goal(report):
         display_buyer_delays(result)
     label = "worst" if report["cover_late"] or report.get("buyer_delay_days") else "scheduled"
     print(f"  {result['facility']}  |  {label} contribution {dollars(result['decision_net_cents'])}")
+    display_checkpoint(result["scheduled"])
     if not fallback:
         print("  Cash alone  |  " + (dollars(cash["collection_cents"]) + " to collect" if cash else "target out of reach"))
     if result["collection_cents"]:
@@ -484,6 +664,8 @@ def display_collection_goal(report):
         gap = dollars(why["gap_cents"])
         if why["reason"] == "maturity":
             print(f"  One cent less leaves {gap} unpaid at maturity{late}.")
+        elif why["reason"] == "cash_by":
+            print(f"  One cent less leaves day {why['day']} cash short by {gap}{late}.")
         else:
             print(f"  One cent less leaves a {gap} shortfall in {why['reason'].replace('_', ' ')}{late}.")
         print("  Conditional routes  |  " + ", ".join(f"{k} to {v}" for k, v in sorted(result["routes"].items())))
@@ -496,6 +678,9 @@ def display_collection_goal(report):
 def display_financed_loads(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  cash {dollars(report['budget_cents'])}")
     display_job_cash(report)
+    if "cash_by" in report:
+        point = report["cash_by"]
+        print(f"Require {dollars(point['required_cents'])} free at the end of day {point['day']} after debt service.")
     print(f"Job contribution so far {dollars(report['job_before_cents'])}"
           f"  |  prior exceptions to review {report['prior_exceptions']}")
     days = report.get("buyer_delay_days")
@@ -524,8 +709,10 @@ def display_financed_loads(report):
         worst = f"  |  worst {dollars(row['decision_net_cents'])}" if covered else ""
         print(f"  {name}  |  draw {dollars(row['draw_cents'])}  |  fee {dollars(row['fee_cents'])}"
               f"  |  interest {dollars(row['interest_cents'])}  |  after financing {dollars(row['net_cents'])}{worst}")
+        display_checkpoint(row)
     if not report["best"]:
-        print("No feasible shift  |  " + (", ".join(report["violations"]) or "no funding option covers commitments"))
+        reason = "no plan meets all cash and repayment requirements" if "cash_by" in report else "no funding option covers commitments"
+        print("No feasible shift  |  " + (", ".join(report["violations"]) or reason))
         return
     name = report["selected"]
     plan = report["best"]

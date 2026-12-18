@@ -1305,6 +1305,49 @@ identifies the facility and delay setting and keeps loan charges separate
 from each truck's contribution. Exit 1 withholds dispatch if the commitments
 cannot be funded. These are supplied scenarios. No credit is granted or drawn.
 
+#### Will I have cash for the next shift by day 15?
+
+South80's highest earning plan repays the loan on time but leaves only
+**$2,176.65** free on day 15. If another shift needs $3,000 that evening,
+the best choice still uses Local. Change the routes and send ten loads
+instead of eleven. You give up $93.30 in contribution and have **$3,054.75**
+available on day 15.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --finance --cash-by 15 3000
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --finance --cash-by 15 3000 --cover-buyer-late 6 --collect-for 400
+```
+
+| Required protection | Ship now | Facility | Least free on day 15 | Lowest shift contribution |
+| --- | ---: | --- | ---: | ---: |
+| Scheduled payments | 10 | Local | $3,054.75 | $5,059.20 |
+| Any one mill a day late | 7 | Local | $3,072.29 | $4,072.19 |
+| Any one buyer up to six days late | 0 | Cash | $3,000.00 | $0 |
+
+In the last case, Union could delay both Fork and Valley beyond the
+deadline. Collecting **$493** from PineCo before opening lets T11 go
+to Valley for $407 in contribution. A cent less would leave $2,999.99
+if Valley paid late. Until that payment clears, the dispatch holds all
+loads. The collection target and any buyer caps use the same deadline.
+
+`--cash-by DAY USD` sets one end-of-day requirement. Day zero includes
+receipts after opening costs. Only cash left after signing fees, costs,
+interest and principal payments counts. With `--job-cash`, this amount
+must be available **above** any protected `--cash-floor`. Each facility
+and the cash alternative can change routes to meet the requirement.
+The loan must still be repaid at maturity, even when the cash deadline
+comes earlier.
+
+Look under `offers[existing facility name].cash_by` in JSON for the
+scheduled and minimum balances and any binding delay. A conditional
+collection has its own `scheduled.cash_by`. The dispatch CSV reports
+the day, requirement and minimum on each row. Exit 1 withholds the CSV
+if no plan qualifies. This checks the balance once. It neither commits
+that money nor simulates spending it on the following shift.
+
 #### How much must clear to earn a target after financing?
 
 Suppose South80 needs **$5,175** in contribution from the next shift after

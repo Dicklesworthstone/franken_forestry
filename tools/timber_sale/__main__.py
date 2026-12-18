@@ -44,6 +44,8 @@ def main():
     spending.add_argument("--job-cash", type=number, metavar="USD",
                           help="capital at job start, before earlier receipts and costs, for --next-loads")
     parser.add_argument("--cash-floor", type=number, metavar="USD", help="protect this much cash with --job-cash")
+    parser.add_argument("--cash-by", action="append", nargs=2, metavar=("DAY", "USD"),
+                        help="require spendable cash after debt service by this day with --next-loads --finance")
     parser.add_argument("--funding-steps", action="store_true",
                         help="price improvements at other budgets for --next-loads")
     parser.add_argument("--collection-steps", action="store_true",
@@ -143,6 +145,8 @@ def main():
         parser.error("supply --next-loads with either --budget or --job-cash")
     if args.cash_floor is not None and args.job_cash is None:
         parser.error("--cash-floor requires --job-cash")
+    if args.cash_by and not (args.next_loads and args.finance):
+        parser.error("--cash-by requires --next-loads with --finance")
     steps = args.funding_steps or args.steps_csv
     if args.collection_steps and (not args.next_loads or args.dispatch_csv or args.steps_csv or args.finance):
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
@@ -184,8 +188,16 @@ def main():
                 caps[buyer] = number(amount)
             funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps)
             if args.finance:
+                deadline = None
+                if args.cash_by:
+                    if len(args.cash_by) != 1:
+                        parser.error("supply only one --cash-by deadline")
+                    day, usd = args.cash_by[0]
+                    if not (day.isascii() and day.isdecimal() and 1 <= len(day) <= 5):
+                        parser.error("--cash-by requires a whole day from 0 through 99999")
+                    deadline = int(day), number(usd)
                 report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for,
-                                        buyer_days=args.cover_buyer_late or 0, **funds)
+                                        buyer_days=args.cover_buyer_late or 0, deadline=deadline, **funds)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
                                     funding=steps, collections=args.collection_steps, **funds)

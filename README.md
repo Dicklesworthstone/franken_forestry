@@ -1138,6 +1138,47 @@ nodes. Confirm scale, access, actual slots and ability to collect before
 acting. This offline simulation sends no orders.
 
 
+#### How much of the original job cash is still available?
+
+Use `--job-cash` for the money allocated **at the beginning of the sale**,
+before paying costs or collecting invoices. Keep that amount fixed as the
+sheets change. Use `--budget` instead if you already know the amount available
+for new work after all prior obligations. Choose one of the two inputs.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+for day in 15 16 18; do
+  python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-$day \
+    --job-cash 17049.20 --cash-floor 500 --json |
+    jq '{as_of, job_cash, budget_cents, shipments: (.best.routes | length), net: .best.net_cents}'
+done
+```
+
+On December 15, $17,049.20 plus $3,200 of usable receipts covers $8,597.34
+for earlier work and $8,151.86 for timber purchases. Protecting another
+$500 leaves **$3,000** for new loads. The $2,850 cleared but excluded
+includes $100 unapplied and $2,750 on a statement under review.
+
+| Receipt B-2 | Available for new work | Loads | Additional contribution |
+| --- | ---: | ---: | ---: |
+| December 15, pending | $3,000.00 | 5 | $4,429.20 |
+| December 16, cleared | $4,369.21 | 7 | $5,178.26 |
+| December 18, returned | $3,000.00 | 5 | $4,429.20 |
+
+The calculation uses the [purchase-inclusive job reserves](#did-the-job-make-money-after-buying-the-timber)
+and the buyer balances at the same cutoff. A negative `budget_cents` is
+the amount still missing, shown with a minus sign. Exit 1 withholds dispatch.
+Funding and collection comparisons include that shortfall. A new loan can
+finance new work only, and its signing fee must come from available cash.
+
+For example, with $13,449.20 at inception and no floor, the job is $100
+short. Try `--job-cash 13449.20 --finance --collect-for 500 --collection-cap PineCo 135`
+on December 15. Collecting $135 covers the deficit and Local's $35 fee.
+At $134.99, the best shift earns only $385.04 after charges. Record any
+real clearance in the receipt and application sheets before rerunning.
+The comparison assumes this job's funds stay together. It cannot establish
+a bank balance or account for outside withdrawals.
+
 #### How much more cash would improve the plan?
 
 An extra **$412.84** unlocks the first improvement on South80. An extra
@@ -1202,13 +1243,15 @@ strict improvement at its least total collection. The calculation reserves
 what each buyer must pay first, then fills the remaining cash gap from
 the oldest eligible invoice parts. It excludes pending amounts, disputes,
 unreleased holds, future payments and invoices under review. Check
-unapplied cash before following up. The estimate assumes earlier obligations
-are separately funded and cleared proceeds can be used for new work.
+unapplied cash before following up. With `--budget`, the estimate assumes earlier
+obligations are separately funded. With `--job-cash`, proceeds first cover
+any deficit in the job reserves and protected cash.
 
 Today's dispatch and exit status stay unchanged. If commitments cannot
 ship today, exit 1 can still show what would cover them. After a receipt
-clears, update the receipt and application sheets and the available
-budget. Run `--next-loads` again with `--dispatch-csv` to issue a plan.
+clears, update the receipt and application sheets. Update `--budget` if
+using it, or leave `--job-cash` unchanged. Run `--next-loads` again with
+`--dispatch-csv` to issue a plan.
 
 
 #### Will the mills pay in time to repay the draw?

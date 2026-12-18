@@ -6,7 +6,7 @@ from dataclasses import asdict
 from itertools import chain
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
-from next_loads import CollectionSteps, Search, Shift, display_caps, display_routes
+from next_loads import CollectionSteps, Search, Shift, display_caps, display_job_cash, display_routes
 from sale import dollars
 
 
@@ -165,8 +165,12 @@ class CollectionGoal(CollectionSteps):
         super().__init__(shift, cash, caps)
         self.schedules, self.facilities = schedules, facilities
         self.cover_late, self.target, self.buyer_days = cover_late, target, buyer_days
+        # A draw covers new work only. Even the cheapest line requires
+        # cleared cash for its fee *after* covering any earlier shortfall.
         self.loans = {name: f for name, f in facilities.items()
-                      if f.limit_cents > f.fee_cents and not missed_deadline(schedules, shift.buyer, f, buyer_days)}
+                      if f.limit_cents > f.fee_cents and f.fee_cents <= self.budget
+                      and not missed_deadline(schedules, shift.buyer, f, buyer_days)}
+        self.min_fee = min((f.fee_cents for f in self.loans.values()), default=0)
         self.capacity = max((f.limit_cents - f.fee_cents for f in self.loans.values()), default=0)
         self.budget += self.capacity
         self.limit = sum(self.available.values())
@@ -176,8 +180,8 @@ class CollectionGoal(CollectionSteps):
     def dominated(self, cost, upper):
         if upper < self.target:
             return True
-        # Both lower bounds can only increase as more loads are assigned.
-        least = max(self.credit_gap(), cost - self.cash - self.capacity)
+        # No continuation can reduce the credit gap or the opening cash needed.
+        least = max(self.credit_gap(), cost - self.cash - self.capacity, self.min_fee - self.cash)
         return least > self.limit or (least == self.limit and upper < self.at_limit)
 
     def evaluate(self, payments, line, amount):
@@ -247,6 +251,8 @@ class CollectionGoal(CollectionSteps):
         if amount == sum(gaps.values()):
             return dict(reason="buyer_credit", gap_cents=1)
         opening = self.cash + amount - 1
+        if opening < 0:
+            return dict(reason="prior_reserves_and_cash_floor", gap_cents=-opening)
         line = self.facilities[name]
         scheduled = payments.scheduled(line, opening)
         if scheduled["status"] == "opening_shortfall":
@@ -339,16 +345,19 @@ class CollectionGoal(CollectionSteps):
         return result
 
 
-def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None):
+def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
+                   job_cash=None, cash_floor=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
     shift = Shift(directory, cutoff)
+    cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
     report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days)
+    report.update(funds)
     if collect_for is not None:
         goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days, collection_caps)
         comparison = goal.solve(report)
@@ -369,6 +378,8 @@ def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, bu
                   cover_late=cover_late, one_day_delay={})
     if buyer_days:
         report.update(buyer_delay_days=buyer_days, buyer_delays={})
+    if cash < 0:
+        report["violations"].append(f"prior reserves and cash floor short {dollars(-cash)}")
     if report["violations"]:
         return report
     offers = report["offers"]
@@ -476,11 +487,15 @@ def display_collection_goal(report):
         else:
             print(f"  One cent less leaves a {gap} shortfall in {why['reason'].replace('_', ' ')}{late}.")
         print("  Conditional routes  |  " + ", ".join(f"{k} to {v}" for k, v in sorted(result["routes"].items())))
-        print("Update cleared receipts and available cash before issuing a dispatch.")
+        if "job_cash" in report:
+            print("Update receipts and applications, then rerun with the same opening job cash.")
+        else:
+            print("Update cleared receipts and available cash before issuing a dispatch.")
 
 
 def display_financed_loads(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  cash {dollars(report['budget_cents'])}")
+    display_job_cash(report)
     print(f"Job contribution so far {dollars(report['job_before_cents'])}"
           f"  |  prior exceptions to review {report['prior_exceptions']}")
     days = report.get("buyer_delay_days")

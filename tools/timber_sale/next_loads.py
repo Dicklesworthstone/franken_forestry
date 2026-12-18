@@ -27,6 +27,11 @@ class Shift:
         self.book = report["collections"]
         self.exceptions = report["exception_count"]
         self.earnings = report["job"]["totals"]["contribution_cents"]
+        self.usable = report["totals"]["usable_cents"]
+        self.excluded = report["receipts"]["cleared_cents"] - self.usable
+        self.work_reserve = report["totals"]["cost_reserve_cents"]
+        self.purchase_reserve = report["job"]["settlement"]["totals"]["reserve_cents"]
+        self.after_reserve = report["job"]["totals"]["after_reserve_cents"]
         self.buyer = self.book["buyer_by_bid"]
         if not market.mills.keys() <= self.buyer.keys():
             raise ValueError("every intake mill needs a buyer mapping")
@@ -51,6 +56,23 @@ class Shift:
                 self.quantities[name, grade] = details["quantity_thousandths"]
         if self.origins.keys() != market.loads.keys():
             raise ValueError("load_origins.csv must cover every proposed load")
+
+    def spending(self, budget, job_cash, floor):
+        if job_cash is None:
+            if budget is None or floor is not None:
+                raise ValueError("supply a net budget or job cash with an optional cash floor")
+            return budget, {}
+        if budget is not None:
+            raise ValueError("job cash and net budget are alternatives")
+        floor = floor or 0
+        # A collection must close any old gap before it can fund a truck
+        # or a loan fee. Preserve the sign even when every load can wait.
+        cash = job_cash + self.after_reserve - floor
+        detail = dict(opening_cents=job_cash, usable_cents=self.usable, excluded_cleared_cents=self.excluded,
+                      work_reserve_cents=self.work_reserve, purchase_reserve_cents=self.purchase_reserve,
+                      after_reserve_cents=job_cash + self.after_reserve, floor_cents=floor,
+                      shortfall_cents=max(0, -cash))
+        return cash, dict(job_cash=detail)
 
     def price(self, routes, *, room=None):
         """Rebuild costs in load ID order, separately from the search order."""
@@ -198,8 +220,8 @@ class Search:
 class Funding(Search):
     """Keep the cheapest plan for each strict improvement in contribution."""
 
-    def __init__(self, shift):
-        super().__init__(shift, MAX_PRICE)
+    def __init__(self, shift, budget=MAX_PRICE):
+        super().__init__(shift, max(MAX_PRICE, budget))
         self.costs = []
         self.points = []
 
@@ -333,7 +355,10 @@ class CollectionSteps(Funding):
         return check, needed, targets
 
     def compare(self, report):
-        self.visit(0, 0, 0, 0)
+        # Holding every truck still costs zero. That can exceed the
+        # remaining cash even after every eligible payment has cleared.
+        if self.budget >= 0:
+            self.visit(0, 0, 0, 0)
         best = report["best"]
         steps = []
         for amount, (score, routes) in zip(self.costs, self.points, strict=True):
@@ -354,20 +379,24 @@ class CollectionSteps(Funding):
         return dict(steps=steps, **self.collection_terms())
 
 
-def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None):
+def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None,
+               job_cash=None, cash_floor=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
     shift = Shift(directory, cutoff)
+    budget, funds = shift.spending(budget, job_cash, cash_floor)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
     required = shift.price(locks)
     violations = list(required["violations"])
-    if required["cost_cents"] > budget:
-        violations.append(f"locked work short {dollars(required['cost_cents'] - budget)} cash")
+    if budget < 0:
+        violations.append(f"prior reserves and cash floor short {dollars(-budget)}")
+    if required["cost_cents"] > max(0, budget):
+        violations.append(f"locked work short {dollars(required['cost_cents'] - max(0, budget))} cash")
     report = dict(sale=shift.market.sale, as_of=cutoff.isoformat(), budget_cents=budget, locked=locks,
                   job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
                   credit_room_cents=shift.room, violations=violations, best=None,
-                  keep_destinations=None, rerouting_gain_cents=None)
+                  keep_destinations=None, rerouting_gain_cents=None, **funds)
     if not violations:
         best = Search(shift, budget).solve()
         report["best"] = best
@@ -375,7 +404,7 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
             keep = Search(shift, budget, keep=True).solve()
             report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
     if funding:
-        report["funding"] = Funding(shift).compare(report)
+        report["funding"] = Funding(shift, budget).compare(report)
     if collections:
         report["collection_steps"] = CollectionSteps(shift, budget, collection_caps).compare(report)
     return report
@@ -411,8 +440,11 @@ def display_collections(report):
               f"  |  buyer credit gap {dollars(sum(step['credit_gap_by_buyer_cents'].values()))}")
         for t in step["targets"]:
             print(f"    {t['buyer']}  |  {t['invoice']} {t['part']}  |  {dollars(t['target_cents'])}")
-        print("    Ship " + ", ".join(f"{k} to {v}" for k, v in sorted(step["routes"].items())))
+        routes = ", ".join(f"{k} to {v}" for k, v in sorted(step["routes"].items()))
+        print("    Ship " + routes if routes else "    Hold all loads")
     print("Check unapplied cash first. Rerun with cleared receipts before dispatch.")
+    if "job_cash" in report:
+        print("Update receipts and applications. Keep the opening job cash unchanged.")
 
 
 def display_funding(report):
@@ -451,6 +483,14 @@ def display_funding(report):
                   f"  |  tie at {dollars(step['tie_fee_cents'])}")
 
 
+def cash_columns(report):
+    if "job_cash" not in report:
+        return {}
+    detail = report["job_cash"]
+    return dict(job_cash_usd=decimal_text(detail["opening_cents"], 2),
+                cash_floor_usd=decimal_text(detail["floor_cents"], 2))
+
+
 def export_steps(report):
     steps = report["funding"]["steps"]
     if not steps:
@@ -458,18 +498,30 @@ def export_steps(report):
         return 1
     fields = ("cost", "additional_cash", "net", "projected_job", "gain", "max_fee", "tie_fee")
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["sale", "as_of", "budget_usd", "within_budget", *(k + "_usd" for k in fields), "routes_json"])
+    cash = cash_columns(report)
+    writer.writerow(["sale", "as_of", "budget_usd", "within_budget", *(k + "_usd" for k in fields), "routes_json", *cash])
     for row in steps:
         amounts = [row[k + "_cents"] for k in fields]
         writer.writerow([report["sale"], report["as_of"], decimal_text(report["budget_cents"], 2),
                          int(not row["additional_cash_cents"]),
                          *(decimal_text(v, 2) if v is not None else "" for v in amounts),
-                         json.dumps(row["routes"], sort_keys=True, separators=(",", ":"))])
+                         json.dumps(row["routes"], sort_keys=True, separators=(",", ":")), *cash.values()])
     return int(report["best"] is None)
+
+
+def display_job_cash(report):
+    if "job_cash" in report:
+        detail = report["job_cash"]
+        print(f"Opening job cash {dollars(detail['opening_cents'])}  |  usable receipts {dollars(detail['usable_cents'])}"
+              f"  |  cleared but excluded {dollars(detail['excluded_cleared_cents'])}")
+        print(f"Work reserve {dollars(detail['work_reserve_cents'])}"
+              f"  |  purchase reserve {dollars(detail['purchase_reserve_cents'])}"
+              f"  |  protected cash {dollars(detail['floor_cents'])}")
 
 
 def display_next(report):
     print(f"Sim next loads  |  {report['sale']} after {report['as_of']}  |  budget {dollars(report['budget_cents'])}")
+    display_job_cash(report)
     print(f"Job contribution so far {dollars(report['job_before_cents'])}"
           f"  |  prior exceptions to review {report['prior_exceptions']}")
     best = report["best"]
@@ -495,18 +547,28 @@ def display_routes(report):
     for buyer, room in report["credit_room_cents"].items():
         used = best["gross_by_buyer_cents"][buyer]
         print(f"  {buyer}  |  new gross {dollars(used)}  |  credit left {dollars(room - used)}")
-    print("Future work only. Assumes full collection and separate funding for earlier obligations.")
+    if "job_cash" in report:
+        print("Earlier costs reserved. Contribution assumes full collection on new loads.")
+    else:
+        print("Future work only. Assumes full collection and separate funding for earlier obligations.")
 
 
 def export_next(report):
     plan = report["best"]
     if plan is None:
-        print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
+        if report["budget_cents"] < 0:
+            print("Prior reserves and cash floor are not covered. No dispatch exported.", file=sys.stderr)
+        else:
+            print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
         return 1
     writer = csv.writer(sys.stdout, lineterminator="\n")
     financed = "selected" in report
     fields = [("before_finance" if financed and k == "net" else k) + "_usd" for k in MONEY]
     extra = [report["selected"], int(report["cover_late"])] if financed else []
+    if "job_cash" in report:
+        cash = cash_columns(report)
+        fields.extend([*cash, "budget_usd"])
+        extra = [*cash.values(), decimal_text(report["budget_cents"], 2), *extra]
     if financed:
         fields.extend(["facility", "cover_late"])
         if "buyer_delay_days" in report:

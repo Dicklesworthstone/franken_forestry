@@ -39,7 +39,11 @@ def main():
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--next-loads", metavar="YYYY-MM-DD", type=iso_day,
                       help="choose which new loads to harvest after checking purchases and credit")
-    parser.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
+    spending = parser.add_mutually_exclusive_group()
+    spending.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
+    spending.add_argument("--job-cash", type=number, metavar="USD",
+                          help="capital at job start, before earlier receipts and costs, for --next-loads")
+    parser.add_argument("--cash-floor", type=number, metavar="USD", help="protect this much cash with --job-cash")
     parser.add_argument("--funding-steps", action="store_true",
                         help="price improvements at other budgets for --next-loads")
     parser.add_argument("--collection-steps", action="store_true",
@@ -135,8 +139,10 @@ def main():
         parser.error("--statement requires --audit")
     if args.exceptions_csv and not (checking or args.cost_audit or (args.collections and args.reconcile)):
         parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
-    if bool(args.next_loads) != (args.budget is not None):
-        parser.error("--next-loads and --budget must be supplied together")
+    if bool(args.next_loads) != (args.budget is not None or args.job_cash is not None):
+        parser.error("supply --next-loads with either --budget or --job-cash")
+    if args.cash_floor is not None and args.job_cash is None:
+        parser.error("--cash-floor requires --job-cash")
     steps = args.funding_steps or args.steps_csv
     if args.collection_steps and (not args.next_loads or args.dispatch_csv or args.steps_csv or args.finance):
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
@@ -176,12 +182,13 @@ def main():
                 if buyer in caps:
                     parser.error(f"duplicate --collection-cap for {buyer}")
                 caps[buyer] = number(amount)
+            funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps)
             if args.finance:
                 report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for,
-                                        buyer_days=args.cover_buyer_late or 0, collection_caps=caps)
+                                        buyer_days=args.cover_buyer_late or 0, **funds)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
-                                    funding=steps, collections=args.collection_steps, collection_caps=caps)
+                                    funding=steps, collections=args.collection_steps, **funds)
             if args.steps_csv:
                 return export_steps(report)
             if args.dispatch_csv:

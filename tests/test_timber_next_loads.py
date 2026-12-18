@@ -68,6 +68,118 @@ class NextLoads(unittest.TestCase):
     def report(self, *args, **kwargs):
         return json.loads(self.cli("--json", *args, **kwargs))
 
+    def job_funded(self, capital, *args, day=DAY, status=0):
+        return json.loads(self.run_tool("--next-loads", day, "--job-cash", capital, "--json", *args, status=status))
+
+    def test_job_cash_reconciles_reserves_and_tracks_a_return(self):
+        expected = dict(opening_cents=1704920, usable_cents=320000, excluded_cleared_cents=285000,
+                        work_reserve_cents=859734, purchase_reserve_cents=815186,
+                        after_reserve_cents=350000, floor_cents=50000, shortfall_cents=0)
+        for day, payment, net, shipped in [(DAY, 0, 442920, 5), ("2026-12-16", 136921, 517826, 7),
+                                            ("2026-12-18", 0, 442920, 5)]:
+            report = self.job_funded("17049.20", "--cash-floor", "500", day=day)
+            self.assertEqual(report.pop("job_cash"), dict(expected, usable_cents=320000 + payment,
+                                                          after_reserve_cents=350000 + payment))
+            self.assertEqual(report, self.report(day=day, budget=Decimal(300000 + payment) / 100))
+            self.assertEqual((report["best"]["net_cents"], len(report["best"]["routes"])), (net, shipped))
+        text = self.run_tool("--next-loads", DAY, "--job-cash", "17049.20", "--cash-floor", "500")
+        for amount in ("$17,049.20", "$3,200.00", "$2,850.00", "$8,597.34", "$8,151.86", "$500.00"):
+            self.assertIn(amount, text)
+        for options in [("--funding-steps", "--collection-steps", "--collection-cap", "PineCo", "900"),
+                        ("--finance", "--cover-buyer-late", "6")]:
+            result = self.job_funded("16549.20", *options)
+            self.assertEqual(result.pop("job_cash")["floor_cents"], 0)
+            self.assertEqual(result, self.report(*options))
+
+    def test_job_surplus_and_restricted_receipts(self):
+        self.select("T02", "T07")
+        for name in ("cost_bills", "cost_lines", "owner_payments"):
+            self.write(name, [])
+        self.change("purchases", lambda _: True, form="fixed", fixed_usd="100")
+        self.change("rates", lambda _: True, logging_usd="0", haul_usd="0")
+        self.change("bids", lambda _: True, commission_pct="0", fixed_cost_usd="0")
+        self.write("receipts", self.read("receipts") + [
+            dict(sale="South80", buyer="PineCo", receipt="PRE", received=DAY, cleared=DAY,
+                 returned="", amount_usd="750")])
+        self.write("applications", self.read("applications") + [
+            dict(sale="South80", receipt="PRE", invoice="R-1", part=part, applied=DAY, amount_usd=amount)
+            for part, amount in [("disputed", "250"), ("holdback", "500")]])
+        before = self.job_funded("0")
+        self.assertEqual(before["budget_cents"], 320000 - 20000)
+        self.assertEqual(before["job_cash"]["excluded_cleared_cents"], 285000 + 75000)
+        released = self.job_funded("0", day="2026-12-20")
+        self.assertEqual(released["budget_cents"], 350000)
+        self.assertEqual(released["job_cash"]["excluded_cleared_cents"], 285000 + 25000)
+
+    def test_cover_prior_cash_before_any_work_or_draw(self):
+        args = ("--next-loads", DAY, "--job-cash", "13549.19")
+        for options in [(), ("--finance",)]:
+            self.assertEqual(self.run_tool(*args, *options, "--dispatch-csv", status=1), "")
+            self.assertIn("prior reserves and cash floor short $0.01", self.run_tool(*args, *options, status=1))
+        report = self.job_funded("13549.19", "--funding-steps", "--collection-steps", status=1)
+        self.assertEqual((report["budget_cents"], report["job_cash"]["shortfall_cents"]), (-1, 1))
+        self.assertIsNone(report["best"])
+        self.assertEqual(report["funding"]["minimum"]["additional_cash_cents"], 1)
+        self.assertEqual(report["collection_steps"]["steps"][0]["collection_cents"], 1)
+        goal = self.job_funded("13549.19", "--finance", "--collect-for", "0", status=1)
+        self.assertFalse(goal["offers"])
+        minimum = goal["collection_goal"]["minimum"]
+        self.assertEqual((minimum["collection_cents"], minimum["routes"]), (1, {}))
+        self.assertEqual(minimum["one_cent_less"], dict(reason="prior_reserves_and_cash_floor", gap_cents=1))
+        self.assertEqual(self.job_funded("13549.20")["best"]["routes"], {})
+        self.change("credit", lambda _: True, fee_usd="0")
+        self.assertIsNone(self.job_funded("13549.19", "--finance", status=1)["selected"])
+        self.assertIsNotNone(self.job_funded("13549.20", "--finance")["selected"])
+
+    def test_job_cash_cap_rescue_and_actual_receipt_replay(self):
+        args = ("--finance", "--collect-for", "500", "--collection-cap", "PineCo")
+        for financed in (False, True):
+            flags = (*args, "99.99") if financed else ("--collection-steps", "--collection-cap", "PineCo", "99.99")
+            result = self.job_funded("13449.20", *flags, status=1)
+            if financed:
+                self.assertIsNone(result["collection_goal"]["best_within_caps"])
+            else:
+                self.assertEqual(result["collection_steps"]["steps"], [])
+        less = self.job_funded("13449.20", *args, "134.99", status=1)["collection_goal"]
+        self.assertIsNone(less["minimum"])
+        self.assertEqual(less["best_within_caps"]["decision_net_cents"], 38504)
+        needed = self.job_funded("13449.20", *args, "135", status=1)["collection_goal"]["minimum"]
+        self.assertEqual((needed["collection_cents"], needed["facility"], needed["decision_net_cents"]),
+                         (13500, "Local", 488656))
+        self.assertEqual(needed["one_cent_less"], dict(reason="signing_fee", gap_cents=1))
+        self.assertEqual([t["target_cents"] for t in needed["targets"]], [13500])
+        self.write("receipts", self.read("receipts") + [
+            dict(sale="South80", buyer="PineCo", receipt="NEW", received=DAY, cleared=DAY,
+                 returned="", amount_usd="135")])
+        self.write("applications", self.read("applications") + [
+            dict(sale="South80", receipt="NEW", invoice="R-1", part="principal", applied=DAY, amount_usd="135")])
+        replay = self.job_funded("13449.20", "--finance")
+        self.assertEqual((replay["budget_cents"], replay["selected"], replay["best"]["routes"]),
+                         (3500, "Local", needed["routes"]))
+        self.assertEqual(replay["offers"]["Local"]["events"], needed["scheduled"]["events"])
+        self.assertEqual(replay["offers"]["Local"]["decision_net_cents"], needed["decision_net_cents"])
+
+    def test_job_cash_exports_locks_and_bad_options(self):
+        for args in [("--next-loads", DAY, "--job-cash", "0", "--budget", "0"),
+                     ("--next-loads", DAY, "--cash-floor", "0", "--budget", "1"),
+                     ("--dispatch", "--job-cash", "0"), ("--next-loads", DAY, "--job-cash", "-1"),
+                     ("--next-loads", DAY, "--job-cash", "1000", "--cash-floor", "1.001")]:
+            self.run_tool(*args, status=2)
+        self.select("T02")
+        self.change("loads", lambda _: True, locked="1")
+        args = ("--next-loads", DAY, "--job-cash", "13550.20", "--cash-floor", "2")
+        steps = list(csv.DictReader(io.StringIO(self.run_tool(*args, "--steps-csv", status=1))))
+        self.assertEqual(len(steps), 1)
+        self.assertEqual((steps[0]["budget_usd"], steps[0]["within_budget"]), ("-1.00", "0"))
+        self.assertEqual(cents(steps[0]["additional_cash_usd"]), cents(steps[0]["cost_usd"]) + 100)
+        for options in [(), ("--finance",)]:
+            data = self.run_tool("--next-loads", DAY, "--job-cash", "16550.20", "--cash-floor", "1",
+                                 *options, "--dispatch-csv")
+            row, = csv.DictReader(io.StringIO(data))
+            self.assertEqual([row[k] for k in ("job_cash_usd", "cash_floor_usd", "budget_usd", "load", "bid")],
+                             ["16550.20", "1.00", "3000.00", "T02", "Ridge"])
+            self.assertNotIn(None, row)
+
     def enumerate_small_market(self, paid=None):
         """All legal assignments at DAY. Independently price the *whole* North purchase twice."""
         loads = self.read("loads")

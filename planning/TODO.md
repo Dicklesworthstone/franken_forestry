@@ -3,6 +3,31 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Price a cut against the best plan retaining that product (ff-wp-05-5uf.53)
+
+- [x] Identify the gap between a stated value target and a feasible retention alternative.
+- [x] Hold the chosen product at zero removal on every boundary, keeping other choices available.
+- [x] Keep each bid, fee, prescribed regime, restriction and dated cash check in both solves.
+  - [x] Count the baseline and all price searches against the same node limit.
+  - [x] Compare exact net PV, distinguish a tie and report any missing retention plan.
+- [x] Carry the result through settlement feedback and show the selected stands in the CLI.
+- [ ] Test sub-cent improvements, ties, other products, forced cuts, zero bids and exhaustive choices.
+- [ ] Retain the example and tests, check documentation and close `ff-wp-05-5uf.53`.
+
+## Find the minimum quote for a property PV target (ff-wp-05-5uf.52)
+
+- [x] Check peer activity, Beads, recent commits and where price and ownership choices diverge.
+- [x] Bind trials to validated projections, unchanged closing marks and one quoted removal product.
+- [x] Compare the exact property PV after fees with the requested whole-cent target.
+  - [x] Keep prescribed regimes, separation, product flows and dated cash limits in every solve.
+  - [x] Account for both base and upgrade nodes across a bounded search.
+  - [x] Distinguish zero, first success, insufficient value and no feasible schedule.
+  - [x] Report the selected offer and assignments, required opening and whether the product is cut.
+- [x] Show the adjacent price decision beside the ordinary report and after settlement feedback.
+- [ ] Check fractional cents, loan-free opening costs, fee changes, tighter constraints and refusals.
+- [ ] Compare small cases against all assignments and exercise the two-stand CLI on RCH.
+- [ ] Document the example, retain verified output and close the Bead with explicit limits.
+
 ## Keep agreed stand treatments fixed (ff-wp-05-5uf.51)
 
 - [x] Locate the tested singleton menu solver and the two-arm property adapter.

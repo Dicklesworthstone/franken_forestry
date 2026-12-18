@@ -2639,6 +2639,24 @@ python3 -BI e2e/fa_scratch.py --verify-proof settled.json settled-proof "$(comma
 The conditional balance includes P's scheduled $4,800 and Q's early
 $2,400. Adding those receipts again to closing cash would count them twice.
 
+To try a revised bid from B at day 30, use the `conditional` balance.
+Keep the trusted comparison, its proof directory and the original funded sale
+together in the project directory. Run the simulation with the same assignment
+and the new bids.
+
+```bash
+rch exec --job -- python3 -I e2e/fa_scratch.py --reprice-proof \
+  settled.json settled-proof conditional staggered.json nominal \
+  --mills 43 10 1000 2 A:320:10:3200:61 B:321:10:3200:61 > revised.json
+jq '{proof, open_timber, buyers: .snapshot.buyers, contingency: .snapshot.contingency}' revised.json
+```
+
+The command verifies the exported reports, checks the original assignment
+and prices the next cut with the remaining invoices. Look at `open_timber`
+to see what Q still owes. A payment proposed under `contingency` is a new
+scenario. The command makes no journal entry. Use only simulated inputs
+on the remote worker.
+
 With no further receipt, `closing` already covers the early payment. Read
 `settlement.payment_balance` for the applicable proof name.
 The ready, wait and unavailable choices still produce no journal.
@@ -4525,6 +4543,25 @@ return diagnostics and a nonzero exit. The same array works with `archive-drill 
 Keep the array with the corresponding chain and source evidence. Later exports can change when
 a publisher revises a release. The array checks membership only. Proving availability at forecast
 time still requires a witness.
+
+To exercise the handoffs without a mirror account, run these from the repository root.
+The deadline rehearsal needs Python with SQLite serialization support. The other two
+commands use RCH for Rust, and the wedge check also uses `b3sum`.
+
+```bash
+bash e2e/week1_close_witness.sh
+bash e2e/wedge_evidence_join.sh
+bash e2e/week1_forecast_inputs.sh
+```
+
+The first command interrupts and restarts a fixture close, then checks whether the
+original two-week deadline survives a reopen and a restore. The second uses synthetic
+SQLite rows and price tokens to check county support and the last two expected
+issues. A `match` means the observed outcome agrees with the fixture, including
+expected refusals. The third replays staged releases in a scratch forecast registry.
+Two Washington sales have identical bytes, so their shared digest alone cannot
+identify the sale once both have been imported. None of these commands records a
+live gate or starts the Week-1 clock.
 
 Add `--require-pairable` to `verify` before comparing scores. Every forecast must cite
 an earlier baseline or reference in its batch with the same information set. Ordinary

@@ -5,15 +5,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Exercise the two M0 handoffs before the first live Week-1 close
 
-- [ ] **ff-wp-10-o5t.14** Bind the private computation to the wedge decision.
+- [x] **ff-wp-10-o5t.14** Bind the private computation to the wedge decision.
   - [x] Trace the existing query, the arithmetic API, both pending rules and the gate writer boundary.
   - [x] Check the selected release cut, issue order, source, vintage, terms, CAS, query, tool and both receipts.
   - [x] Validate typed county membership and visit consistency before counting. Keep identifiers in ingest.
   - [x] Derive every subtotal, issue share, scope and provenance from the same evidence.
-  - [ ] Exercise the real Rust evaluator with synthetic inputs while leaving live writes disabled.
-- [ ] **ff-wp-10-o5t.15** Challenge the handoff independently after .14.
-  - [ ] Hand-count support and match every issue to a separate manifest. Rotate pins at equal counts.
-  - [ ] Check three equivalent histories, invalid joins, all fallbacks, store inventories and log completeness.
+  - [x] Exercise the real Rust evaluator with synthetic inputs while leaving live writes disabled.
+    The [47 results](../docs/delivery/artifacts/54695b68b6494a63474c4905918bd33d15ba563423264511d44d2e4bd435ed17) matched after dropping only timestamps. The first run used hz3 for both stages. The second used vmi1167313 and vmi1149989.
+- [x] **ff-wp-10-o5t.15** Challenge the handoff independently after .14.
+  - [x] Hand-count support and match every issue to a separate manifest. Rotate pins at equal counts.
+  - [x] Check three equivalent histories, invalid joins, all fallbacks, store inventories and log completeness.
+    A [separate checker](../docs/delivery/artifacts/d9e6907e0b8b2f8d48a14bdbcf0edd556807dce7450b49f387f16bcb088c0ae0) by the same author caught 62/62 mutations. It also verified the 15 SQLite histograms with `--scratch`.
 - [x] **ff-wp-03-bmd.12** Recover the original deadline for the fact check and wedge.
   - [x] Verify identity, authority head, sub-exit, event order and calendar in an isolated fixture.
   - [x] Derive due and elapsed intervals. Keep science, missing proof, ambiguity and lateness separate.
@@ -22,7 +24,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Restart from read-only history and compare exact bounds, head, event count and unchanged stores.
   - [x] Challenge step order, duplicates, missing evidence and seeded errors. [Caught 18/18](../docs/delivery/artifacts/273f774fe97bbf30a6fae11f50463510e63fedd94280793a74867c9279a21e3c).
 - [x] Revisit **ff-wp-03-bmd.10** with the [Python-to-Rust runtime test](../docs/delivery/artifacts/550b913089551b7fb5480148c9e60a514b90eb44200aad9486e158c233bf12c4) on RCH.
-- [ ] **ff-wp-03-bmd.11** Import the staged snapshots into a scratch forecast registry and replay the original cut.
+- [x] **ff-wp-03-bmd.11** Import the staged snapshots into a scratch forecast registry and replay the original cut.
+  - [x] Rebuild both orders on loopback and reconcile the retained nine releases, six streams and eight distinct staged content hashes.
+  - [x] Exercise missing bindings and equal-byte substitutions, preserving the original reader and ledger resolver.
+  - [x] Verify two native imports, witness isolation, damaged bytes, stale terms and the two information sets on RCH.
+    Both [registry runs](../docs/delivery/artifacts/216d497a99269f290a3b3382af0d9d947d7a752d0031e646f76d215f687e844a) kept the January cut and returned ambiguity for the two identical Washington payloads. The [18 checks](../docs/delivery/artifacts/92e4edc1e6d337327f6db3f21ab8ea40676820a03d339d9e52c6a5b60f7c5b0f) reproduced across two loopback runs.
+- [ ] **ff-wp-07-i05.41** Run the existing locked Sim repricing test at the unchanged accounting pin.
+  - [x] Locate the retained two- and three-stage examples, prior sale proof and buyer audit in `e2e/check_verified_cut.py`.
+  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and five wrong-proof controls.
 - [ ] Retain verified outputs, run regressions, reconcile open dependencies and check the local mirrors.
   - [ ] Live BD-114, BD-179, BD-270 and BD-331 require their own inputs and decisions.
 
@@ -392,9 +401,9 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
   - [x] Verify the sub-exit on disk, re-stage and reverse order. Recompute the snapshot multiset from the declared population.
     Run `python3 -I e2e/data_week1_handoff.py --check-log LOG` on the completed Rust log.
 - [x] Claim dependent `ff-wp-03-bmd.11` when ready. Capture loopback releases, a revision and a retrieval failure.
-- [ ] Compare actual staging and bootstrap inputs with an independently counted population before and after restart.
-- [ ] Exercise original forecast eligibility and subsequent resolution at separate cuts, including missing and ambiguous evidence.
-- [ ] Check each isolated mutation, reverse order, retain case output, refresh readiness and reconcile outstanding work.
+- [x] Compare actual staging and bootstrap inputs with an independently counted population before and after restart.
+- [x] Exercise original forecast eligibility and subsequent resolution at separate cuts, including missing and ambiguous evidence.
+- [x] Check each isolated mutation, reverse order, retain case output, refresh readiness and reconcile outstanding work.
 - [ ] Keep BD-115 owner decisions, BD-114 live capture and BD-119 bootstrap qualification open until their own evidence exists.
 
 ## Delivery review 2026-12-17

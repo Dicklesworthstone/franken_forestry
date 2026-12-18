@@ -3,6 +3,28 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Obtain the first terms pin for an approved release (ff-wp-03-bmd.15)
+
+- [x] Check robot rankings, the host list and BD-115. Claim the offline work and coordinate files.
+- [x] Reproduce two loopback requests and a successful bootstrap export with no approval on `6aa9477`.
+- [x] Require one recorded review before capture, terms observation and bootstrap export.
+  - [x] Hold a draft, duplicate decision, missing rationale and withdrawn review. Preserve offline diagnosis.
+  - [x] Reject invalid dates and URLs before contacting a publisher. Check current tier at export.
+- [x] Observe a single release's terms with no manifest, using the existing mirror role, identity and curl pin.
+  - [x] Fetch only the selected endpoint. Keep headers and body in custody. Verify the hashes and time bounds.
+  - [x] Refuse transport failures, undeclared redirects, bad pins, empty bodies and mixed modes.
+  - [x] Reject duplicate curl pins and check the binary digest before invoking even the version command.
+  - [x] Prove observations alone cannot change status, receipts, bootstrap inputs or release history.
+- [x] Activate synthetic rows with the observed digest. Re-fetch and reproduce the frozen forecasts and archive.
+  Change terms and verify both the hold and the original receipt in the stored history.
+- [x] Document the operator sequence at `07a525c`. Pass the [106 Week-1 tests](../docs/delivery/artifacts/e631dac8862758f07e2f6454fcdda1d3f941f7a4fc41cf1993c99fcb75cdca17)
+  and [14 capture steps](../docs/delivery/artifacts/ff1b55bea583078562bbc96bef4857ec4c9d241c243d438ee669bc01ce569da2).
+  All 11 bootstrap steps passed. Ten bindings agreed before and after retry. Reversing the release order
+  preserved the bootstrap bytes. All 217 repository Python tests passed again on `07a525c`.
+- [x] Close the offline work, tell peers, check all 338 artifact hashes and rerun the tracker check on 870 issues.
+- [ ] **BD-115** still needs the real selection, approval, mirror account, contacts, terms, curl pin and capture.
+  The default roster still exits 8 with no active rows. The real observation command refused this account with 330/7.
+
 ## How much must clear to earn a target after financing? (ff-wp-06-fyq.31)
 
 - [x] Recheck `bv`, ready work, host registration, `ff-wp-07-i05.41` admission and both prior shift decisions.
@@ -94,8 +116,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Pass all [15 next-cut tests](../docs/delivery/artifacts/c4a0ed84509a880c825952386ce7ad9c5997114af185edee1cdb4192598eb9fb) including the four archived handoffs and the new negative cases.
     Full Python discovery passed 212 tests on `00df8cb`.
   - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
-    On `00df8cb`, RCH job `30155592936989233` stopped during the initial disk scan even with
-    `RCH_TIMING_SCALE=4`. Exit 120 acknowledged, source and worker pair released. No test started.
+    RCH job `30155592936989233` stopped during the initial disk scan on `00df8cb`. Job `30155592936989413`
+    on `6aa9477` could not reserve disk space. Both exited 120 before the test, acknowledged with source and pair released.
     Run `rch exec --require-remote -- cargo test -j 2 --locked -p xtask --test verified_cut_e2e -- --ignored --nocapture`
     to check each mill closure, total tonnes and newly received cash at the unchanged FA pin.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.

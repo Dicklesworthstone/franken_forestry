@@ -1128,6 +1128,42 @@ nodes. Confirm scale, access, actual slots and ability to collect before
 acting. This offline simulation sends no orders.
 
 
+#### How much more cash would improve the plan?
+
+An extra **$412.84** unlocks the first improvement on South80. An extra
+**$413.51** keeps the five original routes and adds T12 to Valley. Those
+last 67 cents raise the gain by $32.93. See the conditional plans before
+deciding how much cash to set aside.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --funding-steps
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --steps-csv > funding.csv
+```
+
+| South80 plan | Spending needed | Gain over the $3,000 plan | Highest fee that still leaves a gain |
+| --- | ---: | ---: | ---: |
+| Current budget | $2,716.00 | $0.00 | |
+| First improvement | $3,412.84 | $151.56 | $151.55 |
+| Best gain per additional dollar | $3,413.51 | $184.49 | $184.48 |
+| Highest contribution | $8,649.82 | $769.68 | $769.67 |
+
+The cheapest way to erase the earlier $170.26 loss costs **$493.00**.
+T11 alone to Valley would leave $236.74 on the job. Recovery uses total
+job contribution before financing. The fee ceiling compares against the
+best plan at the entered budget. It assumes a single charge **after**
+full collection. At $184.49 the $3,413.51 alternative ties the current
+plan. A charge due up front would also change the available budget.
+
+`--funding-steps --json` and `--steps-csv` retain the least spend for
+each improvement within the accepted budget range. Each `routes_json`
+maps shipped load IDs to destinations. Other loads wait. If cash alone
+prevents a commitment, exit 1 still reports conditional spending levels
+without gains or fee ceilings. If no budget can satisfy the commitments,
+there are no steps. Recheck actual funds and run `--dispatch-csv` at the
+chosen budget for a complete list of shipments and holds.
+
+
 ### What can ship before the buyer pays?
 
 The commands below use recorded invoices and other open balances. When accepted

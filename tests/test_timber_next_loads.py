@@ -263,6 +263,102 @@ class NextLoads(unittest.TestCase):
         self.change("loads", lambda r: r["load"] == "T01", unit="cord")
         self.assertIn("unit", self.cli(status=2))
 
+    def test_every_funding_step_by_enumeration(self):
+        self.small_market()
+        for locked in (False, True):
+            if locked:
+                self.change("loads", lambda r: r["load"] == "T02", locked="1")
+            choices = list(self.enumerate_small_market())
+            data = self.report("--funding-steps", budget=1350)
+            steps = data["funding"]["steps"]
+            expected = []
+            for cost in sorted({-s[1] for s, _ in choices}):
+                score = max(s for s, _ in choices if -s[1] == cost)
+                if not expected or expected[-1][0] < score[0]:
+                    expected.append(score)
+            self.assertEqual([(s["net_cents"], -s["cost_cents"]) for s in steps], [s[:2] for s in expected])
+            for step, score in zip(steps, expected):
+                self.assertIn((score, step["routes"]), choices)
+                gain = score[0] - data["best"]["net_cents"]
+                self.assertEqual(gain, step["gain_cents"])
+                if gain > 0:
+                    self.assertEqual(step["net_cents"] - step["max_fee_cents"], data["best"]["net_cents"] + 1)
+                    self.assertEqual(step["net_cents"] - step["tie_fee_cents"], data["best"]["net_cents"])
+                else:
+                    self.assertIsNone(step["max_fee_cents"])
+                    self.assertIsNone(step["tie_fee_cents"])
+
+    def test_small_scale_every_cent(self):
+        self.select("T02", "T07", "T11")
+        self.change("loads", lambda _: True, quantity="0.001")
+        choices = list(self.enumerate_small_market())
+        for cash in range(2 + max(-s[1] for s, _ in choices)):
+            expected = max(s for s, _ in choices if -s[1] <= cash)
+            data = self.report("--funding-steps", budget=Decimal(cash) / 100)
+            self.assertIn((expected, data["best"]["routes"]), choices)
+            better = [(-s[1], s[0]) for s, _ in choices if s[0] > expected[0]]
+            step = data["funding"]["next"]
+            if better:
+                self.assertEqual(step["cost_cents"], min(better)[0])
+                self.assertEqual(step["net_cents"], max(n for c, n in better if c == min(better)[0]))
+            else:
+                self.assertIsNone(step)
+            self.assertIsNone(data["funding"]["break_even"])
+
+    def test_funding_boundaries_and_full_export(self):
+        data = self.report("--funding-steps")
+        f = data["funding"]
+        self.assertEqual(f["minimum"]["cost_cents"], 0)
+        self.assertEqual(f["break_even"]["routes"], {"T11": "Valley"})
+        self.assertEqual(f["next"]["additional_cash_cents"], 41284)
+        self.assertEqual(f["next"]["gain_cents"], 15156)
+        self.assertEqual(f["best_per_dollar"]["additional_cash_cents"], 41351)
+        self.assertEqual(f["best_per_dollar"]["gain_cents"], 18449)
+        self.assertEqual(f["peak"]["net_cents"], 519888)
+        for key, cost in (("break_even", 49300), ("next", 341284), ("best_per_dollar", 341351), ("peak", 864982)):
+            self.assertEqual(f[key]["cost_cents"], cost)
+            before = self.report(budget=Decimal(cost - 1) / 100)["best"]
+            at = self.report(budget=Decimal(cost) / 100)["best"]
+            self.assertLess(before["net_cents"], f[key]["net_cents"])
+            self.assertEqual((at["routes"], at["net_cents"]), (f[key]["routes"], f[key]["net_cents"]))
+        self.assertIsNone(self.report("--funding-steps", budget="8649.82")["funding"]["next"])
+        rows = list(csv.DictReader(io.StringIO(self.cli("--steps-csv"))))
+        self.assertEqual(len(rows), len(f["steps"]))
+        for row, step in zip(rows, f["steps"]):
+            self.assertEqual(row["within_budget"], str(int(step["cost_cents"] <= 300000)))
+            self.assertEqual(json.loads(row["routes_json"]), step["routes"])
+            for key in ("cost", "additional_cash", "net", "projected_job", "gain", "max_fee", "tie_fee"):
+                value = row[key + "_usd"]
+                self.assertEqual(cents(value) if value else None, step[key + "_cents"])
+        self.cli("--dispatch-csv", "--funding-steps", status=2)
+        self.run_tool("--dispatch", "--steps-csv", status=2)
+
+    def test_funding_shortfall_with_and_without_physical_room(self):
+        self.select("T11")
+        self.change("loads", lambda _: True, locked="1")
+        data = self.report("--funding-steps", budget="492.99", status=1)
+        self.assertIsNone(data["best"])
+        self.assertIsNone(data["funding"]["next"])
+        self.assertEqual(data["funding"]["minimum"]["additional_cash_cents"], 1)
+        self.assertIsNone(data["funding"]["peak"]["gain_cents"])
+        rows = list(csv.DictReader(io.StringIO(self.cli("--steps-csv", budget=0, status=1))))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["within_budget"], rows[0]["gain_usd"], rows[0]["max_fee_usd"]), ("0", "", ""))
+        self.change("intake", lambda r: r["bid"] == "Valley", slots="0")
+        self.assertEqual(self.report("--funding-steps", status=1)["funding"]["steps"], [])
+        self.assertEqual(self.cli("--steps-csv", status=1), "")
+
+    def test_equal_contribution_prefers_least_spend(self):
+        self.select("T02", "T11")
+        self.change("loads", lambda r: r["load"] == "T02", quantity="0.001")
+        self.change("loads", lambda r: r["load"] == "T11", quantity="0.002")
+        self.change("intake", lambda r: r["bid"] != "Valley", slots="0")
+        self.change("intake", lambda r: r["bid"] == "Valley", slots="1")
+        self.change("rates", lambda r: r["bid"] == "Valley" and r["product"] == "Pulpwood", price_usd="25")
+        steps = self.report("--funding-steps", budget=0)["funding"]["steps"]
+        self.assertEqual([(s["cost_cents"], s["net_cents"]) for s in steps], [(0, 0), (2, 2)])
+        self.assertEqual(steps[1]["routes"], {"T02": "Valley"})
+
     def test_equal_loads_and_search_limit(self):
         def repeat(count):
             for name in ("loads", "load_origins"):

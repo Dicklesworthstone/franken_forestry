@@ -11,7 +11,7 @@ from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from margins import display_margins, export_margins, export_tracts, margins
-from next_loads import display_next, export_next, next_loads
+from next_loads import display_funding, display_next, export_next, export_steps, next_loads
 from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
@@ -39,6 +39,8 @@ def main():
     mode.add_argument("--next-loads", metavar="YYYY-MM-DD", type=iso_day,
                       help="choose which new loads to harvest after checking purchases and credit")
     parser.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
+    parser.add_argument("--funding-steps", action="store_true",
+                        help="price improvements at other budgets for --next-loads")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
     parser.add_argument("--purchases", action="store_true", help="include signed purchases in --margins")
@@ -70,6 +72,7 @@ def main():
     output.add_argument("--json", action="store_true", help="show all line items and exact comparisons")
     output.add_argument("--exceptions-csv", action="store_true", help="export audit or reconciliation discrepancies")
     output.add_argument("--dispatch-csv", action="store_true", help="export the --dispatch or --next-loads plan")
+    output.add_argument("--steps-csv", action="store_true", help="export funding thresholds for --next-loads")
     output.add_argument("--queue-csv", action="store_true", help="export due invoice parts for --collections")
     output.add_argument("--margins-csv", action="store_true", help="export --margins with one row per mill")
     output.add_argument("--settlement-csv", action="store_true", help="export --settle balances by tract")
@@ -122,6 +125,9 @@ def main():
         parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
     if bool(args.next_loads) != (args.budget is not None):
         parser.error("--next-loads and --budget must be supplied together")
+    funding = args.funding_steps or args.steps_csv
+    if funding and (not args.next_loads or args.dispatch_csv):
+        parser.error("funding comparisons require --next-loads without --dispatch-csv")
     if args.dispatch_csv and not (args.dispatch or args.next_loads):
         parser.error("--dispatch-csv requires --dispatch or --next-loads")
     if args.queue_csv and not args.collections:
@@ -140,7 +146,9 @@ def main():
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
         if args.next_loads:
-            report = next_loads(args.directory, args.next_loads, args.budget)
+            report = next_loads(args.directory, args.next_loads, args.budget, funding=funding)
+            if args.steps_csv:
+                return export_steps(report)
             if args.dispatch_csv:
                 return export_next(report)
         elif args.credit_as_of:
@@ -191,6 +199,8 @@ def main():
         print(json.dumps(report, indent=2, sort_keys=True))
     elif args.next_loads:
         display_next(report)
+        if funding:
+            display_funding(report)
     elif args.credit_as_of:
         display_credit_dispatch(report)
     elif args.dispatch:

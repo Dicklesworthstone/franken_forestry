@@ -13,10 +13,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Export shipped and held loads and explain an infeasible commitment without partial instructions.
   - [x] Cross-check exhaustive small markets, replay new tickets through settlement and retain results.
 - [ ] **ff-wp-06-fyq.28** Calculate the useful increments of working capital.
-  - [ ] Find each least spend that improves the attainable return, including break-even or no recovery.
-  - [ ] Compare the next improvement and peak with the current budget and a fee after collections.
-  - [ ] Export attainable thresholds and their routes separately from the live budget decision.
-  - [ ] Retry cent boundaries and check the whole curve against direct enumeration.
+  - [x] Find each least spend that improves the attainable return, including break-even or no recovery.
+  - [x] Compare the next improvement and peak with the current budget and a fee after collections.
+  - [x] Export attainable thresholds and their routes separately from the live budget decision.
+  - [x] Retry cent boundaries and check the whole curve against direct enumeration.
   - [ ] Retain results and compare earlier public outputs with the final source.
 - [ ] Check task history, graph, evidence hashes, source and local branch mirrors.
 

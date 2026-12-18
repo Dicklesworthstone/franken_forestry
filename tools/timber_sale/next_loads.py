@@ -1,12 +1,15 @@
 """Choose the next uncut loads using remaining credit and an incremental cost budget."""
 
+from bisect import bisect_left, bisect_right
 from collections import Counter
 import csv
+from fractions import Fraction
+import json
 import sys
 
 from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins
-from sale import dollars, extension, load_terms, rows, same_sale
+from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
 
 
 MAX_LOADS = 200
@@ -131,16 +134,21 @@ class Search:
         for i in reversed(range(len(self.tasks))):
             self.bound[i] = self.bound[i + 1] + self.tasks[i][4]
 
+    def dominated(self, cost, upper):
+        return self.best is not None and self.best[0][0] > upper
+
+    def record(self, score):
+        if self.best is None or score > self.best[0]:
+            self.best = score, self.routes.copy()
+
     def visit(self, i, cost, net, moves, first=0):
         self.nodes += 1
         if self.nodes > MAX_NODES:
             raise ValueError(f"next-load search exceeded {MAX_NODES} nodes, no optimum established")
-        if self.best and net + self.bound[i] < self.best[0][0]:
+        if self.dominated(cost, net + self.bound[i]):
             return
         if i == len(self.tasks):
-            score = net, -cost, -moves, -len(self.routes)
-            if self.best is None or score > self.best[0]:
-                self.best = score, self.routes.copy()
+            self.record((net, -cost, -moves, -len(self.routes)))
             return
 
         key, load, source, options, _ = self.tasks[i]
@@ -178,16 +186,67 @@ class Search:
 
     def solve(self):
         self.visit(0, 0, 0, 0)
-        if self.best is None:
-            return None
-        score, routes = self.best
+        return self.reprice(*self.best) if self.best else None
+
+    def reprice(self, score, routes):
         plan = self.shift.price(routes)
         if plan["violations"] or score[:2] != (plan["net_cents"], -plan["cost_cents"]):
             raise ValueError("next-load plan failed repricing")
         return plan
 
 
-def next_loads(directory, cutoff, budget):
+class Funding(Search):
+    """Keep the cheapest plan for each strict improvement in contribution."""
+
+    def __init__(self, shift):
+        super().__init__(shift, MAX_PRICE)
+        self.costs = []
+        self.points = []
+
+    def dominated(self, cost, upper):
+        # Direct costs, setup and additional stumpage are nonnegative.
+        # Only a plan affordable *already* can dominate every continuation.
+        i = bisect_right(self.costs, cost) - 1
+        return i >= 0 and self.points[i][0][:2] > (upper, -cost)
+
+    def record(self, score):
+        net, cost = score[0], -score[1]
+        i = bisect_left(self.costs, cost)
+        if i and self.points[i - 1][0][0] >= net:
+            return
+        if i < len(self.costs) and self.costs[i] == cost and self.points[i][0] >= score:
+            return
+        # Both cost and net increase strictly. Replace equal-cost ties and
+        # displace all dearer plans returning no more than this one.
+        end = i
+        while end < len(self.points) and self.points[end][0][0] <= net:
+            end += 1
+        self.costs[i:end] = [cost]
+        self.points[i:end] = [(score, self.routes.copy())]
+
+    def compare(self, report):
+        self.visit(0, 0, 0, 0)
+        best, budget = report["best"], report["budget_cents"]
+        steps = []
+        for score, routes in self.points:
+            plan = self.reprice(score, routes)
+            cost, net = plan["cost_cents"], plan["net_cents"]
+            gain = net - best["net_cents"] if best else None
+            improves = gain is not None and gain > 0
+            steps.append(dict(cost_cents=cost, net_cents=net, projected_job_cents=plan["projected_job_cents"],
+                              routes=routes, additional_cash_cents=max(0, cost - budget), gain_cents=gain,
+                              max_fee_cents=gain - 1 if improves else None, tie_fee_cents=gain if improves else None))
+        i = bisect_right(self.costs, budget)
+        if bool(i) != bool(best) or (i and steps[i - 1]["routes"] != best["routes"]):
+            raise ValueError("funding steps disagree with current budget")
+        later = steps[i:] if best else []
+        efficient = max(later, key=lambda s: Fraction(s["gain_cents"], s["additional_cash_cents"]), default=None)
+        return dict(steps=steps, minimum=steps[0] if steps else None, peak=steps[-1] if steps else None,
+                    break_even=next((s for s in steps if s["projected_job_cents"] >= 0), None),
+                    next=later[0] if later else None, best_per_dollar=efficient)
+
+
+def next_loads(directory, cutoff, budget, *, funding=False):
     shift = Shift(directory, cutoff)
     loads = shift.market.loads
     locks = {k: v.current for k, v in loads.items() if v.locked}
@@ -199,14 +258,68 @@ def next_loads(directory, cutoff, budget):
                   job_before_cents=shift.earnings, prior_exceptions=shift.exceptions,
                   credit_room_cents=shift.room, violations=violations, best=None,
                   keep_destinations=None, rerouting_gain_cents=None)
-    if violations:
-        return report
-    best = Search(shift, budget).solve()
-    report["best"] = best
-    if all(v.current for v in loads.values()):
-        keep = Search(shift, budget, keep=True).solve()
-        report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
+    if not violations:
+        best = Search(shift, budget).solve()
+        report["best"] = best
+        if all(v.current for v in loads.values()):
+            keep = Search(shift, budget, keep=True).solve()
+            report.update(keep_destinations=keep, rerouting_gain_cents=best["net_cents"] - keep["net_cents"])
+    if funding:
+        report["funding"] = Funding(shift).compare(report)
     return report
+
+
+def display_funding(report):
+    funding = report["funding"]
+    print("Funding alternatives  |  assume full collection, before any financing charge")
+    if not funding["steps"]:
+        print("No permitted cash budget can cover the commitments under these limits.")
+        return
+    first = funding["minimum"]
+    print(f"Minimum feasible spend {dollars(first['cost_cents'])}"
+          f"  |  additional cash needed {dollars(first['additional_cash_cents'])}")
+    recovery = funding["break_even"]
+    if recovery:
+        print(f"Job breaks even or better at {dollars(recovery['cost_cents'])}"
+              f"  |  projected contribution {dollars(recovery['projected_job_cents'])}")
+    else:
+        print("Even the best feasible plan leaves a job loss.")
+    if not report["best"]:
+        print("No feasible plan at today's budget for a fee comparison.")
+    elif not funding["next"]:
+        print("More cash would not improve contribution.")
+    labels = {}
+    for label, key in (("Next improvement", "next"), ("Best gain per extra dollar", "best_per_dollar"),
+                       ("Peak", "peak")):
+        if funding[key]:
+            labels.setdefault(funding[key]["cost_cents"], []).append(label)
+    for step in funding["steps"]:
+        if step["cost_cents"] not in labels:
+            continue
+        label = " / ".join(labels[step["cost_cents"]])
+        print(f"{label}  |  spend {dollars(step['cost_cents'])}  |  extra cash {dollars(step['additional_cash_cents'])}"
+              f"  |  incremental contribution {dollars(step['net_cents'])}")
+        if step["max_fee_cents"] is not None:
+            print(f"  Gain over current plan {dollars(step['gain_cents'])}"
+                  f"  |  maximum fee after collection {dollars(step['max_fee_cents'])}"
+                  f"  |  tie at {dollars(step['tie_fee_cents'])}")
+
+
+def export_steps(report):
+    steps = report["funding"]["steps"]
+    if not steps:
+        print("No feasible spending level under these limits.", file=sys.stderr)
+        return 1
+    fields = ("cost", "additional_cash", "net", "projected_job", "gain", "max_fee", "tie_fee")
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["sale", "as_of", "budget_usd", "within_budget", *(k + "_usd" for k in fields), "routes_json"])
+    for row in steps:
+        amounts = [row[k + "_cents"] for k in fields]
+        writer.writerow([report["sale"], report["as_of"], decimal_text(report["budget_cents"], 2),
+                         int(not row["additional_cash_cents"]),
+                         *(decimal_text(v, 2) if v is not None else "" for v in amounts),
+                         json.dumps(row["routes"], sort_keys=True, separators=(",", ":"))])
+    return int(report["best"] is None)
 
 
 def display_next(report):

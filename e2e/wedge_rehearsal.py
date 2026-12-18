@@ -172,12 +172,13 @@ def fixture(case):
                      expected=expected, history=history, la=[2, 2] if case == "la-short" else None)
 
 
-def rehearse(case, elapsed, expect=None):
+def rehearse(case, elapsed, expect=None, *, witness=None):
     raw, data = fixture(case)
     pin = data["pin"]
-    now = CLOSE + timedelta(seconds=elapsed)
+    origin = CLOSE if witness is None else datetime.fromtimestamp(witness["origin"][0], timezone.utc)
+    now = origin + timedelta(seconds=elapsed)
     remaining = int(WINDOW.total_seconds()) - elapsed
-    input_hash = digest([data, CLOSE.isoformat(), elapsed])
+    input_hash = digest([data, origin.isoformat() if witness is None else witness, elapsed])
     blocked = None
     diagnostic = {}
     for index, step in enumerate(STEPS):
@@ -191,6 +192,8 @@ def rehearse(case, elapsed, expect=None):
         else:
             try:
                 if index == 0:
+                    if witness is not None and witness["identity"]["mirror"] != digest(raw):
+                        raise Block("wrong_subexit")
                     receipt = data["receipt"]
                     if receipt is None:
                         raise Block("missing_bd179_receipt")
@@ -209,7 +212,7 @@ def rehearse(case, elapsed, expect=None):
                 elif index == 3:
                     diagnostic = decision(counts, issues, data["la"])
                     observed = diagnostic
-                    if remaining < 0:
+                    if witness is None and remaining < 0:
                         raise Block("past_fixture_deadline")
                     if expect and diagnostic["result"] != expect:
                         raise Block("oracle_mismatch")

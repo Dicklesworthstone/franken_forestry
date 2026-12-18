@@ -21,7 +21,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Register three pairs through the CLI with the middle reply lost. Recover through 4 with 5 and 6
     deferred. Verify six forecasts, three receipts, no deferred lines and the original information sets.
 - [x] Describe the dedicated repository, hook, two different pins and recovery in the README.
-- [ ] Run all Python and bootstrap checks. Retain evidence, verify the tracker and notify peers.
+- [x] Retain [39 bootchain tests](../docs/delivery/artifacts/3c2201de0dcce66c3c270850cf962c2724d75241a8c2611eef7b80c303285c30)
+  on `99f60b6`. Repository Python passed 260/260 including 62/62 seeded defects. Week-1 passed
+  106/106, registrar self-tests 31/31 and bootstrap 11/11. Local Git and synthetic tokens only.
+- [x] Update BD-116, close the offline change, notify both peers and check 874 issues, 346 artifact
+  hashes and 224 output references. Keep live owner inputs, signing and import open.
 
 ## Register a supplied forecast before the first witness (ff-wp-03-bmd.18)
 
@@ -120,6 +124,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     at disk admission (120, acknowledged) and the retry exhausted remote attempts (103). No native pass.
     At `271a2ed`, worker selection succeeded but the disk reservation refused job `30158497307951175`
     before Cargo started. Exit 120 acknowledged, source and pair released.
+    At `6b8a58b`, RCH refused both attempts at admission before Cargo started. The selected worker
+    reported 63 and 62 GiB free against 74 and 78 GiB required with active reservations.
 - [x] Pass the [eight receipt tests](../docs/delivery/artifacts/c8853f3fd339adddf54d5c79cb670abf092efa4abec3b23d6a9b1edbe2efc66c) and
   [11 bootstrap steps](../docs/delivery/artifacts/1d3f6cf6c53d15fb5fcbbbd39f3053c4bcaec474bce0d05c25e849996aa53bc4) with synthetic tokens at `8e39322`.
   Registrar self-tests passed 31/31, Week-1 passed 106/106 and repository Python passed 225/225.

@@ -1,0 +1,407 @@
+{
+  "command": [
+    "python3",
+    "-BI",
+    "tests/test_wedge_rehearsal.py"
+  ],
+  "exit": 0,
+  "output": "test_clock_and_wrong_oracle (__main__.ProcessTests.test_clock_and_wrong_oracle) ... ok\ntest_process_cases (__main__.ProcessTests.test_process_cases) ... ok\ntest_replay_after_interrupted_log (__main__.ProcessTests.test_replay_after_interrupted_log) ... ok\ntest_county_identity_before_counting (__main__.WedgeTests.test_county_identity_before_counting) ... ok\ntest_filter_membership_and_substitution (__main__.WedgeTests.test_filter_membership_and_substitution) ... ok\ntest_grid (__main__.WedgeTests.test_grid) ... ok\ntest_price_table (__main__.WedgeTests.test_price_table) ... ok\ntest_revision_order (__main__.WedgeTests.test_revision_order) ... ok\ntest_visit_agreement (__main__.WedgeTests.test_visit_agreement) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 1.620s\n\nOK\n",
+  "scope": "Offline synthetic rehearsal only. No admitted inputs, Rust execution, clock authority or live gate.",
+  "source_sha256": {
+    "e2e/wedge_rehearsal.py": "2320e9537879c58b3d7b45bcfcbd5c427e8bfba226e00d12bd6536991b99b2ae",
+    "tests/test_wedge_rehearsal.py": "49adccf1b8b7f5aa5047258b061e10a21572ad8efe2119dc81c41c12d49e5d97"
+  },
+  "runs": [
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "half",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "4651ce3e8922d746648e23bc27272ea4aaa51a5a200abce384bb66c1d075afc5"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "pending",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "637282a2ce34133b544b0b79a42777f595794a120edff28cec2ce2385ac7e573"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "high-pending",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": "pending",
+      "first_block": "insufficient_ttpt",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "efe32af8111e0d477ba4df56907229124ba617560b47bb464449d269afb9b4cc"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "both-high",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "fail",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "f2fb7bc3584937aef0f66993830d60f815c42e2c796c4dc429fe1581d8212ff1"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "both-pending",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": "pending",
+      "first_block": "insufficient_ttpt",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "7bfe09a21e4be201b4f228b8a006055274b304bf51ed7975e028c678a7ef56a7"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "suspended",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "fail",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "115870b55ca09a42c2c96d8d587d7ca0348b41f6f40c78c888f891f138704413"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "short-county",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "fail",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "af03ea7e3c0aeb83f6f6c8796310d494c20e08b8470ef1565558e1659bdaf5c9"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "short-pair",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "fail",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "dde0f16b9d3ed74d10d1af9b38587a3367816929167e61585aee3e1cc329a9fc"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "duplicate",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "953aef4986a15d96ce5cf2a9837ae739417a17157a861e2840f9f519e9fd661c"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "conflict",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "conflicting_visit",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "fab35ebcf293b130ded0550be04f1646d65d65c5683dea8c2c4547e25b20e87d"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "wrong-state",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "inconsistent_state",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "b8940a944c66742f118ce9af650eb96892d586de8744d4ad80b3b35b08765699"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "wrong-edition",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "receipt_edition",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "c612f2bdc752d7d2ca08978ccd92d4e6247a21aa28b89a86257769155fc16f3a"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "stale-evalid",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "receipt_evalid",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "ca2f90151839e4e9cb6a1c261e1e70e983fb9f38ec6f9fb4fec8b73ca3a2e6c5"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "missing-receipt",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "missing_bd179_receipt",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "703f5b2f1234142d73ff385325e7dcc44290e1697e266e9dfe7d0e44bf939d91"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "bad-digest",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "receipt_snapshot",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "b1d3ddce36f94bd4d591d6afa4edebb1da7924ae88eda0f13b5dfcab4d37af17"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "changed-vintage",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "receipt_vintage",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "ad63b368fbd345ee565c918b04642fce702aafb3a7c484be97ac514cede1f03a"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "backfill",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "4bbdb7bc65645730a75c54177894421a706b7852c2ebe843c0623844e0dd95d9"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "la-short",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 0,
+      "result": "fail",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "afc272663e56a4d5095c6ed33e5765115fece1921aa46f83d859f8ebd0dbb1ea"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "half",
+        "--elapsed-seconds",
+        "1209599"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "c4690d6b73eda3edc65f49003362bf5cc2b21d54df5cc3ddd8639d616217f1e8"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "half",
+        "--elapsed-seconds",
+        "1209600"
+      ],
+      "exit": 0,
+      "result": "pass",
+      "first_block": null,
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "34130997daaa7677b238149e2d25e3b28848fca990f68dd7d9951182c5b92395"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "half",
+        "--elapsed-seconds",
+        "1209601"
+      ],
+      "exit": 8,
+      "result": "pass",
+      "first_block": "past_fixture_deadline",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "b5cb47e4ff250041d4b878d6f0b62f3727b2db06131d2e882fe6c403c0f378f8"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "missing-county",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "invalid_county",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "fe6fe21f5abc5c2ef806a4b9a7a54b5f67ecd2518545187c12ac9db33c5dce49"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "county-alias",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "invalid_county",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "332623d1436e2d5e768fe3c0728b910ca6ad4dea1e4267a45437c8603bd2820a"
+    },
+    {
+      "command": [
+        "python3",
+        "-BI",
+        "e2e/wedge_rehearsal.py",
+        "--case",
+        "unlisted-county",
+        "--elapsed-seconds",
+        "0"
+      ],
+      "exit": 8,
+      "result": null,
+      "first_block": "invalid_county",
+      "identical_replays_excluding_duration": 2,
+      "input_sha256": "9801268f3298d637a3976321016144a324a9a50b05b472eb4c2a3b834682a7e2"
+    }
+  ],
+  "case_counts": {
+    "cases": 24,
+    "runs": 48,
+    "skips_in_harness": 0,
+    "mismatches": 0,
+    "blocked_per_pass": 13
+  }
+}

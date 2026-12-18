@@ -19,14 +19,20 @@ STEPS = (
 )
 CLOSE = datetime(2026, 1, 1, tzinfo=timezone.utc)
 WINDOW = timedelta(days=14)
+# Synthetic keys for the 19/20/21-county grid and the Louisiana control.
+# The real gate needs the county roster for its admitted release.
+FIXTURE_COUNTIES = {48: range(1, 22), 22: (85,)}
+BAD_COUNTIES = {"missing-county": None, "county-alias": "001", "unlisted-county": 85}
 CASES = (
     "half", "pending", "high-pending", "both-high", "both-pending", "suspended",
     "short-county", "short-pair", "duplicate", "conflict", "wrong-state",
     "wrong-edition", "stale-evalid", "missing-receipt", "bad-digest", "changed-vintage",
-    "backfill", "la-short",
+    "backfill", "la-short", *BAD_COUNTIES,
 )
+# Validate before deduplicating visits. SQL DISTINCT can hide a malformed
+# REAL county when an otherwise identical INTEGER row is read first.
 QUERY = """
-SELECT DISTINCT state, trim(plot), trim(prev), county, year, east, west, label
+SELECT state, trim(plot), trim(prev), county, year, east, west, label
 FROM conditions WHERE evalid = ? AND state IN (48,22) AND planted = 1 AND kind = 161
 AND remper > 0 AND year BETWEEN 2015 AND 2025 AND trim(plot) <> '' AND trim(prev) <> ''
 ORDER BY 1, 2, 3, 4, 5, 6, 7, 8
@@ -68,6 +74,8 @@ def eligible(raw, evalid):
         for state, plot, prev, county, year, east, west, label in db.execute(QUERY, (evalid,)):
             if label != {48: "TX", 22: "LA"}[state] or (east and state != 48) or (west and state != 22):
                 raise Block("inconsistent_state")
+            if type(county) is not int or county not in FIXTURE_COUNTIES[state]:
+                raise Block("invalid_county")
             visit = prev, county, year, east, west
             if visits.setdefault((state, plot), visit) != visit:
                 raise Block("conflicting_visit")
@@ -131,8 +139,11 @@ def decision(counts, issues, la_floor):
 
 
 def fixture(case):
-    rows = list(conditions(19 if case in ("short-county", "conflict") else 20,
+    short = case in ("short-county", "conflict") or case in BAD_COUNTIES
+    rows = list(conditions(19 if short else 20,
                            199 if case == "short-pair" else 200))
+    if case in BAD_COUNTIES:
+        rows[0] = (*rows[0][:3], BAD_COUNTIES[case], *rows[0][4:])
     if case == "duplicate":
         rows.append(rows[0])
     if case == "conflict":

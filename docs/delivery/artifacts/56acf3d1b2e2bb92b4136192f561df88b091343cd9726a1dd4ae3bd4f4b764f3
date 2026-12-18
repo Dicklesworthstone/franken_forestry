@@ -1,0 +1,3557 @@
+{
+  "baseline": "a23a23e32a51c31606245c8469be94c127505ebd",
+  "scope": "Diagnostic source review and offline tests. Counts by roster and revision. No live admissions, publication, approval, CI or milestone record. Final Python tests use the modified rehearsal and unit tests. Remote Rust executions use the pre-review Git tree. Only the two synthetic review tasks were closed.",
+  "before": {
+    "issues": 856,
+    "statuses": {
+      "closed": 213,
+      "in_progress": 6,
+      "open": 636,
+      "blocked": 1
+    },
+    "plan": {
+      "closed": 35,
+      "in_progress": 4,
+      "open": 585
+    },
+    "outputs_hashed": 207,
+    "gate_refs_located": 6,
+    "blocking_edges": 2569,
+    "graph": [
+      {
+        "id": "ff-bd-021-6mo",
+        "ancestors": 23,
+        "unfinished": 0,
+        "descendants": 613
+      },
+      {
+        "id": "ff-bd-029-lw9",
+        "ancestors": 30,
+        "unfinished": 1,
+        "descendants": 612
+      },
+      {
+        "id": "ff-bd-115-btm",
+        "ancestors": 0,
+        "unfinished": 0,
+        "descendants": 500
+      },
+      {
+        "id": "ff-bd-114-spu",
+        "ancestors": 130,
+        "unfinished": 94,
+        "descendants": 482
+      },
+      {
+        "id": "ff-bd-179-bo80",
+        "ancestors": 139,
+        "unfinished": 103,
+        "descendants": 439
+      },
+      {
+        "id": "ff-bd-331-qc0p",
+        "ancestors": 142,
+        "unfinished": 104,
+        "descendants": 429
+      },
+      {
+        "id": "ff-bd-330-x0rm",
+        "ancestors": 204,
+        "unfinished": 159,
+        "descendants": 339
+      },
+      {
+        "id": "ff-bd-349-osqa",
+        "ancestors": 363,
+        "unfinished": 318,
+        "descendants": 249
+      },
+      {
+        "id": "ff-bd-348-eslr",
+        "ancestors": 518,
+        "unfinished": 473,
+        "descendants": 86
+      },
+      {
+        "id": "ff-bd-499-hfp5",
+        "ancestors": 585,
+        "unfinished": 540,
+        "descendants": 56
+      },
+      {
+        "id": "ff-bd-529-4fzp",
+        "ancestors": 639,
+        "unfinished": 594,
+        "descendants": 0
+      }
+    ]
+  },
+  "after": {
+    "issues": 866,
+    "statuses": {
+      "closed": 215,
+      "in_progress": 6,
+      "open": 644,
+      "blocked": 1
+    },
+    "plan": {
+      "closed": 35,
+      "in_progress": 4,
+      "open": 585
+    },
+    "outputs_hashed": 209,
+    "gate_refs_located": 6,
+    "blocking_edges": 2582,
+    "graph": [
+      {
+        "id": "ff-bd-021-6mo",
+        "ancestors": 23,
+        "unfinished": 0,
+        "descendants": 617
+      },
+      {
+        "id": "ff-bd-029-lw9",
+        "ancestors": 30,
+        "unfinished": 1,
+        "descendants": 616
+      },
+      {
+        "id": "ff-bd-115-btm",
+        "ancestors": 0,
+        "unfinished": 0,
+        "descendants": 504
+      },
+      {
+        "id": "ff-bd-114-spu",
+        "ancestors": 130,
+        "unfinished": 94,
+        "descendants": 486
+      },
+      {
+        "id": "ff-bd-179-bo80",
+        "ancestors": 139,
+        "unfinished": 103,
+        "descendants": 441
+      },
+      {
+        "id": "ff-bd-331-qc0p",
+        "ancestors": 148,
+        "unfinished": 108,
+        "descendants": 431
+      },
+      {
+        "id": "ff-bd-330-x0rm",
+        "ancestors": 210,
+        "unfinished": 163,
+        "descendants": 341
+      },
+      {
+        "id": "ff-bd-349-osqa",
+        "ancestors": 371,
+        "unfinished": 324,
+        "descendants": 249
+      },
+      {
+        "id": "ff-bd-348-eslr",
+        "ancestors": 528,
+        "unfinished": 481,
+        "descendants": 86
+      },
+      {
+        "id": "ff-bd-499-hfp5",
+        "ancestors": 595,
+        "unfinished": 548,
+        "descendants": 56
+      },
+      {
+        "id": "ff-bd-529-4fzp",
+        "ancestors": 649,
+        "unfinished": 602,
+        "descendants": 0
+      }
+    ]
+  },
+  "gates_by_milestone": {
+    "M0": {
+      "roster": 24,
+      "missing_definitions": [
+        "GATE-WEDGE-01"
+      ],
+      "slots": 12,
+      "matching_exports": [
+        [
+          "M0",
+          "GATE-REG-01",
+          "repo"
+        ],
+        [
+          "M0",
+          "GATE-SCOPE-01",
+          "repo"
+        ],
+        [
+          "M0",
+          "GATE-LAYER-01",
+          "repo"
+        ],
+        [
+          "M0",
+          "GATE-CONTRACT-01",
+          "repo"
+        ],
+        [
+          "M0",
+          "GATE-LIFT-01",
+          "repo"
+        ],
+        [
+          "M0",
+          "GATE-SUB-02",
+          "quarterly"
+        ]
+      ],
+      "without_slot": [
+        "GATE-SUB-01",
+        "GATE-LEDGER-01",
+        "GATE-ANCHOR-01",
+        "GATE-FCST-01",
+        "GATE-SEAL-01",
+        "GATE-GROW-ORACLE-01",
+        "GATE-GROW-COST-01a",
+        "GATE-DATA-01",
+        "GATE-DATA-02",
+        "GATE-WEDGE-01",
+        "GATE-INT-FSQL-02",
+        "GATE-CARD-01a"
+      ]
+    },
+    "M1": {
+      "roster": 39,
+      "missing_definitions": [
+        "GATE-CLAIM-02",
+        "GATE-SUP-01",
+        "GATE-REG-KA-01",
+        "GATE-GYM-RESTORE-01",
+        "GATE-GYM-NULL-01",
+        "GATE-AGENT-01"
+      ],
+      "slots": 2,
+      "matching_exports": [],
+      "without_slot": [
+        "GATE-CLAIM-02",
+        "GATE-SUP-01",
+        "GATE-DET-01",
+        "GATE-CAL-01",
+        "GATE-CAL-02",
+        "GATE-ORACLE-01",
+        "GATE-FCST-02",
+        "GATE-DATA-03",
+        "GATE-LIFT-01",
+        "GATE-GROW-COST-01b",
+        "GATE-GROW-HOLDOUT-01",
+        "GATE-GROW-SKILL-01",
+        "GATE-GROW-NULL-01",
+        "GATE-GROW-RECON-01",
+        "GATE-REG-KA-01",
+        "GATE-WOOD-01",
+        "GATE-VAL-01",
+        "GATE-MKT-03",
+        "GATE-SEAL-01",
+        "GATE-GYM-KA-01",
+        "GATE-GYM-PX-01",
+        "GATE-GYM-FAM-01",
+        "GATE-GYM-FOIL-01",
+        "GATE-GYM-POWER-01",
+        "GATE-GYM-PAIR-01",
+        "GATE-GYM-BASE-01",
+        "GATE-GYM-TV-01",
+        "GATE-GYM-SURR-01",
+        "GATE-GYM-RESTORE-01",
+        "GATE-GYM-NULL-01",
+        "GATE-AGENT-01",
+        "GATE-PARITY-01",
+        "GATE-ENV-01",
+        "GATE-GYM-POSCTL-01",
+        "GATE-GROW-FIAEST-01",
+        "GATE-REG-SEARCH-01",
+        "GATE-SLICE-01"
+      ]
+    },
+    "M2": {
+      "roster": 38,
+      "missing_definitions": [
+        "GATE-SCHED-CHECK-01",
+        "GATE-SCHED-SOLVE-01",
+        "GATE-FIELD-04"
+      ],
+      "slots": 0,
+      "matching_exports": [],
+      "without_slot": [
+        "GATE-GROW-CONTRAST-01",
+        "GATE-SCHED-CHECK-01",
+        "GATE-SCHED-SOLVE-01",
+        "GATE-GEO-01",
+        "GATE-GEO-02",
+        "GATE-GEO-03",
+        "GATE-LB-04",
+        "GATE-MILL-01",
+        "GATE-MILL-03",
+        "GATE-DEC-01",
+        "GATE-DEC-02",
+        "GATE-DEC-03",
+        "GATE-GYM-COST-01",
+        "GATE-GYM-PX-01",
+        "GATE-SEAL-01",
+        "GATE-AUTH-01",
+        "GATE-AUTH-02",
+        "GATE-AUTH-RECOVERY-01",
+        "GATE-EFFECT-01",
+        "GATE-LEAK-01",
+        "GATE-SCORE-01",
+        "GATE-CARD-01b",
+        "GATE-WORKER-01",
+        "GATE-DATA-04",
+        "GATE-VALUE-01",
+        "GATE-RISK-TAIL-01",
+        "GATE-RISK-BACKBONE-01",
+        "GATE-RISK-ABS-01",
+        "GATE-OBL-01",
+        "GATE-OBL-02",
+        "GATE-OBL-03",
+        "GATE-FIELD-04",
+        "GATE-GYM-POSCTL-01",
+        "GATE-GROW-VOI-01",
+        "GATE-LIFT-01",
+        "GATE-LIVE-01",
+        "GATE-SCHED-YIELD-01",
+        "GATE-SLICE-01"
+      ]
+    },
+    "M3": {
+      "roster": 18,
+      "missing_definitions": [
+        "GATE-AGENT-01",
+        "GATE-FIELD-01",
+        "GATE-FIELD-02",
+        "GATE-FIELD-03"
+      ],
+      "slots": 0,
+      "matching_exports": [],
+      "without_slot": [
+        "GATE-FCST-03",
+        "GATE-WOOD-02",
+        "GATE-MILL-02",
+        "GATE-REVIEW-01",
+        "GATE-AGENT-01",
+        "GATE-PARITY-01",
+        "GATE-CARB-01",
+        "GATE-CARB-02",
+        "GATE-CARB-03",
+        "GATE-SOV-01",
+        "GATE-FIELD-01",
+        "GATE-FIELD-02",
+        "GATE-FIELD-03",
+        "GATE-SEAL-01",
+        "GATE-OPEX-01",
+        "GATE-SLICE-01",
+        "GATE-GROW-FS2-ORACLE-01",
+        "GATE-GROW-FS2-HOLDOUT-01"
+      ]
+    },
+    "M4": {
+      "roster": 12,
+      "missing_definitions": [],
+      "slots": 0,
+      "matching_exports": [],
+      "without_slot": [
+        "GATE-VAL-02",
+        "GATE-FA-01",
+        "GATE-FA-03",
+        "GATE-ACCT-01",
+        "GATE-ACCT-02",
+        "GATE-DEC-04",
+        "GATE-MKT-02",
+        "GATE-FCST-03",
+        "GATE-MKT-01",
+        "GATE-SEAL-01",
+        "GATE-LIVE-01",
+        "GATE-SLICE-01"
+      ]
+    }
+  },
+  "new_work": {
+    "Derive recordable wedge inputs from the selected snapshots and final query": "ff-wp-10-o5t.14",
+    "Try equal-count substitutions across the FIA and TTPT evidence boundary": "ff-wp-10-o5t.15",
+    "Bind the first Week-1 close to the two-week wedge deadline": "ff-wp-03-bmd.12",
+    "Replay the Week-1 deadline across restarts, reopened work and stale copies": "ff-wp-03-bmd.13",
+    "Bind the M1 confirmation receipt to the executed forest and baseline slate": "ff-wp-10-o5t.16",
+    "Reject an authentic toy receipt with the same visible wedge score": "ff-wp-10-o5t.17",
+    "Prepare pinned HURDAT2 and Storm Events inputs and separate the MVC-1 drought covariate": "ff-wp-11-a07.4",
+    "Challenge hazard intake with changed vintages, time gaps and duplicate storms": "ff-wp-11-a07.5",
+    "Refuse invalid county identities in the offline wedge rehearsal": "ff-wp-10-o5t.18",
+    "Replay malformed county cases through the seven-step rehearsal": "ff-wp-10-o5t.19"
+  },
+  "ready_after": [
+    "ff-wp-10-o5t.14",
+    "ff-wp-03-bmd.12"
+  ],
+  "br_check": "br_check: problems=0 (none); issues=866 tasks=845 plan_beads=624 phase=B3",
+  "bv_plan": {
+    "highest_impact": "ff-bd-021-6mo",
+    "impact_reason": "Unblocks 1 task",
+    "unblocks_count": 1
+  },
+  "active_cycles": 0,
+  "m0_inventory": {
+    "defined_gates": 23,
+    "gates_with_slots": 12,
+    "planned_gates": 24,
+    "registered_slots": 12,
+    "slots_with_exports": 6
+  },
+  "dispatch": {
+    "dispatch": 57,
+    "families": {
+      "claim": 6,
+      "data": 12,
+      "forecast": 4,
+      "forest": 9,
+      "ledger": 10,
+      "substrate": 9,
+      "units": 7
+    },
+    "locked": [
+      "substrate drift record",
+      "substrate lift verify"
+    ],
+    "registered": 59
+  },
+  "flows": [
+    [
+      "F1",
+      "Admit a mapped landbase",
+      "critical",
+      7
+    ],
+    [
+      "F2",
+      "Project a supplied Sim stand and replay its thinning",
+      "critical",
+      1
+    ],
+    [
+      "F3",
+      "Choose a treatment under limited working capital",
+      "critical",
+      1
+    ],
+    [
+      "F4",
+      "Choose stands across a constrained property",
+      "important",
+      1
+    ],
+    [
+      "F5",
+      "Sell and route a cut against buyer limits",
+      "critical",
+      15
+    ],
+    [
+      "F6",
+      "Settle accepted deliveries without inventing cash",
+      "critical",
+      1
+    ],
+    [
+      "F7",
+      "Replay inventory evidence across restarts",
+      "critical",
+      1
+    ],
+    [
+      "F8",
+      "Decide whether to buy another measurement",
+      "important",
+      2
+    ],
+    [
+      "F9",
+      "Score a management policy through multiple actions",
+      "critical",
+      1
+    ],
+    [
+      "F10",
+      "Resolve a registered forecast",
+      "important",
+      1
+    ],
+    [
+      "F11",
+      "Post a harvest and fund a company decision",
+      "critical",
+      0
+    ],
+    [
+      "F12",
+      "Confirm a policy on sealed worlds",
+      "critical",
+      0
+    ]
+  ],
+  "readme_examples": [
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--cash",
+        "150000",
+        "--target",
+        "100000",
+        "--cruise-fee",
+        "1250"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1994,
+      "stdout_sha256": "70a97c61a69670d135f3e7e4d951414a7c7c6e1c699008d8c0429383cb814653"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--cash",
+        "125000",
+        "--target",
+        "100000",
+        "--cruise-fee",
+        "1250"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1773,
+      "stdout_sha256": "41105cd600e0f4b75f437e1183e63d5adf4fee22593b924b9d3f0cc1bd18dcea"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--cash",
+        "125000",
+        "--finance",
+        "--target",
+        "100000"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1515,
+      "stdout_sha256": "8678e5fef9ed0d15e5e3a9ffe3e68a4af615aa55751f4cfb6b20d3a73c57be2a"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--cash",
+        "125000",
+        "--buy",
+        "Ridge",
+        "--ask",
+        "110000",
+        "--min-profit",
+        "10000",
+        "--max-loss",
+        "25000"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1612,
+      "stdout_sha256": "d9c20c0d4e7723005f8210303659b048225c61c73a48ce0894c322ebcd8031c7"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1057,
+      "stdout_sha256": "949f98fe5b866414e646aea57d724ab6babeb3a2756ff442c91231a978b97cb6"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--split-products"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1273,
+      "stdout_sha256": "245928d2cab44b7edd6876e33e7e1fb81f4e17c6863b1d857406cd2fee4e3353"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--split-products",
+        "--cover-closures"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1871,
+      "stdout_sha256": "e32951e3aa7ed305ba5a4b081e9c7870f1892e2ad380e0f973e816e8dced9ff3"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--split-products",
+        "--sorting-fee",
+        "10000"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 818,
+      "stdout_sha256": "f17c94270c4f8406ad324ff25460e2b3da4a6d14439b45cb66827d34e1f5c51d"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--split-products",
+        "--sorting-fee",
+        "10000",
+        "--cover-closures",
+        "--routes-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 4131,
+      "stdout_sha256": "f2aa48f7f98d218ade8b682b0cfcd6c22ef8e9e96d2e976ef9cfaed2706ffa17"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1401,
+      "stdout_sha256": "8d8975d33dea99fbf50be8205b3d92524089c7773e3cccf05a06d496fb9957ea"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures",
+        "--stumpage"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1119,
+      "stdout_sha256": "3faeccfde62b301acbd134e68824fedfe5acd87cbaf173b799997ec85f6e94b7"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures",
+        "--stumpage",
+        "--quotes"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1894,
+      "stdout_sha256": "3f9576e1464d47288ca0fabc65ee9bb4980332960acf5c49986f66e3c1ee151a"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures",
+        "--stumpage",
+        "--quotes-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 974,
+      "stdout_sha256": "adf65749dcb91e3cb53cbffc383a8e19fa524d6678e7740fbef3cda424e88068"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "0",
+        "--cover-closures",
+        "--stumpage",
+        "--quotes"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2465,
+      "stdout_sha256": "4df8b9960a91fbdf2196e925996ba76fa1178f3584386f6063a69cc859f09a93"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--quotes"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2394,
+      "stdout_sha256": "457f6b89cdf634347b069755c8bc2f1f04ab1340cce4673f030776b3d6b086df"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--quotes-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1029,
+      "stdout_sha256": "d9198c41e085c695030a21ed1466558b5477b883f7726f23438a3f2945052baf"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures",
+        "--quotes"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2925,
+      "stdout_sha256": "b96ca22575fdb2e048616a0d39596a9a2b39bfe4a8c9542b5cb93736c41a606b"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/portfolio_example",
+        "--cash",
+        "350000",
+        "--portfolio",
+        "--crew-days",
+        "80",
+        "--max-loss",
+        "20000",
+        "--cover-closures",
+        "--reserve-quota",
+        "150"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1155,
+      "stdout_sha256": "03af010310b2954532083fd5c7d10a68ac329d13d2ea33bc87f533aebcfab71d"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1614,
+      "stdout_sha256": "d4c165eb0fa247d0aa3e040de01751682a270e41dfd2b313a93be452d48d63eb"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch",
+        "--dispatch-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1618,
+      "stdout_sha256": "c74bd1a9da8d70ac0cd3883d681acc4e927ed469f92d4c2405ec4864e6ff7cd1"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--audit",
+        "Ridge"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1097,
+      "stdout_sha256": "331ab5c6f8770fab95632629c3dcaf83ea1e3977c448d245190ebe8f08a70b7d"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/example",
+        "--audit",
+        "Ridge",
+        "--statement",
+        "tools/timber_sale/example/corrected.csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 402,
+      "stdout_sha256": "f7c191254bacd3565fd6d2f74e1d1b4acbd51bcbfd105b295e83ec93ded5df6d"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--cost-audit",
+        "2026-12-15"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1280,
+      "stdout_sha256": "00449ec3b9867aa7f42145b78e14ec4fcba0b16c5247100e73680a3dfcdfd692"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--cost-audit",
+        "2026-12-15",
+        "--exceptions-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1624,
+      "stdout_sha256": "353d2973a971db803c944059188c3532491a4a84603233c480d3c7adb9ad4885"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--collections",
+        "2026-12-15"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1071,
+      "stdout_sha256": "ed27e2917192ea52556fb9560b0288c4a804161ac8719f824109d55dcc04d01d"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--collections",
+        "2026-12-15",
+        "--queue-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 358,
+      "stdout_sha256": "0eb12fd0c295348fc858a45032c980e1e2b3db862bb7a8372a19e64cebb663d1"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--collections",
+        "2026-12-15",
+        "--reconcile"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1767,
+      "stdout_sha256": "3be5bc649078abd7adcc1265ffb2a57e881c587751e0ccbf79cd2aaa2d88e77f"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--collections",
+        "2026-12-15",
+        "--reconcile",
+        "--exceptions-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 962,
+      "stdout_sha256": "634df91e5b1a6a6a3d3478bcd6c51ceb60c44e6e955d64c659deadd71f31dfe9"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--collections",
+        "2026-12-15",
+        "--reconcile",
+        "--queue-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 276,
+      "stdout_sha256": "3078e047a4f24fcca18119499f3e467856b5db2bd16bfb1ea44221984605b971"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--settle",
+        "2026-12-15"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 833,
+      "stdout_sha256": "67be95bd836547bbf7f69c3701e77803ebc640d5359c2615ea9e47ab387e01bc"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--settle",
+        "2026-12-15",
+        "--settlement-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 466,
+      "stdout_sha256": "f9b21fc4d8d82cd5c553af092e98a79019254b43f668f0d690c5be0627bb6b14"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--margins",
+        "2026-12-15"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1189,
+      "stdout_sha256": "ee42f483768a4edd887b5d3ac53cfc1d9ace878f7d0b12892d82fd22ea7c38c6"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--margins",
+        "2026-12-15",
+        "--margins-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1029,
+      "stdout_sha256": "c6eea48919e89cd3be1d0d851245110c3ce46f4625fa29f9285993cbbd795837"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--margins",
+        "2026-12-15",
+        "--purchases"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 1647,
+      "stdout_sha256": "f5584db4e4e2f14fd43a10ad308261c34981e046d383a33c00be993b343859d0"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--margins",
+        "2026-12-15",
+        "--purchases",
+        "--tracts-csv"
+      ],
+      "expected": 1,
+      "exit": 1,
+      "bytes": 737,
+      "stdout_sha256": "ebb1292756a8ec479f1df47e1d9164ed4496c3db6c09ab80e1a842abd59001e6"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 974,
+      "stdout_sha256": "a7cc7881ef4a10091741d07bf5f2ee321c6e5f2895dd5475658a4cb7b9009b2e"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--dispatch-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1658,
+      "stdout_sha256": "65d46a23c61feae4f7c46f45b2204f570d56f7f79456e1d8724fd2daacc09f8a"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--funding-steps"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1761,
+      "stdout_sha256": "132d41c64e7f4978fc2559d73b0ef9df24c003118156df180d1d0e10ce58e586"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--steps-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 10540,
+      "stdout_sha256": "83b108026e23a2048372080838aca40f9bc04bff96cee1b312b5e3af095dc293"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--finance"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1930,
+      "stdout_sha256": "32a8f0da67aa424e17562cfd20d2be1748f6bb7f62cc502a5d02ca63bfe7b2ae"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--finance",
+        "--cover-late"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2066,
+      "stdout_sha256": "f1811020fe2f10ed88c5a2205e310c5e9dca92a2acdc8fdc11c7880bcbbe4d3a"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--next-loads",
+        "2026-12-15",
+        "--budget",
+        "3000",
+        "--finance",
+        "--cover-late",
+        "--dispatch-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1939,
+      "stdout_sha256": "0ddf78d41e3ea1e5bd919edf1727fc9279e92cead08e8e3ebe9e76cc6c2db101"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch",
+        "--credit-as-of",
+        "2026-12-15"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2103,
+      "stdout_sha256": "c364abd1195587a9fde1a9a833c0ba722956f050c6dec099d9a3a9cf62d91056"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch",
+        "--credit-as-of",
+        "2026-12-15",
+        "--dispatch-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 1841,
+      "stdout_sha256": "87c81368d85ae630dd0f737480566cc8f4141392c0f5bff8f4d5175b8893d598"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch",
+        "--credit-as-of",
+        "2026-12-15",
+        "--reconcile"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2484,
+      "stdout_sha256": "347821fa8c278139f4521cec831150c4a2422c33e67d2d381772a222d60b3ac0"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "tools/timber_sale",
+        "tools/timber_sale/dispatch_example",
+        "--dispatch",
+        "--credit-as-of",
+        "2026-12-15",
+        "--reconcile",
+        "--dispatch-csv"
+      ],
+      "expected": 0,
+      "exit": 0,
+      "bytes": 2200,
+      "stdout_sha256": "eeef6846dd43866986c6e63e953e666de54a707f090a6bc5078d1c29bf9adf0e"
+    }
+  ],
+  "offline": {
+    "handoff": {
+      "bindings": [],
+      "missing": [
+        "bc.bcts.auction",
+        "bls.ppi.wpu0811",
+        "ga.fia.plot_grm",
+        "la.ldaf.pine_saw",
+        "tx.ttpt.pine_saw",
+        "wa.dnr.auction"
+      ],
+      "problems": [
+        "selection lacks recorded owner review",
+        "consumer map is draft",
+        "unlisted selection bcgov.iam/2026",
+        "unlisted selection epa.ghgrp_reconsideration/2025-09-16",
+        "unlisted selection landfire.conus/2025-CONUS-Final",
+        "unlisted selection ldaf.quarterly/2026-Q1",
+        "unlisted selection ldaf.quarterly/2026-Q2",
+        "unlisted selection nrcs.sda/service-root",
+        "unlisted selection nrcs.ssurgo/download-page",
+        "unlisted selection ornl.bt23/BT23",
+        "unlisted selection ornl.daymet/V4R1",
+        "unlisted selection usfs.lcms/v2025-11",
+        "unlisted selection usfs.rda/archive-index",
+        "unlisted selection usfs.tpo/program-page",
+        "unlisted selection usfs.treemap/2023",
+        "missing launch streams"
+      ]
+    },
+    "require_pairable": {
+      "code": "FFOREST-REF-224",
+      "detail": "baseline at line 2 differs in question, scoring",
+      "exit": 3,
+      "locator": "bootchain.line_4.baseline"
+    },
+    "scripts": {
+      "bash e2e/data_bootchain.sh": [
+        [
+          "golden_write",
+          "pass",
+          0
+        ],
+        [
+          "golden_verify",
+          "pass",
+          0
+        ],
+        [
+          "neg_seq_gap",
+          "pass",
+          0
+        ],
+        [
+          "neg_broken_prev",
+          "pass",
+          0
+        ],
+        [
+          "neg_edited_line",
+          "pass",
+          0
+        ],
+        [
+          "late_receipt",
+          "pass",
+          0
+        ],
+        [
+          "info_files",
+          "pass",
+          0
+        ],
+        [
+          "archive_drill",
+          "pass",
+          0
+        ],
+        [
+          "no_prospective_spend",
+          "pass",
+          0
+        ],
+        [
+          "daily_push",
+          "pass",
+          0
+        ],
+        [
+          "archive_inputs",
+          "pass",
+          0
+        ]
+      ],
+      "bash e2e/data_week1_subexit.sh --live": [
+        [
+          "identity",
+          "blocked",
+          8
+        ],
+        [
+          "gate_data_01_bound",
+          "blocked",
+          8
+        ],
+        [
+          "gate_data_01_missing",
+          "blocked",
+          8
+        ],
+        [
+          "rehash_clean",
+          "blocked",
+          8
+        ],
+        [
+          "flip_218",
+          "blocked",
+          8
+        ],
+        [
+          "terms_218",
+          "blocked",
+          8
+        ],
+        [
+          "missing_267",
+          "blocked",
+          8
+        ],
+        [
+          "edition_standin",
+          "blocked",
+          8
+        ],
+        [
+          "ldaf_key_vintage",
+          "blocked",
+          8
+        ],
+        [
+          "sections_separate",
+          "blocked",
+          8
+        ],
+        [
+          "witness_null",
+          "blocked",
+          8
+        ],
+        [
+          "deterministic",
+          "blocked",
+          8
+        ],
+        [
+          "info_set_coverage",
+          "blocked",
+          8
+        ],
+        [
+          "no_protected_payload",
+          "blocked",
+          8
+        ]
+      ],
+      "bash e2e/wedge_data_sufficiency.sh --log <scratch>": [
+        [
+          "verify_bd114_digests",
+          "blocked",
+          8
+        ],
+        [
+          "run_pinned_sqlite3_query",
+          "blocked",
+          8
+        ],
+        [
+          "quarantine_ttpt_issues",
+          "blocked",
+          8
+        ],
+        [
+          "compute_verdict",
+          "blocked",
+          8
+        ],
+        [
+          "register_and_record_gate",
+          "blocked",
+          8
+        ],
+        [
+          "write_bet5_adr",
+          "blocked",
+          8
+        ],
+        [
+          "dry_rerun_determinism",
+          "blocked",
+          8
+        ]
+      ]
+    },
+    "rehearsal_before": {
+      "rehearsal": [
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "half",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "9bc3b30c030a0f3aa6fa4752d2e12e0d750bf1d63aea327d949a1715c4f32910",
+          "input": "55a9b2103c3aec50e3f9ca78091a0ec32f683cb2f539101394749df1316825f0"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "pending",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "a116407a5dcaf40eadd43f3c3e599baf60e290fd757d66f07707ababb3809d21",
+          "input": "0988dea288f410e0b249db4cc3b9b395ab2ef80f57512ee2bb5a030fd65817b4"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "high-pending",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "insufficient_ttpt",
+          "result": "pending",
+          "diagnostic": null,
+          "input": "9fc107b32354989dede8979c7ee1ecf24605fd3e8ed2cdfbbef60a0370e9fcad"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "both-high",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "fail",
+          "diagnostic": "2715e5c95ebd3a9bdf1084e3b020fd543148a1f2cbe04596d19fab6010833378",
+          "input": "47ea2f89f248227d24a2c9d52700dee4742315705d89e426617f630371e86637"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "both-pending",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "insufficient_ttpt",
+          "result": "pending",
+          "diagnostic": null,
+          "input": "a916e498d24f092e4f58b0866e9034f67a33b4f31250e7994850473311cdf9b6"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "suspended",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "fail",
+          "diagnostic": "1c635a72caa03815255634459b6d5ddd14227518abe806c7f051bf606be3e797",
+          "input": "5f3f76ee0327ed50d6c85be8402b64a63c0d8393dea64924684fffa1c7f196c4"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "short-county",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "fail",
+          "diagnostic": "df8720079519cec3ad6a833908175d441ee144be0e010fd94238bef08d063899",
+          "input": "03e973fc98cbe6018bbfd082c12978d50c124fbb3a52fbd87d55276e5207f9d4"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "short-pair",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "fail",
+          "diagnostic": "1d5b6505b714f583d7140284482ad98bac0c0398030914b13c79d223ff1027df",
+          "input": "bad5f1b1222ca346c53ab33058fed82fc05a72b0d01eeea18edecfd012903e66"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "duplicate",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "9bc3b30c030a0f3aa6fa4752d2e12e0d750bf1d63aea327d949a1715c4f32910",
+          "input": "23250e46170db33bc393bd2052031160427e1a837a8a1938269c0253ef451d0d"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "conflict",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "conflicting_visit",
+          "result": null,
+          "diagnostic": null,
+          "input": "fedbce8326c1999720c36d449a944fcf25f78f8b905ba81ca2e6111feca18813"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "wrong-state",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "inconsistent_state",
+          "result": null,
+          "diagnostic": null,
+          "input": "d2e9c51181d26d02c9f84905d1b1c72cf01fcb41cb0a9dfb5aedcea13d63949b"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "wrong-edition",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "receipt_edition",
+          "result": null,
+          "diagnostic": null,
+          "input": "7ac1d21a0da922f3c6d4f24d2dc6ee68e5dc0b8c91ecf47af0d6faa400b43617"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "stale-evalid",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "receipt_evalid",
+          "result": null,
+          "diagnostic": null,
+          "input": "12680755da1c704e28bd27fd27cfc2019b5543c5cd64ad5f21a42ee21a4c1d21"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "missing-receipt",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "missing_bd179_receipt",
+          "result": null,
+          "diagnostic": null,
+          "input": "2b5b9aa11115f7c26674daa2eaa3caf5f1df9a58f45235f0ce3723682aa682df"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "bad-digest",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "receipt_snapshot",
+          "result": null,
+          "diagnostic": null,
+          "input": "f98e4f53ad28d742363ced93af30f6d64b8ed23900be4c40b365ddc1aa08ba3e"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "changed-vintage",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 8,
+          "first_block": "receipt_vintage",
+          "result": null,
+          "diagnostic": null,
+          "input": "ed2d9df696c1e24dd910a4b81c1d52b9e2cf934724952030c4a4cdd449c35290"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "backfill",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "9bc3b30c030a0f3aa6fa4752d2e12e0d750bf1d63aea327d949a1715c4f32910",
+          "input": "8fb7fbc694e9592594f466121960299b91eafd8fff0ae9b81263c58e9fced12a"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "la-short",
+            "--elapsed-seconds",
+            "0"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "fail",
+          "diagnostic": "71ac8ce82d15f59d3aa19d8c5a6d8b71fc428fc091f9cb916ac7b72d8b8e69ec",
+          "input": "e93f4a28845a61cf29d66cdc52d09a1583202bba30364c4d5ef08926c706ae16"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "half",
+            "--elapsed-seconds",
+            "1209599"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "9bc3b30c030a0f3aa6fa4752d2e12e0d750bf1d63aea327d949a1715c4f32910",
+          "input": "73055f3fc9d75f802252458dc1c289a20bbcec8885fbd7ffe8165e1da6bff15a"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "half",
+            "--elapsed-seconds",
+            "1209600"
+          ],
+          "code": 0,
+          "first_block": null,
+          "result": "pass",
+          "diagnostic": "9bc3b30c030a0f3aa6fa4752d2e12e0d750bf1d63aea327d949a1715c4f32910",
+          "input": "c834301af9cc5d7927698b14a752301c78cf1756e0ccb2ca26c0e0b1b7f75407"
+        },
+        {
+          "command": [
+            "python3",
+            "-BI",
+            "e2e/wedge_rehearsal.py",
+            "--case",
+            "half",
+            "--elapsed-seconds",
+            "1209601"
+          ],
+          "code": 8,
+          "first_block": "past_fixture_deadline",
+          "result": "pass",
+          "diagnostic": null,
+          "input": "4e2dfb99d93d1e675d0506f96d3632a8b8bd26bf171f9744f049ebaea45f1746"
+        }
+      ],
+      "one_county_changed": [
+        [
+          1,
+          [
+            19,
+            200
+          ],
+          "fail"
+        ],
+        [
+          null,
+          [
+            20,
+            200
+          ],
+          "pass"
+        ],
+        [
+          0,
+          [
+            20,
+            200
+          ],
+          "pass"
+        ],
+        [
+          999,
+          [
+            20,
+            200
+          ],
+          "pass"
+        ],
+        [
+          "001",
+          [
+            20,
+            200
+          ],
+          "pass"
+        ],
+        [
+          20,
+          [
+            20,
+            200
+          ],
+          "pass"
+        ]
+      ],
+      "grid": 324,
+      "errors": []
+    }
+  },
+  "county_probe": "At the baseline, set rows = list(conditions(19,200)), replace rows[0][3] by each candidate on a fresh tuple, then summarize(eligible(snapshot(rows), \"fixture-grow\")). Evaluate with one usable and one high issue and no LA threshold. Columns are replacement, TX counts and diagnostic. The grid crosses 19..21, 199..201 and each pair from R*EN, RRE, E, pending, suspended, empty.",
+  "repair_evidence": [
+    "bf6c0382b8b7c0bef37346ca51be737e95341593eb46e13f1b0b15e5fc9d1639",
+    "b5a8f95172975102bf4f44d0a614be5523333e6d5a1517589de6cc464a967500"
+  ],
+  "plan_verification": {
+    "command": "python3 -BI planning/tools/verify_all.py --out-dir <scratch>",
+    "exit": 8,
+    "r6_P5": [
+      "DRIFT FF-SIM-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''",
+      "DRIFT FF-FA-00 on no remote branch: got 'origin/HEAD -> origin/main\\n  origin/main\\n  origin/master' want ''",
+      "DRIFT FA repository GiB (packed + loose; volatile): got 0.105 want 0.08 ±25%"
+    ]
+  },
+  "final_offline_suites": [
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "exit": 0,
+      "count": 191,
+      "output_sha256": "6294ea362be9503e5892365f294c15b6c5bb3b54361cdbcb24c441fb478601e1"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/week1",
+        "-v"
+      ],
+      "exit": 0,
+      "count": 97,
+      "output_sha256": "350273300b02898b6c9f320597723bf276b0d16b7bd73189351725a5a4f50fc5"
+    },
+    {
+      "argv": [
+        "python3",
+        "-BI",
+        "planning/tools/test_m0_inventory.py"
+      ],
+      "exit": 0,
+      "count": 10,
+      "output_sha256": "dcb44118342b8580f5db01d131db5a02d89dc7fcae2a6000152ec1fde7da214a"
+    }
+  ],
+  "native": {
+    "wedge_suite": {
+      "state": "finished",
+      "phase": "finished",
+      "worker_id": "ovh-a",
+      "remote_build_id": "30155592936988473",
+      "exit_code": 0,
+      "terminal_acknowledged": true,
+      "sources_released": true,
+      "pair_released": true,
+      "staging_released": true,
+      "receipt": "[RCH] clean-overlay receipt: base=a23a23e32a51c31606245c8469be94c127505ebd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=6c5dfa8f16ac5dca8866fc1105add5a776710ae1",
+      "remote_argv": [
+        "cargo",
+        "test",
+        "-j",
+        "2",
+        "--locked",
+        "-p",
+        "fforest-verify",
+        "--features",
+        "t-layer",
+        "--lib",
+        "wedge01",
+        "--",
+        "--nocapture"
+      ],
+      "output": [
+        "running 29 tests",
+        "test gates::wedge01::tests::wedge01_cluster_needs_valid_pair ... ok",
+        "test gates::wedge01::tests::wedge01_counts_only_leave_ingest ... ok",
+        "test gates::wedge01::tests::wedge01_conflicting_visits_cannot_add_a_county ... ok",
+        "test gates::wedge01::tests::wedge01_dedupe_invariant ... ok",
+        "test gates::wedge01::tests::wedge01_evalid_mix_refused ... ok",
+        "test gates::wedge01::tests::wedge01_expected_issue_window ... ok",
+        "test gates::wedge01::tests::wedge01_failed_fixture_preserved ... ok",
+        "test gates::wedge01::tests::wedge01_fia_counts_from_pinned_evalid ... ok",
+        "test gates::wedge01::tests::wedge01_fire_records_blocked_by_data ... ok",
+        "test gates::wedge01::tests::wedge01_fia_pass_at_threshold ... ok",
+        "test gates::wedge01::tests::wedge01_la_only_fail_keeps_east_tx ... ok",
+        "test gates::wedge01::tests::wedge01_la_thresholds_unset_untested ... ok",
+        "test gates::wedge01::tests::wedge01_missing_snapshot_258 ... ok",
+        "test gates::wedge01::tests::wedge01_no_ldaf_swap ... ok",
+        "test gates::wedge01::tests::wedge01_pair_predicate ... ok",
+        "test gates::wedge01::tests::wedge01_pending_issue_neither ... ok",
+        "test gates::wedge01::tests::wedge01_positive_evidence_matrix ... ok",
+        "test gates::wedge01::tests::wedge01_recomputes_provisional_counts ... ok",
+        "test gates::wedge01::tests::wedge01_monotone_thresholds ... ok",
+        "test gates::wedge01::tests::wedge01_register_row_before_run ... ok",
+        "test gates::wedge01::tests::wedge01_share_denominator ... ok",
+        "test gates::wedge01::tests::wedge01_statewide_with_subtotals ... ok",
+        "test gates::wedge01::tests::wedge01_scope_document_fields ... ok",
+        "test gates::wedge01::tests::wedge01_suppressed_token_is_redacted ... ok",
+        "test gates::wedge01::tests::wedge01_synthetic_input_refused ... ok",
+        "test gates::wedge01::tests::wedge01_ttpt_both_over_half_freezes_replay ... ok",
+        "test gates::wedge01::tests::wedge01_ttpt_suspended_counts_as_fail ... ok",
+        "test gates::wedge01::tests::wedge01_ttpt_mixed_issue_case ... ok",
+        "test gates::wedge01::tests::wedge01_tx_fail_selects_pooled_gulf_south ... ok",
+        "test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 212 filtered out; finished in 0.01s"
+      ]
+    },
+    "episode": {
+      "state": "finished",
+      "phase": "finished",
+      "worker_id": "ts1",
+      "remote_build_id": "30155592936988513",
+      "exit_code": 0,
+      "terminal_acknowledged": true,
+      "sources_released": true,
+      "pair_released": true,
+      "staging_released": true,
+      "receipt": "[RCH] clean-overlay receipt: base=a23a23e32a51c31606245c8469be94c127505ebd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=6c5dfa8f16ac5dca8866fc1105add5a776710ae1",
+      "remote_argv": [
+        "cargo",
+        "run",
+        "-j",
+        "2",
+        "--locked",
+        "-q",
+        "-p",
+        "fforest-cli",
+        "--example",
+        "episode_value",
+        "--",
+        "--settled",
+        "230"
+      ],
+      "example": {
+        "cents_per_tonne": 230,
+        "guarded_difference_cents": {
+          "lower": -207000,
+          "upper": -142200
+        },
+        "harvest": {
+          "ending_trees_per_acre": 376.20000076293945,
+          "forest_cents": {
+            "lower": 16200,
+            "upper": 81000
+          },
+          "management_age_years": 2,
+          "open_invoices": 0,
+          "operating_cents": {
+            "lower": -34000,
+            "upper": -34000
+          },
+          "planting_pending": false,
+          "policy": "e360b890d467ba2cc057e661c56f078f7e191ff7f47f092561b71c7c979d6e52",
+          "provision_cents": {
+            "lower": 0,
+            "upper": 0
+          },
+          "report": "0c3a8c41163ce87c20a62620ff3f3d5f537537d7731471e612991dc8e797266e",
+          "supplied_requirements_met": true,
+          "total_cents": {
+            "lower": -17800,
+            "upper": 47000
+          },
+          "unsold_lots": 0
+        },
+        "hold": {
+          "ending_trees_per_acre": 81,
+          "forest_cents": {
+            "lower": 259200,
+            "upper": 259200
+          },
+          "management_age_years": 32,
+          "open_invoices": 0,
+          "operating_cents": {
+            "lower": -70000,
+            "upper": -70000
+          },
+          "planting_pending": false,
+          "policy": "09fa3a2495bd34629edffa3d52b42c6e3cce1cf33f035159e54ea9230fc53f38",
+          "provision_cents": {
+            "lower": 0,
+            "upper": 0
+          },
+          "report": "427a1d732d14341dbf0feaaedb5445ba8962ae6facf738d93ddca345e01fc419",
+          "supplied_requirements_met": true,
+          "total_cents": {
+            "lower": 189200,
+            "upper": 189200
+          },
+          "unsold_lots": 0
+        },
+        "operating_difference_cents": {
+          "lower": 36000,
+          "upper": 36000
+        },
+        "outcome": "hold",
+        "paired_report": "fdc8b7147a00577566953b1208e8fd983ec5d7276e37b9ddeff3803cf22e484a",
+        "sales": [
+          {
+            "due_at": 1867190400000000,
+            "invoice": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "invoiced_cents": 368000,
+            "issued_at": 1862006400000000,
+            "open_cents": 0,
+            "paid_at": 1867190400000000,
+            "received_cents": 368000,
+            "tonnes": 1600
+          },
+          {
+            "due_at": 1867190400000000,
+            "invoice": "d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6",
+            "invoiced_cents": 368000,
+            "issued_at": 1862006400000000,
+            "open_cents": 0,
+            "paid_at": 1867190400000000,
+            "received_cents": 368000,
+            "tonnes": 1600
+          }
+        ],
+        "scope": "synthetic 20-acre property, USD cents, zero discount",
+        "valuation": "14c407f33e342c0cb923ecd864eb7d4d2d122a66090d1d6e1569864e471294f9"
+      },
+      "retry": "Identical program JSON on the prior attempt, wrapper exit 102 on Linux artifact retrieval to macOS. Repeat used a private target for foreign output."
+    },
+    "limits": "No CI receipt, host qualification or whole workspace result. Earlier RCH attempts stopped on remote storage admission. The supplemental scratch mutation probe did not run. RCH refused disk monitoring or source namespace admission."
+  },
+  "harness_inventory": {
+    "distinct": 609,
+    "present": 162,
+    "missing": {
+      "e2e/acct_631.sh": [
+        "BD-860"
+      ],
+      "e2e/acct_bridge.sh": [
+        "BD-515"
+      ],
+      "e2e/acct_depletion.sh": [
+        "BD-511"
+      ],
+      "e2e/acct_eliminate.sh": [
+        "BD-512"
+      ],
+      "e2e/acct_pack.sh": [
+        "BD-505"
+      ],
+      "e2e/acct_policy.sh": [
+        "BD-702"
+      ],
+      "e2e/acct_policy_objects.sh": [
+        "BD-510"
+      ],
+      "e2e/acct_qoe.sh": [
+        "BD-516"
+      ],
+      "e2e/acct_taxrules.sh": [
+        "BD-509"
+      ],
+      "e2e/acct_types.sh": [
+        "BD-501"
+      ],
+      "e2e/acct_value_change.sh": [
+        "BD-514"
+      ],
+      "e2e/acct_verbs.sh": [
+        "BD-806"
+      ],
+      "e2e/action_registries.sh": [
+        "BD-392"
+      ],
+      "e2e/admit_probe.sh": [
+        "BD-750"
+      ],
+      "e2e/adversary.sh": [
+        "BD-647"
+      ],
+      "e2e/agent01_m1.sh": [
+        "BD-346"
+      ],
+      "e2e/agent01_m3.sh": [
+        "BD-496"
+      ],
+      "e2e/agent_harness.sh": [
+        "BD-314"
+      ],
+      "e2e/agent_templates.sh": [
+        "BD-313"
+      ],
+      "e2e/authd_separation.sh": [
+        "BD-393"
+      ],
+      "e2e/authority_verbs.sh": [
+        "BD-404"
+      ],
+      "e2e/authz_types.sh": [
+        "BD-390"
+      ],
+      "e2e/base_harness.sh": [
+        "BD-258"
+      ],
+      "e2e/belief_unlock.sh": [
+        "BD-780"
+      ],
+      "e2e/bench_pnw_bc.sh": [
+        "BD-336"
+      ],
+      "e2e/bench_pnwbc.sh": [
+        "BD-544"
+      ],
+      "e2e/bet_gym1.sh": [
+        "BD-265"
+      ],
+      "e2e/bet_gym3.sh": [
+        "BD-266"
+      ],
+      "e2e/bet_gym4.sh": [
+        "BD-267"
+      ],
+      "e2e/bet_sched_1.sh": [
+        "BD-361"
+      ],
+      "e2e/brief.sh": [
+        "BD-310"
+      ],
+      "e2e/brief_company.sh": [
+        "BD-316"
+      ],
+      "e2e/cal01_campaign.sh": [
+        "BD-260"
+      ],
+      "e2e/cal02_campaign.sh": [
+        "BD-261"
+      ],
+      "e2e/cal_challenges.sh": [
+        "BD-882"
+      ],
+      "e2e/cal_foil.sh": [
+        "BD-881"
+      ],
+      "e2e/campaign_alerts.sh": [
+        "BD-434"
+      ],
+      "e2e/campaign_bcts.sh": [
+        "BD-425"
+      ],
+      "e2e/campaign_capture.sh": [
+        "BD-422"
+      ],
+      "e2e/campaign_disturbance.sh": [
+        "BD-430"
+      ],
+      "e2e/campaign_domain.sh": [
+        "BD-421"
+      ],
+      "e2e/campaign_exit.sh": [
+        "BD-439"
+      ],
+      "e2e/campaign_fia.sh": [
+        "BD-426"
+      ],
+      "e2e/campaign_gate_data_04.sh": [
+        "BD-435"
+      ],
+      "e2e/campaign_launch.sh": [
+        "BD-433"
+      ],
+      "e2e/campaign_ldaf.sh": [
+        "BD-428"
+      ],
+      "e2e/campaign_live_01_m2.sh": [
+        "BD-436"
+      ],
+      "e2e/campaign_live_01_m4.sh": [
+        "BD-437"
+      ],
+      "e2e/campaign_macro_trade.sh": [
+        "BD-429"
+      ],
+      "e2e/campaign_power.sh": [
+        "BD-423"
+      ],
+      "e2e/campaign_resolver.sh": [
+        "BD-420"
+      ],
+      "e2e/campaign_settle.sh": [
+        "BD-432"
+      ],
+      "e2e/campaign_ttpt.sh": [
+        "BD-427"
+      ],
+      "e2e/campaign_wa_dnr.sh": [
+        "BD-424"
+      ],
+      "e2e/capital_acquisition.sh": [
+        "BD-520"
+      ],
+      "e2e/capital_candidate.sh": [
+        "BD-519"
+      ],
+      "e2e/capital_disposition.sh": [
+        "BD-521"
+      ],
+      "e2e/capital_program.sh": [
+        "BD-522"
+      ],
+      "e2e/carbon_branch.sh": [
+        "BD-479"
+      ],
+      "e2e/carbon_protocols.sh": [
+        "BD-477"
+      ],
+      "e2e/carbon_render.sh": [
+        "BD-478"
+      ],
+      "e2e/carbon_rights.sh": [
+        "BD-481"
+      ],
+      "e2e/carbon_triples.sh": [
+        "BD-480"
+      ],
+      "e2e/carbon_typing.sh": [
+        "BD-476"
+      ],
+      "e2e/carbon_verbs.sh": [
+        "BD-582"
+      ],
+      "e2e/cards_unlock.sh": [
+        "BD-781"
+      ],
+      "e2e/claim_adoption.sh": [
+        "BD-401"
+      ],
+      "e2e/claim_ceiling.sh": [
+        "BD-315"
+      ],
+      "e2e/claim_why.sh": [
+        "BD-311"
+      ],
+      "e2e/coi_alloc.sh": [
+        "BD-900"
+      ],
+      "e2e/company_lint.sh": [
+        "BD-518"
+      ],
+      "e2e/d11_probe.sh": [
+        "BD-362"
+      ],
+      "e2e/data_ingest_closure.sh": [
+        "BD-091"
+      ],
+      "e2e/decision_cards.sh": [
+        "BD-220"
+      ],
+      "e2e/decision_voi.sh": [
+        "BD-221"
+      ],
+      "e2e/delegation_chain.sh": [
+        "BD-398"
+      ],
+      "e2e/detectors.sh": [
+        "BD-242"
+      ],
+      "e2e/deviate_m2.sh": [
+        "BD-415"
+      ],
+      "e2e/dispatch_escalation.sh": [
+        "BD-701"
+      ],
+      "e2e/doctor.sh": [
+        "BD-309"
+      ],
+      "e2e/dry_run.sh": [
+        "BD-306"
+      ],
+      "e2e/effect_lifecycle.sh": [
+        "BD-397"
+      ],
+      "e2e/effects_unlock.sh": [
+        "BD-812"
+      ],
+      "e2e/env_f10_f15.sh": [
+        "BD-233"
+      ],
+      "e2e/env_f1_f9.sh": [
+        "BD-231"
+      ],
+      "e2e/envelope.sh": [
+        "BD-303"
+      ],
+      "e2e/experimental_workspace.sh": [
+        "BD-601"
+      ],
+      "e2e/explain.sh": [
+        "BD-811"
+      ],
+      "e2e/fa_fallback.sh": [
+        "BD-506"
+      ],
+      "e2e/fa_outcomes.sh": [
+        "BD-503"
+      ],
+      "e2e/fa_pin.sh": [
+        "BD-502",
+        "BD-508"
+      ],
+      "e2e/fa_probe.sh": [
+        "BD-751"
+      ],
+      "e2e/fa_slots.sh": [
+        "BD-504",
+        "BD-507"
+      ],
+      "e2e/ff_growth_fallback.sh": [
+        "BD-847"
+      ],
+      "e2e/fiadb_facts.sh": [
+        "BD-179"
+      ],
+      "e2e/field_contractors.sh": [
+        "BD-489"
+      ],
+      "e2e/field_documents.sh": [
+        "BD-402"
+      ],
+      "e2e/field_import.sh": [
+        "BD-487"
+      ],
+      "e2e/field_reconcile.sh": [
+        "BD-488"
+      ],
+      "e2e/field_sends.sh": [
+        "BD-493"
+      ],
+      "e2e/field_unlock.sh": [
+        "BD-581"
+      ],
+      "e2e/field_verbs.sh": [
+        "BD-805"
+      ],
+      "e2e/fs1_landbase_two_producers.sh": [
+        "BD-139"
+      ],
+      "e2e/fs1_value_nipf.sh": [
+        "BD-248"
+      ],
+      "e2e/fs2_bc_corpus.sh": [
+        "BD-673"
+      ],
+      "e2e/fs2_biology_replay.sh": [
+        "BD-683"
+      ],
+      "e2e/fs2_cable_cards.sh": [
+        "BD-471"
+      ],
+      "e2e/fs2_cards.sh": [
+        "BD-679"
+      ],
+      "e2e/fs2_exit.sh": [
+        "BD-689"
+      ],
+      "e2e/fs2_fvs_pnwc.sh": [
+        "BD-674"
+      ],
+      "e2e/fs2_hazard.sh": [
+        "BD-680"
+      ],
+      "e2e/fs2_holdout_gate.sh": [
+        "BD-682"
+      ],
+      "e2e/fs2_landbase.sh": [
+        "BD-470"
+      ],
+      "e2e/fs2_mfia_bc.sh": [
+        "BD-677"
+      ],
+      "e2e/fs2_mfia_west.sh": [
+        "BD-676"
+      ],
+      "e2e/fs2_morg.sh": [
+        "BD-675"
+      ],
+      "e2e/fs2_mvc1_corpus.sh": [
+        "BD-543"
+      ],
+      "e2e/fs2_oracle_gate.sh": [
+        "BD-681"
+      ],
+      "e2e/fs2_orwa_corpus.sh": [
+        "BD-672"
+      ],
+      "e2e/fs2_protocol.sh": [
+        "BD-671"
+      ],
+      "e2e/fs2_regen.sh": [
+        "BD-678"
+      ],
+      "e2e/fs2_types.sh": [
+        "BD-670"
+      ],
+      "e2e/fs3_company.sh": [
+        "BD-524"
+      ],
+      "e2e/fsci_admission.sh": [
+        "BD-542"
+      ],
+      "e2e/fuel_grammar.sh": [
+        "BD-691"
+      ],
+      "e2e/fuel_strata.sh": [
+        "BD-895"
+      ],
+      "e2e/gate_acct_02.sh": [
+        "BD-517"
+      ],
+      "e2e/gate_auth_01.sh": [
+        "BD-410"
+      ],
+      "e2e/gate_auth_02.sh": [
+        "BD-411"
+      ],
+      "e2e/gate_auth_recovery_01.sh": [
+        "BD-731"
+      ],
+      "e2e/gate_carb_01.sh": [
+        "BD-482"
+      ],
+      "e2e/gate_carb_02.sh": [
+        "BD-483"
+      ],
+      "e2e/gate_carb_03.sh": [
+        "BD-484"
+      ],
+      "e2e/gate_claim_02.sh": [
+        "BD-057"
+      ],
+      "e2e/gate_dec_01.sh": [
+        "BD-225"
+      ],
+      "e2e/gate_dec_02.sh": [
+        "BD-223"
+      ],
+      "e2e/gate_dec_03.sh": [
+        "BD-224"
+      ],
+      "e2e/gate_det_01.sh": [
+        "BD-088"
+      ],
+      "e2e/gate_effect_01.sh": [
+        "BD-412"
+      ],
+      "e2e/gate_env_m1.sh": [
+        "BD-321"
+      ],
+      "e2e/gate_fcst_03.sh": [
+        "BD-495"
+      ],
+      "e2e/gate_field_01.sh": [
+        "BD-490"
+      ],
+      "e2e/gate_field_02.sh": [
+        "BD-491"
+      ],
+      "e2e/gate_field_03.sh": [
+        "BD-492"
+      ],
+      "e2e/gate_geo_01.sh": [
+        "BD-142"
+      ],
+      "e2e/gate_geo_02.sh": [
+        "BD-143"
+      ],
+      "e2e/gate_geo_03.sh": [
+        "BD-144"
+      ],
+      "e2e/gate_grow_voi_01.sh": [
+        "BD-228"
+      ],
+      "e2e/gate_gym_base01_wedge.sh": [
+        "BD-338"
+      ],
+      "e2e/gate_gym_cost01_m2.sh": [
+        "BD-262"
+      ],
+      "e2e/gate_gym_fam01.sh": [
+        "BD-255"
+      ],
+      "e2e/gate_gym_foil01.sh": [
+        "BD-254"
+      ],
+      "e2e/gate_gym_pair01.sh": [
+        "BD-257"
+      ],
+      "e2e/gate_gym_power01.sh": [
+        "BD-256"
+      ],
+      "e2e/gate_gym_px01.sh": [
+        "BD-253"
+      ],
+      "e2e/gate_gym_px01_wedge.sh": [
+        "BD-344"
+      ],
+      "e2e/gate_gym_surr01.sh": [
+        "BD-259"
+      ],
+      "e2e/gate_ka01.sh": [
+        "BD-250"
+      ],
+      "e2e/gate_lb_04.sh": [
+        "BD-145"
+      ],
+      "e2e/gate_leak_01.sh": [
+        "BD-413"
+      ],
+      "e2e/gate_mill_01.sh": [
+        "BD-375"
+      ],
+      "e2e/gate_mill_03.sh": [
+        "BD-376"
+      ],
+      "e2e/gate_mkt_01.sh": [
+        "BD-525"
+      ],
+      "e2e/gate_mkt_02.sh": [
+        "BD-526"
+      ],
+      "e2e/gate_mkt_03.sh": [
+        "BD-206"
+      ],
+      "e2e/gate_obl_01.sh": [
+        "BD-386"
+      ],
+      "e2e/gate_obl_02.sh": [
+        "BD-387"
+      ],
+      "e2e/gate_obl_03.sh": [
+        "BD-388"
+      ],
+      "e2e/gate_opex_01.sh": [
+        "BD-418"
+      ],
+      "e2e/gate_parity_m1.sh": [
+        "BD-320"
+      ],
+      "e2e/gate_parity_m3.sh": [
+        "BD-497"
+      ],
+      "e2e/gate_posctl.sh": [
+        "BD-247"
+      ],
+      "e2e/gate_review_01.sh": [
+        "BD-416"
+      ],
+      "e2e/gate_risk_abs_01.sh": [
+        "BD-385"
+      ],
+      "e2e/gate_risk_backbone_01.sh": [
+        "BD-384"
+      ],
+      "e2e/gate_risk_tail_01.sh": [
+        "BD-383"
+      ],
+      "e2e/gate_sched_check_01.sh": [
+        "BD-360"
+      ],
+      "e2e/gate_sched_solve_01.sh": [
+        "BD-363"
+      ],
+      "e2e/gate_score_01.sh": [
+        "BD-414"
+      ],
+      "e2e/gate_seal_01.sh": [
+        "BD-087"
+      ],
+      "e2e/gate_seal_01_m4.sh": [
+        "BD-528"
+      ],
+      "e2e/gate_seal_m1.sh": [
+        "BD-252"
+      ],
+      "e2e/gate_seal_m2.sh": [
+        "BD-264"
+      ],
+      "e2e/gate_seal_m3.sh": [
+        "BD-498"
+      ],
+      "e2e/gate_slice_m1.sh": [
+        "BD-605"
+      ],
+      "e2e/gate_slice_m2.sh": [
+        "BD-609"
+      ],
+      "e2e/gate_slice_m3.sh": [
+        "BD-610"
+      ],
+      "e2e/gate_slice_m4.sh": [
+        "BD-611"
+      ],
+      "e2e/gate_sov_01.sh": [
+        "BD-486"
+      ],
+      "e2e/gate_sup_01.sh": [
+        "BD-056"
+      ],
+      "e2e/gate_tv01.sh": [
+        "BD-251"
+      ],
+      "e2e/gate_val_01.sh": [
+        "BD-205"
+      ],
+      "e2e/gate_val_02.sh": [
+        "BD-523"
+      ],
+      "e2e/gate_value01.sh": [
+        "BD-263"
+      ],
+      "e2e/gate_wood_01.sh": [
+        "BD-204"
+      ],
+      "e2e/gate_wood_02.sh": [
+        "BD-473"
+      ],
+      "e2e/gate_wood_03.sh": [
+        "BD-219"
+      ],
+      "e2e/gate_wood_04.sh": [
+        "BD-218"
+      ],
+      "e2e/gate_wood_05.sh": [
+        "BD-216"
+      ],
+      "e2e/geo_cog.sh": [
+        "BD-134"
+      ],
+      "e2e/geo_coverage_seal.sh": [
+        "BD-137"
+      ],
+      "e2e/geo_crs.sh": [
+        "BD-136"
+      ],
+      "e2e/geo_terrain_topology.sh": [
+        "BD-138"
+      ],
+      "e2e/geo_vector.sh": [
+        "BD-135"
+      ],
+      "e2e/growth_contrast_gate.sh": [
+        "BD-187"
+      ],
+      "e2e/growth_cost.sh": [
+        "BD-178"
+      ],
+      "e2e/growth_fia_pair.sh": [
+        "BD-846"
+      ],
+      "e2e/growth_holdout.sh": [
+        "BD-173"
+      ],
+      "e2e/growth_null.sh": [
+        "BD-175"
+      ],
+      "e2e/growth_recon.sh": [
+        "BD-177"
+      ],
+      "e2e/growth_skill.sh": [
+        "BD-172"
+      ],
+      "e2e/growth_skill_gate.sh": [
+        "BD-174"
+      ],
+      "e2e/growth_verbs.sh": [
+        "BD-186",
+        "BD-885"
+      ],
+      "e2e/gym_baselines.sh": [
+        "BD-238"
+      ],
+      "e2e/gym_confirm.sh": [
+        "BD-240"
+      ],
+      "e2e/gym_market_worlds.sh": [
+        "BD-236"
+      ],
+      "e2e/gym_runtime.sh": [
+        "BD-241"
+      ],
+      "e2e/gym_score.sh": [
+        "BD-239"
+      ],
+      "e2e/gym_verbs.sh": [
+        "BD-245"
+      ],
+      "e2e/gym_wire_m1.sh": [
+        "BD-230"
+      ],
+      "e2e/gym_worlds.sh": [
+        "BD-235"
+      ],
+      "e2e/haul_m1.sh": [
+        "BD-193"
+      ],
+      "e2e/hazard_eventset_m2.sh": [
+        "BD-380"
+      ],
+      "e2e/hazard_unlock_m2.sh": [
+        "BD-800"
+      ],
+      "e2e/inventory_reconcile.sh": [
+        "BD-176"
+      ],
+      "e2e/investigate.sh": [
+        "BD-276"
+      ],
+      "e2e/jobs.sh": [
+        "BD-810"
+      ],
+      "e2e/jt_m1_gym.sh": [
+        "BD-269"
+      ],
+      "e2e/ka_freeze.sh": [
+        "BD-732"
+      ],
+      "e2e/ka_local.sh": [
+        "BD-243"
+      ],
+      "e2e/kill_closures.sh": [
+        "BD-071"
+      ],
+      "e2e/kill_geo_1_bet_lb_1.sh": [
+        "BD-146"
+      ],
+      "e2e/kill_grow_cost_m1.sh": [
+        "BD-886"
+      ],
+      "e2e/kill_wood_1.sh": [
+        "BD-227"
+      ],
+      "e2e/kill_wood_2.sh": [
+        "BD-214"
+      ],
+      "e2e/kpis_registry.sh": [
+        "BD-583"
+      ],
+      "e2e/label_guards.sh": [
+        "BD-400"
+      ],
+      "e2e/landbase_mvc0.sh": [
+        "BD-131"
+      ],
+      "e2e/landbase_verbs.sh": [
+        "BD-141"
+      ],
+      "e2e/ledger_anchor.sh": [
+        "BD-064"
+      ],
+      "e2e/ledger_codec.sh": [
+        "BD-060"
+      ],
+      "e2e/ledger_crash.sh": [
+        "BD-651"
+      ],
+      "e2e/ledger_fence.sh": [
+        "BD-062"
+      ],
+      "e2e/lift_l07.sh": [
+        "BD-188"
+      ],
+      "e2e/line_release.sh": [
+        "BD-396"
+      ],
+      "e2e/locked_verbs.sh": [
+        "BD-302"
+      ],
+      "e2e/m0_freeze.sh": [
+        "BD-330"
+      ],
+      "e2e/m1_close.sh": [
+        "BD-349"
+      ],
+      "e2e/m2_close.sh": [
+        "BD-348"
+      ],
+      "e2e/m2_unlock_wp06.sh": [
+        "BD-210"
+      ],
+      "e2e/m3_close.sh": [
+        "BD-499"
+      ],
+      "e2e/m3_kills_bets.sh": [
+        "BD-494"
+      ],
+      "e2e/m4_close.sh": [
+        "BD-529"
+      ],
+      "e2e/m4_kills.sh": [
+        "BD-527"
+      ],
+      "e2e/mandate_properties.sh": [
+        "BD-394"
+      ],
+      "e2e/market_basket.sh": [
+        "BD-199"
+      ],
+      "e2e/market_network_clear.sh": [
+        "BD-208"
+      ],
+      "e2e/market_observe.sh": [
+        "BD-201"
+      ],
+      "e2e/market_process.sh": [
+        "BD-198"
+      ],
+      "e2e/market_skeleton.sh": [
+        "BD-190"
+      ],
+      "e2e/market_stress_l2.sh": [
+        "BD-200"
+      ],
+      "e2e/market_trade.sh": [
+        "BD-196"
+      ],
+      "e2e/mcp_clusters.sh": [
+        "BD-312"
+      ],
+      "e2e/mcp_sidecar.sh": [
+        "BD-405"
+      ],
+      "e2e/mill_balance_m2.sh": [
+        "BD-373"
+      ],
+      "e2e/mill_card_m2.sh": [
+        "BD-371"
+      ],
+      "e2e/mill_curve_option_m2.sh": [
+        "BD-372"
+      ],
+      "e2e/mill_fs3_universe.sh": [
+        "BD-378"
+      ],
+      "e2e/mill_kiln_envelope.sh": [
+        "BD-374"
+      ],
+      "e2e/mill_kiln_run.sh": [
+        "BD-377"
+      ],
+      "e2e/mill_subexit_m2.sh": [
+        "BD-379"
+      ],
+      "e2e/mill_types_m2.sh": [
+        "BD-370"
+      ],
+      "e2e/obligations_automaton_m2.sh": [
+        "BD-368"
+      ],
+      "e2e/obligations_consult.sh": [
+        "BD-485"
+      ],
+      "e2e/obligations_liability.sh": [
+        "BD-802"
+      ],
+      "e2e/obligations_reqset.sh": [
+        "BD-382"
+      ],
+      "e2e/obligations_unlock.sh": [
+        "BD-801"
+      ],
+      "e2e/obligations_verbs.sh": [
+        "BD-803"
+      ],
+      "e2e/offer_admission.sh": [
+        "BD-215"
+      ],
+      "e2e/orientation.sh": [
+        "BD-307"
+      ],
+      "e2e/partner_admission.sh": [
+        "BD-621"
+      ],
+      "e2e/partner_shadow.sh": [
+        "BD-625"
+      ],
+      "e2e/plan_verbs.sh": [
+        "BD-222"
+      ],
+      "e2e/policy_check.sh": [
+        "BD-234"
+      ],
+      "e2e/products_registry.sh": [
+        "BD-703"
+      ],
+      "e2e/program_a.sh": [
+        "BD-636"
+      ],
+      "e2e/program_a_tools.sh": [
+        "BD-692"
+      ],
+      "e2e/program_b_product.sh": [
+        "BD-637"
+      ],
+      "e2e/program_c.sh": [
+        "BD-638"
+      ],
+      "e2e/program_d_spec.sh": [
+        "BD-639"
+      ],
+      "e2e/program_e_contract.sh": [
+        "BD-640"
+      ],
+      "e2e/program_f_capital.sh": [
+        "BD-641"
+      ],
+      "e2e/program_g_regen.sh": [
+        "BD-642"
+      ],
+      "e2e/program_g_site.sh": [
+        "BD-690"
+      ],
+      "e2e/program_h.sh": [
+        "BD-643"
+      ],
+      "e2e/program_i_underwrite.sh": [
+        "BD-644"
+      ],
+      "e2e/promote_sizing.sh": [
+        "BD-406"
+      ],
+      "e2e/promotion_bounded.sh": [
+        "BD-730"
+      ],
+      "e2e/protocol_cards.sh": [
+        "BD-622"
+      ],
+      "e2e/refusals.sh": [
+        "BD-304"
+      ],
+      "e2e/refusals_3xx.sh": [
+        "BD-391"
+      ],
+      "e2e/regime_ka.sh": [
+        "BD-185"
+      ],
+      "e2e/regime_search.sh": [
+        "BD-183"
+      ],
+      "e2e/regime_verbs.sh": [
+        "BD-180",
+        "BD-181",
+        "BD-184",
+        "BD-186"
+      ],
+      "e2e/registries.sh": [
+        "BD-300"
+      ],
+      "e2e/reit_macro_check.sh": [
+        "BD-907"
+      ],
+      "e2e/release_rule.sh": [
+        "BD-395"
+      ],
+      "e2e/replicates.sh": [
+        "BD-073"
+      ],
+      "e2e/resolver_verbs.sh": [
+        "BD-431"
+      ],
+      "e2e/review_battery.sh": [
+        "BD-407"
+      ],
+      "e2e/review_corpus.sh": [
+        "BD-541"
+      ],
+      "e2e/risk_absence_m2.sh": [
+        "BD-367"
+      ],
+      "e2e/risk_contrast.sh": [
+        "BD-474"
+      ],
+      "e2e/risk_cvar.sh": [
+        "BD-381"
+      ],
+      "e2e/risk_salvage_insurance.sh": [
+        "BD-475"
+      ],
+      "e2e/risk_verbs_m2.sh": [
+        "BD-580"
+      ],
+      "e2e/risk_verbs_m3.sh": [
+        "BD-804"
+      ],
+      "e2e/robot_docs.sh": [
+        "BD-308"
+      ],
+      "e2e/schedule_bound.sh": [
+        "BD-355"
+      ],
+      "e2e/schedule_certificate.sh": [
+        "BD-358"
+      ],
+      "e2e/schedule_check.sh": [
+        "BD-351"
+      ],
+      "e2e/schedule_crate_move.sh": [
+        "BD-365"
+      ],
+      "e2e/schedule_enumerate.sh": [
+        "BD-353"
+      ],
+      "e2e/schedule_fs1.sh": [
+        "BD-366"
+      ],
+      "e2e/schedule_fs2.sh": [
+        "BD-472"
+      ],
+      "e2e/schedule_milp_caps.sh": [
+        "BD-356"
+      ],
+      "e2e/schedule_model_i.sh": [
+        "BD-352"
+      ],
+      "e2e/schedule_rows.sh": [
+        "BD-845"
+      ],
+      "e2e/schedule_separable.sh": [
+        "BD-354"
+      ],
+      "e2e/schedule_strategic.sh": [
+        "BD-359"
+      ],
+      "e2e/schedule_tiles.sh": [
+        "BD-357"
+      ],
+      "e2e/schedule_types.sh": [
+        "BD-350"
+      ],
+      "e2e/schedule_verbs.sh": [
+        "BD-364"
+      ],
+      "e2e/scorecard.sh": [
+        "BD-399"
+      ],
+      "e2e/shadow_world.sh": [
+        "BD-403"
+      ],
+      "e2e/sim_world.sh": [
+        "BD-246"
+      ],
+      "e2e/slice_brief.sh": [
+        "BD-604"
+      ],
+      "e2e/slice_snapshot.sh": [
+        "BD-602"
+      ],
+      "e2e/slice_v0.sh": [
+        "BD-603"
+      ],
+      "e2e/slice_v1.sh": [
+        "BD-608"
+      ],
+      "e2e/stat_contracts.sh": [
+        "BD-646"
+      ],
+      "e2e/tier_decomp.sh": [
+        "BD-417"
+      ],
+      "e2e/trial_design.sh": [
+        "BD-624"
+      ],
+      "e2e/untrusted.sh": [
+        "BD-305"
+      ],
+      "e2e/value_dcf.sh": [
+        "BD-203"
+      ],
+      "e2e/value_decompose.sh": [
+        "BD-213"
+      ],
+      "e2e/value_lev.sh": [
+        "BD-202"
+      ],
+      "e2e/value_timing.sh": [
+        "BD-209"
+      ],
+      "e2e/verbs_generator.sh": [
+        "BD-049",
+        "BD-051",
+        "BD-301"
+      ],
+      "e2e/voi_portfolio.sh": [
+        "BD-887"
+      ],
+      "e2e/wedge_belief.sh": [
+        "BD-334"
+      ],
+      "e2e/wedge_closed_loop.sh": [
+        "BD-347",
+        "BD-349"
+      ],
+      "e2e/wedge_confirm.sh": [
+        "BD-342"
+      ],
+      "e2e/wedge_family.sh": [
+        "BD-337"
+      ],
+      "e2e/wedge_forecasts.sh": [
+        "BD-345"
+      ],
+      "e2e/wedge_growth_family.sh": [
+        "BD-333"
+      ],
+      "e2e/wedge_ka_match.sh": [
+        "BD-343"
+      ],
+      "e2e/wedge_market.sh": [
+        "BD-335"
+      ],
+      "e2e/wedge_policy.sh": [
+        "BD-339"
+      ],
+      "e2e/wedge_prereg.sh": [
+        "BD-341"
+      ],
+      "e2e/wedge_seal_match.sh": [
+        "BD-340"
+      ],
+      "e2e/wedge_world_spec.sh": [
+        "BD-332"
+      ],
+      "e2e/woodflow_buck.sh": [
+        "BD-192",
+        "BD-207"
+      ],
+      "e2e/woodflow_check_m1.sh": [
+        "BD-197"
+      ],
+      "e2e/woodflow_contracts.sh": [
+        "BD-191",
+        "BD-211"
+      ],
+      "e2e/woodflow_custody.sh": [
+        "BD-194"
+      ],
+      "e2e/woodflow_logging.sh": [
+        "BD-195"
+      ],
+      "e2e/woodflow_m2_verbs.sh": [
+        "BD-212"
+      ],
+      "e2e/woodflow_quote_reserve.sh": [
+        "BD-217"
+      ],
+      "e2e/workbench.sh": [
+        "BD-606"
+      ],
+      "e2e/workbench_trial.sh": [
+        "BD-607"
+      ],
+      "e2e/wp01_calendar.sh": [
+        "BD-038"
+      ],
+      "e2e/wp02_exit.sh": [
+        "BD-089"
+      ],
+      "e2e/wp04_exit.sh": [
+        "BD-149"
+      ],
+      "e2e/wp05_assim.sh": [
+        "BD-161"
+      ],
+      "e2e/wp05_belief.sh": [
+        "BD-159"
+      ],
+      "e2e/wp05_card_reader.sh": [
+        "BD-152"
+      ],
+      "e2e/wp05_climate.sh": [
+        "BD-170"
+      ],
+      "e2e/wp05_contrast.sh": [
+        "BD-163"
+      ],
+      "e2e/wp05_cost01a.sh": [
+        "BD-157"
+      ],
+      "e2e/wp05_draws.sh": [
+        "BD-160"
+      ],
+      "e2e/wp05_exit.sh": [
+        "BD-189"
+      ],
+      "e2e/wp05_families.sh": [
+        "BD-151"
+      ],
+      "e2e/wp05_fiaest.sh": [
+        "BD-158"
+      ],
+      "e2e/wp05_fiapair.sh": [
+        "BD-166"
+      ],
+      "e2e/wp05_fvs_oracle.sh": [
+        "BD-153"
+      ],
+      "e2e/wp05_mfia.sh": [
+        "BD-169"
+      ],
+      "e2e/wp05_mfvssn.sh": [
+        "BD-154"
+      ],
+      "e2e/wp05_oracle01.sh": [
+        "BD-156"
+      ],
+      "e2e/wp05_regen.sh": [
+        "BD-155"
+      ],
+      "e2e/wp05_state.sh": [
+        "BD-150"
+      ],
+      "e2e/wp06_exit.sh": [
+        "BD-229"
+      ],
+      "e2e/wp06_m2_subexit.sh": [
+        "BD-226"
+      ],
+      "e2e/wp08_adversarial.sh": [
+        "BD-735"
+      ],
+      "e2e/wp08_cal_plan.sh": [
+        "BD-292"
+      ],
+      "e2e/wp08_drift_ranks.sh": [
+        "BD-650"
+      ],
+      "e2e/wp08_exit.sh": [
+        "BD-299"
+      ],
+      "e2e/wp08_fia_due.sh": [
+        "BD-560"
+      ],
+      "e2e/wp08_forecast_m1.sh": [
+        "BD-770"
+      ],
+      "e2e/wp08_gate_cal01.sh": [
+        "BD-293"
+      ],
+      "e2e/wp08_gate_cal02.sh": [
+        "BD-294"
+      ],
+      "e2e/wp08_gate_fcst01.sh": [
+        "BD-291"
+      ],
+      "e2e/wp08_gate_fcst02.sh": [
+        "BD-296"
+      ],
+      "e2e/wp08_gate_fcst02_live.sh": [
+        "BD-297"
+      ],
+      "e2e/wp08_gate_oracle.sh": [
+        "BD-272"
+      ],
+      "e2e/wp08_hindcast_regime.sh": [
+        "BD-284"
+      ],
+      "e2e/wp08_honesty_loop.sh": [
+        "BD-286"
+      ],
+      "e2e/wp08_kill_cal1.sh": [
+        "BD-295"
+      ],
+      "e2e/wp08_kill_fcst2.sh": [
+        "BD-290"
+      ],
+      "e2e/wp08_live_report.sh": [
+        "BD-288"
+      ],
+      "e2e/wp08_monitors.sh": [
+        "BD-274"
+      ],
+      "e2e/wp08_power_calcert.sh": [
+        "BD-283"
+      ],
+      "e2e/wp08_scores.sh": [
+        "BD-273"
+      ],
+      "e2e/wp08_segments.sh": [
+        "BD-280"
+      ],
+      "e2e/wp08_seqpit.sh": [
+        "BD-275"
+      ],
+      "e2e/wp08_settlement.sh": [
+        "BD-285"
+      ],
+      "e2e/wp09_exit.sh": [
+        "BD-329"
+      ],
+      "e2e/wp11_exit_m2.sh": [
+        "BD-389"
+      ],
+      "e2e/wp11a_subexit.sh": [
+        "BD-369"
+      ],
+      "e2e/wp12_exit.sh": [
+        "BD-419"
+      ],
+      "e2e/wp14_analogues.sh": [
+        "BD-447"
+      ],
+      "e2e/wp14_card_contribute.sh": [
+        "BD-452"
+      ],
+      "e2e/wp14_card_parity.sh": [
+        "BD-906"
+      ],
+      "e2e/wp14_contrib_p1_p2.sh": [
+        "BD-455"
+      ],
+      "e2e/wp14_contrib_p3a.sh": [
+        "BD-456"
+      ],
+      "e2e/wp14_contrib_p3b.sh": [
+        "BD-461"
+      ],
+      "e2e/wp14_contrib_p3c.sh": [
+        "BD-457"
+      ],
+      "e2e/wp14_contrib_p5a.sh": [
+        "BD-462"
+      ],
+      "e2e/wp14_contrib_p5b.sh": [
+        "BD-468"
+      ],
+      "e2e/wp14_exit.sh": [
+        "BD-469"
+      ],
+      "e2e/wp14_gate_card01b.sh": [
+        "BD-467"
+      ],
+      "e2e/wp14_gate_card_01a.sh": [
+        "BD-453"
+      ],
+      "e2e/wp14_gate_fsim.sh": [
+        "BD-820"
+      ],
+      "e2e/wp14_gate_lift_m0.sh": [
+        "BD-446"
+      ],
+      "e2e/wp14_gate_worker.sh": [
+        "BD-466"
+      ],
+      "e2e/wp14_s1_moisture.sh": [
+        "BD-458"
+      ],
+      "e2e/wp14_schema_asks.sh": [
+        "BD-459"
+      ],
+      "e2e/wp14_surface.sh": [
+        "BD-464"
+      ],
+      "e2e/wp14_surface_verbs.sh": [
+        "BD-822"
+      ],
+      "e2e/wp14_worker_build.sh": [
+        "BD-463"
+      ],
+      "e2e/wp14_ws_char.sh": [
+        "BD-823"
+      ],
+      "e2e/wp14_ws_kiln.sh": [
+        "BD-465"
+      ],
+      "e2e/wp14_ws_stem.sh": [
+        "BD-824"
+      ],
+      "e2e/wp18_exit.sh": [
+        "BD-619"
+      ],
+      "e2e/wp19_exit.sh": [
+        "BD-634"
+      ],
+      "e2e/wp20_exit.sh": [
+        "BD-649"
+      ],
+      "e2e/xtask_spec.sh": [
+        "BD-645"
+      ]
+    },
+    "m0_including_exit": {
+      "distinct": 189,
+      "present": 155,
+      "missing": [
+        "e2e/admit_probe.sh",
+        "e2e/data_ingest_closure.sh",
+        "e2e/fiadb_facts.sh",
+        "e2e/gate_seal_01.sh",
+        "e2e/landbase_mvc0.sh",
+        "e2e/ledger_anchor.sh",
+        "e2e/ledger_codec.sh",
+        "e2e/ledger_crash.sh",
+        "e2e/ledger_fence.sh",
+        "e2e/m0_freeze.sh",
+        "e2e/registries.sh",
+        "e2e/replicates.sh",
+        "e2e/verbs_generator.sh",
+        "e2e/wp01_calendar.sh",
+        "e2e/wp02_exit.sh",
+        "e2e/wp04_exit.sh",
+        "e2e/wp05_assim.sh",
+        "e2e/wp05_belief.sh",
+        "e2e/wp05_card_reader.sh",
+        "e2e/wp05_cost01a.sh",
+        "e2e/wp05_draws.sh",
+        "e2e/wp05_families.sh",
+        "e2e/wp05_fiapair.sh",
+        "e2e/wp05_fvs_oracle.sh",
+        "e2e/wp05_mfvssn.sh",
+        "e2e/wp05_oracle01.sh",
+        "e2e/wp05_regen.sh",
+        "e2e/wp05_state.sh",
+        "e2e/wp08_gate_fcst01.sh",
+        "e2e/wp08_kill_fcst2.sh",
+        "e2e/wp08_scores.sh",
+        "e2e/wp08_segments.sh",
+        "e2e/wp14_gate_card_01a.sh",
+        "e2e/wp14_gate_lift_m0.sh"
+      ]
+    },
+    "interpretation": "Literal e2e/*.sh references in 624 original acceptances. Presence is not execution. The sole closed task referencing an absent path, BD-446, records e2e/gate_lift_01.sh as its actual runner."
+  },
+  "files_sha256": {
+    ".beads/issues.jsonl": "ac102def193e6069c6f6d9f9c25a7293888e127980aede56f2d9ac7c29be0ba8",
+    "e2e/wedge_rehearsal.py": "2320e9537879c58b3d7b45bcfcbd5c427e8bfba226e00d12bd6536991b99b2ae",
+    "tests/test_wedge_rehearsal.py": "0d8247b8dc09f892b12fda98b9801ffebc9e9d58fba893237927170e741e9878",
+    "COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md": "fe484178458e636db109ac182bcd1013c44214a518167a9aedce4142dadc8852",
+    "README.md": "bd96effe32138fb02a2582ad27e1fd9e9d00845e76e93c9143b178f2254d4e1f"
+  },
+  "workflow_columns": [
+    "id",
+    "purpose",
+    "priority",
+    "mapped_tests"
+  ]
+}

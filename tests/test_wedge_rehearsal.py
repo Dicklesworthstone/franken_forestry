@@ -81,6 +81,25 @@ class WedgeTests(unittest.TestCase):
         second[1] = "second"
         self.assertEqual(len(actual_pairs([*rows, rows[0], second])), len(rows) + 1)
 
+    def test_county_identity_before_counting(self):
+        rows = list(w.conditions(19, 200))
+        self.assertEqual(w.summarize(w.eligible(w.snapshot(rows), "fixture-grow"))["tx"],
+                         [19, 200])
+        for county in (None, "001", 0, 1.5, 85, 999):
+            with self.subTest(county=county):
+                changed = (*rows[0][:3], county, *rows[0][4:])
+                for ordered in ([changed, *rows[1:]], [*rows[1:], changed]):
+                    with self.assertRaisesRegex(w.Block, "^invalid_county$"):
+                        actual_pairs(ordered)
+        # SQLite DISTINCT can coalesce integer 1 and real 1.0. Even an
+        # otherwise identical condition must have the expected storage type.
+        alias = (*rows[0][:3], 1.0, *rows[0][4:])
+        for sequence in ([alias, *rows], [*rows, alias]):
+            with self.assertRaisesRegex(w.Block, "^invalid_county$"):
+                actual_pairs(sequence)
+        outside = (*rows[0][:3], None, *rows[0][4:8], "prior", *rows[0][9:])
+        self.assertEqual(actual_pairs([*rows, rows[0], outside]), enumerate_pairs(rows))
+
     def test_price_table(self):
         # Rows and columns are usable, high, pending and empty.
         expected = ["PPPP", "PF??", "P???", "P???"]
@@ -134,6 +153,8 @@ class ProcessTests(unittest.TestCase):
 
     def test_process_cases(self):
         blocks = {"high-pending": "insufficient_ttpt", "both-pending": "insufficient_ttpt",
+                  "missing-county": "invalid_county", "county-alias": "invalid_county",
+                  "unlisted-county": "invalid_county",
                   "conflict": "conflicting_visit", "wrong-state": "inconsistent_state",
                   "wrong-edition": "receipt_edition", "stale-evalid": "receipt_evalid",
                   "missing-receipt": "missing_bd179_receipt", "bad-digest": "receipt_snapshot",
@@ -155,6 +176,18 @@ class ProcessTests(unittest.TestCase):
                     self.assertEqual(result["geography_fallback"],
                                      "pool" if case.startswith("short-") else
                                      "east_tx" if case == "la-short" else None)
+
+    def test_county_block_replay(self):
+        inputs = set()
+        for case in ("missing-county", "county-alias", "unlisted-county"):
+            with self.subTest(case=case), TemporaryDirectory() as first, TemporaryDirectory() as second:
+                rows = self.run_case(first, case, reason="invalid_county")
+                self.assertEqual(rows, self.run_case(second, case, reason="invalid_county"))
+                self.assertEqual([r["verdict"] for r in rows], ["checked", "blocked"] + ["skipped"] * 5)
+                self.assertEqual(rows[1]["step"], "run_pinned_sqlite3_query")
+                self.assertTrue(all(r["exit_code"] == 8 and r["observed"] == {} for r in rows[1:]))
+                inputs.add(rows[0]["input_sha256"])
+        self.assertEqual(len(inputs), 3)
 
     def test_clock_and_wrong_oracle(self):
         with TemporaryDirectory() as root:

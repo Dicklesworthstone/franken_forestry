@@ -64,9 +64,12 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [clear the cut against a mill bid](#how-much-of-the-cut-will-the-mill-buy)
 > and see which loads sell under a truck limit. Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
-> [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits. The reviewed plan and
-> [br](https://github.com/Dicklesworthstone/beads_rust) beads define the remaining work. Formal milestone and bead
-> completion still require their full acceptance evidence (§0.4).
+> [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits.
+> The first open data decision is whether the public remeasurement and price records
+> support Sabine Pine. The [offline rehearsal](e2e/wedge_rehearsal.py) uses synthetic inputs.
+> The reviewed plan and [br](https://github.com/Dicklesworthstone/beads_rust) beads define
+> the remaining work. Formal milestone and bead completion still require their full
+> acceptance evidence (§0.4).
 
 ## The problem it takes on
 
@@ -4686,7 +4689,8 @@ licence tiers. A source listed here still needs approved terms, capture and admi
 - **US (active M0–M4 ingest beads):** FIADB and EVALIDator, TreeMap 2023, BIGMAP, LANDFIRE, MTBS, LCMS, 3DEP lidar, SSURGO, NHDPlus HR, Daymet, and PRISM.
 - **Markets and filings (active M0–M4 ingest beads):** Texas A&M timber price reports, Louisiana LDAF quarterly reports, WA DNR trust sales, Census and BLS series, USITC trade data, and SEC EDGAR / SEDAR+ filings.
 - **Canada (active M0–M4 ingest beads):** SCANFI, CanLaD, CWFIS fire data, and from BC the VRI, RESULTS, BEC/SIBEC, along with TIPSY, VDYP and TASS.
-- **Appendix E reference catalogue (un-beaded as of M0):** PAD-US, NOAA storm and HURDAT2 records, gridMET, the US Drought Monitor, Canada's National Forest Inventory, BC Harvest Billing System, Ontario FRI, Quebec SIEF, and CBM-CFS3 are catalogued in Appendix E for future extension and do not yet carry M0–M4 implementation beads.
+- **Later hazard inputs.** The MVC-1 corpus in §33.8 includes NOAA Storm Events, HURDAT2 and the US Drought Monitor. BD-380 requires the first two for the M2 event set. The drought series is a separate covariate. All still need source and terms checks before use.
+- **Other Appendix E references** include PAD-US, gridMET, Canada's National Forest Inventory, BC Harvest Billing System, Ontario FRI, Quebec SIEF and CBM-CFS3. Check the planned use and admission of each source separately.
 
 Paid series appear only as optional, licence-gated inputs. No result depends on them.
 

@@ -68,6 +68,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        --property-funding uses opening and floor in whole-property USD@v0 cents, costs before receipts
        with either capacity option, repeat --separate-harvest STAND_A STAND_B YEARS alongside flows before offers or funding
        repeat --require-regime STAND REGIME_ID with the harvest limits to fix a stand to one of the two offered regimes
+       add --price-for-pv PRODUCT TARGET_CENTS MAX_CENTS_PER_CCF before offers or funding for the lowest qualifying removal quote
        after --annual-cap-ft3 N and any harvest limits, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
        with offers, --settlement-feedback also tests keeping the original purchase and --opening-range-cents sweeps the budget before purchase
        with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
@@ -885,6 +886,108 @@ fn required_thinning_needs_the_full_opening_after_paying_for_capacity() {
     let jobs = jobs.as_array().unwrap();
     assert_eq!(jobs[0].get("regime"), Some(&Value::str(arm("a"))));
     assert_eq!(jobs[1].get("regime"), Some(&Value::str(arm("b"))));
+}
+
+#[test]
+fn minimum_sawlog_quote_prices_the_purchase_and_rechecks_the_crew_bill() {
+    let scratch = support::TestDir::new("price-for-pv");
+    let root = scratch.path().join("paired");
+    let base = root.to_str().unwrap();
+    execute(&[base.to_owned(), "--two-stands".into()]).unwrap();
+    let write = |name, content: &str| {
+        let path = scratch.path().join(name);
+        fs::write(&path, content).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let terms = write("higher.json", &doubled_harvest_quotes());
+    let funding = write("funding.json", include_str!("funding.json"));
+    let sample = write(
+        "crew.json",
+        &include_str!("settlements.json").replace("-440.00", "-740.00"),
+    );
+    let saved = value::compare(base, &terms, &[]).unwrap();
+    let regime = |key| {
+        saved
+            .get(key)
+            .unwrap()
+            .get("regime")
+            .unwrap()
+            .as_str()
+            .unwrap()
+    };
+    let mut args = [
+        "2y",
+        regime("a"),
+        regime("b"),
+        "--settlement-feedback",
+        &sample,
+        "--annual-cap-ft3",
+        "0",
+        "--separate-harvest",
+        "S1",
+        "S2",
+        "1",
+        "--require-regime",
+        "S2",
+        regime("a"),
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let payment = [
+        "--capacity-offer",
+        "1000",
+        "120",
+        "--property-funding",
+        &funding,
+    ]
+    .map(str::to_owned);
+    let run = |args: &[String]| value::compare_ownership(base, &terms, args);
+    let ordinary = run(&[args.as_slice(), &payment].concat()).unwrap();
+    let request = ["--price-for-pv", "Sawlog", "140000", "13000"].map(str::to_owned);
+    args.extend(request.clone());
+    assert!(run(&args[..args.len() - 1]).is_err());
+    assert!(run(&[args.as_slice(), &request].concat()).is_err());
+    args.extend(payment);
+    let result = run(&args).unwrap();
+    for key in ["stands", "harvest_plan", "funded_harvest"] {
+        assert_eq!(result.get(key), ordinary.get(key));
+    }
+    let report = result.get("price_for_pv").unwrap();
+    let hit = report.get("minimum").unwrap();
+    let miss = report.get("last_miss").unwrap();
+    let price = |row: &Value| u64::from_value(row.get("cents_per_ccf").unwrap()).unwrap();
+    let floor = |row: &Value| {
+        i128::from_value(
+            row.get("selected")
+                .unwrap()
+                .get("net_pv_floor_cents")
+                .unwrap(),
+        )
+        .unwrap()
+    };
+    assert_eq!(price(hit), price(miss) + 1);
+    assert!(floor(miss) < 140000 && floor(hit) >= 140000);
+    let choice = hit.get("selected").unwrap();
+    assert_eq!(choice.get("upfront_cents"), Some(&120_i128.to_value()));
+    assert_eq!(
+        choice.get("required_opening_cents"),
+        Some(&2000_i128.to_value())
+    );
+    assert_eq!(choice.get("removes_product"), Some(&true.to_value()));
+    let feedback = result.get("settlement_feedback").unwrap();
+    let revised = feedback.get("updated_price_for_pv").unwrap();
+    assert_eq!(
+        revised.get("status"),
+        Some(&Value::str("no_feasible_plan_at_ceiling"))
+    );
+    assert_eq!(revised.get("minimum"), Some(&Value::Null));
+    println!(
+        "SAWLOG_TARGET hit={} floor={} miss={} floor={}",
+        price(hit),
+        floor(hit),
+        price(miss),
+        floor(miss)
+    );
 }
 
 #[test]

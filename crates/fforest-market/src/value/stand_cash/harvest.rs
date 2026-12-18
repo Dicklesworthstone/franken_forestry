@@ -1,4 +1,5 @@
 //! Stand-specific assignment over an actual mapped Sim comparison.
+pub(super) mod price;
 use super::*;
 use crate::regime::rows::{
     Band, Column, Method, RowCheck, SearchError, SearchReport, Selection, StandMenu,
@@ -564,6 +565,8 @@ struct Previous<'a> {
 
 struct Solved {
     plan: HarvestPlan,
+    // Keep the exact base objective for decisions made before cent rounding.
+    base_dollars: Option<WideFrac>,
     cash: Option<PooledCash>,
     impossible_at: Option<ForestTime>,
     intervals: Vec<CapacityBand>,
@@ -906,6 +909,10 @@ fn solve(
         None
     };
     let independent = allocation(report.independent)?;
+    let base_dollars = report
+        .optimum
+        .as_ref()
+        .map(|best| best.checked.value.clone());
     let selected = if let Some(best) = report.optimum {
         let assignments = assign(&best.selected);
         Some(HarvestSelection {
@@ -917,6 +924,7 @@ fn solve(
         None
     };
     Ok(Solved {
+        base_dollars,
         cash,
         impossible_at,
         plan: HarvestPlan {

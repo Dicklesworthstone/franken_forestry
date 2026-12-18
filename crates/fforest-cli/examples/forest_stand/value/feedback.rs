@@ -437,6 +437,7 @@ pub(super) fn replan(
     prior: &super::HarvestPlan,
     terms: &Value,
     observations: &Value,
+    price_target: Option<super::HarvestPriceTarget>,
 ) -> Result<Value, String> {
     let (updated, changes) = update(terms, observations)?;
     let super::Terms::Stock(prices) = parse_terms(&updated)? else {
@@ -491,7 +492,7 @@ pub(super) fn replan(
         }
         _ => return Err("price update changed feasibility".into()),
     };
-    Ok(obj([
+    let mut fields = vec![
         (
             "basis",
             Value::str("Sim sensitivity only, whole-property PV in USD cents"),
@@ -500,7 +501,14 @@ pub(super) fn replan(
         ("updated_terms", updated),
         ("updated_harvest_plan", super::plan_report(&plan)?),
         ("effect", effect),
-    ]))
+    ];
+    if let Some(target) = price_target {
+        fields.push((
+            "updated_price_for_pv",
+            super::target_report(&offers, limits, None, &[], target, None, 100_000)?,
+        ));
+    }
+    Ok(obj(fields))
 }
 
 fn commitment_report(
@@ -647,6 +655,24 @@ pub(super) fn funded_replan(
             )?,
         ),
     ];
+    if let Some(target) = ranges.price_target {
+        let bids = match ranges.capacity {
+            super::CapacityStudy::Offers(bids) => bids,
+            _ => &[],
+        };
+        fields.push((
+            "updated_price_for_pv",
+            super::target_report(
+                pairs,
+                limits,
+                Some(funding),
+                bids,
+                target,
+                Some(&prices),
+                max_nodes,
+            )?,
+        ));
+    }
     if matches!(ranges.capacity, super::CapacityStudy::Offers(_)) {
         fields.push((
             "capacity_commitment",

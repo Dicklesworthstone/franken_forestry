@@ -19,6 +19,9 @@ use fforest_market::value::stand_cash::{
     mapped_price_bands, plan_funded_study, plan_mapped, posterior_price_bands, stand_price_bands,
     value_opening, value_stand_pair,
 };
+use fforest_market::value::stand_cash::{
+    HarvestPriceTarget, PriceTrial, PropertyFunding, price_for_pv,
+};
 use std::cmp::Ordering;
 
 fn document(path: &Path) -> Result<Value, String> {
@@ -556,6 +559,7 @@ struct HarvestRequest {
     limits: HarvestLimits,
     low: Option<u64>,
     offers: Vec<CapacityOffer>,
+    price_target: Option<HarvestPriceTarget>,
 }
 
 fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
@@ -571,6 +575,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
     let mut products = Vec::new();
     let mut separation = Vec::new();
     let mut required_regimes = Vec::new();
+    let mut price_target = None;
     let mut offers = Vec::new();
     while !rest.is_empty() {
         if let [flag, cap, fee, remaining @ ..] = rest
@@ -590,6 +595,28 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         }
         if !offers.is_empty() || rest[0] == "--capacity-offer" {
             return Err("expected --capacity-offer FT3 UPFRONT_CENTS after harvest limits".into());
+        }
+        if rest[0] == "--price-for-pv" {
+            let [_, product, target, ceiling, remaining @ ..] = rest else {
+                return Err(
+                    "expected --price-for-pv PRODUCT TARGET_CENTS MAX_CENTS_PER_CCF".into(),
+                );
+            };
+            if price_target.is_some() {
+                return Err("expected only one --price-for-pv".into());
+            }
+            price_target = Some(HarvestPriceTarget {
+                product: ProductClass::from_value(&Value::str(product))
+                    .map_err(|e| e.to_string())?,
+                target_cents: target
+                    .parse()
+                    .map_err(|_| "expected whole-property PV in cents")?,
+                max_cents_per_ccf: ceiling
+                    .parse()
+                    .map_err(|_| "expected a nonnegative price ceiling in cents per CCF")?,
+            });
+            rest = remaining;
+            continue;
         }
         if rest[0] == "--require-regime" {
             let [_, stand, regime, remaining @ ..] = rest else {
@@ -639,7 +666,69 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         },
         low,
         offers,
+        price_target,
     })
+}
+
+fn target_report(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    funding: Option<PropertyFunding>,
+    offers: &[CapacityOffer],
+    target: HarvestPriceTarget,
+    revised: Option<&StockTerms>,
+    max_nodes: u64,
+) -> Result<Value, String> {
+    let threshold = price_for_pv(pairs, limits, funding, offers, target, revised, max_nodes)
+        .map_err(|e| e.to_string())?;
+    let trial = |t: PriceTrial| {
+        let selected = t.selected.map_or(Value::Null, |s| {
+            obj([
+                (
+                    "annual_capacity_ft3",
+                    s.offer.annual_capacity_ft3.to_value(),
+                ),
+                (
+                    "upfront_cents",
+                    i128::from(s.offer.upfront_cents).to_value(),
+                ),
+                (
+                    "required_opening_cents",
+                    s.required_opening_cents.to_value(),
+                ),
+                ("net_pv_cents", s.net_pv_cents.to_value()),
+                ("net_pv_floor_cents", s.net_pv_floor_cents.to_value()),
+                ("removes_product", s.removes_product.to_value()),
+                ("assignments", schedule_assignments(&s.assignments)),
+            ])
+        });
+        obj([
+            ("cents_per_ccf", t.cents_per_ccf.to_value()),
+            ("selected", selected),
+        ])
+    };
+    let status = if threshold.minimum.is_some() {
+        "target_met"
+    } else if threshold
+        .last_miss
+        .as_ref()
+        .is_some_and(|t| t.selected.is_some())
+    {
+        "below_target_at_ceiling"
+    } else {
+        "no_feasible_plan_at_ceiling"
+    };
+    Ok(obj([
+        ("status", Value::str(status)),
+        ("product", target.product.to_value()),
+        ("target_cents", target.target_cents.to_value()),
+        ("max_cents_per_ccf", target.max_cents_per_ccf.to_value()),
+        ("funding_checked", funding.is_some().to_value()),
+        ("minimum", threshold.minimum.map_or(Value::Null, trial)),
+        ("last_miss", threshold.last_miss.map_or(Value::Null, trial)),
+        ("evaluations", threshold.evaluations.to_value()),
+        ("search_nodes", threshold.search_nodes.to_value()),
+    ]))
 }
 
 fn schedule_assignments(choices: &[(StandId, RegimeId, Digest32)]) -> Value {
@@ -1012,6 +1101,7 @@ fn property_budget_rejects_wrong_basis_or_loss_of_precision() {
 struct FundingRanges<'a> {
     capacity: CapacityStudy<'a>,
     opening: Option<(u64, u64)>,
+    price_target: Option<HarvestPriceTarget>,
 }
 
 fn has_capacity(args: &[String]) -> bool {
@@ -1176,6 +1266,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         limits,
         low,
         offers,
+        price_target,
     }) = limits
     {
         let plan = if let Some(low) = low {
@@ -1186,6 +1277,12 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         } else {
             plan_mapped(&pairs, &limits, 100_000).map_err(|e| e.to_string())?
         };
+        if let Some(target) = price_target {
+            fields.push((
+                "price_for_pv",
+                target_report(&pairs, &limits, funding, &offers, target, None, 100_000)?,
+            ));
+        }
         if let Some(budget) = funding {
             let replay = plan
                 .selected
@@ -1211,6 +1308,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
             let ranges = FundingRanges {
                 capacity,
                 opening: opening_range,
+                price_target,
             };
             let funded = if let Some((input, source)) = observations {
                 let (prior, change) = feedback::funded_replan(
@@ -1234,7 +1332,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         } else if let Some((input, _)) = observations {
             fields.push((
                 "settlement_feedback",
-                feedback::replan(&pairs, &limits, &plan, &assumptions, &input)?,
+                feedback::replan(&pairs, &limits, &plan, &assumptions, &input, price_target)?,
             ));
         }
         fields.push(("harvest_plan", plan_report(&plan)?));

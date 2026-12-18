@@ -12,6 +12,9 @@ mod sensitivity;
 mod separation;
 mod volume_check;
 pub use comparison::{StockTerms, compare_posterior};
+pub use harvest::price::{
+    HarvestPriceTarget, PriceDecision, PriceThreshold, PriceTrial, price_for_pv,
+};
 pub use harvest::{
     CapacityBand, CapacityStudy, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision,
     HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OfferOpeningBand,

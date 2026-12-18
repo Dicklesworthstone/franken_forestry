@@ -46,7 +46,7 @@ fn verified_cash_covers_the_repriced_shift() {
         }
     }
     assert_eq!(results.len(), 6);
-    assert_eq!(log.matches("REPRICE REFUSED ").count(), 6);
+    assert_eq!(log.matches("REPRICE REFUSED ").count(), 9);
     // Only the bid changed. When A closes, B alone must accept all 3,200
     // tonnes, so raising its price by a cent needs exactly $32 more room.
     let (higher, original) = (&results[1], &results[4]);

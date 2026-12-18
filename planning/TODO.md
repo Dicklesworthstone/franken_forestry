@@ -64,7 +64,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check per-invoice allocations at all ten cuts across four retained exports. Refuse swapped sales, receipts
     and settlements, including a bad settlement later than the requested cut. These three controls all failed before the fix.
   - [x] Pass the 12 next-cut Python tests, including the ordinary same-day order and an undated delivery.
-  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and six wrong-proof controls.
+  - [x] Reproduce a receipt crossing the recorded advance cutoff and an empty entry ID. Bind the cutoff,
+    posting IDs and certificates to their sequence. Compare each load with the same original bytes audited
+    for the sale, including transfers of a tonne between invoices at the same mill.
+  - [x] Pass all 15 next-cut tests including the four archived handoffs and the new negative cases.
+  - [ ] Reconcile the three balances, changed bid, mill closure, joint minimum and nine wrong-proof controls.
     Two more direct jobs stopped before the first assertion. Both released their sources. Run the same replay
     with the opt-in `xtask` integration test, checking every mill closure, total tonnes and newly received cash.
 - [x] **ff-wp-03-bmd.14** Restore the two execution boundaries found by the static checks.

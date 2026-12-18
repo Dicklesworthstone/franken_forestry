@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -97,28 +98,36 @@ def check(root, native, verifier):
     wrong = args("staggered", "conditional", TWO)
     wrong[3] = str(root / "trio.json")
     tests = [(wrong, "wrong prior sale"), (args("deadline", "conditional", TWO), "no such certified stage")]
-    swapped = args("joint", "conditional", THREE)
-    doc = json.loads(Path(swapped[0]).read_bytes())
-    p, q = doc["example"]["deliveries"][:2]
-    assert p["applied_cents"] == q["applied_cents"] == 163800
-    p["receipt"], q["receipt"] = q["receipt"], p["receipt"]
-    swapped[0] = str(root / "swapped.json")
-    Path(swapped[0]).write_text(json.dumps(doc))
-    tests.append((swapped, "wrong invoice posting order"))
-    for index, reason in enumerate(["changed early application", "changed audited prior statement",
-                                    "repeated journal entry"]):
-        cmd = args("staggered", "conditional", TWO)
+
+    @contextmanager
+    def altered(name, reason):
+        cmd = args(name, "conditional", THREE if name == "joint" else TWO)
         doc = json.loads(Path(cmd[0]).read_bytes())
-        links = doc["example"]["deliveries"]
-        if index == 0:
-            links[1]["applied_cents"] -= 1
-        elif index == 1:
-            doc["example"]["checked_sale"]["buyers"][0]["limit_cents"] += 1
-        else:
-            links[1]["receipt"]["entry"] = links[0]["receipt"]["entry"]
-        cmd[0] = str(root / f"bad-{index}.json")
+        yield doc["example"]
+        cmd[0] = str(root / f"bad-{len(tests)}.json")
         Path(cmd[0]).write_text(json.dumps(doc))
         tests.append((cmd, reason))
+
+    with altered("joint", "wrong invoice posting order") as example:
+        p, q = example["deliveries"][:2]
+        assert p["applied_cents"] == q["applied_cents"] == 163800
+        p["receipt"], q["receipt"] = q["receipt"], p["receipt"]
+    with altered("staggered", "changed early application") as example:
+        example["deliveries"][1]["applied_cents"] -= 1
+    with altered("staggered", "changed audited prior statement") as example:
+        example["checked_sale"]["buyers"][0]["limit_cents"] += 1
+    with altered("staggered", "repeated journal entry") as example:
+        a, b = example["deliveries"]
+        b["receipt"]["entry"] = a["receipt"]["entry"]
+    with altered("staggered", "invalid journal entry") as example:
+        example["deliveries"][0]["receipt"]["entry"] = ""
+    with altered("staggered", "wrong scheduled receipt sequence") as example:
+        example["deliveries"][0]["receipt"]["recorded_at"] = example["early_payment"]["before_at"] + 1
+    with altered("joint", "mismatch in tonnes") as example:
+        first, second = example["deliveries"][1:3]
+        assert first["mill"] == second["mill"] == "B"
+        first["tonnes"] -= 1
+        second["tonnes"] += 1
     for cmd, reason in tests:
         try:
             verified_cut.reprice(native, verifier, cmd)

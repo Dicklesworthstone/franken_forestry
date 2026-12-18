@@ -218,6 +218,39 @@ class VerifiedCutTests(unittest.TestCase):
                     verified_cut.applications(example, example["checked_sale"], "conditional",
                                               example["report"]["conditional"]["known_at"])
 
+    def test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff(self):
+        # A pays on day 30 at sequence 15. Q advances part of B at 18.
+        # Moving A to 16 preserves the amounts and even the order of entries.
+        for before, posted in [(15, 16), (14, 15), (0, 15), (18, 15), (15.0, 15)]:
+            with self.subTest(before=before, posted=posted):
+                example = self.saved("staggered")
+                example["early_payment"]["before_at"] = before
+                example["deliveries"][0]["receipt"]["recorded_at"] = posted
+                with self.assertRaises(ValueError):
+                    verified_cut.applications(example, example["checked_sale"], "invoiced", 11)
+
+    def test_every_posting_needs_a_complete_distinct_journal_reference(self):
+        for field, value in [("entry", ""), ("entry", "X" * 32), ("certificate", "abc"),
+                             ("certificate", self.saved("joint")["deliveries"][1]["sale"]["certificate"])]:
+            with self.subTest(field=field, value=value):
+                example = self.saved("joint")
+                example["deliveries"][0]["settlement"][field] = value
+                with self.assertRaises(ValueError):
+                    verified_cut.applications(example, example["checked_sale"], "conditional", 27)
+
+    def test_same_mill_cannot_move_tonnes_between_invoices(self):
+        example = self.saved("joint")
+        sales = [dict(invoice=r["invoice"], mill=r["mill"], tonnes=n, invoiced_cents=n * 300)
+                 for r, n in zip(example["deliveries"], [1000, 600, 400, 1200], strict=True)]
+        case = dict(shipped_tonnes=3200, stranded_tonnes=0, comparison=dict(sales=sales))
+        verified_cut.check_deliveries(example, case)
+        for left, right in [(599, 401), (0, 1000), (600.0, 400)]:
+            with self.subTest(left=left, right=right):
+                first, second = example["deliveries"][1:3]
+                first["tonnes"], second["tonnes"] = left, right
+                with self.assertRaisesRegex(ValueError, "tonnes"):
+                    verified_cut.check_deliveries(example, case)
+
     def test_regular_sale_uses_receipt_day_then_delivery_order(self):
         items = [{"invoice": key, "scheduled_day": day}
                  for key, day in zip("ABCD", [30, None, 1, 1], strict=True)]

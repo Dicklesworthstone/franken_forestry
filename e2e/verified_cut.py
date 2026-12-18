@@ -1,5 +1,6 @@
 """Reprice an independent Sim assignment at one verified first-sale balance."""
 import json
+import re
 from pathlib import Path
 
 import early_collection
@@ -57,6 +58,18 @@ def posting_order(example, prior, early):
     return order
 
 
+def check_deliveries(example, case):
+    """Compare the physical delivery links to the very bytes audited for this assignment."""
+    mill_cash_fa.expect(example, shipped_tonnes=case["shipped_tonnes"], stranded_tonnes=case["stranded_tonnes"])
+    for link, sale in zip(example["deliveries"], case["comparison"]["sales"], strict=True):
+        mill_cash_fa.expect(link, invoice=sale["invoice"], mill=sale["mill"], tonnes=sale["tonnes"],
+                            invoiced_cents=sale["invoiced_cents"])
+        if not sale["invoiced_cents"]:
+            mill_cash_fa.expect(link, payment_day=None, sale=None, receipt=None)
+            require(not {"applied_cents", "settled_cents", "settlement"}.intersection(link),
+                    "posting on unbilled delivery")
+
+
 def applications(example, prior, stage, at):
     """Match the selected payment to the original debit and the supplied delivery links."""
     early = example.get("early_payment")
@@ -64,12 +77,21 @@ def applications(example, prior, stage, at):
     offered = {p["invoice"]: p for p in early["offer"]["payments"]} if early else {}
     links = [link for link in example["deliveries"] if link["invoiced_cents"]]
     require(len(links) == len(prior["timber_items"]), "changed delivery count")
-    receipts, entries, sequences = {}, set(), {}
+    receipts, entries, certificates, sequences = {}, set(), set(), {}
+    closing = example["report"]["closing"]["known_at"]
+    if early:
+        paid_at = example["report"].get("conditional", example["report"]["closing"])["known_at"]
+        before = mill_cash_fa.integer(early["before_at"], example["historical_at"], paid_at - 1)
 
     def entry(key, row, low, high):
         seq = mill_cash_fa.integer(row["recorded_at"], low, high)
-        require(row["entry"] not in entries and seq not in sequences, "repeated journal entry")
+        require(isinstance(row["entry"], str) and re.fullmatch("[0-9a-f]{32}", row["entry"]),
+                "invalid journal entry")
+        certificate = mill_cash_fa.digest(row["certificate"])
+        require(row["entry"] not in entries and seq not in sequences and certificate not in certificates,
+                "repeated journal entry")
         entries.add(row["entry"])
+        certificates.add(certificate)
         sequences[seq] = key
         return seq
 
@@ -82,10 +104,18 @@ def applications(example, prior, stage, at):
         require(link.get("applied_cents") == first and type(link.get("applied_cents")) is type(first),
                 "changed early application")
         if first is not None:
-            require(link["receipt"] is not None and early["before_at"] < link["receipt"]["recorded_at"]
-                    <= example["report"].get("conditional", example["report"]["closing"])["known_at"],
+            require(link["receipt"] is not None and before < link["receipt"]["recorded_at"] <= paid_at,
                     "wrong early receipt sequence")
+        elif early and link["receipt"] is not None:
+            # Scheduled cash included in the advance's opening must already
+            # be on the books. A later settlement belongs after its certificate.
+            day = item["scheduled_day"]
+            when = early["when"]
+            scheduled = day is not None and when["phase"] == "after_collections" and day <= when["day"]
+            seq = link["receipt"]["recorded_at"]
+            require(seq <= before if scheduled else seq > paid_at, "wrong scheduled receipt sequence")
         parts = [(link["receipt"], first or gross)]
+        require(("settlement" in link) == ("settled_cents" in link), "incomplete remaining application")
         if "settlement" in link:
             require(first and 0 < link["settled_cents"] == gross - first
                     and link["settlement"]["recorded_at"] > example["report"]["conditional"]["known_at"],
@@ -94,7 +124,7 @@ def applications(example, prior, stage, at):
         for record, amount in parts:
             if record is None:
                 continue
-            seq = entry(key, record, example["historical_at"] + 1, example["report"]["closing"]["known_at"])
+            seq = entry(key, record, example["historical_at"] + 1, closing)
             if seq <= at:
                 receipts[key] = receipts.get(key, 0) + amount
     require([sequences[seq] for seq in sorted(sequences)] == expected, "wrong invoice posting order")
@@ -147,7 +177,8 @@ def reprice(native, verifier, args):
     example = json.loads(raw)["example"]
     stage = args[2]
     require(stage in verified["balances"], "no such certified stage")
-    source = mill_cash_fa.audit(native, path.read_bytes(), carry=choice)
+    prior_bytes = path.read_bytes()
+    source = mill_cash_fa.audit(native, prior_bytes, carry=choice)
     require(source["report_sha256"] == example.get("report_sha256") and source["terms"] == example["terms"]
             and choice == example["choice"], "wrong prior sale or assignment")
     prior = next(c for c in source["cases"] if c["closed"] is None and c["choice"] == choice)
@@ -158,6 +189,8 @@ def reprice(native, verifier, args):
         k: v for k, v in prior.items() if k not in ("timber_items", "cash_troughs")}
     require(json.dumps(expected, sort_keys=True) == json.dumps(example["checked_sale"], sort_keys=True),
             "changed audited prior statement")
+    doc = json.loads(prior_bytes)
+    check_deliveries(example, (doc if choice == "nominal" else doc[choice])["cases"][0])
     point = opening(native[1], prior, source["funds"], example, verified, stage)
     return next_cut.simulate(native, mill_cash_fa.audit, mill_cash_fa.episode(), source, choice, terms,
                              certified=point)

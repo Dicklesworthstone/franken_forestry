@@ -1,5 +1,6 @@
 """Offline checks for Sim dispatch. Run python3 -BI -m unittest discover -s tests."""
 import base64
+import errno
 import io
 import json
 import os
@@ -238,6 +239,28 @@ def shared_buyer(dates, advances, at_issue=True):
 
 
 class VerifiedCutTests(unittest.TestCase):
+    def test_build_disposal_retries_only_stale_entries_and_propagates_failures(self):
+        calls = []
+
+        def dispose(failure, recovery=None):
+            calls.append(failure)
+            if len(calls) != recovery:
+                raise OSError(failure, "interrupted disposal")
+
+        fa_scratch.finish_build(lambda: dispose(errno.ESTALE, 2))
+        self.assertEqual(calls, [errno.ESTALE] * 2)
+        for error, attempts in ((errno.ESTALE, 4), (errno.EACCES, 1), (errno.EIO, 1)):
+            calls.clear()
+            with self.assertRaises(OSError) as refused:
+                fa_scratch.finish_build(lambda: dispose(error))
+            self.assertEqual((refused.exception.errno, calls), (error, [error] * attempts))
+        with self.assertRaisesRegex(ValueError, "replay failed"):
+            with fa_scratch.build_space("verified-tests-") as root:
+                (root / "accounting").mkdir()
+                (root / "accounting" / "source").write_bytes(b"temporary")
+                raise ValueError("replay failed")
+        self.assertFalse(root.exists())
+
     def test_invalid_saved_sales_leave_no_proof_or_build(self):
         # Deliberately incomplete documents only exercise the read-before-build check.
         # The native runner supplies an actual sale for posting and verification.

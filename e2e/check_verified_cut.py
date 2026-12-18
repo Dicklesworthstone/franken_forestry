@@ -303,13 +303,13 @@ if __name__ == "__main__":
     print("REPRICE SOURCE", mill_cash_fa.PIN, hashlib.sha256(Path(verified_cut.__file__).read_bytes()).hexdigest(),
           flush=True)
     print("REPRICE EPISODE", fa_scratch.sha(exe), flush=True)
-    with handoff_dir() as tmp, tempfile.TemporaryDirectory() as build:
+    with handoff_dir() as tmp, fa_scratch.build_space("verified-cut-") as build:
         root = Path(tmp)
         fixtures(root, exe)
         if args.settle_closures:
-            cli, verifier, _ = fa_scratch.binaries(Path(build))
-            native = fa_scratch.native_models(Path(build))
+            cli, verifier, _ = fa_scratch.binaries(build)
+            native = fa_scratch.native_models(build)
             check_closed_sale(root, native, (cli, verifier), exe)
         else:
-            native, verifier = fa_scratch.pricing_tools(Path(build))
+            native, verifier = fa_scratch.pricing_tools(build)
         check(root, native, verifier, exe=exe)

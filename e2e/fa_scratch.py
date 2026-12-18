@@ -1,16 +1,49 @@
 """Run the FA CLI on disposable, simulated forestry data only. No registered pin."""
 import base64
+import errno
 import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stand_cash_fa import PIN, ROOT, build_oracle, export_source, require
+
+
+def finish_build(cleanup):
+    """A stale NFS directory entry can interrupt disposal of the private FA checkout."""
+    for attempt in range(4):
+        try:
+            cleanup()
+            return
+        except OSError as error:
+            if error.errno != errno.ESTALE or attempt == 3:
+                raise
+            print("Stale build directory entry, retrying cleanup", file=sys.stderr)
+            time.sleep(0.1 * 2**attempt)
+
+
+@contextmanager
+def build_space(prefix):
+    directory = tempfile.TemporaryDirectory(prefix=prefix)
+    path = Path(directory.name)
+    try:
+        yield path
+    finally:
+        # Retry only removal, never a failed build, posting or verification.
+        finish_build(directory.cleanup)
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            raise OSError("accounting build directory still present after cleanup")
 
 
 def sha(path):
@@ -969,8 +1002,8 @@ def main():
         import verified_cut
 
         inputs = verified_cut.preflight(args[1:])
-        with tempfile.TemporaryDirectory(prefix="forest-reprice-") as tmp:
-            result = verified_cut.reprice(*pricing_tools(Path(tmp)), args[1:], inputs=inputs)
+        with build_space("forest-reprice-") as root:
+            result = verified_cut.reprice(*pricing_tools(root), args[1:], inputs=inputs)
         print(json.dumps(result, sort_keys=True))
         return
     if args[:1] == ["--verify-proof"]:
@@ -990,8 +1023,7 @@ def main():
             require(through >= when["day"], "settlement before payment")
     elif args and args != ["--self-test"] and args[0] != "--from-sale":
         mill_command(args)
-    with tempfile.TemporaryDirectory(prefix="forestry-fa-") as tmp:
-        root = Path(tmp)
+    with build_space("forestry-fa-") as root:
         build, report = run_session(root, args, destination)
     print(json.dumps({"scope": "Sim scratch book with fixture reviewer, no real approvals",
                       "build": build, "example": report}, sort_keys=True))

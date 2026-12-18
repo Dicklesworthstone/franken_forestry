@@ -201,9 +201,13 @@ class Register(unittest.TestCase):
         git("remote", "add", "origin", remote)
         report = self.register(self.doc)
         initial = self.chain.read_bytes()
-        pushed = self.invoke("daily-push", "--repo", self.repo, "--chain-rel", self.chain.name,
-                             "--token-hook", sys.executable, "-BI", Path(__file__).with_name("test_bootchain_receipts.py"),
-                             "--fixture", "good", self.chain)
+        def push(head, mode="good", *options, error=None):
+            return self.invoke("daily-push", "--repo", self.repo, "--chain-rel", self.chain.name,
+                               "--expected-head", head, *options, "--token-hook", sys.executable, "-BI",
+                               Path(__file__).with_name("test_bootchain_receipts.py"), "--fixture", mode,
+                               self.chain, error=error)
+
+        pushed = push(report["line_digests"][-1])
         self.assertEqual(git("--git-dir", remote, "show", "refs/heads/bootchain:chain.ndjson"), initial)
         self.assertEqual(pushed["head_seq"], 1)
         self.assertEqual(self.verify()["head_digest"], pushed["receipt_digest"])
@@ -211,6 +215,27 @@ class Register(unittest.TestCase):
         covered = self.chain.read_bytes()
         self.assertEqual(self.register(self.doc), report)
         self.assertEqual(self.chain.read_bytes(), covered)
-        self.register(dict(batch=1, questions=[auction()]))
+        second = dict(batch=1, questions=[auction()])
+        auction_head = self.register(second, head=pushed["receipt_digest"])["line_digests"][-1]
         self.assertTrue(self.chain.read_bytes().startswith(covered))
         self.assertEqual(self.verify()["deferred_seqs"], [3, 4])
+
+        # The next registration arrives before we retrieve the auction token.
+        push(auction_head, "fail", error=218)
+        received = git("rev-parse", "HEAD").decode().strip()
+        following = deepcopy(self.doc)
+        following["batch"] = 2
+        window = following["questions"][0]["window"]
+        window.update(lo=window["hi"], hi=window["hi"] + (window["hi"] - window["lo"]))
+        new_head = self.register(following, head=auction_head)["line_digests"][-1]
+        recovered = push(new_head, "good", "--resume-commit", received)
+        self.assertEqual(recovered["head_seq"], 4)
+        self.assertEqual(self.verify()["deferred_seqs"], [5, 6])
+        self.assertEqual(self.register(second, head=pushed["receipt_digest"])["line_digests"][-1], auction_head)
+        final = push(recovered["receipt_digest"])
+        self.assertEqual(final["head_seq"], 7)
+        self.assertEqual(final["info_sets"], pushed["info_sets"])
+        self.assertNotEqual(final["info_sets"], recovered["info_sets"])
+        report = self.verify()
+        self.assertEqual(report["deferred_seqs"], [])
+        self.assertEqual((report["forecasts"], report["receipts"]), (6, 3))

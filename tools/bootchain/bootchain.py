@@ -701,20 +701,25 @@ def register(chain: Path, info: Path, batch: Any, ids: dict[str, dict[str, str]]
 
 def compute_pending_receipt_inputs(chain_path: Path) -> tuple[int, str, str, str]:
     """Return (head_seq, head_digest, info_sets_digest, manifest_digest) for next Receipt."""
-    return _pending_inputs(chain_path.read_bytes() if chain_path.exists() else b"")
+    return _pending_inputs(_existing_lines(chain_path.read_bytes() if chain_path.exists() else b""))
 
 
-def _pending_inputs(snapshot: bytes) -> tuple[int, str, str, str]:
-    existing = _existing_lines(snapshot)
+def _pending_inputs(existing: list[tuple[bytes, dict[str, Any], str]],
+                    head_seq: int | None = None) -> tuple[int, str, str, str]:
     if not existing:
         raise ref218("bootchain.receipt.empty_chain", "cannot witness an empty chain")
-    head_seq = len(existing) - 1
-    head_dig = existing[-1][2]
+    if head_seq is None:
+        head_seq = len(existing) - 1
+    if type(head_seq) is not int or not 0 <= head_seq < len(existing):
+        raise ref218("bootchain.receipt.head_seq", "witness head is outside the chain")
+    if any("Receipt" in obj["body"] for _, obj, _ in existing[head_seq + 1:]):
+        raise ref218("bootchain.receipt.intervening", "a receipt already follows the received prefix")
+    head_dig = existing[head_seq][2]
     since_info_sets: list[str] = []
     # A receipt may cover a prefix ending before the receipt line itself.
     previous = next((obj["body"]["Receipt"]["head_seq"] for _, obj, _ in reversed(existing)
                      if "Receipt" in obj["body"]), -1)
-    for _, obj, _ in existing[previous + 1:]:
+    for _, obj, _ in existing[previous + 1:head_seq + 1]:
         body = obj["body"]
         if "Receipt" in body:
             continue
@@ -735,6 +740,7 @@ def append_receipt(
     evidence_receipt: str | None = None,
     *,
     expected_chain: bytes | None = None,
+    covered_head_seq: int | None = None,
 ) -> str:
     """Validate token manifest binding and append a canonical GitReceive Receipt line."""
     verify_vectors()
@@ -743,13 +749,15 @@ def append_receipt(
     _check_witness_time(at, tok["received_us"], "bootchain.receipt.at")
     if expected_chain is None:
         expected_chain = chain_path.read_bytes() if chain_path.exists() else b""
-    head_seq, head_dig, isets_hex, expected_manifest = _pending_inputs(expected_chain)
+    existing = _existing_lines(expected_chain)
+    head_seq, head_dig, isets_hex, expected_manifest = _pending_inputs(existing, covered_head_seq)
     if tok["manifest"] != expected_manifest:
         raise ref218(
             "bootchain.receipt.manifest_mismatch",
             f"token manifest {tok['manifest']} != expected {expected_manifest}",
         )
-    seq = head_seq + 1
+    # Registration may have advanced while a previously received token was missing.
+    # The token covers its old prefix, but the new line extends the full current chain.
     line_obj = {
         "body": {
             "Receipt": {
@@ -761,8 +769,8 @@ def append_receipt(
                 "witness": "GitReceive",
             }
         },
-        "prev": head_dig,
-        "seq": seq,
+        "prev": existing[-1][2],
+        "seq": len(existing),
     }
     line_bytes = encode_bytes(line_obj)
     dig = line_digest_hex(line_bytes)
@@ -1384,6 +1392,88 @@ def run_archive_drill_dir(
     }
 
 
+def _receive_target(git: list[str], remote: str, refname: str) -> tuple[str, str | None]:
+    """Read the exact push destination, even when a named remote fetches elsewhere."""
+    def output(*args: str) -> list[str]:
+        return subprocess.check_output(git + list(args), text=True, stderr=subprocess.DEVNULL).splitlines()
+
+    if remote in output("remote"):
+        targets = output("remote", "get-url", "--push", "--all", "--", remote)
+        if len(targets) != 1:
+            raise ref218("bootchain.daily_push.remote", "expected one witness push destination")
+        remote = targets[0]
+    refs = output("ls-remote", "--refs", "--", remote, refname)
+    if not refs:
+        return remote, None
+    tip, _, name = refs[0].partition("\t")
+    if len(refs) != 1 or name != refname or not _COMMIT_HEX_RE.fullmatch(tip):
+        raise ref218("bootchain.daily_push.remote", "ambiguous witness ref")
+    return remote, tip
+
+
+def _pending_prefix(git: list[str], tip: str | None, refname: str, chain_rel: str,
+                    snapshot: bytes, lines: list[tuple[bytes, dict[str, Any], str]],
+                    resume: str | None) -> int | None:
+    """Return the previously pushed head to witness, or None for a new push."""
+    if resume is not None and resume != tip:
+        raise ref218("bootchain.daily_push.resume", "expected the full commit at the witness ref")
+    if tip is None:
+        return None
+    blob = subprocess.check_output(git + ["cat-file", "blob", f"{tip}:{chain_rel}"],
+                                   stderr=subprocess.DEVNULL)
+    if not blob.endswith(b"\n") or not snapshot.startswith(blob):
+        raise ref218("bootchain.daily_push.prefix", "received chain is not a prefix of the verified chain")
+    end = blob.count(b"\n")
+    for _, obj, _ in lines[end:]:
+        receipt = obj["body"].get("Receipt")
+        if receipt is None:
+            continue
+        token = decode_git_receive_token(bytes.fromhex(receipt["token"]))
+        if (receipt["head_seq"], token["commit_id"], token["refname"]) != (end - 1, tip, refname):
+            raise ref218("bootchain.daily_push.prefix", "next receipt does not match the received commit")
+        if resume is not None:
+            raise ref218("bootchain.daily_push.receipted", "this commit already has a receipt")
+        return None
+    if end < len(lines) and resume is None:
+        raise ref218("bootchain.daily_push.pending",
+                     f"recover the first witness with --resume-commit {tip} before pushing newer forecasts")
+    return end - 1
+
+
+def _push_snapshot(git: list[str], target: str, tip: str | None, refname: str, chain_rel: str,
+                   chain_path: Path, snapshot: bytes, head_seq: int) -> str:
+    """Send only a single chain commit directly following the last witnessed push."""
+    def read(*args: str) -> bytes:
+        return subprocess.check_output(git + list(args), stderr=subprocess.DEVNULL)
+
+    # An unchanged local commit may be a retry after the network failed. Never
+    # push an operator's other commits, even if their files were later removed.
+    local = subprocess.run(git + ["rev-parse", "--verify", "--quiet", "HEAD"],
+                           stdout=subprocess.PIPE, text=True, check=False)
+    if local.returncode not in (0, 1):
+        raise ref218("bootchain.daily_push.git", "cannot determine the local head")
+    commit = local.stdout.strip() or None
+    if commit == tip:
+        if commit is None:
+            subprocess.run(git + ["add", "--intent-to-add", "--", chain_rel],
+                           check=True, stderr=subprocess.DEVNULL)
+        subprocess.run(git + ["commit", "--only", "-m", f"bootchain: head_seq {head_seq}", "--", chain_rel],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        commit = read("rev-parse", "HEAD").decode().strip()
+    if not commit:
+        raise ref218("bootchain.daily_push.history", "missing local witness history")
+    headers = read("cat-file", "commit", commit).split(b"\n\n", 1)[0].splitlines()
+    parents = [line[7:] for line in headers if line.startswith(b"parent ")]
+    if (parents != ([tip.encode()] if tip else [])
+            or read("ls-tree", "-r", "-z", "--name-only", commit) != os.fsencode(chain_rel) + b"\0"):
+        raise ref218("bootchain.daily_push.history", "use a dedicated repository containing only the chain")
+    if read("cat-file", "blob", f"{commit}:{chain_rel}") != snapshot or chain_path.read_bytes() != snapshot:
+        raise ref218("bootchain.daily_push.blob", "committed chain differs from verified bytes")
+    subprocess.run(git + ["push", "--no-follow-tags", "--recurse-submodules=no", "--", target,
+                          f"{commit}:{refname}"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return commit
+
+
 def daily_push(
     repo_dir: Path,
     chain_rel: str,
@@ -1391,6 +1481,9 @@ def daily_push(
     refname: str,
     token_hook_cmd: list[str],
     info_dir: Path | None = None,
+    *,
+    expected_head: str | None = None,
+    resume_commit: str | None = None,
 ) -> dict[str, Any]:
     """Commit chain file, push to agent-unwritable remote, collect GitReceive token, append Receipt."""
     repo_dir = repo_dir.resolve()
@@ -1402,36 +1495,30 @@ def daily_push(
     if not token_hook_cmd:
         raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
     chain_rel = rel.as_posix()
-    git = ["git", "-C", str(repo_dir), "--literal-pathspecs"]
+    git = ["git", "-C", str(repo_dir), "--literal-pathspecs", "--no-replace-objects"]
+    verify_vectors()
     snapshot = chain_path.read_bytes()
-    report = verify_chain(chain_path, info_dir or chain_path.parent / "info")
-    if chain_path.read_bytes() != snapshot:
-        raise ref218("bootchain.daily_push.changed", "chain changed during verification")
-    head_seq, head_dig, isets_hex, manifest_hex = _pending_inputs(snapshot)
-    if head_dig != report["head_digest"]:
-        raise ref218("bootchain.daily_push.changed", "verified head changed")
+    lines = _existing_lines(snapshot)
+    report = _verify_lines(lines, info_dir or chain_path.parent / "info", expected_head=expected_head)
     try:
-        subprocess.run(git + ["check-ref-format", refname], check=True)
-        subprocess.run(git + ["add", "--", chain_rel], check=True)
-        status = subprocess.run(git + ["diff", "--cached", "--quiet", "--", chain_rel], check=False)
-        if status.returncode == 1:
-            subprocess.run(git + ["commit", "--only", "-m", f"bootchain: head_seq {head_seq}", "--", chain_rel],
-                           check=True, stdout=subprocess.DEVNULL)
-        elif status.returncode:
-            raise ref218("bootchain.daily_push.index", "cannot check staged chain")
-        commit_id = subprocess.check_output(git + ["rev-parse", "HEAD"], text=True).strip()
-        committed = subprocess.check_output(git + ["cat-file", "blob", f"{commit_id}:{chain_rel}"])
-        if committed != snapshot or chain_path.read_bytes() != snapshot:
-            raise ref218("bootchain.daily_push.blob", "committed chain differs from verified bytes")
-        subprocess.run(git + ["push", "--", remote, f"{commit_id}:{refname}"], check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(git + ["check-ref-format", refname], check=True, stderr=subprocess.DEVNULL)
+        target, tip = _receive_target(git, remote, refname)
+        pending = _pending_prefix(git, tip, refname, chain_rel, snapshot, lines, resume_commit)
+        head_seq, _, isets_hex, manifest_hex = _pending_inputs(lines, pending)
+        if chain_path.read_bytes() != snapshot:
+            raise ref218("bootchain.daily_push.changed", "chain changed during verification")
+        if pending is None:
+            commit_id = _push_snapshot(git, target, tip, refname, chain_rel, chain_path, snapshot, head_seq)
+        else:
+            commit_id = tip
     except subprocess.CalledProcessError as exc:
         raise ref218("bootchain.daily_push.git", f"Git {exc.cmd[len(git)]} failed, no receipt appended") from exc
     try:
         hook_out = subprocess.check_output(token_hook_cmd + [manifest_hex, commit_id, refname])
         resp = json.loads(hook_out, object_pairs_hook=_reject_duplicate_keys)
     except (subprocess.CalledProcessError, OSError, ValueError) as exc:
-        raise ref218("bootchain.daily_push.hook", "push completed but the token hook failed or sent invalid JSON") from exc
+        raise ref218("bootchain.daily_push.hook",
+                     f"hook failed or sent invalid JSON, retry with --resume-commit {commit_id}") from exc
     if (not isinstance(resp, dict) or not isinstance(resp.get("token_hex"), str)
             or not _HEX_EVEN_RE.fullmatch(resp["token_hex"])):
         raise ref218("bootchain.daily_push.hook", "missing or malformed GitReceive token")
@@ -1440,9 +1527,10 @@ def daily_push(
     if token["commit_id"] != commit_id or token["refname"] != refname:
         raise ref218("bootchain.daily_push.target", "GitReceive token does not match the pushed commit and ref")
     rec_dig = append_receipt(chain_path, token_bytes, resp.get("at_lo_us"), resp.get("at_hi_us"),
-                             expected_chain=snapshot)
+                             expected_chain=snapshot, covered_head_seq=head_seq)
     return {
         "commit_id": commit_id,
+        "deferred_seqs": [seq for seq in report["deferred_seqs"] if seq > head_seq],
         "head_seq": head_seq,
         "info_sets": isets_hex,
         "manifest": manifest_hex,
@@ -1955,6 +2043,8 @@ def main(argv: list[str] | None = None) -> int:
     p_dp.add_argument("--info-dir", type=Path, help="information files (default: info beside the chain)")
     p_dp.add_argument("--remote", default="origin")
     p_dp.add_argument("--refname", default="refs/heads/bootchain")
+    p_dp.add_argument("--expected-head", help="pin the current local chain digest, including any later batches")
+    p_dp.add_argument("--resume-commit", help="collect the token for this full remote commit without pushing")
     p_dp.add_argument("--token-hook", required=True, nargs=argparse.REMAINDER)
 
     args = parser.parse_args(argv)
@@ -2022,7 +2112,8 @@ def main(argv: list[str] | None = None) -> int:
                 hook_cmd = hook_cmd[1:]
             if not hook_cmd:
                 raise ref218("bootchain.daily_push.hook", "empty --token-hook command")
-            res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd, args.info_dir)
+            res = daily_push(args.repo, args.chain_rel, args.remote, args.refname, hook_cmd, args.info_dir,
+                             expected_head=args.expected_head, resume_commit=args.resume_commit)
             print(encode_str(res))
             return 0
     except RefusalError as exc:

@@ -3,6 +3,26 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Recover a received forecast after the next batch arrives (ff-wp-03-bmd.19)
+
+- [x] Check robot triage, plan, ready tasks and available hosts. Keep the live requirements open.
+- [x] Claim this offline change, reserve the registrar, tests, README and TODO, and inform both peers.
+- [x] Reproduce both failures on disposable Git at `6b8a58b`. A retry replaced the first two forecasts'
+  commit with one covering all five. The remote also received an unrelated committed file.
+- [x] Verify the current chain, information files and optional retained head before any Git write.
+- [x] Compare the actual receive ref to the saved commit and check its blob against the chain prefix.
+  - [x] Refuse to replace a pending witness when the file grows. Preserve unchanged retries.
+  - [x] Keep unrelated history local, including a file removed before the push.
+  - [x] Reject stale, malformed, duplicate and mismatched recovery requests before invoking the hook.
+  - [x] Check differing fetch and push URLs, multiple destinations, and a refused push followed by retry.
+- [x] Bind the manifest to the received prefix. Append at the current sequence under the existing lock.
+  - [x] Verify that the next push covers only the remaining information sets.
+  - [x] Test concurrent edits and stale pins. Recover 0 and 1. Only 2, 3 and 4 are late on the next push.
+  - [x] Register three pairs through the CLI with the middle reply lost. Recover through 4 with 5 and 6
+    deferred. Verify six forecasts, three receipts, no deferred lines and the original information sets.
+- [x] Describe the dedicated repository, hook, two different pins and recovery in the README.
+- [ ] Run all Python and bootstrap checks. Retain evidence, verify the tracker and notify peers.
+
 ## Register a supplied forecast before the first witness (ff-wp-03-bmd.18)
 
 - [x] Recheck robot triage, plan, ready work, host roles and the Week-1 decisions. Keep BD-021, 115,

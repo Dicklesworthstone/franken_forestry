@@ -33,10 +33,11 @@ def hook(mode, path, manifest, commit, ref):
     if mode == "invalid":
         print("no token")
         return
-    stamp = token("0" * 64 if mode == "manifest" else manifest, EARLY,
+    when = LATE if mode == "late" else EARLY
+    stamp = token("0" * 64 if mode == "manifest" else manifest, when,
                   "0" * 40 if mode == "commit" else commit, "refs/heads/other" if mode == "ref" else ref)
-    print(json.dumps(dict(token_hex=stamp.hex(), at_lo_us=EARLY - int(mode == "wide"),
-                          at_hi_us=str(EARLY) if mode == "string" else EARLY)))
+    print(json.dumps(dict(token_hex=stamp.hex(), at_lo_us=when - int(mode == "wide"),
+                          at_hi_us=str(when) if mode == "string" else when)))
 
 
 class Receipts(unittest.TestCase):
@@ -160,10 +161,15 @@ class DailyPush(unittest.TestCase):
     def git(self, *args):
         return subprocess.check_output(["git", "-C", self.repo, *args], env=self.env)
 
-    def push(self, mode="good", expected=0):
+    def push(self, mode="good", expected=0, *, resume=None, pin=None):
+        args = []
+        if resume is not None:
+            args.extend(["--resume-commit", resume])
+        if pin is not None:
+            args.extend(["--expected-head", pin])
         result = subprocess.run(
             [sys.executable, "-BI", TOOL / "bootchain.py", "daily-push", "--repo", self.repo,
-             "--chain-rel", self.chain.name, "--refname", REF, "--token-hook",
+             "--chain-rel", self.chain.name, "--refname", REF, *args, "--token-hook",
              sys.executable, "-BI", Path(__file__).resolve(), "--fixture", mode, self.chain],
             env=self.env, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, expected, result.stderr)
@@ -173,8 +179,143 @@ class DailyPush(unittest.TestCase):
             self.assertEqual(result.stdout, b"")
             refusal = json.loads(result.stderr)
             self.assertEqual(refusal["code"], "FFOREST-REF-218")
+            self.detail = refusal["detail"]
             return refusal["locator"]
         return json.loads(result.stdout)
+
+    def lose_reply(self):
+        self.first = b"".join(self.before.splitlines(keepends=True)[:2])
+        self.chain.write_bytes(self.first)
+        self.inputs = boot.compute_pending_receipt_inputs(self.chain)
+        self.push("fail", 8)
+        tip = self.git("rev-parse", "HEAD").decode().strip()
+        self.assertEqual(self.git("ls-remote", "origin", REF).decode(), f"{tip}\t{REF}\n")
+        self.chain.write_bytes(self.before)
+        return tip
+
+    def test_recover_first_witness_then_cover_only_the_later_forecasts(self):
+        tip = self.lose_reply()
+        pin = boot.line_digest_hex(self.before.splitlines()[-1])
+        self.assertEqual(self.push("late", 8), "bootchain.daily_push.pending")
+        self.assertIn("--resume-commit " + tip, self.detail)
+        self.assertEqual(self.git("rev-parse", "HEAD").decode().strip(), tip)
+        self.assertEqual(self.git("show", ":chain.ndjson"), self.first)
+        recovered = self.push(resume=tip, pin=pin)
+        self.assertEqual(recovered["commit_id"], tip)
+        self.assertEqual(recovered["head_seq"], 1)
+        self.assertEqual(recovered["info_sets"], self.inputs[2])
+        self.assertEqual(recovered["manifest"], self.inputs[3])
+        self.assertEqual(recovered["deferred_seqs"], [2, 3, 4])
+        self.assertEqual(self.git("ls-remote", "origin", REF).decode(), f"{tip}\t{REF}\n")
+        self.assertEqual(self.git("show", ":chain.ndjson"), self.first)
+        stored = self.chain.read_bytes()
+        self.assertTrue(stored.startswith(self.before))
+        receipt = json.loads(stored.splitlines()[-1])
+        self.assertEqual((receipt["seq"], receipt["prev"]), (5, pin))
+        self.assertEqual(receipt["body"]["Receipt"]["head"], self.inputs[1])
+        self.assertEqual(self.push("edit", 8, resume=tip), "bootchain.daily_push.receipted")
+        self.assertEqual(self.chain.read_bytes(), stored)
+        availability = json.loads((GOLD / "availability.json").read_bytes())
+        interim = boot.verify_chain(self.chain, self.repo / "info", availability)
+        self.assertEqual(interim["ineligible_225"], [])
+        self.assertEqual(interim["deferred_seqs"], [2, 3, 4])
+        later = self.push("late", pin=recovered["receipt_digest"])
+        self.assertEqual(later["head_seq"], 5)
+        record = json.loads(self.before.splitlines()[2])["body"]["Forecast"]["record"]
+        next_info = json.loads(bytes.fromhex(record))["info_set"]
+        self.assertEqual(later["info_sets"], boot.receipt_info_sets_hex([next_info]))
+        self.assertNotEqual(later["info_sets"], self.inputs[2])
+        self.assertEqual(self.git("show", "HEAD:chain.ndjson"), stored)
+        report = boot.verify_chain(self.chain, self.repo / "info", availability)
+        self.assertEqual(report["deferred_seqs"], [])
+        self.assertEqual([row["seq"] for row in report["ineligible_225"]], [2, 3, 4])
+        finished = self.chain.read_bytes()
+        self.assertEqual(self.push("edit", 8, resume=tip), "bootchain.daily_push.resume")
+        self.assertEqual(self.chain.read_bytes(), finished)
+
+    def test_recovery_refuses_bad_pins_tokens_and_changed_prefix(self):
+        tip = self.lose_reply()
+        for bad in ("HEAD", tip[:12], "0" * 40):
+            self.assertEqual(self.push("edit", 8, resume=bad), "bootchain.daily_push.resume")
+        self.assertEqual(self.push("edit", 8, resume=tip, pin=self.inputs[1]), "bootchain.line_4.head_pin")
+        for mode in ("ref", "commit", "manifest", "wide", "fail"):
+            with self.subTest(mode=mode):
+                self.push(mode, 8, resume=tip)
+                self.assertEqual(self.chain.read_bytes(), self.before)
+        # A valid shorter chain is still not the received prefix.
+        self.chain.write_bytes(self.first.splitlines(keepends=True)[0])
+        for resume in (tip, None):
+            self.assertEqual(self.push("edit", 8, resume=resume), "bootchain.daily_push.prefix")
+        self.assertEqual(self.git("ls-remote", "origin", REF).decode(), f"{tip}\t{REF}\n")
+        self.assertEqual(self.chain.read_bytes(), self.first.splitlines(keepends=True)[0])
+
+    def test_recovery_does_not_overwrite_a_concurrent_edit(self):
+        tip = self.lose_reply()
+        self.assertEqual(self.push("edit", 8, resume=tip), "bootchain.append.changed")
+        self.assertEqual(self.chain.read_bytes(), self.before.replace(b'"seq":0', b'"seq":9', 1))
+
+    def test_stale_head_pin_refuses_before_staging(self):
+        self.assertEqual(self.push("edit", 8, pin="0" * 64), "bootchain.line_4.head_pin")
+        self.assertEqual(self.git("ls-remote", "origin"), b"")
+        self.assertEqual(self.git("ls-files"), b"unrelated\n")
+
+    def test_never_send_other_history_even_if_removed_from_the_latest_tree(self):
+        self.git("commit", "-qm", "private work")
+        self.git("rm", "--cached", "-q", "unrelated")
+        self.git("commit", "-qm", "remove from tree")
+        (self.repo / "unrelated").write_bytes(b"staged")
+        self.git("add", "unrelated")
+        (self.repo / "unrelated").write_bytes(b"newer")
+        self.assertEqual(self.push("edit", 8), "bootchain.daily_push.history")
+        self.assertEqual(self.git("ls-remote", "origin"), b"")
+        self.assertEqual(self.chain.read_bytes(), self.before)
+
+    def test_published_chain_never_picks_up_an_unrelated_commit(self):
+        original = self.push()
+        stored = self.chain.read_bytes()
+        self.git("commit", "-qm", "private work")
+        self.assertEqual(self.push("edit", 8), "bootchain.daily_push.history")
+        self.assertEqual(self.git("ls-remote", "origin", REF).split()[0].decode(), original["commit_id"])
+        self.assertEqual(self.chain.read_bytes(), stored)
+
+    def test_recover_from_push_destination_even_with_a_different_fetch_url(self):
+        fetch = self.repo.parent / "fetch.git"
+        self.git("init", "-q", "--bare", fetch)
+        self.git("remote", "set-url", "origin", fetch)
+        self.git("remote", "set-url", "--push", "origin", self.remote)
+        self.push("fail", 8)
+        tip = self.git("rev-parse", "HEAD").decode().strip()
+        self.assertIn("--resume-commit " + tip, self.detail)
+        self.assertEqual(self.git("ls-remote", "origin"), b"")
+        self.assertEqual(self.git("ls-remote", self.remote, REF).split()[0].decode(), tip)
+        self.git("remote", "set-url", "--add", "--push", "origin", fetch)
+        self.assertEqual(self.push("edit", 8, resume=tip), "bootchain.daily_push.remote")
+        self.assertEqual(self.chain.read_bytes(), self.before)
+        self.git("remote", "set-url", "--delete", "--push", "origin", "fetch[.]git$")
+        self.assertEqual(self.push(resume=tip)["commit_id"], tip)
+        self.assertEqual(self.git("ls-remote", "origin"), b"")
+
+    def test_retry_after_push_rejected_reuses_the_local_chain_commit(self):
+        self.git("--git-dir", self.remote, "config", "receive.hideRefs", REF)
+        self.assertEqual(self.push("edit", 8), "bootchain.daily_push.git")
+        self.assertEqual(self.chain.read_bytes(), self.before)
+        tip = self.git("rev-parse", "HEAD").decode().strip()
+        self.git("--git-dir", self.remote, "config", "--unset", "receive.hideRefs")
+        self.assertEqual(self.git("ls-remote", "origin"), b"")
+        self.assertEqual(self.push()["commit_id"], tip)
+        self.assertEqual(self.git("ls-remote", "origin", REF).split()[0].decode(), tip)
+
+    def test_different_receipt_cannot_replace_the_outstanding_witness(self):
+        tip = self.lose_reply()
+        # Even a well-formed receipt for the entire local file cannot justify
+        # advancing this ref. The remote received just its first two lines.
+        manifest = boot.compute_pending_receipt_inputs(self.chain)[3]
+        boot.append_receipt(self.chain, token(manifest), EARLY, EARLY)
+        stored = self.chain.read_bytes()
+        for resume in (None, tip):
+            self.assertEqual(self.push("edit", 8, resume=resume), "bootchain.daily_push.prefix")
+        self.assertEqual(self.chain.read_bytes(), stored)
+        self.assertEqual(self.git("ls-remote", "origin", REF).split()[0].decode(), tip)
 
     def test_bad_chain_and_missing_information_never_reach_git(self):
         self.chain.write_bytes((GOLD / "neg_broken_prev.ndjson").read_bytes())

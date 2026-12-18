@@ -4779,13 +4779,37 @@ forecasts awaiting a covering receipt in `deferred_seqs`, and covered availabili
 forecasts with no supplied publication date in `missing_availability`. None of those lists
 proves that a forecast is eligible for a gate.
 
-The owner's `daily-push` checks the chain and its information files before committing the
-chain path. By default it looks for `info/` beside the chain. Use `--info-dir` for another
-location. The hook must return the pushed commit and ref in its token, with `at_lo_us` and
-`at_hi_us` both equal to the token's receive time. If the hook fails after the push, the remote
-may already have the commit. An unchanged chain can retry that commit. The registrar refuses
-to append a mismatched receipt or overwrite a concurrent edit. The Rust importer verifies
-the signature against the registered witness key.
+### How do I recover a daily push if the witness reply is lost?
+
+Use a dedicated Git repository for the chain. Start with an empty repository or
+continue from the last received commit. Keep `info/` beside the chain or pass
+`--info-dir`. The owner's `daily-push` checks the chain and those files, then sends
+one commit containing only the chain. It refuses unrelated commits and multiple push
+destinations. The witness ref must be readable at the push destination.
+
+Pass the latest local line digest to `--expected-head`. Put `--token-hook` last.
+The registrar calls the hook with the manifest digest, commit ID and ref name.
+The hook must retrieve the original token for that commit and ref and return JSON
+with `token_hex`, `at_lo_us` and `at_hi_us`. Both times must equal the token's receive
+time. The Rust importer verifies the signature against the registered witness key.
+
+If the hook fails, retry the same command while the chain is unchanged. If another
+batch arrived, save its last line digest as `local_head` and use the full commit ID
+from the refusal as `received_commit`. With the same repo, remote, ref and hook,
+run the following recovery command.
+
+```bash
+python3 -I tools/bootchain/bootchain.py daily-push --repo "$chain_repo" \
+  --chain-rel forecasts.ndjson --remote origin --refname refs/heads/bootchain \
+  --expected-head "$local_head" --resume-commit "$received_commit" \
+  --token-hook "$witness_hook"
+```
+
+Recovery makes no push. It checks that the received commit still heads the ref
+and that its chain is an exact prefix of the local file. It appends one receipt
+for that prefix only. If `deferred_seqs` lists later forecasts, run `daily-push`
+again without `--resume-commit` and use the returned `receipt_digest` as the new
+`--expected-head`. The registrar refuses a duplicate recovery or a concurrent edit.
 
 To try the handoff without publisher access, run
 `python3 -I -m unittest discover -s tools/week1 -k BootstrapInputsTests -v`. This captures three

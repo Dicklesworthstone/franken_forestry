@@ -308,15 +308,15 @@ def verify_export(comparison, directory, verifier):
     return verify_comparison(comparison.read_bytes(), directory, verifier)
 
 
-def verify_comparison(raw, directory, verifier):
-    import timber_balance
+def inspect_comparison(raw, directory):
+    """Check the export's inventory and digests. Only fa-verify can verify the balances."""
     from mill_cash_fa import digest, integer, unique
 
     example = json.loads(raw, object_pairs_hook=unique)["example"]
     require(isinstance(example, dict) and example.get("verified_after_removal") is True
             and isinstance(example.get("report"), dict), "no exported reports")
     proof = example["report"]
-    key = digest(proof["public_key"])
+    digest(proof["public_key"])
     phases = proof_phases(proof)
     # A partial handoff must never downgrade a three-report run to two.
     later = False
@@ -347,12 +347,20 @@ def verify_comparison(raw, directory, verifier):
                     f"changed {stage}.{suffix}")
         reports.append({"stage": stage, "certificate": certificate, "known_at": at})
     require(reports[0]["known_at"] == integer(example["historical_at"]), "wrong invoicing snapshot")
+    return example, reports
+
+
+def verify_comparison(raw, directory, verifier):
+    import timber_balance
+
+    example, reports = inspect_comparison(raw, directory)
+    proof = example["report"]
     require(verifier.is_file() and os.access(verifier, os.X_OK), "expected an executable fa-verify")
     identity = sha(verifier)
     checks = cold_check(verifier.absolute(), directory.absolute(), proof)
     balances = timber_balance.reconcile(example, checks)
     require(sha(verifier) == identity, "verifier changed")
-    return {"status": "verified_sim_reports", "reports": reports, "public_key": key, "balances": balances,
+    return {"status": "verified_sim_reports", "reports": reports, "public_key": proof["public_key"], "balances": balances,
             "comparison_sha256": hashlib.sha256(raw).hexdigest(), "verifier_sha256": identity}
 
 
@@ -913,9 +921,9 @@ def main():
     if args[:1] == ["--reprice-proof"]:
         import verified_cut
 
-        verified_cut.parse(args[1:])
+        inputs = verified_cut.preflight(args[1:])
         with tempfile.TemporaryDirectory(prefix="forest-reprice-") as tmp:
-            result = verified_cut.reprice(*pricing_tools(Path(tmp)), args[1:])
+            result = verified_cut.reprice(*pricing_tools(Path(tmp)), args[1:], inputs=inputs)
         print(json.dumps(result, sort_keys=True))
         return
     if args[:1] == ["--verify-proof"]:

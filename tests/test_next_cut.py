@@ -207,6 +207,35 @@ class VerifiedCutTests(unittest.TestCase):
                     _, applied, _ = verified_cut.applications(example, prior, stage, at)
                     self.assertEqual(applied, {k: v for k, v in zip(keys, amounts, strict=True) if v})
 
+    def test_unusable_handoff_refuses_before_git_or_cargo(self):
+        for name, problem, reason in [
+                ("deadline", "absent-stage", "no such certified stage"),
+                ("staggered", "missing", "incomplete or extra proof files"),
+                ("joint", "changed", "changed closing.receipt"),
+                ("joint", "prior", "wrong prior sale or assignment"),
+                ("staggered", "choice", "wrong prior sale or assignment")]:
+            with self.subTest(problem=problem), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                saved = check_verified_cut.archives()[name]
+                with zipfile.ZipFile(io.BytesIO(base64.b64decode(saved["archive_base64"]))) as archive:
+                    for entry in archive.namelist():
+                        if problem == "missing" and entry == "proof/closing.receipt":
+                            continue
+                        target = root / entry
+                        target.parent.mkdir(exist_ok=True)
+                        data = archive.read(entry)
+                        if problem == "changed" and entry == "proof/closing.receipt":
+                            data += b"x"
+                        target.write_bytes(data)
+                if problem == "prior":
+                    (root / "prior.json").write_bytes(b"{}")
+                choice = "receipt_pv" if problem == "choice" else "nominal"
+                cmd = [sys.executable, "-BI", E2E / "fa_scratch.py", "--reprice-proof", "trusted.json",
+                       "proof", "conditional", "prior.json", choice, *check_verified_cut.TWO]
+                result = subprocess.run(cmd, cwd=root, env={"PATH": ""}, text=True, capture_output=True, timeout=10)
+                self.assertEqual((result.returncode, result.stdout), (1, ""))
+                self.assertIn(reason, result.stderr)
+
     def test_swapped_postings_preserve_totals_but_change_the_invoice(self):
         for field in ("sale", "receipt", "settlement"):
             with self.subTest(field=field):
@@ -237,6 +266,30 @@ class VerifiedCutTests(unittest.TestCase):
                 example["deliveries"][0]["settlement"][field] = value
                 with self.assertRaises(ValueError):
                     verified_cut.applications(example, example["checked_sale"], "conditional", 27)
+
+    def test_remaining_application_requires_integer_cents_even_at_an_earlier_balance(self):
+        for stage in ("invoiced", "conditional", "closing"):
+            for value in (240000.0, 239999, True, None, "240000"):
+                with self.subTest(stage=stage, value=value):
+                    example = self.saved("staggered")
+                    link = example["deliveries"][1]
+                    self.assertEqual(link["settled_cents"], 240000)
+                    link["settled_cents"] = value
+                    with self.assertRaisesRegex(ValueError, "remaining application"):
+                        verified_cut.applications(example, example["checked_sale"], stage,
+                                                  example["report"][stage]["known_at"])
+
+    def test_replay_rejects_a_missing_or_unrelated_example_before_building(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path in [root / "episode_value", Path(sys.executable), root]:
+                with self.subTest(path=path):
+                    result = subprocess.run([sys.executable, "-BI", E2E / "check_verified_cut.py",
+                                             "--cargo-episode", path], env={"PATH": ""}, cwd=root,
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual((result.returncode, result.stdout), (2, ""))
+                    self.assertIn("expected the episode_value example", result.stderr)
+                    self.assertEqual(list(root.iterdir()), [])
 
     def test_same_mill_cannot_move_tonnes_between_invoices(self):
         example = self.saved("joint")

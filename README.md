@@ -2727,8 +2727,11 @@ rch exec --job -- python3 -I e2e/fa_scratch.py --reprice-proof \
 jq '{proof, open_timber, buyers: .snapshot.buyers, contingency: .snapshot.contingency}' revised.json
 ```
 
-The command verifies the exported reports, checks the original assignment
-and prices the next cut with the remaining invoices. The reports certify
+Before fetching the accounting tools, the command checks that the selected
+stage exists, all proof files match the trusted comparison, and the original
+sale bytes and assignment match. It keeps those two input documents in memory.
+After the build, it rechecks the files, verifies the reports with `fa-verify`,
+audits the sale and prices the next cut with the remaining invoices. The reports certify
 aggregate balances. The simulation takes the invoice allocations from the
 trusted comparison and checks their posting order against the sale and
 payment schedule. Look at `open_timber`
@@ -2739,6 +2742,16 @@ on the remote worker.
 With no further receipt, `closing` already covers the early payment. Read
 `settlement.payment_balance` for the applicable proof name.
 The ready, wait and unavailable choices still produce no journal.
+
+To rehearse the two- and three-mill examples from the archived Sim reports,
+run the following on RCH with Python 3.10 or newer. Cargo passes the freshly
+built example to the replay. The same executable checks the original terms,
+prices the revised bids and reruns each single-mill closure.
+
+```bash
+rch exec --require-remote -- cargo run -j 2 --locked -p fforest-cli --example episode_value \
+  --config 'target."cfg(unix)".runner=["python3","-BI","e2e/check_verified_cut.py","--cargo-episode"]'
+```
 
 ### Can an omitted haul bill make the next job look affordable?
 

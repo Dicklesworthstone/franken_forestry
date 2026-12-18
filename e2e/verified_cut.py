@@ -1,4 +1,6 @@
 """Reprice an independent Sim assignment at one verified first-sale balance."""
+from functools import partial
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -117,7 +119,7 @@ def applications(example, prior, stage, at):
         parts = [(link["receipt"], first or gross)]
         require(("settlement" in link) == ("settled_cents" in link), "incomplete remaining application")
         if "settlement" in link:
-            require(first and 0 < link["settled_cents"] == gross - first
+            require(first and type(link["settled_cents"]) is int and 0 < link["settled_cents"] == gross - first
                     and link["settlement"]["recorded_at"] > example["report"]["conditional"]["known_at"],
                     "changed remaining application")
             parts.append((link["settlement"], gross - first))
@@ -168,17 +170,36 @@ def opening(model, prior, funds, example, verified, stage):
     return {"when": when, "buyers": balances, "owner": owner, "items": left, "proof": proof}
 
 
-def reprice(native, verifier, args):
+def preflight(args):
+    """Pin both supplied documents before a potentially long native build."""
     import fa_scratch
 
-    path, choice, terms = parse(args)
+    path, choice, _ = parse(args)
     raw = Path(args[0]).read_bytes()
+    example, reports = fa_scratch.inspect_comparison(raw, Path(args[1]))
+    require(any(r["stage"] == args[2] for r in reports), "no such certified stage")
+    require(choice == example.get("choice"), "wrong prior sale or assignment")
+    prior_bytes = path.read_bytes()
+    require(hashlib.sha256(prior_bytes).hexdigest() == example.get("report_sha256"),
+            "wrong prior sale or assignment")
+    return raw, prior_bytes
+
+
+def reprice(native, verifier, args, *, exe=None, inputs=None):
+    import fa_scratch
+
+    _, choice, terms = parse(args)
+    raw, prior_bytes = preflight(args) if inputs is None else inputs
+    # Always recheck the proof directory against the original bytes after the build.
     verified = fa_scratch.verify_comparison(raw, Path(args[1]), verifier)
     example = json.loads(raw)["example"]
     stage = args[2]
     require(stage in verified["balances"], "no such certified stage")
-    prior_bytes = path.read_bytes()
-    source = mill_cash_fa.audit(native, prior_bytes, carry=choice)
+    # Use the same episode build to check the old terms and issue the new quote.
+    if exe is None:
+        exe = mill_cash_fa.episode()
+    audit = partial(mill_cash_fa.audit, exe=exe)
+    source = audit(native, prior_bytes, carry=choice)
     require(source["report_sha256"] == example.get("report_sha256") and source["terms"] == example["terms"]
             and choice == example["choice"], "wrong prior sale or assignment")
     prior = next(c for c in source["cases"] if c["closed"] is None and c["choice"] == choice)
@@ -192,5 +213,4 @@ def reprice(native, verifier, args):
     doc = json.loads(prior_bytes)
     check_deliveries(example, (doc if choice == "nominal" else doc[choice])["cases"][0])
     point = opening(native[1], prior, source["funds"], example, verified, stage)
-    return next_cut.simulate(native, mill_cash_fa.audit, mill_cash_fa.episode(), source, choice, terms,
-                             certified=point)
+    return next_cut.simulate(native, audit, exe, source, choice, terms, certified=point)

@@ -44,13 +44,13 @@ def episode():
     return oracle_haul.binary("-p", "fforest-cli", "--example", "episode_value")
 
 
-def checked_terms(doc):
+def checked_terms(doc, *, exe=None):
     # Only the input object is bound to the terms ID. Preserve the hash of
     # the original file separately, including any harmless formatting.
     terms = digest(doc["terms"])
     material = json.dumps(dict(inputs=doc["inputs"], terms=terms), sort_keys=True,
                           separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode()
-    check = subprocess.run([episode(), "--check-mill-terms"], input=material,
+    check = subprocess.run([episode() if exe is None else exe, "--check-mill-terms"], input=material,
                            capture_output=True, timeout=30)
     require(check.returncode == 0 and json.loads(check.stdout) == terms,
             "mill terms do not match inputs")
@@ -344,7 +344,7 @@ def owner_funding(money, funds, comparison):
     return dict(**arms, funded_choice=choice)
 
 
-def audit(native, raw, *, carry=None, dispatch=False):
+def audit(native, raw, *, carry=None, dispatch=False, exe=None):
     doc = json.loads(raw, object_pairs_hook=unique)
     inputs = doc["inputs"]
     expect(inputs, cut_tonnes=3200)
@@ -390,7 +390,7 @@ def audit(native, raw, *, carry=None, dispatch=False):
         summary.append(dict(choice=choice, **totals))
     result = dict(scope="Sim sales and supplied buyer balances, conditional on loads and route data",
                   fa_revision=PIN, unit="USD@v0", report_sha256=hashlib.sha256(raw).hexdigest(),
-                  terms=checked_terms(doc), cases=summary)
+                  terms=checked_terms(doc, exe=exe), cases=summary)
     if "funds" in doc:
         result["funds"] = doc["funds"]
         if dispatch:

@@ -3,6 +3,30 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Replay the verified timber balances with a single episode build (ff-wp-07-i05.41)
+
+- [x] Refresh both robot rankings, ready work, host roles and the original terminal records.
+  BD-021 needs a registered build host. Keep the live Week-1 and M1 decisions with the owner.
+- [x] Check the local FA commit and tree against the pinned pair. Reserve the replay files and notify peers.
+- [x] Trace Cargo through the example, invoice terms, original assignments, revised bids and closure plans.
+- [x] Let Cargo supply the locked episode executable to the replay. Keep standalone execution available.
+  - [x] Use the same executable for new bids, the earlier sale and every terms check.
+  - [x] Verify every mill closure, all 3,200 tonnes, the unchanged proof and the extra closing receipt.
+  - [x] Start the direct example run remotely without the preliminary xtask compilation.
+- [x] Reject invalid runner inputs. Preserve the original standalone path to the Cargo example.
+- [x] Reproduce acceptance of fractional-type settlement cents at every stage, plus uncaught type errors.
+  Require positive integer cents equal to the unapplied amount before using any stage.
+- [x] Reproduce Git invocation for five unusable handoffs. Inspect all proof digests, the stage,
+  prior bytes and assignment before the build. Keep both original documents for the native check.
+  - [x] Check missing proof, swapped or changed receipt, absent stage, wrong choice and altered sale
+    with an empty executable search path. Leave a post-build replacement check for the native run.
+- [x] Pass [18 next-cut tests](../docs/delivery/artifacts/fc22b7636fadf05d76a09fdb537ff6d71b9808066b79fff33f60a315aa3285ea) and
+  240 repository Python tests. The separate scenario suite detected all 62 seeded defects.
+- [ ] Verify the native result, all six scenarios, nine refusal controls and the two schedule comparisons.
+  - [ ] Check invoiced, conditional and closing cash, the one-cent bid change and the joint minimum.
+  - [ ] Record the exact source, terminal state, output and any limit on its use.
+- [ ] Update usage, Beads and handoff notes. Recheck the tree, artifact hashes and static results.
+
 ## Keep WA DNR and BCTS in the same auction sample (ff-wp-03-bmd.17)
 
 - [x] Recheck the BD-116 input columns, B3D-WP-03-52 and the combined auction design in §10.9.

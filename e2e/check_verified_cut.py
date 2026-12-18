@@ -1,4 +1,5 @@
-"""Run the issued timber handoffs through real repricing with new bids on RCH."""
+"""Run the issued timber handoffs on RCH, standalone or as Cargo's episode_value runner."""
+import argparse
 import base64
 import hashlib
 import io
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import zipfile
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -28,7 +30,7 @@ def archives():
     return json.loads(data)["cases"]
 
 
-def fixtures(root):
+def fixtures(root, exe):
     cases = archives()
     for name in ("deadline", "staggered", "joint"):
         folder = root / name
@@ -38,7 +40,6 @@ def fixtures(root):
                 target = (folder / member).resolve()
                 assert target.is_relative_to(folder.resolve())
                 target.write_bytes(z.read(member))
-    exe = mill_cash_fa.episode()
     for name, bids in [
         ("pair", "A:320:10:1600:30 B:320:10:1600:61 --debtors P:1200000:0:0:0:0:0:A Q:1200000:0:0:0:0:0:B"),
         ("trio", ("A:320:10:1000:61 B:320:10:1000:61 C:320:10:1200:61 --debtors "
@@ -48,13 +49,15 @@ def fixtures(root):
         (root / (name + ".json")).write_bytes(raw)
 
 
-def check(root, native, verifier):
+def check(root, native, verifier, *, exe):
     def args(name, stage, bids):
         return [str(root / name / "trusted.json"), str(root / name / "proof"), stage,
                 str(root / ("trio.json" if name == "joint" else "pair.json")), "nominal", *bids]
 
     def run(name, stage, bids, cash, payment, rooms):
-        result = verified_cut.reprice(native, verifier, args(name, stage, bids))
+        cmd = args(name, stage, bids)
+        inputs = verified_cut.preflight(cmd)
+        result = verified_cut.reprice(native, verifier, cmd, exe=exe, inputs=inputs)
         proof = result["proof"]
         snapshot = result["snapshot"]
         assert proof["cash_cents"] == snapshot["owner"]["collected_cents"] == cash
@@ -65,8 +68,15 @@ def check(root, native, verifier):
         assert joint["payment_cents"] == payment, (name, stage, joint)
         assert joint["status"] == ("conditional" if payment else "ready")
         assert sum(p["payment_cents"] for p in joint["payments"]) == payment
+        mills = [bid.split(":")[0] for bid in bids[5:]]
+        loads = [p["automatic"]["assigned_tonnes"] for p in joint["plans"]]
+        assert len(loads) == len(mills) + 1
+        for i, assignment in enumerate(loads):
+            assert sorted(assignment) == sorted(mills) and sum(assignment.values()) == 3200
+            if i:
+                assert assignment[mills[i - 1]] == 0
         summary = {"proof": proof, "owner": snapshot["owner"], "room": rooms, "open": result["open_timber"],
-                   "payment": payment, "fallbacks": [p["automatic"]["assigned_tonnes"] for p in joint["plans"]],
+                   "payment": payment, "fallbacks": loads,
                    "source": result["prior_report_sha256"], "replay": snapshot["report_sha256"]}
         print("REPRICE", name, stage, json.dumps(summary, sort_keys=True, separators=(",", ":")))
         return result
@@ -74,6 +84,7 @@ def check(root, native, verifier):
     issued = run("staggered", "invoiced", TWO, 0, 483200, [720000, 720000])
     paid = run("staggered", "conditional", TWO, 720000, 3200, [1200000, 960000])
     final = run("staggered", "closing", TWO, 960000, 0, [1200000, 1200000])
+    assert final["proof"]["new_cash_cents"] == 240000
     old = run("deadline", "closing", TWO, 720000, 3200, [1200000, 960000])
     assert old["snapshot"] == paid["snapshot"]
     [item] = paid["open_timber"]
@@ -82,6 +93,7 @@ def check(root, native, verifier):
     assert extra["open_cents"] == 240000 and extra["remaining_cents"] == 236800
     assert [r["snapshot"]["when"]["day"] for r in (issued, paid, final)] == [1, 30, 61]
     ready = run("staggered", "conditional", THREE[:-1], 720000, 0, [1200000, 960000])
+    assert ready["proof"] == paid["proof"] and ready["prior_report_sha256"] == paid["prior_report_sha256"]
     assert ready["snapshot"]["report_sha256"] != paid["snapshot"]["report_sha256"]
     joint = run("joint", "conditional", THREE, 403800, 0, [523800, 523800, 436200])
     assert len(joint["open_timber"]) == 4
@@ -90,11 +102,31 @@ def check(root, native, verifier):
         (r["closed"], r["best_complete_now"]["assigned_tonnes"]) for r in joint["snapshot"]["cases"]]
     assert all(r["best_complete_now"]["funding"]["funded_choice"] == "harvest"
                for r in joint["snapshot"]["cases"])
-    original = next_cut.run(native, mill_cash_fa.audit, mill_cash_fa.episode(),
+    original = next_cut.run(native, partial(mill_cash_fa.audit, exe=exe), exe,
                             [str(root / "pair.json"), "nominal", "--by-day", "61", *TWO])
     assert original["snapshots"][0]["cases"] == issued["snapshot"]["cases"]
     assert original["snapshots"][-1]["cases"] == final["snapshot"]["cases"]
     print("REPRICE ORIGINAL PASS first=matching closing=matching joint=4")
+
+    # The proof directory is still external while the verifier is building.
+    # Swap a later receipt after inspecting the inputs to an earlier decision.
+    cmd = args("staggered", "invoiced", TWO)
+    inputs = verified_cut.preflight(cmd)
+    proof = Path(cmd[1])
+    receipt = proof / "closing.receipt"
+    saved = receipt.read_bytes()
+    try:
+        receipt.write_bytes((proof / "invoiced.receipt").read_bytes())
+        try:
+            verified_cut.reprice(native, verifier, cmd, exe=exe, inputs=inputs)
+        except ValueError as error:
+            assert "changed closing.receipt" in str(error), str(error)
+        else:
+            raise AssertionError("accepted a receipt replaced after preflight")
+    finally:
+        receipt.write_bytes(saved)
+    print("REPRICE PREFLIGHT PASS replaced_closing_receipt=rejected")
+
     wrong = args("staggered", "conditional", TWO)
     wrong[3] = str(root / "trio.json")
     tests = [(wrong, "wrong prior sale"), (args("deadline", "conditional", TWO), "no such certified stage")]
@@ -130,7 +162,7 @@ def check(root, native, verifier):
         second["tonnes"] += 1
     for cmd, reason in tests:
         try:
-            verified_cut.reprice(native, verifier, cmd)
+            verified_cut.reprice(native, verifier, cmd, exe=exe)
         except ValueError as e:
             assert reason in str(e), str(e)
         else:
@@ -141,9 +173,16 @@ def check(root, native, verifier):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("run with assertions enabled")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cargo-episode", type=Path, help="episode_value executable supplied by Cargo")
+    supplied = parser.parse_args().cargo_episode
+    if supplied is not None and (supplied.name != "episode_value" or not supplied.is_file()):
+        parser.error("expected the episode_value example built by Cargo")
+    exe = supplied.resolve() if supplied else Path(mill_cash_fa.episode()).resolve()
     print("REPRICE SOURCE", mill_cash_fa.PIN, hashlib.sha256(Path(verified_cut.__file__).read_bytes()).hexdigest(),
           flush=True)
+    print("REPRICE EPISODE", fa_scratch.sha(exe), flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        fixtures(root)
-        check(root, *fa_scratch.pricing_tools(root))
+        fixtures(root, exe)
+        check(root, *fa_scratch.pricing_tools(root), exe=exe)

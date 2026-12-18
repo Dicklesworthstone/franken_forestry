@@ -11,10 +11,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Apply the same eligible columns to uniform and independent comparisons.
   - [x] Preserve pair restrictions, funding replay, capacity prices and paid commitments.
 - [x] Surface requirements in the CLI and reject changes during repricing.
-- [ ] Check a $1.20 capacity purchase at $19.99 and $20.00 on the two-stand fixture.
-- [ ] Record the fixed menu, dated cash and harvest rules in the valuation contract.
-- [ ] Exercise the S1 commitment and compare menus against exhaustive funded choices.
-- [ ] Retain RCH results and close `ff-wp-05-5uf.51` with the simulation limits.
+- [x] Check a $1.20 capacity purchase at $19.99 and $20.00 on the two-stand fixture.
+- [x] Record the fixed menu, dated cash and harvest rules in the valuation contract.
+- [x] Exercise the S1 commitment and compare menus against exhaustive funded choices.
+- [x] Retain RCH results and close `ff-wp-05-5uf.51` with the simulation limits.
+  [RCH on `530d831`](../docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8)
+  passed all 98 tests across six targets. With S1 required and simultaneous cuts
+  excluded, 217 ft³ is the minimum capacity. The $1.20 purchase leaves enough
+  cash at $20.00 and falls short at $19.99. These are Sim choices only.
 
 ## Separate harvests across specified stands (ff-wp-05-5uf.50)
 
@@ -26,8 +30,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Recheck the chosen paths, including revised schedules and paid capacity offers.
   - [x] Report pair compliance for the independent plan and any feasible selection.
 - [x] Expose repeatable controls on the ownership example and document a reproducible run.
-- [ ] Check exact optima, infeasibility, malformed inputs, funding, offers and the example via RCH.
-- [ ] Retain results, verify hashes and close `ff-wp-05-5uf.50` with limitations.
+- [x] Check exact optima, infeasibility, malformed inputs, funding, offers and the example via RCH.
+- [x] Retain results, verify hashes and close `ff-wp-05-5uf.50` with limitations.
+  The [same six targets](../docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8)
+  include three comparisons with every assignment, unrestricted, with two
+  overlapping pairs, and with those pairs plus a fixed job. Each checked 2,688
+  assignments, 336 offer menus and 3,864 capacity points. At 1,000 ft³ the
+  pair restriction alone changes the choice from both thins to S2 only.
+  No spatial or regulatory determination was made.
 
 ## Limit changes to outstanding dispatch instructions (ff-wp-06-fyq.39)
 

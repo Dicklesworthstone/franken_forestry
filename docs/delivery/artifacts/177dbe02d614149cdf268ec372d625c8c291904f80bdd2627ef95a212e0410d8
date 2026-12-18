@@ -1,0 +1,149 @@
+Sim ownership planning, ff-wp-05-5uf.50 and ff-wp-05-5uf.51
+revision 530d831a5fb153d4a9faebabfb553fff887aff79
+command RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --worker ovh-a --require-remote --base 530d831a5fb153d4a9faebabfb553fff887aff79 --clean-overlay --no-overlay -- cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test harvest_rows --test pooled_cash --test physical_cash
+remote 30158497307953199 on ovh-a
+RCH exit 0 with terminal acknowledgement, retired tree and released sources and pair.
+Combined output with terminal colors and trailing whitespace removed.
+
+  2026-12-18T23:23:55.589916Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-b8689a05a340aadc2728dcb550e6dc15"
+    at rch/src/transfer.rs:3866 on ThreadId(1)
+
+   Compiling fforest-cli v0.0.0 (/data/tmp/rch/franken_forestry/paired-b8689a05a340aadc2728dcb550e6dc15/crates/fforest-cli)
+
+    Finished `test` profile [unoptimized] target(s) in 3.66s
+running 29 tests
+test cash_reserve_preserves_the_saved_report_and_checks_dollars_before_discounting ... ok
+     Running unittests examples/forest_stand/main.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-cli/1943dd010fc66cd3/out/forest_stand-1943dd010fc66cd3)
+test compare_live_ownership_reproduces_saved_stand_and_reverses ... ok
+test inventory_value_requires_coverage_and_the_opening_product_quote ... ok
+test compare_retained_prescriptions_with_one_common_posterior ... ok
+test paired_cruises_reprice_complete_lists ... ok
+test posterior_cash_reserve_keeps_the_matched_draws_and_excludes_stock ... ok
+test posterior_example_reopens_the_retained_cruise ... ok
+test posterior_range_keeps_the_fixed_result_and_distinguishes_frequency_from_value ... ok
+test refuse_mismatched_openings_horizons_and_units ... ok
+test required_thinning_needs_the_full_opening_after_paying_for_capacity ... ok
+test paid_survey_follows_only_the_observed_path ... ok
+test value::feedback::cut::tests::only_complete_unambiguous_splits_support_funding ... ok
+test value::feedback::cut::tests::refuse_aliases_forks_stale_or_missing_evidence_and_wrong_basis ... ok
+test value::feedback::cut::tests::verified_stand_feedback_stops_at_the_inventory_cut ... ok
+test value::feedback::cut::tests::witnessed_replacements_are_inclusive_deduplicated_and_order_independent ... ok
+test value::feedback::cut::variance::tests::implied_rates_keep_their_denominator_through_interaction ... ok
+test stocked_stand_values_a_noisy_check_before_harvest ... ok
+test value::feedback::tests::a_lost_cent_forces_repair_even_when_the_held_harvest_has_more_value ... ok
+test value::feedback::tests::feedback_groups_by_exposure_and_preserves_every_other_assumption ... ok
+test value::feedback::tests::feedback_pools_before_rounding_and_keeps_products_separate ... ok
+test value::feedback::tests::feedback_rejects_malformed_or_ambiguous_settlements ... ok
+test value::feedback::tests::feedback_replanning_separates_a_rate_loss_from_recoverable_value ... ok
+test value::feedback::tests::a_common_carry_revision_can_price_out_confirmation ... ok
+test value::property_budget_rejects_wrong_basis_or_loss_of_precision ... ok
+test value::feedback::tests::feedback_replays_matched_posterior_and_changes_the_hold_shortfall ... ok
+test value_the_timber_left_on_each_saved_stand ... ok
+test value_saved_rotations_and_change_one_product_quote ... ok
+test volume_plan_buys_confirmation_only_after_a_positive_screen ... ok
+test volume_check_and_carry_share_one_opening_reserve ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.64s
+
+
+running 18 tests
+test committed_offer_keeps_harvest_gap_through_settlement_repricing ... ok
+test capacity_winner_affordable_alternative_idle_and_binding_minimum ... ok
+     Running tests/funded_search.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-market/75270e2ea8b5fd02/out/funded_search-75270e2ea8b5fd02)
+test compare_every_assignment_with_fixed_treatments_and_overlapping_harvest_restrictions ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test funded_capacity_sweep_preserves_floor_and_product_rows ... ok
+test harvest_gap_includes_both_endpoints_and_later_unpriced_cuts_on_either_arm ... ok
+test harvest_gap_refuses_bad_pairs_and_changed_limits_and_preserves_infeasibility ... ok
+test moving_a_receipt_removes_funding_but_keeps_total_value ... ok
+test offer_can_enable_a_required_cut_and_repricing_can_make_it_unaffordable ... ok
+test offer_opening_ranges_include_the_fee_and_share_all_nodes ... ok
+test opening_cash_sweep_skips_whole_intervals_and_shares_the_node_limit ... ok
+test paid_capacity_cannot_be_refunded_when_costs_rise ... ok
+test priced_capacity_preserves_exact_order_and_the_base_search_limit ... ok
+test required_prescriptions_keep_their_costs_and_never_invent_an_idle_alternative ... ok
+test rounded_pv_tie_still_changes_the_opening_assignment ... ok
+test unavoidable_costs_early_surpluses_and_checked_limits ... ok
+test upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep ... ok
+     Running tests/harvest_rows.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-market/d4c02cb7dcc2c322/out/harvest_rows-d4c02cb7dcc2c322)
+     Running tests/physical_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-market/7137150449597b65/out/physical_cash-7137150449597b65)
+test compare_every_assignment_with_two_overlapping_harvest_restrictions ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.73s
+
+
+running 9 tests
+test exact_ties_and_signed_fractional_objectives_are_preserved ... ok
+test complete_menus_find_the_best_later_prescription_with_required_actions ... ok
+test menu_floors_keep_lower_value_options_and_exact_fractional_ties ... ok
+test menu_validation_and_plan_replay_refuse_missing_or_foreign_choices ... ok
+test menu_work_and_recursion_limits_never_masquerade_as_infeasibility ... ok
+test paired_entry_point_and_general_menus_return_the_same_decision ... ok
+test row_replay_rejects_incomplete_and_foreign_plans_and_checks_both_sides ... ok
+test row_search_agrees_with_independent_exhaustive_integer_oracle ... ok
+test variable_menus_match_exhaustive_values_rows_and_tie_priority ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 16 tests
+test a_debited_rotation_reaches_explicit_owner_cash_and_complete_dated_value ... ok
+test all_waste_is_still_a_matched_physical_cut_with_explicit_zero_cash ... ok
+test costs_and_every_carry_interval_require_explicit_coverage ... ok
+test canonical_result_ignores_roster_order_but_binds_sources_dates_and_draw ... ok
+test downstream_dcf_cannot_reinterpret_the_projection_currency_scale ... ok
+test every_cut_is_matched_once_and_full_context_is_bound ... ok
+test every_cut_uses_one_positive_immutable_acre_coordinate ... ok
+test explicit_zero_activity_preserves_provenance_and_still_checks_area ... ok
+test explicit_action_prepayment_is_dated_when_paid_and_changes_value ... ok
+test owner_price_coverage_sign_and_denominators_are_checked ... ok
+test physical_and_economic_sources_cannot_be_backdated ... ok
+test owner_revenue_is_aggregated_before_currency_rounding ... ok
+test schedules_require_unique_admissible_dates_and_exact_positive_shares ... ok
+test tiny_split_payments_conserve_three_cents_without_negative_residuals ... ok
+test totals_cannot_be_relabelled_per_acre ... ok
+test work_limit_returns_no_partial_cash_projection ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+
+running 3 tests
+test opening_floor_even_for_idle_and_subcent_costs ... ok
+test reject_unbound_choices_mixed_cuts_and_overflow ... ok
+test successive_deficits_share_cash_but_same_day_receipts_must_wait ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 23 tests
+     Running tests/pooled_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-market/68f01df302f57c8c/out/pooled_cash-68f01df302f57c8c)
+     Running tests/stand_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-a-pool-4505d9c340173bc04b6860d6d198e07c/x86_64-unknown-linux-gnu/debug/build/fforest-market/29f0bf29d6c24654/out/stand_cash-29f0bf29d6c24654)
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test mapped_schedule_respects_exact_areas_timing_and_product_floors ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+
+[RCH] remote ovh-a (43.4s)
+[RCH] clean-overlay receipt: base=530d831a5fb153d4a9faebabfb553fff887aff79 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=e2a030327ee5fbc5b808f3cfed5b7459e7a84149

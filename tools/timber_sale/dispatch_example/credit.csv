@@ -1,0 +1,5 @@
+sale,facility,limit_usd,annual_pct,fee_usd,maturity_day
+South80,Early,6000,5,25,5
+South80,Local,6000,7,35,15
+South80,Season,6000,12,110,60
+South80,Small,500,10,20,30

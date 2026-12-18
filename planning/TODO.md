@@ -3,6 +3,19 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Choose the next loads and a way to pay for them
+
+- [ ] **ff-wp-06-fyq.29** Compare dated offers with available cash under the same delivery constraints.
+  - [x] Read the existing facility and installment sheets and reserve commission once.
+  - [x] Check repayment from new receipts through maturity for each candidate assignment.
+  - [x] Select a plan after fees and interest, prefer cash on ties and preserve mandatory work.
+  - [x] Show schedules and failures and export only the winning feasible dispatch.
+  - [x] Reprice each mill paying one day late with the winning facility and routes fixed.
+  - [x] Find a single dispatch that clears even when any one mill pays one day late.
+  - [x] Test a switch to a faster mill, late and partial receipts, offer limits and exact ties.
+  - [ ] Independently price complete small markets, run regressions and retain the outputs.
+  - [ ] Recheck the Beads graph, hashes, original rows, tested paths and branch mirrors.
+
 ## Choose the next profitable loads on signed timber
 
 - [x] Check the live queue, mandatory dispatch assumptions and the gap between past job results and future work.

@@ -10,6 +10,7 @@ from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
+from load_finance import display_financed_loads, financed_loads
 from margins import display_margins, export_margins, export_tracts, margins
 from next_loads import display_funding, display_next, export_next, export_steps, next_loads
 from owners import display_settlement, export_settlement, settle
@@ -41,13 +42,16 @@ def main():
     parser.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     parser.add_argument("--funding-steps", action="store_true",
                         help="price improvements at other budgets for --next-loads")
+    parser.add_argument("--cover-late", action="store_true",
+                        help="require repayment with any one mill one day late for --next-loads --finance")
     mode.add_argument("--collections", metavar="YYYY-MM-DD", type=iso_day, help="age invoices and reconcile applied cash")
     parser.add_argument("--reconcile", action="store_true", help="match deliveries.csv to invoice_lines.csv")
     parser.add_argument("--purchases", action="store_true", help="include signed purchases in --margins")
     parser.add_argument("--credit-as-of", metavar="YYYY-MM-DD", type=iso_day,
                         help="enforce remaining buyer credit with --dispatch")
     funding = parser.add_mutually_exclusive_group()
-    funding.add_argument("--finance", action="store_true", help="compare credit.csv and payments.csv with --cash")
+    funding.add_argument("--finance", action="store_true",
+                         help="compare credit.csv and payments.csv with --cash or --next-loads")
     funding.add_argument("--buy", metavar="BID", help="price standing timber for delivery to this bid")
     funding.add_argument("--portfolio", action="store_true", help="choose competing cuts under one operating budget")
     parser.add_argument("--crew-days", type=days, help="total operating days available to the portfolio")
@@ -113,8 +117,8 @@ def main():
             parser.error("--target and --cruise-fee cannot be used with --buy")
     elif any(x is not None for x in hurdles):
         parser.error("--ask, --min-profit and --max-loss require --buy")
-    if args.finance and (args.cash is None or args.cruise_fee is not None):
-        parser.error("--finance requires --cash and cannot include --cruise-fee")
+    if args.finance and ((args.cash is None and not args.next_loads) or args.cruise_fee is not None):
+        parser.error("--finance requires --cash or --next-loads and cannot include --cruise-fee")
     if args.cash is None and (args.target is not None or args.cruise_fee is not None):
         parser.error("--target and --cruise-fee require --cash")
     if args.reconcile and not (args.collections or args.credit_as_of):
@@ -125,9 +129,11 @@ def main():
         parser.error("--exceptions-csv requires --audit, --cost-audit or --collections with --reconcile")
     if bool(args.next_loads) != (args.budget is not None):
         parser.error("--next-loads and --budget must be supplied together")
-    funding = args.funding_steps or args.steps_csv
-    if funding and (not args.next_loads or args.dispatch_csv):
-        parser.error("funding comparisons require --next-loads without --dispatch-csv")
+    steps = args.funding_steps or args.steps_csv
+    if args.cover_late and not (args.next_loads and args.finance):
+        parser.error("--cover-late requires --next-loads with --finance")
+    if steps and (not args.next_loads or args.dispatch_csv or args.finance):
+        parser.error("funding steps require --next-loads without --dispatch-csv or --finance")
     if args.dispatch_csv and not (args.dispatch or args.next_loads):
         parser.error("--dispatch-csv requires --dispatch or --next-loads")
     if args.queue_csv and not args.collections:
@@ -146,7 +152,10 @@ def main():
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
         if args.next_loads:
-            report = next_loads(args.directory, args.next_loads, args.budget, funding=funding)
+            if args.finance:
+                report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late)
+            else:
+                report = next_loads(args.directory, args.next_loads, args.budget, funding=steps)
             if args.steps_csv:
                 return export_steps(report)
             if args.dispatch_csv:
@@ -197,9 +206,11 @@ def main():
         parser.error(str(error))
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
+    elif args.next_loads and args.finance:
+        display_financed_loads(report)
     elif args.next_loads:
         display_next(report)
-        if funding:
+        if steps:
             display_funding(report)
     elif args.credit_as_of:
         display_credit_dispatch(report)

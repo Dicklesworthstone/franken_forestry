@@ -41,6 +41,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > and identify losses by tract.
 > [Choose the next loads to cut, reroute or hold](#which-loads-should-i-cut-with-the-cash-i-have)
 > after reserving the cost of harvesting, hauling and buying that wood.
+> [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
+> and see how the choice changes.
 > Then [see which payment makes a better route possible](#what-can-ship-before-the-buyer-pays)
 > and [reserve credit for unbilled trucks](#does-the-route-still-fit-after-checking-tickets).
 > The [stand comparison](#what-is-the-remaining-stand-worth) prices removals and remaining timber
@@ -1162,6 +1164,58 @@ prevents a commitment, exit 1 still reports conditional spending levels
 without gains or fee ceilings. If no budget can satisfy the commitments,
 there are no steps. Recheck actual funds and run `--dispatch-csv` at the
 chosen budget for a complete list of shipments and holds.
+
+
+#### Will the mills pay in time to repay the draw?
+
+On South80, Local earns the most if everyone pays on schedule. The
+$5,684.82 draw clears on day 15, just in time. If Valley pays on day 16,
+**$505.35 is still due at maturity**. The same eleven loads on Season
+give up $83.53 in scheduled earnings and repay even with any one mill
+one day late.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --cover-late
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 --finance --cover-late --dispatch-csv > funded.csv
+```
+
+| Example decision | New loads | Signing fee | Scheduled interest | Added contribution on schedule |
+| --- | ---: | ---: | ---: | ---: |
+| Cash | 5 | $0 | $0 | $4,429.20 |
+| Local, due day 15 | 11 | $35 | $11.38 | $5,152.50 |
+| Season, due day 60 | 11 | $110 | $19.91 | $5,068.97 |
+
+Enter the principal limit, annual percentage, cash fee and maturity in
+[credit.csv](tools/timber_sale/dispatch_example/credit.csv). Give each
+participating intake mill installments totaling 100% in
+[payments.csv](tools/timber_sale/dispatch_example/payments.csv). Count days
+from the start of the new work. Day 0 receipts come after opening costs.
+Use a single sale with known scale and payment schedules.
+
+The search compares the best cash plan with work that needs one draw.
+It tries destinations and holds for each offer, because a lower bid can
+pay in time to cover a loan. The signing fee must fit available cash.
+The draw covers the remaining opening gap. Here commission is reserved
+in full at opening, so the payment shares apply to gross. Only these
+new shipments service the draw. Interest accrues on outstanding principal
+on a 365-day basis, rounded to cents at each payment and maturity.
+Receipts pay interest first. Ties with cash go to cash.
+
+`--finance` prices scheduled receipts and shows what a delay would do to
+the winning loan. `--cover-late` also requires the same routes and draw
+to repay when all installments from any **one** mill slip by one day.
+It maximizes the lowest contribution across those cases and the original
+schedule. Season adds at least **$638.07 over cash** in these cases.
+Longer delays, simultaneous delays and defaults remain outside the test.
+
+In `--json`, `best` prices the loads before financing. For the selected
+offer, `events` tracks repayment, `net_cents` includes the fee and scheduled
+interest and `decision_net_cents` is the amount used to rank it. The CSV
+identifies the facility and delay setting and keeps loan charges separate
+from each truck's contribution. Exit 1 withholds dispatch if the commitments
+cannot be funded. These are supplied scenarios. No credit is granted or drawn.
 
 
 ### What can ship before the buyer pays?

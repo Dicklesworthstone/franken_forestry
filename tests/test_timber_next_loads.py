@@ -359,6 +359,138 @@ class NextLoads(unittest.TestCase):
         self.assertEqual([(s["cost_cents"], s["net_cents"]) for s in steps], [(0, 0), (2, 2)])
         self.assertEqual(steps[1]["routes"], {"T02": "Valley"})
 
+    def test_dated_shift_and_delay_protection(self):
+        data = self.report("--finance")
+        self.assertEqual(data["selected"], "Local")
+        self.assertEqual(data["gain_over_cash_cents"], 72330)
+        self.assertEqual(data["projected_job_after_finance_cents"], 498224)
+        self.assertEqual(data["offers"]["Early"]["status"], "no_receipts_by_maturity")
+        loan = data["offers"]["Local"]
+        self.assertEqual((loan["draw_cents"], loan["interest_cents"], loan["net_cents"]), (568482, 1138, 515250))
+        self.assertEqual(loan["events"][0]["principal_cents"], 50487)
+        self.assertEqual(loan["events"][1]["principal_cents"], 0)
+        self.assertEqual(sum(r["receipt_cents"] for r in loan["events"]), data["best"]["gross_cents"])
+        self.assertEqual(data["one_day_delay"]["Valley"]["maturity_gap_cents"], 50535)
+        covered = self.report("--finance", "--cover-late")
+        self.assertEqual(covered["selected"], "Season")
+        self.assertEqual(covered["worst_projected_job_cents"], 489701)
+        self.assertEqual(covered["gain_over_cash_cents"], 63807)
+        self.assertNotEqual(covered["offers"]["Local"]["routes"], loan["routes"])
+        self.assertTrue(all(r["status"] == "funded" for r in covered["one_day_delay"].values()))
+        rows = list(csv.DictReader(io.StringIO(self.cli("--finance", "--cover-late", "--dispatch-csv"))))
+        self.assertEqual({r["facility"] for r in rows}, {"Season"})
+        self.assertEqual({r["cover_late"] for r in rows}, {"1"})
+        self.assertEqual({r["load"]: r["bid"] for r in rows if r["action"] == "ship"}, covered["best"]["routes"])
+        self.assertEqual(sum(cents(r["before_finance_usd"]) for r in rows), 519888)
+        self.assertEqual(self.report("--finance", "--cover-late", budget=15000)["selected"], "Cash")
+        for sheet in ("loads", "payments", "credit"):
+            self.write(sheet, reversed(self.read(sheet)))
+        self.assertEqual(covered, self.report("--finance", "--cover-late"))
+
+    def loan(self, limit="100", fee="5", maturity="10"):
+        self.write("credit", [dict(sale="South80", facility="Draw", limit_usd=limit, annual_pct="0",
+                                   fee_usd=fee, maturity_day=maturity)])
+
+    def test_dated_solver_recovers_route_dominated_on_price_and_cost(self):
+        self.select("T11")
+        self.loan()
+        # Valley earns more and costs less, but Fork alone pays by day ten.
+        self.assertEqual(self.report(budget=515)["best"]["routes"], {"T11": "Valley"})
+        data = self.report("--finance", budget=450)
+        self.assertEqual(data["best"]["routes"], {"T11": "Fork"})
+        self.assertEqual(data["offers"]["Draw"]["net_cents"], 23000)
+        self.assertEqual(self.report("--finance", "--cover-late", budget=450)["selected"], "Cash")
+        self.loan(maturity="11")
+        self.assertEqual(self.report("--finance", "--cover-late", budget=450)["best"]["routes"], {"T11": "Fork"})
+
+    def test_locked_draw_capacity_fee_and_deadline(self):
+        self.select("T11")
+        self.change("loads", lambda _: True, locked="1")
+        self.loan("50", "7", "15")
+        data = self.report("--finance", budget=450)
+        self.assertEqual(data["offers"]["Draw"]["draw_cents"], 5000)
+        self.assertEqual(data["offers"]["Cash"]["cash_gap_cents"], 4300)
+        self.assertIsNone(data["gain_over_cash_cents"])
+        self.assertEqual(self.cli("--finance", "--cover-late", "--dispatch-csv", budget=450, status=1), "")
+        self.assertEqual(self.report("--finance", budget="6.99", status=1)["offers"]["Draw"],
+                         {"status": "fee_shortfall", "cash_gap_cents": 1})
+        self.loan("49.99", "7", "15")
+        self.assertEqual(self.report("--finance", budget=450, status=1)["offers"]["Draw"],
+                         {"status": "opening_shortfall", "cash_gap_cents": 1})
+        self.loan("50", "7", "14")
+        failure = self.report("--finance", budget=450, status=1)
+        self.assertEqual(failure["offers"]["Draw"]["maturity_gap_cents"], 5000)
+        self.assertIsNone(failure["best"])
+        self.change("intake", lambda r: r["bid"] == "Valley", slots="0")
+        self.assertEqual(self.report("--finance", status=1)["violations"], ["Valley short 1 slots"])
+
+    def test_cash_tie_and_finance_inputs(self):
+        self.select("T11")
+        self.loan("450", "407", "16")
+        result = self.report("--finance", "--cover-late", budget=450)
+        self.assertEqual(result["offers"]["Draw"]["net_cents"], 0)
+        self.assertEqual(result["selected"], "Cash")
+        self.loan("450", "406.99", "16")
+        self.assertEqual(self.report("--finance", "--cover-late", budget=450)["gain_over_cash_cents"], 1)
+        self.cli("--cover-late", status=2)
+        self.cli("--finance", "--steps-csv", status=2)
+        self.cli("--finance", "--funding-steps", status=2)
+        self.change("payments", lambda r: r["bid"] == "Ridge", share_pct="99.99")
+        self.assertIn("100%", self.cli("--finance", "--dispatch-csv", status=2))
+        self.assertEqual(self.report()["best"]["routes"], {"T11": "Valley"})
+
+    def test_dated_offers_against_all_assignments(self):
+        self.small_market()
+        # Independently service the supplied schedules with decimal interest.
+        choices = list(self.enumerate_small_market())
+        rate = {(r["bid"], r["product"]): Decimal(r["price_usd"]) for r in self.read("rates")}
+        loads = {r["load"]: r for r in self.read("loads")}
+        cash = 135000
+
+        def payoff(terms, score, routes, delayed):
+            draw = -score[1] + cents(terms["fee_usd"]) - cash
+            if -score[1] <= cash or draw > cents(terms["limit_usd"]):
+                return None
+            gross = Counter()
+            for key, mill in routes.items():
+                load = loads[key]
+                gross[mill] += cents(rate[mill, load["product"]] * Decimal(load["quantity"]))
+            fork = round(gross["Fork"] * Decimal("0.70"))
+            receipts = [(10 + (delayed == "Fork"), fork), (15 + (delayed == "Valley"), gross["Valley"]),
+                        (30 + (delayed == "Ridge"), gross["Ridge"]),
+                        (45 + (delayed == "Fork"), gross["Fork"] - fork)]
+            last = carry = charges = 0
+            for day, payment in receipts:
+                if day > int(terms["maturity_day"]) or not draw:
+                    break
+                if not payment:
+                    continue
+                interest = round(draw * Decimal(terms["annual_pct"]) * (day - last) / 36500)
+                charges += interest
+                available = payment - carry - interest
+                carry = max(0, -available)
+                draw = max(0, draw - max(available, 0))
+                last = day
+            if not draw:
+                return score[0] - cents(terms["fee_usd"]) - charges
+            return None
+
+        for args in (("--finance",), ("--finance", "--cover-late")):
+            data = self.report(*args, budget=1350)
+            for terms in self.read("credit"):
+                result = data["offers"][terms["facility"]]
+                candidates = []
+                for score, routes in choices:
+                    cases = [None, *set(routes.values())] if data["cover_late"] else [None]
+                    values = [payoff(terms, score, routes, late) for late in cases]
+                    if None not in values:
+                        candidates.append((min(values), values[0], routes))
+                if candidates:
+                    self.assertEqual(result["decision_net_cents"], max(c[0] for c in candidates))
+                    self.assertIn((result["decision_net_cents"], result["net_cents"], result["routes"]), candidates)
+                else:
+                    self.assertNotEqual(result["status"], "funded")
+
     def test_equal_loads_and_search_limit(self):
         def repeat(count):
             for name in ("loads", "load_origins"):

@@ -338,6 +338,11 @@ def display_next(report):
           f"  |  new gross {dollars(best['gross_cents'])}  |  additional timber {dollars(best['purchase_cents'])}")
     print(f"Incremental contribution {dollars(best['net_cents'])}"
           f"  |  projected job contribution {dollars(best['projected_job_cents'])}")
+    display_routes(report)
+
+
+def display_routes(report):
+    best = report["best"]
     for line in best["lines"]:
         action = f"to {line['bid']}" if line["bid"] else "hold"
         print(f"  {line['load']}  {line['tract']}  {line['product']}  |  {action}")
@@ -353,10 +358,16 @@ def export_next(report):
         print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
         return 1
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    financed = "selected" in report
+    fields = [("before_finance" if financed and k == "net" else k) + "_usd" for k in MONEY]
+    extra = [report["selected"], int(report["cover_late"])] if financed else []
+    if financed:
+        fields.extend(["facility", "cover_late"])
     writer.writerow(["sale", "as_of", "load", "tract", "product", "unit", "quantity", "current_bid", "locked",
-                     "action", "bid", "buyer", *(k + "_usd" for k in MONEY)])
+                     "action", "bid", "buyer", *fields])
     for r in plan["lines"]:
         writer.writerow([report["sale"], report["as_of"], r["load"], r["tract"], r["product"], r["unit"],
                          decimal_text(r["quantity_thousandths"], 3), r["current_bid"], int(r["locked"]),
-                         r["action"], r["bid"], r["buyer"], *(decimal_text(r.get(k + "_cents", 0), 2) for k in MONEY)])
+                         r["action"], r["bid"], r["buyer"], *(decimal_text(r.get(k + "_cents", 0), 2) for k in MONEY),
+                         *extra])
     return 0

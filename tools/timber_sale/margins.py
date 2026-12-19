@@ -72,6 +72,49 @@ def job_margin(owners, deliveries, bids, costs, by_mill, totals):
     return dict(by_tract=tracts, mill_costs=mills, totals=combined, settlement=owners)
 
 
+def application_bucket(invoice, part, review):
+    if invoice in review:
+        return "review_applied_cents"
+    if part["bucket"] in ("disputed", "held"):
+        return "restricted_applied_cents"
+    return "usable_cents"
+
+
+def return_reserve(book, selection):
+    """Losses if any one named receipt reverses at this cutoff."""
+    receipts = book["receipts"]
+    if selection == "any":
+        names = [key for key, r in receipts.items() if r["status"] == "cleared"]
+    else:
+        if (not isinstance(selection, list) or not selection or not all(isinstance(k, str) for k in selection)
+                or len(set(selection)) != len(selection)):
+            raise ValueError("give each --cover-return receipt once")
+        names = selection = sorted(selection)
+    review = set(book["reconciliation"]["review_invoices"])
+    credit = dict.fromkeys(book["buyers"], 0)
+    cash = 0
+    cases = {}
+    for key in names:
+        receipt = receipts.get(key)
+        if not receipt or receipt["status"] != "cleared":
+            raise ValueError(f"--cover-return needs a cleared receipt at this cutoff, check {key}")
+        buyer = receipt["buyer"]
+        applied = usable = 0
+        for entry in receipt["splits"]:
+            invoice = entry["invoice"]
+            part = book["invoices"][invoice]["parts"][entry["part"]]
+            applied += entry["cents"]
+            if application_bucket(invoice, part, review) == "usable_cents":
+                usable += entry["cents"]
+        # The cash balance is shared. Each buyer has a separate ceiling.
+        # A fixed shipment must meet every ceiling under each single return.
+        cash = max(cash, usable)
+        credit[buyer] = max(credit[buyer], applied)
+        cases[key] = dict(buyer=buyer, receipt_cents=receipt["cents"], cash_loss_cents=usable,
+                          exposure_increase_cents=applied)
+    return dict(selection=selection, cases=cases, cash_reserve_cents=cash, credit_reserve_cents=credit)
+
+
 def margins(directory, cutoff, *, purchases=False, terms=None):
     if terms is None:
         terms = load_terms(directory)
@@ -119,12 +162,7 @@ def margins(directory, cutoff, *, purchases=False, terms=None):
         for part in invoice["parts"].values():
             result["invoiced_cents"] += part["original_cents"]
             result["applied_cents"] += part["applied_cents"]
-            if key in review:
-                result["review_applied_cents"] += part["applied_cents"]
-            elif part["bucket"] in ("disputed", "held"):
-                result["restricted_applied_cents"] += part["applied_cents"]
-            else:
-                result["usable_cents"] += part["applied_cents"]
+            result[application_bucket(key, part, review)] += part["applied_cents"]
     for row in book["queue"]:
         by_mill[row["bid"]]["follow_up_cents"] += row["follow_up_cents"]
 

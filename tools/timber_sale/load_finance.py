@@ -7,7 +7,8 @@ from itertools import chain
 from typing import Optional
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
-from next_loads import CollectionSteps, Search, display_caps, display_context, display_routes, prepare_shift
+from next_loads import (CollectionSteps, Search, display_caps, display_context, display_routes,
+                        plan_with_cover, prepare_shift)
 from sale import BASIS, dollars, rounded
 from shift_progress import saved_number, with_progress
 
@@ -644,7 +645,7 @@ def payout_windows(limit, solve, original, replay):
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
                    job_cash=None, cash_floor=None, deadline=None, payouts=(), grace=None, resume_from=None,
-                   max_changes=None, issued_from=()):
+                   max_changes=None, issued_from=(), cover_returns=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
@@ -660,17 +661,23 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
 
+    def choose(amount, calendar=original):
+        return current_financing(shift, schedules, facilities, amount, cover_late, cutoff, buyer_days, calendar)
+
+    base = plan_with_cover(shift, cash, funds, cover_returns, choose)
+    cash = base["budget_cents"]
+
     def solve(extra):
         calendar = cash_calendar(deadline, ((day + extra, value) for day, value in payouts)) if extra else original
-        report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, calendar)
+        decision = choose(cash, calendar) if extra else base
         if collect_for is not None:
             goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
                                   collection_caps, calendar)
-            comparison = goal.solve(report)
+            comparison = goal.solve(decision)
             if not extra and collection_caps and comparison["minimum"] is None:
-                comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
-            report["collection_goal"] = comparison
-        return report
+                comparison["best_within_caps"] = goal.best_within_caps(decision, cutoff)
+            decision["collection_goal"] = comparison
+        return decision
 
     def replay(name, choice, extra):
         paid = Counter()
@@ -688,13 +695,12 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
         return dict(facility=name, routes=choice["routes"], **dates)
 
     report = solve(0)
-    report.update(funds)
     if grace is not None:
         report["payout_grace"] = payout_windows(grace, solve, report, replay)
     return with_progress(report, progress)
 
 
-def replay_financing(directory, shift, day, cash, saved):
+def replay_financing(directory, shift, day, cash, funds, selection, saved):
     """Recompute old offers using only the requested terms, never saved draws or receipts."""
     late = saved.get("cover_late")
     transfers = saved.get("payouts", [])
@@ -707,9 +713,14 @@ def replay_financing(directory, shift, day, cash, saved):
         deadline = saved_number(point, "day", 99999), saved_number(point, "required_cents")
     payouts = [(saved_number(p, "day", 99999), saved_number(p, "amount_cents")) for p in transfers]
     sale = shift.market.sale
-    return current_financing(shift, read_payments(directory, sale, shift.market.mills),
-                             read_facilities(directory, sale), cash, late, day, days,
-                             cash_calendar(deadline, payouts))
+    schedules = read_payments(directory, sale, shift.market.mills)
+    facilities = read_facilities(directory, sale)
+    calendar = cash_calendar(deadline, payouts)
+
+    def choose(amount):
+        return current_financing(shift, schedules, facilities, amount, late, day, days, calendar)
+
+    return plan_with_cover(shift, cash, funds, selection, choose)
 
 
 def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, calendar):

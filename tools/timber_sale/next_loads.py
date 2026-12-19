@@ -8,7 +8,7 @@ import json
 import sys
 
 from dispatch import Market, decimal_text, read_dispatch, ticket
-from margins import margins
+from margins import margins, return_reserve
 from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
 from shift_progress import (IDENTITY, MONEY, dispatch_values, display_progress, read_decision, read_original,
                             remaining_market, saved_number, verify_decision, verify_original, with_progress)
@@ -158,22 +158,76 @@ class Shift:
         return plan, qty, unused
 
 
+def contribution(report):
+    if "selected" in report:
+        return report["offers"][report["selected"]]["decision_net_cents"]
+    return report["best"]["net_cents"]
+
+
+def plan_with_cover(shift, budget, funds, selection, solve):
+    """Solve once on the books, then with one fixed cash and credit reserve."""
+    if selection is None:
+        report = solve(budget)
+        report.update(funds)
+        return report
+
+    cover = return_reserve(shift.book, selection)
+    ordinary = solve(budget)
+    cover.update(budget_before_cents=budget, credit_room_before_cents=shift.room, unprotected=None)
+    if ordinary["best"]:
+        plan = ordinary["best"]
+        facility = ordinary.get("selected")
+        offer = ordinary["offers"][facility] if facility else {}
+        draw = offer.get("draw_cents", 0)
+        cover["unprotected"] = dict(routes=plan["routes"], facility=facility, draw_cents=draw,
+                                    contribution_cents=contribution(ordinary))
+        # Keep the proposed draw fixed. Signing fees come from cash.
+        outlay = offer.get("fee_cents", 0) + max(0, plan["cost_cents"] - draw)
+    for case in cover["cases"].values():
+        buyer = case["buyer"]
+        room = shift.credit[buyer] - case["exposure_increase_cents"]
+        case["prior_over_limit_cents"] = max(0, -room)
+        if ordinary["best"]:
+            gross = plan["gross_by_buyer_cents"].get(buyer, 0)
+            case["credit_gap_cents"] = max(0, gross - room) if gross else 0
+            case["opening_gap_cents"] = max(0, outlay + case["cash_loss_cents"] - budget)
+
+    # Preserve negative credit for the collection search. Until a buyer
+    # clears an overage, none of its mills can take another load.
+    shift.credit = {k: v - cover["credit_reserve_cents"][k] for k, v in shift.credit.items()}
+    shift.room = {k: max(0, v) for k, v in shift.credit.items()}
+    available = budget - cover["cash_reserve_cents"]
+    if "job_cash" in funds:
+        funds["job_cash"]["after_reserve_cents"] -= cover["cash_reserve_cents"]
+        funds["job_cash"].update(return_reserve_cents=cover["cash_reserve_cents"],
+                                 shortfall_cents=max(0, -available))
+    report = solve(available)
+    if report["best"] and ordinary["best"]:
+        cover["contribution_cost_cents"] = contribution(ordinary) - contribution(report)
+    report.update(return_cover=cover, **funds)
+    return report
+
+
 def replay_decision(directory, day, shift, saved, progress=None):
+    cover = saved.get("return_cover")
+    if "return_cover" in saved and (not isinstance(cover, dict) or cover.get("selection") is None):
+        raise ValueError("invalid issued receipt return coverage")
+    selection = cover["selection"] if cover else None
     if "job_cash" in saved:
         if progress and progress.get("prior_obligations"):
             raise ValueError("previous draws or payouts require a fresh net --budget")
         job = saved["job_cash"]
         cash, funds = shift.spending(None, saved_number(job, "opening_cents"), saved_number(job, "floor_cents"))
     else:
-        cash, funds = saved_number(saved, "budget_cents"), {}
+        cash = saved_number(cover, "budget_before_cents") if cover else saved_number(saved, "budget_cents")
+        funds = {}
     if "selected" in saved:
         # The dated solver itself uses Shift and Search. Only load its
         # replay adapter after these classes have been initialized.
         from load_finance import replay_financing
-        report = replay_financing(directory, shift, day, cash, saved)
+        report = replay_financing(directory, shift, day, cash, funds, selection, saved)
     else:
-        report = current_cash(shift, day, cash)
-    report.update(funds)
+        report = plan_with_cover(shift, cash, funds, selection, lambda amount: current_cash(shift, day, amount))
     verify_decision(saved, with_progress(report, progress))
     return report
 
@@ -555,13 +609,13 @@ def current_cash(shift, cutoff, budget):
 
 
 def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None,
-               job_cash=None, cash_floor=None, resume_from=None, max_changes=None, issued_from=()):
+               job_cash=None, cash_floor=None, resume_from=None, max_changes=None, issued_from=(), cover_returns=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
     shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes, issued_from, job_cash)
     budget, funds = shift.spending(budget, job_cash, cash_floor)
-    report = current_cash(shift, cutoff, budget)
-    report.update(funds)
+    report = plan_with_cover(shift, budget, funds, cover_returns, lambda amount: current_cash(shift, cutoff, amount))
+    budget = report["budget_cents"]
     if funding:
         report["funding"] = Funding(shift, budget).compare(report)
     if collections:
@@ -650,6 +704,14 @@ def cash_columns(report):
                 cash_floor_usd=decimal_text(detail["floor_cents"], 2))
 
 
+def return_columns(report):
+    if "return_cover" not in report:
+        return {}
+    cover = report["return_cover"]
+    return dict(covered_receipts_json=json.dumps(sorted(cover["cases"]), separators=(",", ":")),
+                return_reserve_usd=decimal_text(cover["cash_reserve_cents"], 2))
+
+
 def export_steps(report):
     steps = report["funding"]["steps"]
     if not steps:
@@ -657,7 +719,7 @@ def export_steps(report):
         return 1
     fields = ("cost", "additional_cash", "net", "projected_job", "gain", "max_fee", "tie_fee")
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    cash = cash_columns(report)
+    cash = {**cash_columns(report), **return_columns(report)}
     writer.writerow(["sale", "as_of", "budget_usd", "within_budget", *(k + "_usd" for k in fields), "routes_json", *cash])
     for row in steps:
         amounts = [row[k + "_cents"] for k in fields]
@@ -678,6 +740,25 @@ def display_context(report):
         print(f"Work reserve {dollars(detail['work_reserve_cents'])}"
               f"  |  purchase reserve {dollars(detail['purchase_reserve_cents'])}"
               f"  |  protected cash {dollars(detail['floor_cents'])}")
+    if "return_cover" in report:
+        cover = report["return_cover"]
+        print(f"Protect against one return  |  before reserve {dollars(cover['budget_before_cents'])}"
+              f"  |  reserve {dollars(cover['cash_reserve_cents'])}")
+        for name, case in cover["cases"].items():
+            gaps = ""
+            if case.get("opening_gap_cents"):
+                gaps += f"  |  original opening short {dollars(case['opening_gap_cents'])}"
+            if case.get("credit_gap_cents"):
+                gaps += f"  |  original credit short {dollars(case['credit_gap_cents'])}"
+            if case["prior_over_limit_cents"]:
+                gaps += f"  |  prior exposure over limit by {dollars(case['prior_over_limit_cents'])}"
+            print(f"  {name}  |  {case['buyer']}  |  cash loss {dollars(case['cash_loss_cents'])}"
+                  f"  |  exposure rises {dollars(case['exposure_increase_cents'])}{gaps}")
+        if cover["unprotected"]:
+            trade = ""
+            if "contribution_cost_cents" in cover:
+                trade = f"  |  contribution given up {dollars(cover['contribution_cost_cents'])}"
+            print(f"Unprotected contribution {dollars(cover['unprotected']['contribution_cents'])}{trade}")
 
 
 def display_next(report):
@@ -717,7 +798,9 @@ def display_routes(report):
 def export_next(report, *, changes_only=False):
     plan = report["best"]
     if plan is None:
-        if report["budget_cents"] < 0:
+        if report["budget_cents"] < 0 and "return_cover" in report:
+            print("Return reserve would leave a shortfall. No dispatch exported.", file=sys.stderr)
+        elif report["budget_cents"] < 0:
             print("Prior reserves and cash floor are not covered. No dispatch exported.", file=sys.stderr)
         elif "max_changes" in report.get("progress", {}):
             print("No shift within the change limit meets all requirements. No dispatch exported.", file=sys.stderr)
@@ -748,6 +831,9 @@ def export_next(report, *, changes_only=False):
             day = row["day"]
             fields.extend([f"day_{day}_payout_usd", f"day_{day}_minimum_remaining_usd"])
             extra.extend([decimal_text(row["amount_cents"], 2), decimal_text(row["minimum_remaining_cents"], 2)])
+    protection = return_columns(report)
+    fields.extend(protection)
+    extra.extend(protection.values())
     if changes_only:
         progress = report["progress"]
         changes = {r["load"]: r for r in progress["changes"]}

@@ -700,6 +700,200 @@ class NextLoads(unittest.TestCase):
         for flags in [("--funding-steps",), ("--collection-steps",), ("--finance", "--collect-for", "2000")]:
             self.cli(*resume, *flags, "--changes-csv", status=2)
 
+    def test_return_cover_matches_later_reversal_without_spending_it_twice(self):
+        day = "2026-12-16"
+        opts = ("--cash-floor", "500")
+        ordinary = self.job_funded("17049.20", *opts, day=day)
+        covered = self.job_funded("17049.20", *opts, "--cover-return", "B-2", day=day)
+        returned = self.job_funded("17049.20", *opts, day="2026-12-18")
+        for key in ("best", "credit_room_cents", "budget_cents"):
+            self.assertEqual(covered[key], returned[key])
+        cover = covered["return_cover"]
+        self.assertEqual(cover["unprotected"]["routes"], ordinary["best"]["routes"])
+        self.assertEqual(cover["contribution_cost_cents"], 517826 - 442920)
+        self.assertEqual((cover["budget_before_cents"], covered["budget_cents"]), (436921, 300000))
+        self.assertEqual(covered["job_cash"]["after_reserve_cents"], 350000)
+        self.assertEqual(covered["job_cash"]["return_reserve_cents"], 136921)
+        case = cover["cases"]["B-2"]
+        self.assertEqual((case["credit_gap_cents"], case["opening_gap_cents"]), (120721, 113294))
+        # No knowledge of the future return is required to protect this payment.
+        self.change("receipts", lambda r: r["receipt"] == "B-2", returned="")
+        self.assertEqual(covered, self.job_funded("17049.20", *opts, "--cover-return", "B-2", day=day))
+
+    def test_return_cover_splits_across_buyers_review_and_unapplied_cash(self):
+        day = "2026-12-16"
+        all_cases = self.report("--cover-any-return", day=day, budget="4369.21")
+        flags = ("--cover-return", "B-3", "--cover-return", "B-2", "--cover-return", "B-1")
+        chosen = self.report(*flags, day=day, budget="4369.21")
+        self.assertEqual(chosen["return_cover"].pop("selection"), ["B-1", "B-2", "B-3"])
+        self.assertEqual(all_cases["return_cover"].pop("selection"), "any")
+        self.assertEqual(chosen, all_cases)
+        cover = chosen["return_cover"]
+        self.assertEqual(cover["cash_reserve_cents"], 300000)
+        self.assertEqual(cover["credit_reserve_cents"], dict(PineCo=300000, Union=295000))
+        self.assertEqual(chosen["credit_room_cents"], dict(PineCo=264120, Union=1085000))
+        case = cover["cases"]["B-3"]
+        self.assertEqual((case["receipt_cents"], case["exposure_increase_cents"], case["cash_loss_cents"]),
+                         (305000, 295000, 20000))
+        text = self.cli("--cover-return", "B-3", day=day)
+        self.assertIn("cash loss $200.00  |  exposure rises $2,950.00", text)
+        before = self.report("--cover-return", "B-3", day=day)
+        self.change("receipts", lambda r: r["receipt"] == "B-3", returned=day)
+        after = self.report(day=day, budget=2800)
+        for key in ("best", "credit_room_cents", "budget_cents"):
+            self.assertEqual(before[key], after[key])
+
+    def test_return_cover_counts_holdback_only_after_release_and_never_spends_a_dispute(self):
+        self.select("T02")
+        self.write("receipts", self.read("receipts") + [
+            dict(sale="South80", buyer="PineCo", receipt="PRE", received=DAY, cleared=DAY,
+                 returned="", amount_usd="750")])
+        self.write("applications", self.read("applications") + [
+            dict(sale="South80", receipt="PRE", invoice="R-1", part=part, applied=DAY, amount_usd=amount)
+            for part, amount in [("disputed", "250"), ("holdback", "500")]])
+        for day, loss in ((DAY, 0), ("2026-12-20", 50000)):
+            cover = self.report("--cover-return", "PRE", day=day)["return_cover"]
+            self.assertEqual(cover["cash_reserve_cents"], loss)
+            self.assertEqual(cover["credit_reserve_cents"]["PineCo"], 75000)
+
+    def test_return_cover_exact_optimum_with_both_buyers_and_restricted_intake(self):
+        self.small_market()
+        for flags, paid, loss in [(("--cover-any-return",), dict(PineCo=-300000, Union=-295000), 300000),
+                                  (("--cover-return", "B-3"), dict(Union=-295000), 20000),
+                                  (("--cover-return", "B-1"), dict(PineCo=-300000), 300000)]:
+            candidates = list(self.enumerate_small_market(paid))
+            for cash in (0, 50000, 135000, 600000):
+                report = self.report(*flags, budget=Decimal(cash + loss) / 100)
+                feasible = [(score, r) for score, r in candidates if -score[1] <= cash]
+                best = max(score for score, _ in feasible)
+                self.assertEqual(report["budget_cents"], cash)
+                self.assertIn((best, report["best"]["routes"]), feasible)
+                self.assertEqual(report["best"]["net_cents"], best[0])
+
+    def test_return_cover_credit_overage_must_clear_before_new_gross(self):
+        self.select("T02")
+        self.change("loads", lambda _: True, locked="1")
+        self.change("buyers", lambda r: r["buyer"] == "PineCo", limit_usd="8300")
+        options = ("--cover-return", "B-1")
+        result = self.report(*options, "--collection-steps", budget=6000, status=1)
+        self.assertEqual(result["credit_room_cents"]["PineCo"], 0)
+        self.assertEqual(result["return_cover"]["cases"]["B-1"]["prior_over_limit_cents"], 42801)
+        step, = result["collection_steps"]["steps"]
+        self.assertEqual(step["collection_cents"], 42801 + 120000)
+        self.assertEqual(step["credit_gap_by_buyer_cents"]["PineCo"], 162801)
+        for cap, found in [("1628", False), ("1628.01", True)]:
+            goal = self.report(*options, "--finance", "--collect-for", "1", "--collection-cap", "PineCo", cap,
+                               budget=6000, status=1)["collection_goal"]
+            self.assertEqual(bool(goal["minimum"]), found)
+        self.assertEqual(self.cli(*options, "--dispatch-csv", budget=6000, status=1), "")
+
+    def test_return_cover_obeys_current_invoice_queue_and_adjacent_cents(self):
+        flags = ("--cover-any-return", "--finance", "--cover-buyer-late", "3", "--collect-for", "5000")
+        day = "2026-12-16"
+        report = self.job_funded("16549.20", *flags, day=day)
+        self.assertEqual(report["selected"], "Season")
+        self.assertEqual(report["offers"]["Season"]["decision_net_cents"], 464477)
+        goal = report["collection_goal"]
+        self.assertEqual(goal["eligible_by_buyer_cents"], dict(PineCo=178080, Union=0))
+        best = goal["minimum"]
+        self.assertEqual((best["collection_cents"], best["decision_net_cents"]), (95880, 502362))
+        self.assertEqual([(r["invoice"], r["target_cents"]) for r in best["targets"]],
+                         [("R-1", 38080), ("R-2", 57800)])
+        self.assertEqual(best["one_cent_less"], dict(reason="buyer_credit", gap_cents=1))
+        capped = self.job_funded("16549.20", *flags, "--collection-cap", "PineCo", "958.79", day=day)
+        self.assertIsNone(capped["collection_goal"]["minimum"])
+        self.assertEqual(capped["collection_goal"]["best_within_caps"]["decision_net_cents"], 489376)
+
+    def test_return_cover_replay_with_loan_and_payout_grace(self):
+        day = "2026-12-16"
+        flags = ("--finance", "--cover-late", "--pay-by", "15", "3000", "--pay-by", "30", "4000",
+                 "--collect-for", "5000", "--payout-grace", "16")
+        guarded = self.job_funded("16549.20", *flags, "--cover-return", "B-2", day=day, status=1)
+        later = self.job_funded("16549.20", *flags, day="2026-12-18", status=1)
+        self.assertTrue(guarded["return_cover"]["unprotected"])
+        self.assertEqual(guarded["offers"], later["offers"])
+        # A possible return does not make the old invoice collectible a
+        # second time. The real return two days later reopens R-1.
+        for report, expected in ((guarded, [("R-1", 38080, 38080), ("R-2", 140000, 312)]),
+                                 (later, [("R-1", 175001, 38392)])):
+            target = report["payout_grace"]["windows"][1]["for_target"]
+            self.assertEqual([(t["invoice"], t["eligible_cents"], t["target_cents"]) for t in target.pop("targets")],
+                             expected)
+        self.assertEqual(guarded["payout_grace"], later["payout_grace"])
+        self.assertEqual([(w["first_days"], (w["for_target"] or {}).get("collection_cents"))
+                          for w in guarded["payout_grace"]["windows"]], [(0, None), (1, 38392), (16, 0)])
+        term = ("--finance", "--cover-late", "--pay-by", "16", "3000", "--pay-by", "31", "4000")
+        report = self.job_funded("16549.20", *term, "--cover-return", "B-2", day=day)
+        path = self.folder / "plan.json"
+        path.write_text(json.dumps(report))
+        (self.folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+        resume = ("--resume-from", str(path))
+        replay = self.report(*term, *resume, "--max-changes", "0", day="2026-12-18")
+        self.assertEqual(replay["progress"]["changes"], [])
+        self.assertEqual(replay["offers"]["Local"], report["offers"]["Local"])
+        self.assertEqual(replay["progress"]["prior_obligations"][0]["draw_cents"], 116026)
+        report["return_cover"]["cases"]["B-2"]["cash_loss_cents"] -= 1
+        path.write_text(json.dumps(report))
+        self.cli(*resume, "--dispatch-csv", day="2026-12-18", status=2)
+
+    def test_return_cover_prevents_a_reroute_after_an_issued_revision(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        day = "2026-12-16"
+        covered = ("--cover-return", "B-2")
+        issued = self.issue("safe.json", *resume, "--budget", "9000", *covered, day=day)
+        old = json.loads(Path(issued[1]).read_text())
+        self.assertEqual(old["return_cover"]["unprotected"]["routes"]["T08"], "Ridge")
+        self.assertEqual(old["best"]["routes"]["T08"], "Fork")
+        self.assertEqual(old["return_cover"]["contribution_cost_cents"], 39592)
+        report = self.report(*resume, *issued, "--max-changes", "0", day="2026-12-18", budget="7630.79")
+        self.assertEqual(report["progress"]["changes"], [])
+        self.assertEqual(report["credit_room_cents"], old["credit_room_cents"])
+        for mode in ("--changes-csv", "--dispatch-csv", "--steps-csv"):
+            rows = list(csv.DictReader(io.StringIO(self.cli(*resume, *covered, mode, day=day, budget=9000))))
+            self.assertTrue(rows)
+            self.assertTrue(all(r["return_reserve_usd"] == "1369.21" and
+                                json.loads(r["covered_receipts_json"]) == ["B-2"] for r in rows))
+        self.change("receipts", lambda r: r["receipt"] == "B-2", cleared="2026-12-17")
+        self.cli(*resume, *issued, "--dispatch-csv", day="2026-12-18", status=2)
+
+    def test_return_cover_rebuilds_cash_after_a_real_return_and_rejects_incomplete_history(self):
+        flags = ("--cash-floor", "500", "--cover-any-return")
+        first = self.job_funded("17049.20", *flags, day="2026-12-16")
+        path = self.folder / "guarded.json"
+        path.write_text(json.dumps(first))
+        (self.folder / "guarded.csv").write_text(self.run_tool("--next-loads", "2026-12-16", "--job-cash",
+                                                             "17049.20", *flags, "--dispatch-csv"))
+        (self.folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+        day = "2026-12-18"
+        self.assertIn("full --json", self.cli("--resume-from", "guarded.csv", "--dispatch-csv", day=day, status=2))
+        args = ("--resume-from", str(path), "--cash-floor", "500")
+        current = self.job_funded("17049.20", *args, day=day)
+        self.assertEqual(current["budget_cents"], 300000)
+        self.assertNotIn("return_cover", current)
+        protected = self.job_funded("17049.20", *args, "--cover-any-return", day=day)
+        self.assertEqual(protected["budget_cents"], 0)
+        self.assertEqual(set(protected["return_cover"]["cases"]), {"B-1", "B-3"})
+        first["return_cover"]["selection"] = [None]
+        path.write_text(json.dumps(first))
+        self.cli("--resume-from", str(path), "--dispatch-csv", day=day, status=2)
+
+    def test_return_cover_refuses_invalid_requests_and_preserves_signed_shortfalls(self):
+        self.select("T02")
+        for options in (("--cover-return", "B-2"), ("--cover-return", "unknown"),
+                        ("--cover-return", "B-1", "--cover-return", "B-1"),
+                        ("--cover-return", "B-1", "--cover-any-return")):
+            self.cli(*options, "--dispatch-csv", status=2)
+        self.cli("--cover-return", "B-2", day="2026-12-18", status=2)
+        self.run_tool("--collections", DAY, "--cover-any-return", status=2)
+        self.assertEqual(self.report("--cover-any-return", day="2026-11-21")["return_cover"]["cases"], {})
+        args = ("--cover-return", "B-1")
+        for options in ((), ("--finance",)):
+            result = self.job_funded("16549.19", *options, *args, status=1)
+            self.assertEqual(result["budget_cents"], -1)
+            self.assertEqual(result["job_cash"]["shortfall_cents"], 1)
+            self.assertEqual(self.cli(*options, *args, "--dispatch-csv", status=1, budget="2999.99"), "")
+
     def test_job_cash_reconciles_reserves_and_tracks_a_return(self):
         expected = dict(opening_cents=1704920, usable_cents=320000, excluded_cleared_cents=285000,
                         work_reserve_cents=859734, purchase_reserve_cents=815186,

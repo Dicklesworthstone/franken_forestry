@@ -51,6 +51,11 @@ def main():
     spending.add_argument("--job-cash", type=number, metavar="USD",
                           help="capital at job start, before earlier receipts and costs, for --next-loads")
     parser.add_argument("--cash-floor", type=number, metavar="USD", help="protect this much cash with --job-cash")
+    returns = parser.add_mutually_exclusive_group()
+    returns.add_argument("--cover-return", action="append", metavar="RECEIPT",
+                         help="protect against any one named cleared receipt returning (repeatable)")
+    returns.add_argument("--cover-any-return", action="store_true",
+                         help="protect against any one cleared receipt returning at this cutoff")
     parser.add_argument("--cash-by", action="append", nargs=2, metavar=("DAY", "USD"),
                         help="require spendable cash after debt service by this day with --next-loads --finance")
     parser.add_argument("--pay-by", action="append", nargs=2, metavar=("DAY", "USD"), default=[],
@@ -177,6 +182,8 @@ def main():
         args.max_changes = int(value)
     if args.cash_floor is not None and args.job_cash is None:
         parser.error("--cash-floor requires --job-cash")
+    if (args.cover_return or args.cover_any_return) and not args.next_loads:
+        parser.error("receipt return coverage requires --next-loads")
     if args.cash_by and not (args.next_loads and args.finance):
         parser.error("--cash-by requires --next-loads with --finance")
     if args.pay_by and not (args.next_loads and args.finance):
@@ -230,6 +237,7 @@ def main():
                     parser.error(f"duplicate --collection-cap for {buyer}")
                 caps[buyer] = number(amount)
             funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps,
+                         cover_returns="any" if args.cover_any_return else args.cover_return,
                          resume_from=args.resume_from, max_changes=args.max_changes, issued_from=args.issued_from)
             if args.finance:
                 def dated(option, day, usd):

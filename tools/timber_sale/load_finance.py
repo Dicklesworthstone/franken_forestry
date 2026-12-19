@@ -7,7 +7,7 @@ from itertools import chain
 from typing import Optional
 
 from finance import CASH, funded_case, installments, read_facilities, read_payments
-from next_loads import (CollectionSteps, Search, display_caps, display_context, display_routes,
+from next_loads import (CollectionSteps, Search, change_goal, display_caps, display_context, display_routes,
                         plan_with_cover, prepare_shift)
 from sale import BASIS, dollars, rounded
 from shift_progress import saved_number, with_progress
@@ -645,7 +645,7 @@ def payout_windows(limit, solve, original, replay):
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
                    job_cash=None, cash_floor=None, deadline=None, payouts=(), grace=None, resume_from=None,
-                   max_changes=None, issued_from=(), cover_returns=None):
+                   max_changes=None, issued_from=(), cover_returns=None, changes_for=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
@@ -697,6 +697,11 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     report = solve(0)
     if grace is not None:
         report["payout_grace"] = payout_windows(grace, solve, report, replay)
+    if changes_for is not None:
+        def replan(trial):
+            return current_financing(trial, schedules, facilities, cash, cover_late, cutoff, buyer_days, original)
+
+        report["change_goal"] = change_goal(shift, report, changes_for, replan)
     return with_progress(report, progress)
 
 

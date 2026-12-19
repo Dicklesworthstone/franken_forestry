@@ -113,7 +113,7 @@ def saved_number(row, key, limit=MAX_PRICE):
 def verify_decision(saved, replay):
     # These are hypothetical alternatives. Only the actual decision and
     # its contributing inputs are replayed. Compare types as well as values.
-    alternatives = {"funding", "collection_steps", "collection_goal", "payout_grace"}
+    alternatives = {"funding", "collection_steps", "collection_goal", "payout_grace", "change_goal"}
     if not replay["best"]:
         raise ValueError(f"issued dispatch does not replay on {replay['as_of']} with these funds and limits")
     if saved.keys() - alternatives != replay.keys():
@@ -352,17 +352,21 @@ def active_routes(progress):
     return {k: v for k, v in routes.items() if k not in returned}
 
 
+def changed_instructions(instructions, routes):
+    changes = []
+    for key in sorted(instructions.keys() | routes.keys()):
+        prior, bid = instructions.get(key), routes.get(key)
+        if prior != bid:
+            action = "start" if not prior else "reroute" if bid else "hold"
+            changes.append(dict(load=key, previous_bid=prior, bid=bid, change=action))
+    return changes
+
+
 def with_progress(report, progress):
     if progress is not None:
         report["progress"] = progress
         if report["best"]:
-            changes = progress["changes"] = []
-            instructions = active_routes(progress)
-            for r in report["best"]["lines"]:
-                prior = instructions.get(r["load"])
-                if prior != r["bid"]:
-                    action = "start" if not prior else "reroute" if r["bid"] else "hold"
-                    changes.append(dict(load=r["load"], previous_bid=prior, bid=r["bid"], change=action))
+            progress["changes"] = changed_instructions(active_routes(progress), report["best"]["routes"])
             projection = report.get("projected_job_after_finance_cents", report["best"]["projected_job_cents"])
             baseline = progress["original_projection_cents"]
             progress["revised_projection_cents"] = projection

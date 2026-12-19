@@ -12,7 +12,8 @@ from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
 from load_finance import display_collection_goal, display_financed_loads, display_grace, financed_loads
 from margins import display_margins, export_margins, export_tracts, margins
-from next_loads import display_collections, display_funding, display_next, export_next, export_steps, next_loads
+from next_loads import (display_change_goal, display_collections, display_funding, display_next,
+                        export_next, export_steps, next_loads)
 from owners import display_settlement, export_settlement, settle
 from portfolio import Portfolio, days, display_portfolio, display_quotes, export_quotes, export_routes
 from purchase import display_purchase, purchase
@@ -46,6 +47,8 @@ def main():
                         help="count changes from an issued replacement (repeat in date order with --resume-from)")
     parser.add_argument("--max-changes", action="append", metavar="COUNT",
                         help="limit changes to outstanding instructions in the last issued dispatch")
+    parser.add_argument("--changes-for", type=number, action="append", metavar="USD",
+                        help="fewest changes to reach this shift contribution with current funds")
     spending = parser.add_mutually_exclusive_group()
     spending.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     spending.add_argument("--job-cash", type=number, metavar="USD",
@@ -190,6 +193,10 @@ def main():
         parser.error("--pay-by requires --next-loads with --finance")
     steps = args.funding_steps or args.steps_csv
     dispatch_output = args.dispatch_csv or args.changes_csv
+    if args.changes_for is not None:
+        if len(args.changes_for) != 1 or not args.resume_from or dispatch_output or args.steps_csv or args.progress_csv:
+            parser.error("give --changes-for once with --resume-from and text or JSON output")
+        args.changes_for = args.changes_for[0]
     if args.payout_grace is not None:
         if not args.pay_by or dispatch_output or args.progress_csv:
             parser.error("--payout-grace requires --pay-by and text or JSON output")
@@ -239,6 +246,7 @@ def main():
                 caps[buyer] = number(amount)
             funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps,
                          cover_returns="any" if args.cover_any_return else args.cover_return,
+                         changes_for=args.changes_for,
                          resume_from=args.resume_from, max_changes=args.max_changes, issued_from=args.issued_from)
             if args.finance:
                 def dated(option, day, usd):
@@ -372,6 +380,8 @@ def main():
     if args.dispatch:
         return 0 if report["optimal"]["feasible"] else 1
     if args.next_loads:
+        if args.changes_for is not None and not args.json:
+            display_change_goal(report["change_goal"])
         return int(report["best"] is None)
     if args.reconcile:
         return int(bool(report["reconciliation"]["exception_count"]))

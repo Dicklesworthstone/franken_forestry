@@ -2,6 +2,7 @@
 
 from bisect import bisect_left, bisect_right
 from collections import Counter
+from copy import copy
 import csv
 from fractions import Fraction
 import json
@@ -11,7 +12,8 @@ from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins, return_reserve
 from receivables import display_revisions
 from sale import MAX_PRICE, dollars, extension, load_terms
-from shift_progress import (IDENTITY, MONEY, active_routes, dispatch_values, display_progress, intake_changes, load_sources,
+from shift_progress import (IDENTITY, MONEY, active_routes, changed_instructions, dispatch_values, display_progress,
+                            intake_changes, load_sources,
                             read_decision, read_original, remaining_market, saved_number, verify_decision,
                             verify_original, with_progress)
 
@@ -625,8 +627,93 @@ def current_cash(shift, cutoff, budget):
     return report
 
 
+def change_goal(shift, current, target, solve):
+    """Find both thresholds with the existing optimizer and the same reserved cash and credit."""
+    count = len(shift.market.loads)
+    actual = count if shift.max_changes is None else min(count, shift.max_changes)
+    cache = {}
+
+    def at(limit):
+        if limit in cache:
+            return cache[limit]
+        if limit == actual:
+            result = current
+        else:
+            trial = copy(shift)
+            trial.max_changes = limit
+            result = solve(trial)
+        plan = result["best"]
+        point = cache[limit] = dict(max_changes=limit, feasible=plan is not None)
+        if plan is not None:
+            changes = changed_instructions(shift.issued_routes, plan["routes"])
+            if len(changes) > limit:
+                raise ValueError("crew comparison exceeded the instruction limit")
+            net = contribution(result)
+            point.update(routes=plan["routes"], changes=changes, cost_cents=plan["cost_cents"],
+                         decision_net_cents=net, projected_job_cents=shift.projected + net)
+            if "selected" in result:
+                name = result["selected"]
+                offer = result["offers"][name]
+                point.update(facility=name, draw_cents=offer["draw_cents"], fee_cents=offer["fee_cents"],
+                             scheduled_interest_cents=offer["interest_cents"], scheduled_net_cents=offer["net_cents"])
+                for field in ("cash_by", "payouts"):
+                    if field in offer:
+                        point[field] = offer[field]
+        return point
+
+    def reaches(point, goal):
+        return point["feasible"] and (goal is None or point["decision_net_cents"] >= goal)
+
+    def first(goal, low):
+        # Increasing a cap only admits more routes. An unchanged feasible
+        # route keeps its receipts, financing terms and protected earnings.
+        if not reaches(at(count), goal):
+            return None, None
+        high = count
+        while low < high:
+            mid = (low + high) // 2
+            if reaches(at(mid), goal):
+                high = mid
+            else:
+                low = mid + 1
+        winner = at(low)
+        previous = at(low - 1) if low else None
+        if len(winner["changes"]) != low or (previous and reaches(previous, goal)):
+            raise ValueError("minimum crew changes failed replay")
+        return winner, previous
+
+    feasible, before = first(None, 0)
+    minimum, previous = first(target, feasible["max_changes"] if feasible else 0)
+    return dict(target_cents=target, first_feasible=feasible, before_first=before,
+                minimum=minimum, one_fewer=previous, unrestricted=at(count))
+
+
+def display_change_goal(goal):
+    target = dollars(goal["target_cents"])
+    print(f"Crew options with current funds  |  shift target {target}")
+    first = goal["first_feasible"]
+    if not first:
+        print("  No change limit allows a funded shift.")
+        return
+    print(f"  Fewest changes for a funded shift {first['max_changes']}"
+          f"  |  contribution {dollars(first['decision_net_cents'])}")
+    best = goal["minimum"]
+    if not best:
+        print(f"  Target out of reach  |  best contribution {dollars(goal['unrestricted']['decision_net_cents'])}")
+        return
+    loan = f"  |  {best['facility']} draw {dollars(best['draw_cents'])}" if "facility" in best else ""
+    print(f"  Fewest changes for {target}  |  {best['max_changes']}"
+          f"  |  contribution {dollars(best['decision_net_cents'])}{loan}")
+    prior = goal["one_fewer"]
+    if prior:
+        print("  One fewer change  |  " + (dollars(prior["decision_net_cents"]) if prior["feasible"] else "infeasible"))
+    for row in best["changes"]:
+        print(f"    {row['load']}  |  {row['previous_bid'] or 'hold'} to {row['bid'] or 'hold'}")
+
+
 def next_loads(directory, cutoff, budget, *, funding=False, collections=False, collection_caps=None,
-               job_cash=None, cash_floor=None, resume_from=None, max_changes=None, issued_from=(), cover_returns=None):
+               job_cash=None, cash_floor=None, resume_from=None, max_changes=None, issued_from=(), cover_returns=None,
+               changes_for=None):
     if collection_caps and not collections:
         raise ValueError("collection limits require collection steps")
     shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes, issued_from, job_cash)
@@ -637,6 +724,8 @@ def next_loads(directory, cutoff, budget, *, funding=False, collections=False, c
         report["funding"] = Funding(shift, budget).compare(report)
     if collections:
         report["collection_steps"] = CollectionSteps(shift, budget, collection_caps).compare(report)
+    if changes_for is not None:
+        report["change_goal"] = change_goal(shift, report, changes_for, lambda trial: current_cash(trial, cutoff, budget))
     return with_progress(report, progress)
 
 

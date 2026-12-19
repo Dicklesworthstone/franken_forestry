@@ -4,6 +4,7 @@ Run as the `fforest-mirror` OS account, from the repository root:
 
     python3 -I tools/week1/capture.py --observe-terms SOURCE_ID RELEASE
     python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml
+    python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml --resume
     python3 -I tools/week1/capture.py --manifest registries/m0_week1_mirror.toml --retry-pending
 
 Observation returns a proposed terms digest for one reviewed selection before activation. It never writes a
@@ -26,6 +27,7 @@ import json
 import os
 import pwd
 import shutil
+import stat
 import sys
 import tempfile
 
@@ -230,7 +232,7 @@ def retained_history(st, row):
     return [first], held
 
 
-def publish_row(st, row, history, status, receipt):
+def attach_history(history, status, receipt):
     retained, held = history
     # A terms outage has no receipt. Even a later public copy of the same
     # content cannot stand in for the original object in protected custody.
@@ -247,11 +249,126 @@ def publish_row(st, row, history, status, receipt):
             retained.append(observation(receipt, status["custody"]))
     status["observations"] = retained
     status["observations_sha256"] = verifier.history_digest(status)
-    # Publish the self-contained history first. If updating the current receipt is interrupted, a
-    # subsequent capture can recover every observed version from status alone.
-    st.write_status(row.stem, status)
-    if receipt is not None:
-        st.write_receipt(row.stem, receipt)
+
+
+def digest_json(value):
+    return store.sha256_bytes(store.p8(value))
+
+
+def record_exists(directory, stem):
+    path = os.path.join(directory, stem + ".json")
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISREG(info.st_mode):
+        raise ObservationError(f"{path}: expected a regular record")
+    return True
+
+
+def record_digest(directory, stem):
+    if record_exists(directory, stem):
+        return store.sha256_file(os.path.join(directory, stem + ".json"))
+    return None
+
+
+class CaptureProgress:
+    """Keep one prepared publication until its successor or the verified summary is installed.
+
+    The first observation of a vintage need not be its current receipt. Preserve the exact
+    pair, including this request's timestamps, across either of the two atomic renames.
+    """
+
+    name = "capture-progress"
+
+    def __init__(self, st, rows, selection, contacts, pin, args):
+        self.st = st
+        self.rows = rows
+        self.retry = args.retry_pending
+        self.targets = [row.stem for row in rows]
+        # Bind the parsed request without copying unredacted arguments into the checkpoint.
+        requests = []
+        for row in rows:
+            sel = selection[row.key]
+            contact = contacts.get(row.publisher)
+            requests.append([row.source_id, row.release, row.url, row.terms_sha256,
+                             sel.tier, sel.verified, sel.terms_url, sel.note, sel.rationale,
+                             sel.catalog, sel.stream, sel.vintage, sel.state,
+                             sorted(args.consumer_holds.get(row.source_id, ())),
+                             [contact.user_agent, contact.redirect_hosts, contact.max_requests_per_s]
+                             if contact else None])
+        self.request = digest_json([requests, tool_identity(pin), self.retry])
+        self.records = {r.stem: [record_digest(st.status, r.stem), record_digest(st.receipts, r.stem)]
+                        for r in rows}
+        if record_exists(st.custody, self.name):
+            checkpoint, path = verifier._load(st.custody, self.name)
+            saved = checkpoint.get("row") if isinstance(checkpoint, dict) else None
+            if (not isinstance(saved, dict) or checkpoint.get("sha256") != digest_json(saved)
+                    or not isinstance(saved.get("stem"), str) or not isinstance(saved.get("status"), dict)
+                    or not isinstance(saved.get("targets"), list) or not isinstance(saved.get("before"), list)
+                    or len(saved["before"]) != 2 or not verifier._digest(saved.get("records"))
+                    or "receipt" not in saved or (saved["receipt"] is None) != (saved["status"].get("receipt") is None)):
+                raise ObservationError(f"{path}: damaged capture checkpoint")
+            self.saved = saved
+            # A fresh pass may supersede a published status (as before), but never
+            # discard the only copy of a prepared observation.
+            if not args.resume:
+                current = self.records.get(saved["stem"])
+                if not current or current[0] != digest_json(saved["status"]):
+                    raise ObservationError("unpublished capture row; use --resume with the original inputs")
+        elif args.resume:
+            raise ObservationError("no interrupted capture to resume")
+
+    def publish(self, row, status, receipt, *, resume=False):
+        stem = row.stem
+        current = self.records[stem]
+        if not resume:
+            prepared = dict(request=self.request, targets=self.targets, stem=stem,
+                            before=current, records=digest_json(self.records), status=status, receipt=receipt)
+            data = store.p8(dict(row=prepared, sha256=digest_json(prepared)))
+            self.st._write(self.st.custody, self.name + ".json", data, 0o400)
+        # Publish history first. Leave a previous side receipt alone on a fetch failure.
+        status_hash = digest_json(status)
+        if current[0] != status_hash:
+            self.st.write_status(stem, status)
+            current[0] = status_hash
+        receipt_hash = digest_json(receipt) if receipt is not None else None
+        if receipt_hash is not None and current[1] != receipt_hash:
+            self.st.write_receipt(stem, receipt)
+            current[1] = receipt_hash
+
+    def resume(self):
+        saved = self.saved
+        if saved.get("request") != self.request:
+            raise ObservationError("capture inputs changed; restore the original manifest, selection, contacts, tool and mode")
+        self.targets = saved["targets"]
+        targets = [r for r in self.rows if r.stem in self.targets]
+        if ([r.stem for r in targets] != self.targets or saved["stem"] not in self.targets
+                or (not self.retry and targets != self.rows)):
+            raise ObservationError("inconsistent capture targets")
+        index = self.targets.index(saved["stem"])
+        row = targets[index]
+        before = saved["before"]
+        status, receipt = saved["status"], saved["receipt"]
+        after_status = [digest_json(status), before[1]]
+        after = [after_status[0], digest_json(receipt)] if receipt is not None else after_status
+        # Accept precisely the three possible interruption points. No missing
+        # record outside this pair can be mistaken for an unstarted download.
+        prior = dict(self.records)
+        prior[row.stem] = before
+        if (digest_json(prior) != saved["records"]
+                or self.records[row.stem] not in (before, after_status, after)):
+            raise ObservationError("stored status or receipt changed since interruption")
+        remaining = targets[index + 1:]
+        checked = [r for r in self.rows if r not in remaining]
+        if self.retry:
+            checked.extend(before_repin(self.st, r) for r in remaining)
+        todo = [(r, retained_history(self.st, r)) for r in remaining]
+        problems = verifier.resume_problems(self.st, checked, saved, () if self.retry else todo)
+        if problems:
+            return None, problems
+        self.publish(row, status, receipt, resume=True)
+        return todo, []
 
 
 def build_summary(counts, problems, pin, consumer_holds):
@@ -293,6 +410,8 @@ def parse_args(argv):
     p.add_argument("--verify-only", action="store_true", help="re-hash what is stored; fetch nothing")
     p.add_argument("--retry-pending", action="store_true",
                    help="verify a previous pass, then fetch only its pending releases")
+    p.add_argument("--resume", action="store_true",
+                   help="finish an interrupted capture with the same inputs and --retry-pending setting")
     export = p.add_mutually_exclusive_group()
     export.add_argument("--bootchain-inputs", action="store_true",
                    help="verify only, emitting the current content SHA-256 array for --bd115-receipts on success")
@@ -306,8 +425,8 @@ def parse_args(argv):
     args = p.parse_args(argv)
     if args.bootchain_inputs or args.handoff:
         args.verify_only = True
-    if args.retry_pending and (args.verify_only or args.observe_terms):
-        p.error("--retry-pending requires a capture with --manifest and cannot verify or export only")
+    if (args.retry_pending or args.resume) and (args.verify_only or args.observe_terms):
+        p.error("--retry-pending and --resume require a capture with --manifest and cannot verify or export only")
     if args.observe_terms and (args.verify_only or args.require_expected_issues):
         p.error("verification, export and expected-issue checks require --manifest")
     return args
@@ -433,7 +552,23 @@ def retry_rows(st, rows, selection, counts):
 
 def run_locked(run, args, st, rows, selection, contacts, pin):
     retried = None
-    if args.retry_pending:
+    resumed = None
+    # During a refresh the previous pass can still supply valid receipts for
+    # every unfinished row. Do not export that mixture as a completed pass.
+    if args.retry_pending and not args.resume and record_exists(st.custody, CaptureProgress.name):
+        raise ObservationError("unfinished capture; use --resume before retry")
+    if not args.verify_only:
+        progress = CaptureProgress(st, rows, selection, contacts, pin, args)
+    if args.resume:
+        targets, problems = progress.resume()
+        if targets is None:
+            problem = problems[0]
+            return run.fail(refusal(int(problem["code"].split("-")[-1]), problem["name"], 8,
+                                    f'{problem["path"]}: {problem["detail"]}', problems=problems))
+        resumed = [row for row, _ in targets]
+        if args.retry_pending:
+            retried = [row for row in rows if row.stem in progress.targets]
+    elif args.retry_pending:
         problems, counts = verifier.verify(st, [before_repin(st, row) for row in rows])
         if problems or not counts["identity"]:
             return report(run, st, counts, problems, pin, write=False)
@@ -441,6 +576,7 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
         if not targets:
             return report(run, st, counts, problems, pin, write=False, retried=[])
         retried = [row for row, _ in targets]
+        progress.targets = [row.stem for row in retried]
     elif not args.verify_only:
         targets = ((row, retained_history(st, row)) for row in rows)
 
@@ -448,10 +584,13 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
         ctx = {"store": st, "pin": pin, "limiter": fetch.RateLimiter(), "args": args}
         for row, retained in targets:
             status, receipt = capture_row(row, selection[row.key], contacts.get(row.publisher), ctx)
-            publish_row(st, row, retained, status, receipt)
+            attach_history(retained, status, receipt)
+            progress.publish(row, status, receipt)
 
     # 4. Verification pass, summary, exit code.
     problems, counts = verifier.verify(st, rows)
+    if args.verify_only and not problems and record_exists(st.custody, CaptureProgress.name):
+        raise ObservationError("unfinished capture; use --resume before verification or export")
     if args.handoff and not problems and counts["identity"]:
         by_key = {r.key: r for r in rows}
         for binding in args.bindings:
@@ -481,18 +620,22 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
                 return run.fail(refusal(218, "ReceiptMismatch", 8, row.stem))
         run.emit(counts["content_sha256"])
         return 0
-    return report(run, st, counts, problems, pin, write=not args.verify_only, retried=retried)
+    return report(run, st, counts, problems, pin, write=not args.verify_only, retried=retried, resumed=resumed)
 
 
-def report(run, st, counts, problems, pin, *, write, retried=None):
+def report(run, st, counts, problems, pin, *, write, retried=None, resumed=None):
     summary = build_summary(counts, problems, pin, run.args.consumer_holds)
     if retried is not None:
         summary["retried_rows"] = [{"source_id": r.source_id, "release": r.release} for r in retried]
+    if resumed is not None:
+        summary["resumed_rows"] = [{"source_id": r.source_id, "release": r.release} for r in resumed]
     code = 8 if (problems or not counts["identity"]) else (4 if counts["pending"] else 0)
     summary["exit_code"] = code
     if write and os.path.isdir(st.mirror):
         try:
             st._write(st.mirror, "summary.json", store.p8(summary), 0o444)
+            if code != 8:
+                os.unlink(os.path.join(st.custody, CaptureProgress.name + ".json"))
         except store.StoreError as e:
             return run.fail(refusal(5, "FoundationIoFailure", 5, str(e)))
     if problems:

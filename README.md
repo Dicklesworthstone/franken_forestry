@@ -5633,6 +5633,32 @@ python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" --requir
 Capture rechecks the terms. If they changed, the release stays pending in custody.
 To try the sequence locally with synthetic data, run `bash e2e/data_week1_capture.sh`.
 
+### How do I finish a capture after the process stops?
+
+As `fforest-mirror`, repeat the interrupted command with `--resume`. Keep `--retry-pending` if
+the interrupted command was a retry. For example, after an interrupted full capture, run
+
+```bash
+python3 -I tools/week1/capture.py --root "$root" --manifest "$manifest" \
+  --require-expected-issues --resume
+```
+
+After storing a release, capture saves its status and any receipt together in
+`custody/week1/capture-progress.json` before publishing either file. Resume checks the manifest
+order and pins, selection, publisher settings, consumer holds, curl identity and stored evidence.
+It finishes publishing that pair with the original retrieval times, then processes only the rows
+listed in `resumed_rows` in the new summary. If only the summary was missing, this list is empty
+and there are no network requests.
+
+Until the pass finishes, verification and both exports refuse even if an earlier pass left valid
+receipts for every release. A verified summary retires the checkpoint. Use `--retry-pending`
+separately for any remaining outages (exit 4). A fresh full capture can contact publishers again.
+
+Recovery covers process interruption after a checkpoint. An unfinished transfer may need to run
+again. With no checkpoint, changed inputs or damaged evidence, resume stops before fetching.
+If interruption preceded the first checkpoint, repeat the original command. Preserve damaged
+stores for inspection.
+
 ### How do I retry an outage without refreshing completed releases?
 
 After a pass that wrote a status for every release, use the same reviewed manifest and store.

@@ -159,6 +159,17 @@ def history_versions(status):
 
 
 def verify(st, rows):
+    """Always read both status and receipt from disk for the final verdict."""
+    return _check(st, rows, None, ())
+
+
+def resume_problems(st, rows, prepared, prior_histories):
+    """Check a proposed repair without publishing it or returning exportable counts."""
+    problems, _ = _check(st, rows, prepared, prior_histories)
+    return problems
+
+
+def _check(st, rows, prepared, prior_histories):
     """Returns (problems, counts). A problem is {"code", "name", "path", "detail"}; paths are root-relative."""
     problems, seen = [], set()
 
@@ -202,13 +213,33 @@ def verify(st, rows):
             check_object(receipt["headers_sha256"], True, None, f"headers of {owner}"),
         ])
 
+    def check_history(owner, retained, held):
+        ok = True
+        for digest in held:
+            if not check_object(digest, True, None, f"unreceipted content of {owner}"):
+                ok = False
+        for item in retained:
+            if not check_receipt_objects(item["receipt"], item["custody"], owner):
+                ok = False
+        return ok
+
+    # Unstarted rows in a full refresh can have history under an older pin.
+    # Check their retained objects without counting them as fresh captures.
+    for row, (retained, held) in prior_histories:
+        check_history(f"{row.source_id}/{row.release}", retained, held)
+
     captured = 0
     current_content = set()
     revised = []
     pending = []
     for row in rows:
         owner = f"{row.source_id}/{row.release}"
+        # Only the exclusive resume preflight supplies an unpublished pair.
+        # Exports and final verification always reopen both files from disk.
+        staged = prepared is not None and row.stem == prepared["stem"]
         status, spath = _load(st.status, row.stem)
+        if staged:
+            status = prepared["status"]
         if status is None:
             add(267, "MissingRegisteredArtifact", spath, f"no status record for {owner}")
             continue
@@ -221,18 +252,12 @@ def verify(st, rows):
             add(218, "DigestMismatch", spath, f"{owner}: {error}")
             continue
         retained = status.get("observations", [])
-        history_ok = True
-        for digest in unreceipted_history(status):
-            if not check_object(digest, True, None, f"unreceipted content of {owner}"):
-                history_ok = False
-        for observation in retained:
-            earlier = observation["receipt"]
-            if not check_receipt_objects(earlier, observation["custody"], owner):
-                history_ok = False
-        if not history_ok:
+        if not check_history(owner, retained, unreceipted_history(status)):
             continue
         if status["receipt"] is not None or status["status"] == "captured":
             receipt, rpath = _load(st.receipts, row.stem)
+            if staged:
+                receipt = prepared["receipt"]
             if receipt is None or status["receipt"] is None:
                 add(267, "MissingRegisteredArtifact", rpath, f"missing registered receipt for {owner}")
                 continue

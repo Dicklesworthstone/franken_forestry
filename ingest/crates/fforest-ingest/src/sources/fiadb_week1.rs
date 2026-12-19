@@ -40,19 +40,20 @@ pub const HELD_FIADB_CONSUMERS: &[&str] = &["BD-100", "BD-113", "BD-114", "BD-17
 /// Verbatim `OPEN-DATA-1` provisional SQL predicate recorded inside `query_log.json`
 /// (`B3D-WP-03-14`: East TX + W. LA planted loblolly `STDORGCD=1`, `FORTYPCD=161`,
 /// current plot with `PREV_PLT_CN`, `MEASYEAR` 2015–2025, one pinned `EVALID`).
-pub const OPEN_DATA_1_PREDICATE_SQL: &str = "\
-SELECT p.STATECD, COUNT(DISTINCT p.COUNTYCD) AS county_clusters, \
-COUNT(DISTINCT p.CN) AS valid_2015_2025_pairs \
-FROM POP_PLOT_STRATUM_ASSGN a \
-JOIN PLOT p ON p.CN = a.PLT_CN \
-JOIN COND c ON c.PLT_CN = p.CN \
-WHERE a.EVALID = :pinned_evalid \
-AND c.STDORGCD = 1 \
-AND c.FORTYPCD = 161 \
-AND p.PREV_PLT_CN IS NOT NULL \
-AND TRIM(CAST(p.PREV_PLT_CN AS TEXT)) <> '' \
-AND p.MEASYEAR BETWEEN 2015 AND 2025 \
-GROUP BY p.STATECD ORDER BY p.STATECD";
+pub const OPEN_DATA_1_PREDICATE_SQL: &str = include_str!("fiadb_counts.sql");
+
+fn state_fips(state: &str) -> Option<i64> {
+    match state {
+        "tx" => Some(48),
+        "la" => Some(22),
+        "al" => Some(1),
+        "ms" => Some(28),
+        "ga" => Some(13),
+        "or" => Some(41),
+        "wa" => Some(53),
+        _ => None,
+    }
+}
 
 /// Return the canonical [`MvcTier`] for one of the seven `BD-099` states:
 /// TX, LA, MS, AL -> `Mvc0Wedge`; GA, OR, WA -> `Mvc1DualRegion`.
@@ -713,6 +714,49 @@ pub struct OpenData1QueryLogArtifact {
     pub lag_rows: Vec<PopEvalLagRow>,
 }
 
+fn bad_evaluation() -> Refusal {
+    Refusal::at(REF_257, "fiadb.open_data_1.evaluation").expect("owned refusal 257")
+}
+
+fn bad_visit() -> Refusal {
+    Refusal::at(REF_218, "fiadb.open_data_1.visit").expect("owned refusal 218")
+}
+
+fn query_table(
+    reader: &dyn TableReader,
+    name: &str,
+    required: &[&str],
+) -> Result<crate::sources::TableData, Refusal> {
+    let table = read_table(reader, name)?;
+    if required
+        .iter()
+        .any(|key| table.columns.iter().filter(|c| c.as_str() == *key).count() != 1)
+        || table
+            .rows
+            .iter()
+            .any(|row| row.len() != table.columns.len())
+    {
+        return Err(Refusal::at(REF_218, "fiadb.open_data_1.schema").expect("owned refusal 218"));
+    }
+    Ok(table)
+}
+
+fn code(cell: &SqlValue) -> Option<i64> {
+    let n = cell.as_i64()?;
+    if let SqlValue::Text(text) = cell
+        && *text != n.to_string()
+    {
+        return None;
+    }
+    Some(n)
+}
+
+fn plot_key(cell: &SqlValue) -> Option<String> {
+    let raw = cell.as_id_string()?;
+    let key = raw.trim_ascii();
+    (!key.is_empty()).then(|| key.to_owned())
+}
+
 /// Execute the provisional `OPEN-DATA-1` planted-loblolly count query (`STDORGCD=1`,
 /// `FORTYPCD=161`, `PREV_PLT_CN` present, `MEASYEAR` in `2015..=2025`, one pinned `EVALID`) and
 /// extract `OPEN-DATA-7` `POP_EVAL` lag rows, writing canonical `query_log.json` and `SHA256SUMS`
@@ -727,13 +771,20 @@ pub fn run_and_log_open_data_1_query(
     out_dir: &Path,
 ) -> Result<OpenData1QueryLogArtifact, Refusal> {
     if inputs.is_empty() {
-        return Err(
-            Refusal::at(REF_257, "fiadb.open_data_1.no_inputs").expect("owned refusal 257"),
-        );
+        return Err(Refusal::at(REF_257, "fiadb.open_data_1.no_inputs").expect("owned refusal 257"));
     }
     // Enforce single-EVALID rule across every state before writing any output.
+    let mut states = BTreeSet::new();
     for inp in inputs {
-        if inp.evalids.len() != 1 {
+        let state = inp.state.to_ascii_lowercase();
+        let source = format!("fia.fiadb.{state}");
+        if inp.evalids.len() != 1
+            || inp.evalids[0] == 0
+            || state_fips(&state) != Some(inp.state_fips)
+            || !states.insert(state)
+            || !(inp.source_id == source || inp.source_id.starts_with(&format!("{source}.")))
+            || inp.source_id.chars().any(char::is_control)
+        {
             return Err(
                 Refusal::at(REF_257, "fiadb.open_data_1.requires_single_evalid")
                     .expect("owned refusal 257"),
@@ -742,7 +793,11 @@ pub fn run_and_log_open_data_1_query(
     }
 
     let mut ordered_inputs: Vec<&OpenData1StateInput<'_>> = inputs.iter().collect();
-    ordered_inputs.sort_by(|a, b| a.state.cmp(b.state).then_with(|| a.source_id.cmp(b.source_id)));
+    ordered_inputs.sort_by(|a, b| {
+        a.state
+            .cmp(b.state)
+            .then_with(|| a.source_id.cmp(b.source_id))
+    });
 
     let mut state_counts = Vec::with_capacity(ordered_inputs.len());
     let mut lag_rows = Vec::new();
@@ -751,64 +806,80 @@ pub fn run_and_log_open_data_1_query(
 
     for inp in &ordered_inputs {
         let evalid = inp.evalids[0];
-        let assgn = read_table(inp.reader, "POP_PLOT_STRATUM_ASSGN")?;
-        let plot = read_table(inp.reader, "PLOT")?;
-        let cond = read_table(inp.reader, "COND")?;
-        let pop_eval = read_table(inp.reader, "POP_EVAL")?;
+        let pop_eval = query_table(inp.reader, "POP_EVAL", &["EVALID", "STATECD"])?;
+        let eval_rows = pop_eval.row_maps();
+        let mut selected = eval_rows
+            .iter()
+            .filter(|r| code(r["EVALID"]) == Some(i64::from(evalid)))
+            .map(|r| code(r["STATECD"]));
+        if selected.next() != Some(Some(inp.state_fips)) || selected.next().is_some() {
+            return Err(bad_evaluation());
+        }
 
+        let assgn = query_table(inp.reader, "POP_PLOT_STRATUM_ASSGN", &["EVALID", "PLT_CN"])?;
         let mut evalid_plots: BTreeSet<String> = BTreeSet::new();
         for rm in assgn.row_maps() {
-            let ev = rm.get("EVALID").and_then(|v| v.as_i64());
-            if ev == Some(i64::from(evalid))
-                && let Some(plt_cn) = rm.get("PLT_CN").and_then(|v| v.as_id_string())
+            if code(rm["EVALID"]) == Some(i64::from(evalid))
+                && let Some(plt_cn) = plot_key(rm["PLT_CN"])
             {
                 evalid_plots.insert(plt_cn);
             }
         }
+        if evalid_plots.is_empty() {
+            return Err(bad_evaluation());
+        }
 
+        let cond = query_table(inp.reader, "COND", &["STDORGCD", "FORTYPCD", "PLT_CN"])?;
         let mut planted_loblolly_plots: BTreeSet<String> = BTreeSet::new();
         for rm in cond.row_maps() {
-            let stdorg = rm.get("STDORGCD").and_then(|v| v.as_i64());
-            let fortyp = rm.get("FORTYPCD").and_then(|v| v.as_i64());
-            if stdorg == Some(1)
-                && fortyp == Some(161)
-                && let Some(plt_cn) = rm.get("PLT_CN").and_then(|v| v.as_id_string())
+            if code(rm["STDORGCD"]) == Some(1)
+                && code(rm["FORTYPCD"]) == Some(161)
+                && let Some(plt_cn) = plot_key(rm["PLT_CN"])
             {
                 planted_loblolly_plots.insert(plt_cn);
             }
         }
 
-        let mut counties: BTreeSet<i64> = BTreeSet::new();
-        let mut pairs: BTreeSet<String> = BTreeSet::new();
+        let plot = query_table(
+            inp.reader,
+            "PLOT",
+            &["CN", "PREV_PLT_CN", "STATECD", "COUNTYCD", "MEASYEAR"],
+        )?;
+        // One current plot supports at most one county. Check each occurrence
+        // before deduplication, even if a prior row was well formed.
+        let mut visits = BTreeMap::new();
         for rm in plot.row_maps() {
-            let Some(cn) = rm.get("CN").and_then(|v| v.as_id_string()) else {
+            let Some(cn) = plot_key(rm["CN"]) else {
                 continue;
             };
             if !evalid_plots.contains(&cn) || !planted_loblolly_plots.contains(&cn) {
                 continue;
             }
-            let stcd = rm.get("STATECD").and_then(|v| v.as_i64());
-            if stcd != Some(inp.state_fips) {
+            let Some(year @ 2015..=2025) = code(rm["MEASYEAR"]) else {
+                continue;
+            };
+            let prev = rm["PREV_PLT_CN"];
+            if matches!(prev, SqlValue::Null)
+                || prev.as_text().is_some_and(|s| s.trim_ascii().is_empty())
+            {
                 continue;
             }
-            let prev_nonempty = rm
-                .get("PREV_PLT_CN")
-                .and_then(|v| v.as_id_string())
-                .is_some_and(|s| !s.trim().is_empty());
-            let measyear = rm.get("MEASYEAR").and_then(|v| v.as_i64());
-            if prev_nonempty
-                && let Some(y) = measyear
-                && (2015..=2025).contains(&y)
-            {
-                if let Some(county) = rm.get("COUNTYCD").and_then(|v| v.as_i64()) {
-                    counties.insert(county);
-                }
-                pairs.insert(cn);
+            let prior = plot_key(prev).ok_or_else(bad_visit)?;
+            let SqlValue::Integer(county @ 1..=999) = rm["COUNTYCD"] else {
+                return Err(bad_visit());
+            };
+            if code(rm["STATECD"]) != Some(inp.state_fips) || prior == cn {
+                return Err(bad_visit());
             }
+            let visit = (prior, *county, year);
+            if visits.get(&cn).is_some_and(|old| old != &visit) {
+                return Err(bad_visit());
+            }
+            visits.insert(cn, visit);
         }
 
-        let c_count = counties.len() as u64;
-        let p_count = pairs.len() as u64;
+        let c_count = visits.values().map(|v| v.1).collect::<BTreeSet<_>>().len() as u64;
+        let p_count = visits.len() as u64;
         if inp.state.eq_ignore_ascii_case("tx") {
             tx_counties = c_count;
             tx_pairs = p_count;
@@ -820,8 +891,8 @@ pub fn run_and_log_open_data_1_query(
             valid_2015_2025_pairs: p_count,
         });
 
-        for rm in pop_eval.row_maps() {
-            if let Some(ev) = rm.get("EVALID").and_then(|v| v.as_i64()) {
+        for rm in eval_rows {
+            if let Some(ev) = code(rm["EVALID"]) {
                 lag_rows.push(PopEvalLagRow {
                     state: inp.state.to_ascii_lowercase(),
                     evalid: ev,
@@ -1480,6 +1551,11 @@ pub(crate) mod test_impl {
 
     fn build_open_data_1_db(st: &str, fips: i64, evalid: i64, extra_county: i64) -> SnapshotDatabase {
         let mut db = sample_popeval_db(st);
+        let pop = db.tables.get_mut("POP_EVAL").unwrap();
+        pop.columns.push("STATECD".into());
+        for row in &mut pop.rows {
+            row.push(SqlValue::Integer(fips));
+        }
         db.tables.insert(
             "POP_PLOT_STRATUM_ASSGN".into(),
             TableData {
@@ -1536,6 +1612,162 @@ pub(crate) mod test_impl {
             },
         );
         db
+    }
+
+    fn tx_input(db: &SnapshotDatabase) -> OpenData1StateInput<'_> {
+        OpenData1StateInput {
+            state: "tx",
+            state_fips: 48,
+            source_id: "fia.fiadb.tx",
+            content_sha256: sha256(b"tx-zip"),
+            cas_root: Digest32([0x11; 32]),
+            evalids: &[482023],
+            reader: db,
+        }
+    }
+
+    fn count(inputs: &[OpenData1StateInput<'_>]) -> Result<(u64, u64), Refusal> {
+        let root = tmp_dir("visits");
+        let engine = SqliteEngineMetadata {
+            engine: "sqlite3".into(),
+            version: "3.46.1".into(),
+            binary_sha256: sha256(b"sqlite3-bin"),
+        };
+        let result = run_and_log_open_data_1_query(inputs, &engine, &fixed_time(), &root);
+        if result.is_err() {
+            assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        }
+        fs::remove_dir_all(&root).unwrap();
+        result.map(|r| (r.tx_county_clusters, r.tx_valid_2015_2025_pairs))
+    }
+
+    #[test]
+    fn provisional_counts_require_one_matching_population() {
+        let db = build_open_data_1_db("tx", 48, 482023, 351);
+        for wrong in [
+            OpenData1StateInput {
+                state_fips: 22,
+                ..tx_input(&db)
+            },
+            OpenData1StateInput {
+                source_id: "fia.fiadb.la",
+                ..tx_input(&db)
+            },
+            OpenData1StateInput {
+                evalids: &[482025],
+                ..tx_input(&db)
+            },
+            OpenData1StateInput {
+                evalids: &[0],
+                ..tx_input(&db)
+            },
+        ] {
+            assert_eq!(count(&[wrong]).unwrap_err().code(), REF_257);
+        }
+        assert_eq!(
+            count(&[tx_input(&db), tx_input(&db)]).unwrap_err().code(),
+            REF_257
+        );
+        let mut no_population = db.clone();
+        no_population
+            .tables
+            .get_mut("POP_EVAL")
+            .unwrap()
+            .rows
+            .clear();
+        assert_eq!(
+            count(&[tx_input(&no_population)]).unwrap_err().code(),
+            REF_257
+        );
+        let mut unassigned = db.clone();
+        unassigned
+            .tables
+            .get_mut("POP_PLOT_STRATUM_ASSGN")
+            .unwrap()
+            .rows
+            .clear();
+        assert_eq!(count(&[tx_input(&unassigned)]).unwrap_err().code(), REF_257);
+        let mut empty = db.clone();
+        empty.tables.get_mut("COND").unwrap().rows.clear();
+        assert_eq!(count(&[tx_input(&empty)]).unwrap(), (0, 0));
+        let mut wrong = empty.clone();
+        for row in &mut wrong.tables.get_mut("POP_EVAL").unwrap().rows {
+            *row.last_mut().unwrap() = SqlValue::Integer(22);
+        }
+        assert_eq!(count(&[tx_input(&wrong)]).unwrap_err().code(), REF_257);
+        empty.tables.get_mut("COND").unwrap().columns.clear();
+        assert_eq!(count(&[tx_input(&empty)]).unwrap_err().code(), REF_218);
+    }
+
+    #[test]
+    fn provisional_visits_refuse_contradictions_in_both_orders() {
+        let db = build_open_data_1_db("tx", 48, 482023, 351);
+        for (col, value) in [
+            (1, SqlValue::Text("OTHER".into())),
+            (1, SqlValue::Text("tx-P1".into())),
+            (2, SqlValue::Integer(22)),
+            (3, SqlValue::Integer(0)),
+            (3, SqlValue::Integer(1000)),
+            (3, SqlValue::Integer(1)),
+            (3, SqlValue::Text("403".into())),
+            (3, SqlValue::RealBits(403.0_f64.to_bits())),
+            (3, SqlValue::Null),
+            (4, SqlValue::Integer(2025)),
+        ] {
+            let mut broken = db.clone();
+            let rows = &mut broken.tables.get_mut("PLOT").unwrap().rows;
+            let mut copy = rows[0].clone();
+            copy[0] = SqlValue::Text(" tx-P1 ".into());
+            copy[col] = value;
+            rows.push(copy);
+            assert_eq!(count(&[tx_input(&broken)]).unwrap_err().code(), REF_218);
+            broken.tables.get_mut("PLOT").unwrap().rows.reverse();
+            assert_eq!(count(&[tx_input(&broken)]).unwrap_err().code(), REF_218);
+        }
+    }
+
+    #[test]
+    fn both_floors_count_the_same_visits() {
+        use SqlValue::{Integer, Text};
+        for counties in [19, 20, 21] {
+            for pairs in [199, 200, 201] {
+                let mut db = build_open_data_1_db("tx", 48, 482023, 351);
+                for name in ["PLOT", "COND", "POP_PLOT_STRATUM_ASSGN"] {
+                    db.tables.get_mut(name).unwrap().rows.clear();
+                }
+                for n in 0..pairs {
+                    let key = Text(format!("private-{n}"));
+                    let plot = vec![
+                        key.clone(),
+                        Text(format!("prev-{n}")),
+                        Integer(48),
+                        Integer(1 + n % counties),
+                        Integer(2015 + n % 11),
+                    ];
+                    db.tables.get_mut("PLOT").unwrap().rows.push(plot.clone());
+                    db.tables.get_mut("COND").unwrap().rows.push(vec![
+                        key.clone(),
+                        Integer(1),
+                        Integer(161),
+                    ]);
+                    db.tables
+                        .get_mut("POP_PLOT_STRATUM_ASSGN")
+                        .unwrap()
+                        .rows
+                        .push(vec![key, Integer(482023)]);
+                    if n == 0 {
+                        db.tables.get_mut("PLOT").unwrap().rows.push(plot);
+                    }
+                }
+                assert_eq!(
+                    count(&[tx_input(&db)]).unwrap(),
+                    (counties as u64, pairs as u64)
+                );
+                let rows = &mut db.tables.get_mut("PLOT").unwrap().rows;
+                rows[0][3] = Integer(counties + 1);
+                assert_eq!(count(&[tx_input(&db)]).unwrap_err().code(), REF_218);
+            }
+        }
     }
 
     pub fn query_log_binds_inputs() {

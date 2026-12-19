@@ -48,6 +48,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
 > and see how the choice changes.
 > [Fund two payouts from one shift](#can-the-shift-cover-two-payouts) and check the cash left after each.
+> [Find how many extra days to ask for](#how-many-extra-days-should-i-ask-for) and which invoices would shorten the wait.
 > [Find how much to collect to earn a target after loan costs](#how-much-must-clear-to-earn-a-target-after-financing).
 > [Test a delay across every mill paid by the same buyer](#what-if-one-buyer-pays-several-mills-late).
 > [Plan around a partial payment](#what-if-the-buyer-can-only-pay-part-of-the-bill).
@@ -1542,6 +1543,57 @@ The loan's `events` show cash before transfers. Read the chosen offer's
 the conditional collection's `scheduled.payouts`. Each date can have
 a different worst delay. The dispatch CSV adds each payout and minimum
 balance to every instruction. These are simulated plans. No money moves.
+
+#### How many extra days should I ask for?
+
+In the [two-payout example](#can-the-shift-cover-two-payouts), a mill
+could pay a day late. The original days 15 and 30 leave no feasible
+dispatch. How much time would let the crew work, and how much would
+let the job earn $5,000 after financing?
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --finance --pay-by 15 3000 --pay-by 30 4000 --cover-late \
+  --payout-grace 365 --collect-for 5000
+```
+
+**One extra day** for each payment allows seven loads on Local.
+**Sixteen extra days** allow eleven loads on Season and meet the target
+without collecting any old invoices. The table uses the lowest shift
+contribution across scheduled payments and each single late mill.
+
+| Extra days allowed per payout | Earliest payouts on the chosen routes | Best contribution with current funds | Least to collect for $5,000 |
+|---|---|---:|---:|
+| 0 | No plan | Infeasible | Out of reach |
+| 1–15 | Days 16 and 31 | $4,764.49 | $383.92 |
+| 16–365 | Days 31 and 46 | $5,067.27 | $0 |
+
+If the other crews can wait only one day, the target requires $380.80
+from PineCo invoice R-1 and $3.12 from R-2 before opening. With that
+payment, ten loads on Season earn at least $5,013.33. A cent less brings
+the best contribution down to $4,895.14. A pending or returned payment
+leaves the job with its original $3,000. Use `--collection-cap PineCo 383.91`
+to see how that limit changes the wait.
+
+`--payout-grace` allows each payout to move independently by up to 0–365
+days, in the original order. The last possible day must be at most
+99999. The comparison keeps mill receipts, loan maturity, the cash floor
+and any `--cash-by` test on their original terms. It assumes no cost for
+moving a payout. A later payout cannot repair a missed loan payment.
+
+In JSON, `payout_grace.windows` covers every whole number of extra days
+from zero through the limit. Each window shows the best dispatch under
+`current` and, with `--collect-for`, the least collection under `for_target`.
+A null plan means no solution in that window. Each plan gives its own
+routes and earliest safe `payouts`. Transfers falling on one day are
+combined. Their `requested_days` identify the original obligations.
+
+The command above **exits 1** because the original dates still control
+dispatch. The comparison accepts text or JSON only. After agreeing on
+new dates and recording cleared payments, rerun with the agreed
+`--pay-by` dates and amounts, omit `--payout-grace` and `--collect-for`,
+and review the plan before using `--dispatch-csv`.
 
 #### How much must clear to earn a target after financing?
 

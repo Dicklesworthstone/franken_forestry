@@ -3,6 +3,34 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Find the smallest workable payout extension (ff-wp-06-fyq.42)
+
+- [x] Check recent history, Agent Mail, Beads, owner prerequisites and the cash ledger.
+- [x] Locate the manual steps between a refused dispatch and a viable set of dates.
+- [x] Search all permitted extensions without charging interest twice or changing receipt dates.
+  - [x] Keep the opening, floor, fixed balance test, earlier deliveries and crew constraints.
+  - [x] Find the earliest safe date of every transfer on the winning routes across all required delays.
+  - [x] Combine same-day releases and replay the resulting balances and the fixed cash test.
+  - [x] Use the first feasible day of the winner to skip equivalent later choices.
+- [x] Return contiguous intervals and explain the first feasible schedule without issuing instructions.
+- [x] Test day zero, crossed deadlines, idle and infeasible shifts, delayed buyers and partial dispatch.
+- [x] Compare 39 direct dates and all 366 grace settings with independent payment paths.
+- [x] Retain the tested scope.
+  [Independent calendar replay](../docs/delivery/artifacts/18c8e64123d821874c63fd5afd739af78ccb06b14edf8707bc36342e67f0cb2e) covers South80 at `8055050` with any one mill a day late and no fee for moving payouts.
+
+## Compare grace with collecting old invoices (ff-wp-06-fyq.43)
+
+- [x] Solve the same calendars for a target return with capped and uncapped invoice payments.
+  - [x] Preserve credit, receipt allocation, maturity, cash and contribution checks.
+  - [x] Reprice conditional routes at exactly the quoted collection.
+  - [x] Split windows when either the current or conditional plan ceases to fit.
+  - [x] Show the earliest feasible collection and the first window needing no new receipts.
+- [x] Test missing and zero collections, adjacent caps and unchanged current dispatch.
+- [x] Verify scheduled and conditional choices against direct solves and dated receipts.
+- [x] Document the trade between $383.92 and 16 days of grace.
+- [x] Run regressions, keep proof and close both tested items.
+  [All 322 tests passed](../docs/delivery/artifacts/18c8e64123d821874c63fd5afd739af78ccb06b14edf8707bc36342e67f0cb2e). Three simulated dispatch exports matched and four receipt states reconciled. No live payments or dispatches.
+
 ## Fund several withdrawals from one timber shift (ff-wp-06-fyq.40)
 
 - [x] Check Agent Mail, history, Beads dependencies, the dispatch example and debt service rules.

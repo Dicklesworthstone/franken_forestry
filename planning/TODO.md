@@ -11,7 +11,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Retain the offered quote, delivered minimum and one-cent predecessor with paired evidence.
   - [x] Preserve open invoices and distinguish unknown value from an unreachable target.
   - [ ] Test zero and positive discount, reversed dates, invalid inputs, minimum and maximum prices.
-- [ ] Check the thresholds against the original schedule command and independent cash flows on RCH.
+- [x] Check the thresholds against the original schedule command and independent cash flows on RCH.
 
 ## Find one bid covering the whole price and timing grid (ff-wp-07-i05.45)
 
@@ -19,9 +19,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Compare the proposed bid with every settlement schedule and market assumption.
   - [x] Find the minimum base quote, replay it and show every binding case one cent below.
   - [x] Withhold a common minimum on missing receipts, a zero model price or an exhausted price range.
-- [ ] Cross-check the grid against the impact command and independent rational rounding.
+- [x] Cross-check the grid against the impact command and independent rational rounding.
+  RCH job `30158497307954728` matched 200 cases, 6 schedules and 45 market comparisons.
 - [ ] Run Rust regressions and the operator example. Document units, use and limits.
 - [ ] Retain results, reconcile Beads and run static checks on the finished revision.
+
+## Keep custody evidence after a terms outage (ff-bd-115-btm)
+
+- [x] Claim the raw capture work and check the live selection and mirror role boundary.
+- [x] Reproduce an undetected loss after failed terms, a retry and a changed body on loopback.
+  On `90e206b` verification, pending retry and forecast export returned 0 with the original missing.
+- [x] Preserve distinct unreceipted digests in custody through outages, recovery and ordinary refresh.
+  - [x] Carry forward old pending records. Keep these bodies out of receipts, vintage counts and exports.
+  - [x] Rehash each referenced custody path. Detect missing, damaged or substituted history before retry.
+    At `0ff21f2`, both orders of ten releases retained 18 earlier bodies. Removing them one by one
+    produced 144 expected refusals across verification, retry, forecast export and handoff. No requests.
+- [x] Retain [the reproduction and regressions](../docs/delivery/artifacts/821211618186baa5b67cec1e5a2befb405777e7b70d05ea68482d3b4db57b75e).
+  Week-1 passed 120 tests including 11 pending retry tests. The repository passed 360 tests.
+  Capture passed all 14 loopback steps and the forecast archive passed all 11 steps.
+- [ ] Live capture awaits the approved manifest, publisher settings and mirror account. Older links
+  that no status record identifies cannot be recovered from a raw digest alone.
 
 ## Keep rejected loads in custody (ff-wp-06-fyq.50)
 

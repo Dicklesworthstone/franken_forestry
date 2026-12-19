@@ -1,0 +1,302 @@
+ff-bd-115-btm in progress, raw custody after an outage fetching publication terms
+Before 90e206b1c17ebcacbf0b2debfcc30484f5f6ca78
+After 0ff21f2348f56de87f97fb95f1c24fbac2ffe5e9
+Local synthetic loopback with curl and injected test role. No live publisher requests, payload parsing,
+owner approvals, mirror account, Rust ingest qualification or GATE-DATA-01.
+Only an existing pending digest or a new observation can be carried forward, not a lost link.
+Python 3.15.0. Run from the repository root.
+sha256 75d8af0b1b3e12cab8b54ba1ac936166873214284dc62c64a85578f0174288e0 tools/week1/verify.py
+sha256 05614ac965c9af757301da664fdf6c3f308b5359e840e1d8720a7676b06df70e tools/week1/capture.py
+sha256 bfb5ea53e4ad82146d43341846e769aea966067c86e208323fcf44bebf6515da tools/week1/test_capture.py
+
+wbefore
+pending after terms outage 4848cc478b0e91706f1f5ee0d18a015057cb57535a0aa38e62e21dcd90a7343c
+recovered 1 current bootstrap (0, [['c75af4a2cbca7268009788dec49cd13e87f252e9304f834638baf9a3f67cde5e']])
+original referenced False
+stored original missing --verify-only exit 0 267 False requests 0
+stored original missing --retry-pending exit 0 267 False requests 0
+stored original missing --bootchain-inputs exit 0 267 False requests 0
+
+wfixed
+pending after terms outage 4848cc478b0e91706f1f5ee0d18a015057cb57535a0aa38e62e21dcd90a7343c
+recovered 1 current bootstrap (0, [['c75af4a2cbca7268009788dec49cd13e87f252e9304f834638baf9a3f67cde5e']])
+original referenced True
+stored original missing --verify-only exit 8 267 True requests 0
+stored original missing --retry-pending exit 8 267 True requests 0
+stored original missing --bootchain-inputs exit 8 267 True requests 0
+
+recovery
+10 releases, 9 current hashes, 18 earlier bodies, 72 refusals, 0 new requests. All bindings restored.
+10 releases, 9 current hashes, 18 earlier bodies, 72 refusals, 0 new requests. All bindings restored.
+
+python3 -BI - <<'PY'
+import sys
+sys.path.insert(0,'tools/week1')
+from test_capture import PendingRetryTests, ROW, BODY, TERMS_BODY, sha, store, Path
+t=PendingRetryTests()
+t.setUp()
+try:
+    t.env.write([ROW], t.contacts("usfs"))
+    t.server.routes["/terms.html"]={"status":503}
+    assert t.env.run()[0]==4
+    st=store.Store(t.env.root)
+    original=Path(st.object_path(sha(BODY),True))
+    assert original.read_bytes()==BODY
+    print("pending after terms outage", sha(BODY))
+    t.server.routes["/data.bin"]={"body":b"new release"}
+    t.server.routes["/terms.html"]={"body":TERMS_BODY}
+    result, paths=t.retry(0)
+    assert paths==["/data.bin","/terms.html"]
+    print("recovered",result["summary"]["captured"],"current bootstrap",t.env.run("--bootchain-inputs")[:2])
+    print("original referenced",sha(BODY) in store.p8(st.read_json(st.status,"usfs.fixture__1")).decode())
+    original.rename(original.with_name("unavailable"))
+    for flag in ["--verify-only","--retry-pending","--bootchain-inputs"]:
+        count=t.server.requests
+        code,lines,err=t.env.run(flag)
+        print("stored original missing",flag,"exit",code,"267", "FFOREST-REF-267" in str(lines), "requests",t.server.requests-count)
+finally:
+    t.doCleanups()
+PY
+
+python3 -BI - <<'PY'
+import sys, hashlib, json
+from pathlib import Path
+sys.path.insert(0,"tools/week1")
+from test_handoff import HandoffTests, inputs, POPULATION
+from testsupport import TERMS_BODY
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def exercise(rows):
+    t=HandoffTests()
+    t.setUp()
+    try:
+        args=inputs(t.env,rows)
+        def publish(prefix, terms):
+            for *_,label in rows:
+                t.server.routes["/"+label]={"body":(prefix+label).encode()}
+            t.server.routes["/terms"]={"body":TERMS_BODY} if terms else {"status":503}
+        def run(rc,*options):
+            actual,lines,err=t.env.run(*options)
+            assert actual==rc,(actual,rc,options,err)
+            return lines[-1]
+        for i,key in enumerate(("first","first","second")):
+            publish(key,False)
+            status=run(4,*((["--retry-pending"] if i else [])))["summary"]
+            assert (status["captured"],status["pending"])==(0,len(rows))
+            assert all("pending" in b for b in run(4,*args)["bindings"])
+        publish("last",True)
+        recovered=run(0,"--retry-pending")["summary"]
+        assert not recovered["revised_rows"] and recovered["captured"]==len(rows)
+        boot=run(0,"--bootchain-inputs")
+        assert boot==sorted({digest(("last"+r[-1]).encode()) for r in rows})
+        bindings=run(0,*args)["bindings"]
+        assert len(bindings)==len(rows)
+        names={(b["publisher"],b["release"]):b for b in bindings}
+        root=Path(t.env.root)
+        originals=set()
+        for pub,release,_,_,label in rows:
+            b=names[pub,release]
+            status=(root/"mirror/week1/status"/(pub+"__"+release+".json")).read_bytes()
+            assert b["status_sha256"]==digest(status)
+            held=[digest((p+label).encode()) for p in ("first","second")]
+            assert json.loads(status)["unreceipted_history"]==held
+            originals.update(held)
+            raw,receipt=t.env.receipt(pub,release)
+            assert b["receipt_sha256"]==digest(raw)
+            assert receipt["content_sha256"]==digest(("last"+label).encode())
+        assert originals.isdisjoint(boot)
+        before=t.server.requests
+        failures=0
+        for d in sorted(originals):
+            path=root/"custody/week1/raw"/d
+            saved=path.with_name("unavailable")
+            path.rename(saved)
+            for options in (["--verify-only"],["--bootchain-inputs"],args,["--retry-pending"]):
+                err=run(8,*options)["summary"]
+                assert not err["identity"]["holds"] and len(err["missing_objects"])==1
+                matches=sum(digest((p+label).encode())==d for *_,label in rows for p in ("first","second"))
+                assert err["captured"]==len(rows)-matches and err["pending"]==0
+                assert err["missing_objects"][0]["code"]=="FFOREST-REF-267"
+                failures+=1
+            saved.rename(path)
+        assert before==t.server.requests
+        assert bindings==run(0,*args)["bindings"]
+        print(len(rows),"releases,",len(boot),"current hashes,",len(originals),"earlier bodies,",failures,"refusals, 0 new requests. All bindings restored.")
+    finally:
+        t.doCleanups()
+exercise(POPULATION)
+exercise(tuple(reversed(POPULATION)))
+PY
+
+python3 -BI -m unittest discover -s tools/week1 -v -k PendingRetryTests
+Ran 11 tests in 8.235s
+
+OK
+
+python3 -BI -m unittest discover -s tools/week1 -v
+test_capture_to_frozen_forecasts_and_archive (test_capture.BootstrapInputsTests.test_capture_to_frozen_forecasts_and_archive) ... ok
+test_no_consumer_treats_object_keys_as_receipts (test_capture.BootstrapInputsTests.test_no_consumer_treats_object_keys_as_receipts) ... ok
+test_role_pending_terms_and_corrupt_store_never_export_partial_inputs (test_capture.BootstrapInputsTests.test_role_pending_terms_and_corrupt_store_never_export_partial_inputs) ... ok
+test_two_capture_dates_feed_one_forecast_chain_without_union (test_capture.BootstrapInputsTests.test_two_capture_dates_feed_one_forecast_chain_without_union) ... ok
+test_incompatible_modes (test_capture.PendingRetryTests.test_incompatible_modes) ... ok
+test_late_orphan_receipt_stops_the_whole_retry_before_fetch (test_capture.PendingRetryTests.test_late_orphan_receipt_stops_the_whole_retry_before_fetch) ... ok
+test_only_pending_retried_with_revisions_and_another_outage (test_capture.PendingRetryTests.test_only_pending_retried_with_revisions_and_another_outage) ... ok
+test_outage_after_success_never_reuses_the_old_receipt (test_capture.PendingRetryTests.test_outage_after_success_never_reuses_the_old_receipt) ... ok
+test_public_copy_cannot_replace_unreceipted_custody_copy (test_capture.PendingRetryTests.test_public_copy_cannot_replace_unreceipted_custody_copy) ... ok
+test_refuse_changed_completed_row_before_pending_request (test_capture.PendingRetryTests.test_refuse_changed_completed_row_before_pending_request) ... ok
+test_repin_needs_fresh_content_and_terms_and_retains_custody (test_capture.PendingRetryTests.test_repin_needs_fresh_content_and_terms_and_retains_custody) ... ok
+test_retry_requires_previous_pass_review_role_and_pin (test_capture.PendingRetryTests.test_retry_requires_previous_pass_review_role_and_pin) ... ok
+test_terms_outages_survive_retries_without_becoming_receipts (test_capture.PendingRetryTests.test_terms_outages_survive_retries_without_becoming_receipts) ... ok
+test_unreceipted_history_must_survive_the_next_write_intact (test_capture.PendingRetryTests.test_unreceipted_history_must_survive_the_next_write_intact) ... ok
+test_verify_all_rows_before_retry_even_when_damage_could_be_refetched (test_capture.PendingRetryTests.test_verify_all_rows_before_retry_even_when_damage_could_be_refetched) ... ok
+test_presale_raw_only (test_capture.PresaleTests.test_presale_raw_only) ... ok
+test_tool_modules_are_stdlib_only_and_do_not_parse (test_capture.PresaleTests.test_tool_modules_are_stdlib_only_and_do_not_parse) ... ok
+test_rehash_every_stored_object (test_capture.PropertyTests.test_rehash_every_stored_object) ... ok
+test_rerun_is_idempotent_except_retrieved (test_capture.PropertyTests.test_rerun_is_idempotent_except_retrieved) ... ok
+test_row_order_changes_nothing (test_capture.PropertyTests.test_row_order_changes_nothing) ... ok
+test_changed_terms_keep_original_and_quarantined_observation (test_capture.RetainedObservationsTests.test_changed_terms_keep_original_and_quarantined_observation) ... ok
+test_corrupt_history_blocks_recapture (test_capture.RetainedObservationsTests.test_corrupt_history_blocks_recapture) ... ok
+test_distinct_releases_cannot_share_a_store_path (test_capture.RetainedObservationsTests.test_distinct_releases_cannot_share_a_store_path) ... ok
+test_duplicate_legacy_history_fails_before_fetch (test_capture.RetainedObservationsTests.test_duplicate_legacy_history_fails_before_fetch) ... ok
+test_interrupted_first_receipt_preserves_both_observations (test_capture.RetainedObservationsTests.test_interrupted_first_receipt_preserves_both_observations) ... ok
+test_legacy_first_capture_survives_interrupted_current_receipt_update (test_capture.RetainedObservationsTests.test_legacy_first_capture_survives_interrupted_current_receipt_update) ... ok
+test_legacy_outage_cannot_erase_an_unlinked_receipt (test_capture.RetainedObservationsTests.test_legacy_outage_cannot_erase_an_unlinked_receipt) ... ok
+test_missing_status_does_not_replace_the_only_receipt (test_capture.RetainedObservationsTests.test_missing_status_does_not_replace_the_only_receipt) ... ok
+test_old_history_must_cover_current_receipt_before_retry (test_capture.RetainedObservationsTests.test_old_history_must_cover_current_receipt_before_retry) ... ok
+test_revision_after_outage_preserves_original_interval_and_bytes (test_capture.RetainedObservationsTests.test_revision_after_outage_preserves_original_interval_and_bytes) ... ok
+test_truncating_or_reordering_prior_revisions_cannot_move_first_observation (test_capture.RetainedObservationsTests.test_truncating_or_reordering_prior_revisions_cannot_move_first_observation) ... ok
+test_environment_cannot_assert_the_role (test_capture.RoleTests.test_environment_cannot_assert_the_role) ... ok
+test_euid_mirror_only (test_capture.RoleTests.test_euid_mirror_only) ... ok
+test_matching_uid_proceeds (test_capture.RoleTests.test_matching_uid_proceeds) ... ok
+test_no_flag_can_assert_the_role (test_capture.RoleTests.test_no_flag_can_assert_the_role) ... ok
+test_real_cli_refuses_for_a_non_mirror_account (test_capture.RoleTests.test_real_cli_refuses_for_a_non_mirror_account) ... ok
+test_deleting_a_receipt_breaks_identity (test_capture.SummaryAndVerifyTests.test_deleting_a_receipt_breaks_identity) ... ok
+test_deleting_a_status_record_breaks_identity (test_capture.SummaryAndVerifyTests.test_deleting_a_status_record_breaks_identity) ... ok
+test_flip_byte_218 (test_capture.SummaryAndVerifyTests.test_flip_byte_218) ... ok
+test_flip_in_header_object_and_missing_object (test_capture.SummaryAndVerifyTests.test_flip_in_header_object_and_missing_object) ... ok
+test_identity (test_capture.SummaryAndVerifyTests.test_identity) ... ok
+test_lost_unreceipted_custody_bytes_fail_verification (test_capture.SummaryAndVerifyTests.test_lost_unreceipted_custody_bytes_fail_verification) ... ok
+test_malformed_status_is_reported_without_crashing_summary (test_capture.SummaryAndVerifyTests.test_malformed_status_is_reported_without_crashing_summary) ... ok
+test_read_existing_receipt_without_new_status_digest (test_capture.SummaryAndVerifyTests.test_read_existing_receipt_without_new_status_digest) ... ok
+test_receipt_swapped_between_releases_with_same_url (test_capture.SummaryAndVerifyTests.test_receipt_swapped_between_releases_with_same_url) ... ok
+test_rehash_once_per_path_including_shared_terms (test_capture.SummaryAndVerifyTests.test_rehash_once_per_path_including_shared_terms) ... ok
+test_verify_only_fetches_nothing_and_creates_nothing (test_capture.SummaryAndVerifyTests.test_verify_only_fetches_nothing_and_creates_nothing) ... ok
+test_verify_rejects_replaced_manifest_url_or_terms (test_capture.SummaryAndVerifyTests.test_verify_rejects_replaced_manifest_url_or_terms) ... ok
+test_literal_terms_url_and_damaged_private_copy (test_capture.TermsObservationTests.test_literal_terms_url_and_damaged_private_copy) ... ok
+test_observation_cannot_be_combined_with_manifest_or_offline_flags (test_capture.TermsObservationTests.test_observation_cannot_be_combined_with_manifest_or_offline_flags) ... ok
+test_observation_requires_role_exact_rationale_and_real_curl_pin (test_capture.TermsObservationTests.test_observation_requires_role_exact_rationale_and_real_curl_pin) ... ok
+test_private_terms_without_manifest_then_activation_and_changed_terms (test_capture.TermsObservationTests.test_private_terms_without_manifest_then_activation_and_changed_terms) ... ok
+test_refused_redirect_http_error_and_empty_body_offer_no_digest (test_capture.TermsObservationTests.test_refused_redirect_http_error_and_empty_body_offer_no_digest) ... ok
+test_unreviewed_or_ambiguous_list_makes_no_requests_or_writes (test_capture.TermsObservationTests.test_unreviewed_or_ambiguous_list_makes_no_requests_or_writes) ... ok
+test_unverified_or_invalid_terms_never_start_either_transfer (test_capture.TermsObservationTests.test_unverified_or_invalid_terms_never_start_either_transfer) ... ok
+test_withdrawn_review_or_changed_tier_blocks_exports_but_preserves_offline_rehash (test_capture.TermsObservationTests.test_withdrawn_review_or_changed_tier_blocks_exports_but_preserves_offline_rehash) ... ok
+test_matching_terms_stays_in_mirror (test_capture.TermsTests.test_matching_terms_stays_in_mirror) ... ok
+test_mismatch_to_custody_pending_268 (test_capture.TermsTests.test_mismatch_to_custody_pending_268) ... ok
+test_missing_terms_url_is_pending_with_zero_requests (test_capture.TermsTests.test_missing_terms_url_is_pending_with_zero_requests) ... ok
+test_terms_fetch_failure_holds_row_and_keeps_content_in_custody (test_capture.TermsTests.test_terms_fetch_failure_holds_row_and_keeps_content_in_custody) ... ok
+test_a_substitute_curl_binary_fails_the_pin (test_fetch.FetchTests.test_a_substitute_curl_binary_fails_the_pin) ... ok
+test_ambiguous_curl_pin_never_selects_first_row (test_fetch.FetchTests.test_ambiguous_curl_pin_never_selects_first_row) ... ok
+test_curl_pin_mismatch_526 (test_fetch.FetchTests.test_curl_pin_mismatch_526) ... ok
+test_declared_user_agent_is_sent (test_fetch.FetchTests.test_declared_user_agent_is_sent) ... ok
+test_missing_contact_is_pending_268_with_zero_requests (test_fetch.FetchTests.test_missing_contact_is_pending_268_with_zero_requests) ... ok
+test_missing_stack_lock_is_526 (test_fetch.FetchTests.test_missing_stack_lock_is_526) ... ok
+test_pin_accepts_the_matching_curl (test_fetch.FetchTests.test_pin_accepts_the_matching_curl) ... ok
+test_rate_cap_10_allows_10 (test_fetch.FetchTests.test_rate_cap_10_allows_10) ... ok
+test_rate_cap_default_1 (test_fetch.FetchTests.test_rate_cap_default_1) ... ok
+test_rate_limiter_unit (test_fetch.FetchTests.test_rate_limiter_unit) ... ok
+test_redirect_inside_hosts_is_followed (test_fetch.FetchTests.test_redirect_inside_hosts_is_followed) ... ok
+test_redirect_outside_hosts_pending_268 (test_fetch.FetchTests.test_redirect_outside_hosts_pending_268) ... ok
+test_status_404_is_pending_268 (test_fetch.FetchTests.test_status_404_is_pending_268) ... ok
+test_timeout_is_pending_268 (test_fetch.FetchTests.test_timeout_is_pending_268) ... ok
+test_unset_user_agent_is_pending_268_with_zero_requests (test_fetch.FetchTests.test_unset_user_agent_is_pending_268_with_zero_requests) ... ok
+test_ambiguous_selection_refuses_before_io (test_handoff.HandoffTests.test_ambiguous_selection_refuses_before_io) ... ok
+test_changed_bytes_under_one_release_cannot_inherit_first_vintage (test_handoff.HandoffTests.test_changed_bytes_under_one_release_cannot_inherit_first_vintage) ... ok
+test_explicit_rename_and_two_vintages (test_handoff.HandoffTests.test_explicit_rename_and_two_vintages) ... ok
+test_invalid_consumer_map_stops_before_capture_or_retry (test_handoff.HandoffTests.test_invalid_consumer_map_stops_before_capture_or_retry) ... ok
+test_missing_and_draft (test_handoff.HandoffTests.test_missing_and_draft) ... ok
+test_pending_holds_follow_exact_map_until_both_issues_recover (test_handoff.HandoffTests.test_pending_holds_follow_exact_map_until_both_issues_recover) ... ok
+test_prefix_does_not_cover_ttpt (test_handoff.HandoffTests.test_prefix_does_not_cover_ttpt) ... ok
+test_refuse_one_missing_and_one_surplus_even_at_equal_size (test_handoff.HandoffTests.test_refuse_one_missing_and_one_surplus_even_at_equal_size) ... ok
+test_single_changes (test_handoff.HandoffTests.test_single_changes) ... ok
+test_committed_registries_parse (test_manifest.CommittedRegistryTests.test_committed_registries_parse) ... ok
+test_no_personal_data_in_owned_files (test_manifest.CommittedRegistryTests.test_no_personal_data_in_owned_files) ... ok
+test_rejects_duplicate_publisher_and_unknown_key (test_manifest.IdentityTests.test_rejects_duplicate_publisher_and_unknown_key) ... ok
+test_unset_contact_and_defaults (test_manifest.IdentityTests.test_unset_contact_and_defaults) ... ok
+test_accepts_typed_rows (test_manifest.ManifestTests.test_accepts_typed_rows) ... ok
+test_expected_issues_listed (test_manifest.ManifestTests.test_expected_issues_listed) ... ok
+test_rejects_bad_terms_hex (test_manifest.ManifestTests.test_rejects_bad_terms_hex) ... ok
+test_rejects_duplicate_key (test_manifest.ManifestTests.test_rejects_duplicate_key) ... ok
+test_rejects_other_tables_and_unsafe_names (test_manifest.ManifestTests.test_rejects_other_tables_and_unsafe_names) ... ok
+test_rejects_outside_subset (test_manifest.ManifestTests.test_rejects_outside_subset) ... ok
+test_rejects_unknown_key (test_manifest.ManifestTests.test_rejects_unknown_key) ... ok
+test_rejects_wrong_types_and_missing_keys (test_manifest.ManifestTests.test_rejects_wrong_types_and_missing_keys) ... ok
+test_empty_manifest_refused (test_manifest.SelectionPrecheckRunTests.test_empty_manifest_refused) ... ok
+test_expected_issues_refuse_run_when_family_short (test_manifest.SelectionPrecheckRunTests.test_expected_issues_refuse_run_when_family_short) ... ok
+test_positive_when_every_row_has_rationale (test_manifest.SelectionPrecheckRunTests.test_positive_when_every_row_has_rationale) ... ok
+test_refuses_without_rationale (test_manifest.SelectionPrecheckRunTests.test_refuses_without_rationale) ... ok
+test_unverified_url_pending_268 (test_manifest.SelectionPrecheckRunTests.test_unverified_url_pending_268) ... ok
+test_date_and_note_on_rationale_line (test_manifest.SelectionTests.test_date_and_note_on_rationale_line) ... ok
+test_fifth_key_fails_the_four_key_rule (test_manifest.SelectionTests.test_fifth_key_fails_the_four_key_rule) ... ok
+test_missing_rationale_text_counts_as_missing (test_manifest.SelectionTests.test_missing_rationale_text_counts_as_missing) ... ok
+test_argv_redacts_secrets (test_store.ReceiptTests.test_argv_redacts_secrets) ... ok
+test_headers_kept_only_in_custody (test_store.ReceiptTests.test_headers_kept_only_in_custody) ... ok
+test_p8_field_set (test_store.ReceiptTests.test_p8_field_set) ... ok
+test_path_and_time_rule (test_store.ReceiptTests.test_path_and_time_rule) ... ok
+test_redact_argv_unit (test_store.ReceiptTests.test_redact_argv_unit) ... ok
+test_body_named_by_sha256 (test_store.StoreTests.test_body_named_by_sha256) ... ok
+test_empty_body_is_stored (test_store.StoreTests.test_empty_body_is_stored) ... ok
+test_no_transform (test_store.StoreTests.test_no_transform) ... ok
+test_protected_to_custody (test_store.StoreTests.test_protected_to_custody) ... ok
+test_terms_bytes_stored_beside_content (test_store.StoreTests.test_terms_bytes_stored_beside_content) ... ok
+test_untiered_row_fails_closed_into_custody (test_store.StoreTests.test_untiered_row_fails_closed_into_custody) ... ok
+test_unwritable_custody_is_exit_5_before_any_request (test_store.StoreTests.test_unwritable_custody_is_exit_5_before_any_request) ... ok
+test_every_corpus_file_is_covered_or_canonical (test_tomlsubset.CorpusTests.test_every_corpus_file_is_covered_or_canonical) ... ok
+test_every_fixture_matches_the_rust_verdict (test_tomlsubset.CorpusTests.test_every_fixture_matches_the_rust_verdict) ... ok
+test_planted_negative_would_fire (test_tomlsubset.CorpusTests.test_planted_negative_would_fire) ... ok
+test_refusal_message_names_file_line_construct (test_tomlsubset.CorpusTests.test_refusal_message_names_file_line_construct) ... ok
+
+----------------------------------------------------------------------
+Ran 120 tests in 80.318s
+
+OK
+
+python3 -BI -m unittest discover -s tests -p 'test_*.py' -v
+Ran 360 tests in 359.621s
+
+OK
+2 x 25 steps, 11 refusals and 2 interruptions per run, 18/18 planted defects caught, 0 skipped, 0 mismatches
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches
+
+bash e2e/data_week1_capture.sh
+{"bead": "BD-115", "exit_code": 0, "expected": {"exit": 0, "manifest_empty": true, "private_copy": true, "public_files": [], "requests": ["/terms.html"], "terms_sha256": "0944a11caecf3c03a5296e7188a2155524876c3394c08ca2064dbaa669fe75fe"}, "input_sha256": "64ffb48e7fbee675505a3b289dc4ba3ec183ee5697567f2db8c16b9f8b8f3298", "observed": {"exit": 0, "manifest_empty": true, "private_copy": true, "public_files": [], "requests": ["/terms.html"], "terms_sha256": "0944a11caecf3c03a5296e7188a2155524876c3394c08ca2064dbaa669fe75fe"}, "step": "observe_terms", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 0, "expected": {"rows": 4}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"rows": 4}, "step": "manifest_parse", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"captured": 2, "codes": ["FFOREST-REF-268", "FFOREST-REF-268"], "exit": 4, "pending": 2}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"captured": 2, "codes": ["FFOREST-REF-268", "FFOREST-REF-268"], "exit": 4, "pending": 2}, "step": "capture_run", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"captured_plus_pending": 4, "manifest_len": 4}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"captured_plus_pending": 4, "manifest_len": 4}, "step": "identity", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 0, "expected": {"mismatches": 0, "objects_checked_gt_0": true}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"mismatches": 0, "objects_checked_gt_0": true}, "step": "rehash", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 8, "expected": {"code": "FFOREST-REF-218", "exit": 8, "path": "custody/week1/raw/c6d0c05ecc08c065086f81cb07879aafbef20d8d85d6c6339ce4c1a139a31cc6"}, "input_sha256": "fb0d6e9dc83633544361be80b3600151976a5d97a5fd88f04df84c642d7bae7b", "observed": {"code": "FFOREST-REF-218", "exit": 8, "path": "custody/week1/raw/c6d0c05ecc08c065086f81cb07879aafbef20d8d85d6c6339ce4c1a139a31cc6"}, "step": "tamper", "ts": "2026-12-19T04:59:54Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 6, "expected": {"code": "FFOREST-REF-526", "exit": 6, "fetches": 0}, "input_sha256": "d2c393e6b466fba00d6dca64f5e1e1dbceb4aa1e2746d35f2d9f335309d41def", "observed": {"code": "FFOREST-REF-526", "exit": 6, "fetches": 0}, "step": "pin_mismatch", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"receipts": 2, "same_digests": true}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"receipts": 2, "same_digests": true}, "step": "rerun_idempotent", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 0, "expected": {"custody_mode": "0o700", "receipts_dir": ["usfs.fixture_gz__1.json", "usfs.fixture_ok__1.json"], "t1_in_custody": false, "t1_in_mirror": true, "t3_in_custody": true, "t3_in_mirror": false}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"custody_mode": "0o700", "receipts_dir": ["usfs.fixture_gz__1.json", "usfs.fixture_ok__1.json"], "t1_in_custody": false, "t1_in_mirror": true, "t3_in_custody": true, "t3_in_mirror": false}, "step": "layout", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"code": "FFOREST-REF-268", "content_in_custody": true, "content_in_mirror": false, "event": "TermsChange", "exit": 4, "terms_snapshot_in_custody": true}, "input_sha256": "9bf45deffc7f655f052eec6e0ba4deab4f4a2536d56a5eec8169eb958a57ff71", "observed": {"code": "FFOREST-REF-268", "content_in_custody": true, "content_in_mirror": false, "event": "TermsChange", "exit": 4, "terms_snapshot_in_custody": true}, "step": "terms_change", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"codes": ["FFOREST-REF-268"], "exit": 4, "requested": ["/redirect"]}, "input_sha256": "899674fb1838078bb8938cf4c9f8cd0c187dd9a16ff53c04bf1bf59f16ac1da5", "observed": {"codes": ["FFOREST-REF-268"], "exit": 4, "requested": ["/redirect"]}, "step": "redirect_off_list", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 7, "expected": {"code": "FFOREST-REF-330", "exit": 7, "requests": 0, "root_created": false}, "input_sha256": "1d239c9ec4dd5200448c63afd1fca4bb5cc20a1f517a90b97a946a8d71dcffe5", "observed": {"code": "FFOREST-REF-330", "exit": 7, "requests": 0, "root_created": false}, "step": "role_check", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 0, "expected": {"custody_0700": true, "exit": 0, "group": true, "nothing_changed": true, "user": true}, "input_sha256": "d5256747f98c2fb6251afa800b7220650af36278551419deacaf67f9a342b3e4", "observed": {"custody_0700": true, "exit": 0, "group": true, "nothing_changed": true, "user": true}, "step": "mirror_user_dry_run", "ts": "2026-12-19T04:59:55Z", "verdict": "pass"}
+{"bead": "BD-115", "exit_code": 4, "expected": {"bounded": true, "codes": ["FFOREST-REF-268"], "exit": 4}, "input_sha256": "5fc6f9f5ae0c73c6823c00838c2cd5b20d56103db978de5a49840aa5c0844536", "observed": {"bounded": true, "codes": ["FFOREST-REF-268"], "exit": 4}, "step": "stall_timeout", "ts": "2026-12-19T04:59:58Z", "verdict": "pass"}
+
+bash e2e/data_bootchain.sh
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"golden_write","input_sha256":"db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9","expected":"db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9","observed":"db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"golden_verify","input_sha256":"db01a50181c6d3ed519a59a2eb9d01382db2698423c9443cd44a05daf1e1a3c9","expected":"exit=0","observed":"{\"deferred_seqs\":[],\"forecasts\":5,\"head_digest\":\"ba5b77ac463d7128dadaad4471ebec9113098a356d7d44a330113902c5b51758\",\"head_seq\":5,\"ineligible_225\":[],\"lines\":6,\"missing_availability\":[0,1,4],\"receipts\":1,\"status\":\"ok\",\"unpairable_224\":[{\"baseline_seq\":2,\"code\":\"FFOREST-REF-224\",\"exit\":3,\"mismatches\":[\"question\",\"scoring\"],\"seq\":4}]}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"neg_seq_gap","input_sha256":"3c2e41ef0e0682d2c711b86f6ad2698ced08d5e76590022f3e63d2662f221bb7","expected":"{\"code\":\"FFOREST-REF-218\",\"exit\":8}","observed":"{\"code\":\"FFOREST-REF-218\",\"detail\":\"expected seq 2, got 3\",\"exit\":8,\"locator\":\"bootchain.line_2.seq\"}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"neg_broken_prev","input_sha256":"e807d24ac33bedd9883158e88d53141be3ed47f64f5069fd371eadaf75934d3e","expected":"{\"code\":\"FFOREST-REF-218\",\"exit\":8}","observed":"{\"code\":\"FFOREST-REF-218\",\"detail\":\"prev mismatch at seq 1\",\"exit\":8,\"locator\":\"bootchain.line_1.prev\"}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"neg_edited_line","input_sha256":"9f65095cb61c18d34cdd670fbcc27c3d75d09efd08fa14c66c0b0e0a90bcfa53","expected":"{\"code\":\"FFOREST-REF-218\",\"exit\":8}","observed":"{\"code\":\"FFOREST-REF-218\",\"detail\":\"prev mismatch at seq 2\",\"exit\":8,\"locator\":\"bootchain.line_2.prev\"}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"late_receipt","input_sha256":"4d913e67c573cfaab9e415a66e33dd9e848adddbdab864bb6b08e94e5c0bf8f8","expected":"{\"code\":\"FFOREST-REF-225\"}","observed":"{\"deferred_seqs\":[],\"forecasts\":5,\"head_digest\":\"4c4c3953d089a8f0b643bf0812de4634776588af70cdbb870dab144c8fa7ade8\",\"head_seq\":5,\"ineligible_225\":[{\"code\":\"FFOREST-REF-225\",\"cutoff_us\":1777593600000000,\"exit\":3,\"line_digest\":\"977475087ca4f38f2ea9b6b2b5cac2fdc18204a7a252e2c71ab1ab1ea4f55210\",\"receipt_at_hi_us\":1777680000000000,\"rule\":\"Availability\",\"seq\":1},{\"code\":\"FFOREST-REF-225\",\"cutoff_us\":1772323200000000,\"exit\":3,\"line_digest\":\"6a4a3aa7e68256aff0530de7b02b97b26261f45158878626ef385af941b4f28e\",\"receipt_at_hi_us\":1777680000000000,\"rule\":\"Strict\",\"seq\":2},{\"code\":\"FFOREST-REF-225\",\"cutoff_us\":1772323200000000,\"exit\":3,\"line_digest\":\"c8214422493552ba87357a2d546ad7fd67fa395174b32db1e91fe5b80f8d6560\",\"receipt_at_hi_us\":1777680000000000,\"rule\":\"Strict\",\"seq\":3},{\"code\":\"FFOREST-REF-225\",\"cutoff_us\":1777593600000000,\"exit\":3,\"line_digest\":\"3b8a8427adac95ae868ac2c9bc51852bec06c3572cb7e3338158b1ce71090a41\",\"receipt_at_hi_us\":1777680000000000,\"rule\":\"Availability\",\"seq\":4}],\"lines\":6,\"missing_availability\":[0],\"receipts\":1,\"status\":\"ok\",\"unpairable_224\":[{\"baseline_seq\":2,\"code\":\"FFOREST-REF-224\",\"exit\":3,\"mismatches\":[\"question\",\"scoring\"],\"seq\":4}]}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"info_files","input_sha256":"249b97643d4f49e871d1a984292e316a17a7cf96d614fc5a55ed1ce3206dc48c","expected":"all info/*.json & SHA256SUMS valid","observed":"ok","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"archive_drill","input_sha256":"63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13","expected":"63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13","observed":"63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"no_prospective_spend","input_sha256":"63eb38b68643984bf81ef2569030b3879b85f65b89c375a9f9d05cc8169d9e13","expected":"prospective_resolutions_spent=0","observed":"0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"daily_push","input_sha256":"baaba110999b0b2ff6a47e86a09fbd3b1180aa73927e76f1b5f71669afa38bf4","expected":"verified manifest after push","observed":"{\"commit_id\":\"727ebcded59cdbfa0f139938d521f85daf9e4f7f\",\"deferred_seqs\":[],\"head_seq\":4,\"info_sets\":\"2ed6ff2c3fc8a1798394cf236373e52870787e04453cb764eba166fb28c6c511\",\"manifest\":\"1f749849f1a3c0268d704953f376d706d7471d761a3cb4646a4fb5501bb23a57\",\"receipt_digest\":\"ea56714b8af12a844a9ab023911397989cfa4513faa800d00e6e866cbfb0d4d9\"}","verdict":"pass","exit_code":0}
+{"ts":"2026-12-19T04:59:54Z","bead":"BD-116","step":"archive_inputs","input_sha256":"964dc7937ef5800cf92bf951cfbc160158602f49a2994dd2b1993d38de2c1dfb","expected":"{\"code\":\"FFOREST-REF-218\",\"exit\":8}","observed":"{\"code\":\"FFOREST-REF-218\",\"detail\":\"cited content_sha256 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff absent from BD-115 receipts\",\"exit\":8,\"locator\":\"bootchain.archive.digest_not_capture\"}","verdict":"pass","exit_code":0}

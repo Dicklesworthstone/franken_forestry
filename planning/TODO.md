@@ -11,8 +11,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Compare each case with its own best schedule and purchase.
   - [x] Resolve equal worst losses by fee, then by capacity.
   - [x] Measure the reduction in worst loss before rounding, only for feasible pairs.
-- [ ] Test whether waiting to assign crews can rescue an infeasible fixed plan.
-- [ ] Verify choices and charges against exhaustive and CLI examples, retain evidence and close.
+- [x] Test whether waiting to assign crews can rescue an infeasible fixed plan.
+  - [x] Confirm that one later job can still be funded without the early sale.
+  - [x] Require two later jobs and check that only a rate-dependent early sale works.
+- [x] Verify choices and charges against exhaustive and CLI examples, retain evidence and close.
+  [All four replays](../docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85) matched the reported cash and value.
+  Waiting to assign crews reduced worst regret by $229.62 in the two-stand Sim example.
 
 ## Commit to a funded harvest before rates are known (ff-wp-05-5uf.54)
 
@@ -27,9 +31,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Verify winning cash, exact regret and removals in both cases.
   - [x] Distinguish a missing benchmark, incompatible choices and exhausted work.
 - [x] Connect the two-case decision to the funded settlement comparison.
-- [ ] Check a compromise, cash and fee boundaries, fractional ties and small exhaustive menus.
-- [ ] Run the public example and regression tests through RCH, retain the results and document limits.
-- [ ] Close only the tested Sim scope and run the repository checks.
+- [x] Check a compromise, cash and fee boundaries, fractional ties and small exhaustive menus.
+  - [x] Match 384 combinations against 18,432 schedule and purchase evaluations.
+  - [x] Check that one node below the search requirement refuses the whole study.
+- [x] Run the public example and regression tests through RCH, retain the results and document limits.
+- [x] Close only the tested Sim scope. Keep the strategic scheduling milestone open.
+  The [113 tests on c3277f2](../docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85) include the fixed S1 choice under both rates.
 
 ## Price a cut against the best plan retaining that product (ff-wp-05-5uf.53)
 

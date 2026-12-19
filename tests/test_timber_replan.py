@@ -251,3 +251,126 @@ class Replan(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.notices.write_text(HEADER + bad)
                 self.cli("--dispatch-csv", status=2)
+
+    def test_fewest_changes_exact_earnings_and_one_cent_above(self):
+        self.start()
+        self.notices.write_text(HEADER + CLOSED)
+        current = self.report("--max-changes", "1", status=1)
+        for target, count in (("0", 2), ("2710.35", 2), ("2710.36", 4), ("2766.52", 4), ("2766.53", None)):
+            data = self.report("--max-changes", "1", "--changes-for", target, status=1)
+            goal = data.pop("change_goal")
+            self.assertEqual(data, current)
+            self.assertEqual(goal["first_feasible"]["max_changes"], 2)
+            self.assertEqual(goal["before_first"], dict(max_changes=1, feasible=False))
+            self.assertEqual(goal["unrestricted"]["decision_net_cents"], 276652)
+            if count is None:
+                self.assertIsNone(goal["minimum"])
+                self.assertIsNone(goal["one_fewer"])
+            else:
+                self.assertEqual(goal["minimum"]["max_changes"], count)
+                self.assertEqual(len(goal["minimum"]["changes"]), count)
+                self.assertEqual(goal["one_fewer"]["max_changes"], count - 1)
+                if count == 4:
+                    self.assertEqual(goal["one_fewer"]["decision_net_cents"], 271035)
+                else:
+                    self.assertFalse(goal["one_fewer"]["feasible"])
+        text = self.cli("--changes-for", "2750", "--max-changes", "1", status=1)
+        self.assertIn("Fewest changes for $2,750.00  |  4", text)
+        self.assertIn("One fewer change  |  $2,710.35", text)
+        self.assertIn("Target out of reach", self.cli("--changes-for", "2766.53"))
+
+    def test_financed_threshold_against_every_cap_with_payout_and_buyer_delay(self):
+        self.start()
+        self.notices.write_text(HEADER + CLOSED)
+        terms = ("--finance", "--cover-buyer-late", "3", "--cash-by", "15", "900", "--pay-by", "46", "2000")
+        reports = [self.report(*terms, "--max-changes", str(i), status=int(i < 2)) for i in range(10)]
+        scores = [r["offers"][r["selected"]]["decision_net_cents"] if r["best"] else None for r in reports]
+        for target in (0, 320000, 329526, 329527):
+            data = self.report(*terms, "--max-changes", "3", "--changes-for", str(Decimal(target) / 100))
+            goal = data.pop("change_goal")
+            self.assertEqual(data, reports[3])
+            expected = next((i for i, net in enumerate(scores) if net is not None and net >= target), None)
+            if expected is None:
+                self.assertIsNone(goal["minimum"])
+                continue
+            self.assertEqual(goal["minimum"]["max_changes"], expected)
+            for point in (goal["minimum"], goal["one_fewer"], goal["first_feasible"], goal["unrestricted"]):
+                actual = reports[point["max_changes"]]
+                self.assertEqual(point["feasible"], bool(actual["best"]))
+                if point["feasible"]:
+                    self.assertEqual(point["facility"], actual["selected"])
+                    self.assertEqual(point["changes"], actual["progress"]["changes"])
+                    for name in ("routes", "decision_net_cents", "draw_cents", "fee_cents", "payouts", "cash_by"):
+                        self.assertEqual(point[name], actual["offers"][actual["selected"]][name])
+            if target == 320000:
+                self.assertEqual(expected, 6)
+                self.assertEqual(goal["one_fewer"]["decision_net_cents"], 317206)
+                self.assertEqual(goal["minimum"]["scheduled_net_cents"], 329713)
+                self.assertEqual(goal["minimum"]["decision_net_cents"], 329526)
+                self.assertEqual(goal["minimum"]["projected_job_cents"], 312500)
+
+    def test_return_funds_and_hypothetical_collections_stay_separate(self):
+        self.start()
+        self.notices.write_text(HEADER + CLOSED)
+        args = ("--cover-return", "B-1", "--max-changes", "4")
+        cash = self.report(*args, "--changes-for", "0.01", "--collection-steps")
+        self.assertEqual(cash["budget_cents"], 0)
+        self.assertEqual(cash["change_goal"]["first_feasible"]["max_changes"], 4)
+        self.assertIsNone(cash["change_goal"]["minimum"])
+        loan = self.report(*args, "--changes-for", "0", "--finance", "--collect-for", "100")
+        self.assertEqual(loan["change_goal"]["minimum"]["routes"], {})
+        self.assertEqual(loan["change_goal"]["unrestricted"]["decision_net_cents"], 0)
+        impossible = self.report(*args, "--changes-for", "0", budget="2999.99", status=1)
+        self.assertIsNone(impossible["change_goal"]["first_feasible"])
+        self.assertFalse(impossible["change_goal"]["unrestricted"]["feasible"])
+
+    def test_issued_plan_controls_zero_change_replay_even_with_a_different_target(self):
+        self.start()
+        self.notices.write_text(HEADER + CLOSED)
+        issued = self.sale / "issued.json"
+        initial = self.report("--max-changes", "2", "--changes-for", "2750")
+        self.assertNotEqual(initial["best"]["routes"], initial["change_goal"]["minimum"]["routes"])
+        issued.write_text(json.dumps(initial))
+        later = self.report("--issued-from", issued, "--changes-for", "2700", day="2026-12-01")
+        goal = later["change_goal"]
+        self.assertEqual(goal["minimum"]["max_changes"], 0)
+        self.assertEqual(goal["minimum"]["routes"], initial["best"]["routes"])
+        self.assertIsNone(goal["one_fewer"])
+        self.assertEqual(goal["minimum"]["changes"], [])
+        initial["best"]["routes"] = initial["change_goal"]["minimum"]["routes"]
+        issued.write_text(json.dumps(initial))
+        self.cli("--issued-from", issued, "--changes-for", "0", day="2026-12-01", status=2)
+
+    def test_progress_excludes_transit_and_resets_a_rejected_instruction(self):
+        self.start()
+        (self.sale / "rejections.csv").write_text("sale,load,bid,rejected,reference,slot_used,extra_usd\n"
+                                                 "South80,T05,Fork,2026-11-30,FO5,0,50\n")
+        (self.sale / "in_transit.csv").write_text("sale,load,bid\nSouth80,T04,Fork\n")
+        flags = ("--job-cash", "17000", "--cash-floor", "175")
+        goal = self.report(*flags, "--changes-for", "2500", budget=None)["change_goal"]
+        plan = goal["minimum"]
+        self.assertEqual(goal["first_feasible"]["max_changes"], 0)
+        self.assertEqual(goal["unrestricted"]["max_changes"], 8)
+        self.assertNotIn("T04", plan["routes"])
+        self.assertNotIn("T05", goal["first_feasible"]["routes"])
+        replay = self.report(*flags, "--max-changes", str(plan["max_changes"]), budget=None)
+        self.assertEqual(plan["changes"], replay["progress"]["changes"])
+        self.assertEqual(plan["routes"], replay["best"]["routes"])
+        self.assertEqual(plan["projected_job_cents"], replay["best"]["projected_job_cents"])
+
+    def test_impossible_payout_refuses_even_with_all_instructions_free(self):
+        self.start()
+        self.notices.write_text(HEADER + CLOSED)
+        args = ("--finance", "--pay-by", "20", "99999", "--payout-grace", "5", "--changes-for", "0")
+        data = self.report(*args, status=1)
+        self.assertIsNone(data["change_goal"]["minimum"])
+        self.assertIn("No change limit", self.cli(*args, status=1))
+
+    def test_change_goal_is_a_comparison_only(self):
+        self.run_tool("--next-loads", "2026-11-30", "--budget", "0", "--changes-for", "0", status=2)
+        self.start()
+        for flag in ("--dispatch-csv", "--changes-csv", "--progress-csv", "--steps-csv"):
+            self.cli("--changes-for", "1250", flag, status=2)
+        for amount in ("-1", "12.333", "1e10", "inf"):
+            self.cli("--changes-for", amount, status=2)
+        self.cli("--changes-for", "0", "--changes-for", "1", status=2)

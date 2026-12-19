@@ -13,9 +13,8 @@ from margins import margins, return_reserve
 from receivables import display_revisions
 from sale import MAX_PRICE, dollars, extension, load_terms
 from shift_progress import (IDENTITY, MONEY, active_routes, changed_instructions, dispatch_values, display_progress,
-                            intake_changes, load_sources,
-                            read_decision, read_original, remaining_market, saved_number, verify_decision,
-                            verify_original, with_progress)
+                            intake_changes, load_sources, read_decision, read_original, remaining_market,
+                            saved_number, verify_decision, verify_original, with_progress)
 
 
 MAX_LOADS = 200
@@ -690,7 +689,7 @@ def change_goal(shift, current, target, solve):
 
 def display_change_goal(goal):
     target = dollars(goal["target_cents"])
-    print(f"Crew options with current funds  |  shift target {target}")
+    print(f"Crew comparison only  |  current funds  |  shift target {target}")
     first = goal["first_feasible"]
     if not first:
         print("  No change limit allows a funded shift.")
@@ -701,7 +700,7 @@ def display_change_goal(goal):
     if not best:
         print(f"  Target out of reach  |  best contribution {dollars(goal['unrestricted']['decision_net_cents'])}")
         return
-    loan = f"  |  {best['facility']} draw {dollars(best['draw_cents'])}" if "facility" in best else ""
+    loan = f"  |  {best['facility']} draw {dollars(best['draw_cents'])}" if best.get("draw_cents") else ""
     print(f"  Fewest changes for {target}  |  {best['max_changes']}"
           f"  |  contribution {dollars(best['decision_net_cents'])}{loan}")
     prior = goal["one_fewer"]

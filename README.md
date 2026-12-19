@@ -1407,6 +1407,41 @@ one no longer fits, resolve its actual delivery or return before issuing another
 shows what is left for new work. Crew exports identify the latest notice for each changed mill
 in `intake_references_json`. Keep the full JSON for each issued revision.
 
+#### How many instructions must change to make the shift pay?
+
+In the [Ridge closure](#what-if-the-mill-closes-after-the-first-dispatch), suppose the crew can
+change only one instruction. Keep this limit in the decision and ask how many changes would
+let the next shift earn $2,750.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 \
+  --resume-from "$work/first.csv" --max-changes 1 --changes-for 2750
+```
+
+The command exits 1. Both T07 and T09 were going to Ridge, so one change leaves a truck headed
+to a closed mill. Rerouting both to Fork earns $2,710.35. A third change buys no improvement.
+Four changes earn **$2,766.52**. Hold T04 and start T10 to Valley in addition to the two reroutes.
+
+With financing, the comparison uses contribution **after fees and interest** under the worst
+covered delay. Here Union can pay both mills three days late. The shift must also leave $900
+available on day 15 and pay out $2,000 on day 46.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 \
+  --resume-from "$work/first.csv" --max-changes 3 --changes-for 3200 \
+  --finance --cover-buyer-late 3 --cash-by 15 900 --pay-by 46 2000 --json
+```
+
+Five changes earn at most $3,172.06. Six reach **$3,295.26** with a $3,247.74 draw on Local.
+In JSON, `change_goal.first_feasible` shows the smallest workable limit and `minimum` the smallest
+that earns the target. `before_first` and `one_fewer` show the preceding limits if they exist.
+A null minimum means the target is out of reach even at `unrestricted`.
+
+The comparison uses current funds and agreed payout dates, excluding hypothetical collections
+or extra grace. It keeps any reserve against returned receipts. The original `--max-changes`
+still governs `best`, replay and the exit code. To issue a list, confirm the new limit and rerun
+with that `--max-changes` and `--changes-csv` in place of `--changes-for` and `--json`.
+
 #### What if I can change only one truck's instructions?
 
 Continue the [T05 example](#what-if-a-truck-has-left-but-the-mill-hasnt-weighed-it)

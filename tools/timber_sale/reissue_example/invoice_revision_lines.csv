@@ -1,0 +1,9 @@
+sale,bid,invoice,reference,ticket,product,unit,quantity,price_usd,gross_usd
+South80,Fork,F-1,Fork-A,001,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-A,002,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-A,003,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-A,004,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-B,001,Sawlog,green_short_ton,25,56,1400
+South80,Fork,F-1,Fork-B,002,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-B,003,Pulpwood,green_short_ton,25,30,750
+South80,Fork,F-1,Fork-B,004,Pulpwood,green_short_ton,25,30,750

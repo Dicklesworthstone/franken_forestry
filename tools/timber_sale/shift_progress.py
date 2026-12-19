@@ -68,6 +68,8 @@ def read_original(path, market, cutoff):
         header = next(csv.reader(stream, strict=True), [])
     if "covered_receipts_json" in header:
         raise ValueError(f"{path.name} requires the full --json decision to replay receipt return protection")
+    if "invoice_references_json" in header:
+        raise ValueError(f"{path.name} requires the full --json decision to replay invoice revisions")
     if header not in (fields, fields + JOB_FIELDS):
         raise ValueError(f"{path.name} needs an original --next-loads --dispatch-csv without --finance"
                          " or the full original --json report for a financed plan")

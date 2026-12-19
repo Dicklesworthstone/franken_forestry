@@ -8,7 +8,7 @@ import sys
 from typing import Optional
 
 from dispatch import decimal_text
-from reconciliation import display_reconciliation, reconcile_deliveries
+from reconciliation import display_reconciliation, read_delivery_lines, reconcile_deliveries
 from sale import amount, dollars, iso_day, label, load_terms, rows, same_sale
 
 
@@ -34,29 +34,54 @@ def accounts(directory, sale, bids):
 @dataclass(frozen=True)
 class Invoice:
     bid: str
-    issued: date
+    posted: date
+    reference: Optional[str]
     parts: dict
     due: dict
 
 
+def invoice_terms(r, where, issued, posted, reference=None):
+    due = iso_day(r["due"])
+    total, hold, dispute = (amount(r, k + "_usd", where) for k in ("amount", "holdback", "disputed"))
+    if not total or total < hold + dispute or bool(r["holdback_due"]) != bool(hold):
+        raise ValueError(f"{where} invalid invoice parts or missing holdback date")
+    release = iso_day(r["holdback_due"]) if hold else None
+    # A correction can retain the original due dates, including an overdue balance.
+    if due < issued or (release and release < issued):
+        raise ValueError(f"{where} amount due before issue")
+    return Invoice(r["bid"], posted, reference,
+                   dict(principal=total - hold - dispute, holdback=hold, disputed=dispute),
+                   dict(principal=due, holdback=release, disputed=None))
+
+
 def read_invoices(directory, sale, owners):
-    invoices = {}
-    fields = "bid invoice issued due amount_usd holdback_usd holdback_due disputed_usd"
-    for where, r in records(directory, sale, "invoices.csv", fields):
+    history = {}
+    fields = "due amount_usd holdback_usd holdback_due disputed_usd"
+    for where, r in records(directory, sale, "invoices.csv", "bid invoice issued " + fields):
         key, bid = label(r["invoice"]), r["bid"]
-        if key in invoices or bid not in owners:
+        if key in history or bid not in owners:
             raise ValueError(f"{where} duplicate invoice or missing buyer")
-        issued, due = iso_day(r["issued"]), iso_day(r["due"])
-        total, hold, dispute = (amount(r, k + "_usd", where) for k in ("amount", "holdback", "disputed"))
-        if not total or total < hold + dispute or bool(r["holdback_due"]) != bool(hold):
-            raise ValueError(f"{where} invalid invoice parts or missing holdback date")
-        release = iso_day(r["holdback_due"]) if hold else None
-        if due < issued or (release and release < issued):
-            raise ValueError(f"{where} amount due before issue")
-        invoices[key] = Invoice(bid, issued, dict(principal=total - hold - dispute,
-                                                  holdback=hold, disputed=dispute),
-                                dict(principal=due, holdback=release, disputed=None))
-    return invoices
+        issued = iso_day(r["issued"])
+        history[key] = [invoice_terms(r, where, issued, issued)]
+
+    headers = (directory / "invoice_revisions.csv").exists()
+    if headers != (directory / "invoice_revision_lines.csv").exists():
+        raise ValueError("supply invoice_revisions.csv and invoice_revision_lines.csv together")
+    if headers:
+        references, dates = set(), set()
+        for where, r in records(directory, sale, "invoice_revisions.csv", "bid invoice reference posted " + fields):
+            key, ref, posted = r["invoice"], label(r["reference"]), iso_day(r["posted"])
+            if key not in history or history[key][0].bid != r["bid"]:
+                raise ValueError(f"{where} unknown invoice or wrong mill")
+            issued = history[key][0].posted
+            if ref in references or (key, posted) in dates or posted <= issued:
+                raise ValueError(f"{where} require a unique reference and one revision per day after issue")
+            references.add(ref)
+            dates.add((key, posted))
+            history[key].append(invoice_terms(r, where, issued, posted, ref))
+        for versions in history.values():
+            versions.sort(key=lambda v: v.posted)
+    return history, headers
 
 
 @dataclass(frozen=True)
@@ -92,7 +117,7 @@ def read_receipts(directory, sale, terms):
     return receipts
 
 
-def allocations(directory, sale, owners, invoices, receipts, cutoff):
+def allocations(directory, sale, owners, history, receipts, cutoff):
     """One split per receipt and invoice part. A return cancels the entire receipt."""
     seen, used = set(), Counter()
     changes = defaultdict(Counter)
@@ -100,14 +125,14 @@ def allocations(directory, sale, owners, invoices, receipts, cutoff):
     for where, r in records(directory, sale, "applications.csv", "receipt invoice part applied amount_usd"):
         pay, inv, part = r["receipt"], r["invoice"], r["part"]
         key = (pay, inv, part)
-        if key in seen or inv not in invoices or pay not in receipts or part not in invoices[inv].parts:
+        if key in seen or inv not in history or pay not in receipts or part not in history[inv][0].parts:
             raise ValueError(f"{where} duplicate application or unknown receipt, invoice or part")
         seen.add(key)
-        money, bill = receipts[pay], invoices[inv]
+        money, bill = receipts[pay], history[inv][0]
         applied, cents = iso_day(r["applied"]), amount(r, "amount_usd", where)
         if money.buyer != owners[bill.bid]:
             raise ValueError(f"{where} cannot credit another buyer")
-        if applied < max(money.received, bill.issued) or (money.returned and applied >= money.returned):
+        if applied < max(money.received, bill.posted) or (money.returned and applied >= money.returned):
             raise ValueError(f"{where} application outside the receipt or invoice lifetime")
         used[pay] += cents
         if not cents or used[pay] > money.cents:
@@ -120,25 +145,40 @@ def allocations(directory, sale, owners, invoices, receipts, cutoff):
         if applied <= cutoff:
             splits[pay].append(dict(invoice=inv, part=part, applied=applied.isoformat(), cents=cents))
     for (inv, part), timeline in changes.items():
-        assigned = 0
-        for day, delta in sorted(timeline.items()):
-            assigned += delta
-            if assigned > invoices[inv].parts[part]:
+        # A reduction can over-allocate an existing split without any new receipt.
+        limits = {v.posted: v.parts[part] for v in history[inv]}
+        assigned = limit = 0
+        for day in sorted(timeline.keys() | limits.keys()):
+            limit = limits.get(day, limit)
+            assigned += timeline[day]
+            if assigned > limit:
                 raise ValueError(f"{inv} {part} over-applied on {day}")
     return splits
+
+
+def application_bucket(invoice, part, review):
+    if invoice in review:
+        return "review_applied_cents"
+    if part["bucket"] in ("disputed", "held"):
+        return "restricted_applied_cents"
+    return "usable_cents"
 
 
 def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
     sale, units, bids = sale_terms if sale_terms is not None else load_terms(directory)
     owners, terms = accounts(directory, sale, bids)
-    invoices = read_invoices(directory, sale, owners)
+    history, has_revisions = read_invoices(directory, sale, owners)
     receipts = read_receipts(directory, sale, terms)
-    splits = allocations(directory, sale, owners, invoices, receipts, cutoff)
+    splits = allocations(directory, sale, owners, history, receipts, cutoff)
     buckets = ("invoiced", "cleared", "applied", "unapplied", "pending", "returned", "open",
                "overdue", "today", "future", "held", "disputed", "pending_due", "follow_up")
     review = set()
+    revisions = []
+    if reconcile or has_revisions:
+        deliveries, posted, revisions = read_delivery_lines(directory, sale, units, bids, owners, history, cutoff,
+                                                            has_revisions)
     if reconcile:
-        detail = reconcile_deliveries(directory, sale, units, bids, owners, invoices, cutoff)
+        detail = reconcile_deliveries(deliveries, posted, bids, owners, cutoff)
         review = set(detail["review_invoices"])
         buckets += ("review_due",)
     totals = {buyer: dict.fromkeys((k + "_cents" for k in buckets), 0) for buyer in sorted(terms)}
@@ -160,9 +200,10 @@ def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
         if status == "cleared":
             account["applied_cents"] += sum(entry["cents"] for entry in links)
 
-    for key, invoice in sorted(invoices.items()):
-        if invoice.issued > cutoff:
+    for key, versions in sorted(history.items()):
+        if versions[0].posted > cutoff:
             continue
+        invoice = next(v for v in reversed(versions) if v.posted <= cutoff)
         buyer = owners[invoice.bid]
         account = totals[buyer]
         parts = {}
@@ -194,7 +235,9 @@ def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
                 account["follow_up_cents"] += left - waiting
                 queue.append(dict(buyer=buyer, bid=invoice.bid, invoice=key, part=part,
                                   days_late=age, follow_up_cents=left - waiting, **details))
-        bills[key] = dict(bid=invoice.bid, buyer=buyer, issued=invoice.issued.isoformat(), parts=parts)
+        bills[key] = dict(bid=invoice.bid, buyer=buyer, issued=versions[0].posted.isoformat(), parts=parts)
+        if invoice.reference:
+            bills[key].update(reference=invoice.reference, posted=invoice.posted.isoformat())
     for buyer, account in totals.items():
         limit, other = terms[buyer]
         exposure = other + account["open_cents"]
@@ -212,11 +255,36 @@ def balances(directory, cutoff, sale_terms=None, *, reconcile=False):
                 invoices=bills, receipts=deposits, queue=queue)
     if reconcile:
         book["reconciliation"] = detail
+        for row in revisions:
+            key = row["invoice"]
+            if row["reference"] == bills[key]["reference"]:
+                parts = bills[key]["parts"].values()
+                row["balance"] = dict(under_review=key in review,
+                                      open_cents=sum(p["open_cents"] for p in parts),
+                                      applied_cents=sum(p["applied_cents"] for p in parts),
+                                      usable_cents=sum(p["applied_cents"] for p in parts
+                                                       if application_bucket(key, p, review) == "usable_cents"))
+    if revisions:
+        book["invoice_revisions"] = revisions
     return book
+
+
+def display_revisions(report):
+    for row in report.get("invoice_revisions", ()):
+        balance = row.get("balance")
+        cash = ""
+        if balance:
+            cash = (f"  |  open {dollars(balance['open_cents'])}  |  applied {dollars(balance['applied_cents'])}"
+                    f"  |  usable {dollars(balance['usable_cents'])}")
+            if balance["under_review"]:
+                cash += "  |  under review"
+        print(f"  {row['posted']}  |  {row['bid']}  {row['invoice']}  |  {row['reference']}"
+              f"  |  revised bill {dollars(row['amount_cents'])}  |  change {dollars(row['change_cents'])}{cash}")
 
 
 def display_balances(report):
     print(f"Sim timber collections  |  {report['sale']}  |  through {report['as_of']}")
+    display_revisions(report)
     if "reconciliation" in report:
         display_reconciliation(report["reconciliation"])
     for name, a in report["buyers"].items():

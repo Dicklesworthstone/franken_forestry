@@ -700,6 +700,118 @@ class NextLoads(unittest.TestCase):
         for flags in [("--funding-steps",), ("--collection-steps",), ("--finance", "--collect-for", "2000")]:
             self.cli(*resume, *flags, "--changes-csv", status=2)
 
+    def corrected_fork(self):
+        shutil.copytree(TOOL / "reissue_example", self.folder, dirs_exist_ok=True)
+
+    def test_invoice_revision_releases_applied_cash_once_without_creating_timber_or_credit(self):
+        self.corrected_fork()
+        args = ("--cash-floor", "500")
+        held, released = (self.job_funded("17049.20", *args, day=d) for d in ("2026-12-16", "2026-12-17"))
+        self.assertEqual(held["invoice_revisions"][-1]["balance"],
+                         dict(under_review=True, open_cents=25000, applied_cents=275000, usable_cents=0))
+        self.assertEqual(released["invoice_revisions"][-1]["balance"],
+                         dict(under_review=False, open_cents=90000, applied_cents=275000, usable_cents=275000))
+        self.assertNotIn("balance", released["invoice_revisions"][0])
+        self.assertEqual(held["job_before_cents"], released["job_before_cents"])
+        self.assertEqual(held["credit_room_cents"], released["credit_room_cents"])
+        self.assertEqual((held["budget_cents"], released["budget_cents"]), (436921, 711921))
+        self.assertEqual((len(held["best"]["routes"]), len(released["best"]["routes"])), (7, 9))
+        self.assertEqual((held["best"]["net_cents"], released["best"]["net_cents"]), (517826, 543988))
+        for report, day in ((held, "2026-12-16"), (released, "2026-12-17")):
+            margins = json.loads(self.run_tool("--margins", day, "--purchases", "--json", status=1))
+            credit = json.loads(self.run_tool("--dispatch", "--credit-as-of", day, "--reconcile", "--json"))
+            self.assertTrue(credit["optimal"]["feasible"])
+            self.assertGreater(credit["reconciliation"]["exception_count"], 0)
+            self.assertEqual(margins["collections"]["invoice_revisions"], report["invoice_revisions"])
+            self.assertEqual(credit["invoice_revisions"], report["invoice_revisions"])
+            self.assertEqual(credit["buyers"]["Union"]["headroom_cents"], report["credit_room_cents"]["Union"])
+            self.assertEqual(margins["job"]["totals"]["contribution_cents"], report["job_before_cents"])
+            self.assertEqual(margins["totals"]["usable_cents"], report["job_cash"]["usable_cents"])
+
+    def test_invoice_revision_corrected_principal_funds_a_cash_shift_only_after_clearance(self):
+        self.corrected_fork()
+        day = "2026-12-17"
+        finance = ("--finance", "--cover-buyer-late", "3")
+        goal = (*finance, "--collect-for", "5565", "--collection-cap", "PineCo", "0")
+        for limit in ("133.87", "133.88", "133.89"):
+            report = self.job_funded("16549.20", *goal, "--collection-cap", "Union", limit, day=day)
+            self.assertEqual(report["selected"], "Local")
+            self.assertEqual(report["offers"]["Local"]["draw_cents"], 296419)
+            target = report["collection_goal"]["minimum"]
+            if limit == "133.87":
+                self.assertIsNone(target)
+                self.assertEqual(report["collection_goal"]["best_within_caps"]["decision_net_cents"], 556224)
+                continue
+            self.assertEqual((target["collection_cents"], target["facility"]), (13388, "Cash"))
+            self.assertEqual([(r["invoice"], r["part"], r["target_cents"]) for r in target["targets"]],
+                             [("F-1", "principal", 13388)])
+        with (self.folder / "receipts.csv").open("a") as out:
+            out.write("South80,Union,New,2026-12-17,,,133.88\n")
+        with (self.folder / "applications.csv").open("a") as out:
+            out.write("South80,New,F-1,principal,2026-12-17,133.88\n")
+        pending = self.job_funded("16549.20", *finance, day=day)
+        self.assertEqual(pending["offers"], report["offers"])
+        self.change("receipts", lambda r: r["receipt"] == "New", cleared=day)
+        paid = self.job_funded("16549.20", *finance, day=day)
+        self.assertEqual(paid["budget_cents"] - pending["budget_cents"], 13388)
+        self.assertEqual(paid["credit_room_cents"]["Union"] - pending["credit_room_cents"]["Union"], 13388)
+        self.assertEqual(paid["best"]["routes"], target["routes"])
+        self.assertEqual((paid["selected"], paid["best"]["net_cents"]), ("Cash", 556561))
+        self.assertEqual(paid["invoice_revisions"][-1]["balance"]["open_cents"], 76612)
+
+    def test_invoice_revision_covered_return_removes_only_newly_usable_cash(self):
+        self.corrected_fork()
+        flags = ("--finance", "--cover-buyer-late", "3")
+        prior, after = (self.job_funded("16549.20", *flags, "--cover-return", "B-3", day=day)
+                        for day in ("2026-12-16", "2026-12-17"))
+        self.assertEqual(prior["return_cover"]["cash_reserve_cents"], 20000)
+        self.assertEqual(after["return_cover"]["cash_reserve_cents"], 295000)
+        self.change("receipts", lambda r: r["receipt"] == "B-3", returned="2026-12-17")
+        returned = self.job_funded("16549.20", *flags, day="2026-12-17")
+        for key in ("budget_cents", "credit_room_cents", "offers", "best", "buyer_delays"):
+            self.assertEqual(prior[key], after[key])
+            self.assertEqual(after[key], returned[key])
+        self.assertEqual(returned["invoice_revisions"][-1]["balance"]["usable_cents"], 0)
+
+    def test_invoice_revision_replays_first_and_issued_lists_at_their_own_cutoffs(self):
+        args = ("--job-cash", "16549.20")
+        first = self.folder / "original.json"
+        first.write_text(self.run_tool("--next-loads", DAY, *args, "--json"))
+        self.corrected_fork()
+        self.assertEqual(first.read_text(), self.run_tool("--next-loads", DAY, *args, "--json"))
+        (self.folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+        resume = ("--resume-from", str(first))
+        issued = self.issue("held.json", *resume, *args, day="2026-12-16")
+        financed = (*args, "--finance", "--cover-buyer-late", "3")
+        revised = self.issue("new.json", *resume, *issued, *financed, day="2026-12-17")
+        loan = json.loads(Path(revised[1]).read_text())
+        self.assertEqual(loan["offers"]["Local"]["draw_cents"], 296419)
+        final = self.report(*resume, *issued, *revised, day="2026-12-18", budget=5750)
+        self.assertEqual(final["progress"]["prior_obligations"][0]["draw_cents"], 296419)
+        self.assertEqual(final["progress"]["issued_routes"], loan["best"]["routes"])
+        # Changing even an equal-total historical posting invalidates issued instructions.
+        self.change("invoice_revisions", lambda r: r["reference"] == "Fork-A", due="2026-11-16")
+        error = self.cli(*resume, *issued, *revised, day="2026-12-18", budget=5750, status=2)
+        self.assertIn("invoice_revisions", error)
+
+    def test_invoice_revision_csv_keeps_current_reference_and_needs_full_decision_for_replay(self):
+        self.corrected_fork()
+        day = "2026-12-17"
+        flags = ("--cover-return", "B-3")
+        for mode in ("--steps-csv", "--dispatch-csv"):
+            rows = list(csv.DictReader(io.StringIO(self.cli(*flags, mode, day=day, budget=7119.21))))
+            self.assertTrue(rows)
+            self.assertTrue(all(json.loads(row["invoice_references_json"]) == {"F-1": "Fork-B"}
+                                and row["return_reserve_usd"] == "2950.00" for row in rows))
+        text = self.cli(day=day)
+        self.assertIn("Fork-B  |  revised bill $3,650.00  |  change $650.00", text)
+        self.assertIn("applied $2,750.00  |  usable $2,750.00", text)
+        original = self.folder / "dispatch.csv"
+        original.write_text(self.cli("--dispatch-csv", day=day))
+        (self.folder / "load_tickets.csv").write_text("sale,load,bid,ticket\n")
+        error = self.cli("--resume-from", str(original), "--dispatch-csv", day="2026-12-18", status=2)
+        self.assertIn("full --json", error)
+
     def test_return_cover_matches_later_reversal_without_spending_it_twice(self):
         day = "2026-12-16"
         opts = ("--cash-floor", "500")

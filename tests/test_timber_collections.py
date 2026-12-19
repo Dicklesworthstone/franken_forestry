@@ -855,6 +855,126 @@ def exhaustive(folder, room, payments=None):
     return count, winners
 
 
+class InvoiceRevisions(Books):
+    def setUp(self):
+        super().setUp()
+        self.original = self.screened(DAY)
+        self.revisions()
+
+    def revisions(self):
+        shutil.copytree(TOOL / "reissue_example", self.folder, dirs_exist_ok=True)
+
+    def screened(self, day):
+        return json.loads(self.cli("--collections", day, "--reconcile", "--json", status=1))
+
+    def test_posting_replaces_only_the_revised_bill_and_preserves_aging(self):
+        self.assertEqual(self.screened(DAY), self.original)
+        first = self.screened("2026-12-16")
+        last = self.screened("2026-12-17")
+        for book, gap, unmatched, due, follow, headroom in (
+                (self.original, 140000, 75000, 25000, 0, 1380000),
+                (first, 65000, 0, 25000, 0, 1455000),
+                (last, 0, 0, 0, 90000, 1455000)):
+            detail, buyer = book["reconciliation"]["by_buyer"]["Union"], book["buyers"]["Union"]
+            self.assertEqual(detail["expected_cents"], 715000)
+            self.assertEqual((detail["gross_gap_cents"], detail["unmatched_cents"]), (gap, unmatched))
+            self.assertEqual((buyer["review_due_cents"], buyer["follow_up_cents"]), (due, follow))
+            self.assertEqual((buyer["headroom_cents"], buyer["applied_cents"]), (headroom, 295000))
+            self.assertEqual(buyer["exposure_cents"], 125000 + buyer["invoiced_cents"] - 295000 + gap)
+        self.assertEqual(first["reconciliation"]["review_invoices"], ["F-1"])
+        self.assertEqual(last["reconciliation"]["review_invoices"], [])
+        self.assertEqual([r["reference"] for r in first["invoice_revisions"]], ["Fork-A"])
+        self.assertEqual([(r["reference"], r["change_cents"]) for r in last["invoice_revisions"]],
+                         [("Fork-A", 0), ("Fork-B", 65000)])
+        self.assertEqual(last["invoices"]["F-1"]["issued"], "2026-10-15")
+        self.assertEqual(last["invoices"]["F-1"]["posted"], "2026-12-17")
+        self.assertEqual(self.report("2026-12-17")["invoices"], last["invoices"])
+        queue = self.cli("--collections", "2026-12-17", "--reconcile", "--queue-csv", status=1)
+        self.assertEqual([(r["part"], r["follow_up_usd"], r["days_late"]) for r in csv.DictReader(StringIO(queue))
+                          if r["invoice"] == "F-1"], [("principal", "650.00", "32"), ("holdback", "250.00", "7")])
+        self.reverse("invoices", "invoice_lines", "invoice_revisions", "invoice_revision_lines", "applications")
+        self.assertEqual(self.screened("2026-12-17"), last)
+
+    def test_new_holdback_date_and_reopened_review_exclude_cash_again(self):
+        self.edit("invoice_revisions", "3650,500,2026-12-10", "3650,500,2026-12-19")
+        held = self.screened("2026-12-17")
+        self.assertEqual(held["invoice_revisions"][-1]["balance"]["usable_cents"], 250000)
+        self.assertEqual(held["buyers"]["Union"]["follow_up_cents"], 65000)
+        due = self.screened("2026-12-19")
+        self.assertEqual(due["invoice_revisions"][-1]["balance"]["usable_cents"], 275000)
+        self.assertEqual(due["buyers"]["Union"]["follow_up_cents"], 90000)
+        # A later document can have the same total and still use the wrong rate.
+        self.append("invoice_revisions", "South80,Fork,F-1,Fork-C,2026-12-20,2026-11-15,3650,500,2026-12-19,0")
+        for row in (self.folder / "invoice_revision_lines.csv").read_text().splitlines():
+            if "Fork-B" in row:
+                self.append("invoice_revision_lines", row.replace("Fork-B", "Fork-C").replace(",56,", ",55,"))
+        self.assertEqual(self.screened("2026-12-19"), due)
+        suspect = self.screened("2026-12-20")
+        self.assertEqual(suspect["invoice_revisions"][-1]["balance"],
+                         dict(under_review=True, open_cents=90000, applied_cents=275000, usable_cents=0))
+        self.assertEqual(suspect["buyers"]["Union"]["follow_up_cents"], 0)
+
+    def test_application_cannot_use_a_future_increase_or_spend_pending_cash(self):
+        self.append("receipts", "South80,Union,D4,2026-12-16,2026-12-19,,650")
+        self.append("applications", "South80,D4,F-1,principal,2026-12-16,650")
+        self.assertIn("over-applied on 2026-12-16", self.cli("--collections", "2026-12-19", status=2))
+        self.edit("applications", "2026-12-16,650", "2026-12-17,650")
+        waiting, paid = (self.screened(day)["buyers"]["Union"] for day in ("2026-12-17", "2026-12-19"))
+        self.assertEqual((waiting["follow_up_cents"], waiting["pending_due_cents"]), (25000, 65000))
+        self.assertEqual((paid["follow_up_cents"], paid["pending_due_cents"]), (25000, 0))
+        self.assertEqual(paid["headroom_cents"] - waiting["headroom_cents"], 65000)
+
+    def test_reduction_checks_every_day_and_respects_a_same_day_return(self):
+        # The intermediate revision cuts principal to $2,499.99. A later
+        # increase cannot validate the split that exceeded this amount.
+        self.edit("invoice_revisions", "3000,500,", "3000,500.01,")
+        for cleared in ("2026-12-02", ""):
+            self.reset()
+            self.edit("receipts", "2026-12-02,,3050", f"{cleared},,3050")
+            self.assertIn("over-applied on 2026-12-16", self.cli("--collections", DAY, status=2))
+            self.edit("receipts", ",,3050", ",2026-12-16,3050")
+            account = self.screened("2026-12-16")["buyers"]["Union"]
+            self.assertEqual((account["applied_cents"], account["returned_cents"]), (0, 305000))
+
+    def test_every_replacement_requires_matching_header_and_complete_lines(self):
+        for sheet, old, new in (
+                ("invoice_revisions", "Fork-A,2026-12-16", "Fork-A,2026-10-15"),
+                ("invoice_revisions", "2026-12-17", "2026-12-16"),
+                ("invoice_revisions", "Fork-A", "Fork-B"),
+                ("invoice_revisions", "Fork,F-1", "Valley,F-1"),
+                ("invoice_revisions", "3650", "3650.01"),
+                ("invoice_revisions", "2026-11-15", "2026-10-14"),
+                ("invoice_revision_lines", "South80", "South90"),
+                ("invoice_revision_lines", "Fork-B,004", "Fork-B,001"),
+                ("invoice_revision_lines", "Fork-A,001", "Absent,001"),
+                ("invoice_revision_lines", "Fork,F-1", "Valley,V-1"),
+                ("invoice_revision_lines", "South80,Fork,F-1,Fork-B,004,Pulpwood,green_short_ton,25,30,750", ""),
+                ("invoice_revision_lines", "56,1400", "56,1399.99")):
+            with self.subTest(sheet=sheet, old=old, new=new):
+                self.revisions()
+                self.edit(sheet, old, new)
+                self.cli("--collections", DAY, "--queue-csv", status=2)
+        for sheet in ("invoice_revisions", "invoice_revision_lines"):
+            self.revisions()
+            (self.folder / (sheet + ".csv")).rename(self.folder / (sheet + ".absent"))
+            self.assertIn("together", self.cli("--collections", DAY, "--queue-csv", status=2))
+
+    def test_same_day_ticket_transfer_never_leaves_two_active_claims(self):
+        self.append("invoices", "South80,Fork,F-2,2026-12-16,2026-12-31,750,0,,0")
+        self.append("invoice_lines", "South80,Fork,F-2,099,Pulpwood,green_short_ton,25,30,750")
+        book = self.screened("2026-12-17")
+        self.assertEqual(book["reconciliation"]["review_invoices"], ["F-2"])
+        self.assertEqual(self.screened(DAY), self.original)
+        self.edit("invoices", "F-2,2026-12-16", "F-2,2026-12-15")
+        self.assertIn("already billed", self.cli("--collections", "2026-12-17", "--reconcile", status=2))
+
+    def test_reissue_may_add_a_later_delivery_only_after_acceptance(self):
+        self.edit("deliveries", "Fork,004,2026-10-13", "Fork,004,2026-12-16")
+        self.assertEqual(self.screened("2026-12-17")["reconciliation"]["review_invoices"], [])
+        self.edit("deliveries", "Fork,004,2026-12-16", "Fork,004,2026-12-17")
+        self.assertIn("precedes delivery", self.cli("--collections", DAY, "--reconcile", status=2))
+
+
 class CreditDispatch(Books):
     def dispatch(self, day=DAY, status=0):
         return json.loads(self.cli("--dispatch", "--credit-as-of", day, "--json", status=status))

@@ -9,6 +9,7 @@ import sys
 
 from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins, return_reserve
+from receivables import display_revisions
 from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
 from shift_progress import (IDENTITY, MONEY, dispatch_values, display_progress, read_decision, read_original,
                             remaining_market, saved_number, verify_decision, verify_original, with_progress)
@@ -166,6 +167,8 @@ def contribution(report):
 
 def plan_with_cover(shift, budget, funds, selection, solve):
     """Solve once on the books, then with one fixed cash and credit reserve."""
+    if "invoice_revisions" in shift.book:
+        funds = dict(funds, invoice_revisions=shift.book["invoice_revisions"])
     if selection is None:
         report = solve(budget)
         report.update(funds)
@@ -288,6 +291,8 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
     else:
         day, plan = read_original(resume_from, shift.market, cutoff)
         original = Shift(directory, day)
+        if "invoice_revisions" in original.book:
+            raise ValueError("use the full --json decision to verify the posted invoice revisions")
         priced = verify_original(original, day, plan)
     # The current job already includes these tickets in setup, stumpage,
     # credit and reserves. Only the physical proposal still needs adjusting.
@@ -704,12 +709,16 @@ def cash_columns(report):
                 cash_floor_usd=decimal_text(detail["floor_cents"], 2))
 
 
-def return_columns(report):
-    if "return_cover" not in report:
-        return {}
-    cover = report["return_cover"]
-    return dict(covered_receipts_json=json.dumps(sorted(cover["cases"]), separators=(",", ":")),
-                return_reserve_usd=decimal_text(cover["cash_reserve_cents"], 2))
+def decision_columns(report):
+    columns = {}
+    if "invoice_revisions" in report:
+        refs = {r["invoice"]: r["reference"] for r in report["invoice_revisions"]}
+        columns["invoice_references_json"] = json.dumps(refs, sort_keys=True, separators=(",", ":"))
+    if "return_cover" in report:
+        cover = report["return_cover"]
+        columns.update(covered_receipts_json=json.dumps(sorted(cover["cases"]), separators=(",", ":")),
+                       return_reserve_usd=decimal_text(cover["cash_reserve_cents"], 2))
+    return columns
 
 
 def export_steps(report):
@@ -719,7 +728,7 @@ def export_steps(report):
         return 1
     fields = ("cost", "additional_cash", "net", "projected_job", "gain", "max_fee", "tie_fee")
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    cash = {**cash_columns(report), **return_columns(report)}
+    cash = {**cash_columns(report), **decision_columns(report)}
     writer.writerow(["sale", "as_of", "budget_usd", "within_budget", *(k + "_usd" for k in fields), "routes_json", *cash])
     for row in steps:
         amounts = [row[k + "_cents"] for k in fields]
@@ -731,6 +740,7 @@ def export_steps(report):
 
 
 def display_context(report):
+    display_revisions(report)
     if "progress" in report:
         display_progress(report["progress"])
     if "job_cash" in report:
@@ -831,9 +841,9 @@ def export_next(report, *, changes_only=False):
             day = row["day"]
             fields.extend([f"day_{day}_payout_usd", f"day_{day}_minimum_remaining_usd"])
             extra.extend([decimal_text(row["amount_cents"], 2), decimal_text(row["minimum_remaining_cents"], 2)])
-    protection = return_columns(report)
-    fields.extend(protection)
-    extra.extend(protection.values())
+    context = decision_columns(report)
+    fields.extend(context)
+    extra.extend(context.values())
     if changes_only:
         progress = report["progress"]
         changes = {r["load"]: r for r in progress["changes"]}

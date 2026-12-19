@@ -1,7 +1,7 @@
 """Match a sale's accepted scale tickets to gross invoice detail across mills."""
 
-from collections import Counter
 import csv
+from itertools import groupby
 import sys
 
 from dispatch import decimal_text
@@ -30,35 +30,64 @@ def read_deliveries(directory, sale, units, bids, owners):
     return deliveries
 
 
-def read_delivery_lines(directory, sale, units, bids, owners, invoices):
+def read_delivery_lines(directory, sale, units, bids, owners, history, cutoff, has_revisions):
+    """Validate every statement, retaining only the ticket assignments at close of day."""
     deliveries = read_deliveries(directory, sale, units, bids, owners)
-    billed, totals = {}, Counter()
-    header = "sale bid invoice ticket product unit quantity price_usd gross_usd"
-    for where, row in rows(directory / "invoice_lines.csv", header, allow_empty=True):
-        same_sale(row, sale, where)
-        bid, invoice = row["bid"], row["invoice"]
-        key = bid, label(row["ticket"])
-        if invoice not in invoices or invoices[invoice].bid != bid:
-            raise ValueError(f"{where} missing invoice or wrong mill")
-        if key in billed:
-            raise ValueError(f"{where} ticket already billed at this mill")
-        if key in deliveries and deliveries[key][0] > invoices[invoice].issued:
-            raise ValueError(f"{where} invoice precedes delivery")
-        line = ticket_amounts(row, where, units, bids[bid], True)
-        billed[key] = invoice, line
-        totals[invoice] += line["gross_cents"]
-    for key, invoice in invoices.items():
-        expected = sum(invoice.parts.values())
-        if totals[key] != expected:
-            raise ValueError(f"invoice {key} detail totals {dollars(totals[key])}, expected {dollars(expected)}")
-    return deliveries, billed
+    statements = {(key, v.reference): v for key, versions in history.items() for v in versions}
+    detail = {k: {} for k in statements}
+    sheets = [("invoice_lines.csv", "sale bid invoice ")]
+    if has_revisions:
+        sheets.append(("invoice_revision_lines.csv", "sale bid invoice reference "))
+    for filename, prefix in sheets:
+        header = prefix + "ticket product unit quantity price_usd gross_usd"
+        for where, row in rows(directory / filename, header, allow_empty=True):
+            same_sale(row, sale, where)
+            bid, ticket = row["bid"], label(row["ticket"])
+            key = row["invoice"], row.get("reference")
+            if key not in statements or statements[key].bid != bid:
+                raise ValueError(f"{where} missing invoice, unknown revision or wrong mill")
+            if ticket in detail[key]:
+                raise ValueError(f"{where} ticket already billed on this statement")
+            if (bid, ticket) in deliveries and deliveries[bid, ticket][0] > statements[key].posted:
+                raise ValueError(f"{where} invoice precedes delivery")
+            detail[key][ticket] = ticket_amounts(row, where, units, bids[bid], True)
+
+    events = sorted((v.posted, key, i) for key, versions in history.items() for i, v in enumerate(versions))
+    active, posted, revisions = {}, None, []
+    for day, events_today in groupby(events, key=lambda event: event[0]):
+        if day > cutoff and posted is None:
+            posted = active.copy()
+        # Retire all superseded documents first. A ticket can change invoices
+        # on one day, but can never appear twice in the resulting statement.
+        today = list(events_today)
+        for _, key, i in today:
+            if i:
+                prior = history[key][i - 1]
+                for ticket in detail[key, prior.reference]:
+                    del active[prior.bid, ticket]
+        for _, key, i in today:
+            bill = history[key][i]
+            lines = detail[key, bill.reference]
+            total = sum(line["gross_cents"] for line in lines.values())
+            expected = sum(bill.parts.values())
+            if total != expected:
+                raise ValueError(f"invoice {key} on {day} detail totals {dollars(total)}, expected {dollars(expected)}")
+            for ticket, line in lines.items():
+                if (bill.bid, ticket) in active:
+                    raise ValueError(f"ticket {ticket} already billed at {bill.bid} on {day}")
+                active[bill.bid, ticket] = key, line
+            if i and day <= cutoff:
+                prior = history[key][i - 1]
+                revisions.append(dict(invoice=key, bid=bill.bid, reference=bill.reference, posted=day.isoformat(),
+                                      amount_cents=total, change_cents=total - sum(prior.parts.values()),
+                                      parts_cents=bill.parts, lines=lines,
+                                      due={p: d.isoformat() if d else None for p, d in bill.due.items()}))
+    return deliveries, active if posted is None else posted, revisions
 
 
-def reconcile_deliveries(directory, sale, units, bids, owners, invoices, cutoff):
-    deliveries, billed = read_delivery_lines(directory, sale, units, bids, owners, invoices)
+def reconcile_deliveries(deliveries, posted, bids, owners, cutoff):
     # A later invoice must not hide a delivery that was still unbilled at cutoff.
     delivered = {k: v for k, v in deliveries.items() if v[0] <= cutoff}
-    posted = {k: v for k, v in billed.items() if invoices[v[0]].issued <= cutoff}
     fields = ("expected_cents", "billed_cents", "unbilled_cents", "short_cents",
               "excess_cents", "unmatched_cents", "gross_gap_cents")
     by_buyer = {b: dict.fromkeys(fields, 0) for b in sorted(set(owners.values()))}

@@ -6,7 +6,7 @@ import sys
 from costs import audit_costs
 from dispatch import decimal_text
 from owners import settle
-from receivables import balances
+from receivables import application_bucket, balances, display_revisions
 from sale import dollars, iso_day, load_terms
 
 
@@ -70,14 +70,6 @@ def job_margin(owners, deliveries, bids, costs, by_mill, totals):
     combined["after_reserve_cents"] = totals["usable_cents"] - combined["reserve_cents"]
     combined["after_follow_up_cents"] = combined["after_reserve_cents"] + totals["follow_up_cents"]
     return dict(by_tract=tracts, mill_costs=mills, totals=combined, settlement=owners)
-
-
-def application_bucket(invoice, part, review):
-    if invoice in review:
-        return "review_applied_cents"
-    if part["bucket"] in ("disputed", "held"):
-        return "restricted_applied_cents"
-    return "usable_cents"
 
 
 def return_reserve(book, selection):
@@ -229,6 +221,7 @@ def export_tracts(report):
 def display_margins(report):
     t, money = report["totals"], report["receipts"]
     print(f"Sim timber margins  |  {report['sale']} through {report['as_of']}  |  {t['tickets']} tickets")
+    display_revisions(report["collections"])
     if "job" in report:
         result = report["job"]["totals"]
         print(f"Job contribution after purchases {dollars(result['contribution_cents'])}"

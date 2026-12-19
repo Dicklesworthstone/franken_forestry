@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import replace
 
 from dispatch import Market, display_plan, read_dispatch
-from receivables import balances
+from receivables import balances, display_revisions
 from sale import dollars, load_terms
 
 
@@ -252,11 +252,14 @@ def credit_dispatch(directory, cutoff, *, current_only=False, reconcile=False):
                   net_before_credit_cents=search.unlimited["net_cents"])
     if reconcile:
         result["reconciliation"] = book["reconciliation"]
+    if "invoice_revisions" in book:
+        result["invoice_revisions"] = book["invoice_revisions"]
     return result
 
 
 def display_credit_dispatch(report):
     print(f"Credit through {report['credit_as_of']}  |  only cleared and applied receipts count")
+    display_revisions(report)
     if "reconciliation" in report:
         detail = report["reconciliation"]
         print(f"Reserve for missing and short tickets {dollars(detail['totals']['gross_gap_cents'])}"

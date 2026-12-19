@@ -392,6 +392,20 @@ the same measured harvest supplies the extra green tonnes for each §19.7 price 
 Each positive whole-cent quote settles the two measured invoices on the supplied schedule.
 A zero quote gives `no_positive_quote` and a null comparison.
 
+`--bid-floor BASE BASKET BPS MIN_GAIN FIRST:SECOND ...` takes the same base
+and basket, a rate from 0 to 10,000 annual basis points, a positive u64
+gain in whole-property cents and one to eight distinct ordered pairs of
+payment days (1–730 or `open`). It searches positive u32 cents per tonne
+for each schedule using the lower compliant paired difference, including
+the ending forest. Equality meets the gain. The maximum required delivered
+rate must survive all five §19.7 responses after HalfEven rounding. It
+replays the proposed bid, the minimum and its predecessor across the entire
+grid. The grid retains the original member and schedule order, paired
+digests, invoices, payments and all misses. An unpaid invoice withholds
+the joint price. An unreachable gain or market rate retains the relevant
+price ceiling replay. Neither case discards the other schedules. This is
+a deterministic supplied comparison without statistical or sealed admission.
+
 In `--clear` mode the two asks span zero to the actual commercial cut. The two bids
 span zero to the supplied mill tonnage. These linear curves are nondecreasing and
 nonincreasing respectively. A single truck shift limits the domain. Output retains

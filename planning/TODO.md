@@ -7,18 +7,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check mail, commits, recent sessions, Beads and the status of the registered build host.
 - [x] Trace two measured invoices, actual payments, frozen terminal marks and the guarded difference.
-- [ ] Compare a positive whole-property target against the lower endpoint for every schedule.
-  - [ ] Retain the offered quote, delivered minimum and one-cent predecessor with paired evidence.
-  - [ ] Preserve open invoices and distinguish unknown value from an unreachable target.
+- [x] Compare a positive whole-property target against the lower endpoint for every schedule.
+  - [x] Retain the offered quote, delivered minimum and one-cent predecessor with paired evidence.
+  - [x] Preserve open invoices and distinguish unknown value from an unreachable target.
   - [ ] Test zero and positive discount, reversed dates, invalid inputs, minimum and maximum prices.
 - [ ] Check the thresholds against the original schedule command and independent cash flows on RCH.
 
 ## Find one bid covering the whole price and timing grid (ff-wp-07-i05.45)
 
-- [ ] Reuse the original cut and the five §19.7 responses, including exact and half-even prices.
-  - [ ] Compare the proposed bid with every settlement schedule and market assumption.
-  - [ ] Find the minimum base quote, replay it and show every binding case one cent below.
-  - [ ] Withhold a common minimum on missing receipts, a zero model price or an exhausted price range.
+- [x] Reuse the original cut and the five §19.7 responses, including exact and half-even prices.
+  - [x] Compare the proposed bid with every settlement schedule and market assumption.
+  - [x] Find the minimum base quote, replay it and show every binding case one cent below.
+  - [x] Withhold a common minimum on missing receipts, a zero model price or an exhausted price range.
 - [ ] Cross-check the grid against the impact command and independent rational rounding.
 - [ ] Run Rust regressions and the operator example. Document units, use and limits.
 - [ ] Retain results, reconcile Beads and run static checks on the finished revision.

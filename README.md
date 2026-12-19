@@ -82,7 +82,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > can now [compare harvesting and replanting with holding](#compare-harvesting-with-holding)
 > at a supplied price, including both payments and the ending forest. You can
 > [clear the cut against a mill bid](#how-much-of-the-cut-will-the-mill-buy)
-> and see which loads sell under a truck limit. Calibrated growth,
+> and [find the lowest bid that covers payment delays and price pressure](#what-bid-covers-both-price-pressure-and-late-payment).
+> Calibrated growth,
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
 > [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits.
 > The first open data decision is whether the public remeasurement and price records
@@ -3715,6 +3716,51 @@ toward supply. A zero-cent export gives `no_positive_quote` and no simulated sal
 Inspect `members[].comparison` for the corresponding settlement report. The cut, product
 mix and ending forest model stay fixed. The market volumes and sensitivities are hypothetical.
 This exercise neither measures market power nor checks mill or trucking capacity.
+
+### What bid covers both price pressure and late payment?
+
+Suppose harvesting has to beat holding by **at least $100 on the 20 acres**.
+The mill offers $3 per tonne before the sale affects the market. Keep the
+25,600-tonne basket and 10% discount rate from the [price example](#can-the-sale-itself-change-the-price).
+Test all five price responses under three possible payment schedules.
+
+```bash
+rch exec --require-remote -- cargo run -j 2 --locked -q -p fforest-cli --example episode_value -- \
+  --bid-floor 300 25600 1000 10000 61:61 61:730 730:730 \
+  | jq '{status, minimum_base_cents_per_tonne, increase_cents_per_tonne,
+         delivered: [.schedules[].minimum_delivered_cents_per_tonne],
+         binding: .one_cent_less.misses}'
+```
+
+**Ask for $3.94 per tonne before the price response.** The original offer
+falls short by $0.94 per tonne. The two 1,600-tonne deliveries need the
+following rates after the market responds. Each gain includes replanting
+and the ending forest, using the lower end of harvest minus hold.
+
+| Payment days | Minimum delivered rate | Gain at that rate | Gain one cent per tonne lower |
+|---|---:|---:|---:|
+| 61 and 61 | $2.90 | $125.08 | $93.59 |
+| 61 and 730 | $3.15 | $117.38 | $88.41 |
+| 730 and 730 | $3.45 | $115.70 | $89.25 |
+
+At the strongest response, the buyer pays seven eighths of the starting
+bid, rounded to cents with ties to even. A $3.94 bid becomes $3.45.
+At $3.93 it becomes $3.44 and the last schedule misses the target.
+
+Supply the starting cents per tonne, basket tonnes, annual basis points,
+positive gain in **whole-property cents**, then one to eight distinct
+`first:second` pairs of payment days (1–730) in delivery order.
+`open` leaves an invoice unpaid. Keep all schedules in the same run.
+The tool checks each one separately and requires them all to work.
+
+In the full JSON, `offered`, `at_minimum` and `one_cent_less` show the
+market responses. Each member lists settlements in input schedule order.
+`misses` identifies every failing combination. A sufficient offer gives
+`meets_target`, a short one gives `raise_bid`. An open invoice gives
+`incomplete`. A zero price even at the largest bid or an unattainable
+gain gives `unreachable`. Both leave the common bid null. These are
+assumed scenarios for a fixed cut. The calculation checks neither
+working capital nor the probability of a payment delay.
 
 ### How the ending forest enters the comparison
 

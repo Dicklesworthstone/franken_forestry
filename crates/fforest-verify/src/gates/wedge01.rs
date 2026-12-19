@@ -493,13 +493,13 @@ pub struct GateWedge01Input {
     pub sqlite3_version: String,
     pub sqlite3_sha256: Sha256,
     pub query_sql_sha256: Sha256,
-    /// Required `BD-114` snapshot pins (optional; any failed pin refuses 258/218).
+    /// BD-114 snapshot pins. Each observed TTPT issue or publisher notice needs its own pin.
     pub snapshot_pins: Vec<SnapshotPinCheck>,
     /// True iff a required snapshot is currently `Pending` (missing -> `Verdict::Pending`).
     pub missing_required_snapshot_pending: bool,
     /// Last two (or more, chronological) expected bi-monthly TTPT issues.
     pub ttpt_issues: Vec<TtptIssue>,
-    /// `(release, sha256)` pairs bound into [`WedgeScopeDoc::ttpt_issues`].
+    /// Ordered `(issue_id, sha256)` pairs for every non-pending calendar position.
     pub ttpt_issue_digests: Vec<(String, Sha256)>,
     pub frozen_ttpt_snapshot: SnapshotId,
     pub tx_sources: Vec<String>,
@@ -578,6 +578,70 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
     evaluate_arithmetic(input)
 }
 
+// Join by release, never by snapshot order. A correctly hashed LDAF report
+// (or a TTPT issue from another period) cannot stand in for an observation.
+fn check_ttpt_evidence(input: &GateWedge01Input) -> Result<(), Refusal> {
+    let publisher = if input.synthetic {
+        "fixture.ttpt"
+    } else {
+        "tamu.ttpt"
+    };
+    let mut pins = BTreeMap::new();
+    for pin in &input.snapshot_pins {
+        check_snapshot_pin(pin)?;
+        if pin.source_id != publisher {
+            let Some(suffix) = pin
+                .source_id
+                .strip_prefix(publisher)
+                .and_then(|s| s.strip_prefix('.'))
+            else {
+                continue;
+            };
+            if suffix != pin.manifest_release {
+                return Err(r258("gates.wedge01.ttpt.wrong_release"));
+            }
+        }
+        if pins
+            .insert(pin.manifest_release.as_str(), pin.expected_sha256)
+            .is_some()
+        {
+            return Err(r218("gates.wedge01.ttpt.duplicate_pin"));
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut scope = input.ttpt_issue_digests.iter();
+    for issue in &input.ttpt_issues {
+        let id = issue.issue_id.as_str();
+        if id.is_empty() || id.trim() != id || !seen.insert(id) {
+            return Err(r218("gates.wedge01.invalid_issue_identity"));
+        }
+        let release = match &issue.status {
+            TtptIssueStatus::Pending268 => continue,
+            TtptIssueStatus::Observed { .. } => id,
+            TtptIssueStatus::Suspended { notice_snapshot } => {
+                if notice_snapshot.source().as_str() != publisher
+                    || notice_snapshot.vintage().tag != notice_snapshot.release().as_str()
+                    || pins.get(notice_snapshot.release().as_str())
+                        != Some(&notice_snapshot.sha256())
+                {
+                    return Err(r218("gates.wedge01.ttpt.notice"));
+                }
+                notice_snapshot.release().as_str()
+            }
+        };
+        let Some(digest) = pins.remove(release) else {
+            return Err(r258("gates.wedge01.ttpt.missing_pin"));
+        };
+        if !matches!(scope.next(), Some((key, sha)) if key == id && *sha == digest) {
+            return Err(r218("gates.wedge01.ttpt.scope"));
+        }
+    }
+    if scope.next().is_some() || !pins.is_empty() {
+        return Err(r218("gates.wedge01.ttpt.unmatched_evidence"));
+    }
+    Ok(())
+}
+
 // Kept private so the synthetic path can return only a fixture diagnostic.
 fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation, Refusal> {
     if !input.counts_recomputed_under_s14 {
@@ -586,19 +650,10 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
     if input.volume_edition.trim().is_empty() || input.effective_release.trim().is_empty() {
         return Err(r258("gates.wedge01.missing_bd179_receipt_fields"));
     }
-    for pin in &input.snapshot_pins {
-        check_snapshot_pin(pin)?;
-    }
+    check_ttpt_evidence(input)?;
 
     // No TTPT kill is insufficient for a positive BD-331 result. The caller
     // supplies the expected calendar, including positions still Pending/268.
-    let mut seen = BTreeSet::new();
-    for issue in &input.ttpt_issues {
-        let id = issue.issue_id.trim();
-        if id.is_empty() || !seen.insert(id) {
-            return Err(r218("gates.wedge01.invalid_issue_identity"));
-        }
-    }
     let has_usable_issue = input.ttpt_issues.len() >= 2
         && input.ttpt_issues.iter().rev().take(2).any(|issue| {
             matches!(&issue.status, TtptIssueStatus::Observed { share, .. }
@@ -896,6 +951,31 @@ mod tests {
         }
     }
 
+    fn price_pin(release: &str, digest: Sha256) -> SnapshotPinCheck {
+        SnapshotPinCheck {
+            source_id: "tamu.ttpt".into(),
+            expected_sha256: digest,
+            observed_sha256: Some(digest),
+            expected_volume_edition: None,
+            observed_volume_edition: None,
+            manifest_release: release.into(),
+            vintage_tag: release.into(),
+        }
+    }
+
+    fn omit_unavailable_fixtures(input: &mut GateWedge01Input) {
+        let available = |key: &str| {
+            input
+                .ttpt_issues
+                .iter()
+                .any(|i| i.issue_id == key && !matches!(i.status, TtptIssueStatus::Pending268))
+        };
+        input.ttpt_issue_digests.retain(|(k, _)| available(k));
+        input
+            .snapshot_pins
+            .retain(|p| available(&p.manifest_release));
+    }
+
     fn base_input(tx_c: u64, tx_p: u64) -> GateWedge01Input {
         GateWedge01Input {
             synthetic: false,
@@ -908,7 +988,10 @@ mod tests {
             sqlite3_version: "3.49.1".to_owned(),
             sqlite3_sha256: sha256(b"sqlite3-3.49.1"),
             query_sql_sha256: sha256(b"SELECT ..."),
-            snapshot_pins: Vec::new(),
+            snapshot_pins: vec![
+                price_pin("2026-01", sha256(b"ttpt-2026-01")),
+                price_pin("2026-03", sha256(b"ttpt-2026-03")),
+            ],
             missing_required_snapshot_pending: false,
             ttpt_issues: vec![
                 TtptIssue {
@@ -1075,22 +1158,100 @@ mod tests {
     }
 
     #[test]
+    fn wedge01_observed_issue_digests_follow_the_expected_calendar() {
+        let mut good = base_input(20, 200);
+        good.snapshot_pins[1].source_id = "tamu.ttpt.2026-03".into();
+        good.snapshot_pins.reverse();
+        let eval = evaluate_gate_wedge_01(&good).unwrap();
+        assert_eq!(eval.verdict, Verdict::Pass);
+        assert_eq!(eval.scope_doc.ttpt_issues, good.ttpt_issue_digests);
+        for change in 0..10 {
+            let mut input = good.clone();
+            match change {
+                0 => input.snapshot_pins.clear(),
+                1 => input.snapshot_pins[0].source_id = "ldaf.quarterly".into(),
+                2 => input.snapshot_pins[0].source_id = "fixture.ttpt".into(),
+                3 => input.snapshot_pins[0].source_id = "tamu.ttpt.2026-01".into(),
+                4 => input.snapshot_pins.push(good.snapshot_pins[0].clone()),
+                5 => input.ttpt_issue_digests.reverse(),
+                6 => input.ttpt_issue_digests[1].1 = good.ttpt_issue_digests[0].1,
+                7 => input.ttpt_issue_digests.truncate(1),
+                8 => input
+                    .ttpt_issue_digests
+                    .push(good.ttpt_issue_digests[0].clone()),
+                _ => input.ttpt_issues[0].status = TtptIssueStatus::Pending268,
+            }
+            let err = evaluate_gate_wedge_01(&input).unwrap_err();
+            assert_eq!(err.code(), if change < 4 { REF_258 } else { REF_218 });
+        }
+        good.ttpt_issues[0].status = TtptIssueStatus::Pending268;
+        omit_unavailable_fixtures(&mut good);
+        let eval = evaluate_gate_wedge_01(&good).unwrap();
+        assert_eq!(eval.verdict, Verdict::Pass);
+        assert_eq!(eval.scope_doc.ttpt_issues.len(), 1);
+        assert_eq!(eval.scope_doc.ttpt_issues[0].0, "2026-03");
+    }
+
+    #[test]
+    fn wedge01_rehearsal_keeps_missing_issues_out_of_scope() {
+        let mut input = base_input(20, 200);
+        input.synthetic = true;
+        for pin in &mut input.snapshot_pins {
+            pin.source_id = "fixture.ttpt".into();
+        }
+        input.ttpt_issues[0].status = TtptIssueStatus::Pending268;
+        input.ttpt_issues[1].status = TtptIssueStatus::Pending268;
+        omit_unavailable_fixtures(&mut input);
+        let empty = evaluate_arithmetic(&input).unwrap();
+        assert_eq!(empty.verdict, Verdict::Pending);
+        assert!(empty.scope_doc.ttpt_issues.is_empty());
+
+        let notice = notice_snapshot("fixture.ttpt", "2026-03", b"suspended");
+        let mut pin = price_pin("2026-03", notice.sha256());
+        pin.source_id = "fixture.ttpt".into();
+        input.snapshot_pins.push(pin);
+        input
+            .ttpt_issue_digests
+            .push(("2026-03".into(), notice.sha256()));
+        input.ttpt_issues[1].status = TtptIssueStatus::Suspended {
+            notice_snapshot: Box::new(notice),
+        };
+        let frozen = evaluate_arithmetic(&input).unwrap();
+        assert_eq!(frozen.verdict, Verdict::Fail);
+        assert_eq!(frozen.scope_doc.ttpt_issues, input.ttpt_issue_digests);
+        assert_eq!(evaluate_gate_wedge_01(&input).unwrap_err().code(), REF_259);
+    }
+
+    #[test]
     fn wedge01_ttpt_suspended_counts_as_fail() {
         let mut inp = base_input(24, 300);
+        let notice = notice_snapshot("tamu.ttpt", "2026-03-notice", b"TTPT temporarily suspended");
+        inp.snapshot_pins[1] = price_pin("2026-03-notice", notice.sha256());
+        inp.ttpt_issue_digests[1].1 = notice.sha256();
         inp.ttpt_issues[1] = TtptIssue {
             issue_id: "2026-03".to_owned(),
             status: TtptIssueStatus::Suspended {
-                notice_snapshot: Box::new(notice_snapshot(
-                    "tx.ttpt",
-                    "2026-03-notice",
-                    b"TTPT temporarily suspended",
-                )),
+                notice_snapshot: Box::new(notice),
             },
         };
         let ev = evaluate_gate_wedge_01(&inp).unwrap();
         assert_eq!(ev.verdict, Verdict::Fail);
         assert!(ev.kd01.ttpt_suspended);
         assert_eq!(ev.scope_doc.price_mode, PriceMode::FrozenReplay);
+        for (source, release, body) in [
+            (
+                "ldaf.quarterly",
+                "2026-03-notice",
+                "TTPT temporarily suspended",
+            ),
+            ("tamu.ttpt", "2026-01-notice", "TTPT temporarily suspended"),
+            ("tamu.ttpt", "2026-03-notice", "another notice"),
+        ] {
+            inp.ttpt_issues[1].status = TtptIssueStatus::Suspended {
+                notice_snapshot: Box::new(notice_snapshot(source, release, body.as_bytes())),
+            };
+            assert_eq!(evaluate_gate_wedge_01(&inp).unwrap_err().code(), REF_218);
+        }
     }
 
     #[test]
@@ -1109,6 +1270,7 @@ mod tests {
                 status: TtptIssueStatus::Pending268,
             },
         ];
+        omit_unavailable_fixtures(&mut inp);
         let ev = evaluate_gate_wedge_01(&inp).unwrap();
         assert_eq!(ev.verdict, Verdict::Pending);
         assert_eq!(ev.dispositions, ["pending:insufficient_ttpt_evidence"]);
@@ -1141,6 +1303,7 @@ mod tests {
                 let mut input = base_input(20, 200);
                 input.ttpt_issues[0].status = left.clone();
                 input.ttpt_issues[1].status = right.clone();
+                omit_unavailable_fixtures(&mut input);
                 let ev = evaluate_gate_wedge_01(&input).unwrap();
                 assert_eq!(ev.verdict, expected[i][j], "cell {i},{j}");
                 assert_eq!(ev.kd01.fired, ev.verdict == Fail);
@@ -1169,6 +1332,7 @@ mod tests {
             issue_id: "2026-05".to_owned(),
             status: TtptIssueStatus::Pending268,
         });
+        omit_unavailable_fixtures(&mut input);
         assert_eq!(
             evaluate_gate_wedge_01(&input).unwrap().verdict,
             Verdict::Pending
@@ -1179,6 +1343,7 @@ mod tests {
         }
         for n in [1, 0] {
             input.ttpt_issues.truncate(n);
+            omit_unavailable_fixtures(&mut input);
             assert_eq!(
                 evaluate_gate_wedge_01(&input).unwrap().verdict,
                 Verdict::Pending

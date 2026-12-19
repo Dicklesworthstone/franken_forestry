@@ -1,0 +1,93 @@
+ff-wp-03-bmd.27 / ff-wp-03-bmd.28. Generated inputs only. No live price source, registered dialect, approval or gate.
+Red tests on e1616fd4de02810b7f4ddade21962906b150a265 with four new regression tests only. Overlay input BLAKE3 18ee634b86256d37fffe5598fd7bcde3bebd679abd5cb381cb2962f9e6cf73e8. RCH 30160500071334061 exit 101 acknowledged
+cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --lib -- sources::southern_prices --test-threads 2
+test sources::southern_prices::tests::a_price_capture_cannot_substitute_another_url ... FAILED
+test sources::southern_prices::tests::changed_terms_hold_a_successful_download ... FAILED
+test sources::southern_prices::tests::conflicting_publications_are_not_last_writer_wins ... FAILED
+test sources::southern_prices::tests::price_headers_cannot_lose_or_double_count_a_column ... FAILED
+assertion failed: admit(&manifest, &[other]).is_err()
+assertion failed: !report.ttpt_two_issues_met
+test result: FAILED. 17 passed; 4 failed; 0 ignored; 0 measured; 402 filtered out; finished in 0.08s
+[RCH] remote trj failed (exit 101)
+Two full suite attempts timed out before admission, then RCH 30160500071334091 on native Linux exited 0 acknowledged and released. Ingest unchanged from 8a9229ae.
+rch exec --require-remote --base 576c21f6dc7ecae991842a39b4ae75fa1161abc5 --clean-overlay --no-overlay -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --lib -- --test-threads 2
+running 428 tests
+test compile::corpus::tests::heldout_unreadable_by_agent ... ignored, requires a second OS user account without sealer custody access
+test sources::southern_prices::tests::a_price_capture_cannot_substitute_another_url ... ok
+test sources::southern_prices::tests::changed_terms_hold_a_successful_download ... ok
+test sources::southern_prices::tests::conflicting_publications_are_not_last_writer_wins ... ok
+test sources::southern_prices::tests::conversion_digest_kept ... ok
+test sources::southern_prices::tests::custody_only ... ok
+test sources::southern_prices::tests::dialect_binds_before_parse ... ok
+test sources::southern_prices::tests::issue_checks::empty_and_changed_terms_never_reach_extractor ... ok
+test sources::southern_prices::tests::issue_checks::exact_roster_and_conversion_are_required_even_when_the_count_matches ... ok
+test sources::southern_prices::tests::issue_checks::selected_capture_is_unique_protected_and_pinned ... ok
+test sources::southern_prices::tests::issue_checks::suppression_uses_all_four_prices_independently_of_row_precedence ... ok
+test sources::southern_prices::tests::issue_checks::tokens_method_and_headers_come_from_the_same_issue ... ok
+test sources::southern_prices::tests::ldaf_key ... ok
+test sources::southern_prices::tests::ldaf_star_is_redacted ... ok
+test sources::southern_prices::tests::native_units ... ok
+test sources::southern_prices::tests::pdftotext_pin_526 ... ok
+test sources::southern_prices::tests::price_headers_cannot_lose_or_double_count_a_column ... ok
+test sources::southern_prices::tests::prop_conservation_and_unit_invariance_and_suppression_monotonicity ... ok
+test sources::southern_prices::tests::restated_270 ... ok
+test sources::southern_prices::tests::rows_dropped_zero ... ok
+test sources::southern_prices::tests::source_rows_added ... ok
+test sources::southern_prices::tests::stumpage_only ... ok
+test sources::southern_prices::tests::tokens_bound_to_pdf_digest ... ok
+test sources::southern_prices::tests::two_ttpt_issues_or_pending ... ok
+test sources::southern_prices::tests::unit_rows_added ... ok
+test sources::southern_prices::tests::unlisted_issue_not_captured ... ok
+test sources::southern_prices::tests::unstated_method_no_row ... ok
+test result: ok. 427 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 61.61s
+[RCH] remote trj (555.4s)
+[RCH] clean-overlay receipt: base=576c21f6dc7ecae991842a39b4ae75fa1161abc5 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=5479132295e444a2c9b8ee0a47322ba803932c76
+The Rust tests use the fixture extractor. Separate local conversion check with the same table population uses generated PDF bytes and the installed binary pin. No live FF-ORA claim.
+python3 -BI conversion.py /path/to/pdftotext 5a176fe86b97154f894279e803feb480f095b3a798dc780dda5813d65646a0a5
+pdftotext version 26.04.0
+81 generated PDFs. 81/81 layout matches after LF and form feed removal.
+Below half 48 at half 24 above half 9
+SHA256 of ordered PDF and layout digests dae3a9d070f872ac9ddc67f4b7e56b134407fadc9991e513c95cba629ba363cf 14ef3c3505d5e482703c5806982ad8be425237a549771729875d05efd6cd4740
+from pathlib import Path
+import hashlib, itertools, subprocess, sys
+engine = Path(sys.argv[1]).resolve()
+def check_pin():
+    assert hashlib.sha256(engine.read_bytes()).hexdigest() == sys.argv[2]
+
+def pdf(lines):
+    stream = (b"BT /F1 10 Tf 44 710 Td 16 TL\n" +
+              b"".join(b"(" + row + b") Tj T*\n" for row in lines) + b"ET\n")
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for obj in [b"<< /Type /Catalog /Pages 2 0 R >>",
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+                b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"endstream",
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"]:
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % len(offsets) + obj + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n"
+    for offset in offsets:
+        out += b"%010d 00000 n \n" % offset
+    return bytes(out) + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % start
+
+check_pin()
+print(subprocess.run([engine, "-v"],capture_output=True,check=True).stderr.splitlines()[0].decode())
+batch, texts = hashlib.sha256(), hashlib.sha256()
+bucket = [0]*5
+for a,b,c,d in itertools.product((b"0.00", b"*", b"NA"), repeat=4):
+    rows = [b"Product|Stumpage_Price|South_Price|Delivered_Price",
+            b"Pine Pulp|%s|%s|*" % (a,b), b"Pine Saw|%s|%s|*" % (c,d)]
+    raw = pdf(rows)
+    process = subprocess.run([engine,"-layout","-","-"],input=raw,capture_output=True,check=True)
+    assert not process.stderr
+    assert process.stdout.rstrip(b"\n\f") == b"\n".join(rows)
+    batch.update(hashlib.sha256(raw).digest())
+    texts.update(hashlib.sha256(process.stdout).digest())
+    bucket[(a,b,c,d).count(b"*")] += 1
+check_pin()
+assert bucket == [16,32,24,8,1]
+print("81 generated PDFs. 81/81 layout matches after LF and form feed removal.")
+print("Below half",sum(bucket[:2]),"at half",bucket[2],"above half",sum(bucket[3:]))
+print("SHA256 of ordered PDF and layout digests",batch.hexdigest(),texts.hexdigest())

@@ -7,21 +7,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Recheck the merged main tree, recent sessions, Agent Mail and Beads. Both
   ready queues were empty. Trace BD-103 from the capture map to the wedge count.
-- [ ] **ff-wp-03-bmd.27** Bind each selected price issue to its manifest before extraction.
+- [x] **ff-wp-03-bmd.27** Bind each selected price issue to its manifest before extraction.
   - [x] Reproduce the bad URL, terms, competing PDF and dropped column on `e1616fd4`
     with the new regression tests. All four failed on RCH job `30160500071334061`.
-  - [ ] Test competing PDFs, exact retries, missing issues and mismatched capture pins.
+  - [x] Test competing PDFs, exact retries, missing issues and mismatched capture pins.
   - [x] Keep the first publication canonical in either order. Reject ambiguous inputs in `8a9229ae`.
   - [x] Preserve the terms URL, hold a changed digest and keep LDAF validation-only.
-- [ ] **ff-wp-03-bmd.28** Count TTPT stumpage quantity cells on a reviewed issue.
-  - [ ] Prove a missing, renamed or repeated column cannot silently change the denominator.
+- [x] **ff-wp-03-bmd.28** Count TTPT stumpage quantity cells on a reviewed issue.
+  - [x] Prove a missing, renamed or repeated column cannot silently change the denominator.
   - [x] Bind dialect, source, token provenance, input limits and custody digests in `8a9229ae`.
   - [x] Run local `pdftotext -layout` on all 81 generated four-cell PDF tables.
     After the trailing line and page breaks all 81 matched. 48 were below half,
     24 exactly at half and nine above it. The Rust test uses a separate fixture extractor.
-  - [ ] Bind expected product and region observations, exclude delivered prices, and
+  - [x] Bind expected product and region observations, exclude delivered prices, and
     check missing, repeated and substituted rows, including at exactly half redacted.
-  - [ ] Compare the aggregate with independently counted tables. Keep custody data local.
+  - [x] Compare the aggregate with independently counted tables. Keep custody data local.
+  - [x] Retain the [ingest tests and PDF comparisons](../docs/delivery/artifacts/76dc7207b45cbbc4b6e3bacb66c76ce6506709302f45858716e97b3deaa23f5b).
+    RCH job `30160500071334091` passed 427 tests including all 26 Southern price
+    tests. The cross-account custody test was ignored.
 - [ ] **ff-wp-10-o5t.21** Bind the wedge price decision to the snapshots it reports.
   - [x] Require one checked TTPT pin per observation or suspension in `576c21f6`.
   - [x] Recheck the previous responses against the independent expectations. All 15

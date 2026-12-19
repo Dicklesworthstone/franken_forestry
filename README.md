@@ -43,6 +43,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > after reserving the cost of harvesting, hauling and buying that wood.
 > [Resume a dispatch after trucks reach the mill](#what-is-left-to-ship-after-the-first-tickets-arrive)
 > using accepted scale to update mill slots and remove delivered loads.
+> [Revise the instructions the crew actually has](#what-if-the-crew-already-has-a-revised-list)
+> or [resume a financed dispatch](#can-i-resume-a-financed-dispatch) from a saved decision.
 > [Find the smallest collection that improves the next shift](#which-invoices-could-fund-a-better-shift)
 > when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
@@ -1171,8 +1173,8 @@ CSV
 python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 --resume-from "$work/first.csv"
 ```
 
-Keep the **first** cash dispatch (exported without `--finance`), loads,
-sources, terms and initial intake for one window. Update the job sheets
+Keep the **first** cash dispatch CSV or [full decision JSON](#can-i-resume-a-financed-dispatch),
+loads, sources, terms and initial intake for one window. Update the job sheets
 as usual. In `load_tickets.csv` pair every accepted delivery after the
 first cutoff through the new date with exactly one load. Preserve leading
 zeros. Include unbilled tickets and loads that shipped despite a hold.
@@ -1262,8 +1264,8 @@ python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --job-cash 16549.2
 | 1 or 2 | Add T10 to Valley | $2,944.79 | $3,545.27 |
 | 3 or more | Hold T04 and add T10 and T12 to Valley | $2,578.38 | $3,597.68 |
 
-Count each start, hold or reroute once, relative to the **original
-dispatch**. The comparison excludes delivered loads and trucks already
+Each start, hold or reroute counts once. The original dispatch sets the
+baseline until you supply an issued revision. The comparison excludes delivered loads and trucks already
 on the road. The old `current_bid` column still identifies the proposal
 before the first optimization. Use `previous_bid` and `bid` on the
 changes sheet to see the instructions before and after revision. A blank
@@ -1273,8 +1275,103 @@ The limit accepts 0 through 200 and applies to cash, financing, deadlines,
 funding steps and collection comparisons. Omitting the limit allows any
 number of changes while preserving locks. With either setting,
 `--dispatch-csv` gives the full replacement list. Use `--changes-csv`
-only if the crew still has the original instructions for outstanding loads.
+only if the crew has the instructions you supplied as the baseline.
 If no plan fits, neither export issues instructions and the command exits 1.
+
+#### What if the crew already has a revised list?
+
+In the [one-change example](#what-if-i-can-change-only-one-trucks-instructions),
+suppose the crew received the November 30 instruction to start T10.
+T05 is still on the road. Save the full JSON from the run that produced
+the instructions. Keep the first dispatch for the comparison with scale.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --max-changes 1 --json > "$work/nov30.json"
+
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-01 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --issued-from "$work/nov30.json" --max-changes 1
+```
+
+On December 1, $2,912.05 is available. The four trucks on the crew list
+cost $2,944.79. Leaving T10 off the list would hide the **$32.74 shortfall**.
+
+| Changes allowed | Instructions for December 1 | Projected job contribution |
+|---:|---|---:|
+| 0 | No cash plan fits | — |
+| 1 | Hold T04 | $3,413.19 |
+| 2 | Hold T04 and start T12 to Valley | $3,597.68 |
+
+With zero changes, add `--collection-steps` to see the $32.74 needed from
+R-1. Alternatively, `--finance` offers a $52.74 draw on Small, including
+the $20 fee in the funding requirement. Only the funded decision in
+`best` can become the next crew list. Conditional collections and proposed
+payout extensions stay outside it.
+
+If the crew received the hold on T04, save that decision too. The next
+day **one** new instruction starts T12. Keep each issued revision in order.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-01 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --issued-from "$work/nov30.json" \
+  --max-changes 1 --json > "$work/dec1.json"
+
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-02 --job-cash 16549.20 \
+  --resume-from "$work/first.csv" --issued-from "$work/nov30.json" \
+  --issued-from "$work/dec1.json" --max-changes 1 --changes-csv
+```
+
+Each decision must have a later cutoff than its predecessor. Keep all the
+ticket links and the current transit sheet. The replay rebuilds the earlier
+job at each cutoff, including trucks then on the road. Each must still be
+in transit to that mill or have matching accepted scale. New departures
+and deliveries drop out of the change count.
+
+`previous_bid` on the changes sheet refers to `issued_as_of` when present.
+In JSON, `progress.change_since_issue_cents` compares the two latest
+projections. `progress.projection_change_cents` and `--progress-csv` keep
+the first dispatch as the reference. Only include decisions actually
+issued. The replay checks consistency with the sheets and cannot confirm
+what the crew received.
+
+#### Can I resume a financed dispatch?
+
+Yes. Save the **full JSON report** for each financed decision. The dispatch
+CSV alone lacks the repayment schedule. For example, start a fresh copy
+of South80 and simulate a $3,000 net budget for each decision.
+
+```bash
+work=$(mktemp -d)
+sale="$work/sale"
+cp -R tools/timber_sale/dispatch_example "$sale"
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-28 --budget 3000 \
+  --finance --cover-late --json > "$work/loan.json"
+printf '%s\n' sale,load,bid,ticket South80,T02,Valley,001 South80,T06,Valley,002 \
+  South80,T11,Valley,003 > "$sale/load_tickets.csv"
+printf '%s\n' sale,load,bid South80,T05,Fork > "$sale/in_transit.csv"
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --resume-from "$work/loan.json" --finance --cover-late
+```
+
+The first plan projected **$4,109.19** for the job after Local's $35 fee
+and $7.34 scheduled interest. The replay recalculates the routes, fees,
+repayment dates, delay cases and cash requirements using the original
+terms. A change to the saved draw or repayment events stops the export.
+The same checks apply to financed replacements supplied with `--issued-from`.
+
+Choose the delay protection for the new shift explicitly. Here,
+`--cover-late` selects Season with $3,868.35 of projected job
+contribution in the worst covered case. Without that flag the same
+trucks go out on Local, but a one-day delay at Valley leaves **$701.50
+unpaid at maturity**. The old protection applies only to the old plan.
+
+After any planned draw or payout, supply a **fresh net `--budget`**.
+Set aside earlier costs, debt service, payouts and transit costs first.
+The tool cannot infer actual borrowing or settlement from an instruction
+list. `progress.prior_obligations` records what was planned. Earlier
+financing charges are outside the revised projection, which includes
+only the new financing. Confirm that any facility offered for new work
+is still available before acting on the comparison.
 
 #### How much of the original job cash is still available?
 

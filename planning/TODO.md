@@ -3,6 +3,35 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Replan from the instructions the crew has now (ff-wp-06-fyq.44)
+
+- [x] Inspect mail, earlier decisions, Beads and the resume and delta export paths.
+- [x] Identify the conflict between first-plan accounting and the latest issued instructions.
+- [x] Rebuild the job at each supplied issue date, in order.
+  - [x] Include accepted tickets only through that cutoff.
+  - [x] Verify saved trucks on the road against subsequent transit or scale.
+  - [x] Reprice the issued shift, including old reserves, credit, holds, locks and change limit.
+- [x] Keep the first projection, accepted scale and billing comparisons intact.
+- [x] Carry forward only issued routes still at the landing.
+  - [x] Apply change limits to the latest list in cash, funding, collection and finance searches.
+  - [x] Label the old and new dates in JSON, text and the crew changes export.
+- [x] Reconstruct later instructions from the exported changes and test incomplete and stale inputs.
+- [x] Publish a working example with multiple revisions and retain replay evidence.
+  [Independent pricing](../docs/delivery/artifacts/3f649544106c4290da01f34d2bb62de0b9f1f93881c47035abb206d1fbeeb07c) at `84d28ce` matched all ten cases across 65,536 assignments, including holds, starts and a reroute.
+
+## Resume a financed truck plan (ff-wp-06-fyq.45)
+
+- [x] Read the full original decision and recompute the selected work at the old date.
+  - [x] Check loan terms, draws, charges, repayment events, buyer delays and payouts.
+  - [x] Use the scheduled after-financing projection for the original comparison.
+  - [x] Exclude contingent collections and grace alternatives from the issued list.
+- [x] Use the same checks when a replacement was financed.
+- [x] Require fresh net spending money after a planned draw or withdrawal. Never carry forecast cash forward.
+- [x] Verify loan and date edits, stale routes, invalid documents and unfunded decisions withhold instructions.
+- [x] Test cash and financed replans against the same physical work and new funds.
+- [x] Document assumptions, run regressions, retain evidence and close the verified tasks.
+  [All 331 tests passed](../docs/delivery/artifacts/3f649544106c4290da01f34d2bb62de0b9f1f93881c47035abb206d1fbeeb07c). Two loan schedules matched across 14 payment cases. The operator still supplies net cash after earlier obligations.
+
 ## Find the smallest workable payout extension (ff-wp-06-fyq.42)
 
 - [x] Check recent history, Agent Mail, Beads, owner prerequisites and the cash ledger.

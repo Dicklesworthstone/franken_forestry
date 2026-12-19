@@ -1,0 +1,206 @@
+ff-wp-07-i05.44 and ff-wp-07-i05.45
+Guarded harvest minus hold, payment timing and price pressure
+Revision 93a47508404a1df4b7bd7134331fd8ec0b0c475f. Same two synthetic lots, fixed continuation and property for every quote.
+No calibration, working capital check, live payments, sealed comparison or release qualification.
+sha256 8e0c875430d807a175c498dedf2af4c8d389a2799d99e688bd2b3ed5c97d4e8d crates/fforest-cli/examples/episode_value.rs
+sha256 3283906edad576d073248473d1a8e9e8d1ca7fb4f1f4a9fcb89232b5ca79d32f crates/fforest-cli/examples/episode_value/impact.rs
+sha256 9b67b7feb04ed7868b90b7709d27778bc070eff3b2b735552d32aca56c83b030 crates/fforest-cli/examples/episode_value/bid_floor.rs
+
+RCH_QUEUE_WHEN_BUSY=1 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --worker vmi1153651 --require-remote --base 93a47508404a1df4b7bd7134331fd8ec0b0c475f --clean-overlay --no-overlay -- cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --tests --example episode_value --no-deps -- -D warnings
+This type and lint check does not run the unit tests. The executable regressions follow below.
+RCH vmi1153651 job 30158497307954808 exit 0, terminal ACK, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=93a47508404a1df4b7bd7134331fd8ec0b0c475f overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=bd2b302263a2af7bc208309ab8444fcc22a5f3f9
+Checking fforest-cli v0.0.0
+Finished `dev` profile [unoptimized] target(s) in 5m 45s
+
+Independent operator replay. Each GRID line summarizes one invocation.
+The cross-check derives payment prices from cash flows and the worst price response
+from rational rounding, separately from the Rust search. Six --schedule results
+and 45 --impact member comparisons include both invoice records, intervals and paired digests.
+Prior SHA-256 values are from b9fb072970229d7306c9d57613e4ff4e548ef490a288a9378d96fba2ce1a0360.
+Eight arguments and digests coincide. Two additional rows record this build only.
+
+Separate unit suite, NOT executed. RCH returned exit 103 queue_timeout before assigning a worker.
+Twice: RCH_QUEUE_WHEN_BUSY=1 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --require-remote --base 93a47508404a1df4b7bd7134331fd8ec0b0c475f --clean-overlay --no-overlay -- cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value
+Once: RCH_QUEUE_WHEN_BUSY=1 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --require-remote --base 93a47508404a1df4b7bd7134331fd8ec0b0c475f --clean-overlay --no-overlay -- cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --example episode_value -- --test-threads 2
+No local fallback. No whole-workspace test or gate qualification is inferred.
+
+To reproduce, save the Python source at the end as .scratch/ff-closure-ruby/verify.py
+under the revision above and use this invocation.
+RCH_QUEUE_WHEN_BUSY=1 RCH_REQUIRE_REMOTE=1 RCH_VISIBILITY=summary rch exec --require-remote --base 93a47508404a1df4b7bd7134331fd8ec0b0c475f --clean-overlay --overlay-path .scratch/ff-closure-ruby/verify.py -- cargo run -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-cli --example episode_value --config 'target.x86_64-unknown-linux-gnu.runner="python3 -BI .scratch/ff-closure-ruby/verify.py"'
+RCH vmi1153651 job 30158497307954728 exit 0, terminal ACK, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=93a47508404a1df4b7bd7134331fd8ec0b0c475f overlay-fingerprint=6e8df7c66f32c641acc8c50801c0fdc3ca55c4446186731fb269eaf8be890205 tree=bd2b302263a2af7bc208309ab8444fcc22a5f3f9
+PRIOR-MATCH e75cc01e1a41fc86815379f0484778c17c2c70a3ef09a971fe1795241364d5be --settled 230
+PRIOR-MATCH cfe70013873f5818ef32cba6aa2ff49a34219a726dbb26461a4bcf37ab10be0e --unpaid 10000
+PRIOR-MATCH 80fdd238f1dd517889baecde33f5e9996b264dfd57a83a2ae93618fd83e2330e --schedule 300 1000 61 730
+PRIOR-MATCH 247db654f2726c66c6f7332d3d68ad26f850aa6986aaa8008e954ce41bebcaee --schedule 300 1000 730 730
+PRIOR-MATCH d6cf8b666cf3a0717fdc1f2c294e1d6cef690ae1126d679905514927040229be --impact 300 25600 1000 61 61
+CURRENT-ONLY 13af664c3aab53c990995a140268365835807fa78c199791a8247cb045e14f41 --impact 1 3200 0 61 open
+PRIOR-MATCH e28240282783d61fb266d096e6ca399b19c0b8171301cb8b802f0402f35fa5f5 --impact 4294967295 4294967295 10000 1 730
+PRIOR-MATCH 827f9ecfe97c39b21753080167f6a68bee9545994a4723d12efc9e5a11bc0491 --impact 300 25600 1000 61 730
+PRIOR-MATCH 8d18dc8a21c21ba5e7091054eb95b5ca3582e98be5fe55b3a7d4d541638685a8 --impact 300 25600 1000 730 730
+CURRENT-ONLY 3dca9e4a71c43e83c9ecfba11fbb9499f603e7ed8a73f3fc8cbad4d94bc8f806 --impact 340 25600 1000 730 61
+GRID --bid-floor 300 25600 1000 10000 61:61 61:730 730:730 delivered [290, 315, 345] minimum 394 status raise_bid offered misses 12
+GRID --bid-floor 589 6400 0 1000 61:61 1:730 delivered [295, 295] minimum 590 status raise_bid offered misses 2
+GRID --bid-floor 591 6400 0 1001 61:61 delivered [296] minimum 591 status meets_target offered misses 0
+GRID --bid-floor 500 25600 1000 1 61:open 61:61 open:open delivered [None, 287, None] minimum None status incomplete offered misses 10
+GRID --bid-floor 1 3200 0 1 1:1 delivered [295] minimum None status unreachable offered misses 5
+GRID --bid-floor 1 3201 0 1 1:730 delivered [295] minimum 942695 status raise_bid offered misses 5
+GRID --bid-floor 4294967295 4294967295 0 13743894401000 730:730 delivered [4294967295] minimum None status unreachable offered misses 4
+GRID --bid-floor 4294967295 4294967295 0 13743894401001 730:730 delivered [None] minimum None status unreachable offered misses 5
+GRID --bid-floor 400 12800 10000 12345 730:365 365:730 delivered [645, 645] minimum 860 status raise_bid offered misses 10
+MATCHED 200 case checks, 6 schedule replays, 45 forward comparisons, 7 CLI refusals and repeated output.
+
+# verify.py
+import sys,subprocess,hashlib,json,time
+exe=sys.argv[1]
+def invoke(*args,status=0):
+    p=subprocess.run([exe,*map(str,args)],capture_output=True)
+    assert p.returncode==status,(args,p.returncode,p.stderr[:400])
+    if status:
+        assert not p.stdout and p.stderr
+        return
+    return p.stdout
+examples=['--settled 230','--unpaid 10000','--schedule 300 1000 61 730','--schedule 300 1000 730 730',
+          '--impact 300 25600 1000 61 61','--impact 1 3200 0 61 open','--impact 4294967295 4294967295 10000 1 730',
+          '--impact 300 25600 1000 61 730','--impact 300 25600 1000 730 730','--impact 340 25600 1000 730 61']
+for case in examples:
+    data=invoke(*case.split())
+    print('BASE',hashlib.sha256(data).hexdigest(),case,flush=True)
+from decimal import Decimal as D, getcontext
+from fractions import Fraction as F
+from math import ceil, floor
+getcontext().prec=90
+MAX=2**32-1
+def amounts(rate,dates):
+    # The two settled lots each pay 1600 times the price. Shared carry cancels.
+    # Planting and cutting cost 700000 on day zero. The year-two hold stand
+    # is worth 259200, replanted stand 16200..81000.
+    growth=1+D(rate)/10000
+    at=lambda d:growth**(-D(d)/365)
+    factor=1600*sum(at(d) for d in dates) if None not in dates else None
+    return factor,700000+243000*at(730),700000+178200*at(730)
+def hurdles(rate,gain,dates):
+    f,lo,_=amounts(rate,dates)
+    if f:
+        price=ceil((lo+gain)/f)
+        return price if price<=MAX else None
+def expected_base(delivered,basket):
+    # Invert the half-cent boundary exactly for the largest eta. Odd targets
+    # exclude equality because the tie rounds to the preceding even penny.
+    if not delivered or basket<=3200:
+        return None
+    edge=F((2*delivered-1)*basket,2*(basket-3200))
+    price=floor(edge)+1 if delivered%2 else ceil(edge)
+    return price if price<=MAX else None
+def day(d):
+    return 'open' if d is None else str(d)
+def dispatch(price,basket,rate,gain,dates):
+    return ['--bid-floor',price,basket,rate,gain,*[f'{day(a)}:{day(b)}' for a,b in dates]]
+
+checks=forward=schedules=0
+def verify_case(case,p,rate,dates,gain):
+    global checks
+    checks+=1
+    if p==0:
+        assert case==dict(status="no_positive_quote")
+        return False
+    assert case['cents_per_tonne']==p and len(case['sales'])==2 and case['paired_report']
+    for row,d in zip(case['sales'],dates):
+        assert row['tonnes']==1600 and row['invoiced_cents']==1600*p
+        assert row['received_cents']==(1600*p if d else 0)
+        assert row['open_cents']==(0 if d else 1600*p)
+        assert row['paid_at']==(row['issued_at']+86400000000*(d-1) if d else None)
+    f,lo,hi=amounts(rate,dates)
+    interval=case['guarded_difference_cents']
+    if f is None:
+        assert interval is None and case['status']=='open_invoice'
+        return False
+    expected=dict(lower=floor(f*p-lo),upper=ceil(f*p-hi))
+    assert interval==expected,(p,rate,dates,interval,expected)
+    ok=interval['lower']>=gain
+    assert case['status']==('meets_target' if ok else 'short')
+    return ok
+
+def verify(offer,basket,rate,gain,dates):
+    global forward,schedules
+    args=dispatch(offer,basket,rate,gain,dates)
+    data=invoke(*args)
+    report=json.loads(data)
+    initial=offer==300 and basket==25600 and rate==1000
+    if initial:
+        assert data==invoke(*args)
+    prices=[hurdles(rate,gain,row) for row in dates]
+    hurdle=max(prices) if all(prices) else None
+    base=expected_base(hurdle,basket)
+    incomplete=any(None in pair for pair in dates)
+    assert report['annual_bps']==rate and report['minimum_gain_cents']==gain
+    assert report['minimum_delivered_cents_per_tonne']==hurdle
+    assert report['minimum_base_cents_per_tonne']==base
+    status='incomplete' if incomplete else 'unreachable' if not base else 'meets_target' if offer>=base else 'raise_bid'
+    assert report['status']==status
+    assert len(report['schedules'])==len(dates)
+    for row,ds,p in zip(report['schedules'],dates,prices):
+        assert row["payment_days"]==list(ds) and row['minimum_delivered_cents_per_tonne']==p
+        if p:
+            assert verify_case(row['at_minimum'],p,rate,ds,gain)
+            assert not verify_case(row['one_cent_less'],p-1,rate,ds,gain)
+            if initial:
+                for key,v in [('at_minimum',p),('one_cent_less',p-1)]:
+                    old=json.loads(invoke('--schedule',v,rate,*ds))
+                    for field in ('paired_report','guarded_difference_cents','sales'):
+                        assert row[key][field]==old[field]
+                    schedules+=1
+        elif None not in ds:
+            assert not verify_case(row['at_limit'],MAX,rate,ds,gain)
+        else:
+            assert row['reason']=='open_invoice'
+    trials=[('offered',offer)]
+    if base:
+        assert report['increase_cents_per_tonne']==max(0,base-offer)
+        trials.extend([('at_minimum',base),('one_cent_less',base-1)])
+    elif hurdle:
+        trials.append(('at_limit',MAX))
+    else:
+        assert 'at_minimum' not in report and 'one_cent_less' not in report
+    for key,p in trials:
+        grid=report[key]
+        assert grid["inputs"]["base_cents_per_tonne"]==p and grid["inputs"]["commercial_tonnes"]==3200
+        assert F(grid["delta_share"])==F(3200,basket)
+        assert len(grid["members"])==5
+        misses=[]
+        for eta,m in zip([0,F(1,10),F(1,4),F(1,2),1],grid['members']):
+            exact=p*max(0,1-eta*F(3200,basket))
+            assert F(m['exact_usd_per_tonne'])==F(exact)/100
+            assert m['cents_per_tonne']==round(exact)
+            assert len(m['schedules'])==len(dates)
+            for case,ds in zip(m['schedules'],dates):
+                if not verify_case(case,round(exact),rate,ds,gain):
+                    misses.append(dict(eta=m['eta'],payment_days=list(ds)))
+        assert misses==grid['misses']
+        assert bool(misses)==(base is None or p<base)
+        if initial:
+            for i,ds in enumerate(dates):
+                old=json.loads(invoke('--impact',p,basket,rate,*ds))
+                for field in ('inputs','world_condition_id','delta_share'):
+                    assert grid[field]==old[field]
+                for m,n in zip(grid['members'],old['members']):
+                    for field in ('eta','exact_usd_per_tonne','cents_per_tonne'):
+                        assert m[field]==n[field]
+                    for field in ('paired_report','guarded_difference_cents','sales'):
+                        assert m['schedules'][i][field]==n['comparison'][field]
+                    forward+=1
+    print('GRID',*args,'delivered',prices,'minimum',base,'status',status,'offered misses',len(report['offered']['misses']),flush=True)
+
+verify(300,25600,1000,10000,[(61,61),(61,730),(730,730)])
+verify(589,6400,0,1000,[(61,61),(1,730)])
+verify(591,6400,0,1001,[(61,61)])
+verify(500,25600,1000,1,[(61,None),(61,61),(None,None)])
+verify(1,3200,0,1,[(1,1)])
+verify(1,3201,0,1,[(1,730)])
+verify(MAX,MAX,0,3200*MAX-943000,[(730,730)])
+verify(MAX,MAX,0,3200*MAX-943000+1,[(730,730)])
+verify(400,12800,10000,12345,[(730,365),(365,730)])
+for bad in ['1 1 1 1','2 1 1 1 1:2 01:2','2 0 1 1 1:2','2 3 10001 1 1:2','1 1 0 1 730:731','1 1 0 0 1:1','1 1 0 1 1:2:3']:
+    invoke('--bid-floor',*bad.split(),status=2)
+print('MATCHED',checks,'case checks,',schedules,'schedule replays,',forward,'forward comparisons, 7 CLI refusals and repeated output.',flush=True)

@@ -10,7 +10,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Compare a positive whole-property target against the lower endpoint for every schedule.
   - [x] Retain the offered quote, delivered minimum and one-cent predecessor with paired evidence.
   - [x] Preserve open invoices and distinguish unknown value from an unreachable target.
-  - [ ] Test zero and positive discount, reversed dates, invalid inputs, minimum and maximum prices.
+  - [x] Test zero and positive discount, reversed dates, invalid inputs, minimum and maximum prices.
 - [x] Check the thresholds against the original schedule command and independent cash flows on RCH.
 
 ## Find one bid covering the whole price and timing grid (ff-wp-07-i05.45)
@@ -21,8 +21,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Withhold a common minimum on missing receipts, a zero model price or an exhausted price range.
 - [x] Cross-check the grid against the impact command and independent rational rounding.
   RCH job `30158497307954728` matched 200 cases, 6 schedules and 45 market comparisons.
-- [ ] Run Rust regressions and the operator example. Document units, use and limits.
-- [ ] Retain results, reconcile Beads and run static checks on the finished revision.
+- [x] Run the Rust executable and document the operator example, units and limits. Eight reports
+  matched prior hashes. At 394 cents all 15 cases passed. At 393 cents one fell short.
+- [x] Retain the [operator checks and Clippy result](../docs/delivery/artifacts/296fd57972efaa4f35e80498a21c9bed02220589fbf94707da94077b313f6c11)
+  for `93a4750` and reconcile both Beads. Run the static checks on the resulting commit.
+- [ ] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
+  Three requests timed out before compilation. Clippy with tests and warnings denied passed
+  in job `30158497307954808`. The operator checks above ran against the built executable.
 
 ## Keep custody evidence after a terms outage (ff-bd-115-btm)
 

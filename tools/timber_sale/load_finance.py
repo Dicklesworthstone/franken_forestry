@@ -9,7 +9,7 @@ from typing import Optional
 from finance import CASH, funded_case, installments, read_facilities, read_payments
 from next_loads import CollectionSteps, Search, display_caps, display_context, display_routes, prepare_shift
 from sale import BASIS, dollars, rounded
-from shift_progress import with_progress
+from shift_progress import saved_number, with_progress
 
 
 @dataclass(frozen=True)
@@ -644,7 +644,7 @@ def payout_windows(limit, solve, original, replay):
 
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
                    job_cash=None, cash_floor=None, deadline=None, payouts=(), grace=None, resume_from=None,
-                   max_changes=None):
+                   max_changes=None, issued_from=()):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
@@ -654,7 +654,7 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
                               or payouts[-1][0] + grace > 99999):
         raise ValueError("expected payouts and 0 to 365 extra days ending by day 99999")
     original = cash_calendar(deadline, payouts)
-    shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes)
+    shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes, issued_from, job_cash)
     cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
@@ -692,6 +692,24 @@ def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, 
     if grace is not None:
         report["payout_grace"] = payout_windows(grace, solve, report, replay)
     return with_progress(report, progress)
+
+
+def replay_financing(directory, shift, day, cash, saved):
+    """Recompute old offers using only the requested terms, never saved draws or receipts."""
+    late = saved.get("cover_late")
+    transfers = saved.get("payouts", [])
+    if type(late) is not bool or not isinstance(transfers, list):
+        raise ValueError("invalid issued financing terms")
+    days = saved_number(saved, "buyer_delay_days", 365) if "buyer_delay_days" in saved else 0
+    deadline = None
+    if "cash_by" in saved:
+        point = saved["cash_by"]
+        deadline = saved_number(point, "day", 99999), saved_number(point, "required_cents")
+    payouts = [(saved_number(p, "day", 99999), saved_number(p, "amount_cents")) for p in transfers]
+    sale = shift.market.sale
+    return current_financing(shift, read_payments(directory, sale, shift.market.mills),
+                             read_facilities(directory, sale), cash, late, day, days,
+                             cash_calendar(deadline, payouts))
 
 
 def current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, calendar):

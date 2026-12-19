@@ -384,6 +384,200 @@ class NextLoads(unittest.TestCase):
         (self.folder / "load_tickets.csv").rename(self.folder / "saved.csv")
         self.assertIn("in_transit.csv requires --resume-from", self.cli("--dispatch-csv", status=2))
 
+    def issue(self, filename, *args, day="2026-11-30"):
+        path = self.folder / filename
+        report = self.run_tool("--next-loads", day, *args, "--json")
+        path.write_text(report)
+        return "--issued-from", str(path)
+
+    def test_issued_replacement_preserves_first_audit_and_changes_only_the_latest_list(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        opening = ("--job-cash", "16549.20")
+        one = ("--max-changes", "1")
+        first = self.issue("sent.json", *resume, *opening, *one, "--funding-steps")
+        args = (*resume, *first)
+        day = "2026-12-01"
+        current = self.job_funded(opening[1], *args, *one, day=day)
+        prior = self.job_funded(opening[1], *resume, *one, day=day)
+        p = current["progress"]
+        self.assertEqual(p["original_routes"], dict(T04="Fork", T07="Ridge", T09="Ridge"))
+        self.assertEqual(p["issued_routes"], dict(p["original_routes"], T10="Valley"))
+        self.assertEqual((p["original_projection_cents"], p["issued_projection_cents"]), (318495, 354527))
+        self.assertEqual((p["revised_projection_cents"], p["change_since_issue_cents"]), (341319, -13208))
+        for key in ("totals", "completed", "intake", "in_transit", "job_change_cents"):
+            self.assertEqual(p[key], prior["progress"][key])
+        self.assertEqual(p["changes"], [dict(load="T04", change="hold", previous_bid="Fork", bid=None)])
+        # Issue the hold. One further change can now start T12.
+        second = self.issue("held.json", *args, *opening, *one, day=day)
+        final = ("--next-loads", "2026-12-02", *opening, *args, *second, *one)
+        data = json.loads(self.run_tool(*final, "--json"))
+        self.assertEqual(data["progress"]["issued_routes"], current["best"]["routes"])
+        changes = list(csv.DictReader(io.StringIO(self.run_tool(*final, "--changes-csv"))))
+        row, = changes
+        self.assertEqual((row["original_as_of"], row["issued_as_of"]), ("2026-11-28", "2026-12-01"))
+        self.assertEqual((row["load"], row["change"], row["previous_bid"], row["bid"]), ("T12", "start", "", "Valley"))
+        expected = dict(current["best"]["routes"], T12="Valley")
+        self.assertEqual(data["best"]["routes"], expected)
+        full = list(csv.DictReader(io.StringIO(self.run_tool(*final, "--dispatch-csv"))))
+        self.assertEqual({r["load"]: r["bid"] for r in full if r["bid"]}, expected)
+        self.assertEqual(data["progress"]["revised_projection_cents"], 359768)
+        self.assertIn("Instructions as of 2026-12-01", self.run_tool(*final))
+        self.cli(*resume, *second, "--changes-csv", status=2)
+        self.cli(*args, *first, "--changes-csv", status=2)
+        self.cli(*args, "--dispatch-csv", day="2026-11-30", status=2)
+
+    def test_issued_change_limit_controls_funding_collections_and_finance(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        sent = self.issue("sent.json", *resume, "--job-cash", "16549.20", "--max-changes", "1")
+        args = (*resume, *sent, "--max-changes", "0")
+        day = "2026-12-01"
+        cash = self.job_funded("16549.20", *args, "--funding-steps", "--collection-steps", day=day, status=1)
+        self.assertIsNone(cash["best"])
+        self.assertEqual((cash["budget_cents"], cash["funding"]["minimum"]["cost_cents"]), (291205, 294479))
+        routes = cash["progress"]["issued_routes"]
+        step, = cash["collection_steps"]["steps"]
+        self.assertEqual((step["collection_cents"], step["routes"]), (3274, routes))
+        self.assertEqual(self.cli(*args, "--dispatch-csv", budget="2944.78", day=day, status=1), "")
+        self.assertEqual(self.report(*args, budget="2944.79", day=day)["best"]["routes"], routes)
+        financed = self.job_funded("16549.20", *args, "--finance", "--collect-for", "2890", day=day)
+        self.assertEqual((financed["selected"], financed["offers"]["Small"]["draw_cents"]), ("Small", 5274))
+        self.assertEqual(financed["best"]["routes"], routes)
+        self.assertEqual(financed["collection_goal"]["minimum"]["routes"], routes)
+        self.assertEqual(financed["progress"]["changes"], [])
+        self.assertEqual(len(self.cli(*args, "--changes-csv", day=day).splitlines()), 1)
+
+    def test_issued_transit_must_reach_scale_or_stay_out_and_later_departures_are_excluded(self):
+        resume = self.original_dispatch()
+        links = self.read("load_tickets")
+        self.write("load_tickets", links[:2])
+        self.transit("South80,T11,Valley", "South80,T05,Fork")
+        sent = self.issue("sent.json", *resume, "--budget", "3000", day="2026-11-29")
+        args = (*resume, *sent)
+        self.write("load_tickets", links)
+        self.transit()
+        self.assertIn("was in transit", self.cli(*args, "--dispatch-csv", status=2))
+        self.transit("South80,T05,Valley")
+        self.assertIn("was in transit", self.cli(*args, "--dispatch-csv", status=2))
+        self.transit("South80,T05,Fork", "South80,T07,Ridge")
+        result = self.report(*args, "--finance", "--max-changes", "0")
+        progress = result["progress"]
+        self.assertEqual(len(progress["completed"]), 3)
+        self.assertEqual(progress["remaining"], 7)
+        self.assertEqual(progress["issued_routes"], result["best"]["routes"])
+        self.assertFalse(set(progress["issued_routes"]) & {"T02", "T05", "T06", "T07", "T11"})
+        self.assertEqual(progress["changes"], [])
+        self.assertEqual(self.cli(*args, "--progress-csv"), self.cli(*resume, "--progress-csv"))
+
+    def test_issued_rejects_cross_sale_stale_and_incomplete_reports(self):
+        resume = self.original_dispatch()
+        sent = self.issue("sent.json", *resume, "--budget", "3000")
+        original = Path(sent[1]).read_text()
+        self.cli(*sent, "--dispatch-csv", status=2)
+        self.cli(*resume, *resume, "--dispatch-csv", status=2)
+        self.cli(*resume, "--issued-from", "first.csv", "--dispatch-csv", status=2)
+        for change in (lambda r: r.update(sale="Other"), lambda r: r.update(budget_cents=True),
+                       lambda r: r["best"]["routes"].pop("T05"), lambda r: r["best"]["lines"].pop(),
+                       lambda r: r.update(progress=None), lambda r: r["progress"].update(max_changes=True),
+                       lambda r: r["progress"]["completed"][0].update(ticket="002"),
+                       lambda r: r["progress"].update(in_transit=dict(lines=[{"load": []}]))):
+            altered = json.loads(original)
+            change(altered)
+            Path(sent[1]).write_text(json.dumps(altered))
+            self.cli(*resume, *sent, "--dispatch-csv", status=2)
+        Path(sent[1]).write_text('{"sale":"South80",' + original[1:])
+        self.assertIn("duplicate JSON", self.cli(*resume, *sent, "--changes-csv", status=2))
+
+    def test_issued_returned_receipt_requires_one_real_reroute(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        issued = self.issue("cleared.json", *resume, "--budget", "9000", day="2026-12-16")
+        day = "2026-12-18"
+        args = (*resume, *issued)
+        self.assertEqual(self.cli(*args, "--max-changes", "0", "--dispatch-csv", day=day,
+                                  budget=9000, status=1), "")
+        revised = self.report(*args, "--max-changes", "1", day=day, budget=9000)
+        self.assertEqual(revised["progress"]["changes"],
+                         [dict(load="T08", change="reroute", previous_bid="Ridge", bid="Fork")])
+        self.assertEqual(revised["best"]["routes"], self.report(*resume, day=day, budget=9000)["best"]["routes"])
+        self.assertEqual(revised["credit_room_cents"]["PineCo"], 427199)
+
+    def test_issued_cash_report_matches_csv_and_can_keep_all_trucks_on_hold(self):
+        initial = self.report(day="2026-11-28")
+        path = self.folder / "first.json"
+        path.write_text(json.dumps(initial))
+        csv_resume = self.original_dispatch()
+        resume = ("--resume-from", str(path))
+        self.assertEqual(self.report(*resume), self.report(*csv_resume))
+        issued = self.issue("holds.json", *resume, "--budget", "0")
+        held = self.report(*resume, *issued, "--max-changes", "0")
+        self.assertTrue(held["progress"]["original_routes"])
+        self.assertEqual(held["progress"]["issued_routes"], {})
+        self.assertEqual(held["best"]["routes"], {})
+        self.assertEqual(held["progress"]["changes"], [])
+
+    def test_issued_cash_payout_requires_net_budget_even_with_no_loan(self):
+        first = self.report("--finance", "--pay-by", "0", "100", day="2026-11-28", budget=20000)
+        self.assertEqual(first["selected"], "Cash")
+        self.original_dispatch()
+        path = self.folder / "payout.json"
+        path.write_text(json.dumps(first))
+        resume = ("--resume-from", str(path))
+        self.run_tool("--next-loads", DAY, "--job-cash", "20000", *resume, "--dispatch-csv", status=2)
+        prior, = self.report(*resume)["progress"]["prior_obligations"]
+        self.assertEqual((prior["draw_cents"], prior["payouts"][0]["amount_cents"]), (0, 10000))
+        path.write_text('{"best":null,"as_of":"2026-11-28","payout_grace":{"windows":[]}}')
+        self.cli(*resume, "--dispatch-csv", status=2)
+
+    def test_issued_financed_original_is_repriced_with_old_terms_and_new_cash(self):
+        first = self.report("--finance", "--cover-late", day="2026-11-28")
+        source = self.folder / "initial.json"
+        source.write_text(json.dumps(first))
+        cash = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        resume = ("--resume-from", str(source))
+        report = self.report(*resume, "--finance")
+        ref = self.report(*cash, "--finance")
+        for key in ("budget_cents", "credit_room_cents", "offers", "best", "selected"):
+            self.assertEqual(report[key], ref[key])
+        p = report["progress"]
+        self.assertEqual(p["original_projection_cents"], first["projected_job_after_finance_cents"])
+        self.assertEqual(p["original_routes"], {k: v for k, v in first["best"]["routes"].items()
+                                                if k not in {"T02", "T05", "T06", "T11"}})
+        prior, = p["prior_obligations"]
+        self.assertEqual((prior["facility"], prior["draw_cents"], prior["interest_cents"]), ("Local", 382884, 734))
+        self.assertIn("fresh net --budget", self.run_tool("--next-loads", DAY, "--job-cash", "20000",
+                                                        *resume, "--dispatch-csv", status=2))
+        self.change("credit", lambda r: r["facility"] == "Local", annual_pct="7.01")
+        self.assertIn("does not replay", self.cli(*resume, "--dispatch-csv", status=2))
+
+    def test_issued_financed_revision_checks_calendar_and_preserves_only_issued_routes(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        sent = self.issue("sent.json", *resume, "--job-cash", "16549.20", "--max-changes", "1")
+        issued = self.issue("loan.json", *resume, *sent, "--job-cash", "16549.20", "--max-changes", "0",
+                            "--finance", "--cover-buyer-late", "3", "--cover-late", "--pay-by", "16", "100",
+                            "--cash-by", "30", "100", "--payout-grace", "9", "--collect-for", "2890", day="2026-12-01")
+        args = (*resume, *sent, *issued)
+        old = Path(issued[1]).read_text()
+        report = self.report(*args, "--max-changes", "0")
+        self.assertEqual(report["budget_cents"], 300000)
+        self.assertEqual(report["best"]["routes"], json.loads(old)["best"]["routes"])
+        prior, = report["progress"]["prior_obligations"]
+        self.assertEqual(prior["payouts"], [dict(day=16, amount_cents=10000)])
+        self.assertEqual((prior["draw_cents"], prior["interest_cents"]), (5274, 14))
+        self.assertEqual(report["progress"]["changes"], [])
+        self.run_tool("--next-loads", DAY, "--job-cash", "17000", *args, "--changes-csv", status=2)
+        for change in (lambda r: r.update(best=None), lambda r: r.update(selected="Cash"),
+                       lambda r: r["offers"]["Small"]["events"][0].update(interest_paid_cents=13),
+                       lambda r: r["payouts"][0].update(day=17), lambda r: r.update(buyer_delay_days=366),
+                       lambda r: r.update(payouts=[None]), lambda r: r["cash_by"].update(required_cents=-1)):
+            altered = json.loads(old)
+            change(altered)
+            Path(issued[1]).write_text(json.dumps(altered))
+            self.cli(*args, "--dispatch-csv", status=2)
+
     def test_revision_changes_reconstruct_full_dispatch(self):
         resume = self.original_dispatch()
         self.transit("South80,T05,Fork")

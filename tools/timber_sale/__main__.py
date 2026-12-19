@@ -40,10 +40,12 @@ def main():
     mode.add_argument("--dispatch", action="store_true", help="route loads.csv under intake.csv limits")
     mode.add_argument("--next-loads", metavar="YYYY-MM-DD", type=iso_day,
                       help="choose which new loads to harvest after checking purchases and credit")
-    parser.add_argument("--resume-from", type=Path, metavar="DISPATCH.csv",
-                        help="match load_tickets.csv to an original cash dispatch before choosing remaining loads")
+    parser.add_argument("--resume-from", type=Path, action="append", metavar="ORIGINAL",
+                        help="match tickets to the first cash dispatch CSV or full next-load JSON report")
+    parser.add_argument("--issued-from", type=Path, action="append", default=[], metavar="REVISION.json",
+                        help="count changes from an issued replacement (repeat in date order with --resume-from)")
     parser.add_argument("--max-changes", action="append", metavar="COUNT",
-                        help="limit changes to unshipped loads in the original --resume-from dispatch")
+                        help="limit changes to outstanding instructions in the last issued dispatch")
     spending = parser.add_mutually_exclusive_group()
     spending.add_argument("--budget", type=number, metavar="USD", help="new spending available for --next-loads")
     spending.add_argument("--job-cash", type=number, metavar="USD",
@@ -158,6 +160,12 @@ def main():
         parser.error("supply --next-loads with either --budget or --job-cash")
     if args.resume_from and not args.next_loads:
         parser.error("--resume-from requires --next-loads")
+    if args.resume_from:
+        if len(args.resume_from) != 1:
+            parser.error("give --resume-from once and use --issued-from for later revisions")
+        args.resume_from = args.resume_from[0]
+    if args.issued_from and not args.resume_from:
+        parser.error("--issued-from requires --resume-from")
     if args.progress_csv and not args.resume_from:
         parser.error("--progress-csv requires --resume-from")
     if (args.changes_csv or args.max_changes) and not args.resume_from:
@@ -222,7 +230,7 @@ def main():
                     parser.error(f"duplicate --collection-cap for {buyer}")
                 caps[buyer] = number(amount)
             funds = dict(job_cash=args.job_cash, cash_floor=args.cash_floor, collection_caps=caps,
-                         resume_from=args.resume_from, max_changes=args.max_changes)
+                         resume_from=args.resume_from, max_changes=args.max_changes, issued_from=args.issued_from)
             if args.finance:
                 def dated(option, day, usd):
                     if not (day.isascii() and day.isdecimal() and 1 <= len(day) <= 5):

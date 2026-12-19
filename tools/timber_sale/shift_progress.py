@@ -1,15 +1,58 @@
 """Match an original dispatch to accepted scale in one intake window."""
 
 import csv
+import json
 import sys
 
 from dispatch import Intake, Market, decimal_text
-from sale import dollars, iso_day, number, rows, same_sale
+from sale import MAX_PRICE, dollars, iso_day, number, rows, same_sale
 
 
 MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
 IDENTITY = "sale as_of load tract product unit quantity current_bid locked action bid buyer".split()
 JOB_FIELDS = ["job_cash_usd", "cash_floor_usd", "budget_usd"]
+
+
+def read_decision(path, cutoff, *, after=None):
+    """Read an issued report, never a conditional option inside it."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError(f"{path.name} has duplicate JSON fields")
+        return result
+
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            saved = json.load(stream, object_pairs_hook=unique)
+    except RecursionError as error:
+        raise ValueError(f"{path.name} nested too deeply") from error
+    if (not isinstance(saved, dict) or not isinstance(saved.get("as_of"), str)
+            or not isinstance(saved.get("best"), dict) or ("progress" in saved) != (after is not None)):
+        raise ValueError(f"{path.name} needs the full funded --next-loads --json decision for this step")
+    day = iso_day(saved["as_of"])
+    if day >= cutoff or (after is not None and day <= after):
+        raise ValueError("use increasing dispatch dates before the new cutoff")
+    return day, saved
+
+
+def saved_number(row, key, limit=MAX_PRICE):
+    value = row.get(key) if isinstance(row, dict) else None
+    if type(value) is not int or not 0 <= value <= limit:
+        raise ValueError(f"invalid saved {key}")
+    return value
+
+
+def verify_decision(saved, replay):
+    # These are hypothetical alternatives. Only the actual decision and
+    # its contributing inputs are replayed. Compare types as well as values.
+    alternatives = {"funding", "collection_steps", "collection_goal", "payout_grace"}
+    if not replay["best"]:
+        raise ValueError(f"issued dispatch does not replay on {replay['as_of']} with these funds and limits")
+    if saved.keys() - alternatives != replay.keys():
+        raise ValueError(f"issued dispatch does not replay on {replay['as_of']} with these report fields")
+    for key, value in replay.items():
+        if json.dumps(saved[key], sort_keys=True) != json.dumps(value, sort_keys=True):
+            raise ValueError(f"issued dispatch does not replay on {replay['as_of']}, check {key}")
 
 
 def dispatch_values(sale, day, line):
@@ -24,7 +67,8 @@ def read_original(path, market, cutoff):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         header = next(csv.reader(stream, strict=True), [])
     if header not in (fields, fields + JOB_FIELDS):
-        raise ValueError(f"{path.name} needs an original --next-loads --dispatch-csv without --finance")
+        raise ValueError(f"{path.name} needs an original --next-loads --dispatch-csv without --finance"
+                         " or the full original --json report for a financed plan")
     plan = {}
     for where, row in rows(path, " ".join(header)):
         same_sale(row, market.sale, where)
@@ -77,25 +121,33 @@ def take_slot(mills, bid, grade, where):
     mill.limits[grade] -= 1
 
 
-def pending_routes(path, sale, mills, loads):
+def pending_routes(path, sale, mills, loads, snapshot):
     routes = {}
-    if path.exists():
-        for where, row in rows(path, "sale load bid", allow_empty=True):
-            same_sale(row, sale, where)
-            key, bid = row["load"], row["bid"]
-            load = loads.pop(key, None)
-            if not load:
-                raise ValueError(f"{where} unknown, duplicate or already accepted load {key}")
-            if load.locked and bid != load.current:
-                raise ValueError(f"{where} destination conflicts with commitment for {key}")
-            take_slot(mills, bid, load.product, where)
-            routes[key] = bid
+    if snapshot is None:
+        entries = rows(path, "sale load bid", allow_empty=True) if path.exists() else ()
+    else:
+        pending = snapshot.get("in_transit", {})
+        lines = pending.get("lines", []) if isinstance(pending, dict) else None
+        if not isinstance(lines, list) or any(not isinstance(r, dict) for r in lines):
+            raise ValueError("invalid issued transit list")
+        entries = (("issued transit", dict(sale=sale, load=r.get("load"), bid=r.get("bid"))) for r in lines)
+    for where, row in entries:
+        same_sale(row, sale, where)
+        key, bid = row["load"], row["bid"]
+        if not isinstance(key, str) or not isinstance(bid, str):
+            raise ValueError(f"{where} expected load and mill names")
+        load = loads.pop(key, None)
+        if not load:
+            raise ValueError(f"{where} unknown, duplicate or already accepted load {key}")
+        if load.locked and bid != load.current:
+            raise ValueError(f"{where} destination conflicts with commitment for {key}")
+        take_slot(mills, bid, load.product, where)
+        routes[key] = bid
     return routes
 
 
-def remaining_market(path, shift, day, original, plan):
+def remaining_market(path, shift, day, original, priced, *, snapshot=None):
     market = shift.market
-    priced = verify_original(original, day, plan)
     planned = {r["load"]: r for r in priced["lines"]}
     # Accepted scale controls completion, even before an invoice is issued.
     tracts = {(t["bid"], t["ticket"]): name for name, tract in shift.signed.items() for t in tract["tickets"]}
@@ -109,6 +161,10 @@ def remaining_market(path, shift, day, original, plan):
     for where, row in rows(path, "sale load bid ticket", allow_empty=True):
         same_sale(row, market.sale, where)
         key, bid, ticket = row["load"], row["bid"], row["ticket"]
+        # The complete link file has already been checked at the current
+        # cutoff. Later arrivals were still outstanding at this revision.
+        if snapshot is not None and (bid, ticket) not in accepted:
+            continue
         load = loads.pop(key, None)
         line = accepted.pop((bid, ticket), None)
         if not load or not line:
@@ -139,7 +195,7 @@ def remaining_market(path, shift, day, original, plan):
     if accepted:
         bid, ticket = min(accepted)
         raise ValueError(f"{path.name} missing new accepted ticket {bid} {ticket}")
-    transit = pending_routes(path.with_name("in_transit.csv"), market.sale, mills, loads)
+    transit = pending_routes(path.with_name("in_transit.csv"), market.sale, mills, loads, snapshot)
     fields = ("planned_gross", "gross", "billed", "unbilled", "short", "excess")
     totals = {k + "_cents": sum(r[k + "_cents"] or 0 for r in completed) for k in fields}
     totals["scheduled_change_cents"] = sum(r["gross_change_cents"] for r in completed if r["planned_bid"])
@@ -162,8 +218,9 @@ def with_progress(report, progress):
         report["progress"] = progress
         if report["best"]:
             changes = progress["changes"] = []
+            instructions = progress.get("issued_routes", progress["original_routes"])
             for r in report["best"]["lines"]:
-                prior = progress["original_routes"].get(r["load"])
+                prior = instructions.get(r["load"])
                 if prior != r["bid"]:
                     action = "start" if not prior else "reroute" if r["bid"] else "hold"
                     changes.append(dict(load=r["load"], previous_bid=prior, bid=r["bid"], change=action))
@@ -171,6 +228,8 @@ def with_progress(report, progress):
             baseline = progress["original_projection_cents"]
             progress["revised_projection_cents"] = projection
             progress["projection_change_cents"] = projection - baseline
+            if "issued_as_of" in progress:
+                progress["change_since_issue_cents"] = projection - progress["issued_projection_cents"]
             if "worst_projected_job_cents" in report:
                 progress["worst_change_cents"] = report["worst_projected_job_cents"] - baseline
     return report
@@ -204,6 +263,13 @@ def display_progress(progress):
             print(f"  Review in-transit exposure  |  {warning}")
     print(f"Job contribution change so far {dollars(progress['job_change_cents'])}"
           f"  |  original projection {dollars(progress['original_projection_cents'])}")
+    if "issued_as_of" in progress:
+        print(f"Instructions as of {progress['issued_as_of']}"
+              f"  |  then projected {dollars(progress['issued_projection_cents'])}")
+        if "change_since_issue_cents" in progress:
+            print(f"Change since those instructions {dollars(progress['change_since_issue_cents'])}")
+    if progress.get("prior_obligations"):
+        print("Use a net budget after reserving earlier debt and payouts. Prior loan charges are outside the new projection.")
     if "projection_change_cents" in progress:
         print(f"Revised projection {dollars(progress['revised_projection_cents'])}"
               f"  |  change {dollars(progress['projection_change_cents'])}")

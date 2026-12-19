@@ -24,6 +24,7 @@ class JoinInputs(unittest.TestCase):
     def test_query_filter_and_duplicate_histories(self):
         selected, original = fixture.fixture("half")
         other, filtered = fixture.fixture("filtered")
+        self.assertEqual({len(row) for row in filtered["rows"]}, {8})
         self.assertEqual(original["rows"], filtered["rows"])
         self.assertNotEqual(selected, other)
         self.assertEqual(len(fixture.fixture("repeat")[1]["rows"]), 202)

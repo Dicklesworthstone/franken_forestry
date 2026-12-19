@@ -12,7 +12,7 @@ import sys
 import tempfile
 from contextlib import closing
 from fixture_steps import emit, inventory, step
-from wedge_rehearsal import QUERY, conditions, digest, snapshot
+from wedge_rehearsal import QUERY, conditions, digest, query_rows, snapshot
 
 
 def encode(value):
@@ -80,7 +80,7 @@ def fixture(case):
         db.execute("PRAGMA query_only = ON")
         tool = dict(version=sqlite3.sqlite_version, binary=digest(Path(_sqlite3.__file__).read_bytes()),
                     source=db.execute("select sqlite_source_id()").fetchone()[0])
-        visits = [list(r) for r in db.execute(QUERY, ("fixture-grow",))]
+        visits = [list(r) for r in query_rows(db, "fixture-grow")]
     issues = [key + "|" + cell if cell is not None else None
               for key, cell in zip(CALENDAR, SCENARIOS.get(case, BASE))]
     pins = [pin("fixture.fia", "2026-02-01", raw)] + [

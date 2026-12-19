@@ -42,7 +42,7 @@ fn support(rows: &Value) -> Check<Value> {
             _ => return Err("roster"),
         };
         let (plot, prev) = (plot.trim(), prev.trim());
-        if plot.is_empty() || prev.is_empty() || !(2015..=2025).contains(year) {
+        if plot.is_empty() || prev.is_empty() || plot == prev || !(2015..=2025).contains(year) {
             return Err("visit");
         }
         let detail = (prev, county, year);
@@ -210,6 +210,10 @@ mod tests {
             ])
         };
         let a = row(Value::Int(1), "old");
+        assert_eq!(
+            support(&Value::Array(vec![row(Value::Int(1), "current")])),
+            Err("visit")
+        );
         assert_eq!(
             support(&Value::Array(vec![a.clone(), row(Value::Int(1), " old ")])),
             support(&Value::Array(vec![a.clone()]))

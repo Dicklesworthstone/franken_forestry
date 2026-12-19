@@ -31,10 +31,16 @@ CASES = (
 )
 # Validate before deduplicating visits. SQL DISTINCT can hide a malformed
 # REAL county when an otherwise identical INTEGER row is read first.
-QUERY = """
-SELECT state, plot, prev, county, year, east, west, label, remper
+SCOPE = """
 FROM conditions WHERE evalid = ? AND state IN (48,22) AND planted = 1 AND kind = 161
-AND year BETWEEN 2015 AND 2025 AND plot IS NOT NULL AND prev IS NOT NULL
+AND year BETWEEN 2015 AND 2025 AND trim(plot) <> '' AND trim(prev) <> ''
+"""
+# Quarantine consumes exactly these eight columns. Keep the interval check
+# on the database side so that both consumers see the same visit population.
+QUERY = """
+SELECT state, trim(plot), trim(prev), county, year, east, west, label
+""" + SCOPE + """
+AND typeof(remper) = 'integer' AND remper > 0
 ORDER BY 1, 2, 3, 4, 5, 6, 7, 8
 """
 
@@ -66,23 +72,21 @@ def snapshot(rows):
         return db.serialize()
 
 
+def query_rows(db, evalid):
+    # SQLite ranks text and binary cells above numeric zero, even the string "0".
+    invalid = "SELECT 1 " + SCOPE + "AND typeof(remper) NOT IN ('integer','null') LIMIT 1"
+    if db.execute(invalid, (evalid,)).fetchone():
+        raise Block("invalid_interval")
+    return db.execute(QUERY, (evalid,))
+
+
 def eligible(raw, evalid):
     """Private visit identities stay inside the computation and its test oracle."""
     visits = {}
     regions = {}
     with closing(sqlite3.connect(":memory:")) as db:
         db.deserialize(raw)
-        for state, plot, prev, county, year, east, west, label, interval in db.execute(QUERY, (evalid,)):
-            # The fixture stores integer thousandths. SQLite ranks text and
-            # binary values above numeric zero, including the string "0".
-            if interval is None:
-                continue
-            if type(interval) is not int:
-                raise Block("invalid_interval")
-            if interval <= 0:
-                continue
-            if not isinstance(plot, str) or not isinstance(prev, str):
-                raise Block("invalid_key")
+        for state, plot, prev, county, year, east, west, label in query_rows(db, evalid):
             plot, prev = plot.strip(), prev.strip()
             if not plot or not prev:
                 continue

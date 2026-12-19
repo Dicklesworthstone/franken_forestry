@@ -79,6 +79,13 @@ def _receipt_error(receipt, row, status):
     return None
 
 
+def unreceipted_history(status):
+    """Older pending records name only the body held on the most recent terms outage."""
+    if "unreceipted_history" in status:
+        return status["unreceipted_history"]
+    return [status["unreceipted_content_sha256"]] if "unreceipted_content_sha256" in status else []
+
+
 def _status_error(status, row):
     if not isinstance(status, dict) or (status.get("source_id"), status.get("release")) != row.key:
         return "status does not identify the requested source and release"
@@ -92,6 +99,15 @@ def _status_error(status, row):
             return "pending status lacks its fetch refusal"
     elif status.get("status") != "captured" or status.get("refusal") is not None:
         return "invalid capture status"
+    held = unreceipted_history(status)
+    if "unreceipted_history" in status:
+        if (not isinstance(held, list) or not held or not all(map(_digest, held))
+                or len(set(held)) != len(held) or "observations_sha256" not in status):
+            return "invalid unreceipted custody history"
+    if "unreceipted_content_sha256" in status:
+        digest = status["unreceipted_content_sha256"]
+        if not _digest(digest) or status["status"] != "pending" or status["receipt"] is not None or digest not in held:
+            return "invalid unreceipted content reference"
     return None
 
 
@@ -111,6 +127,15 @@ def vintage(receipt):
     return receipt["content_sha256"], receipt["terms_sha256"]
 
 
+def history_digest(status):
+    # Bind both lists to the release so even losing the entire custody list
+    # fails verification. Preserve the old digest for receipt-only stores.
+    history = status["observations"]
+    if "unreceipted_history" in status:
+        history = [status["source_id"], status["release"], history, status["unreceipted_history"]]
+    return store.sha256_bytes(store.p8(history))
+
+
 def history_versions(status):
     """Validate before both read-only verification and a replacement fetch."""
     retained = status.get("observations", [])
@@ -119,7 +144,7 @@ def history_versions(status):
     # Earlier status files have only per-receipt digests. New ones also
     # commit to order and membership, including across a pending fetch.
     if "observations_sha256" in status and (
-            "observations" not in status or status["observations_sha256"] != store.sha256_bytes(store.p8(retained))):
+            "observations" not in status or status["observations_sha256"] != history_digest(status)):
         return None, "observation history differs from its stored digest"
     versions = set()
     for item in retained:
@@ -197,6 +222,9 @@ def verify(st, rows):
             continue
         retained = status.get("observations", [])
         history_ok = True
+        for digest in unreceipted_history(status):
+            if not check_object(digest, True, None, f"unreceipted content of {owner}"):
+                history_ok = False
         for observation in retained:
             earlier = observation["receipt"]
             if not check_receipt_objects(earlier, observation["custody"], owner):
@@ -216,13 +244,6 @@ def verify(st, rows):
                 add(218, "DigestMismatch", spath, f"{owner}: current vintage missing from observation history")
                 continue
             if not check_receipt_objects(receipt, status["custody"], owner):
-                continue
-        if "unreceipted_content_sha256" in status:
-            digest = status["unreceipted_content_sha256"]
-            if not _digest(digest) or status["status"] != "pending" or status["receipt"] is not None:
-                add(218, "DigestMismatch", spath, f"invalid unreceipted content reference for {owner}")
-                continue
-            if not check_object(digest, True, None, f"unreceipted content of {owner}"):
                 continue
         if len(retained) > 1:
             revised.append({"source_id": row.source_id, "release": row.release, "distinct_vintages": len(retained),

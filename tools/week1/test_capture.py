@@ -331,6 +331,81 @@ class PendingRetryTests(Base):
         earlier, current = st.read_json(st.status, "usfs.fixture__1")["observations"]
         self.assertEqual((earlier["receipt"], earlier["custody"], current["custody"]), (original, True, False))
 
+    def test_terms_outages_survive_retries_without_becoming_receipts(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.server.routes["/terms.html"] = {"status": 503}
+        self.assertEqual(self.env.run()[0], 4)
+        st = store.Store(self.env.root)
+        stem = "usfs.fixture__1"
+        # Migrate an old pending status that remembers only one unreceipted body.
+        legacy = st.read_json(st.status, stem)
+        del legacy["unreceipted_history"]
+        legacy["observations_sha256"] = sha(store.p8(legacy["observations"]))
+        st.write_status(stem, legacy)
+        self.server.routes["/data.bin"] = {"status": 503}
+        self.assertEqual(self.retry(4)[1], ["/data.bin"])
+        self.server.routes["/data.bin"] = {"body": b"second"}
+        for _ in range(2):
+            self.assertEqual(self.retry(4)[1], ["/data.bin", "/terms.html"])
+        self.assertFalse(os.listdir(st.receipts))
+        self.server.routes["/terms.html"] = {"body": TERMS_BODY}
+        self.server.routes["/data.bin"] = {"body": b"current"}
+        self.assertEqual(self.retry(0)[0]["summary"]["revised_rows"], [])
+        self.assertEqual(self.env.run()[0], 0)  # Ordinary refresh must keep the same history.
+        status = st.read_json(st.status, stem)
+        self.assertNotIn("unreceipted_content_sha256", status)
+        self.assertEqual(status["unreceipted_history"], [sha(BODY), sha(b"second")])
+        self.assertEqual(len(status["observations"]), 1)
+        self.assertEqual(self.env.run("--bootchain-inputs")[:2], (0, [[sha(b"current")]]))
+        # Losing either earlier body must withhold even an otherwise valid export.
+        for digest in status["unreceipted_history"]:
+            path = Path(st.object_path(digest, True))
+            self.assertFalse(Path(st.object_path(digest, False)).exists())
+            saved = path.with_name("unavailable")
+            path.rename(saved)
+            before = self.server.requests
+            for flag in ("--retry-pending", "--verify-only", "--bootchain-inputs"):
+                code, lines, _ = self.env.run(flag)
+                self.assertEqual(code, 8)
+                self.assertEqual(lines[0]["summary"]["missing_objects"][0]["code"], "FFOREST-REF-267")
+            self.assertEqual(self.server.requests, before)
+            saved.rename(path)
+
+    def test_public_copy_cannot_replace_unreceipted_custody_copy(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.server.routes["/terms.html"] = {"status": 503}
+        self.assertEqual(self.env.run()[0], 4)
+        self.server.routes["/terms.html"] = {"body": TERMS_BODY}
+        self.assertEqual(self.env.run()[0], 0)
+        st = store.Store(self.env.root)
+        flip_first_byte(st.object_path(sha(BODY), True))
+        self.assertEqual(Path(st.object_path(sha(BODY), False)).read_bytes(), BODY)
+        response, paths = self.retry(8)
+        self.assertEqual(paths, [])
+        self.assertEqual(response["summary"]["digest_mismatches"][0]["code"], "FFOREST-REF-218")
+
+    def test_unreceipted_history_must_survive_the_next_write_intact(self):
+        self.env.write([ROW], self.contacts("usfs"))
+        self.server.routes["/terms.html"] = {"status": 503}
+        self.assertEqual(self.env.run()[0], 4)
+        self.server.routes["/data.bin"] = {"body": b"second"}
+        self.retry(4)
+        st = store.Store(self.env.root)
+        stem = "usfs.fixture__1"
+        original = st.read_json(st.status, stem)
+        a, b = original["unreceipted_history"]
+        before = self.server.requests
+        for history in (None, [], [a], [b], [a, a, b], [b, a], [a, {}], [sha(b"other"), b]):
+            with self.subTest(history=history):
+                damaged = dict(original, unreceipted_history=history)
+                if history is None:
+                    del damaged["unreceipted_history"]
+                st.write_status(stem, damaged)
+                for flags in (("--verify-only",), ("--retry-pending",), ()):
+                    self.assertEqual(self.env.run(*flags)[0], 8)
+                self.assertEqual(self.server.requests, before)
+                self.assertEqual(st.read_json(st.status, stem), damaged)
+
     def test_outage_after_success_never_reuses_the_old_receipt(self):
         self.env.write([ROW], self.contacts("usfs"))
         self.assertEqual(self.env.run()[0], 0)

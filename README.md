@@ -5651,6 +5651,12 @@ After the owner reviews changed terms and re-pins the observed digest, a retry f
 and terms again. A failed fetch keeps the release pending (exit 4) and its dependent gates held.
 An earlier receipt cannot satisfy the retry.
 
+If the download succeeds but the terms request fails, the mirror keeps that body in protected
+custody. Each distinct body remains linked to its release through later retries and full refreshes.
+Verification checks the original custody copy even if a later public download has identical bytes.
+Only a completed capture can supply a receipt or forecast input. Older pending records carry their
+last known digest forward. A link already lost in a previous refresh cannot be reconstructed.
+
 If a reviewed source-to-consumer map is available, pass `--consumers "$map"` on each capture, retry
 or verification. Pending rows then list the consumers for the exact source ID alongside the built-in
 admission and BD-110 holds. The supplied map must cover every requested source with a BD-110 entry.

@@ -188,17 +188,18 @@ def observation(receipt, custody):
     return {"receipt": receipt, "custody": custody, "receipt_sha256": store.sha256_bytes(store.p8(receipt))}
 
 
-def retained_observations(st, row):
-    """Migrate older stores before replacing their only copy of the original receipt."""
+def retained_history(st, row):
+    """Preserve completed observations and separately held bodies before replacing status."""
     previous, spath = verifier._load(st.status, row.stem)
     receipt, rpath = verifier._load(st.receipts, row.stem)
     if previous is None:
         if receipt is not None:
             raise ObservationError(f"{spath}: existing receipt has no status")
-        return []
+        return [], []
     error = verifier._status_error(previous, row)
     if error:
         raise ObservationError(f"{spath}: {error}")
+    held = verifier.unreceipted_history(previous)
     versions, error = verifier.history_versions(previous)
     if error:
         raise ObservationError(f"{spath}: {error}")
@@ -213,23 +214,31 @@ def retained_observations(st, row):
                 raise ObservationError(f"{spath}: previous receipt missing from observation history")
         if previous["receipt"] is not None and not versions:
             raise ObservationError(f"{spath}: missing observation for registered receipt")
-        return previous["observations"]
+        return previous["observations"], held
     if previous["receipt"] is None:
         if receipt is not None:
             # A pre-history outage can leave a prior receipt with no record of
             # where the original terms and object were held. Never guess custody.
             raise ObservationError(f"{rpath}: legacy receipt has no custody record")
-        return []
+        return [], held
     error = verifier.raw_receipt_error(receipt, row.source_id)
     if error:
         raise ObservationError(f"{rpath}: {error}")
     first = observation(receipt, previous["custody"])
     if previous.get("receipt_sha256", first["receipt_sha256"]) != first["receipt_sha256"]:
         raise ObservationError(f"{rpath}: previous receipt digest differs")
-    return [first]
+    return [first], held
 
 
-def publish_row(st, row, retained, status, receipt):
+def publish_row(st, row, history, status, receipt):
+    retained, held = history
+    # A terms outage has no receipt. Even a later public copy of the same
+    # content cannot stand in for the original object in protected custody.
+    digest = status.get("unreceipted_content_sha256")
+    if digest and digest not in held:
+        held.append(digest)
+    if held:
+        status["unreceipted_history"] = held
     # Each distinct content-and-terms pair keeps its first complete receipt, including a quarantined
     # observation. A later retrieval time or different HTTP Date alone does not create a new vintage.
     if receipt is not None:
@@ -237,7 +246,7 @@ def publish_row(st, row, retained, status, receipt):
         if not any(verifier.vintage(r["receipt"]) == version for r in retained):
             retained.append(observation(receipt, status["custody"]))
     status["observations"] = retained
-    status["observations_sha256"] = store.sha256_bytes(store.p8(retained))
+    status["observations_sha256"] = verifier.history_digest(status)
     # Publish the self-contained history first. If updating the current receipt is interrupted, a
     # subsequent capture can recover every observed version from status alone.
     st.write_status(row.stem, status)
@@ -412,7 +421,7 @@ def retry_rows(st, rows, selection, counts):
         if row.key in pending:
             # A prior outage can leave a receipt beside a pending status. Check
             # every such history before the first retry can modify the store.
-            retry.append((row, retained_observations(st, row)))
+            retry.append((row, retained_history(st, row)))
             continue
         status = st.read_json(st.status, row.stem)
         # A redacted argument cannot establish that the requested URL stayed the same.
@@ -433,7 +442,7 @@ def run_locked(run, args, st, rows, selection, contacts, pin):
             return report(run, st, counts, problems, pin, write=False, retried=[])
         retried = [row for row, _ in targets]
     elif not args.verify_only:
-        targets = ((row, retained_observations(st, row)) for row in rows)
+        targets = ((row, retained_history(st, row)) for row in rows)
 
     if not args.verify_only:
         ctx = {"store": st, "pin": pin, "limiter": fetch.RateLimiter(), "args": args}

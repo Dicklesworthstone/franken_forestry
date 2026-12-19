@@ -44,9 +44,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Close both tasks and recheck the ready queue. BD-099, BD-179 and BD-331 still need live evidence.
 - [x] Run Python discovery under `tests`. 388/388 passed on the revised code in `79933b79`.
 - [x] Compile `fforest-ingest` including tests. RCH 30158497307956790 passed `cargo check --lib --tests`.
-- [ ] Check all 18 static checks with the revised tracker on RCH.
+- [x] Correct the missing declarations flagged by `check-artifacts` on `48afbfdc`.
+  The source changes add no Appendix H formats, project binaries or registries.
+- [x] Recheck `85b38e97` on RCH 30158497307956814 with zero tracked differences.
+  All 18 checks passed, including 268/268 closure records. No ready Beads or dependency cycles.
 - [ ] Execute the separate FIADB Rust unit suite on RCH. The first attempt timed out before
   admission. RCH 30158497307956758 stopped at the worker disk reservation check (E330).
+  Retry `rch exec --require-remote -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib sources::fiadb -- --test-threads 2` when capacity returns.
 
 ## Replan after a mill changes intake (ff-wp-06-fyq.52)
 

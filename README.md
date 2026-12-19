@@ -5760,6 +5760,33 @@ A draft or incomplete map stops the run before any requests. Without this option
 summary lists only the built-in holds. The separate `--handoff` export always requires a map and
 defaults to [the repository copy](docs/delivery/data/source_consumers.csv).
 
+### Can I measure a captured FIADB ZIP without unpacking it myself?
+
+Yes. Use the [capture reader](ingest/fiadb_capture.py) on the data host with
+a reviewed Week-1 `--handoff` export and its expected SHA-256. Choose a public
+`usfs.fiadb` release by its exact manifest label. Use existing scratch space
+outside the capture root and set the maximum expanded size in bytes.
+
+```bash
+python3 -BI ingest/fiadb_capture.py --root "$root" --handoff "$handoff" \
+  --handoff-sha256 "$handoff_sha256" --release "$release" --state TX \
+  --scratch "$scratch" --max-member-bytes "$limit" --evalid "$evalid" \
+  --sqlite3 "$sqlite3_path" --sqlite3-sha256 "$sqlite3_sha256"
+```
+
+The reader checks the selected status, receipt, terms and ZIP in `mirror/week1`.
+It accepts one nonempty stored or deflated member and never uses an archive
+name as a destination. It removes the scratch database before printing results.
+A pending, protected, ambiguous or changed release stops the run. The command
+reads no custody payloads and makes no network requests.
+
+The first run gives provisional counts and the uncompressed `snapshot_sha256`.
+The separate `capture.archive_sha256` identifies the downloaded ZIP. Supply
+`--sha256 "$member_sha256"` to check an independent member pin. Add the
+[growth selection flags](#how-many-of-those-visits-support-growth) to measure
+the same release against a reviewed county map. The reader relies on the
+pinned export for the capture review. It does not verify the entire mirror.
+
 ### How many planted loblolly visits are in one FIADB evaluation?
 
 Use [the provisional counter](ingest/fiadb_counts.py) with Python 3.11+ and a reviewed

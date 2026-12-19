@@ -11,6 +11,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reproduce self-links, inconsistent geography and text masquerading as an interval.
   - [x] Reject invalid counties and self-links and require consistent county membership
     across distinct qualifying visits. Test both orders, exact repeats and excluded rows.
+  - [x] Fix the zero-interval regression caught in the first full run. Restore the eight
+    columns consumed by Rust quarantine and refuse self-links there too. 15/15 Python
+    wedge tests passed after the repair in `89367370`.
   - [ ] Compare the Rust counter with the rehearsal and retain the results.
 - [ ] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
   - [x] Pin state, member, EXPGROW, release, edition and county roster together.
@@ -25,6 +28,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check 100,200 generated visits by enumeration. The added rows restored the
     twentieth county. 90,188 pairs qualified including 65,148 in the selected region.
   - [ ] Check independent counts, document the command and retain the replay.
+- [ ] **ff-wp-03-bmd.26** Measure a captured public state archive in ingest.
+  - [x] Verify the handoff, state, release, status, receipt, terms and archive pins.
+  - [x] Read one size-bounded database into private scratch without trusting archive paths.
+  - [x] Exercise an actual capture and handoff on loopback. Compare with the standalone
+    command and test damaged, ambiguous, protected and pending inputs.
+  - [x] Verify that the store is unchanged, scratch is empty and no private keys leave ingest.
+  - [ ] Document the archive command and retain the successful and refused cases.
 - [ ] Recheck Python discovery, remote builds and static checks, Beads closures and dependencies.
 
 ## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)

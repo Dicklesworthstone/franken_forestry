@@ -29,12 +29,15 @@ class Arguments(argparse.ArgumentParser):
         self.exit(2, "Invalid arguments. See fiadb_counts.py --help.\n")
 
 
-def options():
-    parser = Arguments(description=__doc__, allow_abbrev=False)
-    parser.add_argument("database", type=Path, help="standalone, uncompressed state SQLite file")
+def options(parser=None):
+    standalone_member = parser is None
+    if standalone_member:
+        parser = Arguments(description=__doc__, allow_abbrev=False)
+        parser.add_argument("database", type=Path, help="standalone, uncompressed state SQLite file")
+    parser.add_argument("--sha256", action="append", required=standalone_member,
+                        help="expected SHA-256 of the SQLite member")
     # Keep every occurrence so a later flag cannot silently replace an earlier pin.
     for flag, help_text in (
-        ("--sha256", "expected SHA-256 of the SQLite member"),
         ("--sqlite3", "path to the approved sqlite3 executable"),
         ("--sqlite3-sha256", "expected SHA-256 of the executable"),
         ("--state", "state abbreviation, e.g. TX"),
@@ -53,7 +56,8 @@ def options():
     args.state = args.state.upper()
     if (args.state not in STATES or not re.fullmatch("[1-9][0-9]{0,9}", args.evalid)
             or int(args.evalid) > 2**32 - 1
-            or not all(re.fullmatch("[0-9a-f]{64}", s) for s in (args.sha256, args.sqlite3_sha256))):
+            or not re.fullmatch("[0-9a-f]{64}", args.sqlite3_sha256)
+            or (args.sha256 is not None and not re.fullmatch("[0-9a-f]{64}", args.sha256))):
         parser.error("invalid pin")
     if ((args.growth_selection is None) != (args.selection_sha256 is None)
             or args.growth_selection is not None and
@@ -65,7 +69,7 @@ def options():
 def unique_object(pairs):
     obj = dict(pairs)
     if len(obj) != len(pairs):
-        raise Refused("Duplicate growth selection field or county.")
+        raise Refused("Duplicate JSON field or county.")
     return obj
 
 
@@ -207,9 +211,9 @@ def measure(args):
     return dict(metadata, label="provisional", county_clusters=counties, valid_2015_2025_pairs=visits)
 
 
-def main():
+def main(parser=None, operation=measure):
     try:
-        report = measure(options())
+        report = operation(options(parser))
     except Refused as error:
         print(error, file=sys.stderr)
         return 3

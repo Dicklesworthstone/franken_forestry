@@ -46,10 +46,31 @@ pub struct CapacityCommitment {
     pub flexibility_value_cents: Option<i128>,
 }
 
-fn net_value(value: &WideFrac, fee: u64, work: &mut WorkBudget) -> Result<WideFrac, DcfError> {
+pub(super) fn net_value(
+    value: &WideFrac,
+    fee: u64,
+    work: &mut WorkBudget,
+) -> Result<WideFrac, DcfError> {
     Ok(value
         .mul(&WideFrac::integer(100), work)?
         .sub(&WideFrac::integer(fee.into()), work)?)
+}
+
+pub(super) fn ordered(
+    current: u64,
+    offers: &[CapacityOffer],
+) -> Result<Vec<CapacityOffer>, DcfError> {
+    if !(1..=16).contains(&offers.len()) {
+        return Err(invalid(110, "expected 1 to 16 capacity offers"));
+    }
+    let mut menu = offers.to_vec();
+    menu.sort_by_key(|o| (o.upfront_cents, o.annual_capacity_ft3));
+    if menu.iter().any(|o| o.annual_capacity_ft3 <= current)
+        || menu.windows(2).any(|w| w[0] == w[1])
+    {
+        return Err(invalid(110, "expected distinct offers above base capacity"));
+    }
+    Ok(menu)
 }
 
 fn improvement(
@@ -140,16 +161,7 @@ impl funded::UpgradeSearch<'_> {
     ) -> Result<(CapacityMenu, Option<CapacityCommitment>), DcfError> {
         let current = self.limits.annual_capacity_ft3;
         let initial_nodes = self.nodes;
-        if !(1..=16).contains(&offers.len()) {
-            return Err(invalid(110, "expected 1 to 16 capacity offers"));
-        }
-        let mut menu = offers.to_vec();
-        menu.sort_by_key(|o| (o.upfront_cents, o.annual_capacity_ft3));
-        if menu.iter().any(|o| o.annual_capacity_ft3 <= current)
-            || menu.windows(2).any(|w| w[0] == w[1])
-        {
-            return Err(invalid(110, "expected distinct offers above base capacity"));
-        }
+        let menu = ordered(current, offers)?;
         let keep = CapacityOffer {
             annual_capacity_ft3: current,
             upfront_cents: 0,

@@ -15,6 +15,7 @@ pub use comparison::{StockTerms, compare_posterior};
 pub use harvest::price::{
     HarvestPriceGoal, HarvestPriceTarget, PriceDecision, PriceThreshold, PriceTrial, price_for_pv,
 };
+pub use harvest::regret::{HarvestRegret, RegretPlan, harvest_regret};
 pub use harvest::{
     CapacityBand, CapacityStudy, CapacityUpgrade, FlowCheck, FundedHarvest, FundedRevision,
     HarvestAllocation, HarvestLimits, HarvestPlan, HarvestSelection, HeldHarvest, OfferOpeningBand,

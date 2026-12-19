@@ -1,5 +1,6 @@
 //! Stand-specific assignment over an actual mapped Sim comparison.
 pub(super) mod price;
+pub(super) mod regret;
 use super::*;
 use crate::regime::rows::{
     Band, Column, Method, RowCheck, SearchError, SearchReport, Selection, StandMenu,
@@ -603,21 +604,26 @@ pub(super) fn assignments(
         .collect()
 }
 
-fn solve(
+type FlowRow = (ForestTime, u16, Option<ProductClass>, u64, u64);
+
+struct Matrix {
+    years: usize,
+    physical: usize,
+    rows: Vec<FlowRow>,
+    comparison: MappedComparison,
+    rules: Vec<separation::Rule>,
+    choices: Vec<StandMenu>,
+    bands: Vec<Band>,
+    required_regimes: Vec<(StandId, RegimeId)>,
+    impossible_at: Option<ForestTime>,
+}
+
+fn compile_rows(
     pairs: &[MappedPair<'_>],
     limits: &HarvestLimits,
-    study: CapacityStudy<'_>,
-    max_nodes: u64,
-    previous: Previous<'_>,
     funding: Option<PropertyFunding>,
-) -> Result<Solved, DcfError> {
-    let low = match study {
-        CapacityStudy::Range(low) => low,
-        _ => limits.annual_capacity_ft3,
-    };
-    if low > limits.annual_capacity_ft3 {
-        return Err(invalid(110, "reversed harvest capacity range"));
-    }
+    work: &mut WorkBudget,
+) -> Result<Matrix, DcfError> {
     let first = pairs
         .first()
         .ok_or_else(|| invalid(110, "no mapped stands"))?;
@@ -655,23 +661,22 @@ fn solve(
     // Reuse all shared scenario, cut, horizon, stock and cash-event checks.
     let comparison = compare_mapped(pairs)?;
     let rules = separation::ordered(pairs, &limits.separation)?;
-    let mut work = WorkBudget::default();
-    let (registry, scale) = gis_scale(&mut work)?;
+    let (registry, scale) = gis_scale(work)?;
     let mut choices = Vec::with_capacity(pairs.len());
     for (pair, values) in pairs.iter().zip(&comparison.stands) {
-        let area = gis_weight(&registry, pair.area)?.mul(&scale, &mut work)?;
+        let area = gis_weight(&registry, pair.area)?.mul(&scale, work)?;
         let mut column = |path: &StandPath, arm: &StandValue| -> Result<Column, DcfError> {
-            let dollars = exact_dollars(arm, &mut work)?.mul(&area, &mut work)?;
+            let dollars = exact_dollars(arm, work)?.mul(&area, work)?;
             let mut uses = Vec::with_capacity(physical + cash_rows);
             for &(_, year, product, _, _) in &rows {
                 let vector = path.removals[usize::from(year)];
                 let mut sum = WideFrac::integer(0);
                 for (class, v) in PRODUCTS.into_iter().zip(vector.0) {
                     if v != 0. && product.is_none_or(|p| p == class) {
-                        sum = sum.add(&VolumeFt3Ac(v).exact(&mut work)?, &mut work)?;
+                        sum = sum.add(&VolumeFt3Ac(v).exact(work)?, work)?;
                     }
                 }
-                uses.push(sum.mul(&area, &mut work)?);
+                uses.push(sum.mul(&area, work)?);
             }
             uses.resize(physical, WideFrac::integer(0));
             Ok(Column {
@@ -695,10 +700,50 @@ fn solve(
     separation::append(pairs, &rules, &mut choices, &mut bands);
     let required_regimes = limits.restrict(pairs, &mut choices)?;
     let impossible_at = if let Some(budget) = funding {
-        funded::append(pairs, &times, budget, &mut choices, &mut bands, &mut work)?
+        funded::append(pairs, &times, budget, &mut choices, &mut bands, work)?
     } else {
         None
     };
+    Ok(Matrix {
+        years: times.len(),
+        physical,
+        rows,
+        comparison,
+        rules,
+        choices,
+        bands,
+        required_regimes,
+        impossible_at,
+    })
+}
+
+fn solve(
+    pairs: &[MappedPair<'_>],
+    limits: &HarvestLimits,
+    study: CapacityStudy<'_>,
+    max_nodes: u64,
+    previous: Previous<'_>,
+    funding: Option<PropertyFunding>,
+) -> Result<Solved, DcfError> {
+    let low = match study {
+        CapacityStudy::Range(low) => low,
+        _ => limits.annual_capacity_ft3,
+    };
+    if low > limits.annual_capacity_ft3 {
+        return Err(invalid(110, "reversed harvest capacity range"));
+    }
+    let mut work = WorkBudget::default();
+    let Matrix {
+        years,
+        physical,
+        rows,
+        comparison,
+        rules,
+        choices,
+        mut bands,
+        required_regimes,
+        impossible_at,
+    } = compile_rows(pairs, limits, funding, &mut work)?;
     let problem = Selection::from_menus(&choices, &bands, &mut work).map_err(search_error)?;
     let mut uniform = |arm: usize| -> Result<bool, DcfError> {
         let mut ids = Vec::with_capacity(pairs.len());
@@ -762,7 +807,7 @@ fn solve(
         let mut first = low;
         let (pv_cents, assignments) = if let Some(solution) = &winner {
             separation::verify(pairs, &rules, &solution.selected)?;
-            for total in &solution.checked.totals[..times.len()] {
+            for total in &solution.checked.totals[..years] {
                 let need = u64::try_from(total.round(RoundingRule::Ceiling, &mut work)?)
                     .map_err(|_| invalid(218, "invalid peak harvest"))?;
                 first = first.max(need);
@@ -809,7 +854,7 @@ fn solve(
             break;
         }
         last = first - 1;
-        for row in &mut bands[..times.len()] {
+        for row in &mut bands[..years] {
             row.maximum = WideFrac::integer(i128::from(last));
         }
         let tighter = Selection::from_menus(&choices, &bands, &mut work)

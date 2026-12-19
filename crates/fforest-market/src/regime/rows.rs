@@ -249,7 +249,43 @@ impl<'a> Selection<'a> {
         // not sort whole menus or allocate a suffix matrix unless a row
         // actually couples the independently preferred prescriptions.
         let (selected, independent) = self.independent(work)?;
-        if independent.violations.is_empty() {
+        self.optimize(selected, independent, None, max_nodes, work)
+    }
+
+    /// Minimize the larger of two shifted loss totals. The adapter places
+    /// nonnegative losses in the last two rows. The ordinary column value
+    /// determines traversal and tie order only. A feasible independent
+    /// choice proves optimality only if it incurs no loss in either row.
+    pub(crate) fn minimize_peak(
+        &self,
+        offsets: [WideFrac; 2],
+        max_nodes: u64,
+        work: &mut WorkBudget,
+    ) -> Result<SearchReport, SearchError> {
+        if self.bands.len() < 2 {
+            return Err(SearchError::Invalid("expected two loss rows"));
+        }
+        let (selected, independent) = self.independent(work)?;
+        self.optimize(selected, independent, Some(offsets), max_nodes, work)
+    }
+
+    fn optimize(
+        &self,
+        selected: Vec<Digest32>,
+        independent: RowCheck,
+        offsets: Option<[WideFrac; 2]>,
+        max_nodes: u64,
+        work: &mut WorkBudget,
+    ) -> Result<SearchReport, SearchError> {
+        if independent.violations.is_empty()
+            && (offsets.is_none()
+                || independent
+                    .totals
+                    .iter()
+                    .rev()
+                    .take(2)
+                    .all(|v| v == &WideFrac::integer(0)))
+        {
             return Ok(SearchReport {
                 optimum: Some(Solution {
                     selected,
@@ -313,6 +349,8 @@ impl<'a> Selection<'a> {
             visited: 0,
             max_nodes,
             winner: None,
+            offsets,
+            best_peak: None,
             work,
         };
         search.visit(
@@ -336,6 +374,8 @@ struct Search<'a, 'b> {
     visited: u64,
     max_nodes: u64,
     winner: Option<Solution>,
+    offsets: Option<[WideFrac; 2]>,
+    best_peak: Option<WideFrac>,
     work: &'b mut WorkBudget,
 }
 
@@ -345,11 +385,30 @@ impl Search<'_, '_> {
             return Err(SearchError::Limit);
         }
         self.visited += 1;
-        if let Some(best) = &self.winner
+        // Each remaining withdrawal is nonnegative, so the larger
+        // partial loss is a lower bound, even with negative offsets.
+        let peak = if let Some([a, b]) = &self.offsets {
+            let n = totals.len();
+            let left = a.add(&totals[n - 2], self.work)?;
+            let right = b.add(&totals[n - 1], self.work)?;
+            let peak = if left.cmp(&right, self.work)?.is_gt() {
+                left
+            } else {
+                right
+            };
+            if let Some(best) = &self.best_peak
+                && !peak.cmp(best, self.work)?.is_lt()
+            {
+                return Ok(());
+            }
+            Some(peak)
+        } else if let Some(best) = &self.winner
             && !upper.cmp(&best.checked.value, self.work)?.is_gt()
         {
             return Ok(());
-        }
+        } else {
+            None
+        };
         let i = self.path.len();
         let remaining = self.order.len() - i;
         for (j, (total, band)) in totals.iter().zip(self.problem.bands).enumerate() {
@@ -371,6 +430,7 @@ impl Search<'_, '_> {
             {
                 return Err(SearchError::Invalid("independent plan check failed"));
             }
+            self.best_peak = peak;
             self.winner = Some(Solution {
                 selected: self.path.clone(),
                 checked,

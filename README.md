@@ -47,6 +47,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
 > and see how the choice changes.
+> [Fund two payouts from one shift](#can-the-shift-cover-two-payouts) and check the cash left after each.
 > [Find how much to collect to earn a target after loan costs](#how-much-must-clear-to-earn-a-target-after-financing).
 > [Test a delay across every mill paid by the same buyer](#what-if-one-buyer-pays-several-mills-late).
 > [Plan around a partial payment](#what-if-the-buyer-can-only-pay-part-of-the-bill).
@@ -1483,6 +1484,64 @@ collection has its own `scheduled.cash_by`. The dispatch CSV reports
 the day, requirement and minimum on each row. Exit 1 withholds the CSV
 if no plan qualifies. This checks the balance once. It neither commits
 that money nor simulates spending it on the following shift.
+
+#### Can the shift cover two payouts?
+
+Suppose South80 needs to transfer $3,000 to another crew on day 15
+and $4,000 to a second job on day 30. The ten-load plan above passes
+the first cash test. By day 30 it has released $6,661.95 in total.
+After the first transfer, that leaves **$3,661.95**, a $338.05 shortfall.
+
+Give one `--pay-by DAY USD` for each day cash leaves the job.
+The optimizer can change the loads, mills and financing together.
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --finance --pay-by 15 3000 --pay-by 30 4000 --collect-for 5000
+```
+
+With scheduled receipts, nine loads on Local cover both payouts.
+The first row below is available with the specified budget. The second
+requires an additional payment on an old invoice before dispatch.
+
+| Cleared from PineCo invoice R-1 | Loads | Local draw | Left on day 15 | Left on day 30 | Shift contribution |
+|---:|---:|---:|---:|---:|---:|
+| $0 | 9 | $3,487.56 | $384.29 | $135.49 | $4,846.19 |
+| $301.63 | 10 | $4,124.70 | $248.80 | $0.00 | $5,095.62 |
+
+The second plan reaches the $5,000 contribution target. Collecting
+$301.62 would leave the day 30 payment a cent short on those routes.
+Replanning with that smaller payment covers both payouts but earns
+only $4,972.04. Pending and returned receipts leave the original
+$3,000 spending limit unchanged.
+Cash alone requires $1,207.21 in collections to meet the same target.
+Confirm clearance in the job sheets before relying on a collection.
+
+If any one mill could pay a day late, adding `--cover-late` rules out
+the original dates with today's budget. Moving **both** payments back
+one day gives a feasible seven-load plan. Its lowest contribution is
+$4,764.49 and the least cash left on day 31 is $16.29.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-15 --budget 3000 \
+  --finance --cover-late --pay-by 16 3000 --pay-by 31 4000 --json |
+  jq '.offers[.selected] | {routes, decision_net_cents, payouts}'
+```
+
+Enter positive amounts in dollars and cents. Combine payments on the
+same day. Each amount leaves at the end of its day after mill receipts
+and debt service, including on day zero. A `--cash-by` test checks
+the balance **after** all payouts through that date. The tested balance
+can fund later payouts. The protected `--cash-floor` stays separate.
+
+Payouts are transfers out of the job. They reduce available cash without
+changing shift earnings. Exclude costs already priced or reserved.
+The loan's `events` show cash before transfers. Read the chosen offer's
+`payouts` for scheduled and minimum cash left after each transfer, or
+the conditional collection's `scheduled.payouts`. Each date can have
+a different worst delay. The dispatch CSV adds each payout and minimum
+balance to every instruction. These are simulated plans. No money moves.
 
 #### How much must clear to earn a target after financing?
 

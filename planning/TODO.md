@@ -3,6 +3,41 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Fund several withdrawals from one timber shift (ff-wp-06-fyq.40)
+
+- [x] Check Agent Mail, history, Beads dependencies, the dispatch example and debt service rules.
+- [x] Read dated payouts and preserve the existing single free cash test.
+  - [x] Validate positive whole-cent amounts, reject ambiguous dates and order the calendar.
+  - [x] Count each payout once after receipts and debt service, above the job floor.
+- [x] Search all cash and drawn alternatives with every date enforced.
+  - [x] Bound remaining receipts by date, including shared buyers and late mills.
+  - [x] Replay every required case and show the lowest remaining cash and cause per date.
+  - [x] Preserve prior truck reservations, locks, credit limits and revision caps.
+- [x] Export the calendar with the instructions and withhold impossible orders.
+- [x] Check old outputs, day zero, split payments, maturity and dispatch revisions.
+- [x] Compare the example with all legal South80 routes and adjacent-cent collections.
+  - [x] Check all four timing combinations with a single late mill.
+  - [x] Confirm that moving both transfers one day leaves at least $16.29.
+- [x] Retain verification output and close the tested scope.
+  [South80 pricing and timing replay](../docs/delivery/artifacts/b788ca417876e3bf9cf59654b902f65464c239882962a0b45bb9a4b222745d85) at `ff49477` matched
+  all four calendars after checking 6,423,878 routes that fit the intake limits.
+
+## Collect enough to fund the whole calendar (ff-wp-06-fyq.41)
+
+- [x] Find the smallest eligible invoice payment that supports all cash uses.
+  - [x] Cover opening costs, restore the right buyer's credit and meet the return target.
+  - [x] Search draws and cash across the same due dates, including delay cases.
+  - [x] Apply caps to conditional collections and the best achievable fallback.
+  - [x] Reprice one cent less and identify the first missed payment or other binding rule.
+- [x] Enumerate small routes, cash, loans and buyer allocations independently.
+- [x] Confirm conditional routes stay separate from current dispatch.
+  - [x] Apply $301.63 to R-1 at fixed job capital and reproduce the conditional routes and debt trace.
+  - [x] Compare pending, returned and $301.62 cleared receipts against the full payment.
+- [x] Document the operator decision and distinguish payouts from costs.
+- [x] Run regression tests, keep evidence and close the verified work.
+  All [316 Python tests](../docs/delivery/artifacts/b788ca417876e3bf9cf59654b902f65464c239882962a0b45bb9a4b222745d85) passed. The independent replay
+  checked three collection thresholds at adjacent cents and four R-1 payment states.
+
 ## Buy capacity now and decide on the stands later (ff-wp-05-5uf.55)
 
 - [x] Identify the gap between locking the first winning bid and picking a bid for both cases.

@@ -44,6 +44,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > after reserving the cost of harvesting, hauling and buying that wood.
 > [Resume a dispatch after trucks reach the mill](#what-is-left-to-ship-after-the-first-tickets-arrive)
 > using accepted scale to update mill slots and remove delivered loads.
+> [Find another mill for a rejected load](#what-if-a-mill-turns-a-truck-away)
+> while keeping the failed trip in the job costs.
 > [Revise the instructions the crew actually has](#what-if-the-crew-already-has-a-revised-list)
 > or [resume a financed dispatch](#can-i-resume-a-financed-dispatch) from a saved decision.
 > [Keep the same trucks moving if a payment comes back](#what-if-a-cleared-payment-comes-back)
@@ -1265,7 +1267,8 @@ to the **actual** mill and grade. Job costs, credit and receipts come from
 the updated records. Supply a fresh net budget or keep the opening
 `--job-cash` unchanged. Financing and cash deadlines apply to new work only.
 List any [trucks on the road](#what-if-a-truck-has-left-but-the-mill-hasnt-weighed-it)
-and confirm all other unlinked loads can still wait. With either progress
+and [mill rejections](#what-if-a-mill-turns-a-truck-away).
+Confirm all other unlinked loads can still wait. With any progress
 sheet present, use `--next-loads` with `--resume-from`. Full `--dispatch`
 is disabled for that folder to avoid sending the same load twice.
 Append new links for each replay. Save the new `--dispatch-csv` separately.
@@ -1323,6 +1326,52 @@ from T05. No proposed receipt from that truck funds a loan or a cash deadline.
   new dispatch nor the accepted ticket export. When scale arrives, move
   the load from `in_transit.csv` to `load_tickets.csv` and record its
   delivery and source. A load cannot be on both lists.
+
+#### What if a mill turns a truck away?
+
+Fork refuses T05 on December 1 after using its sawlog appointment. The
+truck returns with all 24 tons. The failed trip costs an extra $192.
+With **one new instruction**, can the crew still deliver that wood?
+
+```bash
+retry=$(mktemp -d)
+cp -R tools/timber_sale/dispatch_example "$retry/job"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-11-28 --budget 3000 \
+  --dispatch-csv > "$retry/first.csv"
+printf '%s\n' sale,load,bid,ticket South80,T02,Valley,001 South80,T06,Valley,002 \
+  South80,T11,Valley,003 > "$retry/job/load_tickets.csv"
+printf '%s\n' sale,load,bid South80,T05,Fork > "$retry/job/in_transit.csv"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-11-30 --job-cash 16553.45 \
+  --resume-from "$retry/first.csv" --json > "$retry/road.json"
+printf '%s\n' sale,load,bid > "$retry/job/in_transit.csv"
+printf '%s\n' sale,load,bid,rejected,reference,slot_used,extra_usd \
+  South80,T05,Fork,2026-12-01,FO-5,1,192 > "$retry/job/rejections.csv"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-12-01 --job-cash 16553.45 \
+  --resume-from "$retry/first.csv" --issued-from "$retry/road.json" --max-changes 1
+```
+
+**Send T05 to Valley.** The four unchanged orders cost $2,578.38. Valley
+needs $676.80 more, using exactly the $3,255.18 available. The projected job
+contribution is $3,355.76. Add `--cash-floor 0.01` to the last command
+and T05 waits. The $1,344 expected at Fork is gone and Union has that
+credit available again. The rejection creates no invoice or cash.
+
+- Keep each dated refusal in `rejections.csv` throughout the intake window.
+  Give it a unique reference. Use `slot_used=1` if the mill consumed both
+  a shared slot and a product slot, or `0` if it released the appointment.
+  The mill stays unavailable to this load for the rest of the window.
+- Enter only the **extra** cost of the failed trip in `extra_usd`. Exclude
+  amounts already in other bills or included in normal delivery costs.
+  `--job-cash` reserves this amount automatically. Deduct it yourself
+  before supplying a fresh `--budget`. The mill and source tract breakdowns
+  in `--margins` and `--margins --purchases` show the same job expense.
+- Remove the returned truck from `in_transit.csv`. A restart counts as
+  one change. Both crew CSV exports list refusals in `rejected_mills_json`.
+  If it leaves again, record its new destination until scale arrives, then
+  link the accepted ticket. The extra cost stays on the job.
+- Use this for whole loads returning unchanged. Record at most one
+  rejection per truck per day. Acceptance must come on a later date
+  at another mill. Resolve a locked commitment before replanning.
 
 #### What if I can change only one truck's instructions?
 
@@ -1402,9 +1451,9 @@ python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-02 --job-cash 16549.2
 
 Each decision must have a later cutoff than its predecessor. Keep all the
 ticket links and the current transit sheet. The replay rebuilds the earlier
-job at each cutoff, including trucks then on the road. Each must still be
-in transit to that mill or have matching accepted scale. New departures
-and deliveries drop out of the change count.
+job at each cutoff, including trucks then on the road. Each needs continued
+transit, accepted scale or a subsequent rejection at that mill. New
+departures and deliveries drop out of the change count.
 
 `previous_bid` on the changes sheet refers to `issued_as_of` when present.
 In JSON, `progress.change_since_issue_cents` compares the two latest

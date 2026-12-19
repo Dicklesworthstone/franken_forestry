@@ -1,0 +1,845 @@
+ff-wp-06-fyq.50 and ff-wp-06-fyq.51
+Follow rejected loads and price their remaining delivery options at 7fba25550ba2b159c5584b5d18f8f2d0e9c3b4e1.
+Python 3.15.0. Run from repository root. All figures use supplied Sim records.
+No dispatch, verified receipt, loan draw, certified custody or live mill integration.
+The example uses whole loads in a single intake window. Charges are incremental costs.
+The commands used a fresh scratch directory for retry.
+
+retry=$(mktemp -d)
+cp -R tools/timber_sale/dispatch_example "$retry/job"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-11-28 --budget 3000   --dispatch-csv > "$retry/first.csv"
+printf '%s
+' sale,load,bid,ticket South80,T02,Valley,001 South80,T06,Valley,002   South80,T11,Valley,003 > "$retry/job/load_tickets.csv"
+printf '%s
+' sale,load,bid South80,T05,Fork > "$retry/job/in_transit.csv"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-11-30 --job-cash 16553.45   --resume-from "$retry/first.csv" --json > "$retry/road.json"
+printf '%s
+' sale,load,bid > "$retry/job/in_transit.csv"
+printf '%s
+' sale,load,bid,rejected,reference,slot_used,extra_usd   South80,T05,Fork,2026-12-01,FO-5,1,192 > "$retry/job/rejections.csv"
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-12-01 --job-cash 16553.45   --resume-from "$retry/first.csv" --issued-from "$retry/road.json" --max-changes 1
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-12-01 --job-cash 16553.45   --resume-from "$retry/first.csv" --issued-from "$retry/road.json" --max-changes 1 --cash-floor 0.01
+python3 -BI tools/timber_sale "$retry/job" --next-loads 2026-12-01 --job-cash 16553.45   --resume-from "$retry/first.csv" --issued-from "$retry/road.json" --max-changes 1 --changes-csv
+
+Sim next loads  |  South80 after 2026-12-01  |  budget $3,255.18
+Since 2026-11-28  |  3 delivered  |  9 remaining
+Rejected trips 1  |  extra cost $192.00
+  2026-12-01  |  T05 rejected by Fork  |  FO-5  |  slot used  |  $192.00
+Back at landing awaiting new instructions  |  T05
+  T02  |  Fork to Valley ticket 001  |  ChipNSaw 25.000 green_short_ton  |  rerouted  |  gross $1,100.00  |  V-1 $1,100.00
+  T06  |  hold to Valley ticket 002  |  Sawlog 25.000 green_short_ton  |  originally held  |  gross $1,500.00  |  V-1 $1,500.00
+  T11  |  hold to Valley ticket 003  |  Pulpwood 25.000 green_short_ton  |  originally held  |  gross $900.00  |  V-1 $900.00
+Delivered loads  |  planned gross $1,150.00  |  scheduled load change -$50.00  |  extra loads $2,400.00  |  accepted $3,500.00
+Billed $3,500.00  |  unbilled $0.00  |  short $0.00  |  excess $0.00
+Job contribution change so far $1,127.07  |  original projection $3,184.95
+Instructions as of 2026-11-30  |  then projected $3,597.68
+Change since those instructions -$241.92
+Revised projection $3,355.76  |  change $170.81
+Limit on changed instructions 1
+Changed instructions 1
+  T05  |  hold to Valley
+Opening job cash $16,553.45  |  usable receipts $3,000.00  |  cleared but excluded $0.00
+Work reserve $8,397.34  |  purchase reserve $7,900.93  |  protected cash $0.00
+Job contribution so far -$362.26  |  prior exceptions to review 10
+Ship 5 of 9  |  added cost $3,255.18  |  new gross $6,973.20  |  additional timber $433.12
+Incremental contribution $3,718.02  |  projected job contribution $3,355.76
+  T01  North  ChipNSaw  |  hold
+  T03  North  ChipNSaw  |  hold
+  T04  North  ChipNSaw  |  hold
+  T05  South  Sawlog  |  to Valley
+  T07  South  Sawlog  |  to Ridge
+  T08  North  Sawlog  |  hold
+  T09  South  Sawlog  |  to Ridge
+  T10  North  Pulpwood  |  to Valley
+  T12  North  Pulpwood  |  to Valley
+  PineCo  |  new gross $3,751.20  |  credit left $520.79
+  Union  |  new gross $3,222.00  |  credit left $7,628.00
+Earlier costs reserved. Contribution assumes full collection on new loads.
+Sim next loads  |  South80 after 2026-12-01  |  budget $3,255.17
+Since 2026-11-28  |  3 delivered  |  9 remaining
+Rejected trips 1  |  extra cost $192.00
+  2026-12-01  |  T05 rejected by Fork  |  FO-5  |  slot used  |  $192.00
+Back at landing awaiting new instructions  |  T05
+  T02  |  Fork to Valley ticket 001  |  ChipNSaw 25.000 green_short_ton  |  rerouted  |  gross $1,100.00  |  V-1 $1,100.00
+  T06  |  hold to Valley ticket 002  |  Sawlog 25.000 green_short_ton  |  originally held  |  gross $1,500.00  |  V-1 $1,500.00
+  T11  |  hold to Valley ticket 003  |  Pulpwood 25.000 green_short_ton  |  originally held  |  gross $900.00  |  V-1 $900.00
+Delivered loads  |  planned gross $1,150.00  |  scheduled load change -$50.00  |  extra loads $2,400.00  |  accepted $3,500.00
+Billed $3,500.00  |  unbilled $0.00  |  short $0.00  |  excess $0.00
+Job contribution change so far $1,127.07  |  original projection $3,184.95
+Instructions as of 2026-11-30  |  then projected $3,597.68
+Change since those instructions -$1,005.12
+Revised projection $2,592.56  |  change -$592.39
+Limit on changed instructions 1
+Changed instructions 0
+Opening job cash $16,553.45  |  usable receipts $3,000.00  |  cleared but excluded $0.00
+Work reserve $8,397.34  |  purchase reserve $7,900.93  |  protected cash $0.01
+Job contribution so far -$362.26  |  prior exceptions to review 10
+Ship 4 of 9  |  added cost $2,578.38  |  new gross $5,533.20  |  additional timber $433.12
+Incremental contribution $2,954.82  |  projected job contribution $2,592.56
+  T01  North  ChipNSaw  |  hold
+  T03  North  ChipNSaw  |  hold
+  T04  North  ChipNSaw  |  hold
+  T05  South  Sawlog  |  hold
+  T07  South  Sawlog  |  to Ridge
+  T08  North  Sawlog  |  hold
+  T09  South  Sawlog  |  to Ridge
+  T10  North  Pulpwood  |  to Valley
+  T12  North  Pulpwood  |  to Valley
+  PineCo  |  new gross $3,751.20  |  credit left $520.79
+  Union  |  new gross $1,782.00  |  credit left $9,068.00
+Earlier costs reserved. Contribution assumes full collection on new loads.
+sale,as_of,load,tract,product,unit,quantity,current_bid,locked,action,bid,buyer,gross_usd,commission_usd,logging_usd,haul_usd,setup_usd,purchase_usd,cost_usd,net_usd,job_cash_usd,cash_floor_usd,budget_usd,rejected_mills_json,original_as_of,previous_bid,change,issued_as_of
+South80,2026-12-01,T05,South,Sawlog,green_short_ton,24.000,Fork,0,ship,Valley,Union,1440.00,28.80,312.00,336.00,0.00,0.00,676.80,763.20,16553.45,0.00,3255.18,"[""Fork""]",2026-11-28,,start,2026-11-30
+
+South80, December 1. Compare the public command to an independent Decimal enumeration.
+Three Valley deliveries have consumed appointments. Fork refused T05, used one sawlog
+slot and charged 19200 extra cents. Preserve current credit and the cash reserve independently.
+Compare four change limits and three budgets against the actual instructions issued on
+November 30. For financing, protect one receipt return and seven buyer schedules, then
+collect from PineCo subject to an upper bound and a 350000-cent contribution target.
+The net calculation prices proposals after grade, slot, credit and profit bounds.
+
+python3 -BI - <<'PY'
+"""Exhaust the South80 routing choices, independently of the timber sale optimizer."""
+from collections import Counter
+import csv, itertools, json, subprocess, sys
+from decimal import Decimal
+from pathlib import Path
+
+tool = Path("tools/timber_sale")
+sale = tool / "dispatch_example"
+def read(sheet):
+    with (sale/(sheet+".csv")).open() as rows:
+        return list(csv.DictReader(rows))
+def cents(value):
+    return round(Decimal(value) * 100)
+
+mills = ("Ridge","Fork","Valley")
+loads = read("loads")
+assert len(loads) == 12 and all(r["locked"] == "0" for r in loads)
+north = {r["load"] for r in read("load_origins") if r["tract"] == "North"}
+tickets = {(r["bid"],r["ticket"]) for r in read("origins") if r["tract"] == "North"}
+prior = Counter()
+for r in read("deliveries"):
+    if (r["bid"],r["ticket"]) in tickets:
+        prior[r["product"]] += Decimal(r["quantity"])
+# All mills have setup paid. North's old scale already exceeds its guarantee.
+assert {r["bid"] for r in read("deliveries")} == set(mills)
+rates = {(r["bid"], r["product"]):r for r in read("rates")}
+owner = {r["product"]: Decimal(r["rate_usd"]) for r in read("stumpage")}
+assert sum(cents(q * owner[g]) for g,q in prior.items()) > 410000
+commission = {r["bid"]: Decimal(r["commission_pct"])/100 for r in read("bids")}
+limits = {(r["bid"],r["product"]): int(r["product_slots"]) for r in read("intake")}
+slots = {r["bid"]: int(r["slots"]) for r in read("intake")}
+assert [slots[m] for m in mills] == [4,6,7]
+assert {(r["bid"], int(r["day"]), int(r["share_pct"])) for r in read("payments")} == {
+    ("Ridge",30,100), ("Fork",10,70), ("Fork",45,30), ("Valley",15,100)}
+facilities = [(r["facility"], cents(r["fee_usd"]), cents(r["limit_usd"]),
+               Decimal(r["annual_pct"])/36500, int(r["maturity_day"])) for r in read("credit")]
+
+# Valley accepted three loads, one of each grade. Fork used T05's appointment.
+loads = [r for r in loads if r["load"] not in ("T02","T06","T11")]
+assert len(loads)==9
+for grade in owner:
+    limits["Valley",grade]-=1
+limits["Fork","Sawlog"]-=1
+slots["Valley"]-=3
+slots["Fork"]-=1
+
+def one_grade(grade):
+    batch = [r for r in loads if r["product"] == grade]
+    out = []
+    for destinations in itertools.product((None, *mills), repeat=len(batch)):
+        if any(r["load"]=="T05" and m=="Fork" for r,m in zip(batch,destinations)):
+            continue
+        count = Counter(destinations)
+        if any(count[m] > limits[m,grade] for m in mills):
+            continue
+        gross = Counter()
+        add = Decimal(0)
+        routes = {}
+        cost = 0
+        for r,m in zip(batch,destinations):
+            if not m:
+                continue
+            qty = Decimal(r["quantity"])
+            routes[r["load"]] = m
+            if r["load"] in north:
+                add += qty
+            rate = rates[m,grade]
+            billed = cents(qty * Decimal(rate["price_usd"]))
+            gross[m] += billed
+            cost += round(billed * commission[m])
+            cost += sum(cents(qty * Decimal(rate[name])) for name in ("logging_usd","haul_usd"))
+        cost += cents((prior[grade]+add) * owner[grade]) - cents(prior[grade] * owner[grade])
+        out.append((count["Ridge"],count["Fork"],count["Valley"],gross["Ridge"],gross["Fork"],
+                    gross["Valley"],cost,routes))
+    return out
+
+# Dec 1. Prior work excluding failed trip 820534, purchases held 790093.
+# Return protection reserves B-1 in full. B-3 is still pending.
+opening_gap = 820534 + 790093 + 19200 - 300000
+cash = 1700000 - opening_gap - 300000
+pc = 1000000 - (500001 + 200000 + 172800)
+union = 2000000 - 125000 - (350000 + 300000 + 140000)
+assert (cash,pc,union)==(70173,127199,1085000)
+slips=[(0,0)]+[(d,0) for d in range(1,4)]+[(0,d) for d in range(1,4)]
+def net(r,f,v,cost,budget,fee,rate,due):
+    early=round(Decimal(f)*Decimal('0.70'))
+    draw=max(cost+fee-budget,0)
+    cases=[]
+    for p,u in slips:
+        balance=budget+draw-fee-cost
+        principal=draw
+        last=unpaid=0
+        for day,paid in [(10+u,early),(15+u,v),(30+p,r),(45+u,f-early)]:
+            if paid and principal:
+                if day>due:
+                    return None
+                unpaid+=round(Decimal(principal*(day-last))*rate)
+                last=day
+                interest=min(paid,unpaid)
+                unpaid-=interest
+                paid-=interest
+                repaid=min(principal,paid)
+                principal-=repaid
+                paid-=repaid
+            balance+=paid
+        if principal or unpaid:
+            return None
+        cases.append(balance-budget)
+    return cases
+
+# Only PineCo eligible for additional clearance in this stress case.
+points = (0,45559,45600,45601,45602)
+winners = {k:[] for k in points}
+priced = Counter()
+orders = dict(T07="Ridge", T09="Ridge", T10="Valley", T12="Valley")
+plain = {(k,c):[] for k in (0,1,2,9) for c in (325517,325518,325519)}
+def consider(r,f,v,cost,parts):
+    if f+v>union or r>pc+300000:
+        return
+    gross=r+f+v
+    routes=parts[0]|parts[1]|parts[2]
+    if cost<=325519:
+        changes=sum(orders.get(k)!=routes.get(k) for k in orders.keys() | routes.keys())
+        for (allowed,budget),options in plain.items():
+            if changes<=allowed and cost<=budget:
+                if options and gross-cost>options[0][0]:
+                    options.clear()
+                if not options or gross-cost==options[0][0]:
+                    options.append((gross-cost,routes,cost))
+    for add in points:
+        if r>pc+add:
+            continue
+        budget=cash+add
+        choices=[("Cash",0,0,0,0)] if cost<=budget else facilities
+        win=winners[add]
+        for name,fee,cap,rate,due in choices:
+            draw=max(cost+fee-budget,0)
+            if draw>cap or fee>budget or (draw and due<10):
+                continue
+            if win and gross-cost-fee<win[0][0]:
+                continue
+            priced[add]+=1
+            ledgers=net(r,f,v,cost,budget,fee,rate,due)
+            if ledgers is None:
+                continue
+            low=min(ledgers)
+            if win and low>win[0][0]:
+                win.clear()
+            if not win or low==win[0][0]:
+                win.append((low,name,draw,parts[0]|parts[1]|parts[2],ledgers[0],cost,r,f,v))
+
+chip, saw, pulp = map(one_grade, ("ChipNSaw","Sawlog","Pulpwood"))
+fits = 0
+for a,b,c,r,f,v,cost,x in chip:
+    for i,j,k,R,F,V,C,y in saw:
+        if a+i>4 or b+j>slots['Fork'] or c+k>slots['Valley']:
+            continue
+        for _,s,t,_,u,w,z,q in pulp:
+            if b+j+s > slots['Fork'] or c+k+t > slots['Valley']:
+                continue
+            fits += 1
+            consider(r+R,f+F+u,v+V+w,cost+C+z,(x,y,q))
+print("South80 assignments", 4**len(loads), "fit grade slots", len(chip)*len(saw)*len(pulp),
+      "fit all slots", fits)
+
+import shutil, tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    path=Path(tmp)/"sale"
+    shutil.copytree(sale,path)
+    first,road=Path(tmp)/"first.csv", Path(tmp)/"road.json"
+    def run(day,*flags):
+        return subprocess.check_output([sys.executable,"-BI",str(tool),str(path),"--next-loads",day,*flags])
+    first.write_bytes(run("2026-11-28","--budget","3000","--dispatch-csv"))
+    resume=["--resume-from",str(first)]
+    (path/"load_tickets.csv").write_text("sale,load,bid,ticket\nSouth80,T02,Valley,001\n"
+                                         "South80,T06,Valley,002\nSouth80,T11,Valley,003\n")
+    transit=path/"in_transit.csv"
+    transit.write_text("sale,load,bid\nSouth80,T05,Fork\n")
+    road.write_bytes(run("2026-11-30",*resume,"--job-cash","16549.20","--json"))
+    old=json.loads(road.read_bytes())
+    assert old["best"]["routes"]==orders and old["progress"]["in_transit"]["gross_cents"]==134400
+    transit.write_text("sale,load,bid\n")
+    (path/"rejections.csv").write_text("sale,load,bid,rejected,reference,slot_used,extra_usd\n"
+                                       "South80,T05,Fork,2026-12-01,FO-5,1,192\n")
+    def decision(*args):
+        return json.loads(run("2026-12-01",*resume,"--issued-from",str(road),"--json",*args))
+    for (k,c),options in plain.items():
+        flags=["--max-changes",str(k)]
+        result=decision(*flags,"--job-cash",str(Decimal(c+opening_gap)/100))
+        best=result["best"]
+        assert result["budget_cents"]==c and result["job_before_cents"]==-36226
+        assert result["credit_room_cents"]==dict(PineCo=pc+300000,Union=union)
+        assert (best["net_cents"],best["routes"],best["cost_cents"]) in options
+        assert best==decision(*flags,"--budget",str(Decimal(c)/100))["best"]
+        if k==1:
+            assert best["routes"].get("T05")==("Valley" if c>=325518 else None)
+            print("One change, cash",c,"T05",best["routes"].get("T05","hold"),"projected",best["projected_job_cents"])
+    print(len(plain),"cash and fresh budget pairs matched, change limits 0 1 2 9.")
+    for cap in (45600,45601,45602):
+        result=decision("--job-cash","17000","--finance","--cover-buyer-late","3","--cover-any-return",
+                        "--collect-for","3500","--collection-cap","Union","0","--collection-cap","PineCo",str(Decimal(cap)/100))
+        assert result["budget_cents"]==cash and result["credit_room_cents"]==dict(PineCo=pc,Union=union)
+        selection=result["collection_goal"]
+        minimum=selection["minimum"]
+        assert (minimum is not None)==(cap>=45601)
+        option=minimum or selection["best_within_caps"]
+        amount=option["collection_cents"]
+        assert amount==(45601 if minimum else 45559) and amount<=cap
+        assert [(t["invoice"],t["part"],t["target_cents"]) for t in option["targets"]]==[("R-1","principal",amount)]
+        base=result["offers"][result["selected"]]
+        for value,name,choice,schedule in [(0,result["selected"],base,base),
+                                           (amount,option["facility"],option,option["scheduled"])]:
+            match=(choice["decision_net_cents"],name,schedule["draw_cents"],choice["routes"],schedule["net_cents"])
+            assert any(w[:5]==match for w in winners[value]), (value,match,winners[value][:1])
+        assert winners[45600][0][0]<350000<=winners[45601][0][0]
+        assert option["decision_net_cents"]==winners[cap][0][0]
+        print("Cap",cap,"optimal worst contribution",winners[cap][0][0],
+              "collection",amount,option["facility"],"draw",option["scheduled"]["draw_cents"])
+    print("Before collection",base["decision_net_cents"],result["selected"],base["draw_cents"])
+    print("Priced schedules after feasibility and profit bounds",sorted(priced.items()))
+    print("All cash, financed and adjacent-cent results matched for the seven buyer timings.")
+PY
+
+South80 assignments 262144 fit grade slots 102060 fit all slots 95664
+One change, cash 325517 T05 hold projected 259256
+One change, cash 325518 T05 Valley projected 335576
+One change, cash 325519 T05 Valley projected 335576
+12 cash and fresh budget pairs matched, change limits 0 1 2 9.
+Cap 45600 optimal worst contribution 320395 collection 45559 Season draw 531238
+Cap 45601 optimal worst contribution 358142 collection 45601 Season draw 517268
+Cap 45602 optimal worst contribution 358142 collection 45601 Season draw 517268
+Before collection 320124 Season 576797
+Priced schedules after feasibility and profit bounds [(0, 106), (45559, 123), (45600, 123), (45601, 95), (45602, 95)]
+All cash, financed and adjacent-cent results matched for the seven buyer timings.
+
+Exercise the CLI parser and main function in process on disposable copies. Each path
+starts with T05 on its way to Fork and allows zero through three days of refusals
+with or without consumption of the appointment. For each sequence check all seven end
+states against prior instructions. The 12 Ridge histories with insufficient credit must
+return a custody report but no new orders. The other 40 valid histories keep all orders.
+The 1761 contradictory inputs must refuse to emit a report. Compare with a repeat run.
+
+python3 -BI - <<'PY'
+"""Visit all T05 refusal sequences through three days and seven final states."""
+from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+import io, itertools, json, runpy, shutil, sys, tempfile
+from pathlib import Path
+tool = Path("tools/timber_sale").resolve()
+sys.path.insert(0,str(tool))
+main = runpy.run_path(str(tool/"__main__.py"))["main"]
+with tempfile.TemporaryDirectory() as tmp:
+    job=Path(tmp)/"sale"
+    shutil.copytree(tool/"dispatch_example",job)
+    def cli(*args):
+        sys.argv=[str(tool),str(job),"--next-loads",*args]
+        out,err=io.StringIO(),io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            try:
+                status=main()
+            except SystemExit as exc:
+                status=exc.code
+        return status,out.getvalue(),err.getvalue()
+    first,road=Path(tmp)/"first.csv",Path(tmp)/"road.json"
+    first.write_text(cli("2026-11-28","--budget","3000","--dispatch-csv")[1])
+    links="sale,load,bid,ticket\nSouth80,T02,Valley,001\nSouth80,T06,Valley,002\nSouth80,T11,Valley,003\n"
+    transit="sale,load,bid\n"
+    refusal="sale,load,bid,rejected,reference,slot_used,extra_usd\n"
+    (job/"load_tickets.csv").write_text(links)
+    (job/"in_transit.csv").write_text(transit+"South80,T05,Fork\n")
+    resume=["--resume-from",str(first)]
+    road.write_text(cli("2026-11-30",*resume,"--job-cash","16549.20","--json")[1])
+    instructions=json.loads(road.read_text())["best"]["routes"]
+    plan=["2026-12-04",*resume,"--issued-from",str(road),"--max-changes","0","--job-cash","20000","--json"]
+    delivered=(job/"deliveries.csv").read_text().rstrip()+"\n"
+    origins=(job/"origins.csv").read_text().rstrip()+"\n"
+    tickets=dict(Ridge="008",Fork="005",Valley="004")
+    slots=dict(Ridge=4,Fork=6,Valley=4)
+    saw=dict(Ridge=5,Fork=5,Valley=2)
+    counts=Counter()
+    for end,dest in [("landing",None)]+list(itertools.product(("road","scale"),tickets)):
+        accepted=end=="scale"
+        moving=end=="road"
+        ref=f"South80,{dest},{tickets.get(dest)}"
+        (job/"deliveries.csv").write_text(delivered+(ref+",2026-12-04,Sawlog,green_short_ton,24\n" if accepted else ""))
+        (job/"origins.csv").write_text(origins+(ref+",South\n" if accepted else ""))
+        (job/"load_tickets.csv").write_text(links+(f"South80,T05,{dest},{tickets[dest]}\n" if accepted else ""))
+        (job/"in_transit.csv").write_text(transit+(f"South80,T05,{dest}\n" if moving else ""))
+        for n in range(4):
+            for stops in itertools.product(tickets,repeat=n):
+                for used in itertools.product((0,1),repeat=n):
+                    # Feed latest first. Dates determine the actual sequence.
+                    lines=[f"South80,T05,{m},2026-12-0{i+1},D{i},{used[i]},{100+i}.01\n" for i,m in enumerate(stops)]
+                    (job/"rejections.csv").write_text(refusal+"".join(reversed(lines)))
+                    status,out,err=cli(*plan)
+                    valid=(len(set(stops))==n and dest not in stops and (stops[0] if stops else dest)=="Fork")
+                    case=(end,dest,stops,used)
+                    if not valid:
+                        assert status==2 and not out and any(text in err for text in
+                            ("repeated rejection","later acceptance","was rejected by","was in transit")), (case,err)
+                        counts["refused"]+=1
+                        continue
+                    # Ridge needs another 172800 of PineCo credit. That would leave
+                    # 254399 against T07+T09 orders of 375120, which cannot be changed.
+                    blocked=dest=="Ridge"
+                    assert status==int(blocked) and not err,(case,err)
+                    report=json.loads(out)
+                    progress=report["progress"]
+                    if blocked:
+                        assert report["best"] is None and report["credit_room_cents"]["PineCo"]==254399
+                        assert report["violations"]==["no affordable plan within the dispatch change limit"]
+                    else:
+                        assert progress["changes"]==[] and report["best"]["routes"]==instructions
+                    assert progress.get("rejection_cost_cents",0)==sum(10001+i*100 for i in range(n))
+                    assert [r["bid"] for r in progress.get("rejections",[])]==list(stops)
+                    assert len(progress["completed"])==3+accepted and progress["remaining"]==9-int(bool(dest))
+                    assert progress.get("in_transit",{}).get("routes",{})==({"T05":dest} if moving else {})
+                    if not blocked:
+                        assert ("T05" in {r["load"] for r in report["best"]["lines"]})==(end=="landing")
+                    for m in tickets:
+                        visits=int(dest==m)+sum(u for s,u in zip(stops,used) if s==m)
+                        actual=progress["intake"][m]
+                        assert actual["slots"]==slots[m]-visits and actual["product_slots"]["Sawlog"]==saw[m]-visits
+                    counts[end+("-credit-blocked" if blocked else "")]+=1
+    assert sum(counts.values())==1813
+    print("T05 histories",sum(counts.values()),sorted(counts.items()))
+    print("All outcomes matched the custody rules, slot counts, sunk costs and unchanged orders.")
+PY
+
+T05 histories 1813 [('landing', 26), ('refused', 1761), ('road', 7), ('road-credit-blocked', 6), ('scale', 7), ('scale-credit-blocked', 6)]
+All outcomes matched the custody rules, slot counts, sunk costs and unchanged orders.
+Matched 1813 histories.
+Matched repeated route enumeration, ledgers and adjacent cents.
+Matched ten historical report digests.
+
+The following ten report digests matched before and after the change.
+Base 20788bd99d3f8adc5746bb7aa0a2445193286954. Command in zsh
+
+set -eo pipefail; for mode in normal late buyer demand paid both; do case "$mode" in paid) a=(--pay-by 15 3000 --pay-by 30 4000 --collect-for 5000 --json);; both) a=(--pay-by 16 3000 --pay-by 31 4000 --cover-late --json);; normal) a=(--json);; late) a=(--cover-late --cash-by 15 3000 --dispatch-csv);;buyer) a=(--json --cash-by 15 3000 --cover-buyer-late 6 --collect-for 400);;demand) a=(--cash-by 15 3000 --collect-for 5100);;esac; echo "$mode"; python3 -BI tools/timber_sale tools/timber_sale/dispatch_example --next-loads 2026-12-15 --budget 3000 --finance "${a[@]}" | shasum -a 256;done;for mode in book reconcile current protected;do case "$mode" in book) a=(--collections 2026-12-15);;reconcile) a=(--collections 2026-12-15 --reconcile);; current) a=(--next-loads 2026-12-16 --job-cash 17049.20 --cash-floor 500);; protected) a=(--next-loads 2026-12-16 --job-cash 17049.20 --cash-floor 500 --cover-any-return --finance --cover-buyer-late 3 --collect-for 5000);;esac;echo "$mode"; { python3 -BI tools/timber_sale tools/timber_sale/dispatch_example "${a[@]}" --json || [[ "$mode" == reconcile && $? == 1 ]]; }|shasum -a 256; done
+
+normal
+24a9bb48d737f3db51b1eac61bb4e33a25ddfa4aa85ec258965683a8e7c8d3fa  -
+late
+f5fad53d37b126766dbca5e3933decea89de38a261a62c832e85f5aae1eed4b2  -
+buyer
+62bc584490b655d50c4fba0a8653286eb2415f7457b4ce5fbc8d4e8bc4ca6154  -
+demand
+b0712041926d177185bee08a1af1d554fd04288c86c149927f72cd7e4453356d  -
+paid
+dee996d8a6923404dfdfd0cd59843ac2a9fa7da2bb5b2c0908f8c4d5b2f8be84  -
+both
+3632be060f97c9cc9c63e4bcfa07cc8597efe7ab47f9040bbc534bc66117dcea  -
+book
+fc56a74f558c202015b89229a28fed20dfd965a4d4f48e2f399227a481707044  -
+reconcile
+b34d153149b6d825be0ae381f831ad941b914054abc1244a2a8c774ae48e5382  -
+current
+d47ad447f51033b22ade3e9deeaefda7445063e3457aed469e169153fbcb562f  -
+protected
+9bb53fe3587c94fbbcb14eb20a63a06bec033755864703867a2db3c3accb9be2  -
+
+Python regression suite. Temporary diagnostic directory names replaced with <temp>.
+
+python3 -BI -m unittest discover -s tests -p 'test_*.py' -v
+
+test_auction_balances_after_combining_markets (test_bootchain_archive.Archive.test_auction_balances_after_combining_markets) ... ok
+test_duplicate_cannot_turn_one_sale_per_quarter_into_two (test_bootchain_archive.Archive.test_duplicate_cannot_turn_one_sale_per_quarter_into_two) ... ok
+test_frozen_report_unchanged (test_bootchain_archive.Archive.test_frozen_report_unchanged) ... ok
+test_invalid_registered_spans (test_bootchain_archive.Archive.test_invalid_registered_spans) ... ok
+test_invalid_rows_include_ones_that_would_be_dropped (test_bootchain_archive.Archive.test_invalid_rows_include_ones_that_would_be_dropped) ... ok
+test_missing_market_does_not_publish_a_partial_report (test_bootchain_archive.Archive.test_missing_market_does_not_publish_a_partial_report) ... ok
+test_no_empty_or_ambiguous_mapping (test_bootchain_archive.Archive.test_no_empty_or_ambiguous_mapping) ... ok
+test_no_implicit_currency_conversion_or_mixed_score_methods (test_bootchain_archive.Archive.test_no_implicit_currency_conversion_or_mixed_score_methods) ... ok
+test_per_slot_span_and_missing_span (test_bootchain_archive.Archive.test_per_slot_span_and_missing_span) ... ok
+test_tied_market_ids_at_the_cutoff_drop_deterministically (test_bootchain_archive.Archive.test_tied_market_ids_at_the_cutoff_drop_deterministically) ... ok
+test_unreadable_or_empty_transcriptions (test_bootchain_archive.Archive.test_unreadable_or_empty_transcriptions) ... ok
+test_unscored_history_uses_only_prior_values_once (test_bootchain_archive.Archive.test_unscored_history_uses_only_prior_values_once) ... ok
+test_bad_chain_and_missing_information_never_reach_git (test_bootchain_receipts.DailyPush.test_bad_chain_and_missing_information_never_reach_git) ... ok
+test_different_receipt_cannot_replace_the_outstanding_witness (test_bootchain_receipts.DailyPush.test_different_receipt_cannot_replace_the_outstanding_witness) ... ok
+test_hard_link_refused_before_git_writes (test_bootchain_receipts.DailyPush.test_hard_link_refused_before_git_writes) ... ok
+test_hook_time_chain_change_does_not_append_or_undo_the_edit (test_bootchain_receipts.DailyPush.test_hook_time_chain_change_does_not_append_or_undo_the_edit) ... ok
+test_interrupted_receipt_can_resume_the_same_commit (test_bootchain_receipts.DailyPush.test_interrupted_receipt_can_resume_the_same_commit) ... ok
+test_never_send_other_history_even_if_removed_from_the_latest_tree (test_bootchain_receipts.DailyPush.test_never_send_other_history_even_if_removed_from_the_latest_tree) ... ok
+test_published_chain_never_picks_up_an_unrelated_commit (test_bootchain_receipts.DailyPush.test_published_chain_never_picks_up_an_unrelated_commit) ... ok
+test_recover_first_witness_then_cover_only_the_later_forecasts (test_bootchain_receipts.DailyPush.test_recover_first_witness_then_cover_only_the_later_forecasts) ... ok
+test_recover_from_push_destination_even_with_a_different_fetch_url (test_bootchain_receipts.DailyPush.test_recover_from_push_destination_even_with_a_different_fetch_url) ... ok
+test_recovery_does_not_overwrite_a_concurrent_edit (test_bootchain_receipts.DailyPush.test_recovery_does_not_overwrite_a_concurrent_edit) ... ok
+test_recovery_refuses_bad_pins_tokens_and_changed_prefix (test_bootchain_receipts.DailyPush.test_recovery_refuses_bad_pins_tokens_and_changed_prefix) ... ok
+test_retry_after_push_rejected_reuses_the_local_chain_commit (test_bootchain_receipts.DailyPush.test_retry_after_push_rejected_reuses_the_local_chain_commit) ... ok
+test_stale_head_pin_refuses_before_staging (test_bootchain_receipts.DailyPush.test_stale_head_pin_refuses_before_staging) ... ok
+test_wrong_hook_responses_preserve_chain_then_retry_the_pushed_commit (test_bootchain_receipts.DailyPush.test_wrong_hook_responses_preserve_chain_then_retry_the_pushed_commit) ... ok
+test_delayed_coverage_retains_first_witness_and_uses_exact_info_sets (test_bootchain_receipts.Receipts.test_delayed_coverage_retains_first_witness_and_uses_exact_info_sets) ... ok
+test_earlier_publication_applies_even_if_another_lookup_key_is_later (test_bootchain_receipts.Receipts.test_earlier_publication_applies_even_if_another_lookup_key_is_later) ... ok
+test_late_receipt_cannot_be_backdated_or_widened (test_bootchain_receipts.Receipts.test_late_receipt_cannot_be_backdated_or_widened) ... ok
+test_refused_append_leaves_the_chain_unchanged (test_bootchain_receipts.Receipts.test_refused_append_leaves_the_chain_unchanged) ... ok
+test_strict_deadline_cannot_be_extended_by_a_missing_or_later_publication (test_bootchain_receipts.Receipts.test_strict_deadline_cannot_be_extended_by_a_missing_or_later_publication) ... ok
+test_append_cannot_fork_a_linked_chain (test_bootchain_registration.Register.test_append_cannot_fork_a_linked_chain) ... ok
+test_bad_forecast_values_never_start_a_chain (test_bootchain_registration.Register.test_bad_forecast_values_never_start_a_chain) ... ok
+test_chain_cannot_also_be_a_capture_file_or_its_directory (test_bootchain_registration.Register.test_chain_cannot_also_be_a_capture_file_or_its_directory) ... ok
+test_concurrent_conflicting_batches_cannot_interleave (test_bootchain_registration.Register.test_concurrent_conflicting_batches_cannot_interleave) ... ok
+test_current_capture_applies_to_new_inputs_only (test_bootchain_registration.Register.test_current_capture_applies_to_new_inputs_only) ... ok
+test_daily_push_and_recovery_require_each_selected_capture (test_bootchain_registration.Register.test_daily_push_and_recovery_require_each_selected_capture) ... ok
+test_earlier_comparators_are_local_to_each_question (test_bootchain_registration.Register.test_earlier_comparators_are_local_to_each_question) ... ok
+test_frozen_columns_must_match_one_market (test_bootchain_registration.Register.test_frozen_columns_must_match_one_market) ... ok
+test_golden_bytes_across_two_batches_and_retries (test_bootchain_registration.Register.test_golden_bytes_across_two_batches_and_retries) ... ok
+test_history_binds_each_batch_even_when_information_files_repeat (test_bootchain_registration.Register.test_history_binds_each_batch_even_when_information_files_repeat) ... ok
+test_interrupted_capture_publication_and_conflicting_new_batch (test_bootchain_registration.Register.test_interrupted_capture_publication_and_conflicting_new_batch) ... ok
+test_invalid_last_question_cannot_publish_first (test_bootchain_registration.Register.test_invalid_last_question_cannot_publish_first) ... ok
+test_local_witness_and_retry_keep_first_coverage (test_bootchain_registration.Register.test_local_witness_and_retry_keep_first_coverage) ... ok
+test_pin_detects_a_replaced_unwitnessed_tail_and_accepts_a_retry (test_bootchain_registration.Register.test_pin_detects_a_replaced_unwitnessed_tail_and_accepts_a_retry) ... ok
+test_racing_registrations_retain_only_the_winning_capture (test_bootchain_registration.Register.test_racing_registrations_retain_only_the_winning_capture) ... ok
+test_retain_requires_complete_history_and_retries_cannot_rewrite_it (test_bootchain_registration.Register.test_retain_requires_complete_history_and_retries_cannot_rewrite_it) ... ok
+test_reused_number_damaged_prefix_and_changed_inputs (test_bootchain_registration.Register.test_reused_number_damaged_prefix_and_changed_inputs) ... ok
+test_short_chain_write_keeps_exact_prefix_and_retry_reuses_evidence (test_bootchain_registration.Register.test_short_chain_write_keeps_exact_prefix_and_retry_reuses_evidence) ... ok
+test_short_write_never_publishes_a_partial_capture_and_retry_recovers (test_bootchain_registration.Register.test_short_write_never_publishes_a_partial_capture_and_retry_recovers) ... ok
+test_restarts (test_close_replay.Replay.test_restarts) ... Fixture diagnostics in <temp>
+Fixture diagnostics in <temp>
+ok
+test_bounded_payments_and_loads (test_next_cut.NextCutTests.test_bounded_payments_and_loads) ... ok
+test_deadline_errors_before_build (test_next_cut.NextCutTests.test_deadline_errors_before_build) ... ok
+test_delivery_and_audited_sale_choose_the_same_prior_case_by_identity (test_next_cut.NextCutTests.test_delivery_and_audited_sale_choose_the_same_prior_case_by_identity) ... ok
+test_first_assignment_is_independent_of_next_cut_closure_and_payment_day (test_next_cut.NextCutTests.test_first_assignment_is_independent_of_next_cut_closure_and_payment_day) ... ok
+test_invalid_prior_closures_refuse_without_git_or_cargo (test_next_cut.NextCutTests.test_invalid_prior_closures_refuse_without_git_or_cargo) ... ok
+test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts (test_next_cut.NextCutTests.test_ready_at_issue_wins_a_tie_with_same_day_and_later_receipts) ... ok
+test_windows_match_each_day (test_next_cut.NextCutTests.test_windows_match_each_day) ... ok
+test_each_unpaid_cent_settles_at_most_once (test_next_cut.SettlementTests.test_each_unpaid_cent_settles_at_most_once) ... ok
+test_refuse_changed_payment_and_missing_event (test_next_cut.SettlementTests.test_refuse_changed_payment_and_missing_event) ... ok
+test_reject_invalid_horizon_before_build (test_next_cut.SettlementTests.test_reject_invalid_horizon_before_build) ... ok
+test_advance_preserves_a_missed_bill_and_only_helps_until_due (test_next_cut.VerifiedCutTests.test_advance_preserves_a_missed_bill_and_only_helps_until_due) ... ok
+test_archived_handoffs_require_an_exact_inventory_even_on_shared_storage (test_next_cut.VerifiedCutTests.test_archived_handoffs_require_an_exact_inventory_even_on_shared_storage) ... ok
+test_bad_repricing_requests_fail_without_a_build (test_next_cut.VerifiedCutTests.test_bad_repricing_requests_fail_without_a_build) ... ok
+test_build_disposal_retries_only_stale_entries_and_propagates_failures (test_next_cut.VerifiedCutTests.test_build_disposal_retries_only_stale_entries_and_propagates_failures) ... Stale build directory entry, retrying cleanup
+Stale build directory entry, retrying cleanup
+Stale build directory entry, retrying cleanup
+Stale build directory entry, retrying cleanup
+ok
+test_each_saved_invoice_at_each_cut (test_next_cut.VerifiedCutTests.test_each_saved_invoice_at_each_cut) ... ok
+test_every_posting_needs_a_complete_distinct_journal_reference (test_next_cut.VerifiedCutTests.test_every_posting_needs_a_complete_distinct_journal_reference) ... ok
+test_invalid_saved_sales_leave_no_proof_or_build (test_next_cut.VerifiedCutTests.test_invalid_saved_sales_leave_no_proof_or_build) ... ok
+test_regular_sale_uses_receipt_day_then_delivery_order (test_next_cut.VerifiedCutTests.test_regular_sale_uses_receipt_day_then_delivery_order) ... ok
+test_remaining_application_requires_integer_cents_even_at_an_earlier_balance (test_next_cut.VerifiedCutTests.test_remaining_application_requires_integer_cents_even_at_an_earlier_balance) ... ok
+test_replay_rejects_a_missing_or_unrelated_example_before_building (test_next_cut.VerifiedCutTests.test_replay_rejects_a_missing_or_unrelated_example_before_building) ... ok
+test_same_mill_cannot_move_tonnes_between_invoices (test_next_cut.VerifiedCutTests.test_same_mill_cannot_move_tonnes_between_invoices) ... ok
+test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff (test_next_cut.VerifiedCutTests.test_scheduled_and_early_receipts_cannot_cross_the_advance_cutoff) ... ok
+test_swapped_postings_preserve_totals_but_change_the_invoice (test_next_cut.VerifiedCutTests.test_swapped_postings_preserve_totals_but_change_the_invoice) ... ok
+test_unusable_handoff_refuses_before_git_or_cargo (test_next_cut.VerifiedCutTests.test_unusable_handoff_refuses_before_git_or_cargo) ... ok
+test_ambiguous_data_never_releases_credit (test_timber_collections.Collections.test_ambiguous_data_never_releases_credit) ... ok
+test_clearance_and_return_replay_at_close_of_day (test_timber_collections.Collections.test_clearance_and_return_replay_at_close_of_day) ... ok
+test_excludes_future_activity_and_ages_principal_and_holdbacks (test_timber_collections.Collections.test_excludes_future_activity_and_ages_principal_and_holdbacks) ... ok
+test_order_and_queue_export (test_timber_collections.Collections.test_order_and_queue_export) ... ok
+test_replacement_requires_the_original_to_return_first (test_timber_collections.Collections.test_replacement_requires_the_original_to_return_first) ... ok
+test_shared_credit_unapplied_and_postdated_allocation (test_timber_collections.Collections.test_shared_credit_unapplied_and_postdated_allocation) ... ok
+test_balanced_total_hides_duplicate_and_unmatched_work (test_timber_collections.ContractorBills.test_balanced_total_hides_duplicate_and_unmatched_work) ... ok
+test_csv_priority_line_references_and_stable_input_order (test_timber_collections.ContractorBills.test_csv_priority_line_references_and_stable_input_order) ... ok
+test_equal_value_differences_and_duplicate_split_still_hold_bill (test_timber_collections.ContractorBills.test_equal_value_differences_and_duplicate_split_still_hold_bill) ... ok
+test_future_bill_does_not_hide_unbilled_work (test_timber_collections.ContractorBills.test_future_bill_does_not_hide_unbilled_work) ... ok
+test_half_cents_and_zero_rate_without_any_buyer_invoices (test_timber_collections.ContractorBills.test_half_cents_and_zero_rate_without_any_buyer_invoices) ... ok
+test_independent_extensions_and_corrected_batch (test_timber_collections.ContractorBills.test_independent_extensions_and_corrected_batch) ... ok
+test_invalid_control_totals_identifiers_and_units_give_no_partial_list (test_timber_collections.ContractorBills.test_invalid_control_totals_identifiers_and_units_give_no_partial_list) ... ok
+test_120_trucks_under_a_binding_credit_limit (test_timber_collections.CreditDispatch.test_120_trucks_under_a_binding_credit_limit) ... ok
+test_all_157464_grade_eligible_routes (test_timber_collections.CreditDispatch.test_all_157464_grade_eligible_routes) ... ok
+test_csv_exports_only_current_credit_and_is_stable (test_timber_collections.CreditDispatch.test_csv_exports_only_current_credit_and_is_stable) ... ok
+test_interchangeable_trucks_share_credit_across_different_mills (test_timber_collections.CreditDispatch.test_interchangeable_trucks_share_credit_across_different_mills) ... ok
+test_payment_clears_and_returns_with_one_load_at_stake (test_timber_collections.CreditDispatch.test_payment_clears_and_returns_with_one_load_at_stake) ... ok
+test_payment_must_cover_prior_excess_and_cannot_use_hold_or_dispute (test_timber_collections.CreditDispatch.test_payment_must_cover_prior_excess_and_cannot_use_hold_or_dispute) ... ok
+test_pending_receipt_counts_only_due_splits_toward_the_shortfall (test_timber_collections.CreditDispatch.test_pending_receipt_counts_only_due_splits_toward_the_shortfall) ... ok
+test_physical_shortage_has_no_credit_solution (test_timber_collections.CreditDispatch.test_physical_shortage_has_no_credit_solution) ... ok
+test_same_net_prefers_smaller_payment_even_if_a_truck_must_move (test_timber_collections.CreditDispatch.test_same_net_prefers_smaller_payment_even_if_a_truck_must_move) ... ok
+test_shared_buyer_can_block_a_batch_and_only_one_payment_releases_it (test_timber_collections.CreditDispatch.test_shared_buyer_can_block_a_batch_and_only_one_payment_releases_it) ... ok
+test_small_markets_changing_prices_limits_and_commitments (test_timber_collections.CreditDispatch.test_small_markets_changing_prices_limits_and_commitments) ... ok
+test_application_cannot_use_a_future_increase_or_spend_pending_cash (test_timber_collections.InvoiceRevisions.test_application_cannot_use_a_future_increase_or_spend_pending_cash) ... ok
+test_every_replacement_requires_matching_header_and_complete_lines (test_timber_collections.InvoiceRevisions.test_every_replacement_requires_matching_header_and_complete_lines) ... ok
+test_new_holdback_date_and_reopened_review_exclude_cash_again (test_timber_collections.InvoiceRevisions.test_new_holdback_date_and_reopened_review_exclude_cash_again) ... ok
+test_posting_replaces_only_the_revised_bill_and_preserves_aging (test_timber_collections.InvoiceRevisions.test_posting_replaces_only_the_revised_bill_and_preserves_aging) ... ok
+test_reduction_checks_every_day_and_respects_a_same_day_return (test_timber_collections.InvoiceRevisions.test_reduction_checks_every_day_and_respects_a_same_day_return) ... ok
+test_reissue_may_add_a_later_delivery_only_after_acceptance (test_timber_collections.InvoiceRevisions.test_reissue_may_add_a_later_delivery_only_after_acceptance) ... ok
+test_same_day_ticket_transfer_never_leaves_two_active_claims (test_timber_collections.InvoiceRevisions.test_same_day_ticket_transfer_never_leaves_two_active_claims) ... ok
+test_additive_export_and_refusals_do_not_change_the_original_report (test_timber_collections.JobMargins.test_additive_export_and_refusals_do_not_change_the_original_report) ... ok
+test_receipt_holds_and_owner_check_returns_affect_coverage_once (test_timber_collections.JobMargins.test_receipt_holds_and_owner_check_returns_affect_coverage_once) ... ok
+test_reprice_tracts_independently_and_identify_loss_hidden_by_mill_margins (test_timber_collections.JobMargins.test_reprice_tracts_independently_and_identify_loss_hidden_by_mill_margins) ... ok
+test_retarget_only_the_remaining_gap_after_checking_purchase_exposure (test_timber_collections.JobMargins.test_retarget_only_the_remaining_gap_after_checking_purchase_exposure) ... ok
+test_zero_load_minimum_counts_at_signing_without_artificial_setup (test_timber_collections.JobMargins.test_zero_load_minimum_counts_at_signing_without_artificial_setup) ... ok
+test_cleared_holdback_and_dispute_do_not_release_cash_early (test_timber_collections.MillMargins.test_cleared_holdback_and_dispute_do_not_release_cash_early) ... ok
+test_correct_both_sides_and_collect_exact_target_no_speculative_cash (test_timber_collections.MillMargins.test_correct_both_sides_and_collect_exact_target_no_speculative_cash) ... ok
+test_empty_window_writes_no_phantom_setup_and_exposes_loss (test_timber_collections.MillMargins.test_empty_window_writes_no_phantom_setup_and_exposes_loss) ... ok
+test_pending_then_clear_then_return_no_double_collection (test_timber_collections.MillMargins.test_pending_then_clear_then_return_no_double_collection) ... ok
+test_price_each_accepted_load_independently_and_charge_setup_only_once (test_timber_collections.MillMargins.test_price_each_accepted_load_independently_and_charge_setup_only_once) ... ok
+test_sheet_is_additive_stable_and_bad_inputs_do_not_produce_partial_output (test_timber_collections.MillMargins.test_sheet_is_additive_stable_and_bad_inputs_do_not_produce_partial_output) ... ok
+test_balanced_checks_hide_excess_and_underpayment_on_different_tracts (test_timber_collections.OwnerSettlement.test_balanced_checks_hide_excess_and_underpayment_on_different_tracts) ... ok
+test_contract_effective_at_signature_and_minimum_absorbs_early_volume (test_timber_collections.OwnerSettlement.test_contract_effective_at_signature_and_minimum_absorbs_early_volume) ... ok
+test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology (test_timber_collections.OwnerSettlement.test_csv_is_stable_and_rejects_wrong_sale_payee_basis_and_chronology) ... ok
+test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices (test_timber_collections.OwnerSettlement.test_replay_negotiated_rate_and_guarantee_without_forecasts_or_buyer_invoices) ... ok
+test_returns_reopen_only_the_original_balance_and_pending_dates_are_private (test_timber_collections.OwnerSettlement.test_returns_reopen_only_the_original_balance_and_pending_dates_are_private) ... ok
+test_round_aggregate_per_product_across_mills_before_guarantee (test_timber_collections.OwnerSettlement.test_round_aggregate_per_product_across_mills_before_guarantee) ... ok
+test_billing_moves_exposure_then_clearance_and_return_replay (test_timber_collections.ReconciledDispatch.test_billing_moves_exposure_then_clearance_and_return_replay) ... ok
+test_exhaustive_routes_for_today_pending_only_and_additional_collection (test_timber_collections.ReconciledDispatch.test_exhaustive_routes_for_today_pending_only_and_additional_collection) ... ok
+test_export_today_and_replan_after_payment (test_timber_collections.ReconciledDispatch.test_export_today_and_replan_after_payment) ... ok
+test_mismatched_invoice_cannot_release_conditional_credit (test_timber_collections.ReconciledDispatch.test_mismatched_invoice_cannot_release_conditional_credit) ... ok
+test_pay_exact_parts_then_withhold_a_penny (test_timber_collections.ReconciledDispatch.test_pay_exact_parts_then_withhold_a_penny) ... ok
+test_pending_only_can_fail_and_no_gain_is_stated_for_an_infeasible_batch (test_timber_collections.ReconciledDispatch.test_pending_only_can_fail_and_no_gain_is_stated_for_an_infeasible_batch) ... ok
+test_shared_room_no_netting_and_no_false_rescue (test_timber_collections.ReconciledDispatch.test_shared_room_no_netting_and_no_false_rescue) ... ok
+test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment (test_timber_collections.Reconciliation.test_balanced_invoice_can_still_be_wrong_and_stay_flagged_after_payment) ... ok
+test_corrected_books_release_only_the_matching_invoice (test_timber_collections.Reconciliation.test_corrected_books_release_only_the_matching_invoice) ... ok
+test_delivery_before_billing_and_no_future_invoice_leak (test_timber_collections.Reconciliation.test_delivery_before_billing_and_no_future_invoice_leak) ... ok
+test_independent_repricing_and_detect_changed_rates (test_timber_collections.Reconciliation.test_independent_repricing_and_detect_changed_rates) ... ok
+test_reject_ambiguous_or_unbalanced_evidence_before_any_export (test_timber_collections.Reconciliation.test_reject_ambiguous_or_unbalanced_evidence_before_any_export) ... ok
+test_screened_invoice_queue_and_delivery_exceptions (test_timber_collections.Reconciliation.test_screened_invoice_queue_and_delivery_exceptions) ... ok
+test_120_load_shift_through_three_mill_statements (test_timber_dispatch.Dispatch.test_120_load_shift_through_three_mill_statements) ... ok
+test_24_small_markets_including_infeasible_batches (test_timber_dispatch.Dispatch.test_24_small_markets_including_infeasible_batches) ... ok
+test_ambiguous_or_exclusive_inputs_refuse (test_timber_dispatch.Dispatch.test_ambiguous_or_exclusive_inputs_refuse) ... ok
+test_charge_paid_only_once_and_one_cent_switch (test_timber_dispatch.Dispatch.test_charge_paid_only_once_and_one_cent_switch) ... ok
+test_commitments_survive_repricing_closures_and_slot_changes (test_timber_dispatch.Dispatch.test_commitments_survive_repricing_closures_and_slot_changes) ... ok
+test_complete_example_against_157464_routes (test_timber_dispatch.Dispatch.test_complete_example_against_157464_routes) ... ok
+test_export_and_stability (test_timber_dispatch.Dispatch.test_export_and_stability) ... ok
+test_export_priced_contingency_and_capacity_rescue (test_timber_dispatch.Dispatch.test_export_priced_contingency_and_capacity_rescue) ... ok
+test_first_come_trap_and_reassignment (test_timber_dispatch.Dispatch.test_first_come_trap_and_reassignment) ... ok
+test_no_fabricated_gain_for_infeasible_or_absent_prior (test_timber_dispatch.Dispatch.test_no_fabricated_gain_for_infeasible_or_absent_prior) ... ok
+test_no_sink_for_unsellable_grade_or_short_batch (test_timber_dispatch.Dispatch.test_no_sink_for_unsellable_grade_or_short_batch) ... ok
+test_obligated_negative_margin_is_visible (test_timber_dispatch.Dispatch.test_obligated_negative_margin_is_visible) ... ok
+test_buyer_delay_checks_intermediate_days_at_rounded_interest_boundaries (test_timber_next_loads.NextLoads.test_buyer_delay_checks_intermediate_days_at_rounded_interest_boundaries) ... ok
+test_buyer_delay_cli_order_and_coverage_on_export (test_timber_next_loads.NextLoads.test_buyer_delay_cli_order_and_coverage_on_export) ... ok
+test_buyer_delay_moves_both_mills_and_preserves_dispatch_limits (test_timber_next_loads.NextLoads.test_buyer_delay_moves_both_mills_and_preserves_dispatch_limits) ... ok
+test_capped_alternative_replays_on_receipts_and_preserves_the_current_plan (test_timber_next_loads.NextLoads.test_capped_alternative_replays_on_receipts_and_preserves_the_current_plan) ... ok
+test_cash_deadline_against_all_small_routes_and_payment_splits (test_timber_next_loads.NextLoads.test_cash_deadline_against_all_small_routes_and_payment_splits) ... ok
+test_cash_deadline_changes_routes_and_survives_export (test_timber_next_loads.NextLoads.test_cash_deadline_changes_routes_and_survives_export) ... ok
+test_cash_deadline_collection_changes_the_decision_only_after_clearance (test_timber_next_loads.NextLoads.test_cash_deadline_collection_changes_the_decision_only_after_clearance) ... ok
+test_cash_deadline_day_zero_and_post_maturity_delays (test_timber_next_loads.NextLoads.test_cash_deadline_day_zero_and_post_maturity_delays) ... ok
+test_cash_tie_and_finance_inputs (test_timber_next_loads.NextLoads.test_cash_tie_and_finance_inputs) ... ok
+test_collection_caps_exact_cents_and_invalid_terms (test_timber_next_loads.NextLoads.test_collection_caps_exact_cents_and_invalid_terms) ... ok
+test_collections_cannot_evade_locks_or_replace_a_real_dispatch (test_timber_next_loads.NextLoads.test_collections_cannot_evade_locks_or_replace_a_real_dispatch) ... ok
+test_cover_prior_cash_before_any_work_or_draw (test_timber_next_loads.NextLoads.test_cover_prior_cash_before_any_work_or_draw) ... ok
+test_dated_offers_against_all_assignments (test_timber_next_loads.NextLoads.test_dated_offers_against_all_assignments) ... ok
+test_dated_shift_and_delay_protection (test_timber_next_loads.NextLoads.test_dated_shift_and_delay_protection) ... ok
+test_dated_solver_recovers_route_dominated_on_price_and_cost (test_timber_next_loads.NextLoads.test_dated_solver_recovers_route_dominated_on_price_and_cost) ... ok
+test_due_dates_clearance_return_and_holdback_change_eligibility (test_timber_next_loads.NextLoads.test_due_dates_clearance_return_and_holdback_change_eligibility) ... ok
+test_equal_contribution_prefers_least_spend (test_timber_next_loads.NextLoads.test_equal_contribution_prefers_least_spend) ... ok
+test_equal_loads_and_search_limit (test_timber_next_loads.NextLoads.test_equal_loads_and_search_limit) ... ok
+test_every_cent_and_buyer_split_against_every_assignment (test_timber_next_loads.NextLoads.test_every_cent_and_buyer_split_against_every_assignment) ... ok
+test_every_funding_step_by_enumeration (test_timber_next_loads.NextLoads.test_every_funding_step_by_enumeration) ... ok
+test_funding_boundaries_and_full_export (test_timber_next_loads.NextLoads.test_funding_boundaries_and_full_export) ... ok
+test_funding_shortfall_with_and_without_physical_room (test_timber_next_loads.NextLoads.test_funding_shortfall_with_and_without_physical_room) ... ok
+test_goal_against_all_splits_and_routes_at_every_earnings_cent (test_timber_next_loads.NextLoads.test_goal_against_all_splits_and_routes_at_every_earnings_cent) ... ok
+test_goal_cannot_export_conditional_loads_or_override_a_lock (test_timber_next_loads.NextLoads.test_goal_cannot_export_conditional_loads_or_override_a_lock) ... ok
+test_goal_existing_finance_cash_fees_and_unreachable_target (test_timber_next_loads.NextLoads.test_goal_existing_finance_cash_fees_and_unreachable_target) ... ok
+test_goal_requires_rounded_interest_to_clear_the_exact_target (test_timber_next_loads.NextLoads.test_goal_requires_rounded_interest_to_clear_the_exact_target) ... ok
+test_grace_compares_extensions_without_replacing_the_original_decision (test_timber_next_loads.NextLoads.test_grace_compares_extensions_without_replacing_the_original_decision) ... ok
+test_grace_keeps_fixed_cash_test_and_combines_transfers_after_delays (test_timber_next_loads.NextLoads.test_grace_keeps_fixed_cash_test_and_combines_transfers_after_delays) ... ok
+test_grace_preserves_earlier_cash_and_handles_a_funded_idle_shift (test_timber_next_loads.NextLoads.test_grace_preserves_earlier_cash_and_handles_a_funded_idle_shift) ... ok
+test_grace_rejects_ambiguous_requests_and_keeps_zero_as_one_calendar (test_timber_next_loads.NextLoads.test_grace_rejects_ambiguous_requests_and_keeps_zero_as_one_calendar) ... ok
+test_grace_respects_dispatch_changes_and_job_reserves (test_timber_next_loads.NextLoads.test_grace_respects_dispatch_changes_and_job_reserves) ... ok
+test_grace_windows_match_every_day_and_conditional_route (test_timber_next_loads.NextLoads.test_grace_windows_match_every_day_and_conditional_route) ... ok
+test_input_failures (test_timber_next_loads.NextLoads.test_input_failures) ... ok
+test_invoice_revision_corrected_principal_funds_a_cash_shift_only_after_clearance (test_timber_next_loads.NextLoads.test_invoice_revision_corrected_principal_funds_a_cash_shift_only_after_clearance) ... ok
+test_invoice_revision_covered_return_removes_only_newly_usable_cash (test_timber_next_loads.NextLoads.test_invoice_revision_covered_return_removes_only_newly_usable_cash) ... ok
+test_invoice_revision_csv_keeps_current_reference_and_needs_full_decision_for_replay (test_timber_next_loads.NextLoads.test_invoice_revision_csv_keeps_current_reference_and_needs_full_decision_for_replay) ... ok
+test_invoice_revision_releases_applied_cash_once_without_creating_timber_or_credit (test_timber_next_loads.NextLoads.test_invoice_revision_releases_applied_cash_once_without_creating_timber_or_credit) ... ok
+test_invoice_revision_replays_first_and_issued_lists_at_their_own_cutoffs (test_timber_next_loads.NextLoads.test_invoice_revision_replays_first_and_issued_lists_at_their_own_cutoffs) ... ok
+test_issued_cash_payout_requires_net_budget_even_with_no_loan (test_timber_next_loads.NextLoads.test_issued_cash_payout_requires_net_budget_even_with_no_loan) ... ok
+test_issued_cash_report_matches_csv_and_can_keep_all_trucks_on_hold (test_timber_next_loads.NextLoads.test_issued_cash_report_matches_csv_and_can_keep_all_trucks_on_hold) ... ok
+test_issued_change_limit_controls_funding_collections_and_finance (test_timber_next_loads.NextLoads.test_issued_change_limit_controls_funding_collections_and_finance) ... ok
+test_issued_financed_original_is_repriced_with_old_terms_and_new_cash (test_timber_next_loads.NextLoads.test_issued_financed_original_is_repriced_with_old_terms_and_new_cash) ... ok
+test_issued_financed_revision_checks_calendar_and_preserves_only_issued_routes (test_timber_next_loads.NextLoads.test_issued_financed_revision_checks_calendar_and_preserves_only_issued_routes) ... ok
+test_issued_rejects_cross_sale_stale_and_incomplete_reports (test_timber_next_loads.NextLoads.test_issued_rejects_cross_sale_stale_and_incomplete_reports) ... ok
+test_issued_replacement_preserves_first_audit_and_changes_only_the_latest_list (test_timber_next_loads.NextLoads.test_issued_replacement_preserves_first_audit_and_changes_only_the_latest_list) ... ok
+test_issued_returned_receipt_requires_one_real_reroute (test_timber_next_loads.NextLoads.test_issued_returned_receipt_requires_one_real_reroute) ... ok
+test_issued_transit_must_reach_scale_or_stay_out_and_later_departures_are_excluded (test_timber_next_loads.NextLoads.test_issued_transit_must_reach_scale_or_stay_out_and_later_departures_are_excluded) ... ok
+test_job_cash_cap_rescue_and_actual_receipt_replay (test_timber_next_loads.NextLoads.test_job_cash_cap_rescue_and_actual_receipt_replay) ... ok
+test_job_cash_exports_locks_and_bad_options (test_timber_next_loads.NextLoads.test_job_cash_exports_locks_and_bad_options) ... ok
+test_job_cash_reconciles_reserves_and_tracks_a_return (test_timber_next_loads.NextLoads.test_job_cash_reconciles_reserves_and_tracks_a_return) ... ok
+test_job_surplus_and_restricted_receipts (test_timber_next_loads.NextLoads.test_job_surplus_and_restricted_receipts) ... ok
+test_locked_draw_capacity_fee_and_deadline (test_timber_next_loads.NextLoads.test_locked_draw_capacity_fee_and_deadline) ... ok
+test_locks_and_shared_buyer_credit_to_the_cent (test_timber_next_loads.NextLoads.test_locks_and_shared_buyer_credit_to_the_cent) ... ok
+test_maximum_and_route_comparison_by_enumeration (test_timber_next_loads.NextLoads.test_maximum_and_route_comparison_by_enumeration) ... ok
+test_one_cent_gain_and_required_loss (test_timber_next_loads.NextLoads.test_one_cent_gain_and_required_loss) ... ok
+test_payouts_against_all_small_allocations_routes_and_delays (test_timber_next_loads.NextLoads.test_payouts_against_all_small_allocations_routes_and_delays) ... ok
+test_payouts_collect_just_enough_for_both_dates_or_explain_the_cap (test_timber_next_loads.NextLoads.test_payouts_collect_just_enough_for_both_dates_or_explain_the_cap) ... ok
+test_payouts_day_zero_late_and_unavailable_cash (test_timber_next_loads.NextLoads.test_payouts_day_zero_late_and_unavailable_cash) ... ok
+test_payouts_fund_two_dates_without_reusing_the_first_receipts (test_timber_next_loads.NextLoads.test_payouts_fund_two_dates_without_reusing_the_first_receipts) ... ok
+test_payouts_refuse_bad_dates_and_amounts (test_timber_next_loads.NextLoads.test_payouts_refuse_bad_dates_and_amounts) ... ok
+test_payouts_with_trucks_already_dispatched (test_timber_next_loads.NextLoads.test_payouts_with_trucks_already_dispatched) ... ok
+test_reapply_minimum_for_after_finance_goal (test_timber_next_loads.NextLoads.test_reapply_minimum_for_after_finance_goal) ... ok
+test_rejection_checks_dates_commitments_references_and_custody (test_timber_next_loads.NextLoads.test_rejection_checks_dates_commitments_references_and_custody) ... ok
+test_rejection_ends_the_original_order_even_without_a_transit_snapshot (test_timber_next_loads.NextLoads.test_rejection_ends_the_original_order_even_without_a_transit_snapshot) ... ok
+test_rejection_follows_borrowing_collection_delay_and_return_constraints (test_timber_next_loads.NextLoads.test_rejection_follows_borrowing_collection_delay_and_return_constraints) ... ok
+test_rejection_keeps_one_expense_through_redelivery_and_scale (test_timber_next_loads.NextLoads.test_rejection_keeps_one_expense_through_redelivery_and_scale) ... ok
+test_rejection_reconciles_one_cost_by_mill_tract_and_job (test_timber_next_loads.NextLoads.test_rejection_reconciles_one_cost_by_mill_tract_and_job) ... ok
+test_rejection_releases_transit_and_respects_restart_cost_to_the_cent (test_timber_next_loads.NextLoads.test_rejection_releases_transit_and_respects_restart_cost_to_the_cent) ... ok
+test_rejection_respects_slot_limits_and_holds_only_the_stranded_load (test_timber_next_loads.NextLoads.test_rejection_respects_slot_limits_and_holds_only_the_stranded_load) ... ok
+test_repaid_loan_still_needs_late_cash_after_maturity (test_timber_next_loads.NextLoads.test_repaid_loan_still_needs_late_cash_after_maturity) ... ok
+test_replay_collection_steps_on_cleared_sheets (test_timber_next_loads.NextLoads.test_replay_collection_steps_on_cleared_sheets) ... ok
+test_replay_selected_loads_through_job_and_collections (test_timber_next_loads.NextLoads.test_replay_selected_loads_through_job_and_collections) ... ok
+test_resume_checks_whole_original_export (test_timber_next_loads.NextLoads.test_resume_checks_whole_original_export) ... ok
+test_resume_matches_manually_reduced_proposal (test_timber_next_loads.NextLoads.test_resume_matches_manually_reduced_proposal) ... ok
+test_resume_no_deliveries_since_dispatch (test_timber_next_loads.NextLoads.test_resume_no_deliveries_since_dispatch) ... ok
+test_resume_progressive_cutoffs_locks_and_last_truck (test_timber_next_loads.NextLoads.test_resume_progressive_cutoffs_locks_and_last_truck) ... ok
+test_resume_rejects_ambiguous_or_stale_links (test_timber_next_loads.NextLoads.test_resume_rejects_ambiguous_or_stale_links) ... ok
+test_resume_traces_gross_and_job_contribution_before_and_after_posting (test_timber_next_loads.NextLoads.test_resume_traces_gross_and_job_contribution_before_and_after_posting) ... ok
+test_resume_uses_accepted_grade_scale_and_capacity (test_timber_next_loads.NextLoads.test_resume_uses_accepted_grade_scale_and_capacity) ... ok
+test_resume_zero_dollar_invoice_line_and_offsetting_excess (test_timber_next_loads.NextLoads.test_resume_zero_dollar_invoice_line_and_offsetting_excess) ... ok
+test_return_cover_counts_holdback_only_after_release_and_never_spends_a_dispute (test_timber_next_loads.NextLoads.test_return_cover_counts_holdback_only_after_release_and_never_spends_a_dispute) ... ok
+test_return_cover_credit_overage_must_clear_before_new_gross (test_timber_next_loads.NextLoads.test_return_cover_credit_overage_must_clear_before_new_gross) ... ok
+test_return_cover_exact_optimum_with_both_buyers_and_restricted_intake (test_timber_next_loads.NextLoads.test_return_cover_exact_optimum_with_both_buyers_and_restricted_intake) ... ok
+test_return_cover_matches_later_reversal_without_spending_it_twice (test_timber_next_loads.NextLoads.test_return_cover_matches_later_reversal_without_spending_it_twice) ... ok
+test_return_cover_obeys_current_invoice_queue_and_adjacent_cents (test_timber_next_loads.NextLoads.test_return_cover_obeys_current_invoice_queue_and_adjacent_cents) ... ok
+test_return_cover_prevents_a_reroute_after_an_issued_revision (test_timber_next_loads.NextLoads.test_return_cover_prevents_a_reroute_after_an_issued_revision) ... ok
+test_return_cover_rebuilds_cash_after_a_real_return_and_rejects_incomplete_history (test_timber_next_loads.NextLoads.test_return_cover_rebuilds_cash_after_a_real_return_and_rejects_incomplete_history) ... ok
+test_return_cover_refuses_invalid_requests_and_preserves_signed_shortfalls (test_timber_next_loads.NextLoads.test_return_cover_refuses_invalid_requests_and_preserves_signed_shortfalls) ... ok
+test_return_cover_replay_with_loan_and_payout_grace (test_timber_next_loads.NextLoads.test_return_cover_replay_with_loan_and_payout_grace) ... ok
+test_return_cover_splits_across_buyers_review_and_unapplied_cash (test_timber_next_loads.NextLoads.test_return_cover_splits_across_buyers_review_and_unapplied_cash) ... ok
+test_revision_all_assignments_and_funding_steps (test_timber_next_loads.NextLoads.test_revision_all_assignments_and_funding_steps) ... ok
+test_revision_changes_reconstruct_full_dispatch (test_timber_next_loads.NextLoads.test_revision_changes_reconstruct_full_dispatch) ... ok
+test_revision_finance_collections_deadlines_and_earlier_instructions (test_timber_next_loads.NextLoads.test_revision_finance_collections_deadlines_and_earlier_instructions) ... ok
+test_revision_identical_trucks_with_distinct_instructions (test_timber_next_loads.NextLoads.test_revision_identical_trucks_with_distinct_instructions) ... ok
+test_revision_rejects_unknown_or_conflicting_limits (test_timber_next_loads.NextLoads.test_revision_rejects_unknown_or_conflicting_limits) ... ok
+test_shift_and_holds (test_timber_next_loads.NextLoads.test_shift_and_holds) ... ok
+test_single_mill_minimum_fails_on_the_same_routes_when_union_is_late (test_timber_next_loads.NextLoads.test_single_mill_minimum_fails_on_the_same_routes_when_union_is_late) ... ok
+test_small_scale_every_cent (test_timber_next_loads.NextLoads.test_small_scale_every_cent) ... ok
+test_transit_carries_first_setup_and_stumpage_across_acceptance (test_timber_next_loads.NextLoads.test_transit_carries_first_setup_and_stumpage_across_acceptance) ... ok
+test_transit_invalid_replays_withhold_dispatch (test_timber_next_loads.NextLoads.test_transit_invalid_replays_withhold_dispatch) ... ok
+test_transit_receipts_never_service_new_debt_or_release_the_floor (test_timber_next_loads.NextLoads.test_transit_receipts_never_service_new_debt_or_release_the_floor) ... ok
+test_transit_reprices_as_scale_without_repeating_the_truck (test_timber_next_loads.NextLoads.test_transit_reprices_as_scale_without_repeating_the_truck) ... ok
+test_transit_shared_overage_before_collection_can_fund_locked_truck (test_timber_next_loads.NextLoads.test_transit_shared_overage_before_collection_can_fund_locked_truck) ... ok
+test_unused_guarantee_and_setup_once (test_timber_next_loads.NextLoads.test_unused_guarantee_and_setup_once) ... ok
+test_both_rate_counters_replay_and_beat_the_next_best_covered_purchase (test_timber_portfolio.Counteroffers.test_both_rate_counters_replay_and_beat_the_next_best_covered_purchase) ... ok
+test_counter_extension_rounds_the_new_rate_and_handles_zero_volume (test_timber_portfolio.Counteroffers.test_counter_extension_rounds_the_new_rate_and_handles_zero_volume) ... ok
+test_export_identifies_the_covered_counter_and_leaves_rejected_terms_blank (test_timber_portfolio.Counteroffers.test_export_identifies_the_covered_counter_and_leaves_rejected_terms_blank) ... ok
+test_price_changes_cannot_displace_better_competing_purchase (test_timber_portfolio.Counteroffers.test_price_changes_cannot_displace_better_competing_purchase) ... ok
+test_can_neither_switch_banks_after_purchase_nor_roll_over_maturity (test_timber_portfolio.Coverage.test_can_neither_switch_banks_after_purchase_nor_roll_over_maturity) ... ok
+test_combined_cuts_different_backup_borrowing_and_one_thousandth_of_capacity (test_timber_portfolio.Coverage.test_combined_cuts_different_backup_borrowing_and_one_thousandth_of_capacity) ... ok
+test_no_route_picking_after_volume_reveals_the_product_mix (test_timber_portfolio.Coverage.test_no_route_picking_after_volume_reveals_the_product_mix) ... ok
+test_one_outlet_pass_and_input_order (test_timber_portfolio.Coverage.test_one_outlet_pass_and_input_order) ... ok
+test_quota_strands_the_pair_and_exact_loss_threshold_switches_the_cut (test_timber_portfolio.Coverage.test_quota_strands_the_pair_and_exact_loss_threshold_switches_the_cut) ... ok
+test_all_pennies_with_other_sellers_loans_and_optional_closure_protection (test_timber_portfolio.Guarantees.test_all_pennies_with_other_sellers_loans_and_optional_closure_protection) ... ok
+test_all_routes_fail_at_first_unfunded_cent_with_unchanged_seller_terms (test_timber_portfolio.Guarantees.test_all_routes_fail_at_first_unfunded_cent_with_unchanged_seller_terms) ... ok
+test_exact_tie_with_split_routes_and_gap_when_all_losses_excluded (test_timber_portfolio.Guarantees.test_exact_tie_with_split_routes_and_gap_when_all_losses_excluded) ... ok
+test_export_preserves_fractional_means_and_distinguishes_refusal_causes (test_timber_portfolio.Guarantees.test_export_preserves_fractional_means_and_distinguishes_refusal_causes) ... ok
+test_fixed_price_stays_available_and_loan_cost_blocks_mean_equivalence (test_timber_portfolio.Guarantees.test_fixed_price_stays_available_and_loan_cost_blocks_mean_equivalence) ... ok
+test_full_sized_endpoints_and_replay_of_seller_and_buyer_boundary (test_timber_portfolio.Guarantees.test_full_sized_endpoints_and_replay_of_seller_and_buyer_boundary) ... ok
+test_no_bid_and_zero_are_distinct_and_maximum_input_is_allowed (test_timber_portfolio.Guarantees.test_no_bid_and_zero_are_distinct_and_maximum_input_is_allowed) ... ok
+test_best_single_displaces_more_profitable_pair (test_timber_portfolio.Portfolio.test_best_single_displaces_more_profitable_pair) ... ok
+test_input_order_and_contract_prices (test_timber_portfolio.Portfolio.test_input_order_and_contract_prices) ... ok
+test_invalid_or_misaligned_inputs_refuse_without_partial_result (test_timber_portfolio.Portfolio.test_invalid_or_misaligned_inputs_refuse_without_partial_result) ... ok
+test_joint_mill_limits_and_fixed_decision (test_timber_portfolio.Portfolio.test_joint_mill_limits_and_fixed_decision) ... ok
+test_no_ranking_after_search_bound (test_timber_portfolio.Portfolio.test_no_ranking_after_search_bound) ... ok
+test_risk_binds_and_idle_never_owes_a_bank_fee (test_timber_portfolio.Portfolio.test_risk_binds_and_idle_never_owes_a_bank_fee) ... ok
+test_shared_days_cash_and_maturity_boundaries (test_timber_portfolio.Portfolio.test_shared_days_cash_and_maturity_boundaries) ... ok
+test_enumerate_all_fees_when_loan_and_reservation_must_both_fit_cash (test_timber_portfolio.Quota.test_enumerate_all_fees_when_loan_and_reservation_must_both_fit_cash) ... ok
+test_identical_payoffs_decline_and_zero_only_improvement (test_timber_portfolio.Quota.test_identical_payoffs_decline_and_zero_only_improvement) ... ok
+test_paid_once_in_every_state_and_capacity_is_never_summed_across_states (test_timber_portfolio.Quota.test_paid_once_in_every_state_and_capacity_is_never_summed_across_states) ... ok
+test_requires_valid_named_capacity_terms_and_fixed_asks (test_timber_portfolio.Quota.test_requires_valid_named_capacity_terms_and_fixed_asks) ... ok
+test_same_package_priced_with_and_without_contingencies (test_timber_portfolio.Quota.test_same_package_priced_with_and_without_contingencies) ... ok
+test_all_pennies_in_competing_small_markets (test_timber_portfolio.Quotes.test_all_pennies_in_competing_small_markets) ... ok
+test_all_pennies_with_backup_and_joint_volumes (test_timber_portfolio.Quotes.test_all_pennies_with_backup_and_joint_volumes) ... ok
+test_covered_csv_preserves_zero_tie_no_bid_and_route_choice (test_timber_portfolio.Quotes.test_covered_csv_preserves_zero_tie_no_bid_and_route_choice) ... ok
+test_covered_cut_needs_discount_or_new_capacity (test_timber_portfolio.Quotes.test_covered_cut_needs_discount_or_new_capacity) ... ok
+test_covered_export_is_stable_and_exclusive_to_portfolio (test_timber_portfolio.Quotes.test_covered_export_is_stable_and_exclusive_to_portfolio) ... ok
+test_covered_pair_at_limit_rechecks_fees_interest_and_loan (test_timber_portfolio.Quotes.test_covered_pair_at_limit_rechecks_fees_interest_and_loan) ... ok
+test_each_constraint_can_set_the_limit (test_timber_portfolio.Quotes.test_each_constraint_can_set_the_limit) ... ok
+test_exact_tie_zero_no_bid_and_fractional_mean (test_timber_portfolio.Quotes.test_exact_tie_zero_no_bid_and_fractional_mean) ... ok
+test_negotiation_export_preserves_exact_edges_and_is_order_stable (test_timber_portfolio.Quotes.test_negotiation_export_preserves_exact_edges_and_is_order_stable) ... ok
+test_price_can_change_which_companion_is_affordable (test_timber_portfolio.Quotes.test_price_can_change_which_companion_is_affordable) ... ok
+test_reprice_both_sides_of_each_full_sized_ceiling (test_timber_portfolio.Quotes.test_reprice_both_sides_of_each_full_sized_ceiling) ... ok
+test_bad_specialty_data_cannot_leak_into_ordinary_reports_or_return_partial_quotes (test_timber_portfolio.Sorting.test_bad_specialty_data_cannot_leak_into_ordinary_reports_or_return_partial_quotes) ... ok
+test_closures_remove_the_actual_mill_from_all_products (test_timber_portfolio.Sorting.test_closures_remove_the_actual_mill_from_all_products) ... ok
+test_contract_level_rounding_pooled_dates_and_measured_improvement (test_timber_portfolio.Sorting.test_contract_level_rounding_pooled_dates_and_measured_improvement) ... ok
+test_expansion_limit_applies_before_creating_product_combinations (test_timber_portfolio.Sorting.test_expansion_limit_applies_before_creating_product_combinations) ... ok
+test_independently_reprice_all_individual_limits_and_first_refusals (test_timber_portfolio.Sorting.test_independently_reprice_all_individual_limits_and_first_refusals) ... ok
+test_no_specialty_required_and_only_one_setup_per_mill_and_tract (test_timber_portfolio.Sorting.test_no_specialty_required_and_only_one_setup_per_mill_and_tract) ... ok
+test_shared_capacity_crew_and_specialty_day_affect_the_same_purchase (test_timber_portfolio.Sorting.test_shared_capacity_crew_and_specialty_day_affect_the_same_purchase) ... ok
+test_every_fee_cent_across_small_credit_and_risk_cases (test_timber_portfolio.SortingFee.test_every_fee_cent_across_small_credit_and_risk_cases) ... ok
+test_exact_fee_limit_loan_switch_and_covered_purchase_switch (test_timber_portfolio.SortingFee.test_exact_fee_limit_loan_switch_and_covered_purchase_switch) ... ok
+test_no_gain_even_for_free_fee_conflicts_and_input_order (test_timber_portfolio.SortingFee.test_no_gain_even_for_free_fee_conflicts_and_input_order) ... ok
+test_route_sheet_rebuilds_every_case_and_closure_after_reserve_or_decline (test_timber_portfolio.SortingFee.test_route_sheet_rebuilds_every_case_and_closure_after_reserve_or_decline) ... ok
+test_malformed_offers_are_opt_in_and_never_produce_partial_output (test_timber_portfolio.Stumpage.test_malformed_offers_are_opt_in_and_never_produce_partial_output) ... ok
+test_multiple_sellers_and_loans_with_and_without_sorting (test_timber_portfolio.Stumpage.test_multiple_sellers_and_loans_with_and_without_sorting) ... ok
+test_one_floor_including_empty_cut_and_half_even_product_rounding (test_timber_portfolio.Stumpage.test_one_floor_including_empty_cut_and_half_even_product_rounding) ... ok
+test_risk_sharing_makes_a_better_covered_purchase_possible (test_timber_portfolio.Stumpage.test_risk_sharing_makes_a_better_covered_purchase_possible) ... ok
+test_route_sheet_counts_the_seller_once_in_each_state (test_timber_portfolio.Stumpage.test_route_sheet_counts_the_seller_once_in_each_state) ... ok
+test_size_limit_includes_optional_purchase_forms (test_timber_portfolio.Stumpage.test_size_limit_includes_optional_purchase_forms) ... ok
+test_boundaries_replay_all_seven_counteroffers (test_timber_sale.Compare.test_boundaries_replay_all_seven_counteroffers) ... ok
+test_exact_ties_and_unrounded_ranking (test_timber_sale.Compare.test_exact_ties_and_unrounded_ranking) ... ok
+test_half_even_mixed_units_and_negative_cash (test_timber_sale.Compare.test_half_even_mixed_units_and_negative_cash) ... ok
+test_invariance_and_human_readout (test_timber_sale.Compare.test_invariance_and_human_readout) ... ok
+test_lump_only_explicit_fee_rounding (test_timber_sale.Compare.test_lump_only_explicit_fee_rounding) ... ok
+test_no_liquid_offer_and_fee_unfunded (test_timber_sale.Compare.test_no_liquid_offer_and_fee_unfunded) ... ok
+test_observable_information_against_all_policies (test_timber_sale.Compare.test_observable_information_against_all_policies) ... ok
+test_one_cent_of_cash_changes_winner_and_fee_limit (test_timber_sale.Compare.test_one_cent_of_cash_changes_winner_and_fee_limit) ... ok
+test_owner_net_and_downside (test_timber_sale.Compare.test_owner_net_and_downside) ... ok
+test_refusals_leave_stdout_empty (test_timber_sale.Compare.test_refusals_leave_stdout_empty) ... ok
+test_zero_quantity_cannot_make_losing_bid_win (test_timber_sale.Compare.test_zero_quantity_cannot_make_losing_bid_win) ... ok
+test_bad_terms_or_modes_do_not_produce_a_ranking (test_timber_sale.Financing.test_bad_terms_or_modes_do_not_produce_a_ranking) ... ok
+test_credit_reverses_cash_choice_without_creating_income (test_timber_sale.Financing.test_credit_reverses_cash_choice_without_creating_income) ... ok
+test_due_date_is_inclusive_later_receipts_cannot_rescue (test_timber_sale.Financing.test_due_date_is_inclusive_later_receipts_cannot_rescue) ... ok
+test_first_payment_before_opening_is_never_assumed (test_timber_sale.Financing.test_first_payment_before_opening_is_never_assumed) ... ok
+test_maximum_fee_and_cash_counteroffer_replay (test_timber_sale.Financing.test_maximum_fee_and_cash_counteroffer_replay) ... ok
+test_no_credit_parity_and_missing_baseline (test_timber_sale.Financing.test_no_credit_parity_and_missing_baseline) ... ok
+test_partial_interest_and_rounding_conserve_cents (test_timber_sale.Financing.test_partial_interest_and_rounding_conserve_cents) ... ok
+test_buyer_requires_complete_delivered_request (test_timber_sale.Purchase.test_buyer_requires_complete_delivered_request) ... ok
+test_price_ceiling_and_ask (test_timber_sale.Purchase.test_price_ceiling_and_ask) ... ok
+test_replay_price_and_next_penny_for_every_passing_line (test_timber_sale.Purchase.test_replay_price_and_next_penny_for_every_passing_line) ... ok
+test_ties_and_unrounded_hurdle (test_timber_sale.Purchase.test_ties_and_unrounded_hurdle) ... ok
+test_twelve_markets_by_enumerating_every_price (test_timber_sale.Purchase.test_twelve_markets_by_enumerating_every_price) ... ok
+test_zero_is_a_price_but_infeasible_has_no_price (test_timber_sale.Purchase.test_zero_is_a_price_but_infeasible_has_no_price) ... ok
+test_all_missing_and_free_grade (test_timber_sale.Settlement.test_all_missing_and_free_grade) ... ok
+test_correction_needs_no_forecast (test_timber_sale.Settlement.test_correction_needs_no_forecast) ... ok
+test_export_with_empty_cells_and_reverse_order (test_timber_sale.Settlement.test_export_with_empty_cells_and_reverse_order) ... ok
+test_independent_batch_reprices_fractional_loads (test_timber_sale.Settlement.test_independent_batch_reprices_fractional_loads) ... ok
+test_input_and_mode_refusals (test_timber_sale.Settlement.test_input_and_mode_refusals) ... ok
+test_pay_as_cut_uses_selected_terms (test_timber_sale.Settlement.test_pay_as_cut_uses_selected_terms) ... ok
+test_subcent_and_offsetting_errors_survive (test_timber_sale.Settlement.test_subcent_and_offsetting_errors_survive) ... ok
+test_zero_net_still_has_four_exceptions (test_timber_sale.Settlement.test_zero_net_still_has_four_exceptions) ... ok
+test_clean_control_and_negative_isolation (test_wedge_evidence_join.JoinInputs.test_clean_control_and_negative_isolation) ... ok
+test_query_filter_and_duplicate_histories (test_wedge_evidence_join.JoinInputs.test_query_filter_and_duplicate_histories) ... ok
+test_transport_anchor_is_out_of_band (test_wedge_evidence_join.JoinInputs.test_transport_anchor_is_out_of_band) ... ok
+test_join (test_wedge_join_replay.Replay.test_join) ... ok
+test_clock_and_wrong_oracle (test_wedge_rehearsal.ProcessTests.test_clock_and_wrong_oracle) ... ok
+test_county_block_replay (test_wedge_rehearsal.ProcessTests.test_county_block_replay) ... ok
+test_process_cases (test_wedge_rehearsal.ProcessTests.test_process_cases) ... ok
+test_replay_after_interrupted_log (test_wedge_rehearsal.ProcessTests.test_replay_after_interrupted_log) ... ok
+test_county_identity_before_counting (test_wedge_rehearsal.WedgeTests.test_county_identity_before_counting) ... ok
+test_filter_membership_and_substitution (test_wedge_rehearsal.WedgeTests.test_filter_membership_and_substitution) ... ok
+test_grid (test_wedge_rehearsal.WedgeTests.test_grid) ... ok
+test_price_table (test_wedge_rehearsal.WedgeTests.test_price_table) ... ok
+test_revision_order (test_wedge_rehearsal.WedgeTests.test_revision_order) ... ok
+test_visit_agreement (test_wedge_rehearsal.WedgeTests.test_visit_agreement) ... ok
+test_all_integer_completions (test_week1_close_witness.ClosedBounds.test_all_integer_completions) ... ok
+test_preclose_is_never_timely (test_week1_close_witness.ClosedBounds.test_preclose_is_never_timely) ... ok
+test_rejects_bad_log (test_week1_close_witness.ClosedBounds.test_rejects_bad_log) ... ok
+test_mirror_test_and_retained_integration_log (test_week1_forecast_inputs.Population.test_mirror_test_and_retained_integration_log) ... ok
+test_reference_multiset (test_week1_forecast_inputs.Population.test_reference_multiset) ... ok
+test_staged_tampering (test_week1_forecast_inputs.Population.test_staged_tampering) ... ok
+
+----------------------------------------------------------------------
+Ran 360 tests in 347.517s
+
+OK
+2 x 25 steps, 11 refusals and 2 interruptions per run, 18/18 planted defects caught, 0 skipped, 0 mismatches
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches

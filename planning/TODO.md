@@ -12,7 +12,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Keep the truck available, exclude only refused destinations and record used appointments.
   - [x] Distinguish a returned hold, new instructions, transit to a different mill and later accepted scale.
 - [x] Test repeated refusals, no outlet, contradictory links, changed history and CSV orders.
-- [ ] Retain command evidence and check the completed custody cases.
+- [x] Retain command evidence and check the completed custody cases.
+  [The 1,813 histories](../docs/delivery/artifacts/46286706783398e23c57c6d87a63e13fcf7a648b824de8cc9f970bcd091f320c) matched twice on `7fba255`. Of 52 valid histories,
+  40 kept all orders and 12 exhausted buyer credit. The remaining 1,761 inputs were contradictory.
 
 ## Fund the next trip after a refusal (ff-wp-06-fyq.51)
 
@@ -21,8 +23,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Keep prior costs through redelivery. Check reserves, earnings and the cash floor separately.
 - [x] Exercise fresh budgets, borrowing, collection thresholds, return coverage and delay cases.
 - [x] Price independent assignments and check the cash threshold one cent either side.
-- [ ] Run regression tests and compare ordinary reports with the baseline.
-- [ ] Document the example, retain results and close on verified evidence.
+- [x] Run regression tests and compare ordinary reports with the baseline.
+- [x] Document the example, retain results and close on verified evidence.
+  [All 360 tests](../docs/delivery/artifacts/46286706783398e23c57c6d87a63e13fcf7a648b824de8cc9f970bcd091f320c) passed. Of 262,144 choices, 95,664 fit the mill slots and
+  refusal rules. Twelve pairs of cash and net budget decisions matched, as did three collection caps
+  under seven payment schedules. Ten ordinary reports were unchanged. Sim only.
 
 ## Post corrected mill invoices by date (ff-wp-06-fyq.48)
 

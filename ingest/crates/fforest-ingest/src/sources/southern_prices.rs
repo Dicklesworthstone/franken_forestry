@@ -22,13 +22,16 @@ use fforest_core::data_contract::{
 };
 use fforest_core::ids::{Digest32, Sha256};
 use fforest_core::refusal::{
-    REF_254, REF_260, REF_261, REF_268, REF_270, REF_526, Refusal,
+    REF_218, REF_254, REF_260, REF_261, REF_268, REF_270, REF_526, Refusal,
 };
 use fforest_core::sha256::sha256;
 use fforest_core::time::RecordTime;
 
-use crate::dialects::{ColumnRole, DialectRegistry, DialectRow};
+use crate::dialects::{CellEncoding, ColumnRole, ContainerKind, DialectRegistry, DialectRow};
 use crate::mirror::{ManifestRow, OraclePin, mirror_role_check_uids};
+
+mod ttpt;
+pub use ttpt::TtptStumpageCounts;
 
 /// Unversioned `registries/sources.toml` key for East TX Timber Price Trends (primary anchor).
 pub const TTPT_SOURCE_KEY: &str = "tamu.ttpt";
@@ -143,7 +146,8 @@ pub fn extract_pdf_text_pinned(
     pin: &OraclePin,
     pdf_bytes: &[u8],
 ) -> Result<(Untrusted<String>, ConversionDigests), Refusal> {
-    if extractor.tool_name() != pin.tool
+    if pin.tool != "pdftotext"
+        || extractor.tool_name() != pin.tool
         || extractor.tool_version() != pin.expected_version
         || extractor.tool_sha256() != pin.expected_sha256
     {
@@ -270,6 +274,21 @@ pub struct SouthernAdmissionReport {
     pub mirror_metadata: BTreeMap<String, CustodyLocator>,
 }
 
+fn issue_locator(source: &str, release: &str, digests: ConversionDigests) -> CustodyLocator {
+    let pdf = hex32(digests.pdf_sha256.0);
+    let text = hex32(digests.pdftotext_sha256.0);
+    CustodyLocator {
+        custody_pdf_path: format!("custody/week1/raw/{pdf}.pdf"),
+        custody_text_path: Some(format!("custody/week1/text/{text}.txt")),
+        mirror_receipt_path: format!("mirror/week1/receipts/{source}__{release}.json"),
+        digests,
+    }
+}
+
+fn invalid_capture() -> Refusal {
+    Refusal::at(REF_218, "sources.southern_prices.capture_binding").expect("ref 218")
+}
+
 /// Admit ONLY issues listed in `manifest_expected` (`BD-103` §Issues admitted).
 ///
 /// - Unlisted captures are ignored (never admitted or written to `custody/`).
@@ -285,9 +304,12 @@ pub fn admit_southern_issues(
     extractor: &dyn PdfTextExtractor,
     pdftotext_pin: &OraclePin,
 ) -> Result<SouthernAdmissionReport, Refusal> {
-    let mut cap_map: BTreeMap<(&str, &str), &CapturedPriceIssue> = BTreeMap::new();
+    let mut cap_map: BTreeMap<(&str, &str), Vec<&CapturedPriceIssue>> = BTreeMap::new();
     for cap in captures {
-        cap_map.insert((cap.source_id.as_str(), cap.release.as_str()), cap);
+        cap_map
+            .entry((&cap.source_id, &cap.release))
+            .or_default()
+            .push(cap);
     }
 
     let mut expected_sorted: Vec<&ManifestRow> = manifest_expected.iter().collect();
@@ -303,43 +325,74 @@ pub fn admit_southern_issues(
     let mut mirror_metadata = BTreeMap::new();
     let mut admitted_ttpt_releases = BTreeSet::new();
 
+    let mut seen = BTreeSet::new();
     for row in expected_sorted {
         let held = held_dependents_for(&row.source_id);
-        let Some(cap) = cap_map.get(&(row.source_id.as_str(), row.release.as_str())) else {
-            pending.push(PendingPriceIssue {
-                source_id: row.source_id.clone(),
-                release: row.release.clone(),
-                code: REF_268.0,
-                exit: 5,
-                retryable: true,
-                held_dependents: held,
-                reason: "missing_capture".to_owned(),
-            });
+        if held.is_empty() {
+            // A complete Week-1 manifest can also contain unrelated public sources.
+            continue;
+        }
+        let key = (row.source_id.as_str(), row.release.as_str());
+        if !row.protected
+            || !seen.insert(key)
+            || row.release.is_empty()
+            || crate::sources::week1::safe_filename_component(&row.release) != row.release
+            || row.url.trim().is_empty()
+            || row
+                .terms_url
+                .as_ref()
+                .is_some_and(|url| url.trim().is_empty())
+        {
+            return Err(invalid_capture());
+        }
+        let hold = |reason: String| PendingPriceIssue {
+            source_id: row.source_id.clone(),
+            release: row.release.clone(),
+            code: REF_268.0,
+            exit: 5,
+            retryable: true,
+            held_dependents: held,
+            reason,
+        };
+        let Some(copies) = cap_map.get(&key) else {
+            pending.push(hold("missing_capture".into()));
             continue;
         };
-        let Some(pdf) = &cap.pdf_bytes else {
-            pending.push(PendingPriceIssue {
-                source_id: row.source_id.clone(),
-                release: row.release.clone(),
-                code: REF_268.0,
-                exit: 5,
-                retryable: true,
-                held_dependents: held,
-                reason: format!("http_status_{}", cap.http_status),
-            });
+        // Retrying the very same capture is harmless. A later entry must
+        // never replace the first publication, even within a single batch.
+        let mut publications = copies
+            .iter()
+            .filter(|c| c.http_status == 200)
+            .filter_map(|c| c.pdf_bytes.as_deref());
+        if let Some(first) = publications.next()
+            && publications.any(|other| other != first)
+        {
+            return Err(
+                Refusal::at(REF_270, "sources.southern_prices.restated_issue").expect("ref 270"),
+            );
+        }
+        let cap = copies[0];
+        if copies.iter().any(|&c| c != cap) || cap.url != row.url {
+            return Err(invalid_capture());
+        }
+        let Some(pdf) = cap
+            .pdf_bytes
+            .as_ref()
+            .filter(|p| cap.http_status == 200 && !p.is_empty())
+        else {
+            pending.push(hold(if cap.http_status == 200 {
+                "missing_pdf".into()
+            } else {
+                format!("http_status_{}", cap.http_status)
+            }));
             continue;
         };
-        if cap.http_status != 200 {
-            pending.push(PendingPriceIssue {
-                source_id: row.source_id.clone(),
-                release: row.release.clone(),
-                code: REF_268.0,
-                exit: 5,
-                retryable: true,
-                held_dependents: held,
-                reason: format!("http_status_{}", cap.http_status),
-            });
+        if cap.terms_sha256 != row.terms_sha256 {
+            pending.push(hold("terms_changed".into()));
             continue;
+        }
+        if cap.dialect_id.trim().is_empty() || cap.retrieved.lo > cap.retrieved.hi {
+            return Err(invalid_capture());
         }
 
         let pdf_sha = sha256(pdf);
@@ -353,25 +406,13 @@ pub fn admit_southern_issues(
         }
 
         let (untrusted_text, digests) = extract_pdf_text_pinned(extractor, pdftotext_pin, pdf)?;
-        let pdf_hex = hex32(digests.pdf_sha256.0);
-        let txt_hex = hex32(digests.pdftotext_sha256.0);
-        let custody_pdf_path = format!("custody/week1/raw/{pdf_hex}.pdf");
-        let custody_text_path = format!("custody/week1/text/{txt_hex}.txt");
-        let mirror_receipt_path = format!(
-            "mirror/week1/receipts/{}__{}.json",
-            row.source_id, row.release
+        let locator = issue_locator(&row.source_id, &row.release, digests);
+        custody_store.insert(locator.custody_pdf_path.clone(), pdf.clone());
+        custody_store.insert(
+            locator.custody_text_path.clone().expect("converted issue"),
+            untrusted_text.0.into_bytes(),
         );
-
-        custody_store.insert(custody_pdf_path.clone(), pdf.clone());
-        custody_store.insert(custody_text_path.clone(), untrusted_text.0.into_bytes());
-
-        let locator = CustodyLocator {
-            custody_pdf_path,
-            custody_text_path: Some(custody_text_path),
-            mirror_receipt_path: mirror_receipt_path.clone(),
-            digests,
-        };
-        mirror_metadata.insert(mirror_receipt_path, locator.clone());
+        mirror_metadata.insert(locator.mirror_receipt_path.clone(), locator.clone());
 
         let versioned_id = format!("{}.{}", row.source_id, row.release);
         let record = DataSourceRecord {
@@ -379,7 +420,7 @@ pub fn admit_southern_issues(
             canonical_url: row.url.clone(),
             retrieved: cap.retrieved,
             content_sha256: digests.pdf_sha256,
-            terms_url: row.url.clone(),
+            terms_url: row.terms_url.as_ref().unwrap_or(&row.url).clone(),
             terms_sha256: cap.terms_sha256,
             vintage_tag: row.release.clone(),
             products: Vec::new(),
@@ -408,7 +449,7 @@ pub fn admit_southern_issues(
         if row.source_id == TTPT_SOURCE_KEY {
             admitted_ttpt_releases.insert(row.release.clone());
         }
-        let val_only = row.source_id == LDAF_SOURCE_KEY;
+        let val_only = row.source_id != TTPT_SOURCE_KEY;
         admitted.push(AdmittedPriceIssue {
             record,
             receipt,
@@ -428,10 +469,14 @@ pub fn admit_southern_issues(
 
 fn held_dependents_for(source_key: &str) -> Vec<String> {
     match source_key {
-        TTPT_SOURCE_KEY => HELD_TTPT_CONSUMERS.iter().map(|s| (*s).to_owned()).collect(),
-        LDAF_SOURCE_KEY | LDAF_SEVERANCE_SOURCE_KEY => {
-            HELD_LDAF_CONSUMERS.iter().map(|s| (*s).to_owned()).collect()
-        }
+        TTPT_SOURCE_KEY => HELD_TTPT_CONSUMERS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+        LDAF_SOURCE_KEY | LDAF_SEVERANCE_SOURCE_KEY => HELD_LDAF_CONSUMERS
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -450,7 +495,11 @@ fn hex32(bytes: [u8; 32]) -> String {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PriceCell {
     /// Exact decimal string printed in the PDF (zero scaling or Doyle-to-ton conversion).
-    NativeDecimal { column: String, text: String, unit_id: u32 },
+    NativeDecimal {
+        column: String,
+        text: String,
+        unit_id: u32,
+    },
     /// Suppressed cell (e.g. LDAF `*`), never zero (`KnowledgeState::Redacted`).
     Redacted { column: String },
     /// Absent cell (`NotObservable`), never zero.
@@ -499,6 +548,14 @@ pub struct PriceParseOptions<'a> {
     pub provenance: &'a IssueTokenProvenance,
 }
 
+fn dialect_error() -> Refusal {
+    Refusal::at(REF_260, "sources.southern_prices.issue_dialect").expect("ref 260")
+}
+
+fn same_tokens(got: &[String], expected: &BTreeSet<String>) -> bool {
+    got.len() == expected.len() && got.iter().cloned().collect::<BTreeSet<_>>() == *expected
+}
+
 fn bind_price_dialect<'a>(
     registry: &'a DialectRegistry,
     opts: &PriceParseOptions<'_>,
@@ -511,17 +568,40 @@ fn bind_price_dialect<'a>(
         opts.vendor,
         opts.version,
     )?;
-    let abs: BTreeSet<&str> = row.absence.iter().map(String::as_str).collect();
-    if row.suppressed.iter().any(|s| abs.contains(s.as_str())) {
-        return Err(
-            Refusal::at(REF_260, "sources.southern_prices.dialect_token_overlap").expect("ref 260"),
-        );
+    let p = opts.provenance;
+    if row.container != ContainerKind::Pdf
+        || row.cells != CellEncoding::Plain
+        || p.source_key != row.source_id
+        || p.release != row.vintage
+        || opts.is_ttpt != (row.source_id == TTPT_SOURCE_KEY)
+        || !same_tokens(&p.absence, &row.absence)
+        || !same_tokens(&p.suppressed, &row.suppressed)
+    {
+        return Err(dialect_error());
+    }
+    let mut bases = BTreeSet::new();
+    let mut has_quantity = false;
+    for column in &row.columns {
+        if let ColumnRole::Qty(q) = &column.role {
+            if opts.is_ttpt && opts.open_data_6_stumpage_only && is_delivered_column(&column.source)
+            {
+                continue;
+            }
+            if Some(q.method.as_str()) != p.stated_method_edition.as_deref() {
+                return Err(dialect_error());
+            }
+            bases.extend(q.bases.iter().map(ToString::to_string));
+            has_quantity = true;
+        }
+    }
+    if !has_quantity || !same_tokens(&p.stated_basis_tags, &bases) {
+        return Err(dialect_error());
     }
     Ok(row)
 }
 
 fn is_valid_decimal_literal(tok: &str) -> bool {
-    let s = tok.trim().trim_start_matches('$');
+    let s = tok.strip_prefix('$').unwrap_or(tok);
     if s.is_empty() {
         return false;
     }
@@ -568,23 +648,54 @@ pub fn parse_price_table_in_quarantine(
         mirror_role_check_uids(None, 0)?;
     }
     let dialect = bind_price_dialect(registry, opts)?;
+    parse_bound_table(&untrusted.0, dialect, opts)
+}
 
-    let mut non_empty_lines = untrusted
-        .0
+fn parse_bound_table(
+    text: &str,
+    dialect: &DialectRow,
+    opts: &PriceParseOptions<'_>,
+) -> Result<(QuarantineReport, Vec<ParsedPriceRow>), Refusal> {
+    if text.len() as u64 > dialect.max_bytes {
+        return Err(Refusal::at(REF_261, "sources.southern_prices.byte_limit").expect("ref 261"));
+    }
+    let mut non_empty_lines = text
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'));
     let Some(header_line) = non_empty_lines.next() else {
-        return Err(
-            Refusal::at(REF_261, "sources.southern_prices.empty_table").expect("ref 261"),
-        );
+        return Err(Refusal::at(REF_261, "sources.southern_prices.empty_table").expect("ref 261"));
     };
-    let headers: Vec<&str> = header_line.split('|').map(str::trim).collect();
-    let col_map: BTreeMap<&str, &crate::dialects::DialectColumn> = dialect
-        .columns
-        .iter()
-        .map(|c| (c.source.as_str(), c))
+    let headers: Vec<&str> = header_line
+        .split('|')
+        .take(dialect.columns.len() + 1)
+        .map(str::trim)
         .collect();
+    // A registered delivered column may be absent under OPEN-DATA-6. Every
+    // remaining header must be present exactly once, in dialect order.
+    let mut observed = headers.iter().copied().peekable();
+    let mut columns = Vec::new();
+    for column in &dialect.columns {
+        let delivered = opts.is_ttpt
+            && opts.open_data_6_stumpage_only
+            && matches!(column.role, ColumnRole::Qty(_))
+            && is_delivered_column(&column.source);
+        if delivered && observed.peek().copied() != Some(column.source.as_str()) {
+            continue;
+        }
+        if observed.next() != Some(column.source.as_str()) {
+            return Err(Refusal::at(REF_261, "sources.southern_prices.header").expect("ref 261"));
+        }
+        columns.push((column, delivered));
+    }
+    if observed.next().is_some()
+        || headers
+            .iter()
+            .copied()
+            .ne(opts.provenance.headers.iter().map(String::as_str))
+    {
+        return Err(Refusal::at(REF_261, "sources.southern_prices.header").expect("ref 261"));
+    }
 
     let mut rows = Vec::new();
     let mut emitted = 0u64;
@@ -592,7 +703,14 @@ pub fn parse_price_table_in_quarantine(
     let mut not_observable = 0u64;
 
     for (idx, line) in non_empty_lines.enumerate() {
-        let fields: Vec<&str> = line.split('|').map(str::trim).collect();
+        if idx as u64 >= dialect.max_rows {
+            return Err(Refusal::at(REF_261, "sources.southern_prices.row_limit").expect("ref 261"));
+        }
+        let fields: Vec<&str> = line
+            .split('|')
+            .take(headers.len() + 1)
+            .map(str::trim)
+            .collect();
         if fields.len() != headers.len() {
             return Err(
                 Refusal::at(REF_261, "sources.southern_prices.malformed_row_width")
@@ -603,13 +721,11 @@ pub fn parse_price_table_in_quarantine(
         let mut has_redacted = false;
         let mut has_absent = false;
 
-        for (&hdr, &raw) in headers.iter().zip(fields.iter()) {
-            if opts.is_ttpt && opts.open_data_6_stumpage_only && is_delivered_column(hdr) {
+        for (&(spec, delivered), raw) in columns.iter().zip(fields) {
+            if delivered {
                 continue;
             }
-            let Some(spec) = col_map.get(hdr) else {
-                continue;
-            };
+            let hdr = &spec.source;
             match &spec.role {
                 ColumnRole::Qty(q) => {
                     if dialect.suppressed.iter().any(|t| t == raw) {
@@ -664,15 +780,15 @@ pub fn parse_price_table_in_quarantine(
     }
 
     let records = emitted + redacted + not_observable;
-    let input_bytes = untrusted.0.as_bytes();
+    let input_bytes = text.as_bytes();
     let report = QuarantineReport {
         source_id: opts.source_id.to_owned(),
         dialect_id: dialect.dialect_id.clone(),
         vendor: opts.vendor.to_owned(),
         version: opts.version.to_owned(),
         input_sha256: sha256(input_bytes),
-        max_bytes: input_bytes.len() as u64,
-        max_rows: records,
+        max_bytes: dialect.max_bytes,
+        max_rows: dialect.max_rows,
         rows_read: records,
         rows_emitted: emitted,
         rows_redacted: redacted,
@@ -689,6 +805,8 @@ pub fn parse_price_table_in_quarantine(
 
 #[cfg(test)]
 mod tests {
+    mod issue_checks;
+
     use super::*;
     use fforest_core::refusal::REF_330;
     use fforest_core::time::{CivilDate, ForestTime, TimeEvidence, TimeSource};
@@ -756,7 +874,15 @@ mod tests {
     }
 
     fn price_dialects() -> DialectRegistry {
-        let toml = r#"
+        parse_dialects(PRICE_DIALECTS)
+    }
+
+    fn parse_dialects(toml: &str) -> DialectRegistry {
+        crate::dialects::parse_bytes("fixture_dialects.toml", toml.as_bytes(), &extended_units())
+            .expect("parse fixture price dialects")
+    }
+
+    const PRICE_DIALECTS: &str = r#"
 [[dialect]]
 dialect_id = "tamu.ttpt.bimonthly.v1"
 source_id = "tamu.ttpt"
@@ -827,20 +953,46 @@ unit = 33
 bases = ["Stacked"]
 support = "Region"
 "#;
-        crate::dialects::parse_bytes("fixture_dialects.toml", toml.as_bytes(), &extended_units())
-            .expect("parse fixture price dialects")
-    }
 
-    fn prov(source_key: &str, release: &str, pdf: &[u8], method: Option<&str>) -> IssueTokenProvenance {
+    const TTPT_METHOD: &str = "tamu.ttpt.volwt.2026";
+    const LDAF_METHOD: &str = "ldaf.quarterly.stumpage.2026";
+
+    fn prov(
+        source_key: &str,
+        release: &str,
+        pdf: &[u8],
+        method: Option<&str>,
+    ) -> IssueTokenProvenance {
+        let ttpt = source_key == TTPT_SOURCE_KEY;
         IssueTokenProvenance {
             source_key: source_key.into(),
             release: release.into(),
             pdf_sha256: sha256(pdf),
-            headers: vec!["Area".into(), "Sawtimber_Doyle".into(), "Pulpwood_Cord".into()],
-            absence: vec!["NR".into()],
+            headers: if ttpt {
+                vec!["Product".into(), "Stumpage_Price".into()]
+            } else {
+                vec![
+                    "Area".into(),
+                    "Sawtimber_Doyle".into(),
+                    "Pulpwood_Cord".into(),
+                ]
+            },
+            absence: if ttpt {
+                vec!["NA".into(), "--".into()]
+            } else {
+                vec!["NR".into()]
+            },
             suppressed: vec!["*".into()],
             stated_method_edition: method.map(str::to_owned),
-            stated_basis_tags: vec!["Rule:doyle-la".into()],
+            stated_basis_tags: if ttpt {
+                Vec::new()
+            } else {
+                vec![
+                    "Rule:doyle-la".into(),
+                    "Merch:doyle-la-sawtimber".into(),
+                    "Stacked".into(),
+                ]
+            },
         }
     }
 
@@ -852,6 +1004,102 @@ support = "Region"
             terms_sha256: sha256(b"terms"),
             terms_url: None,
             protected: true,
+        }
+    }
+
+    fn capture(row: &ManifestRow) -> CapturedPriceIssue {
+        CapturedPriceIssue {
+            source_id: row.source_id.clone(),
+            release: row.release.clone(),
+            url: row.url.clone(),
+            retrieved: rt(),
+            http_status: 200,
+            headers_sha256: sha256(b"headers"),
+            terms_sha256: row.terms_sha256,
+            pdf_bytes: Some(b"%PDF-ttpt-original".to_vec()),
+            dialect_id: "tamu.ttpt.bimonthly.v1".into(),
+        }
+    }
+
+    fn admit(
+        manifest: &[ManifestRow],
+        captures: &[CapturedPriceIssue],
+    ) -> Result<SouthernAdmissionReport, Refusal> {
+        admit_southern_issues(
+            manifest,
+            captures,
+            &BTreeMap::new(),
+            &extractor("table"),
+            &pin(),
+        )
+    }
+
+    #[test]
+    fn conflicting_publications_are_not_last_writer_wins() {
+        let manifest = [mrow(TTPT_SOURCE_KEY, "2026-Jul-Aug")];
+        let original = capture(&manifest[0]);
+        let mut copies = [original.clone(), original.clone()];
+        assert_eq!(admit(&manifest, &copies).unwrap().admitted.len(), 1);
+        copies[1].pdf_bytes = Some(b"%PDF-restatement".to_vec());
+        for _ in 0..2 {
+            assert_eq!(admit(&manifest, &copies).unwrap_err().code(), REF_270);
+            copies.reverse();
+        }
+    }
+
+    #[test]
+    fn changed_terms_hold_a_successful_download() {
+        let manifest = [
+            mrow(TTPT_SOURCE_KEY, "2026-May-Jun"),
+            mrow(TTPT_SOURCE_KEY, "2026-Jul-Aug"),
+        ];
+        let mut captures = [capture(&manifest[0]), capture(&manifest[1])];
+        captures[1].terms_sha256 = sha256(b"unreviewed");
+        let report = admit(&manifest, &captures).unwrap();
+        assert!(!report.ttpt_two_issues_met);
+        assert_eq!(report.admitted.len(), 1);
+        assert_eq!(report.pending.len(), 1);
+        assert_eq!(report.pending[0].code, 268);
+        assert_eq!(report.pending[0].reason, "terms_changed");
+        assert!(
+            report.pending[0]
+                .held_dependents
+                .iter()
+                .any(|s| s == "BD-331")
+        );
+    }
+
+    #[test]
+    fn a_price_capture_cannot_substitute_another_url() {
+        let manifest = [mrow(TTPT_SOURCE_KEY, "2026-Jul-Aug")];
+        let mut other = capture(&manifest[0]);
+        other.url.push_str(".other");
+        assert!(admit(&manifest, &[other]).is_err());
+    }
+
+    #[test]
+    fn price_headers_cannot_lose_or_double_count_a_column() {
+        let reg = price_dialects();
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some(LDAF_METHOD));
+        let opts = PriceParseOptions {
+            dialect_id: "ldaf.quarterly.v1",
+            source_id: LDAF_SOURCE_KEY,
+            vendor: "Louisiana Department of Agriculture and Forestry",
+            version: "2026",
+            is_ttpt: false,
+            open_data_6_stumpage_only: true,
+            is_mirror_role: true,
+            provenance: &p,
+        };
+        for text in [
+            "Area|Sawtimber_Doyle|Renamed\nA|22|*",
+            "Area|Sawtimber_Doyle|Sawtimber_Doyle\nA|22|*",
+            "Area|Sawtimber_Doyle\nA|22",
+            "Area|Pulpwood_Cord|Sawtimber_Doyle\nA|22|*",
+        ] {
+            let err =
+                parse_price_table_in_quarantine(&Untrusted(text.into()), &reg, &opts).unwrap_err();
+            assert_eq!(err.code(), REF_261);
         }
     }
 
@@ -931,7 +1179,7 @@ support = "Region"
     #[test]
     fn dialect_binds_before_parse() {
         let reg = price_dialects();
-        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some("ldaf.2026"));
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some(LDAF_METHOD));
         let opts = PriceParseOptions {
             dialect_id: "ldaf.missing.v9",
             source_id: LDAF_SOURCE_KEY,
@@ -942,8 +1190,8 @@ support = "Region"
             is_mirror_role: true,
             provenance: &p,
         };
-        let err = parse_price_table_in_quarantine(&Untrusted("x\n".into()), &reg, &opts)
-            .unwrap_err();
+        let err =
+            parse_price_table_in_quarantine(&Untrusted("x\n".into()), &reg, &opts).unwrap_err();
         assert_eq!(err.code(), REF_260);
         assert_eq!(err.exit().0, 3);
 
@@ -956,7 +1204,7 @@ support = "Region"
     #[test]
     fn ldaf_star_is_redacted() {
         let reg = price_dialects();
-        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some("ldaf.2026"));
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some(LDAF_METHOD));
         let opts = PriceParseOptions {
             dialect_id: "ldaf.quarterly.v1",
             source_id: LDAF_SOURCE_KEY,
@@ -967,7 +1215,8 @@ support = "Region"
             is_mirror_role: true,
             provenance: &p,
         };
-        let text = "Area | Sawtimber_Doyle | Pulpwood_Cord\nArea1 | * | 21.10\nArea2 | 255.00 | NR\n";
+        let text =
+            "Area | Sawtimber_Doyle | Pulpwood_Cord\nArea1 | * | 21.10\nArea2 | 255.00 | NR\n";
         let (rep, rows) =
             parse_price_table_in_quarantine(&Untrusted(text.into()), &reg, &opts).unwrap();
         assert_eq!(rep.rows_redacted, 1);
@@ -986,7 +1235,7 @@ support = "Region"
     #[test]
     fn rows_dropped_zero() {
         let reg = price_dialects();
-        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some("ldaf.2026"));
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"pdf", Some(LDAF_METHOD));
         let opts = PriceParseOptions {
             dialect_id: "ldaf.quarterly.v1",
             source_id: LDAF_SOURCE_KEY,
@@ -1007,8 +1256,7 @@ support = "Region"
         );
 
         let bad = "Area | Sawtimber_Doyle | Pulpwood_Cord\nA1 | 240.00\n";
-        let err = parse_price_table_in_quarantine(&Untrusted(bad.into()), &reg, &opts)
-            .unwrap_err();
+        let err = parse_price_table_in_quarantine(&Untrusted(bad.into()), &reg, &opts).unwrap_err();
         assert_eq!(err.code(), REF_261);
         assert_eq!(err.exit().0, 8);
     }
@@ -1016,7 +1264,7 @@ support = "Region"
     #[test]
     fn native_units() {
         let reg = price_dialects();
-        let p_t = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"t", Some("tamu.2026"));
+        let p_t = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"t", Some(TTPT_METHOD));
         let (_, t_rows) = parse_price_table_in_quarantine(
             &Untrusted("Product | Stumpage_Price\nPine Saw | $29.73\n".into()),
             &reg,
@@ -1041,7 +1289,7 @@ support = "Region"
             }
         );
 
-        let p_l = prov(LDAF_SOURCE_KEY, "2026-Q1", b"l", Some("ldaf.2026"));
+        let p_l = prov(LDAF_SOURCE_KEY, "2026-Q1", b"l", Some(LDAF_METHOD));
         let (_, l_rows) = parse_price_table_in_quarantine(
             &Untrusted("Area | Sawtimber_Doyle | Pulpwood_Cord\nA1 | 312.40 | 22.15\n".into()),
             &reg,
@@ -1078,7 +1326,8 @@ support = "Region"
     #[test]
     fn stumpage_only() {
         let reg = price_dialects();
-        let p = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"t", Some("tamu.2026"));
+        let mut p = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"t", Some(TTPT_METHOD));
+        p.headers.push("Delivered_Price".into());
         let (_, rows) = parse_price_table_in_quarantine(
             &Untrusted(
                 "Product | Stumpage_Price | Delivered_Price\nPine Saw | 28.00 | 49.50\n".into(),
@@ -1155,8 +1404,14 @@ support = "Region"
             pdf_bytes: Some(b"%PDF-unlisted".to_vec()),
             dialect_id: "tamu.ttpt.bimonthly.v1".into(),
         };
-        let rep = admit_southern_issues(&manifest, &[unlisted], &BTreeMap::new(), &extractor("x"), &pin())
-            .unwrap();
+        let rep = admit_southern_issues(
+            &manifest,
+            &[unlisted],
+            &BTreeMap::new(),
+            &extractor("x"),
+            &pin(),
+        )
+        .unwrap();
         assert!(rep.admitted.is_empty());
         assert!(rep.custody_store.is_empty());
         assert_eq!(rep.pending.len(), 1);
@@ -1173,19 +1428,29 @@ support = "Region"
         assert!(doyle.si.is_none());
         let cord = find_u(UNIT_USD_PER_STD_CORD);
         assert_eq!(cord.dimension, QuantityKind::Price);
-        assert!(reg.rule_edition(&fforest_core::units::RuleEditionId("doyle-la".into())).is_some());
-        assert!(reg.merch_spec(&fforest_core::units::MerchSpecId("doyle-la-sawtimber".into())).is_some());
+        assert!(
+            reg.rule_edition(&fforest_core::units::RuleEditionId("doyle-la".into()))
+                .is_some()
+        );
+        assert!(
+            reg.merch_spec(&fforest_core::units::MerchSpecId(
+                "doyle-la-sawtimber".into()
+            ))
+            .is_some()
+        );
         // No constant links Doyle (32) to $/ton (31).
         assert!(!SOUTHERN_PRICE_UNITS_TOML.contains("[[constant]]"));
         // Duplicate unit id is rejected by BD-032's loader.
-        let dup = format!("{BASE_UNITS_TOML}\n{SOUTHERN_PRICE_UNITS_TOML}\n[[unit]]\nid = 31\ndimension = \"Price\"\nbases = []\n");
+        let dup = format!(
+            "{BASE_UNITS_TOML}\n{SOUTHERN_PRICE_UNITS_TOML}\n[[unit]]\nid = 31\ndimension = \"Price\"\nbases = []\n"
+        );
         assert!(UnitRegistry::parse(dup.as_bytes()).is_err());
     }
 
     #[test]
     fn tokens_bound_to_pdf_digest() {
         let pdf = b"%PDF-ldaf-q2-2026";
-        let p = prov(LDAF_SOURCE_KEY, "2026-Q2", pdf, Some("ldaf.2026"));
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q2", pdf, Some(LDAF_METHOD));
         assert_eq!(p.pdf_sha256, sha256(pdf));
         assert_eq!(p.suppressed, vec!["*"]);
         assert_eq!(p.absence, vec!["NR"]);
@@ -1239,14 +1504,20 @@ support = "Region"
             pdf_bytes: Some(b"%PDF-secret-t3".to_vec()),
             dialect_id: "tamu.ttpt.bimonthly.v1".into(),
         };
-        let rep = admit_southern_issues(&manifest, &[cap], &BTreeMap::new(), &extractor("txt"), &pin())
-            .unwrap();
+        let rep = admit_southern_issues(
+            &manifest,
+            &[cap],
+            &BTreeMap::new(),
+            &extractor("txt"),
+            &pin(),
+        )
+        .unwrap();
         assert!(rep.custody_store.keys().all(|k| k.starts_with("custody/")));
         assert!(rep.mirror_metadata.keys().all(|k| k.starts_with("mirror/")));
 
         // Quarantine parse under an agent account refuses REF_330 (exit 7).
         let reg = price_dialects();
-        let p = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"x", Some("tamu.2026"));
+        let p = prov(TTPT_SOURCE_KEY, "2026-Jul-Aug", b"x", Some(TTPT_METHOD));
         let err = parse_price_table_in_quarantine(
             &Untrusted("Product | Stumpage_Price\nPine | 20\n".into()),
             &reg,
@@ -1278,7 +1549,7 @@ support = "Region"
     #[test]
     fn prop_conservation_and_unit_invariance_and_suppression_monotonicity() {
         let reg = price_dialects();
-        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"p", Some("ldaf.2026"));
+        let p = prov(LDAF_SOURCE_KEY, "2026-Q1", b"p", Some(LDAF_METHOD));
         let opts = PriceParseOptions {
             dialect_id: "ldaf.quarterly.v1",
             source_id: LDAF_SOURCE_KEY,

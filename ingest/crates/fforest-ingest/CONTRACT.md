@@ -50,6 +50,23 @@ bytes from a per-run copy. For recompiles the stage 2 capture input is the domai
 `FMT-ORACLE-1/recompile-input` digest of the ordinary 32-byte source capture digest followed
 by the 32-byte `AmendmentBody::ops_digest()`. The latter includes the base ID.
 
+### Southern stumpage prices
+
+`southern_prices::admit_southern_issues` selects protected TTPT and LDAF issues by
+manifest source, release and URL. Identical retries count once. Conflicting publications
+refuse 270 and a terms change holds the issue (268) before conversion. Both quarterly
+and annual Louisiana records are validation-only.
+
+For a reviewed pipe-delimited layout, call `SouthernAdmissionReport::ttpt_stumpage_counts`
+with the configured mirror UID, dialect registry, issue options, independently pinned
+text digest and complete expected row keys. Supply each product and region identifier
+in the dialect's ID-column order. The reader binds the original PDF, conversion, issue
+method, tokens, headers and units before counting. Repeated or missing rows refuse 261.
+`TtptStumpageCounts` contains the release, digests and three quantity counts. Exactly
+half redacted is within the price limit. Delivered columns are excluded and absent
+prices remain in the denominator. Row-level precedence in the quarantine report is
+unchanged. This calculation does not select the two issues or issue a gate verdict.
+
 ### Provisional FIADB support
 
 `sources::fiadb::run_and_log_open_data_1_query` and

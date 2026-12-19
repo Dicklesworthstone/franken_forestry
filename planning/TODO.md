@@ -28,14 +28,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Retain the [ingest tests and PDF comparisons](../docs/delivery/artifacts/76dc7207b45cbbc4b6e3bacb66c76ce6506709302f45858716e97b3deaa23f5b).
     RCH job `30160500071334091` passed 427 tests including all 26 Southern price
     tests. The cross-account custody test was ignored.
-- [ ] **ff-wp-10-o5t.21** Bind the wedge price decision to the snapshots it reports.
+- [x] **ff-wp-10-o5t.21** Bind the wedge price decision to the snapshots it reports.
   - [x] Require one checked TTPT pin per observation or suspension in `576c21f6`.
   - [x] Recheck the previous responses against the independent expectations. All 15
     Python wedge tests passed. Keep both orders of 20 packets for the Rust comparison.
-  - [ ] Check ordered scope digests, missing and extra pins, pending positions, wrong
+  - [x] Check ordered scope digests, missing and extra pins, pending positions, wrong
     publishers, changed notices and the existing decision matrix.
-  - [ ] Recheck the synthetic path, including both positions pending and a mirrored notice.
-- [ ] Retain the RCH results, check the tracker, and run the repository checks.
+  - [x] Recheck the synthetic path, including both positions pending and a mirrored notice.
+    RCH job `30160500071334154` returned the same 40 bytestrings as the prior run.
+  - [x] Retain the [replay and verifier tests](../docs/delivery/artifacts/0f436a6d7a57103dcd9ff70f447c99f994922426713c27969373d1aee5f8ecc3).
+    Job `30160500071334244` passed all 33 wedge and 18 kill-switch tests, with
+    194 other tests filtered out. The earlier build alone did not run those tests.
+- [x] Rerun all 18 static checks after separating the two admission records.
+  RCH job `30160500071334188` passed all checks on `ebed6a41` and verified 273 closures.
+- [ ] Recheck the tracker and repository after the verifier closure.
   Registry activation, live capture, price calibration and BD-331 remain separate.
 
 ## Measure the effect of the growth criteria on Sabine Pine support

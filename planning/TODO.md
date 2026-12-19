@@ -3,6 +3,33 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Count consistent FIADB remeasurements before assessing Sabine Pine (ff-wp-03-bmd.22)
+
+- [x] Check the ready queue, Week-1 prerequisites, existing query and §14 boundary.
+- [x] Reproduce on `1a516de1`. One conflicting copy turned 19 counties and 200 visits
+  into 20 and 200. Removing another county value still returned 20 and 200.
+- [x] Check one evaluation and matching state per input before writing results.
+- [x] Count both totals from the same visits. Require a valid county and reject
+  conflicts in predecessor, year or county, including reversed input order.
+- [x] Keep the provisional predicate distinct from the final §14 test. Share the SQL
+  between the Rust log and the SQLite command.
+- [x] Test both sides of 20 and 200, exact repeats, scope exclusions and missing evidence.
+  Four SQLite tests passed. All 80 generated datasets matched a separate count of
+  6,330 eligible visits among 80,000, including duplicate conditions and assignments.
+- [x] Compare the Rust and SQLite results. [RCH 30158497307956734](../docs/delivery/artifacts/bb4e3394754a3af2978080a25ea2baca2c3b750db5b19f7d749b2f232611084e)
+  matched 45/45 synthetic inputs with 32 required refusals on the code in `7bed0a3e`.
+  No live measurements or final §14 pair counts. The separate Rust test request timed out before admission.
+
+## Measure a supplied FIADB SQLite file (ff-wp-03-bmd.23)
+
+- [ ] Execute the shared query with pinned SQLite and snapshot bytes in read-only mode.
+  - [ ] Check evaluation selection, state, schema, conflicting identities and sidecars.
+  - [ ] Restrict output to aggregates, predicate and provenance. Keep paths and keys private.
+- [ ] Test public command successes, altered pins, malformed data, deterministic replay,
+  empty eligible sets, county and pair thresholds and the refusal channel.
+- [ ] Document how to use it and what remains unmeasured. Exercise the documented command.
+- [ ] Check regressions, reconcile Beads and confirm the remote static checks.
+
 ## Replan after a mill changes intake (ff-wp-06-fyq.52)
 
 - [x] Check ready work, peer activity, repository history and the actual shift interfaces.

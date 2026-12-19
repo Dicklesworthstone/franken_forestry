@@ -1,0 +1,241 @@
+ff-wp-03-bmd.22. Provisional OPEN-DATA-1 only. Generated SQLite tables and P-8 test snapshots only.
+No live FIADB input, publisher, county roster, capture or gate verdict. No population or lag fact resolved.
+Revision 7bed0a3e3023e437a21e94400fdc0e0ead254cca. Tested Rust and SQL files in the clean overlay below.
+7dcf69d9549c203436edef67da6bba012d45f9578183ce95bbaca58ad0cf05a3  ingest/crates/fforest-ingest/src/sources/fiadb_week1.rs
+4a7bb55f9642846d770b607e920bb75ae7563727dcadbc93f866b8c458e4b69c  ingest/crates/fforest-ingest/src/sources/fiadb_counts.sql
+
+1a516de1 predicate, 200 assigned, planted visits with nonempty previous keys measured in 2020:
+original [(48, 19, 200)]
+conflicting county for one current plot [(48, 20, 200)]
+also remove a county from one other visit [(48, 20, 200)]
+
+python3 -BI tests/test_fiadb_counts.py -v
+test_absent_population_differs_from_zero_eligible_visits (__main__.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_conflict_checked_before_deduplication (__main__.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (__main__.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (__main__.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.016s
+
+OK
+80/80 seeded datasets matched 80000 current visits 6330 eligible
+
+RCH job 30158497307956734 used the public Rust reader on identical generated input to the executed SQL.
+
+13 count comparisons including 4 genuine empty samples, 29 visit errors and 3 evaluation errors. Verified successful SHA-256 manifests, no private fixture keys in logs, no files on refusal.
+
+The initial comparison harness expected the short numeric refusal format. The corrected harness requires the full FFOREST-REF- code. No reader changes.
+
+First separate cargo test request timed out before admission. Its execution is outside this comparison.
+{
+  "local_wrapper_id": "rchw-205bf684-6e3b-4403-a118-397079a5571f",
+  "remote_build_id": "30158497307956734",
+  "worker_id": "vmi1152480",
+  "state": "finished",
+  "phase": "finished",
+  "owner_presence": "absent",
+  "heartbeat_unix_ms": 1797689106410,
+  "exit_code": 0,
+  "terminal_acknowledged": true
+}
+matched 0 19-199
+matched 1 FFOREST-REF-218
+matched 2 19-200
+matched 3 FFOREST-REF-218
+matched 4 19-201
+matched 5 FFOREST-REF-218
+matched 6 20-199
+matched 7 FFOREST-REF-218
+matched 8 20-200
+matched 9 FFOREST-REF-218
+matched 10 20-201
+matched 11 FFOREST-REF-218
+matched 12 21-199
+matched 13 FFOREST-REF-218
+matched 14 21-200
+matched 15 FFOREST-REF-218
+matched 16 21-201
+matched 17 FFOREST-REF-218
+matched 18 FFOREST-REF-218
+matched 19 FFOREST-REF-218
+matched 20 FFOREST-REF-218
+matched 21 FFOREST-REF-218
+matched 22 FFOREST-REF-218
+matched 23 FFOREST-REF-218
+matched 24 FFOREST-REF-218
+matched 25 FFOREST-REF-218
+matched 26 FFOREST-REF-218
+matched 27 FFOREST-REF-218
+matched 28 FFOREST-REF-218
+matched 29 FFOREST-REF-218
+matched 30 FFOREST-REF-218
+matched 31 FFOREST-REF-218
+matched 32 FFOREST-REF-218
+matched 33 FFOREST-REF-218
+matched 34 FFOREST-REF-218
+matched 35 FFOREST-REF-218
+matched 36 FFOREST-REF-218
+matched 37 FFOREST-REF-218
+matched 38 FFOREST-REF-257
+matched 39 FFOREST-REF-257
+matched 40 FFOREST-REF-257
+matched 41 0-0
+matched 42 0-0
+matched 43 0-0
+matched 44 0-0
+Rust and SQLite matched on 45 synthetic inputs
+[RCH] remote vmi1152480 (51.3s)
+[RCH] clean-overlay receipt: base=1a516de19b29b368985e112b159c6c9eb0331a01 overlay-fingerprint=92f5b206a200368d68424e2235eb1ddef87d552219d1eccc28c9ada0f7a0f505 tree=bcff9aacf25889a9bc05aec948ac2ee2b3304ea1
+
+Reproduce from the tested revision. Put these files in a fresh .scratch/ff-fia-support directory.
+
+Run python3 -BI .scratch/ff-fia-support/scope.py and python3 -BI .scratch/ff-fia-support/generate.py.
+
+rch exec --require-remote --base 7bed0a3e3023e437a21e94400fdc0e0ead254cca --clean-overlay --overlay-path .scratch/ff-fia-support -- cargo run -j 2 --offline --manifest-path .scratch/ff-fia-support/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false
+
+scope.py
+"""Independent supplied membership, condition and visit roster for provisional counts."""
+import random, sqlite3
+from pathlib import Path
+from contextlib import closing
+
+sql=Path('ingest/crates/fforest-ingest/src/sources/fiadb_counts.sql').read_text()
+gen=random.Random(20261219)
+total=eligible=0
+for trial in range(80):
+    with closing(sqlite3.connect(':memory:')) as db:
+        db.executescript("""
+        create table POP_EVAL(EVALID INTEGER, STATECD INTEGER);
+        insert into POP_EVAL values(482023,48),(482022,48);
+        create table PLOT(CN TEXT, PREV_PLT_CN TEXT,STATECD INTEGER,COUNTYCD INTEGER,MEASYEAR INTEGER);
+        create table COND(PLT_CN TEXT,STDORGCD INTEGER,FORTYPCD INTEGER);
+        create table POP_PLOT_STRATUM_ASSGN(PLT_CN TEXT,EVALID INTEGER);
+        """)
+        expected={}
+        rows=[[],[],[]]
+        for i in range(1000):
+            key=f"row-{i}"
+            county=gen.randint(1,90)
+            yr=gen.randint(2012,2028)
+            previous=gen.choice([f"old-{i}",f"old-{i}",None," "])
+            member=gen.choice([True,False])
+            pine=gen.choice([True,False])
+            total+=1
+            if member and pine and previous and previous.strip() and 2015<=yr<=2025:
+                expected[key]=county
+            rows[0]+=[(key,previous,48,county,yr)]*gen.randint(1,2)
+            rows[1]+=[(key,1,161)]*int(pine)+[(key,0,161),(key,1,166)]
+            rows[2]+=[(key,482023)]*int(member)+[(key,482022)]
+        for name,r in zip(["PLOT","COND","POP_PLOT_STRATUM_ASSGN"],rows):
+            gen.shuffle(r)
+            db.executemany(f"insert into {name} values ({','.join(['?']*len(r[0]))})",r)
+        answer=db.execute(sql,dict(state_fips=48,pinned_evalid=482023)).fetchall()
+        assert answer==[("ok",len(set(expected.values())),len(expected))],(trial,answer)
+        eligible+=len(expected)
+print("80/80 seeded datasets matched",total,"current visits",eligible,"eligible")
+
+.scratch/ff-fia-support/generate.py
+import json, runpy, sqlite3, struct
+from pathlib import Path
+from contextlib import closing
+from collections import Counter
+
+t = runpy.run_path("tests/test_fiadb_counts.py")
+def cell(x):
+    if x is None:
+        return None
+    if type(x) is float:
+        return {"R":struct.pack(">d",x).hex()}
+    return {"I" if type(x) is int else "T":x}
+
+cases=[]
+def add(db, expected):
+    status, n, k = t["counts"](db)
+    want = {"visit":"ref-218","evaluation":"ref-257","ok":f"{n}-{k}"}[status]
+    assert want == expected, (want,expected)
+    data={}
+    for table in ("POP_EVAL","PLOT","COND","POP_PLOT_STRATUM_ASSGN"):
+        result=db.execute(f"SELECT * FROM {table}")
+        data[table]=dict(columns=[x[0] for x in result.description],
+                        rows=[[cell(x) for x in row] for row in result])
+    cases.append(want+" "+json.dumps(data,sort_keys=True,separators=(",",":")))
+
+for n in (19,20,21):
+    for k in (199,200,201):
+        with closing(sqlite3.connect(":memory:")) as db:
+            t["populate"](db,n,k)
+            db.execute("INSERT INTO PLOT SELECT * FROM PLOT LIMIT 1")
+            add(db,f"{n}-{k}")
+            db.execute("UPDATE PLOT SET COUNTYCD=? WHERE rowid=1",(n+1,))
+            add(db,"ref-218")
+for column,value in (("COUNTYCD",None),("COUNTYCD",1.0),("COUNTYCD","001"),("COUNTYCD",0),
+                     ("COUNTYCD",1000),("COUNTYCD",21),("STATECD",22),("PREV_PLT_CN","private-0"),
+                     ("PREV_PLT_CN","another"),("MEASYEAR",2022)):
+    for index in [1,2]:
+        with closing(sqlite3.connect(":memory:")) as db:
+            t["populate"](db,1,1)
+            db.execute("INSERT INTO PLOT SELECT * FROM PLOT")
+            db.execute(f"UPDATE PLOT SET CN=' private-0 ', {column}=? WHERE rowid=?", (value,index))
+            add(db,"ref-218")
+for mutation in ("DELETE FROM POP_EVAL","INSERT INTO POP_EVAL SELECT * FROM POP_EVAL",
+                 "DELETE FROM POP_PLOT_STRATUM_ASSGN","DELETE FROM COND","UPDATE PLOT SET MEASYEAR=2014",
+                 "UPDATE PLOT SET PREV_PLT_CN=NULL","UPDATE COND SET STDORGCD=0"):
+    with closing(sqlite3.connect(":memory:")) as db:
+        t["populate"](db,4,20)
+        db.execute(mutation)
+        add(db,"ref-257" if "POP_" in mutation else "0-0")
+Path(__file__).with_name("comparisons.txt").write_text("\n".join(cases)+"\n")
+print("generated",len(cases),Counter(row.split()[0] for row in cases))
+
+.scratch/ff-fia-support/Cargo.toml
+[package]
+name = "fia-visit-comparison"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+fforest-core = { path = "../../crates/fforest-core" }
+fforest-ingest = { path = "../../ingest/crates/fforest-ingest" }
+
+.scratch/ff-fia-support/src/main.rs
+use fforest_core::{ids::Digest32, sha256::sha256, time::{ForestTime,RecordTime,TimeEvidence,TimeSource}};
+use fforest_ingest::sources::fiadb::*;
+use std::{collections::BTreeMap,fs,path::Path};
+
+fn main() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let t = ForestTime::from_micros(1772323200000000);
+    let when=RecordTime{lo:t,hi:t,evidence:TimeEvidence{source:TimeSource::Mirror,receipt:None}};
+    let reader = SqliteEngineMetadata{engine:"synthetic comparison".into(),version:"fixture".into(),binary_sha256:sha256(b"fixture")};
+    let lines = fs::read_to_string(root.join("comparisons.txt")).unwrap();
+    let mut n = 0;
+    for (i,line) in lines.lines().enumerate() {
+        let (want,json) = line.split_once(' ').unwrap();
+        let data = SnapshotDatabase::from_p8_bytes(json.as_bytes()).unwrap();
+        let dir = root.join(format!("case-{i}"));
+        let source = "fia.fiadb.tx";
+        let content = sha256(json.as_bytes());
+        let input = OpenData1StateInput{state:"tx",state_fips:48,source_id:source,content_sha256:content,cas_root:Digest32([1;32]),evalids:&[482023],reader:&data};
+        let actual = match run_and_log_open_data_1_query(&[input], &reader, &when, &dir) {
+            Ok(out) => {
+                verify_open_data_1_manifest(&dir, &BTreeMap::from([(source.to_string(),content)])).unwrap();
+                let bytes = fs::read_to_string(out.log_path).unwrap();
+                assert!(!bytes.contains("private-") && !bytes.contains("prev-"));
+                assert!(out.provisional);
+                format!("{}-{}",out.tx_county_clusters,out.tx_valid_2015_2025_pairs)
+            }
+            Err(r) => {
+                assert!(!dir.join("query_log.json").exists() && !dir.join("SHA256SUMS").exists());
+                r.code().to_string()
+            }
+        };
+        assert_eq!(actual,want.replace("ref-","FFOREST-REF-"),"at case {i}");
+        n+=1;
+        println!("matched {i} {actual}");
+    }
+    println!("Rust and SQLite matched on {n} synthetic inputs");
+}

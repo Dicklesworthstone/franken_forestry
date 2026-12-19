@@ -639,7 +639,7 @@ def export_next(report, *, changes_only=False):
             print("Prior reserves and cash floor are not covered. No dispatch exported.", file=sys.stderr)
         elif "max_changes" in report.get("progress", {}):
             print("No shift within the change limit meets all requirements. No dispatch exported.", file=sys.stderr)
-        elif "cash_by" in report:
+        elif "cash_by" in report or "payouts" in report:
             print("No shift meets all cash and repayment requirements. No dispatch exported.", file=sys.stderr)
         else:
             print("Committed loads cannot ship within limits. No dispatch exported.", file=sys.stderr)
@@ -662,6 +662,10 @@ def export_next(report, *, changes_only=False):
             fields.extend(["cash_day", "required_cash_usd", "minimum_cash_usd"])
             extra.extend([point["day"], decimal_text(point["required_cents"], 2),
                           decimal_text(point["minimum_cents"], 2)])
+        for row in report["offers"][report["selected"]].get("payouts", ()):
+            day = row["day"]
+            fields.extend([f"day_{day}_payout_usd", f"day_{day}_minimum_remaining_usd"])
+            extra.extend([decimal_text(row["amount_cents"], 2), decimal_text(row["minimum_remaining_cents"], 2)])
     if changes_only:
         progress = report["progress"]
         changes = {r["load"]: r for r in progress["changes"]}

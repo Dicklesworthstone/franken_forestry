@@ -1646,6 +1646,183 @@ class NextLoads(unittest.TestCase):
                         self.assertIn((best, answer["scheduled"]["cash_by"]["minimum_cents"], answer["routes"]),
                                       feasible)
 
+    def test_payouts_fund_two_dates_without_reusing_the_first_receipts(self):
+        # Checking only the first payout misses a $338.05 shortfall by day 30.
+        before = self.report("--finance", "--cash-by", "15", "3000")["offers"]["Local"]
+        self.assertEqual(next(e["cash_cents"] for e in before["events"] if e["day"] == 30), 666195)
+        flags = ("--finance", "--pay-by", "30", "4000", "--pay-by", "15", "3000")
+        actual = self.job_funded("17049.20", "--cash-floor", "500", *flags)
+        self.assertEqual(actual["selected"], "Local")
+        plan = actual["offers"]["Local"]
+        self.assertEqual((len(plan["routes"]), plan["net_cents"], plan["draw_cents"]), (9, 484619, 348756))
+        self.assertEqual([(r["day"], r["cumulative_cents"], r["minimum_remaining_cents"]) for r in plan["payouts"]],
+                         [(15, 300000, 38429), (30, 700000, 13549)])
+        rows = list(csv.DictReader(io.StringIO(self.cli(*flags, "--dispatch-csv"))))
+        self.assertEqual({r["load"]: r["bid"] for r in rows if r["action"] == "ship"}, plan["routes"])
+        self.assertEqual({(r["day_15_payout_usd"], r["day_30_minimum_remaining_usd"]) for r in rows},
+                         {("3000.00", "135.49")})
+        # Same-day free cash is tested after the payout. It can be spent later.
+        keep = self.report(*flags, "--cash-by", "15", "384.29")["offers"]["Local"]
+        self.assertEqual(keep["routes"], plan["routes"])
+        self.assertEqual(keep["cash_by"]["minimum_cents"], 38429)
+        change = self.report(*flags, "--cash-by", "15", "384.30")["offers"]["Local"]
+        self.assertLess(change["net_cents"], plan["net_cents"])
+        self.assertEqual(self.cli(*flags, "--cover-late", "--dispatch-csv", status=1), "")
+
+    def test_payouts_collect_just_enough_for_both_dates_or_explain_the_cap(self):
+        flags = ("--finance", "--pay-by", "15", "3000", "--pay-by", "30", "4000", "--collect-for", "5000")
+        report = self.report(*flags)
+        need = report["collection_goal"]["minimum"]
+        self.assertEqual((need["collection_cents"], need["decision_net_cents"], need["facility"]),
+                         (30163, 509562, "Local"))
+        self.assertEqual(need["targets"][0]["invoice"], "R-1")
+        self.assertNotEqual(report["best"]["routes"], need["routes"])
+        self.assertEqual(need["scheduled"]["payouts"][-1]["minimum_remaining_cents"], 0)
+        why = need["one_cent_less"]
+        self.assertEqual((why["reason"], why["day"], why["gap_cents"]), ("payout", 30, 1))
+        self.assertIn("day 30 payout short by $0.01", self.cli(*flags))
+        for amount in ("301.62", "301.63"):
+            goal = self.report(*flags, "--collection-cap", "PineCo", amount)["collection_goal"]
+            self.assertEqual(goal["minimum"], need if amount == "301.63" else None)
+        capped = self.report(*flags, "--collection-cap", "PineCo", "100")["collection_goal"]
+        self.assertIsNone(capped["minimum"])
+        fallback = capped["best_within_caps"]
+        self.assertEqual((fallback["collection_cents"], fallback["decision_net_cents"]), (9989, 497147))
+        self.assertEqual(fallback["scheduled"]["payouts"][1]["minimum_remaining_cents"], 1566)
+
+    def test_payouts_day_zero_late_and_unavailable_cash(self):
+        self.select("T11")
+        self.change("loads", lambda _: True, locked="1")
+        self.change("payments", lambda r: r["bid"] == "Valley", day="0")
+        self.loan("500", "0", "2")
+        flags = ("--finance", "--pay-by", "0", "100", "--pay-by", "1", "337")
+        exact = self.report(*flags, budget=30)["offers"]["Draw"]
+        self.assertEqual(exact["payouts"][1]["minimum_remaining_cents"], 0)
+        self.assertEqual(self.cli(*flags, "--cover-late", "--dispatch-csv", budget=30, status=1), "")
+        # Even on a cash shift, a late receipt can miss the second payout.
+        self.change("payments", lambda r: r["bid"] == "Valley", day="15")
+        cash = ("--finance", "--pay-by", "0", "1", "--pay-by", "16", "900", "--cover-buyer-late", "2")
+        self.assertIsNone(self.report(*cash, budget=494, status=1)["best"])
+        allowed = self.report(*cash, budget=1394)["offers"]["Cash"]
+        self.assertEqual(allowed["payouts"][1]["delay_days"], 2)
+        self.assertEqual(allowed["payouts"][1]["minimum_remaining_cents"], 0)
+
+    def test_payouts_with_trucks_already_dispatched(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        flags = (*resume, "--finance", "--cover-buyer-late", "2", "--pay-by", "15", "300",
+                 "--pay-by", "16", "200", "--max-changes", "1")
+        result = self.report(*flags, budget=1200)
+        self.assertNotIn("T05", result["best"]["routes"])
+        change, = csv.DictReader(io.StringIO(self.cli(*flags, "--changes-csv", budget=1200)))
+        self.assertEqual(change["load"], result["progress"]["changes"][0]["load"])
+        self.assertEqual(change["day_16_payout_usd"], "200.00")
+        self.assertEqual(self.cli(*flags, "--pay-by", "0", "1200", "--changes-csv", budget=1200, status=1), "")
+
+    def test_payouts_refuse_bad_dates_and_amounts(self):
+        self.cli("--pay-by", "1", "1", status=2)
+        for day, amount in [("-1", "1"), ("100000", "1"), ("１", "1"), ("1.5", "1"), ("1", "0"),
+                            ("1", "-1"), ("2", "0.001"), ("015", "1")]:
+            self.cli("--finance", "--pay-by", "15", "1", "--pay-by", day, amount, status=2)
+
+    def test_payouts_against_all_small_allocations_routes_and_delays(self):
+        # Three loads, two buyers with 0..4 cents each to allocate, one loan.
+        # Price whole routes and service a separate integer ledger through day 9.
+        self.select("T02", "T07", "T11")
+        self.change("loads", lambda _: True, quantity="0.001")
+        self.change("buyers", lambda r: r["buyer"] == "Union", limit_usd="6200.07")
+        self.change("buyers", lambda r: r["buyer"] == "PineCo", limit_usd="5728.05")
+        self.change("invoices", lambda r: r["invoice"] == "V-1", due=DAY)
+        self.loan("0.07", "0.01", "8")
+        self.change("credit", lambda _: True, annual_pct="365")
+        self.write("payments", [dict(sale="South80", bid=m, day=str(d), share_pct=str(share))
+                                for m, d, share in [("Fork", 2, 50), ("Fork", 7, 50),
+                                                    ("Ridge", 5, 100), ("Valley", 3, 100)]])
+        grades = {r["load"]: r["product"] for r in self.read("loads")}
+        prices = {(r["bid"], r["product"]): Decimal(r["price_usd"]) for r in self.read("rates")}
+        policies = {(): [{}], ("--cover-late",): [{}, {"Fork": 1}, {"Valley": 1}, {"Ridge": 1}],
+                    ("--cover-buyer-late", "2"): [{}, {"Ridge": 1}, {"Ridge": 2},
+                                                 {"Fork": 1, "Valley": 1}, {"Fork": 2, "Valley": 2}]}
+
+        def ledger(gross, opening, cost, delay):
+            debt = cost + 1 - opening if cost > opening else 0
+            if debt > 7:
+                return None
+            free = max(0, opening - cost)
+            receipts = Counter()
+            half = round(Decimal(gross["Fork"]) / 2)
+            receipts[2 + delay.get("Fork", 0)] += half
+            receipts[7 + delay.get("Fork", 0)] += gross["Fork"] - half
+            receipts[3 + delay.get("Valley", 0)] += gross["Valley"]
+            receipts[5 + delay.get("Ridge", 0)] += gross["Ridge"]
+            balances = {}
+            last = 0
+            for day in range(10):
+                if receipts[day]:
+                    charge = round(Decimal(debt * (day - last)) / 100)
+                    last = day
+                    # A charge never exceeds one cent on this tiny line.
+                    available = receipts[day] - charge
+                    free += max(0, available - debt)
+                    debt = max(0, debt - available)
+                if day == 8 and debt:
+                    return None
+                balances[day] = free
+            return balances
+
+        alternatives = {key: [] for key in policies}
+        for pine, union in itertools.product(range(5), repeat=2):
+            amount = pine + union
+            opening = 1 + amount
+            for score, routes in self.enumerate_small_market(dict(PineCo=pine, Union=union)):
+                cost = -score[1]
+                gross = Counter()
+                for key, mill in routes.items():
+                    gross[mill] += round(prices[mill, grades[key]] / 10)
+                for flags, delays in policies.items():
+                    rows = [ledger(gross, opening, cost, delay) for delay in delays]
+                    if None in rows:
+                        continue
+                    low = {day: min(r[day] for r in rows) for day in range(10)}
+                    draw = cost + 1 - opening if cost > opening else 0
+                    alternatives[flags].append(((amount, opening - low[9], draw), low, routes))
+        seen = set()
+        for flags, options in alternatives.items():
+            for first, a, second, b in [(3, 1, 7, 4), (5, 4, 8, 3), (7, 1, 9, 2)]:
+                feasible = []
+                for key, low, routes in options:
+                    remaining = (low[first] - a, low[second] - a - b)
+                    tested = low[7] - a - (b if second <= 7 else 0)
+                    if min(remaining) >= 0 and tested >= 1:
+                        feasible.append((key, remaining, tested, routes))
+                current = [key for key, *_ in feasible if not key[0]]
+                for target in (0, 5, 10):
+                    args = ("--finance", "--pay-by", str(first), f"0.0{a}", "--pay-by", str(second), f"0.0{b}",
+                            "--cash-by", "7", "0.01", "--collect-for", str(Decimal(target) / 100), *flags,
+                            "--collection-cap", "PineCo", "0.04", "--collection-cap", "Union", "0.04")
+                    case = self.report(*args, budget="0.01", status=0 if current else 1)
+                    if current:
+                        selected = case["offers"][case["selected"]]
+                        self.assertEqual((0, -selected["decision_net_cents"], selected["draw_cents"]), min(current))
+                    goal = case["collection_goal"]
+                    for name in ("minimum", "cash_only", "best_within_caps"):
+                        if name == "best_within_caps" and goal["minimum"]:
+                            continue
+                        limit = max((-k[1] for k, *_ in feasible), default=0) if name == "best_within_caps" else target
+                        best = min((k for k, *_ in feasible if -k[1] >= limit and (name != "cash_only" or not k[2])),
+                                   default=None)
+                        answer = goal[name]
+                        if best is None:
+                            self.assertIsNone(answer)
+                            continue
+                        plan = answer["scheduled"]
+                        seen.add(answer["facility"])
+                        self.assertEqual((answer["collection_cents"], -answer["decision_net_cents"], plan["draw_cents"]),
+                                         best)
+                        balances = tuple(r["minimum_remaining_cents"] for r in plan["payouts"])
+                        self.assertIn((best, balances, plan["cash_by"]["minimum_cents"], answer["routes"]), feasible)
+        self.assertEqual(seen, {"Cash", "Draw"})
+
     def test_dated_offers_against_all_assignments(self):
         self.small_market()
         # Independently service the supplied schedules with decimal interest.

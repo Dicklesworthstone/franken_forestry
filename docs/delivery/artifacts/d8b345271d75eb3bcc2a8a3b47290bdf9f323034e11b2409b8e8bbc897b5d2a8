@@ -1,0 +1,174 @@
+ff-wp-03-bmd.24 79933b791b847276a73554309a0a45ea062d0b25. Provisional evaluation only. Generated SQLite and P-8 inputs, no real release or gate.
+Steps to reproduce the regression on 14a78f5a using the updated tests: change only the SQL file to its 14a78f5a content in a disposable archive and run the following two tests.
+python3 -BI tests/test_fiadb_counts.py Predicate.test_byte_strings_do_not_supply_codes_or_years Command.test_binary_substitutions_reach_the_command -v
+FAIL: test_byte_strings_do_not_supply_codes_or_years (__main__.Predicate.test_byte_strings_do_not_supply_codes_or_years) (table='POP_EVAL', field='EVALID')
+FAIL: test_byte_strings_do_not_supply_codes_or_years (__main__.Predicate.test_byte_strings_do_not_supply_codes_or_years) (table='POP_EVAL', field='STATECD')
+FAIL: test_byte_strings_do_not_supply_codes_or_years (__main__.Predicate.test_byte_strings_do_not_supply_codes_or_years) (table='POP_PLOT_STRATUM_ASSGN', field='EVALID')
+FAIL: test_byte_strings_do_not_supply_codes_or_years (__main__.Predicate.test_byte_strings_do_not_supply_codes_or_years) (table='PLOT', field='STATECD')
+FAIL: test_byte_strings_do_not_supply_codes_or_years (__main__.Predicate.test_byte_strings_do_not_supply_codes_or_years) (table='PLOT', field='MEASYEAR')
+FAIL: test_binary_substitutions_reach_the_command (__main__.Command.test_binary_substitutions_reach_the_command) (table='POP_EVAL', field='EVALID')
+FAIL: test_binary_substitutions_reach_the_command (__main__.Command.test_binary_substitutions_reach_the_command) (table='POP_EVAL', field='STATECD')
+FAIL: test_binary_substitutions_reach_the_command (__main__.Command.test_binary_substitutions_reach_the_command) (table='POP_PLOT_STRATUM_ASSGN', field='EVALID')
+FAIL: test_binary_substitutions_reach_the_command (__main__.Command.test_binary_substitutions_reach_the_command) (table='PLOT', field='STATECD')
+FAIL: test_binary_substitutions_reach_the_command (__main__.Command.test_binary_substitutions_reach_the_command) (table='PLOT', field='MEASYEAR')
+FAILED (failures=10)
+
+After repair:
+
+python3 -BI -m unittest discover -s tests -p test_fiadb_counts.py -v
+test_binary_substitutions_reach_the_command (test_fiadb_counts.Command.test_binary_substitutions_reach_the_command) ... ok
+test_database_and_executable_pins (test_fiadb_counts.Command.test_database_and_executable_pins) ... ok
+test_evaluation_and_conflicting_repeats (test_fiadb_counts.Command.test_evaluation_and_conflicting_repeats) ... ok
+test_malformed_schema_and_content (test_fiadb_counts.Command.test_malformed_schema_and_content) ... ok
+test_provenance_read_only_and_replay (test_fiadb_counts.Command.test_provenance_read_only_and_replay) ... ok
+test_scope_and_thresholds_on_disk (test_fiadb_counts.Command.test_scope_and_thresholds_on_disk) ... ok
+test_sidecars_are_not_ignored (test_fiadb_counts.Command.test_sidecars_are_not_ignored) ... ok
+test_absent_population_differs_from_zero_eligible_visits (test_fiadb_counts.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_byte_strings_do_not_supply_codes_or_years (test_fiadb_counts.Predicate.test_byte_strings_do_not_supply_codes_or_years) ... ok
+test_conflict_checked_before_deduplication (test_fiadb_counts.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (test_fiadb_counts.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (test_fiadb_counts.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 2.870s
+
+OK
+{"county_clusters":20,"engine":{"binary_sha256":"9496b9de74d2a79ff94cf83b79d9a2ac34fccf3db0c6c0ff052e23b78ec1e044","name":"sqlite3","version":"3.54.0"},"evalid":482023,"label":"provisional","predicate_sha256":"f6cd78f07156432a256061277a31b466b9a78a95ed0948617be2d6bcd68c0045","snapshot_sha256":"e42953932755d706c45ff5a0ba7c449050b30ef36413dfaef28031bd56344f24","state":"TX","valid_2015_2025_pairs":200}
+
+RCH 30158497307956781 matched 19 counts including five zero samples and 36 required refusals. The first 45 cases and Rust comparison program are retained at bb4e3394754a3af2978080a25ea2baca2c3b750db5b19f7d749b2f232611084e.
+
+Use Cargo.toml and src/main.rs from that artifact with the generator below under .scratch/ff-fia-support. Run the generator from the project root with python3 -BI .scratch/ff-fia-support/generate.py
+
+rch exec --require-remote --base 79933b791b847276a73554309a0a45ea062d0b25 --clean-overlay --overlay-path .scratch/ff-fia-support -- cargo run -j 2 --offline --manifest-path .scratch/ff-fia-support/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false
+
+This is an executable parity check. Separate Rust unit suite unverified.
+{
+  "local_wrapper_id": "rchw-6dbb27d1-e4b6-4f52-9de9-921cb8bab3b9",
+  "remote_build_id": "30158497307956781",
+  "worker_id": "vmi1264463",
+  "state": "finished",
+  "phase": "finished",
+  "owner_presence": "absent",
+  "heartbeat_unix_ms": 1797689742518,
+  "exit_code": 0,
+  "terminal_acknowledged": true
+}
+matched 0 19-199
+matched 1 FFOREST-REF-218
+matched 2 19-200
+matched 3 FFOREST-REF-218
+matched 4 19-201
+matched 5 FFOREST-REF-218
+matched 6 20-199
+matched 7 FFOREST-REF-218
+matched 8 20-200
+matched 9 FFOREST-REF-218
+matched 10 20-201
+matched 11 FFOREST-REF-218
+matched 12 21-199
+matched 13 FFOREST-REF-218
+matched 14 21-200
+matched 15 FFOREST-REF-218
+matched 16 21-201
+matched 17 FFOREST-REF-218
+matched 18 FFOREST-REF-218
+matched 19 FFOREST-REF-218
+matched 20 FFOREST-REF-218
+matched 21 FFOREST-REF-218
+matched 22 FFOREST-REF-218
+matched 23 FFOREST-REF-218
+matched 24 FFOREST-REF-218
+matched 25 FFOREST-REF-218
+matched 26 FFOREST-REF-218
+matched 27 FFOREST-REF-218
+matched 28 FFOREST-REF-218
+matched 29 FFOREST-REF-218
+matched 30 FFOREST-REF-218
+matched 31 FFOREST-REF-218
+matched 32 FFOREST-REF-218
+matched 33 FFOREST-REF-218
+matched 34 FFOREST-REF-218
+matched 35 FFOREST-REF-218
+matched 36 FFOREST-REF-218
+matched 37 FFOREST-REF-218
+matched 38 FFOREST-REF-257
+matched 39 FFOREST-REF-257
+matched 40 FFOREST-REF-257
+matched 41 0-0
+matched 42 0-0
+matched 43 0-0
+matched 44 0-0
+matched 45 20-200
+matched 46 FFOREST-REF-257
+matched 47 20-200
+matched 48 FFOREST-REF-257
+matched 49 20-200
+matched 50 FFOREST-REF-257
+matched 51 20-200
+matched 52 FFOREST-REF-218
+matched 53 20-200
+matched 54 0-0
+Rust and SQLite matched on 55 synthetic inputs
+[RCH] clean-overlay receipt: base=79933b791b847276a73554309a0a45ea062d0b25 overlay-fingerprint=bba5a3dd21998a1f1939b35e65a0e7f78fec75507cfda02c0c2fb24be7912292 tree=5b83f08dfd4e5239a51b01da45d6a3b8c3ea9ff8
+
+.scratch/ff-fia-support/generate.py
+import json, runpy, sqlite3, struct
+from pathlib import Path
+from contextlib import closing
+from collections import Counter
+
+t = runpy.run_path("tests/test_fiadb_counts.py")
+def cell(x):
+    if x is None:
+        return None
+    if type(x) is bytes:
+        return {"B":x.hex()}
+    if type(x) is float:
+        return {"R":struct.pack(">d",x).hex()}
+    return {"I" if type(x) is int else "T":x}
+
+cases=[]
+def add(db, expected):
+    status, n, k = t["counts"](db)
+    want = {"visit":"ref-218","evaluation":"ref-257","ok":f"{n}-{k}"}[status]
+    assert want == expected, (want,expected)
+    data={}
+    for table in ("POP_EVAL","PLOT","COND","POP_PLOT_STRATUM_ASSGN"):
+        result=db.execute(f"SELECT * FROM {table}")
+        data[table]=dict(columns=[x[0] for x in result.description],
+                        rows=[[cell(x) for x in row] for row in result])
+    cases.append(want+" "+json.dumps(data,sort_keys=True,separators=(",",":")))
+
+for n in (19,20,21):
+    for k in (199,200,201):
+        with closing(sqlite3.connect(":memory:")) as db:
+            t["populate"](db,n,k)
+            db.execute("INSERT INTO PLOT SELECT * FROM PLOT LIMIT 1")
+            add(db,f"{n}-{k}")
+            db.execute("UPDATE PLOT SET COUNTYCD=? WHERE rowid=1",(n+1,))
+            add(db,"ref-218")
+for column,value in (("COUNTYCD",None),("COUNTYCD",1.0),("COUNTYCD","001"),("COUNTYCD",0),
+                     ("COUNTYCD",1000),("COUNTYCD",21),("STATECD",22),("PREV_PLT_CN","private-0"),
+                     ("PREV_PLT_CN","another"),("MEASYEAR",2022)):
+    for index in [1,2]:
+        with closing(sqlite3.connect(":memory:")) as db:
+            t["populate"](db,1,1)
+            db.execute("INSERT INTO PLOT SELECT * FROM PLOT")
+            db.execute(f"UPDATE PLOT SET CN=' private-0 ', {column}=? WHERE rowid=?", (value,index))
+            add(db,"ref-218")
+for mutation in ("DELETE FROM POP_EVAL","INSERT INTO POP_EVAL SELECT * FROM POP_EVAL",
+                 "DELETE FROM POP_PLOT_STRATUM_ASSGN","DELETE FROM COND","UPDATE PLOT SET MEASYEAR=2014",
+                 "UPDATE PLOT SET PREV_PLT_CN=NULL","UPDATE COND SET STDORGCD=0"):
+    with closing(sqlite3.connect(":memory:")) as db:
+        t["populate"](db,4,20)
+        db.execute(mutation)
+        add(db,"ref-257" if "POP_" in mutation else "0-0")
+for table,field,kind in t["BINARY_CASES"]:
+    with closing(sqlite3.connect(":memory:")) as db:
+        t["populate"](db)
+        db.execute(f"UPDATE {table} SET {field}=CAST({field} AS TEXT)")
+        add(db,"20-200")
+        db.execute(f"UPDATE {table} SET {field}=CAST({field} AS BLOB)")
+        add(db,{"evaluation":"ref-257","visit":"ref-218","excluded":"0-0"}[kind])
+Path(__file__).with_name("comparisons.txt").write_text("\n".join(cases)+"\n")
+print("generated",len(cases),Counter(row.split()[0] for row in cases))

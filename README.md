@@ -5783,7 +5783,10 @@ geographic filter. The result includes the pins, SQLite version and query digest
 
 A valid evaluation can have zero qualifying visits. A missing or mismatched evaluation,
 conflicting visits, an invalid county or a database with journal sidecars stops the
-command without a report. The command runs read-only and emits no plot keys or coordinates.
+command without a report. Evaluation IDs, state codes and measurement years use integer
+or decimal text cells. A binary year cannot qualify a visit, even if its bytes look
+like a year. A qualifying county code must be stored as an integer from 1 to 999.
+The command runs read-only and emits no plot keys or coordinates.
 Run `python3 -BI tests/test_fiadb_counts.py -v` to exercise generated databases locally.
 
 These counts are provisional under BD-099. Even 20 Texas counties and 200 visits leave

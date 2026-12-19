@@ -3,6 +3,17 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)
+
+- [x] Replace one field at a time with a BLOB. On `14a78f5a`, each of the five substitutions
+  still reported 20 counties and 200 visits despite the Rust reader rejecting binary codes.
+- [x] Check the storage class before converting evaluation, state and year values in `79933b79`.
+- [x] Test the five mutations in SQL and the command. All ten failed before the fix.
+  [12 command and query tests](../docs/delivery/artifacts/d8b345271d75eb3bcc2a8a3b47290bdf9f323034e11b2409b8e8bbc897b5d2a8) passed after it.
+- [x] Replay text, integer and binary inputs against the Rust reader on RCH 30158497307956781.
+  All 19 counts and 36 refusals matched. These were generated inputs.
+- [x] Recheck the README example and close the task with the retained replay. Zero ready after close.
+
 ## Count consistent FIADB remeasurements before assessing Sabine Pine (ff-wp-03-bmd.22)
 
 - [x] Check the ready queue, Week-1 prerequisites, existing query and §14 boundary.
@@ -31,8 +42,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   [Ten tests and 14 state checks](../docs/delivery/artifacts/4e8d6089d58a7a1cd4111a8c8ca0f145401f0ef507456951299798b80f81d3d4)
   passed on `14a78f5a`. The state checks used generated inputs only.
 - [x] Close both tasks and recheck the ready queue. BD-099, BD-179 and BD-331 still need live evidence.
-- [ ] Check repository Python regressions and the remote static checks.
-- [ ] Run the separate FIADB Rust unit suite on RCH.
+- [x] Run Python discovery under `tests`. 388/388 passed on the revised code in `79933b79`.
+- [x] Compile `fforest-ingest` including tests. RCH 30158497307956790 passed `cargo check --lib --tests`.
+- [ ] Check all 18 static checks with the revised tracker on RCH.
+- [ ] Execute the separate FIADB Rust unit suite on RCH. The first attempt timed out before
+  admission. RCH 30158497307956758 stopped at the worker disk reservation check (E330).
 
 ## Replan after a mill changes intake (ff-wp-06-fyq.52)
 

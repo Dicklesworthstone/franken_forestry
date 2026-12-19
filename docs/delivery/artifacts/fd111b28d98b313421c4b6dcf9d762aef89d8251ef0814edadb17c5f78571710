@@ -1,0 +1,179 @@
+ff-wp-03-bmd.25   0da8f31a1a62f1467332eb600c98571bd300339d
+Generated SQLite inputs. Supplied dates, edition and county classifications are fixture inputs only. No live release, TTPT issue, or gate.
+python3 -BI -m unittest discover -s tests -p "test_fiadb*.py" -v
+test_changed_store_objects (test_fiadb_capture.Capture.test_changed_store_objects) ... ok
+test_extra_member_or_corrupt_archive (test_fiadb_capture.Capture.test_extra_member_or_corrupt_archive) ... ok
+test_handoff_is_unambiguous_public_and_settled (test_fiadb_capture.Capture.test_handoff_is_unambiguous_public_and_settled) ... ok
+test_offline_measurement_matches_the_member (test_fiadb_capture.Capture.test_offline_measurement_matches_the_member) ... ok
+test_release_and_member_substitutions (test_fiadb_capture.Capture.test_release_and_member_substitutions) ... ok
+test_binary_substitutions_reach_the_command (test_fiadb_counts.Command.test_binary_substitutions_reach_the_command) ... ok
+test_database_and_executable_pins (test_fiadb_counts.Command.test_database_and_executable_pins) ... ok
+test_evaluation_and_conflicting_repeats (test_fiadb_counts.Command.test_evaluation_and_conflicting_repeats) ... ok
+test_growth_interval_types_and_conflicts (test_fiadb_counts.Command.test_growth_interval_types_and_conflicts) ... ok
+test_growth_matches_type_to_the_selected_population (test_fiadb_counts.Command.test_growth_matches_type_to_the_selected_population) ... ok
+test_growth_roster_and_pins (test_fiadb_counts.Command.test_growth_roster_and_pins) ... ok
+test_growth_shortfall (test_fiadb_counts.Command.test_growth_shortfall) ... ok
+test_growth_west_la_has_no_invented_threshold (test_fiadb_counts.Command.test_growth_west_la_has_no_invented_threshold) ... ok
+test_malformed_schema_and_content (test_fiadb_counts.Command.test_malformed_schema_and_content) ... ok
+test_provenance_read_only_and_replay (test_fiadb_counts.Command.test_provenance_read_only_and_replay) ... ok
+test_scope_and_thresholds_on_disk (test_fiadb_counts.Command.test_scope_and_thresholds_on_disk) ... ok
+test_sidecars_are_not_ignored (test_fiadb_counts.Command.test_sidecars_are_not_ignored) ... ok
+test_absent_population_differs_from_zero_eligible_visits (test_fiadb_counts.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_byte_strings_do_not_supply_codes_or_years (test_fiadb_counts.Predicate.test_byte_strings_do_not_supply_codes_or_years) ... ok
+test_conflict_checked_before_deduplication (test_fiadb_counts.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (test_fiadb_counts.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (test_fiadb_counts.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 10.643s
+
+OK
+Independent enumeration of 100,200 generated visits. The first test expectation of 19 counties was wrong because the added population restored county 20. The enumerator below uses the two populations separately.
+python3 -BI - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0,'tests')
+from test_fiadb_counts import Command,json
+Command.setUpClass()
+c=Command()
+try:
+ c.setUp(); s=c.growth_data()
+ c.change("UPDATE PLOT SET REMPER=NULL WHERE COUNTYCD=20;UPDATE PLOT SET REMPER=0 WHERE rowid=1; UPDATE PLOT SET REMPER=-1.1 WHERE rowid=2;")
+ print(json.dumps(c.growth(s),sort_keys=True))
+ c.change("""WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<100000)
+ INSERT INTO PLOT SELECT CAST(i AS TEXT), 'prev-'||i,48, 1+i%20, 2015+i%11, CASE WHEN i%10=0 THEN NULL ELSE 5.2 END FROM seq;
+ INSERT INTO COND SELECT CN,1,161 FROM PLOT;
+ INSERT INTO POP_PLOT_STRATUM_ASSGN SELECT CN,482023 FROM PLOT;""")
+ result=c.growth(s)
+ counties=[1+i%20 for i in range(200) if i%20!=19 and i not in (0,1)]
+ counties.extend(1+i%20 for i in range(1,100001) if i%10)
+ assert result['statewide']=={'pairs':len(counties),'counties':len(set(counties))},result
+ assert result['region']['pairs']==sum(k<=15 for k in counties)
+ assert result['provisional']=={'pairs':100200,'counties':20}
+ print(json.dumps(result,sort_keys=True))
+finally: c.doCleanups()
+PY
+{"effective_release": "2026-02-01", "engine": {"binary_sha256": "9496b9de74d2a79ff94cf83b79d9a2ac34fccf3db0c6c0ff052e23b78ec1e044", "name": "sqlite3", "version": "3.54.0"}, "evalid": 482023, "evaluation_type": "EXPGROW", "excluded": {"missing_remper": 10, "nonpositive_remper": 2}, "label": "growth_support", "predicate_sha256": "c6ad45037b6bf40749e9c5b2ee5adacd61757cfb9e37fcc9f231b26ee16c6252", "provisional": {"counties": 20, "pairs": 200}, "region": {"counties": 15, "name": "east_tx", "pairs": 148}, "selection_sha256": "27ec330f34c4dbfac7115bd8c90ebd1aec694e8a5dbb5f887449c50f81747b70", "snapshot_sha256": "4c6f1fb59be342e6e8dcde8aded852199b730f5c8af038999afb3b14710f60a7", "state": "TX", "statewide": {"counties": 19, "pairs": 188}, "tx_shortfall": {"counties": 1, "pairs": 12}, "volume_edition": "NSVB-2023-09"}
+{"effective_release": "2026-02-01", "engine": {"binary_sha256": "9496b9de74d2a79ff94cf83b79d9a2ac34fccf3db0c6c0ff052e23b78ec1e044", "name": "sqlite3", "version": "3.54.0"}, "evalid": 482023, "evaluation_type": "EXPGROW", "excluded": {"missing_remper": 10010, "nonpositive_remper": 2}, "label": "growth_support", "predicate_sha256": "c6ad45037b6bf40749e9c5b2ee5adacd61757cfb9e37fcc9f231b26ee16c6252", "provisional": {"counties": 20, "pairs": 100200}, "region": {"counties": 15, "name": "east_tx", "pairs": 65148}, "selection_sha256": "6acad08b190dc62eba4c1447fdaa4b2038900941eff245b0d5dec615f005a53f", "snapshot_sha256": "4fcd1860b9f3805dcb2e9b41ff7d96096e07512d92bbca20a2a5653d4630d640", "state": "TX", "statewide": {"counties": 20, "pairs": 90188}, "tx_shortfall": {"counties": 0, "pairs": 0}, "volume_edition": "NSVB-2023-09"}
+Reproduce the comparisons by placing the three files below in .scratch/ff-growth-topaz, then run python3 -BI .scratch/ff-growth-topaz/generate.py from the repo root.
+The comparison build used 76a14fa276fb37b7500ddf83f2246011776eebd3. Re-running the generator against 0da8f31a1a62f1467332eb600c98571bd300339d and its repaired eight-column query produced identical cases.txt bytes verified by cmp and b3sum.
+db373564e213615cb4036cc111eefaba18878f7f6d1789c5d31431b96aefff63  .scratch/ff-growth-topaz/cases.txt
+SQLite command and wedge rehearsal matched 56 counts and 8 refusals
+db373564e213615cb4036cc111eefaba18878f7f6d1789c5d31431b96aefff63  .scratch/ff-growth-topaz/cases.txt
+rch exec --require-remote --base 76a14fa276fb37b7500ddf83f2246011776eebd3 --clean-overlay --worker ts1 --overlay-path .scratch/ff-growth-topaz -- cargo run -j 2 --manifest-path .scratch/ff-growth-topaz/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false
+RCH 30160500071333923 exited 0 with terminal acknowledgment and was released.
+Matched 64/64 generated cases against count_fia_pairs
+[RCH] remote ts1 (25.2s)
+[RCH] clean-overlay receipt: base=76a14fa276fb37b7500ddf83f2246011776eebd3 overlay-fingerprint=aee6cbea0b0f8aae6bbb273cff7b16f48bf8f5173a421a082448391fa8ffaa2a tree=7f3f18d343d7b1cf5ec8ade2ef61d23f865e3836
+=== Cargo.toml
+[package]
+name = "ff-growth-comparison"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+fforest-verify = { path = "../../crates/fforest-verify", features = ["t-layer"] }
+=== generate.py
+"""Run from repository root with python3 -BI. Synthetic keys only."""
+from pathlib import Path
+import random, sys
+base=Path(__file__).resolve().parent
+sys.path[:0] = ['tests','e2e']
+from test_fiadb_counts import Command, closing, sqlite3, PIN
+import wedge_rehearsal as w
+Command.setUpClass()
+rng=random.Random(278512)
+checks=refusals=0
+with (base/'cases.txt').open('w') as out:
+    for case in range(64):
+        c=Command()
+        try:
+            c.setUp()
+            selection=c.growth_data()
+            tx=case%2==0
+            state,code,region=('TX',48,'east_tx') if tx else ('LA',22,'west_la')
+            counties=(19+case%3) if tx else 1
+            roster={k:(region if k<=15 or not tx else 'other') for k in
+                    (range(1,counties+1) if tx else [85])}
+            selection.update(state=state,counties={str(code*1000+k):v for k,v in roster.items()})
+            raw=[]
+            with closing(sqlite3.connect(c.path)) as db:
+                db.executescript(f"""DELETE FROM PLOT; DELETE FROM COND; DELETE FROM POP_PLOT_STRATUM_ASSGN;
+                 UPDATE POP_EVAL SET STATECD={code}; UPDATE POP_EVAL_TYP SET STATECD={code};""")
+                for i in range(199+case%3 if case<18 else 430):
+                    key=str(98765432109876543+i)
+                    previous=str(98765432109875543+i)
+                    county=(i%counties+1) if tx else 85
+                    yr,rem,ev,planted,kind=2015+i%11,5100,PIN,1,161
+                    if case>=18 and i>0:
+                        yr=rng.randint(2014,2026)
+                        rem=rng.choice([None,0,-100,100,3100,7300,5100])
+                        ev=rng.choice([PIN,PIN,PIN+1])
+                        planted=rng.choice([0,1,1,1])
+                        kind=rng.choice([161,161,162])
+                    for repeat in range(1+int(i%11==0)):
+                        prev,cc=previous,county
+                        if case>=56 and i==0 and repeat:
+                            if case<60: prev=key
+                            else: prev='other'
+                        area=roster[cc]
+                        db.execute("INSERT INTO PLOT VALUES (?,?,?,?,?,?)",(key,prev,code,cc,yr,None if rem is None else rem/1000))
+                        db.execute("INSERT INTO COND VALUES (?,?,?)",(key,planted,kind))
+                        db.execute("INSERT INTO POP_PLOT_STRATUM_ASSGN VALUES (?,?)",(key,ev))
+                        print(code,cc,area,ev,key,prev,yr,rem or 0,planted,kind,file=out)
+                        raw.append((code,key,prev,cc,yr,area=='east_tx',area=='west_la',state,
+                                    'fixture-grow' if ev==PIN else 'other',planted,kind,rem))
+                db.commit()
+            if case>=56:
+                assert 'REF-218' in c.growth(selection,status=3,state=state)
+                try: w.eligible(w.snapshot(raw),'fixture-grow')
+                except w.Block: pass
+                else: raise AssertionError(case)
+                print("compare FFOREST-REF-218",file=out)
+                refusals+=1
+            else:
+                result=c.growth(selection,state=state)
+                pair=lambda d:[d["counties"],d["pairs"]]
+                values=(pair(result["statewide"])+pair(result["region"])+[0,0] if tx else
+                        [0,0,0,0]+pair(result["region"]))
+                other=w.summarize(w.eligible(w.snapshot(raw),'fixture-grow'))
+                assert values==other["tx"]+other["east_tx"]+other["west_la"],case
+                print("compare",*values,file=out)
+                checks+=1
+        finally:
+            c.doCleanups()
+print("SQLite command and wedge rehearsal matched",checks,"counts and",refusals,"refusals")
+=== src/main.rs
+use fforest_verify::gates::wedge01::{count_fia_pairs, FiaConditionRow};
+fn main() {
+    let cases = include_str!("../cases.txt");
+    let mut n = 0;
+    let mut rows = vec![];
+    for line in cases.lines() {
+        if let Some(expected) = line.strip_prefix("compare ") {
+            let got = match count_fia_pairs("482023",&rows) {
+                Ok(s) => format!("{} {} {} {} {} {}",s.tx_counties, s.tx_valid_pairs,
+                    s.east_tx_counties,s.east_tx_valid_pairs,s.w_la_counties,s.w_la_valid_pairs),
+                Err(r) => r.code().to_string(),
+            };
+            assert_eq!(expected,got,"case {n}");
+            n+=1;
+            rows.clear();
+            continue;
+        }
+        let a = line.split_whitespace().collect::<Vec<_>>();
+        rows.push(FiaConditionRow {
+            state_cd: a[0].parse().unwrap(), state: if a[0]=="48" {"TX"} else {"LA"}.into(),
+            county_cd:a[1].parse().unwrap(), is_east_tx:a[2]=="east_tx", is_w_la:a[2]=="west_la",
+            evalid:a[3].into(), plt_cn:a[4].into(), prev_plt_cn:a[5].into(),
+            measyear:a[6].parse().unwrap(), remper_thousandths:a[7].parse().unwrap(),
+            stdorgcd:a[8].parse().unwrap(), fortypcd:a[9].parse().unwrap(),
+        });
+    }
+    assert!(rows.is_empty());
+    assert_eq!(n,64);
+    println!("Matched {n}/64 generated cases against count_fia_pairs");
+}

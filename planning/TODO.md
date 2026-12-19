@@ -15,7 +15,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     columns consumed by Rust quarantine and refuse self-links there too. 15/15 Python
     wedge tests passed after the repair in `89367370`.
   - [ ] Compare the Rust counter with the rehearsal and retain the results.
-- [ ] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
+- [x] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
   - [x] Pin state, member, EXPGROW, release, edition and county roster together.
   - [x] Refuse one population key assigned to two evaluations. Before the repair this
     substitution still reported 20 counties with 200 pairs.
@@ -27,14 +27,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     All 17 FIADB query and command tests and 11 rehearsal tests passed.
   - [x] Check 100,200 generated visits by enumeration. The added rows restored the
     twentieth county. 90,188 pairs qualified including 65,148 in the selected region.
-  - [ ] Check independent counts, document the command and retain the replay.
-- [ ] **ff-wp-03-bmd.26** Measure a captured public state archive in ingest.
+  - [x] [Reproduce the growth comparison](../docs/delivery/artifacts/fd111b28d98b313421c4b6dcf9d762aef89d8251ef0814edadb17c5f78571710).
+    The SQLite command, rehearsal and Rust counter agreed on 56 generated counts and
+    eight refusals. The corrected rehearsal regenerated identical comparison bytes.
+- [x] **ff-wp-03-bmd.26** Measure a captured public state archive in ingest.
   - [x] Verify the handoff, state, release, status, receipt, terms and archive pins.
   - [x] Read one size-bounded database into private scratch without trusting archive paths.
   - [x] Exercise an actual capture and handoff on loopback. Compare with the standalone
     command and test damaged, ambiguous, protected and pending inputs.
   - [x] Verify that the store is unchanged, scratch is empty and no private keys leave ingest.
-  - [ ] Document the archive command and retain the successful and refused cases.
+  - [x] Document the archive command and [retain its checks](../docs/delivery/artifacts/8263b930876cdd18a55f9f965205a155d38db2f9fb36a1a8ecf6afc599cfa7c1).
+    All five archive tests and 17 standalone tests passed on `0da8f31a`. The first pass
+    derives a member digest even when the caller has only the reviewed handoff.
 - [ ] Recheck Python discovery, remote builds and static checks, Beads closures and dependencies.
 
 ## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)

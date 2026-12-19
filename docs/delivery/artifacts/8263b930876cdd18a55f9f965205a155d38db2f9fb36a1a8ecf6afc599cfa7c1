@@ -1,0 +1,30 @@
+ff-wp-03-bmd.26   0da8f31a1a62f1467332eb600c98571bd300339d
+Run from the repository root with an installed curl and sqlite3. The test serves generated public files only on loopback. It runs the capture and export code with the fixture account, then closes the server before measuring. No publisher access, custody payload, production role, release approval or gate.
+python3 -BI -m unittest discover -s tests -p "test_fiadb*.py" -v
+test_changed_store_objects (test_fiadb_capture.Capture.test_changed_store_objects) ... ok
+test_extra_member_or_corrupt_archive (test_fiadb_capture.Capture.test_extra_member_or_corrupt_archive) ... ok
+test_handoff_is_unambiguous_public_and_settled (test_fiadb_capture.Capture.test_handoff_is_unambiguous_public_and_settled) ... ok
+test_offline_measurement_matches_the_member (test_fiadb_capture.Capture.test_offline_measurement_matches_the_member) ... ok
+test_release_and_member_substitutions (test_fiadb_capture.Capture.test_release_and_member_substitutions) ... ok
+test_binary_substitutions_reach_the_command (test_fiadb_counts.Command.test_binary_substitutions_reach_the_command) ... ok
+test_database_and_executable_pins (test_fiadb_counts.Command.test_database_and_executable_pins) ... ok
+test_evaluation_and_conflicting_repeats (test_fiadb_counts.Command.test_evaluation_and_conflicting_repeats) ... ok
+test_growth_interval_types_and_conflicts (test_fiadb_counts.Command.test_growth_interval_types_and_conflicts) ... ok
+test_growth_matches_type_to_the_selected_population (test_fiadb_counts.Command.test_growth_matches_type_to_the_selected_population) ... ok
+test_growth_roster_and_pins (test_fiadb_counts.Command.test_growth_roster_and_pins) ... ok
+test_growth_shortfall (test_fiadb_counts.Command.test_growth_shortfall) ... ok
+test_growth_west_la_has_no_invented_threshold (test_fiadb_counts.Command.test_growth_west_la_has_no_invented_threshold) ... ok
+test_malformed_schema_and_content (test_fiadb_counts.Command.test_malformed_schema_and_content) ... ok
+test_provenance_read_only_and_replay (test_fiadb_counts.Command.test_provenance_read_only_and_replay) ... ok
+test_scope_and_thresholds_on_disk (test_fiadb_counts.Command.test_scope_and_thresholds_on_disk) ... ok
+test_sidecars_are_not_ignored (test_fiadb_counts.Command.test_sidecars_are_not_ignored) ... ok
+test_absent_population_differs_from_zero_eligible_visits (test_fiadb_counts.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_byte_strings_do_not_supply_codes_or_years (test_fiadb_counts.Predicate.test_byte_strings_do_not_supply_codes_or_years) ... ok
+test_conflict_checked_before_deduplication (test_fiadb_counts.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (test_fiadb_counts.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (test_fiadb_counts.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 10.643s
+
+OK

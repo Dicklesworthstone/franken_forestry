@@ -8,6 +8,7 @@ from dispatch import decimal_text
 from owners import settle
 from receivables import application_bucket, balances, display_revisions
 from sale import dollars, iso_day, load_terms
+from shift_progress import read_rejections
 
 
 MONEY = ("accepted", "invoiced", "buyer_gap", "buyer_excess", "buyer_unmatched",
@@ -21,11 +22,12 @@ JOB_MONEY = ("accepted", "commission", "logging", "haul", "purchase", "setup", "
              "service_excess", "service_unmatched", "owner_excess", "reserve")
 
 
-def job_margin(owners, deliveries, bids, costs, by_mill, totals):
+def job_margin(owners, deliveries, bids, costs, by_mill, totals, trips):
     """Price wood at the source tract. Leave shared costs at their mill."""
+    fields = JOB_MONEY + (("rejection",) if trips else ())
     tracts, sources, mills = {}, {}, {}
     for name, tract in owners["by_tract"].items():
-        row = dict.fromkeys((k + "_cents" for k in JOB_MONEY), 0)
+        row = dict.fromkeys((k + "_cents" for k in fields), 0)
         row.update(tickets=len(tract["tickets"]), owner=tract["owner"], purchase_cents=tract["purchase_cents"],
                    owner_excess_cents=tract["excess_cents"])
         tracts[name] = row
@@ -44,6 +46,14 @@ def job_margin(owners, deliveries, bids, costs, by_mill, totals):
             row["commission_cents"] += bids[key[0]].fee(gross)
     if sources.keys() != deliveries.keys():
         raise ValueError("accepted mill tickets missing from purchases")
+    for trip in trips:
+        name = trip["tract"]
+        if name not in tracts or owners["by_tract"][name]["signed"] > trip["rejected"]:
+            raise ValueError(f"rejection {trip['reference']} needs a signed source tract")
+        delivery = trip.get("redelivery")
+        if delivery and sources[delivery["bid"], delivery["ticket"]] is not tracts[name]:
+            raise ValueError(f"redelivery of {trip['load']} differs from its original source tract")
+        tracts[name]["rejection_cents"] += trip["extra_cents"]
     for line in costs["lines"]:
         if line["accepted"]:
             row = sources[line["bid"], line["ticket"]]
@@ -51,14 +61,15 @@ def job_margin(owners, deliveries, bids, costs, by_mill, totals):
             row["service_excess_cents"] += line["excess_cents"]
     for mill, r in by_mill.items():
         if r["setup_cents"] or r["service_unmatched_cents"]:
-            row = dict.fromkeys((k + "_cents" for k in JOB_MONEY), 0)
+            row = dict.fromkeys((k + "_cents" for k in fields), 0)
             row.update(tickets=0, owner="", setup_cents=r["setup_cents"],
                        service_unmatched_cents=r["service_unmatched_cents"])
             mills[mill] = row
 
-    combined = dict.fromkeys((k + "_cents" for k in JOB_MONEY), 0)
+    combined = dict.fromkeys((k + "_cents" for k in fields), 0)
     for row in [*tracts.values(), *mills.values()]:
         cost = sum(row[k + "_cents"] for k in ("commission", "logging", "haul", "purchase", "setup"))
+        cost += row.get("rejection_cents", 0)
         row["contribution_cents"] = row["accepted_cents"] - cost
         row["reserve_cents"] = (cost + row["service_excess_cents"] + row["service_unmatched_cents"]
                                 + row["owner_excess_cents"])
@@ -107,7 +118,7 @@ def return_reserve(book, selection):
     return dict(selection=selection, cases=cases, cash_reserve_cents=cash, credit_reserve_cents=credit)
 
 
-def margins(directory, cutoff, *, purchases=False, terms=None):
+def margins(directory, cutoff, *, purchases=False, terms=None, proposal=None):
     if terms is None:
         terms = load_terms(directory)
     _, _, bids = terms
@@ -117,9 +128,15 @@ def margins(directory, cutoff, *, purchases=False, terms=None):
     deliveries = {(r["bid"], r["ticket"]): (iso_day(r["delivered"]), r["accepted"])
                   for r in detail["lines"] if r["accepted"]}
     costs = audit_costs(directory, cutoff, terms, deliveries)
+    trips = read_rejections(directory, cutoff, terms, deliveries, proposal)
+    fields = MONEY + (("rejection",) if trips else ())
     by_mill = {mill: dict.fromkeys(["tickets", "buyer_exceptions", "cost_exceptions",
-                                    *(k + "_cents" for k in MONEY)], 0)
+                                    *(k + "_cents" for k in fields)], 0)
                for mill in sorted(book["buyer_by_bid"])}
+    for trip in trips:
+        if trip["bid"] not in by_mill:
+            raise ValueError(f"rejection {trip['reference']} needs a buyer mapping")
+        by_mill[trip["bid"]]["rejection_cents"] += trip["extra_cents"]
     for line in detail["lines"]:
         bid = bids[line["bid"]]
         result = by_mill[line["bid"]]
@@ -159,7 +176,7 @@ def margins(directory, cutoff, *, purchases=False, terms=None):
         by_mill[row["bid"]]["follow_up_cents"] += row["follow_up_cents"]
 
     for r in by_mill.values():
-        charges = r["commission_cents"] + r["setup_cents"]
+        charges = r["commission_cents"] + r["setup_cents"] + r.get("rejection_cents", 0)
         r["contract_cost_cents"] = charges + r["logging_cents"] + r["haul_cents"]
         r["contribution_cents"] = r["accepted_cents"] - r["contract_cost_cents"]
         r["cost_reserve_cents"] += charges
@@ -170,13 +187,13 @@ def margins(directory, cutoff, *, purchases=False, terms=None):
     receipts = {key: sum(r[key] for r in book["buyers"].values())
                 for key in ("cleared_cents", "unapplied_cents", "pending_cents", "returned_cents")}
     exceptions = detail["exception_count"] + costs["exception_count"]
-    extra = {}
+    extra = {"rejections": trips} if trips else {}
     coverage = totals
     if purchases:
         owners = settle(directory, cutoff)
         if owners["sale"] != book["sale"]:
             raise ValueError("owner settlement belongs to another sale")
-        job = job_margin(owners, deliveries, bids, costs, by_mill, totals)
+        job = job_margin(owners, deliveries, bids, costs, by_mill, totals, trips)
         extra["job"] = job
         exceptions += owners["exception_count"]
         coverage = job["totals"]
@@ -200,28 +217,32 @@ def margins(directory, cutoff, *, purchases=False, terms=None):
 def export_margins(report):
     writer = csv.writer(sys.stdout, lineterminator="\n")
     counts = ("tickets", "buyer_exceptions", "cost_exceptions")
-    writer.writerow(["sale", "as_of", "bid", "buyer", *counts, *(k + "_usd" for k in MONEY)])
+    fields = MONEY + (("rejection",) if "rejections" in report else ())
+    writer.writerow(["sale", "as_of", "bid", "buyer", *counts, *(k + "_usd" for k in fields)])
     for mill, r in report["by_mill"].items():
         writer.writerow([report["sale"], report["as_of"], mill, report["collections"]["buyer_by_bid"][mill],
-                         *(r[k] for k in counts), *(decimal_text(r[k + "_cents"], 2) for k in MONEY)])
+                         *(r[k] for k in counts), *(decimal_text(r[k + "_cents"], 2) for k in fields)])
 
 
 def export_tracts(report):
     job = report["job"]
     writer = csv.writer(sys.stdout, lineterminator="\n")
+    fields = JOB_MONEY + (("rejection",) if "rejections" in report else ())
     writer.writerow(["sale", "as_of", "scope", "tract", "mill", "owner", "tickets",
-                     *(k + "_usd" for k in JOB_MONEY)])
+                     *(k + "_usd" for k in fields)])
     for scope, rows in [("tract", job["by_tract"]), ("mill_cost", job["mill_costs"])]:
         for name, r in rows.items():
             identifiers = [name, ""] if scope == "tract" else ["", name]
             writer.writerow([report["sale"], report["as_of"], scope, *identifiers, r["owner"], r["tickets"],
-                             *(decimal_text(r[k + "_cents"], 2) for k in JOB_MONEY)])
+                             *(decimal_text(r[k + "_cents"], 2) for k in fields)])
 
 
 def display_margins(report):
     t, money = report["totals"], report["receipts"]
     print(f"Sim timber margins  |  {report['sale']} through {report['as_of']}  |  {t['tickets']} tickets")
     display_revisions(report["collections"])
+    if "rejections" in report:
+        print(f"Rejected trips {len(report['rejections'])}  |  included extra cost {dollars(t['rejection_cents'])}")
     if "job" in report:
         result = report["job"]["totals"]
         print(f"Job contribution after purchases {dollars(result['contribution_cents'])}"

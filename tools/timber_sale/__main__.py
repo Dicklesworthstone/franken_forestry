@@ -228,7 +228,8 @@ def main():
     if not (args.dispatch_csv and args.dispatch) and (args.closed is not None or args.extra_slot is not None):
         parser.error("--closed and --extra-slot select a --dispatch-csv scenario")
     try:
-        if args.dispatch and any((args.directory / name).exists() for name in ("load_tickets.csv", "in_transit.csv")):
+        if args.dispatch and any((args.directory / name).exists()
+                                 for name in ("load_tickets.csv", "in_transit.csv", "rejections.csv")):
             parser.error("shift progress present, use --next-loads with --resume-from to avoid repeat dispatch")
         if args.next_loads:
             caps = {}

@@ -1,16 +1,84 @@
 """Match an original dispatch to accepted scale in one intake window."""
 
 import csv
+from dataclasses import replace
 import json
 import sys
 
-from dispatch import Intake, Market, decimal_text
-from sale import MAX_PRICE, dollars, iso_day, number, rows, same_sale
+from dispatch import Intake, Market, decimal_text, read_dispatch
+from sale import MAX_PRICE, amount, dollars, iso_day, label, number, rows, same_sale
 
 
 MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
 IDENTITY = "sale as_of load tract product unit quantity current_bid locked action bid buyer".split()
 JOB_FIELDS = ["job_cash_usd", "cash_floor_usd", "budget_usd"]
+
+
+def load_sources(directory, market):
+    origins = {}
+    for where, row in rows(directory / "load_origins.csv", "sale load tract"):
+        same_sale(row, market.sale, where)
+        key = row["load"]
+        if key not in market.loads or key in origins:
+            raise ValueError(f"{where} expected a unique proposed load")
+        origins[key] = label(row["tract"])
+    if origins.keys() != market.loads.keys():
+        raise ValueError("load_origins.csv must cover every proposed load")
+    return origins
+
+
+def read_rejections(directory, cutoff, terms, deliveries, proposal):
+    """A failed trip costs money but leaves the whole load in custody."""
+    path = directory / "rejections.csv"
+    if not path.exists():
+        return []
+    if proposal is None:
+        market = Market(*read_dispatch(directory, terms))
+        origins = load_sources(directory, market)
+    else:
+        market, origins = proposal
+    accepted, linked = {}, set()
+    for where, row in rows(directory / "load_tickets.csv", "sale load bid ticket", allow_empty=True):
+        same_sale(row, market.sale, where)
+        key, bid = row["load"], row["bid"]
+        ticket = bid, row["ticket"]
+        if ticket in deliveries:
+            if key not in market.loads or key in accepted or ticket in linked:
+                raise ValueError(f"{where} expected a unique load and unique accepted ticket")
+            linked.add(ticket)
+            accepted[key] = dict(bid=bid, ticket=row["ticket"], delivered=deliveries[ticket][0].isoformat())
+    references, dates, attempts = set(), set(), set()
+    trips = []
+    fields = "sale load bid rejected reference slot_used extra_usd"
+    for where, row in rows(path, fields, allow_empty=True):
+        same_sale(row, market.sale, where)
+        key, bid = row["load"], row["bid"]
+        load = market.loads.get(key)
+        if not load or bid not in market.mills:
+            raise ValueError(f"{where} unknown load or mill")
+        day, ref = iso_day(row["rejected"]), label(row["reference"])
+        cost = amount(row, "extra_usd", where)
+        if row["slot_used"] not in ("0", "1"):
+            raise ValueError(f"{where} use slot_used=0 or 1")
+        if ref in references or (key, day) in dates or (key, bid) in attempts:
+            raise ValueError(f"{where} repeated rejection reference, load date or destination")
+        references.add(ref)
+        dates.add((key, day))
+        attempts.add((key, bid))
+        if day > cutoff:
+            continue
+        if load.locked:
+            raise ValueError(f"{where} resolve the locked commitment for {key} before replanning")
+        trip = dict(load=key, tract=origins[key], bid=bid, rejected=day.isoformat(), reference=ref,
+                    slot_used=row["slot_used"] == "1", extra_cents=cost, product=load.product,
+                    quantity_thousandths=load.quantity, unit=market.units[load.product])
+        if key in accepted:
+            delivery = accepted[key]
+            if delivery["bid"] == bid or delivery["delivered"] <= trip["rejected"]:
+                raise ValueError(f"{where} {key} needs later acceptance at a different mill")
+            trip["redelivery"] = delivery
+        trips.append(trip)
+    return sorted(trips, key=lambda r: (r["rejected"], r["load"]))
 
 
 def read_decision(path, cutoff, *, after=None):
@@ -143,6 +211,8 @@ def pending_routes(path, sale, mills, loads, snapshot):
         load = loads.pop(key, None)
         if not load:
             raise ValueError(f"{where} unknown, duplicate or already accepted load {key}")
+        if bid in load.excluded:
+            raise ValueError(f"{where} {key} was rejected by {bid}")
         if load.locked and bid != load.current:
             raise ValueError(f"{where} destination conflicts with commitment for {key}")
         take_slot(mills, bid, load.product, where)
@@ -162,6 +232,13 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
                 if t["accepted"] and t["delivered"] > start}
     mills = {k: Intake(v.slots, v.limits.copy()) for k, v in market.mills.items()}
     loads, completed = market.loads.copy(), []
+    for trip in shift.rejections:
+        key, bid = trip["load"], trip["bid"]
+        if trip["rejected"] <= start:
+            raise ValueError(f"rejection {trip['reference']} must be after the original dispatch")
+        if trip["slot_used"]:
+            take_slot(mills, bid, trip["product"], f"rejection {trip['reference']}")
+        loads[key] = replace(loads[key], excluded=loads[key].excluded | {bid})
     for where, row in rows(path, "sale load bid ticket", allow_empty=True):
         same_sale(row, market.sale, where)
         key, bid, ticket = row["load"], row["bid"], row["ticket"]
@@ -210,6 +287,9 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
                     job_change_cents=shift.earnings - original.earnings,
                     completed=sorted(completed, key=lambda r: r["load"]),
                     intake={k: dict(slots=v.slots, product_slots=v.limits) for k, v in mills.items()})
+    if shift.rejections:
+        progress["rejections"] = shift.rejections
+        progress["rejection_cost_cents"] = sum(r["extra_cents"] for r in shift.rejections)
     if transit:
         reserved = progress["in_transit"] = shift.reserve_transit(transit)
         for r in reserved["lines"]:
@@ -217,12 +297,19 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
     return Market(market.sale, market.units, market.bids, mills, loads), progress
 
 
+def active_routes(progress):
+    routes = progress.get("issued_routes", progress["original_routes"])
+    # A failed trip ends the old instruction. Any restart needs a new one.
+    returned = set(progress.get("returned_to_landing", ()))
+    return {k: v for k, v in routes.items() if k not in returned}
+
+
 def with_progress(report, progress):
     if progress is not None:
         report["progress"] = progress
         if report["best"]:
             changes = progress["changes"] = []
-            instructions = progress.get("issued_routes", progress["original_routes"])
+            instructions = active_routes(progress)
             for r in report["best"]["lines"]:
                 prior = instructions.get(r["load"])
                 if prior != r["bid"]:
@@ -242,6 +329,14 @@ def with_progress(report, progress):
 def display_progress(progress):
     print(f"Since {progress['original_as_of']}  |  {len(progress['completed'])} delivered"
           f"  |  {progress['remaining']} remaining")
+    if "rejections" in progress:
+        print(f"Rejected trips {len(progress['rejections'])}  |  extra cost {dollars(progress['rejection_cost_cents'])}")
+        for trip in progress["rejections"]:
+            slot = "slot used" if trip["slot_used"] else "slot released"
+            print(f"  {trip['rejected']}  |  {trip['load']} rejected by {trip['bid']}  |  {trip['reference']}"
+                  f"  |  {slot}  |  {dollars(trip['extra_cents'])}")
+        if progress.get("returned_to_landing"):
+            print(f"Back at landing awaiting new instructions  |  {', '.join(progress['returned_to_landing'])}")
     for line in progress["completed"]:
         note = ", ".join(line["changes"]) or "as planned"
         bill = f"{line['invoice']} {dollars(line['billed_cents'])}" if line["invoice"] else "unbilled"

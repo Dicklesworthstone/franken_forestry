@@ -257,6 +257,207 @@ class NextLoads(unittest.TestCase):
     def transit(self, *links):
         (self.folder / "in_transit.csv").write_text("sale,load,bid\n" + "".join(f"{s}\n" for s in links))
 
+    def reject(self, *entries):
+        (self.folder / "rejections.csv").write_text(
+            "sale,load,bid,rejected,reference,slot_used,extra_usd\n" + "".join(r + "\n" for r in entries))
+
+    def returned_truck(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        issued = self.issue("road.json", *resume, "--job-cash", "16549.20")
+        self.transit()
+        self.reject("South80,T05,Fork,2026-12-01,FO-5,1,192")
+        return resume + issued
+
+    def test_rejection_releases_transit_and_respects_restart_cost_to_the_cent(self):
+        args = self.returned_truck()
+        day = "2026-12-01"
+        one = (*args, "--max-changes", "1")
+        below = self.job_funded("16553.44", *one, day=day)
+        at = self.job_funded("16553.45", *one, day=day)
+        held = self.job_funded("17000", *args, "--max-changes", "0", day=day)
+        prior = json.loads(Path(args[-1]).read_text())
+        for result in (below, held):
+            self.assertEqual(result["best"]["routes"], prior["best"]["routes"])
+            self.assertEqual(result["progress"]["changes"], [])
+            self.assertEqual(result["progress"]["change_since_issue_cents"], -81312 - 19200)
+        progress = at["progress"]
+        self.assertEqual(progress["returned_to_landing"], ["T05"])
+        self.assertEqual(progress["remaining"], 9)
+        self.assertEqual([r["load"] for r in progress["completed"]], ["T02", "T06", "T11"])
+        self.assertEqual(progress["totals"]["gross_cents"], prior["progress"]["totals"]["gross_cents"])
+        self.assertEqual(progress["totals"]["billed_cents"], 350000)
+        self.assertEqual(progress["intake"], prior["progress"]["intake"])
+        self.assertNotIn("in_transit", progress)
+        self.assertEqual(at["credit_room_cents"]["Union"], 1085000)
+        self.assertNotIn("in_transit_reserve_cents", at["job_cash"])
+        self.assertEqual(at["job_cash"]["rejection_in_work_reserve_cents"], 19200)
+        self.assertEqual(at["budget_cents"], at["best"]["cost_cents"])
+        self.assertEqual(at["best"], self.report(*one, day=day, budget="3255.18")["best"])
+        self.assertEqual(at["best"]["projected_job_cents"], 335576)
+        self.assertEqual(progress["changes"], [dict(load="T05", previous_bid=None, bid="Valley", change="start")])
+        self.assertNotIn("T05", self.job_funded("16553.45", *one, "--cash-floor", "0.01", day=day)["best"]["routes"])
+        export = self.cli(*one, "--changes-csv", budget="3255.18", day=day)
+        change, = csv.DictReader(io.StringIO(export))
+        self.assertEqual([change[k] for k in ("load", "previous_bid", "change", "bid")], ["T05", "", "start", "Valley"])
+        self.assertEqual(json.loads(change["rejected_mills_json"]), ["Fork"])
+        self.assertIn("T05 rejected by Fork", self.cli(*one, day=day))
+        self.assertNotIn("T05", self.cli(*one, "--progress-csv", day=day))
+
+    def test_rejection_keeps_one_expense_through_redelivery_and_scale(self):
+        args = self.returned_truck()
+        sent = self.issue("retry.json", *args, "--job-cash", "17000", "--max-changes", "1", day="2026-12-01")
+        self.transit("South80,T05,Valley")
+        args += sent
+        pending = self.issue("pending.json", *args, "--job-cash", "17000", day="2026-12-02")
+        args += pending
+        day = "2026-12-03"
+        before = self.job_funded("17000", *args, day=day)
+        self.assertEqual(before["progress"]["in_transit"]["cost_cents"], 67680)
+        self.assertNotIn("redelivery", before["progress"]["rejections"][0])
+        self.transit()
+        self.assertIn("was in transit", self.cli(*args, day=day, status=2))
+        ref = dict(sale="South80", bid="Valley", ticket="004")
+        self.write("deliveries", self.read("deliveries") + [dict(**ref, delivered=day, product="Sawlog",
+                                                                unit="green_short_ton", quantity="24")])
+        self.write("origins", self.read("origins") + [dict(**ref, tract="South")])
+        self.write("load_tickets", self.read("load_tickets") + [dict(**ref, load="T05")])
+        after = self.job_funded("17000", *args, day=day)
+        self.assertEqual(after["job_before_cents"], before["job_before_cents"] + 144000 - 67680)
+        self.assertEqual(after["progress"]["rejection_cost_cents"], 19200)
+        self.assertEqual(after["progress"]["rejections"][0]["redelivery"],
+                         dict(bid="Valley", ticket="004", delivered=day))
+        self.assertEqual(after["progress"]["intake"], before["progress"]["intake"])
+        self.assertEqual(after["progress"]["totals"]["unbilled_cents"], 144000)
+        for key in ("budget_cents", "credit_room_cents", "best"):
+            self.assertEqual(before[key], after[key], key)
+        self.assertNotIn("T05", after["best"]["routes"])
+        self.change("rejections", lambda r: True, extra_usd="192.01")
+        self.assertIn("does not replay on 2026-12-01", self.cli(*args, day=day, status=2))
+        self.change("origins", lambda r: r["bid"] == "Valley" and r["ticket"] == "004", tract="North")
+        self.assertIn("original source tract", self.run_tool("--margins", day, "--purchases", status=2))
+
+
+    def test_rejection_reconciles_one_cost_by_mill_tract_and_job(self):
+        args = self.original_dispatch()
+        day = "2026-12-01"
+
+        def margins(*options):
+            return self.run_tool("--margins", day, *options, status=1)
+
+        original = json.loads(margins("--purchases", "--json"))
+        self.reject("South80,T05,Fork,2026-12-01,FO-5,0,192",
+                    "South80,T08,Ridge,2026-12-02,RI-8,1,14.25")
+        changed = json.loads(margins("--purchases", "--json"))
+        self.assertEqual(changed["collections"], original["collections"])
+        self.assertEqual(changed["costs"], original["costs"])
+        self.assertEqual(changed["job"]["settlement"], original["job"]["settlement"])
+        for path, reserve in [(("by_mill", "Fork"), "cost_reserve_cents"), (("totals",), "cost_reserve_cents"),
+                              (("job", "by_tract", "South"), "reserve_cents"), (("job", "totals"), "reserve_cents")]:
+            old, new = original, changed
+            for k in path:
+                old, new = old[k], new[k]
+            self.assertEqual(new["rejection_cents"], 19200)
+            self.assertEqual(new[reserve], old[reserve] + 19200)
+            self.assertEqual(new["contribution_cents"], old["contribution_cents"] - 19200)
+        for flags in [("--purchases", "--tracts-csv"), ("--margins-csv",)]:
+            self.assertEqual(sum(cents(r["rejection_usd"]) for r in csv.DictReader(io.StringIO(margins(*flags)))), 19200)
+        self.assertIn("included extra cost $192.00", margins())
+        self.assertEqual(self.report(*args, day=day)["progress"]["intake"]["Fork"]["slots"], 6)
+        self.assertEqual(self.report(*args, day="2026-12-02")["progress"]["rejection_cost_cents"], 20625)
+        short = self.job_funded("13298.26", *args, day=day, status=1)
+        self.assertIsNone(short["best"])
+        self.assertEqual(short["job_cash"]["shortfall_cents"], 1)
+        self.assertEqual(self.run_tool("--next-loads", day, "--job-cash", "13298.26", *args,
+                                       "--dispatch-csv", status=1), "")
+
+    def test_rejection_respects_slot_limits_and_holds_only_the_stranded_load(self):
+        args = self.returned_truck()
+        self.reject("South80,T05,Valley,2026-12-03,V5,0,0", "South80,T05,Ridge,2026-12-02,R5,1,7.10",
+                    "South80,T05,Fork,2026-12-01,FO-5,1,192")
+        report = self.report(*args, budget=10000)
+        progress = report["progress"]
+        self.assertEqual(progress["rejection_cost_cents"], 19910)
+        self.assertEqual(progress["intake"]["Ridge"]["slots"], 3)
+        self.assertEqual(progress["intake"]["Ridge"]["product_slots"]["Sawlog"], 4)
+        self.assertEqual(progress["intake"]["Valley"]["slots"], 4)
+        self.assertNotIn("T05", report["best"]["routes"])
+        self.assertIn("T07", report["best"]["routes"])
+        rows = list(csv.DictReader(io.StringIO(self.cli(*args, "--dispatch-csv", budget=10000))))
+        self.assertEqual(len(rows), 9)
+        truck, = [r for r in rows if r["load"] == "T05"]
+        self.assertEqual(truck["action"], "hold")
+        self.assertEqual(json.loads(truck["rejected_mills_json"]), ["Fork", "Ridge", "Valley"])
+        self.reject("South80,T05,Fork,2026-12-01,FO-5,1,192", "South80,T10,Ridge,2026-12-02,R10,1,10")
+        self.assertIn("no remaining intake", self.cli(*args, status=2))
+
+    def test_rejection_checks_dates_commitments_references_and_custody(self):
+        args = self.returned_truck()
+        trip = "South80,T05,Fork,2026-12-01,FO-5,1,192"
+        self.transit("South80,T05,Fork")
+        self.assertIn("was rejected by Fork", self.cli(*args, status=2))
+        self.transit()
+        for extra in ["South80,T07,Valley,2026-12-02,FO-5,0,3", "South80,T05,Fork,2026-12-02,F5,0,3",
+                      "South80,T05,Valley,2026-12-01,V5,0,3"]:
+            self.reject(trip, extra)
+            self.assertIn("repeated rejection", self.cli(*args, status=2))
+        for old, new in [("South80", "Other"), ("T05", "Missing"), ("Fork", "Missing"), ("FO-5", ""),
+                         ("1,192", "2,192"), ("192", "-1"), ("192", "14.221"), ("12-01", "13-01")]:
+            self.reject(trip.replace(old, new))
+            self.cli(*args, "--dispatch-csv", status=2)
+        self.reject(trip.replace("Fork", "Ridge"), trip.replace("FO-5", "FO-6").replace("12-01", "12-02"))
+        self.assertIn("was in transit", self.cli(*args, status=2))
+        self.reject(trip.replace("12-01", "11-28"))
+        self.assertIn("after the original dispatch", self.cli(*args, status=2))
+        for entry in ["T06,Fork,2026-11-29", "T06,Valley,2026-11-28", "T06,Fork,2026-11-30"]:
+            self.reject("South80," + entry + ",ref,0,0")
+            self.assertIn("later acceptance at a different mill", self.cli(*args, status=2))
+        self.reject(trip)
+        self.change("loads", lambda r: r["load"] == "T05", locked="1")
+        self.assertIn("locked commitment", self.cli(*args, status=2))
+        for name in ("in_transit", "load_tickets"):
+            (self.folder / (name + ".csv")).rename(self.folder / (name + ".old"))
+        self.assertIn("rejections.csv requires --resume-from", self.cli(status=2))
+        self.assertIn("shift progress present", self.run_tool("--dispatch", status=2))
+
+    def test_rejection_follows_borrowing_collection_delay_and_return_constraints(self):
+        args = self.returned_truck()
+        result = self.job_funded("17000", *args, "--finance", "--cover-buyer-late", "3", "--cover-any-return",
+                                 "--collect-for", "3500", day="2026-12-01")
+        self.assertEqual(result["return_cover"]["cash_reserve_cents"], 300000)
+        self.assertEqual(result["budget_cents"], 70173)
+        self.assertEqual(result["best"]["routes"]["T05"], "Valley")
+        self.assertEqual(result["selected"], "Season")
+        self.assertEqual(result["offers"]["Season"]["decision_net_cents"], 320124)
+        target = result["collection_goal"]["minimum"]
+        self.assertEqual(target["collection_cents"], 45601)
+        self.assertEqual(target["one_cent_less"], dict(reason="buyer_credit", gap_cents=1))
+        self.assertEqual(target["routes"]["T05"], "Ridge")
+        for offer in result["offers"].values():
+            self.assertNotEqual(offer.get("routes", {}).get("T05"), "Fork")
+
+
+    def test_rejection_ends_the_original_order_even_without_a_transit_snapshot(self):
+        args = self.original_dispatch()
+        day = "2026-12-01"
+        self.reject("South80,T05,Fork,2026-12-01,FO-5,0,0")
+        prior = self.report(*args, "--max-changes", "0", day="2026-11-30")
+        self.assertNotIn("rejections", prior["progress"])
+        self.assertEqual(prior["best"]["routes"]["T05"], "Fork")
+        held = self.report(*args, "--max-changes", "0", day=day)
+        orders = held["progress"]["original_routes"].copy()
+        self.assertEqual(orders.pop("T05"), "Fork")
+        self.assertEqual(held["best"]["routes"], orders)
+        self.assertEqual(held["progress"]["changes"], [])
+        issued = self.issue("restart.json", *args, "--budget", "5000", day=day)
+        restarted = json.loads(Path(issued[-1]).read_text())
+        self.assertIn(restarted["best"]["routes"]["T05"], ("Ridge", "Valley"))
+        later = self.report(*args, *issued, "--max-changes", "0", budget="5000", day="2026-12-02")
+        self.assertEqual(later["best"]["routes"], restarted["best"]["routes"])
+        self.assertEqual(later["progress"]["changes"], [])
+        self.assertNotIn("returned_to_landing", later["progress"])
+
+
     def test_transit_reprices_as_scale_without_repeating_the_truck(self):
         resume = self.original_dispatch()
         day = "2026-11-30"

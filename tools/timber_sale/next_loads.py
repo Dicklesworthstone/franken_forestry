@@ -10,9 +10,10 @@ import sys
 from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins, return_reserve
 from receivables import display_revisions
-from sale import MAX_PRICE, dollars, extension, load_terms, rows, same_sale
-from shift_progress import (IDENTITY, MONEY, dispatch_values, display_progress, read_decision, read_original,
-                            remaining_market, saved_number, verify_decision, verify_original, with_progress)
+from sale import MAX_PRICE, dollars, extension, load_terms
+from shift_progress import (IDENTITY, MONEY, active_routes, dispatch_values, display_progress, load_sources,
+                            read_decision, read_original, remaining_market, saved_number, verify_decision,
+                            verify_original, with_progress)
 
 
 MAX_LOADS = 200
@@ -25,7 +26,9 @@ class Shift:
         market = self.market = Market(*read_dispatch(directory, terms))
         if len(market.loads) > MAX_LOADS:
             raise ValueError(f"at most {MAX_LOADS} proposed loads for subset search")
-        report = margins(directory, cutoff, purchases=True, terms=terms)
+        self.origins = load_sources(directory, market)
+        report = margins(directory, cutoff, purchases=True, terms=terms, proposal=(market, self.origins))
+        self.rejections = report.get("rejections", [])
         self.book = report["collections"]
         self.exceptions = report["exception_count"]
         self.earnings = report["job"]["totals"]["contribution_cents"]
@@ -46,23 +49,18 @@ class Shift:
         # Setup is charged once per mill and sale, including previous work.
         self.setup = {k: 0 if report["by_mill"][k]["tickets"] else bid.fixed for k, bid in market.bids.items()}
         signed = self.signed = report["job"]["settlement"]["by_tract"]
-        self.origins, self.rates, self.quantities = {}, {}, {}
+        self.rates, self.quantities = {}, {}
         self.unused = {name: t["top_up_cents"] for name, t in signed.items()}
-        for where, row in rows(directory / "load_origins.csv", "sale load tract"):
-            same_sale(row, market.sale, where)
-            key, name = row["load"], row["tract"]
-            if name not in signed or key not in market.loads or key in self.origins:
-                raise ValueError(f"{where} expected a signed tract and unique proposed load")
-            self.origins[key] = name
+        for key, name in self.origins.items():
+            if name not in signed:
+                raise ValueError(f"load_origins.csv needs a signed tract for {key}")
             tract, grade = signed[name], market.loads[key].product
             if tract["form"] == "pay_as_cut":
                 details = tract["products"].get(grade)
                 if not details or details["unit"] != market.units[grade]:
-                    raise ValueError(f"{where} expected an agreed stumpage rate and matching unit")
+                    raise ValueError(f"load_origins.csv expected an agreed stumpage rate and matching unit for {key}")
                 self.rates[name, grade] = details["rate_cents"]
                 self.quantities[name, grade] = details["quantity_thousandths"]
-        if self.origins.keys() != market.loads.keys():
-            raise ValueError("load_origins.csv must cover every proposed load")
 
     def spending(self, budget, job_cash, floor):
         if job_cash is None:
@@ -81,6 +79,8 @@ class Shift:
                       shortfall_cents=max(0, -cash))
         if self.transit_cost:
             detail["in_transit_reserve_cents"] = self.transit_cost
+        if self.rejections:
+            detail["rejection_in_work_reserve_cents"] = sum(r["extra_cents"] for r in self.rejections)
         return cash, dict(job_cash=detail)
 
     def price(self, routes, *, room=None):
@@ -127,6 +127,8 @@ class Shift:
                 raise ValueError(f"commitment changed for {key}")
             if not mill:
                 continue
+            if mill in load.excluded:
+                raise ValueError(f"{key} was rejected by {mill}")
             detail = ticket(self.market.bids[mill], load)
             setup = self.setup[mill] if not mills[mill] else 0
             mills[mill] += 1
@@ -237,19 +239,27 @@ def replay_decision(directory, day, shift, saved, progress=None):
 
 def use_instructions(shift, progress, latest, obligations, limit):
     """Only the crew baseline moves. Accepted scale stays relative to the first dispatch."""
+    issued = latest["as_of"] if latest else progress["original_as_of"]
+    returned = {}
+    for trip in shift.rejections:
+        if trip["rejected"] > issued:
+            returned.setdefault(trip["load"], trip["bid"])
+    if returned:
+        progress["returned_to_landing"] = sorted(returned.keys() & shift.market.loads.keys())
     if latest:
         departed = {r["load"]: r["bid"] for r in progress.get("in_transit", {}).get("lines", [])}
         departed.update((r["load"], r["bid"]) for r in progress["completed"])
         for row in latest["progress"].get("in_transit", {}).get("lines", []):
-            if departed.get(row["load"]) != row["bid"]:
-                raise ValueError(f"{row['load']} was in transit and needs the same destination or matching scale")
+            key = row["load"]
+            if returned.get(key, departed.get(key)) != row["bid"]:
+                raise ValueError(f"{key} was in transit and needs the same destination, matching scale or rejection")
         routes = latest["best"]["routes"]
         progress.update(issued_as_of=latest["as_of"],
                         issued_routes={k: routes[k] for k in shift.market.loads if k in routes},
                         issued_projection_cents=latest["progress"]["revised_projection_cents"])
     if obligations:
         progress["prior_obligations"] = obligations.copy()
-    shift.issued_routes = progress.get("issued_routes", progress["original_routes"])
+    shift.issued_routes = active_routes(progress)
     if limit is not None:
         shift.max_changes = progress["max_changes"] = limit
 
@@ -271,7 +281,7 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
     if resume_from is None:
         if issued_from:
             raise ValueError("--issued-from requires --resume-from")
-        for path in (links, directory / "in_transit.csv"):
+        for path in (links, directory / "in_transit.csv", directory / "rejections.csv"):
             if path.exists():
                 raise ValueError(f"{path.name} requires --resume-from with the original dispatch")
     shift = Shift(directory, cutoff)
@@ -844,6 +854,11 @@ def export_next(report, *, changes_only=False):
     context = decision_columns(report)
     fields.extend(context)
     extra.extend(context.values())
+    rejected = {}
+    for trip in report.get("progress", {}).get("rejections", ()):
+        rejected.setdefault(trip["load"], []).append(trip["bid"])
+    if rejected:
+        fields.append("rejected_mills_json")
     if changes_only:
         progress = report["progress"]
         changes = {r["load"]: r for r in progress["changes"]}
@@ -860,5 +875,6 @@ def export_next(report, *, changes_only=False):
             revision = [progress["original_as_of"], change["previous_bid"], change["change"]]
             if "issued_as_of" in progress:
                 revision.append(progress["issued_as_of"])
-        writer.writerow([*dispatch_values(report["sale"], report["as_of"], r), *extra, *revision])
+        exclusions = [json.dumps(rejected.get(r["load"], []), separators=(",", ":"))] if rejected else []
+        writer.writerow([*dispatch_values(report["sale"], report["as_of"], r), *extra, *exclusions, *revision])
     return 0

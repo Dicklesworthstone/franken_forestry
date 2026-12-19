@@ -1,8 +1,15 @@
 """The Week-1 predicate runs on generated SQLite tables. No publisher data."""
 
 from contextlib import closing
+from hashlib import sha256
+import json
+import os
 from pathlib import Path
+import shutil
 import sqlite3
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -90,6 +97,106 @@ class Predicate(unittest.TestCase):
                 UPDATE PLOT SET COUNTYCD=1 WHERE rowid=10;
             """)
             self.assertEqual(counts(db), ("ok", 3, 4))
+
+
+class Command(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = Path(shutil.which("sqlite3") or "/missing/sqlite3")
+        cls.engine_pin = sha256(cls.engine.read_bytes()).hexdigest()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.path = self.root / "private-fia ?# 17.sqlite"
+        with closing(sqlite3.connect(self.path)) as db:
+            populate(db)
+        (self.root / ".sqliterc").write_text(".print private-poison\n.quit 9\n")
+
+    def change(self, sql):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript(sql)
+            db.commit()
+
+    def run_command(self, *extra, state="TX", pin=str(PIN), snapshot=None, engine=None, status=0):
+        original = self.path.read_bytes()
+        supplied = snapshot or sha256(original).hexdigest()
+        before = set(self.root.iterdir())
+        result = subprocess.run(
+            [sys.executable, "-BI", ROOT / "ingest/fiadb_counts.py", self.path, "--state", state,
+             "--evalid", pin, "--sha256", supplied, "--sqlite3", self.engine,
+             "--sqlite3-sha256", engine or self.engine_pin, *extra],
+            env=dict(os.environ, HOME=str(self.root)), cwd=self.root, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, status, result.stderr + result.stdout)
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(set(self.root.iterdir()), before)
+        for text in ("private-", "prev-", "PLT_CN", "Traceback", str(self.root), self.engine.name + ":"):
+            self.assertNotIn(text, result.stdout + result.stderr)
+        if status:
+            self.assertEqual(result.stdout, "")
+            self.assertTrue(result.stderr)
+            return result.stderr
+        self.assertEqual(result.stderr, "")
+        return result.stdout
+
+    def test_provenance_read_only_and_replay(self):
+        self.path.chmod(0o400)
+        raw = self.run_command()
+        self.assertEqual(raw, self.run_command(state="tx"))
+        version = subprocess.check_output([self.engine, "-version"], text=True).split()[0]
+        self.assertEqual(json.loads(raw), dict(
+            label="provisional", state="TX", evalid=PIN, county_clusters=20, valid_2015_2025_pairs=200,
+            snapshot_sha256=sha256(self.path.read_bytes()).hexdigest(),
+            predicate_sha256=sha256(QUERY.encode()).hexdigest(),
+            engine=dict(name="sqlite3", binary_sha256=self.engine_pin, version=version)))
+
+    def test_scope_and_thresholds_on_disk(self):
+        self.change("DELETE FROM PLOT WHERE rowid=200; UPDATE PLOT SET COUNTYCD=1 WHERE COUNTYCD=20;")
+        report = json.loads(self.run_command())
+        self.assertEqual((report["county_clusters"], report["valid_2015_2025_pairs"]), (19, 199))
+        self.change("INSERT INTO PLOT SELECT * FROM PLOT ORDER BY rowid DESC; INSERT INTO COND SELECT * FROM COND;")
+        again = json.loads(self.run_command())
+        self.assertNotEqual(again.pop("snapshot_sha256"), report.pop("snapshot_sha256"))
+        self.assertEqual(again, report)
+        self.change("DELETE FROM COND;")
+        empty = json.loads(self.run_command())
+        self.assertEqual((empty["county_clusters"], empty["valid_2015_2025_pairs"]), (0, 0))
+        self.assertIn("REF-257", self.run_command(state="LA", status=3))
+
+    def test_evaluation_and_conflicting_repeats(self):
+        self.assertIn("REF-257", self.run_command(pin="482024", status=3))
+        self.change("INSERT INTO PLOT SELECT CN,PREV_PLT_CN,STATECD,21,MEASYEAR FROM PLOT WHERE rowid=1;")
+        self.assertIn("REF-218", self.run_command(status=3))
+        self.change("UPDATE PLOT SET COUNTYCD=NULL WHERE rowid=1;")
+        self.assertIn("REF-218", self.run_command(status=3))
+
+    def test_database_and_executable_pins(self):
+        old = sha256(self.path.read_bytes()).hexdigest()
+        self.change("UPDATE PLOT SET COUNTYCD=20 WHERE rowid=1;")
+        self.assertIn("snapshot digest", self.run_command(snapshot=old, status=3))
+        self.assertIn("executable digest", self.run_command(engine="0" * 64, status=3))
+        for flag, value in (("--evalid", str(PIN)), ("--state", "LA"),
+                            ("--sha256", old), ("--sqlite3", "private-conflict")):
+            self.run_command(flag, value, status=2)
+        for bad in ("0", "4294967296", "0482023", "1\n.print private-leak"):
+            self.run_command(pin=bad, status=2)
+
+    def test_sidecars_are_not_ignored(self):
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = Path(str(self.path) + suffix)
+            sidecar.write_bytes(b"private-sidecar")
+            self.assertIn("standalone", self.run_command(status=3))
+            self.assertEqual(sidecar.read_bytes(), b"private-sidecar")
+            sidecar.unlink()
+
+    def test_malformed_schema_and_content(self):
+        self.change("ALTER TABLE PLOT RENAME TO source; CREATE VIEW PLOT AS SELECT * FROM source;")
+        self.assertIn("ordinary", self.run_command(status=3))
+        self.change("DROP VIEW PLOT; CREATE TABLE PLOT AS SELECT CN FROM source;")
+        self.run_command(status=3)
+        self.path.write_bytes(b"private-corrupt")
+        self.run_command(status=3)
 
 
 if __name__ == "__main__":

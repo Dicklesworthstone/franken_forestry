@@ -87,7 +87,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > network clearing, runtime admission and sealed policy confirmation remain open. See the
 > [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits.
 > The first open data decision is whether the public remeasurement and price records
-> support Sabine Pine. The [offline rehearsal](e2e/wedge_rehearsal.py) uses synthetic inputs.
+> support Sabine Pine. [Count provisional FIADB visits](#how-many-planted-loblolly-visits-are-in-one-fiadb-evaluation)
+> on a supplied SQLite snapshot. The [offline rehearsal](e2e/wedge_rehearsal.py) uses synthetic inputs.
 > The reviewed plan and [br](https://github.com/Dicklesworthstone/beads_rust) beads define
 > the remaining work. Formal milestone and bead completion still require their full
 > acceptance evidence (§0.4).
@@ -5757,6 +5758,37 @@ admission and BD-110 holds. The supplied map must cover every requested source w
 A draft or incomplete map stops the run before any requests. Without this option, the capture
 summary lists only the built-in holds. The separate `--handoff` export always requires a map and
 defaults to [the repository copy](docs/delivery/data/source_consumers.csv).
+
+### How many planted loblolly visits are in one FIADB evaluation?
+
+Use [the provisional counter](ingest/fiadb_counts.py) with Python 3.11+ and a reviewed
+`sqlite3` CLI supporting safe mode, JSON output and `pragma_table_list`. Run on the data
+host under the account authorized to read the file. Keep protected data in custody.
+Use the standalone, uncompressed state database. Obtain its expected SHA-256, the
+approved executable path and its SHA-256, and the evaluation ID from the reviewed inputs.
+The database digest covers the **SQLite member** inside the download.
+
+```bash
+python3 -BI ingest/fiadb_counts.py "$database" --state TX --evalid "$evalid" \
+  --sha256 "$member_sha256" --sqlite3 "$sqlite3_path" --sqlite3-sha256 "$sqlite3_sha256"
+```
+
+Read `county_clusters` and `valid_2015_2025_pairs` together. The
+[shared query](ingest/crates/fforest-ingest/src/sources/fiadb_counts.sql) counts distinct
+current plots assigned to the evaluation with a planted loblolly condition
+(`STDORGCD=1`, `FORTYPCD=161`), a prior key and a measurement year in 2015–2025.
+Two qualifying conditions on the same visit count once. The state totals include
+all eligible counties in the supplied state. There is no East Texas or West Louisiana
+geographic filter. The result includes the pins, SQLite version and query digest.
+
+A valid evaluation can have zero qualifying visits. A missing or mismatched evaluation,
+conflicting visits, an invalid county or a database with journal sidecars stops the
+command without a report. The command runs read-only and emits no plot keys or coordinates.
+Run `python3 -BI tests/test_fiadb_counts.py -v` to exercise generated databases locally.
+
+These counts are provisional under BD-099. Even 20 Texas counties and 200 visits leave
+the county roster, §14 pair eligibility, pinned growth edition and price evidence
+for separate review. This command neither admits a release nor issues a wedge verdict.
 
 ### How do I check the forecast inputs against the mirror?
 

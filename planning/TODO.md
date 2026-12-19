@@ -3,6 +3,33 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Post corrected mill invoices by date (ff-wp-06-fyq.48)
+
+- [x] Check Agent Mail, CASS, Beads, recent commits and the F11 handoff.
+- [x] Trace scale detail, invoice holds, pending payments, open credit and cash through South80.
+- [x] Retain original headers and detail. Select only the replacements posted by the cutoff.
+  - [x] Require a known mill and invoice, unique reference, posting date, full terms and itemized total.
+  - [x] Validate every version and prevent two live bills for the same mill ticket.
+  - [x] Check pending and cleared splits against part limits at each change, including same-day returns.
+- [x] Compare early, partially corrected and fully corrected collections, review holds and credit.
+- [x] Test malformed histories, omitted lines, later revisions and reordered inputs.
+- [x] Retain independent balance checks and close on evidence.
+  [Checks at `20eedd2`](../docs/delivery/artifacts/c91f8873443d785ed544e8ed8987a70ddfc767ff30078bde874e07289a994dc1) matched 1,572 valid histories and the first over-allocation date in 1,308 invalid histories.
+
+## Fund a shift after the mill corrects its statement (ff-wp-06-fyq.49)
+
+- [x] Show which corrections support a decision. Preserve the old cutoff during replay.
+  - [x] Test the cash released, unpaid difference, credit reserve and physical job value separately.
+  - [x] Recompute the loan, collection targets, return protection and exported routes.
+  - [x] Reject a changed posting behind issued instructions and hold incomplete replay inputs.
+- [x] Check dated public reports against independently rebuilt snapshots, including collection and return.
+  - [x] Compare 66 reports on 11 dates and payment combinations with the prior CLI.
+  - [x] Check all 2,880 application histories at principal limits one cent apart.
+  - [x] Independently price the corrected truck list and the $133.87, $133.88 and $133.89 caps.
+- [x] Supply a runnable Fork example and explain what must have cleared.
+- [x] Run the regression suite, compare ordinary reports and retain the results.
+  [All 353 tests passed](../docs/delivery/artifacts/c91f8873443d785ed544e8ed8987a70ddfc767ff30078bde874e07289a994dc1). Ten earlier report digests matched. Sim sheets only, with no live dispatch or bank confirmation.
+
 ## Protect a crew list against one returned receipt (ff-wp-06-fyq.46)
 
 - [x] Check mail, CASS, commits, queue, owner decisions and the T08 reroute from the last replay.

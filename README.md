@@ -32,6 +32,7 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > Reuse the bid to [check the buyer's statement against scale tickets](#did-the-buyer-credit-every-load).
 > [Reconcile partial payments and see which invoices to follow up](#what-is-still-owed-on-the-last-cut).
 > [Find deliveries missing from the invoices](#which-deliveries-never-made-it-onto-a-bill) across all mills.
+> [Apply a corrected statement](#what-changes-when-a-mill-corrects-an-invoice) and see which trucks it can fund.
 > [Check logging and hauling bills](#did-i-get-charged-twice-for-the-same-truck) before paying contractors.
 > [Reconcile landowner balances](#how-much-is-still-open-on-each-timber-purchase)
 > against accepted scale, advances and outstanding checks.
@@ -961,6 +962,82 @@ Split or consolidated tickets need reconciliation at source. A later invoice lea
 the earlier delivery unbilled until its issue date. The tool checks all input rows,
 then reports activity through the cutoff. Ticket errors remain visible after payment.
 This comparison cannot establish that the supplied delivery list is complete.
+
+
+### What changes when a mill corrects an invoice?
+
+A new statement can release money already in the bank. In the South80
+example, Union paid $2,750 against Fork invoice F-1. The payment cleared,
+but two ticket errors kept that money out of the next shift.
+
+| Statement in force | F-1 billed | Open | Usable from F-1 | Union credit left |
+|---|---:|---:|---:|---:|
+| December 15, original | $3,000 | $250 | $0 | $13,800 |
+| December 16, Fork-A fixes 099 to 004 | $3,000 | $250 | $0 | $14,550 |
+| December 17, Fork-B bills 001 as sawlogs | $3,650 | $900 | $2,750 | $14,550 |
+
+Fork-A resolves the missing $750 delivery. The wrong product still
+holds the whole invoice for review. Fork-B moves the remaining $650
+shortfall from the delivery reserve into open principal. That leaves
+Union's credit unchanged. The $900 still due consists of that $650
+and $250 of released holdback. Neither counts as cash.
+
+Try the two statements on a fresh copy of the example.
+
+```bash
+sale=$(mktemp -d)
+cp tools/timber_sale/dispatch_example/*.csv "$sale/"
+cp tools/timber_sale/reissue_example/*.csv "$sale/"
+python3 -BI tools/timber_sale "$sale" --collections 2026-12-17 --reconcile
+```
+
+This exits 1 because Ridge 007 still needs a bill. Fork is clear.
+Compare the cash plans and then ask whether collecting from Union alone
+could avoid a loan.
+
+```bash
+for day in 2026-12-16 2026-12-17; do
+  python3 -BI tools/timber_sale "$sale" --next-loads "$day" \
+    --job-cash 17049.20 --cash-floor 500
+done
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-17 \
+  --job-cash 17049.20 --cash-floor 500 --finance --cover-buyer-late 3 \
+  --collect-for 5565 --collection-cap PineCo 0
+```
+
+Fork-B raises available cash from $4,369.21 to $7,119.21. The cash plan
+can send nine loads instead of seven. With financing, the Local draw of
+$2,964.19 earns at least $5,561.91 across the covered delays. If **$133.88
+of F-1 principal clears first**, ten loads earn $5,565.61 without borrowing.
+At a Union cap of $133.87 the best financed result is $5,562.24. Record a
+confirmed receipt and its application in the usual sheets before issuing
+the improved plan. A pending payment leaves spending power unchanged.
+
+To replay your own statements, keep the original invoices, ticket lines
+and payment applications. Add both optional sheets beside them.
+
+* [invoice_revisions.csv](tools/timber_sale/reissue_example/invoice_revisions.csv)
+  gives the original mill and invoice, a reference unique within the sale,
+  the posting date and the full replacement terms. Use one revision per
+  invoice per day, after the original issue date. Keep the agreed due
+  dates if they still apply. They can precede the correction.
+* [invoice_revision_lines.csv](tools/timber_sale/reissue_example/invoice_revision_lines.csv)
+  gives **all** billed tickets on each replacement, including unchanged
+  ones. Use the same reference as its header. The lines must add up to
+  the replacement total. A dropped delivery becomes unbilled unless
+  another active invoice picks it up.
+
+The pair requires the original detail and deliveries. Every version is
+checked, including future rows. At each day's close, pending and cleared
+applications must fit the amounts on that day's invoice after returns.
+No receipt is moved between parts automatically. Use `--reconcile` to
+screen the collection queue against scale. Job margins and next loads
+always do this. Only posted documents affect the decision.
+
+Save the full `--json` decision for [resuming a shift](#what-if-the-crew-already-has-a-revised-list).
+The dispatch CSV identifies the active references. The JSON also retains
+the replacement terms and tickets for replay. This offline calculation
+cannot authenticate statements or bank clearances.
 
 
 ### How much is still open on each timber purchase?

@@ -35,13 +35,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check ordered scope digests, missing and extra pins, pending positions, wrong
     publishers, changed notices and the existing decision matrix.
   - [x] Recheck the synthetic path, including both positions pending and a mirrored notice.
-    RCH job `30160500071334154` returned the same 40 bytestrings as the prior run.
+    All 40 responses from RCH job `30160500071334154` matched the prior run byte for byte.
   - [x] Retain the [replay and verifier tests](../docs/delivery/artifacts/0f436a6d7a57103dcd9ff70f447c99f994922426713c27969373d1aee5f8ecc3).
     Job `30160500071334244` passed all 33 wedge and 18 kill-switch tests, with
     194 other tests filtered out. The earlier build alone did not run those tests.
-- [x] Rerun all 18 static checks after separating the two admission records.
+- [x] Rerun all 18 static checks after separating the two ingest closures.
   RCH job `30160500071334188` passed all checks on `ebed6a41` and verified 273 closures.
-- [ ] Recheck the tracker and repository after the verifier closure.
+- [x] Recheck the tracker and repository after the verifier closure.
+  RCH job `30160500071334341` passed all 18 checks on `493dd07d`, including
+  274 of 274 closure records. No active dependency cycles or ready items remained.
   Registry activation, live capture, price calibration and BD-331 remain separate.
 
 ## Measure the effect of the growth criteria on Sabine Pine support

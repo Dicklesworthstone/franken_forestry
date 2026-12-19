@@ -1,0 +1,167 @@
+ff-wp-06-fyq.53 at d3b7563acf0b02bb98b692d3039ad04af740de81 including 7710d217. Python 3.15.0.
+Offline South80 example. No live receipt, loan, mill confirmation or order.
+The tests exercise the actual command on temporary copies of the sale. This comparison does not
+change the current cap, change funds, accept a hypothetical collection or export a crew sheet.
+
+python3 -BI -m unittest discover -s tests -p test_timber_replan.py -v
+test_added_product_capacity_applies_to_pending_and_new_trucks (test_timber_replan.Replan.test_added_product_capacity_applies_to_pending_and_new_trucks) ... ok
+test_all_19683_choices_under_the_closure_and_exact_spending_limit (test_timber_replan.Replan.test_all_19683_choices_under_the_closure_and_exact_spending_limit) ... ok
+test_bad_or_unanchored_offers_never_issue_a_dispatch (test_timber_replan.Replan.test_bad_or_unanchored_offers_never_issue_a_dispatch) ... ok
+test_change_goal_is_a_comparison_only (test_timber_replan.Replan.test_change_goal_is_a_comparison_only) ... ok
+test_closure_reuses_original_and_revises_only_outstanding_work (test_timber_replan.Replan.test_closure_reuses_original_and_revises_only_outstanding_work) ... ok
+test_failed_trips_and_transit_use_the_correct_offer (test_timber_replan.Replan.test_failed_trips_and_transit_use_the_correct_offer) ... ok
+test_fewest_changes_exact_earnings_and_one_cent_above (test_timber_replan.Replan.test_fewest_changes_exact_earnings_and_one_cent_above) ... ok
+test_financed_threshold_against_every_cap_with_payout_and_buyer_delay (test_timber_replan.Replan.test_financed_threshold_against_every_cap_with_payout_and_buyer_delay) ... ok
+test_impossible_payout_refuses_even_with_all_instructions_free (test_timber_replan.Replan.test_impossible_payout_refuses_even_with_all_instructions_free) ... ok
+test_issued_plan_controls_zero_change_replay_even_with_a_different_target (test_timber_replan.Replan.test_issued_plan_controls_zero_change_replay_even_with_a_different_target) ... ok
+test_locked_closed_destination_cannot_be_funded (test_timber_replan.Replan.test_locked_closed_destination_cannot_be_funded) ... ok
+test_progress_excludes_transit_and_resets_a_rejected_instruction (test_timber_replan.Replan.test_progress_excludes_transit_and_resets_a_rejected_instruction) ... ok
+test_reduced_offer_matches_separately_prepared_job (test_timber_replan.Replan.test_reduced_offer_matches_separately_prepared_job) ... ok
+test_reopening_replays_previous_limits_and_detects_an_edited_notice (test_timber_replan.Replan.test_reopening_replays_previous_limits_and_detects_an_edited_notice) ... ok
+test_return_funds_and_hypothetical_collections_stay_separate (test_timber_replan.Replan.test_return_funds_and_hypothetical_collections_stay_separate) ... ok
+test_same_day_scale_consumes_old_offer_and_future_reset_cannot_repair_overuse (test_timber_replan.Replan.test_same_day_scale_consumes_old_offer_and_future_reset_cannot_repair_overuse) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 14.950s
+
+OK
+
+Independent route, borrowing, interest, clearance and withdrawal calculation. Each of four
+scenarios compared against the command at all ten limits, including infeasible limits.
+The target queries compare both the first fundable and earliest qualifying counts to the
+result of exhaustive search. Gross and outlay are priced under the supplied South80 terms.
+The independent calculation covers this one closure, original crew, fixed capital, a single
+paying buyer after closure and the schedules shown. No general optimality proof.
+assignments 19683 within intake and credit 15385 facilities including Cash 5
+days 3 cash test USD 900 payout USD 2000 feasible route/funding pairs 10579 scores [None, None, 271035, 287689, 304512, 317206, 329526, 329526, 329526, 329526] targets 12
+days 2 cash test USD 2500 payout USD 4000 feasible route/funding pairs 183 scores [None, None, 271035, 287703, 304535, 304535, 304535, 304535, 304535, 304535] targets 8
+days 1 cash test USD 5000 payout USD 6500 feasible route/funding pairs 0 scores [None, None, None, None, None, None, None, None, None, None] targets 2
+days 3 cash test USD 9900 payout USD 9900 feasible route/funding pairs 0 scores [None, None, None, None, None, None, None, None, None, None] targets 2
+
+To reproduce from the repository root save the following as oracle.py and run python3 -BI oracle.py.
+"""Run with python3 -BI from the repo root. No imports from the implementation."""
+import csv, itertools, json, shutil, subprocess, sys, tempfile
+from collections import Counter
+from decimal import Decimal as D
+from pathlib import Path
+
+tool = Path("tools/timber_sale")
+fixture = tool / "dispatch_example"
+
+def read(name):
+    with (fixture/(name+".csv")).open() as f:
+        return list(csv.DictReader(f))
+
+def price_options():
+    # North is already over its guaranteed minimum. All three setups were paid.
+    tons = dict(ChipNSaw=D("72.441"), Sawlog=D(73), Pulpwood=D("57.898"))
+    owner = {r["product"]: D(r["rate_usd"])*100 for r in read("stumpage")}
+    assert sum(round(tons[g]*owner[g]) for g in tons) == 440093
+    north = {r["load"] for r in read("load_origins") if r["tract"] == "North"}
+    issued = dict(T04="Fork", T05="Fork", T07="Ridge", T09="Ridge")
+    loads = {r["load"]:r for r in read("loads") if r["load"] not in ("T02","T06","T11")}
+    prices = {(r["bid"],r["product"]):r for r in read("rates")}
+    assert len(loads)==9
+    for assignment in itertools.product((None,"Fork","Valley"), repeat=9):
+        routes = {k:v for k,v in zip(loads,assignment) if v}
+        if assignment.count("Fork")>6 or assignment.count("Valley")>4:
+            continue
+        if max(Counter(loads[k]["product"] for k,v in routes.items() if v=="Valley").values(),default=0)>2:
+            continue
+        gross, scale, cost = Counter(), tons.copy(), 0
+        for k,m in routes.items():
+            g,qty = loads[k]["product"], D(loads[k]["quantity"])
+            if k in north:
+                scale[g]+=qty
+            p = prices[m,g]
+            revenue = round(qty*D(p["price_usd"])*100)
+            gross[m]+=revenue
+            cost+=round(D(revenue)/50)+sum(round(qty*D(p[f])*100) for f in ("logging_usd","haul_usd"))
+        if sum(gross.values())>1085000:
+            continue
+        cost+=sum(round(scale[g]*owner[g]) for g in scale)-440093
+        n=sum(issued.get(k)!=routes.get(k) for k in loads)
+        one=round(D("0.70")*gross["Fork"])
+        yield n,cost,(one,gross["Valley"],gross["Fork"]-one),routes
+
+def score(cost, receipts, facility, days, free, payout):
+    name,cap,rate,fee,maturity=facility
+    opening=300000-fee-cost
+    draw=max(0,-opening)
+    if draw>cap or (name!="Cash" and cost<=300000):
+        return
+    nets=[]
+    for slip in range(days+1):
+        debt,owed,last,interest=draw,0,0,0
+        cash=max(0,opening)
+        payments={10+slip:receipts[0],15+slip:receipts[1],45+slip:receipts[2]}
+        for day in sorted(set(payments)|{15,46,maturity}):
+            amt=payments.get(day,0)
+            if amt or day==maturity:
+                extra=round(D(debt*rate*(day-last))/36500)
+                last=day
+                owed+=extra
+                interest+=extra
+                used=min(amt,owed)
+                owed-=used
+                paid=min(debt,amt-used)
+                debt-=paid
+                cash+=amt-used-paid
+            if day==maturity and (debt or owed):
+                return
+            if (day==15 and cash<free) or (day==46 and cash<payout):
+                return
+        nets.append(sum(receipts)-cost-fee-interest)
+    return min(nets),draw
+
+def call(sale,*args):
+    p=subprocess.run([sys.executable,"-BI",tool,sale,*args,"--json"],capture_output=True,timeout=50)
+    assert p.returncode in (0,1),p.stderr
+    return json.loads(p.stdout)
+
+def verify(root):
+    sale=root/"sale"
+    shutil.copytree(fixture,sale)
+    first=root/"first.json"
+    first.write_text(json.dumps(call(sale,"--next-loads","2026-11-28","--budget","3000")))
+    (sale/"load_tickets.csv").write_text("sale,load,bid,ticket\nSouth80,T02,Valley,001\nSouth80,T06,Valley,002\nSouth80,T11,Valley,003\n")
+    (sale/"intake_changes.csv").write_text("sale,posted,reference,bid,slots,product,unit,product_slots\n"+"".join(
+        f"South80,2026-11-30,R1,Ridge,0,{grade},green_short_ton,0\n" for grade in ("Pulpwood","ChipNSaw","Sawlog")))
+    lines=[("Cash",0,0,0,100)]+[(r["facility"],int(r["limit_usd"])*100,int(r["annual_pct"]),int(r["fee_usd"])*100,int(r["maturity_day"])) for r in read("credit")]
+    options=list(price_options())
+    print("assignments",3**9,"within intake and credit",len(options),"facilities including Cash",len(lines))
+    for days,free,payout in ((3,900,2000),(2,2500,4000),(1,5000,6500),(3,9900,9900)):
+        best=[None]*10
+        valid=0
+        for n,cost,receipts,routes in options:
+            for line in lines:
+                result=score(cost,receipts,line,days,100*free,100*payout)
+                if result is None: continue
+                valid+=1
+                for limit in range(n,10):
+                    best[limit]=result[0] if best[limit] is None else max(best[limit],result[0])
+        flags=("--next-loads","2026-11-30","--resume-from",first,"--budget","3000","--finance",
+               "--cover-buyer-late",str(days),"--cash-by","15",str(free),"--pay-by","46",str(payout))
+        observed=[]
+        for limit in range(10):
+            r=call(sale,*flags,"--max-changes",str(limit))
+            observed.append(r["offers"][r["selected"]]["decision_net_cents"] if r["selected"] else None)
+        assert observed==best,(observed,best)
+        targets={0,320000}|{n+d for n in best if n is not None and n>=0 for d in (0,1)}
+        for t in sorted(targets):
+            r=call(sale,*flags,"--max-changes","3","--changes-for",str(D(t)/100))
+            goal=r["change_goal"]
+            for field,cutoff in (("first_feasible",None),("minimum",t)):
+                limit=next((i for i,n in enumerate(best) if n is not None and (cutoff is None or n>=cutoff)),None)
+                p=goal[field]
+                assert (p is None)==(limit is None)
+                if p:
+                    assert (p["max_changes"],len(p["changes"]),p["decision_net_cents"])==(limit,limit,best[limit])
+            if goal["minimum"] and goal["minimum"]["max_changes"]:
+                prev=goal["one_fewer"]
+                assert prev["max_changes"]==goal["minimum"]["max_changes"]-1
+                assert prev.get("decision_net_cents")==best[prev["max_changes"]]
+        print("days",days,"cash test USD",free,"payout USD",payout,"feasible route/funding pairs",valid,"scores",best,"targets",len(targets),flush=True)
+
+with tempfile.TemporaryDirectory() as d:
+    verify(Path(d))

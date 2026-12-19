@@ -25,16 +25,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Recover a shift with the fewest crew changes (ff-wp-06-fyq.53)
 
-- [ ] Measure the least feasible change limit and the least reaching a requested contribution.
-  - [ ] Preserve the current decision, return reserve, active instructions and transit exclusions.
-  - [ ] Reuse cash and dated financing with buyer delays, debt service, deadlines and payouts.
-  - [ ] Give the best plan one change below each minimum and explain unreachable targets.
-  - [ ] Keep conditional alternatives out of crew exports and actual decision replay.
-- [ ] Exercise zero, positive and impossible targets, revised instructions and rejection.
-  - [ ] Compare small cases at every change limit and challenge exact cent boundaries.
-  - [ ] Replay recommended limits on the command line. Confirm original exit codes.
-- [ ] Run full Python regressions, document operating limits, retain evidence and reconcile Beads.
-- [ ] Check the outstanding RCH example request and release shared paths after local commits.
+- [x] Measure the least feasible change limit and the least reaching a requested contribution.
+  - [x] Preserve the current decision, return reserve, active instructions and transit exclusions.
+  - [x] Reuse cash and dated financing with buyer delays, debt service, deadlines and payouts.
+  - [x] Give the best plan one change below each minimum and explain unreachable targets.
+  - [x] Keep conditional alternatives out of crew exports and actual decision replay.
+- [x] Exercise zero, positive and impossible targets, revised instructions and rejection.
+  - [x] Compare small cases at every change limit and challenge exact cent boundaries.
+  - [x] Replay recommended limits on the command line. Confirm original exit codes.
+- [x] Document operating limits, retain evidence and reconcile Beads.
+  [The independent check](../docs/delivery/artifacts/bdc6a176a6ebb7a9892290b76062d4663064ed5f7043b3164c619b404b0d0ea1)
+  matched all 40 limits and 24 target queries in four scenarios on `d3b7563a`. The 16 focused tests passed.
+- [x] Confirm the Rust example timed out before remote admission. See the bid task below.
+- [ ] Finish the repository Python suite and check remote static results after both closes.
 
 ## Finish an interrupted Week-1 capture (ff-bd-115-btm)
 

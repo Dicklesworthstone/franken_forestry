@@ -1,0 +1,76 @@
+ff-wp-03-bmd.23  14a78f5ae0b80d1ab35eff4d4932d217e6192c9c
+Generated SQLite databases only. No publisher data, protected custody, live admission, review, §14 growth counts, population or gate record.
+Python CLI checks current counts and input and engine digests. Does not authenticate whoever supplied the digests or pin linked libraries.
+Python 3.15.0
+281f455bf75c250a458c42a51e410838ac01f75aa77e276ca6665792c83b94d6  ingest/fiadb_counts.py
+4a7bb55f9642846d770b607e920bb75ae7563727dcadbc93f866b8c458e4b69c  ingest/crates/fforest-ingest/src/sources/fiadb_counts.sql
+a18c584d27f8f91abb3dbf7a87dbcaabab9051d187911fa838b9e612bb588f69  tests/test_fiadb_counts.py
+
+python3 -BI tests/test_fiadb_counts.py -v
+test_database_and_executable_pins (__main__.Command.test_database_and_executable_pins) ... ok
+test_evaluation_and_conflicting_repeats (__main__.Command.test_evaluation_and_conflicting_repeats) ... ok
+test_malformed_schema_and_content (__main__.Command.test_malformed_schema_and_content) ... ok
+test_provenance_read_only_and_replay (__main__.Command.test_provenance_read_only_and_replay) ... ok
+test_scope_and_thresholds_on_disk (__main__.Command.test_scope_and_thresholds_on_disk) ... ok
+test_sidecars_are_not_ignored (__main__.Command.test_sidecars_are_not_ignored) ... ok
+test_absent_population_differs_from_zero_eligible_visits (__main__.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_conflict_checked_before_deduplication (__main__.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (__main__.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (__main__.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 2.295s
+
+OK
+
+README invocation, synthetic database produced with tests/test_fiadb_counts.py populate() defaults and an independently recorded engine digest.
+{"county_clusters":20,"engine":{"binary_sha256":"9496b9de74d2a79ff94cf83b79d9a2ac34fccf3db0c6c0ff052e23b78ec1e044","name":"sqlite3","version":"3.54.0"},"evalid":482023,"label":"provisional","predicate_sha256":"4a7bb55f9642846d770b607e920bb75ae7563727dcadbc93f866b8c458e4b69c","snapshot_sha256":"e42953932755d706c45ff5a0ba7c449050b30ef36413dfaef28031bd56344f24","state":"TX","valid_2015_2025_pairs":200}
+
+Additional independent typed state runs with large identifiers. Save as states.py and run python3 -BI states.py from the project root.
+State runs 7 wrong-state refusals 7 with 17-digit text keys and lowercase column names
+"""Exercise state-specific input through the actual CLI. Synthetic data only."""
+import sqlite3,sys,hashlib,subprocess,shutil,json,random
+from pathlib import Path
+from contextlib import closing
+from tempfile import TemporaryDirectory
+
+def h(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+engine=Path(shutil.which("sqlite3"))
+engine_hash=h(engine)
+good=bad=0
+for state,code in [("TX",48),("LA",22),("AL",1),("MS",28),("OR",41),("WA",53),("GA",13)]:
+    with TemporaryDirectory() as tmp:
+        file=Path(tmp)/"private-input.db"
+        pin=code*10000+2023
+        with closing(sqlite3.connect(file)) as db:
+            db.executescript("""
+                CREATE TABLE pop_eval(evalid INTEGER,statecd INTEGER);
+                CREATE TABLE plot(cn TEXT PRIMARY KEY,prev_plt_cn TEXT,statecd INTEGER,countycd INTEGER,measyear INTEGER);
+                CREATE TABLE cond(plt_cn TEXT,stdorgcd INTEGER,fortypcd INTEGER);
+                CREATE TABLE pop_plot_stratum_assgn(plt_cn TEXT, evalid INTEGER);
+            """)
+            db.execute("INSERT INTO pop_eval VALUES (?,?)",(pin,code))
+            for n in range(200):
+                key=str(99300000000000001+n)
+                db.execute("INSERT INTO plot VALUES (?,?,?,?,?)",(key,str(90000000000000001+n),code,1+2*(n%20),2015+n%11))
+                db.execute("INSERT INTO cond VALUES (?,1,161)",(key,))
+                db.execute("INSERT INTO pop_plot_stratum_assgn VALUES (?,?)",(key,pin))
+            db.commit()
+        before=h(file)
+        for wanted in (state,"TX" if state!="TX" else "LA"):
+            r=subprocess.run([sys.executable,"-BI","ingest/fiadb_counts.py",file,"--sha256",before,
+                "--sqlite3",engine,"--sqlite3-sha256",engine_hash,"--state",wanted,"--evalid",str(pin)],capture_output=True)
+            assert not any(x in r.stdout+r.stderr for x in [b"99300000",b"90000000",b"private-input",tmp.encode()])
+            assert h(file)==before
+            if wanted==state:
+                assert r.returncode==0 and not r.stderr
+                report=json.loads(r.stdout)
+                assert (report["county_clusters"],report["valid_2015_2025_pairs"])==(20,200)
+                assert report["snapshot_sha256"]==before and report["state"]==state
+                good+=1
+            else:
+                assert r.returncode==3 and not r.stdout and b"REF-257" in r.stderr
+                bad+=1
+print("State runs",good,"wrong-state refusals",bad,"with 17-digit text keys and lowercase column names")

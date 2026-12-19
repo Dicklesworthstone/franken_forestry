@@ -22,13 +22,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Measure a supplied FIADB SQLite file (ff-wp-03-bmd.23)
 
-- [ ] Execute the shared query with pinned SQLite and snapshot bytes in read-only mode.
-  - [ ] Check evaluation selection, state, schema, conflicting identities and sidecars.
-  - [ ] Restrict output to aggregates, predicate and provenance. Keep paths and keys private.
-- [ ] Test public command successes, altered pins, malformed data, deterministic replay,
+- [x] Execute the shared query with pinned SQLite and snapshot bytes in read-only mode.
+  - [x] Check evaluation selection, state, schema, conflicting identities and sidecars.
+  - [x] Restrict output to aggregates, predicate digest and provenance. Keep paths and keys private.
+- [x] Test public command successes, altered pins, malformed data, deterministic replay,
   empty eligible sets, county and pair thresholds and the refusal channel.
-- [ ] Document how to use it and what remains unmeasured. Exercise the documented command.
-- [ ] Check regressions, reconcile Beads and confirm the remote static checks.
+- [x] Document the limits and run the [README command](../README.md#how-many-planted-loblolly-visits-are-in-one-fiadb-evaluation).
+  [Ten tests and 14 state checks](../docs/delivery/artifacts/4e8d6089d58a7a1cd4111a8c8ca0f145401f0ef507456951299798b80f81d3d4)
+  passed on `14a78f5a`. The state checks used generated inputs only.
+- [x] Close both tasks and recheck the ready queue. BD-099, BD-179 and BD-331 still need live evidence.
+- [ ] Check repository Python regressions and the remote static checks.
+- [ ] Run the separate FIADB Rust unit suite on RCH.
 
 ## Replan after a mill changes intake (ff-wp-06-fyq.52)
 

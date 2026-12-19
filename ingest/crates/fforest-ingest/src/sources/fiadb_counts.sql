@@ -1,7 +1,7 @@
 WITH assigned AS (
     SELECT trim(PLT_CN, char(9,10,12,13,32)) AS plot
     FROM POP_PLOT_STRATUM_ASSGN
-    WHERE CAST(EVALID AS TEXT) = CAST(:pinned_evalid AS TEXT)
+    WHERE typeof(EVALID) IN ('integer','text') AND CAST(EVALID AS TEXT) = CAST(:pinned_evalid AS TEXT)
       AND typeof(PLT_CN) IN ('integer','text') AND trim(PLT_CN, char(9,10,12,13,32)) <> ''
 ), planted AS (
     SELECT trim(PLT_CN, char(9,10,12,13,32)) AS plot
@@ -12,7 +12,7 @@ WITH assigned AS (
 ), eligible AS (
     SELECT trim(CN, char(9,10,12,13,32)) AS plot, trim(PREV_PLT_CN, char(9,10,12,13,32)) AS prior,
            CAST(MEASYEAR AS TEXT) AS yr, COUNTYCD AS county,
-           CASE WHEN CAST(STATECD AS TEXT) = CAST(:state_fips AS TEXT)
+           CASE WHEN typeof(STATECD) IN ('integer','text') AND CAST(STATECD AS TEXT) = CAST(:state_fips AS TEXT)
                      AND typeof(COUNTYCD) = 'integer' AND COUNTYCD BETWEEN 1 AND 999
                      AND typeof(PREV_PLT_CN) IN ('integer','text')
                      AND trim(CN, char(9,10,12,13,32)) <> trim(PREV_PLT_CN, char(9,10,12,13,32))
@@ -21,7 +21,7 @@ WITH assigned AS (
     WHERE typeof(CN) IN ('integer','text')
       AND trim(CN, char(9,10,12,13,32)) IN (SELECT plot FROM assigned INTERSECT SELECT plot FROM planted)
       AND (typeof(PREV_PLT_CN) IN ('blob','real') OR trim(PREV_PLT_CN, char(9,10,12,13,32)) <> '')
-      AND CAST(MEASYEAR AS TEXT) GLOB '[0-9][0-9][0-9][0-9]'
+      AND typeof(MEASYEAR) IN ('integer','text') AND CAST(MEASYEAR AS TEXT) GLOB '[0-9][0-9][0-9][0-9]'
       AND CAST(MEASYEAR AS INTEGER) BETWEEN 2015 AND 2025
 ), visits AS (
     SELECT plot, min(county) AS county,
@@ -30,8 +30,10 @@ WITH assigned AS (
     FROM eligible GROUP BY plot
 ), validation AS (
     SELECT CASE
-        WHEN (SELECT count(*) <> 1 OR count(CASE WHEN CAST(STATECD AS TEXT) = CAST(:state_fips AS TEXT) THEN 1 END) <> 1
-              FROM POP_EVAL WHERE CAST(EVALID AS TEXT) = CAST(:pinned_evalid AS TEXT))
+        WHEN (SELECT count(*) <> 1 OR count(CASE WHEN typeof(STATECD) IN ('integer','text')
+                            AND CAST(STATECD AS TEXT) = CAST(:state_fips AS TEXT) THEN 1 END) <> 1
+              FROM POP_EVAL WHERE typeof(EVALID) IN ('integer','text')
+                AND CAST(EVALID AS TEXT) = CAST(:pinned_evalid AS TEXT))
              OR NOT EXISTS (SELECT 1 FROM assigned) THEN 'evaluation'
         WHEN EXISTS (SELECT 1 FROM visits WHERE conflict) THEN 'visit'
         ELSE 'ok' END AS status

@@ -16,6 +16,13 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 QUERY = (ROOT / "ingest/crates/fforest-ingest/src/sources/fiadb_counts.sql").read_text()
 PIN = 482023
+BINARY_CASES = (
+    ("POP_EVAL", "EVALID", "evaluation"),
+    ("POP_EVAL", "STATECD", "evaluation"),
+    ("POP_PLOT_STRATUM_ASSGN", "EVALID", "evaluation"),
+    ("PLOT", "STATECD", "visit"),
+    ("PLOT", "MEASYEAR", "excluded"),
+)
 
 
 def populate(db, counties=20, visits=200):
@@ -42,6 +49,16 @@ def counts(db, pin=PIN, state=48):
 
 
 class Predicate(unittest.TestCase):
+    def test_byte_strings_do_not_supply_codes_or_years(self):
+        for table, field, outcome in BINARY_CASES:
+            with self.subTest(table=table, field=field), closing(sqlite3.connect(":memory:")) as db:
+                populate(db)
+                db.execute(f"UPDATE {table} SET {field}=CAST({field} AS TEXT)")
+                self.assertEqual(counts(db), ("ok", 20, 200))
+                db.execute(f"UPDATE {table} SET {field}=CAST({field} AS BLOB)")
+                expected = ("ok", 0, 0) if outcome == "excluded" else (outcome, None, None)
+                self.assertEqual(counts(db), expected)
+
     def test_shared_county_and_pair_boundaries(self):
         for n in (19, 20, 21):
             for k in (199, 200, 201):
@@ -181,6 +198,19 @@ class Command(unittest.TestCase):
             self.run_command(flag, value, status=2)
         for bad in ("0", "4294967296", "0482023", "1\n.print private-leak"):
             self.run_command(pin=bad, status=2)
+
+    def test_binary_substitutions_reach_the_command(self):
+        original = self.path.read_bytes()
+        for table, field, outcome in BINARY_CASES:
+            with self.subTest(table=table, field=field):
+                self.path.write_bytes(original)
+                self.change(f"UPDATE {table} SET {field}=CAST({field} AS BLOB);")
+                if outcome == "excluded":
+                    report = json.loads(self.run_command())
+                    self.assertEqual((report["county_clusters"], report["valid_2015_2025_pairs"]), (0, 0))
+                else:
+                    ref = "REF-257" if outcome == "evaluation" else "REF-218"
+                    self.assertIn(ref, self.run_command(status=3))
 
     def test_sidecars_are_not_ignored(self):
         for suffix in ("-wal", "-shm", "-journal"):

@@ -3,6 +3,27 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Keep rejected loads in custody (ff-wp-06-fyq.50)
+
+- [x] Check mail, CASS, git, Beads and the T05 transit gap against ADR-WOOD-04.
+- [x] Trace the saved instructions, remaining intake, load exclusions and crew change limit.
+- [x] Validate dated rejections, unique references, slot use, origin, mill, commitments and chronology.
+  - [x] Preserve the earlier cutoff and match the first rejection to any outstanding trip.
+  - [x] Keep the truck available, exclude only refused destinations and record used appointments.
+  - [x] Distinguish a returned hold, new instructions, transit to a different mill and later accepted scale.
+- [x] Test repeated refusals, no outlet, contradictory links, changed history and CSV orders.
+- [ ] Retain command evidence and check the completed custody cases.
+
+## Fund the next trip after a refusal (ff-wp-06-fyq.51)
+
+- [x] Attribute incremental trip costs once to the mill, source tract and job.
+  - [x] Release transit credit and estimates without inventing an invoice, setup, stumpage or cash.
+  - [x] Keep prior costs through redelivery. Check reserves, earnings and the cash floor separately.
+- [x] Exercise fresh budgets, borrowing, collection thresholds, return coverage and delay cases.
+- [x] Price independent assignments and check the cash threshold one cent either side.
+- [ ] Run regression tests and compare ordinary reports with the baseline.
+- [ ] Document the example, retain results and close on verified evidence.
+
 ## Post corrected mill invoices by date (ff-wp-06-fyq.48)
 
 - [x] Check Agent Mail, CASS, Beads, recent commits and the F11 handoff.
@@ -1195,7 +1216,9 @@ matches all five tickets. Solo reruns on supplied Sim data. Neither pricing nor 
     on the clean source tree at `ffd08ca1815321a81f36c37070ea5072639af912`. RCH confirmed exit 0 and release.
   - [x] Format the changed staging expressions and [repeat the remote type check](../docs/delivery/artifacts/d6becdd312aee9b17861004bdd64fda2aa9b453b52f7afbafccd4350faf0af3e)
     on `8b756322f94da84ae97a6a86cdee544c0b7df9af`. Both workers acknowledged completion and released their resources.
-  - [ ] Run the combined ingest library tests. Earlier attempts hit a [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
+  - [x] Run the combined ingest library tests. [RCH on `14ec885`](../docs/delivery/artifacts/09f7bb5b00dd3fc1335aadac29391e0e199f684ef423d95f8127044ffe66b485)
+    passed 415 tests including the Week-1 handoff. One host isolation test was ignored.
+    Earlier attempts hit a [disk reservation refusal](../docs/delivery/artifacts/a94f996122fa90135799f230d809cbc973ef75c715ddd424bd4fd72a3c9fc155)
     or source-transfer timeout before Cargo started. The later requests hit a queue timeout and a capacity
     refusal (77 GiB required with reservations, 63 GiB available). Build `30155592936989040` also stopped
     before execution when active reservations exceeded headroom. Since `2cd346d` the mirror loopback runs in the library suite.

@@ -3,6 +3,21 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Finish an interrupted Week-1 capture (ff-bd-115-btm)
+
+- [x] Reproduce the loss on `aca3e40d`. Stop after status 2 of 3, let the publisher withdraw
+  release 2, then show why an ordinary retry refuses and a full refresh leaves the release pending.
+- [x] Save the prepared status and receipt together in private custody. On `--resume`, check the
+  original inputs, earlier records and raw objects before publishing or fetching.
+  - [x] Preserve the retrieval interval, older observations, held bodies and original retry subset.
+  - [x] Stop both exports on an unfinished refresh even when earlier receipts still verify.
+  - [x] Exercise repeat interruption, changed terms, redaction, damaged evidence and consumer holds.
+- [x] Retain [the reproduction and replay script](../docs/delivery/artifacts/b12942c441c0329bbf111a2382cee8cc25d143504eca2f5f56217db68c9c321a)
+  for `3838e8ff`. All 42 interruptions in two manifest orders recovered with exactly 840 requests.
+  Week-1 passed 130 tests, repository Python passed 360, capture passed 14 steps and archive passed 11.
+- [ ] Live capture still needs the reviewed selection, manifest and terms pins, publisher settings,
+  pinned curl and mirror account. The draft consumer map and six missing streams block handoff.
+
 ## Find the delivered harvest bid by payment schedule (ff-wp-07-i05.44)
 
 - [x] Check mail, commits, recent sessions, Beads and the status of the registered build host.
@@ -26,7 +41,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Retain the [operator checks and Clippy result](../docs/delivery/artifacts/296fd57972efaa4f35e80498a21c9bed02220589fbf94707da94077b313f6c11)
   for `93a4750` and reconcile both Beads. Run the static checks on the resulting commit.
 - [ ] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
-  Three requests timed out before compilation. Clippy with tests and warnings denied passed
+  Four requests timed out before compilation. On `aca3e40d` RCH wrapper
+  `rchw-f8a41891-a1b3-49ec-a1dc-f2ea36fdcf89` timed out before admission with no worker assigned.
+  Clippy with tests and warnings denied passed
   in job `30158497307954808`. The operator checks above ran against the built executable.
 
 ## Keep custody evidence after a terms outage (ff-bd-115-btm)

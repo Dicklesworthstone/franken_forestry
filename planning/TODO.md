@@ -45,8 +45,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
     derives a member digest even when the caller has only the reviewed handoff.
 - [x] Rerun Python discovery on `0da8f31a` (399 passed). Confirm three closures,
   zero ready items and zero active dependency cycles.
-- [ ] Finish the separate Rust verifier unit tests on RCH job `30160500071333899`.
-- [ ] Run the 18 static checks against the committed tracker and verify the retained files.
+- [x] Run the Rust verifier's `gates::wedge01` tests with `t-layer` on Linux.
+  RCH job `30160500071333899` on `f16a5ea1` passed all 31 selected tests, including
+  the invalid last pair. There were 212 unrelated tests filtered out. The verifier
+  sources are unchanged through `9ace5445`. No live wedge decision was made.
+- [x] Verify the three retained BLAKE3 digests and run the 18 static checks.
+  RCH job `30160500071333934` on `9ace5445` passed all 18 with zero tracked differences.
+  All 271 closed rows passed, with 644 other rows outside the closure check.
 
 ## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)
 
@@ -174,7 +179,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   matched prior hashes. At 394 cents all 15 cases passed. At 393 cents one fell short.
 - [x] Retain the [operator checks and Clippy result](../docs/delivery/artifacts/296fd57972efaa4f35e80498a21c9bed02220589fbf94707da94077b313f6c11)
   for `93a4750` and reconcile both Beads. Run the static checks on the resulting commit.
-- [ ] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
+- [x] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
+  Job `30160500071333933` on `9632e5a6` completed on `aarch64-apple-darwin` with 64
+  passed, zero failed, ignored or filtered. The example sources match `93a4750`.
+  The macOS build reported three unused Linux mount helpers in `fforest-ledger`.
   Five requests timed out before compilation. On `d17c81bf` RCH wrapper
   `rchw-c71f01c2-6a60-48c8-afb7-bc19706db025` timed out before admission with no worker assigned.
   On `98bdad0a` job `30158497307956645` stopped at disk admission (RCH-E330, exit 120).

@@ -11,7 +11,7 @@ from dispatch import Market, decimal_text, read_dispatch, ticket
 from margins import margins, return_reserve
 from receivables import display_revisions
 from sale import MAX_PRICE, dollars, extension, load_terms
-from shift_progress import (IDENTITY, MONEY, active_routes, dispatch_values, display_progress, load_sources,
+from shift_progress import (IDENTITY, MONEY, active_routes, dispatch_values, display_progress, intake_changes, load_sources,
                             read_decision, read_original, remaining_market, saved_number, verify_decision,
                             verify_original, with_progress)
 
@@ -22,6 +22,7 @@ MAX_NODES = 2_000_000
 
 class Shift:
     def __init__(self, directory, cutoff):
+        self.cutoff = cutoff
         terms = load_terms(directory)
         market = self.market = Market(*read_dispatch(directory, terms))
         if len(market.loads) > MAX_LOADS:
@@ -97,10 +98,10 @@ class Shift:
         routes = {k: v.current for k, v in self.market.loads.items() if v.locked}
         return self._price(self.market.loads, routes, self.room)[0]
 
-    def reserve_transit(self, routes):
+    def reserve_transit(self, routes, intake):
         """Reserve what left the landing without creating scale tickets or receipts."""
         loads = {key: self.market.loads[key] for key in sorted(routes)}
-        plan, self.quantities, self.unused = self._price(loads, routes, self.room)
+        plan, self.quantities, self.unused = self._price(loads, routes, self.room, intake=intake)
         for line in plan["lines"]:
             line["action"] = "in_transit"
             self.setup[line["bid"]] = 0
@@ -112,7 +113,7 @@ class Shift:
         self.projected = plan["projected_job_cents"]
         return plan
 
-    def _price(self, loads, routes, room):
+    def _price(self, loads, routes, room, *, intake=None):
         """Rebuild costs in load ID order, separately from the search order."""
         mills, lanes, gross = Counter(), Counter(), Counter()
         qty, unused = self.quantities.copy(), self.unused.copy()
@@ -146,7 +147,7 @@ class Shift:
             net = detail["before_fixed_cents"] - setup - purchase
             row.update(**detail, setup_cents=setup, purchase_cents=purchase, net_cents=net,
                        cost_cents=detail["gross_cents"] - net)
-        for key, mill in self.market.mills.items():
+        for key, mill in (self.market.mills if intake is None else intake).items():
             if mills[key] > mill.slots:
                 violations.append(f"{key} short {mills[key] - mill.slots} slots")
             for grade, limit in sorted(mill.limits.items()):
@@ -281,7 +282,7 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
     if resume_from is None:
         if issued_from:
             raise ValueError("--issued-from requires --resume-from")
-        for path in (links, directory / "in_transit.csv", directory / "rejections.csv"):
+        for path in (links, directory / "in_transit.csv", directory / "rejections.csv", directory / "intake_changes.csv"):
             if path.exists():
                 raise ValueError(f"{path.name} requires --resume-from with the original dispatch")
     shift = Shift(directory, cutoff)
@@ -306,7 +307,8 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
         priced = verify_original(original, day, plan)
     # The current job already includes these tickets in setup, stumpage,
     # credit and reserves. Only the physical proposal still needs adjusting.
-    shift.market, progress = remaining_market(links, shift, day, original, priced)
+    notices = intake_changes(directory / "intake_changes.csv", shift.market, day)
+    shift.market, progress = remaining_market(links, shift, day, original, priced, notices)
     previous, latest = day, None
     for path in issued_from:
         previous, saved = read_decision(path, cutoff, after=previous)
@@ -314,7 +316,7 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
         if not isinstance(snapshot, dict):
             raise ValueError("invalid issued progress")
         prior = Shift(directory, previous)
-        prior.market, past = remaining_market(links, prior, day, original, priced, snapshot=snapshot)
+        prior.market, past = remaining_market(links, prior, day, original, priced, notices, snapshot=snapshot)
         limit = saved_number(snapshot, "max_changes", MAX_LOADS) if "max_changes" in snapshot else None
         use_instructions(prior, past, latest, obligations, limit)
         latest = replay_decision(directory, previous, prior, saved, past)
@@ -721,6 +723,10 @@ def cash_columns(report):
 
 def decision_columns(report):
     columns = {}
+    notices = report.get("progress", {}).get("intake_changes")
+    if notices:
+        refs = {n["bid"]: n["reference"] for n in notices}
+        columns["intake_references_json"] = json.dumps(refs, sort_keys=True, separators=(",", ":"))
     if "invoice_revisions" in report:
         refs = {r["invoice"]: r["reference"] for r in report["invoice_revisions"]}
         columns["invoice_references_json"] = json.dumps(refs, sort_keys=True, separators=(",", ":"))

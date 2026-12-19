@@ -1374,6 +1374,39 @@ credit available again. The rejection creates no invoice or cash.
   rejection per truck per day. Acceptance must come on a later date
   at another mill. Resolve a locked commitment before replanning.
 
+#### What if the mill closes after the first dispatch?
+
+Continue the [three Valley deliveries](#what-is-left-to-ship-after-the-first-tickets-arrive)
+with no trucks in transit. Ridge cancels its remaining slots at the close of November 30.
+Keep the original `intake.csv` to replay the first dispatch. In the example copy, record the
+new offer and request a replacement crew list.
+
+```bash
+cat > "$sale/intake_changes.csv" <<'CSV'
+sale,posted,reference,bid,slots,product,unit,product_slots
+South80,2026-11-30,R1,Ridge,0,Sawlog,green_short_ton,0
+South80,2026-11-30,R1,Ridge,0,Pulpwood,green_short_ton,0
+South80,2026-11-30,R1,Ridge,0,ChipNSaw,green_short_ton,0
+CSV
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 \
+  --resume-from "$work/first.csv" --changes-csv
+```
+
+Hold T04, reroute T07 and T09 to Fork, and start T10 to Valley. T05 stays on Fork's list.
+The four loads cost **$2,395.08** and add **$2,766.52**, down $816.93 from the open-mill plan.
+The same notices apply to borrowing, collections and cash deadlines.
+
+Each notice replaces one mill's **remaining** offer after that day's scale and any rejected
+trips that used slots. Give one row per product, including zeros, with the same shared limit
+and unique notice reference. Use at most one notice per mill per day after the first dispatch.
+Append a later offer when a mill reopens. A new offer cannot cure an earlier overrun.
+
+Include trucks still on the road in the offer. They reserve slots before any new work. If
+one no longer fits, resolve its actual delivery or return before issuing another list.
+`progress.intake_changes` shows each replacement through the cutoff and `progress.intake`
+shows what is left for new work. Crew exports identify the latest notice for each changed mill
+in `intake_references_json`. Keep the full JSON for each issued revision.
+
 #### What if I can change only one truck's instructions?
 
 Continue the [T05 example](#what-if-a-truck-has-left-but-the-mill-hasnt-weighed-it)

@@ -5,8 +5,8 @@ from dataclasses import replace
 import json
 import sys
 
-from dispatch import Intake, Market, decimal_text, read_dispatch
-from sale import MAX_PRICE, amount, dollars, iso_day, label, number, rows, same_sale
+from dispatch import Intake, Market, decimal_text, read_dispatch, slots
+from sale import MAX_PRICE, amount, dollars, iso_day, label, number, product_key, rows, same_sale
 
 
 MONEY = ("gross", "commission", "logging", "haul", "setup", "purchase", "cost", "net")
@@ -193,6 +193,49 @@ def take_slot(mills, bid, grade, where):
     mill.limits[grade] -= 1
 
 
+def intake_changes(path, market, start):
+    """One complete remaining offer per mill and close of business."""
+    if not path.exists():
+        return []
+    notices, references = {}, {}
+    fields = "sale posted reference bid slots product unit product_slots"
+    for where, row in rows(path, fields, allow_empty=True):
+        same_sale(row, market.sale, where)
+        day, ref, bid = iso_day(row["posted"]), label(row["reference"]), row["bid"]
+        if day <= start or bid not in market.mills:
+            raise ValueError(f"{where} expected a participating mill and a date after the first dispatch")
+        grade = product_key(row, market.units, where)
+        count = slots(row, "slots", where)
+        key = day, bid
+        notice = notices.setdefault(key, dict(posted=day.isoformat(), reference=ref, bid=bid,
+                                              slots=count, product_slots={}))
+        if (references.setdefault(ref, key) != key or notice["reference"] != ref
+                or notice["slots"] != count or grade in notice["product_slots"]):
+            raise ValueError(f"{where} conflicting intake notice, reused reference or duplicate product")
+        notice["product_slots"][grade] = slots(row, "product_slots", where)
+    for notice in notices.values():
+        if notice["product_slots"].keys() != market.units.keys():
+            raise ValueError(f"{path.name} incomplete product limits for {notice['reference']}")
+    return [notices[key] for key in sorted(notices)]
+
+
+def remaining_intake(market, uses, notices):
+    """Settle each day under the old limits before replacing that mill's remaining offer."""
+    mills = {k: Intake(v.slots, v.limits.copy()) for k, v in market.mills.items()}
+    uses.sort(reverse=True)
+    changes = []
+    for notice in notices:
+        while uses and uses[-1][0] <= notice["posted"]:
+            take_slot(mills, *uses.pop()[1:])
+        bid = notice["bid"]
+        old = mills[bid]
+        changes.append(dict(notice, prior_slots=old.slots, prior_product_slots=old.limits))
+        mills[bid] = Intake(notice["slots"], notice["product_slots"].copy())
+    while uses:
+        take_slot(mills, *uses.pop()[1:])
+    return mills, changes
+
+
 def pending_routes(path, sale, mills, loads, snapshot):
     routes = {}
     if snapshot is None:
@@ -220,7 +263,7 @@ def pending_routes(path, sale, mills, loads, snapshot):
     return routes
 
 
-def remaining_market(path, shift, day, original, priced, *, snapshot=None):
+def remaining_market(path, shift, day, original, priced, notices, *, snapshot=None):
     market = shift.market
     planned = {r["load"]: r for r in priced["lines"]}
     # Accepted scale controls completion, even before an invoice is issued.
@@ -230,14 +273,14 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
     start = day.isoformat()
     accepted = {(t["bid"], t["ticket"]): t for t in book["lines"]
                 if t["accepted"] and t["delivered"] > start}
-    mills = {k: Intake(v.slots, v.limits.copy()) for k, v in market.mills.items()}
+    uses = []
     loads, completed = market.loads.copy(), []
     for trip in shift.rejections:
         key, bid = trip["load"], trip["bid"]
         if trip["rejected"] <= start:
             raise ValueError(f"rejection {trip['reference']} must be after the original dispatch")
         if trip["slot_used"]:
-            take_slot(mills, bid, trip["product"], f"rejection {trip['reference']}")
+            uses.append((trip["rejected"], bid, trip["product"], f"rejection {trip['reference']}"))
         loads[key] = replace(loads[key], excluded=loads[key].excluded | {bid})
     for where, row in rows(path, "sale load bid ticket", allow_empty=True):
         same_sale(row, market.sale, where)
@@ -256,7 +299,7 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
             raise ValueError(f"{where} delivery conflicts with commitment for {key}")
         actual = line["accepted"]
         grade = actual["product"]
-        take_slot(mills, bid, grade, where)
+        uses.append((line["delivered"], bid, grade, where))
         prior = planned[key]
         changes = []
         if not prior["bid"]:
@@ -276,6 +319,9 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
     if accepted:
         bid, ticket = min(accepted)
         raise ValueError(f"{path.name} missing new accepted ticket {bid} {ticket}")
+    applicable = [n for n in notices if n["posted"] <= shift.cutoff.isoformat()]
+    before_transit, updates = remaining_intake(market, uses, applicable)
+    mills = {k: Intake(v.slots, v.limits.copy()) for k, v in before_transit.items()}
     transit = pending_routes(path.with_name("in_transit.csv"), market.sale, mills, loads, snapshot)
     fields = ("planned_gross", "gross", "billed", "unbilled", "short", "excess")
     totals = {k + "_cents": sum(r[k + "_cents"] or 0 for r in completed) for k in fields}
@@ -287,11 +333,13 @@ def remaining_market(path, shift, day, original, priced, *, snapshot=None):
                     job_change_cents=shift.earnings - original.earnings,
                     completed=sorted(completed, key=lambda r: r["load"]),
                     intake={k: dict(slots=v.slots, product_slots=v.limits) for k, v in mills.items()})
+    if updates:
+        progress["intake_changes"] = updates
     if shift.rejections:
         progress["rejections"] = shift.rejections
         progress["rejection_cost_cents"] = sum(r["extra_cents"] for r in shift.rejections)
     if transit:
-        reserved = progress["in_transit"] = shift.reserve_transit(transit)
+        reserved = progress["in_transit"] = shift.reserve_transit(transit, before_transit)
         for r in reserved["lines"]:
             r["planned_bid"] = planned[r["load"]]["bid"]
     return Market(market.sale, market.units, market.bids, mills, loads), progress
@@ -329,6 +377,13 @@ def with_progress(report, progress):
 def display_progress(progress):
     print(f"Since {progress['original_as_of']}  |  {len(progress['completed'])} delivered"
           f"  |  {progress['remaining']} remaining")
+    for notice in progress.get("intake_changes", ()):
+        print(f"  {notice['posted']}  |  {notice['bid']}  |  {notice['reference']}"
+              f"  |  remaining slots {notice['prior_slots']} to {notice['slots']}")
+    for bid in sorted({n["bid"] for n in progress.get("intake_changes", ())}):
+        mill = progress["intake"][bid]
+        grades = ", ".join(f"{g} {n}" for g, n in sorted(mill["product_slots"].items()))
+        print(f"  {bid} available for new loads  |  {mill['slots']} total  |  {grades}")
     if "rejections" in progress:
         print(f"Rejected trips {len(progress['rejections'])}  |  extra cost {dollars(progress['rejection_cost_cents'])}")
         for trip in progress["rejections"]:

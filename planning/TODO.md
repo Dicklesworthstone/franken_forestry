@@ -3,6 +3,39 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Replan after a mill changes intake (ff-wp-06-fyq.52)
+
+- [x] Check ready work, peer activity, repository history and the actual shift interfaces.
+- [x] Reproduce on South80. Replacing Ridge's four slots with zero in the original sheet
+  invalidates the November 28 decision before the operator can reroute on November 30.
+- [x] Keep the first intake and read optional dated, complete remaining offers by mill.
+  - [x] Validate sale, date, reference, units, grades, slot counts and unique revisions.
+  - [x] Apply same-day accepted tickets and rejected trips using the old offer.
+  - [x] Refuse earlier overuse even if later capacity returns. Charge transit against today's offer.
+  - [x] Reconstruct notices as of each issued decision. Reject edits to historical evidence.
+- [x] Route through cash, credit, collection, delayed payments, financing and change limits.
+  - [x] Show the offer and remaining intake in reports and identify it on crew exports.
+  - [x] Keep ordinary reports unchanged and prevent dispatch that ignores the notices.
+- [x] Test closures, partial limits, added capacity, reopening, malformed inputs, transit,
+  rejections, locks, changes in grade and exact cash limits on the public command.
+- [x] Compare with separately reduced sheets, document the example and retain results.
+  [Nine public CLI tests](../docs/delivery/artifacts/28b84173ce730e9f67d7e96974b94ee6f870d7f7ee6efe8f45f15b8dd65d21a5)
+  passed on `52dec276`. Independent pricing covered 19,683 choices at ten change limits
+  and three adjacent cash budgets. Closed the bead and claimed the newly ready .53.
+
+## Recover a shift with the fewest crew changes (ff-wp-06-fyq.53)
+
+- [ ] Measure the least feasible change limit and the least reaching a requested contribution.
+  - [ ] Preserve the current decision, return reserve, active instructions and transit exclusions.
+  - [ ] Reuse cash and dated financing with buyer delays, debt service, deadlines and payouts.
+  - [ ] Give the best plan one change below each minimum and explain unreachable targets.
+  - [ ] Keep conditional alternatives out of crew exports and actual decision replay.
+- [ ] Exercise zero, positive and impossible targets, revised instructions and rejection.
+  - [ ] Compare small cases at every change limit and challenge exact cent boundaries.
+  - [ ] Replay recommended limits on the command line. Confirm original exit codes.
+- [ ] Run full Python regressions, document operating limits, retain evidence and reconcile Beads.
+- [ ] Check the outstanding RCH example request and release shared paths after local commits.
+
 ## Finish an interrupted Week-1 capture (ff-bd-115-btm)
 
 - [x] Reproduce the loss on `aca3e40d`. Stop after status 2 of 3, let the publisher withdraw
@@ -41,8 +74,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Retain the [operator checks and Clippy result](../docs/delivery/artifacts/296fd57972efaa4f35e80498a21c9bed02220589fbf94707da94077b313f6c11)
   for `93a4750` and reconcile both Beads. Run the static checks on the resulting commit.
 - [ ] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
-  Four requests timed out before compilation. On `aca3e40d` RCH wrapper
-  `rchw-f8a41891-a1b3-49ec-a1dc-f2ea36fdcf89` timed out before admission with no worker assigned.
+  Five requests timed out before compilation. On `d17c81bf` RCH wrapper
+  `rchw-c71f01c2-6a60-48c8-afb7-bc19706db025` timed out before admission with no worker assigned.
   Clippy with tests and warnings denied passed
   in job `30158497307954808`. The operator checks above ran against the built executable.
 

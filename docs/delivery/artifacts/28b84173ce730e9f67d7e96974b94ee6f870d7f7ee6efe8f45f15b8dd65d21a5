@@ -1,0 +1,78 @@
+ff-wp-06-fyq.52 at 52dec276b29182e4c896eb4bd0d4844b747e69c8. Python 3.15.0.
+Offline CLI, disposable copies of dispatch_example. No actual orders, financing, availability or live mill contact.
+Reproduction at d17c81bf. Issue the 2026-11-28 South80 plan with $3,000. Link the three Valley tickets.
+Change Ridge's original shared capacity from four to zero. Replay on November 30 exits 2.
+python3.15 tools/timber_sale: error: issued dispatch does not replay on 2026-11-28, check best
+
+Keep original intake and use this dated replacement instead.
+sale,posted,reference,bid,slots,product,unit,product_slots
+South80,2026-11-30,R1,Ridge,0,Sawlog,green_short_ton,0
+South80,2026-11-30,R1,Ridge,0,Pulpwood,green_short_ton,0
+South80,2026-11-30,R1,Ridge,0,ChipNSaw,green_short_ton,0
+
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-11-30 --budget 3000 --resume-from "$work/first.json"
+Sim next loads  |  South80 after 2026-11-30  |  budget $3,000.00
+Since 2026-11-28  |  3 delivered  |  9 remaining
+  2026-11-30  |  Ridge  |  R1  |  remaining slots 4 to 0
+  Ridge available for new loads  |  0 total  |  ChipNSaw 0, Pulpwood 0, Sawlog 0
+  T02  |  Fork to Valley ticket 001  |  ChipNSaw 25.000 green_short_ton  |  rerouted  |  gross $1,100.00  |  unbilled
+  T06  |  hold to Valley ticket 002  |  Sawlog 25.000 green_short_ton  |  originally held  |  gross $1,500.00  |  unbilled
+  T11  |  hold to Valley ticket 003  |  Pulpwood 25.000 green_short_ton  |  originally held  |  gross $900.00  |  unbilled
+Delivered loads  |  planned gross $1,150.00  |  scheduled load change -$50.00  |  extra loads $2,400.00  |  accepted $3,500.00
+Billed $0.00  |  unbilled $3,500.00  |  short $0.00  |  excess $0.00
+Job contribution change so far $1,319.07  |  original projection $3,184.95
+Revised projection $2,596.26  |  change -$588.69
+Changed instructions 4
+  T04  |  Fork to hold
+  T07  |  Ridge to Fork
+  T09  |  Ridge to Fork
+  T10  |  hold to Valley
+Job contribution so far -$170.26  |  prior exceptions to review 24
+Best subset keeping proposed destinations $2,766.52  |  rerouting gain $0.00
+Ship 4 of 9  |  added cost $2,395.08  |  new gross $5,161.60  |  additional timber $218.75
+Incremental contribution $2,766.52  |  projected job contribution $2,596.26
+  T01  North  ChipNSaw  |  hold
+  T03  North  ChipNSaw  |  hold
+  T04  North  ChipNSaw  |  hold
+  T05  South  Sawlog  |  to Fork
+  T07  South  Sawlog  |  to Fork
+  T08  North  Sawlog  |  hold
+  T09  South  Sawlog  |  to Fork
+  T10  North  Pulpwood  |  to Valley
+  T12  North  Pulpwood  |  hold
+  PineCo  |  new gross $0.00  |  credit left $4,271.99
+  Union  |  new gross $5,161.60  |  credit left $5,688.40
+Future work only. Assumes full collection and separate funding for earlier obligations.
+
+The independent Decimal test prices all 3^9 hold or route choices under the closure.
+Compare every change limit from 0 through 9 and costs 239507, 239508, 239509 cents at limit four.
+The reduced-sheet test separately runs both the cash collection and dated borrowing paths.
+python3 -BI -m unittest discover -s tests -p test_timber_replan.py -v
+test_added_product_capacity_applies_to_pending_and_new_trucks (test_timber_replan.Replan.test_added_product_capacity_applies_to_pending_and_new_trucks) ... ok
+test_all_19683_choices_under_the_closure_and_exact_spending_limit (test_timber_replan.Replan.test_all_19683_choices_under_the_closure_and_exact_spending_limit) ... ok
+test_bad_or_unanchored_offers_never_issue_a_dispatch (test_timber_replan.Replan.test_bad_or_unanchored_offers_never_issue_a_dispatch) ... ok
+test_closure_reuses_original_and_revises_only_outstanding_work (test_timber_replan.Replan.test_closure_reuses_original_and_revises_only_outstanding_work) ... ok
+test_failed_trips_and_transit_use_the_correct_offer (test_timber_replan.Replan.test_failed_trips_and_transit_use_the_correct_offer) ... ok
+test_locked_closed_destination_cannot_be_funded (test_timber_replan.Replan.test_locked_closed_destination_cannot_be_funded) ... ok
+test_reduced_offer_matches_separately_prepared_job (test_timber_replan.Replan.test_reduced_offer_matches_separately_prepared_job) ... ok
+test_reopening_replays_previous_limits_and_detects_an_edited_notice (test_timber_replan.Replan.test_reopening_replays_previous_limits_and_detects_an_edited_notice) ... ok
+test_same_day_scale_consumes_old_offer_and_future_reset_cannot_repair_overuse (test_timber_replan.Replan.test_same_day_scale_consumes_old_offer_and_future_reset_cannot_repair_overuse) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 8.336s
+
+OK
+
+Separate Rust example request at d17c81bf via strict remote RCH. Wrapper exited 103 before admission.
+[RCH] remote required; refusing local fallback (selection error: queue_timeout) — retryable
+{
+  "local_wrapper_id": "rchw-c71f01c2-6a60-48c8-afb7-bc19706db025",
+  "remote_build_id": null,
+  "worker_id": null,
+  "state": "failed_before_admission",
+  "phase": "failed_before_admission",
+  "owner_presence": "absent",
+  "heartbeat_unix_ms": 1797686412156,
+  "exit_code": null,
+  "terminal_acknowledged": true
+}

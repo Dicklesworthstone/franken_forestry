@@ -10,7 +10,7 @@ from costs import audit_costs, display_costs, export_costs
 from credit_dispatch import credit_dispatch, display_credit_dispatch
 from dispatch import Market, display_dispatch, export_dispatch, read_dispatch
 from finance import Sale, compare_credit, display_credit
-from load_finance import display_collection_goal, display_financed_loads, financed_loads
+from load_finance import display_collection_goal, display_financed_loads, display_grace, financed_loads
 from margins import display_margins, export_margins, export_tracts, margins
 from next_loads import display_collections, display_funding, display_next, export_next, export_steps, next_loads
 from owners import display_settlement, export_settlement, settle
@@ -53,6 +53,8 @@ def main():
                         help="require spendable cash after debt service by this day with --next-loads --finance")
     parser.add_argument("--pay-by", action="append", nargs=2, metavar=("DAY", "USD"), default=[],
                         help="take cash out after debt service on this day (repeat for different days)")
+    parser.add_argument("--payout-grace", action="append", type=days, metavar="DAYS",
+                        help="compare allowing each --pay-by up to this many extra days (0 to 365)")
     parser.add_argument("--funding-steps", action="store_true",
                         help="price improvements at other budgets for --next-loads")
     parser.add_argument("--collection-steps", action="store_true",
@@ -173,6 +175,12 @@ def main():
         parser.error("--pay-by requires --next-loads with --finance")
     steps = args.funding_steps or args.steps_csv
     dispatch_output = args.dispatch_csv or args.changes_csv
+    if args.payout_grace is not None:
+        if not args.pay_by or dispatch_output or args.progress_csv:
+            parser.error("--payout-grace requires --pay-by and text or JSON output")
+        if len(args.payout_grace) != 1 or args.payout_grace[0] > 365:
+            parser.error("give --payout-grace once with 0 to 365 days")
+        args.payout_grace = args.payout_grace[0]
     if args.collection_steps and (not args.next_loads or dispatch_output or args.steps_csv or args.finance):
         parser.error("--collection-steps requires --next-loads without finance or CSV export")
     if args.collect_for is not None and (not args.next_loads or not args.finance or dispatch_output):
@@ -226,7 +234,8 @@ def main():
                 deadline = dated("--cash-by", *args.cash_by[0]) if args.cash_by else None
                 payouts = [dated("--pay-by", *pair) for pair in args.pay_by]
                 report = financed_loads(args.directory, args.next_loads, args.budget, args.cover_late, args.collect_for,
-                                        buyer_days=args.cover_buyer_late or 0, deadline=deadline, payouts=payouts, **funds)
+                                        buyer_days=args.cover_buyer_late or 0, deadline=deadline, payouts=payouts,
+                                        grace=args.payout_grace, **funds)
             else:
                 report = next_loads(args.directory, args.next_loads, args.budget,
                                     funding=steps, collections=args.collection_steps, **funds)
@@ -286,6 +295,8 @@ def main():
         display_financed_loads(report)
         if args.collect_for is not None:
             display_collection_goal(report)
+        if args.payout_grace is not None:
+            display_grace(report["payout_grace"])
     elif args.next_loads:
         display_next(report)
         if steps:

@@ -94,12 +94,67 @@ class Payments:
             if deadline is not None and last < buyer_days and deadline >= first + last:
                 yield dict(delayed_buyer=buyer, delayed_mills=mills, delay_days=buyer_days), pay(mills, buyer_days)
 
+    @staticmethod
+    def opening(cash, scheduled):
+        return (cash + scheduled["draw_cents"] - scheduled["fee_cents"]
+                - scheduled["operating_cents"] - scheduled["purchase_cents"])
+
+    def earliest(self, line, cash, cover_late, buyer_days, payouts, deadline, grace, decision_net):
+        """Earliest ordered transfers that work on these routes in every covered case."""
+        scheduled = self.scheduled(line, cash)
+        if scheduled["status"] != "funded":
+            raise ValueError("payout comparison failed to replay the selected funding")
+        opening = self.opening(cash, scheduled)
+        days = [day for day, _ in payouts]
+        last = max(days[-1] + grace, deadline[0] if deadline else 0)
+        late = self.delays(line, cash, cover_late, buyer_days, deadline=last)
+        worst = scheduled["net_cents"]
+        for _, case in chain([(None, scheduled)], late):
+            if case["status"] != "funded":
+                raise ValueError("payout comparison missed a debt payment")
+            worst = min(worst, case["net_cents"])
+            events = case["events"]
+            if deadline:
+                check, free = deadline
+                available = next((e["cash_cents"] for e in reversed(events) if e["day"] <= check), opening)
+            # Debt service consumes only incoming receipts. Released cash
+            # therefore never decreases before these external transfers.
+            paid = pos = 0
+            for i, (_, amount) in enumerate(payouts):
+                paid += amount
+                if paid > opening:
+                    while pos < len(events) and events[pos]["cash_cents"] < paid:
+                        pos += 1
+                    if pos == len(events):
+                        raise ValueError("winning shift cannot release the promised cash")
+                    days[i] = max(days[i], events[pos]["day"])
+                # A balance check on a payment day comes after the payment.
+                if deadline and paid + free > available:
+                    days[i] = max(days[i], check + 1)
+
+        # Distinct obligations may first be affordable on the same day.
+        # Combine them so the resulting --pay-by arguments replay directly.
+        grouped = Counter()
+        requests = {}
+        needed = 0
+        for (requested, amount), day in zip(payouts, days):
+            grouped[day] += amount
+            requests.setdefault(day, []).append(requested)
+            needed = max(needed, day - requested)
+        if needed > grace or worst != decision_net:
+            raise ValueError("payout timing disagrees with the selected plan")
+        calendar = cash_calendar(deadline, grouped.items())
+        if self.check_cash(line, cash, scheduled, cover_late, buyer_days, calendar):
+            raise ValueError("earliest payout dates failed the cash replay")
+        for row in scheduled["payouts"]:
+            row["requested_days"] = requests[row["day"]]
+        return dict(needed_days=needed, decision_net_cents=worst, **scheduled)
+
     def check_cash(self, line, cash, scheduled, cover_late, buyer_days, calendar):
         """Attach the funded calendar or return the first missed obligation."""
         if not calendar:
             return None
-        opening = (cash + scheduled["draw_cents"] - scheduled["fee_cents"]
-                   - scheduled["operating_cents"] - scheduled["purchase_cents"])
+        opening = self.opening(cash, scheduled)
 
         def balances(row):
             # Loan service only consumes new receipts. Once released, money
@@ -554,27 +609,88 @@ class CollectionGoal(CollectionSteps):
         return result
 
 
+def payout_windows(limit, solve, original, replay):
+    """Solve at the latest dates, then jump back to the first day a winner stops fitting."""
+    windows = []
+    end = limit
+    target = original.get("collection_goal", {}).get("target_cents")
+    while end >= 0:
+        report = solve(end) if end else original
+        name = report["selected"]
+        current = replay(name, report["offers"][name], end) if name else None
+        first = current["needed_days"] if current else 0
+        row = dict(last_days=end, current=current)
+        if target is not None:
+            goal = report["collection_goal"]["minimum"]
+            conditional = replay(goal["facility"], goal, end) if goal else None
+            row["for_target"] = conditional
+            if conditional:
+                first = max(first, conditional["needed_days"])
+        # Earlier deadlines can only rule plans out. Each surviving winner
+        # still attains the same objective, and infeasibility also persists.
+        windows.append(dict(first_days=first, **row))
+        end = first - 1
+    windows.reverse()
+    result = dict(max_days=limit, windows=windows,
+                  first_funded_days=next((w["first_days"] for w in windows if w["current"]), None))
+    if target is not None:
+        feasible = [w for w in windows if w["for_target"]]
+        result["target_cents"] = target
+        result["first_target_days"] = feasible[0]["first_days"] if feasible else None
+        result["first_without_collection_days"] = next(
+            (w["first_days"] for w in feasible if not w["for_target"]["collection_cents"]), None)
+    return result
+
+
 def financed_loads(directory, cutoff, cash, cover_late=False, collect_for=None, *, buyer_days=0, collection_caps=None,
-                   job_cash=None, cash_floor=None, deadline=None, payouts=(), resume_from=None, max_changes=None):
+                   job_cash=None, cash_floor=None, deadline=None, payouts=(), grace=None, resume_from=None,
+                   max_changes=None):
     if collection_caps and collect_for is None:
         raise ValueError("collection limits require a target")
     if type(buyer_days) is not int or not 0 <= buyer_days <= 365:
         raise ValueError("buyer delay must be a whole number of days from 0 through 365")
-    calendar = cash_calendar(deadline, payouts)
+    payouts = sorted(payouts)
+    if grace is not None and (type(grace) is not int or not 0 <= grace <= 365 or not payouts
+                              or payouts[-1][0] + grace > 99999):
+        raise ValueError("expected payouts and 0 to 365 extra days ending by day 99999")
+    original = cash_calendar(deadline, payouts)
     shift, progress = prepare_shift(directory, cutoff, resume_from, max_changes)
     cash, funds = shift.spending(cash, job_cash, cash_floor)
     sale = shift.market.sale
     facilities = read_facilities(directory, sale)
     schedules = read_payments(directory, sale, shift.market.mills)
-    report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, calendar)
+
+    def solve(extra):
+        calendar = cash_calendar(deadline, ((day + extra, value) for day, value in payouts)) if extra else original
+        report = current_financing(shift, schedules, facilities, cash, cover_late, cutoff, buyer_days, calendar)
+        if collect_for is not None:
+            goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
+                                  collection_caps, calendar)
+            comparison = goal.solve(report)
+            if not extra and collection_caps and comparison["minimum"] is None:
+                comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
+            report["collection_goal"] = comparison
+        return report
+
+    def replay(name, choice, extra):
+        paid = Counter()
+        for part in choice.get("targets", ()):
+            paid[part["buyer"]] += part["target_cents"]
+        amount = sum(paid.values())
+        room = {buyer: max(0, credit + paid[buyer]) for buyer, credit in shift.credit.items()}
+        plan = shift.price(choice["routes"], room=room)
+        if plan["violations"] or amount != choice.get("collection_cents", 0):
+            raise ValueError("payout comparison failed buyer credit or collection replay")
+        dates = Payments(plan, schedules).earliest(facilities[name], cash + amount, cover_late, buyer_days,
+                                                   payouts, deadline, extra, choice["decision_net_cents"])
+        if "targets" in choice:
+            dates.update(collection_cents=amount, targets=choice["targets"])
+        return dict(facility=name, routes=choice["routes"], **dates)
+
+    report = solve(0)
     report.update(funds)
-    if collect_for is not None:
-        goal = CollectionGoal(shift, cash, schedules, facilities, cover_late, collect_for, buyer_days,
-                              collection_caps, calendar)
-        comparison = goal.solve(report)
-        if collection_caps and comparison["minimum"] is None:
-            comparison["best_within_caps"] = goal.best_within_caps(report, cutoff)
-        report["collection_goal"] = comparison
+    if grace is not None:
+        report["payout_grace"] = payout_windows(grace, solve, report, replay)
     return with_progress(report, progress)
 
 
@@ -647,6 +763,31 @@ def delay_description(row):
         mills = ", ".join(row["delayed_mills"])
         return f"{row['delayed_buyer']} {days} day{'s' if days != 1 else ''} late ({mills})"
     return f"{row['delayed_mill']} late" if row.get("delayed_mill") else ""
+
+
+def display_grace(study):
+    print("Possible payout extensions  |  original dates still control dispatch")
+    if "target_cents" in study:
+        print(f"  Invoice collections to reach {dollars(study['target_cents'])} in shift contribution")
+    for window in study["windows"]:
+        print(f"  Extra days {window['first_days']} to {window['last_days']}")
+        for key, label in (("current", "Current funds"), ("for_target", "Target")):
+            if key not in window:
+                continue
+            plan = window[key]
+            if not plan:
+                print(f"    {label}  |  infeasible")
+                continue
+            if key == "for_target":
+                label += f" with {dollars(plan['collection_cents'])} collected"
+            print(f"    {label}  |  {plan['facility']}  |  {len(plan['routes'])} loads"
+                  f"  |  contribution {dollars(plan['decision_net_cents'])}")
+            for part in plan.get("targets", ()):
+                print(f"      {part['buyer']}  |  {part['invoice']} {part['part']}  |  {dollars(part['target_cents'])}")
+            for row in plan["payouts"]:
+                print(f"      Pay {dollars(row['amount_cents'])} on day {row['day']}"
+                      f"  |  at least {dollars(row['minimum_remaining_cents'])} left")
+    print("Confirm any new dates and cleared receipts before rerunning for dispatch.")
 
 
 def display_checkpoint(result):

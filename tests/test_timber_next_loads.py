@@ -1823,6 +1823,140 @@ class NextLoads(unittest.TestCase):
                         self.assertIn((best, balances, plan["cash_by"]["minimum_cents"], answer["routes"]), feasible)
         self.assertEqual(seen, {"Cash", "Draw"})
 
+    def test_grace_compares_extensions_without_replacing_the_original_decision(self):
+        flags = ("--finance", "--pay-by", "30", "4000", "--pay-by", "15", "3000",
+                 "--cover-late", "--collect-for", "5000")
+        output = self.report(*flags, "--payout-grace", "365", status=1)
+        study = output.pop("payout_grace")
+        self.assertEqual(output, self.report(*flags, status=1))
+        self.assertEqual((study["first_funded_days"], study["first_target_days"],
+                          study["first_without_collection_days"]), (1, 1, 16))
+        self.assertEqual([(w["first_days"], w["last_days"]) for w in study["windows"]], [(0, 0), (1, 15), (16, 365)])
+        none, first, later = study["windows"]
+        self.assertIsNone(none["current"])
+        self.assertIsNone(none["for_target"])
+        self.assertEqual(first["current"]["decision_net_cents"], 476449)
+        offer = first["for_target"]
+        self.assertEqual((offer["facility"], offer["collection_cents"], offer["decision_net_cents"]),
+                         ("Season", 38392, 501333))
+        self.assertEqual([(r["invoice"], r["target_cents"]) for r in offer["targets"]],
+                         [("R-1", 38080), ("R-2", 312)])
+        self.assertEqual([(r["day"], r["minimum_remaining_cents"]) for r in offer["payouts"]],
+                         [(16, 24880), (31, 0)])
+        self.assertEqual(later["for_target"]["collection_cents"], 0)
+        self.assertEqual(later["current"]["decision_net_cents"], 506727)
+        for amount, first_day in (("383.91", 16), ("383.92", 1)):
+            limited = self.report(*flags, "--payout-grace", "16", "--collection-cap", "PineCo", amount, status=1)
+            self.assertEqual(limited["payout_grace"]["first_target_days"], first_day)
+        text = self.cli(*flags, "--payout-grace", "16", status=1)
+        self.assertIn("original dates still control dispatch", text)
+        self.assertIn("Target with $383.92 collected", text)
+        self.assertIn("Pay $4,000.00 on day 31", text)
+
+    def test_grace_keeps_fixed_cash_test_and_combines_transfers_after_delays(self):
+        self.select("T11")
+        self.change("loads", lambda _: True, locked="1")
+        # With exactly $493 at opening, all funds are tied up in this load.
+        # Valley pays $900 on day 15 or up through day 18 when delayed.
+        flags = ("--finance", "--pay-by", "1", "100", "--pay-by", "5", "150",
+                 "--cover-buyer-late", "3", "--payout-grace", "25")
+        study = self.report(*flags, budget=493, status=1)["payout_grace"]
+        self.assertEqual(study["first_funded_days"], 17)
+        grouped, = study["windows"][-1]["current"]["payouts"]
+        self.assertEqual((grouped["requested_days"], grouped["day"], grouped["amount_cents"],
+                          grouped["minimum_remaining_cents"]), ([1, 5], 18, 25000, 65000))
+        # $800 must be free after the first $100 payment on day 18.
+        fixed = self.report(*flags, "--cash-by", "18", "800", budget=493, status=1)["payout_grace"]
+        plan = fixed["windows"][-1]["current"]
+        self.assertEqual([r["day"] for r in plan["payouts"]], [18, 19])
+        self.assertEqual(plan["cash_by"]["minimum_cents"], 80000)
+        impossible = self.report(*flags, "--cash-by", "17", "1", budget=493, status=1)["payout_grace"]
+        self.assertIsNone(impossible["first_funded_days"])
+        self.assertEqual(impossible["windows"], [dict(first_days=0, last_days=25, current=None)])
+
+    def test_grace_preserves_earlier_cash_and_handles_a_funded_idle_shift(self):
+        self.select("T11")
+        flags = ("--finance", "--pay-by", "0", "100", "--pay-by", "5", "250", "--payout-grace", "30")
+        report = self.report(*flags, budget=600)
+        self.assertEqual(report["best"]["routes"], {})
+        study = report["payout_grace"]
+        self.assertEqual(study["first_funded_days"], 0)
+        idle, full = study["windows"]
+        self.assertEqual((idle["current"]["routes"], idle["last_days"]), ({}, 9))
+        self.assertEqual((full["first_days"], full["current"]["routes"]), (10, {"T11": "Valley"}))
+        self.assertEqual([r["day"] for r in full["current"]["payouts"]], [0, 15])
+        self.assertNotIn("for_target", full)
+        self.assertNotIn("first_target_days", study)
+
+    def test_grace_respects_dispatch_changes_and_job_reserves(self):
+        resume = self.original_dispatch()
+        self.transit("South80,T05,Fork")
+        flags = (*resume, "--finance", "--max-changes", "0", "--pay-by", "0", "200", "--payout-grace", "45")
+        report = self.job_funded("17049.20", "--cash-floor", "500", *flags)
+        self.assertEqual(report["job_cash"]["in_transit_reserve_cents"], 53088)
+        routes = report["progress"]["original_routes"]
+        self.assertTrue(routes)
+        self.assertNotIn("T05", routes)
+        for window in report["payout_grace"]["windows"]:
+            self.assertEqual(window["current"]["routes"], routes)
+        self.assertIn("--payout-grace", self.cli(*flags, "--changes-csv", status=2))
+        self.assertIn("--payout-grace", self.cli(*flags, "--progress-csv", status=2))
+
+    def test_grace_rejects_ambiguous_requests_and_keeps_zero_as_one_calendar(self):
+        args = ("--finance", "--pay-by", "15", "3000", "--payout-grace")
+        for n in ("-1", "1.2", "366", "１"):
+            self.cli(*args, n, status=2)
+        self.cli(*args, "4", "--payout-grace", "5", status=2)
+        self.cli(*args, "1", "--dispatch-csv", status=2)
+        self.cli("--finance", "--payout-grace", "2", status=2)
+        self.cli("--finance", "--pay-by", "99999", "1", "--payout-grace", "1", status=2)
+        self.select("T11")
+        study = self.report(*args, "0")["payout_grace"]
+        self.assertEqual([(r["first_days"], r["last_days"]) for r in study["windows"]], [(0, 0)])
+
+    def test_grace_windows_match_every_day_and_conditional_route(self):
+        self.select("T02", "T07", "T11")
+        self.write("payments", [dict(sale="South80", bid=m, day=str(day), share_pct=str(share))
+                                for m, day, share in [("Fork", 1, 70), ("Fork", 9, 30),
+                                                      ("Ridge", 6, 100), ("Valley", 4, 100)]])
+        self.loan("1400", "10", "6")
+        self.change("credit", lambda _: True, annual_pct="10")
+        self.change("buyers", lambda r: r["buyer"] == "PineCo", limit_usd="7600")
+        seen = set()
+        for flags in [(), ("--cover-late",), ("--cover-buyer-late", "2", "--cover-late")]:
+            common = ("--finance", "--cash-by", "4", "100", "--collect-for", "1900",
+                      "--collection-cap", "PineCo", "850", *flags)
+
+            def run(extra, *mode):
+                return self.report(*common, "--pay-by", str(extra), "400",
+                                   "--pay-by", str(3 + extra), "500", *mode, budget=1000)
+
+            all_days = run(0, "--payout-grace", "12")
+            study = all_days.pop("payout_grace")
+            expanded = [(day, w) for w in study["windows"] for day in range(w["first_days"], w["last_days"] + 1)]
+            self.assertEqual([d for d, _ in expanded], list(range(13)))
+            for day, window in expanded:
+                direct = run(day)
+                if not day:
+                    self.assertEqual(all_days, direct)
+                actual = direct["offers"][direct["selected"]]
+                winner = window["current"]
+                for field in ("routes", "draw_cents", "decision_net_cents", "interest_cents"):
+                    self.assertEqual(winner[field], actual[field])
+                need, offer = direct["collection_goal"]["minimum"], window["for_target"]
+                self.assertEqual(need is None, offer is None)
+                if need:
+                    seen.add(bool(need["collection_cents"]))
+                    for field in ("routes", "collection_cents", "targets", "decision_net_cents", "facility"):
+                        self.assertEqual(need[field], offer[field])
+                    self.assertEqual(need["scheduled"]["events"], offer["events"])
+                for plan in (winner, offer):
+                    if plan:
+                        self.assertLessEqual(plan["needed_days"], day)
+                        self.assertEqual([d for r in plan["payouts"] for d in r["requested_days"]], [0, 3])
+                        self.assertGreaterEqual(plan["cash_by"]["minimum_cents"], 10000)
+        self.assertEqual(seen, {True, False})
+
     def test_dated_offers_against_all_assignments(self):
         self.small_market()
         # Independently service the supplied schedules with decimal interest.

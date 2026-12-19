@@ -13,6 +13,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Test competing PDFs, exact retries, missing issues and mismatched capture pins.
   - [x] Keep the first publication canonical in either order. Reject ambiguous inputs in `8a9229ae`.
   - [x] Preserve the terms URL, hold a changed digest and keep LDAF validation-only.
+  - [x] Retain the [11 capture checks](../docs/delivery/artifacts/4d9e2c318de1c475fc2ede58187ef7f230b836aa61838efc8f16f4aba00d50fe)
+    separately from the cell counts. RCH job `30160500071334144` caught the
+    duplicate close reason on the first pass.
 - [x] **ff-wp-03-bmd.28** Count TTPT stumpage quantity cells on a reviewed issue.
   - [x] Prove a missing, renamed or repeated column cannot silently change the denominator.
   - [x] Bind dialect, source, token provenance, input limits and custody digests in `8a9229ae`.

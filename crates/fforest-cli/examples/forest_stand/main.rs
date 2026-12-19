@@ -72,6 +72,7 @@ fn execute(args: &[String]) -> Result<(), String> {
        or --price-to-cut PRODUCT MAX_CENTS_PER_CCF for the first quote that beats retaining all of that product
        after --annual-cap-ft3 N and any harvest limits, repeat --capacity-offer FT3 UPFRONT_CENTS before --property-funding FILE to compare upgrades
        with offers, --settlement-feedback also tests keeping the original purchase and --opening-range-cents sweeps the budget before purchase
+       with --settlement-feedback and --property-funding, add --minimax-regret before offers to choose a plan for both rate cases
        with --property-funding replace --annual-cap-ft3 N by --capacity-range-ft3 LOW HIGH to vary capacity at fixed cash
        append --opening-range-cents LOW HIGH after --property-funding FILE for inclusive cash breakpoints
        --settlement-source verifies the complete prepared report through the given cutoff, no later than the inventory cut
@@ -887,6 +888,120 @@ fn required_thinning_needs_the_full_opening_after_paying_for_capacity() {
     let jobs = jobs.as_array().unwrap();
     assert_eq!(jobs[0].get("regime"), Some(&Value::str(arm("a"))));
     assert_eq!(jobs[1].get("regime"), Some(&Value::str(arm("b"))));
+}
+
+#[test]
+fn a_common_harvest_and_a_common_purchase_can_choose_different_limits() {
+    let scratch = support::TestDir::new("minimax");
+    let store = scratch.path().join("paired");
+    let base = store.to_str().unwrap();
+    execute(&[base.into(), "--two-stands".into()]).unwrap();
+    let write = |name, content: &[u8]| {
+        let file = scratch.path().join(name);
+        fs::write(&file, content).unwrap();
+        file.to_str().unwrap().to_owned()
+    };
+    let terms = write("higher.json", doubled_harvest_quotes().as_bytes());
+    let cash = write(
+        "funds.json",
+        include_str!("funding.json")
+            .replace("2000", "4000")
+            .as_bytes(),
+    );
+    let snapshot = write("snapshot.json", include_bytes!("crew_snapshot.json"));
+    let rules = write("rules.json", include_bytes!("crew_rules.json"));
+    let prepared = value::prepare_settlements(&snapshot, &rules, &["5".into()]).unwrap();
+    let sample = write("sample.json", &canonical::encode(&prepared).unwrap());
+    let saved = value::compare(base, &terms, &[]).unwrap();
+    let arm = |key| {
+        saved
+            .get(key)
+            .unwrap()
+            .get("regime")
+            .unwrap()
+            .as_str()
+            .unwrap()
+    };
+    let start = ["2y", arm("a"), arm("b")];
+    let feedback = [
+        "--settlement-feedback",
+        &sample,
+        "--settlement-source",
+        &snapshot,
+        &rules,
+        "5",
+    ];
+    let limit = ["--annual-cap-ft3", "0"];
+    let bids = [
+        "--capacity-offer",
+        "1000",
+        "2000",
+        "--capacity-offer",
+        "300",
+        "100",
+    ];
+    let funds = ["--property-funding", &cash];
+    let flag = ["--minimax-regret"];
+    let run = |parts: &[&[&str]]| {
+        let args = parts
+            .iter()
+            .flat_map(|p| p.iter().map(|s| s.to_string()))
+            .collect::<Vec<_>>();
+        value::compare_ownership(base, &terms, &args)
+    };
+    assert!(run(&[&start, &limit, &flag, &funds]).is_err());
+    assert!(run(&[&start, &feedback, &limit, &flag]).is_err());
+    assert!(run(&[&start, &feedback, &limit, &flag, &flag, &funds]).is_err());
+    let ordinary = run(&[&start, &feedback, &limit, &bids, &funds]).unwrap();
+    let both = run(&[&start, &feedback, &limit, &flag, &bids, &funds]).unwrap();
+    for key in ["funded_harvest", "harvest_plan", "settlement_source"] {
+        assert_eq!(ordinary.get(key), both.get(key));
+    }
+    let old = ordinary.get("settlement_feedback").unwrap();
+    let revised = both.get("settlement_feedback").unwrap();
+    assert_eq!(
+        old.get("capacity_commitment"),
+        revised.get("capacity_commitment")
+    );
+    assert!(old.get("minimax_regret").is_none());
+    let study = revised.get("minimax_regret").unwrap();
+    println!(
+        "HARVEST_REGRET {}",
+        String::from_utf8(canonical::encode(study).unwrap()).unwrap()
+    );
+    assert_eq!(study.get("status"), Some(&Value::str("fixed_and_flexible")));
+    assert_eq!(
+        study.get("benchmark_choice_changes"),
+        Some(&true.to_value())
+    );
+    let fixed = study.get("fixed").unwrap();
+    let later = study.get("flexible").unwrap();
+    let cap = |p: &Value| u64::from_value(p.get("annual_capacity_ft3").unwrap()).unwrap();
+    assert_eq!(cap(study.get("original_best").unwrap()), 1000);
+    assert_eq!(cap(study.get("revised_best").unwrap()), 300);
+    for case in ["original", "revised"] {
+        assert_eq!(cap(fixed.get(case).unwrap()), 300);
+        assert_eq!(cap(later.get(case).unwrap()), 1000);
+    }
+    let jobs = |p: &Value, case: &str| p.get(case).unwrap().get("assignments").unwrap().clone();
+    assert_eq!(jobs(fixed, "original"), jobs(fixed, "revised"));
+    assert_ne!(jobs(later, "original"), jobs(later, "revised"));
+    assert_eq!(later.get("worst_regret_cents"), Some(&9853_i128.to_value()));
+    assert_eq!(study.get("strict_reduction"), Some(&true.to_value()));
+    let alone = run(&[&start, &feedback, &limit, &flag, &funds]).unwrap();
+    let stable = alone
+        .get("settlement_feedback")
+        .unwrap()
+        .get("minimax_regret")
+        .unwrap();
+    assert_eq!(
+        stable.get("benchmark_choice_changes"),
+        Some(&false.to_value())
+    );
+    assert_eq!(
+        stable.get("worst_regret_reduction_cents"),
+        Some(&0_i128.to_value())
+    );
 }
 
 #[test]

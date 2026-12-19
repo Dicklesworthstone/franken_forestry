@@ -564,6 +564,136 @@ fn commitment_report(
     ]))
 }
 
+fn regret_report(study: fforest_market::value::stand_cash::HarvestRegret) -> Result<Value, String> {
+    use fforest_market::value::stand_cash::{CapacityChoice, RegretPlan};
+    let cents = |v: &WideFrac| {
+        v.round(RoundingRule::HalfEven, &mut WorkBudget::default())
+            .map_err(|e| e.to_string())
+    };
+    let report = |choice: &CapacityChoice| -> Result<Value, String> {
+        let fee = i128::from(choice.offer.upfront_cents);
+        let required = choice
+            .cash
+            .required_cents
+            .checked_add(fee)
+            .ok_or("opening plus fee overflow")?;
+        Ok(obj([
+            (
+                "annual_capacity_ft3",
+                choice.offer.annual_capacity_ft3.to_value(),
+            ),
+            ("upfront_cents", fee.to_value()),
+            ("required_opening_cents", required.to_value()),
+            (
+                "assignments",
+                super::schedule_assignments(&choice.assignments),
+            ),
+            ("net_pv_cents", cents(&choice.net_pv_cents)?.to_value()),
+        ]))
+    };
+    let plan = |p: &RegretPlan| -> Result<Value, String> {
+        let worst = match p.regret_cents[0]
+            .cmp(&p.regret_cents[1], &mut WorkBudget::default())
+            .map_err(|e| e.to_string())?
+        {
+            std::cmp::Ordering::Less => "revised",
+            std::cmp::Ordering::Equal => "both",
+            std::cmp::Ordering::Greater => "original",
+        };
+        Ok(obj([
+            ("original", report(&p.choices[0])?),
+            ("revised", report(&p.choices[1])?),
+            (
+                "original_regret_cents",
+                cents(&p.regret_cents[0])?.to_value(),
+            ),
+            (
+                "revised_regret_cents",
+                cents(&p.regret_cents[1])?.to_value(),
+            ),
+            ("worst_case", Value::str(worst)),
+            ("worst_regret_cents", cents(&p.worst_cents)?.to_value()),
+            ("matches_both_optima", p.worst_cents.is_zero().to_value()),
+        ]))
+    };
+    let [original, revised] = &study.benchmarks;
+    let flipped = original
+        .as_ref()
+        .zip(revised.as_ref())
+        .map(|(a, b)| a.offer != b.offer || a.assignments != b.assignments);
+    let status = if flipped.is_none() {
+        "missing_funded_benchmark"
+    } else if study.flexible.is_none() {
+        "no_common_capacity_offer"
+    } else if study.fixed.is_none() {
+        "requires_flexible_assignments"
+    } else {
+        "fixed_and_flexible"
+    };
+    Ok(obj([
+        ("status", Value::str(status)),
+        (
+            "basis",
+            Value::str(
+                "Sim, two operating cases, no probabilities, after-fee property PV in USD cents",
+            ),
+        ),
+        (
+            "original_best",
+            original
+                .as_ref()
+                .map(report)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "revised_best",
+            revised
+                .as_ref()
+                .map(report)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ),
+        ("benchmark_choice_changes", flipped.to_value()),
+        (
+            "fixed",
+            study
+                .fixed
+                .as_ref()
+                .map(plan)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "flexible",
+            study
+                .flexible
+                .as_ref()
+                .map(plan)
+                .transpose()?
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "worst_regret_reduction_cents",
+            study
+                .flexibility_cents
+                .as_ref()
+                .map(cents)
+                .transpose()?
+                .to_value(),
+        ),
+        (
+            "strict_reduction",
+            study
+                .flexibility_cents
+                .as_ref()
+                .map(|x| !x.is_zero())
+                .to_value(),
+        ),
+        ("search_nodes", study.search_nodes.to_value()),
+    ]))
+}
+
 pub(super) fn funded_replan(
     pairs: &[super::MappedPair<'_>],
     limits: &super::HarvestLimits,
@@ -655,11 +785,18 @@ pub(super) fn funded_replan(
             )?,
         ),
     ];
+    let bids = match ranges.capacity {
+        super::CapacityStudy::Offers(bids) => bids,
+        _ => &[],
+    };
+    if ranges.minimax {
+        let study = fforest_market::value::stand_cash::harvest_regret(
+            pairs, limits, funding, &prices, bids, max_nodes,
+        )
+        .map_err(|e| e.to_string())?;
+        fields.push(("minimax_regret", regret_report(study)?));
+    }
     if let Some(target) = ranges.price_target {
-        let bids = match ranges.capacity {
-            super::CapacityStudy::Offers(bids) => bids,
-            _ => &[],
-        };
         fields.push((
             super::target_key(target, true),
             super::target_report(

@@ -558,6 +558,7 @@ struct HarvestRequest {
     low: Option<u64>,
     offers: Vec<CapacityOffer>,
     price_target: Option<HarvestPriceTarget>,
+    minimax: bool,
 }
 
 fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
@@ -574,6 +575,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
     let mut separation = Vec::new();
     let mut required_regimes = Vec::new();
     let mut price_target = None;
+    let mut minimax = false;
     let mut offers = Vec::new();
     while !rest.is_empty() {
         if let [flag, cap, fee, remaining @ ..] = rest
@@ -593,6 +595,14 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         }
         if !offers.is_empty() || rest[0] == "--capacity-offer" {
             return Err("expected --capacity-offer FT3 UPFRONT_CENTS after harvest limits".into());
+        }
+        if rest[0] == "--minimax-regret" {
+            if minimax {
+                return Err("duplicate --minimax-regret".into());
+            }
+            minimax = true;
+            rest = &rest[1..];
+            continue;
         }
         if matches!(rest[0].as_str(), "--price-for-pv" | "--price-to-cut") {
             if price_target.is_some() {
@@ -670,6 +680,7 @@ fn harvest_limits(args: &[String]) -> Result<HarvestRequest, String> {
         low,
         offers,
         price_target,
+        minimax,
     })
 }
 
@@ -1130,6 +1141,7 @@ struct FundingRanges<'a> {
     capacity: CapacityStudy<'a>,
     opening: Option<(u64, u64)>,
     price_target: Option<HarvestPriceTarget>,
+    minimax: bool,
 }
 
 fn has_capacity(args: &[String]) -> bool {
@@ -1200,6 +1212,11 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
     };
     let scheduling = has_capacity(options);
     let limits = scheduling.then(|| harvest_limits(options)).transpose()?;
+    if limits.as_ref().is_some_and(|r| r.minimax) && (funding.is_none() || observations.is_none()) {
+        return Err(
+            "--minimax-regret requires --settlement-feedback and --property-funding".into(),
+        );
+    }
     if funding.is_none() && limits.as_ref().is_some_and(|r| !r.offers.is_empty()) {
         return Err("--capacity-offer requires --property-funding FILE".into());
     }
@@ -1295,6 +1312,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
         low,
         offers,
         price_target,
+        minimax,
     }) = limits
     {
         let plan = if let Some(low) = low {
@@ -1337,6 +1355,7 @@ pub fn compare_ownership(base: &str, file: &str, args: &[String]) -> Result<Valu
                 capacity,
                 opening: opening_range,
                 price_target,
+                minimax,
             };
             let funded = if let Some((input, source)) = observations {
                 let (prior, change) = feedback::funded_replan(

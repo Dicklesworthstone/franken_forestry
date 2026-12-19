@@ -3999,6 +3999,12 @@ cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
   --property-funding "$funding" | jq '.price_to_cut'
 ```
 
+At **$77.81 per CCF**, the owner thins S1 for other products and
+holds S2. That leaves all sawlogs standing and gives a present value
+of $1,294.71 after the fee. At **$77.82**, switching the crew to S2
+raises the value to $1,294.76. Both plans use the $1.20 offer and
+require the full $20 opening balance.
+
 `retention` is the best feasible plan with no Sawlog removal at any
 date. It may earn money from other products. `minimum` gives the first
 whole-cent Sawlog price per CCF that **strictly improves** on that plan,
@@ -4025,6 +4031,13 @@ cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
   --price-for-pv Sawlog 140000 13000 --capacity-offer 1000 120 \
   --property-funding "$funding" | jq '.price_for_pv'
 ```
+
+The lowest quote is **$93.65 per CCF**. After the fee, present value
+rounds to $1,400.06 and the whole-cent floor is $1,400.05. A quote of
+$93.64 gives only $1,399.99.
+With the [$90 crew sample](#could-the-crew-bill-have-changed-the-funded-choice),
+even $130 cannot fund the required thin. The crew needs payment
+before the timber receipts arrive.
 
 Only the removal quote changes. Closing prices stay fixed. Each price
 gets a fresh choice of capacity and assignments. Compare `net_pv_floor_cents`

@@ -11,8 +11,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Count the baseline and all price searches against the same node limit.
   - [x] Compare exact net PV, distinguish a tie and report any missing retention plan.
 - [x] Carry the result through settlement feedback and show the selected stands in the CLI.
-- [ ] Test sub-cent improvements, ties, other products, forced cuts, zero bids and exhaustive choices.
-- [ ] Retain the example and tests, check documentation and close `ff-wp-05-5uf.53`.
+- [x] Test sub-cent improvements, ties, other products, forced cuts, zero bids and exhaustive choices.
+- [x] Retain the example and tests, check documentation and close `ff-wp-05-5uf.53`.
+  [Public CLI replay at `229d1d1`](../docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b)
+  matched both adjacent quotes against fresh funded plans. At $77.81 per CCF
+  the best plan retains sawlogs while thinning S1. At $77.82 it thins S2 and
+  gains five cents after the fee. The $90 crew case has no improvement through
+  $130. Both examples use Sim projections and supplied prices.
 
 ## Find the minimum quote for a property PV target (ff-wp-05-5uf.52)
 
@@ -24,9 +29,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Distinguish zero, first success, insufficient value and no feasible schedule.
   - [x] Report the selected offer and assignments, required opening and whether the product is cut.
 - [x] Show the adjacent price decision beside the ordinary report and after settlement feedback.
-- [ ] Check fractional cents, loan-free opening costs, fee changes, tighter constraints and refusals.
-- [ ] Compare small cases against all assignments and exercise the two-stand CLI on RCH.
-- [ ] Document the example, retain verified output and close the Bead with explicit limits.
+- [x] Check fractional cents, loan-free opening costs, fee changes, tighter constraints and refusals.
+- [x] Compare small cases against all assignments and exercise the two-stand CLI on RCH.
+- [x] Document the example, retain verified output and close the Bead with explicit limits.
+  [RCH at `229d1d1`](../docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b)
+  passed all 106 tests on ts1, including 38,784 price, capacity and assignment
+  combinations. On trj, 11 of those tests hit the ledger's storage refusal 245.
+  The corrected CLI replay parsed the reported amounts as integer cents and
+  matched all four choices and both changed crew outcomes. The $1,400 target
+  needs $93.65 per CCF at $20 opening, including the $1.20 offer. The revised
+  crew bill makes the required thin unaffordable. No field or release claim.
 
 ## Keep agreed stand treatments fixed (ff-wp-05-5uf.51)
 

@@ -5865,6 +5865,29 @@ and 188 pairs. The `tx_shortfall` was one county and 12 pairs. Zero shortfalls
 cover only the two Texas count thresholds. Louisiana has no assumed threshold.
 The result carries no TTPT price evidence, mirror approval or gate decision.
 
+### How do I check suppression in a Texas timber price issue?
+
+The price check counts **stumpage cells**. Suppose two products each have
+two regional prices. If both rows contain one published price and one
+suppressed price, quarantine marks both rows redacted. The price test sees
+two suppressed cells out of four. Exactly half is within the limit.
+Unavailable prices stay in the denominator. Delivered prices stay out.
+
+The [ingest library](ingest/crates/fforest-ingest/src/sources/southern_prices/ttpt.rs)
+offers this calculation for a single admitted Texas Timber Price Trends (TTPT)
+issue. Inside the mirror role, call `SouthernAdmissionReport::ttpt_stumpage_counts`
+with the configured account UID, registered dialects, parse options, reviewed
+text SHA-256 and expected row keys in ID-column order. The method checks the
+PDF and conversion against the issue pins and returns counts and digests.
+See the [input requirements](ingest/crates/fforest-ingest/CONTRACT.md#southern-stumpage-prices).
+The reader expects a reviewed pipe-delimited layout. There is no bundled
+publisher dialect or live issue selection.
+
+For Sabine Pine, preserve the two expected calendar positions even when one
+is pending. Cite the checked issue or suspension notice for each available
+position in calendar order. A pending position has no price digest. Louisiana
+reports remain separate validation evidence.
+
 ### How do I check the forecast inputs against the mirror?
 
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.

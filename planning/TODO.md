@@ -36,8 +36,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Document operating limits, retain evidence and reconcile Beads.
   [The independent check](../docs/delivery/artifacts/bdc6a176a6ebb7a9892290b76062d4663064ed5f7043b3164c619b404b0d0ea1)
   matched all 40 limits and 24 target queries in four scenarios on `d3b7563a`. The 16 focused tests passed.
-- [x] Confirm the Rust example timed out before remote admission. See the bid task below.
-- [ ] Finish the repository Python suite and check remote static results after both closes.
+- [x] Run the repository Python suite. All 376 tests passed on `d3b7563a`.
+  - [x] Compare 12 ordinary commands against `d17c81bf`. Output, errors and exit codes matched.
+  - [x] Replay both README examples and test simultaneous changes at all three mills after
+    a second dispatch. Both thresholds matched ten direct runs in each of five scenarios.
+- [x] Run the 18 static checks after both closes. The initial run lacked Git history.
+  RCH job `30158497307956637` used a verified Git bundle at `98bdad0a`, found zero tracked
+  differences and passed 18/18 checks. All 265 closed rows passed. The 644 open rows were unchecked.
 
 ## Finish an interrupted Week-1 capture (ff-bd-115-btm)
 
@@ -79,8 +84,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Run the separate `cargo test -j 2 -p fforest-cli --example episode_value` suite on RCH.
   Five requests timed out before compilation. On `d17c81bf` RCH wrapper
   `rchw-c71f01c2-6a60-48c8-afb7-bc19706db025` timed out before admission with no worker assigned.
-  Clippy with tests and warnings denied passed
-  in job `30158497307954808`. The operator checks above ran against the built executable.
+  On `98bdad0a` job `30158497307956645` stopped at disk admission (RCH-E330, exit 120).
+  No other worker was available. Cargo never started. The three example file hashes still
+  match the checks on `93a4750`. Clippy with tests and warnings denied passed in job
+  `30158497307954808`. The operator checks above ran against the built executable.
 
 ## Keep custody evidence after a terms outage (ff-bd-115-btm)
 

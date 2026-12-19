@@ -38,6 +38,23 @@ def normalized(log):
 
 
 class WedgeTests(unittest.TestCase):
+    def test_false_threshold_and_region(self):
+        rows = list(w.conditions(20, 200))
+        for index, value, reason in [
+            (2, " \tplot-0\n", "self_link"),
+            (5, False, "conflicting_region"),
+            (11, "0", "invalid_interval"),
+            (11, "unknown", "invalid_interval"),
+            (11, b"5", "invalid_interval"),
+        ]:
+            changed = list(rows[0])
+            changed[index] = value
+            for ordered in ([changed, *rows[1:]], [*rows[1:], changed]):
+                with self.subTest(index=index, value=value), self.assertRaisesRegex(w.Block, reason):
+                    actual_pairs(ordered)
+            changed[8] = "outside"
+            self.assertEqual(actual_pairs(rows + [changed]), enumerate_pairs(rows))
+
     def test_grid(self):
         for counties, pairs in product((19, 20, 21), (199, 200, 201)):
             with self.subTest(counties=counties, pairs=pairs):

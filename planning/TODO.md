@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Measure the effect of the growth criteria on Sabine Pine support
+
+- [x] Check the tracker, peer activity, recent changes, provisional query and the
+  B3D-WP-10-41 predicate. The rehearsal takes only generated conditions.
+- [ ] **ff-wp-10-o5t.20** Test whether one invalid visit can supply the 200th pair.
+  - [x] Reproduce self-links, inconsistent geography and text masquerading as an interval.
+  - [x] Reject invalid counties and self-links and require consistent county membership
+    across distinct qualifying visits. Test both orders, exact repeats and excluded rows.
+  - [ ] Compare the Rust counter with the rehearsal and retain the results.
+- [ ] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
+  - [ ] Pin state, member, EXPGROW, release, edition and county roster together.
+  - [ ] Reuse the provisional join, check the evaluation type, and measure the difference
+    after requiring a positive remeasurement interval.
+  - [ ] Report TX totals and shortfalls, East TX or West LA subtotals and digests.
+    Check for disclosure on success and refusal. Do not set a Louisiana threshold.
+  - [ ] Exercise the public command, incorrect pins, duplicates, membership and numeric boundaries.
+  - [ ] Check independent counts, document the command and retain the replay.
+- [ ] Recheck Python discovery, remote builds and static checks, Beads closures and dependencies.
+
 ## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)
 
 - [x] Replace one field at a time with a BLOB. On `14a78f5a`, each of the five substitutions
@@ -48,9 +67,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   The source changes add no Appendix H formats, project binaries or registries.
 - [x] Recheck `85b38e97` on RCH 30158497307956814 with zero tracked differences.
   All 18 checks passed, including 268/268 closure records. No ready Beads or dependency cycles.
-- [ ] Execute the separate FIADB Rust unit suite on RCH. The first attempt timed out before
-  admission. RCH 30158497307956758 stopped at the worker disk reservation check (E330).
-  Retry `rch exec --require-remote -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib sources::fiadb -- --test-threads 2` when capacity returns.
+- [x] RCH 30160500071333889 ran the separate `fforest-ingest --lib sources::fiadb` Rust tests
+  on `3e89f778` after the earlier timeout and disk refusal. All 35 passed with 384 filtered.
 
 ## Replan after a mill changes intake (ff-wp-06-fyq.52)
 

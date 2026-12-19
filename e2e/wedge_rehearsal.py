@@ -32,9 +32,9 @@ CASES = (
 # Validate before deduplicating visits. SQL DISTINCT can hide a malformed
 # REAL county when an otherwise identical INTEGER row is read first.
 QUERY = """
-SELECT state, trim(plot), trim(prev), county, year, east, west, label
+SELECT state, plot, prev, county, year, east, west, label, remper
 FROM conditions WHERE evalid = ? AND state IN (48,22) AND planted = 1 AND kind = 161
-AND remper > 0 AND year BETWEEN 2015 AND 2025 AND trim(plot) <> '' AND trim(prev) <> ''
+AND year BETWEEN 2015 AND 2025 AND plot IS NOT NULL AND prev IS NOT NULL
 ORDER BY 1, 2, 3, 4, 5, 6, 7, 8
 """
 
@@ -69,13 +69,32 @@ def snapshot(rows):
 def eligible(raw, evalid):
     """Private visit identities stay inside the computation and its test oracle."""
     visits = {}
+    regions = {}
     with closing(sqlite3.connect(":memory:")) as db:
         db.deserialize(raw)
-        for state, plot, prev, county, year, east, west, label in db.execute(QUERY, (evalid,)):
+        for state, plot, prev, county, year, east, west, label, interval in db.execute(QUERY, (evalid,)):
+            # The fixture stores integer thousandths. SQLite ranks text and
+            # binary values above numeric zero, including the string "0".
+            if interval is None:
+                continue
+            if type(interval) is not int:
+                raise Block("invalid_interval")
+            if interval <= 0:
+                continue
+            if not isinstance(plot, str) or not isinstance(prev, str):
+                raise Block("invalid_key")
+            plot, prev = plot.strip(), prev.strip()
+            if not plot or not prev:
+                continue
+            if plot == prev:
+                raise Block("self_link")
             if label != {48: "TX", 22: "LA"}[state] or (east and state != 48) or (west and state != 22):
                 raise Block("inconsistent_state")
             if type(county) is not int or county not in FIXTURE_COUNTIES[state]:
                 raise Block("invalid_county")
+            if (east not in (0, 1) or west not in (0, 1)
+                    or regions.setdefault((state, county), (east, west)) != (east, west)):
+                raise Block("conflicting_region")
             visit = prev, county, year, east, west
             if visits.setdefault((state, plot), visit) != visit:
                 raise Block("conflicting_visit")

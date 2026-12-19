@@ -155,7 +155,8 @@ pub fn check_single_evalid(pinned_evalid: &str, observed_evalids: &[&str]) -> Re
 /// - at least one current-visit condition has `STDORGCD == 1`, `FORTYPCD == 161`,
 ///   `REMPER > 0`, `MEASYEAR` in `[2015, 2025]`, non-empty `plt_cn` and `prev_plt_cn`;
 /// - deduplicated once per `(state, plt_cn, prev_plt_cn)`. Qualifying conditions must agree
-///   on the current visit's predecessor, year and geography or the count refuses 218;
+///   on the current visit's predecessor, year and geography or the count refuses 218.
+///   A plot cannot be its own predecessor and each county has one regional classification;
 /// - county cluster `(state_cd, county_cd)` counted only when it contains `>= 1` valid pair;
 /// - TX counts are statewide, with East TX and W. LA reported as separate subtotals.
 pub fn count_fia_pairs(
@@ -166,6 +167,7 @@ pub fn count_fia_pairs(
         return Err(r257("gates.wedge01.evalid.empty"));
     }
     let mut visits = BTreeMap::new();
+    let mut regions = BTreeMap::new();
     let mut tx_pairs = 0;
     let mut tx_fips: BTreeSet<String> = BTreeSet::new();
     let mut east_tx_pairs = 0;
@@ -196,13 +198,15 @@ pub fn count_fia_pairs(
         // Count counties and pairs from the same visits. A second condition on the
         // same visit cannot introduce a new cluster, predecessor or region.
         let key = (row.state_cd, row.plt_cn.trim());
-        let visit = (
-            row.prev_plt_cn.trim(),
-            row.measyear,
-            row.county_cd,
-            row.is_east_tx,
-            row.is_w_la,
-        );
+        if key.1 == row.prev_plt_cn.trim() || !(1..=999).contains(&row.county_cd) {
+            return Err(r218("gates.wedge01.invalid_visit"));
+        }
+        let region = (row.is_east_tx, row.is_w_la);
+        let county = (row.state_cd, row.county_cd);
+        if *regions.entry(county).or_insert(region) != region {
+            return Err(r218("gates.wedge01.conflicting_region"));
+        }
+        let visit = (row.prev_plt_cn.trim(), row.measyear, row.county_cd);
         if let Some(previous) = visits.insert(key, visit) {
             if previous != visit {
                 return Err(r218("gates.wedge01.conflicting_visit"));
@@ -1306,6 +1310,35 @@ mod tests {
         let sum = count_fia_pairs("482025", &rows).unwrap();
         assert_eq!(sum.tx_valid_pairs, 2);
         assert_eq!(sum.tx_counties, 1);
+    }
+
+    #[test]
+    fn wedge01_impossible_visit_cannot_supply_the_last_pair() {
+        for (state, county) in [(48, 101), (22, 85)] {
+            let first = cond_row(state, county, "first", "old", "482025", 5000, 2020);
+            let next = cond_row(state, county, "next", "first", "482025", 5000, 2025);
+            for change in 0..4 {
+                let mut bad = next.clone();
+                match change {
+                    0 => bad.prev_plt_cn = " \tnext\n".to_owned(),
+                    1 => bad.county_cd = 0,
+                    2 => bad.county_cd = 1000,
+                    _ => {
+                        bad.is_east_tx = false;
+                        bad.is_w_la = false;
+                    }
+                }
+                let mut rows = [first.clone(), bad];
+                for _ in 0..2 {
+                    let err = count_fia_pairs("482025", &rows).unwrap_err();
+                    assert_eq!((err.code(), err.exit().0), (REF_218, 8));
+                    rows.reverse();
+                }
+                rows[1].remper_thousandths = 0;
+                let counts = count_fia_pairs("482025", &rows).unwrap();
+                assert_eq!(counts.tx_valid_pairs + counts.w_la_valid_pairs, 1);
+            }
+        }
     }
 
     #[test]

@@ -1,0 +1,150 @@
+ff-wp-10-o5t.20   9632e5a6a78e9faa4ad7e1568f583240cdb2c107
+Generated inputs only. No live FIADB release, price issue, or gate. No domain qualification inferred.
+Before the fix on 3e89f778, the new rehearsal test failed for both input orders.
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=2, value=' \tplot-0\n')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=2, value=' \tplot-0\n')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=5, value=False)
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=5, value=False)
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value='0')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value='0')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value='unknown')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value='unknown')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value=b'5')
+FAIL: test_false_threshold_and_region (__main__.WedgeTests.test_false_threshold_and_region) (index=11, value=b'5')
+Ran 1 test in 0.018s
+FAILED (failures=10)
+Full discovery on 76a14fa2 caught a second consumer. Repaired the shared SQL on 89367370.
+FAIL: test_query_filter_and_duplicate_histories (test_wedge_evidence_join.JoinInputs.test_query_filter_and_duplicate_histories)
+Ran 394 tests in 324.300s
+FAILED (failures=1)
+python3 -BI -m unittest discover -s tests -p "test_wedge*.py" -v on 0da8f31a1a62f1467332eb600c98571bd300339d
+test_clean_control_and_negative_isolation (test_wedge_evidence_join.JoinInputs.test_clean_control_and_negative_isolation) ... ok
+test_query_filter_and_duplicate_histories (test_wedge_evidence_join.JoinInputs.test_query_filter_and_duplicate_histories) ... ok
+test_transport_anchor_is_out_of_band (test_wedge_evidence_join.JoinInputs.test_transport_anchor_is_out_of_band) ... ok
+test_join (test_wedge_join_replay.Replay.test_join) ... ok
+test_clock_and_wrong_oracle (test_wedge_rehearsal.ProcessTests.test_clock_and_wrong_oracle) ... ok
+test_county_block_replay (test_wedge_rehearsal.ProcessTests.test_county_block_replay) ... ok
+test_process_cases (test_wedge_rehearsal.ProcessTests.test_process_cases) ... ok
+test_replay_after_interrupted_log (test_wedge_rehearsal.ProcessTests.test_replay_after_interrupted_log) ... ok
+test_county_identity_before_counting (test_wedge_rehearsal.WedgeTests.test_county_identity_before_counting) ... ok
+test_false_threshold_and_region (test_wedge_rehearsal.WedgeTests.test_false_threshold_and_region) ... ok
+test_filter_membership_and_substitution (test_wedge_rehearsal.WedgeTests.test_filter_membership_and_substitution) ... ok
+test_grid (test_wedge_rehearsal.WedgeTests.test_grid) ... ok
+test_price_table (test_wedge_rehearsal.WedgeTests.test_price_table) ... ok
+test_revision_order (test_wedge_rehearsal.WedgeTests.test_revision_order) ... ok
+test_visit_agreement (test_wedge_rehearsal.WedgeTests.test_visit_agreement) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.944s
+
+OK
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches
+Full discovery on 0da8f31a1a62f1467332eb600c98571bd300339d
+Ran 399 tests in 322.877s
+OK
+RCH 30160500071333926 exit 0 acknowledged
+rch exec --require-remote --base 8936737073c1a5d931abe66af7ea4aadf0f25074 --clean-overlay --no-overlay --worker mac-mini-max -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --target aarch64-apple-darwin --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --lib -- sources::fiadb quarantine::wedge --test-threads 2
+running 36 tests
+test quarantine::wedge::tests::visit_types_identity_and_roster_precede_counting ... ok
+test sources::fiadb::tests::audit_evalid_lists_pins ... ok
+test sources::fiadb::tests::committed_dialects_toml_loads_all_nine_fiadb_rows ... ok
+test sources::fiadb::tests::dialect_rows_both_paths ... ok
+test sources::fiadb::tests::missing_evalid_257 ... ok
+test sources::fiadb::tests::missing_pin_258 ... ok
+test sources::fiadb::tests::mixed_evalid_257 ... ok
+test sources::fiadb::tests::mixed_nsvb_editions_113 ... ok
+test sources::fiadb::tests::modified_date_mismatch_258 ... ok
+test sources::fiadb::tests::admits_seven_states ... ok
+test sources::fiadb::tests::no_latest_substitution_267 ... ok
+test sources::fiadb::tests::mvc_tier_by_state ... ok
+test sources::fiadb::tests::one_evalid_ok ... ok
+test sources::fiadb::tests::pending_state_268 ... ok
+test sources::fiadb::tests::pin_from_vintage_tag_and_dialect_method ... ok
+test sources::fiadb::tests::popeval_csv_matches_member ... ok
+test sources::fiadb::tests::products_split_by_method ... ok
+test sources::fiadb::tests::prop_permutation_invariant ... ok
+test sources::fiadb::tests::prop_revision_never_rewrites ... ok
+test sources::fiadb::tests::prop_single_evalid_closure ... ok
+test sources::fiadb::tests::no_refetch_of_captured ... ok
+test sources::fiadb::tests::prop_week1_admission_idempotent ... ok
+test sources::fiadb::tests::protected_in_custody ... ok
+test sources::fiadb::tests::query_log_binds_inputs ... ok
+test sources::fiadb::tests::query_log_states_predicate ... ok
+test sources::fiadb::tests::query_single_evalid ... ok
+test sources::fiadb::tests::revision_recorded_270 ... ok
+test sources::fiadb::tests::same_table_note_from_rationale ... ok
+test sources::fiadb::tests::source_rows_added ... ok
+test sources::fiadb::tests::tamper_218 ... ok
+test sources::fiadb::tests::tampered_member_218 ... ok
+test sources::fiadb::tests::url_unverified_pending ... ok
+test sources::fiadb_week1::test_impl::both_floors_count_the_same_visits ... ok
+test sources::fiadb_week1::test_impl::provisional_counts_require_one_matching_population ... ok
+test sources::fiadb_week1::test_impl::provisional_visits_refuse_contradictions_in_both_orders ... ok
+test sources::fiadb::tests::prop_week1_counts_order_invariant has been running for over 60 seconds
+test sources::fiadb::tests::prop_week1_counts_order_invariant ... ok
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 383 filtered out; finished in 80.53s
+[RCH] remote mac-mini-max (293.6s)
+[RCH] clean-overlay receipt: base=8936737073c1a5d931abe66af7ea4aadf0f25074 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=5215eb52e24abd522ebcffc724076771ec80562d
+WEDGE_WORKER=ts1 RCH_REQUIRE_REMOTE=1 bash e2e/wedge_evidence_join.sh
+RCH 30160500071333929 quarantine and 30160500071333930 decision both exit 0 acknowledged
+Synthetic inputs and diagnostics in e2e/logs/wedge-pzd8bo_t at 9632e5a6a78e9faa4ad7e1568f583240cdb2c107
+Independent checks in tests/test_wedge_join_replay.py with LOG set to fresh stdout and private_run on the scratch inputs.
+Fresh stdout SHA256 (includes runtime metadata)
+63d42a898a2067a83981aef023c00ed7f965d89b673260d9db69febebb651a88
+test_join (test_wedge_join_replay.Replay.test_join) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.013s
+
+OK
+15/15 SQLite histograms matched. One prior record preserved.
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches
+64 comparisons of the rehearsal, Rust counter and SQLite, with generator, in fd111b28d98b313421c4b6dcf9d762aef89d8251ef0814edadb17c5f78571710
+Step / expected / observed / comparison
+half	Pass	Pass	match
+repeat	Pass	Pass	match
+backfill	Pass	Pass	match
+short-county	Fail	Fail	match
+short-pair	Fail	Fail	match
+high-pending	Pending	Pending	match
+freeze	Fail	Fail	match
+notice	Fail	Fail	match
+notice-pending	Pending	Pending	match
+la-short	Fail	Fail	match
+la-pass	Pass	Pass	match
+empty	Pending	Pending	match
+both-pending	Pending	Pending	match
+good-pending	Pass	Pass	match
+filtered	Pass	Pass	match
+no-pins	mirror	mirror	match
+rotated	mirror	mirror	match
+duplicate-release	issue_key	issue_key	match
+changed-region	roster	roster	match
+county-null	visit	visit	match
+county-text	visit	visit	match
+county-unknown	roster	roster	match
+wrong-state	roster	roster	match
+conflict	conflict	conflict	match
+sql	remeasurement	remeasurement	match
+sqlite	remeasurement	remeasurement	match
+edition	remeasurement	remeasurement	match
+release	remeasurement	remeasurement	match
+evalid	remeasurement	remeasurement	match
+cut	remeasurement	remeasurement	match
+calendar	remeasurement	remeasurement	match
+roster	remeasurement	remeasurement	match
+provisional	provisional	provisional	match
+source	mirror	mirror	match
+terms	mirror	mirror	match
+cas	mirror	mirror	match
+vintage	mirror	mirror	match
+sqlite-bytes	mirror	mirror	match
+missing-position	calendar	calendar	match
+changed-row	remeasurement	remeasurement	match
+bad-token	quantity	quantity	match
+missing-receipt	shape	shape	match
+swap-in-transit	anchor	anchor	match
+region-in-transit	anchor	anchor	match
+drop-support	anchor	anchor	match
+missing-anchor	anchor	anchor	match
+change-share	anchor	anchor	match

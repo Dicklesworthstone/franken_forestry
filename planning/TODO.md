@@ -7,14 +7,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check the tracker, peer activity, recent changes, provisional query and the
   B3D-WP-10-41 predicate. The rehearsal takes only generated conditions.
-- [ ] **ff-wp-10-o5t.20** Test whether one invalid visit can supply the 200th pair.
+- [x] **ff-wp-10-o5t.20** Test whether one invalid visit can supply the 200th pair.
   - [x] Reproduce self-links, inconsistent geography and text masquerading as an interval.
   - [x] Reject invalid counties and self-links and require consistent county membership
     across distinct qualifying visits. Test both orders, exact repeats and excluded rows.
   - [x] Fix the zero-interval regression caught in the first full run. Restore the eight
     columns consumed by Rust quarantine and refuse self-links there too. 15/15 Python
     wedge tests passed after the repair in `89367370`.
-  - [ ] Compare the Rust counter with the rehearsal and retain the results.
+  - [x] Compare the Rust counter with the rehearsal on 64 inputs (see .25 below).
+  - [x] [Replay the Rust quarantine and decision](../docs/delivery/artifacts/0293ea32370b38643d7221cb3f4228ff88a8c8be8102a66f4229c089ea780069)
+    on `9632e5a6`. The 15 decisions and 32 refusals matched. The independent check
+    of that output also matched 15 SQLite histograms and caught all 62 seeded errors.
+    The Rust ingest and quarantine filters passed 36/36 on `89367370`.
 - [x] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
   - [x] Pin state, member, EXPGROW, release, edition and county roster together.
   - [x] Refuse one population key assigned to two evaluations. Before the repair this
@@ -39,7 +43,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Document the archive command and [retain its checks](../docs/delivery/artifacts/8263b930876cdd18a55f9f965205a155d38db2f9fb36a1a8ecf6afc599cfa7c1).
     All five archive tests and 17 standalone tests passed on `0da8f31a`. The first pass
     derives a member digest even when the caller has only the reviewed handoff.
-- [ ] Recheck Python discovery, remote builds and static checks, Beads closures and dependencies.
+- [x] Rerun Python discovery on `0da8f31a` (399 passed). Confirm three closures,
+  zero ready items and zero active dependency cycles.
+- [ ] Finish the separate Rust verifier unit tests on RCH job `30160500071333899`.
+- [ ] Run the 18 static checks against the committed tracker and verify the retained files.
 
 ## Keep binary cells out of FIADB counts (ff-wp-03-bmd.24)
 

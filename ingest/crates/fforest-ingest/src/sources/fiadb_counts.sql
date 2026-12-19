@@ -17,6 +17,7 @@ WITH assigned AS (
                      AND typeof(PREV_PLT_CN) IN ('integer','text')
                      AND trim(CN, char(9,10,12,13,32)) <> trim(PREV_PLT_CN, char(9,10,12,13,32))
                 THEN 0 ELSE 1 END AS bad
+           /* growth:interval */
     FROM PLOT
     WHERE typeof(CN) IN ('integer','text')
       AND trim(CN, char(9,10,12,13,32)) IN (SELECT plot FROM assigned INTERSECT SELECT plot FROM planted)
@@ -38,6 +39,7 @@ WITH assigned AS (
         WHEN EXISTS (SELECT 1 FROM visits WHERE conflict) THEN 'visit'
         ELSE 'ok' END AS status
 )
+/* growth:summary */
 SELECT status,
        CASE WHEN status = 'ok' THEN (SELECT count(DISTINCT county) FROM visits) END AS county_clusters,
        CASE WHEN status = 'ok' THEN (SELECT count(*) FROM visits) END AS valid_2015_2025_pairs

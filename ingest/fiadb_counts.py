@@ -1,6 +1,7 @@
-"""Count provisional OPEN-DATA-1 support in one reviewed FIADB SQLite member."""
+"""Count provisional visits and optionally measure EXPGROW support in one FIADB member."""
 
 import argparse
+from datetime import date
 import hashlib
 import json
 import os
@@ -11,10 +12,12 @@ import sys
 
 
 SQL = Path(__file__).resolve().parent / "crates/fforest-ingest/src/sources/fiadb_counts.sql"
+GROWTH = Path(__file__).resolve().with_name("fiadb_growth.sql")
+REGIONS = {"TX": "east_tx", "LA": "west_la"}
 STATES = {"TX": 48, "LA": 22, "AL": 1, "MS": 28, "GA": 13, "OR": 41, "WA": 53}
 SCHEMA = """SELECT count(*) AS tables_present FROM pragma_table_list
 WHERE schema = 'main' AND type = 'table'
-AND upper(name) IN ('PLOT','COND','POP_EVAL','POP_PLOT_STRATUM_ASSGN');"""
+AND upper(name) IN ('PLOT','COND','POP_EVAL','POP_PLOT_STRATUM_ASSGN'{});"""
 
 
 class Refused(Exception):
@@ -38,6 +41,9 @@ def options():
         ("--evalid", "single positive population evaluation ID"),
     ):
         parser.add_argument(flag, action="append", required=True, help=help_text)
+    parser.add_argument("--growth-selection", action="append", type=Path,
+                        help="reviewed TX or LA EXPGROW selection including the county roster")
+    parser.add_argument("--selection-sha256", action="append", help="SHA-256 of the selection JSON")
     args = parser.parse_args()
     for key, value in vars(args).items():
         if isinstance(value, list):
@@ -49,7 +55,84 @@ def options():
             or int(args.evalid) > 2**32 - 1
             or not all(re.fullmatch("[0-9a-f]{64}", s) for s in (args.sha256, args.sqlite3_sha256))):
         parser.error("invalid pin")
+    if ((args.growth_selection is None) != (args.selection_sha256 is None)
+            or args.growth_selection is not None and
+            (args.state not in REGIONS or not re.fullmatch("[0-9a-f]{64}", args.selection_sha256))):
+        parser.error("invalid growth selection")
     return args
+
+
+def unique_object(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise Refused("Duplicate growth selection field or county.")
+    return obj
+
+
+def growth_query(args, predicate):
+    """Bind the exact member to the supplied release metadata and county classification."""
+    with args.growth_selection.open("rb") as stream:
+        raw = stream.read(65537)
+    if len(raw) > 65536 or hashlib.sha256(raw).hexdigest() != args.selection_sha256:
+        raise Refused("Growth selection digest or size mismatch.")
+    selection = json.loads(raw.decode(), object_pairs_hook=unique_object)
+    fields = {"snapshot_sha256", "state", "evalid", "effective_release", "volume_edition", "counties"}
+    if (not isinstance(selection, dict) or selection.keys() != fields
+            or selection["snapshot_sha256"] != args.sha256 or selection["state"] != args.state
+            or type(selection["evalid"]) is not int or selection["evalid"] != int(args.evalid)
+            or selection["volume_edition"] != "NSVB-2023-09"):
+        raise Refused("FFOREST-REF-258: mismatched growth selection or volume edition.")
+    release = selection["effective_release"]
+    try:
+        if date.fromisoformat(release).isoformat() != release:
+            raise ValueError
+    except (ValueError, TypeError):
+        raise Refused("FFOREST-REF-258: invalid effective release date.") from None
+
+    counties = selection["counties"]
+    if not isinstance(counties, dict) or not counties:
+        raise Refused("Missing county roster.")
+    region = REGIONS[args.state]
+    rows = []
+    for fips, area in sorted(counties.items()):
+        if (not re.fullmatch(f"{STATES[args.state]}[0-9]{{3}}", fips)
+                or fips.endswith("000") or area not in (region, "other")):
+            raise Refused("Invalid county roster.")
+        # Only integers derived from validated keys and region flags enter SQL.
+        rows.append(f"({int(fips[-3:])},{int(area == region)})")
+    common, marker, _ = predicate.partition(b"/* growth:summary */")
+    if not marker or common.count(b"/* growth:interval */") != 1:
+        raise Refused("Missing shared FIADB query.")
+    common = common.replace(b"/* growth:interval */", b", REMPER AS period")
+    roster = ", roster(county, regional) AS (VALUES " + ",".join(rows) + ")\n"
+    return common + roster.encode() + GROWTH.read_bytes(), selection
+
+
+def growth_report(row, selection, digest):
+    if row.get("status") == "growth":
+        raise Refused("FFOREST-REF-257: no matching EXPGROW evaluation.")
+    if row.get("status") == "roster":
+        raise Refused("FFOREST-REF-218: visit outside the supplied county roster.")
+    if row.get("status") == "period":
+        raise Refused("FFOREST-REF-218: invalid or inconsistent remeasurement period.")
+    fields = ("provisional_pairs", "provisional_counties", "pairs", "counties",
+              "regional_pairs", "regional_counties", "missing", "nonpositive")
+    if row.get("status") != "ok" or any(type(row.get(k)) is not int or row[k] < 0 for k in fields):
+        raise Refused("Unexpected growth aggregates.")
+    total, clusters, pairs, counties, regional, local, missing, nonpositive = (row[k] for k in fields)
+    if (total != pairs + missing + nonpositive or not local <= counties <= clusters <= 999
+            or regional > pairs or local > regional or counties > pairs or clusters > total):
+        raise Refused("Inconsistent growth aggregates.")
+    state = selection["state"]
+    report = dict(label="growth_support", evaluation_type="EXPGROW", selection_sha256=digest,
+                  volume_edition=selection["volume_edition"], effective_release=selection["effective_release"],
+                  provisional=dict(counties=clusters, pairs=total),
+                  excluded=dict(missing_remper=missing, nonpositive_remper=nonpositive),
+                  statewide=dict(counties=counties, pairs=pairs),
+                  region=dict(name=REGIONS[state], counties=local, pairs=regional))
+    if state == "TX":
+        report["tx_shortfall"] = dict(counties=max(0, 20 - counties), pairs=max(0, 200 - pairs))
+    return report
 
 
 def verify(path, digest, reason):
@@ -89,10 +172,13 @@ def measure(args):
     command = [engine, "-batch", "-bail", "-safe", "-readonly", "-init", os.devnull,
                "-json", db.as_uri() + "?mode=ro&immutable=1"]
     setup = "PRAGMA temp_store=MEMORY;\nPRAGMA trusted_schema=OFF;\n"
-    if json.loads(execute(command, setup + SCHEMA)) != [{"tables_present": 4}]:
-        raise Refused("The four FIADB tables must be ordinary SQLite tables.")
-
     predicate = SQL.read_bytes()
+    selection = None
+    if args.growth_selection is not None:
+        predicate, selection = growth_query(args, predicate)
+    schema = SCHEMA.format(",'POP_EVAL_TYP'" if selection else "")
+    if json.loads(execute(command, setup + schema)) != [{"tables_present": 5 if selection else 4}]:
+        raise Refused("The required FIADB tables must be ordinary SQLite tables.")
     # Changing temp_store clears SQLite's parameter table. Set it first.
     script = (setup + f".parameter set :pinned_evalid {int(args.evalid)}\n"
               f".parameter set :state_fips {STATES[args.state]}\n"
@@ -108,15 +194,17 @@ def measure(args):
         raise Refused("FFOREST-REF-257: missing or inconsistent state evaluation or assignment.")
     if row.get("status") == "visit":
         raise Refused("FFOREST-REF-218: invalid or conflicting remeasurement.")
+    metadata = dict(state=args.state, evalid=int(args.evalid), snapshot_sha256=args.sha256,
+                    predicate_sha256=hashlib.sha256(predicate).hexdigest(),
+                    engine=dict(name="sqlite3", version=release[0].decode(), binary_sha256=args.sqlite3_sha256))
+    if selection:
+        return metadata | growth_report(row, selection, args.selection_sha256)
     counties = row.get("county_clusters")
     visits = row.get("valid_2015_2025_pairs")
     if (row.get("status") != "ok" or type(counties) is not int or type(visits) is not int
             or not 0 <= counties <= min(visits, 999) or bool(counties) != bool(visits)):
         raise Refused("Unexpected SQLite aggregates.")
-    return dict(label="provisional", state=args.state, evalid=int(args.evalid),
-                county_clusters=counties, valid_2015_2025_pairs=visits,
-                snapshot_sha256=args.sha256, predicate_sha256=hashlib.sha256(predicate).hexdigest(),
-                engine=dict(name="sqlite3", version=release[0].decode(), binary_sha256=args.sqlite3_sha256))
+    return dict(metadata, label="provisional", county_clusters=counties, valid_2015_2025_pairs=visits)
 
 
 def main():

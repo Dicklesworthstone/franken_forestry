@@ -65,6 +65,14 @@ The SQL takes `:state_fips` and `:pinned_evalid`. A refusal returns no usable co
 Only aggregates leave the visit calculation. These provisional totals do not establish county
 roster membership, a valid §14 growth pair, population edition or a GATE-WEDGE-01 verdict.
 
+The separate [SQLite command](../../fiadb_counts.py) can extend the shared query at
+its two SQL comments for a pinned TX or LA growth selection. It checks `POP_EVAL_TYP`
+for EXPGROW, requires a reviewed classification for every provisional county and
+counts a visit toward growth only with a positive numeric `PLOT.REMPER`. It refuses
+inconsistent periods or ambiguous evaluation keys. The release date, NSVB edition
+and county roster are supplied by the selection. The command emits only totals,
+shortfalls and provenance. The Rust Week-1 log remains provisional.
+
 ## Refusals
 
 Emits catalogue-backed refusals from `registries/refusals.toml`: `105` (`BasisMismatch`), `106` (`LogRuleMix`), `110` (invalid dispatch argv or producer-base mix), `113` (`MeasurandFamilyMix`: mixed NSVB/CRM FIADB volume editions), `130` (`LandbaseNotConserved`), `131` (`InvalidGeometry`), `132` (`UnregisteredCrs`), `157` (`VerticalReferenceMismatch`), `218` (schema/integrity violations), `240` (gate definition/registration or missing passing gate record), `251` (T4 banned in `PublicCore`), `252` (FIA de-fuzz / TPO inversion / NWOS microdata), `253` (missing/stale T2 notice or `terms_sha256`), `254` (coverage-mask violation / absence coerced to zero), `255` (single-pixel imputation as stand truth), `256` (model/imputation/simulation offered as `Measured`), `257` (`FiaEvalidAggregationError`: missing or mixed `EVALID` in FIADB query), `258` (vintage/release mismatch or unpinned FIADB snapshot), `259` (synthetic/transferred input at real gate), `260` (unregistered dialect / shared token / unregistered cell reader), `261` (over-cap, malformed row, or row-conservation loss), `264` (T3 raw or verbatim export), `265` (parcel PII / sensitive field residue), `266` (real-entity name in synthetic world), `267` (missing registered mirror/CAS artifact), `268` (pending/unavailable fetch, unset contact, unlisted redirect, or terms change), `270` (vintage restatement preserving first canonical receipt), `271` (mill universe conservation or CBP count cap failure), `272` (`FMT-MILLEVT-1` malformed row naming line and key), `273` (shared-lineage confirmation overcount), `274` (missing/expired/out-of-scope tenant entitlement), `275` (`SourceRevoked`: tombstoned source or digest under `KILL-DATA-03`, exit 7), `276` (conflicting source obligation join), `330` (mirror-only leaves restricted to `fforest-mirror`), `410` (untokened/custodial OCAP dataset), `526` (unpinned FF-ORA oracle tool), `527` (TOML outside §30.6 subset), and `553` (I/O or converter failure).

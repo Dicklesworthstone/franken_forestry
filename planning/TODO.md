@@ -13,12 +13,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
     across distinct qualifying visits. Test both orders, exact repeats and excluded rows.
   - [ ] Compare the Rust counter with the rehearsal and retain the results.
 - [ ] **ff-wp-03-bmd.25** Run the growth predicate on a supplied SQLite member.
-  - [ ] Pin state, member, EXPGROW, release, edition and county roster together.
-  - [ ] Reuse the provisional join, check the evaluation type, and measure the difference
+  - [x] Pin state, member, EXPGROW, release, edition and county roster together.
+  - [x] Refuse one population key assigned to two evaluations. Before the repair this
+    substitution still reported 20 counties with 200 pairs.
+  - [x] Reuse the provisional join, check the evaluation type, and measure the difference
     after requiring a positive remeasurement interval.
-  - [ ] Report TX totals and shortfalls, East TX or West LA subtotals and digests.
+  - [x] Report TX totals and shortfalls, East TX or West LA subtotals and digests.
     Check for disclosure on success and refusal. Do not set a Louisiana threshold.
-  - [ ] Exercise the public command, incorrect pins, duplicates, membership and numeric boundaries.
+  - [x] Exercise the public command, incorrect pins, duplicates, membership and numeric boundaries.
+    All 17 FIADB query and command tests and 11 rehearsal tests passed.
+  - [x] Check 100,200 generated visits by enumeration. The added rows restored the
+    twentieth county. 90,188 pairs qualified including 65,148 in the selected region.
   - [ ] Check independent counts, document the command and retain the replay.
 - [ ] Recheck Python discovery, remote builds and static checks, Beads closures and dependencies.
 

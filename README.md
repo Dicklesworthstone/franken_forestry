@@ -88,7 +88,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > [delivery review](planning/TODO.md#delivery-review-2026-12-17) for the evidence and limits.
 > The first open data decision is whether the public remeasurement and price records
 > support Sabine Pine. [Count provisional FIADB visits](#how-many-planted-loblolly-visits-are-in-one-fiadb-evaluation)
-> on a supplied SQLite snapshot. The [offline rehearsal](e2e/wedge_rehearsal.py) uses synthetic inputs.
+> on a supplied SQLite snapshot, then [measure growth pairs by region](#how-many-of-those-visits-support-growth).
+> The [offline rehearsal](e2e/wedge_rehearsal.py) uses synthetic inputs.
 > The reviewed plan and [br](https://github.com/Dicklesworthstone/beads_rust) beads define
 > the remaining work. Formal milestone and bead completion still require their full
 > acceptance evidence (§0.4).
@@ -5792,6 +5793,50 @@ Run `python3 -BI tests/test_fiadb_counts.py -v` to exercise generated databases 
 These counts are provisional under BD-099. Even 20 Texas counties and 200 visits leave
 the county roster, §14 pair eligibility, pinned growth edition and price evidence
 for separate review. This command neither admits a release nor issues a wedge verdict.
+
+### How many of those visits support growth?
+
+For Texas or Louisiana, add a reviewed selection file and its expected SHA-256 to
+the same command. The selection ties the uncompressed database to a release date,
+volume edition, growth evaluation and county map. Obtain both pins from the review.
+
+```bash
+python3 -BI ingest/fiadb_counts.py "$database" --state TX --evalid "$evalid" \
+  --sha256 "$member_sha256" --sqlite3 "$sqlite3_path" --sqlite3-sha256 "$sqlite3_sha256" \
+  --growth-selection "$selection" --selection-sha256 "$selection_sha256"
+```
+
+The selection is a UTF-8 JSON object of at most 64 KiB. This small example shows
+the shape only. Supply the actual digest, date, evaluation and full reviewed roster.
+
+```json
+{
+  "state": "TX",
+  "snapshot_sha256": "<SHA-256 of the SQLite member>",
+  "evalid": 482023,
+  "effective_release": "2026-02-01",
+  "volume_edition": "NSVB-2023-09",
+  "counties": {"48403": "east_tx", "48453": "other"}
+}
+```
+
+Use five-digit FIPS keys. Each county is `east_tx` or `other` in TX, and `west_la`
+or `other` in LA. An unlisted provisional visit stops the calculation. The selection
+supplies the release, edition and geography. The command cannot independently
+verify those facts with the publisher.
+
+The [growth query](ingest/fiadb_growth.sql) checks the selected population's unique
+key against `POP_EVAL_TYP` for `EXPGROW`. It compares the original visits with those
+having a positive numeric `PLOT.REMPER`. The [FIA field guide](https://research.fs.usda.gov/sites/default/files/2023-11/wo-fiadb_user_guide_p2_9-1_final.pdf#page=68)
+explains why a previous plot key alone does not establish a growth interval.
+Missing and nonpositive periods appear separately in `excluded`. Conflicting
+periods, text and binary values stop the report.
+
+Read `statewide` and `region` separately. In a generated example, ten missing
+and two nonpositive intervals reduced 20 counties and 200 visits to 19 counties
+and 188 pairs. The `tx_shortfall` was one county and 12 pairs. Zero shortfalls
+cover only the two Texas count thresholds. Louisiana has no assumed threshold.
+The result carries no TTPT price evidence, mirror approval or gate decision.
 
 ### How do I check the forecast inputs against the mirror?
 

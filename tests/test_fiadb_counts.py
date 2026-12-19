@@ -181,6 +181,146 @@ class Command(unittest.TestCase):
         self.assertEqual((empty["county_clusters"], empty["valid_2015_2025_pairs"]), (0, 0))
         self.assertIn("REF-257", self.run_command(state="LA", status=3))
 
+    def growth_data(self):
+        self.change("""
+            ALTER TABLE POP_EVAL ADD COLUMN CN;
+            UPDATE POP_EVAL SET CN='98765432109876543';
+            CREATE TABLE POP_EVAL_TYP (EVAL_CN, STATECD, EVAL_TYP);
+            INSERT INTO POP_EVAL_TYP VALUES ('98765432109876543',48,'EXPGROW'),
+                                            ('98765432109876543',48,'EXPMORT'),
+                                            ('98765432109876544',48,'EXPGROW');
+            ALTER TABLE PLOT ADD COLUMN REMPER;
+            UPDATE PLOT SET REMPER=5.1;
+        """)
+        return dict(state="TX", evalid=PIN, effective_release="2026-02-01",
+                    volume_edition="NSVB-2023-09",
+                    counties={f"48{i:03}": "east_tx" if i <= 15 else "other" for i in range(1, 21)})
+
+    def growth(self, selection, *, status=0, state="TX", transform=None):
+        pin = self.root / "private-review.json"
+        data = dict(snapshot_sha256=sha256(self.path.read_bytes()).hexdigest()) | selection
+        raw = json.dumps(data).encode()
+        if transform:
+            raw = transform(raw)
+        pin.write_bytes(raw)
+        digest = sha256(raw).hexdigest()
+        result = self.run_command("--growth-selection", str(pin), "--selection-sha256", digest,
+                                  status=status, state=state)
+        self.assertEqual(pin.read_bytes(), raw)
+        if status:
+            return result
+        report = json.loads(result)
+        self.assertEqual(report["selection_sha256"], digest)
+        self.assertEqual(report["snapshot_sha256"], data["snapshot_sha256"])
+        self.assertEqual(report["label"], "growth_support")
+        self.assertEqual(report["evaluation_type"], "EXPGROW")
+        self.assertNotIn("98765432109876543", result)
+        self.assertNotIn("verdict", report)
+        return report
+
+    def test_growth_shortfall(self):
+        selection = self.growth_data()
+        initial = self.growth(selection)
+        self.assertEqual(initial, self.growth(selection))
+        self.assertEqual(initial["statewide"], dict(counties=20, pairs=200))
+        self.assertEqual(initial["tx_shortfall"], dict(counties=0, pairs=0))
+        self.assertEqual(initial["region"], dict(name="east_tx", counties=15, pairs=150))
+        self.change("""
+            UPDATE PLOT SET REMPER=NULL WHERE COUNTYCD=20;
+            UPDATE PLOT SET REMPER=0 WHERE rowid=1;
+            UPDATE PLOT SET REMPER=-1.1 WHERE rowid=2;
+            INSERT INTO PLOT SELECT * FROM PLOT;
+            INSERT INTO COND SELECT * FROM COND;
+            INSERT INTO POP_PLOT_STRATUM_ASSGN SELECT * FROM POP_PLOT_STRATUM_ASSGN;
+        """)
+        self.assertEqual(json.loads(self.run_command())["valid_2015_2025_pairs"], 200)
+        reduced = self.growth(selection)
+        self.assertEqual(reduced["provisional"], initial["statewide"])
+        self.assertEqual(reduced["statewide"], dict(counties=19, pairs=188))
+        self.assertEqual(reduced["region"], dict(name="east_tx", counties=15, pairs=148))
+        self.assertEqual(reduced["excluded"], dict(missing_remper=10, nonpositive_remper=2))
+        self.assertEqual(reduced["tx_shortfall"], dict(counties=1, pairs=12))
+        self.change("UPDATE PLOT SET REMPER=NULL;")
+        self.assertEqual(self.growth(selection)["tx_shortfall"], dict(counties=20, pairs=200))
+        self.change("DELETE FROM COND;")
+        self.assertEqual(self.growth(selection)["provisional"], dict(counties=0, pairs=0))
+
+    def test_growth_matches_type_to_the_selected_population(self):
+        selection = self.growth_data()
+        original = self.path.read_bytes()
+        for expr in ("EVAL_CN='98765432109876544'", "STATECD=22", "STATECD=NULL",
+                     "EVAL_TYP='EXPCURR'", "EVAL_TYP=CAST(EVAL_TYP AS BLOB)"):
+            with self.subTest(expr=expr):
+                self.path.write_bytes(original)
+                self.change(f"UPDATE POP_EVAL_TYP SET {expr} WHERE rowid=1;")
+                self.assertIn("REF-257", self.growth(selection, status=3))
+        self.path.write_bytes(original)
+        self.change("INSERT INTO POP_EVAL SELECT 482024,STATECD,CN FROM POP_EVAL;")
+        self.assertIn("REF-257", self.growth(selection, status=3))
+        self.path.write_bytes(original)
+        self.change("INSERT INTO POP_EVAL_TYP SELECT * FROM POP_EVAL_TYP;")
+        self.assertEqual(self.growth(selection)["statewide"]["pairs"], 200)
+        self.change("ALTER TABLE POP_EVAL_TYP RENAME TO source; CREATE VIEW POP_EVAL_TYP AS SELECT * FROM source;")
+        self.assertIn("ordinary", self.growth(selection, status=3))
+
+    def test_growth_roster_and_pins(self):
+        selection = self.growth_data()
+        pin = self.root / "private-review.json"
+        pin.write_text("{}")
+        self.run_command("--growth-selection", str(pin), status=2)
+        self.run_command("--selection-sha256", "a" * 64, status=2)
+        self.assertIn("digest", self.run_command("--growth-selection", str(pin),
+                                                "--selection-sha256", "a" * 64, status=3))
+        for change in ({"snapshot_sha256": "0" * 64}, {"state": "LA"}, {"evalid": PIN + 1},
+                       {"evalid": float(PIN)}, {"effective_release": "2025-02-29"},
+                       {"volume_edition": "CRM"}, {"private-injected": "not allowed"}):
+            with self.subTest(change=change):
+                self.assertIn("REF-258", self.growth(selection | change, status=3))
+        for county, region in (("48000", "other"), ("4801", "east_tx"), ("22001", "other"),
+                               ("48001", "west_la"), ("48001", None), ("48);", "other")):
+            changed = selection["counties"] | {county: region}
+            self.assertIn("roster", self.growth(selection | {"counties": changed}, status=3))
+        duplicate = lambda raw: raw.replace(b'"48001":', b'"48001":"other","48001":')
+        self.assertIn("Duplicate", self.growth(selection, status=3, transform=duplicate))
+        del selection["counties"]["48001"]
+        self.assertIn("REF-218", self.growth(selection, status=3))
+
+    def test_growth_interval_types_and_conflicts(self):
+        selection = self.growth_data()
+        original = self.path.read_bytes()
+        for value in ("'0'", "'5 years'", "x'35'", "1e999", "-1e999"):
+            with self.subTest(value=value):
+                self.change(f"UPDATE PLOT SET REMPER={value} WHERE rowid=1;")
+                self.assertIn("REF-218", self.growth(selection, status=3))
+        for value in ("NULL", "0", "5.2"):
+            with self.subTest(value=value):
+                self.path.write_bytes(original)
+                self.change(f"""INSERT INTO PLOT SELECT CN,PREV_PLT_CN,STATECD,COUNTYCD,MEASYEAR,
+                                {value} FROM PLOT WHERE rowid=1;""")
+                self.assertIn("REF-218", self.growth(selection, status=3))
+        self.change("UPDATE PLOT SET REMPER='bad',MEASYEAR=2014 WHERE rowid=201;")
+        self.assertEqual(self.growth(selection)["statewide"]["pairs"], 200)
+        self.change("UPDATE PLOT SET PREV_PLT_CN=CN WHERE rowid=1;")
+        self.assertIn("REF-218", self.growth(selection, status=3))
+
+    def test_growth_west_la_has_no_invented_threshold(self):
+        selection = self.growth_data()
+        self.change("""
+            UPDATE POP_EVAL SET STATECD=22;
+            UPDATE POP_EVAL_TYP SET STATECD=22;
+            UPDATE PLOT SET STATECD=22, REMPER=1;
+        """)
+        selection.update(state="LA", counties={f"22{i:03}": "west_la" if i == 1 else "other"
+                                               for i in range(1, 21)})
+        report = self.growth(selection, state="LA")
+        self.assertEqual(report["region"], dict(name="west_la", counties=1, pairs=10))
+        self.assertEqual(report["statewide"], dict(counties=20, pairs=200))
+        self.assertFalse(any("shortfall" in key for key in report))
+        selection["counties"]["22002"] = "west_la"
+        revised = self.growth(selection, state="LA")
+        self.assertNotEqual(report["predicate_sha256"], revised["predicate_sha256"])
+        self.assertEqual(revised["region"]["pairs"], 20)
+
     def test_evaluation_and_conflicting_repeats(self):
         self.assertIn("REF-257", self.run_command(pin="482024", status=3))
         self.change("INSERT INTO PLOT SELECT CN,PREV_PLT_CN,STATECD,21,MEASYEAR FROM PLOT WHERE rowid=1;")

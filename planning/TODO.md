@@ -3,6 +3,32 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Protect a crew list against one returned receipt (ff-wp-06-fyq.46)
+
+- [x] Check mail, CASS, commits, queue, owner decisions and the T08 reroute from the last replay.
+- [x] Trace the different effects of cleared, applied and usable receipts on cash and buyer exposure.
+- [x] Support one or more named receipts and all cleared receipts at the cutoff.
+  - [x] Reject missing, duplicate, pending and already returned names and ambiguous modes.
+  - [x] Share the accounting rule for review, disputed, held and unapplied money.
+  - [x] Reserve at most one cash reversal and the largest applicable exposure for each buyer.
+- [x] Keep the ordinary plan for comparison. Apply limits before issuing any route or changes.
+- [x] Replay the decision at the original date, then use the new ledger exactly once.
+- [x] Compare actual returned sheets with independent assignment prices, including a shared buyer.
+- [x] Document the example, retain evidence and close on verified results.
+  [Independent pricing](../docs/delivery/artifacts/15fa23c61feeed6d01464d8c2fb758d64caabd5f4d5279a4def871b3c5c46a4f) at `62484a5` covered 16,777,216 choices. In the crew replay, T08 stayed at Fork after B-2 returned.
+
+## Protect financing and withdrawals against one return (ff-wp-06-fyq.47)
+
+- [x] Size one draw with the reserve unavailable through the entire shift.
+- [x] Apply the same reserve across payment delays, cash checkpoints and payout grace windows.
+- [x] Enforce credit and cash simultaneously for collection thresholds and caps.
+  - [x] Never add hypothetical re-opened balances to today's collection queue.
+  - [x] Preserve an opening shortfall, including earlier reserves, transit and the cash floor.
+- [x] Replay saved funded decisions, delay scenarios and actual reversals. Refuse changed historical inputs.
+- [x] Test the minimum collection at adjacent cents and independently reprice the selected debt.
+- [x] Run regressions and keep the dated examples with the verified scope.
+  [All 341 tests passed](../docs/delivery/artifacts/15fa23c61feeed6d01464d8c2fb758d64caabd5f4d5279a4def871b3c5c46a4f). All 12 sheet replays kept the same routes and debt events. Extra collections must stay cleared. No live loan or dispatch.
+
 ## Replan from the instructions the crew has now (ff-wp-06-fyq.44)
 
 - [x] Inspect mail, earlier decisions, Beads and the resume and delta export paths.

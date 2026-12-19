@@ -45,6 +45,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > using accepted scale to update mill slots and remove delivered loads.
 > [Revise the instructions the crew actually has](#what-if-the-crew-already-has-a-revised-list)
 > or [resume a financed dispatch](#can-i-resume-a-financed-dispatch) from a saved decision.
+> [Keep the same trucks moving if a payment comes back](#what-if-a-cleared-payment-comes-back)
+> and see what that protection costs.
 > [Find the smallest collection that improves the next shift](#which-invoices-could-fund-a-better-shift)
 > when a buyer is near its credit limit.
 > [Check whether the loan still clears if a mill pays late](#will-the-mills-pay-in-time-to-repay-the-draw)
@@ -1413,6 +1415,68 @@ At $134.99, the best shift earns only $385.04 after charges. Record any
 real clearance in the receipt and application sheets before rerunning.
 The comparison assumes this job's funds stay together. It cannot establish
 a bank balance or account for outside withdrawals.
+
+#### What if a cleared payment comes back?
+
+On December 16, South80 has **$4,369.21** available after protecting
+$500. That includes $1,369.21 from B-2. To choose a list that still fits
+if that receipt returns, run
+
+```bash
+sale=tools/timber_sale/dispatch_example
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-16 \
+  --job-cash 17049.20 --cash-floor 500 --cover-return B-2
+```
+
+Seven trucks would earn $5,178.26 without a reserve. If B-2 returns,
+that list needs another $1,132.94 in cash and exceeds PineCo's credit
+by $1,207.21. The two gaps measure different limits. The protected
+plan sets aside $1,369.21, sends five loads and earns **$4,429.20**.
+It matches the cash plan after the December 18 return.
+
+Use `--cover-return B-1 --cover-return B-3` for either of those two
+payments, or `--cover-any-return` for any one cleared receipt. Named
+receipts must have cleared and still be outstanding as deposits at the
+cutoff. Pending payments and previous returns already contribute no cash.
+
+| One receipt returned on December 16 | Cash lost | Increase in what the buyer owes |
+|---|---:|---:|
+| PineCo B-1 | $3,000.00 | $3,000.00 |
+| PineCo B-2 | $1,369.21 | $1,369.21 |
+| Union B-3 | $200.00 | $2,950.00 |
+
+For B-3, $2,750 is on an invoice under review and $100 is unapplied.
+Only $200 is spendable. The $2,950 applied across Fork and Valley
+consumes Union credit again if the payment comes back.
+
+The job sets aside the largest single cash loss. Each buyer's limit
+must also withstand that buyer's largest reversal. Covering all three
+leaves **$1,369.21** for new spending, $2,641.20 of PineCo credit and
+$10,850 of Union credit. The reserve stays out of the loan and payout
+calculations for the whole shift. With `--budget`, enter net cash
+**before** this reserve. Use `--job-cash` to calculate it from the sheets.
+
+```bash
+python3 -BI tools/timber_sale "$sale" --next-loads 2026-12-16 \
+  --job-cash 17049.20 --cash-floor 500 --cover-any-return \
+  --finance --cover-buyer-late 3 --collect-for 5000
+```
+
+Season can fund ten loads with a $5,977.88 draw. They earn at least
+$4,644.77 after financing across the covered delays. To reach $5,000,
+collect **$380.80 on R-1 and $578 on R-2** before opening. That changes
+the routes, reduces the draw to $5,026.73 and raises the worst contribution
+to $5,023.62. A cap of `--collection-cap PineCo 958.79` leaves it at
+$4,893.76. The comparison uses only amounts due today or overdue.
+Money that would become due again after a return cannot fund this plan.
+
+In JSON, `return_cover.unprotected` shows the original choice and
+`return_cover.cases` explains each risk. The exported orders use the
+protected choice. Save the full JSON for [later dispatches](#what-if-the-crew-already-has-a-revised-list).
+Record actual payments or returns in the sheets and choose coverage again
+at each cutoff. The simulation covers one reversal at a time. It assumes
+any extra requested collection clears and stays paid. It does not predict
+which payment will return or cure existing over-limit balances.
 
 #### How much more cash would improve the plan?
 

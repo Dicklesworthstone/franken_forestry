@@ -65,6 +65,8 @@ suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its mat
 > You can [compare capacity offers](#which-capacity-offer-should-i-take) against the cash
 > available before timber sales and [replan after paying the fee](#what-if-i-already-paid-for-capacity)
 > if crew costs change.
+> [Choose capacity before the crew rate is known](#what-should-i-book-before-i-know-the-crew-rate)
+> and see how much it helps to leave the stand assignments open.
 > Find the [lowest quote that beats retaining the sawlogs](#what-price-makes-cutting-sawlogs-worthwhile)
 > or [reaches a property value target](#what-quote-reaches-a-specific-property-value).
 > Several commands write to the store. The [episode value example](crates/fforest-cli/examples/episode_value.rs)
@@ -4106,6 +4108,68 @@ Each interval includes both endpoints. The selected plan's
 requested range starts above that amount. A null selection means the
 offers and the base all fail. Ordinary `funded_harvest.opening_range`
 continues to show the free base only.
+
+### What should I book before I know the crew rate?
+
+Suppose the contractor wants a commitment today. The current thinning
+estimate is $80 per acre, but a comparable job cost $90. Use the
+[two simulated stands](#how-does-thinning-compare-with-holding-across-the-property)
+to compare a binding crew schedule with the option to assign the crew
+after learning the rate. Both decisions lock in one capacity offer now.
+
+```bash
+demo=crates/fforest-cli/examples/forest_stand
+jq -cS '.cents_per_ccf |= with_entries(.value *= 2)' "$demo/stock_terms.json" > higher.json
+jq -cS '.opening_cents = 4000' "$demo/funding.json" > opening.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --prepare-settlements "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 > prepared.json
+cargo run -j 2 --locked -q -p fforest-cli --example forest_stand -- \
+  --compare-ownership ./sim-ownership higher.json 2y "$a" "$b" \
+  --settlement-feedback prepared.json \
+  --settlement-source "$demo/crew_snapshot.json" "$demo/crew_rules.json" 5 \
+  --annual-cap-ft3 0 --minimax-regret \
+  --capacity-offer 300 100 --capacity-offer 1000 2000 \
+  --property-funding opening.json | jq '.settlement_feedback.minimax_regret'
+```
+
+Regret is how much present value the owner gives up compared with
+choosing both the purchase and the stands after learning the rate.
+`original_best` and `revised_best` give those two benchmarks. Each
+decision minimizes the larger of its two regrets. Neither rate has
+an assigned probability.
+
+With $40 available, the best purchase depends on when the crew needs
+its instructions.
+
+| Commitment today | At $80 per acre | At $90 per acre | Worst regret |
+|---|---|---|---:|
+| Pay $1 for 300 ft³ and fix the stands | Thin S1, $1,294.91 | Thin S1, $1,292.69 | $328.14 |
+| Pay $20 for 1,000 ft³ and assign the crew later | Thin S2, $1,623.06 | Hold both, $1,194.16 | $98.53 |
+
+The larger purchase leaves $20 for the work. That covers the original
+rate, but the revised rate needs $21.02 including the reserve. If the
+crew can wait for instructions, the owner can use the larger purchase
+when the rate is low and skip the cut when it is high. This reduces
+worst regret by **$229.62**. That figure measures the change in risk
+across these two cases. Expected income would require probabilities.
+The owner still has just $40 available upfront.
+
+The `fixed` plan must fund the same stand assignments under both rates.
+The `flexible` plan may change them before the first job. Each
+`required_opening_cents` includes the fee and reserve. The planner
+compares exact values and rounds each displayed amount independently.
+Subtracting the two rounded losses above gives $229.61. The planner
+computes `worst_regret_reduction_cents` by rounding the exact difference
+once. Check `strict_reduction` for a saving too small to display.
+A missing fixed plan leaves the reduction null.
+
+If the owner cannot fund a plan under one rate, its benchmark is null.
+With both benchmarks present, check for `no_common_capacity_offer`
+or `requires_flexible_assignments` before promising the crew any work.
+The comparison uses the funding file's opening balance and, for a
+capacity range, its upper endpoint. It holds closing timber prices and
+the simulated growth paths fixed. It does not account for a separate
+charge to change crew assignments.
 
 ### Open a Sim stand from a measured cruise
 

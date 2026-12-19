@@ -3,6 +3,34 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Buy capacity now and decide on the stands later (ff-wp-05-5uf.55)
+
+- [x] Identify the gap between locking the first winning bid and picking a bid for both cases.
+- [x] Select a common offer with independent, funded schedules under each rate.
+  - [x] Include free capacity and validate all prices and fees before ranking.
+  - [x] Compare each case with its own best schedule and purchase.
+  - [x] Resolve equal worst losses by fee, then by capacity.
+  - [x] Measure the reduction in worst loss before rounding, only for feasible pairs.
+- [ ] Test whether waiting to assign crews can rescue an infeasible fixed plan.
+- [ ] Verify choices and charges against exhaustive and CLI examples, retain evidence and close.
+
+## Commit to a funded harvest before rates are known (ff-wp-05-5uf.54)
+
+- [x] Recheck the graph, registered blockers, Agent Mail and the paired stand planner.
+- [x] Identify where the current rate comparison gives the planner advance information.
+- [x] Build both operating cases on the same physical choices and closing marks.
+  - [x] Apply prescription, separation and product limits to both scenarios.
+  - [x] Charge each fee once and enforce both dated cash schedules before receipts.
+  - [x] Find each best attainable net value over all offers.
+- [x] Search for a single offer and stand assignment minimizing the larger exact loss.
+  - [x] Reuse the existing row search and budget. Preserve deterministic ties.
+  - [x] Verify winning cash, exact regret and removals in both cases.
+  - [x] Distinguish a missing benchmark, incompatible choices and exhausted work.
+- [x] Connect the two-case decision to the funded settlement comparison.
+- [ ] Check a compromise, cash and fee boundaries, fractional ties and small exhaustive menus.
+- [ ] Run the public example and regression tests through RCH, retain the results and document limits.
+- [ ] Close only the tested Sim scope and run the repository checks.
+
 ## Price a cut against the best plan retaining that product (ff-wp-05-5uf.53)
 
 - [x] Identify the gap between a stated value target and a feasible retention alternative.

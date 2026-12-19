@@ -351,6 +351,31 @@ rounding. An unfunded held choice has no reallocation gain. If no plan
 works at the locked offer there is no flexibility value. A missing
 original choice gives no commitment.
 
+`harvest_regret` compares the original and revised operating terms on
+the same paired projections, closing marks and physical constraints.
+For each case, the benchmark is the best feasible net present value over
+the base and all offers. Regret is that benchmark less the chosen net
+value, in exact cents. Minimize the larger regret without weights.
+Ties favor lower fee then smaller capacity. The fixed plan breaks
+assignment ties in original column rank order.
+
+Lock one purchase before observing the case. With flexible assignments
+choose the best affordable columns in each case for that purchase.
+With fixed assignments require common column IDs, checking both sets of
+dated withdrawals. Each stand contributes the nonnegative difference
+from its best eligible value in each case. Adding these differences to
+the benchmark minus the independent after-fee value gives regret.
+The maximum of the two partial sums including those offsets bounds the
+eventual worst loss from below. Do not use the independent shortcut
+for conflicting preferences. Replay the reported choices in each case.
+
+The two benchmark searches, all offers and all common assignment
+searches share one node limit. Refuse exhaustion. An infeasible case
+has no benchmark. A purchase may allow only flexible assignments or
+none at all. Report a difference in worst regret only when both
+policies exist. This Sim sensitivity supplies no scenario probabilities
+or strategic planning certificate.
+
 `price_for_pv` varies one quoted removal product in whole cents per
 CCF, from zero through the supplied ceiling, after validating the
 original comparison. Closing marks are fixed. Compare the exact

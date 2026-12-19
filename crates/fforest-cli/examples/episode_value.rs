@@ -1,5 +1,7 @@
 //! Reprice the two measured deliveries while keeping the physical decisions,
 //! requirements and exogenous continuation table fixed across quotes.
+#[path = "episode_value/bid_floor.rs"]
+mod bid_floor;
 #[path = "episode_value/clearing.rs"]
 mod clearing;
 #[path = "episode_value/coverage.rs"]
@@ -42,6 +44,7 @@ Without REPORT, freeze the two Sim custody exits and supplied haul obligations b
 With REPORT, reconcile summary and detail before testing the proposed job. No ledger writes.
 episode_value --schedule CENTS_PER_TONNE ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --impact BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS FIRST_DAY SECOND_DAY
+episode_value --bid-floor BASE_CENTS_PER_TONNE BASKET_TONNES ANNUAL_BPS MIN_GAIN_CENTS FIRST:SECOND ...
 episode_value --clear ASK_START ASK_END BID_START BID_END MILL_TONNES TRUCKS QUEUE_MINUTES ANNUAL_BPS FIRST_DAY SECOND_DAY
 episode_value --mills [--funds OPENING_CENTS FLOOR_CENTS] TRUCKS QUEUE_MINUTES ANNUAL_BPS FREIGHT_CENTS_PER_TONNE_KM NAME:BID:KM:TONNES:PAID_DAY ...
                       [--receipt-pv | --full-cut]
@@ -59,6 +62,9 @@ These three modes use zero discount. Paid invoices settle on day 61.
 --schedule plants on time and discounts at 0 to 10000 annual basis points (ACT/365 fixed).
 --impact applies the same schedule at five assumed market responses to the cut.
 Supply a basket of 1 to 4294967295 green tonnes. The response is uncalibrated.
+--bid-floor finds the least base bid meeting a positive whole-property gain over hold
+across all five responses and 1 to 8 distinct payment schedules (days 1..730 or open).
+Use the lower value bound. An unpaid invoice withholds the common minimum.
 --clear offers the cut on a linear nondecreasing ask against a linear nonincreasing mill bid.
 Give positive endpoint prices in cents/tonne and positive mill tonnes. Truck terms match --fleet.
 Both capacity-bound prices are scenarios. Sales and landing balances in this mode use green kg.
@@ -163,6 +169,7 @@ enum Case {
 enum Request {
     Single { case: Case, price: NonZeroU32 },
     Mills(mills::Market),
+    BidFloor(bid_floor::Terms),
 }
 
 fn payment_day(s: &str) -> Option<Option<u16>> {
@@ -173,14 +180,14 @@ fn payment_day(s: &str) -> Option<Option<u16>> {
 }
 
 fn parse(args: &[String]) -> Option<Request> {
-    if let [mode, args @ ..] = args
-        && mode == "--mills"
-    {
-        return mills::Market::parse(args).map(Request::Mills);
-    }
     let [mode, price, rest @ ..] = args else {
         return None;
     };
+    match mode.as_str() {
+        "--mills" => return mills::Market::parse(&args[1..]).map(Request::Mills),
+        "--bid-floor" => return bid_floor::Terms::parse(&args[1..]).map(Request::BidFloor),
+        _ => {}
+    }
     let price = price.parse::<NonZeroU32>().ok()?;
     let case = match (mode.as_str(), rest) {
         ("--settled", []) => Case::Settled,
@@ -392,6 +399,7 @@ fn operating_difference(
 fn compare(request: Request) -> Result<Value, Box<dyn Error>> {
     let (case, price) = match request {
         Request::Mills(market) => return market.evaluate(),
+        Request::BidFloor(terms) => return terms.evaluate(),
         Request::Single { case, price } => (case, price.get()),
     };
     let pending = case == Case::PendingPlanting;

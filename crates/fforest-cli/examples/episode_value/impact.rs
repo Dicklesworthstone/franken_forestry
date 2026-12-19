@@ -11,7 +11,8 @@ use fforest_core::{
     units::{ExactQty, MeasUnit, Ratio},
 };
 use fforest_market::market::{
-    ImpactElasticityFamily, MarketContext, OwnImpact, PriceBasis, WorldConditionId, own_impact,
+    ImpactElasticityFamily, ImpactResult, MarketContext, OwnImpact, PriceBasis, WorldConditionId,
+    own_impact,
 };
 use std::{error::Error, num::NonZeroU32};
 
@@ -23,15 +24,20 @@ pub(super) fn fraction(value: &WideFrac) -> Result<Value, Box<dyn Error>> {
     )))
 }
 
-pub(super) fn evaluate(
-    mut harvest: GuardedRun,
+pub(super) struct Quotes {
+    pub inputs: Value,
+    pub impact: ImpactResult,
+    pub cents: Vec<u32>,
+}
+
+/// Use the same measured ingress and the same contract rounding for a
+/// forward quotation and for every trial in the inverse bid calculation.
+pub(super) fn quotes(
+    harvest: &GuardedRun,
     hold: &GuardedRun,
-    frozen: &FrozenEpisodeValuation,
     base: u32,
     volume: NonZeroU32,
-    bps: u16,
-    days: [Option<u16>; 2],
-) -> Result<Value, Box<dyn Error>> {
+) -> Result<Quotes, Box<dyn Error>> {
     let [ingress] = harvest.cash.ingresses.as_slice() else {
         return Err("expected a single cut".into());
     };
@@ -111,7 +117,7 @@ pub(super) fn evaluate(
         site: RoundingSiteId::new("episode-value.delivered-price")?,
     };
     // Export the contract rate once, before invoicing either delivery.
-    let quotes = impact
+    let cents = impact
         .members()
         .iter()
         .map(|member| {
@@ -121,10 +127,31 @@ pub(super) fn evaluate(
             Ok(u32::try_from(quote.amount().mantissa)?)
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    Ok(Quotes {
+        inputs,
+        impact,
+        cents,
+    })
+}
 
+pub(super) fn evaluate(
+    mut harvest: GuardedRun,
+    hold: &GuardedRun,
+    frozen: &FrozenEpisodeValuation,
+    base: u32,
+    volume: NonZeroU32,
+    bps: u16,
+    days: [Option<u16>; 2],
+) -> Result<Value, Box<dyn Error>> {
+    let Quotes {
+        inputs,
+        impact,
+        cents,
+    } = quotes(&harvest, hold, base, volume)?;
+    let mut work = WorkBudget::default();
     let mut rows = Vec::new();
     let mut outcomes = Vec::new();
-    for (member, cents) in impact.members().iter().zip(quotes) {
+    for (member, cents) in impact.members().iter().zip(cents) {
         let effect = WideFrac::from_ratio(member.eta()).mul(impact.delta_share(), &mut work)?;
         let (comparison, outcome) = if cents == 0 {
             // The example requires a positive delivered quote. Do not turn

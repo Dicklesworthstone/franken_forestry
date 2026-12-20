@@ -3,6 +3,10 @@
 A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
+Start with the [timberland field guide](docs/timberland/README.md) to explore
+the public inventory, maps, dated treatment records and point-cloud measurements.
+It explains how to interpret a particular location and replay the evidence.
+
 > **M0 foundations are in progress.** The workspace supports exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
@@ -5836,8 +5840,9 @@ The reader checks all IDs before selecting the 288 records completed in
 2023–25. Four describe natural changes. Each year uses its own supported
 pixel count. A blank means the observation or comparison is unavailable.
 `half` means class 9 covers at least half those pixels. Each pair compares
-the completion year with one adjacent year on the same records. Only the
-125 activities completed in 2024 have all three observations.
+the completion year with one adjacent year on the same records.
+In the fixed 2023–25 window only the 125 activities completed in 2024
+have the previous year, completion year and following year.
 
 Of the 36 clearcuts completed in 2024, 14 met the threshold that year alone,
 14 in both 2024 and 2025, four in 2025 alone and four in neither year. For
@@ -5915,7 +5920,7 @@ recorded death or removal contributes to the mortality calculation.
 For growth the tree must have survived to the next measurement, and its
 diameter may have stayed the same or fallen. The solver needs a sourced
 measurement error and bark ratio. The values in the tests are synthetic.
-To run both longer [diameter checks](crates/fforest-growth/src/fit/mfia/diameter/tests.rs)
+To run the longer [diameter checks](crates/fforest-growth/src/fit/mfia/diameter/tests.rs)
 use the release profile.
 
 ```bash
@@ -5950,8 +5955,10 @@ Inspect `target/e2e/wp05_fit.ndjson` and `target/e2e/wp05_recover01.ndjson`
 after a successful run. Set `E2E_LOG` per command to choose a different
 path. The runner prints the directory containing the exact commands and
 raw worker output. These small synthetic runs check the computation.
-The full recovery experiment uses 100 replicates per arm and still
-requires a registered host for a gate record.
+The [full recovery experiment](docs/timberland/README.md#what-the-growth-experiment-establishes)
+uses 100 replicates per arm. Run `python3 -BI e2e/wp05_replay.py` to
+audit all 500 retained outcomes without rebuilding the models. A gate
+record still requires a registered host.
 
 ### Can I measure a captured FIADB ZIP without unpacking it myself?
 

@@ -8,8 +8,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Publish a single current guide and offline catalog (ff-wp-03-bmd.37).
   - [x] Inspect the active sources and previews. Initialize local Eidetic
     Engine tracking and verify the repository instructions are unchanged.
-  - [ ] Check references, preserve all cited originals and archive abandoned
+  - [x] Check references, preserve all cited originals and archive abandoned
     previews with an inventory of the original locations and bytes.
+    Four retired directories contain 13 files. SHA-256 unchanged across 12
+    retained map, table and manifest files. See the [field guide](../docs/timberland/README.md).
   - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
@@ -23,10 +25,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
     projection and acquisition reference. Keep downloads on the USB disk.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
-  - [ ] Withhold ground observations and check terrain interpolation before
+  - [x] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
+    All 125 records completed in 2024 have structure measurements. Of 895,185
+    test bins, 895,100 have a prediction with 4.72 cm mean absolute error.
+  - [ ] Compare local estimates with the seven USGS elevation tiles and
+    document differences in spatial support and potential shared sources.
   - [ ] Reconcile native-grid histories and compare dated activity cohorts.
     Publish a reproducible field-scale view with explicit evidence limits.
+
+## Recover the longer treatment history (ff-wp-03-bmd.39)
+
+- [ ] Pin 41 USFS LCMS annual releases. Reread the three existing archives.
+  Check resolution, projection, extent, band classes and checksum before use.
+- [ ] Sample native 30 m locations inside and near the polygons. Exclude
+  every recorded footprint from the comparison area. Record empty support.
+- [ ] Reconcile the 2023–25 series cell by cell. Compare adjacent changes,
+  repeated detections, distinct places, wildfire and growth.
+- [ ] Stratify by activity and year. Keep the 2026 observation boundary
+  explicit. Assess edge and timing sensitivity with fixed denominators.
+- [ ] Include annual detail in the current view, tests, guide and retained replay.
 
 ## Trace repeated signals to the same cells (ff-wp-03-bmd.36)
 

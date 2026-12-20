@@ -1,0 +1,116 @@
+ff-wp-03-bmd.36
+94004d11. Local reprocessing on the external national snapshot. Original FACTS cells by center in each of three aligned 30 m LCMS rasters. The 1,357 records include overlapping treatments and natural changes. No causal, temporal accuracy, stand identity, ownership or mirror conclusion.
+
+Reconstruct cell histories in the read-only USB GIS environment. Require the original capture hashes, aligned projections and exact agreement with all 4,071 support, class 9, class 14 and class 7 totals.
+python3.13 -Bu grid_history.py
+SHA-256 of full console output 9ab79e2e988bd813208337263ce45cc56333549963dacd82556730e1798f86cd
+
+Second byte-identical reconstruction
+python3.13 -Bu grid_history.py
+SHA-256 of full console output 9ab79e2e988bd813208337263ce45cc56333549963dacd82556730e1798f86cd
+
+Independent NumPy count of distinct locations and intersections from the reconstructed cell list
+SHA-256 of full console output bc3c6462c1c82d976ffe870907821d738b6b682259ed2117541eb97d028230be
+
+Standard-library reader and byte replay in national
+python3 -BI replay_overlap.py
+SHA-256 of full console output fc045f8d1c6ab12a5f8fbf21be328d1fbb824b549013fcae64550bdc9d7362d2
+
+Offline Chrome including 1,357 per-row histogram checks at each width
+python3 -BI check_overlap.py
+SHA-256 of full console output d62b0550e80c4ffdf6af78658378b206e16962e903bd238ff0e1afdeac0af644
+
+Compare the repository CLI with the USB copy for both outputs, default and --records.
+python3 -BI ingest/treatment_overlap.py /Volumes/USBNVME16TB/franken_forestry/national
+SHA-256 of full console output 9ece44b901316d6d242cf2684a71aacf8fc8c125400218da3c01cf9b000daa6d
+
+Ingestion tests
+python3 -BI -m unittest discover -s ingest -p 'test_*.py' -v
+SHA-256 of full console output e83c3fe1c276237414d7d97d66bce4a6ccc9f888c14db0a1b411d18d1caae17c
+
+Ran 37 tests in 0.297s
+test_both_snapshot_digests_and_unique_ids (test_treatment_overlap.OverlapTests.test_both_snapshot_digests_and_unique_ids) ... ok
+test_disjoint_halves_are_distinct_pixels (test_treatment_overlap.OverlapTests.test_disjoint_halves_are_distinct_pixels) ... ok
+test_eight_patterns_and_both_unions (test_treatment_overlap.OverlapTests.test_eight_patterns_and_both_unions) ... ok
+test_intersection_is_specific_to_each_pair (test_treatment_overlap.OverlapTests.test_intersection_is_specific_to_each_pair) ... ok
+test_one_location_in_three_records_counted_once (test_treatment_overlap.OverlapTests.test_one_location_in_three_records_counted_once) ... ok
+test_wrong_grid_location_class_and_conflict (test_treatment_overlap.OverlapTests.test_wrong_grid_location_class_and_conflict) ... ok
+OK
+
+grid
+2023 (97279, 154180) | 30.00, 0.00,-2361585.00|
+| 0.00,-30.00, 3177435.00|
+| 0.00, 0.00, 1.00| PROJCS["Albers_Conical_Equal_Area",GEOGCS["WGS 84",DATUM["WGS_1984",SP 255.0
+2023 matched 1357 supported 418508 removal 7879
+2024 (97279, 154180) | 30.00, 0.00,-2361585.00|
+| 0.00,-30.00, 3177435.00|
+| 0.00, 0.00, 1.00| PROJCS["Albers_Conical_Equal_Area",GEOGCS["WGS 84",DATUM["WGS_1984",SP 255.0
+2024 matched 1357 supported 418508 removal 9918
+2025 (97279, 154180) | 30.00, 0.00,-2361585.00|
+| 0.00,-30.00, 3177435.00|
+| 0.00, 0.00, 1.00| PROJCS["Albers_Conical_Equal_Area",GEOGCS["WGS 84",DATUM["WGS_1984",SP 255.0
+2025 matched 1357 supported 418508 removal 18218
+results/annual-cells.json 9609572 8c9d2549b36688a73b75060a595bceebd2f634788a2b12c67181d47f45f118b9
+script 878bbc092ec31eb057790a1688e578d7f9148a28691d8c7b8503e04ed9666aaf
+
+numpy
+All records 1357 within 418508 distinct 397831 shared 20367 max 4
+unique 000...111 [366452, 14304, 6177, 3192, 7512, 107, 71, 16] yearly [7706, 9456, 17619]
+2024 and 25 intersection 3208 24 or 25 union 23867
+Dated records 288 within 66757 distinct 66732 shared 25 max 2
+unique 000...111 [42209, 10362, 5786, 3173, 5087, 43, 60, 12] yearly [5202, 9031, 13590]
+2024 and 25 intersection 3185 24 or 25 union 19436
+2024 records 125 within 27894 distinct 27887 shared 7 max 2
+unique 000...111 [18140, 2327, 4090, 2542, 754, 26, 8, 0] yearly [788, 6640, 4895]
+2024 and 25 intersection 2542 24 or 25 union 8993
+Stand Clearcut records 36 within 4626 distinct 4626 shared 0 max 1
+unique 000...111 [364, 914, 1382, 1663, 274, 25, 4, 0] yearly [303, 3049, 2602]
+2024 and 25 intersection 1663 24 or 25 union 3988
+Both >=half records 14 within 1805 distinct 1805 shared 0 max 1
+unique 000...111 [85, 9, 403, 1308, 0, 0, 0, 0] yearly [0, 1711, 1317]
+2024 and 25 intersection 1308 24 or 25 union 1720
+Jaccard min median max 0.5462962962962963 0.7801417342328403 0.9130434782608695
+Repeat / polygon min median max 0.5042735042735043 0.7199234967579419 0.8974358974358975
+Commercial Thin records 73 within 20482 distinct 20478 shared 4 max 2
+unique 000...111 [16100, 1228, 1914, 754, 478, 0, 4, 0] yearly [482, 2672, 1982]
+2024 and 25 intersection 754 24 or 25 union 3900
+marginal replay 418508
+
+replay
+Distinct locations by cohort, shared locations, number classified as tree removal by calendar year
+All recorded activities 1357 397831 20367 [7706, 9456, 17619] [366452, 14304, 6177, 3192, 7512, 107, 71, 16]
+Completed 2023-25 288 66732 25 [5202, 9031, 13590] [42209, 10362, 5786, 3173, 5087, 43, 60, 12]
+2023 all 81 19005 9 [4046, 1820, 537] [13101, 92, 1339, 427, 3986, 6, 42, 12]
+2023 Commercial Thin 51 13937 8 [1984, 428, 114] [11478, 48, 361, 66, 1983, 0, 1, 0]
+2023 Sanitation Cut 20 4024 0 [1535, 983, 216] [1495, 44, 779, 171, 1502, 0, 32, 1]
+2023 Stand clearcut 10 1045 0 [528, 409, 207] [128, 0, 199, 190, 502, 6, 9, 11]
+2024 all 125 27887 7 [788, 6640, 4895] [18140, 2327, 4090, 2542, 754, 26, 8, 0]
+2024 Commercial Thin 73 20478 4 [482, 2672, 1982] [16100, 1228, 1914, 754, 478, 0, 4, 0]
+2024 Natural Changes (excludes fire) 4 441 0 [0, 0, 0] [441, 0, 0, 0, 0, 0, 0, 0]
+2024 Sanitation Cut 12 2345 0 [3, 920, 312] [1237, 185, 794, 126, 2, 1, 0, 0]
+2024 Stand clearcut 36 4626 0 [303, 3049, 2602] [364, 914, 1382, 1663, 274, 25, 4, 0]
+2024 Stand clearcut half in completion and following year 14 1805 0 [0, 1711, 1317] [85, 9, 403, 1308, 0, 0, 0, 0]
+2025 all 82 19844 5 [368, 571, 8159] [10971, 7944, 357, 204, 347, 11, 10, 0]
+2025 Commercial Thin 62 17389 2 [293, 225, 6477] [10446, 6425, 179, 46, 287, 6, 0, 0]
+2025 Sanitation Cut 3 378 0 [0, 134, 80] [203, 41, 95, 39, 0, 0, 0, 0]
+2025 Stand clearcut 17 2080 0 [75, 215, 1604] [322, 1478, 84, 121, 60, 5, 10, 0]
+All fourteen repeat clearcuts have at least half their cells in the two-year intersection.
+overlap-cohorts.csv 2153 ad63d4d65104cb80ee2bd971a8e9e38254831cfa5490bf0aba01f00bad8ef2b2
+overlap-records.csv 98704 9e6bc841f942aa86adf70dfdc3d51f4e331f0df61fcbaaa532019e12c1ba8f37
+overlap.html 3076899 d3087957eb53e901fdb8e6f77f068ba91864b725ec3535de6e561f72748236b6
+treatment_overlap.py 9fc8b8ebab7922f0fb4208edd08f39e316929457129385120115de1e88f1286e
+treatment_timing.py 80b61c1939318b810b2aec9af6ff69c5e35e647d015cb6883b0167528ec920b5
+grid_history.py 878bbc092ec31eb057790a1688e578d7f9148a28691d8c7b8503e04ed9666aaf
+replay_overlap.py 696fa5177314ff484c2d240986b4994f1d1f75a4e9837632dab0b8485379d398
+overlap.html.in 22636e77a9a25dbeb9b8c958abe5006f774497ddc182d3fa29a694080c32dfe7
+
+final
+overlap.html d3087957eb53e901fdb8e6f77f068ba91864b725ec3535de6e561f72748236b6 0 b'OK 1381 width 360 / OK 1381 width 820 / OK 1381 width 1350'
+
+compare
+9fc8b8ebab7922f0fb4208edd08f39e316929457129385120115de1e88f1286e  ingest/treatment_overlap.py
+4ec02e0b0823d8adbce64063a33379e2a0654e8f1433c7e3662396f2ac4e48a1  ingest/test_treatment_overlap.py
+d4f323d989a5374f14426460284e6c709c57a4b18c1e1840a31bf91060c2d652  /Volumes/USBNVME16TB/franken_forestry/national/check_overlap.py
+9e6bc841f942aa86adf70dfdc3d51f4e331f0df61fcbaaa532019e12c1ba8f37  /Volumes/USBNVME16TB/franken_forestry/national/overlap-records.csv
+ad63d4d65104cb80ee2bd971a8e9e38254831cfa5490bf0aba01f00bad8ef2b2  /Volumes/USBNVME16TB/franken_forestry/national/overlap-cohorts.csv
+d3087957eb53e901fdb8e6f77f068ba91864b725ec3535de6e561f72748236b6  /Volumes/USBNVME16TB/franken_forestry/national/overlap.html

@@ -3,6 +3,21 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Trace repeated signals to the same cells (ff-wp-03-bmd.36)
+
+- [x] Read each captured LCMS grid. Verify the coordinate system, pixel
+  alignment, dimensions and support masks before joining cell locations.
+- [x] Reproduce 4,071 polygon-year counts. Check the eight possible removal
+  histories and the treatment-level timing results against the earlier exports.
+- [x] Distinguish repeated classifications on the same ground, separate
+  areas in one polygon, and overlapping records. Count unique locations.
+- [x] Check the 2024 cohorts and make the cell histories inspectable offline.
+  Retain the measurements and replay evidence.
+  [Two byte-identical reconstructions](../docs/delivery/artifacts/98fab4ba23229cba743e0d11cca3acf28daf547ab24d0b8d785ddba4de01b16e)
+  produced 397,831 distinct locations. Of these, 20,367 occur in multiple
+  records. All 37 ingestion tests and 1,381 browser assertions at each of
+  three widths passed. Open `national/overlap.html` on the USB disk.
+
 ## Compare treatment dates with annual removal signals (ff-wp-03-bmd.35)
 
 - [x] Reread all 124 USB captures (16,003,731,081 bytes). Reproduce both

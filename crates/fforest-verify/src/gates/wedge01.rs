@@ -583,8 +583,9 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
 }
 
 // Check every pin, then join by release, never by snapshot order. A correctly hashed LDAF report
-// (or a TTPT issue from another period) cannot stand in for an observation.
-fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
+// (or a TTPT issue from another period) cannot stand in for an observation. The
+// expected calendar also contains pending positions that have no snapshot.
+fn checked_ttpt_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
     let publisher = if input.synthetic {
         "fixture.ttpt"
     } else {
@@ -605,6 +606,11 @@ fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
                 return Err(r258("gates.wedge01.ttpt.wrong_release"));
             }
         }
+        if pin.expected_sha256 == Sha256::default()
+            || !fforest_core::ids::valid_key(&pin.manifest_release)
+        {
+            return Err(r258("gates.wedge01.ttpt.unpinned"));
+        }
         if pins
             .insert(pin.manifest_release.as_str(), pin.expected_sha256)
             .is_some()
@@ -614,14 +620,30 @@ fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
     }
     let mut seen = BTreeSet::new();
     let mut scope = input.ttpt_issue_digests.iter();
+    let mut calendar = Vec::with_capacity(input.ttpt_issues.len());
     for issue in &input.ttpt_issues {
         let id = issue.issue_id.as_str();
-        if id.is_empty() || id.trim() != id || !seen.insert(id) {
+        if !fforest_core::ids::valid_key(id) || !seen.insert(id) {
             return Err(r218("gates.wedge01.invalid_issue_identity"));
         }
+        let mut row = vec![("issue_id", Value::str(id))];
         let release = match &issue.status {
-            TtptIssueStatus::Pending268 => continue,
-            TtptIssueStatus::Observed { .. } => id,
+            TtptIssueStatus::Pending268 => {
+                row.push(("status", Value::str("Pending268")));
+                calendar.push(obj(row));
+                continue;
+            }
+            TtptIssueStatus::Observed { share, archived } => {
+                row.extend([
+                    ("status", Value::str("Observed")),
+                    ("archived", Value::Bool(*archived)),
+                    ("redacted_qty", share.redacted_qty.to_value()),
+                    ("emitted_qty", share.emitted_qty.to_value()),
+                    ("not_observable_qty", share.not_observable_qty.to_value()),
+                    ("denominator", share.denominator().to_value()),
+                ]);
+                id
+            }
             TtptIssueStatus::Suspended { notice_snapshot } => {
                 if notice_snapshot.source().as_str() != publisher
                     || notice_snapshot.vintage().tag != notice_snapshot.release().as_str()
@@ -630,6 +652,14 @@ fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
                 {
                     return Err(r218("gates.wedge01.ttpt.notice"));
                 }
+                row.extend([
+                    ("status", Value::str("Suspended")),
+                    (
+                        "notice_release",
+                        Value::str(notice_snapshot.release().as_str()),
+                    ),
+                    ("notice_snapshot", notice_snapshot.id().to_value()),
+                ]);
                 notice_snapshot.release().as_str()
             }
         };
@@ -639,11 +669,13 @@ fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
         if !matches!(scope.next(), Some((key, sha)) if key == id && *sha == digest) {
             return Err(r218("gates.wedge01.ttpt.scope"));
         }
+        row.push(("sha256", digest.to_value()));
+        calendar.push(obj(row));
     }
     if scope.next().is_some() || !pins.is_empty() {
         return Err(r218("gates.wedge01.ttpt.unmatched_evidence"));
     }
-    fia::checked_evidence(input)
+    Ok(Value::Array(calendar))
 }
 
 // Kept private so the synthetic path can return only a fixture diagnostic.
@@ -654,7 +686,8 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
     if input.volume_edition.trim().is_empty() || input.effective_release.trim().is_empty() {
         return Err(r258("gates.wedge01.missing_bd179_receipt_fields"));
     }
-    let fia_evidence = check_snapshot_evidence(input)?;
+    let ttpt_evidence = checked_ttpt_evidence(input)?;
+    let fia_evidence = fia::checked_evidence(input)?;
 
     // No TTPT kill is insufficient for a positive BD-331 result. The caller
     // supplies the expected calendar, including positions still Pending/268.
@@ -694,17 +727,26 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
     } else {
         FiaGeography::EastTxWLa
     };
-    let (price_mode, current_prices_indeterminate, ldaf_role) = match &kd01.fallback.price_policy {
-        PriceSourcePolicy::LiveTtpt { ldaf_role } => (PriceMode::Current, false, *ldaf_role),
+    let (price_mode, current_prices_indeterminate, ldaf_role, frozen_ttpt_snapshot) = match &kd01
+        .fallback
+        .price_policy
+    {
+        PriceSourcePolicy::LiveTtpt { ldaf_role } => (PriceMode::Current, false, *ldaf_role, None),
         PriceSourcePolicy::FrozenTtptReplay {
+            snapshot_id,
             current_prices_indeterminate,
             ldaf_role,
-            ..
-        } => (
-            PriceMode::FrozenReplay,
-            *current_prices_indeterminate,
-            *ldaf_role,
-        ),
+        } => {
+            if snapshot_id.0 == Digest32::default() {
+                return Err(r258("gates.wedge01.ttpt.unpinned_replay"));
+            }
+            (
+                PriceMode::FrozenReplay,
+                *current_prices_indeterminate,
+                *ldaf_role,
+                Some(*snapshot_id),
+            )
+        }
     };
 
     let mut counties: BTreeSet<String> = BTreeSet::new();
@@ -794,6 +836,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
             ]),
         ),
         ("fia_evidence", fia_evidence),
+        ("frozen_ttpt_snapshot", frozen_ttpt_snapshot.to_value()),
         ("gate", Value::str(GATE_WEDGE_01_ID)),
         (
             "kill_outcome",
@@ -823,6 +866,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
         ),
         ("recomputed_under_s14", Value::Bool(true)),
         ("synthetic", Value::Bool(input.synthetic)),
+        ("ttpt_evidence", ttpt_evidence),
         ("verdict", verdict.to_value()),
         (
             "w_la_subtotal",
@@ -895,6 +939,8 @@ pub fn render_bet5_adr_markdown(
 
 #[cfg(test)]
 mod tests {
+    mod ttpt_binding;
+
     use fforest_core::assurance::parse_gates_toml;
     use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, SourceId};
     use fforest_core::sha256::sha256;

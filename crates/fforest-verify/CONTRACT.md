@@ -394,6 +394,17 @@ when the notice has its own release identifier. An unmatched notice, duplicate
 pin, unused TTPT pin or scope mismatch refuses 218. Only the private synthetic
 replay uses `fixture.ttpt`.
 
+The measurement array `ttpt_evidence` retains the full expected calendar.
+Pending entries carry only an issue identifier and status. Observations bind
+the checked SHA-256, archive flag and counts of redacted, emitted and
+unobservable quantity cells. Their sum uses 128 bits. A zero total supplies no
+positive evidence. A suspension binds the checked digest, notice release and
+snapshot ID. The measurement names the frozen TTPT snapshot only when that
+fallback applies. A zero TTPT content digest or selected replay ID refuses
+258. No cell prices, source documents or notice text enter the record.
+The evaluator checks the supplied evidence. The mirror role remains
+responsible for source selection and extracting counts from the pinned report.
+
 #### Evaluator coverage
 
 - `gates::data03` (`BD-111`, M1 `GATE-DATA-03`): wired directly to `fforest_landbase::manifest::{Producer, TRANSFERRED_ORACLE_LABEL, require_certifiable_producer}` (`BD-120` / `BD-130`, `B3D-WP-04-44`) with zero duplicate producer enum; evaluates the oracle-lane Landbase leg (`Producer::ExternalOracle`, `EvidenceClass::Transferred` per INV-LB-8, unresolved `553` refusal, month-3 timely deadline per `B3D-WP-03-50`), certification hold (`FFOREST-REF-259`, exit 8, naming `LandbaseId` and `"Transferred oracle-lane Landbase"`), the later promoted `FMT-CORPUS-1` MVC-0 manifest leg (`compiled_landbase_digests` binding per `B3D-WP-03-47`, `synthetic == false` else `259`, 0 T4 / 0 CHM-lidar, `rows_dropped == 0` conservation `261`, EVALID `257` & vintage pins, `mill_universe_2county` KAT root binding, `FMT-COVMASK-1` decode per `B3D-WP-03-19`), independent `GATE-GROW-ORACLE-01` reference, Fail trial-replay fallback disposition, M1 run-slot registration guard (`register_run_slot_in_memory`, `240/8`), and M1 unarmed `KILL-DATA-03` `KillAssessment` (`B3D-WP-10-07`).

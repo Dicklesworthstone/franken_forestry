@@ -6000,10 +6000,13 @@ See the [input requirements](ingest/crates/fforest-ingest/CONTRACT.md#southern-s
 The reader expects a reviewed pipe-delimited layout. There is no bundled
 publisher dialect or live issue selection.
 
-For Sabine Pine, preserve the two expected calendar positions even when one
+For Sabine Pine, preserve both expected calendar positions even when one
 is pending. Cite the checked issue or suspension notice for each available
-position in calendar order. A pending position has no price digest. Louisiana
-reports remain separate validation evidence.
+position in calendar order. The [decision record](crates/fforest-verify/CONTRACT.md#price-support-for-sabine-pine)
+keeps the cell counts and total for each observed issue so readers can
+recompute the share. A pending position has no price digest. An observed
+issue with no cells supplies no positive evidence. Louisiana reports remain
+separate validation evidence.
 
 ### Can I run the PDF conversion inside the mirror?
 

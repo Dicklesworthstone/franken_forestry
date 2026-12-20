@@ -323,10 +323,14 @@ pub(super) fn fit(
             factor *= 0.5;
         }
         let Some((new_beta, new_value)) = accepted else {
+            #[cfg(test)]
+            eprintln!("backtracking {iterations} {step:?}");
             break;
         };
         beta = new_beta;
         value = new_value;
     }
+    #[cfg(test)]
+    eprintln!("failure {terms:?} {} {:?} {:?} {beta:?} {}", train.len(), matrix.scale, value.score, value.max_score);
     Err(bad("growth.mfia.diameter_nonconvergence").into())
 }

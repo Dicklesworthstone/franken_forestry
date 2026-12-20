@@ -287,6 +287,10 @@ pub(super) fn collect(
     if let Some(t) = &terms {
         design.ingrowth.push(IngrowthObservation {
             id,
+            initial_loblolly: initial
+                .iter()
+                .filter(|s| s.stem.species == LOBLOLLY)
+                .count(),
             terms: t.clone(),
             exposure_y: period * cond.condprop.as_f64(),
             count: entrants.len(),

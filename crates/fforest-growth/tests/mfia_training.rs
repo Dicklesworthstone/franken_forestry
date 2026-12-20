@@ -446,3 +446,150 @@ fn mfia_unmapped_dbh_protocol_refuses_before_competition() {
         REF_113
     );
 }
+
+/// Move an invented panel through the public S0 reader and the K1 design
+/// builder, including counts of zero and independent prior condition links.
+#[test]
+fn mfia_models_from_p8_replay_after_pair_and_stem_permutations() {
+    use fforest_core::ids::{Digest32, Fips};
+    use fforest_core::kernelctl::{DeterminismClass, KernelCtl, NeverCancel, WorkBudget};
+    use fforest_core::lift::det;
+    use fforest_core::rand::{PhiloxKey, draw_u64};
+    use fforest_growth::fit::mfia::Term;
+    let (mut train, held, dates) = input();
+    let ctl = KernelCtl {
+        seed: PhiloxKey {
+            seed: 2871,
+            kernel: 1001,
+            tile: 0,
+        },
+        now: train.as_of,
+        budget: WorkBudget {
+            stand_years: 0,
+            solver_iters: 20_000,
+        },
+        determinism: DeterminismClass::BitwisePortable,
+        cancel: &NeverCancel,
+    };
+    let reference = train.pairs[0].clone();
+    let live = reference
+        .stems
+        .iter()
+        .find(|s| s.status == FiaTreeStatus::Survivor)
+        .unwrap();
+    let entrant = reference
+        .stems
+        .iter()
+        .find(|s| s.status == FiaTreeStatus::Ingrowth)
+        .unwrap();
+    let mut aligned = Vec::new();
+    train.pairs.clear();
+    for i in 0..40_u32 {
+        for j in 0..4_u32 {
+            let mut row = reference.clone();
+            let index = (4 * i + j).to_le_bytes();
+            row.id = Digest32::derive("test.plot", &index);
+            row.lineage = Digest32::derive("test.lineage", &index);
+            row.county = Fips::new(&format!("48{:03}", 2 * i + 1)).unwrap();
+            let sample = |k| draw_u64(&ctl.seed, u64::from(i) * 8 + k);
+            let slope = 1 + (sample(0_u64) % 40) as u16;
+            let h = |d: f64| 4.5 + det::exp(4.3 - 0.004 * f64::from(slope) - 4.2 / (d + 1.));
+            let Known::Is(water) = &mut row.water_mm_y else {
+                unreachable!()
+            };
+            water.v = (sample(1) % 800) as f64 - 300.;
+            let dbh = if j < 2 { 10. } else { 15. };
+            let ba = PI / 576. * dbh * dbh * live.tpa.v * 2.;
+            let mut stem = live.clone();
+            stem.prev_dbh.as_mut().unwrap().v = dbh;
+            stem.condition_ba.v = ba;
+            let Known::Is(d) = &mut stem.dbh else {
+                unreachable!()
+            };
+            d.v = dbh;
+            let Known::Is(measured) = &mut stem.ht else {
+                unreachable!()
+            };
+            measured.v = h(dbh);
+            row.stems = vec![stem];
+            let rate = if j < 2 { 2 } else { 8 };
+            let n = if j % 2 == 0 {
+                0
+            } else {
+                2 * rate + 2 * (i % 2) - 1
+            };
+            for _ in 0..n {
+                let mut entry = entrant.clone();
+                let Known::Is(measured) = &mut entry.ht else {
+                    unreachable!()
+                };
+                measured.v = h(5.);
+                entry.condition_ba.v = ba;
+                row.stems.push(entry);
+            }
+            if i % 2 == 1 {
+                row.stems.reverse();
+            }
+            let mut prior = previous(&row);
+            prior.eco = Known::Unknown(UnknownWhy::Unrecorded);
+            let cond = &mut prior.conditions[0].row;
+            cond.slope_pct = Known::Is(slope);
+            cond.aspect_deg = Known::Is((sample(2) % 360) as u16);
+            cond.site_trees[0].ht.v = h(12.);
+            let Known::Is(si) = &mut cond.si_ft else {
+                unreachable!()
+            };
+            si.v = 50. + (sample(3) % 30) as f64;
+            aligned.push(Baseline::bind(&row, prior).unwrap());
+            train.pairs.push(row);
+        }
+    }
+    let stored = FiaPairCorpus::from_p8(&train.to_p8().unwrap()).unwrap();
+    let design = MfiaDesign::build(&stored, &held, &dates, &aligned).unwrap();
+    assert_eq!(design.ingrowth().len(), 160);
+    assert_eq!(
+        design.ingrowth().iter().filter(|r| r.count == 0).count(),
+        80
+    );
+    assert!(
+        design
+            .ingrowth()
+            .iter()
+            .all(|r| r.initial_loblolly == 1 && r.exposure_y == 2.5)
+    );
+    assert_eq!(design.heights().len(), 2 * 160 + 800);
+    let estimate = design.fit_ingrowth(&ctl).unwrap();
+    assert_eq!(estimate.selection().terms(), [Term::BasalArea]);
+    for row in design.ingrowth() {
+        let p = estimate.predict(&row.terms, 5., 0.5).unwrap();
+        let observed = if row.terms.ba_ft2_ac < 10. { 2. } else { 8. };
+        assert!((p.expected_subplot_count - observed).abs() < 1e-11);
+        assert_eq!(p.dbh_in, 5.);
+    }
+    let heights = design.fit_height(&ctl).unwrap();
+    for row in design.heights() {
+        let predicted = heights.height_ft(&row.site, row.dbh_in).unwrap();
+        assert!((predicted - row.height_ft).abs() < 1e-10);
+    }
+    train.pairs.reverse();
+    for row in &mut train.pairs {
+        row.stems.reverse();
+    }
+    let again: Vec<_> = train
+        .pairs
+        .iter()
+        .map(|row| {
+            let source = stored.pairs.iter().position(|p| p.id == row.id).unwrap();
+            let mut previous = aligned[source]
+                .previous_for(&stored.pairs[source])
+                .unwrap()
+                .clone();
+            previous.initial_basis.reverse();
+            Baseline::bind(row, previous).unwrap()
+        })
+        .collect();
+    let replay = MfiaDesign::build(&train, &held, &dates, &again).unwrap();
+    assert_eq!(replay, design);
+    assert_eq!(replay.fit_ingrowth(&ctl).unwrap(), estimate);
+    assert_eq!(replay.fit_height(&ctl).unwrap(), heights);
+}

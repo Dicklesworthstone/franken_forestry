@@ -453,6 +453,34 @@ even after splits. Height uses loblolly site trees from the previous visit
 and measured live heights from the remeasurement. No input preparation
 confers calibration, field review or authority to export observations.
 
+`MfiaDesign::fit_height` fits the Wykoff equation on ln(height in feet
+minus 4.5). Each measured height and site tree has one vote. The intercept
+varies with slope, its two aspect components, ecological unit and county
+water. The remaining coefficient multiplies 1/(DBH + 1). Evaluate at both
+diameters and subtract in feet to obtain height growth.
+
+`MfiaDesign::fit_ingrowth` fits Poisson counts, including observed zeros.
+The offset is the log of remeasurement years times previous condition
+share. The model reports a count on that share, the median observed entry
+diameter and the expansion of 6.018046 trees per acre per subplot tree.
+
+For forward selection sort distinct five-digit counties by the
+`FFOREST-MFIA-FOLD-1` digest, then assign them cyclically to five folds.
+Start at the intercept and try every unused term in plan order. Keep all
+observations in each trial. Score by observation, then compare each step
+to the minimum using paired county mean differences. Select the first
+step within one standard error. Refit on the training cut and return the
+out-of-fold predictions in observation order alongside the selected fit.
+Learn the ecological coding within each training fold. Pool known levels
+below 30 stems into the most frequent known level, breaking ties by code.
+Unseen levels predict at the reference. Unknown has a separate indicator
+when both known and unknown levels occur in training.
+
+The fits report coefficients and county CR1 covariance in original units.
+They charge the initial evaluation and each Newton iteration to one
+shared budget per call. Missing support, singular columns, nonfinite
+values or a failed fit refuse 218. The estimates alone provide no card.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

@@ -5858,7 +5858,16 @@ rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-ov
   cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --manifest-path ingest/Cargo.toml -p fforest-ingest --test mfia
 rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
   cargo test -j 2 --locked --target x86_64-unknown-linux-gnu -p fforest-growth --test mfia_training
+rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
+  cargo test -j 2 --locked --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- fit::mfia::
 ```
+
+The [model tests](crates/fforest-growth/src/fit/mfia/tests.rs) use
+40 synthetic counties. They recover a known height curve from site trees
+and measured stems. For new trees, the model estimates a count over the
+sampled share of a condition. Each county sits out a turn so the tests
+can compare its predicted counts with rates calculated from the other
+32 counties. The example checks how the equations behave on invented data.
 
 The compiler takes reviewed measurements and county weather. Public county
 totals cannot supply individual observations. A live fit still requires

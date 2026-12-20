@@ -4,16 +4,26 @@
 //! never a new wire format and never contain source plot or tree keys.
 
 mod baseline;
+mod cv;
+mod linear;
+mod models;
 mod roster;
+mod terms;
+#[cfg(test)]
+mod tests;
 
 pub use baseline::{Baseline, PlotBasis, PreviousCondition, PreviousVisit, Publication};
+pub use cv::{FOLDS, HeldPrediction, PathStep, Selection, county_folds};
 use fforest_core::data_contract::{
     CensoringRecord, EcoUnitCode, EvalType, FiaHoldoutManifest, FiaPairCorpus, StateCode,
 };
 use fforest_core::ids::{Digest32, Fips, Sha256};
 use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::time::ForestTime;
+pub use linear::Regression;
+pub use models::{Entrants, PoissonIngrowth, SUBPLOT_TPA, Wykoff};
 use std::collections::BTreeSet;
+pub use terms::{CONDITION_TERMS, Columns, EcoCoding, HEIGHT_TERMS, Term};
 
 fn bad(where_: &str) -> Refusal {
     Refusal::at(REF_218, where_).expect("registered integrity refusal")
@@ -49,6 +59,8 @@ pub struct ConditionId {
 #[derive(Clone, Debug, PartialEq)]
 pub struct IngrowthObservation {
     pub id: ConditionId,
+    /// Count used for training-fold ecological pooling, never an outcome.
+    pub initial_loblolly: usize,
     pub terms: ConditionTerms,
     pub exposure_y: f64,
     pub count: usize,

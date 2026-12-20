@@ -582,7 +582,10 @@ mod tests {
             .unwrap();
         card.envelope.body.cr1_cov.entries[0] = -1.;
         assert_eq!(card.envelope.to_p8_and_ref().unwrap_err().code(), REF_218);
-        let raw = canonical::to_bytes(&card.envelope).unwrap();
+        // The typed encoder also validates the inverse conversion. Feed the
+        // wire reader syntactically canonical but semantically invalid bytes.
+        assert!(canonical::to_bytes(&card.envelope).is_err());
+        let raw = canonical::encode(&card.envelope.to_value()).unwrap();
         assert_eq!(decode_fitted_card(&raw, None).unwrap_err().code(), REF_218);
         receipt.cr1_cov.entries.pop();
         assert_eq!(receipt.digest().unwrap_err().code(), REF_218);
@@ -590,7 +593,8 @@ mod tests {
             bind_card(receipt.clone(), meta).unwrap_err().code(),
             REF_218
         );
-        let raw = canonical::to_bytes(&receipt).unwrap();
+        assert!(canonical::to_bytes(&receipt).is_err());
+        let raw = canonical::encode(&receipt.to_value()).unwrap();
         assert_eq!(FitReceipt::from_p8(&raw).unwrap_err().code(), REF_218);
     }
 

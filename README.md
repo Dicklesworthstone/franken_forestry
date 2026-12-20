@@ -5865,6 +5865,38 @@ and 188 pairs. The `tx_shortfall` was one county and 12 pairs. Zero shortfalls
 cover only the two Texas count thresholds. Louisiana has no assumed threshold.
 The result carries no TTPT price evidence, mirror approval or gate decision.
 
+### Which counties still contribute after the growth check?
+
+Add `--county-support` to the growth command above or to `fiadb_capture.py` with
+the same growth selection. The report adds two sorted lists of five-digit FIPS
+codes. `county_support.statewide` includes each county with a qualifying pair,
+and `county_support.region` is the East Texas or West Louisiana subset. A county
+loses its place when its last eligible visit drops out. The lists contain no
+plot identifiers, coordinates or per-county pair totals.
+
+To use these lists in Rust, retain the exact report bytes and the SHA-256
+recorded independently when they left quarantine. The
+[wedge verifier](crates/fforest-verify/src/gates/wedge01/growth.rs) checks the
+report, reviewed selection and SQLite member against their respective pins.
+
+```rust
+use fforest_verify::gates::wedge01::{FiaCountSummary, PinnedGrowthReport};
+
+let tx = PinnedGrowthReport {
+    bytes: &report_bytes,
+    report_sha256,
+    selection_sha256,
+    snapshot: &tx_member_pin,
+};
+let counts = FiaCountSummary::from_growth_reports(tx, None)?;
+```
+
+The second argument accepts a Louisiana report as `Some(la)`. Texas supplies
+the statewide thresholds. Louisiana contributes only its western subtotal.
+Use the same checked member pins when evaluating the wedge. See the
+[evidence requirements](crates/fforest-verify/CONTRACT.md#forest-support-for-sabine-pine)
+for the state releases, volume edition and remaining price inputs.
+
 ### How do I check suppression in a Texas timber price issue?
 
 The price check counts **stumpage cells**. Suppose two products each have

@@ -356,6 +356,35 @@ fixture directories report `CaptureError::Unlisted` (exit 8, no code). Probe exi
 
 ### Data-lane gate evaluators (`gates::{data01,data02,data03,kill_data,wedge01,wp03_exit}`, `t-layer`)
 
+#### Forest support for Sabine Pine
+
+The Sabine Pine decision requires a checked `fia.fiadb.tx` SQLite snapshot.
+Supply a Louisiana member too when selecting LA, reporting western LA support
+or testing an LA threshold. Use one corresponding source per state in
+`tx_sources` and `la_sources`. Both the bare key and the key followed by
+`.<release>` are accepted. The member vintage and manifest release must match
+the effective release. Both edition fields must match the reviewed volume
+edition. Missing or incompatible pins refuse 258, conflicting digests or
+duplicate pins refuse 218. An explicitly pending snapshot may be absent and
+the result then remains pending. A pending flag cannot excuse a bad digest.
+
+`FiaCountSummary::from_growth_reports` imports the exact stdout of
+`fiadb_counts.py` or `fiadb_capture.py` with `--county-support`. Supply the
+independent SHA-256 of that output including the final newline, the reviewed
+selection SHA-256 and the checked member pin for each state. The ZIP digest
+and the SQLite member digest are distinct. The caller keeps the independent
+receipts and passes the same pins and query information to the evaluator.
+The import alone establishes neither source approval nor a live gate.
+
+All summaries, including direct pair counts, require sorted, unique county
+identifiers and at least one pair per represented county. Both East Texas and
+the Texas remainder must account for their own pairs. Inconsistent support
+refuses 218 before threshold comparison. Measurements include both state
+digests when present, supporting county lists, the query and SQLite identities
+and any supplied LA thresholds, even when the fallback excludes a region.
+
+#### Price support for Sabine Pine
+
 The wedge evaluator requires one checked TTPT snapshot per observed issue or
 publisher suspension notice. Snapshot storage order is immaterial. The scope lists
 issue identifiers and content digests in the supplied calendar order, excluding
@@ -364,6 +393,8 @@ A suspension must match a checked publisher notice by release and digest, even
 when the notice has its own release identifier. An unmatched notice, duplicate
 pin, unused TTPT pin or scope mismatch refuses 218. Only the private synthetic
 replay uses `fixture.ttpt`.
+
+#### Evaluator coverage
 
 - `gates::data03` (`BD-111`, M1 `GATE-DATA-03`): wired directly to `fforest_landbase::manifest::{Producer, TRANSFERRED_ORACLE_LABEL, require_certifiable_producer}` (`BD-120` / `BD-130`, `B3D-WP-04-44`) with zero duplicate producer enum; evaluates the oracle-lane Landbase leg (`Producer::ExternalOracle`, `EvidenceClass::Transferred` per INV-LB-8, unresolved `553` refusal, month-3 timely deadline per `B3D-WP-03-50`), certification hold (`FFOREST-REF-259`, exit 8, naming `LandbaseId` and `"Transferred oracle-lane Landbase"`), the later promoted `FMT-CORPUS-1` MVC-0 manifest leg (`compiled_landbase_digests` binding per `B3D-WP-03-47`, `synthetic == false` else `259`, 0 T4 / 0 CHM-lidar, `rows_dropped == 0` conservation `261`, EVALID `257` & vintage pins, `mill_universe_2county` KAT root binding, `FMT-COVMASK-1` decode per `B3D-WP-03-19`), independent `GATE-GROW-ORACLE-01` reference, Fail trial-replay fallback disposition, M1 run-slot registration guard (`register_run_slot_in_memory`, `240/8`), and M1 unarmed `KILL-DATA-03` `KillAssessment` (`B3D-WP-10-07`).
 - `gates::wedge01` (`BD-331`, M0 `GATE-WEDGE-01`): fourth M0 Data exit gate (`Reconciliation`, owner `§2`, arms `["KILL-DATA-01"]`, scope `"wedge"`, unseeded row registration via `register_run_slot_in_memory`, synthetic input refused `259/8`); implements the exact §14.1/§14.4 pair-count predicate (`B3D-WP-10-41`, deduplicating `(state, PLT_CN, PREV_PLT_CN)`, `STDORGCD=1`, `FORTYPCD=161`, `REMPER > 0`, `MEASYEAR` in `2015..=2025`, TX statewide + East TX / W. LA subtotals, counts-only hygiene refusing `252/7`), TTPT suppression share calculator (`B3D-WP-10-42`, `*` suppressed tokens preserved as `Redacted` with zero coercion refusing `254/3`, `Pending/268` counting as neither), delegates `KILL-DATA-01` branch evaluation to `gates::kill_data::evaluate_kd01` (`BlockedByData`, `PooledGulfSouth` / `EastTxOnly` / `FrozenReplay`, zero LDAF swap), emits canonical P-8 `WedgeScopeDoc` (`B3D-WP-10-43`), enforces `BD-099` provisional log recomputation (`B3D-WP-03-14`), and renders `docs/adr/BET-5.md`.

@@ -120,8 +120,15 @@ its two SQL comments for a pinned TX or LA growth selection. It checks `POP_EVAL
 for EXPGROW, requires a reviewed classification for every provisional county and
 counts a visit toward growth only with a positive numeric `PLOT.REMPER`. It refuses
 inconsistent periods or ambiguous evaluation keys. The release date, NSVB edition
-and county roster are supplied by the selection. The command emits only totals,
-shortfalls and provenance. The Rust Week-1 log remains provisional.
+and county roster are supplied by the selection. The default output contains
+totals, shortfalls and provenance. The Rust Week-1 log remains provisional.
+
+With a growth selection, `--county-support` adds sorted, unique five-digit
+FIPS for counties with a positive interval after visit deduplication. It
+uses the same eligible visits as the totals. The statewide list and its
+regional subset must reconcile with their respective counts. No visit key,
+coordinate or county-level pair count is exported. The option also works on
+the captured ZIP path. It changes the SQL digest only when requested.
 
 ## Refusals
 

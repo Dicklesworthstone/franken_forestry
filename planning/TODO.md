@@ -3,6 +3,34 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Verify the forest data behind the Sabine Pine decision
+
+- [x] Check both ready queues, CASS, recent commits and the live build queue.
+  Trace BD-331 from the pair counter through the price check and fallback.
+- [ ] **ff-wp-10-o5t.22** Check county support before applying the thresholds.
+  - [x] Reproduce the false pass. RCH job `30160879672623640` accepted 19 listed
+    counties for a claimed 20 on `be3cf02b` with the regression tests.
+  - [x] Reconcile each count with unique, sorted FIPS and plausible pair totals in `671adfdb`.
+  - [x] Check East Texas membership and the remaining statewide pairs.
+  - [ ] Test empty support, real counter output and both threshold boundaries.
+- [ ] **ff-wp-10-o5t.23** Bind the forest input to the decision.
+  - [ ] Test absent, competing and substituted snapshots and a changed digest.
+  - [x] Bind the FIADB sources to the release and volume edition. The same
+    pre-fix run passed without any state pins and retained one measurements
+    digest across two different databases.
+  - [ ] Preserve the pending and synthetic paths and the price-only checks.
+  - [ ] Keep measurements counts-only and distinguish different checked inputs.
+- [ ] **ff-wp-03-bmd.31** Connect the SQLite result to the Rust county check.
+  - [x] Return sorted supported FIPS only on request. Verify the default growth SQL
+    matches `be3cf02b` byte for byte. Reproduce both report fixtures in `671adfdb`.
+  - [x] Test duplicate conditions, absent intervals, exact thresholds, no visits, and West Louisiana.
+  - [x] Compare the standalone and captured ZIP paths. All 23 FIADB Python tests
+    passed. Check document and plot identifiers stay out.
+  - [ ] Import the pinned report into the verifier. Refuse altered bytes, wrong selections,
+    wrong states and impossible counts. Replay actual output from generated state databases.
+- [ ] Compare the fixture replay with the retained answers and run the Rust tests via RCH.
+- [ ] Document the input contract, retain separate evidence, and recheck all closures and Git.
+
 ## Run the PDF converter inside the mirror
 
 - [x] Recheck both queues, recent work and local and remote branch tips. Trace the

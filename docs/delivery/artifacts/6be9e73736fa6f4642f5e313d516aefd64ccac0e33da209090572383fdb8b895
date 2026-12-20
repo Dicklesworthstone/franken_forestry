@@ -1,0 +1,121 @@
+ff-wp-03-bmd.39
+USFS LCMS v2025-11, fixed native CONUS 30 m grid on 1,357 public Texas and Louisiana FACTS polygons. 1985 through 2025 at 899,614 distinct locations including 501,783 outside all recorded activities. Acquisition and output files on USBNVME16TB. The full replay uses Python 3.13 with the GIS environment described in docs/timberland/README.md. Zone order is footprint, interior, unshared and neighbour. No verified untreated controls, true operation dates, independent field calibration, causal attribution, approved mirror or operational gate.
+Source 6d40a0b44aebf8b0522b178d49686c17ea3a4738
+SHA-256 ingest/atlas_capture.py 9c4e96313631590bf8bc4354932b0174b48a457027632cc59ef214951e10e4dd
+SHA-256 ingest/treatment_history.py 3024ea8c58ccaf7f5ed687b6dbc1f1f01a26a8b009dbf2bf29cd4ea8cacfc92a
+SHA-256 ingest/treatment_history_report.py 4275a71ff4385f4c3b30011727d3270a4d5c07fb6f84ff9e19af30b5640d647a
+SHA-256 ingest/atlas_verify_history.py 3975cec8e51893e8905450e4f976616349bdf8d02d1e5a364b8ce52ac5dbe309
+SHA-256 ingest/test_treatment_history.py 29dbbd4a734065d8e49a8fea38fd15f9305a593ee7093a27f88fd92b46192de2
+SHA-256 ingest/test_treatment_history_report.py cdeb73a82b543d1d9f736234366a9706952686ba55c6f81a71220e1c04a7d8c9
+SHA-256 ingest/test_atlas_verify_history.py c40557450ad4c564698694c8b727d5348c74006ee7a559c41ccc33318ef1701e
+
+Version, URLs, lengths, SHA-256, class IDs and original three receipts
+python3.13 -Bu ingest/atlas_capture.py "$DATA" change --fetch
+SHA-256 of full console output 930786febca4a3d93c5ca5f081f9bf9255c4814b5ea0374d3d59ebc2a84075f4
+
+Native sampling with source rehash
+python3.13 -Bu ingest/treatment_history.py "$DATA"
+SHA-256 of full console output 2eff6415ff4b4420c64191b639d45cb737b64994a0563dc8b7711930e4c7fd7a
+
+Second native sampling and byte comparison
+python3.13 -Bu ingest/treatment_history.py "$DATA"
+SHA-256 of full console output 2eff6415ff4b4420c64191b639d45cb737b64994a0563dc8b7711930e4c7fd7a
+
+Counts and fixed-denominator profiles
+python3.13 -Bu ingest/treatment_history_report.py "$DATA"
+SHA-256 of full console output 686c5df669eac9cae9b23e49aaec096493e3648bd5ad13a598bb0e02ab7dfe31
+
+Second regeneration of the eight tables and their manifest
+python3.13 -Bu ingest/treatment_history_report.py "$DATA"
+SHA-256 of full console output 686c5df669eac9cae9b23e49aaec096493e3648bd5ad13a598bb0e02ab7dfe31
+
+Ingestion tests in isolated system Python
+python3 -BI -m unittest discover -v -s ingest -p 'test_*.py'
+SHA-256 of full console output 3329896722de672c9dad3221c4543d23c66e84369554012f823ea8f0c0600ece
+
+Ingestion tests including the GIS cases
+python3.13 -Bu -m unittest discover -v -s ingest -p 'test_*.py'
+SHA-256 of full console output f2667ce0b51ac326c6aa7eff00e963a8fe6e460faf46b528cfef9f5eac24974b
+
+Independent audit from the portable tables
+python3 -BI ingest/atlas_verify_history.py "$DATA/structure/history"
+SHA-256 of full console output dcc0f895e6bfdd20566cf58c63a1459f94d0e14817cbd2751696434bc6b7f94f
+64 GIS tests passed. Standard library 48 passed and 16 GIS tests skipped.
+
+Manifest 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614 8 tables
+Locations 899614 footprint 397831 neighbour 501783
+Memberships 1120981 shared treatment 20367
+Audited 1357 activities 222548 zone-years 1284 observed completion years 1273 six-year matched comparisons
+footprint distinct 397831 ever removal 152622 repeat 23052 adjacent 7733 separated 17563
+neighbour distinct 501783 ever removal 128367 repeat 34389 adjacent 13443 separated 24876
+multiple_activities distinct 20367 ever removal 7206 repeat 957 adjacent 243 separated 747
+Earlier acquisition 794 whole years between 663 any removal 167 at least half 31 any wildfire 6
+Clearcut half at completion 97 / 155 four zones 143 [94, 95, 93, 0] common three-year 126 same year 81 union 108
+Commercial Thin half at completion 146 / 883 four zones 833 [141, 154, 139, 1] common three-year 773 same year 118 union 173
+Portable tables only. Nearby pixels can include unrecorded work. No field validation.
+
+Identical native and table logs. All existing outputs compared byte for byte.
+41 checked 15535973526 bytes 4720d3ca063283f932c9c84b92d85c57acdec4e7bac6763a3bb087fb36c07481
+locations 1357 records 397831 distinct footprint 418508 memberships 354893 interior 501783 distinct outside 702473 outside memberships 438418 excluded 11 empty reference zones sha256 29c86f5ea59aa8cd799140399e506090b5a993d8e0465cb232b1d25e3820f197
+1985 893848 observed 0 removal sha256 39b3219797f1a376ea20cf10a7382f26fa963031e8518077f150acdc12f7c250
+1986 899602 observed 8643 removal sha256 7ea5ac383f7e58f22f3be16feedcbed99ba3db703f5ce6f28f7e8dc21deafbd0
+1987 899610 observed 13691 removal sha256 e8293127c29e1809ce7af9aa9f3a002651124fedba1aa47cacc5841d4b8d30b4
+1988 899612 observed 12322 removal sha256 71aa6b61c4097ac85c11f16c429a639064fb8aaaeebf704748dbc9122b71e67b
+1989 899614 observed 10086 removal sha256 563acf8f29a5ec67dc8182844ffd0392e79fbcf2112541060154cd67bfb2b70c
+1990 899614 observed 11305 removal sha256 d03252b2a605729955fd4e1148aef749a00c2fee4c29d927381359b34280cf8e
+1991 899614 observed 5098 removal sha256 8e26ea4634b6a2cc8fccd2c57545c3e6f369fa6246c5c246f4af7747e2edaada
+1992 899614 observed 7371 removal sha256 c5bf2e0d87cbe84b26022d10a3237b6e806e8862b2a28d44cf81ce59ba993fc1
+1993 899614 observed 4378 removal sha256 bf69b6dbebf2db808de7e95a8dcd1db0dcfa339d2283fe8e5183c6c561f0cc0d
+1994 899614 observed 4938 removal sha256 f9c90495a1f31d8202afd586c660fb01fdcdb5c71107827a52fd8bc678a9b49e
+1995 899614 observed 3367 removal sha256 e310d5010eb4f12774e7b8eb364e82db521c1145844b956bc2288782207049ba
+1996 899614 observed 5770 removal sha256 89efb823e3832acdba059bdc0b77b92619fd8b5568801402b40d22cd43c70ae0
+1997 899614 observed 4792 removal sha256 08bf48794dc5b52040e40117ff28fb771db9ad490c8c984e68435f55c0a84714
+1998 899614 observed 5475 removal sha256 ca87d4c70cf637aacf15dd584676de4482208aeab1c8240fb7d07303922947c0
+1999 899614 observed 3598 removal sha256 860ab141bfb2c05869e55b5668369a5c5b5c9fe13678de79ddc674c666f914d2
+2000 899614 observed 3361 removal sha256 b2cb889ca3feb985cadfef61a9b0c3b18be17a225a6dfa10eccfa42eb8e19274
+2001 899614 observed 2756 removal sha256 d1c3d6cc7c528287ebda3577e18779e93c1fb0c744ce55da86c118d7c7c07721
+2002 899614 observed 4170 removal sha256 0682def74ba8e995051c281626539e53dde36fd423e12f094e5676d86ea5bb55
+2003 899614 observed 3326 removal sha256 ac17a5f6688f2b88487ec908d3702686a95eab908f321fbb2519ee367ad5611e
+2004 899614 observed 4271 removal sha256 be81742891f287ce5ebff7236c326a0b5e4abd1aeb3a9e9cc947f831db516d01
+2005 899614 observed 3345 removal sha256 f3c41e250c21d74ac7eb2e29ba655d83af5675ef3ae649553106d01d46aba85e
+2006 899614 observed 4357 removal sha256 2080b5b1cfb8b9aa703380c1f41d967f37d5d4c101a2b48007136afaf803f8f4
+2007 899614 observed 3965 removal sha256 fa5eca1ac217c6c34454b878e840bab6d799d2bbc4841932da6484b72ce13df9
+2008 899614 observed 4315 removal sha256 99b7de9f4edb94b5ec51be9ff23a0eb7deb367c91311df2975b0cc47e064ed26
+2009 899614 observed 6089 removal sha256 c7ae819b748002992e0dfde804d5665fc5969051191cf3225fc4f4194266ca06
+2010 899614 observed 4300 removal sha256 774ffd144ffbe735adf7c44cc75d04cfc044e445043eb225013fa98e684f65da
+2011 899614 observed 9937 removal sha256 911cd3d357df88eb3fa3dbe83a5cfa658710b93df730682165fc53b1514ba23a
+2012 899614 observed 6837 removal sha256 1000dcf17c0d4a509421e0192cca6b0690783d8239a0cde39492895e21f64c63
+2013 899614 observed 8518 removal sha256 3ac29eebdae425c896f89c7e36e85bbded95738bde86b3e82827c1dcfb14bfaa
+2014 899614 observed 6160 removal sha256 3f3b608918d2e65fb829bf8a52a6f28e194afa06f4a9118f01cd55dca4b1bc35
+2015 899614 observed 10680 removal sha256 168d3fe8c31eec61a2e86ffa0f803a53570e2115c5718ff52351c5ad264cc934
+2016 899614 observed 10729 removal sha256 b5bc5b6f13509b3de161040fb1d29a4c5cbf9dbd1b56b841cce2d605a51df4bd
+2017 899614 observed 14679 removal sha256 5876024e2685fb7247b4418e7e628d456b43a76100079de2f630719308a29920
+2018 899614 observed 21279 removal sha256 cee47f331234768fd9836996cffa8d514d62279c994f9109d768a6fffe0cec53
+2019 899614 observed 12887 removal sha256 83a27ef55c2388dec76d009a44aa0d701fe982b5c70946fdcb9b0fee73e468ab
+2020 899614 observed 11812 removal sha256 0ecb1deaad1ddc4c78b5a9c5e105272a685f51afba37bca1a0f27c17dacf9a97
+2021 899614 observed 19917 removal sha256 991f415c03f32190ecffe0233e424bbbb3ba03bcd1993f76ff61ce3e8cb847d7
+2022 899614 observed 18250 removal sha256 68d57c90570a528983ea791db8c2c0a7807d985819a95891c6a7bb6895aa2926
+2023 899614 observed 13062 removal sha256 1e479159b5450c7b9b588902f5078eedb2c25142f3c94f2abde6265490a566ca
+2024 899614 observed 12898 removal sha256 b102f4b9b336380537081be0f1f06f817a763b0d72db1217e90d9ecf1c2ccbdb
+2025 899607 observed 25012 removal sha256 f04baf1c13f1895f47999a0c7bc4ac01ee9486de1ef590d2ba862e27f02c6348
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+change.npz 899614 41 1773009 bytes sha256 d1f6b2bbe94875a059d6ea546071a7e7a34b481dfe50a15de38d8ab1b0489b49
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+annual.csv 13514758 d79c9f26358c22cd106521ca1d48cc122c2a853929f23baabaa50b18636ad5b8
+activities.csv 473240 bf800c179b8939ebe5cd0ac0c3a32c3d7b9a5c328cb56bf01d962761ab04bbf5
+profiles.csv 292645 010de3abd30d864e9b50f99e26ceb1a1bef02eb925ca2b03051e109b7634c2a1
+cohorts.csv 249540 de14cfb1d575df7018c6fc59e7039b08ae53768c9fb4cc8788c8de326dcaedd9
+locations.csv 443 a04eba6a9b7d609f94c55b194e80bbf5a40b7d79d03494005b39d5f8eb73752d
+subsequent.csv 2540 a5ab424ba08d9e9b1980243053be2e116bcb44e87198503f3d70a1f87c676764
+cell-years.csv.gz 6046407 07a7eefa643e35500c7e1ca39f27ffbdc6154d6d410e76b8f1db9faed69cab6b
+membership.csv.gz 3628396 a076de0d6ff8a9f0e9044fbc7f62c09f80024caf2b0f74051061e5ab5ee0b640
+Reproduced 2023–25 all records 288 210 93
+Reproduced 2023–25 Clearcut 63 51 47
+Reproduced 2023–25 Commercial Thin 186 136 34
+completion years {2010: 3, 2011: 34, 2012: 65, 2013: 23, 2014: 67, 2015: 80, 2016: 83, 2017: 112, 2018: 140, 2019: 63, 2020: 96, 2021: 104, 2022: 126, 2023: 81, 2024: 125, 2025: 82, 2026: 73}
+records 1357 observed 1284 paired 1273
+{'grouping': 'activity', 'group': 'Commercial Thin', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 930, 'completion_in_series': 883, 'included': 883, 'supported': 883, 'any_removal': 573, 'at_least_half': 146, 'mean_removal_pct': 21.15358928, 'compared_to_neighbour': 873, 'mean_excess_change_pp': 19.19917745}
+{'grouping': 'all', 'group': 'All records', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 1357, 'completion_in_series': 1284, 'included': 1284, 'supported': 1284, 'any_removal': 849, 'at_least_half': 318, 'mean_removal_pct': 27.62671638, 'compared_to_neighbour': 1273, 'mean_excess_change_pp': 25.73868902}
+{'grouping': 'type', 'group': 'Both clearcut variants', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 173, 'completion_in_series': 155, 'included': 155, 'supported': 155, 'any_removal': 118, 'at_least_half': 97, 'mean_removal_pct': 59.8798223, 'compared_to_neighbour': 154, 'mean_excess_change_pp': 57.4490164}
+{'zone': 'footprint', 'unique_cells': 397831, 'complete_support': 395693, 'observed_cell_years': 16308933, 'removal_cell_years': 178516, 'ever_removal': 152622, 'multiple_removal_years': 23052, 'adjacent_removal': 7733, 'separated_by_observed_nonremoval': 17563, 'ever_fire': 4383, 'removal_then_fire': 686, 'removal_then_growth': 123546}
+manifest.json 1767 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614

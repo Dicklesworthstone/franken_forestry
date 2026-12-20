@@ -14,6 +14,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     retained map, table and manifest files. See the [field guide](../docs/timberland/README.md).
   - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
+  - [ ] Put all 41 annual classes and nearby comparisons in the current
+    interactive view. Mark gaps between the survey and the operation.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
   - [x] Compare activity polygons with actual work-unit geometry, acquisition
     windows and publication dates. Distinguish partial, absent and full support.
@@ -40,20 +42,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 
-- [ ] Pin 41 USFS LCMS annual releases. Reread the three existing archives.
+- [x] Pin 41 USFS LCMS annual releases. Reread the three existing archives.
   Check resolution, projection, extent, band classes and checksum before use.
-- [ ] Sample native 30 m locations inside and near the polygons. Exclude
+- [x] Sample native 30 m locations inside and near the polygons. Exclude
   every recorded footprint from the comparison area. Record empty support.
   - [x] Rebuild 397,831 distinct inside locations and 501,783 outside.
     Eleven annuli have no eligible center. Carry all 78 alphanumeric IDs.
   - [x] Read 1994, 2010 and 2023–25 at all 899,614 fixed locations.
     Reconcile the original 1,255,524 cell-year memberships, including
     all 36,015 tree-removal observations across the three common years.
-- [ ] Reconcile the 2023–25 series cell by cell. Compare adjacent changes,
+- [x] Reconcile the 2023–25 series cell by cell. Compare adjacent changes,
   repeated detections, distinct places, wildfire and growth.
-- [ ] Stratify by activity and year. Keep the 2026 observation boundary
+- [x] Stratify by activity and year. Keep the 2026 observation boundary
   explicit. Assess edge and timing sensitivity with fixed denominators.
-- [ ] Include annual detail in the current view, tests, guide and retained replay.
+- [x] Include annual detail in the tables, tests, guide and retained replay.
+  [Complete native and independent CSV checks](../docs/delivery/artifacts/6be9e73736fa6f4642f5e313d516aefd64ccac0e33da209090572383fdb8b895)
+  at `6d40a0b4` cover 41 years and 1,357 records. The 73 activities
+  completed in 2026 have no completion-year classification. All 64 tests
+  passed under GIS. The isolated run passed 48 and skipped 16 GIS cases.
 
 ## Trace repeated signals to the same cells (ff-wp-03-bmd.36)
 

@@ -192,6 +192,7 @@ From the repository root, the [portable audit](../../ingest/atlas_verify_history
 checks all eight tables by digest and independently recomputes annual
 counts, overlaps and six-year comparisons from the two compressed
 exports. It needs only Python 3.11 or later and the history directory.
+See the [replay results and file digests](../delivery/artifacts/6be9e73736fa6f4642f5e313d516aefd64ccac0e33da209090572383fdb8b895).
 
 ```bash
 DATA=/Volumes/USBNVME16TB/franken_forestry

@@ -68,11 +68,28 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [Evidence checks](../docs/delivery/artifacts/a253302806bf2cbddf78578990ea642dd5f7f46b4192f34d88592c13e46f4e10)
     cover six prior failures, 541 standard passes, seven focused passes and Clippy.
 - [ ] Verify interval-censored mortality probabilities (ff-wp-05-5uf.64).
-  - [ ] Reconcile the probability and log-likelihood readers at tiny hazards
+  - [x] Reconcile the probability and log-likelihood readers at tiny hazards
     and short exact intervals. Check score and curvature against calculus.
-  - [ ] Test zero exposure, rare annual events and wide exposure ranges.
-  - [ ] Refuse invalid public designs and missing-status count overflow.
+  - [x] Test zero exposure, rare annual events and wide exposure ranges.
+  - [x] Refuse invalid public designs and missing-status count overflow.
   - [ ] Recheck the five-stem crossing, recovery tests and all targets.
+- [x] Freeze the study population at the previous visit (ff-wp-05-5uf.65).
+  - [x] Change forest type and origin after a harvest. Verify that membership
+    and all held ancestors stay frozen and that the outcome still changes.
+  - [x] Retain deaths and removals. Exclude a newly established plantation
+    and require both eligibility codes on the same baseline condition.
+  - [x] Recheck all three golden files, the ingestion suite and Clippy.
+    [Four reproduced failures and 486 passing tests](../docs/delivery/artifacts/d1ea547bc1a22c4cd779d041fbfde44cf828d6817b9aed31a7bd1d51ef7664d7)
+    include two earlier visits from a harvested holdout lineage.
+- [ ] Build the previous-visit M-FIA design (ff-wp-05-5uf.66).
+  - [ ] Validate the evaluation dates and holdout against the training corpus
+    before using any previous conditions. Keep this join in memory.
+  - [ ] Group current condition splits by previous condition. Use the actual
+    sampled share for each stem. Check all-species BA, PBAL and RELHT.
+  - [ ] Track missing status and candidate exclusions, known zeros, measured
+    heights, site trees and the full initial diameter range for loblolly.
+  - [ ] Recheck links, roster order, publication cuts and stale inputs on
+    the typed fixture. Check both Cargo closures with the unchanged wire format.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

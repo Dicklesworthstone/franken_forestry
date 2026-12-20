@@ -1,0 +1,41 @@
+ff-wp-05-5uf.65
+BD-166 / B3D-WP-05a-57. Membership in both cuts is based on a single prior condition with planted origin and forest type 161. A held removal that changes both codes leaves the pre-outcome manifest and training corpus byte-identical and two earlier visits excluded. Current condition and treatment fields still identify the changed outcome. Four new tests failed before the fix. No raw source data, calibration, custody or live gate validation. The four opt-in ingest tests are excluded. The test-only Clippy fix borrows a price fixture.
+
+Four regression tests alone on 9b04ba25
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --test fiapair -- prior_population --test-threads=2
+RCH 30162036042236048 on trj, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output f540078ab85ae24e25d090224175c3f9de88374586b80abec6ae95845f09f82d
+test prior_population_a_new_plantation_is_not_a_previous_plantation ... FAILED
+test prior_population_harvest_cannot_restore_held_ancestors_to_training ... FAILED
+test prior_population_requires_origin_and_forest_type_on_the_same_condition ... FAILED
+test prior_population_preserves_training_deaths_after_a_type_change ... FAILED
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 17 filtered out; finished in 0.02s
+Total 0 passed, 4 failed, 0 ignored.
+
+Full ingestion tests on the previous-visit selector
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --tests -- --test-threads=2
+RCH 30162036042236057 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 8047ca565b979b7e1bdcd7fbfa2a75383aa8075d1f11b4ea4be0cf1369b4f8c3
+[RCH] clean-overlay receipt: base=bb3bde22af665481deca0c311ce821d3ee2ba640 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=225ac700fd4fa9f60f8ac5578bc041496adb1998
+test golden_files_round_trip_and_bind_the_same_split ... ok
+test holdout_uses_every_ancestor_and_contains_no_outcome ... ok
+test prior_population_a_new_plantation_is_not_a_previous_plantation ... ok
+test prior_population_harvest_cannot_restore_held_ancestors_to_training ... ok
+test prior_population_preserves_training_deaths_after_a_type_change ... ok
+test prior_population_requires_origin_and_forest_type_on_the_same_condition ... ok
+test result: ok. 440 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 21.85s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+Total 486 passed, 0 failed, 4 ignored.
+
+All ingestion targets after borrowing the rejected test row
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --all-targets --no-deps -- -D warnings
+RCH 30162036042236071 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 68921cf43c01f6081d218ed588ff9c686c21f6d16ce07de87d54c39487025e09
+[RCH] clean-overlay receipt: base=fa1611b935648f376c83f59e579e3491efaa6dbe overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=617295697dce3d9bfa1eb7bc51d22c00f1ae7537
+Finished `dev` profile [unoptimized] target(s) in 9.11s
+Unchanged synthetic FMT-FIAPAIR-1 files, SHA-256
+train.p8 6422 bytes bd4527975e04df5e9002e9940b476bb44f7e79df3114150fd23a5227b1050af5
+holdout.p8 2049 bytes e98e1877ea4cfa80131fbbc2ac2d617ceaba47dd3ef5c7909952ce11b9d8b342
+manifest.p8 1039 bytes daa8c363ccb2a79ad9d2e4e31305b7fe65645d42803ba4a998f64cd043795339

@@ -632,10 +632,29 @@ pub struct RecoveryReport {
     pub mortality_receipt_digest: Option<Digest32>,
 }
 
+fn fits_converged(probe: Probe, growth: &GrowthFit, mortality: Option<&MortalityFit>) -> bool {
+    growth.converged
+        && match probe {
+            Probe::Main | Probe::Mortality => mortality.is_some_and(|fit| fit.converged),
+            Probe::Zero | Probe::Low | Probe::Height => mortality.is_none(),
+        }
+}
+
+/// The mortality sensitivity arm reports the joint statistic for comparison.
+/// Only the pass rule decides which arms count toward acceptance.
+fn recovered_at(probe: Probe, converged: bool, w: f64, w_g: f64, ddbh: f64) -> bool {
+    converged
+        && match probe {
+            Probe::Main | Probe::Mortality => w.is_finite() && w <= CHI2_7_CRIT,
+            Probe::Zero => ddbh.is_finite() && ddbh <= PROBE_ZERO_DDBH_MAX_IN,
+            Probe::Low | Probe::Height => w_g.is_finite() && w_g <= CHI2_4_CRIT,
+        }
+}
+
 impl RecoveryReport {
     /// True iff every fit required for this arm converged (`B3D-WP-05a-46`).
     pub fn converged(&self) -> bool {
-        self.growth_fit.converged && self.mortality_fit.as_ref().is_none_or(|m| m.converged)
+        fits_converged(self.probe, &self.growth_fit, self.mortality_fit.as_ref())
     }
 }
 
@@ -650,7 +669,10 @@ impl Canonical for RecoveryReport {
         obj([
             ("converged", self.converged().to_value()),
             ("foil_mean_ddbh", self.foil_mean_ddbh.to_value()),
-            ("growth_receipt_digest", self.growth_receipt_digest.to_value()),
+            (
+                "growth_receipt_digest",
+                self.growth_receipt_digest.to_value(),
+            ),
             ("k", (self.k as u64).to_value()),
             (
                 "mortality_receipt_digest",
@@ -658,9 +680,17 @@ impl Canonical for RecoveryReport {
             ),
             ("per_coef_within_2se", within_arr),
             ("pi_hat", self.pi_hat.to_value()),
-            ("predicted_ref_ddbh_in", opt_finite_value(self.predicted_ref_ddbh_in)),
+            (
+                "predicted_ref_ddbh_in",
+                opt_finite_value(self.predicted_ref_ddbh_in),
+            ),
             ("probe", self.probe.to_value()),
-            ("recovered", self.recovered.to_value()),
+            (
+                "recovered",
+                ReplicateOutcome::from_report(self)
+                    .effective_recovered(self.probe)
+                    .to_value(),
+            ),
             ("replicate", self.replicate.to_value()),
             ("w", opt_finite_value(self.w)),
             ("w_g", opt_finite_value(self.w_g)),
@@ -815,19 +845,8 @@ pub fn report(
     #[cfg(not(any(test, feature = "t-layer")))]
     let foil_mean_ddbh: Option<f64> = None;
 
-    let recovered = match probe {
-        Probe::Main => {
-            growth_fit.converged
-                && mortality_fit.as_ref().is_some_and(|m| m.converged)
-                && w <= CHI2_7_CRIT
-        }
-        Probe::Zero => growth_fit.converged && predicted_ref_ddbh_in <= PROBE_ZERO_DDBH_MAX_IN,
-        Probe::Low | Probe::Height => growth_fit.converged && w_g <= CHI2_4_CRIT,
-        Probe::Mortality => {
-            // Diagnostic only: logs both growth and mortality fits.
-            growth_fit.converged && mortality_fit.as_ref().is_some_and(|m| m.converged)
-        }
-    };
+    let converged = fits_converged(probe, &growth_fit, mortality_fit.as_ref());
+    let recovered = recovered_at(probe, converged, w, w_g, predicted_ref_ddbh_in);
 
     if !w.is_finite() && recovered {
         return Err(KernelStop::Refused(ref_218(
@@ -952,18 +971,13 @@ impl ReplicateOutcome {
     /// §14.8 recovery rule for one replicate (`B3D-WP-05a-46`): a non-converged replicate NEVER
     /// counts as recovered, even if its partial `W` or `ΔDBH` lies below the threshold.
     pub fn effective_recovered(&self, probe: Probe) -> bool {
-        if !self.converged {
-            return false;
-        }
-        match probe {
-            Probe::Main => self.w.is_finite() && self.w <= CHI2_7_CRIT,
-            Probe::Zero => {
-                self.predicted_ref_ddbh_in.is_finite()
-                    && self.predicted_ref_ddbh_in <= PROBE_ZERO_DDBH_MAX_IN
-            }
-            Probe::Low | Probe::Height => self.w_g.is_finite() && self.w_g <= CHI2_4_CRIT,
-            Probe::Mortality => self.w.is_finite() && self.w <= CHI2_7_CRIT,
-        }
+        recovered_at(
+            probe,
+            self.converged,
+            self.w,
+            self.w_g,
+            self.predicted_ref_ddbh_in,
+        )
     }
 
     fn to_p8_value(&self, probe: Probe) -> Value {
@@ -1326,6 +1340,43 @@ pub(crate) fn cached_main_reps_0_to_9() -> &'static [RecoveryReport] {
 #[cfg(test)]
 mod tests {
     mod evidence;
+
+    /// Seeded full-size diagnostic from the original 500-row replay.
+    /// This is a converged fit outside the reported joint ellipsoid.
+    #[test]
+    fn mortality_diagnostic_agrees_with_the_replayed_row() {
+        let mut r = report(Probe::Mortality, 6, &test_ctl()).unwrap();
+        assert!(r.converged());
+        assert_eq!(
+            r.growth_receipt_digest.to_hex(),
+            "0629ecced8cd5ef168816aa0796cee8bca208ab26c6d413839c65c6381d59019"
+        );
+        assert_eq!(
+            r.mortality_receipt_digest.unwrap().to_hex(),
+            "e9e99d07d061a1c000a0825587e7d78a86c6fe5c44a9242809548eac118f980a"
+        );
+        assert_eq!(r.w, 14.868443089133903);
+        let recovered = ReplicateOutcome::from_report(&r).effective_recovered(Probe::Mortality);
+        assert!(!recovered);
+        assert_eq!(r.recovered, recovered);
+        assert_eq!(r.to_value().get("recovered"), Some(&Value::Bool(false)));
+        r.mortality_fit = None;
+        assert!(!r.converged());
+        r.probe = Probe::Main;
+        assert!(!r.converged());
+    }
+
+    #[test]
+    fn joint_report_requires_both_fits() {
+        let mut r = cached_main_reps_0_to_9()[1].clone();
+        assert!(r.converged());
+        r.probe = Probe::Height;
+        assert!(!r.converged());
+        r.probe = Probe::Main;
+        r.mortality_fit = None;
+        assert!(!r.converged());
+        assert_eq!(r.to_value().get("recovered"), Some(&Value::Bool(false)));
+    }
 
     use super::*;
     use crate::fit::contract::{CardBindingMeta, bind_card, check as check_contract, test_helpers};

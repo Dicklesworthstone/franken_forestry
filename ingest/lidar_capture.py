@@ -15,7 +15,8 @@ import threading
 import time
 
 ORIGIN = "https://usgs-lidar-public.s3.amazonaws.com/"
-KEY = re.compile(r"[A-Za-z0-9_]+/(?:ept\.json|ept-hierarchy/\d+-\d+-\d+-\d+\.json|ept-data/\d+-\d+-\d+-\d+\.laz)")
+KEY = re.compile(r"[A-Za-z0-9_]+/(?:ept\.json|ept-sources/manifest\.json|"
+                 r"ept-hierarchy/\d+-\d+-\d+-\d+\.json|ept-data/\d+-\d+-\d+-\d+\.laz)")
 LOCAL = threading.local()
 
 
@@ -47,8 +48,8 @@ def download(key):
                 if key.endswith(".laz"):
                     if body[:4] != b"LASF":
                         raise ValueError(f"Not LAS data {key}")
-                elif not isinstance(json.loads(body), dict):
-                    raise ValueError(f"Not a JSON object {key}")
+                elif not isinstance(json.loads(body), list if key.endswith("/manifest.json") else dict):
+                    raise ValueError(f"Unexpected JSON type {key}")
                 return (key, url, datetime.now(timezone.utc).isoformat(), len(body),
                         hashlib.sha256(body).hexdigest(), bytes(body))
         except (requests.RequestException, OSError):

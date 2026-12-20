@@ -13,10 +13,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
-  - [ ] Compare activity polygons with actual work-unit geometry, acquisition
+  - [x] Compare activity polygons with actual work-unit geometry, acquisition
     windows and publication dates. Distinguish partial, absent and full support.
+    Of 1,357 polygons, 1,337 fit within one unit. For 2024 completions, 121
+    of 125 fit fully in an earlier acquisition and four only partially.
+  - [x] Resolve the eight work units to USGS block-specific EPT projects.
+    Verify the older delivery suffixes and the Bayou Nezpique B1 project.
   - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
     projection and acquisition reference. Keep downloads on the USB disk.
+  - [ ] Reconcile additive point counts for the 2024 records first, then all
+    288 dated records and all documented years. Retain the input manifests.
   - [ ] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
   - [ ] Reconcile native-grid histories and compare dated activity cohorts.
@@ -78,6 +84,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Test wrong stand, wrong design, missing support, component validity
     and valid assimilation through the public entry point at R=1 and R=8.
     [All 31 integration tests passed](../docs/delivery/artifacts/11128c9ad85e2f9b9a0c923893ec48f0f7c55fbc771f77a52666d5e3a4c436cf) at d94e3427, including a 512-draw comparison.
+- [ ] Keep single-replicate and aggregated recovery diagnostics consistent
+  (ff-wp-05-5uf.75).
+  - [ ] Replay the sixth mortality sensitivity replicate with its two fit
+    digests. Check the convergence flag separately from the joint statistic.
+  - [ ] Refuse to count a missing required fit. Keep mortality sensitivity
+    outside the four acceptance tests. Verify retained replicate records.
 - [ ] Check the fit inputs after decoding (ff-wp-05-5uf.60).
   - [x] Reproduce six failures at `8049786b` with the new tests alone.
   - [x] Require unambiguous conditions and chronological visits. Validate exact

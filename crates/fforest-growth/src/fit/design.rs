@@ -9,12 +9,12 @@
 use super::HeightChangeRule;
 use fforest_core::data_contract::{
     CensoringRecord, DbhProtocol, FIA_UNIT_FEET, FIA_UNIT_INCHES, FIA_UNIT_METRES,
-    FIA_UNIT_SQFT_PER_ACRE, FiaHoldoutManifest, FiaPairCorpus, FiaTreeStatus,
+    FIA_UNIT_SQFT_PER_ACRE, FiaHoldoutManifest, FiaPairCond, FiaPairCorpus, FiaPairRow, FiaTreeStatus,
 };
 use fforest_core::ids::{CardRef, Digest32, Fips};
 use fforest_core::refusal::{REF_113, REF_218, REF_258, REF_717, Refusal};
-use fforest_core::units::Known;
-use std::collections::BTreeSet;
+use fforest_core::units::{Known, Ratio};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Standard FIA breast height in feet (`4.5 ft`).
 pub const FIA_BREAST_HEIGHT_FT: f64 = 4.5;
@@ -256,6 +256,59 @@ pub struct MortalityDesign {
     pub volume_edition: String,
 }
 
+/// Check cross-field invariants before either fit filters its roster. S0
+/// validates representations and units, but a decodable stem can still refer
+/// to an absent condition or describe two incompatible event times.
+#[allow(clippy::result_large_err)]
+fn checked_conditions(row: &FiaPairRow) -> Result<BTreeMap<u8, &FiaPairCond>, Refusal> {
+    let period = row.remper_y;
+    if period <= Ratio::ZERO {
+        return Err(ref_218("growth.fit.design.remper_nonpositive"));
+    }
+    if row.prev_meas_year == 0 || row.prev_meas_year >= row.meas_year {
+        return Err(ref_218("growth.fit.design.measurement_order"));
+    }
+    let mut conditions = BTreeMap::new();
+    for cond in &row.conds {
+        if cond.cond_id == 0 || conditions.insert(cond.cond_id, cond).is_some() {
+            return Err(ref_218("growth.fit.design.ambiguous_cond"));
+        }
+    }
+    for stem in &row.stems {
+        if !conditions.contains_key(&stem.cond_id) {
+            return Err(ref_218("growth.fit.design.missing_cond"));
+        }
+        // Do not round endpoints to f64 before checking them against REMPER.
+        let (lo, hi) = stem.at_risk_y.into_endpoints();
+        if lo < Ratio::ZERO || hi > period {
+            return Err(ref_218("growth.fit.design.invalid_at_risk"));
+        }
+        let consistent = match (stem.status, stem.censoring) {
+            (FiaTreeStatus::Survivor, CensoringRecord::Uncensored) => lo == period && hi == period,
+            (FiaTreeStatus::Dead, CensoringRecord::IntervalDetected { lo_y, hi_y }) => {
+                (lo, hi) == (lo_y, hi_y) && lo < hi && lo.as_f64() < hi.as_f64()
+            }
+            (FiaTreeStatus::Removed, CensoringRecord::TimedRemoval { removal_y }) => {
+                removal_y > Ratio::ZERO && lo == removal_y && hi == removal_y
+            }
+            (FiaTreeStatus::Removed, CensoringRecord::UntimedRemoval)
+            | (FiaTreeStatus::Unmatched, CensoringRecord::MissingStatus) => {
+                lo == Ratio::ZERO && hi == period
+            }
+            // Entrants have no previous DBH and no initial risk contribution.
+            (
+                FiaTreeStatus::Ingrowth,
+                CensoringRecord::Uncensored | CensoringRecord::MissingStatus,
+            ) => true,
+            _ => false,
+        };
+        if !consistent {
+            return Err(ref_218("growth.fit.design.inconsistent_exposure"));
+        }
+    }
+    Ok(conditions)
+}
+
 /// Build the full live-to-live [`GrowthDesign`] from an S0 [`FiaPairCorpus`].
 ///
 /// - Refuses `717` if `manifest` is provided and shares any `lineage` with `corpus`.
@@ -290,10 +343,8 @@ pub fn build_growth_design(
 
     for row_idx in row_order {
         let row = &corpus.pairs[row_idx];
+        let conditions = checked_conditions(row)?;
         let remper_y = row.remper_y.as_f64();
-        if !remper_y.is_finite() || remper_y <= 0.0 {
-            return Err(ref_218("growth.fit.design.remper_nonpositive"));
-        }
 
         let mut row_stems = Vec::new();
         for stem in &row.stems {
@@ -322,11 +373,8 @@ pub fn build_growth_design(
                 return Err(ref_218("growth.fit.design.stem_values"));
             }
 
-            let cond = row
-                .conds
-                .iter()
-                .find(|c| c.cond_id == stem.cond_id)
-                .or_else(|| row.conds.first())
+            let cond = conditions
+                .get(&stem.cond_id)
                 .ok_or_else(|| ref_218("growth.fit.design.missing_cond"))?;
             let Known::Is(si_qty) = &cond.si_ft else {
                 return Err(ref_218("growth.fit.design.missing_si_ft"));
@@ -377,8 +425,16 @@ pub fn build_growth_design(
             ));
         }
 
-        row_stems.sort_by(|a, b| {
-            (a.0, a.1, a.2, a.3, a.4).cmp(&(b.0, b.1, b.2, b.3, b.4))
+        row_stems.sort_by_key(|s| {
+            (
+                s.0,
+                s.1,
+                s.2,
+                s.3,
+                s.4,
+                s.5.height_changed,
+                s.5.taper_scale_1.to_bits(),
+            )
         });
         if !row_stems.is_empty() {
             counties.insert(row.county);
@@ -427,10 +483,8 @@ pub fn build_mortality_design(
 
     for row_idx in row_order {
         let row = &corpus.pairs[row_idx];
+        checked_conditions(row)?;
         let remper_y = row.remper_y.as_f64();
-        if !remper_y.is_finite() || remper_y <= 0.0 {
-            return Err(ref_218("growth.fit.design.remper_nonpositive"));
-        }
 
         let mut row_stems = Vec::new();
         for stem in &row.stems {
@@ -456,13 +510,6 @@ pub fn build_mortality_design(
             }
             let at_risk_lo_y = stem.at_risk_y.lo().as_f64();
             let at_risk_hi_y = stem.at_risk_y.hi().as_f64();
-            if !at_risk_lo_y.is_finite()
-                || !at_risk_hi_y.is_finite()
-                || at_risk_lo_y < 0.0
-                || at_risk_hi_y < at_risk_lo_y
-            {
-                return Err(ref_218("growth.fit.design.invalid_at_risk"));
-            }
 
             let censor_tag: u8 = match stem.censoring {
                 CensoringRecord::Uncensored => 0,
@@ -476,7 +523,7 @@ pub fn build_mortality_design(
                 stem.species.0,
                 prev_dbh.v.to_bits(),
                 stem.condition_ba.v.to_bits(),
-                censor_tag,
+                (censor_tag, stem.at_risk_y.into_endpoints()),
                 MortalityStemRecord {
                     county: row.county,
                     pair_id: row.id,
@@ -490,9 +537,7 @@ pub fn build_mortality_design(
             ));
         }
 
-        row_stems.sort_by(|a, b| {
-            (a.0, a.1, a.2, a.3, a.4).cmp(&(b.0, b.1, b.2, b.3, b.4))
-        });
+        row_stems.sort_by_key(|s| (s.0, s.1, s.2, s.3, s.4));
         if !row_stems.is_empty() {
             counties.insert(row.county);
             for (_, _, _, _, _, rec) in row_stems {

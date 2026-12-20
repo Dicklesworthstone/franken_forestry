@@ -423,6 +423,16 @@ and volume edition (258). Training and holdout EVALIDs can differ. Duplicate
 visit IDs within or across the two files refuse 218. Candidate registration
 rechecks the manifest body and lineage exclusion. Only the corpus-bearing APIs
 can check its binding. Omitting the manifest gives no holdout assurance.
+
+Before filtering either roster, both designs require chronological visits,
+one condition per referenced ID and a positive remeasurement period. They
+check each status, censoring record and risk interval together (218).
+Exposure bounds are compared as exact ratios. A death interval must also
+retain positive width in the floating-point likelihood. A timed removal
+contributes only its elapsed exposure. Untimed removals use the full
+interval and missing statuses are counted outside the fit. Measurement
+height and event times break ties in the canonical stem order.
+
 Non-4.5 ft height protocols lacking a declared `TaperCard` refuse 113. `fit::eiv` implements
 `LatentEndpointEiv` and `HurdleCensoredEiv` marginal MLE via fixed 48-node Gauss–Legendre (`D_0*`)
 and 32-node Gauss–Hermite (`ζ`) quadrature and damped analytic Newton–Raphson through `lift::det`,

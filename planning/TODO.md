@@ -3,6 +3,28 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Move from public screening toward stand calibration (WP-05)
+
+- [ ] Bind fits to the frozen FIA holdout (ff-wp-05-5uf.56).
+  - [ ] Reproduce substitution of a disjoint manifest and deletion of held-out rows.
+  - [ ] Validate both inputs, cut, capture roster, edition, digest, lineage and
+    pair identity in growth and mortality. Check candidate registration too.
+- [ ] Compute county water balance from supplied Daymet cells (ff-wp-05-5uf.57).
+  - [ ] Check the Hargreaves reference calculation, fractional cell coverage,
+    missing days, the leap-year calendar and measurement interval endpoints.
+- [ ] Compile remeasurement pairs in quarantine (ff-wp-05-5uf.58).
+  - [ ] Select evaluations by publication cut and verify the snapshot roster.
+  - [ ] Resolve plot ancestry, deduplicate visits and exclude held-out lineages.
+  - [ ] Preserve nonpositive increments, status and source units. Keep raw
+    identifiers and key material out of the crossing and diagnostics.
+  - [ ] Re-read both corpora and the pre-outcome manifest through S0 and
+    exercise the independent growth consumer on the compiled bytes.
+- [ ] Validate TreeMap stand priors before sampling (ff-wp-05-5uf.59).
+  - [ ] Test wrong stand, wrong design, missing support, component validity
+    and valid assimilation through the public entry point at R=1 and R=8.
+- [ ] Retain each result, check the committed tree through RCH and reconcile
+  the local branches. Keep live mirror custody, M1 and calibration gates open.
+
 ## Connect national forest evidence to the 629 priority areas (ff-wp-03-bmd.34)
 
 - [x] Verify the original selection, the external USB volume, reserve space and

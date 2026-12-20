@@ -14,7 +14,7 @@ fn years(n: u64) -> Ratio {
     Ratio::new(n as i64, 1).unwrap()
 }
 
-pub(super) fn mortality_panel() -> MfiaDesign {
+pub(in crate::fit::mfia) fn mortality_panel() -> MfiaDesign {
     let mut d = super::panel();
     let mut key = control().seed;
     key.tile = 23;

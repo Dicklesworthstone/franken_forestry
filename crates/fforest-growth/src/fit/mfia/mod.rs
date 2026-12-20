@@ -5,6 +5,7 @@
 
 mod baseline;
 mod cv;
+mod diameter;
 mod linear;
 mod models;
 mod roster;
@@ -15,6 +16,7 @@ mod tests;
 
 pub use baseline::{Baseline, PlotBasis, PreviousCondition, PreviousVisit, Publication};
 pub use cv::{FOLDS, HeldPrediction, PathStep, Selection, county_folds};
+pub use diameter::{DiameterProtocol, SurvivorGrowth};
 use fforest_core::data_contract::{
     CensoringRecord, EcoUnitCode, EvalType, FiaHoldoutManifest, FiaPairCorpus, StateCode,
 };
@@ -23,7 +25,7 @@ use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::time::ForestTime;
 pub use linear::Regression;
 pub use models::{Entrants, PoissonIngrowth, SUBPLOT_TPA, Wykoff};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 pub use survival::CloglogMortality;
 pub use terms::{CONDITION_TERMS, Columns, EcoCoding, HEIGHT_TERMS, TREE_TERMS, Term, TreeTerms};
 
@@ -122,7 +124,7 @@ pub struct MfiaDesign {
     ingrowth: Vec<IngrowthObservation>,
     entrant_dbh_in: Vec<f64>,
     heights: Vec<HeightObservation>,
-    initial_range_in: Option<(f64, f64)>,
+    initial_by_county: BTreeMap<Fips, (f64, f64)>,
     support: Support,
 }
 
@@ -149,7 +151,7 @@ impl MfiaDesign {
             ingrowth: Vec::new(),
             entrant_dbh_in: Vec::new(),
             heights: Vec::new(),
-            initial_range_in: None,
+            initial_by_county: BTreeMap::new(),
             support: Support::default(),
         };
         let mut pairs: Vec<_> = train.pairs.iter().collect();
@@ -187,7 +189,10 @@ impl MfiaDesign {
 
     /// Includes initially live loblolly before exclusions for missing predictors.
     pub fn initial_range_in(&self) -> Option<(f64, f64)> {
-        self.initial_range_in
+        self.initial_by_county
+            .values()
+            .copied()
+            .reduce(|(a, b), (c, d)| (a.min(c), b.max(d)))
     }
 
     pub fn median_entrant_dbh_in(&self) -> Option<f64> {

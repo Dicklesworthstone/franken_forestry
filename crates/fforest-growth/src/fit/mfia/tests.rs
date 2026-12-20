@@ -1,6 +1,6 @@
 //! Independent planted means and held-county calculations for M-FIA.
 //! The counts and heights here are observations from a synthetic panel.
-mod survival;
+pub(super) mod survival;
 use super::*;
 use fforest_core::kernelctl::{
     CancelProbe, DeterminismClass, KernelCtl, KernelStop, NeverCancel, WorkBudget,
@@ -8,7 +8,7 @@ use fforest_core::kernelctl::{
 use fforest_core::lift::det;
 use fforest_core::rand::{PhiloxKey, draw_u64};
 
-fn control() -> KernelCtl<'static> {
+pub(super) fn control() -> KernelCtl<'static> {
     KernelCtl {
         seed: PhiloxKey {
             seed: 124,
@@ -25,7 +25,7 @@ fn control() -> KernelCtl<'static> {
     }
 }
 
-fn near(a: f64, b: f64, tol: f64) {
+pub(super) fn near(a: f64, b: f64, tol: f64) {
     assert!(
         (a - b).abs() <= tol,
         "{a:?} vs {b:?} (absolute tolerance {tol:e})"
@@ -73,7 +73,7 @@ fn panel() -> MfiaDesign {
         ingrowth: Vec::new(),
         entrant_dbh_in: vec![5., 5.5, 6., 7.],
         heights: Vec::new(),
-        initial_range_in: None,
+        initial_by_county: BTreeMap::new(),
         support: Support::default(),
     };
     // Every county has a pair of counts (0, twice the mean + noise)
@@ -139,6 +139,72 @@ fn mfia_fold_rule_fips_hash() {
     assert_eq!(folds.len(), 40);
     for (idx, suffix) in order.into_iter().enumerate() {
         assert_eq!(folds[&county(suffix)], idx % 5);
+    }
+}
+
+#[test]
+#[ignore = "release experiment with five county folds, 79 models per fold per axis"]
+fn mfia_selection_per_submodel() {
+    let design = diameter::tests::panel();
+    let protocol = diameter::tests::protocol();
+    let ctl = control();
+    let growth = design.fit_growth(Some(&protocol), &ctl).unwrap();
+    let mortality = design.fit_mortality(&ctl).unwrap();
+    let stems = design.growth().count();
+    assert_eq!(stems, growth.fit().observations);
+    assert_eq!(
+        growth.nonpositive(),
+        design
+            .growth()
+            .filter(|s| s.final_dbh_in.unwrap() <= s.initial_dbh_in)
+            .count()
+    );
+    assert!(growth.nonpositive() > 0 && growth.contract().includes_nonpositive);
+    assert_eq!(growth.selection().held.len(), stems);
+    assert_eq!(
+        growth.joint_covariance().dim,
+        growth.fit().coefficients.len() + 1
+    );
+    assert_eq!(growth.joint_covariance().clusters, 40);
+    assert_eq!(growth.protocol(), &protocol);
+    let selected = growth.selection().terms();
+    let death = mortality.selection().terms();
+    println!(
+        "MFIA_GROWTH stems={stems} nonpositive={} terms={selected:?} mortality={death:?} beta={:?} sigma={} score={} cv_nll={}",
+        growth.nonpositive(),
+        growth.fit().coefficients,
+        growth.sigma_zeta(),
+        growth.fit().max_abs_score,
+        growth.selection().path[growth.selection().selected].mean_nll
+    );
+    for term in [Term::LogDiameter, Term::BasalArea, Term::SiteIndex] {
+        assert!(selected.contains(&term), "{selected:?}");
+    }
+    for term in [Term::DiameterSquared, Term::LargerBasalArea] {
+        assert!(death.contains(&term), "{death:?}");
+    }
+    assert_ne!(selected, death);
+    for s in [growth.selection(), mortality.selection()] {
+        assert_eq!(s.path.len(), 13);
+        let min = s.path[s.minimum].mean_nll;
+        assert_eq!(
+            s.selected,
+            s.path
+                .iter()
+                .position(|p| p.mean_nll - min <= p.paired_county_se)
+                .unwrap()
+        );
+    }
+    for (s, held) in design.growth().zip(&growth.selection().held) {
+        assert_eq!(s.id, held.id);
+        assert!(held.prediction > 0. && held.nll.is_finite());
+        let tree = TreeTerms::from(s);
+        let five = growth.increment_in(tree, 5.).unwrap();
+        near(
+            growth.increment_in(tree, s.remper_y).unwrap(),
+            five * s.remper_y / 5.,
+            1e-12,
+        );
     }
 }
 

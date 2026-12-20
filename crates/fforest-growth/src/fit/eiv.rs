@@ -28,12 +28,12 @@ pub const GL_NODES: usize = 48;
 /// Fixed Gauss–Hermite node count for latent residual `ζ` quadrature (`B3D-WP-05a-46`).
 pub const GH_NODES: usize = 32;
 /// Half-width multiplier `6σ` for the local `D_0*` quadrature bracket `[o_0 − 6σ, o_0 + 6σ]`.
-const D0_BRACKET_SIGMAS: f64 = 6.0;
+pub(super) const D0_BRACKET_SIGMAS: f64 = 6.0;
 /// Z-score cutoff beyond which `Φ(z_hi) - Φ(z_lo) < 1e-20` (strictly below `f64` precision vs peak).
-const Z_TAIL_CUTOFF: f64 = 9.5;
+pub(super) const Z_TAIL_CUTOFF: f64 = 9.5;
 /// Bounds on `ln(σ_ζ)` preventing numerical underflow/overflow.
-const LOG_SIGMA_MIN: f64 = -6.0;
-const LOG_SIGMA_MAX: f64 = 2.5;
+pub(super) const LOG_SIGMA_MIN: f64 = -6.0;
+pub(super) const LOG_SIGMA_MAX: f64 = 2.5;
 /// Bounds on `logit(π)` preventing numerical underflow/overflow while allowing `π(1-π)·N < 1e-9`.
 const LOGIT_PI_MIN: f64 = -30.0;
 const LOGIT_PI_MAX: f64 = 30.0;
@@ -668,7 +668,7 @@ fn extract_subsystem(
 }
 
 /// Solve an active-set Newton step on `free` with LM damping fallback on `sub_h`.
-fn solve_free_newton(
+pub(super) fn solve_free_newton(
     dim: usize,
     neg_h: &[f64],
     score: &[f64],

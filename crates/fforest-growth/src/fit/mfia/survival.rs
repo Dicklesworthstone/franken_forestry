@@ -14,6 +14,13 @@ pub struct CloglogMortality {
     missing_predictors: usize,
 }
 
+pub(super) fn independent_censoring() -> MortalityEstimand {
+    MortalityEstimand::IndependentCensoring {
+        assumption:
+            "Removal and death times are independent given the recorded initial predictors.".into(),
+    }
+}
+
 impl CloglogMortality {
     pub fn fit(&self) -> &Regression {
         &self.fit
@@ -33,11 +40,7 @@ impl CloglogMortality {
     }
 
     pub fn estimand(&self) -> MortalityEstimand {
-        MortalityEstimand::IndependentCensoring {
-            assumption:
-                "Removal and death times are independent given the recorded initial predictors."
-                    .into(),
-        }
+        independent_censoring()
     }
 
     /// Annual log hazard, before applying elapsed exposure.

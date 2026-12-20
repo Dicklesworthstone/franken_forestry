@@ -5869,6 +5869,20 @@ sampled share of a condition. Each county sits out a turn so the tests
 can compare its predicted counts with rates calculated from the other
 32 counties. The example checks how the equations behave on invented data.
 
+The mortality and survivor-growth fits use separate sets of trees. A
+recorded death or removal contributes to the mortality calculation.
+For growth the tree must have survived to the next measurement, and its
+diameter may have stayed the same or fallen. The solver needs a sourced
+measurement error and bark ratio. The values in the tests are synthetic.
+To run both longer [diameter checks](crates/fforest-growth/src/fit/mfia/diameter/tests.rs)
+use the release profile.
+
+```bash
+rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
+  cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- \
+  --ignored --test-threads=1 --nocapture fit::mfia::
+```
+
 The compiler takes reviewed measurements and county weather. Public county
 totals cannot supply individual observations. A live fit still requires
 pinned state snapshots, reviewed field mappings and approved exchange.

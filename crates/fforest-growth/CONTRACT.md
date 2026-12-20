@@ -490,6 +490,26 @@ uses the observed death window or time at risk, including half the period
 for an untimed removal. Missing statuses and predictor exclusions have
 separate counts. Prediction uses `TreeTerms`, which contains no outcome.
 
+`MfiaDesign::fit_growth` estimates growth conditional on survival. The
+caller supplies an independently filed measurement SD in inches and a
+fixed bark ratio with a source reference for each. The caller remains
+responsible for authenticating those sources and their timing. Missing
+inputs refuse 218. The solver uses the 0.1 inch recording interval, 48
+Legendre nodes in the overlap of the previous live diameter range with
+the opening measurement ±6 SD, and 32 Hermite nodes for the residual.
+Each fold learns its diameter limits from the other counties, including
+initially live trees later excluded for missing predictors. An empty
+overlap refuses the fit. The initial regression uses a floor only to
+start Newton. The likelihood retains unchanged and declining diameters.
+
+Both the latent endpoint and point prediction use the projection's
+inside-bark growth law. Scale the five-year diameter increment by
+REMPER/5. The selected model reports held-out outside-bark increments
+in inches, individual joint endpoint losses, a full-cut coefficient fit,
+and joint county CR1 including log residual SD. Accept only an interior
+solution with positive definite information and max absolute score at
+most 1e-9. A singular or unconverged model yields no estimate.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

@@ -146,7 +146,10 @@ fn append_stem(
         return Ok(());
     }
     design.support.initial_loblolly += 1;
-    let (min, max) = design.initial_range_in.get_or_insert((diameter, diameter));
+    let (min, max) = design
+        .initial_by_county
+        .entry(id.county)
+        .or_insert((diameter, diameter));
     *min = min.min(diameter);
     *max = max.max(diameter);
     if stem.status == FiaTreeStatus::Unmatched {

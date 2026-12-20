@@ -64,6 +64,93 @@ fn mfia_calibration_checks_design_identity_including_unselected_variables() {
     ));
 }
 
+// Check the saved path against the full held roster in original order,
+// including paired selection, the distinct training counties and row weights.
+fn check_path(
+    name: &str,
+    path: &Value,
+    selection: &Selection,
+    roster: Vec<ConditionId>,
+    candidates: &[Term],
+) {
+    let held = &selection.held;
+    let assignment = county_folds(roster.iter().map(|id| id.county));
+    assert_eq!(assignment.len(), 40);
+    assert_eq!(roster.len(), held.len());
+    let mut sizes = [0; FOLDS];
+    let mut sums = [0.; FOLDS];
+    for (row, id) in held.iter().zip(roster) {
+        assert_eq!(row.id, id);
+        assert_eq!(row.fold, assignment[&id.county]);
+        assert!(row.prediction.is_finite() && row.nll.is_finite());
+        sizes[row.fold] += 1;
+        sums[row.fold] += row.nll;
+    }
+    assert!(sizes.iter().all(|&n| n > 0));
+    let steps = path.get("steps").unwrap().as_array().unwrap();
+    assert_eq!(steps.len(), candidates.len() + 1);
+    assert_eq!(steps.len(), selection.path.len());
+    let mut remaining = candidates.to_vec();
+    for (i, (step, row)) in steps.iter().zip(&selection.path).enumerate() {
+        let added = if i == 0 {
+            assert!(row.added.is_none());
+            Value::Null
+        } else {
+            let term = row.added.unwrap();
+            let position = remaining.iter().position(|&t| t == term).unwrap();
+            remaining.remove(position);
+            Value::str(crate::fit::mfia::form::term_name(term))
+        };
+        assert_eq!(step.get("added"), Some(&added));
+        assert_eq!(step.get("mean_nll"), Some(&row.mean_nll.to_value()));
+        assert_eq!(
+            step.get("paired_county_se"),
+            Some(&row.paired_county_se.to_value())
+        );
+        assert!(row.paired_county_se >= 0.);
+    }
+    assert!(remaining.is_empty());
+    let min = selection.path[selection.minimum].mean_nll;
+    assert_eq!(selection.path[selection.minimum].paired_county_se, 0.);
+    assert!(selection.path.iter().all(|row| row.mean_nll >= min));
+    let chosen = selection
+        .path
+        .iter()
+        .position(|row| row.mean_nll - min <= row.paired_county_se)
+        .unwrap();
+    assert_eq!(chosen, selection.selected);
+    for (key, n) in [
+        ("minimum", selection.minimum),
+        ("selected", chosen),
+        ("observations", held.len()),
+    ] {
+        assert_eq!(path.get(key).unwrap().as_int(), Some(n as i128));
+    }
+    let loss = sums.iter().sum::<f64>() / held.len() as f64;
+    near(loss, selection.path[chosen].mean_nll, 1e-11);
+    println!(
+        "MFIA_HELD axis={name} sizes={sizes:?} loss_sums={sums:?} minimum={} selected={chosen} nll={loss}",
+        selection.minimum
+    );
+}
+
+// The synthetic calibration records can be inspected and checked again
+// offline without a new optimization or any protected source records.
+fn emit_records(records: &MfiaCalibration) {
+    for (key, bytes) in [
+        ("receipt", &records.receipt),
+        ("cv_nll_path", &records.cv_nll_path),
+        ("params", &records.params),
+        ("cr1_cov", &records.cr1_cov),
+    ] {
+        let text = std::str::from_utf8(bytes).unwrap();
+        assert!(text.is_ascii() && !text.contains(['\n', '\r']));
+        for (i, chunk) in bytes.chunks(256).enumerate() {
+            println!("MFIA_P8 {key} {i} {}", std::str::from_utf8(chunk).unwrap());
+        }
+    }
+}
+
 // Exercise the real equation selection and joint covariance once in the release experiment.
 pub(super) fn check_fit(d: &MfiaDesign, held: &FiaHoldoutManifest, c: &MfiaCandidate) {
     let fit = c.fit();
@@ -94,11 +181,27 @@ pub(super) fn check_fit(d: &MfiaDesign, held: &FiaHoldoutManifest, c: &MfiaCandi
         canonical::encode(cv.get("form").unwrap()).unwrap(),
         fit.form().as_p8()
     );
-    for (axis, n) in [("diameter", 13), ("mortality", 13), ("ingrowth", 8)] {
-        let path = cv.get(axis).unwrap();
-        assert_eq!(path.get("steps").unwrap().as_array().unwrap().len(), n);
-        assert!(path.get("selected").unwrap().as_int().unwrap() < n as i128);
-    }
+    check_path(
+        "diameter",
+        cv.get("diameter").unwrap(),
+        fit.diameter().selection(),
+        d.growth().map(|s| s.id).collect(),
+        &TREE_TERMS,
+    );
+    check_path(
+        "mortality",
+        cv.get("mortality").unwrap(),
+        fit.mortality().selection(),
+        d.mortality().iter().map(|s| s.id).collect(),
+        &TREE_TERMS,
+    );
+    check_path(
+        "ingrowth",
+        cv.get("ingrowth").unwrap(),
+        fit.ingrowth().selection(),
+        d.ingrowth().iter().map(|s| s.id).collect(),
+        &CONDITION_TERMS,
+    );
     let digest = Digest32::derive(FIT_RECEIPT_DOMAIN, &records.receipt);
     let id = skill::reform_candidate_id(
         FormSpecHash(fit.form().digest()),
@@ -140,6 +243,7 @@ pub(super) fn check_fit(d: &MfiaDesign, held: &FiaHoldoutManifest, c: &MfiaCandi
     let mut stale = d.clone();
     stale.ingrowth[0].exposure_y += 0.5;
     assert!(stale.verify_candidate(held, id, records).is_err());
+    emit_records(records);
     println!(
         "MFIA_CALIBRATION paths=13/13/8 design={} receipt={} provisional={} corrupt_documents_refused=4",
         d.design_digest().unwrap().to_hex(),

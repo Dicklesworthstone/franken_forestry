@@ -14,6 +14,7 @@ LAYERS = ("cells-FORTYPCD", "cells-STANDHT", "cells-VOLCFNET_L", "cells-own",
           "wesm", "PADUS-matches", "ME-matches", "roads", "destinations", "routes",
           *(f"cells-{y}" for y in YEARS))
 SQ_M_PER_ACRE = 4046.8564224
+FIA_MEASURES = ("all_acres", "all_volume_ft3", "all_growth_ft3_yr", "all_removals_ft3_yr")
 
 
 def require(condition, message):
@@ -45,8 +46,10 @@ def cells(layer, entry):
     if layer in ("cells-STANDHT", "cells-VOLCFNET_L"):
         return n, number(entry["mean"])
     hist = entry["counts"]
+    require(isinstance(hist, dict), "Expected a histogram")
     require(sum(count(v) for v in hist.values()) == n, "Histogram does not reconcile")
     if layer == "cells-FORTYPCD":
+        require(all(re.fullmatch("[1-9][0-9]{0,2}", k) for k in hist), "Invalid forest type")
         return n, max(hist, key=lambda k: (hist[k], -int(k)))
     limit = 8 if layer == "cells-own" else 15
     require(set(hist) <= {str(k) for k in range(1, limit + 1)}, "Unrecognized raster class")
@@ -55,7 +58,25 @@ def cells(layer, entry):
 
 def observations(row, layers):
     code = row["fia_fips"]
-    result = {k: row[k] for k in ("fia_fips", "state", "county", "evaluation", "all_acres")}
+    result = {k: row[k] for k in ("fia_fips", "state", "county", "evaluation")}
+    # Preserve sampling errors and denominators alongside the FIA estimates.
+    # Growth can be negative. Missing flow estimates must remain blank.
+    for measure in FIA_MEASURES:
+        for suffix in ("", "_se_pct", "_plots"):
+            key = measure + suffix
+            value = row.get(key, "")
+            if key == "all_acres":
+                require(value != "", "Missing timberland acreage")
+            if value != "":
+                if suffix == "_plots":
+                    require(re.fullmatch("[0-9]+", value) and int(value) > 0, "Invalid plot count")
+                elif key == "all_growth_ft3_yr":
+                    require(math.isfinite(float(value)), "Invalid growth estimate")
+                else:
+                    number(float(value))
+                if suffix:
+                    require(row.get(measure), "Inventory support without an estimate")
+            result[key] = value
     matched = row["matches_2024_code"]
     require(matched in ("True", "False"), "Missing 2024 boundary decision")
     result["matches_2024_code"] = matched
@@ -105,6 +126,7 @@ def observations(row, layers):
             saws = count(data["sawmill_candidates"])
             total = count(data["active_registry_candidates"])
             require(saws <= total, "More sawmills than facilities")
+            require(re.fullmatch("[0-9]+", data["nearest_sawmill_id"]), "Invalid nearest destination")
             result.update(echo_wood_candidates=total, echo_sawmill_candidates=saws,
                           nearest_sawmill_registry_id=data["nearest_sawmill_id"],
                           reference_to_sawmill_direct_km=number(data["direct_km"]))
@@ -137,7 +159,7 @@ def join(areas, layers):
     for row in areas:
         code = row["fia_fips"]
         require(re.fullmatch("[0-9]{5}", code) and code not in selected, "Invalid or repeated FIA area")
-        require(row["evaluation"][:2] == code[:2], "Inventory state mismatch")
+        require(re.fullmatch(code[:2] + "[0-9]{4}", row["evaluation"]), "Inventory state mismatch")
         selected[code] = row
     for layer, entries in layers.items():
         require(isinstance(entries, dict) and entries.keys() <= selected.keys(),

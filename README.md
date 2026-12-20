@@ -5790,6 +5790,36 @@ County totals cannot establish a tract boundary, harvest rights or a stand
 inventory. This offline screen does not admit data to the mirror or establish
 the remeasurement support required for Sabine Pine.
 
+### What else can I check for each timberland area?
+
+[The public landscape screen](ingest/timber_screen.py) joins a priority CSV
+to county summaries stored on the external data disk. Set `DATA` to the existing
+project directory there. Keep raw GIS inputs, processing scratch space and
+outputs on that volume. The prepared snapshot includes an offline map at
+`national/index.html` and its capture manifest at `national/sources.json`.
+
+```bash
+python3 -BI ingest/timber_screen.py "$DATA/us-timberland/atlas/major-areas.csv" \
+  "$DATA/national/results"
+```
+
+The priority CSV adds a `matches_2024_code` flag to the FIA columns above.
+The reader selects county layers from `results` and joins by exact five-digit
+county code. It accepts a subset of the layers. Blank cells mean unknown and
+an observed count of zero stays zero. Keep the FIA sampling errors and plot
+counts with any comparison.
+
+TreeMap estimates describe supported 30 m forest pixels. LCMS change acres
+span the mapped landscape, including land outside FIA timberland. A 3DEP
+footprint hit indicates coverage at a sample point. Ownership classes,
+easement intersections and Maine parcel counts cannot establish title.
+
+For a haul scenario, supply both `--usd-per-mile` and `--payload-tons`.
+The estimate prices both legs over the mapped in-state primary and secondary
+road network to an EPA sawmill candidate. It excludes the two reported gaps
+between reference points and roads. Verify access, road restrictions, mill
+operations and delivered prices before using a route for a real sale.
+
 ### Can I measure a captured FIADB ZIP without unpacking it myself?
 
 Yes. Use the [capture reader](ingest/fiadb_capture.py) on the data host with

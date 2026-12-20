@@ -16,6 +16,30 @@ def cells(counts):
 
 
 class ScreenTests(unittest.TestCase):
+    def test_inventory_preserves_negative_growth_and_precision(self):
+        row = dict(area(), all_growth_ft3_yr="-345.9", all_growth_ft3_yr_se_pct="130.8",
+                   all_acres_plots="41")
+        r, = ts.join([row], {"roads": {}})
+        self.assertEqual(r["all_growth_ft3_yr"], "-345.9")
+        self.assertEqual(r["all_growth_ft3_yr_se_pct"], "130.8")
+        self.assertEqual(r["all_acres_plots"], "41")
+        self.assertEqual(r["all_removals_ft3_yr"], "")
+        for bad in [dict(all_acres="nan"), dict(all_acres=""), dict(all_acres_se_pct="-1"),
+                    dict(all_acres_plots="0"), dict(all_acres_plots="2.5"), dict(all_volume_ft3="-1"),
+                    dict(all_growth_ft3_yr_plots="12"), dict(evaluation="23")]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                ts.join([{**area(), **bad}], {"roads": {}})
+
+    def test_nearest_mill_can_be_outside_the_county(self):
+        site = dict(nearest_sawmill_id="0012", direct_km=3.5, active_registry_candidates=0,
+                    sawmill_candidates=0)
+        row, = ts.join([area()], {"destinations": {"23003": site}})
+        self.assertEqual(row["nearest_sawmill_registry_id"], "0012")
+        self.assertNotIn("in_state_network_km", row)
+        for bad in [dict(nearest_sawmill_id=""), dict(sawmill_candidates=1)]:
+            with self.assertRaises(ValueError):
+                ts.join([area()], {"destinations": {"23003": {**site, **bad}}})
+
     def test_unmapped_rows_and_observed_zero(self):
         rows = ts.join([area(), area("09001", False)], {"PADUS-matches": {"23003": []}})
         self.assertEqual(rows[0]["padus_easements_ge1000ac"], 0)
@@ -35,6 +59,8 @@ class ScreenTests(unittest.TestCase):
         self.assertNotIn("lcms_2024_tree_removal_ac", r)
 
     def test_invalid_histograms(self):
+        with self.assertRaises(ValueError):
+            ts.join([area()], {"cells-FORTYPCD": {"23003": cells({"-1": 3})}})
         for data in [cells({"16": 8}), cells({"1": 101}), cells({"1": 0}),
                      dict(cells({"1": 1}), pixels=2), dict(cells({"1": 1}), cell_m2=8100)]:
             with self.subTest(data=data), self.assertRaises(ValueError):

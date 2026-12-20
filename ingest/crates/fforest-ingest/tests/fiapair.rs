@@ -469,11 +469,86 @@ fn no_zero_filling_and_no_spatial_join() {
 }
 
 #[test]
+fn prior_population_harvest_cannot_restore_held_ancestors_to_training() {
+    let mut p = panels();
+    let end = &mut p[0].visits[5];
+    end.conditions[0].row.stdorgcd = 0;
+    end.conditions[0].row.fortypcd = 999;
+    end.conditions[0].row.trtcd[0] = 10;
+    end.stems[0].status = StemStatus::Removed { elapsed_y: None };
+    let out = run(&p);
+    assert_eq!(out.manifest.to_p8().unwrap(), MANIFEST);
+    assert_eq!(out.train.to_p8().unwrap(), TRAIN);
+    assert_eq!(out.report.excluded_lineages, 1);
+    assert_eq!(out.report.excluded_pairs, 2);
+    let row = &out.holdout.pairs[0];
+    assert_eq!(
+        row.conds[0],
+        fforest_core::data_contract::FiaPairCond {
+            stdage_y: Known::Is(18),
+            siteclcd: Known::Is(3),
+            ..p[0].visits[5].conditions[0].row.clone()
+        }
+    );
+    assert_eq!(row.stems[0].status, FiaTreeStatus::Removed);
+    assert_eq!(row.stems[0].censoring, CensoringRecord::UntimedRemoval);
+}
+
+#[test]
+fn prior_population_preserves_training_deaths_after_a_type_change() {
+    let mut p = panels();
+    let end = &mut p[0].visits[1];
+    end.conditions[0].row.fortypcd = 123;
+    end.stems[0].status = StemStatus::Dead { detected: None };
+    let out = run(&p);
+    assert_eq!(out.train.pairs.len(), 2);
+    assert_eq!(out.train.pairs[1].conds[0].fortypcd, 123);
+    assert_eq!(out.train.pairs[1].stems[0].status, FiaTreeStatus::Dead);
+    assert_eq!(out.report.deaths, 2);
+}
+
+#[test]
+fn prior_population_a_new_plantation_is_not_a_previous_plantation() {
+    for prior in [0, 4] {
+        let mut p = panels();
+        p[0].visits[prior].conditions[0].row.stdorgcd = 0;
+        let out = run(&p);
+        assert_eq!(out.report.unselected, 1);
+        if prior == 0 {
+            assert_eq!(out.train.pairs.len(), 1);
+            assert_eq!(out.manifest.to_p8().unwrap(), MANIFEST);
+        } else {
+            assert!(out.manifest.entries.is_empty());
+            assert!(out.holdout.pairs.is_empty());
+            assert_eq!(out.train.pairs.len(), 4);
+        }
+    }
+}
+
+#[test]
+fn prior_population_requires_origin_and_forest_type_on_the_same_condition() {
+    let mut p = panels();
+    let prior = &mut p[0].visits[0].conditions;
+    let mut other = prior[0].clone();
+    other.row.cond_id = 2;
+    other.row.stdorgcd = 0;
+    prior[0].row.fortypcd = 123;
+    prior.push(other);
+    assert_eq!(run(&p).train.pairs.len(), 1);
+    // A qualifying second condition admits the visit, without dropping
+    // initially live stems from other conditions in the raw pair corpus.
+    p[0].visits[0].conditions[1].row.stdorgcd = 1;
+    let out = run(&p);
+    assert_eq!(out.train.pairs.len(), 2);
+    assert_eq!(out.train.pairs[1].stems[0].cond_id, 1);
+}
+
+#[test]
 fn exclusions_reconcile_and_do_not_include_an_out_of_mirror_holdout() {
     let mut p = panels();
     p[0].visits[1].remper_y = Some(Ratio::ZERO);
     p[0].visits[3].remper_y = None;
-    p[0].visits[4].conditions[0].row.stdorgcd = 0;
+    p[0].visits[3].conditions[0].row.stdorgcd = 0;
     p[0].visits[5].year = 2025;
     for e in &mut p[0].evaluations {
         if e.end_invyr == 2024 {

@@ -162,8 +162,12 @@ refuse 257. The first observed release takes precedence over the fallback
 of 14.4 mean months from inventory year-end.
 
 Follow plot predecessors through unselected visits. Collapse identical
-visits and refuse conflicts or broken chains. The cohort requires a planted
-loblolly condition, a growth or mortality membership and positive REMPER.
+visits and refuse conflicts or broken chains. Both cohorts require a planted
+loblolly condition at the previous visit (STDORGCD 1 and FORTYPCD 161 on
+the same condition), growth or mortality membership and positive REMPER.
+Keep the current condition ID, forest type, origin and treatment history in
+the pair. Changing forest type after harvest cannot release a held lineage.
+Pair eligibility alone does not select individual conditions for fitting.
 Freeze the held epochs before linking outcomes and exclude *every* earlier
 pair in a held lineage. Report out-of-range holdout years separately. Never
 replace an absent county balance with zero.

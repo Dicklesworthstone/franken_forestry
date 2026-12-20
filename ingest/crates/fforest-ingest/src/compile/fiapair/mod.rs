@@ -241,7 +241,10 @@ fn collect_panel<'a>(
             .ok_or_else(|| invalid("ingest.fiapair.lineage"))?;
         roots.insert(now.plot_cn.as_str(), lineage);
 
-        let planted = now
+        // B3D-WP-05a-57 fixes both cohorts before the observed treatment.
+        // A clearcut can change the end code and must not release the entire
+        // lineage back to training. BD-166 still carries current COND fields.
+        let planted = previous
             .conditions
             .iter()
             .any(|c| c.row.stdorgcd == 1 && c.row.fortypcd == 161);

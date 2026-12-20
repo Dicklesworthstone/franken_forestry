@@ -246,21 +246,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
     one-SE rule. Check CR1, convergence, work limits and refusal paths.
   - [ ] Run the full synthetic recovery test with separate growth and
     mortality selections. Keep actual FIA qualification separate.
-- [ ] Bind provisional M-FIA candidates to the frozen cut (ff-wp-05-5uf.70).
-  - [ ] Check raw snapshot and full evaluation hashes independently against
+- [x] Bind provisional M-FIA candidates to the frozen cut (ff-wp-05-5uf.70).
+  - [x] Check raw snapshot and full evaluation hashes independently against
     the synthetic ingestion corpus. Preserve evaluation types in the digest
     and expose the state and EVALID pairs used for overlap.
-  - [ ] Refuse a stale receipt, wrong manifest, nonconvergence and shared
+  - [x] Refuse a stale receipt, wrong manifest, nonconvergence and shared
     ancestry. Check the provisional ID with absent inflation and sorted
     distinct training lineages.
-  - [ ] Run integration tests and recheck the shared skill and contrast paths.
-- [ ] Check county covariance inputs (ff-wp-05-5uf.71).
-  - [ ] Reproduce overflow and invalid row shapes in the public reader,
+  - [x] Run integration tests and recheck the shared skill and contrast paths.
+    [Training and split checks](../docs/delivery/artifacts/67da3bbc58bb33112df45f29f875cedfccc3d616f5d1beb6ce944845aedb4727)
+    passed on the synthetic corpus. Live training remains unapproved.
+- [x] Check county covariance inputs (ff-wp-05-5uf.71).
+  - [x] Reproduce overflow and invalid row shapes in the public reader,
     sandwich, standard error, submatrix and Wald calculations.
-  - [ ] Validate dimensions before allocation or indexing. Check the full
+  - [x] Validate dimensions before allocation or indexing. Check the full
     covariance before computing a statistic or binding a card.
-  - [ ] Exercise the joint two-parameter example and malformed inputs with
+  - [x] Exercise the joint two-parameter example and malformed inputs with
     and without optimizations. Recheck receipt and recovery callers.
+    [Eight controls](../docs/delivery/artifacts/9d5c092aff6b9c85ba87e598f441fbc99b50a8ba393c2222b69d2a2de817f197)
+    passed in both profiles. Seven failed on the earlier reader, including
+    two dimension overflows and two indexing panics.
 - [ ] Identify the four M-FIA equations by their form (ff-wp-05-5uf.72).
   - [ ] Bind the link, offset, term order, ecological coding and period law.
     Keep the forced Wykoff design and the condition-only ingrowth design.

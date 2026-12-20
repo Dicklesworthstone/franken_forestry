@@ -44,7 +44,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     single allowed iteration on the previous implementation.
   - [x] Replay the fits across 16 budgets, including short traces and zero-budget
     refusal. Compare the reported values with fresh likelihood evaluations.
-  - [ ] Check a shortened Newton step, cancellation, covariance and recovery.
+  - [x] Check a shortened Newton step, cancellation, covariance and recovery.
+    The standard suite at `9d362853` passed 535 tests with four opt-in cases.
+  - [ ] Repeat the full 500 fits on the updated solver and retain the measured
+    arm totals and negative control. The interrupted wrapper returned 102.
+- [ ] Run the original fit and recovery probes on RCH (ff-wp-05-5uf.62).
+  - [ ] Keep all 11 fit steps. Check roster variance, survival and CR1 against
+    the known answers. Exercise the production refusals and test-only foil.
+  - [ ] Recompute the recovery rule and coefficient totals from each of 25
+    replicate rows. Keep the mortality arm diagnostic separate.
+  - [ ] Register one run slot in a temporary worker directory, refuse a
+    duplicate and recheck the committed registries without filing a gate.
+  - [ ] Test malformed responses and incomplete runs. Keep the two ordered logs.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

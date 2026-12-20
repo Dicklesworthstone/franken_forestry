@@ -416,9 +416,14 @@ S0 `FiaPairCorpus` values and returns fitted growth/mortality parameters, county
 sandwich covariances (`G / (G - 1)`), and P-8 `GrowthCard` v1 envelopes bound to `GrowthFitContract`
 and `FitReceipt` (`FMT-FITREC-1`). `fit::design` keeps all live-to-live `Survivor` stems including
 nonpositive observed increments (`d1 <= d0`, `INV-GROW-18`), canonicalizes pair ordering for
-bit-identical permutation invariance, enforces `FFOREST-REF-717` on held-out lineage overlap with
-`FiaHoldoutManifest`, `FFOREST-REF-258` on mixed `volume_edition`, and `FFOREST-REF-113` on
-non-4.5 ft height protocols lacking a declared `TaperCard`. `fit::eiv` implements
+bit-identical permutation invariance and refuses held-out lineage overlap with
+`FiaHoldoutManifest` (717). Both designs revalidate a supplied manifest, require
+its digest and training cut to match the corpus (218), and check the state captures
+and volume edition (258). Training and holdout EVALIDs can differ. Duplicate
+visit IDs within or across the two files refuse 218. Candidate registration
+rechecks the manifest body and lineage exclusion. Only the corpus-bearing APIs
+can check its binding. Omitting the manifest gives no holdout assurance.
+Non-4.5 ft height protocols lacking a declared `TaperCard` refuse 113. `fit::eiv` implements
 `LatentEndpointEiv` and `HurdleCensoredEiv` marginal MLE via fixed 48-node Gauss–Legendre (`D_0*`)
 and 32-node Gauss–Hermite (`ζ`) quadrature and damped analytic Newton–Raphson through `lift::det`,
 with pluggable `EndpointLaw` (`RecoverDgp` and `AdrGrow07InsideBark`). `PositiveOnlyFoil` is

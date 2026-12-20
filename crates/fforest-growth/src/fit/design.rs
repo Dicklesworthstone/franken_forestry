@@ -94,8 +94,8 @@ pub fn protocol_height_ft(protocol: &DbhProtocol) -> Result<f64, Refusal> {
     }
 }
 
-/// Refuse `FFOREST-REF-717` (`HoldoutLineageInTraining`, exit 3) if the training corpus's
-/// `lineage` set meets the [`FiaHoldoutManifest`]'s (`B3D-WP-05a-41`, `-52`).
+/// Verify the frozen split before a fit. Visit IDs are unique across both files.
+/// Different visits can share a lineage within one file, never across the split (717).
 ///
 /// Called by `BD-167`, `BD-169`, and `BD-846`.
 #[allow(clippy::result_large_err)]
@@ -103,10 +103,55 @@ pub fn check_holdout_lineage(
     train: &FiaPairCorpus,
     manifest: &FiaHoldoutManifest,
 ) -> Result<(), Refusal> {
-    let holdout_lineages: BTreeSet<Digest32> = manifest.entries.iter().map(|e| e.lineage).collect();
-    for row in &train.pairs {
-        if holdout_lineages.contains(&row.lineage) {
+    validate_training_input(train, Some(manifest))
+}
+
+#[allow(clippy::result_large_err)]
+fn validate_manifest(manifest: &FiaHoldoutManifest) -> Result<BTreeSet<Digest32>, Refusal> {
+    // S0 fields are public. A once-valid value can be edited after decoding.
+    manifest
+        .validate()
+        .map_err(|_| ref_218("growth.fit.design.invalid_manifest"))?;
+    if manifest.snapshots.is_empty() {
+        return Err(ref_258("growth.fit.design.unpinned_manifest"));
+    }
+    let mut ids = BTreeSet::new();
+    for entry in &manifest.entries {
+        if !ids.insert(entry.id) {
+            return Err(ref_218("growth.fit.design.duplicate_epoch"));
+        }
+    }
+    Ok(ids)
+}
+
+#[allow(clippy::result_large_err)]
+fn validate_training_input(
+    train: &FiaPairCorpus,
+    manifest: Option<&FiaHoldoutManifest>,
+) -> Result<(), Refusal> {
+    train
+        .validate()
+        .map_err(|_| ref_218("growth.fit.design.invalid_corpus"))?;
+    let mut ids = if let Some(m) = manifest {
+        let held_ids = validate_manifest(m)?;
+        let held: BTreeSet<_> = m.entries.iter().map(|e| e.lineage).collect();
+        if train.pairs.iter().any(|row| held.contains(&row.lineage)) {
             return Err(ref_717("growth.fit.design.holdout_lineage_in_training"));
+        }
+        check_volume_edition_match(&train.volume_edition, &[&m.volume_edition])?;
+        if train.snapshot_sha256 != m.snapshot_sha256 || train.snapshots != m.snapshots {
+            return Err(ref_258("growth.fit.design.snapshot_mismatch"));
+        }
+        if train.holdout != m.manifest_digest || train.as_of != m.train_as_of {
+            return Err(ref_218("growth.fit.design.holdout_binding"));
+        }
+        held_ids
+    } else {
+        BTreeSet::new()
+    };
+    for row in &train.pairs {
+        if !ids.insert(row.id) {
+            return Err(ref_218("growth.fit.design.duplicate_pair"));
         }
     }
     Ok(())
@@ -119,6 +164,7 @@ pub fn check_candidate_training_lineage(
     train_lineages: &BTreeSet<Digest32>,
     manifest: &FiaHoldoutManifest,
 ) -> Result<(), Refusal> {
+    validate_manifest(manifest)?;
     for entry in &manifest.entries {
         if train_lineages.contains(&entry.lineage) {
             return Err(ref_717("growth.fit.design.candidate_holdout_lineage"));
@@ -226,13 +272,7 @@ pub fn build_growth_design(
     taper: Option<&TaperCard>,
     height_rule: HeightChangeRule,
 ) -> Result<GrowthDesign, Refusal> {
-    corpus
-        .validate()
-        .map_err(|_| ref_218("growth.fit.design.invalid_corpus"))?;
-    if let Some(m) = manifest {
-        check_holdout_lineage(corpus, m)?;
-        check_volume_edition_match(&corpus.volume_edition, &[&m.volume_edition])?;
-    }
+    validate_training_input(corpus, manifest)?;
     if let Some(t) = taper {
         check_volume_edition_match(&corpus.volume_edition, &[&t.volume_edition])?;
     }
@@ -372,13 +412,7 @@ pub fn build_mortality_design(
     corpus: &FiaPairCorpus,
     manifest: Option<&FiaHoldoutManifest>,
 ) -> Result<MortalityDesign, Refusal> {
-    corpus
-        .validate()
-        .map_err(|_| ref_218("growth.fit.design.invalid_corpus"))?;
-    if let Some(m) = manifest {
-        check_holdout_lineage(corpus, m)?;
-        check_volume_edition_match(&corpus.volume_edition, &[&m.volume_edition])?;
-    }
+    validate_training_input(corpus, manifest)?;
 
     let mut row_order: Vec<usize> = (0..corpus.pairs.len()).collect();
     row_order.sort_by(|&a, &b| {
@@ -629,6 +663,125 @@ mod tests {
     use super::test_fixtures::*;
     use super::*;
 
+    fn training_pair(manifest: &FiaHoldoutManifest) -> FiaPairCorpus {
+        let row = sample_row(
+            b"visit",
+            b"training",
+            "48001",
+            50,
+            70.0,
+            vec![sample_survivor(
+                10.0,
+                9.5,
+                90.0,
+                50,
+                DbhProtocol::FiaBreastHeight4_5Ft,
+            )],
+        );
+        sample_corpus("NSVB-2023", vec![row], manifest.manifest_digest)
+    }
+
+    #[test]
+    fn frozen_holdout_substitution_refused_by_both_designs() {
+        let frozen = sample_manifest("NSVB-2023", &[b"held"]);
+        let mut train = training_pair(&frozen);
+        // Training and held-out evaluations legitimately differ.
+        train.evalids[0].2 = 481903;
+        let growth =
+            |m| build_growth_design(&train, Some(m), None, HeightChangeRule::ExplicitCovariate);
+        assert_eq!(growth(&frozen).unwrap().stems.len(), 1);
+        assert_eq!(
+            build_mortality_design(&train, Some(&frozen))
+                .unwrap()
+                .stems
+                .len(),
+            1
+        );
+        let unrelated = sample_manifest("NSVB-2023", &[b"other"]);
+        let mut edited = frozen.clone();
+        edited.entries.clear();
+        for wrong in [&unrelated, &edited] {
+            assert_eq!(growth(wrong).unwrap_err().code(), REF_218);
+            assert_eq!(
+                build_mortality_design(&train, Some(wrong))
+                    .unwrap_err()
+                    .code(),
+                REF_218
+            );
+            assert_eq!(
+                check_holdout_lineage(&train, wrong).unwrap_err().code(),
+                REF_218
+            );
+        }
+        assert_eq!(
+            check_candidate_training_lineage(&BTreeSet::new(), &edited)
+                .unwrap_err()
+                .code(),
+            REF_218
+        );
+    }
+
+    #[test]
+    fn frozen_holdout_rejects_another_cut_or_capture() {
+        let frozen = sample_manifest("NSVB-2023", &[b"held"]);
+        let mut train = training_pair(&frozen);
+        train.as_of = fforest_core::time::ForestTime::from_micros(1);
+        assert_eq!(
+            check_holdout_lineage(&train, &frozen).unwrap_err().code(),
+            REF_218
+        );
+        train.as_of = frozen.train_as_of;
+        train.snapshots[0].release = "other".to_owned();
+        train.snapshot_sha256 = FiaPairCorpus::compute_snapshot_sha256(&train.snapshots).unwrap();
+        train.validate().unwrap();
+        assert_eq!(
+            check_holdout_lineage(&train, &frozen).unwrap_err().code(),
+            REF_258
+        );
+    }
+
+    #[test]
+    fn frozen_holdout_requires_snapshot_evidence() {
+        let mut frozen = sample_manifest("NSVB-2023", &[b"held"]);
+        frozen.snapshots.clear();
+        frozen.snapshot_sha256 = FiaHoldoutManifest::compute_snapshot_sha256(&[]).unwrap();
+        frozen.manifest_digest = frozen.compute_manifest_digest().unwrap();
+        let mut train = training_pair(&frozen);
+        train.snapshots.clear();
+        train.snapshot_sha256 = frozen.snapshot_sha256;
+        assert_eq!(
+            build_mortality_design(&train, Some(&frozen))
+                .unwrap_err()
+                .code(),
+            REF_258
+        );
+    }
+
+    #[test]
+    fn frozen_holdout_rejects_duplicate_and_relabelled_epochs() {
+        let mut frozen = sample_manifest("NSVB-2023", &[b"held"]);
+        let mut train = training_pair(&frozen);
+        train.pairs.push(train.pairs[0].clone());
+        assert_eq!(
+            check_holdout_lineage(&train, &frozen).unwrap_err().code(),
+            REF_218
+        );
+        train.pairs.pop();
+        train.pairs[0].id = frozen.entries[0].id;
+        assert_eq!(
+            check_holdout_lineage(&train, &frozen).unwrap_err().code(),
+            REF_218
+        );
+        frozen.entries.push(frozen.entries[0].clone());
+        frozen.manifest_digest = frozen.compute_manifest_digest().unwrap();
+        assert_eq!(
+            check_holdout_lineage(&training_pair(&frozen), &frozen)
+                .unwrap_err()
+                .code(),
+            REF_218
+        );
+    }
+
     #[test]
     fn heldout_lineage_refuses_717() {
         let manifest = sample_manifest("NSVB-2023", &[b"plot-holdout-1", b"plot-holdout-2"]);
@@ -652,6 +805,12 @@ mod tests {
         let err = check_holdout_lineage(&bad_corpus, &manifest).unwrap_err();
         assert_eq!(err.code(), REF_717);
         assert_eq!(err.exit().0, 3);
+        assert_eq!(
+            build_mortality_design(&bad_corpus, Some(&manifest))
+                .unwrap_err()
+                .code(),
+            REF_717
+        );
         assert_eq!(
             build_growth_design(
                 &bad_corpus,

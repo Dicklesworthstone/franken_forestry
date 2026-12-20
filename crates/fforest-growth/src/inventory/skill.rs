@@ -181,7 +181,10 @@ pub fn reform_candidate_id(
     holdout_manifest: Option<&FiaHoldoutManifest>,
 ) -> Result<ModelCandidateId, Refusal> {
     if let Some(manifest) = holdout_manifest {
-        check_no_holdout_lineage(train_lineages, &holdout_lineages(manifest))?;
+        crate::fit::design::check_candidate_training_lineage(
+            &train_lineages.iter().copied().collect(),
+            manifest,
+        )?;
     }
     let infl_digest = inflation_digest(k_m)?;
     let lset_digest = lineage_set_digest(train_lineages)?;
@@ -2118,6 +2121,15 @@ mod tests {
             reform_candidate_id(form, fit, Some(sc(1.15)), &[l1, l2], Some(&manifest)).unwrap_err();
         assert_eq!(err.code(), REF_717);
         assert_eq!(err.exit().0, 3);
+
+        let mut edited = manifest;
+        edited.entries.clear();
+        assert_eq!(
+            reform_candidate_id(form, fit, Some(sc(1.15)), &[l1, l2], Some(&edited))
+                .unwrap_err()
+                .code(),
+            fforest_core::refusal::REF_218
+        );
     }
 
     #[test]

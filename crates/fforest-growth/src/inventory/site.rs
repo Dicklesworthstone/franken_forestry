@@ -13,7 +13,9 @@ use crate::state::SiteDraw;
 use fforest_core::data_contract::obs_guard::{
     ObservationClaim, admits_measured_field, admits_stand_prior,
 };
-use fforest_core::data_contract::{FvsSnEcoUnit, ProductRecord, SpeciesCode, TreeMapStandPrior};
+use fforest_core::data_contract::{
+    EvidenceMethod, FvsSnEcoUnit, ProductRecord, SpeciesCode, TreeMapStandPrior,
+};
 use fforest_core::ids::{
     AoaId, ClaimRef, CoverageRef, RealizationIdx, SpecHash, StandId, WorldKind,
 };
@@ -158,6 +160,9 @@ pub fn admit_treemap_claim(
     measurand: &MeasurandId,
     aoa: AoaId,
 ) -> Result<EvidenceClass, Refusal> {
+    if product.method != EvidenceMethod::Imputation || !product.fields.iter().any(|f| f == field) {
+        return Err(ref_218("growth.site.treemap.product_mismatch"));
+    }
     if as_measured {
         let claim = ObservationClaim {
             measurand,
@@ -204,52 +209,76 @@ pub fn draw_treemap_component(
     particle_v: u8,
     kernel_word: u32,
 ) -> Result<Known<TreeMapListSlice<'_>>, Refusal> {
-    prior
-        .validate()
-        .map_err(|_| ref_218("growth.site.treemap.invalid_prior"))?;
-    let mut total: u128 = 0;
-    for &(_tm_id, area_cm2) in &prior.mix {
-        total = total
-            .checked_add(u128::from(area_cm2))
-            .ok_or_else(|| ref_218("growth.site.treemap.area_overflow"))?;
-    }
-    if total == 0 {
-        return Ok(Known::Unknown(UnknownWhy::NoEvidence));
-    }
-    let key = identity_key(
-        spec,
-        r,
-        "growth.treemap",
-        "tm",
-        prior.stand.as_str(),
-        kernel_word,
-    )?;
-    let w = u128::from(rand::draw_u64(&key, u64::from(particle_v)));
-    let target = w
-        .checked_mul(total)
-        .ok_or_else(|| ref_218("growth.site.treemap.weight_mul_overflow"))?;
+    TreeMapMixture::new(prior)?.draw(spec, r, particle_v, kernel_word)
+}
 
-    let mut acc: u128 = 0;
-    let mut chosen_id = None;
-    for &(tm_id, area_cm2) in &prior.mix {
-        if area_cm2 == 0 {
-            continue;
+/// Validate all reachable components once. Every particle then uses the same
+/// cumulative areas, independent of which component it happens to select.
+pub(super) struct TreeMapMixture<'a> {
+    stand: &'a StandId,
+    components: Vec<(u64, TreeMapListSlice<'a>)>,
+}
+
+impl<'a> TreeMapMixture<'a> {
+    #[allow(clippy::result_large_err)]
+    pub(super) fn new(prior: &'a TreeMapStandPrior) -> Result<Self, Refusal> {
+        prior
+            .validate()
+            .map_err(|_| ref_218("growth.site.treemap.invalid_prior"))?;
+        let mut total = 0u64;
+        let mut components = Vec::with_capacity(prior.mix.len());
+        for &(tm_id, area_cm2) in &prior.mix {
+            if area_cm2 == 0 {
+                continue;
+            }
+            let idx = prior
+                .lists
+                .binary_search_by_key(&tm_id, |(id, _)| *id)
+                .map_err(|_| ref_218(&format!("growth.site.treemap.missing_list_{tm_id}")))?;
+            let rows = prior.lists[idx].1.as_slice();
+            if rows.iter().any(|&(_, _, tpa)| tpa < 0.0) {
+                return Err(ref_218("growth.site.treemap.negative_tpa"));
+            }
+            total = total
+                .checked_add(u64::from(area_cm2))
+                .ok_or_else(|| ref_218("growth.site.treemap.area_overflow"))?;
+            components.push((total, (tm_id, rows)));
         }
-        acc += u128::from(area_cm2);
-        let upper = acc
-            .checked_shl(64)
-            .ok_or_else(|| ref_218("growth.site.treemap.area_shift_overflow"))?;
-        if target < upper {
-            chosen_id = Some(tm_id);
-            break;
-        }
+        Ok(Self {
+            stand: &prior.stand,
+            components,
+        })
     }
-    let tm_id = chosen_id.ok_or_else(|| ref_218("growth.site.treemap.selection_empty"))?;
-    let idx = prior
-        .lists
-        .binary_search_by_key(&tm_id, |(id, _)| *id)
-        .map_err(|_| ref_218(&format!("growth.site.treemap.missing_list_{tm_id}")))?;
-    Ok(Known::Is((tm_id, prior.lists[idx].1.as_slice())))
+
+    #[allow(clippy::result_large_err)]
+    pub(super) fn draw(
+        &self,
+        spec: SpecHash,
+        r: RealizationIdx,
+        particle_v: u8,
+        kernel_word: u32,
+    ) -> Result<Known<TreeMapListSlice<'a>>, Refusal> {
+        let Some(&(total, _)) = self.components.last() else {
+            return Ok(Known::Unknown(UnknownWhy::NoEvidence));
+        };
+        let key = identity_key(
+            spec,
+            r,
+            "growth.treemap",
+            "tm",
+            self.stand.as_str(),
+            kernel_word,
+        )?;
+        let w = rand::draw_u64(&key, u64::from(particle_v));
+        let target = u128::from(w) * u128::from(total);
+        let idx = self
+            .components
+            .partition_point(|&(end, _)| (u128::from(end) << 64) <= target);
+        self.components
+            .get(idx)
+            .map(|&(_, component)| Known::Is(component))
+            .ok_or_else(|| ref_218("growth.site.treemap.selection_empty"))
+    }
 }
 
 /// Midpoint in inches for a 1-inch TreeMap DBH class (`0` maps to `0.5` in; `c >= 1` maps to `c`).

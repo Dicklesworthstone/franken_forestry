@@ -19,8 +19,8 @@ use super::obs::{
     CruiseOperator,
 };
 use super::site::{
-    admit_treemap_claim, dbh_class_midpoint_in, decode_treemap_prior, draw_treemap_component,
-    site_draw_from_landbase,
+    TreeMapMixture, admit_treemap_claim, dbh_class_midpoint_in, decode_treemap_prior,
+    refuse_absence_coerced_to_zero, site_draw_from_landbase,
 };
 use crate::cards::ResponseCard;
 use crate::state::{
@@ -1040,6 +1040,9 @@ where
                 }
             }
             Evidence::TreeMapPrior { cells, .. } => {
+                if row.design != Design::TreeMapPrior {
+                    return Err(ref_218("growth.assimilate.treemap.row_design_mismatch"));
+                }
                 let raw = inputs
                     .bodies
                     .treemap_bytes(cells)
@@ -1057,39 +1060,44 @@ where
                     ctx.aoa,
                 )?;
                 let prior = decode_treemap_prior(*cells, raw)?;
+                if prior.stand != item.stand {
+                    return Err(ref_218("growth.assimilate.treemap.stand_mismatch"));
+                }
+                let mixture = TreeMapMixture::new(&prior)?;
                 let origin = PackedOrigin::from_year(TreeOrigin::Natural, item.entry_year)?;
                 let mut lists = Vec::with_capacity(inputs.set.len() * usize::from(r_stand));
                 for draw in inputs.set.draws() {
                     for v in 0..r_stand {
                         let mut stage = RecordStage::new();
-                        if let Known::Is((_tm_id, rows)) =
-                            draw_treemap_component(&prior, spec_hash, draw.r, v, kernel_word)?
-                        {
-                            for &(species, cls, tpa) in rows {
-                                if tpa <= 0.0 {
-                                    continue;
-                                }
-                                let dbh = dbh_class_midpoint_in(cls);
-                                let ht = (inputs.impute_ht)(species, DbhIn(f64::from(dbh)))?.0;
-                                if !ht.is_finite() || ht <= 0.0 {
-                                    return Err(ref_218(
-                                        "growth.assimilate.treemap.nonpositive_imputed_height",
-                                    ));
-                                }
-                                let rec_id = rec_id_for_index(item.entry_year, stage.len())
-                                    .map_err(|_| ref_218("growth.assimilate.treemap.rec_id"))?;
-                                stage.push(StagedRecord {
-                                    rec_id,
-                                    species,
-                                    origin,
-                                    dbh_in: dbh,
-                                    ht_ft: ht,
-                                    tpa,
-                                    cr_pct: DEFAULT_CROWN_RATIO_PCT,
-                                    defect: PackedDefect(0),
-                                    damage: PackedDamage(0),
-                                });
+                        let Known::Is((_, rows)) =
+                            mixture.draw(spec_hash, draw.r, v, kernel_word)?
+                        else {
+                            return Err(refuse_absence_coerced_to_zero("treemap.coverage"));
+                        };
+                        for &(species, cls, tpa) in rows {
+                            if tpa == 0.0 {
+                                continue;
                             }
+                            let dbh = dbh_class_midpoint_in(cls);
+                            let ht = (inputs.impute_ht)(species, DbhIn(f64::from(dbh)))?.0;
+                            if !ht.is_finite() || ht <= 0.0 {
+                                return Err(ref_218(
+                                    "growth.assimilate.treemap.nonpositive_imputed_height",
+                                ));
+                            }
+                            let rec_id = rec_id_for_index(item.entry_year, stage.len())
+                                .map_err(|_| ref_218("growth.assimilate.treemap.rec_id"))?;
+                            stage.push(StagedRecord {
+                                rec_id,
+                                species,
+                                origin,
+                                dbh_in: dbh,
+                                ht_ft: ht,
+                                tpa,
+                                cr_pct: DEFAULT_CROWN_RATIO_PCT,
+                                defect: PackedDefect(0),
+                                damage: PackedDamage(0),
+                            });
                         }
                         lists.push((
                             ListKey {
@@ -1102,9 +1110,22 @@ where
                     }
                 }
                 let slab = WorldTreeSlab::from_lists(lists).map_err(|e| e.to_refusal())?;
-                let per_r_val = if r_stand == 1 { 1.0 } else { R8_PARTICLES as f64 };
-                let top_ess = if r_stand == 1 { w_f64 } else { R8_PARTICLES as f64 };
-                (top_ess, vec![per_r_val; inputs.set.len()], 0, slab.digest_v1()?)
+                let per_r_val = if r_stand == 1 {
+                    1.0
+                } else {
+                    R8_PARTICLES as f64
+                };
+                let top_ess = if r_stand == 1 {
+                    w_f64
+                } else {
+                    R8_PARTICLES as f64
+                };
+                (
+                    top_ess,
+                    vec![per_r_val; inputs.set.len()],
+                    0,
+                    slab.digest_v1()?,
+                )
             }
             Evidence::Treatment { kind, dose, at } => {
                 let ctx = item

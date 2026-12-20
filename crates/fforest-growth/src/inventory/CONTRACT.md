@@ -92,7 +92,12 @@ the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
   `inputs_known` (refusing `FFOREST-REF-700` when none remain), verifies and decodes P-8
   `TreeMapStandPrior` payloads, delegates G-DATA-OBS guards (`FFOREST-REF-255`/`256`, `Transferred`
   only, plus `refuse_absence_coerced_to_zero` `FFOREST-REF-254`), and draws area-weighted TreeMap
-  components via exact `u128` cross-multiplication.
+  components via exact `u128` cross-multiplication. Assimilation checks the
+  observation design, imputation method, field and decoded stand identity.
+  It resolves every positive-area list and checks densities before drawing
+  any component (218 on missing lists or negative TPA). A coverage hole
+  stays unknown in the sampler and refuses 254 at the inventory boundary.
+  An explicit zero-density row on covered ground remains distinguishable.
 - `inventory::obs` defines `ObservationOperator` with strictly five implementations crate-wide
   (`CruiseOperator`, `ScaleTicketOperator`, `HarvesterStemsOperator`, `TreeMapOperator`,
   `TreatmentOperator`; `INV-GROW-7`, `ADR-GROW-05`), handling all seven §27.4 stress modes through

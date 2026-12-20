@@ -1213,6 +1213,20 @@ fn treemap_prior_transferred_never_measured() {
         REF_255
     );
     assert_eq!(refuse_absence_coerced_to_zero("treemap.cell").code(), REF_254);
+    let mut mislabeled = product.clone();
+    mislabeled.method = EvidenceMethod::DirectMeasurement;
+    assert_eq!(
+        admit_treemap_claim(&mislabeled, false, true, "tpa", &meas, aoa)
+            .unwrap_err()
+            .code(),
+        REF_218
+    );
+    assert_eq!(
+        admit_treemap_claim(&product, false, false, "absent", &meas, aoa)
+            .unwrap_err()
+            .code(),
+        REF_218
+    );
 
     let reg = fixture_registry();
     let spec = reg.spec_for("treemap-prior").unwrap();
@@ -1241,6 +1255,219 @@ fn treemap_prior_transferred_never_measured() {
         op.log_lik(&slab.stand(&tk).unwrap(), &sim.evidence, &world_draw(0, 0.0, 0.0), &spec).unwrap(),
         0.0
     );
+}
+
+mod treemap_assimilation {
+    use super::*;
+    use fforest_growth::inventory::assimilate::{Assimilated, TreeMapAssimContext};
+
+    fn prior() -> TreeMapStandPrior {
+        TreeMapStandPrior {
+            stand: sid("S-TM"),
+            vintage: VintageRef {
+                source: SourceId::new("treemap-2020").unwrap(),
+                tag: "v1".to_owned(),
+            },
+            mix: vec![(7, u32::MAX), (9, 1)],
+            lists: vec![
+                (7, vec![(SpeciesCode(131), 10, 180.0)]),
+                (9, vec![(SpeciesCode(131), 11, 170.0)]),
+            ],
+        }
+    }
+
+    fn run(
+        prior: &TreeMapStandPrior,
+        law: &str,
+        r: u8,
+        calls: &mut usize,
+    ) -> Result<Assimilated, Refusal> {
+        let reg = fixture_registry();
+        let lb = StubLandbase::new("lb-tm", Vec::new(), None);
+        let xwalk = EcoCrosswalk::parse(b"").unwrap();
+        let world = WorldKind::Real {
+            tenant: TenantId::new("t").unwrap(),
+        };
+        let (cut, spec, set) = belief_spec_and_set(lb.id, 64, r, "S-TM");
+        let ctl = KernelCtl {
+            seed: test_key("bd161/treemap"),
+            now: ts("2027-01-02T00:00:00.000000Z"),
+            budget: WorkBudget {
+                stand_years: 100_000,
+                solver_iters: 100_000,
+            },
+            determinism: DeterminismClass::BitwisePortable,
+            cancel: &NeverCancel,
+        };
+        let product = ProductRecord {
+            product_id: "usfs-treemap-2020".to_owned(),
+            fields: vec!["tpa".to_owned()],
+            method: EvidenceMethod::Imputation,
+            error_model: None,
+            lineage: BTreeSet::new(),
+            native: None,
+        };
+        let mut bodies = MapBodies::default();
+        let bytes = prior.to_p8()?;
+        let digest = hash_bytes(&bytes).0;
+        bodies.treemaps.insert(digest, bytes);
+        let item = StandAssimItem {
+            stand: sid("S-TM"),
+            evidence: Evidence::TreeMapPrior {
+                cells: CoverageRef(Digest32(digest)),
+                vintage: Vintage {
+                    year: 2020,
+                    edition: "v1".to_owned(),
+                },
+            },
+            obs_law: reg.spec_for(law).unwrap(),
+            site_index_ref: dummy_claim_ref(),
+            site_index_claim: Known::Unknown(UnknownWhy::NoEvidence),
+            entry_year: 2027,
+            r8_particles: None,
+            scale_context: None,
+            lot_volumes: None,
+            treemap_context: Some(TreeMapAssimContext {
+                product: &product,
+                field: "tpa",
+                measurand: &dummy_measurand(),
+                aoa: AoaId(d32("aoa-se")),
+                single_pixel: false,
+                as_measured: false,
+            }),
+            treatment_context: None,
+            crew_id: None,
+            treated_arm: false,
+        };
+        assimilate(AssimilateInputs {
+            cut: &cut,
+            prior_event_digests: &[],
+            as_of: ctl.now,
+            spec: &spec,
+            set: &set,
+            registry: &reg,
+            landbase: &lb,
+            crosswalk: &xwalk,
+            world: &world,
+            bodies: &bodies,
+            items: &[item],
+            ctl: &ctl,
+            impute_ht: |sp, dbh: DbhIn| {
+                assert_eq!(sp, SpeciesCode(131));
+                assert!(matches!(dbh.0, 10.0 | 11.0));
+                *calls += 1;
+                Ok(HeightFt(65.0))
+            },
+        })
+    }
+
+    #[test]
+    fn exact_cumulative_weights_match_a_linear_scan() {
+        use fforest_growth::inventory::draws::identity_key;
+        let mut p = prior();
+        p.mix = vec![(1, 0), (7, u32::MAX), (8, 0), (9, u32::MAX / 2)];
+        let spec = SpecHash(d32("draw-equivalence"));
+        let total: u128 = p.mix.iter().map(|&(_, area)| u128::from(area)).sum();
+        let mut seen = BTreeSet::new();
+        for r in (0..64).map(RealizationIdx) {
+            let key = identity_key(spec, r, "growth.treemap", "tm", "S-TM", 31).unwrap();
+            for particle in 0..8 {
+                let target = u128::from(rand::draw_u64(&key, u64::from(particle))) * total;
+                let mut area = 0u128;
+                let &(expected, _) = p
+                    .mix
+                    .iter()
+                    .find(|&&(_, weight)| {
+                        area += u128::from(weight);
+                        target < area << 64
+                    })
+                    .unwrap();
+                let Known::Is((id, _)) = draw_treemap_component(&p, spec, r, particle, 31).unwrap()
+                else {
+                    panic!("missing positive-area component");
+                };
+                assert_eq!(id, expected);
+                seen.insert(id);
+            }
+        }
+        assert_eq!(seen, BTreeSet::from([7, 9]));
+    }
+
+    #[test]
+    fn valid_prior_replays_and_explicit_zero_stays_distinct() {
+        for r in [1, 8] {
+            let mut p = prior();
+            let mut calls = 0;
+            let receipt = run(&p, "treemap-prior", r, &mut calls).unwrap();
+            assert_eq!(calls, 64 * usize::from(r));
+            assert_eq!(
+                receipt.per_r_ess_before,
+                vec![(sid("S-TM"), vec![f64::from(r); 64])]
+            );
+            assert_eq!(receipt, run(&p, "treemap-prior", r, &mut 0).unwrap());
+            p.mix[1].1 = 0;
+            p.lists.pop();
+            p.lists[0].1[0].2 = 0.0;
+            let mut zero_calls = 0;
+            let zero = run(&p, "treemap-prior", r, &mut zero_calls).unwrap();
+            assert_eq!(zero_calls, 0);
+            assert_ne!(zero.projections, receipt.projections);
+        }
+    }
+
+    #[test]
+    fn digest_valid_prior_for_another_stand_refuses() {
+        let mut p = prior();
+        p.stand = sid("S-OTHER");
+        for r in [1, 8] {
+            let mut calls = 0;
+            assert_eq!(
+                run(&p, "treemap-prior", r, &mut calls).unwrap_err().code(),
+                REF_218
+            );
+            assert_eq!(calls, 0);
+        }
+    }
+
+    #[test]
+    fn unrelated_measurement_design_refuses() {
+        for r in [1, 8] {
+            assert_eq!(
+                run(&prior(), "cruise-plot", r, &mut 0).unwrap_err().code(),
+                REF_218
+            );
+        }
+    }
+
+    #[test]
+    fn missing_coverage_cannot_produce_an_empty_inventory() {
+        for mix in [vec![], vec![(7, 0), (9, 0)]] {
+            let p = TreeMapStandPrior { mix, ..prior() };
+            for r in [1, 8] {
+                let err = run(&p, "treemap-prior", r, &mut 0).unwrap_err();
+                assert_eq!(err.code(), REF_254);
+                assert_eq!(err.exit().0, 3);
+            }
+        }
+    }
+
+    #[test]
+    fn positive_area_lists_checked_before_any_random_draw_or_imputation() {
+        let mut missing = prior();
+        missing.lists.pop();
+        let mut negative = prior();
+        negative.lists[1].1[0].2 = -1.0;
+        for p in [missing, negative] {
+            for r in [1, 8] {
+                let mut calls = 0;
+                assert_eq!(
+                    run(&p, "treemap-prior", r, &mut calls).unwrap_err().code(),
+                    REF_218
+                );
+                assert_eq!(calls, 0);
+            }
+        }
+    }
 }
 
 #[test]

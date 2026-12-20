@@ -1,0 +1,82 @@
+ff-wp-05-5uf.58
+In-memory quarantine compiler, reviewed synthetic sources and three canonical files at 8049786b. Five candidate remeasurements, two training pairs, one held pair and two earlier pairs excluded by lineage. The 17 producer tests include 64 permutations, four states, a held outcome substitution and six metadata leak checks. The independent growth reader handles both nonpositive increments and five at-risk stems. Ingest passed 482 tests plus three pinned converter tests. The separate Unix sealer-account test needs a custody host. No live FIADB, dialect approval, independent crossing certification, formal holdout score or M1 record.
+
+Before the metadata check, on the in-progress compiler with the planted control number.
+RCH 30160879672624357 on trj, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 20836e88cd026147fadeee796f4ba6d0afafc55f3f6eef6ae70bef8e45b1acc1
+running 1 test
+test a_control_number_copied_into_crossing_metadata_refuses_without_echoing_it ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 14 filtered out; finished in 0.00s
+
+RCH 30160879672624370 on vmi1152480, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 0dfacb71d2463b675df23cf685cdce8d60ad4e9f5ae0c883341319473c5c4820
+[RCH] clean-overlay receipt: base=8049786ba5004d3282d1da0d07d0917cd4c4fe3b overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9960fee3534177b981fbb7a3ca6aa56ba1b39964
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --tests -- --test-threads=2
+running 444 tests
+test compile::corpus::tests::heldout_unreadable_by_agent ... ignored, requires a second OS user account without sealer custody access
+test mirror::pdf::tests::installed_converter_requires_exact_pin_and_rechecks_before_layout ... ignored, requires an explicit Poppler fixture pin
+test sources::auctions_drivers::tests::installed_converter_to_presale_manifests ... ignored, requires an explicit Poppler fixture pin
+test sources::southern_prices::tests::issue_checks::installed_converter_to_ttpt_counts ... ignored, requires an explicit Poppler fixture pin
+test result: ok. 440 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 18.29s
+running 0 tests
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 17 tests
+test a_control_number_copied_into_crossing_metadata_refuses_without_echoing_it ... ok
+test bad_stem_links_units_samples_and_exposures_refuse ... ok
+test duplicate_pairs_collapse_but_disagreements_and_cycles_refuse ... ok
+test exclusions_reconcile_and_do_not_include_an_out_of_mirror_holdout ... ok
+test exposure_status_and_predecessor_linkage ... ok
+test golden_files_round_trip_and_bind_the_same_split ... ok
+test holdout_uses_every_ancestor_and_contains_no_outcome ... ok
+test key_separation_and_source_identifiers_do_not_cross ... ok
+test missing_mixed_and_foreign_evaluations_refuse ... ok
+test mixed_condition_ba_and_previous_features ... ok
+test no_zero_filling_and_no_spatial_join ... ok
+test protocol_and_tpa_are_never_rescaled ... ok
+test publication_cut_tie_lag_and_late_release ... ok
+test shared_lineage_and_site_tree_order_survive_intervening_visits ... ok
+test the_four_state_roster_preserves_leading_zeroes_and_separate_cuts ... ok
+test unpinned_or_mixed_snapshot_and_missing_protection_refuse ... ok
+test compile_deterministic_under_row_order ... ok
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+running 25 tests
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+
+Growth reads the compiled records from the shared format.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30160879672624371 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=8049786ba5004d3282d1da0d07d0917cd4c4fe3b overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9960fee3534177b981fbb7a3ca6aa56ba1b39964
+SHA-256 of full console output 5f345eb013ce2e35c63e36648f6777ebdd6fea86e03fbc61e49b086425d1a168
+Test totals in this run, passed, failed and ignored 523 0 4
+test both_nonpositive_increments_and_baseline_basal_area_reach_growth ... ok
+test a_held_lineage_or_swapped_manifest_never_enters_training ... ok
+test every_epoch_in_the_frozen_file_maps_to_the_held_out_panel ... ok
+test five_initially_live_stems_enter_the_likelihood_and_one_status_is_missing ... ok
+
+Three opt-in ingestion tests use the pinned converter.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --config 'env.FFOREST_TEST_PDFTOTEXT="/usr/bin/pdftotext"' --config 'env.FFOREST_TEST_PDFTOTEXT_VERSION="26.01.0"' --config 'env.FFOREST_TEST_PDFTOTEXT_SHA256="4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f"' --lib -- installed_converter --ignored --nocapture --test-threads=2
+RCH 30160879672624380 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=8049786ba5004d3282d1da0d07d0917cd4c4fe3b overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9960fee3534177b981fbb7a3ca6aa56ba1b39964
+SHA-256 of full console output f4ee3f7d341885fb717c8d481c9bde8cc7c56e76d11f0eb2b20d96eee86fac95
+Test totals in this run, passed, failed and ignored 3 0 0
+test sources::auctions_drivers::tests::installed_converter_to_presale_manifests ... ok
+test mirror::pdf::tests::installed_converter_requires_exact_pin_and_rechecks_before_layout ... ok
+test sources::southern_prices::tests::issue_checks::installed_converter_to_ttpt_counts ... ok
+
+Synthetic FIAPAIR end-to-end run at the same revision.
+E2E_LOG=.scratch/ff-jade-wp05/58-e2e.ndjson bash e2e/wp05_fiapair.sh
+RCH 30160879672624372 on vmi1167313, exit 0, acknowledged, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=8049786ba5004d3282d1da0d07d0917cd4c4fe3b overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9960fee3534177b981fbb7a3ca6aa56ba1b39964
+SHA-256 of full console output 70e548665245fa733c48f2a6053fe165c98970727bf46fc1d4299780bae1d59f
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"compile","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"5/2/1","observed":"5/2/1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"train","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"bd4527975e04df5e9002e9940b476bb44f7e79df3114150fd23a5227b1050af5","observed":"bd4527975e04df5e9002e9940b476bb44f7e79df3114150fd23a5227b1050af5","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"holdout","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"e98e1877ea4cfa80131fbbc2ac2d617ceaba47dd3ef5c7909952ce11b9d8b342","observed":"e98e1877ea4cfa80131fbbc2ac2d617ceaba47dd3ef5c7909952ce11b9d8b342","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"manifest","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"daa8c363ccb2a79ad9d2e4e31305b7fe65645d42803ba4a998f64cd043795339","observed":"daa8c363ccb2a79ad9d2e4e31305b7fe65645d42803ba4a998f64cd043795339","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"lineage","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"1/2/0","observed":"1/2/0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"residual","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"0","observed":"0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"daymet","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"6.68477","observed":"6.68477","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"sub_fuzz","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"120/3","observed":"120/3","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"plot_id","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"252/7","observed":"252/7","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"missing_evalid","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"257/3","observed":"257/3","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"unpinned","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"258/6","observed":"258/6","verdict":"pass","exit_code":0}
+{"ts":"2026-12-20T16:10:51.365254Z","bead":"BD-166","step":"duplicate","input_sha256":"29dbf81ce83fb7953e6f25891dac8fbee0f0903793622aa7680698bfc887e4e9","expected":"1/true","observed":"1/true","verdict":"pass","exit_code":0}

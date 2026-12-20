@@ -1,0 +1,112 @@
+ff-wp-10-o5t.24
+At a266b18c the Sabine Pine decision records exact support for each supplied period. Seven regression tests include all 81 four-cell tables and all 15 distinct count triples, widened denominators, empty support, archived issues, pending positions, suspended publications and the selected replay. All 303 verifier tests passed. The public evaluator used invented inputs for tests. The end-to-end path is explicitly synthetic. No publisher review, live mirror evidence, authorized kill assessment or gate record.
+
+Before the fix, with the regression tests alone.
+RCH 30160879672624393 on vmi1293453, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 0a90ed70a032079b38d499e4e2e70a0a51ea4bbb94ab869df5b99181e6cf3f2b
+running 6 tests
+test gates::wedge01::tests::ttpt_binding::counts_archive_and_nonobservable_cells_change_the_measurement ... FAILED
+test gates::wedge01::tests::ttpt_binding::missing_snapshot_identities_do_not_substitute_for_missing_evidence ... FAILED
+test gates::wedge01::tests::ttpt_binding::pending_positions_change_the_record_without_creating_a_pin ... FAILED
+test gates::wedge01::tests::ttpt_binding::pending_release_names_cannot_carry_control_or_coordinate_fields ... FAILED
+test gates::wedge01::tests::ttpt_binding::exact_support_survives_a_denominator_larger_than_u64_and_zero_cells ... FAILED
+test gates::wedge01::tests::ttpt_binding::suspension_binds_the_notice_identity_and_only_the_selected_frozen_replay ... FAILED
+test result: FAILED. 0 passed; 6 failed; 0 ignored; 0 measured; 252 filtered out; finished in 0.01s
+
+RCH 30160879672624417 on hz3, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 98b8dabf9e320891b0a19b65c503f6dfc2ca411e94668c8d9de2b9e78029334d
+[RCH] clean-overlay receipt: base=a266b18cc0f72511d2780efcd37f6dff164e0f06 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=8dc7fa3250767120472ea8479cc9caf3f4c0cd6d
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --lib --tests -- --test-threads=2
+running 259 tests
+test gates::kill_data::tests::kd01_archived_issue_accepted_at_m0 ... ok
+test gates::kill_data::tests::kd01_counts_provisional_logged ... ok
+test gates::kill_data::tests::kd01_gulf_south_is_transferred ... ok
+test gates::kill_data::tests::kd01_kd02_outcome_blocked_by_data ... ok
+test gates::kill_data::tests::kd01_la_only_owner_thresholds ... ok
+test gates::kill_data::tests::kd01_pending_268_counts_neither ... ok
+test gates::kill_data::tests::kd01_release_sequence_evaluates_each_release ... ok
+test gates::kill_data::tests::kd01_ttpt_no_ldaf_swap ... ok
+test gates::kill_data::tests::kd01_ttpt_share_qty_cells ... ok
+test gates::kill_data::tests::kd01_ttpt_two_consecutive_strict ... ok
+test gates::kill_data::tests::kd01_tx_boundaries ... ok
+test gates::wedge01::tests::ttpt_binding::counts_archive_and_nonobservable_cells_change_the_measurement ... ok
+test gates::wedge01::tests::ttpt_binding::exact_support_survives_a_denominator_larger_than_u64_and_zero_cells ... ok
+test gates::wedge01::tests::ttpt_binding::four_cell_tables_replay_the_decision_from_the_recorded_counts ... ok
+test gates::wedge01::tests::ttpt_binding::missing_snapshot_identities_do_not_substitute_for_missing_evidence ... ok
+test gates::wedge01::tests::ttpt_binding::pending_positions_change_the_record_without_creating_a_pin ... ok
+test gates::wedge01::tests::ttpt_binding::pending_release_names_cannot_carry_control_or_coordinate_fields ... ok
+test gates::wedge01::tests::ttpt_binding::suspension_binds_the_notice_identity_and_only_the_selected_frozen_replay ... ok
+test gates::wedge01::tests::wedge01_observed_issue_digests_follow_the_expected_calendar ... ok
+test gates::wedge01::tests::wedge01_pending_issue_neither ... ok
+test gates::wedge01::tests::wedge01_positive_evidence_matrix ... ok
+test gates::wedge01::tests::wedge01_rehearsal_keeps_missing_issues_out_of_scope ... ok
+test gates::wedge01::tests::wedge01_ttpt_both_over_half_freezes_replay ... ok
+test gates::wedge01::tests::wedge01_ttpt_mixed_issue_case ... ok
+test gates::wedge01::tests::wedge01_ttpt_suspended_counts_as_fail ... ok
+test result: ok. 259 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+running 23 tests
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.49s
+running 16 tests
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+running 3 tests
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+running 2 tests
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+RCH_REQUIRE_REMOTE=1 RCH_QUEUE_WHEN_BUSY=1 bash e2e/wedge_evidence_join.sh
+Generated SQLite data and marked token extracts only. Each overlay supplies a single generated NDJSON batch.
+quarantine 84 responses in both orders. RCH 30160879672624419 on vmi1156319, exit 0, acknowledged, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=a266b18cc0f72511d2780efcd37f6dff164e0f06 overlay-fingerprint=9ee013541b944afe0366fda968b4de555afc2837259ee4b6322522ec29661e2c tree=8dc7fa3250767120472ea8479cc9caf3f4c0cd6d
+SHA-256 input 99e7a46c8c6fcf36349f66405a0e3701cb3b2d9f29bdc0e4a473efa80b213f3d output 542406a089a8e5019939955e06a212aef94d89e987012d520a6259b11e1662f8
+join 40 responses in both orders. RCH 30160879672624424 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+[RCH] clean-overlay receipt: base=a266b18cc0f72511d2780efcd37f6dff164e0f06 overlay-fingerprint=14d7a0b903ef9842628d984e42ce1fb5f82c356ddbdfcd7ece1876396617f37d tree=8dc7fa3250767120472ea8479cc9caf3f4c0cd6d
+SHA-256 input 399bf8a2eee3b4e18993173b65faa78200794028daf2fd96a5ca8a5e49bd92b3 output 175ca1c3f0986fe006ccb99d1f3ef66dc34ea3cf6cd1651e74e52bb59726705d
+SHA-256 of checked 47-step log 1d486ed573aa18a66da919d953f75ae3f165b68b51e3971d77d9f2211df3f3cc
+step, expected, observed, exit
+half Pass Pass 0
+repeat Pass Pass 0
+backfill Pass Pass 0
+short-county Fail Fail 0
+short-pair Fail Fail 0
+high-pending Pending Pending 0
+freeze Fail Fail 0
+notice Fail Fail 0
+notice-pending Pending Pending 0
+la-short Fail Fail 0
+la-pass Pass Pass 0
+empty Pending Pending 0
+both-pending Pending Pending 0
+good-pending Pass Pass 0
+filtered Pass Pass 0
+no-pins mirror mirror 8
+rotated mirror mirror 8
+duplicate-release issue_key issue_key 8
+changed-region roster roster 8
+county-null visit visit 8
+county-text visit visit 8
+county-unknown roster roster 8
+wrong-state roster roster 8
+conflict conflict conflict 8
+sql remeasurement remeasurement 8
+sqlite remeasurement remeasurement 8
+edition remeasurement remeasurement 8
+release remeasurement remeasurement 8
+evalid remeasurement remeasurement 8
+cut remeasurement remeasurement 8
+calendar remeasurement remeasurement 8
+roster remeasurement remeasurement 8
+provisional provisional provisional 8
+source mirror mirror 8
+terms mirror mirror 8
+cas mirror mirror 8
+vintage mirror mirror 8
+sqlite-bytes mirror mirror 8
+missing-position calendar calendar 8
+changed-row remeasurement remeasurement 8
+bad-token quantity quantity 8
+missing-receipt shape shape 8
+swap-in-transit anchor anchor 8
+region-in-transit anchor anchor 8
+drop-support anchor anchor 8
+missing-anchor anchor anchor 8
+change-share anchor anchor 8

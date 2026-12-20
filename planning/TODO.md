@@ -14,17 +14,53 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check the Hargreaves reference calculation, fractional cell coverage,
     missing days, the leap-year calendar and measurement interval endpoints.
     [Ingest results](../docs/delivery/artifacts/40acea7ad0941e0c563835376b5061fcfe04cce1182f8777150ae34f1260b731) at c32b3f89 record 439 passes and four ignored tests.
-- [ ] Compile remeasurement pairs in quarantine (ff-wp-05-5uf.58).
-  - [ ] Select evaluations by publication cut and verify the snapshot roster.
-  - [ ] Resolve plot ancestry, deduplicate visits and exclude held-out lineages.
-  - [ ] Preserve nonpositive increments, status and source units. Keep raw
+- [x] Compile remeasurement pairs in quarantine (ff-wp-05-5uf.58).
+  - [x] Select evaluations by publication cut and verify the snapshot roster.
+  - [x] Resolve plot ancestry, deduplicate visits and exclude held-out lineages.
+  - [x] Preserve nonpositive increments, status and source units. Keep raw
     identifiers and key material out of the crossing and diagnostics.
-  - [ ] Re-read both corpora and the pre-outcome manifest through S0 and
-    exercise the independent growth consumer on the compiled bytes.
+  - [x] Reproduce the metadata leak, then test the refusal on six text paths.
+  - [x] Reproduce all three synthetic files, 64 shuffled panels and the four-state
+    roster. Run the 12-step logged replay at `8049786b`.
+  - [x] Re-read both corpora and the pre-outcome manifest through S0.
+    [Producer and consumer results](../docs/delivery/artifacts/7c55bbcabb9a6064cc932568ba2d2b9f640cc84297a8d762361ed94c621d789e)
+    cover 482 ingest tests, three opt-in Poppler tests and 523 growth tests.
+    Cross-account custody and the live FIADB dialect still require review.
 - [x] Validate TreeMap stand priors before sampling (ff-wp-05-5uf.59).
   - [x] Test wrong stand, wrong design, missing support, component validity
     and valid assimilation through the public entry point at R=1 and R=8.
     [All 31 integration tests passed](../docs/delivery/artifacts/11128c9ad85e2f9b9a0c923893ec48f0f7c55fbc771f77a52666d5e3a4c436cf) at d94e3427, including a 512-draw comparison.
+- [ ] Check the fit inputs after decoding (ff-wp-05-5uf.60).
+  - [x] Reproduce six failures at `8049786b` with the new tests alone.
+  - [x] Require unambiguous conditions and chronological visits. Validate exact
+    exposure against status, censoring and REMPER before filtering either roster.
+  - [x] Compare tied stems in reversed order, including mixed measurement heights.
+  - [x] Check the standard growth suite at `faa25fc2` including 12 crossing tests.
+  - [ ] Run recovery, roll-forward and simulation-based calibration on the
+    assumed fixture in release mode. Keep the missing owner measurements explicit.
+- [ ] Check the returned coefficients at the iteration limit (ff-wp-05-5uf.61).
+  - [x] Reproduce the previous score and likelihood after the last accepted
+    update on both growth laws and mortality. All three tests failed with a
+    single allowed iteration on the previous implementation.
+  - [x] Replay the fits across 16 budgets, including short traces and zero-budget
+    refusal. Compare the reported values with fresh likelihood evaluations.
+  - [ ] Check a shortened Newton step, cancellation, covariance and recovery.
+- [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
+  - [x] Hold the selected publication hashes and verdict fixed and change
+    suppression counts, archive status, pending periods and notice identity.
+  - [x] Keep exact cell counts and the expected issue order in measurements.
+    Preserve zero support and the selected frozen replay without copying prices.
+  - [x] Check 81 four-cell tables, including exactly half suppressed.
+  - [x] Recheck the price and forest thresholds, fallback and synthetic refusal.
+  - [x] Replay all 47 cases from quarantine to the synthetic decision.
+    [The retained results](../docs/delivery/artifacts/b3a51926ff70b17d11f543a7322fa1e32cae1e9b455ef4f42799cba55aee53c7)
+    cover 303 verifier tests at `a266b18c`, 15 generated scenarios, 27 invalid
+    inputs and five changes in transit. No live decision was filed.
+- [ ] Bind the separate fallback assessment to its supporting data (ff-wp-10-o5t.25).
+  - [ ] Test altered source evidence for a fixed fallback decision.
+  - [ ] Preserve exact LA counts, thresholds, query and price support.
+  - [ ] Include the chosen source set and frozen snapshot in the disposition.
+    Check the no-action case and keep the drills separate from live records.
 - [ ] Retain each result, check the committed tree through RCH and reconcile
   the local branches. Keep live mirror custody, M1 and calibration gates open.
 

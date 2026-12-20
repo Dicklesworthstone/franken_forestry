@@ -7,26 +7,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Check both ready queues, CASS, recent commits and the live build queue.
   Trace BD-331 from the pair counter through the price check and fallback.
-- [ ] **ff-wp-10-o5t.22** Check county support before applying the thresholds.
+- [x] **ff-wp-10-o5t.22** [Check county support](../docs/delivery/artifacts/081f3eeeedd93ee2de4cfabfa416a7f69a41436793093d662a73a209d62992a8) before applying the thresholds.
   - [x] Reproduce the false pass. RCH job `30160879672623640` accepted 19 listed
     counties for a claimed 20 on `be3cf02b` with the regression tests.
   - [x] Reconcile each count with unique, sorted FIPS and plausible pair totals in `671adfdb`.
   - [x] Check East Texas membership and the remaining statewide pairs.
-  - [ ] Test empty support, real counter output and both threshold boundaries.
-- [ ] **ff-wp-10-o5t.23** Bind the forest input to the decision.
-  - [ ] Test absent, competing and substituted snapshots and a changed digest.
+  - [x] Test empty support, real counter output and both threshold boundaries.
+- [x] **ff-wp-10-o5t.23** [Bind the forest input](../docs/delivery/artifacts/a0bb1a4f1e56003c4afea0842ca56bc48d22968071285821e11f3dd37f8bcd3e) to the decision.
+  - [x] Test absent, competing and substituted snapshots and a changed digest.
   - [x] Bind the FIADB sources to the release and volume edition. The same
-    pre-fix run passed without any state pins and retained one measurements
-    digest across two different databases.
-  - [ ] Preserve the pending and synthetic paths and the price-only checks.
-  - [ ] Keep measurements counts-only and distinguish different checked inputs.
-- [ ] **ff-wp-03-bmd.31** Connect the SQLite result to the Rust county check.
+    pre-fix run passed without any state pins. Changing a state digest left
+    the recorded measurements unchanged.
+  - [x] Preserve the pending and synthetic paths and the price-only checks.
+  - [x] Keep measurements counts-only and distinguish different checked inputs.
+- [x] **ff-wp-03-bmd.31** [Connect the SQLite result](../docs/delivery/artifacts/e9c6f24172ba3dd1b8df19a8b03b07c4f728dc2f43d7e5afbb664c09a75480d9) to the Rust county check.
   - [x] Return sorted supported FIPS only on request. Verify the default growth SQL
     matches `be3cf02b` byte for byte. Reproduce both report fixtures in `671adfdb`.
   - [x] Test duplicate conditions, absent intervals, exact thresholds, no visits, and West Louisiana.
   - [x] Compare the standalone and captured ZIP paths. All 23 FIADB Python tests
     passed. Check document and plot identifiers stay out.
-  - [ ] Import the pinned report into the verifier. Refuse altered bytes, wrong selections,
+  - [x] Import the pinned report into the verifier. Refuse altered bytes, wrong selections,
     wrong states and impossible counts. Replay actual output from generated state databases.
 - [x] Compare the 72 generated reports with the expected counties and pair counts
   derived directly from visit indices. Both input orders matched for both states.
@@ -37,8 +37,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Document the opt-in output and evidence requirements in `b2ab1e4f`.
 - [x] Compile the verifier tests through RCH. Three direct test requests timed
   out in the queue. Build `30160879672623705` produced the test executables.
-- [ ] Run the hash-checked verifier library test executable through RCH.
-- [ ] Retain separate evidence and recheck all closures, the 18 checks and Git.
+- [x] Run the hash-checked verifier library tests through RCH. Job `30160879672623848`
+  passed all 252, with zero ignored or filtered out.
+- [x] Retain separate evidence for each closure. No live BD-331 decision was made.
+- [ ] Recheck all closures, the 18 repository checks and Git.
 
 ## Run the PDF converter inside the mirror
 

@@ -1,0 +1,153 @@
+ff-wp-03-bmd.31. Import the occupied county sets from the pinned FIADB report.
+Generated SQLite tables and a loopback Week-1 ZIP. Texas supplied 20 counties and 200 pairs. West Louisiana had four counties and 40 pairs after one lost its last eligible visit. No live database, approved county roster, threshold or gate record.
+
+Clean build of 671adfdb6d5c18b902952660ac1bdf09875845ca. RCH 30160879672623705 on vmi1293453, exit 0 acknowledged and released.
+cargo build -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --profile test --tests --message-format=json-render-diagnostics
+{"reason":"build-finished","success":true}
+[RCH] clean-overlay receipt: base=671adfdb6d5c18b902952660ac1bdf09875845ca overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=3cd52395dd37e9eecb08eb5039b7bca85be278ec
+RCH job 30160879672623848 on vmi1153651, exit 0 acknowledged and released. Three cargo test requests expired before admission. The test build and execution ran as separate RCH commands.
+Take the library test executable reported by Cargo (fforest_verify-993099656f6f17da in this run) as fforest_verify in a dedicated directory. Record its SHA-256 on the build worker before transfer. Execute with rch exec --job --require-remote -- python3 -BI check.py.
+from pathlib import Path
+import os,hashlib,sys
+test=Path('fforest_verify')
+got = hashlib.sha256(test.read_bytes()).hexdigest()
+if got != '840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410':
+    sys.exit("mismatched test executable")
+print("fforest_verify sha256",got,flush=True)
+os.execv('./fforest_verify',['fforest_verify','--test-threads=2'])
+fforest_verify sha256 840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410
+running 252 tests
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+[RCH] remote vmi1153651 (9.4s)
+
+test gates::wedge01::tests::wedge01_growth_report_refuses_substitution ... ok
+test gates::wedge01::tests::wedge01_growth_uses_qualifying_counties_from_both_sqlite_reports ... ok
+
+python3 -BI -m unittest discover -s tests -p 'test_fiadb*.py' -v
+test_changed_store_objects (test_fiadb_capture.Capture.test_changed_store_objects) ... ok
+test_extra_member_or_corrupt_archive (test_fiadb_capture.Capture.test_extra_member_or_corrupt_archive) ... ok
+test_handoff_is_unambiguous_public_and_settled (test_fiadb_capture.Capture.test_handoff_is_unambiguous_public_and_settled) ... ok
+test_offline_measurement_matches_the_member (test_fiadb_capture.Capture.test_offline_measurement_matches_the_member) ... ok
+test_release_and_member_substitutions (test_fiadb_capture.Capture.test_release_and_member_substitutions) ... ok
+test_binary_substitutions_reach_the_command (test_fiadb_counts.Command.test_binary_substitutions_reach_the_command) ... ok
+test_database_and_executable_pins (test_fiadb_counts.Command.test_database_and_executable_pins) ... ok
+test_evaluation_and_conflicting_repeats (test_fiadb_counts.Command.test_evaluation_and_conflicting_repeats) ... ok
+test_growth_interval_types_and_conflicts (test_fiadb_counts.Command.test_growth_interval_types_and_conflicts) ... ok
+test_growth_matches_type_to_the_selected_population (test_fiadb_counts.Command.test_growth_matches_type_to_the_selected_population) ... ok
+test_growth_roster_and_pins (test_fiadb_counts.Command.test_growth_roster_and_pins) ... ok
+test_growth_shortfall (test_fiadb_counts.Command.test_growth_shortfall) ... ok
+test_growth_support_tracks_only_counties_with_eligible_pairs (test_fiadb_counts.Command.test_growth_support_tracks_only_counties_with_eligible_pairs) ... ok
+test_growth_west_la_has_no_invented_threshold (test_fiadb_counts.Command.test_growth_west_la_has_no_invented_threshold) ... ok
+test_malformed_schema_and_content (test_fiadb_counts.Command.test_malformed_schema_and_content) ... ok
+test_provenance_read_only_and_replay (test_fiadb_counts.Command.test_provenance_read_only_and_replay) ... ok
+test_scope_and_thresholds_on_disk (test_fiadb_counts.Command.test_scope_and_thresholds_on_disk) ... ok
+test_sidecars_are_not_ignored (test_fiadb_counts.Command.test_sidecars_are_not_ignored) ... ok
+test_absent_population_differs_from_zero_eligible_visits (test_fiadb_counts.Predicate.test_absent_population_differs_from_zero_eligible_visits) ... ok
+test_byte_strings_do_not_supply_codes_or_years (test_fiadb_counts.Predicate.test_byte_strings_do_not_supply_codes_or_years) ... ok
+test_conflict_checked_before_deduplication (test_fiadb_counts.Predicate.test_conflict_checked_before_deduplication) ... ok
+test_provisional_window_and_join (test_fiadb_counts.Predicate.test_provisional_window_and_join) ... ok
+test_shared_county_and_pair_boundaries (test_fiadb_counts.Predicate.test_shared_county_and_pair_boundaries) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 12.720s
+
+OK
+
+Default growth SQL byte-identical to be3cf02b: 297e7e37ae9d2a8e1339dcdd7fa87d018d0d90ec5cf8973cd92266cac601b40a
+TX original query c6ad45037b6bf40749e9c5b2ee5adacd61757cfb9e37fcc9f231b26ee16c6252
+TX report b5e8a29960c28d82e7efa741fc124d8305f96c8197d1b18fc08acc49ee1d1eb1 1091
+LA original query 11b0d57cbd5965c80a767d97be982d26872aba3336f5123885e57fc42e02de40
+LA report 27dd6f661d623bd13e488a728c01e23c26a338fd6104633fac7f9ac887e2146a 954
+
+Independent index-based comparison: 72/72 reports matched, TX and LA, forward and reverse order, repeated visits, zero and NULL periods.
+
+Generation and independent comparison scripts for python3 -BI from the repo root. Exact reproduction of report digests also requires matching SQLite and member bytes.
+import sys, json, hashlib
+from pathlib import Path
+sys.path.insert(0,str(Path("tests").resolve()))
+import test_fiadb_counts as cases
+cases.Command.setUpClass()
+for state in ('TX', 'LA'):
+    case = cases.Command()
+    case.setUp()
+    try:
+        selection = case.growth_data()
+        if state == 'LA':
+            case.change("""
+                UPDATE POP_EVAL SET STATECD=22;
+                UPDATE POP_EVAL_TYP SET STATECD=22;
+                UPDATE PLOT SET STATECD=22;
+                UPDATE PLOT SET REMPER=NULL WHERE COUNTYCD=3;
+            """)
+            selection.update(state='LA', counties={f"22{i:03}": "west_la" if i <= 5 else "other"
+                                                    for i in range(1, 21)})
+        report = case.growth(selection, state=state, support=True)
+        ordinary = case.growth(selection, state=state)
+        print(state,'original query',ordinary['predicate_sha256'])
+        raw = case.run_command("--growth-selection",str(case.root / 'private-review.json'),
+            "--selection-sha256",report["selection_sha256"],"--county-support",state=state).encode()
+        assert json.loads(raw) == report
+        assert b'private' not in raw and b'PLT_CN' not in raw
+        target = Path("crates/fforest-verify/tests/fixtures") / ("growth_" + state.lower() + ".json")
+        if target.exists():
+            assert target.read_bytes() == raw
+        else:
+            with target.open('xb') as fp:
+                fp.write(raw)
+        print(state, 'report', hashlib.sha256(raw).hexdigest(),len(raw))
+        print(raw.decode())
+    finally:
+        case.doCleanups()
+
+"""Compare generated integer visit data with both real CLI paths for state support."""
+from contextlib import closing
+from itertools import product
+from pathlib import Path
+import sqlite3
+import sys
+sys.path.insert(0,str(Path("tests").resolve()))
+import test_fiadb_counts as driver
+driver.Command.setUpClass()
+checked = 0
+for state, clusters, total, reverse, omit in product(("TX","LA"), (19,20,21), (199,200,201), (0,1), (0,1)):
+    case=driver.Command()
+    case.setUp()
+    try:
+        prefix, region = (48,"east_tx") if state=="TX" else (22,"west_la")
+        # Independent truth comes from visit indices, not another aggregate SQL query.
+        labels = [1, 10, 100, 999, *range(26,43)][:clusters]
+        visits = [(i, labels[i%clusters]) for i in range(total)]
+        remain = [code for i,code in visits if not omit or (code!=100 and i%9!=0)]
+        regional = [code for code in remain if code%2==1]
+        def keys(codes):
+            return sorted({f"{prefix}{code:03}" for code in codes})
+        selection = case.growth_data()
+        selection.update(state=state,counties={f"{prefix}{k:03}":region if k%2 else "other" for k in labels})
+        with closing(sqlite3.connect(case.path)) as db:
+            db.executescript("""
+                DELETE FROM PLOT;
+                DELETE FROM COND;
+                DELETE FROM POP_PLOT_STRATUM_ASSGN;
+            """)
+            for name in ("POP_EVAL","POP_EVAL_TYP"):
+                db.execute("UPDATE "+name+" SET STATECD=?", (prefix,))
+            for i,code in visits[::-1] if reverse else visits:
+                years = None if omit and code==100 else 0 if omit and i%9==0 else 5.1
+                key=f"private-{i}"
+                db.execute("INSERT INTO POP_PLOT_STRATUM_ASSGN VALUES (?,?)",(key,driver.PIN))
+                for dup in range(1+i%2):
+                    db.execute("INSERT INTO COND VALUES (?,1,161)",(key,))
+                    db.execute("INSERT INTO PLOT VALUES (?,?,?,?,?,?)",(key,f"prev-{i}",prefix,code,2015+i%11,years))
+            db.commit()
+        actual = case.growth(selection,state=state,support=True)
+        assert actual["county_support"]==dict(statewide=keys(remain),region=keys(regional))
+        assert actual["statewide"]==dict(counties=len(keys(remain)),pairs=len(remain))
+        assert actual["region"]==dict(name=region,counties=len(keys(regional)),pairs=len(regional))
+        if state=="TX":
+            assert actual["tx_shortfall"]==dict(counties=max(20-len(keys(remain)),0),pairs=max(200-len(remain),0))
+        else:
+            assert "tx_shortfall" not in actual
+        checked += 1
+    finally:
+        case.doCleanups()
+print(f"Independent index-based comparison: {checked}/72 reports matched, TX and LA, forward and reverse order, repeated visits, zero and NULL periods.")

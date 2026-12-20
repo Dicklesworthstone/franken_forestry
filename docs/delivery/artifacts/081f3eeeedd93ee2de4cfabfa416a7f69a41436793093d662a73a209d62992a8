@@ -1,0 +1,39 @@
+ff-wp-10-o5t.22. Reconcile the statewide and regional pair counts with county membership.
+The prior verifier passed when 19 Texas FIPS backed a claim of 20. The new test also checks repeated counties, the regional complement, and impossible pair totals. Generated visits only. No live support claim.
+
+RCH 30160879672623640 on hz2, be3cf02b with the new regression tests alone. Exit 101 acknowledged and released.
+test gates::wedge01::tests::wedge01_fia_rejects_inconsistent_county_support ... FAILED
+test gates::wedge01::tests::wedge01_fia_measurements_identify_the_checked_bytes ... FAILED
+test gates::wedge01::tests::wedge01_fia_requires_the_selected_state_release ... FAILED
+  left: Ok(Pass)
+ right: Err(RefusalCode(218))
+  left: Digest32([110, 2, 107, 188, 218, 159, 59, 250, 28, 188, 117, 243, 121, 129, 252, 52, 174, 126, 41, 69, 9, 140, 149, 116, 88, 82, 99, 214, 14, 112, 44, 116])
+ right: Digest32([110, 2, 107, 188, 218, 159, 59, 250, 28, 188, 117, 243, 121, 129, 252, 52, 174, 126, 41, 69, 9, 140, 149, 116, 88, 82, 99, 214, 14, 112, 44, 116])
+  left: Ok(Pass)
+ right: Err(RefusalCode(258))
+
+Clean build of 671adfdb6d5c18b902952660ac1bdf09875845ca. RCH 30160879672623705 on vmi1293453, exit 0 acknowledged and released.
+cargo build -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --profile test --tests --message-format=json-render-diagnostics
+{"reason":"build-finished","success":true}
+[RCH] clean-overlay receipt: base=671adfdb6d5c18b902952660ac1bdf09875845ca overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=3cd52395dd37e9eecb08eb5039b7bca85be278ec
+RCH job 30160879672623848 on vmi1153651, exit 0 acknowledged and released. Three cargo test requests expired before admission. The test build and execution ran as separate RCH commands.
+Take the library test executable reported by Cargo (fforest_verify-993099656f6f17da in this run) as fforest_verify in a dedicated directory. Record its SHA-256 on the build worker before transfer. Execute with rch exec --job --require-remote -- python3 -BI check.py.
+from pathlib import Path
+import os,hashlib,sys
+test=Path('fforest_verify')
+got = hashlib.sha256(test.read_bytes()).hexdigest()
+if got != '840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410':
+    sys.exit("mismatched test executable")
+print("fforest_verify sha256",got,flush=True)
+os.execv('./fforest_verify',['fforest_verify','--test-threads=2'])
+fforest_verify sha256 840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410
+running 252 tests
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+[RCH] remote vmi1153651 (9.4s)
+
+test gates::wedge01::tests::wedge01_dedupe_invariant ... ok
+test gates::wedge01::tests::wedge01_fia_pass_at_threshold ... ok
+test gates::wedge01::tests::wedge01_fia_rejects_inconsistent_county_support ... ok
+test gates::wedge01::tests::wedge01_fia_support_from_the_pair_counter ... ok
+test gates::wedge01::tests::wedge01_monotone_thresholds ... ok
+test gates::wedge01::tests::wedge01_pair_predicate ... ok

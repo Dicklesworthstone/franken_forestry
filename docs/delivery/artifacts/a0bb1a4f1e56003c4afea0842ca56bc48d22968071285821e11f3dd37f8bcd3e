@@ -1,0 +1,83 @@
+ff-wp-10-o5t.23. Require checked FIADB snapshots for a decisive evaluation.
+Without a state pin the previous verifier passed. Changing a valid state digest preserved the measurement bytes. Checks on synthetic and in-memory inputs only. No BD-114 admission, BD-179 receipt, owner LA decision or BD-331 record.
+
+RCH 30160879672623640 on hz2, be3cf02b with the new regression tests alone. Exit 101 acknowledged and released.
+test gates::wedge01::tests::wedge01_fia_rejects_inconsistent_county_support ... FAILED
+test gates::wedge01::tests::wedge01_fia_measurements_identify_the_checked_bytes ... FAILED
+test gates::wedge01::tests::wedge01_fia_requires_the_selected_state_release ... FAILED
+  left: Ok(Pass)
+ right: Err(RefusalCode(218))
+  left: Digest32([110, 2, 107, 188, 218, 159, 59, 250, 28, 188, 117, 243, 121, 129, 252, 52, 174, 126, 41, 69, 9, 140, 149, 116, 88, 82, 99, 214, 14, 112, 44, 116])
+ right: Digest32([110, 2, 107, 188, 218, 159, 59, 250, 28, 188, 117, 243, 121, 129, 252, 52, 174, 126, 41, 69, 9, 140, 149, 116, 88, 82, 99, 214, 14, 112, 44, 116])
+  left: Ok(Pass)
+ right: Err(RefusalCode(258))
+
+Clean build of 671adfdb6d5c18b902952660ac1bdf09875845ca. RCH 30160879672623705 on vmi1293453, exit 0 acknowledged and released.
+cargo build -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --profile test --tests --message-format=json-render-diagnostics
+{"reason":"build-finished","success":true}
+[RCH] clean-overlay receipt: base=671adfdb6d5c18b902952660ac1bdf09875845ca overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=3cd52395dd37e9eecb08eb5039b7bca85be278ec
+RCH job 30160879672623848 on vmi1153651, exit 0 acknowledged and released. Three cargo test requests expired before admission. The test build and execution ran as separate RCH commands.
+Take the library test executable reported by Cargo (fforest_verify-993099656f6f17da in this run) as fforest_verify in a dedicated directory. Record its SHA-256 on the build worker before transfer. Execute with rch exec --job --require-remote -- python3 -BI check.py.
+from pathlib import Path
+import os,hashlib,sys
+test=Path('fforest_verify')
+got = hashlib.sha256(test.read_bytes()).hexdigest()
+if got != '840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410':
+    sys.exit("mismatched test executable")
+print("fforest_verify sha256",got,flush=True)
+os.execv('./fforest_verify',['fforest_verify','--test-threads=2'])
+fforest_verify sha256 840c4260b591090e27df0e1d62dee8f0012330a4e28e192795f553a015997410
+running 252 tests
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+[RCH] remote vmi1153651 (9.4s)
+
+test gates::wedge01::tests::wedge01_counts_only_leave_ingest ... ok
+test gates::wedge01::tests::wedge01_fia_counts_from_pinned_evalid ... ok
+test gates::wedge01::tests::wedge01_fia_measurements_identify_the_checked_bytes ... ok
+test gates::wedge01::tests::wedge01_fia_order_aliases_pending_and_conflicts ... ok
+test gates::wedge01::tests::wedge01_fia_requires_the_selected_state_release ... ok
+test gates::wedge01::tests::wedge01_missing_snapshot_258 ... ok
+test gates::wedge01::tests::wedge01_observed_issue_digests_follow_the_expected_calendar ... ok
+test gates::wedge01::tests::wedge01_rehearsal_keeps_missing_issues_out_of_scope ... ok
+test gates::wedge01::tests::wedge01_synthetic_input_refused ... ok
+
+RCH 30160879672623664 on vmi1149989, exit 0 acknowledged and released. Replay of the 40 fixtures retained at c9a8017c. Input SHA-256 399bf8a2eee3b4e18993173b65faa78200794028daf2fd96a5ca8a5e49bd92b3.
+[RCH] remote vmi1149989 (455.1s)
+[RCH] clean-overlay receipt: base=671adfdb6d5c18b902952660ac1bdf09875845ca overlay-fingerprint=33ef5fad41bc8724b5a1c2dbe3ab2adccd98c89c69906c6926efffdd4db56ff6 tree=3cd52395dd37e9eecb08eb5039b7bca85be278ec
+Matched all 40 responses against the stored Rust fixture, including provenance.
+
+from pathlib import Path
+import hashlib, re, subprocess, sys
+blob = subprocess.check_output(["git","show","c9a8017c2e51035f79c66c0458b5daa698a4b72e:crates/fforest-verify/tests/topaz_replay_h7wxrcyc.rs"])
+rows = re.findall(rb'^\(r###"(.*?)"###, r###"(.*?)"###\),$', blob, re.M)
+assert len(rows) == 40 and rows == rows[::-1]
+packets = b''.join(row+b'\n' for row, _ in rows)
+assert hashlib.sha256(packets).hexdigest() == '399bf8a2eee3b4e18993173b65faa78200794028daf2fd96a5ca8a5e49bd92b3'
+if len(sys.argv) == 1:
+    sys.stdout.buffer.write(packets)
+else:
+    actual = [ln[6:] for ln in Path(sys.argv[1]).read_bytes().splitlines() if ln.startswith(b'WEDGE ')]
+    assert actual == [answer for _,answer in rows]
+    print('Matched all',len(actual),'responses against the stored Rust fixture, including provenance.')
+
+test_clean_control_and_negative_isolation (test_wedge_evidence_join.JoinInputs.test_clean_control_and_negative_isolation) ... ok
+test_query_filter_and_duplicate_histories (test_wedge_evidence_join.JoinInputs.test_query_filter_and_duplicate_histories) ... ok
+test_transport_anchor_is_out_of_band (test_wedge_evidence_join.JoinInputs.test_transport_anchor_is_out_of_band) ... ok
+test_join (test_wedge_join_replay.Replay.test_join) ... ok
+test_clock_and_wrong_oracle (test_wedge_rehearsal.ProcessTests.test_clock_and_wrong_oracle) ... ok
+test_county_block_replay (test_wedge_rehearsal.ProcessTests.test_county_block_replay) ... ok
+test_process_cases (test_wedge_rehearsal.ProcessTests.test_process_cases) ... ok
+test_replay_after_interrupted_log (test_wedge_rehearsal.ProcessTests.test_replay_after_interrupted_log) ... ok
+test_county_identity_before_counting (test_wedge_rehearsal.WedgeTests.test_county_identity_before_counting) ... ok
+test_false_threshold_and_region (test_wedge_rehearsal.WedgeTests.test_false_threshold_and_region) ... ok
+test_filter_membership_and_substitution (test_wedge_rehearsal.WedgeTests.test_filter_membership_and_substitution) ... ok
+test_grid (test_wedge_rehearsal.WedgeTests.test_grid) ... ok
+test_price_table (test_wedge_rehearsal.WedgeTests.test_price_table) ... ok
+test_revision_order (test_wedge_rehearsal.WedgeTests.test_revision_order) ... ok
+test_visit_agreement (test_wedge_rehearsal.WedgeTests.test_visit_agreement) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.625s
+
+OK
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches

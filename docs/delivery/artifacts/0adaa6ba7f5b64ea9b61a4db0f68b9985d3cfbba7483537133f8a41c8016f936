@@ -1,0 +1,30 @@
+ff-wp-05-5uf.56
+At 3e13fd4f the tests exposed an unrelated manifest, changed cut, duplicate visit and a modified candidate manifest. The fix checks both designs, the capture roster, the training cut and candidate lineage. Supplied in-memory cases only. No live evaluation or holdout acceptance.
+
+Before the fix, with the regression tests alone.
+RCH 30160879672624270 on trj, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output b8d7c3e652ed82b463609389a7ef4e6f06d06d69a080cef6376965da369a5303
+running 4 tests
+test fit::design::tests::frozen_holdout_rejects_another_cut_or_capture ... FAILED
+test fit::design::tests::frozen_holdout_rejects_duplicate_and_relabelled_epochs ... FAILED
+test fit::design::tests::frozen_holdout_substitution_refused_by_both_designs ... FAILED
+test inventory::skill::tests::candidate_id_reformed_with_k_m_lineage_set_and_717_refusal ... FAILED
+test result: FAILED. 0 passed; 4 failed; 0 ignored; 0 measured; 279 filtered out; finished in 0.00s
+
+RCH 30160879672624273 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 9f5f1eef28829b3c3eb214c5124fe337dd122ba2ce99f6afa7268c7f643c5034
+[RCH] clean-overlay receipt: base=17d5ae65b758e41d723fdff146d368032e7b8059 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=cd178f1823085607f4a4a4ed440694bbd18887ba
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib -- --test-threads=2
+running 284 tests
+test fit::design::tests::frozen_holdout_rejects_another_cut_or_capture ... ok
+test fit::design::tests::frozen_holdout_rejects_duplicate_and_relabelled_epochs ... ok
+test fit::design::tests::frozen_holdout_requires_snapshot_evidence ... ok
+test fit::design::tests::frozen_holdout_substitution_refused_by_both_designs ... ok
+test fit::design::tests::heldout_lineage_refuses_717 ... ok
+test fit::design::tests::mixed_volume_edition_refuses_258 ... ok
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test inventory::skill::tests::candidate_id_reformed_with_k_m_lineage_set_and_717_refusal ... ok
+test result: ok. 280 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 157.89s

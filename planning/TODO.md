@@ -5,13 +5,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 ## Move from public screening toward stand calibration (WP-05)
 
-- [ ] Bind fits to the frozen FIA holdout (ff-wp-05-5uf.56).
-  - [ ] Reproduce substitution of a disjoint manifest and deletion of held-out rows.
-  - [ ] Validate both inputs, cut, capture roster, edition, digest, lineage and
+- [x] Bind fits to the frozen FIA holdout (ff-wp-05-5uf.56).
+  - [x] Reproduce substitution of a disjoint manifest and deletion of held-out rows.
+  - [x] Validate both inputs, cut, capture roster, edition, digest, lineage and
     pair identity in growth and mortality. Check candidate registration too.
-- [ ] Compute county water balance from supplied Daymet cells (ff-wp-05-5uf.57).
-  - [ ] Check the Hargreaves reference calculation, fractional cell coverage,
+    [Growth results](../docs/delivery/artifacts/0adaa6ba7f5b64ea9b61a4db0f68b9985d3cfbba7483537133f8a41c8016f936) at 17d5ae65 record 280 passes and four ignored tests.
+- [x] Compute county water balance from supplied Daymet cells (ff-wp-05-5uf.57).
+  - [x] Check the Hargreaves reference calculation, fractional cell coverage,
     missing days, the leap-year calendar and measurement interval endpoints.
+    [Ingest results](../docs/delivery/artifacts/40acea7ad0941e0c563835376b5061fcfe04cce1182f8777150ae34f1260b731) at c32b3f89 record 439 passes and four ignored tests.
 - [ ] Compile remeasurement pairs in quarantine (ff-wp-05-5uf.58).
   - [ ] Select evaluations by publication cut and verify the snapshot roster.
   - [ ] Resolve plot ancestry, deduplicate visits and exclude held-out lineages.

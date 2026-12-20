@@ -1,0 +1,22 @@
+ff-wp-05-5uf.57
+County water balance from supplied daily cell series. Checks include the section 14.8 radiation and PET values, fractional weighting, ordering, leap years and unknown coverage. No live Daymet capture, TIGER intersection or calibration claim.
+
+RCH 30160879672624292 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 6c2adf56a14e03bbd19a54d1a846780c79a94097bfd4254510aa1e2ecea12d08
+[RCH] clean-overlay receipt: base=c32b3f89f9b3378ab9b09900c517cef094e8d052 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=0aedf6a04d910a0ee70016a9fd19ddcd1abb86f5
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib -- --test-threads=2
+running 443 tests
+test compile::corpus::tests::heldout_unreadable_by_agent ... ignored, requires a second OS user account without sealer custody access
+test compile::daymet::tests::bad_rows_and_duplicate_keys_refuse_without_partial_install ... ok
+test compile::daymet::tests::clock_and_cell_permutations_preserve_bits ... ok
+test compile::daymet::tests::county_area_weighted ... ok
+test compile::daymet::tests::leap_dec31_omitted ... ok
+test compile::daymet::tests::missing_days_and_cells_never_renormalize ... ok
+test compile::daymet::tests::outside_mirror_unknown ... ok
+test compile::daymet::tests::pet_kat_31n_d196 ... ok
+test compile::daymet::tests::ra_kat_31n_d196 ... ok
+test compile::daymet::tests::water_years_prev_plus_one ... ok
+test mirror::pdf::tests::installed_converter_requires_exact_pin_and_rechecks_before_layout ... ignored, requires an explicit Poppler fixture pin
+test sources::auctions_drivers::tests::installed_converter_to_presale_manifests ... ignored, requires an explicit Poppler fixture pin
+test sources::southern_prices::tests::issue_checks::installed_converter_to_ttpt_counts ... ignored, requires an explicit Poppler fixture pin
+test result: ok. 439 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 20.85s

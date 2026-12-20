@@ -1,0 +1,43 @@
+ff-wp-05-5uf.68
+BD-169 mortality estimator under independent censoring, synthetic 40-county panel. The case compared every held likelihood to survival, survival to the timed or midpoint removal, or the difference in survivals over the death window. It also checked all 12 terms, the paired minimum rule, CR1 cluster count, lack of survival or event support, cancellation and budget exhaustion. The selected model includes both planted effects and an extra log crown term. The mean absolute error is against the planted annual event probability, not field accuracy. No live estimation, approval, growth card or gate.
+
+FIA model tests and typed roster replay
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --test mfia_training -- mfia_ --nocapture --test-threads=1
+RCH 30162036042236237 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 019f85065fa5c2e86ad9b28b1f9309297860cca6b0fb793da1da18c834a6f192
+[RCH] clean-overlay receipt: base=b91e73b93c9a7c42e4524d6571b131d088944c03 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=d9d8ee33529bad7dd060fde8f866bda0f96b1cc8
+test fit::mfia::tests::mfia_cv_se_paired_county ... ok
+test fit::mfia::tests::mfia_eco_unit_pooling ... ok
+test fit::mfia::tests::mfia_fits_refuse_invalid_support_and_singular_columns ... ok
+test fit::mfia::tests::mfia_fold_rule_fips_hash ... ok
+test fit::mfia::tests::mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint ... ok
+test fit::mfia::tests::mfia_height_site_tree_design ... ok
+test fit::mfia::tests::mfia_ingrowth_condition_terms ... ok
+test fit::mfia::tests::mfia_limits_apply_to_the_whole_path ... ok
+test fit::mfia::tests::mfia_selection_uses_paired_county_means_and_per_row_loss ... ok
+test fit::mfia::tests::survival::mfia_mortality_budget_and_cancel ... ok
+test fit::mfia::tests::survival::mfia_mortality_requires_survival_and_event_support ... ok
+test mfia_bad_links_and_sampling_denominators_are_not_zeros ... ok
+test mfia_companion_must_have_previous_year_and_one_slot_per_stem ... ok
+test mfia_models_from_p8_replay_after_pair_and_stem_permutations ... ok
+test mfia_no_holdout_pair_in_training ... ok
+test mfia_nonpositive_increments_kept ... ok
+test mfia_population_filter ... ok
+test mfia_previous_inputs_are_bound_to_row_and_order ... ok
+test mfia_split_uses_prior_area_once_and_excludes_new_conditions ... ok
+test mfia_term_definitions ... ok
+test mfia_training_cut_as_of ... ok
+test mfia_unknowns_stay_out_of_their_own_selection_rosters ... ok
+test mfia_unmapped_dbh_protocol_refuses_before_competition ... ok
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 302 filtered out; finished in 0.65s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+Total 24 passed, 0 failed, 0 ignored.
+
+Growth all targets and T layer
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236229 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 8a7956c66b88d862357484b67d6086f9be80d42cbc41d92ccc924932d8321ef2
+[RCH] clean-overlay receipt: base=b91e73b93c9a7c42e4524d6571b131d088944c03 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=d9d8ee33529bad7dd060fde8f866bda0f96b1cc8
+Finished `dev` profile [unoptimized] target(s) in 4.57s
+Independent-censoring measurement
+stems=1920 survivors=859 timed=252 untimed=224 deaths=585 terms=[DiameterSquared, LargerBasalArea, LogCrown] held_annual_probability_mae=0.009106082668028164 max_score=0.000000000025434764046496178

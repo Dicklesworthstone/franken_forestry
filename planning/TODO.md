@@ -93,15 +93,35 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [Results](../docs/delivery/artifacts/b3ebeae66d832cb53293d06c8b67e7d0ced06cf42d62e97ed7c828ff6f1d93d5)
     include 715 core, 491 ingest and 560 growth passes. The previous visit
     stays in memory. Real use requires an approved way to supply those inputs.
-- [ ] Fit height and ingrowth on M-FIA inputs (ff-wp-05-5uf.67).
-  - [ ] Assign five folds with the county hash. Test paired county standard
+- [x] Fit height and ingrowth on M-FIA inputs (ff-wp-05-5uf.67).
+  - [x] Assign five folds with the county hash. Test paired county standard
     errors, fixed tie order, unequal county sizes and 29 versus 30 stems.
-  - [ ] Fit Wykoff on both height sources. Check the predicted change from
+  - [x] Fit Wykoff on both height sources. Check the predicted change from
     one diameter to another against a known curve.
-  - [ ] Fit Poisson counts through the full seven-term path. Keep the exposure
+  - [x] Fit Poisson counts through the full seven-term path. Keep the exposure
     offset, median new-tree diameter, density per subplot tree and CR1.
-  - [ ] Check predictions held out by county, rank failures, missing support,
-    cancellation and solver budgets. Retain the results.
+  - [x] Check predictions held out by county, rank failures, missing support,
+    cancellation and solver budgets. [Results](../docs/delivery/artifacts/1f65595d1badc492d5d799bd371eb42e33e6462f8f94db3bffbd292832a87cb6)
+    include the reversed 160-plot replay and all 569 standard growth tests.
+- [x] Fit M-FIA mortality under independent censoring (ff-wp-05-5uf.68).
+  - [x] Use all 12 candidates on one stem roster, with a county fold per
+    tree and a separate model selection path from the ingrowth counts.
+  - [x] Reuse the checked interval, removal and survivor contributions.
+    Compare each held-out likelihood with a separate calculation.
+  - [x] Recover the planted diameter and competition terms in 40 counties.
+    Check CR1, empty support, cancellation and budget exhaustion.
+    [All 24 focused tests passed](../docs/delivery/artifacts/dae14b53a65cd315695b8c42a4e1c69b8a791ef2fe5012daaadba2959e3f9cbb).
+    The synthetic fit selected both planted terms and an extra crown term.
+    Mean absolute annual probability error was 0.00911 on 1,920 held stems.
+- [ ] Fit M-FIA survivor diameter growth (ff-wp-05-5uf.69).
+  - [ ] Require the measurement scale and fixed bark ratio with their sources.
+    Retain the initial diameter range, all increments and 0.1 inch resolution.
+  - [ ] Recheck the inside-bark endpoint at partial periods. Check both
+    derivatives of the marginal likelihood and the bounds of all 48 nodes.
+  - [ ] Select on five county folds, keeping all 12 candidates and the paired
+    one-SE rule. Check CR1, convergence, work limits and refusal paths.
+  - [ ] Run the full synthetic recovery test with separate growth and
+    mortality selections. Keep actual FIA qualification separate.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

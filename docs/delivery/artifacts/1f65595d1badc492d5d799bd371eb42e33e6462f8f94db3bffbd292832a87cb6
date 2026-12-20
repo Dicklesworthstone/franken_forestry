@@ -1,0 +1,62 @@
+ff-wp-05-5uf.67
+BD-169 Wykoff and Poisson. Forty synthetic counties, five folds, 320 held predictions compared one by one to the rate calculated from the other 32 counties at the same BA. The seven-term path selected BA. Includes the independently derived two-rate CR1 slope variance, 29/30 ecological pooling, Wykoff differences within 1e-12 ft and per-row versus per-county weighting. At 8ac0b7a3 the typed integration test rebuilt the reversed plot bases from statuses. All 160 conditions (80 observed zeros) and 1,120 height observations replayed after permuting plots and stems. Four ignored tests outside this result. No real data, accuracy assessment, production filing or card.
+
+Standard growth tests with typed replay
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236227 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output d75811a17bd3106f2026fd789dabd3dffddf30a2ce1af8b815c8f0f3cb87fc99
+[RCH] clean-overlay receipt: base=8ac0b7a3553ca32461bd9fd6b311360db3419349 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=014b5af60a3fad86c3b41f4bde06bab79c1bc61f
+test fit::mfia::tests::mfia_county_folds_match_independent_blake3_order ... ok
+test fit::mfia::tests::mfia_ecological_pooling_is_training_only ... ok
+test fit::mfia::tests::mfia_fits_refuse_invalid_support_and_singular_columns ... ok
+test fit::mfia::tests::mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint ... ok
+test fit::mfia::tests::mfia_height_site_tree_design ... ok
+test fit::mfia::tests::mfia_ingrowth_condition_terms ... ok
+test fit::mfia::tests::mfia_limits_apply_to_the_whole_path ... ok
+test fit::mfia::tests::mfia_selection_uses_paired_county_means_and_per_row_loss ... ok
+test mfia_companion_must_have_previous_year_and_one_slot_per_stem ... ok
+test mfia_bad_links_and_sampling_denominators_are_not_zeros ... ok
+test mfia_no_holdout_pair_in_training ... ok
+test mfia_nonpositive_increments_kept ... ok
+test mfia_population_filter ... ok
+test mfia_previous_inputs_are_bound_to_row_and_order ... ok
+test mfia_split_uses_prior_area_once_and_excludes_new_conditions ... ok
+test mfia_term_definitions ... ok
+test mfia_training_cut_as_of ... ok
+test mfia_unknowns_stay_out_of_their_own_selection_rosters ... ok
+test mfia_unmapped_dbh_protocol_refuses_before_competition ... ok
+test mfia_models_from_p8_replay_after_pair_and_stem_permutations ... ok
+test result: ok. 306 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 189.38s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.06s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 569 passed, 0 failed, 4 ignored.
+
+Growth library, tests and examples with the T layer
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236220 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 09d45c0db767859b6853d69e6d8578a35ab2b16d60a89b81f7de8aba577df6af
+[RCH] clean-overlay receipt: base=8ac0b7a3553ca32461bd9fd6b311360db3419349 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=014b5af60a3fad86c3b41f4bde06bab79c1bc61f
+Finished `dev` profile [unoptimized] target(s) in 0.70s
+Independent b3sum --derive-key FFOREST-MFIA-FOLD-1 over five ASCII digits, no newline
+Fold 0 48051 48065 48007 48015 48001 48067 48003 48027
+Fold 1 48043 48021 48035 48037 48055 48075 48053 48047
+Fold 2 48057 48045 48029 48073 48039 48023 48061 48077
+Fold 3 48059 48063 48041 48071 48013 48069 48011 48049
+Fold 4 48033 48079 48005 48031 48019 48025 48017 48009

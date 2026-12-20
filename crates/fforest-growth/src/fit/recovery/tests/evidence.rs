@@ -128,13 +128,13 @@ fn nonconvergence_is_a_measured_miss_and_coefficient_counts_can_be_replayed() {
     let reps = arm.get("replicates").unwrap().as_array().unwrap();
     assert_eq!(reps[0].get("recovered"), Some(&Value::Bool(false)));
     assert_eq!(reps[0].get("w"), Some(&Value::Null));
-    for i in 0..RECOVER_K {
+    for (i, &expected) in suite.main.per_coef_within_2se_counts.iter().enumerate() {
         let count = reps
             .iter()
             .filter(|row| {
                 row.get("per_coef_within_2se").unwrap().as_array().unwrap()[i] == Value::Bool(true)
             })
             .count();
-        assert_eq!(count, suite.main.per_coef_within_2se_counts[i]);
+        assert_eq!(count, expected);
     }
 }

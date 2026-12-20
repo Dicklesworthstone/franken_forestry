@@ -453,7 +453,13 @@ BA. `fit::recovery` implements the §14.8 pinned 4+3 recovery DGP (`GATE-GROW-RE
 `FitReceipt`-backed `RecoveryReport`, pass-rule evaluator (`>= 90/100` on Main + Probes 1–3,
 foil mean `>= 0.15 in`, Probe 4 diagnostic only), canonical P-8 measurement block emitter, and the
 `#[ignore]` 5×100 release gate test `gate_grow_recover_01` (`BD-168`, M0 slot `fixture-v1` frozen
-in `registries/gates.toml`). Live FIADB corpus compilation (`BD-166`), M-FIA (`BD-169`),
+in `registries/gates.toml`). Before export the evaluator checks the five ordered replicate
+rosters, growth and mortality receipt fields, Wald sums, zero-growth control and totals.
+Each row carries the seven coefficient flags used to reconstruct the reported counts.
+Incomplete rows or an evaluation inconsistent with its panel refuse 218. A complete
+experiment below threshold produces a measured failure. Small diagnostic panels declare
+their own thresholds and cannot use the registered 90-of-100 rule.
+Live FIADB corpus compilation (`BD-166`), M-FIA (`BD-169`),
 recorded `GATE-GROW-RECOVER-01` export on an owner-registered host (`BD-168`), and
 `GATE-GROW-FIAEST-01` (`BD-158`) remain open.
 

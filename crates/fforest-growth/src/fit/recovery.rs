@@ -7,6 +7,8 @@
 //! the production `build_growth_design` / `build_mortality_design` / `fit_latent_endpoint` /
 //! `fit_hurdle` / `fit_cloglog` pipeline to produce [`RecoveryReport`].
 
+mod evidence;
+
 use super::cluster::{Cr1Covariance, ParamVector};
 use super::contract::{FIT_RECEIPT_DOMAIN, FitReceipt, ProductionEstimator};
 use super::design::{
@@ -968,6 +970,10 @@ impl ReplicateOutcome {
         obj([
             ("converged", self.converged.to_value()),
             (
+                "per_coef_within_2se",
+                self.per_coef_within_2se.to_vec().to_value(),
+            ),
+            (
                 "growth_receipt_digest",
                 self.growth_receipt_digest.to_value(),
             ),
@@ -1000,16 +1006,22 @@ pub struct ArmSummary {
     pub replicates: Vec<ReplicateOutcome>,
 }
 
-impl ArmSummary {
-    pub fn from_outcomes(probe: Probe, replicates: Vec<ReplicateOutcome>) -> Self {
-        let total = replicates.len();
+struct ArmTotals {
+    converged_count: usize,
+    recovered_count: usize,
+    per_coef_within_2se_counts: [usize; RECOVER_K],
+    foil_mean_ddbh_avg: Option<f64>,
+}
+
+impl ArmTotals {
+    fn from_rows(probe: Probe, replicates: &[ReplicateOutcome]) -> Self {
         let mut converged_count = 0usize;
         let mut recovered_count = 0usize;
         let mut per_coef_within_2se_counts = [0usize; RECOVER_K];
         let mut foil_sum = 0.0_f64;
         let mut foil_n = 0usize;
 
-        for out in &replicates {
+        for out in replicates {
             if out.converged {
                 converged_count += 1;
             }
@@ -1039,12 +1051,24 @@ impl ArmSummary {
         };
 
         Self {
-            probe,
-            total,
             converged_count,
             recovered_count,
             per_coef_within_2se_counts,
             foil_mean_ddbh_avg,
+        }
+    }
+}
+
+impl ArmSummary {
+    pub fn from_outcomes(probe: Probe, replicates: Vec<ReplicateOutcome>) -> Self {
+        let actual = ArmTotals::from_rows(probe, &replicates);
+        Self {
+            probe,
+            total: replicates.len(),
+            converged_count: actual.converged_count,
+            recovered_count: actual.recovered_count,
+            per_coef_within_2se_counts: actual.per_coef_within_2se_counts,
+            foil_mean_ddbh_avg: actual.foil_mean_ddbh_avg,
             replicates,
         }
     }
@@ -1122,18 +1146,30 @@ pub struct PassRuleEvaluation {
 /// - PASS iff Main and Probes (1)–(3) (`zero`, `low`, `height`) each recover in `>= min_recovered`
 ///   replicates AND Probe (1) `PositiveOnlyFoil` mean `ΔDBH >= 0.15 in`.
 /// - Probe (4) (`mortality`) is diagnostic only: logged, never counted toward PASS.
+/// - All five rosters must be complete. A malformed summary cannot pass, and
+///   [`measurement_block_p8`] refuses it instead of publishing a measured miss.
 pub fn evaluate_recover01_pass_rule(
     suite: &Recover01Suite,
     min_recovered: usize,
 ) -> PassRuleEvaluation {
-    let main_passed = suite.main.recovered_count >= min_recovered;
-    let zero_passed = suite.zero.recovered_count >= min_recovered;
-    let low_passed = suite.low.recovered_count >= min_recovered;
-    let height_passed = suite.height.recovered_count >= min_recovered;
-    let zero_foil_control_passed = suite
-        .zero
-        .foil_mean_ddbh_avg
-        .is_some_and(|m| m.is_finite() && m >= PROBE_ZERO_FOIL_MIN_IN);
+    let complete = evidence::complete(suite, min_recovered);
+    summarize_pass_rule(suite, min_recovered, complete)
+}
+
+fn summarize_pass_rule(
+    suite: &Recover01Suite,
+    min_recovered: usize,
+    complete: bool,
+) -> PassRuleEvaluation {
+    let main_passed = complete && suite.main.recovered_count >= min_recovered;
+    let zero_passed = complete && suite.zero.recovered_count >= min_recovered;
+    let low_passed = complete && suite.low.recovered_count >= min_recovered;
+    let height_passed = complete && suite.height.recovered_count >= min_recovered;
+    let zero_foil_control_passed = complete
+        && suite
+            .zero
+            .foil_mean_ddbh_avg
+            .is_some_and(|m| m >= PROBE_ZERO_FOIL_MIN_IN);
 
     let verdict =
         if main_passed && zero_passed && zero_foil_control_passed && low_passed && height_passed {
@@ -1157,6 +1193,11 @@ pub fn evaluate_recover01_pass_rule(
         mortality_recovered_diagnostic: suite.mortality.recovered_count,
         zero_foil_mean_ddbh: suite.zero.foil_mean_ddbh_avg,
     }
+}
+
+fn matches_panel(suite: &Recover01Suite, eval: &PassRuleEvaluation) -> bool {
+    evidence::complete(suite, eval.min_recovered)
+        && *eval == summarize_pass_rule(suite, eval.min_recovered, true)
 }
 
 /// Run replicates `1..=reps` for a single arm (`probe`) and aggregate its [`ArmSummary`].
@@ -1190,6 +1231,9 @@ pub fn measurement_block_p8(
     suite: &Recover01Suite,
     eval: &PassRuleEvaluation,
 ) -> Result<String, Refusal> {
+    if !matches_panel(suite, eval) {
+        return Err(ref_218("growth.fit.recovery.inconsistent_measurements"));
+    }
     let foil_per_rep = Value::Array(
         suite
             .zero
@@ -1281,6 +1325,8 @@ pub(crate) fn cached_main_reps_0_to_9() -> &'static [RecoveryReport] {
 
 #[cfg(test)]
 mod tests {
+    mod evidence;
+
     use super::*;
     use crate::fit::contract::{CardBindingMeta, bind_card, check as check_contract, test_helpers};
     use fforest_core::ids::SourceRef;
@@ -1311,6 +1357,7 @@ mod tests {
         suite: &Recover01Suite,
         eval: &PassRuleEvaluation,
     ) -> String {
+        assert!(matches_panel(suite, eval));
         // Planted negative control: production fit contract MUST refuse `PositiveOnlyFoil`
         // with `FFOREST-REF-218` (exit 8, INV-GROW-18).
         let mut foil_contract = recovery_fit_contract(Probe::Main);

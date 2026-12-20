@@ -191,6 +191,36 @@ fn empty_and_changed_terms_never_reach_extractor() {
 
 #[test]
 fn suppression_uses_all_four_prices_independently_of_row_precedence() {
+    check_four_prices(|text| (report(text), BODY.to_vec(), text.to_owned()));
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "requires an explicit Poppler fixture pin"]
+fn installed_converter_to_ttpt_counts() {
+    use crate::mirror::pdf::tests::{document, installed};
+
+    let (converter, pin) = installed();
+    let row = mrow(TTPT_SOURCE_KEY, RELEASE);
+    check_four_prices(|text| {
+        let pdf = document(text);
+        let mut cap = capture(&row);
+        cap.pdf_bytes = Some(pdf.clone());
+        let admitted = admit_southern_issues(
+            std::slice::from_ref(&row),
+            &[cap],
+            &BTreeMap::new(),
+            &converter,
+            &pin,
+        )
+        .unwrap();
+        (admitted, pdf, format!("{text}\n\x0c"))
+    });
+}
+
+fn check_four_prices(
+    mut admit_table: impl FnMut(&str) -> (SouthernAdmissionReport, Vec<u8>, String),
+) {
     // Two product rows by two stumpage regions. The third, delivered
     // column is always suppressed and must contribute nothing.
     let dialects = parse_dialects(
@@ -215,6 +245,7 @@ dialect_id = "ldaf.quarterly.v1""#,
     p.headers
         .extend(["South_Price".into(), "Delivered_Price".into()]);
     let account = uid();
+    let mut buckets = [0; 5];
     for n in 0..81 {
         let cells = [1, 3, 9, 27].map(|d| ["0.00", "*", "NA"][(n / d) % 3]);
         let [a, b, c, d] = cells;
@@ -222,12 +253,14 @@ dialect_id = "ldaf.quarterly.v1""#,
             "{}\nPine Pulp|{a}|{b}|*\nPine Saw|{c}|{d}|*",
             p.headers.join("|")
         );
-        let counts = report(&text)
+        let (admitted, pdf, layout) = admit_table(&text);
+        p.pdf_sha256 = sha256(&pdf);
+        let counts = admitted
             .ttpt_stumpage_counts(
                 account,
                 &dialects,
                 &options(&p),
-                sha256(text.as_bytes()),
+                sha256(layout.as_bytes()),
                 &products(),
             )
             .unwrap();
@@ -238,9 +271,12 @@ dialect_id = "ldaf.quarterly.v1""#,
             expected
         );
         assert_eq!(counts.above_half(), Some(expected[1] > 2));
-        assert_eq!(counts.digests.pdf_sha256, sha256(BODY));
-        assert_eq!(counts.digests.pdftotext_sha256, sha256(text.as_bytes()));
+        assert_eq!(counts.digests.pdf_sha256, sha256(&pdf));
+        assert_eq!(counts.digests.pdftotext_sha256, sha256(layout.as_bytes()));
+        buckets[counts.redacted as usize] += 1;
     }
+    assert_eq!(buckets, [16, 32, 24, 8, 1]);
+    eprintln!("81 TTPT tables verified, counts by suppressed cells {buckets:?}");
 }
 
 #[test]

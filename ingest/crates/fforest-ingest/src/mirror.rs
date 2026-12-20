@@ -6,12 +6,14 @@
 //! - Never links `fforest-ledger` (`522`); all `FMT-CAS-1` framing delegates to S0 `fforest_core::cas`.
 //! - Never writes a witness or ledger record (main witnesses snapshots at import, §33.9).
 //! - All wall-clock and monotonic reads go strictly through [`crate::clock`] (INV-CX-1, `516`).
-//! - All subprocess invocations (`curl`, `bsdtar`, Unix UID fallback) stay strictly in this module.
+//! - All mirror subprocesses (`curl`, `bsdtar`, `pdftotext`, Unix UID fallback) stay in this module.
 //! - Protected/T3 payloads and raw HTTP response headers live ONLY under `custody/` (mode `0700`
 //!   on Unix), never under `mirror/` or `staging/`.
 
 pub mod cas;
 pub mod identity;
+#[cfg(unix)]
+pub mod pdf;
 pub mod perturb;
 pub mod subexit;
 #[cfg(test)]

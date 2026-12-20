@@ -22,7 +22,7 @@ use fforest_core::data_contract::{
     PresaleManifest, ProductRecord, SourceRow, decode_sources_toml,
 };
 use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, Sha256, SnapshotId, SourceId};
-use fforest_core::refusal::{REF_218, REF_260, REF_261, REF_268, REF_527, Refusal};
+use fforest_core::refusal::{REF_218, REF_260, REF_261, REF_268, REF_527, REF_553, Refusal};
 use fforest_core::registry::{self, Value as TomlValue};
 use fforest_core::sha256::sha256;
 use fforest_core::snapshot::Snapshot;
@@ -30,7 +30,7 @@ use fforest_core::time::{ForestTime, RecordTime, VintageRef};
 
 use crate::confidentiality::normalize_line_nfkc;
 use crate::mirror::{ManifestRow, OraclePin, mirror_role_check_uids};
-use crate::sources::southern_prices::{PdfTextExtractor, extract_pdf_text_pinned};
+use crate::sources::southern_prices::{PdfTextExtractor, check_pdf_pin};
 
 /// Candidate `FMT-UNITS-1` unit IDs proposed for `BD-104` (append-only after `BD-103` IDs 31..33).
 pub const UNIT_USD_PER_MBF: u32 = 34;
@@ -581,6 +581,7 @@ pub fn stage_and_classify_presale(
     if !input.is_mirror_role {
         mirror_role_check_uids(None, 0)?;
     }
+    check_pdf_pin(extractor, pdftotext_pin)?;
     let pdf_sha256 = sha256(input.pdf_bytes);
     let src_id = SourceId::new(input.source_id).map_err(|_| r218("presale.source_id"))?;
     let snapshot = Snapshot::new(
@@ -603,36 +604,23 @@ pub fn stage_and_classify_presale(
     let snapshot_id = snapshot.id();
     let snapshot_p8 = snapshot.p8_bytes();
 
-    // Check FF-ORA pin first (526 propagates as hard refusal); extraction failure produces
-    // a non-qualifying manifest with text_sha256 = null and reason.
-    if extractor.tool_name() != pdftotext_pin.tool
-        || extractor.tool_version() != pdftotext_pin.expected_version
-        || extractor.tool_sha256() != pdftotext_pin.expected_sha256
-    {
-        return Err(extract_pdf_text_pinned(extractor, pdftotext_pin, input.pdf_bytes)
-            .expect_err("pin mismatch refuses 526"));
-    }
-    let extracted_buf = extractor.extract_layout(input.pdf_bytes);
-    let manifest = match &extracted_buf {
-        Ok(bytes) => build_presale_manifest(
-            input.source_id,
-            input.package,
-            input.sale_date,
-            snapshot_id,
-            Ok(bytes.as_slice()),
-            headers,
-            overrides,
-        )?,
-        Err(refusal) => build_presale_manifest(
-            input.source_id,
-            input.package,
-            input.sale_date,
-            snapshot_id,
-            Err(refusal.where_().as_str()),
-            headers,
-            overrides,
-        )?,
+    // Only a failed conversion can count as an unreadable document. A changed
+    // binary or lost custody authority must stop staging altogether.
+    let extracted = extractor.extract_layout(input.pdf_bytes);
+    let text = match &extracted {
+        Ok(bytes) => Ok(bytes.as_slice()),
+        Err(e) if matches!(e.code(), REF_261 | REF_553) => Err(e.where_().as_str()),
+        Err(e) => return Err(e.clone()),
     };
+    let manifest = build_presale_manifest(
+        input.source_id,
+        input.package,
+        input.sale_date,
+        snapshot_id,
+        text,
+        headers,
+        overrides,
+    )?;
     let manifest_p8 =
         canonical::to_bytes(&manifest).map_err(|_| r218("presale.manifest_p8"))?;
     Ok(StagedPresaleResult {
@@ -1026,7 +1014,7 @@ mod tests {
 
     struct StubPdf {
         pin: OraclePin,
-        result: Result<Vec<u8>, &'static str>,
+        result: Result<Vec<u8>, Refusal>,
     }
 
     impl PdfTextExtractor for StubPdf {
@@ -1040,10 +1028,7 @@ mod tests {
             self.pin.expected_sha256
         }
         fn extract_layout(&self, _pdf_bytes: &[u8]) -> Result<Vec<u8>, Refusal> {
-            match &self.result {
-                Ok(b) => Ok(b.clone()),
-                Err(loc) => Err(Refusal::at(REF_261, *loc).expect("261")),
-            }
+            self.result.clone()
         }
     }
 
@@ -1412,24 +1397,73 @@ mod tests {
     }
 
     #[test]
-    fn presale_classified() {
+    fn presale_extraction_errors_preserve_authority() {
+        let blocked = |tool: &str, result| {
+            let mut pin = pdf_pin();
+            pin.tool = tool.into();
+            let ext = StubPdf { pin: pin.clone(), result };
+            presale_case(&ext, &pin, BCTS_KEY, b"%PDF-package")
+                .err().map(|e| e.code())
+        };
+        let pin_error = fforest_core::refusal::REF_526;
+        let wrong = blocked("other", Ok(b"Net Merchantable Volume by Species".to_vec()));
+        let changed = blocked("pdftotext", Err(Refusal::at(pin_error, "test.changed").unwrap()));
+        let role = blocked("pdftotext", mirror_role_check_uids(None, 0).map(|()| vec![]));
+        assert_eq!([wrong, changed, role], [Some(pin_error), Some(pin_error), Some(REF_330)]);
+    }
+
+    fn presale_case(
+        ext: &dyn PdfTextExtractor, pin: &OraclePin, source: &str, pdf: &[u8],
+    ) -> Result<StagedPresaleResult, Refusal> {
         let reg = parse_presale_headers_toml("fx.toml", FX_PRESALE_HEADERS).unwrap();
+        let input = PresalePackageInput {
+            source_id: source,
+            package: "TA0999.pdf",
+            sale_date: "2026-02-20",
+            release: "2026-02",
+            published: rt(),
+            fetched: ft(2026, 2, 10),
+            terms_sha256: sha256(b"ogl-bc"),
+            operator_person: "mirror-op",
+            pdf_bytes: pdf,
+            is_mirror_role: true,
+        };
+        stage_and_classify_presale(&input, ext, pin, &reg, &OpenFcst3Overrides::default())
+    }
+
+    #[test]
+    #[cfg(unix)]
+    #[ignore = "requires an explicit Poppler fixture pin"]
+    fn installed_converter_to_presale_manifests() {
+        use crate::mirror::pdf::tests::{document, installed};
+
+        let (ext, pin) = installed();
+        for (source, header) in [
+            (BCTS_KEY, "Net Merchantable Volume by Species"),
+            (WA_DNR_KEY, "Timber Cruise Volume by Species"),
+        ] {
+            let pdf = document(header);
+            let staged = presale_case(&ext, &pin, source, &pdf).unwrap();
+            assert_eq!(staged.snapshot.sha256(), sha256(&pdf));
+            assert_eq!(staged.manifest.text_sha256, Some(sha256(format!("{header}\n\x0c").as_bytes())));
+            assert!(staged.manifest.qualifying);
+            assert_eq!(staged.manifest.breakdowns, ["species"]);
+            let failed = presale_case(&ext, &pin, source, b"%PDF-truncated").unwrap();
+            assert!(!failed.manifest.qualifying);
+            assert!(failed.manifest.text_sha256.is_none());
+            assert_eq!(failed.manifest.reason.as_deref(), Some("mirror.pdftotext.exit"));
+        }
+    }
+
+    #[test]
+    fn presale_classified() {
         let pin = pdf_pin();
         let mk = |res: Result<Vec<u8>, &'static str>| {
-            let ext = StubPdf { pin: pin.clone(), result: res };
-            let inp = PresalePackageInput {
-                source_id: BCTS_KEY,
-                package: "TA0999.pdf",
-                sale_date: "2026-02-20",
-                release: "2026-02",
-                published: rt(),
-                fetched: ft(2026, 2, 10),
-                terms_sha256: sha256(b"ogl-bc"),
-                operator_person: "mirror-op",
-                pdf_bytes: b"%PDF-pkg",
-                is_mirror_role: true,
+            let ext = StubPdf {
+                pin: pin.clone(),
+                result: res.map_err(|loc| Refusal::at(REF_261, loc).unwrap()),
             };
-            stage_and_classify_presale(&inp, &ext, &pin, &reg, &OpenFcst3Overrides::default()).unwrap()
+            presale_case(&ext, &pin, BCTS_KEY, b"%PDF-pkg").unwrap()
         };
         let q = mk(Ok(b"Net Merchantable Volume by Species\n".to_vec()));
         assert!(q.manifest.qualifying && !q.manifest.review);

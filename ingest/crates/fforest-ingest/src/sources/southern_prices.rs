@@ -139,14 +139,13 @@ pub trait PdfTextExtractor {
     fn extract_layout(&self, pdf_bytes: &[u8]) -> Result<Vec<u8>, Refusal>;
 }
 
-/// Verify the extractor matches its pinned `FF-ORA` `OraclePin` (`FFOREST-REF-526`, exit 6 otherwise)
-/// and return `(Untrusted<String>, pdf_sha256, text_sha256)`.
-pub fn extract_pdf_text_pinned(
+/// Both price issues and presale packages require the same layout converter.
+pub(super) fn check_pdf_pin(
     extractor: &dyn PdfTextExtractor,
     pin: &OraclePin,
-    pdf_bytes: &[u8],
-) -> Result<(Untrusted<String>, ConversionDigests), Refusal> {
+) -> Result<(), Refusal> {
     if pin.tool != "pdftotext"
+        || pin.expected_version.trim().is_empty()
         || extractor.tool_name() != pin.tool
         || extractor.tool_version() != pin.expected_version
         || extractor.tool_sha256() != pin.expected_sha256
@@ -155,6 +154,17 @@ pub fn extract_pdf_text_pinned(
             Refusal::at(REF_526, "sources.southern_prices.pdftotext_unpinned").expect("ref 526"),
         );
     }
+    Ok(())
+}
+
+/// Verify the extractor matches its pinned `FF-ORA` `OraclePin` (`FFOREST-REF-526`, exit 6 otherwise)
+/// and return the untrusted layout and both conversion digests.
+pub fn extract_pdf_text_pinned(
+    extractor: &dyn PdfTextExtractor,
+    pin: &OraclePin,
+    pdf_bytes: &[u8],
+) -> Result<(Untrusted<String>, ConversionDigests), Refusal> {
+    check_pdf_pin(extractor, pin)?;
     let pdf_sha256 = sha256(pdf_bytes);
     let text_bytes = extractor.extract_layout(pdf_bytes)?;
     let pdftotext_sha256 = sha256(&text_bytes);

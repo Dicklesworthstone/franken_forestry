@@ -1,0 +1,130 @@
+ff-wp-05-5uf.66
+BD-169 training support. An initial ingest-to-growth dependency at c9a3bcab failed REF-522. At ac64606d the common description and alignment of a previous visit live in core, without serialization or a new dependency. Ingest keeps training-only priors in memory. The model requires separate previous conditions and plot bases, checks dates and lineage, sums previous-condition competition before exclusions, and separates heights, counts and survival. The P8 files are unchanged. Eleven growth integration tests at 1de572a4. The extra hz2 request could not be admitted. The complete trj suite includes those tests. Synthetic panels only. No authenticated live prior crossing, QA measurement scale, calibration, protected holdout access or card. Opt-in tests remain outside the tallies.
+
+Producer
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --tests -- --test-threads=2
+RCH 30162036042236144 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 0cfab57e99dd0bc8771814f9ab65cce56d7c3e7ababfed676caf25c03c75446a
+[RCH] clean-overlay receipt: base=ac64606d07de7debc34199dc73ecd39d04d7e7ac overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=458e266114dfe9cf510704ab43cc875becae1a3d
+test previous_identifier_residue_refuses_without_echo ... ok
+test mixed_plot_bases_follow_links_including_an_unmatched_tree ... ok
+test prior_features_survive_reclassification_and_stem_remapping ... ok
+test split_descendants_retain_the_original_exposure ... ok
+test three_wire_files_are_unmodified_and_baselines_are_training_only ... ok
+test result: ok. 440 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 19.79s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+Total 491 passed, 0 failed, 4 ignored.
+
+Growth
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236157 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 7413539f3f71b7a67c2add7c8b0630dbc8fe8a83498e790f66f9844d50d585c7
+[RCH] clean-overlay receipt: base=1de572a4c7d4d754f3ae3b537f28f9b3d5251eff overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=f5b89f9df1fe71453644086a02e6c0837efc729c
+test mfia_companion_must_have_previous_year_and_one_slot_per_stem ... ok
+test mfia_no_holdout_pair_in_training ... ok
+test mfia_nonpositive_increments_kept ... ok
+test mfia_bad_links_and_sampling_denominators_are_not_zeros ... ok
+test mfia_population_filter ... ok
+test mfia_split_uses_prior_area_once_and_excludes_new_conditions ... ok
+test mfia_previous_inputs_are_bound_to_row_and_order ... ok
+test mfia_training_cut_as_of ... ok
+test mfia_term_definitions ... ok
+test mfia_unmapped_dbh_protocol_refuses_before_competition ... ok
+test mfia_unknowns_stay_out_of_their_own_selection_rosters ... ok
+test result: ok. 298 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 182.64s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 560 passed, 0 failed, 4 ignored.
+
+Shared input types
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-core --lib --tests -- --test-threads=2
+RCH 30162036042236152 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 65e471457287c083c3f4413d8f9c66441faa51c0fe23d0832f4bb1363f4c2bc8
+[RCH] clean-overlay receipt: base=ac64606d07de7debc34199dc73ecd39d04d7e7ac overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=458e266114dfe9cf510704ab43cc875becae1a3d
+test result: ok. 667 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.49s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Total 715 passed, 0 failed, 11 ignored.
+
+All ingest targets
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --all-targets --no-deps -- -D warnings
+RCH 30162036042236145 on vmi1152480, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output fcd76326a53b1acf43a3df56448e6fac9e48476d7ad01799e693cb08ff958141
+[RCH] clean-overlay receipt: base=ac64606d07de7debc34199dc73ecd39d04d7e7ac overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=458e266114dfe9cf510704ab43cc875becae1a3d
+Finished `dev` profile [unoptimized] target(s) in 23.42s
+
+All growth targets
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236158 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 3b59e1b6b4fa87ac80f1cac6bd5c4409b64f4c816af2826a5fcd273a3e86d30f
+[RCH] clean-overlay receipt: base=1de572a4c7d4d754f3ae3b537f28f9b3d5251eff overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=f5b89f9df1fe71453644086a02e6c0837efc729c
+Finished `dev` profile [unoptimized] target(s) in 9.73s
+
+18 checks with the original ingest dependencies
+RCH 30162036042236143 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output da9b3499ae56d42bf72bd5a9d35485c3536340710c0540f952459762e6cb9670
+[RCH] clean-overlay receipt: base=ac64606d07de7debc34199dc73ecd39d04d7e7ac overlay-fingerprint=c3855812c9b409d99352a3247a88eb063560d0106e8959578066f89f48b3747d tree=458e266114dfe9cf510704ab43cc875becae1a3d
+HEAD ac64606d07de7debc34199dc73ecd39d04d7e7ac
+Tracked differences 0 []
+check-allowlist exit 0
+check-artifacts exit 0
+check-caps exit 0
+check-contracts exit 0
+check-crossings exit 0
+check-deny exit 0
+check-features exit 0
+check-formats exit 0
+check-generated exit 0
+check-layers exit 0
+check-licences exit 0
+check-names exit 0
+check-refusals exit 0
+check-registries exit 0
+check-runtime-ids exit 0
+check-stack exit 0
+check-verbs --static exit 0
+check-close-reasons exit 0
+check-close-reasons: pass ff-wp-05-5uf.5 (no plan BeadId): docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --include-ignored --nocapture
+check-close-reasons: pass ff-wp-05-5uf.50 (no plan BeadId): docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.51 (no plan BeadId): docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.52 (no plan BeadId): docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.53 (no plan BeadId): docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.54 (no plan BeadId): docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.55 (no plan BeadId): docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-market -p fforest-cli --test funded_search --test stand_cash --example forest_stand --test ha
+check-close-reasons: pass ff-wp-05-5uf.56 (no plan BeadId): docs/delivery/artifacts/0adaa6ba7f5b64ea9b61a4db0f68b9985d3cfbba7483537133f8a41c8016f936 from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib -- --test-threads=2
+check-close-reasons: pass ff-wp-05-5uf.57 (no plan BeadId): docs/delivery/artifacts/40acea7ad0941e0c563835376b5061fcfe04cce1182f8777150ae34f1260b731 from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib -- --test-threads=2
+check-close-reasons: pass ff-wp-05-5uf.58 (no plan BeadId): docs/delivery/artifacts/7c55bbcabb9a6064cc932568ba2d2b9f640cc84297a8d762361ed94c621d789e from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --tests -- --test-threads=2
+check-close-reasons: pass ff-wp-05-5uf.59 (no plan BeadId): docs/delivery/artifacts/11128c9ad85e2f9b9a0c923893ec48f0f7c55fbc771f77a52666d5e3a4c436cf from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --test bd161_assim
+check-close-reasons: pass ff-wp-05-5uf.6 (no plan BeadId): docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand --no-fail-fast -- --nocapture
+check-close-reasons: pass ff-wp-05-5uf.63 (no plan BeadId): docs/delivery/artifacts/a253302806bf2cbddf78578990ea642dd5f7f46b4192f34d88592c13e46f4e10 from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+check-close-reasons: pass ff-wp-05-5uf.65 (no plan BeadId): docs/delivery/artifacts/d1ea547bc1a22c4cd779d041fbfde44cf828d6817b9aed31a7bd1d51ef7664d7 from cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false --manifest-path ingest/Cargo.toml -p fforest-ingest --lib --tests -- --test-threads=2
+check-close-reasons: 939 rows, 290 closed: 290 pass, 0 failures; 649 open rows unchecked
+18 of 18 checks succeeded
+Ingest lock, manifest and FIAPAIR golden files unchanged between 56bfc133 and 1de572a4.

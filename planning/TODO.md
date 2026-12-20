@@ -81,15 +81,27 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Recheck all three golden files, the ingestion suite and Clippy.
     [Four reproduced failures and 486 passing tests](../docs/delivery/artifacts/d1ea547bc1a22c4cd779d041fbfde44cf828d6817b9aed31a7bd1d51ef7664d7)
     include two earlier visits from a harvested holdout lineage.
-- [ ] Build the previous-visit M-FIA design (ff-wp-05-5uf.66).
-  - [ ] Validate the evaluation dates and holdout against the training corpus
+- [x] Build the previous-visit M-FIA design (ff-wp-05-5uf.66).
+  - [x] Validate the evaluation dates and holdout against the training corpus
     before using any previous conditions. Keep this join in memory.
-  - [ ] Group current condition splits by previous condition. Use the actual
+  - [x] Group current condition splits by previous condition. Use the actual
     sampled share for each stem. Check all-species BA, PBAL and RELHT.
-  - [ ] Track missing status and candidate exclusions, known zeros, measured
+  - [x] Track missing status and candidate exclusions, known zeros, measured
     heights, site trees and the full initial diameter range for loblolly.
-  - [ ] Recheck links, roster order, publication cuts and stale inputs on
+  - [x] Recheck links, roster order, publication cuts and stale inputs on
     the typed fixture. Check both Cargo closures with the unchanged wire format.
+    [Results](../docs/delivery/artifacts/b3ebeae66d832cb53293d06c8b67e7d0ced06cf42d62e97ed7c828ff6f1d93d5)
+    include 715 core, 491 ingest and 560 growth passes. The previous visit
+    stays in memory. Real use requires an approved way to supply those inputs.
+- [ ] Fit height and ingrowth on M-FIA inputs (ff-wp-05-5uf.67).
+  - [ ] Assign five folds with the county hash. Test paired county standard
+    errors, fixed tie order, unequal county sizes and 29 versus 30 stems.
+  - [ ] Fit Wykoff on both height sources. Check the predicted change from
+    one diameter to another against a known curve.
+  - [ ] Fit Poisson counts through the full seven-term path. Keep the exposure
+    offset, median new-tree diameter, density per subplot tree and CR1.
+  - [ ] Check predictions held out by county, rank failures, missing support,
+    cancellation and solver budgets. Retain the results.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

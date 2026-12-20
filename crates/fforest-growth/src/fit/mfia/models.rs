@@ -1,11 +1,12 @@
 //! Wykoff height and count-based ingrowth on their separate rosters.
+use super::joint::CountyBlock;
 use super::linear::{self, Observation, Response};
 use super::terms::Predictors;
 use super::{
     CONDITION_TERMS, ConditionTerms, HEIGHT_TERMS, MfiaDesign, Regression, Selection, SiteTerms,
     bad,
 };
-use fforest_core::kernelctl::{KernelCtl, KernelStop};
+use fforest_core::kernelctl::{KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
 
 pub const SUBPLOT_TPA: f64 = 6.018_046;
@@ -97,7 +98,13 @@ impl MfiaDesign {
     /// Equal-weight least squares on ln(height in feet - 4.5). The
     /// transformed model is linear, including its reciprocal-diameter term.
     pub fn fit_height(&self, ctl: &KernelCtl<'_>) -> Result<Wykoff, KernelStop> {
-        let mut meter = ctl.meter();
+        Ok(self.height_with_meter(&mut ctl.meter())?.0)
+    }
+
+    pub(super) fn height_with_meter(
+        &self,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<(Wykoff, CountyBlock), KernelStop> {
         meter.checkpoint()?;
         let rows: Vec<_> = self
             .heights
@@ -109,15 +116,20 @@ impl MfiaDesign {
                 stems: 1,
             })
             .collect();
-        Ok(Wykoff {
-            fit: linear::fit(&rows, &HEIGHT_TERMS, &mut meter)?,
-        })
+        let (fit, block) = linear::fit(&rows, &HEIGHT_TERMS, meter)?;
+        Ok((Wykoff { fit }, block))
     }
 
     /// Fit a full forward path on the seven condition terms and refit
     /// the selected model on the training cut. One meter covers every fit.
     pub fn fit_ingrowth(&self, ctl: &KernelCtl<'_>) -> Result<PoissonIngrowth, KernelStop> {
-        let mut meter = ctl.meter();
+        Ok(self.ingrowth_with_meter(&mut ctl.meter())?.0)
+    }
+
+    pub(super) fn ingrowth_with_meter(
+        &self,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<(PoissonIngrowth, CountyBlock), KernelStop> {
         meter.checkpoint()?;
         let median_dbh_in = self
             .median_entrant_dbh_in()
@@ -136,11 +148,14 @@ impl MfiaDesign {
                 stems: c.initial_loblolly,
             })
             .collect();
-        let (fit, selection) = linear::select(&rows, &CONDITION_TERMS, &mut meter)?;
-        Ok(PoissonIngrowth {
-            fit,
-            selection,
-            median_dbh_in,
-        })
+        let (fit, selection, block) = linear::select(&rows, &CONDITION_TERMS, meter)?;
+        Ok((
+            PoissonIngrowth {
+                fit,
+                selection,
+                median_dbh_in,
+            },
+            block,
+        ))
     }
 }

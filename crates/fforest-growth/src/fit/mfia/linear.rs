@@ -1,10 +1,11 @@
 //! Fixed-order Newton fits. The Wykoff residual is linear on its declared
 //! log scale. For Poisson the offset is retained even in the intercept fit.
-use super::super::cluster::{CountyScoreMap, Cr1Covariance, bread_from_neg_hessian, cr1};
+use super::super::cluster::{CountyScoreMap, Cr1Covariance};
 use super::super::eiv::{MAX_NEWTON_ITERS, SCORE_CONVERGENCE_TOL};
 use super::super::math::solve_linear;
 use super::super::mortality::eval_stem_loglik;
 use super::cv::{self, Selection};
+use super::joint::CountyBlock;
 use super::terms::{Columns, Predictors, Term};
 use super::{ConditionId, bad};
 use fforest_core::data_contract::CensoringRecord;
@@ -186,13 +187,13 @@ impl Matrix {
         })
     }
 
-    fn covariance(
+    fn county_block(
         &self,
         rows: &[Observation<'_>],
         train: &[usize],
         scaled: &[f64],
         info: &[f64],
-    ) -> Result<Cr1Covariance, KernelStop> {
+    ) -> Result<CountyBlock, KernelStop> {
         let dim = scaled.len();
         let mut scores = CountyScoreMap::default();
         for (x, &i) in self.x.iter().zip(train) {
@@ -206,11 +207,7 @@ impl Matrix {
                 *slot += g * xi;
             }
         }
-        let mut cov = cr1(&bread_from_neg_hessian(dim, info)?, &scores)?;
-        for (i, v) in cov.entries.iter_mut().enumerate() {
-            *v /= self.scale[i / dim] * self.scale[i % dim];
-        }
-        Ok(cov.validated()?)
+        CountyBlock::new(info, scores, &self.scale)
     }
 }
 
@@ -226,7 +223,7 @@ struct Estimate {
     coefficients: Vec<f64>,
     iterations: usize,
     max_abs_score: f64,
-    covariance: Option<Cr1Covariance>,
+    block: Option<CountyBlock>,
 }
 
 fn train_model(
@@ -296,8 +293,8 @@ fn train_model(
         let step =
             solve_linear(dim, &last.info, &last.score).ok_or_else(|| bad("growth.mfia.rank"))?;
         if last.max_score <= SCORE_CONVERGENCE_TOL {
-            let covariance = if with_cov {
-                Some(x.covariance(rows, train, &beta, &last.info)?)
+            let block = if with_cov {
+                Some(x.county_block(rows, train, &beta, &last.info)?)
             } else {
                 None
             };
@@ -311,7 +308,7 @@ fn train_model(
                 coefficients,
                 iterations: iteration,
                 max_abs_score: last.max_score,
-                covariance,
+                block,
             });
         }
         if iteration == MAX_NEWTON_ITERS {
@@ -350,24 +347,28 @@ pub(super) fn fit(
     rows: &[Observation<'_>],
     terms: &[Term],
     meter: &mut WorkMeter<'_>,
-) -> Result<Regression, KernelStop> {
+) -> Result<(Regression, CountyBlock), KernelStop> {
     let all: Vec<_> = (0..rows.len()).collect();
     let fit = train_model(rows, &all, terms, meter, true)?;
-    Ok(Regression {
-        columns: fit.columns,
-        coefficients: fit.coefficients,
-        covariance: fit.covariance.ok_or_else(invalid)?,
-        observations: all.len(),
-        iterations: fit.iterations,
-        max_abs_score: fit.max_abs_score,
-    })
+    let block = fit.block.ok_or_else(invalid)?;
+    Ok((
+        Regression {
+            columns: fit.columns,
+            coefficients: fit.coefficients,
+            covariance: block.covariance()?,
+            observations: all.len(),
+            iterations: fit.iterations,
+            max_abs_score: fit.max_abs_score,
+        },
+        block,
+    ))
 }
 
 pub(super) fn select(
     rows: &[Observation<'_>],
     candidates: &[Term],
     meter: &mut WorkMeter<'_>,
-) -> Result<(Regression, Selection), KernelStop> {
+) -> Result<(Regression, Selection, CountyBlock), KernelStop> {
     let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
     let selection = cv::forward(&ids, candidates, meter, |terms, fold, meter| {
         let model = train_model(rows, &fold.train, terms, meter, false)?;
@@ -380,6 +381,6 @@ pub(super) fn select(
             })
             .collect()
     })?;
-    let model = fit(rows, &selection.terms(), meter)?;
-    Ok((model, selection))
+    let (model, block) = fit(rows, &selection.terms(), meter)?;
+    Ok((model, selection, block))
 }

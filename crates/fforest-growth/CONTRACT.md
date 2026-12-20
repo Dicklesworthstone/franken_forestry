@@ -542,6 +542,16 @@ Form binding checks the receipt's form digest and parameter count before
 checking its training data and frozen holdout. Changing coefficients
 alone changes the candidate ID while preserving the form lineage.
 
+`MfiaDesign::fit` runs all three selection paths and four final regressions
+under one solver budget. The point estimates have separate information
+matrices. Their county scores are joined by FIPS, with zero contribution
+from an equation if that county has no rows for it. One CR1 correction
+uses the number of distinct contributing counties. This preserves the
+covariance between fitted equations. A standalone fit uses the counties
+of its own roster, so its correction can differ. The joint matrix and
+parameter vector use the block order and widths reported by `MfiaForm`.
+These standard errors condition on the selected equations.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

@@ -7,6 +7,7 @@ mod newton;
 pub(super) mod tests;
 
 use super::cv;
+use super::joint::CountyBlock;
 use super::terms::Predictors;
 use super::{MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad};
 use crate::fit::cluster::Cr1Covariance;
@@ -15,7 +16,7 @@ use crate::fit::eiv::{D0Domain, EivConfig, EndpointLaw, quadrature_tables};
 use crate::fit::{GrowthEstimand, GrowthEstimatorKind, GrowthFitContract, HeightChangeRule};
 use fforest_core::data_contract::FIA_UNIT_INCHES;
 use fforest_core::ids::{Digest32, Fips, SourceRef};
-use fforest_core::kernelctl::{KernelCtl, KernelStop};
+use fforest_core::kernelctl::{KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
 use fforest_core::units::QtyValue;
 use std::collections::BTreeSet;
@@ -37,7 +38,7 @@ pub struct SurvivorGrowth {
     domain: D0Domain,
     fit: Regression,
     selection: Selection,
-    sigma_zeta: f64,
+    log_sigma_zeta: f64,
     full_covariance: Cr1Covariance,
     nonpositive: usize,
     excluded: usize,
@@ -97,7 +98,10 @@ impl SurvivorGrowth {
         &self.fit
     }
     pub fn sigma_zeta(&self) -> f64 {
-        self.sigma_zeta
+        det::exp(self.log_sigma_zeta)
+    }
+    pub(super) fn log_sigma_zeta(&self) -> f64 {
+        self.log_sigma_zeta
     }
     /// County CR1 over coefficients in reported units, then ln(sigma_zeta).
     pub fn joint_covariance(&self) -> &Cr1Covariance {
@@ -121,14 +125,14 @@ impl SurvivorGrowth {
         let law = EndpointLaw::AdrGrow07InsideBark {
             bark_ratio: f64::from(self.protocol.bark_ratio),
         };
-        expected_increment(tree.dbh_in, remper_y, eta, self.sigma_zeta, law)
+        expected_increment(tree.dbh_in, remper_y, eta, self.sigma_zeta(), law)
     }
 
     /// Squared inside-bark increment for one standardized normal draw over
     /// a five-year period. Partial periods scale diameter, not this value.
     pub fn dds5_in2(&self, tree: TreeTerms<'_>, z: f64) -> Result<f64, KernelStop> {
         let eta = self.fit.linear(Predictors::Tree(tree))?;
-        let dds = det::exp(eta + self.sigma_zeta * z);
+        let dds = det::exp(eta + self.sigma_zeta() * z);
         if !dds.is_finite() || dds <= 0. {
             return Err(invalid());
         }
@@ -191,14 +195,21 @@ impl MfiaDesign {
         protocol: Option<&DiameterProtocol>,
         ctl: &KernelCtl<'_>,
     ) -> Result<SurvivorGrowth, KernelStop> {
-        let mut meter = ctl.meter();
+        Ok(self.growth_with_meter(protocol, &mut ctl.meter())?.0)
+    }
+
+    pub(super) fn growth_with_meter(
+        &self,
+        protocol: Option<&DiameterProtocol>,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<(SurvivorGrowth, CountyBlock), KernelStop> {
         meter.checkpoint()?;
         let protocol = protocol.ok_or_else(|| bad("growth.mfia.no_measurement_protocol"))?;
         let domain = self.domain_without(&BTreeSet::new())?;
         let (contract, config) = protocol.checked(domain)?;
         let rows: Vec<_> = self.growth().collect();
         let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
-        let selection = cv::forward(&ids, &TREE_TERMS, &mut meter, |terms, fold, meter| {
+        let selection = cv::forward(&ids, &TREE_TERMS, meter, |terms, fold, meter| {
             let held = fold.test.iter().map(|&i| ids[i].county).collect();
             let d0_domain = self.domain_without(&held)?;
             d0_domain.validate()?;
@@ -213,8 +224,9 @@ impl MfiaDesign {
                 .collect()
         })?;
         let all: Vec<_> = (0..rows.len()).collect();
-        let model = newton::fit(&rows, &all, &selection.terms(), config, &mut meter, true)?;
-        let full_covariance = model.covariance.ok_or_else(invalid)?;
+        let model = newton::fit(&rows, &all, &selection.terms(), config, meter, true)?;
+        let block = model.block.ok_or_else(invalid)?;
+        let full_covariance = block.covariance()?;
         let fit = Regression {
             covariance: full_covariance.submatrix(model.beta.len())?,
             columns: model.columns,
@@ -224,16 +236,19 @@ impl MfiaDesign {
             max_abs_score: model.max_score,
         };
         meter.checkpoint()?;
-        Ok(SurvivorGrowth {
-            protocol: protocol.clone(),
-            contract,
-            domain,
-            fit,
-            selection,
-            full_covariance,
-            sigma_zeta: model.sigma,
-            nonpositive: self.support.nonpositive_increments,
-            excluded: self.support.excluded_growth,
-        })
+        Ok((
+            SurvivorGrowth {
+                protocol: protocol.clone(),
+                contract,
+                domain,
+                fit,
+                selection,
+                full_covariance,
+                log_sigma_zeta: model.log_sigma,
+                nonpositive: self.support.nonpositive_increments,
+                excluded: self.support.excluded_growth,
+            },
+            block,
+        ))
     }
 }

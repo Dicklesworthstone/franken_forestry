@@ -2,12 +2,13 @@
 //! Each fold learns its own column scales and ecological reference level.
 use super::likelihood::{Grid, Shocks};
 use super::{expected_increment, invalid};
-use crate::fit::cluster::{CountyScoreMap, Cr1Covariance, bread_from_neg_hessian, cr1};
+use crate::fit::cluster::CountyScoreMap;
 use crate::fit::eiv::{
     EivConfig, EndpointLaw, LOG_SIGMA_MAX, LOG_SIGMA_MIN, MAX_NEWTON_ITERS, QuadratureTables,
     SCORE_CONVERGENCE_TOL, quadrature_tables, solve_free_newton,
 };
 use crate::fit::math::solve_linear;
+use crate::fit::mfia::joint::CountyBlock;
 use crate::fit::mfia::terms::Predictors;
 use crate::fit::mfia::{Columns, StemObservation, Term, TreeTerms, bad};
 use fforest_core::kernelctl::{KernelStop, WorkMeter};
@@ -16,8 +17,8 @@ use fforest_core::lift::det;
 pub(super) struct Model {
     pub columns: Columns,
     pub beta: Vec<f64>,
-    pub sigma: f64,
-    pub covariance: Option<Cr1Covariance>,
+    pub log_sigma: f64,
+    pub block: Option<CountyBlock>,
     pub iterations: usize,
     pub max_score: f64,
 }
@@ -47,6 +48,10 @@ fn predictor(axes: &[usize], factors: &[f64], beta: &[f64]) -> [f64; 3] {
 }
 
 impl Model {
+    pub(super) fn sigma(&self) -> f64 {
+        det::exp(self.log_sigma)
+    }
+
     pub fn held(&self, row: &StemObservation, cfg: EivConfig) -> Result<(f64, f64), KernelStop> {
         let q = quadrature_tables();
         let grid = Grid::new(row, cfg, &q)?;
@@ -54,7 +59,8 @@ impl Model {
             .columns
             .values(Predictors::Tree(TreeTerms::from(row)))?;
         let mu = x.iter().zip(&self.beta).map(|(x, b)| x * b).sum();
-        let point = expected_increment(row.initial_dbh_in, row.remper_y, mu, self.sigma, cfg.law)?;
+        let point =
+            expected_increment(row.initial_dbh_in, row.remper_y, mu, self.sigma(), cfg.law)?;
         let axes = axes(&self.columns);
         for (v, &a) in x.iter_mut().zip(&axes) {
             if a != 0 {
@@ -63,7 +69,7 @@ impl Model {
         }
         let eta = predictor(&axes, &x, &self.beta);
         let held = grid
-            .evaluate(eta, &Shocks::new(self.sigma, &q), &q)
+            .evaluate(eta, &Shocks::new(self.sigma(), &q), &q)
             .ok_or_else(invalid)?;
         Ok((point, held.nll))
     }
@@ -269,17 +275,10 @@ pub(super) fn fit(
             if !positive(&value.information, dim) {
                 return Err(invalid());
             }
-            let bread = bread_from_neg_hessian(dim, &value.information)?;
-            let covariance = if with_cov {
-                let mut cov = cr1(&bread, &value.county)?;
-                for (i, v) in cov.entries.iter_mut().enumerate() {
-                    *v /= matrix.scale[i / dim] * matrix.scale[i % dim];
-                }
-                Some(cov.validated()?)
-            } else {
-                None
-            };
-            let sigma = det::exp(beta.pop().ok_or_else(invalid)?);
+            // The inverse must exist for each fold too. Only the final
+            // refit needs to retain its county scores.
+            let block = CountyBlock::new(&value.information, value.county, &matrix.scale)?;
+            let log_sigma = beta.pop().ok_or_else(invalid)?;
             for (b, s) in beta.iter_mut().zip(&matrix.scale) {
                 *b /= s;
             }
@@ -290,8 +289,8 @@ pub(super) fn fit(
             return Ok(Model {
                 columns,
                 beta,
-                sigma,
-                covariance,
+                log_sigma,
+                block: with_cov.then_some(block),
                 iterations,
                 max_score: value.max_score,
             });
@@ -331,6 +330,12 @@ pub(super) fn fit(
         value = new_value;
     }
     #[cfg(test)]
-    eprintln!("failure {terms:?} {} {:?} {:?} {beta:?} {}", train.len(), matrix.scale, value.score, value.max_score);
+    eprintln!(
+        "failure {terms:?} {} {:?} {:?} {beta:?} {}",
+        train.len(),
+        matrix.scale,
+        value.score,
+        value.max_score
+    );
     Err(bad("growth.mfia.diameter_nonconvergence").into())
 }

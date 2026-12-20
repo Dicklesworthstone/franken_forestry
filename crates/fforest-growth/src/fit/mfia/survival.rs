@@ -1,9 +1,10 @@
 //! M-FIA cloglog mortality with explicit independent censoring.
 use super::super::MortalityEstimand;
+use super::joint::CountyBlock;
 use super::linear::{self, Observation, Response};
 use super::terms::Predictors;
 use super::{MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad};
-use fforest_core::kernelctl::{KernelCtl, KernelStop};
+use fforest_core::kernelctl::{KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,7 +66,13 @@ impl MfiaDesign {
     /// death interval contribute S(lo)-S(hi). Removals contribute survival
     /// to removal, or survival to half the period for unknown timing.
     pub fn fit_mortality(&self, ctl: &KernelCtl<'_>) -> Result<CloglogMortality, KernelStop> {
-        let mut meter = ctl.meter();
+        Ok(self.mortality_with_meter(&mut ctl.meter())?.0)
+    }
+
+    pub(super) fn mortality_with_meter(
+        &self,
+        meter: &mut WorkMeter<'_>,
+    ) -> Result<(CloglogMortality, CountyBlock), KernelStop> {
         meter.checkpoint()?;
         let rows: Vec<_> = self
             .stems
@@ -80,12 +87,15 @@ impl MfiaDesign {
                 stems: 1,
             })
             .collect();
-        let (fit, selection) = linear::select(&rows, &TREE_TERMS, &mut meter)?;
-        Ok(CloglogMortality {
-            fit,
-            selection,
-            missing_status: self.support.missing_status,
-            missing_predictors: self.support.excluded_mortality,
-        })
+        let (fit, selection, block) = linear::select(&rows, &TREE_TERMS, meter)?;
+        Ok((
+            CloglogMortality {
+                fit,
+                selection,
+                missing_status: self.support.missing_status,
+                missing_predictors: self.support.excluded_mortality,
+            },
+            block,
+        ))
     }
 }

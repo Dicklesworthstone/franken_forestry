@@ -249,13 +249,13 @@ fn mfia_same_endpoint_likelihood_as_four_coefficient_solver() {
     for (&a, b) in selected.beta.iter().zip(expected.beta) {
         near(a, b, 1e-8);
     }
-    near(selected.sigma, expected.sigma_zeta, 1e-8);
+    near(selected.sigma(), expected.sigma_zeta, 1e-8);
     let nll = rows
         .iter()
         .map(|s| selected.held(s, cfg).unwrap().1)
         .sum::<f64>();
     near(nll, expected.nll, 1e-7);
-    let actual = selected.covariance.unwrap();
+    let actual = selected.block.as_ref().unwrap().covariance().unwrap();
     let wanted = expected.full_cov_cr1.unwrap();
     assert_eq!(actual.dim, 5);
     assert_eq!(actual.clusters, 40);
@@ -266,7 +266,7 @@ fn mfia_same_endpoint_likelihood_as_four_coefficient_solver() {
         "MFIA_SHARED_EIV stems={} nll={nll} beta={:?} sigma={} score={}",
         rows.len(),
         selected.beta,
-        selected.sigma,
+        selected.sigma(),
         selected.max_score
     );
 }

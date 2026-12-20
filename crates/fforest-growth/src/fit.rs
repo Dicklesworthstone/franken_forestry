@@ -11,6 +11,7 @@ pub mod contract;
 pub mod design;
 pub mod eiv;
 mod math;
+pub mod mfia;
 pub mod mortality;
 pub mod population;
 pub mod recovery;

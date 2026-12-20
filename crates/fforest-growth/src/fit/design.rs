@@ -260,7 +260,7 @@ pub struct MortalityDesign {
 /// validates representations and units, but a decodable stem can still refer
 /// to an absent condition or describe two incompatible event times.
 #[allow(clippy::result_large_err)]
-fn checked_conditions(row: &FiaPairRow) -> Result<BTreeMap<u8, &FiaPairCond>, Refusal> {
+pub(super) fn checked_conditions(row: &FiaPairRow) -> Result<BTreeMap<u8, &FiaPairCond>, Refusal> {
     let period = row.remper_y;
     if period <= Ratio::ZERO {
         return Err(ref_218("growth.fit.design.remper_nonpositive"));

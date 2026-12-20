@@ -433,6 +433,26 @@ contributes only its elapsed exposure. Untimed removals use the full
 interval and missing statuses are counted outside the fit. Measurement
 height and event times break ties in the canonical stem order.
 
+`fit::mfia::MfiaDesign::build` requires the frozen manifest, exact training
+publication roster and linked previous visits. Each previous visit binds
+its sampling bases to the exact ordered pair. A different row, missing
+link or inconsistent basal area refuses 218. An evaluation outside the cut
+or without a matching state and type refuses 257. The input supports the
+FIA 4.5 ft protocol. Another protocol needs normalization first (113).
+
+Use previous conditions with planted origin and forest type 161. For each
+one, weight every initially live species by its own sampled plot basis.
+PBAL counts strictly larger diameters. Relative height uses the largest
+40 trees per acre, sharing the cutoff proportionally among diameter ties
+and using all represented trees in thinner conditions. Missing height in
+that group leaves relative height unknown. Zero slope makes aspect irrelevant.
+Keep unknown ecological unit as its own level. Count missing predictors
+separately for each roster. Growth uses loblolly survivors, mortality also
+includes deaths and removals. Ingrowth uses one exposure per old condition
+even after splits. Height uses loblolly site trees from the previous visit
+and measured live heights from the remeasurement. No input preparation
+confers calibration, field review or authority to export observations.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

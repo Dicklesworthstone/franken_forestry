@@ -1,8 +1,8 @@
 //! Check the variable text that can cross the boundary, including custom
 //! quantity bases. Only compare source keys inside ingest. Never echo a hit.
 
-use super::{StatePanel, invalid, valid_cn};
-use fforest_core::data_contract::{DbhProtocol, FiaPairCorpus};
+use super::{StatePanel, Visit, invalid, valid_cn};
+use fforest_core::data_contract::{DbhProtocol, FiaPairCond, FiaPairCorpus};
 use fforest_core::refusal::Refusal;
 use fforest_core::units::{BasisTag, Known, QtyValue};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +21,16 @@ fn quantity<'a>(texts: &mut BTreeSet<&'a str>, qty: &'a QtyValue) {
     }
 }
 
+fn condition<'a>(texts: &mut BTreeSet<&'a str>, cond: &'a FiaPairCond) {
+    if let Known::Is(si) = &cond.si_ft {
+        quantity(texts, si);
+    }
+    for tree in &cond.site_trees {
+        quantity(texts, &tree.dbh);
+        quantity(texts, &tree.ht);
+    }
+}
+
 fn collect<'a>(texts: &mut BTreeSet<&'a str>, corpus: &'a FiaPairCorpus) {
     texts.insert(&corpus.volume_edition);
     for snapshot in &corpus.snapshots {
@@ -35,13 +45,7 @@ fn collect<'a>(texts: &mut BTreeSet<&'a str>, corpus: &'a FiaPairCorpus) {
             quantity(texts, water);
         }
         for cond in &row.conds {
-            if let Known::Is(si) = &cond.si_ft {
-                quantity(texts, si);
-            }
-            for tree in &cond.site_trees {
-                quantity(texts, &tree.dbh);
-                quantity(texts, &tree.ht);
-            }
+            condition(texts, cond);
         }
         for tree in &row.stems {
             let protocol = &tree.meas_protocol;
@@ -72,10 +76,19 @@ pub(super) fn check(
     panels: &[StatePanel],
     train: &FiaPairCorpus,
     holdout: &FiaPairCorpus,
+    initial: &[&Visit],
 ) -> Result<(), Refusal> {
     let mut texts = BTreeSet::new();
     collect(&mut texts, train);
     collect(&mut texts, holdout);
+    for previous in initial {
+        if let Known::Is(code) = &previous.eco_unit {
+            texts.insert(&code.0);
+        }
+        for c in &previous.conditions {
+            condition(&mut texts, &c.row);
+        }
+    }
     if texts.iter().any(|v| !fforest_core::ids::valid_key(v)) {
         return Err(invalid("ingest.fiapair.metadata"));
     }

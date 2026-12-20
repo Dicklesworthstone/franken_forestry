@@ -181,6 +181,13 @@ plot basis to calculate condition basal area. Keep negative and zero
 diameter changes. Preserve the observed measurement protocol. A missing
 status is counted separately from mortality, removal and ingrowth.
 
+`compile::fiapair::prepare_mfia` also builds the growth design in memory
+while the previous conditions and sampling bases are still available.
+It calls the pure K1 kernel only with typed fields and opaque identifiers.
+Keep the design with its protected panel. There is no additional wire
+file. The regular three S0 files keep their original meaning and cannot
+on their own supply the missing previous conditions.
+
 The synthetic replay exercises this interface. The source reader still
 has to supply reviewed evaluation membership, status and protocol mappings,
 condition links and sampled shares. This compiler makes no live custody,

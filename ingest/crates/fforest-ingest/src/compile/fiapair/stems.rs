@@ -15,12 +15,7 @@ use fforest_core::units::{BasisSet, Interval, Known, QtyValue, Ratio, UnknownWhy
 
 use super::{FiaCompileReport, Pair, Visit, invalid, valid_cn};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum PlotBasis {
-    Microplot,
-    Subplot,
-    Macroplot,
-}
+pub use fforest_growth::fit::mfia::PlotBasis;
 
 #[derive(Clone, PartialEq)]
 pub struct Condition {
@@ -285,6 +280,7 @@ fn emit(
 pub(super) fn link(
     pair: &Pair<'_>,
     report: &mut FiaCompileReport,
+    mut bases: Option<&mut Vec<Option<PlotBasis>>>,
 ) -> Result<(Vec<FiaPairCond>, Vec<FiaPairTree>), Refusal> {
     let old = Indexed::new(pair.previous)?;
     let new = Indexed::new(pair.now)?;
@@ -344,6 +340,9 @@ pub(super) fn link(
             }
             _ => return Err(bad()),
         };
+        if let Some(list) = &mut bases {
+            list.push(before.map(|t| t.basis));
+        }
         out.push(emit(
             before,
             Some(stem),
@@ -361,6 +360,9 @@ pub(super) fn link(
                 .flatten()
                 .ok_or_else(bad)?;
             let ba = *old.ba.get(&prev.cond_id).ok_or_else(bad)?;
+            if let Some(list) = &mut bases {
+                list.push(Some(prev.basis));
+            }
             out.push(emit(Some(prev), None, id, ba, pair, report)?);
         }
     }

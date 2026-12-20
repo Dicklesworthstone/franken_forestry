@@ -5841,6 +5841,21 @@ The replay writes 12 checks to `target/e2e/wp05_fiapair.ndjson`. The
 three [reference files](ingest/crates/fforest-ingest/tests/golden/fiapair)
 contain synthetic observations only.
 
+Eligibility depends on planted loblolly at the **previous** visit. A clearcut
+can change the next forest type. The plot stays in the study and its earlier
+visits stay out of training if it belongs to the holdout.
+
+To check the [M-FIA inputs](crates/fforest-growth/src/fit/mfia/mod.rs),
+run the [mixed-species example](ingest/crates/fforest-ingest/tests/mfia.rs).
+It uses the prior conditions and sampling shares while both visits are in
+memory. It also checks how much competition a larger hardwood contributes
+to a loblolly pine, even though the hardwood has no row in the pine fit.
+
+```bash
+rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
+  cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --manifest-path ingest/Cargo.toml -p fforest-ingest --test mfia
+```
+
 The compiler takes reviewed measurements and county weather. Public county
 totals cannot supply individual observations. A live fit still requires
 pinned state snapshots, reviewed field mappings and approved exchange.

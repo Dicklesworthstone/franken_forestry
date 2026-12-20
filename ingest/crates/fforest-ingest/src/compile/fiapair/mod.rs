@@ -3,10 +3,12 @@
 //! lineage digests cross the ingest boundary. This module has no file,
 //! spatial lookup, publication or custody role.
 
+mod mfia;
 mod residue;
 mod selection;
 mod stems;
 
+pub use mfia::{MfiaPanel, prepare_mfia};
 pub use selection::{Evaluation, Selection};
 pub use stems::{Condition, PlotBasis, Stem, StemStatus};
 
@@ -293,6 +295,16 @@ pub fn compile(
     spec: &FiaCompileSpec,
     ingest_secret: &[u8; 32],
 ) -> Result<FiaCompileOutput, Refusal> {
+    compile_inner(panels, weather, spec, ingest_secret, None)
+}
+
+fn compile_inner(
+    panels: &[StatePanel],
+    weather: &DaymetCountyTable,
+    spec: &FiaCompileSpec,
+    ingest_secret: &[u8; 32],
+    mut baselines: Option<&mut Vec<fforest_growth::fit::mfia::Baseline>>,
+) -> Result<FiaCompileOutput, Refusal> {
     let states: BTreeMap<_, _> = panels.iter().map(|p| (p.state, p)).collect();
     if states.is_empty()
         || states.len() != panels.len()
@@ -341,6 +353,7 @@ pub fn compile(
     let mut excluded = BTreeSet::new();
     let mut training = Vec::new();
     let mut holdout = Vec::new();
+    let mut initial = Vec::new();
     for p in pairs {
         if !p.held && held.contains(&p.epoch.lineage) {
             excluded.insert(p.epoch.lineage);
@@ -352,7 +365,9 @@ pub fn compile(
             Known::Unknown(_) => report.missing_weather += 1,
             Known::Is(_) => {}
         }
-        let (conds, stems) = stems::link(&p, &mut report)?;
+        let mut bases = Vec::new();
+        let collect = baselines.is_some() && !p.held;
+        let (conds, stems) = stems::link(&p, &mut report, collect.then_some(&mut bases))?;
         let row = FiaPairRow {
             id: p.epoch.id,
             lineage: p.epoch.lineage,
@@ -369,6 +384,10 @@ pub fn compile(
         if p.held {
             holdout.push(row);
         } else {
+            if let Some(list) = &mut baselines {
+                initial.push(p.previous);
+                list.push(mfia::bind(&row, p.previous, p.now, bases)?);
+            }
             training.push(row);
         }
     }
@@ -391,7 +410,7 @@ pub fn compile(
         manifest.manifest_digest,
         holdout,
     )?;
-    residue::check(panels, &train, &holdout)?;
+    residue::check(panels, &train, &holdout, &initial)?;
     Ok(FiaCompileOutput {
         train,
         holdout,

@@ -96,6 +96,30 @@ struct Evaluation {
     max_score: f64,
 }
 
+// Near the MLE, derivatives from different stems nearly cancel. Round
+// once more after carrying the residual from each addition. Keep the
+// original iteration order for deterministic fitting.
+#[derive(Default, Clone, Copy)]
+struct Total {
+    sum: f64,
+    residual: f64,
+}
+
+impl Total {
+    fn add(&mut self, term: f64) {
+        let next = self.sum + term;
+        self.residual += if self.sum.abs() >= term.abs() {
+            (self.sum - next) + term
+        } else {
+            (term - next) + self.sum
+        };
+        self.sum = next;
+    }
+    fn value(self) -> f64 {
+        self.sum + self.residual
+    }
+}
+
 impl<'a> Matrix<'a> {
     fn prepare(
         stems: &[&'a StemObservation],
@@ -191,26 +215,28 @@ impl<'a> Matrix<'a> {
         }
         let shocks = Shocks::new(det::exp(params[dim - 1]), &self.q);
         let mut county = CountyScoreMap::default();
-        let mut loss = 0.;
-        let mut score = vec![0.; dim];
+        let mut loss = Total::default();
+        let mut score = vec![Total::default(); dim];
         let mut information = vec![0.; dim * dim];
         for r in &self.rows {
             let eta = predictor(&self.axes[..dim - 1], &r.factors, params);
             let d = r.grid.evaluate(eta, &shocks, &self.q)?;
-            loss += d.nll;
+            loss.add(d.nll);
             let group = county
                 .0
                 .entry(r.grid.stem.id.county)
                 .or_insert_with(|| vec![0.; dim]);
             for (i, &a) in self.axes.iter().enumerate() {
                 let g = d.score[a] * r.factors[i];
-                score[i] += g;
+                score[i].add(g);
                 group[i] += g;
                 for (j, &b) in self.axes.iter().enumerate() {
                     information[i * dim + j] += d.information[a][b] * r.factors[i] * r.factors[j];
                 }
             }
         }
+        let loss = loss.value();
+        let score: Vec<_> = score.into_iter().map(Total::value).collect();
         if !loss.is_finite() || !information.iter().chain(&score).all(|x| x.is_finite()) {
             return None;
         }
@@ -311,7 +337,11 @@ pub(super) fn fit(
                 .map(|(b, s)| b + factor * s)
                 .collect();
             if let Some(next) = matrix.evaluate(&proposal) {
-                let roundoff = 64. * f64::EPSILON * (1. + value.loss.abs());
+                // Same line-search allowance as the fixed-column endpoint
+                // fitter. An indistinguishable loss still has to improve
+                // the original-unit score. Only the score test above can
+                // establish convergence.
+                let roundoff = 1e-11 * (1. + value.loss.abs());
                 if next.loss < value.loss
                     || (next.loss <= value.loss + roundoff && next.max_score < value.max_score)
                 {
@@ -323,7 +353,10 @@ pub(super) fn fit(
         }
         let Some((new_beta, new_value)) = accepted else {
             #[cfg(test)]
-            eprintln!("backtracking {iterations} {step:?}");
+            eprintln!(
+                "M-FIA backtracking stopped after {iterations} steps, score={}",
+                value.max_score
+            );
             break;
         };
         beta = new_beta;
@@ -331,11 +364,10 @@ pub(super) fn fit(
     }
     #[cfg(test)]
     eprintln!(
-        "failure {terms:?} {} {:?} {:?} {beta:?} {}",
+        "M-FIA nonconvergence {terms:?}, n={}, score={} loss={}",
         train.len(),
-        matrix.scale,
-        value.score,
-        value.max_score
+        value.max_score,
+        value.loss
     );
     Err(bad("growth.mfia.diameter_nonconvergence").into())
 }

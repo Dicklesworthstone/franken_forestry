@@ -214,6 +214,41 @@ fn mfia_solver_limits_and_singular_inputs() {
 }
 
 #[test]
+#[ignore = "release regression for the 690-stem fold near stationarity"]
+fn mfia_diameter_single_term_fold_scores() {
+    let design = panel();
+    let rows: Vec<_> = design.growth().collect();
+    let assignment = cv::county_folds(rows.iter().map(|s| s.id.county));
+    let mut meter = control().meter();
+    let mut counts = Vec::new();
+    for fold in 0..cv::FOLDS {
+        let held: BTreeSet<_> = assignment
+            .iter()
+            .filter_map(|(&id, &f)| (f == fold).then_some(id))
+            .collect();
+        let train: Vec<_> = (0..rows.len())
+            .filter(|&i| !held.contains(&rows[i].id.county))
+            .collect();
+        let cfg = protocol()
+            .checked(design.domain_without(&held).unwrap())
+            .unwrap()
+            .1;
+        let model =
+            newton::fit(&rows, &train, &[Term::LogDiameter], cfg, &mut meter, false).unwrap();
+        assert!(model.max_score <= 1e-9);
+        counts.push(train.len());
+        println!(
+            "MFIA_SINGLE fold={fold} stems={} iterations={} score={}",
+            train.len(),
+            model.iterations,
+            model.max_score
+        );
+    }
+    assert!(counts.contains(&690));
+    assert_eq!(counts.iter().sum::<usize>(), 4 * rows.len());
+}
+
+#[test]
 #[ignore = "release comparison against the existing 48 x 32 estimator"]
 fn mfia_same_endpoint_likelihood_as_four_coefficient_solver() {
     let d = panel();

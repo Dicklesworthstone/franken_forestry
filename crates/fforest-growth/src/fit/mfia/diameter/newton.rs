@@ -5,7 +5,7 @@ use super::{expected_increment, invalid};
 use crate::fit::cluster::CountyScoreMap;
 use crate::fit::eiv::{
     EivConfig, EndpointLaw, LOG_SIGMA_MAX, LOG_SIGMA_MIN, MAX_NEWTON_ITERS, QuadratureTables,
-    SCORE_CONVERGENCE_TOL, quadrature_tables, solve_free_newton,
+    SCORE_CONVERGENCE_TOL, quadrature_tables,
 };
 use crate::fit::math::solve_linear;
 use crate::fit::mfia::joint::CountyBlock;
@@ -278,6 +278,32 @@ fn positive(matrix: &[f64], dim: usize) -> bool {
     true
 }
 
+/// With a latent endpoint, Newton can converge to a saddle even when
+/// score dot step is positive. Require a positive quadratic model in
+/// *all* directions, damping only the proposal. Neither the final test
+/// nor the covariance ever sees a damped information matrix.
+fn ascent(information: &[f64], score: &[f64]) -> Option<Vec<f64>> {
+    let dim = score.len();
+    let mut candidate = information.to_vec();
+    let mut lambda = 0.;
+    for _ in 0..15 {
+        if positive(&candidate, dim)
+            && let Some(step) = solve_linear(dim, &candidate, score)
+        {
+            let slope: f64 = step.iter().zip(score).map(|(x, s)| x * s).sum();
+            if slope.is_finite() && slope > 0. {
+                return Some(step);
+            }
+        }
+        lambda = if lambda == 0. { 1e-5 } else { lambda * 10. };
+        for i in 0..dim {
+            let j = i * dim + i;
+            candidate[j] = information[j] + lambda * (1. + information[j].abs());
+        }
+    }
+    None
+}
+
 pub(super) fn fit(
     stems: &[&StemObservation],
     train: &[usize],
@@ -293,7 +319,6 @@ pub(super) fn fit(
     );
     let (matrix, mut beta) = Matrix::prepare(stems, train, &columns, cfg)?;
     let dim = beta.len();
-    let free: Vec<_> = (0..dim).collect();
     let mut value = matrix.evaluate(&beta).ok_or_else(invalid)?;
     for iterations in 0..=MAX_NEWTON_ITERS {
         meter.checkpoint()?;
@@ -325,8 +350,7 @@ pub(super) fn fit(
             break;
         }
         meter.step_solver_iters(1)?;
-        let step =
-            solve_free_newton(dim, &value.information, &value.score, &free).ok_or_else(invalid)?;
+        let step = ascent(&value.information, &value.score).ok_or_else(invalid)?;
         let mut accepted = None;
         let mut factor = 1.;
         for _ in 0..32 {
@@ -370,4 +394,22 @@ pub(super) fn fit(
         value.loss
     );
     Err(bad("growth.mfia.diameter_nonconvergence").into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mfia_ascent_rejects_saddle_despite_positive_directional_derivative() {
+        let info = [2., 0., 0., -1.];
+        let gradient = [3., 1.];
+        let raw = solve_linear(2, &info, &gradient).unwrap();
+        assert!(3. * raw[0] + raw[1] > 0. && raw[1] < 0.);
+        let step = ascent(&info, &gradient).unwrap();
+        assert!(step[0] > 0. && step[1] > 0.);
+        assert!(!positive(&info, 2));
+        assert_eq!(ascent(&info, &[0., 0.]), None);
+        assert_eq!(ascent(&[2., 0., 0., 4.], &gradient).unwrap(), [1.5, 0.25]);
+    }
 }

@@ -5820,6 +5820,31 @@ road network to an EPA sawmill candidate. It excludes the two reported gaps
 between reference points and roads. Verify access, road restrictions, mill
 operations and delivered prices before using a route for a real sale.
 
+### How do I check that a held-out plot stays out of a growth fit?
+
+Run the [synthetic pair replay](e2e/wp05_fiapair.sh) from the repository
+root. It uses RCH and the committed revision. The second command reads the
+same three files in the growth workspace.
+
+```bash
+bash e2e/wp05_fiapair.sh
+rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
+  cargo test -j 2 --locked --target x86_64-unknown-linux-gnu -p fforest-growth --test fia_pair_crossing
+```
+
+In the [invented visits](ingest/crates/fforest-ingest/tests/fixtures/fiapair/mod.rs),
+five pairs meet the initial screen. The [compiler](ingest/crates/fforest-ingest/src/compile/fiapair/mod.rs)
+holds out one pair and excludes two earlier pairs from the same plot lineage.
+The two training pairs retain a zero and a negative diameter change. The
+growth test also accounts for one death, two removals and one missing status.
+The replay writes 12 checks to `target/e2e/wp05_fiapair.ndjson`. The
+three [reference files](ingest/crates/fforest-ingest/tests/golden/fiapair)
+contain synthetic observations only.
+
+The compiler takes reviewed measurements and county weather. Public county
+totals cannot supply individual observations. A live fit still requires
+pinned state snapshots, reviewed field mappings and approved exchange.
+
 ### Can I measure a captured FIADB ZIP without unpacking it myself?
 
 Yes. Use the [capture reader](ingest/fiadb_capture.py) on the data host with

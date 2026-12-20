@@ -10,6 +10,7 @@
 
 pub mod corpus;
 pub mod daymet;
+pub mod fiapair;
 pub mod lbsrc;
 pub mod mill_events;
 pub mod mills;

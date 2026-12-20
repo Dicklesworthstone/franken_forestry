@@ -5845,6 +5845,22 @@ the 73 commercial thinnings the respective counts were seven, zero, four
 and 62. These signals can recur within one polygon. Avoid adding annual
 counts or treating the comparison as a measure of harvest accuracy.
 
+Open `national/overlap.html` on the data disk to see which 30 m locations
+were flagged in both years. The [cell reader](ingest/treatment_overlap.py)
+reproduces the cohort export. Add `--records` for all 1,357 activities.
+
+```bash
+python3 -BI ingest/treatment_overlap.py "$DATA/national"
+```
+
+Each row counts distinct locations within the named group. Groups overlap.
+For example, `cells_011` counts locations with support in all three years
+and a removal classification in 2024 and 2025 only. Pair columns use support
+in both named years. The archive has 397,831 distinct locations, including
+20,367 found in multiple activity records. Among the 14 clearcuts above
+that met the threshold twice, 1,308 of 1,317 locations flagged in 2025
+were also flagged in 2024. This comparison cannot establish a second harvest.
+
 ### How do I check that a held-out plot stays out of a growth fit?
 
 Run the [synthetic pair replay](e2e/wp05_fiapair.sh) from the repository

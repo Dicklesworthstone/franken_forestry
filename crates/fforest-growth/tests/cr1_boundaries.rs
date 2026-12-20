@@ -1,5 +1,5 @@
 //! Validate the public county covariance boundary before indexing dense arrays.
-use fforest_core::canonical;
+use fforest_core::canonical::{self, Canonical};
 use fforest_core::ids::Fips;
 use fforest_core::refusal::REF_218;
 use fforest_growth::fit::cluster::{CountyScoreMap, Cr1Covariance, Matrix, ParamVector, cr1};
@@ -80,7 +80,8 @@ fn cr1_negative_variance_and_asymmetry_refuse() {
     for entries in [vec![-1., 0., 0., 1.], vec![1., 0.2, 0.1, 1.]] {
         let bad = covariance(entries);
         assert!(bad.clone().validated().is_err());
-        let bytes = canonical::to_bytes(&bad).unwrap();
+        assert!(canonical::to_bytes(&bad).is_err());
+        let bytes = canonical::encode(&bad.to_value()).unwrap();
         assert!(canonical::from_bytes::<Cr1Covariance>(&bytes).is_err());
         assert!(
             bad.wald_stat(&ParamVector(vec![0., 1.]), &ParamVector(vec![0., 0.]))

@@ -15,6 +15,10 @@ fn ref_218(locator: &str) -> Refusal {
     Refusal::at(REF_218, locator).expect("registered REF_218")
 }
 
+fn square(dim: usize, entries: &[f64]) -> bool {
+    dim != 0 && dim.checked_mul(dim) == Some(entries.len()) && entries.iter().all(|v| v.is_finite())
+}
+
 /// Square dense `dim × dim` matrix in row-major order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Matrix {
@@ -26,10 +30,7 @@ impl Matrix {
     /// Validate dimensions and finiteness of a dense square matrix.
     #[allow(clippy::result_large_err)]
     pub fn validated(self) -> Result<Self, Refusal> {
-        if self.dim == 0
-            || self.entries.len() != self.dim * self.dim
-            || !self.entries.iter().all(|v| v.is_finite())
-        {
+        if !square(self.dim, &self.entries) {
             return Err(ref_218("growth.fit.cluster.invalid_matrix"));
         }
         Ok(self)
@@ -58,16 +59,25 @@ pub struct Cr1Covariance {
 }
 
 impl Cr1Covariance {
-    /// Validate dimensions, cluster count (`>= 2`), and finiteness of a CR1 covariance matrix.
+    /// Estimates may be singular, including an all-zero covariance. Check
+    /// the shape first since the fields can be changed after decoding.
     #[allow(clippy::result_large_err)]
-    pub fn validated(self) -> Result<Self, Refusal> {
-        if self.dim == 0
-            || self.clusters < 2
-            || self.entries.len() != self.dim * self.dim
-            || !self.entries.iter().all(|v| v.is_finite())
-        {
+    pub(super) fn check(&self) -> Result<(), Refusal> {
+        if self.clusters < 2 || !square(self.dim, &self.entries) {
             return Err(ref_218("growth.fit.cluster.invalid_cr1_cov"));
         }
+        for i in 0..self.dim {
+            if self.get(i, i) < 0. || (0..i).any(|j| self.get(i, j) != self.get(j, i)) {
+                return Err(ref_218("growth.fit.cluster.invalid_cr1_cov"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Validate dimensions, cluster count, symmetry and nonnegative variances.
+    #[allow(clippy::result_large_err)]
+    pub fn validated(self) -> Result<Self, Refusal> {
+        self.check()?;
         Ok(self)
     }
 
@@ -79,19 +89,17 @@ impl Cr1Covariance {
     /// Cluster-robust standard error for parameter `idx` (`sqrt(V[idx, idx])`).
     #[allow(clippy::result_large_err)]
     pub fn se(&self, idx: usize) -> Result<f64, Refusal> {
+        self.check()?;
         if idx >= self.dim {
             return Err(ref_218("growth.fit.cluster.se_index"));
         }
-        let diag = self.get(idx, idx);
-        if !diag.is_finite() || diag < 0.0 {
-            return Err(ref_218("growth.fit.cluster.nonpositive_variance"));
-        }
-        Ok(det::sqrt(diag))
+        Ok(det::sqrt(self.get(idx, idx)))
     }
 
     /// Leading `sub_dim × sub_dim` principal submatrix (for example, extracting `β` from `(β, ln σ_ζ)`).
     #[allow(clippy::result_large_err)]
     pub fn submatrix(&self, sub_dim: usize) -> Result<Self, Refusal> {
+        self.check()?;
         if sub_dim == 0 || sub_dim > self.dim {
             return Err(ref_218("growth.fit.cluster.submatrix_dim"));
         }
@@ -112,6 +120,7 @@ impl Cr1Covariance {
     /// Exact quadratic form `(estimate - target)^T V^{-1} (estimate - target)` (Wald χ² statistic).
     #[allow(clippy::result_large_err)]
     pub fn wald_stat(&self, estimate: &ParamVector, target: &ParamVector) -> Result<f64, Refusal> {
+        self.check()?;
         if estimate.0.len() != self.dim || target.0.len() != self.dim {
             return Err(ref_218("growth.fit.cluster.wald_dim"));
         }
@@ -145,21 +154,17 @@ impl Canonical for Cr1Covariance {
 
     fn from_value(value: &Value) -> Result<Self, CanonicalError> {
         require_fields(value, &["clusters", "dim", "entries"])?;
-        let dim = u64::from_value(value.get("dim").expect("checked"))? as usize;
+        let dim = usize::try_from(u64::from_value(value.get("dim").expect("checked"))?)
+            .map_err(|_| CanonicalError::new(0, "Cr1Covariance dimension out of range"))?;
         let clusters = u32::from_value(value.get("clusters").expect("checked"))?;
         let entries = Vec::<f64>::from_value(value.get("entries").expect("checked"))?;
-        if dim == 0
-            || clusters < 2
-            || entries.len() != dim * dim
-            || !entries.iter().all(|v| v.is_finite())
-        {
-            return Err(CanonicalError::new(0, "invalid Cr1Covariance"));
-        }
-        Ok(Self {
+        Self {
             dim,
             clusters,
             entries,
-        })
+        }
+        .validated()
+        .map_err(|_| CanonicalError::new(0, "invalid Cr1Covariance"))
     }
 }
 
@@ -170,6 +175,9 @@ impl Canonical for Cr1Covariance {
 #[allow(clippy::result_large_err)]
 pub fn cr1(bread: &Matrix, scores: &CountyScoreMap) -> Result<Cr1Covariance, Refusal> {
     let dim = bread.dim;
+    if !square(dim, &bread.entries) {
+        return Err(ref_218("growth.fit.cluster.invalid_matrix"));
+    }
     let g = scores.0.len();
     if g < 2 {
         return Err(ref_218("growth.fit.cluster.too_few_clusters"));

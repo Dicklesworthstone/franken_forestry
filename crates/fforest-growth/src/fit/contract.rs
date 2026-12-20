@@ -193,6 +193,7 @@ impl FitReceipt {
     /// Encode as canonical P-8 JSON bytes.
     #[allow(clippy::result_large_err)]
     pub fn to_p8(&self) -> Result<Vec<u8>, Refusal> {
+        self.cr1_cov.check()?;
         canonical::to_bytes(self).map_err(|_| ref_218("growth.fit.receipt.encode"))
     }
 
@@ -338,6 +339,7 @@ impl FittedCardEnvelope {
             return Err(ref_218("growth.fit.card.kind"));
         }
         check(&self.body.contract)?;
+        self.body.cr1_cov.check()?;
         self.validity.validate()?;
         let bytes = canonical::to_bytes(self).map_err(|_| ref_218("growth.fit.card.encode"))?;
         let card_ref = CardRef(Digest32::derive(GROWTH_CARD_DOMAIN, &bytes));
@@ -561,6 +563,36 @@ mod tests {
     use super::*;
     use fforest_core::data_contract::FIA_UNIT_METRES;
     use fforest_core::units::BasisSet;
+
+    #[test]
+    fn cr1_refuses_edited_receipts_and_envelopes() {
+        let mut receipt = sample_receipt(
+            sample_production_contract(GrowthEstimand::SurvivorConditional),
+            true,
+        );
+        let meta = CardBindingMeta {
+            validity: sample_validity(),
+            source: SourceRef(Digest32::derive("fit/test", b"source")),
+            evidence: EvidenceClass::ModelledCalibrated,
+            volume_edition: "NSVB-2023".to_owned(),
+        };
+        let mut card = bind_card(receipt.clone(), meta.clone())
+            .unwrap()
+            .card
+            .unwrap();
+        card.envelope.body.cr1_cov.entries[0] = -1.;
+        assert_eq!(card.envelope.to_p8_and_ref().unwrap_err().code(), REF_218);
+        let raw = canonical::to_bytes(&card.envelope).unwrap();
+        assert_eq!(decode_fitted_card(&raw, None).unwrap_err().code(), REF_218);
+        receipt.cr1_cov.entries.pop();
+        assert_eq!(receipt.digest().unwrap_err().code(), REF_218);
+        assert_eq!(
+            bind_card(receipt.clone(), meta).unwrap_err().code(),
+            REF_218
+        );
+        let raw = canonical::to_bytes(&receipt).unwrap();
+        assert_eq!(FitReceipt::from_p8(&raw).unwrap_err().code(), REF_218);
+    }
 
     #[test]
     fn card_binds_growth_fit_contract() {

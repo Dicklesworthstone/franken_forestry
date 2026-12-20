@@ -3,6 +3,39 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Find the largest timberland concentrations in the US (ff-wp-03-bmd.32)
+
+- [x] Check active mirror rows, the Sabine landbase, world and end-to-end gates.
+- [x] Verify the external USB mount and free space. Keep downloads, temporary
+  files, derived tables and maps there. Never create a missing mount directory.
+- [x] Inspect the FIA reporting groups. Choose one per state, retaining coastal
+  Alaska and the last statewide Texas group instead of double-counting East Texas.
+- [x] Preserve the original FIA reports, request URLs, vintages, checksums and
+  Census boundaries for offline replay on the USB disk.
+- [x] Validate report metadata, identifiers, sampling errors, county and ownership
+  subtotals and full totals. Test invalid, missing and mismatched data.
+  - [x] Distinguish zero-plot padding from a measured zero. Include flow-only
+    observations and keep unavailable ownership distinct from private ownership.
+  - [x] Retry the timed-out national flow request in disjoint regions. Growth
+    covers 2,648 areas and removals 2,041. Both Wyoming requests returned HTML errors.
+- [x] Join the estimates to county boundaries. Count historical codes separately,
+  show uncertainty and leave absent estimates blank.
+- [x] Check both Sabine jurisdictions, run 12 reader tests and 12 browser assertions.
+- [x] [Replay the export](../docs/delivery/artifacts/f48333e7ad2511dce8de12f0e62da3380b28199969b2732f24e8a0b6d4dd82ab) and close the bead.
+  On the USB disk, open `franken_forestry/us-timberland/atlas/index.html`.
+  Of 2,740 areas with acreage, 2,726 match a 2024 Census county code. No stand
+  or property inventory is implied. The formal mirror and BD-131 remain open.
+
+## Locate reported public harvest activity in the pilot region (ff-wp-03-bmd.33)
+
+- [x] Query USFS FACTS for the 2011–2020 and 2021–current layers over the same
+  East Texas / western Louisiana window. Preserve both publisher ID sets.
+- [x] Check for missing features, duplicate activities, dates, units and geometry.
+- [x] Show completed activities by fiscal year and district. Keep plans separate.
+- [x] [Verify the timeline](../docs/delivery/artifacts/cc8c17fb8b14bf5776139fc89ff22f65040342ee27a06b5f60eb7bf64a4f260c) and run eight browser assertions.
+  Both publisher ID sets matched, with 746 and 611 activities. Overlapping polygons
+  and repeated treatments cannot establish unique acres or private harvests.
+
 ## Verify the forest data behind the Sabine Pine decision
 
 - [x] Check both ready queues, CASS, recent commits and the live build queue.

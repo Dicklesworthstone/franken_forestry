@@ -1,0 +1,9 @@
+USFS public screening, 2026-12-20. Run from the external franken_forestry/us-timberland directory.
+Verification script SHA256 b3c78f90c63b90f37920a3444f9bd80eb98f477c2b2d163b9b8c4769ed83559f
+harvest sources.json SHA256 49d20401943dd45a70d62b399178889f7155527766d62c31ff1915d994223a6e
+Offline HTML SHA256 ecbe58e15a2c28415a6289b6f3d6a3528a7b80dbec33a678f590832c7910476c
+Source hashes checked 5
+USFS FACTS layer 0 matched 746 of 746 publisher IDs
+USFS FACTS layer 11 matched 611 of 611 publisher IDs
+Completed activity IDs 1357 distinct coordinate sets 1354 ranger districts 7 Sabine records 8
+Window -95,30.5 to -92.5,32.5. Includes natural changes. No summing overlapping polygons, validation against field observations, private harvest or stand inventory claim.

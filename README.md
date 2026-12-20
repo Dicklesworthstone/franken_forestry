@@ -5760,6 +5760,36 @@ A draft or incomplete map stops the run before any requests. Without this option
 summary lists only the built-in holds. The separate `--handoff` export always requires a map and
 defaults to [the repository copy](docs/delivery/data/source_consumers.csv).
 
+### Where is timberland concentrated?
+
+Use [FIA EVALIDator](https://apps.fs.usda.gov/fiadb-api) county estimates to
+screen regions before choosing a stand. Save unfiltered FIA `fullreport`
+responses as NJSON. Use `County code and name` for rows, `Ownership group - Major`
+for columns and the current inventory for both. Choose one evaluation per state.
+Keep the query URLs, evaluation years and original files on the external data disk.
+
+With `DATA` set to an existing directory on that disk, read report 3 (timberland
+acres) first. The optional reports are 18 (volume), 208 (annual net growth) and
+232 (annual removals). All three measure merchantable bole wood of growing-stock
+trees at least five inches in diameter at breast height, in cubic feet or cubic
+feet per year. A measure can span several files with disjoint state selections.
+
+```bash
+python3 -BI ingest/fia_counties.py "$DATA"/area.json "$DATA"/volume.json \
+  "$DATA"/growth.json "$DATA"/removals.json
+```
+
+The reader checks inventories, database versions, sampling errors and publisher
+totals before writing CSV to stdout. Keep `fia_fips` and `evaluation` as text.
+Historical county codes may have no match in a current map. `all_` columns are
+reported totals, including any unclassified ownership. Read `_se_pct` as relative
+sampling error and `_plots` as supporting plot count. Blank cells lack an estimate.
+Growth and removals can have support where current acreage is missing.
+
+County totals cannot establish a tract boundary, harvest rights or a stand
+inventory. This offline screen does not admit data to the mirror or establish
+the remeasurement support required for Sabine Pine.
+
 ### Can I measure a captured FIADB ZIP without unpacking it myself?
 
 Yes. Use the [capture reader](ingest/fiadb_capture.py) on the data host with

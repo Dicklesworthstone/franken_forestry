@@ -1,0 +1,14 @@
+USFS public screening, 2026-12-20. Run from the external franken_forestry/us-timberland directory.
+Verification script SHA256 b3c78f90c63b90f37920a3444f9bd80eb98f477c2b2d163b9b8c4769ed83559f
+atlas sources.json SHA256 f7bf2cae2daac340262378d9345f0f5d3a6978d38f61f8e493be979eba5d3871
+Offline HTML SHA256 f0179143aa075fcd1581f564b14f451525124df3112aaf263cbf66ebb8cf6e71
+Source hashes checked 17
+12 FIA reports replayed. CSV SHA256 b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de
+Distinct FIA areas including flow-only areas 2748
+acres 2740 supported areas, 50 states, 2726 current code matches, 629 with at least 250000 acres
+volume_ft3 2655 supported areas, 50 states, 2641 current code matches, 629 with at least 250000 acres
+growth_ft3_yr 2648 supported areas, 49 states, 2634 current code matches, 619 with at least 250000 acres
+removals_ft3_yr 2041 supported areas, 49 states, 2028 current code matches, 617 with at least 250000 acres
+Sabine 482023 48403 estimated acres 282570 relative SE % 13.82
+Sabine 222026 22085 estimated acres 490916 relative SE % 10.53
+Coastal Alaska only. Statewide TX 482023. Wyoming flow requests returned HTML errors. No stand, private owner, current harvestability, mirror admission or calibration claim.

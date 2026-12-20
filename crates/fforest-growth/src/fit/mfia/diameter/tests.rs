@@ -214,7 +214,7 @@ fn mfia_solver_limits_and_singular_inputs() {
 }
 
 #[test]
-#[ignore = "release regression for the 690-stem fold near stationarity"]
+#[ignore = "release test of all 60 single-term models and the 690-stem saddle"]
 fn mfia_diameter_single_term_fold_scores() {
     let design = panel();
     let rows: Vec<_> = design.growth().collect();
@@ -233,16 +233,49 @@ fn mfia_diameter_single_term_fold_scores() {
             .checked(design.domain_without(&held).unwrap())
             .unwrap()
             .1;
-        let model =
-            newton::fit(&rows, &train, &[Term::LogDiameter], cfg, &mut meter, false).unwrap();
-        assert!(model.max_score <= 1e-9);
         counts.push(train.len());
-        println!(
-            "MFIA_SINGLE fold={fold} stems={} iterations={} score={}",
-            train.len(),
-            model.iterations,
-            model.max_score
-        );
+        for term in TREE_TERMS {
+            let mut model = newton::fit(&rows, &train, &[term], cfg, &mut meter, true)
+                .unwrap_or_else(|e| panic!("fold {fold}, {term:?}: {e:?}"));
+            assert!(model.max_score <= 1e-9);
+            let cov = model.block.as_ref().unwrap().covariance().unwrap();
+            assert_eq!(cov.clusters as usize, assignment.len() - held.len());
+            assert_eq!(cov.dim, model.beta.len() + 1);
+            let mut held_loss = 0.;
+            for stem in rows.iter().filter(|s| held.contains(&s.id.county)) {
+                let (predicted, loss) = model.held(stem, cfg).unwrap();
+                assert!(predicted.is_finite() && predicted > 0. && loss.is_finite());
+                held_loss += loss;
+            }
+            println!(
+                "MFIA_SINGLE fold={fold} term={term:?} stems={} iterations={} score={} held_nll={held_loss}",
+                train.len(),
+                model.iterations,
+                model.max_score,
+            );
+            if term == Term::LogDiameter && train.len() == 690 {
+                // The old iterate had a tiny score but *negative* observed
+                // information along log SD. Re-evaluate the loss in original
+                // units on both sides of the new solution.
+                let profile = |m: &newton::Model| {
+                    train
+                        .iter()
+                        .map(|&i| m.held(rows[i], cfg).unwrap().1)
+                        .sum::<f64>()
+                };
+                let value = profile(&model);
+                assert!(value < 5309.536686084386);
+                let center = model.log_sigma;
+                for delta in [-1e-3, 1e-3] {
+                    model.log_sigma = center + delta;
+                    let perturbed = profile(&model);
+                    println!(
+                        "MFIA_SADDLE nll={value} log_sigma={center} delta={delta} perturbed={perturbed}"
+                    );
+                    assert!(perturbed > value);
+                }
+            }
+        }
     }
     assert!(counts.contains(&690));
     assert_eq!(counts.iter().sum::<usize>(), 4 * rows.len());

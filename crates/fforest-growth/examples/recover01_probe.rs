@@ -100,6 +100,11 @@ fn main() -> ExitCode {
                         "mortality_receipt_digest",
                         r.mortality_receipt_digest.to_value(),
                     ),
+                    ("predicted_ref_ddbh_in", opt_finite(r.predicted_ref_ddbh_in)),
+                    (
+                        "per_coef_within_2se",
+                        r.per_coef_within_2se.to_vec().to_value(),
+                    ),
                     ("recovered", r.effective_recovered(probe).to_value()),
                     ("rep", r.replicate.to_value()),
                     ("w", opt_finite(r.w)),

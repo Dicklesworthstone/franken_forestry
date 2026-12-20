@@ -40,7 +40,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Run the hash-checked verifier library tests through RCH. Job `30160879672623848`
   passed all 252, with zero ignored or filtered out.
 - [x] Retain separate evidence for each closure. No live BD-331 decision was made.
-- [ ] Recheck all closures, the 18 repository checks and Git.
+- [x] Recheck all closures, the 18 repository checks and Git. RCH job
+  `30160879672623858` verified `ff2336d4` with zero tracked differences.
+  All 18 checks and all 279 closure records passed. Both queues returned
+  zero ready items. There were no active dependency cycles.
 
 ## Run the PDF converter inside the mirror
 

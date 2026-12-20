@@ -1,0 +1,81 @@
+ff-wp-05-5uf.64
+Interval censoring checks on deterministic inputs and synthetic planted recovery. These results supply no mortality calibration, live inventory or gate decision.
+
+New limits tests alone on 4b4b3a79
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib -- fit::mortality::tests::limits:: --test-threads=2
+RCH 30162036042236018 on trj, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 299db4d57b82520991772e7db71a1c2eefb58fba70eab270d6e428209dbcacc9
+test fit::mortality::tests::limits::annual_probability_below_half_an_ulp_can_accumulate ... FAILED
+test fit::mortality::tests::limits::cumulative_hazard_avoids_infinity_times_zero_and_midpoint_overflow ... FAILED
+test fit::mortality::tests::limits::curvature_retains_the_leading_term_as_the_hazard_vanishes ... FAILED
+test fit::mortality::tests::limits::edited_mortality_design_cannot_bypass_exposure_or_roster_checks ... FAILED
+test fit::mortality::tests::limits::excluded_status_count_cannot_wrap ... FAILED
+test fit::mortality::tests::limits::observation_must_fit_inside_the_supplied_window ... FAILED
+test fit::mortality::tests::limits::one_trillionth_year_window_uses_its_exact_rational_width ... FAILED
+test fit::mortality::tests::limits::rare_deaths_are_not_rounded_out_of_the_risk_set ... FAILED
+test result: FAILED. 0 passed; 8 failed; 0 ignored; 0 measured; 294 filtered out; finished in 0.00s
+Total 0 passed, 8 failed, 0 ignored.
+
+Standard lib and integration suite on the combined implementation
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236039 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 40d3450a67b31c735038d84aacea30d85136c2bca3fad5905c181b90d8a39c34
+[RCH] clean-overlay receipt: base=9b04ba2505663ec77c869e61b82b9dd179dfb170 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=2f39a81b0488bd0598f4631817d5c0a1fb88e1c4
+test fit::mortality::tests::limits::annual_probability_below_half_an_ulp_can_accumulate ... ok
+test fit::mortality::tests::limits::cumulative_hazard_avoids_infinity_times_zero_and_midpoint_overflow ... ok
+test fit::mortality::tests::limits::curvature_retains_the_leading_term_as_the_hazard_vanishes ... ok
+test fit::mortality::tests::limits::edited_mortality_design_cannot_bypass_exposure_or_roster_checks ... ok
+test fit::mortality::tests::limits::excluded_status_count_cannot_wrap ... ok
+test fit::mortality::tests::limits::observation_must_fit_inside_the_supplied_window ... ok
+test fit::mortality::tests::limits::one_trillionth_year_window_uses_its_exact_rational_width ... ok
+test fit::mortality::tests::limits::rare_deaths_are_not_rounded_out_of_the_risk_set ... ok
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+test five_initially_live_stems_enter_the_likelihood_and_one_status_is_missing ... ok
+test result: ok. 298 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 177.39s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.96s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 549 passed, 0 failed, 4 ignored.
+
+All growth targets including t-layer
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236040 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 872d2dcf92a57478e0aaeb273209f59b51958b39d7674ea995e59374df8d178f
+[RCH] clean-overlay receipt: base=9b04ba2505663ec77c869e61b82b9dd179dfb170 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=2f39a81b0488bd0598f4631817d5c0a1fb88e1c4
+Finished `dev` profile [unoptimized] target(s) in 31.29s
+
+All five seeded release arms at 9b04ba25, including the mortality fix
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --exact --test-threads=1 --nocapture fit::recovery::tests::gate_grow_recover_01
+RCH 30162036042236043 on hz3, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 33f04dc63f7d91ad8860fe3f75e65b76a88b79383e4c1cdba0a179217e8cda80
+[RCH] clean-overlay receipt: base=9b04ba2505663ec77c869e61b82b9dd179dfb170 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=2f39a81b0488bd0598f4631817d5c0a1fb88e1c4
+test fit::recovery::tests::gate_grow_recover_01 ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 301 filtered out; finished in 6684.09s
+Total 1 passed, 0 failed, 0 ignored.
+
+Original canonical P-8 measurement block (BLAKE3) dfd3a9699470c7b215eec16961e4d24eb69abb35d7e9bc0693a43c1fbb214ead
+SHA-256 ff2ed31866b7db2fb8884f8e868eee434663100ef781ecd1abd204f83941b9de
+Rechecked with python3 -BI e2e/wp05_replay.py at 34199c8a.
+main scored recovered 94 / 100 converged 100 nonconverged [] within 2 SE [95, 100, 93, 94, 96, 98, 98]
+zero scored recovered 100 / 100 converged 100 nonconverged [] within 2 SE [0, 0, 0, 0, 0, 0, 0]
+low scored recovered 91 / 100 converged 99 nonconverged [46] within 2 SE [94, 91, 95, 95, 0, 0, 0]
+height scored recovered 96 / 100 converged 100 nonconverged [] within 2 SE [97, 95, 97, 95, 0, 0, 0]
+mortality diagnostic recovered 71 / 100 converged 100 nonconverged [] within 2 SE [95, 88, 93, 92, 93, 95, 96]
+Positive-only foil in inches 0.20741338130196396 synthetic recovery only Pass
+12/12 standard-library probe and replay tests passed (including mutation tests).
+The mortality sensitivity count describes the aggregated replicate rule. It is excluded from Pass. Single-report consistency tracked under ff-wp-05-5uf.75.

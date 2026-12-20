@@ -90,7 +90,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     digests. Check the convergence flag separately from the joint statistic.
   - [ ] Refuse to count a missing required fit. Keep mortality sensitivity
     outside the four acceptance tests. Verify retained replicate records.
-- [ ] Check the fit inputs after decoding (ff-wp-05-5uf.60).
+- [x] Check the fit inputs after decoding (ff-wp-05-5uf.60).
   - [x] Reproduce six failures at `8049786b` with the new tests alone.
   - [x] Require unambiguous conditions and chronological visits. Validate exact
     exposure against status, censoring and REMPER before filtering either roster.
@@ -99,9 +99,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Check 10,000 roll-forward worlds (812,160 rows and three planted
     faults), then 1,000 matched stands and seven 500-stand mismatch panels
     with the assumed measurement fixture at `7a18c4c1`.
-  - [ ] Check all five recovery arms in release mode. Keep the missing owner
+  - [x] Check all five recovery arms in release mode. Keep the missing owner
     measurements explicit.
-- [ ] Check the returned coefficients at the iteration limit (ff-wp-05-5uf.61).
+    [Crossing and simulation replay](../docs/delivery/artifacts/83a24cc80009e21acf2af937d83bec6411b4fd3c649cbc1353a013836096f984)
+- [x] Check the returned coefficients at the iteration limit (ff-wp-05-5uf.61).
   - [x] Reproduce the previous score and likelihood after the last accepted
     update on both growth laws and mortality. All three tests failed with a
     single allowed iteration on the previous implementation.
@@ -109,8 +110,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
     refusal. Compare the reported values with fresh likelihood evaluations.
   - [x] Check a shortened Newton step, cancellation, covariance and recovery.
     The standard suite at `9d362853` passed 535 tests with four opt-in cases.
-  - [ ] Repeat the full 500 fits on the updated solver and retain the measured
-    arm totals and negative control. The interrupted wrapper returned 102.
+  - [x] Repeat the full 500 fits on the updated solver and retain the measured
+    arm totals and negative control. The completed run at 9b04ba25 supersedes
+    the unsuccessful wrappers. Main, zero, low and height recovered 94, 100,
+    91 and 96 per 100. Low replicate 46 failed to converge. The mortality
+    sensitivity count was 71. See the [test summary](../docs/delivery/artifacts/2dd2a34a31f2fadeb796a5ca0934e951ff6cc989872507fb329d585f204ba090)
+    and [500 retained trials](../docs/delivery/artifacts/dfd3a9699470c7b215eec16961e4d24eb69abb35d7e9bc0693a43c1fbb214ead).
+    Run `python3 -BI e2e/wp05_replay.py` to check these offline.
 - [ ] Run the original fit and recovery probes on RCH (ff-wp-05-5uf.62).
   - [x] Keep all 11 fit steps. Check roster variance, survival and CR1 against
     the known answers. Exercise the production refusals and test-only foil.
@@ -127,12 +133,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Preserve the three-replicate diagnostic and verify an honest failed run.
     [Evidence checks](../docs/delivery/artifacts/a253302806bf2cbddf78578990ea642dd5f7f46b4192f34d88592c13e46f4e10)
     cover six prior failures, 541 standard passes, seven focused passes and Clippy.
-- [ ] Verify interval-censored mortality probabilities (ff-wp-05-5uf.64).
+- [x] Verify interval-censored mortality probabilities (ff-wp-05-5uf.64).
   - [x] Reconcile the probability and log-likelihood readers at tiny hazards
     and short exact intervals. Check score and curvature against calculus.
   - [x] Test zero exposure, rare annual events and wide exposure ranges.
   - [x] Refuse invalid public designs and missing-status count overflow.
-  - [ ] Recheck the five-stem crossing, recovery tests and all targets.
+  - [x] Recheck the five-stem crossing, recovery tests and all targets.
+    [The interval checks](../docs/delivery/artifacts/45d96d20fb49980cca917b813d1c2fd4072ed0e987954ab0d74689c1611bf1d8) cover
+    eight prior failures, 549 passes with four opt-in cases and release replay.
 - [x] Freeze the study population at the previous visit (ff-wp-05-5uf.65).
   - [x] Change forest type and origin after a harvest. Verify that membership
     and all held ancestors stay frozen and that the outcome still changes.

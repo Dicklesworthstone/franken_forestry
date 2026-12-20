@@ -1,5 +1,6 @@
 //! Independent planted means and held-county calculations for M-FIA.
 //! The counts and heights here are observations from a synthetic panel.
+mod calibration;
 mod form;
 mod joint;
 pub(super) mod survival;
@@ -149,11 +150,14 @@ fn mfia_fold_rule_fips_hash() {
 #[test]
 #[ignore = "release experiment with five county folds, 79 models per fold per axis"]
 fn mfia_selection_per_submodel() {
-    let design = diameter::tests::panel();
+    let mut design = diameter::tests::panel();
+    let held = calibration::bind(&mut design);
     let protocol = diameter::tests::protocol();
     let ctl = control();
-    let fitted = design.fit(Some(&protocol), &ctl).unwrap();
-    joint::check_fit(&fitted, &ctl);
+    let candidate = design.fit_candidate(&held, Some(&protocol), &ctl).unwrap();
+    calibration::check_fit(&design, &held, &candidate);
+    let fitted = candidate.fit();
+    joint::check_fit(fitted, &ctl);
     let growth = fitted.diameter();
     let mortality = fitted.mortality();
     let form = fitted.form();

@@ -77,6 +77,36 @@ fn identity(d: &MfiaDesign, m: &FiaHoldoutManifest) -> Digest32 {
 }
 
 #[test]
+fn mfia_fit_candidate_checks_the_decoded_split_before_spending_solver_budget() {
+    use fforest_core::kernelctl::{KernelCtl, KernelStop, NeverCancel, WorkBudget};
+    use fforest_core::rand::PhiloxKey;
+    let (train, mut held, _) = input();
+    let d = design(&train, &held);
+    let ctl = KernelCtl {
+        seed: PhiloxKey {
+            seed: 2871,
+            kernel: 1001,
+            tile: 0,
+        },
+        now: train.as_of,
+        budget: WorkBudget::ZERO,
+        determinism: DeterminismClass::BitwisePortable,
+        cancel: &NeverCancel,
+    };
+    let refusal = |m: &FiaHoldoutManifest| match d.fit_candidate(m, None, &ctl).unwrap_err() {
+        KernelStop::Refused(r) => r.code(),
+        other => panic!("expected a refusal before fitting, got {other:?}"),
+    };
+    held.entries[0].lineage = Digest32::derive("test-independent", b"another plot");
+    assert_eq!(refusal(&held), REF_218);
+    held.manifest_digest = held.compute_manifest_digest().unwrap();
+    assert_eq!(refusal(&held), REF_218);
+    held.entries[0].lineage = train.pairs[0].lineage;
+    held.manifest_digest = held.compute_manifest_digest().unwrap();
+    assert_eq!(refusal(&held), REF_717);
+}
+
+#[test]
 fn mfia_selected_form_binds_receipt_width_and_identity() {
     let (train, held, _) = input();
     let d = design(&train, &held);

@@ -552,6 +552,23 @@ of its own roster, so its correction can differ. The joint matrix and
 parameter vector use the block order and widths reported by `MfiaForm`.
 These standard errors condition on the selected equations.
 
+`MfiaDesign::fit_candidate` checks the original holdout before fitting.
+Its §14.4 receipt contains u32 counts and P-8 digest references for the
+selection paths (`CvNllPath`), coefficient vector (`ParamVector`) and
+county covariance (`Cr1Covariance`). The paths document the measurement
+sources, diameter range, exclusions, entrant median, cut, holdout, volume
+edition, fitted form and design. To bind every ordered observation within
+bounded temporary space, `design_digest` hashes P-8 arrays of at most 256
+rows per roster under `MfiaDesignBatch`, then the named arrays of those
+digests and county diameter ranges under `MfiaDesign`. A changed predictor
+matters even when selection eventually drops it.
+
+Keep all four byte strings from `MfiaCandidate::records` and independently
+pin the provisional ID. `verify_candidate` rechecks their identities
+against the original design and split. It does not refit, infer recovery
+or confer registration. The inline `FitReceipt` diagnostic API retains its
+original format.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

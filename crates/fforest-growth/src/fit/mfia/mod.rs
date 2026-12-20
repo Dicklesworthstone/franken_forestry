@@ -4,12 +4,14 @@
 //! never a new wire format and never contain source plot or tree keys.
 
 mod baseline;
+mod calibration;
 mod cv;
 mod diameter;
 mod form;
 mod joint;
 mod lineage;
 mod linear;
+mod measurements;
 mod models;
 mod roster;
 mod survival;
@@ -18,6 +20,7 @@ mod terms;
 mod tests;
 
 pub use baseline::{Baseline, PlotBasis, PreviousCondition, PreviousVisit, Publication};
+pub use calibration::{MfiaCalibration, MfiaCandidate};
 pub use cv::{FOLDS, HeldPrediction, PathStep, Selection, county_folds};
 pub use diameter::{DiameterProtocol, SurvivorGrowth};
 use fforest_core::data_contract::{

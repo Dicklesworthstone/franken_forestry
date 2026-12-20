@@ -53,10 +53,7 @@ impl MfiaDesign {
     }
 
     #[allow(clippy::result_large_err)]
-    pub(super) fn check_split(
-        &self,
-        manifest: &FiaHoldoutManifest,
-    ) -> Result<(), Refusal> {
+    pub(super) fn check_split(&self, manifest: &FiaHoldoutManifest) -> Result<(), Refusal> {
         // Validate the manifest and give shared ancestry the specific 717
         // refusal even if a caller tries to substitute a different split.
         crate::fit::design::check_candidate_training_lineage(&self.lineages, manifest)?;

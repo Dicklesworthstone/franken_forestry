@@ -59,12 +59,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Register one run slot in a temporary worker directory, refuse a
     duplicate and recheck the committed registries without filing a gate.
   - [ ] Test malformed responses and incomplete runs. Keep the two ordered logs.
-- [ ] Check recovery evidence against every replicate (ff-wp-05-5uf.63).
+- [x] Check recovery evidence against every replicate (ff-wp-05-5uf.63).
   - [x] Try missing, repeated and mislabelled rows, a missing foil and an edited
     statistic. Try a stale pass after an honest 89 of 100 failure.
   - [x] Recompute the counts and check the five arms, receipt identities, full
     thresholds and unscored mortality control before emitting measurements.
-  - [ ] Preserve the three-replicate diagnostic and verify an honest failed run.
+  - [x] Preserve the three-replicate diagnostic and verify an honest failed run.
+    [Evidence checks](../docs/delivery/artifacts/a253302806bf2cbddf78578990ea642dd5f7f46b4192f34d88592c13e46f4e10)
+    cover six prior failures, 541 standard passes, seven focused passes and Clippy.
+- [ ] Verify interval-censored mortality probabilities (ff-wp-05-5uf.64).
+  - [ ] Reconcile the probability and log-likelihood readers at tiny hazards
+    and short exact intervals. Check score and curvature against calculus.
+  - [ ] Test zero exposure, rare annual events and wide exposure ranges.
+  - [ ] Refuse invalid public designs and missing-status count overflow.
+  - [ ] Recheck the five-stem crossing, recovery tests and all targets.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

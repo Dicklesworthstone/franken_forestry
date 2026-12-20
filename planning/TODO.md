@@ -23,6 +23,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Verify the older delivery suffixes and the Bayou Nezpique B1 project.
   - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
     projection and acquisition reference. Keep downloads on the USB disk.
+    - [x] Replay 27,575 tiles for the 2024 sample. The dated expansion added
+      34,660 files. Check the full traversal after all transfers finish.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
   - [x] Withhold ground observations and check terrain interpolation before
@@ -31,6 +33,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
     test bins, 895,100 have a prediction with 4.72 cm mean absolute error.
   - [ ] Compare local estimates with the seven USGS elevation tiles and
     document differences in spatial support and potential shared sources.
+    - [x] Reopen 180 GeoTIFFs. Verify 11 bands, coordinates, missing data,
+      counts and shape. Test planar interpolation and the 3 m to 30 m joins.
   - [ ] Reconcile native-grid histories and compare dated activity cohorts.
     Publish a reproducible field-scale view with explicit evidence limits.
 
@@ -40,6 +44,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Check resolution, projection, extent, band classes and checksum before use.
 - [ ] Sample native 30 m locations inside and near the polygons. Exclude
   every recorded footprint from the comparison area. Record empty support.
+  - [x] Rebuild 397,831 distinct inside locations and 501,783 outside.
+    Eleven annuli have no eligible center. Carry all 78 alphanumeric IDs.
+  - [x] Read 1994, 2010 and 2023–25 at all 899,614 fixed locations.
+    Reconcile the original 1,255,524 cell-year memberships, including
+    all 36,015 tree-removal observations across the three common years.
 - [ ] Reconcile the 2023–25 series cell by cell. Compare adjacent changes,
   repeated detections, distinct places, wildfire and growth.
 - [ ] Stratify by activity and year. Keep the 2026 observation boundary

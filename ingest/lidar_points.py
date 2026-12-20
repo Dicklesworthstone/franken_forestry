@@ -163,7 +163,12 @@ def inverse(bundle):
     return out
 
 
-def process(root, bundle, geoms, source, workers, *, replay=False):
+def process(root, bundle, geoms, source, workers, *, replay=False, ready=False):
+    if ready and replay:
+        raise ValueError("Replay requires every planned tile")
+    # Read the index once and release the snapshot before decoding any
+    # points. A concurrent capture may keep appending complete objects.
+    available = {r[0] for r in source.db.execute("select key from objects")} if ready else None
     shapes, fingerprints = margins(geoms, inverse(bundle), bundle["padding_m"])
     with Clips(root, writable=not replay) as clips, ThreadPoolExecutor(max_workers=workers) as pool:
         db = clips.db
@@ -171,6 +176,10 @@ def process(root, bundle, geoms, source, workers, *, replay=False):
             doc = source.get_json(name + "/ept.json")
             info = manifest(name, doc, source.get_json(name + "/ept-sources/manifest.json"))
             nodes = sorted(project_data["tiles"], key=coords)
+            if available is not None:
+                expected = len(nodes)
+                nodes = [node for node in nodes if f"{name}/ept-data/{node}.laz" in available]
+                print(name, "capture in progress, available", len(nodes), "of", expected, flush=True)
             total = retained = 0
             print(name, info, flush=True)
             for start in range(0, len(nodes), 8*workers):
@@ -221,7 +230,9 @@ if __name__ == "__main__":
     parser.add_argument("footprints", type=Path)
     parser.add_argument("plan", type=Path)
     parser.add_argument("--workers", type=int, choices=range(1, 5), default=2)
-    parser.add_argument("--replay", action="store_true", help="Re-decode all source files without writing")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replay", action="store_true", help="Re-decode all source files without writing")
+    mode.add_argument("--ready", action="store_true", help="Only clip files already captured, never a final check")
     args = parser.parse_args()
     with Source(args.plan.parent) as source:
         bundle = json.loads(args.plan.read_bytes())
@@ -229,4 +240,4 @@ if __name__ == "__main__":
         if pack(verified) != args.plan.read_bytes():
             raise ValueError("The EPT plan changed")
         _, geoms = activities(args.base)
-        process(args.plan.parent, bundle, geoms, source, args.workers, replay=args.replay)
+        process(args.plan.parent, bundle, geoms, source, args.workers, replay=args.replay, ready=args.ready)

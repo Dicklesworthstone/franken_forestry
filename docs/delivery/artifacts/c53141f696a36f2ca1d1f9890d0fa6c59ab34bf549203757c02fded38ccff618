@@ -1,0 +1,48 @@
+capture URLs, lengths and SHA-256 receipts 124 bytes 16003731081 reread hashes 105
+FIA areas 629 acres 305138413 exact boundary 623 CONUS 617
+FORTYPCD areas 617 supported 30m pixels 1483284726
+STANDHT areas 617 supported 30m pixels 1483284726
+VOLCFNET_L areas 617 supported 30m pixels 1483284726
+own areas 617 supported 30m pixels 1616191202
+2023 areas 617 supported 30m pixels 2592457825
+LCMS landscape tree removal class acres 2389747
+2024 areas 617 supported 30m pixels 2592456927
+LCMS landscape tree removal class acres 2410348
+2025 areas 617 supported 30m pixels 2592398357
+LCMS landscape tree removal class acres 3831224
+forest type codes resolved 143 modal loblolly pine 198
+treemap_mean_height_ft min median max 24.83 60.97 94.36
+treemap_mean_live_ft3_ac min median max 534.2 1753.64 6664.89
+lcms_2025_tree_removal_ac min median max 2.45 3972.64 49847.36
+PADUS returned IDs 10536 distinct intersecting 2772 areas touched 370
+ME returned IDs 2021 distinct intersecting 1873 areas touched 12
+Weyerhaeuser 2025 state disclosures 17 10389000
+3DEP project sampling nodes 97379 covered 89710 areas with hits 621 projects 1233
+LiDAR overview nodes 9 points 118876 ground 9081 areas sampled 32
+EPA wood registry IDs with locations 3104 active flags 2108 sawmill candidates 1471 TIGER state files 50
+NFS annual regional reports 9 sold MBF 2950630.88
+routes supported 597 of 623 positive segment km median 37.56
+treatment-access supported 1356 of 1357 positive segment km median 29.39
+conditional round trip replay 597 two gaps excluded, missing routes unpriced
+FORTYPCD treatment records with grid support 1355
+STANDHT treatment records with grid support 1355
+VOLCFNET_L treatment records with grid support 1355
+2023 treatment records with grid support 1357
+2024 treatment records with grid support 1357
+2025 treatment records with grid support 1357
+All completion-year LCMS total, any removal, at least half 288 210 93
+Clearcut completion-year LCMS total, any removal, at least half 63 51 47
+Commercial Thin completion-year LCMS total, any removal, at least half 186 136 34
+replayed landscapes.csv 308851 d71ec64cc1e79c7cb5edcffaaed746c087911181926a51471f874b6efa1de885
+replayed index.html 3646502 f852ac2bca7c86beb0ac249f065d37bcc2c0417f97d90789da521893deac20a5
+replayed treatments.csv 266978 fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254
+replayed treatments.html 6501889 d02db76bf21b75cd743d72a0c45c7470b4f821ef002e2b414cc2735d89e46b23
+replayed sources.json 66679 ebd11d727deb9dbf2cd3c1986b76e952f0ca916628ed776603293d67aa34e9d1
+sha256 timber_screen.py 11b0df54f6a398ae43d1453d7c3b50a8ec954d0f0de0fd1827aaae5322fca3d3
+sha256 verify.py 8cc3750e531ae958ffa37a838c1ee73e284437ae8154201d64d77baf04b466d2
+sha256 make.py 0ed5478606064d5d3e8f6f7ae5956dd1b553d6a72806ab615a395508065f2e3b
+sha256 plots.py 8e9be71c70bc5969bc30f914b153d3b612a81ae61cd0d3f2652ab97983c4a186
+sha256 treatments.py 15c5e2d786611ab0f4c1f8375252061039af109fd95c9478e287aaa608586159
+sha256 routes.py f12a47f1896d3fa4c31edf535f359ea621236acab88bbb7253b937e2ee9ac5b3
+sha256 browser_check.py 130aad7b9f27398f4dfa8eced770cea6748a4d333e05e12704df08c9bf3903fc
+Offline public screening only. No independent accuracy, title, operability, access, mirror, production or stand qualification.

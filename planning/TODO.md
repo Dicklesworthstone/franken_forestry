@@ -7,20 +7,46 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Verify the original selection, the external USB volume, reserve space and
   set up a USB-backed GIS runtime using prebuilt packages.
-- [ ] Preserve original URLs, bytes, dates and checksums for the five sources.
-- [ ] Resolve the 2024 Census boundary matches, excluding unresolved codes.
-- [ ] Compute TreeMap 2023 forest composition and structure summaries from
+- [x] Preserve original URLs, bytes, dates and checksums for the five source groups.
+  - [x] Record 124 captures (16,003,731,081 bytes). Verify all lengths and
+    repeat SHA-256 for the 105 captures up to 10 MB. Keep the company
+    transcription separate from downloaded bytes.
+- [x] Resolve 623 2024 Census boundary matches. Leave six historical codes unplaced.
+- [x] Compute TreeMap 2023 forest composition and structure summaries from
   supported cells. Keep imputed pixels separate from ground measurements.
-- [ ] Measure LCMS disturbance across the priority areas. Compare removal
+  - [x] Read 30 m type and height data. Resolve all 143 observed forest type codes.
+  - [x] Resume interrupted live volume downloads with verified byte ranges.
+    Check ZIP integrity and compute means on each layer's own support.
+- [x] Measure LCMS disturbance across the priority areas. Compare removal
   pixels with dated FACTS polygons and keep different treatments separate.
-- [ ] Intersect 3DEP project footprints with the counties and sample actual
+  - [x] Overlay the three annual maps on 288 same-year records. Break out
+    commercial thinnings and clearcuts.
+- [x] Intersect 3DEP project footprints with the counties and sample actual
   elevation or point data. Distinguish acquisition coverage from measurements.
-- [ ] Summarize the national ownership model. Check large parcel geometries
+  - [x] Check 97,379 sample points, then decode nine LiDAR overview nodes.
+- [x] Summarize the national ownership model. Check large parcel geometries
   without collecting personal fields. Distinguish reported and modeled uses.
-- [ ] Connect wood-processing facilities and major roads. Check a public sale
+  - [x] Match nationwide PAD-US easements and organized-town parcels in Maine.
+    Keep Weyerhaeuser's state totals separate from parcel geometry.
+- [x] Connect wood-processing facilities and major roads. Check a public sale
   source. Distinguish candidate destinations from verified mill operations.
-- [ ] Join by exact county code. Keep unsupported values missing, test joins,
+  - [x] Extract nine FY 2025 regional reports. Resolve active ECHO candidates.
+  - [x] Route on exact shared TIGER vertices. Record both gaps separately
+    for 597 routes. Price only the mapped length with explicit user inputs.
+- [x] Reuse the native grids and road graph on the 1,357 regional FACTS polygons.
+  - [x] Check all 701 overlapping annual measurements for the 288 dated records.
+  - [x] Join by activity ID. Keep repeated treatments, dates and gaps visible.
+    TreeMap supports 1,355 records, LCMS 1,357 and road segments 1,356.
+- [x] Join by exact county code. Keep unsupported values missing, test joins,
   replay the outputs and record exact coverage and limitations.
+  - [x] Keep sampling uncertainty alongside FIA estimates. Run ingestion tests.
+  - [x] Run 24 ingestion tests and 27 headless browser assertions. Replay both
+    maps, both CSVs and the manifest byte for byte. Keep the
+    [coverage receipt](../docs/delivery/artifacts/c53141f696a36f2ca1d1f9890d0fa6c59ab34bf549203757c02fded38ccff618).
+
+The USB snapshot lives in `franken_forestry/national`. This screen has no
+stand calibration, independent accuracy assessment, title verification,
+confirmed mill access or formal mirror admission.
 
 ## Find the largest timberland concentrations in the US (ff-wp-03-bmd.32)
 

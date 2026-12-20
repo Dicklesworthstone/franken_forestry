@@ -8,6 +8,7 @@ mod cv;
 mod linear;
 mod models;
 mod roster;
+mod survival;
 mod terms;
 #[cfg(test)]
 mod tests;
@@ -23,7 +24,8 @@ use fforest_core::time::ForestTime;
 pub use linear::Regression;
 pub use models::{Entrants, PoissonIngrowth, SUBPLOT_TPA, Wykoff};
 use std::collections::BTreeSet;
-pub use terms::{CONDITION_TERMS, Columns, EcoCoding, HEIGHT_TERMS, Term};
+pub use survival::CloglogMortality;
+pub use terms::{CONDITION_TERMS, Columns, EcoCoding, HEIGHT_TERMS, TREE_TERMS, Term, TreeTerms};
 
 fn bad(where_: &str) -> Refusal {
     Refusal::at(REF_218, where_).expect("registered integrity refusal")

@@ -3,9 +3,11 @@
 use super::super::cluster::{CountyScoreMap, Cr1Covariance, bread_from_neg_hessian, cr1};
 use super::super::eiv::{MAX_NEWTON_ITERS, SCORE_CONVERGENCE_TOL};
 use super::super::math::solve_linear;
+use super::super::mortality::eval_stem_loglik;
 use super::cv::{self, Selection};
 use super::terms::{Columns, Predictors, Term};
 use super::{ConditionId, bad};
+use fforest_core::data_contract::CensoringRecord;
 use fforest_core::kernelctl::{KernelStop, WorkMeter};
 use fforest_core::lift::det;
 
@@ -49,6 +51,10 @@ fn predict(columns: &Columns, beta: &[f64], x: Predictors<'_>) -> Result<f64, Ke
 #[derive(Clone, Copy)]
 pub(super) enum Response {
     LogHeight(f64),
+    Mortality {
+        years: f64,
+        censoring: CensoringRecord,
+    },
     Count {
         y: f64,
         log_exposure: f64,
@@ -72,6 +78,10 @@ impl Response {
             return None;
         }
         let values = match self {
+            Self::Mortality { years, censoring } => {
+                let (ll, g, h) = eval_stem_loglik(eta, 0., years, censoring)?;
+                (-ll, g, -h)
+            }
             Self::LogHeight(y) => {
                 let residual = y - eta;
                 (0.5 * residual * residual, residual, 1.)
@@ -97,6 +107,7 @@ impl Response {
         let (loss, _, _) = self.evaluate(eta).ok_or_else(invalid)?;
         let point = match self {
             Self::LogHeight(_) => 4.5 + det::exp(eta),
+            Self::Mortality { years, .. } => -det::expm1(-years * det::exp(eta)),
             Self::Count { log_exposure, .. } => det::exp(eta + log_exposure),
         };
         Ok((point, loss))
@@ -237,9 +248,28 @@ fn train_model(
     let mut beta = vec![0.; dim];
     let mut count = 0.;
     let mut exposure = 0.;
+    let mut survival = 0.;
     for &i in train {
         match rows[i].response {
             Response::LogHeight(y) => beta[0] += y / (train.len() as f64),
+            Response::Mortality { years, censoring } => {
+                let (known, midpoint) = match censoring {
+                    CensoringRecord::Uncensored => (years, years),
+                    CensoringRecord::TimedRemoval { removal_y } => {
+                        (removal_y.as_f64(), removal_y.as_f64())
+                    }
+                    CensoringRecord::UntimedRemoval => (0.5 * years, 0.5 * years),
+                    CensoringRecord::IntervalDetected { lo_y, hi_y } => {
+                        count += 1.;
+                        (lo_y.as_f64(), lo_y.as_f64().midpoint(hi_y.as_f64()))
+                    }
+                    CensoringRecord::MissingStatus => return Err(invalid()),
+                };
+                // A midpoint approximation initializes the intercept only.
+                // All subsequent evaluations use the exact event intervals.
+                exposure += midpoint;
+                survival += known;
+            }
             Response::Count {
                 y, log_exposure, ..
             } => {
@@ -247,6 +277,11 @@ fn train_model(
                 exposure += det::exp(log_exposure);
             }
         }
+    }
+    if matches!(rows[train[0]].response, Response::Mortality { .. })
+        && (count == 0.0 || survival == 0.0)
+    {
+        return Err(bad("growth.mfia.mortality_support").into());
     }
     if exposure > 0.0 {
         if count <= 0.0 {

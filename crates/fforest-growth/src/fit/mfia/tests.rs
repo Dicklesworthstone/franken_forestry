@@ -1,5 +1,6 @@
 //! Independent planted means and held-county calculations for M-FIA.
 //! The counts and heights here are observations from a synthetic panel.
+mod survival;
 use super::*;
 use fforest_core::kernelctl::{
     CancelProbe, DeterminismClass, KernelCtl, KernelStop, NeverCancel, WorkBudget,
@@ -38,7 +39,7 @@ fn county(suffix: u32) -> Fips {
 fn id(i: u32, j: u32) -> ConditionId {
     ConditionId {
         county: county(2 * i + 1),
-        pair_id: Digest32::derive("test.mfia", &(8 * i + j).to_le_bytes()),
+        pair_id: Digest32::derive("test.mfia", &(64 * i + j).to_le_bytes()),
         previous_id: 1,
     }
 }
@@ -127,7 +128,7 @@ fn panel() -> MfiaDesign {
 }
 
 #[test]
-fn mfia_county_folds_match_independent_blake3_order() {
+fn mfia_fold_rule_fips_hash() {
     // b3sum --derive-key FFOREST-MFIA-FOLD-1 on the five ASCII digits,
     // no newline. Duplicates and input order must not affect the rotation.
     let order = [
@@ -142,7 +143,7 @@ fn mfia_county_folds_match_independent_blake3_order() {
 }
 
 #[test]
-fn mfia_ecological_pooling_is_training_only() {
+fn mfia_eco_unit_pooling() {
     let a = eco("231Ea");
     let b = eco("231Eb");
     let c = eco("231Ec");
@@ -316,6 +317,42 @@ fn mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint() {
         .is_err()
     );
     assert!(cv::forward(&ids[..8], &[], &mut meter, |_, _, _| unreachable!()).is_err());
+}
+
+#[test]
+fn mfia_cv_se_paired_county() {
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    // Each county has a different number of trees and a different
+    // baseline loss. Differences within counties average to 1, 2, 3.
+    for i in 0..3 {
+        for j in 0..=i {
+            let point = HeldPrediction {
+                id: id(i, j),
+                fold: i as usize,
+                prediction: 0.,
+                nll: 50. * f64::from(i) + 2.,
+            };
+            let change = 1. + 2. * f64::from(j);
+            a.push(HeldPrediction {
+                nll: point.nll + change,
+                ..point.clone()
+            });
+            b.push(point);
+        }
+    }
+    near(cv::paired_se(&a, &b).unwrap(), 1. / det::sqrt(3.), 1e-14);
+    assert!(cv::paired_se(&a, &b[..5]).is_err());
+    b[1].fold = 2;
+    assert!(cv::paired_se(&a, &b).is_err());
+    let ids: Vec<_> = (0..40).map(|i| id(i, 0)).collect();
+    let ctl = control();
+    let selection = cv::forward(&ids, &TREE_TERMS, &mut ctl.meter(), |terms, fold, _| {
+        Ok(vec![(0., (12 - terms.len()) as f64); fold.test.len()])
+    })
+    .unwrap();
+    assert_eq!(selection.terms(), TREE_TERMS);
+    assert_eq!(selection.selected, 12);
 }
 
 #[test]

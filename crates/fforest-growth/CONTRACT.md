@@ -481,6 +481,15 @@ They charge the initial evaluation and each Newton iteration to one
 shared budget per call. Missing support, singular columns, nonfinite
 values or a failed fit refuse 218. The estimates alone provide no card.
 
+`MfiaDesign::fit_mortality` runs an independent 12-term selection on
+initially live stems with known predictors and status. It assumes that
+removal and death times are independent given the initial predictors.
+For a log annual hazard η, survival over t years is exp(−t exp(η)).
+Each held-out prediction gives mortality over the full interval. Its loss
+uses the observed death window or time at risk, including half the period
+for an untimed removal. Missing statuses and predictor exclusions have
+separate counts. Prediction uses `TreeTerms`, which contains no outcome.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

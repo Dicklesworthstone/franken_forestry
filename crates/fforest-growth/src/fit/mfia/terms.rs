@@ -1,11 +1,17 @@
 //! Plan-order terms and training-only ecological coding.
-use super::{ConditionTerms, SiteTerms, bad};
+use super::{ConditionTerms, SiteTerms, StemObservation, bad};
 use fforest_core::data_contract::EcoUnitCode;
 use fforest_core::kernelctl::KernelStop;
+use fforest_core::lift::det;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Term {
+    LogDiameter,
+    DiameterSquared,
+    LogCrown,
+    RelativeHeight,
+    LargerBasalArea,
     BasalArea,
     SiteIndex,
     Slope,
@@ -15,6 +21,65 @@ pub enum Term {
     Water,
     ReciprocalDiameter,
 }
+
+/// Baseline tree and condition terms. This type carries no later status
+/// or endpoint, so it can be used for prediction before a remeasurement.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TreeTerms<'a> {
+    pub condition: &'a ConditionTerms,
+    pub dbh_in: f64,
+    pub ln_crown_fraction: f64,
+    pub relht: f64,
+    pub pbal_ft2_ac: f64,
+}
+
+impl<'a> From<&'a StemObservation> for TreeTerms<'a> {
+    fn from(s: &'a StemObservation) -> Self {
+        Self {
+            condition: &s.condition,
+            dbh_in: s.initial_dbh_in,
+            ln_crown_fraction: s.ln_crown_fraction,
+            relht: s.relht,
+            pbal_ft2_ac: s.pbal_ft2_ac,
+        }
+    }
+}
+
+impl TreeTerms<'_> {
+    pub(super) fn validate(self) -> Result<(), KernelStop> {
+        let c = self.condition;
+        if !(self.dbh_in.is_finite()
+            && self.dbh_in > 0.
+            && self.ln_crown_fraction.is_finite()
+            && self.ln_crown_fraction <= 0.
+            && self.relht.is_finite()
+            && self.relht > 0.
+            && c.ba_ft2_ac.is_finite()
+            && c.si_ft.is_finite()
+            && c.si_ft > 0.
+            && self.pbal_ft2_ac >= 0.
+            && self.pbal_ft2_ac <= c.ba_ft2_ac)
+        {
+            return Err(bad("growth.mfia.tree").into());
+        }
+        Ok(())
+    }
+}
+
+pub const TREE_TERMS: [Term; 12] = [
+    Term::LogDiameter,
+    Term::DiameterSquared,
+    Term::LogCrown,
+    Term::RelativeHeight,
+    Term::BasalArea,
+    Term::LargerBasalArea,
+    Term::SiteIndex,
+    Term::Slope,
+    Term::SlopeCosAspect,
+    Term::SlopeSinAspect,
+    Term::EcoUnit,
+    Term::Water,
+];
 
 pub const CONDITION_TERMS: [Term; 7] = [
     Term::BasalArea,
@@ -38,6 +103,7 @@ pub const HEIGHT_TERMS: [Term; 6] = [
 pub(super) enum Predictors<'a> {
     Height(&'a SiteTerms, f64),
     Condition(&'a ConditionTerms),
+    Tree(TreeTerms<'a>),
 }
 
 impl<'a> Predictors<'a> {
@@ -45,6 +111,7 @@ impl<'a> Predictors<'a> {
         match self {
             Self::Height(site, _) => site,
             Self::Condition(terms) => &terms.site,
+            Self::Tree(t) => &t.condition.site,
         }
     }
 
@@ -59,8 +126,25 @@ impl<'a> Predictors<'a> {
                 Self::Height(_, d) if d.is_finite() && d > 0. => 1. / (d + 1.),
                 _ => return None,
             },
+            Term::LogDiameter
+            | Term::DiameterSquared
+            | Term::LogCrown
+            | Term::RelativeHeight
+            | Term::LargerBasalArea => {
+                let Self::Tree(stem) = self else {
+                    return None;
+                };
+                match term {
+                    Term::LogDiameter => det::ln(stem.dbh_in),
+                    Term::DiameterSquared => stem.dbh_in * stem.dbh_in,
+                    Term::LogCrown => stem.ln_crown_fraction,
+                    Term::RelativeHeight => stem.relht,
+                    Term::LargerBasalArea => stem.pbal_ft2_ac,
+                    _ => return None,
+                }
+            }
             Term::BasalArea | Term::SiteIndex => match self {
-                Self::Condition(c) => {
+                Self::Condition(c) | Self::Tree(TreeTerms { condition: c, .. }) => {
                     if term == Term::BasalArea {
                         c.ba_ft2_ac
                     } else {
@@ -140,6 +224,9 @@ impl Columns {
     }
 
     pub(super) fn values(&self, input: Predictors<'_>) -> Result<Vec<f64>, KernelStop> {
+        if let Predictors::Tree(t) = input {
+            t.validate()?;
+        }
         let s = input.site();
         if ![
             s.slope,

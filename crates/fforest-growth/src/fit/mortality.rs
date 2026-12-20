@@ -155,7 +155,7 @@ pub struct MortalityFit {
 /// Evaluate exact stem log-likelihood, `∂ℓ/∂η`, and `∂²ℓ/∂η²` for one stem under
 /// `IndependentCensoring` (`B3D-WP-05a-56`).
 #[inline]
-fn eval_stem_loglik(
+pub(super) fn eval_stem_loglik(
     eta: f64,
     at_risk_lo_y: f64,
     at_risk_hi_y: f64,

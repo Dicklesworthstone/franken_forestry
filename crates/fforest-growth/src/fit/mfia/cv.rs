@@ -75,7 +75,7 @@ pub fn county_folds(counties: impl IntoIterator<Item = Fips>) -> BTreeMap<Fips, 
         .collect()
 }
 
-fn paired_se(a: &[HeldPrediction], b: &[HeldPrediction]) -> Result<f64, KernelStop> {
+pub(super) fn paired_se(a: &[HeldPrediction], b: &[HeldPrediction]) -> Result<f64, KernelStop> {
     if a.len() != b.len() {
         return Err(invalid());
     }

@@ -35,7 +35,7 @@
            count(*) FILTER (WHERE years > 0) AS pairs,
            count(DISTINCT county) FILTER (WHERE years > 0) AS counties,
            count(*) FILTER (WHERE years > 0 AND regional) AS regional_pairs,
-           count(DISTINCT county) FILTER (WHERE years > 0 AND regional) AS regional_counties
+           count(DISTINCT county) FILTER (WHERE years > 0 AND regional) AS regional_counties/* growth:collect */
     FROM periods LEFT JOIN roster USING (county)
 )
 SELECT CASE WHEN status <> 'ok' THEN status
@@ -44,5 +44,5 @@ SELECT CASE WHEN status <> 'ok' THEN status
             WHEN invalid THEN 'period'
             ELSE 'ok' END AS status,
        provisional_pairs, provisional_counties, missing, nonpositive,
-       pairs, counties, regional_pairs, regional_counties
+       pairs, counties, regional_pairs, regional_counties/* growth:emit */
 FROM validation, growth, totals;

@@ -47,6 +47,8 @@ def options(parser=None):
     parser.add_argument("--growth-selection", action="append", type=Path,
                         help="reviewed TX or LA EXPGROW selection including the county roster")
     parser.add_argument("--selection-sha256", action="append", help="SHA-256 of the selection JSON")
+    parser.add_argument("--county-support", action="store_true",
+                        help="include sorted FIPS with positive growth support (requires a growth selection)")
     args = parser.parse_args()
     for key, value in vars(args).items():
         if isinstance(value, list):
@@ -60,6 +62,7 @@ def options(parser=None):
             or (args.sha256 is not None and not re.fullmatch("[0-9a-f]{64}", args.sha256))):
         parser.error("invalid pin")
     if ((args.growth_selection is None) != (args.selection_sha256 is None)
+            or args.county_support and args.growth_selection is None
             or args.growth_selection is not None and
             (args.state not in REGIONS or not re.fullmatch("[0-9a-f]{64}", args.selection_sha256))):
         parser.error("invalid growth selection")
@@ -109,10 +112,19 @@ def growth_query(args, predicate):
         raise Refused("Missing shared FIADB query.")
     common = common.replace(b"/* growth:interval */", b", REMPER AS period")
     roster = ", roster(county, regional) AS (VALUES " + ",".join(rows) + ")\n"
-    return common + roster.encode() + GROWTH.read_bytes(), selection
+    # Preserve the original predicate bytes unless the caller requests the
+    # supporting FIPS. Collect only valid integer codes, even on a refused input.
+    growth = GROWTH.read_bytes()
+    if growth.count(b"/* growth:collect */") != 1 or growth.count(b"/* growth:emit */") != 1:
+        raise Refused("Missing growth query.")
+    collect = (b", group_concat(DISTINCT county) FILTER (WHERE years > 0"
+               b" AND typeof(county) = 'integer' AND county BETWEEN 1 AND 999) AS supported")
+    growth = growth.replace(b"/* growth:collect */", collect if args.county_support else b"")
+    growth = growth.replace(b"/* growth:emit */", b", supported" if args.county_support else b"")
+    return common + roster.encode() + growth, selection
 
 
-def growth_report(row, selection, digest):
+def growth_report(row, selection, digest, county_support):
     if row.get("status") == "growth":
         raise Refused("FFOREST-REF-257: no matching EXPGROW evaluation.")
     if row.get("status") == "roster":
@@ -136,6 +148,16 @@ def growth_report(row, selection, digest):
                   region=dict(name=REGIONS[state], counties=local, pairs=regional))
     if state == "TX":
         report["tx_shortfall"] = dict(counties=max(0, 20 - counties), pairs=max(0, 200 - pairs))
+    if county_support:
+        raw = row.get("supported")
+        codes = [] if raw is None else raw.split(",")
+        keys = sorted(f"{STATES[state]}{int(code):03}" for code in codes)
+        roster = selection["counties"]
+        subset = [key for key in keys if roster.get(key) == REGIONS[state]]
+        if (len(keys) != counties or len(set(keys)) != counties
+                or not roster.keys() >= set(keys) or len(subset) != local):
+            raise Refused("Inconsistent county support.")
+        report["county_support"] = dict(statewide=keys, region=subset)
     return report
 
 
@@ -202,7 +224,7 @@ def measure(args):
                     predicate_sha256=hashlib.sha256(predicate).hexdigest(),
                     engine=dict(name="sqlite3", version=release[0].decode(), binary_sha256=args.sqlite3_sha256))
     if selection:
-        return metadata | growth_report(row, selection, args.selection_sha256)
+        return metadata | growth_report(row, selection, args.selection_sha256, args.county_support)
     counties = row.get("county_clusters")
     visits = row.get("valid_2015_2025_pairs")
     if (row.get("status") != "ok" or type(counties) is not int or type(visits) is not int

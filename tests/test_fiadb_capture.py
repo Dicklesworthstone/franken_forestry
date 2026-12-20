@@ -57,7 +57,7 @@ class Capture(unittest.TestCase):
         cls.receipt = cls.mirror / "receipts/usfs.fiadb__TX-2026.json"
         cls.content = cls.mirror / "raw" / json.loads(cls.receipt.read_bytes())["content_sha256"]
 
-    def measure(self, *, status=3, **overrides):
+    def measure(self, *, status=3, support=False, **overrides):
         pins = dict(root=self.root, handoff=self.export, handoff_sha256=sha(self.export.read_bytes()),
                     release="TX-2026", max_member_bytes=len(self.member), scratch=self.scratch,
                     state="TX", evalid=counts.PIN, sha256=sha(self.member),
@@ -65,6 +65,8 @@ class Capture(unittest.TestCase):
                     growth_selection=self.review, selection_sha256=sha(self.review.read_bytes()))
         pins.update(overrides)
         argv = [sys.executable, "-BI", counts.ROOT / "ingest/fiadb_capture.py"]
+        if support:
+            argv.append("--county-support")
         for key, value in pins.items():
             if value is not None:
                 argv.extend(["--" + key.replace("_", "-"), str(value)])
@@ -99,6 +101,12 @@ class Capture(unittest.TestCase):
             receipt_sha256=sha(self.receipt.read_bytes())))
         self.assertEqual(report, self.direct)
         self.assertEqual(report["tx_shortfall"], dict(counties=1, pairs=10))
+        supported = self.measure(status=0, support=True)
+        self.assertEqual(supported["county_support"]["statewide"],
+                         [f"48{i:03}" for i in range(1, 20)])
+        self.assertEqual(supported["county_support"]["region"],
+                         [f"48{i:03}" for i in range(1, 16)])
+        self.assertEqual(inventory(), original)
 
     def test_release_and_member_substitutions(self):
         for change in (dict(handoff_sha256="0" * 64), dict(state="LA"), dict(release="GA-2026"),

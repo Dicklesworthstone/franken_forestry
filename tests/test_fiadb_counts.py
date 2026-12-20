@@ -196,7 +196,7 @@ class Command(unittest.TestCase):
                     volume_edition="NSVB-2023-09",
                     counties={f"48{i:03}": "east_tx" if i <= 15 else "other" for i in range(1, 21)})
 
-    def growth(self, selection, *, status=0, state="TX", transform=None):
+    def growth(self, selection, *, status=0, state="TX", transform=None, support=False):
         pin = self.root / "private-review.json"
         data = dict(snapshot_sha256=sha256(self.path.read_bytes()).hexdigest()) | selection
         raw = json.dumps(data).encode()
@@ -205,6 +205,7 @@ class Command(unittest.TestCase):
         pin.write_bytes(raw)
         digest = sha256(raw).hexdigest()
         result = self.run_command("--growth-selection", str(pin), "--selection-sha256", digest,
+                                  *(["--county-support"] if support else []),
                                   status=status, state=state)
         self.assertEqual(pin.read_bytes(), raw)
         if status:
@@ -217,6 +218,28 @@ class Command(unittest.TestCase):
         self.assertNotIn("98765432109876543", result)
         self.assertNotIn("verdict", report)
         return report
+
+    def test_growth_support_tracks_only_counties_with_eligible_pairs(self):
+        self.run_command("--county-support", status=2)
+        selection = self.growth_data()
+        self.change("""
+            UPDATE PLOT SET REMPER=NULL WHERE COUNTYCD=3;
+            UPDATE PLOT SET REMPER=0 WHERE COUNTYCD=17;
+            INSERT INTO PLOT SELECT * FROM PLOT;
+            INSERT INTO COND SELECT * FROM COND;
+        """)
+        ordinary = self.growth(selection)
+        self.assertNotIn("county_support", ordinary)
+        reported = self.growth(selection, support=True)
+        self.assertEqual(reported, self.growth(selection, support=True))
+        eligible = sorted(set(selection["counties"]) - {"48003", "48017"})
+        self.assertEqual(reported.pop("county_support"),
+                         dict(statewide=eligible, region=eligible[:14]))
+        self.assertNotEqual(ordinary.pop("predicate_sha256"), reported.pop("predicate_sha256"))
+        self.assertEqual(reported, ordinary)
+        self.change("DELETE FROM COND")
+        self.assertEqual(self.growth(selection, support=True)["county_support"],
+                         dict(statewide=[], region=[]))
 
     def test_growth_shortfall(self):
         selection = self.growth_data()
@@ -318,6 +341,8 @@ class Command(unittest.TestCase):
         self.assertFalse(any("shortfall" in key for key in report))
         selection["counties"]["22002"] = "west_la"
         revised = self.growth(selection, state="LA")
+        support = self.growth(selection, state="LA", support=True)["county_support"]
+        self.assertEqual(support, dict(statewide=sorted(selection["counties"]), region=["22001", "22002"]))
         self.assertNotEqual(report["predicate_sha256"], revised["predicate_sha256"])
         self.assertEqual(revised["region"]["pairs"], 20)
 

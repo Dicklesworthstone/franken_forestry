@@ -21,6 +21,9 @@
 //!   W. LA thresholds remain pending.
 
 pub mod evidence;
+mod fia;
+mod growth;
+pub use growth::PinnedGrowthReport;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -493,7 +496,8 @@ pub struct GateWedge01Input {
     pub sqlite3_version: String,
     pub sqlite3_sha256: Sha256,
     pub query_sql_sha256: Sha256,
-    /// BD-114 snapshot pins. Each observed TTPT issue or publisher notice needs its own pin.
+    /// BD-114 snapshot pins. Supply the selected state databases and a pin for
+    /// each observed TTPT issue or publisher notice.
     pub snapshot_pins: Vec<SnapshotPinCheck>,
     /// True iff a required snapshot is currently `Pending` (missing -> `Verdict::Pending`).
     pub missing_required_snapshot_pending: bool,
@@ -578,9 +582,9 @@ pub fn evaluate_gate_wedge_01(input: &GateWedge01Input) -> Result<GateWedge01Eva
     evaluate_arithmetic(input)
 }
 
-// Join by release, never by snapshot order. A correctly hashed LDAF report
+// Check every pin, then join by release, never by snapshot order. A correctly hashed LDAF report
 // (or a TTPT issue from another period) cannot stand in for an observation.
-fn check_ttpt_evidence(input: &GateWedge01Input) -> Result<(), Refusal> {
+fn check_snapshot_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
     let publisher = if input.synthetic {
         "fixture.ttpt"
     } else {
@@ -639,7 +643,7 @@ fn check_ttpt_evidence(input: &GateWedge01Input) -> Result<(), Refusal> {
     if scope.next().is_some() || !pins.is_empty() {
         return Err(r218("gates.wedge01.ttpt.unmatched_evidence"));
     }
-    Ok(())
+    fia::checked_evidence(input)
 }
 
 // Kept private so the synthetic path can return only a fixture diagnostic.
@@ -650,7 +654,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
     if input.volume_edition.trim().is_empty() || input.effective_release.trim().is_empty() {
         return Err(r258("gates.wedge01.missing_bd179_receipt_fields"));
     }
-    check_ttpt_evidence(input)?;
+    let fia_evidence = check_snapshot_evidence(input)?;
 
     // No TTPT kill is insufficient for a positive BD-331 result. The caller
     // supplies the expected calendar, including positions still Pending/268.
@@ -789,6 +793,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
                 ),
             ]),
         ),
+        ("fia_evidence", fia_evidence),
         ("gate", Value::str(GATE_WEDGE_01_ID)),
         (
             "kill_outcome",
@@ -963,6 +968,19 @@ mod tests {
         }
     }
 
+    fn forest_pin(state: &str) -> SnapshotPinCheck {
+        let digest = sha256(state.as_bytes());
+        SnapshotPinCheck {
+            source_id: format!("fia.fiadb.{state}"),
+            expected_sha256: digest,
+            observed_sha256: Some(digest),
+            expected_volume_edition: Some("NSVB-2023-09".into()),
+            observed_volume_edition: Some("NSVB-2023-09".into()),
+            manifest_release: "2026-02-01".into(),
+            vintage_tag: "2026-02-01".into(),
+        }
+    }
+
     fn omit_unavailable_fixtures(input: &mut GateWedge01Input) {
         let available = |key: &str| {
             input
@@ -973,7 +991,7 @@ mod tests {
         input.ttpt_issue_digests.retain(|(k, _)| available(k));
         input
             .snapshot_pins
-            .retain(|p| available(&p.manifest_release));
+            .retain(|p| p.source_id.starts_with("fia.fiadb.") || available(&p.manifest_release));
     }
 
     fn base_input(tx_c: u64, tx_p: u64) -> GateWedge01Input {
@@ -991,6 +1009,8 @@ mod tests {
             snapshot_pins: vec![
                 price_pin("2026-01", sha256(b"ttpt-2026-01")),
                 price_pin("2026-03", sha256(b"ttpt-2026-03")),
+                forest_pin("tx"),
+                forest_pin("la"),
             ],
             missing_required_snapshot_pending: false,
             ttpt_issues: vec![
@@ -1057,6 +1077,137 @@ mod tests {
     }
 
     #[test]
+    fn wedge01_fia_rejects_inconsistent_county_support() {
+        for change in 0..6 {
+            let mut input = base_input(20, 200);
+            let counts = &mut input.fia_counts;
+            match change {
+                0 => counts.tx_county_fips.truncate(19),
+                1 => counts.tx_county_fips[0] = "48002".into(),
+                2 => counts.east_tx_county_fips[19] = "48999".into(),
+                3 => counts.east_tx_valid_pairs = 199,
+                4 => counts.w_la_valid_pairs = 7,
+                _ => counts.w_la_county_fips[0] = "22000".into(),
+            }
+            let result = evaluate_gate_wedge_01(&input).map(|ev| ev.verdict);
+            assert_eq!(
+                result.map_err(|err| err.code()),
+                Err(REF_218),
+                "case {change}"
+            );
+        }
+    }
+
+    #[test]
+    fn wedge01_fia_requires_the_selected_state_release() {
+        for change in 0..6 {
+            let mut input = base_input(20, 200);
+            let tx = &mut input.snapshot_pins[2];
+            match change {
+                0 => input.snapshot_pins.truncate(2),
+                1 => tx.source_id = "fia.popeval.tx".into(),
+                2 => tx.source_id = "fia.fiadb.tx.2025-01-01".into(),
+                3 => input.volume_edition = "CRM".into(),
+                4 => input.effective_release = "2026-01-31".into(),
+                _ => input.snapshot_pins.truncate(3),
+            }
+            let result = evaluate_gate_wedge_01(&input).map(|ev| ev.verdict);
+            assert_eq!(
+                result.map_err(|err| err.code()),
+                Err(REF_258),
+                "case {change}"
+            );
+        }
+    }
+
+    #[test]
+    fn wedge01_fia_measurements_identify_the_checked_bytes() {
+        let mut input = base_input(20, 200);
+        let original = evaluate_gate_wedge_01(&input).unwrap();
+        let changed = sha256(b"revised state snapshot");
+        input.snapshot_pins[2].expected_sha256 = changed;
+        input.snapshot_pins[2].observed_sha256 = Some(changed);
+        let revised = evaluate_gate_wedge_01(&input).unwrap();
+        assert_ne!(original.measurements_digest, revised.measurements_digest);
+    }
+
+    #[test]
+    fn wedge01_fia_support_from_the_pair_counter() {
+        let mut input = base_input(20, 200);
+        let mut rows = Vec::new();
+        for i in 0..200 {
+            let mut row = cond_row(48, i % 20 + 1, &format!("p{i}"), "prev", "482025", 1, 2019);
+            row.is_east_tx = row.county_cd <= 15;
+            rows.extend([row.clone(), row]);
+        }
+        input.fia_counts = count_fia_pairs("482025", &rows).unwrap();
+        assert_eq!(input.fia_counts.east_tx_valid_pairs, 150);
+        let full = evaluate_gate_wedge_01(&input).unwrap();
+        assert_eq!(full.verdict, Verdict::Pass);
+        for impossible in [196, 200, u64::MAX] {
+            input.fia_counts.east_tx_valid_pairs = impossible;
+            assert_eq!(evaluate_gate_wedge_01(&input).unwrap_err().code(), REF_218);
+        }
+        input.fia_counts = count_fia_pairs("482025", &[]).unwrap();
+        assert_eq!(
+            evaluate_gate_wedge_01(&input).unwrap().verdict,
+            Verdict::Fail
+        );
+        input.fia_counts.tx_valid_pairs = 1;
+        assert_eq!(evaluate_gate_wedge_01(&input).unwrap_err().code(), REF_218);
+    }
+
+    #[test]
+    fn wedge01_fia_order_aliases_pending_and_conflicts() {
+        let input = base_input(20, 200);
+        let full = evaluate_gate_wedge_01(&input).unwrap();
+        let mut reordered = input.clone();
+        reordered.snapshot_pins[2].source_id = input.tx_sources[0].clone();
+        reordered.snapshot_pins.reverse();
+        assert_eq!(evaluate_gate_wedge_01(&reordered).unwrap(), full);
+        reordered.snapshot_pins.push(forest_pin("tx"));
+        assert_eq!(
+            evaluate_gate_wedge_01(&reordered).unwrap_err().code(),
+            REF_218
+        );
+
+        let mut pending = input.clone();
+        pending.snapshot_pins.truncate(2);
+        pending.missing_required_snapshot_pending = true;
+        assert_eq!(
+            evaluate_gate_wedge_01(&pending).unwrap().verdict,
+            Verdict::Pending
+        );
+        let mut stale = forest_pin("tx");
+        stale.observed_sha256 = Some(sha256(b"other bytes"));
+        pending.snapshot_pins.push(stale);
+        assert_eq!(
+            evaluate_gate_wedge_01(&pending).unwrap_err().code(),
+            REF_218
+        );
+
+        let mut tx_only = input.clone();
+        tx_only.la_sources.clear();
+        tx_only.snapshot_pins.truncate(3);
+        tx_only.fia_counts = counts(20, 200, 0, 0);
+        assert_eq!(
+            evaluate_gate_wedge_01(&tx_only).unwrap().verdict,
+            Verdict::Pass
+        );
+        tx_only.la_thresholds = Some(LaThresholds {
+            min_counties: 1,
+            min_valid_pairs: 1,
+        });
+        assert_eq!(
+            evaluate_gate_wedge_01(&tx_only).unwrap_err().code(),
+            REF_258
+        );
+        let mut wrong = input.clone();
+        wrong.tx_sources = input.la_sources.clone();
+        assert_eq!(evaluate_gate_wedge_01(&wrong).unwrap_err().code(), REF_258);
+    }
+
+    #[test]
     fn wedge01_fia_pass_at_threshold() {
         assert_eq!(
             evaluate_gate_wedge_01(&base_input(20, 200))
@@ -1076,6 +1227,107 @@ mod tests {
                 .verdict,
             Verdict::Fail
         );
+    }
+
+    // Captured stdout from the county-support command on generated state DBs.
+    // The Louisiana input has ten missing periods in one western county.
+    const TX_GROWTH: &[u8] = include_bytes!("../../tests/fixtures/growth_tx.json");
+    const LA_GROWTH: &[u8] = include_bytes!("../../tests/fixtures/growth_la.json");
+
+    fn member_pin(state: &str, digest: &str) -> SnapshotPinCheck {
+        let sha = Sha256::from_hex_full(digest).unwrap();
+        SnapshotPinCheck {
+            expected_sha256: sha,
+            observed_sha256: Some(sha),
+            ..forest_pin(state)
+        }
+    }
+
+    fn tx_report(snapshot: &SnapshotPinCheck) -> PinnedGrowthReport<'_> {
+        PinnedGrowthReport {
+            bytes: TX_GROWTH,
+            snapshot,
+            report_sha256: Sha256::from_hex_full(
+                "b5e8a29960c28d82e7efa741fc124d8305f96c8197d1b18fc08acc49ee1d1eb1",
+            )
+            .unwrap(),
+            selection_sha256: Sha256::from_hex_full(
+                "b088634af06a164b6849d1ec89772e01d08d9acc43fa32d199aa174d1fc31660",
+            )
+            .unwrap(),
+        }
+    }
+
+    #[test]
+    fn wedge01_growth_uses_qualifying_counties_from_both_sqlite_reports() {
+        let mut input = base_input(20, 200);
+        input.snapshot_pins[2] = member_pin(
+            "tx",
+            "75622fc5c2351f69489a87a9016f76909871c75a434ed5baed95e458dad91545",
+        );
+        input.snapshot_pins[3] = member_pin(
+            "la",
+            "017e2a493e7f45ac650443169322f2145700f6f356bf86d162985456e6fb85b5",
+        );
+        let tx = tx_report(&input.snapshot_pins[2]);
+        let la = PinnedGrowthReport {
+            bytes: LA_GROWTH,
+            snapshot: &input.snapshot_pins[3],
+            report_sha256: Sha256::from_hex_full(
+                "27dd6f661d623bd13e488a728c01e23c26a338fd6104633fac7f9ac887e2146a",
+            )
+            .unwrap(),
+            selection_sha256: Sha256::from_hex_full(
+                "32c3e06ac77956644129b06c6cf048fca24627bd2105ea292b102cb7911bfed6",
+            )
+            .unwrap(),
+        };
+        input.fia_counts = FiaCountSummary::from_growth_reports(tx, Some(la)).unwrap();
+        let c = &input.fia_counts;
+        assert_eq!(c.pinned_evalid, "482023");
+        assert_eq!((c.tx_counties, c.tx_valid_pairs), (20, 200));
+        assert_eq!((c.east_tx_counties, c.east_tx_valid_pairs), (15, 150));
+        assert_eq!((c.w_la_counties, c.w_la_valid_pairs), (4, 40));
+        assert_eq!(c.w_la_county_fips, ["22001", "22002", "22004", "22005"]);
+        assert_eq!(
+            evaluate_gate_wedge_01(&input).unwrap().verdict,
+            Verdict::Pass
+        );
+        input.la_thresholds = Some(LaThresholds {
+            min_counties: 5,
+            min_valid_pairs: 40,
+        });
+        let ev = evaluate_gate_wedge_01(&input).unwrap();
+        assert_eq!(ev.scope_doc.fia_geography, FiaGeography::EastTxOnly);
+        assert_eq!(ev.scope_doc.counties, input.fia_counts.east_tx_county_fips);
+    }
+
+    #[test]
+    fn wedge01_growth_report_refuses_substitution() {
+        let pin = member_pin(
+            "tx",
+            "75622fc5c2351f69489a87a9016f76909871c75a434ed5baed95e458dad91545",
+        );
+        let import = |tx| FiaCountSummary::from_growth_reports(tx, None);
+        assert_eq!(import(tx_report(&pin)).unwrap().w_la_counties, 0);
+        let mut tx = tx_report(&pin);
+        tx.selection_sha256 = sha256(b"other counties");
+        assert_eq!(import(tx).unwrap_err().code(), REF_258);
+        let wrong = forest_pin("tx");
+        assert_eq!(import(tx_report(&wrong)).unwrap_err().code(), REF_258);
+        let mut other = pin.clone();
+        other.source_id = "fia.fiadb.la".into();
+        assert_eq!(import(tx_report(&other)).unwrap_err().code(), REF_258);
+        let changed = std::str::from_utf8(TX_GROWTH)
+            .unwrap()
+            .replace("48020", "48019");
+        let mut tx = tx_report(&pin);
+        tx.bytes = changed.as_bytes();
+        assert_eq!(import(tx).unwrap_err().code(), REF_218);
+        let mut tx = tx_report(&pin);
+        tx.bytes = changed.as_bytes();
+        tx.report_sha256 = sha256(tx.bytes);
+        assert_eq!(import(tx).unwrap_err().code(), REF_218);
     }
 
     #[test]
@@ -1161,7 +1413,7 @@ mod tests {
     fn wedge01_observed_issue_digests_follow_the_expected_calendar() {
         let mut good = base_input(20, 200);
         good.snapshot_pins[1].source_id = "tamu.ttpt.2026-03".into();
-        good.snapshot_pins.reverse();
+        good.snapshot_pins.swap(0, 1);
         let eval = evaluate_gate_wedge_01(&good).unwrap();
         assert_eq!(eval.verdict, Verdict::Pass);
         assert_eq!(eval.scope_doc.ttpt_issues, good.ttpt_issue_digests);
@@ -1196,6 +1448,7 @@ mod tests {
     fn wedge01_rehearsal_keeps_missing_issues_out_of_scope() {
         let mut input = base_input(20, 200);
         input.synthetic = true;
+        input.snapshot_pins.truncate(2);
         for pin in &mut input.snapshot_pins {
             pin.source_id = "fixture.ttpt".into();
         }
@@ -1629,15 +1882,9 @@ mod tests {
     fn wedge01_fia_counts_from_pinned_evalid() {
         let mut inp = base_input(20, 200);
         let sha = sha256(b"fiadb-tx-snapshot-bytes");
-        inp.snapshot_pins.push(SnapshotPinCheck {
-            source_id: "fia.fiadb.tx".to_owned(),
-            expected_sha256: sha,
-            observed_sha256: Some(sha),
-            expected_volume_edition: Some("NSVB-2023-09".to_owned()),
-            observed_volume_edition: Some("NSVB-2023-09".to_owned()),
-            manifest_release: "2026-02-01".to_owned(),
-            vintage_tag: "2026-02-01".to_owned(),
-        });
+        inp.snapshot_pins[2].source_id = inp.tx_sources[0].clone();
+        inp.snapshot_pins[2].expected_sha256 = sha;
+        inp.snapshot_pins[2].observed_sha256 = Some(sha);
         assert_eq!(evaluate_gate_wedge_01(&inp).unwrap().verdict, Verdict::Pass);
     }
 

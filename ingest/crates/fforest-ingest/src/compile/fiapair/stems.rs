@@ -15,7 +15,7 @@ use fforest_core::units::{BasisSet, Interval, Known, QtyValue, Ratio, UnknownWhy
 
 use super::{FiaCompileReport, Pair, Visit, invalid, valid_cn};
 
-pub use fforest_growth::fit::mfia::PlotBasis;
+pub use fforest_core::data_contract::fia_baseline::PlotBasis;
 
 #[derive(Clone, PartialEq)]
 pub struct Condition {

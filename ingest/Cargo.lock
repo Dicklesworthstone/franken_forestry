@@ -21,20 +21,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "fforest-growth"
-version = "0.0.0"
-dependencies = [
- "fforest-claim",
- "fforest-core",
- "fforest-landbase",
-]
-
-[[package]]
 name = "fforest-ingest"
 version = "0.0.0"
 dependencies = [
  "fforest-core",
- "fforest-growth",
  "fforest-landbase",
 ]
 

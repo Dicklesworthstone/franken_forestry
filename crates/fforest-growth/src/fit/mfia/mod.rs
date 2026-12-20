@@ -145,7 +145,7 @@ impl MfiaDesign {
             let linked = index
                 .get(&row.id)
                 .ok_or_else(|| bad("growth.mfia.missing_baseline"))?;
-            linked.collect(row, &mut result)?;
+            baseline::collect(linked, row, &mut result)?;
         }
         result.entrant_dbh_in.sort_unstable_by(f64::total_cmp);
         Ok(result)

@@ -181,12 +181,11 @@ plot basis to calculate condition basal area. Keep negative and zero
 diameter changes. Preserve the observed measurement protocol. A missing
 status is counted separately from mortality, removal and ingrowth.
 
-`compile::fiapair::prepare_mfia` also builds the growth design in memory
-while the previous conditions and sampling bases are still available.
-It calls the pure K1 kernel only with typed fields and opaque identifiers.
-Keep the design with its protected panel. There is no additional wire
-file. The regular three S0 files keep their original meaning and cannot
-on their own supply the missing previous conditions.
+`compile::fiapair::prepare_mfia` binds previous conditions and sampled
+bases to training rows in memory. Keep those inputs in quarantine with
+the protected panel. Only S0 data types are shared with the growth crate.
+The three original files keep their meaning. A live fitting workflow still
+needs an approved way to supply the missing previous conditions.
 
 The synthetic replay exercises this interface. The source reader still
 has to supply reviewed evaluation membership, status and protocol mappings,

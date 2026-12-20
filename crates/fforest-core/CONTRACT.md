@@ -277,6 +277,12 @@ The BD-042 additions are exported from `units`:
 
 These DTOs carry validation and canonical codecs only; they admit neither physical truth, contract authority, source evidence, accounting-unit registries, nor FIA ingest keys. Validation: `cargo test -p fforest-core data_contract`, `cargo test -p fforest-core --test value_bridge`, and `bash e2e/data_contract.sh > target/e2e/data_contract.ndjson`.
 
+`data_contract::fia_baseline` describes the in-memory previous condition,
+plot basis, visit links and publication dates. A binding checks an opaque
+pair ID, previous year and digest of the exact ordered S0 row before
+returning its previous visit. These inputs have no interchange codec.
+They add no fields to FMT-FIAPAIR-1 and grant no exchange permission.
+
 ### Evidence outcomes and kill assessments (BD-733)
 
 `fforest_core::evidence_outcome` defines the six exact §36.1 `EvidenceOutcome` variants (`ConfirmedUseful`,

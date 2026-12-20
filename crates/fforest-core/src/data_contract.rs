@@ -14,6 +14,7 @@ use crate::units::Ratio;
 mod capture;
 pub mod exchange;
 mod fia;
+pub mod fia_baseline;
 mod lane;
 pub mod licence_check;
 mod notice;

@@ -303,7 +303,7 @@ fn compile_inner(
     weather: &DaymetCountyTable,
     spec: &FiaCompileSpec,
     ingest_secret: &[u8; 32],
-    mut baselines: Option<&mut Vec<fforest_growth::fit::mfia::Baseline>>,
+    mut baselines: Option<&mut Vec<fforest_core::data_contract::fia_baseline::Baseline>>,
 ) -> Result<FiaCompileOutput, Refusal> {
     let states: BTreeMap<_, _> = panels.iter().map(|p| (p.state, p)).collect();
     if states.is_empty()

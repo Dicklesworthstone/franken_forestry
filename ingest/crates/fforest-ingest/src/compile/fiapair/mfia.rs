@@ -4,15 +4,16 @@ use super::{
     DaymetCountyTable, FiaCompileOutput, FiaCompileSpec, FiaPairRow, PlotBasis, Refusal,
     StatePanel, Visit, compile_inner,
 };
-use fforest_growth::fit::mfia::{
-    Baseline, MfiaDesign, PreviousCondition, PreviousVisit, Publication,
+use fforest_core::data_contract::fia_baseline::{
+    Baseline, PreviousCondition, PreviousVisit, Publication,
 };
 
-/// Keep the labelled compile result with the in-memory design. Only the
+/// Keep the labelled compile result with the in-memory inputs. Only the
 /// existing three S0 objects have registered interchange formats.
 pub struct MfiaPanel {
     pub corpus: FiaCompileOutput,
-    pub design: MfiaDesign,
+    pub baselines: Vec<Baseline>,
+    pub publications: Vec<Publication>,
 }
 
 pub(super) fn bind(
@@ -44,7 +45,7 @@ pub(super) fn bind(
     )
 }
 
-/// Build predictors while condition ancestry and sampled shares are
+/// Preserve inputs while condition ancestry and sampled shares are
 /// available. Never derive the previous forest type from current COND.
 pub fn prepare_mfia(
     panels: &[StatePanel],
@@ -65,6 +66,9 @@ pub fn prepare_mfia(
             published: s.published,
         })
         .collect();
-    let design = MfiaDesign::build(&corpus.train, &corpus.manifest, &dates, &inputs)?;
-    Ok(MfiaPanel { corpus, design })
+    Ok(MfiaPanel {
+        corpus,
+        baselines: inputs,
+        publications: dates,
+    })
 }

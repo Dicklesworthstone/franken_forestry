@@ -1,0 +1,110 @@
+ff-wp-10-o5t.25
+The public wedge now attaches its checked measurements digest to the fired KILL-DATA-01 assessment. The separate drill binds the supplied query, counts and thresholds, calendar, selected provenance and frozen replay when needed. Changing the selected input changes support or disposition even if the verdict stays fixed. No new price data, actual adequacy judgment or filed gate. Counts-only checks and synthetic replay cannot authenticate a live snapshot.
+
+Before the fix at 7a18c4c1 with only ttpt_binding.rs overlaid. Changing a pin left the assessment unchanged.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --lib -- assessment_binds_checked_wedge_measurements --test-threads=2
+RCH 30162036042235951 on ovh-a, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 0c8cddd7408975804b0cc3964d199e87818f5250e3dcb4e017259946f59b3c1f
+test gates::wedge01::tests::ttpt_binding::assessment_binds_checked_wedge_measurements_when_only_a_pin_changes ... FAILED
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 259 filtered out; finished in 0.00s
+Total 0 passed, 1 failed, 0 ignored.
+
+Verifier on the committed implementation.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-verify --features t-layer --lib --tests -- --test-threads=2
+RCH 30162036042235981 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 8909ecb2d8f4ae6a387c6c53478ac025b147ca37bd8a2983dabc4eb1c8975e4c
+[RCH] clean-overlay receipt: base=b09aecd447f84cefed54fb0d2e0fee6bc830f1ce overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=08996857dc0cba9230dc24e1805699b5f9f9c5f2
+test gates::kill_data::tests::assessment::assessment_disposition_uses_only_the_actual_fallback_sources_and_replay ... ok
+test gates::kill_data::tests::assessment::assessment_refuses_duplicate_periods_and_coordinate_fields ... ok
+test gates::kill_data::tests::assessment::assessment_replays_the_query_counts_and_actual_la_floor ... ok
+test gates::kill_data::tests::assessment::assessment_requires_only_selected_sources_and_a_pinned_query ... ok
+test gates::kill_data::tests::assessment::assessment_retains_the_calendar_without_copying_a_notice ... ok
+test gates::wedge01::tests::ttpt_binding::assessment_binds_checked_wedge_measurements_when_only_a_pin_changes ... ok
+test gates::wedge01::tests::ttpt_binding::counts_archive_and_nonobservable_cells_change_the_measurement ... ok
+test gates::wedge01::tests::ttpt_binding::exact_support_survives_a_denominator_larger_than_u64_and_zero_cells ... ok
+test gates::wedge01::tests::ttpt_binding::four_cell_tables_replay_the_decision_from_the_recorded_counts ... ok
+test gates::wedge01::tests::ttpt_binding::missing_snapshot_identities_do_not_substitute_for_missing_evidence ... ok
+test gates::wedge01::tests::ttpt_binding::pending_positions_change_the_record_without_creating_a_pin ... ok
+test gates::wedge01::tests::ttpt_binding::pending_release_names_cannot_carry_control_or_coordinate_fields ... ok
+test gates::wedge01::tests::ttpt_binding::suspension_binds_the_notice_identity_and_only_the_selected_frozen_replay ... ok
+test gates::wedge01::tests::wedge01_counts_only_leave_ingest ... ok
+test gates::wedge01::tests::wedge01_synthetic_input_refused ... ok
+test result: ok. 265 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+Total 309 passed, 0 failed, 0 ignored.
+
+Verifier Clippy including examples and tests.
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-verify --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042235967 on vmi1152480, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 33e684de277664b78fc4b46852708d001f33370fc9adedea63b42f06df6c3271
+[RCH] clean-overlay receipt: base=b09aecd447f84cefed54fb0d2e0fee6bc830f1ce overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=08996857dc0cba9230dc24e1805699b5f9f9c5f2
+Finished `dev` profile [unoptimized] target(s) in 4m 47s
+
+Quarantine with fixture requests only.
+bash e2e/wedge_evidence_join.sh
+RCH 30162036042235968 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output e9d955e45acf377c3ac37647795cc8d2082d63a61cb818480bd61a480f0865a7
+[RCH] clean-overlay receipt: base=b09aecd447f84cefed54fb0d2e0fee6bc830f1ce overlay-fingerprint=1a49968ec317ea503792b1fca7a79542fab0b11792a4abf4664f6a4a198a16be tree=08996857dc0cba9230dc24e1805699b5f9f9c5f2
+Exact forward and reverse replay of 42 cases, 84 replies.
+
+Decision join with fixture transfers only.
+bash e2e/wedge_evidence_join.sh
+RCH 30162036042235973 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 44125779996d624f5748e69eaa110ea3ddbd50f9290c3d5739db2f1deb6efec6
+[RCH] clean-overlay receipt: base=b09aecd447f84cefed54fb0d2e0fee6bc830f1ce overlay-fingerprint=99a9886d68efe212fb075ff0c1d59fd8a21f189b7041798d964695a98dd202b1 tree=08996857dc0cba9230dc24e1805699b5f9f9c5f2
+Exact forward and reverse replay of 20 cases, 40 replies.
+
+Synthetic decision replay. 47 of 47 agree with the pre-change log except for timestamps.
+Six pass, five fail, four pending, 27 invalid inputs and five in-transit edits.
+Prior NDJSON SHA-256 1d486ed573aa18a66da919d953f75ae3f165b68b51e3971d77d9f2211df3f3cc
+Current NDJSON SHA-256 19a395ff2ff816e2a851c13feb16d050410515e564c79e095b9ca9a75efafb76
+half match 0 5e465d31d937c420a2abe1d064ed8b590103b314970bbf46eda0abbe948282b1
+repeat match 0 78fa438cdb76194ef5d7e6a967952b0ef2d55d936db8e6edf7df16f307608df5
+backfill match 0 76554d147e2bcb34c06e6b7f241b40863ee98f18e772c97a5d108ec9b7c4f053
+short-county match 0 d43bceed9f6228e0aac4bc5cc83952c89ceb4091cdfb8344a500309ef8ec589d
+short-pair match 0 8bfeb411727e7056349ceeec430993302b4d07e6e85864ae80a9f6cb72bda852
+high-pending match 0 536b32beda43ba4cb7684d20624fb6778d6902736206ff5a232c49c29d53dc33
+freeze match 0 42927e76ea0e04511abf6fcefa96ac4440a162788cd5db680666595f29e1a08e
+notice match 0 0d5fef32bce62e908bdad86c576bbb4c2404112ed91dda3d3143697584cd1d20
+notice-pending match 0 690f9d8bbf89408bde126b2ff0bdd308e3881d6634e4c2aa615da2d63d4c8c4d
+la-short match 0 97f9c9c3331644cc800e1ddba09b895138b8a2d563558a1101bbf9bc03c42dcc
+la-pass match 0 bc41ef1689a46a6134869fdd4e1264720597755ce343eaeb9aec7af251bc4cff
+empty match 0 c4542589062ec22be16906a46877898c4e626c1349fa8612c8e9fc4a0c393285
+both-pending match 0 8d1db1fe82af53d2c6fb56b799f188f4196079cc96ea6a9963492e4789d89edf
+good-pending match 0 02bc91517c66c4c9045ef76903bd514f3c28a197cfec7aa106f878aed803e861
+filtered match 0 138248ffefc52cf4a7d70d1e4328fc3cd669ca151f709c826e847c98a7a82ca0
+no-pins match 8 07392b9a09fcf994509e48ee2dcf970438f0b8da09fe70891d080a53432f28c5
+rotated match 8 5c4570f692cd820a4fc83ef5330f54bd920deb091c49f322c97b0051cc6bbc14
+duplicate-release match 8 3d4ee25d602eff46afedb706e36985c539447436ced4394b82b764332a7e13d6
+changed-region match 8 f78dc6a40d2a99929edc5254b154e408968fbba5e5c8936393cb2fe2fa69d6e5
+county-null match 8 cf294641e78b55b61bcabf9d9b52b895c52cffd33a7a9c9a5484a3de344e1dd0
+county-text match 8 8f425defd73bce9e0311085ff9d80faf1472d1a9534ad63377e4ae438af53673
+county-unknown match 8 359aaa9c01fe3fe4d91c9cebfaf13cb2acd5a1116188eb0c972eba432e387813
+wrong-state match 8 a064aa48de517b848822368f7b04510e3e447e738df40e5cf50e0b77e5ac3b61
+conflict match 8 04fc2344c701ce9c6d32464ae1865ea73b8e3f61ac27f65dd2a2eb8644c7719f
+sql match 8 6322c1be2f5c11e97906f7743c486b547f3f471ea95f0f6279aea90a964c10a4
+sqlite match 8 d3fe77ad65fd83e4b0dd42b834e023a77ff9a9bca33c28c1cab64f9380c11df2
+edition match 8 9679abd41b9eb23a5a654dc5dead8004b7b40855b5789569450b3e51cc64be01
+release match 8 9284cf0fb5867c806d3905fb060814de913bbd728ef206bc9be487f61a63e862
+evalid match 8 3d6899824e5f218acb98363c47f0089fac67e05ded91337f63ddbdbe269e486f
+cut match 8 eb9bd58db8989985580d6d9458d9ae3af690afef9c41b3c3cb79408b00eeeb54
+calendar match 8 4be6cf245368cad2ad56852e72d7c5bee8ab3df055cd18e97126730b8f1448f6
+roster match 8 c8a7d1dea1ca261827d323de7ebb886b2a4e325822d60a4387137b54429dc664
+provisional match 8 c82bd664e4461d71f67a92cd5d92574a4fc28fa031fa38a48ebcb63f4b707a88
+source match 8 3820e664f9b9faa895be6269abb9545b2100eea7d64ca8c9c4a3c46ef91e8cd8
+terms match 8 40c774161aee026089be7c3f0ce2d3fbd36c49efce3099a7b70be053d78da2b6
+cas match 8 546e4483581d325841f53abfbdecaadff3f079f01acfee0dc85b27e07b29b5b7
+vintage match 8 e1ad7b9df87afa234dbc05ea0d878e4b6e83a35972e2f8650b6289b2db4ee0a1
+sqlite-bytes match 8 baea39ded210a30e790b11827dd1007e7fa896e7efaaf559585260dcb3722ff6
+missing-position match 8 2e3ec989fde00ad1dadf5201a7783e2bfcc8793fe58e6f3b98806fb07b8c559f
+changed-row match 8 6a94005a81059ff4fe8ca7d89c48af4654d940021f21500b7ec963fb178abc9c
+bad-token match 8 9d9f481cf896e50a4ead1c9e8ef5e1f0e6f653ba2719e8fe5042aa506efd69b8
+missing-receipt match 8 53f6ca771e861ac06b6817c62b06d9d016545288db2465eb6d8cb0c10965c38c
+swap-in-transit match 8 e7d5692edfdea7c9ed5c6fcf968b40637a23f097333df051569af296bbb3f631
+region-in-transit match 8 bd5cf764ca58fc6001c10d4704f53661ba9213f2cfa24702db39ac5737f38dc8
+drop-support match 8 0ed43818065c49a5a6ab5c0623f88cbb42751360f8f36134b3cc0a22b69d968e
+missing-anchor match 8 a2647fc23acb5ded78bf4d372fb70a8f862fe6273e787eba9be8e281cdebc2d3
+change-share match 8 4ff655f7229729cba06cf694addf7d802444b240edc5b72e53855541485f18d3

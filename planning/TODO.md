@@ -36,8 +36,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     exposure against status, censoring and REMPER before filtering either roster.
   - [x] Compare tied stems in reversed order, including mixed measurement heights.
   - [x] Check the standard growth suite at `faa25fc2` including 12 crossing tests.
-  - [ ] Run recovery, roll-forward and simulation-based calibration on the
-    assumed fixture in release mode. Keep the missing owner measurements explicit.
+  - [x] Check 10,000 roll-forward worlds (812,160 rows and three planted
+    faults), then 1,000 matched stands and seven 500-stand mismatch panels
+    with the assumed measurement fixture at `7a18c4c1`.
+  - [ ] Check all five recovery arms in release mode. Keep the missing owner
+    measurements explicit.
 - [ ] Check the returned coefficients at the iteration limit (ff-wp-05-5uf.61).
   - [x] Reproduce the previous score and likelihood after the last accepted
     update on both growth laws and mortality. All three tests failed with a
@@ -49,13 +52,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Repeat the full 500 fits on the updated solver and retain the measured
     arm totals and negative control. The interrupted wrapper returned 102.
 - [ ] Run the original fit and recovery probes on RCH (ff-wp-05-5uf.62).
-  - [ ] Keep all 11 fit steps. Check roster variance, survival and CR1 against
+  - [x] Keep all 11 fit steps. Check roster variance, survival and CR1 against
     the known answers. Exercise the production refusals and test-only foil.
   - [ ] Recompute the recovery rule and coefficient totals from each of 25
     replicate rows. Keep the mortality arm diagnostic separate.
   - [ ] Register one run slot in a temporary worker directory, refuse a
     duplicate and recheck the committed registries without filing a gate.
   - [ ] Test malformed responses and incomplete runs. Keep the two ordered logs.
+- [ ] Check recovery evidence against every replicate (ff-wp-05-5uf.63).
+  - [x] Try missing, repeated and mislabelled rows, a missing foil and an edited
+    statistic. Try a stale pass after an honest 89 of 100 failure.
+  - [x] Recompute the counts and check the five arms, receipt identities, full
+    thresholds and unscored mortality control before emitting measurements.
+  - [ ] Preserve the three-replicate diagnostic and verify an honest failed run.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.
@@ -67,11 +76,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The retained results](../docs/delivery/artifacts/b3a51926ff70b17d11f543a7322fa1e32cae1e9b455ef4f42799cba55aee53c7)
     cover 303 verifier tests at `a266b18c`, 15 generated scenarios, 27 invalid
     inputs and five changes in transit. No live decision was filed.
-- [ ] Bind the separate fallback assessment to its supporting data (ff-wp-10-o5t.25).
-  - [ ] Test altered source evidence for a fixed fallback decision.
-  - [ ] Preserve exact LA counts, thresholds, query and price support.
-  - [ ] Include the chosen source set and frozen snapshot in the disposition.
+- [x] Bind the separate fallback assessment to its supporting data (ff-wp-10-o5t.25).
+  - [x] Test altered source evidence for a fixed fallback decision.
+  - [x] Preserve exact LA counts, thresholds, query and price support.
+  - [x] Include the chosen source set and frozen snapshot in the disposition.
     Check the no-action case and keep the drills separate from live records.
+    [All 309 tests passed](../docs/delivery/artifacts/338a766e49dd6eed430fa091623820e93bd61a8553869491756fdc77f9fb91ee)
+    at `b09aecd4`. All 47 end-to-end cases matched the prior decision logs
+    after removing timestamps. The live data and gate conditions remain open.
 - [ ] Retain each result, check the committed tree through RCH and reconcile
   the local branches. Keep live mirror custody, M1 and calibration gates open.
 

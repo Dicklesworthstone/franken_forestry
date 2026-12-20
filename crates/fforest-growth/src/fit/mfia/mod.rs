@@ -6,6 +6,7 @@
 mod baseline;
 mod cv;
 mod diameter;
+mod lineage;
 mod linear;
 mod models;
 mod roster;
@@ -119,6 +120,8 @@ pub struct MfiaDesign {
     evalids: Vec<(StateCode, EvalType, u32)>,
     volume_edition: String,
     lineages: BTreeSet<Digest32>,
+    holdout: Digest32,
+    pairs: usize,
     cut: ForestTime,
     stems: Vec<StemObservation>,
     ingrowth: Vec<IngrowthObservation>,
@@ -141,11 +144,15 @@ impl MfiaDesign {
     ) -> Result<Self, Refusal> {
         super::check_holdout_lineage(train, manifest)?;
         baseline::check_publications(train, publications)?;
+        let mut evalids = train.evalids.clone();
+        evalids.sort_unstable();
         let mut result = Self {
             snapshot: train.snapshot_sha256,
-            evalids: train.evalids.clone(),
+            evalids,
             volume_edition: train.volume_edition.clone(),
             lineages: train.pairs.iter().map(|p| p.lineage).collect(),
+            holdout: train.holdout,
+            pairs: train.pairs.len(),
             cut: train.as_of,
             stems: Vec::new(),
             ingrowth: Vec::new(),

@@ -421,8 +421,16 @@ bit-identical permutation invariance and refuses held-out lineage overlap with
 its digest and training cut to match the corpus (218), and check the state captures
 and volume edition (258). Training and holdout EVALIDs can differ. Duplicate
 visit IDs within or across the two files refuse 218. Candidate registration
-rechecks the manifest body and lineage exclusion. Only the corpus-bearing APIs
-can check its binding. Omitting the manifest gives no holdout assurance.
+rechecks the manifest body and lineage exclusion. The corpus and M-FIA design
+APIs also check the split binding. Omitting the manifest gives no holdout assurance.
+
+The CR1 reader checks the square dimension without wrapping, requires at
+least two counties and accepts finite symmetric matrices with nonnegative
+diagonals. The sandwich calculation checks its input shape before allocating
+the result. Receipt and card encoding, standard errors, principal submatrices
+and Wald statistics repeat the applicable checks on mutable inputs. A zero
+variance has zero standard error. A singular covariance cannot supply a Wald
+statistic. These checks do not establish positive definiteness.
 
 Before filtering either roster, both designs require chronological visits,
 one condition per referenced ID and a positive remeasurement period. They
@@ -439,6 +447,21 @@ its sampling bases to the exact ordered pair. A different row, missing
 link or inconsistent basal area refuses 218. An evaluation outside the cut
 or without a matching state and type refuses 257. The input supports the
 FIA 4.5 ft protocol. Another protocol needs normalization first (113).
+
+`MfiaDesign::evaluations` retains the sorted state, purpose and EVALID
+triples. `data_lineage` hashes the full P-8 triple array under `EvalSetHash`
+and the raw 32 snapshot bytes under `FMT-FIAPAIR-1`. Family overlap uses the
+distinct state and EVALID pairs. Two rosters can have complete overlap and
+different purposes.
+
+`provisional_id` checks a supplied receipt against its independently pinned
+digest, the training roster and the original manifest. Shared ancestry refuses
+717. The receipt counts training pairs, initially live loblolly on the known
+mortality roster and counties represented in any fitted equation. Its joint
+covariance has a row per parameter. The ID uses the shared skill calculation
+with absent inflation and the distinct training lineages, including pairs
+excluded at the predictor stage. This calculation does not verify the
+coefficient estimates, certify the protocol sources or register a card.
 
 Use previous conditions with planted origin and forest type 161. For each
 one, weight every initially live species by its own sampled plot basis.

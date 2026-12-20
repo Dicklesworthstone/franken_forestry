@@ -68,6 +68,8 @@ fn panel() -> MfiaDesign {
         evalids: Vec::new(),
         volume_edition: String::from("invented"),
         lineages: BTreeSet::new(),
+        holdout: Digest32::default(),
+        pairs: 0,
         cut: ctl.now,
         stems: Vec::new(),
         ingrowth: Vec::new(),

@@ -1,4 +1,7 @@
 //! Exercise the model directly without a dependency on the quarantine workspace.
+#[path = "mfia_training/lineage.rs"]
+mod lineage;
+
 use fforest_core::data_contract::{CensoringRecord, DbhProtocol, SpeciesCode};
 use fforest_core::data_contract::{
     EcoUnitCode, FiaHoldoutManifest, FiaPairCorpus, FiaPairRow, FiaTreeStatus,

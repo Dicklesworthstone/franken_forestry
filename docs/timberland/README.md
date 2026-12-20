@@ -226,6 +226,10 @@ python3.13 -Bu ingest/treatment_history_report.py "$DATA"
    height branches. Follow subtree pointers. The [USGS public archive](https://registry.opendata.aws/usgs-lidar/)
    supplies the files. The [capture reader](../../ingest/lidar_capture.py)
    retains each original GET and its URL, retrieval time, length and SHA-256.
+   The complete selection spans 310,955 LAZ files, 1,853 hierarchy pages,
+   eight project descriptions and eight source lists. The hierarchy counts
+   15,325,382,450 point records across those tiles, including returns
+   outside the study polygons. A tile serving two polygons counts once.
 3. [Decode the LAZ records](../../ingest/lidar_points.py) and check node
    counts, horizontal CRS, resolution, coordinate extrema and tile bounds.
    Some headers round the project offsets to six significant digits. Apply
@@ -233,6 +237,13 @@ python3.13 -Bu ingest/treatment_history_report.py "$DATA"
    class, flags, return order and flight-strip ID. The Neches B2 and B3
    source lists mark all source entries as uninserted even though the
    listed point sums match the EPT totals. That discrepancy remains open.
+   All eight project descriptions give horizontal EPSG 3857. None declares
+   a vertical code. The matching work-unit records give EPSG 5703, NAVD88
+   in metres. Treat the vertical datum as a work-unit attribution. Assert
+   the LAZ scale separately. The archive keeps the original bytes.
+   Each clipping worker builds its own GEOS spatial index from the same
+   immutable polygon bytes. The replay compares every saved clip against
+   the original LAZ records, including tiles with zero points in the buffer.
 4. Project to the native LCMS Albers grid. The [terrain estimator](../../ingest/lidar_terrain.py)
    averages valid class 2 ground returns in each occupied 1 m bin.
    Exclude synthetic, withheld and overlap-flagged returns and invalid
@@ -254,6 +265,56 @@ python3.13 -Bu ingest/treatment_history_report.py "$DATA"
    and report the residuals as predicted minus observed metres. Compare
    the full polygon with its interior after a 15 m inward buffer. Report
    sampled area, support and outlier counts alongside the estimates.
+7. [Compare terrain](../../ingest/lidar_compare.py) at each 3 m center
+   with the [USGS one-third arc-second DEM](https://data.usgs.gov/datacatalog/data/USGS%3A3a81321b-c153-416f-98b7-cc8e5f0e17c3).
+   Project to NAD83 longitude and latitude, choose a single tile by degree
+   bounds, then interpolate between the four surrounding pixel centers.
+   All four must exist. Report the fitted ground minus DEM in metres.
+   That coarser product can share source surveys. The comparison can
+   expose offsets or unlikely slopes but cannot serve as independent
+   validation of absolute height. Stratify both error checks by the
+   full-data terrain slope, in percent rise over run.
+8. [Join the grids](../../ingest/lidar_report.py) without changing either
+   center rule. A 30 m location can contain up to 100 fine centers.
+   A boundary pixel may have supported 3 m cells and no native center
+   within the polygon, or the opposite. The crosswalk keeps both cases.
+   Only the native center can contribute a satellite class to the polygon.
+   Use the row and column or global cell ID to locate the observation.
+   A global ID can exceed the range of a 32-bit integer.
+
+### From a survey return to a cross-section
+
+The [point profiles](../../ingest/lidar_sections.py) count every eligible
+return in classes 1–5 with ground support. Ground is class 2. Classes 3–5
+indicate vegetation where supplied. Keep class 1 as unclassified.
+The [USGS classification specification](https://www.usgs.gov/ngp-standards-and-specifications/lidar-base-specification-data-processing-and-handling-requirements)
+and the actual observed classes serve different purposes. A classification
+can be missing where trees are visible. A return is neither a tree nor a
+biomass measurement. A laser pulse can generate several returns.
+
+Eleven height bins retain the tails below −1 m and above 60 m. The second
+bin spans −1 through 2 m inclusive. Each subsequent bounded interval
+excludes its lower bound and includes its upper bound. Check the exact
+first-return counts against the 2 m and 5 m thresholds before rounding
+any heights for display.
+
+For drawing, order returns by 3 m row and column and preserve clip order
+inside each cell. Select the middle rank of each of up to 120,000 equal
+mass intervals. This preserves actual return positions and approximate
+relative density. Sparse locations and narrow transects can lose every
+point in the sample. Use the full raster and histograms to check coverage.
+An empty strip on screen alone cannot establish an opening.
+
+The local coordinates stored with each return are centimetre bin origins,
+eastward from the left edge and southward from the top edge. Plot bin
+centers. The source elevation uses centimetres and the displayed relative
+height uses millimetres. These units describe storage precision. The
+error check uses the fitted slope, both half-centimetre horizontal bins,
+the half-millimetre vertical rounding and the precision of the archived
+plane. Flight-strip IDs are local to the project. The clip index is
+zero-based in the concatenation of tiles sorted by their original paths.
+The [source export](../../ingest/lidar_sources.py) preserves every start
+and exclusive end, including empty intersections.
 
 ### Earlier surveys of 2024 activity polygons
 

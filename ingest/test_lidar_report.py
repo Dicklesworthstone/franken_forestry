@@ -87,3 +87,38 @@ class StructureReport(unittest.TestCase):
                 reconcile(meta, a, p, {**samples, name: np.array([v])})
         with self.assertRaises(ValueError):
             reconcile(meta, a, {**p, "first": [0, 1]+[0]*9}, samples)
+
+
+@unittest.skipUnless(GIS, "Requires the GIS runtime")
+class SourceReport(unittest.TestCase):
+    def test_object_identity_and_time(self):
+        from lidar_capture import ORIGIN
+        from lidar_points import sha
+        from lidar_sources import validate
+        k = "LA_CPRA_B5_2019/ept-data/3-5-4-2.laz"
+        good = [k, ORIGIN+k, "2026-12-12T02:03:04+00:00", 6, sha(b"public"), b"public"]
+        validate(*good)
+        for i, item in enumerate(["../"+k, ORIGIN+"other", "2026-12-12", 0, "0"*64, b"PUBLIC"]):
+            invalid = good.copy()
+            invalid[i] = item
+            with self.assertRaises(ValueError):
+                validate(*invalid)
+
+    def test_offsets_include_zero_length_clips(self):
+        from lidar_points import pack, sha
+        from lidar_sources import clip_rows
+        data = [("a", "area", 2, sha(b"p"*36)), ("b", "area", 0, sha(b"")),
+                ("c", "area", 1, sha(b"x"*18))]
+        checksum = sha(pack([[key, n, h] for key, area, n, h in data]))
+        frozen = {"AC42": (["a", "c", "b"], checksum, 3)}
+        areas = {"AC42": "area"}
+        rows = list(clip_rows(lambda k: data, frozen, areas))
+        self.assertEqual([(r["first_ordinal"], r["end_exclusive"]) for r in rows],
+                         [(0, 2), (2, 2), (2, 3)])
+        for invalid in [data[::-1], data[1:], data[:1]+data[2:], data+data[:1],
+                        [*data[:1], ("b", "area", 0, sha(b"x")), *data[2:]]]:
+            with self.assertRaises(ValueError):
+                list(clip_rows(lambda k: invalid, frozen, areas))
+        for bad in [(frozen, {"AC42": "changed"}), ({"AC42": (["a", "b", "c"], checksum, 4)}, areas)]:
+            with self.assertRaises(ValueError):
+                list(clip_rows(lambda k: data, *bad))

@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Connect national forest evidence to the 629 priority areas (ff-wp-03-bmd.34)
+
+- [x] Verify the original selection, the external USB volume, reserve space and
+  set up a USB-backed GIS runtime using prebuilt packages.
+- [ ] Preserve original URLs, bytes, dates and checksums for the five sources.
+- [ ] Resolve the 2024 Census boundary matches, excluding unresolved codes.
+- [ ] Compute TreeMap 2023 forest composition and structure summaries from
+  supported cells. Keep imputed pixels separate from ground measurements.
+- [ ] Measure LCMS disturbance across the priority areas. Compare removal
+  pixels with dated FACTS polygons and keep different treatments separate.
+- [ ] Intersect 3DEP project footprints with the counties and sample actual
+  elevation or point data. Distinguish acquisition coverage from measurements.
+- [ ] Summarize the national ownership model. Check large parcel geometries
+  without collecting personal fields. Distinguish reported and modeled uses.
+- [ ] Connect wood-processing facilities and major roads. Check a public sale
+  source. Distinguish candidate destinations from verified mill operations.
+- [ ] Join by exact county code. Keep unsupported values missing, test joins,
+  replay the outputs and record exact coverage and limitations.
+
 ## Find the largest timberland concentrations in the US (ff-wp-03-bmd.32)
 
 - [x] Check active mirror rows, the Sabine landbase, world and end-to-end gates.

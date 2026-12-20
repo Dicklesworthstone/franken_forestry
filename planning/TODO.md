@@ -27,7 +27,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Document how to supply the production pin and exercise the host tests.
 - [x] RCH job `30160879672623153` passed 430 ingest tests. The three opt-in
   Poppler tests passed separately. The cross-account custody test was ignored.
-- [ ] Verify the repository checks, Beads and Git after both closures.
+- [x] Verify the repository checks, Beads and Git after both closures.
+  - [x] Declare both internal ingest changes in Beads after `check-artifacts`
+    flagged the missing labels. Neither introduces a project format, registry or binary.
+  - [x] RCH job `30160879672623179` passed 18 of 18 checks at `d9c5a65c`
+    with zero tracked differences and 276 of 276 closure records verified.
+  - [x] Recheck the queue. Both br and bv found zero ready items and br found
+    no active dependency cycles.
+
   The fixture tool is not an approved publisher pin or a live data admission.
 
 ## Count Southern price evidence without dropping suppressed cells

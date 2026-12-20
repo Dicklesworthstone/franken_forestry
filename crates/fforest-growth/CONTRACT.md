@@ -433,6 +433,14 @@ contributes only its elapsed exposure. Untimed removals use the full
 interval and missing statuses are counted outside the fit. Measurement
 height and event times break ties in the canonical stem order.
 
+The public mortality fitter also checks directly supplied records, the county
+count and overflow in the excluded-status total. It refuses inconsistencies
+with 218. The probability reader checks event times against the supplied
+window. For interval deaths both paths form the width from rational endpoints
+before rounding. The probability is survival to the lower bound times the
+conditional probability of death during that width. Using `expm1` for the latter
+keeps rare events measurable even when both survival values round to one.
+
 The growth and mortality solvers charge each Newton iteration before work
 and check cancellation before returning a fit. A zero iteration budget
 stops at step zero. The likelihood trace ends at the returned coefficients.

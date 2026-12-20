@@ -5,7 +5,7 @@
 use super::MortalityEstimand;
 use super::cluster::{CountyScoreMap, Cr1Covariance, bread_from_neg_hessian, cr1};
 use super::contract::ProductionMortalityEstimand;
-use super::design::MortalityDesign;
+use super::design::{MortalityDesign, MortalityStemRecord};
 use super::eiv::{MAX_NEWTON_ITERS, SCORE_CONVERGENCE_TOL};
 use super::math::solve_linear;
 use fforest_core::data_contract::CensoringRecord;
@@ -13,6 +13,7 @@ use fforest_core::ids::Fips;
 use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop};
 use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
+use fforest_core::units::Ratio;
 use std::collections::BTreeMap;
 
 fn ref_218(locator: &str) -> Refusal {
@@ -37,8 +38,24 @@ pub fn survival_for_exposure(spec: &AnnualSurvivalSpec) -> Result<f64, Refusal> 
     {
         return Err(ref_218("growth.fit.mortality.annual_survival_spec"));
     }
-    let lambda = -det::ln(1.0 - spec.annual_mort_prob);
-    Ok(det::exp(-lambda * spec.exposure_y))
+    // Recover the subtraction residual. For p below half an ulp the rounded
+    // survival is one, but its log still contributes -p per year.
+    let p = spec.annual_mort_prob;
+    let q = 1.0 - p;
+    let log_survival = det::ln(q) + ((1.0 - q) - p) / q;
+    Ok(det::exp(log_survival * spec.exposure_y))
+}
+
+// Compute the width before rounding either endpoint. Both numerators are
+// nonnegative and every cross product fits in u128, even if the difference
+// would not fit the stored Ratio type.
+fn interval_width(lo: Ratio, hi: Ratio) -> Option<f64> {
+    if lo < Ratio::ZERO || hi <= lo || hi.as_f64() <= lo.as_f64() {
+        return None;
+    }
+    let num = (hi.num() as u128) * u128::from(lo.den()) - (lo.num() as u128) * u128::from(hi.den());
+    let den = u128::from(hi.den()) * u128::from(lo.den());
+    Some(num as f64 / den as f64)
 }
 
 /// Typed input for computing one stem's likelihood contribution under `IndependentCensoring`
@@ -69,28 +86,38 @@ pub fn stem_likelihood_contribution(spec: &StemContributionSpec) -> Result<Optio
         return Err(ref_218("growth.fit.mortality.stem_contrib_spec"));
     }
     let lam = det::exp(spec.linear_pred);
+    let hazard = |t: f64| {
+        if t == 0.0 {
+            0.0
+        } else if lam.is_normal() {
+            lam * t
+        } else {
+            // The product can be representable even if exp(eta) is not.
+            det::exp(spec.linear_pred + det::ln(t))
+        }
+    };
     match spec.censoring {
-        CensoringRecord::Uncensored => Ok(Some(det::exp(-lam * spec.at_risk_hi_y))),
+        CensoringRecord::Uncensored => Ok(Some(det::exp(-hazard(spec.at_risk_hi_y)))),
         CensoringRecord::TimedRemoval { removal_y } => {
             let t = removal_y.as_f64();
-            if !t.is_finite() || t < 0.0 {
+            if t < spec.at_risk_lo_y || t > spec.at_risk_hi_y {
                 return Err(ref_218("growth.fit.mortality.timed_removal_y"));
             }
-            Ok(Some(det::exp(-lam * t)))
+            Ok(Some(det::exp(-hazard(t))))
         }
         CensoringRecord::UntimedRemoval => {
-            let mid = 0.5 * (spec.at_risk_lo_y + spec.at_risk_hi_y);
-            Ok(Some(det::exp(-lam * mid)))
+            let mid = spec.at_risk_lo_y.midpoint(spec.at_risk_hi_y);
+            Ok(Some(det::exp(-hazard(mid))))
         }
         CensoringRecord::IntervalDetected { lo_y, hi_y } => {
             let lo = lo_y.as_f64();
-            let hi = hi_y.as_f64();
-            if !lo.is_finite() || !hi.is_finite() || lo < 0.0 || hi <= lo {
+            if lo < spec.at_risk_lo_y || hi_y.as_f64() > spec.at_risk_hi_y {
                 return Err(ref_218("growth.fit.mortality.interval_detected_bounds"));
             }
-            let s_lo = det::exp(-lam * lo);
-            let s_hi = det::exp(-lam * hi);
-            Ok(Some((s_lo - s_hi).max(0.0)))
+            let width = interval_width(lo_y, hi_y)
+                .ok_or_else(|| ref_218("growth.fit.mortality.interval_detected_bounds"))?;
+            // S(lo) * (1 - exp(-lambda * width)) retains very small events.
+            Ok(Some(det::exp(-hazard(lo)) * -det::expm1(-hazard(width))))
         }
         CensoringRecord::MissingStatus => Ok(None),
     }
@@ -152,17 +179,13 @@ fn eval_stem_loglik(
             Some((-lt, -lt, -lt))
         }
         CensoringRecord::UntimedRemoval => {
-            let t_mid = 0.5 * (at_risk_lo_y + at_risk_hi_y);
+            let t_mid = at_risk_lo_y.midpoint(at_risk_hi_y);
             let lt = lam * t_mid;
             Some((-lt, -lt, -lt))
         }
         CensoringRecord::IntervalDetected { lo_y, hi_y } => {
             let lo = lo_y.as_f64();
-            let hi = hi_y.as_f64();
-            if !lo.is_finite() || !hi.is_finite() || lo < 0.0 || hi <= lo {
-                return None;
-            }
-            let delta = hi - lo;
+            let delta = interval_width(lo_y, hi_y)?;
             let a = lam * delta;
             if !a.is_finite() || a <= 0.0 {
                 return None;
@@ -173,16 +196,20 @@ fn eval_stem_loglik(
                 return None;
             }
             let ll = -lam * lo + det::ln(one_minus_exp_neg_a);
-            let u = if a < 1e-6 {
-                // Taylor: a / (e^a - 1) = 1 - a/2 + a^2/12
-                1.0 - 0.5 * a + (a * a) / 12.0
-            } else if a > 40.0 {
-                a * det::exp(-a)
+            let (u, du) = if a < 1e-4 {
+                // Differentiate the series directly. 1 - a - u cancels
+                // when u rounds to one, erasing the leading curvature.
+                (1.0 - 0.5 * a + (a * a) / 12.0, a * (-0.5 + a / 6.0))
             } else {
-                a / det::expm1(a)
+                let u = if a > 40.0 {
+                    a * det::exp(-a)
+                } else {
+                    a / det::expm1(a)
+                };
+                (u, u * (1.0 - a - u))
             };
             let g = -lam * lo + u;
-            let h = -lam * lo + u * (1.0 - a - u);
+            let h = -lam * lo + du;
             Some((ll, g, h))
         }
         CensoringRecord::MissingStatus => None,
@@ -227,7 +254,7 @@ fn eval_cloglog_all(design: &MortalityDesign, alpha: &[f64; 3]) -> Option<MortEv
         }
     }
 
-    if used == 0 || !nll.is_finite() {
+    if used == 0 || !nll.is_finite() || score.iter().chain(&hess).any(|x| !x.is_finite()) {
         return None;
     }
 
@@ -238,6 +265,34 @@ fn eval_cloglog_all(design: &MortalityDesign, alpha: &[f64; 3]) -> Option<MortEv
         county_scores,
         used_stems: used,
     })
+}
+
+// Public designs can be supplied without going through the corpus builder.
+fn valid_stem(st: &MortalityStemRecord) -> bool {
+    let (lo, hi, period) = (st.at_risk_lo_y, st.at_risk_hi_y, st.remper_y);
+    if !period.is_finite() || period <= 0.0 || !(0.0 <= lo && lo <= hi && hi <= period) {
+        return false;
+    }
+    if !matches!(st.censoring, CensoringRecord::MissingStatus)
+        && (!st.d0_obs_in.is_finite()
+            || st.d0_obs_in <= 0.0
+            || !st.ba_ft2_ac.is_finite()
+            || st.ba_ft2_ac < 0.0)
+    {
+        return false;
+    }
+    match st.censoring {
+        CensoringRecord::Uncensored => lo == period && hi == period,
+        CensoringRecord::TimedRemoval { removal_y } => {
+            lo > 0.0 && lo == hi && lo == removal_y.as_f64()
+        }
+        CensoringRecord::UntimedRemoval | CensoringRecord::MissingStatus => {
+            lo == 0.0 && hi == period
+        }
+        CensoringRecord::IntervalDetected { lo_y, hi_y } => {
+            lo == lo_y.as_f64() && hi == hi_y.as_f64() && interval_width(lo_y, hi_y).is_some()
+        }
+    }
 }
 
 /// Fit cloglog mortality MLE with `ln(exposure)` offset on `design` (`BD-167`, §14.1,
@@ -263,8 +318,11 @@ pub fn fit_cloglog(
     // Initialize α_0 from overall empirical annual hazard rate, α_1 = 0, α_2 = 0.
     let mut deaths = 0.0_f64;
     let mut total_exp = 0.0_f64;
-    let mut extra_missing = 0u64;
+    let mut missing_status_count = design.missing_status_count;
     for st in &design.stems {
+        if !valid_stem(st) {
+            return Err(ref_218("growth.fit.mortality.invalid_stem").into());
+        }
         match st.censoring {
             CensoringRecord::IntervalDetected { lo_y, hi_y } => {
                 deaths += 1.0;
@@ -277,12 +335,17 @@ pub fn fit_cloglog(
                 total_exp += removal_y.as_f64();
             }
             CensoringRecord::UntimedRemoval => {
-                total_exp += 0.5 * (st.at_risk_lo_y + st.at_risk_hi_y);
+                total_exp += st.at_risk_lo_y.midpoint(st.at_risk_hi_y);
             }
             CensoringRecord::MissingStatus => {
-                extra_missing += 1;
+                missing_status_count = missing_status_count
+                    .checked_add(1)
+                    .ok_or_else(|| ref_218("growth.fit.mortality.missing_count_overflow"))?;
             }
         }
+    }
+    if !total_exp.is_finite() {
+        return Err(ref_218("growth.fit.mortality.exposure_overflow").into());
     }
     let init_rate = ((deaths + 0.5) / (total_exp + 1.0)).clamp(1e-5, 0.5);
     let mut alpha = [det::ln(init_rate), 0.0, 0.0];
@@ -295,6 +358,9 @@ pub fn fit_cloglog(
     let mut ev = eval_cloglog_all(design, &alpha).ok_or_else(|| {
         KernelStop::Refused(ref_218("growth.fit.mortality.likelihood_undefined"))
     })?;
+    if ev.county_scores.len() != design.counties as usize {
+        return Err(ref_218("growth.fit.mortality.inconsistent_counties").into());
+    }
     let converged = loop {
         let at_limit = iterations == max_iters;
         if !at_limit {
@@ -412,7 +478,7 @@ pub fn fit_cloglog(
         nll: final_eval.nll,
         nll_path,
         n: final_eval.used_stems,
-        missing_status_count: design.missing_status_count + extra_missing,
+        missing_status_count,
         counties: design.counties,
         iterations,
         max_abs_score,
@@ -423,13 +489,14 @@ pub fn fit_cloglog(
 
 #[cfg(test)]
 mod tests {
+    mod limits;
+
     use super::*;
-    use crate::fit::design::MortalityStemRecord;
     use fforest_core::ids::Digest32;
     use fforest_core::kernelctl::{NeverCancel, WorkBudget};
     use fforest_core::rand::PhiloxKey;
     use fforest_core::time::ForestTime;
-    use fforest_core::units::{Interval, Ratio};
+    use fforest_core::units::Interval;
 
     fn test_ctl() -> KernelCtl<'static> {
         static NC: NeverCancel = NeverCancel;

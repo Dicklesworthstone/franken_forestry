@@ -135,14 +135,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     sensitivity count was 71. See the [test summary](../docs/delivery/artifacts/2dd2a34a31f2fadeb796a5ca0934e951ff6cc989872507fb329d585f204ba090)
     and [500 retained trials](../docs/delivery/artifacts/dfd3a9699470c7b215eec16961e4d24eb69abb35d7e9bc0693a43c1fbb214ead).
     Run `python3 -BI e2e/wp05_replay.py` to check these offline.
-- [ ] Run the original fit and recovery probes on RCH (ff-wp-05-5uf.62).
+- [x] Run the original fit and recovery probes on RCH (ff-wp-05-5uf.62).
   - [x] Keep all 11 fit steps. Check roster variance, survival and CR1 against
     the known answers. Exercise the production refusals and test-only foil.
-  - [ ] Recompute the recovery rule and coefficient totals from each of 25
+  - [x] Recompute the recovery rule and coefficient totals from each of 25
     replicate rows. Keep the mortality arm diagnostic separate.
-  - [ ] Register one run slot in a temporary worker directory, refuse a
+  - [x] Register one run slot in a temporary worker directory, refuse a
     duplicate and recheck the committed registries without filing a gate.
-  - [ ] Test malformed responses and incomplete runs. Keep the two ordered logs.
+  - [x] Test malformed responses and incomplete runs. Keep the two ordered logs.
+    [Fit and recovery logs](../docs/delivery/artifacts/b3f1e36327d8c3bcdcdeb863909d6898b118ee0bebaf5f1156d7d319181a8863)
+    include all 11 fit and 7 recovery steps on five remote jobs. The duplicate
+    slot returned refusal 240. All 13 host tests passed. Registry inspection
+    found 16 pending gates. The temporary slot carries no approval.
 - [x] Check recovery evidence against every replicate (ff-wp-05-5uf.63).
   - [x] Try missing, repeated and mislabelled rows, a missing foil and an edited
     statistic. Try a stale pass after an honest 89 of 100 failure.

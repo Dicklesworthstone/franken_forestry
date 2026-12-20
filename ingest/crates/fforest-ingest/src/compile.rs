@@ -9,6 +9,7 @@
 //!   `BD-105`), and `corpus` (`FMT-CORPUS-1` MVC-0 public-only compiler/auditor, `BD-107`).
 
 pub mod corpus;
+pub mod daymet;
 pub mod lbsrc;
 pub mod mill_events;
 pub mod mills;

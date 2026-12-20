@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Inspect the treatment evidence at field scale
+
+- [ ] Publish a single current guide and offline catalog (ff-wp-03-bmd.37).
+  - [x] Inspect the active sources and previews. Initialize local Eidetic
+    Engine tracking and verify the repository instructions are unchanged.
+  - [ ] Check references, preserve all cited originals and archive abandoned
+    previews with an inventory of the original locations and bytes.
+  - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
+    Check every published link and test keyboard and narrow-screen access.
+- [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
+  - [ ] Compare activity polygons with actual work-unit geometry, acquisition
+    windows and publication dates. Distinguish partial, absent and full support.
+  - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
+    projection and acquisition reference. Keep downloads on the USB disk.
+  - [ ] Withhold ground observations and check terrain interpolation before
+    reporting heights. Keep ground support, coverage and exclusions visible.
+  - [ ] Reconcile native-grid histories and compare dated activity cohorts.
+    Publish a reproducible field-scale view with explicit evidence limits.
+
 ## Trace repeated signals to the same cells (ff-wp-03-bmd.36)
 
 - [x] Read each captured LCMS grid. Verify the coordinate system, pixel
@@ -151,6 +170,41 @@ done only with evidence: a commit, test output or bead close. When the list is e
     one-SE rule. Check CR1, convergence, work limits and refusal paths.
   - [ ] Run the full synthetic recovery test with separate growth and
     mortality selections. Keep actual FIA qualification separate.
+- [ ] Bind provisional M-FIA candidates to the frozen cut (ff-wp-05-5uf.70).
+  - [ ] Check raw snapshot and full evaluation hashes independently against
+    the synthetic ingestion corpus. Preserve evaluation types in the digest
+    and expose the state and EVALID pairs used for overlap.
+  - [ ] Refuse a stale receipt, wrong manifest, nonconvergence and shared
+    ancestry. Check the provisional ID with absent inflation and sorted
+    distinct training lineages.
+  - [ ] Run integration tests and recheck the shared skill and contrast paths.
+- [ ] Check county covariance inputs (ff-wp-05-5uf.71).
+  - [ ] Reproduce overflow and invalid row shapes in the public reader,
+    sandwich, standard error, submatrix and Wald calculations.
+  - [ ] Validate dimensions before allocation or indexing. Check the full
+    covariance before computing a statistic or binding a card.
+  - [ ] Exercise the joint two-parameter example and malformed inputs with
+    and without optimizations. Recheck receipt and recovery callers.
+- [ ] Identify the four M-FIA equations by their form (ff-wp-05-5uf.72).
+  - [ ] Bind the link, offset, term order, ecological coding and period law.
+    Keep the forced Wykoff design and the condition-only ingrowth design.
+  - [ ] Check against an independent digest. Reject wrong axes, bad coding
+    and a supplied fit whose form or parameter count differs.
+  - [ ] Exercise the candidate calculation on the original frozen split.
+- [ ] Estimate a joint covariance across the four axes (ff-wp-05-5uf.73).
+  - [ ] Align county scores from the final refits. Retain the effects of
+    shared counties and use the union of the four observation rosters.
+  - [ ] Compare the result with a hand calculation in original units.
+    Check an absent county, off-diagonal terms and the log SD position.
+  - [ ] Fit all four equations using one work budget. Test cancellation,
+    missing protocol, exhausted work and the complete synthetic panel.
+- [ ] Verify the §14.4 calibration record (ff-wp-05-5uf.74).
+  - [ ] Preserve the existing inline diagnostics. Bind the selected paths,
+    exclusions, sources, diameter range, entrant diameter and frozen split.
+  - [ ] Compute digests for CV, parameters and CR1 from canonical bytes.
+    Check support counts before conversion and reject mixed records.
+  - [ ] Recompute the provisional ID and replay the three referenced
+    documents on the synthetic panel. Refuse edited records and ancestry.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

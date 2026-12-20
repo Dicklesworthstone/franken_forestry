@@ -1,0 +1,49 @@
+ff-wp-03-bmd.30. Presale converter identity and permission failures.
+Before the fix, the non-Poppler tool, runtime digest refusal and role refusal all returned successful manifests.
+RCH 30160879672623110 on hz2, exit 101 acknowledged and released. Test-only overlay BLAKE3 24db4bc21594e4954c11d04cd06778598ab934a69eaa5a11badd990eef6f4ca4.
+rch exec --require-remote --base f4d95b7d9a6450012e4ebdbf59a0045089ecce2f --clean-overlay --overlay-path ingest/crates/fforest-ingest/src/sources/auctions_drivers.rs -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --lib presale_extraction_errors_preserve_authority -- --test-threads 2
+running 1 test
+test sources::auctions_drivers::tests::presale_extraction_errors_preserve_authority ... FAILED
+assertion `left == right` failed
+  left: [None, None, None]
+ right: [Some(RefusalCode(526)), Some(RefusalCode(526)), Some(RefusalCode(330))]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 428 filtered out; finished in 0.02s
+[RCH] remote hz2 failed (exit 101)
+Generated PDF integration on Linux. The fixture pin came from a separate worker installation check. It does not approve a production pin, source, publisher dialect or gate.
+RCH 30160879672623148 on trj, exit 0 acknowledged and released. The run included all three opt-in Poppler tests.
+rch exec --require-remote --base 831ea27511ff96cebee086d154c4882919d75139 --clean-overlay --no-overlay -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --config 'env.FFOREST_TEST_PDFTOTEXT="/usr/bin/pdftotext"' --config 'env.FFOREST_TEST_PDFTOTEXT_VERSION="26.01.0"' --config 'env.FFOREST_TEST_PDFTOTEXT_SHA256="4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f"' --lib -- mirror::pdf sources::southern_prices sources::auctions_drivers --include-ignored --nocapture --test-threads 2
+After the fix, all 27 auction/driver tests passed. The installed converter test checks both WA DNR and BCTS PDFs, their snapshot and exact text digests, qualification by species and two truncated-input refusals to qualify.
+running 57 tests
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test sources::auctions_drivers::tests::bcts_bulk_csv_pending ... ok
+test sources::auctions_drivers::tests::bps_pinned_at_publisher ... ok
+test sources::auctions_drivers::tests::bt23_model_based ... ok
+test sources::auctions_drivers::tests::census_vs_fred_separate ... ok
+test sources::auctions_drivers::tests::custody_only ... ok
+test sources::auctions_drivers::tests::declared_drivers_42 ... ok
+test sources::auctions_drivers::tests::iam_cam_separate ... ok
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test sources::auctions_drivers::tests::installed_converter_to_presale_manifests ... ok
+test sources::auctions_drivers::tests::native_auction_units ... ok
+test sources::auctions_drivers::tests::ogl_bc_notice_253 ... ok
+test sources::auctions_drivers::tests::presale_ambiguous_review ... ok
+test sources::auctions_drivers::tests::presale_classified ... ok
+test sources::auctions_drivers::tests::presale_extraction_errors_preserve_authority ... ok
+test sources::auctions_drivers::tests::presale_manifest_golden ... ok
+test sources::auctions_drivers::tests::presale_qualifies ... ok
+test sources::auctions_drivers::tests::presale_snapshot ... ok
+test sources::auctions_drivers::tests::presale_unparsable_reason ... ok
+test sources::auctions_drivers::tests::presale_wa_dnr_from_bd115 ... ok
+test sources::auctions_drivers::tests::prism_is_t3 ... ok
+test sources::auctions_drivers::tests::prop_admission_idempotent_order_independent_partition_and_comparison_isolation ... ok
+test sources::auctions_drivers::tests::source_rows_added ... ok
+test sources::auctions_drivers::tests::unit_rows_added ... ok
+test sources::auctions_drivers::tests::unnamed_row_not_captured ... ok
+test sources::auctions_drivers::tests::unstated_method_no_row ... ok
+test sources::auctions_drivers::tests::volumes_distinct ... ok
+test sources::auctions_drivers::tests::wa_no_bid_kept ... ok
+test sources::auctions_drivers::tests::wpu0811_discontinued_pending ... ok
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 377 filtered out; finished in 2.37s
+[RCH] remote trj (35.4s)
+[RCH] clean-overlay receipt: base=831ea27511ff96cebee086d154c4882919d75139 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=67cbf9d9b6d766f6d406cca5d6e0d8f4f7b1ed90

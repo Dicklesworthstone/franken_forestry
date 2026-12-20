@@ -1,0 +1,44 @@
+ff-wp-03-bmd.29. Mirror PDF conversion to admitted TTPT cell counts.
+Generated PDF integration on Linux. The fixture pin came from a separate worker installation check. It does not approve a production pin, source, publisher dialect or gate.
+RCH 30160879672623148 on trj, exit 0 acknowledged and released. The run included all three opt-in Poppler tests.
+rch exec --require-remote --base 831ea27511ff96cebee086d154c4882919d75139 --clean-overlay --no-overlay -- cargo test -j 2 --locked --manifest-path ingest/Cargo.toml --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ingest --config 'env.FFOREST_TEST_PDFTOTEXT="/usr/bin/pdftotext"' --config 'env.FFOREST_TEST_PDFTOTEXT_VERSION="26.01.0"' --config 'env.FFOREST_TEST_PDFTOTEXT_SHA256="4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f"' --lib -- mirror::pdf sources::southern_prices sources::auctions_drivers --include-ignored --nocapture --test-threads 2
+All three mirror converter tests and 27 Southern price tests passed. The installed_converter_to_ttpt_counts test sends 81 generated PDFs through the mirror implementation and checks both digests, all four stumpage cell classifications by count and the half-share criterion. The other census uses the original fixture extractor.
+running 57 tests
+test mirror::pdf::tests::duplex_limits_exit_and_timeout_are_enforced ... ok
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test mirror::pdf::tests::installed_converter_requires_exact_pin_and_rechecks_before_layout ... ok
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test sources::southern_prices::tests::a_price_capture_cannot_substitute_another_url ... ok
+test sources::southern_prices::tests::changed_terms_hold_a_successful_download ... ok
+test sources::southern_prices::tests::conflicting_publications_are_not_last_writer_wins ... ok
+test sources::southern_prices::tests::conversion_digest_kept ... ok
+test sources::southern_prices::tests::custody_only ... ok
+test sources::southern_prices::tests::dialect_binds_before_parse ... ok
+test sources::southern_prices::tests::issue_checks::empty_and_changed_terms_never_reach_extractor ... ok
+test sources::southern_prices::tests::issue_checks::exact_roster_and_conversion_are_required_even_when_the_count_matches ... ok
+pdftotext 26.01.0 sha256 4f7ead0d77e5ed9016f7af415eabf65a3a9ff20d72e51c6d1437677895f3100f
+test mirror::pdf::tests::role_before_io_and_exact_identity ... ok
+test sources::southern_prices::tests::issue_checks::selected_capture_is_unique_protected_and_pinned ... ok
+test sources::southern_prices::tests::issue_checks::suppression_uses_all_four_prices_independently_of_row_precedence ... ok
+test sources::southern_prices::tests::issue_checks::tokens_method_and_headers_come_from_the_same_issue ... ok
+test sources::southern_prices::tests::ldaf_key ... ok
+test sources::southern_prices::tests::ldaf_star_is_redacted ... ok
+test sources::southern_prices::tests::native_units ... ok
+test sources::southern_prices::tests::pdftotext_pin_526 ... ok
+test sources::southern_prices::tests::price_headers_cannot_lose_or_double_count_a_column ... ok
+test sources::southern_prices::tests::prop_conservation_and_unit_invariance_and_suppression_monotonicity ... ok
+test sources::southern_prices::tests::restated_270 ... ok
+test sources::southern_prices::tests::rows_dropped_zero ... ok
+test sources::southern_prices::tests::source_rows_added ... ok
+test sources::southern_prices::tests::stumpage_only ... ok
+test sources::southern_prices::tests::tokens_bound_to_pdf_digest ... ok
+test sources::southern_prices::tests::two_ttpt_issues_or_pending ... ok
+test sources::southern_prices::tests::unit_rows_added ... ok
+test sources::southern_prices::tests::unlisted_issue_not_captured ... ok
+test sources::southern_prices::tests::unstated_method_no_row ... ok
+81 TTPT tables verified, counts by suppressed cells [16, 32, 24, 8, 1]
+test sources::southern_prices::tests::issue_checks::installed_converter_to_ttpt_counts ... ok
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 377 filtered out; finished in 2.37s
+81 TTPT tables verified, counts by suppressed cells [16, 32, 24, 8, 1]
+[RCH] remote trj (35.4s)
+[RCH] clean-overlay receipt: base=831ea27511ff96cebee086d154c4882919d75139 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=67cbf9d9b6d766f6d406cca5d6e0d8f4f7b1ed90

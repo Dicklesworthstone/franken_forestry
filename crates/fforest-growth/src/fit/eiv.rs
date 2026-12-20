@@ -14,7 +14,7 @@ use super::math::{
 };
 use crate::projection::inside_bark_increment;
 use fforest_core::ids::Fips;
-use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget};
+use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop};
 use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
 use std::collections::BTreeMap;
@@ -201,7 +201,7 @@ pub struct GrowthFit {
     pub full_cov_cr1: Option<Cr1Covariance>,
     /// Final negative log-likelihood.
     pub nll: f64,
-    /// Negative log-likelihood trace across Newton iterations.
+    /// Negative log-likelihood at each iterate, including the final accepted step.
     pub nll_path: Vec<f64>,
     /// Number of stems used in the fit.
     pub n: u64,
@@ -723,6 +723,9 @@ fn fit_eiv_core(
         return Err(KernelStop::Refused(ref_218("growth.fit.eiv.empty_design")));
     }
 
+    // Charge the first iteration before precomputing the integration tables.
+    let mut meter = ctl.meter();
+    meter.step_solver_iters(1)?;
     let meas_sd = config.estimator.meas_sd_in();
     let half_round = 0.5 * config.estimator.rounding_in();
     let (gl_x, gl_w) = gl48_nodes_weights();
@@ -761,37 +764,28 @@ fn fit_eiv_core(
         params[5] = best_g;
     }
 
-    let mut meter = ctl.meter();
-    let max_iters = MAX_NEWTON_ITERS.min(ctl.budget.solver_iters as usize);
+    let max_iters = ctl.budget.solver_iters.min(MAX_NEWTON_ITERS as u64) as usize;
     let mut nll_path = Vec::with_capacity(max_iters.min(32));
-    let mut converged = false;
     let mut iterations = 0usize;
-    let mut last_eval: Option<EvalResult> = None;
     let mut next_eval: Option<EvalResult> = None;
 
-    for _iter in 0..max_iters {
-        meter.charge(WorkBudget {
-            stand_years: 0,
-            solver_iters: 1,
-        })?;
-        iterations += 1;
-
+    let (final_eval, converged) = loop {
+        // A full step already has derivatives. A backtracked step has only
+        // the accepted objective. Resolve both at the returned parameters
+        // before exiting, without starting a further Newton step.
+        let at_limit = iterations == max_iters;
+        if !at_limit {
+            if iterations != 0 {
+                meter.step_solver_iters(1)?;
+            }
+            iterations += 1;
+        }
         let ev = match next_eval.take() {
             Some(cached) => cached,
-            None => match eval_eiv_likelihood(
-                &stems,
-                &params,
-                is_hurdle,
-                meas_sd,
-                half_round,
-                config.law,
-                &gh_z,
-                &gh_w,
-                true,
-            ) {
-                Some(v) => v,
-                None => break,
-            },
+            None => eval_eiv_likelihood(
+                &stems, &params, is_hurdle, meas_sd, half_round, config.law, &gh_z, &gh_w, true,
+            )
+            .ok_or_else(|| KernelStop::Refused(ref_218("growth.fit.eiv.likelihood_undefined")))?,
         };
 
         nll_path.push(ev.nll);
@@ -805,9 +799,7 @@ fn fit_eiv_core(
         let hurdle_zero_boundary =
             is_hurdle && params[5] <= LOGIT_PI_MIN + 1e-12 && ev.score[5] <= 0.0;
         if hurdle_zero_boundary {
-            converged = true;
-            last_eval = Some(ev);
-            break;
+            break (ev, true);
         }
 
         let free = free_coordinates(&params, &ev.score, is_hurdle);
@@ -818,14 +810,13 @@ fn fit_eiv_core(
         let (sub_h, _) = extract_subsystem(dim, &neg_h, &ev.score, &free);
         let sub_invertible = bread_from_neg_hessian(free.len(), &sub_h).is_ok();
 
+        let converged = proj_max_score <= SCORE_CONVERGENCE_TOL && sub_invertible;
+        if converged || at_limit {
+            break (ev, converged);
+        }
         if proj_max_score <= SCORE_CONVERGENCE_TOL {
-            if sub_invertible {
-                converged = true;
-                last_eval = Some(ev);
-                break;
-            }
             // Flat / singular Hessian: cannot certify identified MLE; keep iterating to cap.
-            last_eval = Some(ev);
+            next_eval = Some(ev);
             continue;
         }
 
@@ -870,7 +861,7 @@ fn fit_eiv_core(
         }
 
         let Some(mut step_dir) = step_dir_opt else {
-            last_eval = Some(ev);
+            next_eval = Some(ev);
             continue;
         };
 
@@ -1015,16 +1006,13 @@ fn fit_eiv_core(
             }
         }
 
-        last_eval = Some(ev);
         if !accepted && is_hurdle && params[5] <= LOGIT_PI_MIN + 2.0 {
-            converged = true;
-            break;
+            break (ev, true);
         }
-    }
-
-    let final_eval = last_eval.ok_or_else(|| {
-        KernelStop::Refused(ref_218("growth.fit.eiv.likelihood_undefined"))
-    })?;
+        if !accepted {
+            next_eval = Some(ev);
+        }
+    };
     let final_free = free_coordinates(&params, &final_eval.score, is_hurdle);
     let max_abs_score = final_free
         .iter()
@@ -1065,6 +1053,7 @@ fn fit_eiv_core(
         None
     };
 
+    meter.checkpoint()?;
     Ok(GrowthFit {
         beta: [params[0], params[1], params[2], params[3]],
         sigma_zeta: det::exp(params[4].clamp(LOG_SIGMA_MIN, LOG_SIGMA_MAX)),
@@ -1232,8 +1221,7 @@ mod tests {
         assert!((gh_var - 1.0).abs() < 1e-13, "gh_var={gh_var}");
     }
 
-    #[test]
-    fn analytic_score_and_hessian_match_fd() {
+    fn derivative_panel() -> GrowthDesign {
         let mut stems = Vec::new();
         for i in 0..24usize {
             let c = Fips::new(if i < 12 { "48001" } else { "48003" }).unwrap();
@@ -1252,13 +1240,165 @@ mod tests {
                 height_changed: i % 4 == 0,
             });
         }
-        let design = GrowthDesign {
+        GrowthDesign {
             stems,
             pairs: 24,
             counties: 2,
             volume_edition: "NSVB-2023".to_owned(),
             excluded_height_change_count: 0,
+        }
+    }
+
+    fn check_terminal_growth_fit(hurdle: bool) {
+        let mut design = derivative_panel();
+        if hurdle {
+            // Include a genuine zero component and leave positive increments.
+            for stem in design.stems.iter_mut().step_by(3) {
+                stem.d1_obs_in = stem.d0_obs_in;
+            }
+        }
+        let config = EivConfig {
+            estimator: if hurdle {
+                ProductionEstimator::HurdleCensoredEiv {
+                    meas_sd_in: 0.15,
+                    rounding_in: 0.1,
+                }
+            } else {
+                ProductionEstimator::LatentEndpointEiv {
+                    meas_sd_in: 0.15,
+                    rounding_in: 0.1,
+                }
+            },
+            law: EndpointLaw::RecoverDgp,
+            d0_domain: D0Domain::RECOVER_DEFAULT,
         };
+        let fit = if hurdle {
+            fit_hurdle
+        } else {
+            fit_latent_endpoint
+        };
+        let (gl_x, gl_w) = gl48_nodes_weights();
+        let (gh_z, gh_w) = gh32_normal_nodes_weights();
+        let pre = precompute_stems(&design, 0.15, 0.05, config.d0_domain, &gl_x, &gl_w);
+        let mut prefix = Vec::new();
+        for cap in 1..=5 {
+            let result = fit(&design, &config, &test_ctl(cap)).unwrap();
+            assert!(result.iterations <= cap as usize);
+            // Reconstruct the working coordinates solely from the public fit.
+            let mut params = result.beta.to_vec();
+            params.push(det::ln(result.sigma_zeta));
+            if let Some(p) = result.pi_hat {
+                params.push(det::ln(p / (1.0 - p)));
+            }
+            let check = eval_eiv_likelihood(
+                &pre, &params, hurdle, 0.15, 0.05, config.law, &gh_z, &gh_w, true,
+            )
+            .unwrap();
+            let score = free_coordinates(&params, &check.score, hurdle)
+                .into_iter()
+                .map(|i| check.score[i].abs())
+                .fold(0.0, f64::max);
+            assert!(
+                (result.nll - check.nll).abs() <= 1e-10,
+                "budget {cap}, reported {}, recomputed {}",
+                result.nll,
+                check.nll
+            );
+            assert!((result.max_abs_score - score).abs() < 1e-8 * (1.0 + score));
+            assert_eq!(result.nll_path.last(), Some(&result.nll));
+            assert!(result.nll_path.starts_with(&prefix));
+            if !result.converged {
+                assert_eq!(result.iterations, cap as usize);
+                assert!(result.full_cov_cr1.is_none());
+            }
+            prefix = result.nll_path;
+        }
+        assert!(matches!(
+            fit(&design, &config, &test_ctl(0)),
+            Err(KernelStop::BudgetExhausted { at_step: 0 })
+        ));
+        struct CancelAfterAdmission(std::cell::Cell<bool>);
+        impl fforest_core::kernelctl::CancelProbe for CancelAfterAdmission {
+            fn requested(&self) -> bool {
+                self.0.replace(true)
+            }
+        }
+        for cap in [1, 5] {
+            let cancel = CancelAfterAdmission(std::cell::Cell::new(false));
+            let ctl = KernelCtl {
+                cancel: &cancel,
+                ..test_ctl(cap)
+            };
+            assert!(matches!(
+                fit(&design, &config, &ctl),
+                Err(KernelStop::Cancelled { at_step: 1 })
+            ));
+        }
+    }
+
+    #[test]
+    fn terminal_fit_at_iteration_limit_latent() {
+        check_terminal_growth_fit(false);
+    }
+
+    #[test]
+    fn terminal_fit_at_iteration_limit_after_backtracking() {
+        let mut design = derivative_panel();
+        let config = EivConfig {
+            estimator: ProductionEstimator::LatentEndpointEiv {
+                meas_sd_in: 0.15,
+                rounding_in: 0.1,
+            },
+            law: EndpointLaw::RecoverDgp,
+            d0_domain: D0Domain::RECOVER_DEFAULT,
+        };
+        let (gl_x, gl_w) = gl48_nodes_weights();
+        let (gh_z, gh_w) = gh32_normal_nodes_weights();
+        // This one negative measured increment makes the first full step
+        // worse (191.0983 -> 191.6902) and the half step better (190.3914).
+        design.stems[0].d1_obs_in = design.stems[0].d0_obs_in - 0.6;
+        let pre = precompute_stems(&design, 0.15, 0.05, config.d0_domain, &gl_x, &gl_w);
+        let eval = |p: &[f64]| {
+            eval_eiv_likelihood(&pre, p, false, 0.15, 0.05, config.law, &gh_z, &gh_w, true)
+        };
+        let (beta, log_sd) = ols_initial_guess(&design);
+        let mut initial = beta.to_vec();
+        initial.push(log_sd);
+        let start = eval(&initial).unwrap();
+        let h: Vec<_> = start.hessian.iter().map(|x| -x).collect();
+        let dir = solve_free_newton(5, &h, &start.score, &[0, 1, 2, 3, 4]).unwrap();
+        let scale = 2.0 / dir.iter().map(|v| v.abs()).fold(2.0, f64::max);
+        let candidate = |alpha: f64| {
+            let mut p: Vec<_> = initial
+                .iter()
+                .zip(&dir)
+                .map(|(&x, &d)| x + alpha * (scale * d))
+                .collect();
+            p[4] = p[4].clamp(LOG_SIGMA_MIN, LOG_SIGMA_MAX);
+            p
+        };
+        let full = eval(&candidate(1.0)).unwrap();
+        let params = candidate(0.5);
+        let shorter = eval(&params).unwrap();
+        assert!(shorter.nll < start.nll && start.nll < full.nll);
+        let result = fit_latent_endpoint(&design, &config, &test_ctl(1)).unwrap();
+        assert_eq!(result.beta, params[..4]);
+        assert_eq!(result.nll_path, [start.nll, shorter.nll]);
+        assert_eq!(result.nll, shorter.nll);
+        assert_eq!(
+            result.max_abs_score,
+            shorter.score.iter().map(|s| s.abs()).fold(0.0, f64::max)
+        );
+    }
+
+    #[test]
+    fn terminal_fit_at_iteration_limit_hurdle() {
+        check_terminal_growth_fit(true);
+    }
+
+    #[test]
+    fn analytic_score_and_hessian_match_fd() {
+        let design = derivative_panel();
         let (gl_x, gl_w) = gl48_nodes_weights();
         let (gh_z, gh_w) = gh32_normal_nodes_weights();
         let pre = precompute_stems(&design, 0.15, 0.05, D0Domain::RECOVER_DEFAULT, &gl_x, &gl_w);

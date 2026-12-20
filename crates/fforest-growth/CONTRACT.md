@@ -433,6 +433,14 @@ contributes only its elapsed exposure. Untimed removals use the full
 interval and missing statuses are counted outside the fit. Measurement
 height and event times break ties in the canonical stem order.
 
+The growth and mortality solvers charge each Newton iteration before work
+and check cancellation before returning a fit. A zero iteration budget
+stops at step zero. The likelihood trace ends at the returned coefficients.
+When the last allowed step moves the estimate, the trace includes that
+endpoint and the score is evaluated there, including after backtracking.
+This final check makes no further proposal. An unconverged fit supplies no
+cluster covariance.
+
 Non-4.5 ft height protocols lacking a declared `TaperCard` refuse 113. `fit::eiv` implements
 `LatentEndpointEiv` and `HurdleCensoredEiv` marginal MLE via fixed 48-node Gauss–Legendre (`D_0*`)
 and 32-node Gauss–Hermite (`ζ`) quadrature and damped analytic Newton–Raphson through `lift::det`,

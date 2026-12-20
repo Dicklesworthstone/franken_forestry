@@ -10,7 +10,7 @@ use super::eiv::{MAX_NEWTON_ITERS, SCORE_CONVERGENCE_TOL};
 use super::math::solve_linear;
 use fforest_core::data_contract::CensoringRecord;
 use fforest_core::ids::Fips;
-use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop, WorkBudget};
+use fforest_core::kernelctl::{DeterminismClass, KernelCtl, KernelStop};
 use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
 use std::collections::BTreeMap;
@@ -107,7 +107,7 @@ pub struct MortalityFit {
     pub estimand: MortalityEstimand,
     /// Final negative log-likelihood.
     pub nll: f64,
-    /// Negative log-likelihood trace across iterations.
+    /// Negative log-likelihood at each iterate, including the final accepted step.
     pub nll_path: Vec<f64>,
     /// Number of stems included in likelihood (excluding `MissingStatus`).
     pub n: u64,
@@ -258,6 +258,8 @@ pub fn fit_cloglog(
         )));
     }
 
+    let mut meter = ctl.meter();
+    meter.step_solver_iters(1)?;
     // Initialize α_0 from overall empirical annual hazard rate, α_1 = 0, α_2 = 0.
     let mut deaths = 0.0_f64;
     let mut total_exp = 0.0_f64;
@@ -285,28 +287,22 @@ pub fn fit_cloglog(
     let init_rate = ((deaths + 0.5) / (total_exp + 1.0)).clamp(1e-5, 0.5);
     let mut alpha = [det::ln(init_rate), 0.0, 0.0];
 
-    let mut meter = ctl.meter();
-    let max_iters = MAX_NEWTON_ITERS.min(ctl.budget.solver_iters as usize);
+    let max_iters = ctl.budget.solver_iters.min(MAX_NEWTON_ITERS as u64) as usize;
     let mut nll_path = Vec::with_capacity(max_iters.min(32));
-    let mut converged = false;
     let mut iterations = 0usize;
-    let mut last_eval: Option<MortEval> = None;
-    let mut next_eval: Option<MortEval> = None;
-
-    for _iter in 0..max_iters {
-        meter.charge(WorkBudget {
-            stand_years: 0,
-            solver_iters: 1,
-        })?;
-        iterations += 1;
-
-        let ev = match next_eval.take() {
-            Some(cached) => cached,
-            None => match eval_cloglog_all(design, &alpha) {
-                Some(v) => v,
-                None => break,
-            },
-        };
+    // Keep the evaluation and coefficients together, even on the last
+    // permitted step. The final convergence check makes no proposal.
+    let mut ev = eval_cloglog_all(design, &alpha).ok_or_else(|| {
+        KernelStop::Refused(ref_218("growth.fit.mortality.likelihood_undefined"))
+    })?;
+    let converged = loop {
+        let at_limit = iterations == max_iters;
+        if !at_limit {
+            if iterations != 0 {
+                meter.step_solver_iters(1)?;
+            }
+            iterations += 1;
+        }
         nll_path.push(ev.nll);
         let max_score = ev
             .score
@@ -319,13 +315,12 @@ pub fn fit_cloglog(
             neg_h[i] = -ev.hessian[i];
         }
 
+        let converged =
+            max_score <= SCORE_CONVERGENCE_TOL && bread_from_neg_hessian(3, &neg_h).is_ok();
+        if converged || at_limit {
+            break converged;
+        }
         if max_score <= SCORE_CONVERGENCE_TOL {
-            if bread_from_neg_hessian(3, &neg_h).is_ok() {
-                converged = true;
-                last_eval = Some(ev);
-                break;
-            }
-            last_eval = Some(ev);
             continue;
         }
 
@@ -351,7 +346,6 @@ pub fn fit_cloglog(
             }
         }
         let Some(mut step_dir) = delta else {
-            last_eval = Some(ev);
             continue;
         };
         let max_step = step_dir
@@ -385,18 +379,14 @@ pub fn fit_cloglog(
                         && t_max_score < max_score);
                 if accept {
                     alpha = trial;
-                    next_eval = Some(t_ev);
+                    ev = t_ev;
                     break;
                 }
             }
             step *= 0.5;
         }
-        last_eval = Some(ev);
-    }
-
-    let final_eval = last_eval.ok_or_else(|| {
-        KernelStop::Refused(ref_218("growth.fit.mortality.likelihood_undefined"))
-    })?;
+    };
+    let final_eval = ev;
     let max_abs_score = final_eval
         .score
         .iter()
@@ -414,6 +404,7 @@ pub fn fit_cloglog(
         None
     };
 
+    meter.checkpoint()?;
     Ok(MortalityFit {
         alpha,
         cov_cr1,
@@ -435,7 +426,7 @@ mod tests {
     use super::*;
     use crate::fit::design::MortalityStemRecord;
     use fforest_core::ids::Digest32;
-    use fforest_core::kernelctl::NeverCancel;
+    use fforest_core::kernelctl::{NeverCancel, WorkBudget};
     use fforest_core::rand::PhiloxKey;
     use fforest_core::time::ForestTime;
     use fforest_core::units::{Interval, Ratio};
@@ -640,8 +631,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn mortality_estimand_declared() {
+    fn estimand_panel() -> MortalityDesign {
         let mut stems = Vec::new();
         for i in 0..30usize {
             stems.push(MortalityStemRecord {
@@ -662,13 +652,59 @@ mod tests {
                 },
             });
         }
-        let design = MortalityDesign {
+        MortalityDesign {
             stems,
             pairs: 30,
             counties: 2,
             missing_status_count: 0,
             volume_edition: "NSVB-2023".to_owned(),
-        };
+        }
+    }
+
+    #[test]
+    fn terminal_fit_at_iteration_limit_cloglog() {
+        let design = estimand_panel();
+        let mut ctl = test_ctl();
+        let mut prefix = Vec::new();
+        for cap in 1..=6 {
+            ctl.budget.solver_iters = cap;
+            let result = fit_cloglog(&design, &indep(), &ctl).unwrap();
+            let check = eval_cloglog_all(&design, &result.alpha).unwrap();
+            assert_eq!(result.nll, check.nll, "budget {cap}");
+            assert_eq!(
+                result.max_abs_score,
+                check.score.iter().map(|s| s.abs()).fold(0.0, f64::max)
+            );
+            assert_eq!(result.nll_path.last(), Some(&result.nll));
+            assert!(result.nll_path.starts_with(&prefix));
+            assert!(result.iterations <= cap as usize);
+            if !result.converged {
+                assert_eq!(result.iterations, cap as usize);
+                assert!(result.cov_cr1.is_none());
+            }
+            prefix = result.nll_path;
+        }
+        ctl.budget.solver_iters = 0;
+        assert!(matches!(
+            fit_cloglog(&design, &indep(), &ctl),
+            Err(KernelStop::BudgetExhausted { at_step: 0 })
+        ));
+        struct AlreadyCancelled;
+        impl fforest_core::kernelctl::CancelProbe for AlreadyCancelled {
+            fn requested(&self) -> bool {
+                true
+            }
+        }
+        ctl.cancel = &AlreadyCancelled;
+        assert!(matches!(
+            fit_cloglog(&design, &indep(), &ctl),
+            Err(KernelStop::Cancelled { at_step: 0 })
+        ));
+    }
+
+    #[test]
+    fn mortality_estimand_declared() {
+        let design = estimand_panel();
         let ctl = test_ctl();
 
         // Production admits IndependentCensoring and records it on MortalityFit.

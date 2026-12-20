@@ -102,11 +102,19 @@ fn check_path(
             Value::str(crate::fit::mfia::form::term_name(term))
         };
         assert_eq!(step.get("added"), Some(&added));
-        assert_eq!(step.get("mean_nll"), Some(&row.mean_nll.to_value()));
-        assert_eq!(
-            step.get("paired_county_se"),
-            Some(&row.paired_county_se.to_value())
-        );
+        // P-8 encodes an exact zero SE at the minimum as the integer 0.
+        // Compare canonical bytes as well as the typed finite number.
+        for (field, expected) in [
+            ("mean_nll", row.mean_nll),
+            ("paired_county_se", row.paired_county_se),
+        ] {
+            let saved = step.get(field).unwrap();
+            assert_eq!(f64::from_value(saved).unwrap(), expected);
+            assert_eq!(
+                canonical::encode(saved).unwrap(),
+                canonical::to_bytes(&expected).unwrap()
+            );
+        }
         assert!(row.paired_county_se >= 0.);
     }
     assert!(remaining.is_empty());

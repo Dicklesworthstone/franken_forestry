@@ -21,9 +21,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     identifiers and key material out of the crossing and diagnostics.
   - [ ] Re-read both corpora and the pre-outcome manifest through S0 and
     exercise the independent growth consumer on the compiled bytes.
-- [ ] Validate TreeMap stand priors before sampling (ff-wp-05-5uf.59).
-  - [ ] Test wrong stand, wrong design, missing support, component validity
+- [x] Validate TreeMap stand priors before sampling (ff-wp-05-5uf.59).
+  - [x] Test wrong stand, wrong design, missing support, component validity
     and valid assimilation through the public entry point at R=1 and R=8.
+    [All 31 integration tests passed](../docs/delivery/artifacts/11128c9ad85e2f9b9a0c923893ec48f0f7c55fbc771f77a52666d5e3a4c436cf) at d94e3427, including a 512-draw comparison.
 - [ ] Retain each result, check the committed tree through RCH and reconcile
   the local branches. Keep live mirror custody, M1 and calibration gates open.
 

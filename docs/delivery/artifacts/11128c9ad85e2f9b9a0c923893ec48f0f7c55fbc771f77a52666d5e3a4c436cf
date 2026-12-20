@@ -1,0 +1,27 @@
+ff-wp-05-5uf.59
+The original 6b92fea6 accepted another stand, a cruise design, absent coverage and a missing positive-area component. The public assimilation tests cover R=1 and R=8. The cumulative-area sampler matches the reference scan for 64 worlds times eight particles. These are fixture priors. No vintage crosswalk, real stand, remote-sensing accuracy or allometry validation.
+
+Before the fix, with the regression tests alone.
+RCH 30160879672624306 on trj, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output afb3391944ff4fefd128812ca1f8688bda972ad345763015b778df550efb30a1
+running 6 tests
+test treemap_assimilation::digest_valid_prior_for_another_stand_refuses ... FAILED
+test treemap_assimilation::missing_coverage_cannot_produce_an_empty_inventory ... FAILED
+test treemap_assimilation::positive_area_lists_checked_before_any_random_draw_or_imputation ... FAILED
+test treemap_assimilation::unrelated_measurement_design_refuses ... FAILED
+test result: FAILED. 2 passed; 4 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.01s
+
+RCH 30160879672624309 on ovh-a, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output cb041df370555ab4f881dcec57695de69ad3413efa79b488f474b527efc0f623
+[RCH] clean-overlay receipt: base=d94e342791efdad9a0cc187a7e381b502f65d0c4 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=3073d948a659a33124eeb03b75c0a496e1a58517
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --test bd161_assim
+running 31 tests
+test treemap_assimilation::digest_valid_prior_for_another_stand_refuses ... ok
+test treemap_assimilation::exact_cumulative_weights_match_a_linear_scan ... ok
+test treemap_assimilation::missing_coverage_cannot_produce_an_empty_inventory ... ok
+test treemap_assimilation::positive_area_lists_checked_before_any_random_draw_or_imputation ... ok
+test treemap_assimilation::unrelated_measurement_design_refuses ... ok
+test treemap_assimilation::valid_prior_replays_and_explicit_zero_stays_distinct ... ok
+test treemap_prior_mixture ... ok
+test treemap_prior_transferred_never_measured ... ok
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s

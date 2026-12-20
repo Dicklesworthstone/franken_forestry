@@ -20,7 +20,7 @@ pub struct MfiaForm {
     widths: [usize; 4],
 }
 
-fn term_name(term: Term) -> &'static str {
+pub(super) fn term_name(term: Term) -> &'static str {
     match term {
         Term::LogDiameter => "ln(dbh_in)",
         Term::DiameterSquared => "dbh_in^2",

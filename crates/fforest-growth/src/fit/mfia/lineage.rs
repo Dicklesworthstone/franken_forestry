@@ -52,19 +52,11 @@ impl MfiaDesign {
         skill::lineage_set_digest(&self.lineages.iter().copied().collect::<Vec<_>>())
     }
 
-    /// Compute the pre-inflation ID of a supplied M-FIA fit. The caller pins
-    /// its full receipt digest independently. Recheck the original manifest
-    /// at this boundary even though the training roster is immutable.
-    ///
-    /// Pairs count all training visits. Stems count initially live loblolly
-    /// in the common mortality roster, including survivors only once.
     #[allow(clippy::result_large_err)]
-    pub fn provisional_id(
+    pub(super) fn check_split(
         &self,
         manifest: &FiaHoldoutManifest,
-        receipt: &FitReceipt,
-        expected_receipt: Digest32,
-    ) -> Result<ModelCandidateId, Refusal> {
+    ) -> Result<(), Refusal> {
         // Validate the manifest and give shared ancestry the specific 717
         // refusal even if a caller tries to substitute a different split.
         crate::fit::design::check_candidate_training_lineage(&self.lineages, manifest)?;
@@ -75,6 +67,34 @@ impl MfiaDesign {
         {
             return Err(bad("growth.mfia.frozen_split"));
         }
+        Ok(())
+    }
+
+    pub(super) fn county_count(&self) -> usize {
+        self.stems
+            .iter()
+            .map(|s| s.id.county)
+            .chain(self.ingrowth.iter().map(|r| r.id.county))
+            .chain(self.heights.iter().map(|r| r.id.county))
+            .collect::<BTreeSet<_>>()
+            .len()
+    }
+
+    /// Compute the pre-inflation ID of a supplied inline diagnostic fit.
+    /// The caller pins its full receipt digest independently. Recheck the
+    /// original manifest even though the training roster is immutable.
+    /// Use [`Self::fit_candidate`] for a fit with §14.4 digest references.
+    ///
+    /// Pairs count all training visits. Stems count initially live loblolly
+    /// in the common mortality roster, including survivors only once.
+    #[allow(clippy::result_large_err)]
+    pub fn provisional_id(
+        &self,
+        manifest: &FiaHoldoutManifest,
+        receipt: &FitReceipt,
+        expected_receipt: Digest32,
+    ) -> Result<ModelCandidateId, Refusal> {
+        self.check_split(manifest)?;
         contract::check(&receipt.contract)?;
         let GrowthEstimatorKind::LatentEndpointEiv { meas_sd, rounding } =
             &receipt.contract.estimator
@@ -90,13 +110,6 @@ impl MfiaDesign {
             return Err(bad("growth.mfia.contract"));
         }
         let cov = &receipt.cr1_cov;
-        let counties: BTreeSet<_> = self
-            .stems
-            .iter()
-            .map(|s| s.id.county)
-            .chain(self.ingrowth.iter().map(|r| r.id.county))
-            .chain(self.heights.iter().map(|r| r.id.county))
-            .collect();
         if !receipt.converged
             || receipt.lineage != self.data_lineage()?
             || receipt.form == Digest32::default()
@@ -105,7 +118,7 @@ impl MfiaDesign {
             || receipt.stems == 0
             || receipt.stems != self.stems.len() as u64
             || receipt.counties != cov.clusters
-            || receipt.counties as usize != counties.len()
+            || receipt.counties as usize != self.county_count()
             || u64::from(receipt.counties) > receipt.pairs
             || receipt.cv_nll_path.is_empty()
             || !receipt
@@ -120,9 +133,19 @@ impl MfiaDesign {
         if receipt.digest()? != expected_receipt {
             return Err(bad("growth.mfia.receipt_digest"));
         }
+        self.candidate_id(manifest, receipt.form, expected_receipt)
+    }
+
+    #[allow(clippy::result_large_err)]
+    pub(super) fn candidate_id(
+        &self,
+        manifest: &FiaHoldoutManifest,
+        form: Digest32,
+        receipt: Digest32,
+    ) -> Result<ModelCandidateId, Refusal> {
         skill::reform_candidate_id(
-            FormSpecHash(receipt.form),
-            expected_receipt,
+            FormSpecHash(form),
+            receipt,
             None,
             &self.lineages.iter().copied().collect::<Vec<_>>(),
             Some(manifest),

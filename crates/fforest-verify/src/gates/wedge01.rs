@@ -32,7 +32,7 @@ use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::evidence_outcome::EvidenceOutcome;
 use fforest_core::ids::{Digest32, GateRecordId, Milestone, Sha256, SnapshotId};
 use fforest_core::refusal::{
-    REF_218, REF_240, REF_252, REF_254, REF_257, REF_258, REF_259, Refusal,
+    REF_218, REF_240, REF_254, REF_257, REF_258, REF_259, Refusal,
 };
 use fforest_core::units::EvidenceClass;
 
@@ -40,7 +40,7 @@ pub use super::data01::{RegisterOutcome, register_run_slot_in_memory};
 pub use super::kill_data::{
     KILL_DATA_01_ID, Kd01Evaluation, Kd01Input, KillAssessmentArtifact, LaBranchStatus,
     LaThresholds, LdafRole, OpenData1QueryLog, PriceSourcePolicy, TX_MIN_COUNTIES, TX_MIN_PAIRS,
-    TtptIssue, TtptIssueStatus, TtptRedactedShare, evaluate_kd01,
+    TtptIssue, TtptIssueStatus, TtptRedactedShare, check_counts_only_hygiene, evaluate_kd01,
 };
 
 /// Canonical gate identifier (unseeded at commit 1; registered by `BD-331`, `B3D-WP-10-43`).
@@ -70,10 +70,6 @@ fn r218(loc: &str) -> Refusal {
 
 fn r240(loc: &str) -> Refusal {
     Refusal::at(REF_240, loc).expect("built-in refusal 240")
-}
-
-fn r252(loc: &str) -> Refusal {
-    Refusal::at(REF_252, loc).expect("built-in refusal 252")
 }
 
 fn r254(loc: &str) -> Refusal {
@@ -319,29 +315,6 @@ pub fn check_snapshot_pin(pin: &SnapshotPinCheck) -> Result<(), Refusal> {
     }
     if obs_sha != pin.expected_sha256 {
         return Err(r218("gates.wedge01.snapshot.sha256_mismatch"));
-    }
-    Ok(())
-}
-
-/// Verify that serialized gate outputs carry counts only and zero plot/coordinate tokens
-/// (`INV-DATA-2`, `FFOREST-REF-252`, exit 7).
-pub fn check_counts_only_hygiene(serialized: &[u8]) -> Result<(), Refusal> {
-    let text = std::str::from_utf8(serialized)
-        .map_err(|_| r218("gates.wedge01.hygiene.utf8"))?
-        .to_ascii_lowercase();
-    for forbidden in [
-        "\"plt_cn\"",
-        "\"prev_plt_cn\"",
-        "\"prev_tre_cn\"",
-        "\"cn\"",
-        "\"lat\"",
-        "\"lon\"",
-        "\"latitude\"",
-        "\"longitude\"",
-    ] {
-        if text.contains(forbidden) {
-            return Err(r252("gates.wedge01.hygiene.plot_or_coord_leaked"));
-        }
     }
     Ok(())
 }
@@ -626,24 +599,12 @@ fn checked_ttpt_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
         if !fforest_core::ids::valid_key(id) || !seen.insert(id) {
             return Err(r218("gates.wedge01.invalid_issue_identity"));
         }
-        let mut row = vec![("issue_id", Value::str(id))];
         let release = match &issue.status {
             TtptIssueStatus::Pending268 => {
-                row.push(("status", Value::str("Pending268")));
-                calendar.push(obj(row));
+                calendar.push(issue.evidence(None));
                 continue;
             }
-            TtptIssueStatus::Observed { share, archived } => {
-                row.extend([
-                    ("status", Value::str("Observed")),
-                    ("archived", Value::Bool(*archived)),
-                    ("redacted_qty", share.redacted_qty.to_value()),
-                    ("emitted_qty", share.emitted_qty.to_value()),
-                    ("not_observable_qty", share.not_observable_qty.to_value()),
-                    ("denominator", share.denominator().to_value()),
-                ]);
-                id
-            }
+            TtptIssueStatus::Observed { .. } => id,
             TtptIssueStatus::Suspended { notice_snapshot } => {
                 if notice_snapshot.source().as_str() != publisher
                     || notice_snapshot.vintage().tag != notice_snapshot.release().as_str()
@@ -652,14 +613,6 @@ fn checked_ttpt_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
                 {
                     return Err(r218("gates.wedge01.ttpt.notice"));
                 }
-                row.extend([
-                    ("status", Value::str("Suspended")),
-                    (
-                        "notice_release",
-                        Value::str(notice_snapshot.release().as_str()),
-                    ),
-                    ("notice_snapshot", notice_snapshot.id().to_value()),
-                ]);
                 notice_snapshot.release().as_str()
             }
         };
@@ -669,8 +622,7 @@ fn checked_ttpt_evidence(input: &GateWedge01Input) -> Result<Value, Refusal> {
         if !matches!(scope.next(), Some((key, sha)) if key == id && *sha == digest) {
             return Err(r218("gates.wedge01.ttpt.scope"));
         }
-        row.push(("sha256", digest.to_value()));
-        calendar.push(obj(row));
+        calendar.push(issue.evidence(Some(digest)));
     }
     if scope.next().is_some() || !pins.is_empty() {
         return Err(r218("gates.wedge01.ttpt.unmatched_evidence"));
@@ -718,7 +670,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
         la_sources: input.la_sources.clone(),
         gulf_south_sources: input.gulf_south_sources.clone(),
     };
-    let kd01 = evaluate_kd01(&kd01_in, input.synthetic)?;
+    let kd01 = super::kill_data::decide_kd01(&kd01_in)?;
 
     let fia_geography = if kd01.fallback.pooled_gulf_south {
         FiaGeography::PooledGulfSouth
@@ -736,17 +688,12 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
             snapshot_id,
             current_prices_indeterminate,
             ldaf_role,
-        } => {
-            if snapshot_id.0 == Digest32::default() {
-                return Err(r258("gates.wedge01.ttpt.unpinned_replay"));
-            }
-            (
-                PriceMode::FrozenReplay,
-                *current_prices_indeterminate,
-                *ldaf_role,
-                Some(*snapshot_id),
-            )
-        }
+        } => (
+            PriceMode::FrozenReplay,
+            *current_prices_indeterminate,
+            *ldaf_role,
+            Some(*snapshot_id),
+        ),
     };
 
     let mut counties: BTreeSet<String> = BTreeSet::new();
@@ -887,6 +834,7 @@ fn evaluate_arithmetic(input: &GateWedge01Input) -> Result<GateWedge01Evaluation
         canonical::encode(&meas_val).map_err(|_| r218("gates.wedge01.measurements_p8"))?;
     check_counts_only_hygiene(&measurements_p8)?;
     let measurements_digest = Digest32::derive(FMT_GATEREC_DOMAIN, &measurements_p8);
+    let kd01 = kd01.with_assessment(&kd01_in, input.synthetic, Some(measurements_digest))?;
 
     Ok(GateWedge01Evaluation {
         verdict,
@@ -940,6 +888,8 @@ pub fn render_bet5_adr_markdown(
 #[cfg(test)]
 mod tests {
     mod ttpt_binding;
+
+    use fforest_core::refusal::REF_252;
 
     use fforest_core::assurance::parse_gates_toml;
     use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, SourceId};

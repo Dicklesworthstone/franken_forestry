@@ -270,3 +270,37 @@ fn pending_release_names_cannot_carry_control_or_coordinate_fields() {
         assert_eq!(result.err().map(|e| e.code()), Some(err));
     }
 }
+
+#[test]
+fn assessment_binds_checked_wedge_measurements_when_only_a_pin_changes() {
+    let input = base_input(19, 200);
+    let outcome = |v: &GateWedge01Input| {
+        let ev = evaluate_gate_wedge_01(v).unwrap();
+        assert_eq!(ev.verdict, Verdict::Fail);
+        let artifact = ev.kd01.assessment.unwrap();
+        (ev.measurements_digest, artifact)
+    };
+    let (digest, original) = outcome(&input);
+    for i in 0..4 {
+        let mut altered = input.clone();
+        let replacement = sha256(b"another reviewed capture");
+        altered.snapshot_pins[i].expected_sha256 = replacement;
+        altered.snapshot_pins[i].observed_sha256 = Some(replacement);
+        if i < 2 {
+            altered.ttpt_issue_digests[i].1 = replacement;
+        }
+        let (other, changed) = outcome(&altered);
+        assert_ne!(other, digest);
+        assert_ne!(changed.assessment.support, original.assessment.support);
+        assert_ne!(changed.assessment_digest, original.assessment_digest);
+        assert_eq!(
+            changed.assessment.disposition,
+            original.assessment.disposition
+        );
+        let support = canonical::decode(&changed.support_p8).unwrap();
+        assert_eq!(support.get("wedge_measurements"), Some(&other.to_value()));
+    }
+    let mut reordered = input;
+    reordered.snapshot_pins.reverse();
+    assert_eq!(outcome(&reordered), (digest, original));
+}

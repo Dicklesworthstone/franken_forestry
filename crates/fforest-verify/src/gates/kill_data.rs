@@ -6,7 +6,10 @@
 //! zero clocks, zero subprocess calls, zero floating-point arithmetic, and zero `fforest-ledger`
 //! dependency. Every strict inequality is exact integer arithmetic.
 
-use std::collections::BTreeMap;
+mod evidence;
+
+pub use evidence::check_counts_only_hygiene;
+use std::collections::{BTreeMap, BTreeSet};
 
 use fforest_core::canonical::{self, Canonical, Error as CanonicalError, Value, obj, require_fields};
 use fforest_core::evidence_outcome::{
@@ -143,11 +146,14 @@ impl OpenData1QueryLog {
     /// Validate required provenance metadata (non-empty EVALID, `sqlite3` version, and provisional
     /// label per B3D-WP-03-14).
     pub fn validate(&self) -> Result<(), Refusal> {
-        if self.evalid.trim().is_empty() {
+        if !fforest_core::ids::valid_key(&self.evalid) {
             return Err(r218("gates.kill_data.open_data_1.empty_evalid"));
         }
-        if self.sqlite3_version.trim().is_empty() {
+        if !fforest_core::ids::valid_key(&self.sqlite3_version) {
             return Err(r218("gates.kill_data.open_data_1.empty_sqlite3_version"));
+        }
+        if self.sqlite3_sha256 == Sha256::default() || self.query_sql_sha256 == Sha256::default() {
+            return Err(r218("gates.kill_data.open_data_1.missing_query_provenance"));
         }
         if !self.provisional {
             return Err(r218("gates.kill_data.open_data_1.not_labelled_provisional"));
@@ -173,13 +179,14 @@ impl OpenData1QueryLog {
     }
 }
 
-impl Canonical for OpenData1QueryLog {
-    fn to_value(&self) -> Value {
+impl OpenData1QueryLog {
+    // The same fields are retained in the support for a fired assessment.
+    fn fields(&self) -> [(&'static str, Value); 10] {
         let la_thresh = match self.la_thresholds {
             Some(t) => t.to_value(),
             None => Value::Null,
         };
-        obj([
+        [
             ("evalid", self.evalid.to_value()),
             ("la_thresholds", la_thresh),
             ("provisional", Value::Bool(self.provisional)),
@@ -193,7 +200,13 @@ impl Canonical for OpenData1QueryLog {
                 "w_la_valid_pairs",
                 Value::Int(i128::from(self.w_la_valid_pairs)),
             ),
-        ])
+        ]
+    }
+}
+
+impl Canonical for OpenData1QueryLog {
+    fn to_value(&self) -> Value {
+        obj(self.fields())
     }
 
     fn from_value(value: &Value) -> Result<Self, CanonicalError> {
@@ -431,6 +444,11 @@ fn verify_notice_snapshot(snap: &Snapshot, locator: &str) -> Result<SnapshotId, 
 /// `redacted_share > 1/2` in **each** of the last two expected consecutive issues; `Pending/268`
 /// counts as neither; archived issues accepted at `M0`).
 pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluation, Refusal> {
+    decide_kd01(input)?.with_assessment(input, synthetic, None)
+}
+
+// The wedge must compute its measurement digest before attaching the assessment.
+pub(super) fn decide_kd01(input: &Kd01Input) -> Result<Kd01Evaluation, Refusal> {
     input.query_log.validate()?;
 
     let tx_fia_failed = input.query_log.tx_counties < TX_MIN_COUNTIES
@@ -450,7 +468,11 @@ pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluatio
     };
 
     let mut ttpt_suspended = false;
+    let mut calendar = BTreeSet::new();
     for issue in &input.ttpt_issues {
+        if !fforest_core::ids::valid_key(&issue.issue_id) || !calendar.insert(&issue.issue_id) {
+            return Err(r218("gates.kill_data.kd01.invalid_issue_identity"));
+        }
         if let TtptIssueStatus::Suspended { notice_snapshot } = &issue.status {
             verify_notice_snapshot(notice_snapshot, "gates.kill_data.kd01.ttpt_notice")?;
             ttpt_suspended = true;
@@ -492,7 +514,10 @@ pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluatio
 
     let (active_fia_states, calibration_class, mut provenance_sources) = if tx_fia_failed {
         (
-            GULF_SOUTH_FIA_POOL.iter().map(|s| (*s).to_owned()).collect(),
+            GULF_SOUTH_FIA_POOL
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
             EvidenceClass::Transferred {
                 aoa: AoaId(Digest32::derive(
                     SUPPORT_DOMAIN,
@@ -519,8 +544,23 @@ pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluatio
     };
     provenance_sources.sort();
     provenance_sources.dedup();
+    if fired
+        && (provenance_sources.is_empty()
+            || provenance_sources
+                .iter()
+                .any(|key| !fforest_core::ids::valid_key(key)))
+    {
+        return Err(r218("gates.kill_data.kd01.invalid_fallback_sources"));
+    }
 
     let price_policy = if ttpt_failed {
+        if input.frozen_ttpt_snapshot.0 == Digest32::default() {
+            return Err(Refusal::at(
+                fforest_core::refusal::REF_258,
+                "gates.kill_data.kd01.unpinned_replay",
+            )
+            .expect("built-in refusal 258"));
+        }
         PriceSourcePolicy::FrozenTtptReplay {
             snapshot_id: input.frozen_ttpt_snapshot,
             current_prices_indeterminate: true,
@@ -541,50 +581,6 @@ pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluatio
         provenance_sources,
     };
 
-    let (outcome, assessment) = if fired {
-        let support_val = obj([
-            ("evalid", input.query_log.evalid.to_value()),
-            ("kill", Value::str(KILL_DATA_01_ID)),
-            ("la_only_failed", Value::Bool(la_only_failed)),
-            ("milestone", Value::str(input.milestone.as_str())),
-            ("provisional", Value::Bool(input.query_log.provisional)),
-            ("sqlite3_sha256", input.query_log.sqlite3_sha256.to_value()),
-            (
-                "sqlite3_version",
-                input.query_log.sqlite3_version.to_value(),
-            ),
-            ("synthetic", Value::Bool(synthetic)),
-            ("ttpt_failed", Value::Bool(ttpt_failed)),
-            ("ttpt_suspended", Value::Bool(ttpt_suspended)),
-            (
-                "tx_counties",
-                Value::Int(i128::from(input.query_log.tx_counties)),
-            ),
-            ("tx_fia_failed", Value::Bool(tx_fia_failed)),
-            (
-                "tx_valid_pairs",
-                Value::Int(i128::from(input.query_log.tx_valid_pairs)),
-            ),
-        ]);
-        let disp_val = obj([
-            ("east_tx_only", Value::Bool(fallback.east_tx_only)),
-            ("kill", Value::str(KILL_DATA_01_ID)),
-            ("ldaf_swap", Value::Bool(false)),
-            ("pooled_gulf_south", Value::Bool(fallback.pooled_gulf_south)),
-            ("synthetic", Value::Bool(synthetic)),
-            ("ttpt_frozen_replay", Value::Bool(ttpt_failed)),
-        ]);
-        let art = build_blocked_by_data_assessment(
-            KILL_DATA_01_ID,
-            support_val,
-            disp_val,
-            synthetic,
-        )?;
-        (Some(EvidenceOutcome::BlockedByData), Some(art))
-    } else {
-        (None, None)
-    };
-
     Ok(Kd01Evaluation {
         tx_fia_failed,
         la_status,
@@ -593,9 +589,9 @@ pub fn evaluate_kd01(input: &Kd01Input, synthetic: bool) -> Result<Kd01Evaluatio
         ttpt_failed,
         archived_issues_used,
         fired,
-        outcome,
+        outcome: fired.then_some(EvidenceOutcome::BlockedByData),
         fallback,
-        assessment,
+        assessment: None,
     })
 }
 
@@ -801,6 +797,8 @@ pub fn evaluate_kd02(input: &Kd02Input, synthetic: bool) -> Result<Kd02Evaluatio
 
 #[cfg(test)]
 mod tests {
+    mod assessment;
+
     use super::*;
     use fforest_core::ids::{PersonId, Principal, ReleaseId, RoleId, SourceId};
     use fforest_core::sha256::sha256;

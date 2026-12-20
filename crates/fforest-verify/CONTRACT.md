@@ -275,7 +275,14 @@ B3D-WP-03-14, -58, -79, B3D-WP-10-42):
   no LDAF swap; archived releases accepted at `M0`; `Pending/268` counts as neither suspended nor
   Redacted). Requires provisional `OPEN-DATA-1` query log carrying `sqlite3` version and SHA-256.
   Fired cases emit `EvidenceOutcome::BlockedByData` `KillAssessment` hashed under
-  `"FMT-GATEREC-1/kill-assessment"`.
+  `"FMT-GATEREC-1/kill-assessment"`. Its support retains the query hash, both states' counts,
+  the supplied Louisiana thresholds or null, and the ordered price calendar with counts,
+  archive flags, pending periods and notice identities. In a wedge run it also binds the
+  checked measurements digest. A standalone drill leaves that link null. The disposition
+  names only the selected FIA sources and states, their calibration class, and the frozen
+  price snapshot when replay is required. Duplicate periods, missing query or tool hashes,
+  empty fallback provenance and an unpinned selected replay are refused. Both payloads
+  pass the counts-only check. No assessment is emitted on success.
 - `KILL-DATA-02` (`calendar_month_age`, `OfficialHaltClaim`, `evaluate_kd02`): exact calendar-month
   difference `12 * (y2 - y1) + (m2 - m1)` on `CivilDate` ignoring day of month (`2024-01-31` →
   `2026-01-30` is `24`, `→ 2026-02-01` is `25`), strict `> 24` in `>= 3` registered FIA states or

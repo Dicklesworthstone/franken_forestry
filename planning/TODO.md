@@ -28,8 +28,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
     passed. Check document and plot identifiers stay out.
   - [ ] Import the pinned report into the verifier. Refuse altered bytes, wrong selections,
     wrong states and impossible counts. Replay actual output from generated state databases.
-- [ ] Compare the fixture replay with the retained answers and run the Rust tests via RCH.
-- [ ] Document the input contract, retain separate evidence, and recheck all closures and Git.
+- [x] Compare the 72 generated reports with the expected counties and pair counts
+  derived directly from visit indices. Both input orders matched for both states.
+- [x] Replay the original 40 wedge packets on `671adfdb`. RCH job
+  `30160879672623664` returned byte-identical responses, including provenance.
+- [x] Run the full Python suite under `tests/`. All 400 tests passed, including
+  the 15 wedge tests and their 62 seeded defects.
+- [x] Document the opt-in output and evidence requirements in `b2ab1e4f`.
+- [x] Compile the verifier tests through RCH. Three direct test requests timed
+  out in the queue. Build `30160879672623705` produced the test executables.
+- [ ] Run the hash-checked verifier library test executable through RCH.
+- [ ] Retain separate evidence and recheck all closures, the 18 checks and Git.
 
 ## Run the PDF converter inside the mirror
 

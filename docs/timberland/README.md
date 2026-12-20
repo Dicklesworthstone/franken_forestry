@@ -14,6 +14,7 @@ views answer different questions.
 | Question | View on the data drive | What one row represents |
 | --- | --- | --- |
 | Where is estimated timberland concentrated? | `national/index.html` | One FIA reporting area across all owners |
+| What changed before and after the recorded work? | `structure/history/activities.csv` | A dated record linked to its annual history and nearby comparison |
 | What did the agency report doing here? | `national/treatments.html` | One activity identifier and its mapped footprint |
 | Did two signals affect the same ground? | `national/overlap.html` | A group of distinct 30 m locations for the 2023–25 comparison |
 | How uncertain is the regional starting inventory? | `us-timberland/atlas/index.html` | Supporting FIA inventory snapshot |
@@ -88,6 +89,127 @@ For the 14 clearcuts that met the threshold in both years, 1,308 of 1,317
 locations flagged in 2025 had already been flagged in 2024. The [timing](../../ingest/treatment_timing.py)
 and [overlap](../../ingest/treatment_overlap.py) programs preserve this
 three-year comparison as a fixed benchmark.
+
+## Forty-one years at the same locations
+
+Use `structure/history` for change over time. This is the complete
+1985–2025 USFS LCMS v2025-11 series for the regional activity polygons.
+The earlier three-year screen remains a reproducibility check. All
+1,255,524 common cell-year memberships match it, including each of its
+36,015 class 9 reports. The [Forest Service methods, pages 43–44](https://data.fs.usda.gov/geodata/rastergateway/LCMS/LCMS_v2025-11_Methods.pdf#page=43)
+describe possible excess loss detections at the start and end of the
+series. Interpret those years with particular caution.
+
+The [sampler](../../ingest/treatment_history.py) reads native raster
+windows and checks the full coordinate system, grid, category names,
+band, scale, and mask on each annual release. A key is
+`row × 154180 + column`, with both indices starting at zero in the
+northwest corner of this exact Albers grid. Preserve 64-bit keys.
+Across the 397,831 distinct footprint centers, 395,693 have support
+in every year. The remaining centers contribute only when observed.
+
+| Observed inside the activity footprints | Distinct 30 m locations |
+| --- | ---: |
+| Tree removal in at least one year | 152,622 |
+| Tree removal in two or more years | 23,052 |
+| Tree removal in consecutive years | 7,733 |
+| Two removal years separated by an observed year in another class | 17,563 |
+| Wildfire in at least one year | 4,383 |
+| A growth classification after a removal classification | 123,546 |
+
+A cell can meet both repeat definitions. A missing observation cannot
+supply an intervening non-removal year. Adjacent reports can arise from
+a single operation. Among 152,622 first observed removals, only 102,794
+had a full five years of follow-up. Of those, 92,035 showed a growth
+class at least once in years one to five. This measures a satellite
+classification, without identifying species, planted stems, stocking,
+volume recovery or a return to the former canopy.
+
+### How sensitive is the comparison?
+
+For every record, use the listed calendar completion year. Of 1,357
+records, 1,284 have that year in the archive, including 36 natural
+changes. Keep the 73 completions in 2026 with blank completion results.
+Of the 1,284, 849 have at least one removal pixel and 318 meet the
+half-polygon criterion. Both clearcut variants are grouped below.
+
+| Window and spatial rule | Clearcuts meeting half | Commercial thinnings meeting half |
+| --- | ---: | ---: |
+| Completion year, whole footprint | 97 / 155 | 146 / 883 |
+| Same year, records supported in all four zones, whole footprint | 94 / 143 | 141 / 833 |
+| Same records, inset 15 m | 95 / 143 | 154 / 833 |
+| Same records, cells unique to a single activity | 93 / 143 | 139 / 833 |
+| Same records, nearby comparison zone | 0 / 143 | 1 / 833 |
+| Three-year eligible records with all zones, whole footprint in completion year alone | 81 / 126 | 118 / 773 |
+| Same records, union of completion year and its two adjacent years | 108 / 126 | 173 / 773 |
+
+For the final two rows, each center enters the numerator once if
+classified as removal in any included year. The set of observed centers
+is identical across those two rows. Widening the time window catches
+more signals and increases the opportunity for unrelated change. A
+weak signal can reflect thinning intensity, mixed pixels or timing.
+These are descriptive agreement rates. No record of the amount cut
+or its precise spatial extent serves as a reference measurement.
+
+The nearby zone consists of centers farther than 90 m and at most 300 m
+from the footprint, excluding centers inside any of the 1,357 records.
+That leaves 501,783 distinct outside centers across 702,473 memberships.
+Eleven records have none. Neighbors can share management, contain
+unrecorded treatments, differ in initial condition or include other land
+uses. The 1,273 matched records compare removal share at completion
+with the mean annual share over the preceding five years, then subtract
+the same change nearby. Only cells observed throughout the six years
+contribute. The mean difference is 25.74 percentage points, giving
+each matched activity one vote. Comparisons provide local context
+without estimating a treatment effect.
+
+The timing of the survey matters too. Of 794 selected LiDAR acquisitions
+that predate completion, 663 leave one to seven full intervening calendar
+years. In 167 of those polygons a removal was detected in that gap.
+In 31, the union of detections across all intervening years covered at
+least half the supported polygon. Six show some wildfire. Always inspect
+the intervening years before using a survey as a starting condition.
+A zero-year gap leaves the intervening measures blank.
+
+### Working with the tables
+
+Open the [report generator](../../ingest/treatment_history_report.py)
+for precise filters. All paths below are relative to `structure/history`.
+
+| File | Unit of analysis and use |
+| --- | --- |
+| `activities.csv` | One activity with survey dates, shared cells, prior and subsequent five-year windows, whole survey gap years and the six-year comparison. |
+| `annual.csv` | Each activity, zone and year. Observed counts are denominators. Paired counts require both adjacent years. A repeat in any prior year can span a missing year. |
+| `cohorts.csv` | Activity, district, completion year or survey timing. `available` uses each zone's support. `all_zones` first requires support across zones at completion. Check the supported count for each window. |
+| `profiles.csv` | Common panels from five years before completion through year zero, two or five afterward. Each panel fixes both the records and the supported pixels within each zone. |
+| `locations.csv` | Distinct footprint, neighbor and multiply assigned locations. The third group is a subset of the first. |
+| `subsequent.csv` | One first observed removal or wildfire per location. Right-censored and incomplete follow-up counts are separate. |
+| `cell-years.csv.gz` | 899,614 locations with 41 raw class values each. Codes 0, 16 and 255 lack observation support. |
+| `membership.csv.gz` | Activity and location links, zone and 15 m inset flag. Footprint multiplicity one identifies unshared cells. |
+| `manifest.json` | SHA-256, byte lengths and upstream hashes. The detailed acquisition ledger is `../change-sources.json`. |
+
+From the repository root, the [portable audit](../../ingest/atlas_verify_history.py)
+checks all eight tables by digest and independently recomputes annual
+counts, overlaps and six-year comparisons from the two compressed
+exports. It needs only Python 3.11 or later and the history directory.
+
+```bash
+DATA=/Volumes/USBNVME16TB/franken_forestry
+python3 -BI ingest/atlas_verify_history.py "$DATA/structure/history"
+```
+
+For a full replay in the GIS environment, use the following sequence.
+The 41 source ZIPs total 15,535,973,526 bytes including the three
+reused archives. Normal replay is offline. The ledger records the
+original URLs and checksums. The scripts refuse a changed result at
+an existing path. Keep the upstream plans and original activity
+polygons in their recorded locations.
+
+```bash
+python3.13 -Bu ingest/atlas_capture.py "$DATA" change
+python3.13 -Bu ingest/treatment_history.py "$DATA"
+python3.13 -Bu ingest/treatment_history_report.py "$DATA"
+```
 
 ## Measuring terrain and canopy
 
@@ -206,6 +328,15 @@ checks recorded statistics, flags, summaries, thresholds and the control.
 The [test receipt](../delivery/artifacts/2dd2a34a31f2fadeb796a5ca0934e951ff6cc989872507fb329d585f204ba090)
 distinguishes the remote run from this offline audit. No live fit, gate
 record or production stand qualification follows.
+
+The [individual report check](../delivery/artifacts/7250e22f2e85b3c35ce51e7650f9e817a09417c2bb6cd930e265ff20e76ee3a2)
+replays mortality sensitivity replicate 6. Both fits converged, yet the
+joint statistic was 14.8684 against a threshold of 14.3371. It counts
+as a miss. The aggregate already used the correct rule. Use the corrected
+individual report in `6d2b5f1c` or later. The
+[worker run](../delivery/artifacts/b3f1e36327d8c3bcdcdeb863909d6898b118ee0bebaf5f1156d7d319181a8863)
+also checked negative cases in both the normal build and the test layer,
+including a duplicate registration in a temporary fixture.
 
 ```bash
 python3 -BI e2e/wp05_replay.py

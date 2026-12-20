@@ -158,6 +158,60 @@ def check_rows(root, cells, groups):
     return n, rows, measured, paired
 
 
+def chronology(trace):
+    n = trace.count(9)
+    start = trace.find(b"\t")
+    tail = trace[start+1:] if start >= 0 else b""
+    valid = len(trace)-trace.count(0)-trace.count(16)-trace.count(255)
+    between = trace[start+1:trace.rfind(b"\t")] if n > 1 else b""
+    return (1, int(valid == len(trace)), valid, n, int(n > 0), int(n > 1),
+            int(b"\t\t" in trace), int(any(1 <= v <= 15 and v != 9 for v in between)),
+            int(7 in trace), int(7 in tail), int(14 in tail))
+
+
+def check_spatial(root, cells, multiplicity):
+    fields = ("unique_cells", "complete_support", "observed_cell_years", "removal_cell_years",
+              "ever_removal", "multiple_removal_years", "adjacent_removal",
+              "separated_by_observed_nonremoval", "ever_fire", "removal_then_fire", "removal_then_growth")
+    for row in table(root/"locations.csv"):
+        zone = row["zone"]
+        keep = {"footprint": lambda n: n > 0, "neighbour": lambda n: n < 0,
+                "multiple_activities": lambda n: n > 1}[zone]
+        counts = [0]*len(fields)
+        for cid, n in multiplicity.items():
+            if keep(n):
+                for i, value in enumerate(chronology(cells[cid])):
+                    counts[i] += value
+        for field, value in zip(fields, counts, strict=True):
+            match(row, field, value)
+        print(zone, "distinct", counts[0], "ever removal", counts[4],
+              "repeat", counts[5], "adjacent", counts[6], "separated", counts[7])
+
+
+def sensitivity(root):
+    rows = list(table(root/"activities.csv"))
+    earlier = [r for r in rows if r["survey_phase"] == "before"]
+    gap = [r for r in earlier if int(r["gap_observed"] or 0)]
+    print("Earlier acquisition", len(earlier), "whole years between", len(gap),
+          "any removal", sum(int(r["gap_removal"]) > 0 for r in gap),
+          "at least half", sum(2*int(r["gap_removal"]) >= int(r["gap_observed"]) for r in gap),
+          "any wildfire", sum(int(r["gap_fire"]) > 0 for r in gap))
+
+    def half(group, key):
+        return sum(2*int(r[key+"_removal"]) >= int(r[key+"_observed"]) for r in group)
+
+    for label in ("Clearcut", "Commercial Thin"):
+        current = [r for r in rows if label in r["activity"] and int(r["footprint_completed_observed"] or 0)]
+        common = [r for r in current if all(int(r[z+"_completed_observed"] or 0) for z in ZONES)]
+        window = [r for r in common if all(int(r[z+"_three_year_observed"] or 0) for z in ZONES)]
+        require(all(r["footprint_completed_observed"] == r["footprint_three_year_observed"]
+                    for r in window), "Three-year footprint changed support")
+        print(label, "half at completion", half(current, "footprint_completed"), "/", len(current),
+              "four zones", len(common), [half(common, z+"_completed") for z in ZONES],
+              "common three-year", len(window), "same year", half(window, "footprint_completed"),
+              "union", half(window, "footprint_three_year"))
+
+
 def verify(root):
     require(sha(root/"manifest.json") == PIN, "Not the documented series")
     manifest = json.loads((root/"manifest.json").read_bytes())
@@ -177,6 +231,8 @@ def verify(root):
     print("Audited", n, "activities", rows, "zone-years", measured, "observed completion years",
           paired, "six-year matched comparisons")
     require((n, rows, measured, paired) == (1357, 222548, 1284, 1273), "Published counts changed")
+    check_spatial(root, cells, expected)
+    sensitivity(root)
     print("Portable tables only. Nearby pixels can include unrecorded work. No field validation.")
 
 

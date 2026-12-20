@@ -9,6 +9,12 @@ import atlas_verify_history as verify
 
 
 class PortableHistory(unittest.TestCase):
+    def test_unknown_gap_cannot_establish_a_separate_episode(self):
+        self.assertEqual(verify.chronology(bytes([9, 16, 0, 255, 9]))[5:8], (1, 0, 0))
+        self.assertEqual(verify.chronology(bytes([9, 9, 10, 9]))[5:8], (1, 1, 1))
+        self.assertEqual(verify.chronology(bytes([7, 14, 9]))[-2:], (0, 0))
+        self.assertEqual(verify.chronology(bytes([9, 7, 14]))[-2:], (1, 1))
+
     def test_signal_following_missing_multiple_or_clear_predecessors(self):
         data = [bytes([9, 255, 9]+[15]*38), bytes([9, 9, 9]+[15]*38), bytes([9, 15, 9]+[15]*38)]
         counts = list(verify.year_counts(data))

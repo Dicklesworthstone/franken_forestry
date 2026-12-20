@@ -3,6 +3,20 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Compare treatment dates with annual removal signals (ff-wp-03-bmd.35)
+
+- [x] Reread all 124 USB captures (16,003,731,081 bytes). Reproduce both
+  pages, both tables and the manifest at the original hashes.
+- [x] Preserve activity IDs, calendar completion dates and native pixel
+  counts. Keep missing grids and unsupported polygons distinct from zeros.
+- [x] Reconcile the 288 completion-year observations. Compare adjacent years
+  within the same activity IDs and show the incomplete windows at both ends.
+- [x] Replay and test the portable reader. Retain the exact cohort counts
+  without making a causal claim or assuming the records describe separate stands.
+  [All 31 ingestion tests passed](../docs/delivery/artifacts/95056c7928ae3d2d299d9ae34b8dc6d15db4c534c5e644fc2ba34636ea7b1227).
+  There were 207 supported before pairs and 206 after pairs. Fourteen of the
+  36 clearcuts completed in 2024 met the half-polygon threshold again in 2025.
+
 ## Move from public screening toward stand calibration (WP-05)
 
 - [x] Bind fits to the frozen FIA holdout (ff-wp-05-5uf.56).

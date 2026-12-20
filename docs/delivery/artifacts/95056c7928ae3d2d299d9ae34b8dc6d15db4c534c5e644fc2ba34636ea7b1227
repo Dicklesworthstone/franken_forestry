@@ -1,0 +1,96 @@
+ff-wp-03-bmd.35
+e8785d7f. Local standard-library replay using the mounted external national snapshot. All download hashes, lengths and the byte reproductions of the original five products checked. These observations do not confer mirror, stand, causal or operational approval.
+
+Reread even the 19 large captures in the USB snapshot from national/.
+python3 -BI verify.py --rehash
+SHA-256 of full console output 122292fa973ae0bda56887c9a0e185d5b1789af3b80454f1f491b8e710c3b253
+
+Python ingestion tests
+python3 -BI -m unittest discover -s ingest -p 'test_*.py' -v
+SHA-256 of full console output 32be54e96b9fab2ac47923f61005ac26cdea40f03619240a7e104bb625f2fd28
+
+Reproduce all three tables from both copies of the reader. Check every dated row against the original native support and removal counts.
+python3 -BI ingest/treatment_timing.py /Volumes/USBNVME16TB/franken_forestry/national/treatments.csv --sha256 fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254
+SHA-256 of full console output 0687ef7aa0fdff02fb6e56644d1e1a6d95d12cd2aded95f3d610d46ef523954d
+SHA-256 ingest/treatment_timing.py 80b61c1939318b810b2aec9af6ff69c5e35e647d015cb6883b0167528ec920b5
+SHA-256 ingest/test_treatment_timing.py cc6294761bb84726025cc4a5ed5b41108beed806a1af870524e91c61cf0c686f
+
+Ran 31 tests in 0.267s
+test_bad_inputs_fail_even_outside_window (test_treatment_timing.TimingTests.test_bad_inputs_fail_even_outside_window) ... ok
+test_clearcut_labels_exact_and_order_independent (test_treatment_timing.TimingTests.test_clearcut_labels_exact_and_order_independent) ... ok
+test_cli_validates_before_emitting (test_treatment_timing.TimingTests.test_cli_validates_before_emitting) ... ok
+test_completion_at_edges_and_pooled_denominators (test_treatment_timing.TimingTests.test_completion_at_edges_and_pooled_denominators) ... ok
+test_missing_columns_and_unsupported_are_not_detections_or_absences (test_treatment_timing.TimingTests.test_missing_columns_and_unsupported_are_not_detections_or_absences) ... ok
+test_repeated_records_and_new_hits_partition_the_pairs (test_treatment_timing.TimingTests.test_repeated_records_and_new_hits_partition_the_pairs) ... ok
+test_support_and_exact_half_use_each_years_count (test_treatment_timing.TimingTests.test_support_and_exact_half_use_each_years_count) ... ok
+OK
+
+The records and pooled files add --records and --pooled respectively. Blank counts indicate unavailable support.
+SHA-256 treatments.csv fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254
+SHA-256 treatment_timing.py 80b61c1939318b810b2aec9af6ff69c5e35e647d015cb6883b0167528ec920b5 6521
+SHA-256 timing-records.csv 7933109d0b2300ae6d594ad551fe18f717af168d0e322a405eadb5a6f334eaa3 19209
+SHA-256 timing-cohorts.csv 38fef384c413a6a17ecd2accb11e3fbfcc7e4bb67bc50d56294e91ce6c273eb1 1145
+SHA-256 timing-pooled.csv 2a05b9987df00e4b43f20db945557e5c3888b1e8d2cea8554e63b5b58468ba03 764
+Verified 1357 distinct IDs and 288 dated rows. 207 before pairs, 206 after pairs and 125 complete windows.
+group,year,n,before_half,same_half,after_half,same_only,after_only,both,neither
+Commercial Thin,2023,51,,4,0,4,0,0,47
+Sanitation Cut,2023,20,,9,3,9,3,0,8
+Stand clearcut,2023,10,,6,3,6,3,0,1
+Commercial Thin,2024,73,0,7,4,7,4,0,62
+Natural Changes (excludes fire),2024,4,0,0,0,0,0,0,4
+Sanitation Cut,2024,12,0,3,1,3,1,0,8
+Stand clearcut,2024,36,2,28,18,14,4,14,4
+Commercial Thin,2025,62,0,23,,,,,
+Sanitation Cut,2025,3,1,0,,,,,
+Stand clearcut,2025,17,2,13,,,,,
+Matched completion year support, any removal and at least half with the 288-record baseline. No spatial overlap, field truth, attribution or independent accuracy inferred.
+
+USB verification output
+capture URLs, lengths and SHA-256 receipts 124 bytes 16003731081 reread hashes 124
+FIA areas 629 acres 305138413 exact boundary 623 CONUS 617
+FORTYPCD areas 617 supported 30m pixels 1483284726
+STANDHT areas 617 supported 30m pixels 1483284726
+VOLCFNET_L areas 617 supported 30m pixels 1483284726
+own areas 617 supported 30m pixels 1616191202
+2023 areas 617 supported 30m pixels 2592457825
+LCMS landscape tree removal class acres 2389747
+2024 areas 617 supported 30m pixels 2592456927
+LCMS landscape tree removal class acres 2410348
+2025 areas 617 supported 30m pixels 2592398357
+LCMS landscape tree removal class acres 3831224
+forest type codes resolved 143 modal loblolly pine 198
+treemap_mean_height_ft min median max 24.83 60.97 94.36
+treemap_mean_live_ft3_ac min median max 534.2 1753.64 6664.89
+lcms_2025_tree_removal_ac min median max 2.45 3972.64 49847.36
+PADUS returned IDs 10536 distinct intersecting 2772 areas touched 370
+ME returned IDs 2021 distinct intersecting 1873 areas touched 12
+Weyerhaeuser 2025 state disclosures 17 10389000
+3DEP project sampling nodes 97379 covered 89710 areas with hits 621 projects 1233
+LiDAR overview nodes 9 points 118876 ground 9081 areas sampled 32
+EPA wood registry IDs with locations 3104 active flags 2108 sawmill candidates 1471 TIGER state files 50
+NFS annual regional reports 9 sold MBF 2950630.88
+routes supported 597 of 623 positive segment km median 37.56
+treatment-access supported 1356 of 1357 positive segment km median 29.39
+conditional round trip replay 597 two gaps excluded, missing routes unpriced
+FORTYPCD treatment records with grid support 1355
+STANDHT treatment records with grid support 1355
+VOLCFNET_L treatment records with grid support 1355
+2023 treatment records with grid support 1357
+2024 treatment records with grid support 1357
+2025 treatment records with grid support 1357
+All completion-year LCMS total, any removal, at least half 288 210 93
+Clearcut completion-year LCMS total, any removal, at least half 63 51 47
+Commercial Thin completion-year LCMS total, any removal, at least half 186 136 34
+replayed landscapes.csv 308851 d71ec64cc1e79c7cb5edcffaaed746c087911181926a51471f874b6efa1de885
+replayed index.html 3646502 f852ac2bca7c86beb0ac249f065d37bcc2c0417f97d90789da521893deac20a5
+replayed treatments.csv 266978 fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254
+replayed treatments.html 6501889 d02db76bf21b75cd743d72a0c45c7470b4f821ef002e2b414cc2735d89e46b23
+replayed sources.json 66679 ebd11d727deb9dbf2cd3c1986b76e952f0ca916628ed776603293d67aa34e9d1
+sha256 timber_screen.py 11b0df54f6a398ae43d1453d7c3b50a8ec954d0f0de0fd1827aaae5322fca3d3
+sha256 verify.py 8cc3750e531ae958ffa37a838c1ee73e284437ae8154201d64d77baf04b466d2
+sha256 make.py 0ed5478606064d5d3e8f6f7ae5956dd1b553d6a72806ab615a395508065f2e3b
+sha256 plots.py 8e9be71c70bc5969bc30f914b153d3b612a81ae61cd0d3f2652ab97983c4a186
+sha256 treatments.py 15c5e2d786611ab0f4c1f8375252061039af109fd95c9478e287aaa608586159
+sha256 routes.py f12a47f1896d3fa4c31edf535f359ea621236acab88bbb7253b937e2ee9ac5b3
+sha256 browser_check.py 130aad7b9f27398f4dfa8eced770cea6748a4d333e05e12704df08c9bf3903fc
+Offline public screening only. No independent accuracy, title, operability, access, mirror, production or stand qualification.

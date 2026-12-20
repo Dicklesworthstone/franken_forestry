@@ -1,0 +1,35 @@
+ff-wp-05-5uf.75
+The individual mortality sensitivity report confused convergence with joint recovery. Missing mortality fits also passed convergence in the individual report. Both report construction and serialization now apply the same finite statistic as the aggregate. Original synthetic aggregate row was correct. No full 500-trial refit, no change to scored arms or operational gates.
+
+Before at 6d5f9eec with tests only in fit/recovery.rs
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --test-threads=1 mortality_diagnostic_agrees joint_report_requires
+RCH 30162036042236525 on hz4, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 7269a0e08b3352c6f0b33638a36f6d78488fa25af05d64c30f5b8197eacb4887
+test fit::recovery::tests::joint_report_requires_both_fits ... FAILED
+test fit::recovery::tests::mortality_diagnostic_agrees_with_the_replayed_row ... FAILED
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 330 filtered out; finished in 48.11s
+Total 0 passed, 2 failed, 0 ignored.
+
+Recovery fix at 6d2b5f1c, unchanged in ee159985. Release checks including the M-FIA direction control.
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --test-threads=1 mortality_diagnostic_agrees joint_report_requires mfia_ascent_rejects
+RCH 30162036042236595 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 172f956cb8b52a903df447780c657209e4982523d31c369396b9710faddc61d4
+[RCH] clean-overlay receipt: base=ee159985a524128b73350cea9c66de5709dd4eeb overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=3b8c30abeee742c402b359c2d7199a5d8fea00b0
+test fit::mfia::diameter::newton::tests::mfia_ascent_rejects_saddle_despite_positive_directional_derivative ... ok
+test fit::recovery::tests::joint_report_requires_both_fits ... ok
+test fit::recovery::tests::mortality_diagnostic_agrees_with_the_replayed_row ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 330 filtered out; finished in 36.13s
+Total 3 passed, 0 failed, 0 ignored.
+
+Independent rescore of all archived synthetic replicates
+python3 -BI e2e/wp05_replay.py
+SHA-256 of full console output 09b73a6ae2cc9f6fa099d790d210db4cdeaf9d87a63b87d492cad036ccc808ae
+main scored recovered 94 / 100 converged 100 nonconverged [] within 2 SE [95, 100, 93, 94, 96, 98, 98]
+zero scored recovered 100 / 100 converged 100 nonconverged [] within 2 SE [0, 0, 0, 0, 0, 0, 0]
+low scored recovered 91 / 100 converged 99 nonconverged [46] within 2 SE [94, 91, 95, 95, 0, 0, 0]
+height scored recovered 96 / 100 converged 100 nonconverged [] within 2 SE [97, 95, 97, 95, 0, 0, 0]
+mortality diagnostic recovered 71 / 100 converged 100 nonconverged [] within 2 SE [95, 88, 93, 92, 93, 95, 96]
+Positive-only foil in inches 0.20741338130196396 synthetic recovery only Pass
+Archived block BLAKE3 dfd3a9699470c7b215eec16961e4d24eb69abb35d7e9bc0693a43c1fbb214ead
+Mortality replicate 6, joint cutoff 14.3371
+{"converged": true, "growth_receipt_digest": "0629ecced8cd5ef168816aa0796cee8bca208ab26c6d413839c65c6381d59019", "mortality_receipt_digest": "e9e99d07d061a1c000a0825587e7d78a86c6fe5c44a9242809548eac118f980a", "per_coef_within_2se": [true, true, false, true, true, true, true], "predicted_ref_ddbh_in": 1.129023888729217, "recovered": false, "rep": 6, "w": 14.868443089133903, "w_g": 13.398857813811345, "w_m": 1.4695852753225582}

@@ -111,12 +111,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Test wrong stand, wrong design, missing support, component validity
     and valid assimilation through the public entry point at R=1 and R=8.
     [All 31 integration tests passed](../docs/delivery/artifacts/11128c9ad85e2f9b9a0c923893ec48f0f7c55fbc771f77a52666d5e3a4c436cf) at d94e3427, including a 512-draw comparison.
-- [ ] Keep single-replicate and aggregated recovery diagnostics consistent
+- [x] Keep single-replicate and aggregated recovery diagnostics consistent
   (ff-wp-05-5uf.75).
-  - [ ] Replay the sixth mortality sensitivity replicate with its two fit
+  - [x] Replay mortality sensitivity replicate 6 with its two fit
     digests. Check the convergence flag separately from the joint statistic.
-  - [ ] Refuse to count a missing required fit. Keep mortality sensitivity
+  - [x] Refuse to count a missing required fit. Keep mortality sensitivity
     outside the four acceptance tests. Verify retained replicate records.
+    [Both original failures and the release rerun](../docs/delivery/artifacts/7250e22f2e85b3c35ce51e7650f9e817a09417c2bb6cd930e265ff20e76ee3a2)
+    cover a converged miss at 14.8684 against 14.3371 and the missing
+    fit case. Rescoring the retained trials still yields 71 of 100.
 - [x] Check the fit inputs after decoding (ff-wp-05-5uf.60).
   - [x] Reproduce six failures at `8049786b` with the new tests alone.
   - [x] Require unambiguous conditions and chronological visits. Validate exact

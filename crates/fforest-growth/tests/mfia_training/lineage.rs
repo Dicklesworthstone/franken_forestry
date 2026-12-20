@@ -10,7 +10,9 @@ use fforest_core::units::{Known, QtyValue, Ratio};
 use fforest_growth::families::DataLineage;
 use fforest_growth::fit::cluster::Cr1Covariance;
 use fforest_growth::fit::contract::FitReceipt;
-use fforest_growth::fit::mfia::{MfiaDesign, Publication};
+use fforest_growth::fit::mfia::{
+    Columns, EcoCoding, HEIGHT_TERMS, MfiaDesign, MfiaForm, Publication, Term,
+};
 use fforest_growth::fit::{
     GrowthEstimand, GrowthEstimatorKind, GrowthFitContract, HeightChangeRule, MortalityEstimand,
 };
@@ -72,6 +74,38 @@ fn sample(design: &MfiaDesign) -> FitReceipt {
 fn identity(d: &MfiaDesign, m: &FiaHoldoutManifest) -> Digest32 {
     let r = sample(d);
     d.provisional_id(m, &r, r.digest().unwrap()).unwrap().0
+}
+
+#[test]
+fn mfia_selected_form_binds_receipt_width_and_identity() {
+    let (train, held, _) = input();
+    let d = design(&train, &held);
+    let columns = |terms| Columns {
+        terms,
+        eco: EcoCoding::default(),
+    };
+    let mut a = columns(vec![Term::LogDiameter, Term::BasalArea]);
+    let b = columns(HEIGHT_TERMS.to_vec());
+    let c = columns(vec![Term::LargerBasalArea]);
+    let z = columns(vec![]);
+    let form = MfiaForm::from_columns(&a, &b, &c, &z).unwrap();
+    let mut r = sample(&d);
+    r.form = form.digest();
+    let bind = |f: &MfiaForm, r: &FitReceipt| f.provisional_id(&d, &held, r, r.digest().unwrap());
+    assert_eq!(bind(&form, &r).unwrap_err().code(), REF_218);
+    let n = form.widths().into_iter().sum::<usize>();
+    r.params = vec![0.25; n];
+    r.cr1_cov.dim = n;
+    r.cr1_cov.entries = vec![0.; n * n];
+    let first = bind(&form, &r).unwrap();
+    r.params[0] += 0.125;
+    let second = bind(&form, &r).unwrap();
+    assert_ne!(first, second);
+    a.terms.reverse();
+    let other = MfiaForm::from_columns(&a, &b, &c, &z).unwrap();
+    assert_eq!(bind(&other, &r).unwrap_err().code(), REF_218);
+    r.form = other.digest();
+    assert_ne!(bind(&other, &r).unwrap(), second);
 }
 
 #[test]

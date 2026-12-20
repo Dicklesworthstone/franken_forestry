@@ -533,6 +533,15 @@ and joint county CR1 including log residual SD. Accept only an interior
 solution with positive definite information and max absolute score at
 most 1e-9. A singular or unconverged model yields no estimate.
 
+`MfiaForm` records the intercept, ordered predictors, fitted ecological
+coding, link and offset of each equation and the partial-cycle rule.
+The P8 bytes in the `FormSpecHash` domain determine the `FiaRefitForm`
+lineage. The parameter blocks follow diameter, height, mortality and
+ingrowth order. The last diameter parameter is log residual SD.
+Form binding checks the receipt's form digest and parameter count before
+checking its training data and frozen holdout. Changing coefficients
+alone changes the candidate ID while preserving the form lineage.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

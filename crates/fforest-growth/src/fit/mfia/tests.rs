@@ -1,5 +1,6 @@
 //! Independent planted means and held-county calculations for M-FIA.
 //! The counts and heights here are observations from a synthetic panel.
+mod form;
 pub(super) mod survival;
 use super::*;
 use fforest_core::kernelctl::{
@@ -152,6 +153,15 @@ fn mfia_selection_per_submodel() {
     let ctl = control();
     let growth = design.fit_growth(Some(&protocol), &ctl).unwrap();
     let mortality = design.fit_mortality(&ctl).unwrap();
+    let height = design.fit_height(&ctl).unwrap();
+    let ingrowth = design.fit_ingrowth(&ctl).unwrap();
+    let form = MfiaForm::from_fits(&growth, &height, &mortality, &ingrowth).unwrap();
+    assert_eq!(form.widths()[0], growth.joint_covariance().dim);
+    println!(
+        "MFIA_FORM widths={:?} spec={}",
+        form.widths(),
+        form.digest().to_hex()
+    );
     let stems = design.growth().count();
     assert_eq!(stems, growth.fit().observations);
     assert_eq!(

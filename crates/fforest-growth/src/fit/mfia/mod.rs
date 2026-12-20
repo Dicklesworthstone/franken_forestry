@@ -6,6 +6,7 @@
 mod baseline;
 mod cv;
 mod diameter;
+mod form;
 mod lineage;
 mod linear;
 mod models;
@@ -24,6 +25,7 @@ use fforest_core::data_contract::{
 use fforest_core::ids::{Digest32, Fips, Sha256};
 use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::time::ForestTime;
+pub use form::MfiaForm;
 pub use linear::Regression;
 pub use models::{Entrants, PoissonIngrowth, SUBPLOT_TPA, Wykoff};
 use std::collections::{BTreeMap, BTreeSet};

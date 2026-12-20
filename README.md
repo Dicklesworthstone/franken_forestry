@@ -5820,6 +5820,31 @@ road network to an EPA sawmill candidate. It excludes the two reported gaps
 between reference points and roads. Verify access, road restrictions, mill
 operations and delivered prices before using a route for a real sale.
 
+### How closely does mapped removal follow a recorded treatment?
+
+[Compare annual LCMS class 9 counts](ingest/treatment_timing.py) around each
+FACTS calendar completion date. Use the mounted snapshot from the previous
+section. Add `--records` for activity IDs and counts, or `--pooled` to combine
+completion years within each activity group.
+
+```bash
+python3 -BI ingest/treatment_timing.py "$DATA/national/treatments.csv" \
+  --sha256 fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254
+```
+
+The reader checks all IDs before selecting the 288 records completed in
+2023–25. Four describe natural changes. Each year uses its own supported
+pixel count. A blank means the observation or comparison is unavailable.
+`half` means class 9 covers at least half those pixels. Each pair compares
+the completion year with one adjacent year on the same records. Only the
+125 activities completed in 2024 have all three observations.
+
+Of the 36 clearcuts completed in 2024, 14 met the threshold that year alone,
+14 in both 2024 and 2025, four in 2025 alone and four in neither year. For
+the 73 commercial thinnings the respective counts were seven, zero, four
+and 62. These signals can recur within one polygon. Avoid adding annual
+counts or treating the comparison as a measure of harvest accuracy.
+
 ### How do I check that a held-out plot stays out of a growth fit?
 
 Run the [synthetic pair replay](e2e/wp05_fiapair.sh) from the repository

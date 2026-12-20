@@ -140,6 +140,30 @@ class Terrain(unittest.TestCase):
         self.assertTrue(np.isnan(fit[1:]).all())
         self.assertTrue(np.isnan(estimate(bins[:12], np.array([[.5, 6.]]))).all())
 
+    def test_each_worker_builds_its_own_point_index(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        import shapely as sh
+        from lidar_points import prepared
+        shape = sh.box(0, 0, 10, 10)
+        with self.assertRaises(TypeError):
+            prepared(shape)
+        data = sh.to_wkb(shape)
+        start = threading.Barrier(2, timeout=15)
+
+        def locate(_):
+            polygon = prepared(data)
+            start.wait()
+            self.assertIs(prepared(data), polygon)
+            self.assertTrue(sh.is_prepared(polygon))
+            self.assertEqual(sh.intersects_xy(polygon, [0, 5, 11], [0, 5, 10]).tolist(),
+                             [True, True, False])
+            return id(polygon)
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            first, second = workers.map(locate, range(2))
+        self.assertNotEqual(first, second)
+
     def test_laz_projection_count_extent_flags_and_clip(self):
         import io
         import numpy as np
@@ -163,7 +187,7 @@ class Terrain(unittest.TestCase):
         buf = io.BytesIO()
         cloud.write(buf, do_compress=True)
         payload = buf.getvalue()
-        shapes = {"a": sh.box(0, 0, 5.5, 5.5), "b": sh.box(7, 7, 8, 8)}
+        shapes = {"a": sh.to_wkb(sh.box(0, 0, 5.5, 5.5)), "b": sh.to_wkb(sh.box(7, 7, 8, 8))}
         _, _, _, result = clip(schema(), ROOT, 6, shapes, payload)
         self.assertEqual(result["b"][0], 0)
         pts = np.frombuffer(result["a"][2], dtype=POINT)

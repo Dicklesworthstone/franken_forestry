@@ -27,6 +27,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
     projection and acquisition reference. Keep downloads on the USB disk.
     - [x] Replay 27,575 tiles for the 2024 sample. The dated expansion added
       34,660 files. Check the full traversal after all transfers finish.
+    - [ ] Recover the interrupted full clip batch. Isolate the prepared
+      geometry index per worker, then compare all saved clip bytes with
+      freshly decompressed tiles, including zero-length intersections.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.

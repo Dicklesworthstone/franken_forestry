@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+import threading
 
 from lidar_capture import Source
 from lidar_footprints import activities, project
@@ -44,6 +45,26 @@ def manifest(name, doc, sources):
     # discrepancy even when the sum matches. Never claim source completeness.
     return {"file_count": len(sources), "file_points": doc["points"],
             "flag_false": sum(not r["inserted"] for r in sources)}
+
+
+_worker = threading.local()
+
+
+def prepared(wkb):
+    """Confine each GEOS prepared polygon and its lazy index to one worker."""
+    import shapely as sh
+    if not isinstance(wkb, bytes):
+        raise TypeError("Only immutable polygon bytes may cross workers")
+    if not hasattr(_worker, "polygons"):
+        _worker.polygons = {}
+    cache = _worker.polygons
+    if wkb not in cache:
+        if len(cache) >= 256:
+            cache.clear()
+        polygon = sh.from_wkb(wkb)
+        sh.prepare(polygon)
+        cache[wkb] = polygon
+    return cache[wkb]
 
 
 def clip(doc, node, count, shapes, raw):
@@ -88,8 +109,8 @@ def clip(doc, node, count, shapes, raw):
     values = [*xyz, np.asarray(las.classification), flags, np.asarray(las.return_number),
               np.asarray(las.number_of_returns), np.asarray(las.point_source_id)]
     result = {}
-    for key, geom in shapes.items():
-        keep = sh.intersects_xy(geom, x, y)
+    for key, wkb in shapes.items():
+        keep = sh.intersects_xy(prepared(wkb), x, y)
         pts = np.empty(int(keep.sum()), dtype=POINT)
         for field, data in zip(pts.dtype.names, values):
             pts[field] = data[keep]
@@ -147,9 +168,8 @@ def margins(geoms, keys, padding):
     import shapely as sh
     shapes = {k: project(project(geoms[k], 4326, 5070).buffer(padding), 5070, 3857)
               for k in keys}
-    for shape in shapes.values():
-        sh.prepare(shape)
-    return shapes, {k: sha(sh.to_wkb(b, byte_order=1)) for k, b in shapes.items()}
+    bodies = {k: sh.to_wkb(b, byte_order=1) for k, b in shapes.items()}
+    return bodies, {k: sha(b) for k, b in bodies.items()}
 
 
 def inverse(bundle):
@@ -219,6 +239,11 @@ def process(root, bundle, geoms, source, workers, *, replay=False, ready=False):
                                 retained += count
                             elif known.get(key) != sig:
                                 raise ValueError(f"Changed clip {key} in {path}")
+                            elif replay:
+                                stored, = db.execute("select points from clips where path=? and id=?",
+                                                     (path, key)).fetchone()
+                                if stored != data:
+                                    raise ValueError(f"Changed point bytes for {key} in {path}")
                 if start % (workers*160) == 0 or start+8*workers >= len(nodes):
                     print(name, min(start+8*workers, len(nodes)), "/", len(nodes),
                           "tile points", total, "buffered observations", retained, flush=True)

@@ -130,7 +130,9 @@ fn selected_capture_is_unique_protected_and_pinned() {
     assert_eq!(admit(&[row], &caps).unwrap_err().code(), REF_218);
     let bad = mrow(TTPT_SOURCE_KEY, "../issue");
     assert_eq!(
-        admit(&[bad.clone()], &[capture(&bad)]).unwrap_err().code(),
+        admit(std::slice::from_ref(&bad), &[capture(&bad)])
+            .unwrap_err()
+            .code(),
         REF_218
     );
     let other = mrow(LDAF_SEVERANCE_SOURCE_KEY, "2026");

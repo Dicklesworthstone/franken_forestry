@@ -50,6 +50,22 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 wp.parse(text)
 
+    def test_registry_pending_gates_precede_the_single_success_line(self):
+        first = "pending GATE-WEDGE-01 M0\n"
+        second = "pending GATE-PROMOTE-<class> —\n"
+        summary = ("check-registries: ok: 53 App. H.1 rows, 1348 register lines, "
+                   "107 gate rows (2 §36 gates pending)")
+        asks = "; asks: 34 expected, 34 present, 0 omitted, 0 extra\n"
+        text = first + second + summary + asks
+        step = "check_registries"
+        wp.validate(step, reply(step, text))
+        wp.validate(step, reply(step, summary.replace("(2 ", "(0 ") + "\n"))
+        for bad in [first, summary + asks, text + "trailing\n", text + text,
+                    text.replace(second, first), text.replace("34 present", "29 present"),
+                    text.replace(first, "some log\n"), text.replace("ok:", "failed:")]:
+            with self.assertRaises(ValueError):
+                wp.validate(step, reply(step, bad))
+
     def test_console_needs_receipt_and_exact_sequence(self):
         proof = "[RCH] clean-overlay receipt: base=A overlay-fingerprint=" + "a" * 64 + " tree=B"
         rows = [wp.PREFIX + wp.encode({"step": s}) for s in wp.GROUPS["fit"]]

@@ -218,6 +218,26 @@ def check_arm(arm, body):
     require(counts == totals and all(type(x) is int for x in counts), "coefficient totals")
 
 
+def check_registries(out):
+    """Match xtask::registries::report, including any pending §36 gates."""
+    lines = out.splitlines()
+    require(lines and out.endswith("\n"), "missing registry summary")
+    gates = set()
+    for line in lines[:-1]:
+        row = re.fullmatch(r"pending (GATE-[A-Za-z0-9<>_-]+) (?:M[0-9]+|—)", line)
+        require(row and row[1] not in gates, "unexpected or duplicate pending gate")
+        gates.add(row[1])
+    result = re.fullmatch(
+        r"check-registries: ok: [0-9]+ App\. H\.1 rows, [0-9]+ register lines, "
+        r"[0-9]+ gate rows \(([0-9]+) §36 gates pending\)"
+        r"(?:; asks: ([0-9]+) expected, ([0-9]+) present, ([0-9]+) omitted, ([0-9]+) extra)?",
+        lines[-1])
+    require(result and int(result[1]) == len(gates), "registry summary or pending count mismatch")
+    if result[2] is not None:
+        expected, present, omitted, extra = map(int, result.groups()[1:])
+        require(expected + extra == present + omitted, "registry ask totals disagree")
+
+
 def validate(step, response):
     extra = " repeat appended unchanged" if step == "register_run_slot" else ""
     fields(response, "step input_sha256 exit_code stdout stderr" + extra)
@@ -241,7 +261,7 @@ def validate(step, response):
                 re.search(r"\bFFOREST-REF-240\b", repeat["stderr"]) and response["unchanged"] is True,
                 "duplicate slot was not refused cleanly")
     elif step == "check_registries":
-        require(out.startswith("check-registries: ok:"), "registry check missing")
+        check_registries(out)
     elif step in FIT:
         check_fit(step, parse(out))
     else:

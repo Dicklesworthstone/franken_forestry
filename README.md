@@ -5845,6 +5845,31 @@ The compiler takes reviewed measurements and county weather. Public county
 totals cannot supply individual observations. A live fit still requires
 pinned state snapshots, reviewed field mappings and approved exchange.
 
+### How do I replay the estimation and recovery probes?
+
+Run both commands at the repository root. Each uses RCH to build the
+committed revision and runs the probes beside their inputs on the worker.
+
+```bash
+bash e2e/wp05_fit.sh
+bash e2e/wp05_recover01.sh
+```
+
+The first run checks 11 cases, including the variance of a population
+estimate, survival over 7.1 years and the refusal of held-out training plots.
+The positive-only comparison runs separately with the test feature enabled.
+The second run checks five replicates each for ordinary growth, zero growth,
+low growth, changed measurement height and mortality dependence. It also
+registers a run slot in a temporary directory, checks that a duplicate is
+refused and reads the repository registries. It files no gate record.
+
+Inspect `target/e2e/wp05_fit.ndjson` and `target/e2e/wp05_recover01.ndjson`
+after a successful run. Set `E2E_LOG` per command to choose a different
+path. The runner prints the directory containing the exact commands and
+raw worker output. These small synthetic runs check the computation.
+The full recovery experiment uses 100 replicates per arm and still
+requires a registered host for a gate record.
+
 ### Can I measure a captured FIADB ZIP without unpacking it myself?
 
 Yes. Use the [capture reader](ingest/fiadb_capture.py) on the data host with

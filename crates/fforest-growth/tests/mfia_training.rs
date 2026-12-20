@@ -578,14 +578,13 @@ fn mfia_models_from_p8_replay_after_pair_and_stem_permutations() {
     let again: Vec<_> = train
         .pairs
         .iter()
-        .map(|row| {
-            let source = stored.pairs.iter().position(|p| p.id == row.id).unwrap();
-            let mut previous = aligned[source]
-                .previous_for(&stored.pairs[source])
-                .unwrap()
-                .clone();
-            previous.initial_basis.reverse();
-            Baseline::bind(row, previous).unwrap()
+        .zip(stored.pairs.iter().zip(&aligned).rev())
+        .map(|(row, (original, baseline))| {
+            let old = baseline.previous_for(original).unwrap();
+            let mut prior = previous(row);
+            prior.eco = old.eco.clone();
+            prior.conditions.clone_from(&old.conditions);
+            Baseline::bind(row, prior).unwrap()
         })
         .collect();
     let replay = MfiaDesign::build(&train, &held, &dates, &again).unwrap();

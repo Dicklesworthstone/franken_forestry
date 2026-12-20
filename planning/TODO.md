@@ -29,6 +29,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
       34,660 files. Check the full traversal after all transfers finish.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
+    - [x] Rebuild the 288 dated surface archives from the clipped returns.
+      The second pass reproduced all 288 files byte for byte.
   - [x] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
     All 125 records completed in 2024 have structure measurements. Of 895,185
@@ -39,6 +41,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
       counts and shape. Test planar interpolation and the 3 m to 30 m joins.
   - [ ] Reconcile native-grid histories and compare dated activity cohorts.
     Publish a reproducible field-scale view with explicit evidence limits.
+
+## Inspect measured point profiles (ff-wp-03-bmd.40)
+
+- [x] Apply the same flags, classes and ground support as the 3 m products.
+  Reconcile bins, first returns and thresholds against those products.
+  Six profile controls exercise class and height bins, the sample cap,
+  incomplete ground, input order, clip identity and surface identity.
+- [ ] Calculate the height distribution of all eligible returns before
+  drawing a bounded spatial sample. Check position, elevation, return
+  number, class, strip, precision, masks and deterministic replay.
+- [ ] Link the interactive profile to the selected survey and activity.
+  Make transect direction, width, distance and height scale legible.
+- [ ] Check exact activity links, keyboard movement and narrow views.
+  Document unsupported areas and why return counts cannot count trees.
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 

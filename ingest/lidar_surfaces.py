@@ -16,6 +16,7 @@ import shapely as sh
 from lidar_capture import Source
 from lidar_footprints import activities, check, project, TABLE
 from lidar_points import Clips, inverse, margins, pack, sha
+from lidar_sections import profile, read_section
 from lidar_terrain import (PIXEL, RETURN_CLASSES, cell_quantile, error_summary,
                            estimate, ground_bins, holdout_errors, support_mask)
 from lidar_tiles import FOOTPRINT_HASH, PADDING_M, source_name
@@ -118,7 +119,7 @@ def transform_all(p, transform, win):
     return u, v
 
 
-def reconstruct(p, shape, grid, history, transform):
+def reconstruct(p, shape, grid, history, transform, section=None):
     win = grid_window(shape, grid)
     w = win["width"]
     inside, xy, core = geometry_masks(shape, win, grid, history)
@@ -142,6 +143,11 @@ def reconstruct(p, shape, grid, history, transform):
     z -= (x[ok] - xy[ix, 0])*fit[ix, 1]
     z -= (y[ok] - xy[ix, 1])*fit[ix, 2]
     stats = first_stats(ix, z, len(cell))
+    if section is not None:
+        i = np.flatnonzero(local & keep & np.isin(p["cls"], RETURN_CLASSES))
+        section.update(profile(p, i, ids[address[i]], x, y, xy, fit, first,
+                               stats["over2"], stats["over5"]))
+        del i
     summary = summarize(cell, core, fit, first, **stats, raw_count=int(local.sum()))
     summary.update(error_summary(err))
     values, counts = np.unique(p["cls"][local], return_counts=True)
@@ -193,7 +199,7 @@ def inventory(base):
     return history, json.loads(raw)["grid"]
 
 
-def process(base, bundle_path, output, ids=None, replay=False, ready=False):
+def process(base, bundle_path, output, ids=None, replay=False, ready=False, sections=None):
     # The plans are replayed against the source hierarchy by lidar_points.
     root = bundle_path.parent
     check(root/"footprints-first.json", FOOTPRINT_HASH)
@@ -208,6 +214,10 @@ def process(base, bundle_path, output, ids=None, replay=False, ready=False):
     keys = sorted(paths if ids is None else ids)
     _, hashes = margins(geoms, keys, PADDING_M)
     output.mkdir(exist_ok=True)
+    if sections is not None:
+        if output.resolve() == sections.resolve():
+            raise ValueError("Provide separate section and surface directories")
+        sections.mkdir(exist_ok=True)
     with Clips(root) as clips, Source(root) as source:
         for k in keys:
             started = time.monotonic()
@@ -221,24 +231,36 @@ def process(base, bundle_path, output, ids=None, replay=False, ready=False):
                 if n < len(paths[k]):
                     continue
             path = output / (k + ".npz")
-            if path.exists() and not replay:
+            section_path = sections/path.name if sections is not None else None
+            if path.exists() and not replay and (section_path is None or section_path.exists()):
                 m, _ = read(path)
                 if m["target"] != target or m["nodes"] != len(paths[k]):
                     raise ValueError("Earlier observation belongs to another survey")
+                if section_path is not None:
+                    read_section(section_path, sha(path.read_bytes()), m["clip_sha256"])
                 continue
             pts, fingerprint = clips.read(k, paths[k], hashes[k])
             geom = project(geoms[k], 4326, grid["crs"])
-            win, summary, arrays = reconstruct(pts, geom, grid, history[k], transform)
+            selection = {} if section_path is not None else None
+            win, summary, arrays = reconstruct(pts, geom, grid, history[k], transform, selection)
             meta = dict(id=k, algorithm=ALGORITHM, grid_sha256=overlap.GRID_PIN,
                         target=target, nodes=len(paths[k]), clip_sha256=fingerprint,
                         window=win, summary=summary,
                         survey_sha256=sha(source.read(survey+"/ept.json")))
             raw = archive(meta, arrays)
             write(path, raw)
+            detail = []
+            if section_path is not None:
+                section = archive(dict(id=k, surface_sha256=sha(raw), clip_sha256=fingerprint),
+                                  selection)
+                write(section_path, section)
+                sample, _ = read_section(section_path, sha(raw), fingerprint)
+                detail = ["section", sample["sampled"], "/", sample["eligible"], sha(section)]
+                del selection, section
             print(k, "centers", summary["centers"], "supported", summary["supported"],
                   "validation", summary["predicted_bins"], "/", summary["validation_bins"],
                   "p95 height", summary["median_cell_p95_m"], "mae m", summary["mae_m"],
-                  "sha256", sha(raw), "seconds", round(time.monotonic()-started, 2), flush=True)
+                  "sha256", sha(raw), *detail, "seconds", round(time.monotonic()-started, 2), flush=True)
             del pts, arrays, raw
 
 
@@ -250,5 +272,6 @@ if __name__ == "__main__":
     parser.add_argument("--ids", nargs="+")
     parser.add_argument("--replay", action="store_true", help="Recompute and compare existing archives")
     parser.add_argument("--ready", action="store_true", help="Skip incomplete tile sets during capture")
+    parser.add_argument("--sections", type=Path, help="Retain measured profiles and display samples")
     args = parser.parse_args()
-    process(args.base, args.plan, args.output, args.ids, args.replay, args.ready)
+    process(args.base, args.plan, args.output, args.ids, args.replay, args.ready, args.sections)

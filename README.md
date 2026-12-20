@@ -5888,6 +5888,27 @@ is pending. Cite the checked issue or suspension notice for each available
 position in calendar order. A pending position has no price digest. Louisiana
 reports remain separate validation evidence.
 
+### Can I run the PDF conversion inside the mirror?
+
+On a Unix mirror host, the [ingest converter](ingest/crates/fforest-ingest/src/mirror/pdf.rs)
+runs Poppler's `pdftotext -layout` on the captured bytes. Supply the configured
+mirror account UID, a reviewed `OraclePin` for the absolute executable path,
+exact version number and SHA-256, and the byte limits and timeout for the issue.
+
+```rust
+use fforest_ingest::mirror::pdf::PinnedPdfText;
+use fforest_ingest::sources::southern_prices::admit_southern_issues;
+
+let converter = PinnedPdfText::new(mirror_uid, &pin, limits)?;
+let report = admit_southern_issues(&manifest, &captures, &prior, &converter, &pin)?;
+```
+
+The same converter works with `stage_and_classify_presale` for Washington and
+British Columbia packages. A damaged package produces a nonqualifying manifest.
+An unverified converter or a different account stops staging. See the
+[fixture instructions](ingest/crates/fforest-ingest/CONTRACT.md#pdf-layout-conversion)
+to exercise both paths without fetching a publisher document.
+
 ### How do I check the forecast inputs against the mirror?
 
 The Python bootstrap registrar can check its forecast inputs against an existing Week-1 capture.

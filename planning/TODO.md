@@ -8,19 +8,21 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Recheck both queues, recent work and local and remote branch tips. Trace the
   Southern and presale paths to the extractor interface. Only tests implement it.
 - [ ] **ff-wp-03-bmd.30** Share one converter pin check across both price and presale.
-  - [ ] Demonstrate the wrong-tool and runtime pin and UID failures on the old presale path.
+  - [x] Demonstrate the wrong-tool and runtime pin and UID failures on the old presale path.
+    RCH job `30160879672623110` on `f4d95b7d` with the regression test accepted
+    all three cases instead of refusing 526, 526 and 330.
   - [ ] Propagate 526 and 330. Keep ordinary conversion failures nonqualifying.
   - [ ] Check WA and BCTS snapshots and classification with actual PDF bytes.
 - [ ] **ff-wp-03-bmd.29** Connect the mirror to the installed converter.
-  - [ ] Check the effective UID before opening the tool. Verify its name, binary
+  - [x] Check the effective UID before opening the tool. Verify its name, binary
     digest and exact version and recheck the executable for each conversion.
-  - [ ] Bound input, output and runtime. Keep document bytes and diagnostic text
-    off the command line and out of files and logs.
+  - [x] Bound input, output and runtime. Keep document bytes and diagnostic text
+    off the command line and out of files and logs in `831ea275`.
   - [ ] Test failed, stalled and oversized conversions, including partial output.
   - [ ] Feed generated PDFs through admission and the TTPT cell counter. Compare
     all 81 layouts, source and text digests, cell counts and half-share boundaries.
-- [ ] Document the supported host and pin inputs, retain distinct evidence, run
-  the ingest suite and repository checks, and verify Beads and Git.
+- [x] Document how to supply the production pin and exercise the host tests.
+- [ ] Retain distinct evidence and verify the ingest suite, repository checks, Beads and Git.
   The fixture tool is not an approved publisher pin or a live data admission.
 
 ## Count Southern price evidence without dropping suppressed cells

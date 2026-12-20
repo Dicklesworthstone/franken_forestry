@@ -50,6 +50,39 @@ bytes from a per-run copy. For recompiles the stage 2 capture input is the domai
 `FMT-ORACLE-1/recompile-input` digest of the ordinary 32-byte source capture digest followed
 by the 32-byte `AmendmentBody::ops_digest()`. The latter includes the base ID.
 
+### PDF layout conversion
+
+On Unix, `mirror::pdf::PinnedPdfText::new(mirror_uid, &pin, limits)` checks the
+effective UID, binary SHA-256 and exact version reported by `pdftotext -v`.
+The pin names `pdftotext` with an absolute path and a bare version number.
+`PdfLimits` supplies `max_pdf_bytes`, `max_layout_bytes` and a per-process
+`timeout`. All three must be positive. Each conversion checks the UID again,
+checks the executable before and after use and invokes `-layout - -`. Linux
+uses the checked file descriptor through procfs. Other Unix systems use the
+pinned path, which must remain under the operator's control.
+
+The mirror transmits document and layout bytes over an anonymous local socket.
+It discards document diagnostics and rejects partial output on a nonzero exit,
+timeout or size violation (553). Role and tool failures (330 and 526) stop both
+admission and presale staging. An ordinary conversion failure leaves a presale
+manifest nonqualifying with a reason and no text digest.
+
+For the three opt-in tests, supply the fixture host's absolute path, bare
+version and lowercase digest as `pdf_tool`, `pdf_version` and `pdf_sha` in the
+invoking shell. Select a worker with that exact installation. From the repo root run
+
+```bash
+rch exec --require-remote --worker "$worker" -- cargo test -j 2 --locked \
+  --manifest-path ingest/Cargo.toml -p fforest-ingest --lib \
+  --config "env.FFOREST_TEST_PDFTOTEXT=\"$pdf_tool\"" \
+  --config "env.FFOREST_TEST_PDFTOTEXT_VERSION=\"$pdf_version\"" \
+  --config "env.FFOREST_TEST_PDFTOTEXT_SHA256=\"$pdf_sha\"" \
+  -- installed_converter --ignored --nocapture
+```
+
+The fixture variables apply only to tests. They cannot activate a publisher
+dialect or approve an FF-ORA tool.
+
 ### Southern stumpage prices
 
 `southern_prices::admit_southern_issues` selects protected TTPT and LDAF issues by

@@ -74,6 +74,7 @@ select,input{color:var(--ink)}
 #list button[aria-current=true]{background:#e1f0e1;border-color:#8eb9a3}
 #list strong{font-size:.92rem;display:block}
 #list small{color:var(--muted);display:block;margin-top:4px;font-size:.78rem}
+#list .review{color:#913813;font-weight:560}
 #list span{color:var(--green)}
 main{min-width:0;padding:clamp(18px,2vw,40px);outline:0}
 #notice,#sample-note{background:#f5e6c9;border-radius:6px;padding:12px 16px;margin:4px 0 12px}
@@ -83,7 +84,7 @@ main{min-width:0;padding:clamp(18px,2vw,40px);outline:0}
 .actions button,.year-tools button{font-size:1rem;line-height:1.1;min-width:38px}
 .under{margin:8px 0 14px;flex-wrap:wrap}
 #identity,.hint,#history-note,#scope,#section-count,#profile-note,footer{font-size:.89rem;color:var(--muted)}
-.tabs{gap:4px}
+.tabs{gap:4px;flex-wrap:wrap}
 .tabs button{color:var(--green);border:none;background:transparent;font-size:.88rem;padding:5px 9px}
 .tabs button:hover{background:#dfebe0}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:11px}
@@ -161,6 +162,39 @@ canvas{display:block;width:100%;height:100%}
 .year-tools button,#year{font-size:.9rem}
 #map-year{background:var(--pine);color:white;padding:10px 14px}
 #annual-metrics{border-radius:7px;background:#f7f9f4}
+#comparison-note strong{font-size:.9rem;color:var(--green)}
+#comparison-note p{margin-top:.28em}
+#contrast-plot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#contrast-plot>div{display:grid;gap:2px;background:#f1f5ed;border-radius:7px;padding:12px 14px;margin-top:14px}
+#contrast-plot span,#contrast-plot small{color:var(--muted);font-size:.86rem}
+#contrast-plot strong{font:1.55rem/1.22 Georgia,serif;margin:3px 0}
+#contrast-plot i{display:inline-block;width:.68em;height:.68em;margin-right:6px;border-radius:2px}
+#contrast-plot .removal{background:#bc4925}
+#contrast-plot .other{background:#167266}
+.compare-actions{margin-top:14px;font-size:.91rem;flex-wrap:wrap}
+#comparison-tally{font-weight:560}
+#decision-counts dl{display:grid;gap:0 30px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#decision-counts dl div{grid-template-columns:minmax(0,1fr) auto}
+#area-warning{margin-bottom:14px;width:100%;text-align:left;background:#fff1d8;border-color:#e6c48a;
+ color:#833411;font-size:.9rem;padding:9px 14px}
+#area-warning:hover{background:#fae4bd;text-decoration:underline}
+#acreage .views{gap:clamp(18px,3vw,42px);font-size:.92rem}
+#area-bars{display:grid;gap:11px}
+#area-bars>div{display:grid;align-items:center;grid-template-columns:4.5em minmax(0,1fr) 7em;gap:9px}
+#area-bars strong,#area-size{white-space:nowrap;text-align:right}
+#area-bars>div>div,#overlap-bar{height:13px;border-radius:3px;overflow:hidden;background:#e7ebe4}
+#area-bars i,#overlap-bar i{height:100%;display:block}
+#area-bars .shape,#overlap-bar i{background:#187765}
+#area-bars .plan{background:#99aea4}
+#area-bars .report{background:#ad562b}
+#overlap-bar{background:#965984;margin-top:10px}
+#area-totals dt:before{content:'';display:inline-block;width:.65em;height:.65em;border-radius:2px;
+ background:#187765;margin-right:6px}
+#area-totals dl div+div dt:before{background:#965984}
+#overlap-links>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+ font-size:.9rem;padding:9px 0;border-bottom:1px solid var(--line)}
+#overlap-links strong{white-space:nowrap}
+#area-fields dt,#area-grids dt,#overlap-links a{overflow-wrap:anywhere}
 #checks section{font-size:.9rem}
 dl{margin:10px 0 0}
 dl div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid #e2e8de}
@@ -194,6 +228,8 @@ dialog::backdrop{background:#08221edd}
   #shell{grid-template-columns:254px minmax(0,1fr)}
   .views{gap:10px}.views h2{font-size:1.25rem}#map,#cloud{height:280px}
   .views .heading select{max-width:100%}#cross .controls select{margin-left:4px}
+  #contrast-plot>div{padding:10px}
+  #contrast-plot small{font-size:.79rem}
 }
 @media(max-width:900px){
   #shell{display:block}#browse{display:inline-block}
@@ -221,6 +257,13 @@ dialog::backdrop{background:#08221edd}
   #map-year{font-size:.81rem}#year{font-size:.84rem}
   #scenario{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #profile{height:176px}input:not([type=range]){font-size:16px}
+  #contrast-plot{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #contrast-plot>div{margin-top:0}
+  #contrast-plot:not(:empty){margin-top:12px}
+  #contrast-plot strong{font-size:1.35rem}
+  #decision-counts dl{display:block}
+  #area-bars>div{gap:6px}
+  #area-warning{font-size:.86rem}
 }
 @media(max-width:385px){
   main{padding:12px}section{padding:11px}header button{padding:7px}

@@ -45,21 +45,31 @@ function renderOptions() {
     option("phase",label,v);
   for (const [v,label] of [["","All records"],["partial","Partial survey footprint"],["gaps","Gaps in structure support"],
     ["recent","Completion outside LCMS years"],["repeat","Shares one or more pixels"],
-    ["isolated","No eligible nearby pixels"],["no-route","Without a supported route"]]) option("evidence",label,v);
+    ["isolated","No eligible nearby pixels"],["no-route","Without a supported route"],
+    ["area10","Acreage differs by over 10%"],["area25","Acreage differs by over 25%"],
+    ["factor","Acreage differs over twofold"],["overlap","Shares at least one acre"],
+    ["fiscal","Different fiscal and completion years"],
+    ["compared","Structure comparison supported"],["held","Structure comparison withheld"]]) option("evidence",label,v);
 }
 function filterRows() {
   const {activity,completed,phase,district,evidence}=Object.fromEntries(choiceIDs.map(id=>[id,$(id).value]));
   const words=$("query").value.toLowerCase().trim().split(/\s+/);
   const sort=$("sort").value;
   const rows=catalog.rows.filter(r=>{
+    const a=r.area, ratio=a.mapped_over_reported;
     if ((activity && activity!==r.activity) || (completed && !r.completed.startsWith(completed))
         || (phase && phase!==r.phase) || (district && district!==r.district)) return false;
     if (evidence && !({partial:!r.full,gaps:r.supported<r.centers,recent:r.completed.slice(0,4)>"2025",
-      repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed})[evidence]) return false;
-    const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey].join(" ").toLowerCase();
-    return words.every(word=>fields.includes(word));
+      repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed,area10:Math.abs(1-ratio)>.1,
+      area25:Math.abs(1-ratio)>.25,factor:ratio<.5||ratio>2,overlap:a.shared_ac>=1,
+      fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok"
+    })[evidence]) return false;
+    const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey,a.activity_unit_cn,a.facts_id,a.activity_code].join(" ").toLowerCase();
+    return words.every(word=>word.startsWith("unit=")?
+      word.slice(5)===a.activity_unit_cn.toLowerCase():fields.includes(word));
   });
-  const score=r=>({height:r.height??-Infinity,acres:r.acres,
+  const score=r=>({height:r.height??-Infinity,acres:r.acres,mapped:r.area.mapped_ac,
+    gap:Math.abs(Math.log(r.area.mapped_over_reported)),
     removal:r.observed?r.removal/r.observed:-Infinity,support:r.coverage==null?Infinity:-r.coverage})[sort];
   rows.sort((a,b)=>{
     const time=b.completed.localeCompare(a.completed);
@@ -74,8 +84,10 @@ function listRows() {
     btn.dataset.id=row.id;
     const title=node("strong",row.activity);
     const details=node("small",labelDistrict(row.district)+" · "+row.completed);
-    const data=node("small",fmt(row.acres,1," ac")+" · P95 "+fmt(row.height,1," m"));
+    const data=node("small",fmt(row.area.mapped_ac,1," mapped ac")+" · P95 "+fmt(row.height,1," m"));
     btn.append(title,details,data);
+    if (Math.abs(row.area.mapped_over_reported-1)>.1)
+      btn.append(node("small",fmt(row.acres,1," reported ac")+" · Check area","review"));
     btn.title=row.id;
     frag.append(btn);
   }
@@ -115,6 +127,8 @@ function resetVisuals(year) {
   $("cutaway").checked=false;
   for (const detail of $("record").querySelectorAll("details")) detail.open=false;
   showIdentity();
+  showArea();
+  $("variant").value="0";showContrast();
   showChecks();
   showAccess();
   current.timeline=timeSeries();drawHistory();chooseYear(year);
@@ -183,9 +197,10 @@ function configureScreen() {
   text("scope",fmt(catalog.rows.length)+" recorded activities · LCMS 1985–2025 · "+fmt(catalog.rows.filter(r=>r.routed).length)+
     " mapped road segments. The supporting national maps use their own inventory dates.");
   pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],
-    ["Locator SHA-256",catalog.locator_sha256],["Atlas source SHA-256",catalog.code_sha256]]);
+    ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
+    ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
-  configureMap();configureSection();configureHistory();
+  configureMap();configureSection();configureHistory();configureComparison();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
   on("browse","click",()=>{
     const open=$("finder").classList.toggle("open");

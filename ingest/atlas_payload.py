@@ -6,7 +6,10 @@ the satellite mask values and the full profile counts.
 """
 import argparse
 import base64
+import csv
 import gzip
+import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -17,9 +20,10 @@ from pyproj import Transformer
 import shapely as sh
 
 from atlas_capture import digest
+from atlas_structure import FLAGS, METHODS, activity, csv_bytes
 from lidar_footprints import activities, check, project
 from lidar_points import pack, sha
-from lidar_report import Inventory, polygons
+from lidar_report import Inventory, native_rows, polygons
 from lidar_surfaces import write
 from treatment_history_report import memberships
 
@@ -147,6 +151,26 @@ def road(key, links, event):
     return out
 
 
+def structure_study(inv, record, summary):
+    """Evaluate on the same published six-decimal means, in original cell order."""
+    def rows(items):
+        return csv.DictReader(io.StringIO(csv_bytes(items).decode()))
+
+    inside = record["inside"]
+    ids = inv.loc["cells"][inside].tolist()
+    _, core, single, _ = memberships(inv.loc, inv.index[record["key"]])
+    groups = dict(footprint=ids, interior=inv.loc["cells"][core].tolist(),
+                  unshared=inv.loc["cells"][single].tolist())
+    series = dict(zip(ids, map(bytes, record["matrix"]), strict=True))
+    tests, dispositions, bins = activity(next(rows([summary])), rows(native_rows(record, inv.grid["width"])),
+                                         series, groups)
+    marks = list(dispositions)
+    if ids != [r["cell_id"] for r in marks]:
+        raise ValueError("Misaligned cell labels")
+    codes = np.array([[FLAGS.index(r[v]) for v in METHODS] for r in marks], dtype="u1").reshape(len(ids), 6)
+    return dict(flags=list(FLAGS), variants=tests, bins=bins), codes, marks
+
+
 class Builder:
     def __init__(self, base):
         self.inv = Inventory(base)
@@ -166,7 +190,7 @@ class Builder:
         self.tr = Transformer.from_crs(4326, self.inv.grid["crs"], always_xy=True)
         self.expanded = digest(self.inv.root/"change.npz")
 
-    def build(self, key):
+    def build(self, key, receipts=None):
         record = self.inv.bundle(key)
         win = record["m"]["window"]
         shape = project(self.geoms[key], 4326, self.inv.grid["crs"])
@@ -175,6 +199,17 @@ class Builder:
                     acquisition=record["survey"], chronology=record["history"],
                     change_sha256=self.expanded, ninside=len(record["inside"]))
         arrays = array_data(self.inv, record)
+        meta["structure"], arrays["screen"], marks = structure_study(self.inv, record, meta["summary"])
+        if receipts is not None:
+            for name, rows in (("structure-contrasts.csv", meta["structure"]["variants"]),
+                               ("structure-bins.csv", meta["structure"]["bins"]),
+                               ("structure-membership.csv.gz", marks)):
+                if rows:
+                    data = csv_bytes(rows)
+                    if name not in receipts:
+                        receipts[name] = hashlib.sha256(data)
+                    else:
+                        receipts[name].update(data.split(b"\n", 1)[1])
         packet = encode(meta, arrays)
         parsed, unpacked = decode(packet)
         if (parsed != meta or arrays.keys() != unpacked.keys() or any(
@@ -196,21 +231,36 @@ class Builder:
                     nearby=int(h["neighbour_cells"]), shared=int(h["shared_cells"]),
                     routed=bool(meta["geo"]["route"]), samples=r["sampled_returns"],
                     returns=r["normalized_returns"], centers=r["centers"], supported=r["supported"],
+                    comparison=meta["structure"]["variants"][0]["reason"],
+                    survey_position=meta["structure"]["variants"][0]["survey_position"],
                     script_sha256=sha(data), sha256=checksum, bytes=len(data))
 
     def publish(self, folder, keys, replay=False):
         folder.mkdir(exist_ok=True)
+        if list(keys) != sorted(set(keys)):
+            raise ValueError("Invalid activity order")
+        receipts = {}
         rows = []
         for i, key in enumerate(keys):
             path = folder/(key+".js")
-            meta, data, checksum = self.build(key)
+            meta, data, checksum = self.build(key, receipts)
             if replay and not path.is_file():
                 raise ValueError(f"Missing activity package {key}")
             write(path, data)
             rows.append(self.row(key, meta, data, checksum))
             if i % 50 == 49 or i+1 == len(keys):
                 print("reconciled", i+1, "of", len(keys), "through", key, flush=True)
-        catalog = pack(dict(version=VERSION, change_sha256=self.expanded,
+        study = {k: v.hexdigest() for k, v in receipts.items()}
+        if folder.resolve() == (self.inv.root/"inspect").resolve():
+            if set(study) != {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz"}:
+                raise ValueError("Missing comparison evidence")
+            for name, expected in study.items():
+                path = self.inv.root/"field"/name
+                opener = gzip.open if name.endswith(".gz") else open
+                with opener(path, "rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                        raise ValueError(f"Display and comparison table differ for {name}")
+        catalog = pack(dict(version=VERSION, change_sha256=self.expanded, study_sha256=study,
                             grid=self.inv.grid, rows=rows))
         index = folder/"catalog.json"
         if replay and not index.is_file():

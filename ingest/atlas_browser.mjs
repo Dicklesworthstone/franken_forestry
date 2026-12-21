@@ -230,14 +230,87 @@ async function keyboardAndCharts() {
   await screen("native","#views");
   await test("location.hash.includes('year=2025')","Deep link history");
 }
+async function areasAndComparisons(home) {
+  const contains=(id,value)=>el(id)+".textContent.includes("+JSON.stringify(value)+")";
+  const has=id=>rows.some(r=>r.id===id);
+  await test(contains("comparison-tally","202 removal · 12 other · 43 excluded"),"Strict membership");
+  await test(contains("contrast-plot","-2.31 m")+" && "+contains("contrast-plot","-15.83 pp"),
+    "First-return mean P95 and cover differences");
+  await screen("compare","#compare");
+  await click("map-groups");
+  await test(el("layer")+".value==='groups' && "+el("core")+".disabled","Eligibility layer");
+  await test(contains("legend","Tree removal · 202")+" && "+contains("legend","Other observed classes · 12"),
+    "Groups on the map");
+  await test(contains("legend","Removal or fire in the gap · 10"),"Gap exclusion");
+  await screen("groups","#views");
+  for (const [i,n] of [202,211,208,202,202,0].entries()) {
+    await change("variant",i);
+    await test(contains("comparison-tally",n+" removal"),"Method "+i+" support");
+    if (i===4) {
+      await test(el("terrain-matches")+".querySelectorAll('tbody tr').length>0 && !"+
+        el("terrain-matches")+".hidden","Elevation and slope bins");
+    }
+  }
+  await test(contains("comparison-note","beyond 2025")+" && !"+el("contrast-plot")+".children.length",
+    "Withhold the incomplete three-year period");
+  await test(contains("legend","Outside the annual series · 257"),"Change method updates pixel eligibility");
+  await change("variant",0);
+  await change("layer","p95");
+  await click("related");
+  await test(el("query")+".value==='unit=5744129010602' && "+el("list")+".children.length==="+
+    (sample?rows.filter(r=>[home,"4524979010602"].includes(r.id)).length:15),"Exact unit membership");
+  await click("reset");
+  if (!sample) {
+    for (const [filter,count] of [["area10",164],["area25",65],["factor",24],["overlap",176],["fiscal",324]]) {
+      await change("evidence",filter);
+      await test(el("list")+".children.length==="+count,"Area filter "+filter);
+    }
+    await click("reset");
+  }
+  for (const [filter,supported] of [["compared",true],["held",false]]) {
+    await change("evidence",filter);
+    await test(el("list")+".children.length==="+rows.filter(r=>(r.comparison==="ok")===supported).length,
+      "Comparison filter "+filter);
+  }
+  await click("reset");
+  const winn="AC1861343010602", sanitation="4477535010602", neighbor="6371350010602";
+  if (has(winn)) {
+    await pick(winn);
+    await test(contains("area-size","27.78 ac")+" && "+contains("area-bars","74.00 ac")+
+      " && "+el("overlap-list")+".hidden && !"+el("area-warning")+".hidden","Reported and mapped Winn area");
+    await test(contains("area-grids","12,488 centers")+" && "+contains("area-grids","127 centers"),
+      "Acreage from the correct center counts");
+    await click("area-warning");
+    await test(el("acreage")+".getBoundingClientRect().top<innerHeight","Warning reaches source evidence");
+  }
+  if (has(sanitation)) {
+    await change("sort","gap");
+    await test(el("list")+".firstChild.dataset.id==="+JSON.stringify(sanitation),"Extreme discrepancy first");
+    await pick(sanitation);
+    await test(contains("area-bars","39.00 ac")+" && "+contains("area-bars","870.00 ac")+" && "+
+      contains("area-bars","38.84 ac"),"All three acreage measures");
+    await test("Array.from(document.querySelectorAll('#area-bars i')).every(b=>b.offsetHeight>0 && b.offsetWidth>0)"+
+      " && document.querySelector('#area-bars .report').offsetWidth>20*document.querySelector('#area-bars .shape').offsetWidth",
+      "Visible bars share an absolute scale");
+    await evaluate(el("overlap-list")+".open=true");
+    await screen("area","#acreage");
+    if (has(neighbor)) {
+      await evaluate("document.querySelector('#overlap-links a[href=\"#id="+neighbor+"\"]').click()");
+      await ready(neighbor);
+      await test(el("overlap-links")+".children.length===23","Follow a real positive-area overlap");
+    }
+  }
+  await click("reset");await pick(home);
+}
 async function visit(row) {
   await pick(row.id);
   const values=await evaluate("["+[el("identity")+".textContent",el("location")+".textContent",
     el("stats")+".lastElementChild.textContent",el("name")+".textContent",el("scenario")+".hidden",
     el("annual")+".querySelectorAll('tbody tr').length",el("bins")+".querySelectorAll('tbody tr').length",
     el("cloud-count")+".textContent",el("provenance")+".textContent",el("year")+".value",
-    el("record")+".textContent.includes('undefined')"].join(",")+"]");
-  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad]=values;
+    "/undefined|NaN|Infinity/.test("+el("record")+".textContent)",el("contrast-plot")+".children.length",
+    el("area-bars")+".children.length"].join(",")+"]");
+  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas]=values;
   const format=n=>n.toLocaleString("en-US");
   const expect=row.observed?format(row.removal)+" of "+format(row.observed):
     row.completed.startsWith("2026")?"Beyond 2025":"No support";
@@ -245,7 +318,8 @@ async function visit(row) {
     region.includes(row.district) && removal.includes(expect) && name===row.activity &&
     hidden===!row.routed && history===41 && histogram===11 && counts.includes(format(row.samples)) &&
     counts.includes(format(row.returns)) && hashes.includes(row.sha256) &&
-    year===String(Math.min(2025,+row.completed.slice(0,4))) && !bad;
+    year===String(Math.min(2025,+row.completed.slice(0,4))) && !bad &&
+    contrasts===(row.comparison==="ok"?4:0) && areas===3;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
 }
 async function regression(first) {
@@ -253,6 +327,7 @@ async function regression(first) {
   const home="4524870010602";
   if (first!==home) await pick(home);
   await keyboardAndCharts();
+  await areasAndComparisons(home);
   const row=rows.find(r=>r.id===home);
   const route=JSON.parse(readFileSync(join(base,"national/results/treatment-access.json"),"utf8"))[home];
   await change("rate",5,"input");await change("tons",25,"input");
@@ -326,6 +401,8 @@ async function regression(first) {
       await screen("mobile-map","#views");
       await screen("mobile-points",".cloud");
       await screen("mobile-series","#history");
+      await screen("mobile-compare","#compare");
+      await screen("mobile-area","#acreage");
       await click("browse");
       await test(el("finder")+".offsetHeight>0","Mobile search opens");
       await widthCheck();

@@ -43,7 +43,7 @@ function fineValue(layer, d, i) {
   if (layer === "over2" || layer === "over5") return 100 * d[layer][i] / d.first[i];
   return NaN;
 }
-function isCoarse() { return ["change", "shared"].includes($("layer").value); }
+function isCoarse() { return ["change", "shared", "groups"].includes($("layer").value); }
 function homeMap() {
   const {win} = current;
   Object.assign(stateMap, {x:win.width*1.5, y:win.height*1.5, scale:1});
@@ -51,7 +51,9 @@ function homeMap() {
 function raster() {
   const layer = $("layer").value;
   const {data:d, win, s, meta} = current;
-  const fine = !isCoarse(), year = Number($("year").value), core = $("core").checked;
+  const fine = !isCoarse(), year = Number($("year").value);
+  $("core").disabled=layer==="groups";
+  const core = $("core").checked && !$("core").disabled;
   const side = fine ? 3 : 30, pad = fine ? 0 : 11;
   const cv = document.createElement("canvas");
   cv.width = win.width * 3 / side + 2*pad;
@@ -90,6 +92,8 @@ function raster() {
     ramp.append(node("span",low + " " + unit), bar, node("span",high + " " + unit));
     box.append(ramp, legend([[fraction(observed,visible)+" cells", "#276350"], ["Missing",noValue]]));
     text("map-help", "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
+  } else if (layer==="groups") {
+    comparisonRaster(g,box,pad);
   } else {
     for (let i = 0; i < d.native.length/2; i++) {
       const outside = i >= meta.ninside;
@@ -169,7 +173,7 @@ function inspect(x, y) {
   const i = native.get(id), year = Number($("year").value);
   let line = "No 3 m center inside the footprint";
   if (cell >= 0) {
-    const z = d.surface[5*cell], visible = d.core[cell] || !$("core").checked;
+    const z = d.surface[5*cell], visible = d.core[cell] || $("core").disabled || !$("core").checked;
     const val = fineValue($("layer").value,d,cell);
     const unit = layerSpec($("layer").value,current.s)?.[2];
     const label = $("layer").selectedOptions[0].textContent;
@@ -186,6 +190,10 @@ function inspect(x, y) {
       (yearsCut.length ? " · Removal "+yearsCut.join(", ") : "");
   }
   $("cell").replaceChildren(node("div",line),node("div",annual));
+  if ($("layer").value==="groups" && i<meta.ninside) {
+    const flag=meta.structure.flags[d.screen[6*i+Number($("variant").value)]];
+    $("cell").append(node("div","Comparison · "+groupKey[flag][0]));
+  }
 }
 function setMapCursor(x,y,move) {
   if (!current) return;

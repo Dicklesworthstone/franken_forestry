@@ -18,6 +18,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
       byte for byte, including 41 annual classes and measured profiles.
     - [x] Pass 74 headless assertions on all six activities with no HTTP
       requests. Inspect maps, transects, the chart and the mobile guide.
+    - [x] Expand the local check to 11 records. Pass 103 Chrome assertions
+      with no uncaught exceptions or HTTP requests. Inspect the acreage
+      bars, overlapping records, time ordering and six comparison screens.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current
@@ -37,6 +40,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
     - [ ] Recover the interrupted full clip batch. Isolate the prepared
       geometry index per worker, then compare all saved clip bytes with
       freshly decompressed tiles, including zero-length intersections.
+      - [x] Recompute the EPT traversal and reconcile 312,824 source
+        objects including 310,955 point tiles with 15,325,382,450 points.
+        The source manifest and the clip bytes still need a full replay.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.
@@ -135,6 +141,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   mapped measurements in the current viewer.
   - [x] Reproduce the five tables and manifest byte for byte. Verify
     membership sums, all 752 positive area pairs and the grid counts.
+  - [x] Exercise the source warning for both Calcasieu and Winn. Verify
+    the 23-record overlap list, the reporting-unit filter and the three
+    differently scaled grids in the local browser selection.
+  - [ ] Cross-check all 1,357 records against the completed structure
+    table and verify the filters and activity links in the current atlas.
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 

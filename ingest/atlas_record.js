@@ -90,18 +90,28 @@ function xy(e) {
 function check(ok, why) {
   if (!ok) throw new Error(why);
 }
-async function unpack(encoded, row) {
+async function envelope(encoded, pin) {
   check(typeof encoded === "string" && encoded.length <= 116000000, "Invalid activity length");
-  const packed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+  let packed;
+  if (Uint8Array.fromBase64) packed=Uint8Array.fromBase64(encoded);
+  else {
+    const binary=atob(encoded);
+    packed=new Uint8Array(binary.length);
+    for (let i=0;i<binary.length;i++) packed[i]=binary.charCodeAt(i);
+  }
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", packed));
   const hash = Array.from(digest, n => n.toString(16).padStart(2, "0")).join("");
-  check(hash === row.sha256, "The activity checksum differs from the catalog");
+  check(hash === pin, "The activity checksum differs from the catalog");
   const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const buffer = await new Response(stream).arrayBuffer();
   check(buffer.byteLength <= 80 * 1024 * 1024 && buffer.byteLength > 4, "Invalid package size");
   const length = new DataView(buffer).getUint32(0, true), start = 4 + length;
   check(length % 4 === 0 && start < buffer.byteLength, "Invalid header size");
   const meta = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(new Uint8Array(buffer, 4, length)));
+  return {buffer, meta, start};
+}
+async function unpack(encoded, row) {
+  const {buffer, meta, start}=await envelope(encoded,row.sha256);
   check(meta.version === 1 && meta.id === row.id && keyPattern.test(meta.id)
         && meta.change_sha256 === catalog.change_sha256, "Different activity or change series");
   const {summary: s, acquisition: survey, chronology: history, event, window: win, profile} = meta;
@@ -118,12 +128,17 @@ async function unpack(encoded, row) {
     && win.width * win.height <= 16000000, "Invalid grid window");
   const expected = {
     annual: ["|u1", b, 41], native: ["<i4", b, 2], interior: ["|u1", a],
-    multiplicity: ["<u2", a], surface: ["<f4", m, 5], dem: ["<f4", m],
+    multiplicity: ["<u2", a], screen: ["|u1", a, 6], surface: ["<f4", m, 5], dem: ["<f4", m],
     p95: ["<f4", m], core: ["|u1", m], cell: ["<i4", m], first: ["<i4", m],
     over2: ["<i4", m], over5: ["<i4", m], x_cm: ["<i4", n], y_cm: ["<i4", n],
     z_cm: ["<i4", n], height_mm: ["<i4", n], cls: ["|u1", n], ret: ["|u1", n],
     nret: ["|u1", n], ordinal: ["<i4", n], strip: ["<u2", n]
   };
+  const data=unpackArrays({meta,buffer,start},expected);
+  validateContrast(meta, data, row);
+  return indexedActivity(meta,data,row);
+}
+function unpackArrays({meta,buffer,start},expected) {
   const types = {"<i4": Int32Array, "<u2": Uint16Array, "|u1": Uint8Array, "<f4": Float32Array};
   check(new Uint8Array(new Uint16Array([1]).buffer)[0] === 1, "Requires a little-endian browser");
   const data = {}, spans = [];
@@ -143,6 +158,11 @@ async function unpack(encoded, row) {
     end = off + bytes;
   }
   check(start + end === buffer.byteLength, "Trailing bytes");
+  return data;
+}
+function indexedActivity(meta,data,row) {
+  const {summary:s, acquisition:survey, chronology:history, event, window:win, profile} = meta;
+  const m=row.centers, b=meta.ninside+row.nearby;
   // Store local indices, never coerce a national grid ID to a 32-bit integer.
   const index = new Int32Array(win.width * win.height).fill(-1);
   let supported = 0;

@@ -12,10 +12,13 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_capture import digest
 from atlas_guide import Anchors, HERE, render
+from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE
+from atlas_verify import checked, index as table_by_id, products, table
 
-PARTS = ("record", "map", "section", "history", "evidence", "screen")
+PARTS = ("record", "map", "section", "history", "evidence", "comparison", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
-SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py")
+SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
+           "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py")
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 HOME = "4524870010602"
@@ -26,6 +29,21 @@ FILES = {
         "structure/field/height-profiles.csv": "Return classes and height bins",
         "structure/field/quality.csv": "Withheld terrain and DEM differences",
         "structure/field/surveys.csv": "Support by survey"
+    },
+    "Area and overlap": {
+        "structure/area/activities.csv": "Planned, reported, mapped and sampled acres",
+        "structure/area/overlap.csv": "Intersecting activities and dates",
+        "structure/area/multiplicity.csv": "Repeated ground by count of records",
+        "structure/area/regions.csv.gz": "Regions with the same activity IDs",
+        "structure/area/reporting-units.csv": "Administrative units and distinct ground",
+        "structure/area/manifest.json": "Area inventory"
+    },
+    "Canopy and annual change": {
+        "structure/field/structure-contrasts.csv": "Activity contrasts for six comparisons",
+        "structure/field/structure-membership.csv.gz": "Location eligibility for each comparison",
+        "structure/field/structure-bins.csv": "Matched terrain groups",
+        "structure/field/structure-groups.csv": "Equal-activity results by type and survey timing",
+        "structure/field/structure-comparison.json": "Comparison inventory"
     },
     "Annual change · 1985–2025": {
         "structure/history/activities.csv": "Completion and survey gaps",
@@ -118,6 +136,32 @@ def check_script(path, row):
         raise ValueError(f"Changed packet for {row['id']}")
 
 
+def area_context(base, rows):
+    folder = base/"structure/area"
+    products(folder, checked(folder/"manifest.json", AREA_RELEASE), AREA_FILES)
+    areas = table_by_id(folder/"activities.csv")
+    links = {r["id"]: [] for r in rows}
+    for pair in table(folder/"overlap.csv"):
+        a, b = pair["activity_a"], pair["activity_b"]
+        for k, peer in ((a, b), (b, a)):
+            if k in links:
+                links[k].append([peer, float(pair["overlap_ac"])])
+    for row in rows:
+        key = row["id"]
+        a = areas[key]
+        if (a["completed"] != row["completed"] or a["activity"] != row["activity"]
+                or float(a["reported_ac"]) != row["acres"] or int(a["centers_3m"]) != row["centers"]
+                or len(links[key]) != int(a["overlap_records"])):
+            raise ValueError(f"Inconsistent polygon evidence for {key}")
+        row["area"] = {k: a[k] for k in ("activity_unit_cn", "facts_id", "layer", "objectid",
+                                          "fy_completed", "planned", "method", "activity_code")}
+        for k in ("planned_ac", "mapped_ac", "shared_ac", "exclusive_ac", "unit_records", "parts", "holes",
+                  "shared_earlier_ac", "shared_same_day_ac", "shared_later_ac", "mapped_over_reported",
+                  "grid_1m_ac", "grid_3m_ac", "grid_30m_ac", "centers_1m", "centers_30m"):
+            row["area"][k] = float(a[k])
+        row["area"]["links"] = sorted(links[key], key=lambda r: (-r[1], r[0]))
+
+
 def inventory(base, folder, sample):
     catalog = (folder/"catalog.json").read_bytes()
     obj = json.loads(catalog)
@@ -146,7 +190,20 @@ def inventory(base, folder, sample):
         if not (base/path).is_file():
             raise ValueError(f"Missing elevation raster {k}")
         tiffs[path] = digest(base/path)
-    return dict(obj, locator=geo, locator_sha256=LOCATOR, catalog_sha256=sha(catalog),
+    area_context(base, obj["rows"])
+    if not sample:
+        fields = base/"structure/field"
+        expected = {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz"}
+        if obj["study_sha256"].keys() != expected:
+            raise ValueError("Incomplete comparison tables")
+        import gzip
+        import hashlib
+        for name, pin in obj["study_sha256"].items():
+            opener = gzip.open if name.endswith(".gz") else open
+            with opener(fields/name, "rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
+                    raise ValueError("Different rendered comparison table")
+    return dict(obj, locator=geo, locator_sha256=LOCATOR, catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 
 

@@ -3,7 +3,8 @@ function showIdentity() {
   text("name",row.activity);
   document.title = row.activity+" · "+row.id+" | Timberland field atlas";
   text("location",row.district+" · "+row.state);
-  text("identity","Completed "+row.completed+"  ·  "+fmt(row.acres,1," reported acres")+"  ·  ID "+row.id);
+  text("identity","Completed "+row.completed+" · "+fmt(row.area.mapped_ac,2," mapped ac")+" · "+
+    fmt(row.acres,1," reported ac")+" · ID "+row.id);
   const timing = {before:"Survey before completion",after:"Survey after completion",
     overlap:"Completion within survey window"};
   text("phase-text",timing[row.phase]);

@@ -33,8 +33,8 @@
     <canvas id="region" aria-label="Reference points in the seven ranger districts. Select a record using the list below."></canvas>
     <div id="region-label"></div>
   </div>
-  <label class="query"><span class="sr">Search activity, ID or district</span>
-    <input id="query" type="search" placeholder="Search ID, district or activity" autocomplete="off">
+  <label class="query"><span class="sr">Search activity, unit ID, record ID or district</span>
+    <input id="query" type="search" placeholder="Search ID, unit, district or activity" autocomplete="off">
   </label>
   <div class="filters">
     <label>District<select id="district"></select></label>
@@ -47,7 +47,8 @@
     <output id="count" aria-live="polite"></output>
     <select id="sort" aria-label="Sort activities">
       <option value="latest">Newest</option><option value="oldest">Oldest</option>
-      <option value="acres">Largest</option><option value="height">Highest P95</option>
+      <option value="acres">Reported acres</option><option value="mapped">Mapped acres</option>
+      <option value="gap">Area mismatch</option><option value="height">Highest P95</option>
       <option value="removal">Most removal</option><option value="support">Lowest support</option>
     </select>
   </div>
@@ -69,9 +70,11 @@
       <div id="identity"></div>
       <nav aria-label="Record sections" class="tabs">
         <button data-target="views">Survey</button><button data-target="history">Change</button>
+        <button data-target="compare">Compare</button><button data-target="acreage">Area</button>
         <button data-target="checks">Evidence</button>
       </nav>
     </div>
+    <button id="area-warning" data-target="acreage" hidden></button>
     <div id="stats" class="stats"></div>
     <div id="timing"><strong id="phase-text"></strong><span id="interval"></span></div>
     <div id="views" class="views">
@@ -83,6 +86,7 @@
             <option value="terrain">Ground elevation</option><option value="slope">Slope</option>
             <option value="density">First-return density</option><option value="difference">Ground − DEM</option>
             <option value="change">Annual class · 30 m</option><option value="shared">Activity overlap · 30 m</option>
+            <option value="groups">Comparison groups · 30 m</option>
           </select>
         </div>
         <div class="map-frame">
@@ -175,6 +179,56 @@
       <p id="history-note"></p>
       <details><summary>Annual observations and nearby comparisons</summary>
         <div class="table-wrap" id="annual" tabindex="0"></div></details>
+    </section>
+    <section class="block" id="compare">
+      <div class="row heading">
+        <h2>Structure and tree removal</h2>
+        <select id="variant" aria-label="Within-activity comparison">
+          <option value="0">15 m interior · unshared</option>
+          <option value="1">Include shared and edge cells</option>
+          <option value="2">Allow intervening change</option>
+          <option value="3">Require full survey footprint</option>
+          <option value="4">Match elevation and slope</option>
+          <option value="5">Three-year removal window</option>
+        </select>
+      </div>
+      <div id="comparison-note" aria-live="polite"></div>
+      <div id="contrast-plot"></div>
+      <div class="row compare-actions">
+        <div id="comparison-tally"></div><button id="map-groups">Show groups on map ↑</button>
+      </div>
+      <p class="hint" id="comparison-rule"></p>
+      <details><summary>Cell eligibility and matching details</summary>
+        <div id="decision-counts"></div><div id="terrain-matches" class="table-wrap" tabindex="0"></div>
+      </details>
+    </section>
+    <section id="acreage" class="block">
+      <div class="row heading">
+        <h2>How much ground?</h2>
+        <button id="related" class="text"></button>
+      </div>
+      <div class="views">
+        <div>
+          <div id="area-bars"></div>
+          <p id="area-result"></p>
+          <p class="hint">The map follows the submitted polygon. A difference can have several causes.
+            Check the completion map before applying a per-acre yield.</p>
+        </div>
+        <div>
+          <div class="row"><strong>Mapped footprint</strong><span id="area-size"></span></div>
+          <div id="overlap-bar" aria-hidden="true"><i></i></div>
+          <div id="area-totals"></div>
+          <p class="hint" id="overlap-note"></p>
+        </div>
+      </div>
+      <details id="overlap-list"><summary id="overlap-title"></summary>
+        <div id="overlap-links"></div>
+      </details>
+      <details><summary>Planning, source fields and grid scales</summary>
+        <div class="views"><div id="area-fields"></div><div id="area-grids"></div></div>
+        <p class="hint">Each grid area uses the number of centers inside the polygon.
+          Observation quality and image availability are checked separately.</p>
+      </details>
     </section>
     <div class="views" id="checks">
       <section>

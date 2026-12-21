@@ -750,6 +750,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] [Retain the three failures](../docs/delivery/artifacts/dd9d7dc66e9e36abd84862eb2534e7b2f8b3c6b5b97f46e30a758c3ccfd16ebd)
     and the integrated results. At `721bc3c7` all 611 active tests passed,
     eight were ignored and Clippy passed on all growth targets.
+- [ ] Carry units through M-FIA prediction (ff-wp-05-5uf.80).
+  - [x] Trace the real-tree claims failure at `46b78f0d` to 11 parameters.
+    Share diameter in inches between inventory and fitting. Distinguish site
+    index, elapsed exposure, sampled share and standardized draws. Keep the
+    likelihood helpers inside the diameter model and preserve the layer order.
+  - [ ] Check invalid measurements and zero exposure. Reject mixed units
+    at compile time. Compare the original and revised synthetic predictions.
+  - [ ] Check the growth targets, Clippy, the full xtask library and the
+    static checks without edits to the checker or exemptions.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

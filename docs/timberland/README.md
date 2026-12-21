@@ -408,6 +408,41 @@ zero-based in the concatenation of tiles sorted by their original paths.
 The [source export](../../ingest/lidar_sources.py) preserves every start
 and exclusive end, including empty intersections.
 
+**Draw a section.** Choose **Draw A–B** below the survey map. Click
+the endpoints, or use arrows and Enter. Shift with an arrow moves ten
+map cells. Escape cancels a new line. Dragging pans the map. Endpoints
+must be in the survey window and at least one metre apart. The reported
+bearing increases clockwise from Albers grid north. Distances are
+horizontal grid metres. In **Cross-section**, change the width, shift
+the strip perpendicular to its axis or reverse the direction. The
+address stores the activity, LCMS year, original local endpoints,
+width and signed shift. Bookmark it to revisit the same strip.
+
+**Check the observations.** In **Measured returns**, select **Show A–B
+strip only** and **Face the strip**. Rotate to see depth. Use the
+elevation view to follow terrain and the above-ground view to remove its
+local gradient. The table of height bins always covers the full activity.
+In **Aerial photographs**, select **Survey strip** to see where this
+same rectangle falls on earlier and later flights. Check the dates before
+comparing a canopy outline with the survey.
+
+The [strip calculation](../../ingest/atlas_transect.js) includes both
+ends and both long edges. Each plotted return is tested at its own bin
+center. The statistics below the profile use **all** footprint grid
+centers inside the strip, even when the drawing shows only ground
+points. A supported 3 m cell has fitted terrain and at least one
+screened first return. Average its P95 with equal weight per supported
+cell. For the share above 5 m, pool the supported first returns. These
+two denominators answer different questions.
+
+For a reproducible example, append
+`#id=4524870010602&year=2025&line=190.5,571.5,310.5,421.5,30,0`
+to the atlas address. This 192.09 m strip runs at 38.66° and contains
+2,876 of 120,000 displayed observations. All 648 grid centers have
+support. Their mean cell P95 is 24.56 m. Of 57,046 first returns,
+36,539 exceed 5 m. Reversing the strip changes the reading direction
+and preserves those counts.
+
 ### Earlier surveys of 2024 activity polygons
 
 All 125 activities have an earlier acquisition. A single work unit

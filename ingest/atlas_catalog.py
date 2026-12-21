@@ -16,7 +16,7 @@ from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE
 from atlas_verify import checked, index as table_by_id, products, table
 
-PARTS = ("record", "map", "section", "history", "evidence", "comparison",
+PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
          "flights", "photo_map", "photos", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",

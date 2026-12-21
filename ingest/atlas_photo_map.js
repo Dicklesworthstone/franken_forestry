@@ -108,6 +108,7 @@ function photoOverlay() {
       g.strokeStyle="#0c211bc9";g.lineWidth=3;g.stroke();
       g.strokeStyle="#fff9d1";g.lineWidth=1.45;g.stroke();
     }
+    if($("photo-transect").checked) drawLine(g,p.left,p.top,p.scale);
     if(point) {
       const x=p.left+p.scale*point[0],y=p.top+p.scale*point[1];
       g.beginPath();g.arc(x,y,6,0,Math.PI*2);

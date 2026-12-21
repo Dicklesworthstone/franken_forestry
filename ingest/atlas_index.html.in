@@ -91,7 +91,7 @@
           </select>
         </div>
         <div class="map-frame">
-          <canvas id="map" tabindex="0" aria-label="Measured surface. Use arrows to move the cursor, plus and minus to zoom, Enter to move the section."></canvas>
+          <canvas id="map" tabindex="0" aria-label="Measured surface. Use arrows to move the cursor, plus and minus to zoom, Enter to move the section or set an endpoint."></canvas>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button>
             <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit footprint">⤢</button>
           </div>
@@ -103,8 +103,13 @@
           <label><input type="checkbox" id="slice-show" checked> Section</label>
           <label><input type="checkbox" id="shade" checked> Relief</label>
           <label><input type="checkbox" id="core"> Interior only</label>
+        </div>
+        <div class="row line-tools">
+          <button id="draw-line" aria-pressed="false">Draw A–B</button>
+          <button class="text" data-target="cross">See profile ↓</button>
           <button class="text" id="map-photo">Locate on photos ↓</button>
         </div>
+        <div id="line-tip" role="status" hidden></div>
         <p class="hint" id="map-help">Pan by dragging. Select a location to move the section. Use the arrow keys and Enter for precise placement.</p>
       </section>
       <section class="cloud">
@@ -130,6 +135,7 @@
         <label class="slider magnify">Zoom<input id="magnify" type="range" min="100" max="400" step="10" value="100"><output for="magnify" id="zoom3"></output></label>
         <div class="row toggles">
           <label><input type="checkbox" id="cutaway"> Show A–B strip only</label>
+          <button id="face-strip" class="text" hidden>Face the strip</button>
           <span class="small">Drag or use arrows to rotate</span>
         </div>
         <div id="point-key" class="key"></div>
@@ -140,15 +146,22 @@
       <div class="row heading">
         <h2>Cross-section <span class="small">A to B</span></h2>
         <div class="controls">
-          <label>Direction<select id="axis"><option value="x">West → east</option><option value="y">North → south</option></select></label>
+          <label>Direction<select id="axis"><option value="x">West → east</option><option value="y">North → south</option><option id="custom-line" value="line" disabled>Drawn A–B</option></select></label>
           <label>Width<select id="width"><option value="3">3 m</option><option value="12">12 m</option>
             <option selected value="30">30 m</option><option value="60">60 m</option><option value="120">120 m</option></select></label>
         </div>
       </div>
       <label class="slider">Position<input id="offset" type="range" min="0" step="1"><output for="offset" id="position"></output></label>
+      <div class="row line-tools" id="line-readout" hidden>
+        <span id="line-coordinates"></span><button class="text" id="reverse-line">Reverse A–B</button>
+        <span class="small">Bookmark this address to reopen the strip. Positive shifts move right facing B.</span>
+      </div>
       <canvas id="profile" tabindex="0" aria-label="Selected transect with distance and elevation in metres. Use arrows to inspect sampled points."></canvas>
       <div class="row"><span id="section-count"></span><button class="text" id="center-section">Center on returns</button></div>
       <div class="readout" id="point"></div>
+      <p id="strip-cells"></p>
+      <p class="hint">Strip statistics use all 3 m centers in the strip, independent of the point filter.
+        To follow a slope or stand edge, choose <button class="text" id="trace-map" data-target="views">Draw A–B on the survey map ↑</button></p>
       <details><summary>Full return counts by class and height</summary>
         <p id="profile-note"></p><div class="table-wrap" id="bins" tabindex="0"></div>
       </details>
@@ -199,6 +212,7 @@
           <div class="row toggles">
             <label><input type="checkbox" id="photo-outline" checked> Activity outline</label>
             <label><input type="checkbox" id="photo-zones"> Comparison zones</label>
+            <label><input type="checkbox" id="photo-transect"> Survey strip</label>
             <span id="photo-scale"></span>
           </div>
           <div id="photo-key"></div>

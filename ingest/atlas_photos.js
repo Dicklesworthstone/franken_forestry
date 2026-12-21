@@ -208,6 +208,7 @@ function resetPhotos() {
   $("photo-band").value="rgb";$("photo-band").disabled=false;
   $("photo-swipe").hidden=$("photo-mode").value!=="swipe";
   $("photo-outline").checked=true;$("photo-zones").checked=false;$("photo-split").value=50;
+  $("photo-transect").checked=false;
   photoObserver?.observe($("aerial"));
 }
 function configurePhotos() {

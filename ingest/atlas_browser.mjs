@@ -101,11 +101,11 @@ const click=id=>evaluate(el(id)+".click()");
 const change=(id,value,type="change")=>evaluate(
   "(() => {const x="+el(id)+";x.value="+JSON.stringify(String(value))+";x.dispatchEvent(new Event("+
   JSON.stringify(type)+",{bubbles:true}));})()");
-async function key(id,k) {
+async function key(id,k,shift=false) {
   await evaluate(el(id)+".focus()");
-  const code=k==="Enter"?13:{ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35}[k];
+  const code={Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35}[k];
   for (const type of ["keyDown","keyUp"])
-    await call("Input.dispatchKeyEvent",{type,key:k,code:k,windowsVirtualKeyCode:code});
+    await call("Input.dispatchKeyEvent",{type,key:k,code:k,windowsVirtualKeyCode:code,modifiers:shift?8:0});
 }
 async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
@@ -439,6 +439,63 @@ async function areasAndComparisons(home) {
   }
   await click("reset");await pick(home);
 }
+async function arbitraryLine(home) {
+  await pick(home);
+  await click("draw-line");
+  await test("document.activeElement==="+el("map")+" && "+textHas("line-tip","Choose A"),"Start a line");
+  await key("map","Enter");await key("map","Enter");
+  await test(textHas("line-tip","at least one metre"),"Refuse coincident endpoints");
+  for(let i=0;i<4;i++) await key("map","ArrowRight",true);
+  for(let i=0;i<5;i++) await key("map","ArrowUp",true);
+  await key("map","Enter");
+  // Independent integer calculation on the section and surface arrays.
+  // u,v are 1/200 m offsets from (190.5,571.5). Keep 0 <= 4u-5v <=
+  // 41*30*200 and (5u+4v)^2 <= 41*3000^2, including all boundaries.
+  const count=textHas("section-count","2,876 of 120,000");
+  const area=textHas("strip-cells","648 of 648")+" && "+textHas("strip-cells","24.56 m")+
+    " && "+textHas("strip-cells","36,539 of 57,046");
+  await test(count+" && "+textHas("section-count","192.09 m")+" && "+textHas("line-coordinates","38.66°")+
+    " && "+textHas("line-coordinates","319,975.50 N 888,013.50"),"Diagonal section coordinates and sample");
+  await test(area,"Diagonal strip statistics from all cells");
+  await click("cutaway");
+  await test(textHas("cloud-count","2,876 in strip"),"Diagonal in the cloud");
+  const angled=await evaluate(el("cloud")+".toDataURL()");
+  await click("face-strip");
+  assert.notEqual(angled,await evaluate(el("cloud")+".toDataURL()"),"Look along strip normal");passed++;
+  await screen("transect","#views");
+  await click("reverse-line");
+  await test(count+" && "+area+" && "+textHas("line-coordinates","218.66°"),"Reversal preserves support");
+  await change("filter","2");
+  await test(area+" && "+textHas("point","Ground"),"Survey statistics independent of point filters");
+  await change("filter","all");
+  await change("offset",15,"input");
+  await change("offset",15);
+  await test("!"+count+" && "+textHas("position","15 m right"),"Shift both endpoints normal to the line");
+  const saved=await evaluate("location.hash");
+  assert.equal(saved,"#id="+home+"&year=2025&line=310.5,421.5,190.5,571.5,30,15");passed++;
+  const shifted=await evaluate(el("strip-cells")+".textContent");
+  await click("reverse-line");
+  await test(textHas("position","15 m left")+" && "+textHas("strip-cells",shifted),"Keep the shifted strip on reversal");
+  await pick(rows.find(r=>r.id!==home).id);
+  await evaluate("location.hash="+JSON.stringify(saved));await ready(home);
+  await test(textHas("strip-cells",shifted)+" && "+textHas("position","15 m right")+
+    " && "+textHas("line-coordinates","218.66°"),"Restore the exact shifted strip");
+  await click("center-section");await test(count+" && "+area,"Reset the shift");
+  await click("trace-map");await key("map","Enter");await key("map","Escape");
+  await test(el("line-tip")+".hidden && "+count,"Cancel replacement without losing the line");
+  if(flights[home]) {
+    await openPhotos("2023/current");
+    const image=await evaluate(el("photo-map")+".toDataURL()");
+    await click("photo-transect");
+    assert.notEqual(image,await evaluate(el("photo-map")+".toDataURL()"),"Project strip to photos");passed++;
+    await screen("transect-photo","#aerial");
+  }
+  await viewport(320,720,true);await widthCheck();await screen("mobile-transect","#cross");
+  await viewport(1480,1040);
+  await pick(home);
+  await test(el("line-readout")+".hidden && "+el("custom-line")+".disabled && !"+
+    el("photo-transect")+".checked","Do not carry line geometry between records");
+}
 async function visit(row) {
   await pick(row.id);
   const values=await evaluate("["+[el("identity")+".textContent",el("location")+".textContent",
@@ -466,6 +523,7 @@ async function regression(first) {
   await keyboardAndCharts();
   await areasAndComparisons(home);
   await photoControls(home);
+  await arbitraryLine(home);
   const row=rows.find(r=>r.id===home);
   const route=JSON.parse(readFileSync(join(base,"national/results/treatment-access.json"),"utf8"))[home];
   await change("rate",5,"input");await change("tons",25,"input");
@@ -516,7 +574,9 @@ async function regression(first) {
     await test(el("record")+".hidden && !"+el("record")+".dataset.id","Reject changed data");
     await pick(home);
   }
-  for (const suffix of ["id=invalid","id="+home+"&year=2026"]) {
+  for (const suffix of ["id=invalid","id="+home+"&year=2026","line=1,1,2,2,3,0",
+      ...["1,1,1,1,30,0","0,0,3,4,7,0","0,0,3,4,30,45","3,4,3,Infinity,3,0",
+        "0,0,3,4,3,0&line=1,2,3,4,30,1"].map(s=>"id="+home+"&line="+s)]) {
     await evaluate("location.hash="+JSON.stringify(suffix));
     await until(el("notice")+".role==='alert'","Unknown link");
     await test(el("record")+".hidden","Bad link hides stale detail");

@@ -21,7 +21,7 @@ function pointPalette() {
   const {data:d,profile:p} = current;
   const n = p.sampled, keep = $("filter").value, color = $("color").value;
   const mode = $("ordinate").value;
-  const x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n);
+  const x = new Float64Array(n), y = new Float64Array(n), z = new Float32Array(n);
   const colors = new Array(n), order = [];
   const strips = new Map(Array.from(new Set(d.strip)).sort((a,b)=>a-b).map((s,i)=>[s,i%8]));
   let lo=Infinity, hi=-Infinity;
@@ -63,9 +63,15 @@ function drawCloud() {
   const ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
   const vx=Number($("exaggeration").value), zoom=Number($("magnify").value)/100;
   text("zoom3",fmt(zoom,1)+"×");
-  const xr=current.win.width*1.5, yr=current.win.height*1.5, mid=(lo+hi)/2;
-  const wide=2*(xr*Math.abs(ca)+yr*Math.abs(sa));
-  const deep=2*(xr*Math.abs(sa)+yr*Math.abs(ca));
+  const line=cut?sectionLine():null;
+  const xr=cut?(line.a[0]+line.b[0])/2:current.win.width*1.5;
+  const yr=cut?(line.a[1]+line.b[1])/2:current.win.height*1.5;
+  const mid=(lo+hi)/2;
+  const across=cut?Math.abs(ca*line.ux-sa*line.uy):Math.abs(ca);
+  const toward=cut?Math.abs(sa*line.ux+ca*line.uy):Math.abs(sa);
+  const run=cut?line.length:2*xr, span=cut?line.width:2*yr;
+  const wide=run*across+span*toward;
+  const deep=run*toward+span*across;
   const size=zoom*Math.min((w-28)/wide,(h-46)/(deep*st+(hi-lo)*vx*ct));
   function project(px,py,pz) {
     return [w/2+size*(ca*px-sa*py),h/2+size*(st*(sa*px+ca*py)-ct*pz*vx)];
@@ -81,10 +87,24 @@ function drawCloud() {
     }
     g.strokeStyle=color;g.stroke();
   }
-  const tick=[10,20,50,100,200,500,1000,2000].find(t=>size*t>=27) || 5000;
-  for(let j=0;j<2*xr;j+=tick) path([[j-xr,-yr],[j-xr,yr]],"#47737166");
-  for(let j=0;j<2*yr;j+=tick) path([[-xr,j-yr],[xr,j-yr]],"#47737166");
-  for(const ring of current.meta.rings) path(ring.map(([a,b])=>[a-xr,b-yr]),"#a5c6b066");
+  const tick=[1,2,5,10,20,50,100,200,500,1000,2000].find(t=>size*t>=27) || 5000;
+  // Fit a cutaway to its own footprint and anchor the grid along A–B.
+  const base=(u,v)=>{
+    const a=u-run/2,b=v-span/2;
+    return cut?[a*line.ux+b*line.nx,a*line.uy+b*line.ny]:[a,b];
+  };
+  for(let j=0;j<run;j+=tick) path([base(j,0),base(j,span)],"#47737166");
+  for(let j=0;j<span;j+=tick) path([base(0,j),base(run,j)],"#47737166");
+  if(cut) {
+    path([base(0,0),base(run,0),base(run,span),base(0,span),base(0,0)],"#9ebd96");
+    g.textAlign="center";g.fillStyle="#ffdb94";
+    for (const [label,u] of [["A",0],["B",run]]) {
+      const [a,b]=project(...base(u,span/2),lo-mid);
+      g.fillText(label,a,b+13);
+    }
+  } else {
+    for(const ring of current.meta.rings) path(ring.map(([a,b])=>[a-xr,b-yr]),"#a5c6b066");
+  }
   if (order.length) {
     const cw=g.canvas.width,ch=g.canvas.height;
     const image=g.getImageData(0,0,cw,ch);
@@ -140,6 +160,17 @@ function returnSummary() {
 }
 
 function updateOffset(center) {
+  lineTools();
+  const slider=$("offset");
+  if ($("axis").value==="line") {
+    const [min,max]=shiftLimits(current.line,3*current.win.width,3*current.win.height);
+    slider.min=String(min);slider.max=String(max);
+    slider.disabled=min===max;
+    if(center) slider.value="0";
+    return;
+  }
+  slider.disabled=false;
+  slider.min="0";
   const {x,y,order} = current.points;
   const horizontal = $("axis").value === "x", target = horizontal ? y : x;
   const length = 3 * (horizontal ? current.win.height : current.win.width);
@@ -155,7 +186,7 @@ function pointInfo(i) {
     return;
   }
   const {data:d,win,points:p} = current;
-  const along = $("axis").value==="x" ? p.x[i] : p.y[i];
+  const along = alongLine(sectionLine(),p.x[i],p.y[i]);
   text("point",fmt(along,2," m from A")+" · "+labels[d.cls[i]]+" · Return "+d.ret[i]+"/"+d.nret[i]+
     " · Strip "+d.strip[i]+" · "+fmt(d.height_mm[i]/1000,3," m above ground")+" · "+
     fmt(d.z_cm[i]/100,2," m elevation")+" · Albers E "+fmt(win.left+p.x[i],2)+" N "+fmt(win.top-p.y[i],2)+
@@ -164,10 +195,17 @@ function pointInfo(i) {
 function drawSection() {
   if (!current?.points) return;
   const {x,y,z,lo,hi,colors,order,mode} = current.points;
-  const horizontal = $("axis").value === "x", off = Number($("offset").value);
-  const width = Number($("width").value), length = 3*(horizontal?current.win.width:current.win.height);
-  const span = horizontal?x:y, across = horizontal?y:x;
-  text("position",fmt(off)+" m "+(horizontal?"south":"east"));
+  const axis=$("axis").value, off=Number($("offset").value);
+  const line=sectionLine(), {length}=line;
+  text("position",fmt(Math.abs(off))+" m "+(axis==="x"?"south":axis==="y"?"east":off<0?"left":off>0?"right":"shift"));
+  $("line-readout").hidden=axis!=="line";
+  if (axis==="line") {
+    const coord=([x,y])=>"E "+fmt(current.win.left+x,2)+" N "+fmt(current.win.top-y,2);
+    text("line-coordinates",fmt(line.bearing,2,"° clockwise from grid north")+" · Albers (m) · A "+
+      coord(line.a)+" · B "+coord(line.b));
+  }
+  stripSupport(line);
+  if (current.flights?.frames && $("photo-transect").checked) photoOverlay();
   const {g,w,h} = frame("profile","#f2f4ec");
   const x0=49, y0=22, widthPx=w-x0-18, heightPx=h-y0-28;
   const bot=Math.floor(lo/5)*5, top=Math.max(bot+5,Math.ceil(hi/5)*5);
@@ -186,13 +224,13 @@ function drawSection() {
   for (let j=0;j<=divisions;j++) {
     const pos=j*length/divisions;
     g.beginPath();g.moveTo(xp(pos),y0);g.lineTo(xp(pos),y0+heightPx);g.stroke();
-    const label=j===0?"A · 0":j===divisions?"B":fmt(pos,0," m");
+    const label=j===0?"A · 0":j===divisions?"B":fmt(pos,length<12?1:0," m");
     g.fillText(label,xp(pos),h-9);
   }
   const pts=[];
   for (const i of order) {
-    if (across[i]<off-width/2 || across[i]>=off+width/2) continue;
-    const u=xp(span[i]), v=yp(z[i]);
+    if (!onStrip(line,x[i],y[i])) continue;
+    const u=xp(alongLine(line,x[i],y[i])), v=yp(z[i]);
     g.fillStyle="rgb("+colors[i].map(n=>Math.floor(n*.66)).join(",")+")";
     g.fillRect(u-1,v-1,2,2);
     pts.push({i,u,v});
@@ -202,8 +240,8 @@ function drawSection() {
   current.slice = {pts,cursor};
   if ($("cutaway").checked) drawCloud();
   pointInfo(pts[cursor]?.i);
-  text("section-count",fraction(pts.length,order.length)+" displayed returns · A–B "+fmt(length)+" m · "+
-    (horizontal?"west to east":"north to south")+" · vertical axis fitted to range");
+  text("section-count",fraction(pts.length,order.length)+" displayed returns · A–B "+fmt(length,axis==="line"?2:0," m")+" · "+
+    (axis==="x"?"west to east":axis==="y"?"north to south":"drawn direction")+" · vertical axis fitted to range");
   if (!pts.length) {
     g.fillStyle="#30493e";g.fillText("No sampled returns",x0+widthPx/2,h/2);
   }
@@ -222,7 +260,8 @@ function pointPick(index) {
 }
 function recenter() {
   if (!current) return;
-  updateOffset(true);drawMap();drawSection();
+  current.draft=null;
+  updateOffset(true);drawMap();drawSection();linkRecord();
 }
 function resetCamera() {
   Object.assign(camera,{azimuth:26,tilt:27});
@@ -236,11 +275,21 @@ function configureSection() {
   });
   on("axis","change",recenter);
   on("offset","input",()=>{drawMap();drawSection();});
-  on("width","change",()=>{drawMap();drawSection();});
+  on("offset","change",linkRecord);
+  on("width","change",()=>{drawMap();drawSection();linkRecord();});
   on("center-section","click",recenter);
   on("reset-view","click",resetCamera);
   on("exaggeration","change",drawCloud);
-  on("cutaway","change",drawCloud);
+  on("cutaway","change",()=>{
+    $("face-strip").hidden=!$("cutaway").checked;
+    drawCloud();
+  });
+  on("face-strip","click",()=>{
+    if(!current) return;
+    const {ux,uy}=sectionLine();
+    camera.azimuth=-Math.atan2(uy,ux)*180/Math.PI;camera.tilt=12;
+    $("magnify").value="100";drawCloud();
+  });
   on("magnify","input",drawCloud);
   let drag=null, waiting=false;
   on("cloud","pointerdown",e=>{

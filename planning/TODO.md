@@ -43,6 +43,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
       - [x] Recompute the EPT traversal and reconcile 312,824 source
         objects including 310,955 point tiles with 15,325,382,450 points.
         The source manifest and the clip bytes still need a full replay.
+      - [x] Finish all eight surveys. Count 13,030,907,058 buffered
+        observations across the activity clips, including overlaps.
+      - [ ] Replay every LAZ source and compare the saved point bytes.
   - [ ] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.
@@ -71,6 +74,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Make transect direction, width, distance and height scale legible.
   - [x] Test both directions, empty strips, keyboard selection of a return,
     movement from the surface, camera rotation, elevation and height.
+  - [x] Draw an arbitrary line. Check reversal, shifts and the full
+    3 m grid independently of the plotted sample and return filter.
+    The Calcasieu test strip includes 2,876 sample points, 648 centers
+    and 57,046 first returns. Inspect the cutaway and aerial overlay.
   - [ ] Include every acquisition with sample denominators and clip digests.
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.

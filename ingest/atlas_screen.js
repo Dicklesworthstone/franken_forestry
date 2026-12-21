@@ -100,7 +100,7 @@ function listRows() {
   text("count",fmt(matches.length)+" of "+fmt(catalog.rows.length));
 }
 function linkRecord() {
-  const hash=current ? "#id="+current.row.id+"&year="+$("year").value : "";
+  const hash=current ? "#id="+current.row.id+"&year="+$("year").value+lineFragment() : "";
   if (location.hash!==hash) window.history.replaceState(null,"",location.pathname+hash);
 }
 function setNotice(message,error=false) {
@@ -123,21 +123,27 @@ function updateSelected(id) {
   $("next").disabled=position<0 || position===matches.length-1;
   drawRegion();
 }
-function resetVisuals(year) {
+function resetVisuals(year,strip) {
   const {s,data:d,meta}=current;
   $("year").value=String(year);
   for(const [id,value] of Object.entries({layer:"p95",filter:"all",color:"height",ordinate:"z",
     zone:"footprint",signal:"9",axis:"x",width:"30"})) $(id).value=value;
   $("slice-show").checked=true;$("shade").checked=true;$("core").checked=false;
-  $("cutaway").checked=false;
+  $("cutaway").checked=false;$("face-strip").hidden=true;
   for (const detail of $("record").querySelectorAll("details")) detail.open=false;
   showIdentity();
   showArea();
   $("variant").value="0";showContrast();
   showChecks();
   showAccess();
-  current.timeline=timeSeries();drawHistory();chooseYear(year);
   pointPalette();updateOffset(true);returnSummary();
+  if(strip) {
+    current.line=strip.line;
+    $("custom-line").disabled=false;$("axis").value="line";
+    $("width").value=String(strip.line.width);
+    updateOffset(false);$("offset").value=String(strip.offset);
+  }
+  current.timeline=timeSeries();drawHistory();chooseYear(year);
   stateMap.pointer=null;stateMap.selected=null;
   const middle=d.cell[Math.floor(s.centers/2)];
   if (middle!=null) {
@@ -149,7 +155,7 @@ function resetVisuals(year) {
   resetPhotos();
   $("record").dataset.id=s.activity_cn;
 }
-async function select(id,year,requested=false) {
+async function select(id,year,requested=false,rawLine=null) {
   const ticket=++generation;
   const row=byID.get(id);
   current=null;
@@ -169,9 +175,10 @@ async function select(id,year,requested=false) {
     if (ticket!==generation) return;
     const record=await unpack(packet,row);
     if (ticket!==generation) return;
+    const strip=rawLine==null?null:restoreLine(rawLine,record.win);
     current=record;
     setNotice("");
-    resetVisuals(year);
+    resetVisuals(year,strip);
   } catch (error) {
     if (ticket!==generation) return;
     current=null;
@@ -209,7 +216,7 @@ function configureScreen() {
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
-  configureMap();configureSection();configureHistory();configureComparison();configurePhotos();
+  configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
   on("browse","click",()=>{
     const open=$("finder").classList.toggle("open");
@@ -242,7 +249,7 @@ function configureScreen() {
   let pending;
   window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
   function followLink(params) {
-    const requested=params.has("id") || params.has("year");
+    const requested=params.has("id") || params.has("year") || params.has("line");
     const id=params.has("id")?params.get("id"):catalog.home;
     const year=params.has("year")?Number(params.get("year")):null;
     if (requested) {
@@ -250,7 +257,8 @@ function configureScreen() {
       $("query").value="";
     }
     matches=filterRows();listRows();
-    select(id,year,requested);
+    const malformed=params.has("line") && (params.getAll("line").length!==1 || params.getAll("id").length!==1);
+    select(malformed?"":id,year,requested,params.get("line"));
   }
   window.addEventListener("hashchange",()=>followLink(new URLSearchParams(location.hash.slice(1))));
   followLink(initial);

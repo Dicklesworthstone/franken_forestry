@@ -133,24 +133,7 @@ function drawMap() {
   }
   g.lineWidth = 2.6; g.strokeStyle = "#ffffffc7"; g.stroke();
   g.lineWidth = 1; g.strokeStyle = "#173935"; g.stroke();
-  if ($("slice-show").checked) {
-    const horizontal = $("axis").value === "x";
-    const off = Number($("offset").value), width = Number($("width").value)*scale;
-    const x = horizontal ? left : left + off*scale;
-    const y = horizontal ? top + off*scale : top;
-    const x1 = horizontal ? left + win.width*3*scale : x;
-    const y1 = horizontal ? y : top + win.height*3*scale;
-    g.fillStyle = "#f9cc5b59";
-    if (horizontal) g.fillRect(x,y-width/2,x1-x,width);
-    else g.fillRect(x-width/2,y,width,y1-y);
-    g.beginPath();g.moveTo(x,y);g.lineTo(x1,y1);
-    g.strokeStyle = "#fffce1";g.lineWidth = 2.8;g.stroke();
-    g.strokeStyle = "#932e23";g.lineWidth = 1.5;g.setLineDash([5,3]);g.stroke();g.setLineDash([]);
-    for (const [label,a,b] of [["A",x,y],["B",x1,y1]]) {
-      g.fillStyle = "#873324";g.beginPath();g.arc(a,b,9,0,Math.PI*2);g.fill();
-      g.fillStyle = "white";g.textAlign="center";g.fillText(label,a,b+4);
-    }
-  }
+  if ($("slice-show").checked) drawLine(g,left,top,scale,true);
   g.textAlign = "left";
   if (m.pointer) {
     const [x,y] = m.pointer, a=left+scale*x,b=top+scale*y;
@@ -201,8 +184,7 @@ function setMapCursor(x,y,move) {
   if (move) {
     stateMap.selected=[x,y];
     $("slice-show").checked = true;
-    $("offset").value = String(Math.round($("axis").value === "x" ? y : x));
-    drawSection();
+    moveLine(x,y);
   }
   drawMap();
 }
@@ -252,7 +234,8 @@ function configureMap() {
   on("map","keydown", e => {
     if (!current) return;
     let [x,y] = m.pointer || [m.x,m.y];
-    const step = isCoarse() ? 30 : 3;
+    if(e.key==="Escape" && current.draft) {e.preventDefault();startLine();return;}
+    const step = (isCoarse() ? 30 : 3)*(e.shiftKey?10:1);
     if (e.key === "ArrowLeft") x-=step;
     else if (e.key === "ArrowRight") x+=step;
     else if (e.key === "ArrowUp") y-=step;
@@ -269,5 +252,8 @@ function configureMap() {
   on("fit","click",() => updateMap(true));
   on("layer","change",() => updateMap(true));
   for (const id of ["core","shade"]) on(id,"change",() => updateMap());
-  on("slice-show","change",drawMap);
+  on("slice-show","change",()=>{
+    if(current?.draft && !$("slice-show").checked) {current.draft=null;lineTools();}
+    drawMap();
+  });
 }

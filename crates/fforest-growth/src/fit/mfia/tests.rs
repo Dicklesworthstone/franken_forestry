@@ -3,6 +3,7 @@
 mod calibration;
 mod form;
 mod joint;
+mod project;
 pub(super) mod survival;
 use super::*;
 use fforest_core::kernelctl::{
@@ -158,6 +159,7 @@ fn mfia_selection_per_submodel() {
     calibration::check_fit(&design, &held, &candidate);
     let fitted = candidate.fit();
     joint::check_fit(fitted, &ctl);
+    project::check_fit(fitted);
     let growth = fitted.diameter();
     let mortality = fitted.mortality();
     let form = fitted.form();

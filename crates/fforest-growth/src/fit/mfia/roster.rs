@@ -13,7 +13,7 @@ use fforest_core::refusal::{REF_113, Refusal};
 use fforest_core::units::{Known, QtyValue, Ratio};
 use std::f64::consts::PI;
 
-const LOBLOLLY: SpeciesCode = SpeciesCode(131);
+pub(super) const LOBLOLLY: SpeciesCode = SpeciesCode(131);
 
 fn invalid() -> Refusal {
     bad("growth.mfia.predictors")
@@ -50,17 +50,27 @@ fn site_terms(
     }))
 }
 
-struct Initial<'a> {
-    stem: &'a FiaPairTree,
-    diameter: f64,
-    density: f64,
-    pbal: f64,
+/// The training and projection rosters have different identities. Keep
+/// them attached while computing exactly the same competition predictors.
+pub(super) struct Initial<T> {
+    pub stem: T,
+    pub diameter: f64,
+    pub density: f64,
+    pub height: Option<f64>,
+    pub pbal: f64,
 }
 
 // The last diameter class is taken pro rata (including ties). Use all
 // available trees when fewer than 40 per acre were initially present.
 #[allow(clippy::result_large_err)]
-fn competition(stems: &mut [Initial<'_>]) -> Result<(f64, Option<f64>), Refusal> {
+pub(super) fn competition<T>(stems: &mut [Initial<T>]) -> Result<(f64, Option<f64>), Refusal> {
+    if stems.iter().any(|s| {
+        !s.diameter.is_finite() || s.diameter <= 0.0 || !s.density.is_finite() || s.density < 0.0
+    }) {
+        return Err(invalid());
+    }
+    // Stable ties retain the caller's canonical order.
+    stems.sort_by(|a, b| b.diameter.total_cmp(&a.diameter));
     let mut ba = 0.0;
     let mut used = 0.0;
     let mut weighted = Some(0.0);
@@ -74,10 +84,8 @@ fn competition(stems: &mut [Initial<'_>]) -> Result<(f64, Option<f64>), Refusal>
         for s in group {
             s.pbal = ba;
             if taken > 0.0 && s.density > 0.0 {
-                weighted = match (&s.stem.prev_ht, weighted) {
-                    (Known::Is(h), Some(w)) if h.v > 0.0 => {
-                        Some(w + h.v * (s.density / tpa) * taken)
-                    }
+                weighted = match (s.height, weighted) {
+                    (Some(h), Some(w)) if h > 0.0 => Some(w + h * (s.density / tpa) * taken),
                     _ => None,
                 };
             }
@@ -86,13 +94,7 @@ fn competition(stems: &mut [Initial<'_>]) -> Result<(f64, Option<f64>), Refusal>
         ba += (PI / 576.0) * d * d * tpa;
         start = end;
     }
-    if !ba.is_finite()
-        || weighted.is_some_and(|h| !h.is_finite())
-        || stems.iter().any(|s| {
-            let observed = s.stem.condition_ba.v;
-            !observed.is_finite() || observed < 0.0 || (ba - observed).abs() > 1e-10 * ba.max(1.0)
-        })
-    {
+    if !ba.is_finite() || weighted.is_some_and(|h| !h.is_finite()) {
         return Err(invalid());
     }
     let dominant = weighted
@@ -134,7 +136,7 @@ fn append_stem(
     condition: &Option<ConditionTerms>,
     remper_y: f64,
     dominant: Option<f64>,
-    observation: Initial<'_>,
+    observation: Initial<&FiaPairTree>,
 ) -> Result<(), Refusal> {
     let Initial {
         stem,
@@ -240,13 +242,14 @@ pub(super) fn collect(
         if let Some(rate) = share {
             let diameter = stem.prev_dbh.as_ref().ok_or_else(invalid)?.v;
             let density = stem.tpa.v / rate.as_f64();
-            if !diameter.is_finite() || diameter <= 0.0 || !density.is_finite() || density < 0.0 {
-                return Err(invalid());
-            }
             initial.push(Initial {
                 stem,
                 diameter,
                 density,
+                height: match &stem.prev_ht {
+                    Known::Is(h) => Some(h.v),
+                    Known::Unknown(_) => None,
+                },
                 pbal: 0.0,
             });
         } else if stem.species == LOBLOLLY {
@@ -275,9 +278,16 @@ pub(super) fn collect(
             .then(a.height_ft.total_cmp(&b.height_ft))
     });
 
-    initial.sort_by(|a, b| b.diameter.total_cmp(&a.diameter));
     design.support.initial_all_species += initial.len();
     let (ba_ft2_ac, dominant) = competition(&mut initial)?;
+    if initial.iter().any(|s| {
+        let observed = s.stem.condition_ba.v;
+        !observed.is_finite()
+            || observed < 0.0
+            || (ba_ft2_ac - observed).abs() > 1e-10 * ba_ft2_ac.max(1.0)
+    }) {
+        return Err(invalid());
+    }
     let terms = match (site, &cond.si_ft) {
         (Some(site), Known::Is(si)) if si.v.is_finite() && si.v > 0.0 => Some(ConditionTerms {
             site,

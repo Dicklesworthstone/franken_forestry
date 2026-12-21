@@ -27,7 +27,7 @@ from atlas_verify import checked, grouped, index as table_by_id, inventories, pr
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
          "flights", "photo_map", "photos", "surveys", "selection", "change_plot", "exports", "site", "overlap",
-         "trips", "screen")
+         "trips", "national", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_source.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -475,6 +475,14 @@ def generate(base, folder, *, sample=False, review=False):
     catalog, tiffs = inventory(base, folder, sample)
     links, files = resources(base, folder, sample, prefix)
     supporting = supporting_files(base, {name.removeprefix(prefix) for name in files})
+    # Preserve text codes, full precision and blanks until the reader chooses a threshold.
+    areas = list(table(base/"national/landscapes.csv"))
+    if len(areas) != 629 or len({row["fia_fips"] for row in areas}) != len(areas):
+        raise ValueError("Incomplete national inventory")
+    catalog["national"] = dict(rows=areas, pins=dict(
+        areas=files[prefix+"national/landscapes.csv"]["sha256"],
+        states=files[prefix+"national/state-coverage.csv"]["sha256"],
+        inventory=supporting["files"]["us-timberland/atlas/counties.csv"]["sha256"]))
     sources = {name: digest(HERE/name) for name in SOURCES}
     guide, info = render(isolated, examples=not sample)
     archive, package = atlas_source.build(sources, info["inputs"])

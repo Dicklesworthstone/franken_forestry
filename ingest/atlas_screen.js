@@ -267,6 +267,9 @@ function configureScreen() {
     ["Two-survey comparison SHA-256",catalog.pairs_sha256],
     ["Second survey points SHA-256",catalog.samples_sha256],
     ["Trip comparisons SHA-256",catalog.trips.sha256],
+    ["National areas SHA-256",catalog.national.pins.areas],
+    ["FIA inventory SHA-256",catalog.national.pins.inventory],
+    ["State coverage SHA-256",catalog.national.pins.states],
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),
@@ -275,6 +278,7 @@ function configureScreen() {
   renderOptions();
   configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();
   configureOverlap();
+  configureNational();
   configureSelection();
   configureExports();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});

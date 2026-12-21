@@ -33,6 +33,28 @@ class NationalTables(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "01005"):
                 audit.priority_areas(inventory, {**selected, "01005": {**selected["01005"], **change}})
 
+    def test_priority_table_preserves_owner_subtotals_rank_flags_and_historical_codes(self):
+        first = {m: "1" for m in audit.INVENTORY}
+        first.update(all_acres="250000.02", public_acres="1000.01", private_acres="249000.01")
+        last = dict(first, all_acres="250000.01", all_growth_ft3_yr="", private_acres="249000")
+        original = {"01001": last, "02201": first}
+        areas = {"01001": {"matches_2024_code": "True"}, "02201": {"matches_2024_code": "False"}}
+        major = {"02201": dict(first, **areas["02201"], all_four_reported="True", all_four_se_at_most_20pct="True"),
+                 "01001": dict(last, **areas["01001"], all_four_reported="False", all_four_se_at_most_20pct="False")}
+
+        def check(rows, missing=("02201",)):
+            audit.priority_table(original, areas, rows, missing, {"02201"})
+
+        check(major)
+        with self.assertRaisesRegex(ValueError, "order"):
+            check(dict(reversed(major.items())))
+        with self.assertRaisesRegex(ValueError, "02201"):
+            check(major, ())
+        for field in ("public_acres", "private_acres", "all_four_reported",
+                      "all_four_se_at_most_20pct", "matches_2024_code"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "01001"):
+                check({**major, "01001": {**major["01001"], field: ""}})
+
     def test_joint_support_requires_all_inputs_in_the_same_area(self):
         row = dict.fromkeys(audit.GRIDS, "1")
         row.update(state="AL", matches_2024_code="True", wesm_lidar_nodes="2", in_state_network_km="0.1",

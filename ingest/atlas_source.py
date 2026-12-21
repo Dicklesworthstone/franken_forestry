@@ -18,10 +18,11 @@ TESTS = (
     "atlas_verify_aerial", "atlas_verify_catalog", "atlas_verify_history", "atlas_verify_inspect",
     "atlas_verify_sections", "atlas_verify_terrain", "lidar_compare", "lidar_points",
     "lidar_report", "lidar_sections", "treatment_history", "treatment_history_report",
-    "treatment_overlap", "treatment_timing",
+    "treatment_overlap", "treatment_timing", "fia_counties", "timber_screen",
 )
 EXTRAS = ("LICENSE", *(f"ingest/test_{name}.py" for name in TESTS),
-          *(f"ingest/test_atlas_{name}.mjs" for name in ("exports", "overlap", "selection", "site", "transect", "trips")))
+          *(f"ingest/test_atlas_{name}.mjs" for name in
+            ("exports", "national", "overlap", "selection", "site", "transect", "trips")))
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]*")
 STAMP = (1980, 1, 1, 0, 0, 0)
 MODE = 0o100644 << 16

@@ -90,8 +90,11 @@ def asset_set(folder, expected, *, quick=False):
     found = {p.relative_to(folder).as_posix() for p in folder.rglob("*.js") if not p.name.startswith("._")}
     require(found == expected.keys(), f"Missing or stale scripts in {folder}: {sorted(found ^ expected.keys())[:3]}")
     size = 0
-    for name, r in expected.items():
+    for n, (name, r) in enumerate(expected.items(), 1):
         size += verify_file(local(folder, name), r["sha256"], r["bytes"], quick=quick)
+        if n % 1000 == 0:
+            print("Checked script", "sizes" if quick else "digests", folder.name,
+                  n, "of", len(expected), "bytes", size, flush=True)
     return size
 
 
@@ -112,6 +115,20 @@ def priority_areas(inventory, areas):
         if all(r[m] and r[m+"_se_pct"] and 0 <= Decimal(r[m+"_se_pct"]) <= 20 for m in INVENTORY):
             precise.add(k)
     return precise
+
+
+def priority_table(inventory, areas, major, unplaced, precise):
+    """Trace the intermediate ranking, including private and public subtotals."""
+    ranked = sorted(areas, key=lambda k: -Decimal(inventory[k]["all_acres"]))
+    require(list(major) == ranked, "Different priority areas or order")
+    for k in ranked:
+        original = inventory[k]
+        match = str(k not in unplaced)
+        expected = dict(original, matches_2024_code=match,
+                        all_four_reported=str(all(original[m] for m in INVENTORY)),
+                        all_four_se_at_most_20pct=str(k in precise))
+        require(major[k] == expected and areas[k]["matches_2024_code"] == match,
+                f"Different priority record or boundary for {k}")
 
 
 def state_support(areas, states):
@@ -147,10 +164,19 @@ def state_support(areas, states):
 
 def national_tables(base):
     from atlas_verify import index
-    inventory = index(local(base, "us-timberland/atlas/counties.csv"), "fia_fips")
+    source = read(local(base, "us-timberland/atlas/sources.json").read_bytes())
+    national = read(local(base, "national/sources.json").read_bytes())
+    counties = local(base, "us-timberland/atlas/counties.csv")
+    priority = local(base, "us-timberland/atlas/major-areas.csv")
+    verify_file(counties, source["csv_sha256"])
+    ref = national["references"]["../us-timberland/atlas/major-areas.csv"]
+    verify_file(priority, ref["sha256"], ref["bytes"])
+    inventory = index(counties, "fia_fips")
+    major = index(priority, "fia_fips")
     areas = index(local(base, "national/landscapes.csv"), "fia_fips")
     states = index(local(base, "national/state-coverage.csv"), "state")
     precise = priority_areas(inventory, areas)
+    priority_table(inventory, areas, major, source["coverage"]["acres"]["unplaced"], precise)
     totals, covered = state_support(areas, states)
     both = precise & covered
     require((len(inventory), len(areas), len(states), len(precise)) == (2748, 629, 40, 13)
@@ -164,6 +190,8 @@ def national_tables(base):
           round(totals["estimated_timberland_ac_in_joint_areas"], 2), flush=True)
     print("Coverage and precision", len(both), "estimated acres", round(sum(
         Decimal(areas[k]["all_acres"]) for k in both), 2), "FIA codes", *sorted(both), flush=True)
+    print("FIA source tables", source["csv_sha256"], ref["sha256"], flush=True)
+    return list(areas.values())
 
 
 def overlap_links(catalog):
@@ -384,7 +412,7 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
         verify_file(file, info["sha256"], info["bytes"])
     extra = supporting_files(base, paths)
     require(extra == m["supporting"], "Different supporting map dependencies")
-    national_tables(base)
+    national = national_tables(base)
     print("Downloads", len(m["inputs"]), "indirect files", len(extra["files"]),
           "supporting pages", extra["pages"], "local links", extra["links"], flush=True)
     archive = "check-source.zip" if isolated else "atlas-source.zip"
@@ -401,6 +429,10 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
     parts = re.findall(r'<script type="application/json" id="catalog">([^<]*)</script>', page)
     require(len(parts) == 1, "Missing or ambiguous inline catalog")
     catalog = read(parts[0])
+    area_pins = dict(areas=m["inputs"][prefix+"national/landscapes.csv"]["sha256"],
+                     states=m["inputs"][prefix+"national/state-coverage.csv"]["sha256"],
+                     inventory=extra["files"]["us-timberland/atlas/counties.csv"]["sha256"])
+    require(catalog["national"] == dict(rows=national, pins=area_pins), "Different embedded national inventory")
     require(catalog["grid_sha256"] == m["inputs"][prefix+"structure/grid-membership.json"]["sha256"],
             "Different survey and image grid crosswalk")
     require(catalog["pairs_sha256"] == m["inputs"][prefix+"structure/second-survey/manifest.json"]["sha256"],

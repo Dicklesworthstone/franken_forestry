@@ -21,6 +21,7 @@
   </div>
   <nav aria-label="Atlas">
     <button id="browse" aria-controls="finder" aria-expanded="false">Find activity</button>
+    <button id="us-open" aria-haspopup="dialog">US coverage</button>
     <a id="national" href="@@ROOT@@national/index.html">National map <span aria-hidden="true">↗</span></a>
     <button id="resources">Guide &amp; data</button>
   </nav>
@@ -602,6 +603,56 @@
   </details>
   <button id="save-comparison">Save comparison (JSON)</button>
   <p class="hint">Includes the filters, every selected ID, values or exclusions, and source digests.</p>
+</dialog>
+<dialog id="us-panel" aria-labelledby="us-title">
+  <div class="row heading"><h2 id="us-title">National coverage</h2><button id="us-close">Close</button></div>
+  <p>Which areas have both the public layers and precise inventory estimates?</p>
+  <p class="hint">629 FIA reporting areas with at least 250,000 estimated timberland acres.
+    Layers require pixels on seven grids, a lidar footprint hit and a positive in-state road route.
+    Precision requires all four relative sampling errors (SE) at or below the limit.</p>
+  <div class="us-filters">
+    <label>State<select id="us-state"><option value="">All states</option></select></label>
+    <label>SE limit<select id="us-limit">
+      <option value="10">10%</option><option value="20" selected>20%</option>
+      <option value="30">30%</option><option value="50">50%</option>
+    </select></label>
+    <label>Search<input id="us-search" type="search" placeholder="Area name or FIA code" autocomplete="off"></label>
+    <button id="us-reset" class="text">Reset</button>
+  </div>
+  <div id="us-groups" role="group" aria-label="Show areas meeting these tests">
+    <button data-group="all">All areas</button>
+    <button data-group="both">Both tests</button>
+    <button data-group="layers">Layers only</button>
+    <button data-group="precision">Precision only</button>
+    <button data-group="neither">Neither</button>
+  </div>
+  <p id="us-summary" role="status"></p>
+  <p id="us-meeting" class="hint"></p>
+  <div class="us-area">
+    <div>
+      <div id="us-count" aria-live="polite"></div>
+      <div id="us-list" role="group" aria-label="Reporting areas. Use the arrow keys to move between areas."></div>
+    </div>
+    <div id="us-detail">
+      <h3 id="us-name"></h3>
+      <p id="us-code" aria-live="polite"></p>
+      <p id="us-unmapped">No matching 2024 boundary. The inventory retains its historical code.</p>
+      <div id="us-measures"></div>
+      <dl>
+        <div><dt>Grids</dt><dd id="us-grid"></dd></div>
+        <div><dt>3DEP</dt><dd id="us-lidar"></dd></div>
+        <div><dt>Road</dt><dd id="us-road"></dd></div>
+      </dl>
+    </div>
+    <p id="us-empty" hidden>No areas in this group. Choose All areas or reset the filters.</p>
+  </div>
+  <div class="row us-save">
+    <button id="save-national">Save areas (JSON)</button>
+    <a href="@@ROOT@@national/landscapes.csv" download>All 629 areas (CSV)</a>
+  </div>
+  <p class="hint">Acres are estimates across all owners. A dash means unavailable. The tests use
+    unrounded values. Layers may cover different land within an area. A footprint does not confirm
+    usable points. Road distance excludes both gaps and gives no assurance of access or acceptance.</p>
 </dialog>
 <dialog id="downloads" aria-labelledby="data-title">
   <div class="row heading"><h2 id="data-title">Guide &amp; data</h2><button id="close">Close</button></div>

@@ -24,6 +24,7 @@ The national map and earlier inventory pages are supporting views.
 | What can I see at this location and when was it measured? | `index.html` | One of 1,357 public activities in Texas and Louisiana |
 | How can I reproduce these measurements? | `guide.html` and `atlas.json` | A method, its source references and the expected file digests |
 | Where is estimated timberland concentrated? | `national/index.html` | One FIA reporting area across all owners |
+| Where do area estimates and mapped coverage meet both tests? | **US coverage** in `index.html` | One of the same 629 areas, with four sampling errors, plot counts and layer support |
 | What changed before and after the recorded work? | `structure/history/activities.csv` | A dated record linked to its annual history and nearby comparison |
 | Did overlapping exports return the same colors? | `structure/aerial/repeated.csv` | A pair of activity polygons in one campaign, with counts and a shared 1 m location where available |
 | What did the agency report doing here? | `national/treatments.html` | One activity identifier and its mapped footprint |
@@ -60,6 +61,52 @@ in-state road route. They contain 286.3 million estimated timberland acres.
 These layers may cover different places within the same reporting area.
 See the [original national replay](../delivery/artifacts/c53141f696a36f2ca1d1f9890d0fa6c59ab34bf549203757c02fded38ccff618)
 and the [full source reread](../delivery/artifacts/95056c7928ae3d2d299d9ae34b8dc6d15db4c534c5e644fc2ba34636ea7b1227).
+
+### Where do the national data meet both tests?
+
+Open **US coverage** at the top of the atlas. At the initial 20%
+limit, **12 areas** meet both tests. Select **Both tests** to see
+them in order of estimated timberland acreage. Use the arrow keys
+to move between areas. Their combined estimate is 19.15 million
+acres. The acreage is for the reporting areas as a whole. The data
+do not establish how many acres have all layers at the same point.
+
+The layer test requires some support on each of the seven grids,
+at least one sampled location in a lidar footprint and a positive
+mapped road distance to an in-state candidate. A footprint hit does
+not verify returns on the ground. The road calculation starts from
+a reference point and leaves both straight gaps unpriced.
+
+The precision test requires estimates of timberland acres, growing
+stock, net growth and removals. Each relative sampling error (SE)
+must be available and at or below the selected percentage. Missing
+estimates stay blank in the CSV and appear as dashes in the atlas.
+The limit is a way to inspect these area estimates. It gives no
+measure of the accuracy of a stand forecast.
+
+| At a 20% SE limit | Reporting areas | Estimated acres, rounded |
+| --- | ---: | ---: |
+| Both tests | 12 | 19,148,425 |
+| Layers only | 584 | 267,177,439 |
+| Precision only | 1 | 2,220,689 |
+| Neither | 32 | 16,591,858 |
+
+Removals account for most exclusions. At 20%, acreage qualifies
+in all 629 areas, stock in 609, growth in 374 and removals in just
+14. Ten areas lack a growth estimate and 12 lack a removals estimate.
+Try **Precision only**. Piscataquis, Maine (`23021`) meets the
+precision test but lacks a supported in-state route in this network.
+That result cannot establish whether a truck could reach a mill.
+
+Changing the SE limit to 10%, 30% or 50% gives 0, 119 or 416
+areas meeting both tests. The underlying measurements and the
+250,000-acre cutoff stay fixed. State and search filters change all
+five counts. Choosing a group then narrows the list and the
+**Save areas (JSON)** download. The file contains the filters, group
+counts, unrounded estimates, errors, plot counts, layer observations,
+evaluation codes and SHA-256 digests for the three source tables.
+
+### From a reporting area to a public activity
 
 The regional analysis keeps 1,357 distinct FACTS activity IDs in Texas
 and Louisiana. A treatment polygon may span several stands, repeat an
@@ -1945,6 +1992,34 @@ the source files and cited evidence as well. For a faster inventory,
 image scripts and survey rasters. It still checks the two pages and
 downloads and detects stale or missing scripts. A same-length change
 in a skipped file requires the full check.
+
+### Rechecking the national tables
+
+The catalog check also compares the intermediate ranking with its
+source inventory. It checks all 629 selected records in acreage order,
+including ownership subtotals, missing estimates, the 20% flags and
+historical boundary codes. It verifies the digests recorded by both
+earlier studies.
+
+With the original captures and layer summaries on the drive, run
+these additional checks from the checkout or extracted archive.
+The [FIA reader](../../ingest/fia_counties.py) joins 12 public reports.
+The [layer reader](../../ingest/timber_screen.py) joins the 629-area
+ranking with 13 saved summaries. Each command compares the resulting
+CSV byte for byte with the copy used by the atlas. A successful
+comparison prints nothing.
+
+```bash
+U="$DATA/us-timberland"
+N="$DATA/national"
+python3 -BI ingest/fia_counties.py "$U"/report-{3,18}.json \
+  "$U"/{middle,north,sabine,south,west}-{208,232}.json | cmp - "$U/atlas/counties.csv"
+python3 -BI ingest/timber_screen.py "$U/atlas/major-areas.csv" "$N/results" | cmp - "$N/landscapes.csv"
+```
+
+These commands use Bash or zsh brace expansion. They check the joins.
+For the original work that generated the layer summaries from raw
+spatial inputs, see the [national source checks](../delivery/artifacts/95056c7928ae3d2d299d9ae34b8dc6d15db4c534c5e644fc2ba34636ea7b1227).
 
 ### Reproducing this edition away from the original checkout
 

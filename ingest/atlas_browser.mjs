@@ -1273,6 +1273,134 @@ async function nationalRanking(areas) {
   console.log("Verified national rankings",metrics.length,"measures",areas.length,"areas",metrics.length*areas.length,"rows");
 }
 
+async function coverageChecks(areas) {
+  await viewport(1360,940);
+  await key("us-open","Enter");
+  await test(el("us-panel")+".open","National coverage opens from the keyboard");
+  const measures=["all_acres","all_volume_ft3","all_growth_ft3_yr","all_removals_ft3_yr"];
+  const states=["",...new Set(areas.map(r=>r.state))];
+  const grids=Object.keys(areas[0]).filter(k=>k.endsWith("_pixels"));
+  assert.equal(grids.length,7);
+  assert.equal(states.length,41);
+  const value=s=>s===""?null:Number(s);
+  function classify(r,limit) {
+    const covered=grids.filter(k=>Number(r[k])>0).length===7 &&
+      Number(r.wesm_lidar_nodes)>0 && Number(r.in_state_network_km)>0;
+    const errors=measures.map(k=>r[k] && r[k+"_se_pct"]?Number(r[k+"_se_pct"]):Infinity);
+    const within=Math.max(...errors)<=limit && Math.min(...errors)>=0;
+    return ["neither","precision","layers","both"][Number(covered)*2+Number(within)];
+  }
+  const scope=await evaluate("Array.from(document.querySelectorAll('#us-state option'),o=>o.value)");
+  assert.deepEqual(scope,states.toSorted());
+  const closeEnough=(a,b)=>assert.ok(Math.abs(a-b)<1.e-5,"Acreage "+a+" vs "+b);
+  const cohort=limit=>areas.filter(r=>classify(r,limit)==="both");
+  const results=[];
+  for(const limit of [10,20,30,50]) {
+    await change("us-limit",limit);
+    results.push(cohort(limit).length);
+    for(const state of states) {
+      await change("us-state",state);
+      const displayed=await evaluate(`Array.from(document.querySelectorAll("#us-groups button"),b=>
+        [b.dataset.group,Number(b.querySelector("strong").textContent),
+         Number(b.querySelector("small").textContent.replaceAll(",","").split(" ")[0])])`);
+      const sample=areas.filter(r=>!state||r.state===state);
+      assert.deepEqual(displayed.map(v=>v[0]),["all","both","layers","precision","neither"]);
+      for(const [key,n,acres] of displayed) {
+        const selected=sample.filter(r=>key==="all" || classify(r,limit)===key);
+        assert.equal(n,selected.length,key+" / "+state+" / "+limit);
+        assert.equal(acres,Math.round(selected.reduce((sum,r)=>sum+Number(r.all_acres),0)));
+        passed+=2;
+      }
+    }
+  }
+  assert.deepEqual(results,[0,12,119,416]);
+  await click("us-reset");
+  await screen("us-coverage");
+  const full=await downloaded("save-national","us-coverage-all-20.json");
+  assert.deepEqual(full.filters,{state:"",limit:20,search:"",group:"all"});
+  const hash=name=>createHash("sha256").update(readFileSync(join(base,name))).digest("hex");
+  assert.deepEqual(full.nationalSources,{areas:hash("national/landscapes.csv"),
+    states:hash("national/state-coverage.csv"),inventory:hash("us-timberland/atlas/counties.csv")});
+  const ordered=areas.toSorted((a,b)=>Number(b.all_acres)-Number(a.all_acres)||a.fia_fips.localeCompare(b.fia_fips));
+  assert.deepEqual(full.records.map(r=>r.fips),ordered.map(r=>r.fia_fips));
+  assert.deepEqual(full.meeting,{all_acres:629,all_volume_ft3:609,all_growth_ft3_yr:374,all_removals_ft3_yr:14});
+  for(const [i,r] of ordered.entries()) {
+    const o=full.records[i];
+    assert.deepEqual([o.county,o.state,o.evaluation,o.boundary2024,o.group],
+      [r.county,r.state,r.evaluation,r.matches_2024_code==="True",classify(r,20)]);
+    for(const k of measures) {
+      const estimate=value(r[k]),sePct=value(r[k+"_se_pct"]);
+      assert.deepEqual(o.measures[k],{estimate,sePct,plots:value(r[k+"_plots"]),
+        meets:estimate!==null && sePct!==null && sePct>=0 && sePct<=20});
+    }
+    assert.deepEqual(o.pixels,Object.fromEntries(grids.map(k=>[k,value(r[k])])));
+    assert.deepEqual(o.lidar,{nodes:value(r.wesm_nodes),hits:value(r.wesm_lidar_nodes),latestYear:value(r.wesm_latest_collection_year)});
+    assert.deepEqual(o.road,{km:value(r.in_state_network_km),originGapKm:value(r.origin_gap_km),millGapKm:value(r.mill_gap_km)});
+    passed+=8;
+  }
+  // Inspect the rendered cells independently of the JSON download. A swapped
+  // unit or an old row left visible after selection would pass a data-only check.
+  const displayed=await evaluate(`Array.from(document.querySelectorAll("#us-list button"),button=>{
+    button.click();
+    const by=id=>document.getElementById(id);
+    return [button.dataset.fips,button.getAttribute("aria-current"),by("us-name").textContent,
+      by("us-code").textContent,by("us-unmapped").hidden,
+      Array.from(by("us-measures").querySelectorAll("tbody tr"),tr=>
+        Array.from(tr.cells,td=>td.textContent))];
+  })`);
+  const groupNames={both:"Both tests",layers:"Layers only",precision:"Precision only",neither:"Neither"};
+  const labels=["Timberland · ac","Stock · ft³","Net growth · ft³/yr","Removals · ft³/yr"];
+  const whole=s=>s===""?"—":Number(s).toLocaleString("en-US",{maximumFractionDigits:0});
+  assert.equal(displayed.length,ordered.length);
+  for(const [i,r] of ordered.entries()) {
+    const values=measures.map((k,j)=>{
+      const error=r[k+"_se_pct"];
+      const percent=error===""?"—Missing":Number(error).toLocaleString("en-US",
+        {minimumFractionDigits:2,maximumFractionDigits:2})+"%"+(Number(error)>20?"Above":"");
+      return [labels[j],whole(r[k]),percent,whole(r[k+"_plots"])];
+    });
+    assert.deepEqual(displayed[i],[r.fia_fips,"true",r.county+", "+r.state,
+      r.fia_fips+" · FIA evaluation "+r.evaluation+" · "+groupNames[classify(r,20)],
+      r.matches_2024_code==="True",values],"Rendered FIA table for "+r.fia_fips);
+    passed++;
+  }
+  console.log("Verified rendered FIA tables",displayed.length,"measurement rows",displayed.length*measures.length);
+  const selectGroup=k=>evaluate("document.querySelector('#us-groups [data-group="+k+"]').click()");
+  await selectGroup("both");
+  const subset=await downloaded("save-national","us-coverage-both-20.json");
+  assert.deepEqual(subset.records,full.records.filter(r=>r.group==="both"));
+  closeEnough(subset.groups.both.estimatedAcres,cohort(20).reduce((sum,r)=>sum+Number(r.all_acres),0));
+  await change("us-limit",10);
+  await test(el("us-list")+".children.length===0 && "+el("us-detail")+".hidden && "+
+    el("save-national")+".disabled && !"+el("us-empty")+".hidden","No misleading empty cohort");
+  await change("us-limit",20);await selectGroup("precision");
+  await test(textHas("us-code","23021")+" && "+textHas("us-road","No positive"),"Piscataquis route exclusion");
+  await click("us-reset");
+  await change("us-search","02201","input");
+  await test(textHas("us-code","02201")+" && !"+el("us-unmapped")+".hidden && "+
+    textHas("us-grid","No pixels"),"Keep historical reporting codes");
+  await change("us-search",areas.find(r=>r.all_removals_ft3_yr==="").fia_fips,"input");
+  await test(textHas("us-measures","Missing"),"Unavailable estimate remains missing");
+  await click("us-reset");
+  await key("us-area-"+ordered[0].fia_fips,"ArrowDown");
+  await test(textHas("us-code",ordered[1].fia_fips)+" && document.activeElement.dataset.fips==="+
+    JSON.stringify(ordered[1].fia_fips),"Move to the next reporting area");
+  await change("us-state","AL");
+  await selectGroup("both");
+  await test(el("us-list")+".children.length===2 && "+textHas("us-code","01025"),"State and precision intersect");
+  for(const width of [390,320]) {
+    await viewport(width,844,true);
+    await widthCheck();
+    await test("['us-panel','us-detail','us-measures','us-groups'].every(k=>{const e=document.getElementById(k);"+
+      "return e.offsetWidth>0 && e.scrollWidth<=e.clientWidth})","National coverage fits "+width);
+    if(width===390) {await screen("mobile-us-coverage");await screen("mobile-us-detail","#us-detail");}
+  }
+  await click("us-close");await viewport(1480,1040);
+  await test("!"+el("us-panel")+".open","Close national coverage");
+  console.log("Verified US coverage",states.length,"scopes by 4 limits, both tests",results.join("/"),
+    "downloaded records",full.records.length,"subset",subset.records.length);
+}
+
 async function supportingMaps() {
   // The historical maps have separate viewers and CSVs. Exercise the rendered controls
   // so a broken viewer cannot pass on the strength of a working download link.
@@ -1570,6 +1698,7 @@ async function regression(first) {
 
 try {
   const first=await open();
+  if(!args.includes("--quick")) await coverageChecks(unquotedTable(join(base,"national/landscapes.csv"),629));
   if (args.includes("--maps")) {
     assert.ok(!args.some(s=>["--quick","--all","--frames"].includes(s)),"Use --maps by itself");
     await supportingMaps();

@@ -1,0 +1,257 @@
+Dated terrain, canopy cover and measured support on activity polygons
+ff-wp-03-bmd.38
+
+Verifier and read-only archive checks 1fbac596d6f1c2b32e42a0ad5705bc5278b1806f
+Published field edition and original processing code 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source archive SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+Publication and browser receipt in docs/delivery/artifacts/
+c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+
+Run from the project root unless marked. Logs are identified by SHA-256.
+The artifact filename is the BLAKE3 digest of these bytes. The first command
+checks the retained field products. The GIS replays below separately test
+the source transformations. Earlier prefixes have no claimed process exit.
+
+command=["python3","-BI","ingest/atlas_verify.py","/Volumes/USBNVME16TB/franken_forestry","--files","--cohorts"]
+source_sha256=8efee9d868cfc89301f07fb278645e75bb17f616d3300ef03e53af295865c190
+exit=0 bytes=914 log_sha256=efe4687dd1418514a903660664f8cffe955951b26ed0efea253f74ff09d0d049
+Activities 1357 surveys 8 supported 3 m cells 41361191 of 41869447
+Normalized return memberships 7990989912 sampled 162638314
+Public receipts 312824 bytes 94216185338 uncut points 15325382450
+Clips 405162 buffered memberships 13030907058 including repeated locations
+Completion cohort cohort-2024.json {"activities": 125, "buffered_memberships": 1027409717, "clips": 32310, "surveys": 4, "tiles": 27575, "uncut_points": 1405683932}
+Completion cohort dated.json {"activities": 288, "buffered_memberships": 2436497660, "clips": 75474, "surveys": 5, "tiles": 62235, "uncut_points": 3199615739}
+Registered native pixels 418508 boundary-only pixels 73872 full temporal and support checks passed
+Rehashed 5428 activity files and annual array
+Acquisition SHA-256 af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854
+Verified tables and receipts. Source bytes and geospatial transforms require the GIS replay.
+2024 {"centers":2788054,"supported":2772806,"terrain":2773637,"core_centers":2272351,"core_supported":2262469,"predicted_bins":895100,"validation_bins":895185,"complete_footprints":121,"supported_activities":125}
+2023-25 {"centers":6679795,"supported":6662675,"terrain":6664867,"core_centers":5422394,"core_supported":5410882,"predicted_bins":2056571,"validation_bins":2056704,"complete_footprints":284,"supported_activities":288}
+all {"centers":41869447,"supported":41361191,"terrain":41377246,"core_centers":35478641,"core_supported":35018390,"predicted_bins":12657967,"validation_bins":12659527,"complete_footprints":1337,"supported_activities":1357}
+Survey relative to completion {"after":518,"before":794,"overlap":45}
+
+Footprints, elevation, archive receipts and published tables
+Original exit records checked against the archived source and complete logs.
+
+command=["python3.13","-Bu","ingest/lidar_footprints.py","/Volumes/USBNVME16TB/franken_forestry"]
+source_sha256=74c907f1d7bc6a57722e1b400b3162a5d22148780daad0277629deb1b30aa824
+exit=0 bytes=154335 log_sha256=f1c937a287b3b1e089f166028ac5b452b00862b8b69ab51a2d49d714a15169ed
+Rebuilt footprints-first.json byte for byte for all 1,357 activities.
+
+command=["python3","-BI","ingest/atlas_capture.py","/Volumes/USBNVME16TB/franken_forestry","elevation"]
+source_sha256=9c4e96313631590bf8bc4354932b0174b48a457027632cc59ef214951e10e4dd
+exit=0 bytes=673 log_sha256=31a380cdc68448f9971290e391e8a58e1582c6b1bf49355d0ffb971d02086d67
+n31w093 494532972 affb00f4f6730c4109958332797d23a49368a8d377602e95eb4128981e67f429
+n31w094 522667162 1ff79e87a96831f65db95167636d9d7ba3abb513276bdc1e8900ac6322067c8d
+n32w093 507036705 2102618107983c089c29a2a3d0554a7a9a57e339b0ed8e1d0b1ff03b85c4081b
+n32w094 473028977 aab8742d4b45d7d9a748340f5c7057820a45a4672ea8955d7478620ae88c43b6
+n32w095 486094346 f07c47f7b8024545a7e158f87f62ee02743f91d5c039d45c66d59b3b1127e4a9
+n33w093 507841262 fa74c2f09b418bae07fe5d3cbe7a0c86e64f385f24ff55614b3df868c2ba3ba7
+n33w094 484364512 fb8650b1f818ff8a3169927e43437ce2e7b8456ecda344b675a8e16371bc3ce3
+7 checked 3475565936 bytes e0ce00cd6bc35e171261a258c15851c5cd63bb72eb8c1a0eb22f1c6a8f57fc40
+
+command=["python3.13","-Bu","ingest/lidar_sources.py","/Volumes/USBNVME16TB/franken_forestry"]
+source_sha256=df510778cf2cbf78dcb8726853f0ed43cf034084ea2782229f61777b8a7bebeb
+exit=0 bytes=1035 log_sha256=00fe68248de4167af8770a8b3432bb9f73b80df41f062deb4b31c0922ef4db95
+projects 8 objects 312824 LAZ files 310955 points 15325382450
+vertical CRS in EPT 0 in WESM Counter({'5703': 8})
+publisher source rows with inserted false {'USGS_LPC_TX_Neches_B2_2016_LAS_2018': 3689, 'USGS_LPC_TX_Neches_B3_2016_LAS_2018': 3696}
+inventory {'objects': 312824, 'bytes': 94216185338, 'uncut_points': 15325382450, 'clips': 405162, 'buffered_memberships': 13030907058}
+objects.csv.gz 19462631 7329755ad82d4997e2ef33ad8438a936f7a7a2b48cc7e47bdfbe606aad472c21
+projects.csv 3234 f14e912817a35a52ebc4d56626d9f71e12a11ae78559a42aa36303c1a551987f
+clips.csv.gz 22209696 fcabae6f1b89d33623c9bf7733ecb9917e23086ea3de4b7f5638da453e9af229
+acquisition.json 819 af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854
+
+command=["python3.13","-Bu","ingest/lidar_report.py","/Volumes/USBNVME16TB/franken_forestry"]
+source_sha256=9ff01864d3206439c1198bdc9ee4b63f03f5b80cab7287f026756f05d59af31d
+exit=0 bytes=2796 log_sha256=c95b3c8abb6cd960f40284cc9775401401cc5e2641f76b4a8c0a7b88f1a7720b
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+verified native-grid.csv.gz 17151356 0f876923b2a7a7b34854bc8f748f261b5c26768a32e76406caa2050c11df82cd
+verified structure.csv 1562074 707e7a9667b50530ce37e1cb4544446d0ce4ee6961afa394ba5890cb5f633e7a
+verified height-profiles.csv 885618 c61f984e4acbc64a131fc667e023cf083334b0bcbd51649d55cda58c5be77948
+verified surveys.csv 2665 1bf6c4a6a298ecc33ed1f8ee3a22a89665895cbb10a99eb3ad0c7a138d0ee225
+verified quality.csv 11012 1408148ab11db3aede1224f3be93fec55077f0b86c15a8557ba5b664a06aebb5
+verified measurements.json 1174 d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695
+
+Rebuilt the three existing selections from their EPT hierarchy pages.
+Each LAZ node is counted once per project. A buffered return can belong
+to several activities. Counts in nested completion cohorts do not add.
+
+command=["nice","-n","15","python3.13","-Bu","/Users/jemanuel/projects/franken_forestry/ingest/lidar_tiles.py","/Volumes/USBNVME16TB/franken_forestry","footprints-first.json","cohort-2024.json","2024"]
+cwd=/Volumes/USBNVME16TB/franken_forestry/structure
+source_sha256=e43479c9cbf8e832ac62a5dba02049aecfd19d48e409ea94db353df6b45e7ec0
+exit=0 bytes=257 log_sha256=50b61abf754f929c83ac5f7e9e37c86a0ef4300bba3197cfd55baca947ca7e30
+LA_CPRA_B5_2019 pages 108 tiles 4886 points 230282934
+LA_Sabine_River_Lidar_A1_2018 pages 19 tiles 2054 points 107177385
+LA_Sabine_River_Lidar_A4_2018 pages 37 tiles 9298 points 451855653
+LA_Sabine_River_Lidar_A6_2018 pages 105 tiles 11337 points 616367960
+cohort-2024.json sha256=140df7dcfd670094251d8a53f63ec5dead28e1d9b8034def643f206caaddeffc
+
+command=["nice","-n","15","python3.13","-Bu","/Users/jemanuel/projects/franken_forestry/ingest/lidar_tiles.py","/Volumes/USBNVME16TB/franken_forestry","footprints-first.json","dated.json","2023","2024","2025"]
+cwd=/Volumes/USBNVME16TB/franken_forestry/structure
+source_sha256=e43479c9cbf8e832ac62a5dba02049aecfd19d48e409ea94db353df6b45e7ec0
+exit=0 bytes=331 log_sha256=f918886229053a05560ff2bee81fc80b75c6a0fdefbe39874ca23a033f98da41
+LA_CPRA_B5_2019 pages 242 tiles 15401 points 734812362
+LA_Sabine_River_Lidar_A1_2018 pages 56 tiles 11888 points 600636901
+LA_Sabine_River_Lidar_A4_2018 pages 44 tiles 14480 points 690836150
+LA_Sabine_River_Lidar_A6_2018 pages 161 tiles 19215 points 1096691713
+USGS_LPC_LA_Bayou_Nezpique_B1_2018 pages 9 tiles 1251 points 76638613
+dated.json sha256=0b071a30f2a49556bd29cf74b33ce4d2f2f213ff271d03de9f37efaaafef08d1
+
+command=["nice","-n","15","python3.13","-Bu","/Users/jemanuel/projects/franken_forestry/ingest/lidar_tiles.py","/Volumes/USBNVME16TB/franken_forestry","footprints-first.json","treatments-all.json","2010","2011","2012","2013","2014","2015","2016","2017","2018","2019","2020","2021","2022","2023","2024","2025","2026"]
+cwd=/Volumes/USBNVME16TB/franken_forestry/structure
+source_sha256=e43479c9cbf8e832ac62a5dba02049aecfd19d48e409ea94db353df6b45e7ec0
+exit=0 bytes=552 log_sha256=1d26760aafe992359f4f57b05549680551275df84adbcd6ecef24de2707e290c
+LA_CPRA_B5_2019 pages 733 tiles 67509 points 2952961448
+LA_Sabine_River_Lidar_A1_2018 pages 242 tiles 93636 points 4521782768
+LA_Sabine_River_Lidar_A4_2018 pages 182 tiles 57569 points 2759507972
+LA_Sabine_River_Lidar_A6_2018 pages 502 tiles 78949 points 4364160917
+USGS_LPC_LA_Bayou_Nezpique_B1_2018 pages 37 tiles 5481 points 299835557
+USGS_LPC_TX_Eastern_B3_2018_LAS_2019 pages 29 tiles 499 points 25098746
+USGS_LPC_TX_Neches_B2_2016_LAS_2018 pages 123 tiles 7230 points 393588579
+USGS_LPC_TX_Neches_B3_2016_LAS_2018 pages 5 tiles 82 points 8446463
+treatments-all.json sha256=e2da9a3980efc877ed26386953da91baf02e98136cfa3a63072971cd021c887c
+
+LAZ decoding and byte comparisons, including clips with zero points
+command=["nice","-n","15","python3.13","-X","faulthandler","-Bu","/Users/jemanuel/projects/franken_forestry/ingest/lidar_points.py","/Volumes/USBNVME16TB/franken_forestry","footprints-first.json","treatments-all.json","--workers","3","--replay"]
+cwd=/Volumes/USBNVME16TB/franken_forestry/structure
+source_sha256=7504867f3cb5a2e5a3b0adad643fad683cd37f41831f34054761749c0c143360
+interrupted bytes=62601 log_sha256=2c8f3ae31e6c5702026213d22196a848eba38a441e8d64327c112532d3d8bda8
+First 647 complete lines, six projects and 303,643 tiles. bytes=62204 log_sha256=feb186849f8d97b3de1f895b9b62c1168ec9eecda7ae65031a4fcac2541c22f2
+Discarded the four trailing log lines for an incomplete seventh project.
+Recomputed the full plan with lidar_tiles.plan and compared its packed
+bytes to treatments-all.json. Kept the original targets and selected
+only the last two projects for lidar_points.process with workers=3 and
+replay=True. Started both Neches projects at their first tile.
+Resumed subset exit=0 bytes=2117 log_sha256=b652020b694e67d8bd0db62511f01c23ff894d4a109fc46bab7ee1afa9c7eb44
+Combined 668 lines identical to both earlier full logs. bytes=64321 log_sha256=99f7c67dbf88ad75231a9f72ae2f722c3613890e9a5853d340fc39d78342d630
+Project / LAZ nodes / uncut points / buffered memberships
+LA_CPRA_B5_2019 67509 2952961448 2332068971
+LA_Sabine_River_Lidar_A1_2018 93636 4521782768 4318697132
+LA_Sabine_River_Lidar_A4_2018 57569 2759507972 2296168703
+LA_Sabine_River_Lidar_A6_2018 78949 4364160917 3543346356
+USGS_LPC_LA_Bayou_Nezpique_B1_2018 5481 299835557 271827420
+USGS_LPC_TX_Eastern_B3_2018_LAS_2019 499 25098746 12744194
+USGS_LPC_TX_Neches_B2_2016_LAS_2018 7230 393588579 254772632
+USGS_LPC_TX_Neches_B3_2016_LAS_2018 82 8446463 1281650
+
+Reconstruction of primary surface and section archives
+Before the replay preflight change, the original command could also create
+missing files. The archives were present for this verification. The newer
+read-only path was separately checked below. No uninterrupted exit is
+claimed for a recovered prefix.
+Earlier reference 1, 1054 activities. bytes=314435 log_sha256=a401a56865344202427045e9810d94f6ebc6a43924daea5ac4f8165418f7166a
+Earlier reference 2, 303 activities. bytes=90492 log_sha256=dd89fc1d7f1225d4141b6b8ed6f57a19f11a491b2de47c538070ec952b148b08
+Earlier 2024 surfaces, 125 activities. bytes=25994 log_sha256=84d87f7434a74542bfb874ed4688d109bfe3285e8c35a306dea7990d0c6a6be3
+Earlier dated surfaces, 288 activities. bytes=59867 log_sha256=4eaf19f54710c7db659adf3933581614937a769d1c4f28ec1759c612f80ce688
+Reproduction from structure/ with the original archive inputs
+python3.13 -Bu "$CODE/lidar_surfaces.py" "$DATA" treatments-all.json surfaces --sections sections --replay
+CODE is the absolute ingest/ directory. DATA is the atlas root.
+For the resumed jobs, --ids restricted reconstruction to the remaining
+activities. The reproduction command checks the entire roster.
+Original lidar_surfaces.py sha256=5bf2c9b96c57dde1398a7ede6d7803c78742e3992c346874b044b8f72ca1fb5e
+Interrupted run, 1,004 completed activities. bytes=299536 log_sha256=b1e91a96d432cfc6e9bc9f95c53bab0f16e9cf8754302ba2b61fdb88420d8c84
+Remaining subset 1, 177 activities, exit=0 bytes=52869 log_sha256=fff4789b1e9c4ee1749ac6b6480bbab019e7dc1a870e3550660fc2aa8ccc4359
+Sorted input IDs, one per line, sha256=0d85e7cf52681b2656f0aedf2d5adec317a54a34328c446c15212ad02837c186
+Remaining subset 2, 176 activities, exit=0 bytes=52601 log_sha256=139701ac1e161b4a9f67dfa80e9f3fa4cd71872e76a04bb2e20615a6cf50a24d
+Sorted input IDs, one per line, sha256=969db21a192a7dea52c0044f2f6da845efd30f59cc9cb520987dad1265583357
+Disjoint union equals the roster, with 1,357 distinct activity IDs.
+Matched surface and section hashes, support, validation, sampling
+denominators, median cell P95 and error estimates to structure.csv.
+The 1,357 earlier reference lines agree after excluding elapsed seconds.
+Separate return and section audit in docs/delivery/artifacts/
+6e90c2e4e43f2ef84798784b524c2402a332c5ed0078a9b7778d7cff2892a35a
+records 1357 full roster True {"boundary_intervals": 17468, "buffered": 13030907058, "eligible": 7990989912, "first": 4522347350, "observed": 10237898585, "occupied": 41376436, "p95": 41361191, "rejected": 2244840120, "sampled": 162638314, "without_ground": 1808267}
+Ordered activity, clip, surface, section SHA-256 8ffa46c6895b4c3a90911e207cf6b59e3871233d0535c1b1eea915f46eee904d
+Exact sample ranks and source fields. Height tests allow archived rounding. No terrain refit.
+
+Checks after adding read-only replay
+lidar_surfaces.py sha256=4a43bbdcfaf2b63a789c629fd4d4e276d8840545243b7b49cfb7ed634eefeb9a
+Primary replay covering all surveys, completion years and phases.
+21 controls exit=0 bytes=6165 log_sha256=9a6f872607306c63f9dbddf7c82fa9d4e570d3ea58be725c29ccfd77a98c80fa
+Selected IDs 2793241010602, 2975742010602, 2999363010602, 3869446010602, 4192345010602, 4321727010602, 4581048010602, 4872190010602, 4872222010602, 5387099010602, 5438416010602, 5872200010602, 5888756010602, 6286934010602, 6515989010602, 6516635010602, 6527901010602, 6539143010602, 6628091010602, 6702218010602, AC1670697010602
+
+command=["nice","-n","15","python3.13","-Bu","ingest/lidar_surfaces.py","/Volumes/USBNVME16TB/franken_forestry","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/selection.json","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/surfaces","--sections","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/sections","--replay"]
+source_sha256=4a43bbdcfaf2b63a789c629fd4d4e276d8840545243b7b49cfb7ed634eefeb9a
+exit=0 bytes=12011 log_sha256=db984f0513ea4831f9b5b102f2d1871d951460a374f08d46cdc7b34a2a6d021b
+Replayed all 42 supplementary surveys including empty returns. Matched
+each survey and sample receipt and all earlier non-timing log fields.
+Zero supported centers in 8 of 42 supplementary records.
+Negative control 5438416010602. Missing destinations formerly produced
+two files. The corrected replay refused before creating either directory.
+
+All primary terrain comparisons and GeoTIFFs
+
+command=["nice","-n","15","python3.13","-Bu","ingest/lidar_compare.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+source_sha256=b92810f69b4a816ffced4a94c76f84c74dd69e3d9befc37297fae7a243ed1355
+exit=0 bytes=306407 log_sha256=bbf90a8f1b02f57cff6fa4ee21f9c0c9dea674fda44a419210e7ecf7ffccc6ee
+Matched 1,357 pairs of terrain and GeoTIFF hashes, coverage counts and
+error summaries to the activity table. The 5,428 product sizes and
+modification times equal the snapshot taken before the raster replay.
+
+Independent calculations on the archived inputs
+Rechecked the earlier exit records and reproduced the same log bytes.
+
+command=["python3.13","-Bu","ingest/atlas_verify_terrain.py","/Volumes/USBNVME16TB/franken_forestry"]
+source_sha256=924e1164ad60e09b5d65975c5ec543d703aa04d77c76a3c895d7d3b8409f8e08
+exit=0 bytes=2243 log_sha256=cbe3ccbf48dd684b8c589abac2597f37c79c2c3a2282bcf4740024003b071c97
+DEM center memberships {'n31w093': 568762, 'n31w094': 3808768, 'n32w093': 19965858, 'n32w094': 9115324, 'n32w095': 2488018, 'n33w093': 4958184, 'n33w094': 964533}
+Primary terrain {'both': 41361191, 'centers': 41869447, 'farther_than_8m': 238746, 'fewer_than_48': 5184146, 'first_only': 18908, 'ground_only': 16055, 'held_bins': 12659527, 'neither': 473293, 'predicted': 12657967, 'slope_pct_last_bit': 10972217, 'terrain': 41377246, 'usgs_m_last_bit': 141}
+withheld_1m_bin below_5 5656099 / 5656469 MAE m 0.04503563064861729 95th abs m 0.12790278494358062
+withheld_1m_bin 5_to_below_15 6230755 / 6231184 MAE m 0.05074846244007243 95th abs m 0.14644800871610641
+withheld_1m_bin 15_or_more 770917 / 771110 MAE m 0.08381655236039602 95th abs m 0.2766923248767853
+withheld_1m_bin unknown 196 / 764 MAE m 0.14865668137927246 95th abs m 0.40208637714385986
+withheld_1m_bin all 12657967 / 12659527 MAE m 0.05021121980902438 95th abs m 0.14471775144338608
+usgs_at_3m_center below_5 18936031 / 18936031 MAE m 0.07973798013744245 95th abs m 0.20992279052734375
+usgs_at_3m_center 5_to_below_15 20043990 / 20043990 MAE m 0.1958960125537468 95th abs m 0.464752197265625
+usgs_at_3m_center 15_or_more 2397225 / 2397225 MAE m 0.42506899480938354 95th abs m 0.9259979248046875
+usgs_at_3m_center unknown 0 / 492201 MAE m None 95th abs m None
+usgs_at_3m_center all 41377246 / 41869447 MAE m 0.15601436116625775 95th abs m 0.46185302734375
+Matched 90 slope and survey summaries d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695
+
+command=["python3.13","-Bu","ingest/atlas_verify_structure.py","/Volumes/USBNVME16TB/franken_forestry","--geotiffs"]
+source_sha256=4aa8df8c2333d5f2232507477050eb8dffbd7222e9d8dd2925f8d297c3fae29d
+exit=0 bytes=655 log_sha256=91cf7d801cb47d026469181bc7cf30d6b81eb49afd836b31c75c21f797b7aa06
+checked contrasts 8142 memberships 418508 flags 2511048
+GeoTIFFs 1357 fine centers 41869447
+verified 93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215
+Single selected survey per footprint. No ground validation or treatment attribution.
+
+command=["python3","-BI","ingest/atlas_verify_history.py","/Volumes/USBNVME16TB/franken_forestry/structure/history"]
+source_sha256=3975cec8e51893e8905450e4f976616349bdf8d02d1e5a364b8ce52ac5dbe309
+exit=0 bytes=974 log_sha256=dcc0f895e6bfdd20566cf58c63a1459f94d0e14817cbd2751696434bc6b7f94f
+Manifest 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614 8 tables
+Locations 899614 footprint 397831 neighbour 501783
+Memberships 1120981 shared treatment 20367
+Audited 1357 activities 222548 zone-years 1284 observed completion years 1273 six-year matched comparisons
+footprint distinct 397831 ever removal 152622 repeat 23052 adjacent 7733 separated 17563
+neighbour distinct 501783 ever removal 128367 repeat 34389 adjacent 13443 separated 24876
+multiple_activities distinct 20367 ever removal 7206 repeat 957 adjacent 243 separated 747
+Earlier acquisition 794 whole years between 663 any removal 167 at least half 31 any wildfire 6
+Clearcut half at completion 97 / 155 four zones 143 [94, 95, 93, 0] common three-year 126 same year 81 union 108
+Commercial Thin half at completion 146 / 883 four zones 833 [141, 154, 139, 1] common three-year 773 same year 118 union 173
+Portable tables only. Nearby pixels can include unrecorded work. No field validation.
+
+The installed atlas was verified using its own extracted source.
+The added replay safeguards and cohort option are in the repository.
+The released archive and its manifest retain their original pins.
+
+command=["nice","-n","15","python3","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","--sources"]
+cwd=extracted atlas-source.zip
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1821 log_sha256=4812293b562ba4a57ca22a915eb33a0dae6dc0b936cba25f2b3375814512f8eb
+Verified source archive 143 files 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Survey scripts 1357 bytes 4161297164 GeoTIFFs 1357
+Flight indexes 1357 frames 10856 combined bytes 33886142815
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests True isolated False
+
+Interpretation
+The eight work units report EPSG 5703 for the vertical datum. None of
+their EPT records supplies a vertical code. Neches B2 and B3 retain the
+publisher flags for 3,689 and 3,696 source rows marked uninserted.
+The seven DEMs can share survey inputs. Withheld ground bins test local
+interpolation. The 3 m cells and registered 30 m pixels have different
+support. First returns give a cover proxy. Survey timing, partial coverage
+and later disturbances limit comparisons. This work establishes no
+independent field calibration, causal effect, tree volume, rights or access.

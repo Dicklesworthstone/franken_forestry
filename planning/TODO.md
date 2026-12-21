@@ -141,7 +141,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     WebKit at 320 pixels and Firefox at 390 pixels each matched
     107,723 height counts and 500,733 annual rows across all signal
     and spatial filter combinations. Check repeat counts for removals.
-- [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
+- [x] Measure topography and canopy returns (ff-wp-03-bmd.38).
+  [Retained measurements and replay results](../docs/delivery/artifacts/67c943e920ba6f5a95152592e2b3715d4a347bb74aaf8771ba11e40c0e15708d)
+  cover 1,357 activity polygons. The interpolator predicted 12,657,967
+  of 12,659,527 held bins with 5.02 cm mean absolute error.
   - [x] Compare activity polygons with actual work-unit geometry, acquisition
     windows and publication dates. Distinguish partial, absent and full support.
     Of 1,357 polygons, 1,337 fit within one unit. For 2024 completions, 121
@@ -174,13 +177,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
       the distinct clip counts of 32,310, 75,474 and 405,162.
     - [x] Require every selected archive and raster before replay. Reject
       duplicate IDs, missing outputs and capture-only skips. Compare the
-      new read-only path on 21 primary and three supplementary activity
-      archives across all eight primary survey projects.
+      read-only path on 21 primary records across all eight projects and
+      all 42 supplementary records, including eight with no supported cells.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.
       The second pass reproduced all 288 files byte for byte.
     - [x] Replay the full set of surfaces and section archives. Check
       1,054 previous and 303 new results against the published field
-      table. All 1,357 sample sizes, validation counts and hashes agree.
+      table. Recover a second run with 1,004 completed activities and
+      two disjoint sets of 177 and 176. All 1,357 sample sizes, validation
+      counts and hashes agree on both passes.
   - [x] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
     All 125 records completed in 2024 have structure measurements. Of 895,185

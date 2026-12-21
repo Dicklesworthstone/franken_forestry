@@ -3,6 +3,7 @@
 mod calibration;
 mod form;
 mod joint;
+mod predictions;
 mod project;
 mod selection;
 pub(super) mod survival;
@@ -149,15 +150,38 @@ fn mfia_fold_rule_fips_hash() {
     }
 }
 
+// Both release checks use the same immutable synthetic fit. Train once per
+// test binary so checking predictions does not repeat the entire search.
+fn fitted_panel() -> &'static (MfiaDesign, FiaHoldoutManifest, MfiaCandidate) {
+    use std::sync::OnceLock;
+    static PANEL: OnceLock<(MfiaDesign, FiaHoldoutManifest, MfiaCandidate)> = OnceLock::new();
+    PANEL.get_or_init(|| {
+        let mut design = diameter::tests::panel();
+        let held = calibration::bind(&mut design);
+        let candidate = design
+            .fit_candidate(&held, Some(&diameter::tests::protocol()), &control())
+            .unwrap();
+        (design, held, candidate)
+    })
+}
+
+fn check_growth_inputs(growth: &SurvivorGrowth, first: TreeTerms<'_>) {
+    assert_eq!(growth.increment_in(first, ExposureYears(0.)).unwrap(), 0.);
+    for years in [-1., f64::NAN, f64::INFINITY] {
+        assert!(growth.increment_in(first, ExposureYears(years)).is_err());
+    }
+    for z in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+        assert!(growth.dds5_in2(first, DiameterShock(z)).is_err());
+    }
+}
+
 #[test]
 #[ignore = "release experiment with five county folds, 79 models per fold per axis"]
 fn mfia_selection_per_submodel() {
-    let mut design = diameter::tests::panel();
-    let held = calibration::bind(&mut design);
+    let (design, held, candidate) = fitted_panel();
     let protocol = diameter::tests::protocol();
     let ctl = control();
-    let candidate = design.fit_candidate(&held, Some(&protocol), &ctl).unwrap();
-    calibration::check_fit(&design, &held, &candidate);
+    calibration::check_fit(design, held, candidate);
     let fitted = candidate.fit();
     joint::check_fit(fitted, &ctl);
     project::check_fit(fitted);
@@ -215,14 +239,7 @@ fn mfia_selection_per_submodel() {
                 .unwrap()
         );
     }
-    let first = TreeTerms::from(design.growth().next().unwrap());
-    assert_eq!(growth.increment_in(first, ExposureYears(0.)).unwrap(), 0.);
-    for years in [-1., f64::NAN, f64::INFINITY] {
-        assert!(growth.increment_in(first, ExposureYears(years)).is_err());
-    }
-    for z in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
-        assert!(growth.dds5_in2(first, DiameterShock(z)).is_err());
-    }
+    check_growth_inputs(growth, TreeTerms::from(design.growth().next().unwrap()));
     for (s, held) in design.growth().zip(&growth.selection().held) {
         assert_eq!(s.id, held.id);
         assert!(held.prediction > 0. && held.nll.is_finite());

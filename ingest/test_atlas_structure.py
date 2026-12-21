@@ -1,9 +1,12 @@
 """Small spatial and temporal boundary cases for the prespecified comparisons."""
+import csv
+from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
 
 import atlas_structure as s
+import atlas_verify_structure as verifier
 
 
 def record(work=2021, start=2017, end=2018, **changes):
@@ -24,6 +27,31 @@ def measurement(x, elevation=3, slope=2):
 
 
 class Pixels(unittest.TestCase):
+    def test_altered_summary_weights_and_membership(self):
+        def as_csv(rows):
+            return list(csv.DictReader(StringIO(s.csv_bytes(rows).decode())))
+
+        case, flags, bins = self.compare("terrain")
+        event = record()
+        group = dict(interior=set(flags), unshared=set(flags))
+        rows = [dict(cell_id=str(i), **measurement(1 if i < 5 else 10, 2)) for i in flags]
+        history = {i: dict(zip(s.YEARS, trace({2021: 9} if i < 5 else {}), strict=True)) for i in flags}
+        marks = [dict(terrain=v) for v in flags.values()]
+        args = (as_csv([case])[0], event, group, as_csv(rows), history, marks, as_csv(bins))
+        verifier.verify_case(*args)
+        with self.assertRaises(ValueError):
+            verifier.verify_case(*args[:-1], [dict(args[-1][0], weight="6")])
+        marks[5]["terrain"] = "removal"
+        with self.assertRaises(ValueError):
+            verifier.verify_case(*args)
+        tests = [self.compare("primary")[0], case]
+        data = as_csv(tests)
+        summary = as_csv(s.summary(tests))
+        verifier.verify_summary(data, summary)
+        summary[0]["mean"] = "0"
+        with self.assertRaises(ValueError):
+            verifier.verify_summary(data, summary)
+
     def compare(self, method, r=None, n=5, *, levels=False):
         rows = {i: measurement(1 if i < n else 10, 6 if levels and i < n else 2)
                 for i in range(n+8)}

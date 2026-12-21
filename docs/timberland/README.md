@@ -50,6 +50,98 @@ one record per activity for an operational question and one location per
 grid cell for a spatial question. Adding up all reported acres can count
 the same ground several times.
 
+### How many acres does a record represent?
+
+The [Forest Service timber harvest service](https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TimberHarvest_01/MapServer)
+describes voluntary spatial reporting by individual units. Some work
+can be missing. The snapshots cover an envelope in Louisiana and Texas,
+using [layer 0](https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TimberHarvest_01/MapServer/0)
+and [layer 11](https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TimberHarvest_01/MapServer/11).
+We matched each layer to its saved publisher list of object IDs. There
+were 746 and 611 features respectively. All 1,357 activity keys are
+distinct. They refer to 251 administrative activity units. A unit key can
+group several activities on separate pieces of land. It cannot identify
+the same stand through time.
+
+| Question | Measurement | Acres |
+| --- | --- | ---: |
+| What was planned? | Sum of the planned quantities on the records | 93,783.4 |
+| What was reported as accomplished? | Sum of the accomplished quantities | 94,051.4 |
+| How much area do the mapped records represent? | Add the polygons, counting every occurrence | 93,114.72 |
+| How much distinct land appears in these polygons? | Union of the mapped records | 88,512.07 |
+| How much of that land appears at least twice? | Union of all shared areas | 4,534.57 |
+
+The mapped total counts a place covered three times as three
+memberships. The distinct total counts it once. The shared total also
+counts it once. Subtracting the distinct total from the mapped total
+therefore counts **extra occurrences**, which can exceed the shared
+area. Of 752 intersecting pairs with positive area, 142 share at least
+one acre. Small intersections include narrow boundary slivers.
+
+**Try three records.** The Winn commercial thinning `AC1861343010602`
+reports 74 acres planned and accomplished. Its one polygon measures
+27.78 acres, with no overlap in this set. In Calcasieu, sanitation cut
+`4477535010602` lists 39 planned acres and 870 accomplished acres for
+38.84 mapped acres. In Angelina, thinning `AC2011337010602` lists 91
+for both quantities and maps to 828.03 acres. Neither a close match to
+the plan nor a conspicuous gap establishes which acres were worked.
+Keep the raw fields, compare the shape with dated imagery and request
+a completion map or field check before using an acreage for inventory.
+
+The mapped area differs from the accomplished figure by more than
+10% of the latter on 164 records and by more than 25% on 65. Eleven
+shapes cover less than half the reported acres and thirteen cover more
+than double. These thresholds help find cases to review. All records
+stay in the study. Twenty-two accomplished figures differ from plan.
+On 324 records the fiscal year of completion differs from the calendar
+year. The image comparisons use the completion day or its calendar year.
+
+**Geometry and sampling.** The original polygons contain 3,868 parts
+and 1,463 interior rings. We subtract holes and project the original
+vertices to CONUS Albers (EPSG 5070). Computing areas on the WGS84
+ellipsoid instead changes the summed area by 0.0053 acre. The largest
+per-record difference is less than 18 m². Neither check measures
+boundary accuracy. We split the boundaries into regions with identical
+activity membership, then independently check each polygon area, every
+positive pairwise intersection and the union. Earlier, same-day and
+later overlaps can cover the same place and must remain separate.
+
+| Center grid | Distinct centers | Median absolute area discrepancy | 95th percentile | Maximum |
+| --- | ---: | ---: | ---: | ---: |
+| 1 m aerial window | 358,196,201 | 0.0046% | 0.022% | 0.235% |
+| 3 m terrain window | 39,799,807 | 0.0252% | 0.128% | 1.647% |
+| 30 m annual change | 397,831 | 0.869% | 3.678% | 27.058% |
+
+Each discrepancy compares the number of centers inside one polygon times
+cell area with its projected area. The denominator is the projected area.
+A center counts geometrically even where observations fail. Use measured
+counts for image and height statistics. Center support alone says nothing
+about valid returns or spectral data. An acre here is 4,046.8564224 m².
+
+The directory `structure/area` holds the following files.
+
+* `activities.csv` retains both source quantities, activity codes, unit
+  and object identifiers, dates, polygon measurements and grid counts.
+* `overlap.csv` gives each intersecting pair once with both percentage
+  denominators. `regions.csv.gz` groups disjoint regions by their exact
+  set of activity IDs. Split the `members` column at the vertical bar.
+* `multiplicity.csv` counts ground by the number of covering activities.
+  `reporting-units.csv` reports distinct area **within** each unit.
+  Aggregating units can still count the same ground more than once.
+* `manifest.json` binds the inputs and five tables. The
+  [source reconciliation](../../ingest/atlas_area.py),
+  [area calculation](../../ingest/atlas_area_geometry.py) and
+  [portable audit](../../ingest/atlas_verify_area.py) keep their
+  assumptions separate.
+
+```bash
+python3 -BI ingest/atlas_verify_area.py "$DATA"
+python3.13 -Bu ingest/atlas_area.py "$DATA" --replay
+```
+
+The first command uses only the standard library. The second uses the
+GIS runtime described below. Keep the published paths in place for replay.
+
 ### Reading the survey layers
 
 * **FIA** reports sampled growing-stock timberland estimates. Growth and

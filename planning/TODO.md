@@ -122,14 +122,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Identify a case where reported and rasterized area differ by more
   than twofold. The 2012 Winn record AC1861343010602 reports 74 acres
   and covers 12,488 centers on the 3 m grid.
-- [ ] Reconcile both original public feature layers with every activity.
+- [x] Reconcile both original public feature layers with every activity.
   Verify dates, units, multiplicity, reported values, parts and holes.
-- [ ] Compare ellipsoid and projected areas. Account for overlapping
+  Match 746 and 611 source objects, including all 251 reporting units.
+- [x] Compare ellipsoid and projected areas. Account for overlapping
   activities, distinct ground, and the area represented by 1, 3 and 30 m
   grids. Check the discrepancy against the original attributes.
+  Count 88,512.07 distinct mapped acres. Of these, 4,534.57 acres
+  appear at least twice. Preserve all 24 twofold discrepancies.
 - [ ] Publish the evidence, verify area sums and explain which denominators
   are appropriate. Retain all reported values and show them beside the
   mapped measurements in the current viewer.
+  - [x] Reproduce the five tables and manifest byte for byte. Verify
+    membership sums, all 752 positive area pairs and the grid counts.
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 

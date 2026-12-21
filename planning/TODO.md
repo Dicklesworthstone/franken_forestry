@@ -227,6 +227,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
     and date coverage independent of image coverage.
   - [ ] Verify all 10,856 frames from the packed bytes, including
     masks, calendar, SHA-256 and regional support in the browser.
+  - [x] Specify the [overlapping image check](../docs/timberland/README.md#do-separate-exports-show-the-same-ground-the-same-way)
+    before comparing color values across activity exports. Keep all
+    752 pairs, even the 50 without a shared 1 m center.
+  - [ ] Reconcile 1 m and 3 m counts from the two masks against
+    the area tables. Repeat with the packed frames. Preserve gaps,
+    request differences, acquisition days and disagreement counts.
+  - [ ] Link each example to the same ground in both activities.
+    Verify the measured values and links in the local viewer.
   - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)
     before calculating shifted measurements.
   - [ ] Compare the baseline and four 3 m offsets on exactly the

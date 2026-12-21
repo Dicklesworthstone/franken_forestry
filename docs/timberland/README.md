@@ -1007,6 +1007,43 @@ shift a visible boundary. The flight polygons describe acquisition
 dates separately from the choice of image at overlapping tile edges.
 Do not substitute a tile's delivery date or infer sub-metre accuracy.
 
+### Do separate exports show the same ground the same way?
+
+Overlapping polygons sometimes request the same image location in
+different windows. The acquisition calendar and the geometry counts
+were known when these rules were set. We fixed the rules before
+comparing the separate exports on that ground.
+
+1. Keep all 752 unordered activity pairs with positive mapped overlap
+   in the acreage study. Intersect the two independently stored inside
+   masks on the same EPSG 5070 grid. Check the counts at 1 m and at
+   the centers of the nested 3 m cells. Preserve a positive intersection
+   with zero centers. Eight campaigns give 6,016 rows. At 1 m the sum
+   is 18,902,883 pairs of positions per campaign. A location shared
+   by three activities contributes three pairs.
+2. For each position identify the two export rectangles. Distinguish
+   identical requests, the same ordered image IDs in different windows
+   and different lists of IDs. Record day disagreements and missing
+   values. A band comparison needs two valid observations with the same
+   known acquisition date. Compare all four unsigned digital numbers
+   exactly, with no tolerance. Also count differences on the 3 m sample.
+3. Within each pair and campaign, report the number compared, the
+   number differing, the largest absolute single-band difference and
+   the sum of absolute differences across all bands. For the image
+   index require both red plus infrared sums to be positive. Compare
+   the fractions by cross multiplication. Count unequal ratios and
+   retain the largest absolute difference.
+4. For inspection, choose a shared position with the largest absolute
+   single-band difference. Break ties from north to south, then west
+   to east. When all four bands agree the example is simply the
+   northwesternmost position in the first supported row. Keep the
+   measurements in both records unchanged. Check the results against
+   the separate display packets.
+
+This checks agreement between requests. Even identical bytes can
+share a geometric offset, an incorrect date or a mosaic artifact.
+These comparisons cannot establish positional accuracy in the field.
+
 ### Comparing the same ground on dated aerial photographs
 
 A dark gap can predate an operation. A difference in the color of two

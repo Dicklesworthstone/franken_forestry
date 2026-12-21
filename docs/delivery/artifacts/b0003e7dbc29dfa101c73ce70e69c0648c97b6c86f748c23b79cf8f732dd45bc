@@ -1,0 +1,81 @@
+ff-wp-05-5uf.78
+Diagnostic synthetic panels with paired inputs. The prespecified extra terms sometimes reduce accuracy in other counties. No real-site mortality calibration, empirical crown effect, forecast qualification or card admission.
+
+Release study with three test files overlaid
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_mortality_selection_stress
+RCH 30162036042236788 on hz4, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 33277a1afb03285ac39a8c190291a4e42a5a2fac988015d9a49ad6b896cb5619
+[RCH] clean-overlay receipt: base=05d444ee543c9d14073837bdc985cac60701b64d overlay-fingerprint=e18b1bd84e35f584adc952230e3f48acd9ee177c5a59a063777fe1e00676677d tree=10d06a04475d9aeb0ad181c9c410d8cfb624571c
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 337 filtered out; finished in 323.14s
+Total 1 passed, 0 failed, 0 ignored.
+
+Growth targets with the same overlay
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236787 on vmi1293453, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 4a8f47da472a8020d00e735c8bf5f119f0ecd139a280c3d8394e23e3b36e3ae9
+[RCH] clean-overlay receipt: base=05d444ee543c9d14073837bdc985cac60701b64d overlay-fingerprint=e18b1bd84e35f584adc952230e3f48acd9ee177c5a59a063777fe1e00676677d tree=10d06a04475d9aeb0ad181c9c410d8cfb624571c
+Finished `dev` profile [unoptimized] target(s) in 1m 11s
+
+Integrated growth tests
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236847 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output fb0b3a592ef7574a31c4c67c7a51db289542d20e0f188027f2e8617ec59a40e3
+[RCH] clean-overlay receipt: base=721bc3c7d2a8eb85ae01ac5399e8aa7ad1958e66 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=e93d2dffd197c7e8ac1d49499a47f1418b5b00d7
+test fit::mfia::tests::selection::mfia_selection_design_has_new_counties_paired_inputs_and_distinct_risks ... ok
+test result: ok. 330 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 382.57s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 611 passed, 0 failed, 8 ignored.
+
+Independent reader tests
+python3 -BI -m unittest discover -s e2e -p 'test_wp05*.py'
+SHA-256 of full console output b17e0d16f737b58cdbdf10f2b6f43adea48bc7d5f5edac9e74fc50adb6d56d58
+
+Regenerate training and holdout panels, scores, clustered errors and complete search
+python3 -BI -u e2e/wp05_selection.py --input docs/delivery/artifacts/ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7 --refit-path
+SHA-256 of full console output 95dcf7b9afed21d0f81b39466d6992606517c11393c7749ceb64b3c4b740a51e
+BLAKE3 ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7 for the 300 reconstructed trials
+SHA-256 627bd74754f16a319d763267ef95dd36405ea2d853f693aa4a244a2de282405c crates/fforest-growth/src/fit/mfia/tests.rs
+SHA-256 22b6410c7b64fae33cdcd145049d7666e157828c18e418014dca7e20e178f93f crates/fforest-growth/src/fit/mfia/tests/selection.rs
+SHA-256 c6ad473e7579aef5d339f701aadc5b53eed3967b8f900d0cb3183e1a78758a06 crates/fforest-growth/src/fit/mfia/tests/survival.rs
+
+........................
+----------------------------------------------------------------------
+Ran 24 tests in 1.192s
+
+OK
+
+paired synthetic panels 300 SHA-256 6aff889700bcb5973120f6848c0d3825074ce761bdb1e4cce44d3c99d2bfdadb
+replayed 30 panels, 60 models, 11850 fold fits
+replayed 60 panels, 120 models, 23700 fold fits
+replayed 90 panels, 180 models, 35550 fold fits
+replayed 120 panels, 240 models, 47400 fold fits
+replayed 150 panels, 300 models, 59250 fold fits
+replayed 180 panels, 360 models, 71100 fold fits
+replayed 210 panels, 420 models, 82950 fold fits
+replayed 240 panels, 480 models, 94800 fold fits
+replayed 270 panels, 540 models, 106650 fold fits
+replayed 300 panels, 600 models, 118500 fold fits
+NumPy 2.5.4 models 600 paths 300 fold fits 118500 maximum score, SE and held-bin differences 6.295977073023096e-10 1.301736496372996e-12 3.801403636316536e-13
+Null {"chosen": {"BasalArea": 1, "DiameterSquared": 100, "EcoUnit": 1, "LargerBasalArea": 100, "LogDiameter": 1, "RelativeHeight": 3, "SiteIndex": 3, "Slope": 3, "SlopeCosAspect": 2, "SlopeSinAspect": 1, "Water": 2}, "crown_mean": null, "crown_median_se": null, "crown_nonzero": 0, "exact": 84, "excess_brier_change": 9.753520678835558e-05, "extras": 16, "failed": {"fixed": {}, "selection": {}}, "fitted": 100, "fixed": {"bias": -0.0012484580849975947, "bins": [{"excess_brier": 0.00011971531819911181, "n": 72596, "predicted": 0.11991832154352758, "true": 0.12175324713692788}, {"excess_brier": 0.0003207433990683964, "n": 50361, "predicted": 0.28547710869649456, "true": 0.28661372969624144}, {"excess_brier": 0.0005416302583987791, "n": 27872, "predicted": 0.4942636290169225, "true": 0.4962030101866805}, {"excess_brier": 0.0006030404632337358, "n": 21501, "predicted": 0.6953126891633928, "true": 0.6957364663062731}, {"excess_brier": 0.0002612108607380386, "n": 19670, "predicted": 0.9036662042049066, "true": 0.9029589474413191}], "excess_brier": 0.0003023131289232437, "n": 192000}, "losses": 16, "missing": 0, "pairs": 100, "panels": 100, "selected": {"bias": -0.0012654067279597937, "bins": [{"excess_brier": 0.0001470902915514821, "n": 72634, "predicted": 0.11988703073861322, "true": 0.12194925021596112}, {"excess_brier": 0.00043473608307159135, "n": 50360, "predicted": 0.2855259600369732, "true": 0.2867896975517056}, {"excess_brier": 0.0007297610665415602, "n": 27852, "predicted": 0.4943502327937039, "true": 0.4964186218396009}, {"excess_brier": 0.0007972505042357851, "n": 21427, "predicted": 0.6952175178243405, "true": 0.6952536718878356}, {"excess_brier": 0.00034398658169086313, "n": 19727, "predicted": 0.903754593219387, "true": 0.9022919063528505}], "excess_brier": 0.00039984833571159926, "n": 192000}, "terms_per_fit": {"2": 84, "3": 15, "4": 1}, "ties": 84, "wins": 0}
+Crown {"chosen": {"DiameterSquared": 100, "LargerBasalArea": 100, "LogCrown": 100, "LogDiameter": 3, "RelativeHeight": 1, "SiteIndex": 2, "SlopeCosAspect": 1, "Water": 1}, "crown_mean": -0.5558452258059942, "crown_median_se": 0.08189383306876413, "crown_nonzero": 100, "exact": 93, "excess_brier_change": -0.0037243901108952988, "extras": 7, "failed": {"fixed": {}, "selection": {}}, "fitted": 100, "fixed": {"bias": 0.0004064074346194495, "bins": [{"excess_brier": 0.001201748588750354, "n": 66767, "predicted": 0.12366861970018056, "true": 0.12428163975838286}, {"excess_brier": 0.004401128533936182, "n": 52572, "predicted": 0.285591635860056, "true": 0.2864293870438326}, {"excess_brier": 0.008297834997945643, "n": 28884, "predicted": 0.4943317070051769, "true": 0.4958577861044714}, {"excess_brier": 0.008146007660222799, "n": 22610, "predicted": 0.6964867602652213, "true": 0.6938087320655584}, {"excess_brier": 0.003007746371603105, "n": 21167, "predicted": 0.9050600619650512, "true": 0.8981374444937007}], "excess_brier": 0.004162157000193804, "n": 192000}, "losses": 0, "missing": 0, "pairs": 100, "panels": 100, "selected": {"bias": -0.0013081658441372918, "bins": [{"excess_brier": 0.00016696041030901738, "n": 69485, "predicted": 0.1194689912451259, "true": 0.12162708456445226}, {"excess_brier": 0.00047367477607431066, "n": 50231, "predicted": 0.28742331298606866, "true": 0.2891401420684802}, {"excess_brier": 0.0007788262632188895, "n": 28232, "predicted": 0.4940147919862577, "true": 0.4959819704372595}, {"excess_brier": 0.0008432901177752566, "n": 21661, "predicted": 0.6963351914379576, "true": 0.696516984427594}, {"excess_brier": 0.0003752628580088669, "n": 22391, "predicted": 0.9091131110008276, "true": 0.9071256823984942}], "excess_brier": 0.0004377668892985043, "n": 192000}, "terms_per_fit": {"3": 93, "4": 6, "5": 1}, "ties": 0, "wins": 100}
+County {"chosen": {"BasalArea": 2, "DiameterSquared": 99, "LargerBasalArea": 100, "LogCrown": 3, "LogDiameter": 2, "RelativeHeight": 2, "SiteIndex": 4, "Slope": 2, "SlopeCosAspect": 3, "SlopeSinAspect": 2, "Water": 1}, "crown_mean": -0.08991558269808908, "crown_median_se": 0.08496965189431986, "crown_nonzero": 3, "exact": 83, "excess_brier_change": 0.00016989505219752718, "extras": 17, "failed": {"fixed": {}, "selection": {}}, "fitted": 100, "fixed": {"bias": 0.0063125922725724565, "bins": [{"excess_brier": 0.007074247082216843, "n": 76796, "predicted": 0.12158194667104685, "true": 0.12185349700182756}, {"excess_brier": 0.02336471540928682, "n": 52785, "predicted": 0.2853947882780637, "true": 0.2848774357004706}, {"excess_brier": 0.0392493806142812, "n": 29080, "predicted": 0.4940320659458683, "true": 0.49006112296841836}, {"excess_brier": 0.04044748768860292, "n": 19965, "predicted": 0.6941246926476998, "true": 0.668367465009437}, {"excess_brier": 0.024560759190739672, "n": 13374, "predicted": 0.8878605914462815, "true": 0.8448035278792012}], "excess_brier": 0.021114385704105922, "n": 192000}, "losses": 17, "missing": 1, "pairs": 100, "panels": 100, "selected": {"bias": 0.006377537856888056, "bins": [{"excess_brier": 0.007176856893463857, "n": 76873, "predicted": 0.1210292397816631, "true": 0.122154054982326}, {"excess_brier": 0.023479431097282785, "n": 52525, "predicted": 0.2855269244813256, "true": 0.2846916645287585}, {"excess_brier": 0.03945558641986902, "n": 29179, "predicted": 0.49389266292319184, "true": 0.4890642071149641}, {"excess_brier": 0.04080103562410076, "n": 20011, "predicted": 0.6942846359562331, "true": 0.6672616152540922}, {"excess_brier": 0.024893691234342232, "n": 13412, "predicted": 0.8877970343529851, "true": 0.8441468718764223}], "excess_brier": 0.02128428075630345, "n": 192000}, "terms_per_fit": {"2": 84, "3": 13, "4": 2, "5": 1}, "ties": 83, "wins": 0}
+Synthetic selection diagnostic. No card, calibration or gate admission.

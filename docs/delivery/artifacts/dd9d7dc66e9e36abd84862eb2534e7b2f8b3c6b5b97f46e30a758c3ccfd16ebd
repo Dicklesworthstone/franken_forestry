@@ -1,0 +1,55 @@
+ff-wp-05-5uf.79
+Whole-stand checks before commit, covering staged ingrowth, valid boundaries, refusals and rollback in the actual slab. No fitted stand admitted. No semantic change to how age is supplied.
+
+Expected failures. Base f95d859a with only bd151_families.rs from 721bc3c7. The failed remote run has no overlay receipt.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --test bd151_families -- --test-threads=1 staged_recruits
+RCH 30162036042236851 on vmi1293453, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output b845b85cfb57b54cd9b3486706d08ba586b9033bb98e999e9bfec7c0761fae45
+test staged_recruits_cannot_commit_malformed_records ... FAILED
+test staged_recruits_cannot_escape_growth_box ... FAILED
+test staged_recruits_match_rebuild_on_closed_boundary ... FAILED
+test result: FAILED. 0 passed; 3 failed; 0 ignored; 0 measured; 11 filtered out; finished in 0.02s
+Total 0 passed, 3 failed, 0 ignored.
+
+Integrated growth tests
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236847 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output fb0b3a592ef7574a31c4c67c7a51db289542d20e0f188027f2e8617ec59a40e3
+[RCH] clean-overlay receipt: base=721bc3c7d2a8eb85ae01ac5399e8aa7ad1958e66 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=e93d2dffd197c7e8ac1d49499a47f1418b5b00d7
+test staged_recruits_cannot_commit_malformed_records ... ok
+test staged_recruits_cannot_escape_growth_box ... ok
+test staged_recruits_match_rebuild_on_closed_boundary ... ok
+test result: ok. 330 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 382.57s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.95s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 611 passed, 0 failed, 8 ignored.
+
+Integrated all growth targets
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236854 on ts1, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output aef1b5c441be33ddba37cc9d2ff32023d8f5b265f2b45542cf54c8503e3b3113
+[RCH] clean-overlay receipt: base=721bc3c7d2a8eb85ae01ac5399e8aa7ad1958e66 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=e93d2dffd197c7e8ac1d49499a47f1418b5b00d7
+Finished `dev` profile [unoptimized] target(s) in 11.74s
+
+Before implementation two invalid closings were accepted and the valid closed boundary was refused with code 700.
+SHA-256 34c35da13f436b9708f4a2b5eaf368235025822a08c8c988d567bd3020760e81 crates/fforest-growth/src/state/slab.rs
+SHA-256 66f3434babf12731b2b4a7eea5f025460633e1f830c4ebe54444a90398e47a1c crates/fforest-growth/src/families/contract.rs
+SHA-256 0d831d89d90395ca688a360e1bc7c3b8fe05cc7559a3c9756dab4896f60f5070 crates/fforest-growth/tests/bd151_families.rs

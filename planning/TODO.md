@@ -32,7 +32,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
     projection and acquisition reference. Keep downloads on the USB disk.
     - [x] Replay 27,575 tiles for the 2024 sample. The dated expansion added
-      34,660 files. Check the full traversal after all transfers finish.
+      34,660 files. The remaining 248,720 tiles have arrived. The full
+      traversal and byte replay still need to agree on all 310,955 tiles.
     - [ ] Recover the interrupted full clip batch. Isolate the prepared
       geometry index per worker, then compare all saved clip bytes with
       freshly decompressed tiles, including zero-length intersections.
@@ -86,6 +87,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Expose dated true-color and color-infrared views with effective
   scale, cloud and alignment limitations. Verify the current atlas and
   document exact source coverage, including partial observations.
+  - [x] Reproduce the first 24 four-band frames, dates and tables.
+    Check day pairing, empty zones and district omissions in 18 tests.
 
 ## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
 
@@ -93,6 +96,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   before computing outcomes. Check date coverage separately.
 - [ ] Recompute the footprint and nearby exclusions. Check overlap and
   the inside and outside dates independently on the shared 3 m grid.
+  - [x] Compare 112,438 direct distances with the region masks. Keep
+    the 127 activities without a later campaign. A separate earlier
+    comparison is possible by date alone for 1,248 records.
 - [ ] Retain valid counts, both component changes, per-date strata and
   unsupported activities, including reasons. Test the earlier period.
 - [ ] Compare four changes in assumptions and the earlier period. Replay
@@ -370,7 +376,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The verification](../docs/delivery/artifacts/bf4ddccb19f363ad6c99c185c2d50e73fe97851dee76c4adac95314051338abb)
     covers 75 numerical comparisons and 14 neutral axes. The committed
     growth suite at `f81bcf17` passed 607 tests and ignored seven.
-- [ ] Audit mortality selection on new panels (ff-wp-05-5uf.78).
+- [x] Audit mortality selection on new panels (ff-wp-05-5uf.78).
   - [x] Fix the design before drawing the panels. Use Philox kernel 1001,
     seeds 78000–78099 for training and 79000–79099 for evaluation, with
     40 counties of 48 stems per set. Use disjoint county labels. Repeat
@@ -381,22 +387,29 @@ done only with evidence: a commit, test output or bead close. When the list is e
     crown effect. Then add −0.55 × ln(crown fraction / 0.5) to log hazard.
     Finally replace that term with a county intercept from tile 25,
     normal with SD 0.65 and mean −0.65²/2. Keep independent censoring.
-  - [ ] Compare the existing paired one-SE choice with a fixed model
+  - [x] Compare the existing paired one-SE choice with a fixed model
     containing diameter squared and basal area in larger trees. Preserve
     the entire path, coefficients, clustered SEs and named failures.
     Count selection, including extras and crown intervals excluding zero
     using ±1.96 SE. This is diagnostic after selection.
-  - [ ] Independently regenerate held risks. Report bias, excess expected
+  - [x] Independently regenerate held risks. Report bias, excess expected
     Brier score (mean squared risk error), and calibration by predicted
     probability fifths of width 0.2. Count paired wins and ties. Keep all
     seeds, failed fits and assumptions visible. No model tuning.
-- [ ] Validate the whole stand with pending recruits (ff-wp-05-5uf.79).
+  - [x] [Reproduce the 300 panels](../docs/delivery/artifacts/b0003e7dbc29dfa101c73ce70e69c0648c97b6c86f748c23b79cf8f732dd45bc)
+    and all 118,500 candidate-fold fits. Crown improves every paired
+    evaluation when planted. With a hidden county effect, three of 100
+    fits select it with an interval excluding zero despite no true effect.
+- [x] Validate the whole stand with pending recruits (ff-wp-05-5uf.79).
   - [x] Trace the post-step check and the rebuild order. Include weights
     of newly staged trees, while preserving the established cohort age.
-  - [ ] Compare three failing paths at the original revision. Check
+  - [x] Compare three failing paths at the original revision. Check
     diameter, basal area, density, malformed columns and ID collisions.
-  - [ ] Verify rollback and exact agreement on a closed boundary after
+  - [x] Verify rollback and exact agreement on a closed boundary after
     the real slab rebuild. Repeat the growth tests and Clippy.
+  - [x] [Retain the three failures](../docs/delivery/artifacts/dd9d7dc66e9e36abd84862eb2534e7b2f8b3c6b5b97f46e30a758c3ccfd16ebd)
+    and the integrated results. At `721bc3c7` all 611 active tests passed,
+    eight were ignored and Clippy passed on all growth targets.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

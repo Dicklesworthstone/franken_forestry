@@ -1253,11 +1253,75 @@ fn validate_stage(
     stage: &RecordStage,
     require_sorted: bool,
 ) -> Result<(), StateError> {
-    if !stage.columns_aligned() {
+    validate_view(list, stage_view(stage), require_sorted)
+}
+
+fn stage_view(stage: &RecordStage) -> StandView<'_> {
+    StandView {
+        rec_id: &stage.rec_id,
+        species: &stage.species,
+        origin: &stage.origin,
+        dbh_in: &stage.dbh_in,
+        ht_ft: &stage.ht_ft,
+        tpa: &stage.tpa,
+        cr_pct: &stage.cr_pct,
+        defect: &stage.defect,
+        damage: &stage.damage,
+    }
+}
+
+impl StandViewMut<'_> {
+    /// The complete stand a rebuild would observe before any explicit drops.
+    /// Zero-weight rows retain their identity. Check both rosters without
+    /// changing the addition order in the caller's stage.
+    pub(crate) fn closing_records(&self) -> Result<Vec<TreeRecord>, StateError> {
+        let live = StandView {
+            rec_id: self.rec_id,
+            species: self.species,
+            origin: self.origin,
+            dbh_in: self.dbh_in,
+            ht_ft: self.ht_ft,
+            tpa: self.tpa,
+            cr_pct: self.cr_pct,
+            defect: self.defect,
+            damage: self.damage,
+        };
+        let pending = stage_view(self.staged);
+        validate_view(0, live, true)?;
+        validate_view(0, pending, false)?;
+        let mut records: Vec<_> = live.records().chain(pending.records()).collect();
+        if !self.staged.is_empty() {
+            records.sort_unstable_by_key(|r| r.rec_id);
+            if let Some(pair) = records.windows(2).find(|p| p[0].rec_id == p[1].rec_id) {
+                return Err(StateError::DuplicateRecordId {
+                    list: 0,
+                    rec_id: pair[0].rec_id,
+                });
+            }
+        }
+        Ok(records)
+    }
+}
+
+fn validate_view(
+    list: usize,
+    stage: StandView<'_>,
+    require_sorted: bool,
+) -> Result<(), StateError> {
+    let n = stage.rec_id.len();
+    if stage.species.len() != n
+        || stage.origin.len() != n
+        || stage.dbh_in.len() != n
+        || stage.ht_ft.len() != n
+        || stage.tpa.len() != n
+        || stage.cr_pct.len() != n
+        || stage.defect.len() != n
+        || stage.damage.len() != n
+    {
         return Err(StateError::ColumnLengthMismatch);
     }
     let mut prev: Option<u32> = None;
-    for i in 0..stage.len() {
+    for i in 0..n {
         let id = stage.rec_id[i];
         if id == VACANT_REC_ID {
             return Err(StateError::ReservedVacantRecId { list });

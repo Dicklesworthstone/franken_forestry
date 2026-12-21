@@ -376,6 +376,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Brier score (mean squared risk error), and calibration by predicted
     probability fifths of width 0.2. Count paired wins and ties. Keep all
     seeds, failed fits and assumptions visible. No model tuning.
+- [ ] Validate the whole stand with pending recruits (ff-wp-05-5uf.79).
+  - [x] Trace the post-step check and the rebuild order. Include weights
+    of newly staged trees, while preserving the established cohort age.
+  - [ ] Compare three failing paths at the original revision. Check
+    diameter, basal area, density, malformed columns and ID collisions.
+  - [ ] Verify rollback and exact agreement on a closed boundary after
+    the real slab rebuild. Repeat the growth tests and Clippy.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

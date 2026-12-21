@@ -731,6 +731,14 @@ inventory identity.
 Reclassification in/out sums also match exactly across products of the stand; a one-sided
 reclassification cannot create stock while passing the per-product numerical checks.
 
+When supplied a post-step validity box, `step_checked_with_box` checks the full
+closing roster before publishing any mutation. It includes pending recruits in
+ascending record order as in `WorldTreeSlab::rebuild`. Zero-weight rows retain
+their IDs and contribute no density. Ingrowth contributes to basal area,
+maximum diameter and SDI without changing cohort age. Invalid records and ID
+collisions refuse 218. A box violation refuses 700. The slab, metadata and
+pending additions all retain their opening values after either refusal.
+
 InventoryLimits bounds cell, history and transfer counts before graph construction. WorkBudget
 bounds exact multiword arithmetic. Exhaustion returns a typed error and no partial state.
 

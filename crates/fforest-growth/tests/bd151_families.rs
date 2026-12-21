@@ -1097,3 +1097,151 @@ fn step_override_default_identity_512_cases_and_skips_unowned_axes() {
     assert_eq!(s_a.encode_v1().unwrap(), s_b.encode_v1().unwrap());
     assert_eq!(wa, wb);
 }
+
+/// A member can enqueue trees before the slab is rebuilt. A box check
+/// must see the same live stand that the rebuild will produce.
+struct Recruit(RecordStage);
+
+impl GrowthModel for Recruit {
+    fn step(
+        &self,
+        _ctl: &KernelCtl<'_>,
+        s: &mut StandViewMut<'_>,
+        _w: &WorldDraw,
+        _ov: &StepOverride,
+        _env: &EnvPeriod,
+        _dt: Period,
+    ) -> Result<StepWitness, StepRefusal> {
+        s.dbh_in[0] += 0.25;
+        s.meta.at = ts("2032-01-01T00:00:00.000000Z");
+        *s.staged = self.0.clone();
+        Ok(StepWitness {
+            opening: ProductVec([10.; 6]),
+            closing: ProductVec([11.; 6]),
+            accretion: ProductVec([1.; 6]),
+            mortality: ProductVec::ZERO,
+            removals: ProductVec::ZERO,
+            reclass_in: ProductVec::ZERO,
+            reclass_out: ProductVec::ZERO,
+        })
+    }
+
+    fn partial_cycle(&self) -> Option<PartialCycleLaw> {
+        Some(PartialCycleLaw::CompoundSurvivalLinearIncrements)
+    }
+}
+
+fn recruits(entries: &[(u32, f32, f32)]) -> RecordStage {
+    let mut stage = RecordStage::new();
+    for &(rec_id, dbh_in, tpa) in entries {
+        stage.push(StagedRecord {
+            rec_id,
+            species: SpeciesCode(131),
+            origin: PackedOrigin::from_year(TreeOrigin::Ingrowth, 2032).unwrap(),
+            dbh_in,
+            ht_ft: 18.,
+            tpa,
+            cr_pct: 45,
+            defect: PackedDefect(0),
+            damage: PackedDamage::pack(0, 0, 0),
+        });
+    }
+    stage
+}
+
+fn with_recruits(
+    additions: RecordStage,
+    validity: &GrowthValidity,
+    expected: Option<fforest_core::refusal::RefusalCode>,
+) {
+    let cancel = NeverCancel;
+    let ctl = ctl_bitwise(&cancel);
+    let (env, dt) = env_5y();
+    let w = draw_with(
+        AxisSelection::new(vec![(FluxAxis::Ingrowth, mid("recruit"))]).unwrap(),
+        CoherenceMode::AdversarialIncoherent,
+    );
+    let mut meta = meta_sample(
+        "2027-01-01T00:00:00.000000Z",
+        site_sample(Known::Is(72.), Known::Is(EcoUnitCode("232Fa".to_owned()))),
+    );
+    let mut slab = slab_one(&[(10, TreeOrigin::Planted, 2005, 10., 60., 100.)]);
+    let mut stage = RecordStage::new();
+    let before = (slab.digest_v1().unwrap(), meta.clone(), stage.clone());
+    let check = StepBoxCheck {
+        validity,
+        regime_class: "planted-pine",
+        climate_class: "gulf-plain",
+        removal_release: None,
+    };
+    let result = {
+        let mut view = slab.stand_view_mut(0, &mut meta, &mut stage).unwrap();
+        step_checked_with_box(
+            &Recruit(additions),
+            &ctl,
+            &mut view,
+            &w,
+            &StepOverride::default(),
+            &env,
+            dt,
+            Some(&check),
+            None,
+        )
+    };
+    if let Some(code) = expected {
+        assert_eq!(result.unwrap_err().code(), code);
+        assert_eq!((slab.digest_v1().unwrap(), meta, stage), before);
+    } else {
+        result.unwrap();
+        let mut rebuilt = WorldTreeSlab::empty();
+        slab.rebuild(&[(0, stage)], &[], &mut rebuilt).unwrap();
+        let mut empty = RecordStage::new();
+        let view = rebuilt.stand_view_mut(0, &mut meta, &mut empty).unwrap();
+        let metrics = stand_metrics_from_view(&view, "planted-pine", "gulf-plain");
+        assert_eq!(metrics.age_y, Some(27));
+        assert_eq!(validity.state_in_box(&metrics), Ok(()));
+    }
+}
+
+#[test]
+fn staged_recruits_cannot_escape_growth_box() {
+    let base = box_sample(0., 70., vec![]);
+    with_recruits(recruits(&[(11, 5., 100.)]), &base, Some(REF_700));
+    with_recruits(recruits(&[(11, 25., 1.)]), &base, Some(REF_700));
+    let density = GrowthValidity {
+        sdi_max: 105.,
+        ..base
+    };
+    with_recruits(recruits(&[(11, 5., 20.)]), &density, Some(REF_700));
+}
+
+#[test]
+fn staged_recruits_cannot_commit_malformed_records() {
+    let validity = box_sample(0., 500., vec![]);
+    let mut broken = recruits(&[(11, 5., 1.)]);
+    broken.damage.clear();
+    let mut crown = recruits(&[(11, 5., 1.)]);
+    crown.cr_pct[0] = 101;
+    for bad in [
+        broken,
+        crown,
+        recruits(&[(11, 5., f32::NAN)]),
+        recruits(&[(11, -1., 2.)]),
+        recruits(&[(11, 5., 0.), (11, 7., 1.)]),
+        recruits(&[(10, 8., 2.)]),
+        recruits(&[(u32::MAX, 8., 2.)]),
+    ] {
+        with_recruits(bad, &validity, Some(REF_218));
+    }
+}
+
+#[test]
+fn staged_recruits_match_rebuild_on_closed_boundary() {
+    let new = recruits(&[(12, 6.7, 12.8), (11, 48., 0.), (4, 4.1, 5.4)]);
+    let rows = [(4.1_f32, 5.4_f32), (10.25, 100.), (6.7, 12.8)];
+    let mut exact = 0.;
+    for (d, t) in rows {
+        exact += K_BA * f64::from(d) * f64::from(d) * f64::from(t);
+    }
+    with_recruits(new, &box_sample(exact, exact, vec![]), None);
+}

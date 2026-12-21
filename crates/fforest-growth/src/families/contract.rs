@@ -1249,17 +1249,29 @@ pub(crate) fn stand_metrics_from_columns(
     regime_class: impl Into<String>,
     climate_class: impl Into<String>,
 ) -> StandMetrics {
+    stand_metrics_from_rows(
+        meta,
+        (0..dbh_in.len()).map(|i| (origin[i], dbh_in[i], tpa[i])),
+        regime_class,
+        climate_class,
+    )
+}
+
+fn stand_metrics_from_rows(
+    meta: &StandMeta,
+    rows: impl Iterator<Item = (PackedOrigin, f32, f32)>,
+    regime_class: impl Into<String>,
+    climate_class: impl Into<String>,
+) -> StandMetrics {
     let mut tpa_sum = 0.0_f64;
     let mut ba_sum = 0.0_f64;
     let mut max_dbh = 0.0_f32;
     let mut earliest_year: Option<i32> = None;
 
-    for i in 0..dbh_in.len() {
-        let t = tpa[i];
+    for (origin, d, t) in rows {
         if t <= 0.0 || !t.is_finite() {
             continue;
         }
-        let d = dbh_in[i];
         if d > max_dbh {
             max_dbh = d;
         }
@@ -1267,9 +1279,9 @@ pub(crate) fn stand_metrics_from_columns(
         let t64 = f64::from(t);
         tpa_sum += t64;
         ba_sum += K_BA * d64 * d64 * t64;
-        match origin[i].origin() {
+        match origin.origin() {
             TreeOrigin::Planted | TreeOrigin::Natural => {
-                let yr = i32::from(origin[i].calendar_year());
+                let yr = i32::from(origin.calendar_year());
                 earliest_year = Some(match earliest_year {
                     Some(prev) => prev.min(yr),
                     None => yr,
@@ -1679,11 +1691,15 @@ pub fn step_checked_with_box<M: GrowthModel + ?Sized>(
         res.map_err(|e| e.to_refusal())?
     };
     if let Some(bc) = box_check {
-        let next_metrics = stand_metrics_from_columns(
+        // Include new cohorts awaiting rebuild, in exactly the same order
+        // as the rebuilt slab. Refuse malformed additions before commit.
+        let closing = staged
+            .as_view(view.rec_id, view.species, view.origin)
+            .closing_records()
+            .map_err(|e| e.to_refusal())?;
+        let next_metrics = stand_metrics_from_rows(
             &staged.meta,
-            view.origin,
-            &staged.dbh_in,
-            &staged.tpa,
+            closing.iter().map(|r| (r.origin, r.dbh_in, r.tpa)),
             bc.regime_class,
             bc.climate_class,
         );

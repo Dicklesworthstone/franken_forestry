@@ -3,6 +3,23 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Compare national layer support and sampling error (ff-wp-03-bmd.47)
+
+- [x] Cross-check the 629 estimates against the FIA table and the
+  original national ranking. Reconcile plot counts, evaluations,
+  historical codes and the 40 state coverage totals.
+- [ ] Put the two questions side by side in the current atlas.
+  - [ ] Show the joint presence of all seven grids, a lidar footprint
+    and a positive mapped road distance in the same reporting area.
+  - [ ] Require a nonmissing relative sampling error at or below 20%
+    for each of acreage, volume, growth and removals. Let readers
+    change the cutoff and inspect missing estimates and plot counts.
+  - [ ] Reconcile both tests, either alone and neither by state and
+    in the full study. Keep each area's FIA evaluation and text code.
+- [ ] Verify lookups, filters, keyboard navigation, desktop and narrow
+  views. Check the actual download against the captured rows. Document
+  the denominators and their limits without assigning plots to land.
+
 ## Stress-test the mapped trip to a candidate mill (ff-wp-03-bmd.46)
 
 - [x] Inspect the existing in-state results. At 5752816010602 the mapped

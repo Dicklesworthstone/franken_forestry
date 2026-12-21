@@ -110,6 +110,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
     inspection, swipe, bad files and every method in Chrome.
   - [ ] Verify all 10,856 frames from the packed bytes, including
     masks, calendar, SHA-256 and regional support in the browser.
+  - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)
+    before calculating shifted measurements.
+  - [ ] Compare the baseline and four 3 m offsets on exactly the
+    same valid dates and centers. Check boundaries, denominators,
+    lost support and sign changes independently from display bytes.
+  - [ ] Expose the results by activity and group alongside the
+    original, unchanged primary comparison.
 
 ## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
 

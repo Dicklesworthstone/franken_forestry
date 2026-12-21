@@ -641,6 +641,35 @@ unrecorded treatments. The completion date may be much later than the
 start of work. This contrast cannot identify a cause, resolve individual
 trees, establish timber volume or validate the annual satellite classes.
 
+### How much could a three-metre displacement matter?
+
+This additional check was specified after inspecting the two examples
+above and before calculating any displaced result. The six comparisons
+above keep their original rules and results. This check asks how much
+one 3 m cell of displacement in the **later** image could change the
+primary contrast across completion.
+
+* Keep the original campaign pair, earlier observations and both zone
+  masks fixed. Read the later image at the original point and also 3 m
+  north, east, south and west in the projected grid. Discard a location
+  from all five calculations unless all five later values are in bounds,
+  valid and on the same unambiguous acquisition day as the unshifted
+  later observation. Require a valid, dated earlier observation too.
+  Points never wrap across a window edge.
+* Apply the primary date and matching rules on this common set. Keep the
+  100-per-side minimum and the total weight threshold of 500. Show the
+  original weight and contrast separately from the common-set baseline.
+  A lost observation can change the baseline even before displacement.
+* For each supported activity, record all five contrasts, the largest
+  absolute difference from the common baseline and whether their range
+  extends **strictly** across zero. Give each activity equal weight.
+  Report support, the median and 95th percentile of the largest changes,
+  the largest observed change and the count spanning zero for the whole
+  study and each activity group. Use linear interpolation between ranks.
+
+This is a sensitivity test. It does not estimate the actual displacement,
+correct the photographs or measure absolute positional accuracy.
+
 ## Comparing structure within one reported activity
 
 A survey can be years away from the reported work. Two places that

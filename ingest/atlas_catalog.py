@@ -19,7 +19,7 @@ from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regi
 from atlas_verify import checked, grouped, index as table_by_id, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "selection", "screen")
+         "flights", "photo_map", "photos", "selection", "exports", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -265,6 +265,7 @@ def flight_context(base, folder, rows, sample):
         row["flight"] = dict(sha256=item["packet_sha256"], reason=result["reason"], days=days,
                              contrast=float(result["contrast"]) if result["contrast"] else None,
                              prior=float(prior["contrast"]) if prior["contrast"] else None,
+                             prior_reason=prior["reason"],
                              mixed=any(len(d) > 1 for d in days),
                              partial=any(int(p["valid"]) < cal["pixels"] for p in study.photos[key].values()))
         if study.alignment:

@@ -178,6 +178,14 @@ can cover different activities. Choose **Aerial change across minus earlier**
 to subtract the earlier result within each activity supported in both
 periods before computing the group summary.
 
+Open **Records without support** to see how many activities each rule
+removed from the selected measure. An activity can fail several rules.
+The list gives one reason per omitted activity. **Save comparison (JSON)**
+keeps every ID, the filter settings, unrounded values, the group
+summaries and the digests of the source catalogs. A missing measurement
+is `null`. The exclusion is a separate field. The file also records the
+search text. Review that field before sharing a copy.
+
 ### Reading the survey layers
 
 * **FIA** reports sampled growing-stock timberland estimates. Growth and
@@ -512,6 +520,24 @@ to the atlas address. This 192.09 m strip runs at 38.66° and contains
 support. Their mean cell P95 is 24.56 m. Of 57,046 first returns,
 36,539 exceed 5 m. Reversing the strip changes the reading direction
 and preserves those counts.
+
+**Save strip measurements (JSON)** writes the geometry, survey dates,
+hashes and one row in `cells` for every 3 m footprint center in the
+strip. Use `columns` to read each row. Coordinates are in the WGS84
+Albers projection stored in `projection`. Distances along A–B start at
+A. A positive cross-track distance lies to the right when facing B.
+The screened first-return count can be positive where ground support
+is missing. Such a row has `null` P95 and counts above 2 m and 5 m.
+The export is independent of the drawing sample and point filter.
+
+Use `pixel30m` to look up each center in `annual.pixels`. Keep the ID
+as a 64-bit integer or text. A 30 m pixel can contain many 3 m centers.
+The example has 16 distinct native pixels and 656 annual values.
+The zone tells you whether the native center belongs to the footprint,
+the nearby comparison or neither. A pixel outside the stored history
+has no code vector. Codes 0, 16 and 255 lack observation support.
+Counting only the distinct footprint pixels avoids weighting the
+annual history by the number of fine centers along the line.
 
 ### Earlier surveys of 2024 activity polygons
 

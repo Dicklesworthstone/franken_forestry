@@ -1,0 +1,56 @@
+// node --test ingest/test_atlas_exports.mjs
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import {runInNewContext} from "node:vm";
+const source=["map","comparison","flights","transect","selection","exports"].map(k=>
+  readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
+const {segment,stripExport,comparisonExport}=runInNewContext(
+  source+"\n({segment,stripExport,comparisonExport})",{check:(ok,label)=>assert.ok(ok,label)});
+const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha256:"b",area_sha256:"c",
+  code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+test("strip exports use all 3 m centers, report gaps and do not duplicate annual history",()=>{
+  const id=70000*c.grid.width+40000;
+  const record={row:{id:"1"},win:{left:123,top:500,width:40,col:40000,row:70000},
+    native:new Map([[id,0],[id+1,1]]),s:{},meta:{ninside:1,structure:{flags:["other"]}},
+    data:{cell:[0,1,10,20],core:[1,0,1,0],p95:[0,4,NaN,NaN],first:[10,20,3,0],
+      over2:[0,15,0,0],over5:[0,2,0,0],dem:[4,7,0,NaN],
+      surface:[4,0,0,0,0,7,0,0,0,0,NaN,NaN,NaN,0,0,9,0,0,0,0],screen:[0],
+      annual:new Uint8Array(82).fill(9),multiplicity:[2]}};
+  const line=segment([1.5,1.5],[61.5,1.5],3);
+  const data=plain(stripExport(c,record,line,2024));
+  assert.deepEqual(data.summary,{centers:4,supported:2,meanCellP95M:2,supportedFirst:30,above5M:2});
+  assert.deepEqual(data.annual.pixels.map(p=>p.id),[id,id+1,id+2]);
+  assert.deepEqual(data.annual.pixels.map(p=>p.zone),["footprint","nearby","outside stored history"]);
+  assert.equal(data.annual.pixels[0].codes.length,41);
+  assert.equal(data.annual.pixels[0].coveringActivities,2);
+  assert.equal(data.annual.pixels[1].primaryComparison,null);
+  assert.equal(data.annual.pixels[2].codes,null);
+  assert.equal(data.cells[0][data.columns.indexOf("above5M")],0);
+  assert.equal(data.cells[2][data.columns.indexOf("above5M")],null);
+  assert.equal(data.cells[2][data.columns.indexOf("screenedFirst")],3);
+  const reverse=plain(stripExport(c,record,segment(line.b,line.a,3),2024));
+  assert.deepEqual(data.summary,reverse.summary);
+  assert.equal(reverse.cells[0][2],184.5);
+  const empty=stripExport(c,record,segment([0,10],[5,10],3),2024);
+  assert.equal(empty.cells.length,0);assert.equal(empty.summary.meanCellP95M,null);
+});
+
+test("comparison download includes every selected ID and accounts for omissions exactly once",()=>{
+  const a={id:"1",activity:"Commercial Thin",completed:"2019-04-20",district:"One",
+    area:{mapped_ac:5},acres:5,observed:10,removal:0,flight:{contrast:0,prior:0}};
+  const b={...a,id:"2",completed:"2026-03-16",area:{mapped_ac:2},acres:2,observed:0,removal:null,
+    flight:{contrast:null,prior:null,reason:"no_after",prior_reason:"no_prior"}};
+  for(const metric of ["removal","event","prior","paired"]) {
+    const x=plain(comparisonExport(c,[a,b],{query:"thin"},metric,"year"));
+    assert.equal(x.records.length,2);
+    assert.equal(x.summary[0].n,1);assert.equal(x.summary[0].mean,0);
+    assert.deepEqual(x.acres,{reported:7,mapped:7,distinct:5,repeated:2});
+    assert.equal(x.records[0].value,0);assert.equal(x.records[0].exclusion,null);
+    assert.equal(x.records[1].value,null);assert.ok(x.records[1].exclusion);
+    assert.deepEqual(x.omitted,[{reason:x.records[1].exclusion,n:1}]);
+    assert.doesNotMatch(x.omitted[0].reason,/undefined/);
+  }
+});

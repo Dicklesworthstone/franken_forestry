@@ -30,6 +30,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
       Require the complete data in an isolated staged review. Exercise
       the read-only verifier on 11 activity packages, 11 rasters and two
       eight-frame sequences. Verify 29 of 29 local script requests.
+    - [x] Export the selected filters and activity IDs, full-precision
+      values, source digests and a reason for each unsupported record.
+      Check a real browser download and mixed and zero support.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current
@@ -93,6 +96,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
     3 m grid independently of the plotted sample and return filter.
     The Calcasieu test strip includes 2,876 sample points, 648 centers
     and 57,046 first returns. Inspect the cutaway and aerial overlay.
+  - [x] Save all strip centers with their annual location keys.
+    Check the 648 downloaded centers against the original GeoTIFF
+    and all 656 annual values against 16 rows of the history table.
   - [ ] Include every acquisition with sample denominators and clip digests.
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.

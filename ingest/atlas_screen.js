@@ -227,6 +227,7 @@ function configureScreen() {
   renderOptions();
   configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();
   configureSelection();
+  configureExports();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
   on("browse","click",()=>{
     const open=$("finder").classList.toggle("open");

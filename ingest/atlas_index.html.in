@@ -161,6 +161,10 @@
       <div class="row"><span id="section-count"></span><button class="text" id="center-section">Center on returns</button></div>
       <div class="readout" id="point"></div>
       <p id="strip-cells"></p>
+      <div class="row">
+        <button class="text" id="save-strip">Save strip measurements (JSON)</button>
+        <span class="small">All 3 m centers and linked annual classes, including gaps</span>
+      </div>
       <p class="hint">Strip statistics use all 3 m centers in the strip, independent of the point filter.
         To follow a slope or stand edge, choose <button class="text" id="trace-map" data-target="views">Draw A–B on the survey map ↑</button></p>
       <details><summary>Full return counts by class and height</summary>
@@ -398,6 +402,11 @@
   </div>
   <p id="outcome-help" class="hint"></p>
   <p id="supported-summary" aria-live="polite"></p>
+  <details id="omissions">
+    <summary id="omission-count"></summary>
+    <p class="hint">Each omitted activity appears once under its first exclusion.</p>
+    <div id="omission-table" class="table-wrap" tabindex="0"></div>
+  </details>
   <div id="selection-range" class="hint"></div>
   <div id="selection-plot"></div>
   <details><summary>Values and district sensitivity</summary>
@@ -406,6 +415,8 @@
       recorded activities. Overlapping ground and related observations limit generalization.</p>
     <div id="selection-table" class="table-wrap" tabindex="0"></div>
   </details>
+  <button id="save-comparison">Save comparison (JSON)</button>
+  <p class="hint">Includes the filters, every selected ID, values or exclusions, and source digests.</p>
 </dialog>
 <dialog id="downloads" aria-labelledby="data-title">
   <div class="row heading"><h2 id="data-title">Guide &amp; data</h2><button id="close">Close</button></div>

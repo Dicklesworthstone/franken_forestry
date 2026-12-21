@@ -1,6 +1,7 @@
 // Run a private headless Chrome through an inherited pipe. No server or debugging port.
 // node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME | --review DATA/tmp/NAME] [--screens] [--all] [--frames]
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, statSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -36,6 +37,7 @@ const chrome=spawn(browser,[
   "--host-resolver-rules=MAP * ~NOTFOUND","about:blank"
 ],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
 const waiting=new Map(), problems=[], network=[], loaded=new Set(), decoder=new StringDecoder("utf8");
+const downloads=new Map();
 let seq=0, partial="", sessionId, atlasTarget, stderr="", closed=false;
 const shutdown=new Promise(resolve=>chrome.on("close",()=>{closed=true;resolve();}));
 chrome.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-1500);});
@@ -56,6 +58,9 @@ chrome.stdio[4].on("data",bytes=>{
       const url=msg.params.request.url;
       if (/^https?:/.test(url)) network.push(url);
       if(url.startsWith("file:") && url.endsWith(".js")) loaded.add(url);
+    } else if(msg.method==="Browser.downloadWillBegin" || msg.method==="Browser.downloadProgress") {
+      const {guid}=msg.params;
+      downloads.set(guid,{...downloads.get(guid),...msg.params});
     }
   }
 });
@@ -116,6 +121,34 @@ async function key(id,k,shift=false) {
 }
 async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
+}
+async function downloaded(button,name) {
+  const folder=join(profile,"export-checks");
+  mkdirSync(folder,{recursive:true});
+  assert.equal(realpathSync(folder),folder);
+  await call("Browser.setDownloadBehavior",{behavior:"allowAndName",downloadPath:folder,eventsEnabled:true},null);
+  downloads.clear();
+  await click(button);
+  const end=Date.now()+20000;
+  while(Date.now()<end) {
+    if(problems.length) throw new Error(problems.join("\n"));
+    const status=[...downloads.values()][0];
+    if(status?.state==="canceled") throw new Error("Canceled download "+name);
+    if(status?.state==="completed") {
+      assert.equal(downloads.size,1);
+      assert.equal(status.suggestedFilename,name);
+      assert.match(status.guid,/^[0-9a-f-]+$/i);
+      const data=readFileSync(join(folder,status.guid),"utf8");
+      const result=JSON.parse(data);
+      assert.equal(result.sha256.surveyCatalog,manifest.activity_catalog);
+      assert.equal(result.edition,sample?"test selection":review?"isolated full check":"published");
+      console.log("Export",name,"SHA-256",createHash("sha256").update(data).digest("hex"));
+      passed+=5;
+      return result;
+    }
+    await delay(60);
+  }
+  throw new Error("Missing download "+name);
 }
 async function loadAtlas() {
   // Target creation and attachment belong to the browser. No commands
@@ -496,6 +529,7 @@ async function filteredRecords(home) {
       el("selection-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
       "Support and sensitivity table for "+k);
     if(k==="event") await screen("selection-aerial");
+    await test("!"+el("omission-table")+".textContent.includes('undefined')","Known omissions for "+k);
     if(k==="priorHeight" && known && sample) await test(textHas("supported-summary","3 of 11")+
       " && "+textHas("selection-plot","-2.31 m"),"Strictly earlier surveys");
     if(k==="paired" && known && sample && Object.keys(flights).length===2)
@@ -508,6 +542,14 @@ async function filteredRecords(home) {
   if(known) {
     await checkLand(sample?["433.00","313.93","313.93","0.00"]:["62,272.40","62,286.59","62,234.65","51.94"]);
     await test(textHas("supported-summary",sample?"7 of 7":"883 of 930"),"Thinning comparison denominator");
+    const comparison=await downloaded("save-comparison","activities-removal-activity.json");
+    assert.equal(comparison.filters.activity,"Commercial Thin");
+    assert.equal(comparison.records.length,sample?7:930);
+    assert.equal(comparison.summary[0].n,sample?7:883);
+    assert.equal(comparison.records.filter(r=>r.value===null && r.exclusion).length,sample?0:47);
+    assert.equal(comparison.acres.distinct.toFixed(2),sample?"313.93":"62234.65");
+    assert.equal(comparison.omitted.reduce((n,r)=>n+r.n,0),sample?0:47);
+    passed+=6;
   }
   await viewport(320,720,true);await widthCheck();
   await test(panel+".scrollWidth<="+panel+".clientWidth","Selection at 320 px");
@@ -533,6 +575,22 @@ async function arbitraryLine(home) {
   await test(count+" && "+textHas("section-count","192.09 m")+" && "+textHas("line-coordinates","38.66°")+
     " && "+textHas("line-coordinates","319,975.50 N 888,013.50"),"Diagonal section coordinates and sample");
   await test(area,"Diagonal strip statistics from all cells");
+  const strip=await downloaded("save-strip","survey-strip-"+home+".json");
+  assert.equal(strip.activity.id,home);
+  assert.equal(strip.activity.rasterSHA256,manifest.geotiffs["structure/geotiff/"+home+".tif"]);
+  assert.equal(strip.cells.length,648);
+  assert.equal(strip.cells.reduce((total,r)=>total+r[strip.columns.indexOf("above5M")],0),36539);
+  assert.equal(strip.summary.supportedFirst,57046);
+  assert.equal(strip.summary.meanCellP95M.toFixed(2),"24.56");
+  assert.equal(strip.annual.displayYear,2025);
+  assert.ok(strip.annual.pixels.every(r=>r.codes==null || r.codes.length===41));
+  assert.equal(strip.annual.pixels.length,new Set(strip.cells.map(r=>r[4])).size);
+  // Reference from the matching 16 rows of history/cell-years.csv.gz.
+  const codes=strip.annual.pixels.map(r=>[r.id,r.codes]);
+  assert.equal(codes.length,16);
+  assert.equal(createHash("sha256").update(JSON.stringify(codes)).digest("hex"),
+    "46a000c00798f5070923a11df18afd9bb3dbb7c21236af32c7ea3c80ef9a4b82");
+  passed+=11;
   await click("cutaway");
   await test(textHas("cloud-count","2,876 in strip"),"Diagonal in the cloud");
   const angled=await evaluate(el("cloud")+".toDataURL()");

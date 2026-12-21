@@ -109,6 +109,10 @@ function drawSelection() {
     "Support is shown against all selected records in the group, including those outside the comparison period.");
   text("supported-summary",full.n?fraction(full.n,full.total)+" supported · "+
     fmt(full.districts)+(full.districts===1?" district":" districts"):"No support for this measure");
+  const excluded=omissions(matches,metric);
+  $("omissions").hidden=full.total===full.n;
+  text("omission-count","Records without support ("+fmt(full.total-full.n)+")");
+  table("omission-table",["First exclusion","Records"],excluded.map(([reason,n])=>[reason,fmt(n)]));
   const plot=$("selection-plot");
   plot.replaceChildren();
   const lo=Math.min(0,...eligible.map(g=>g.low)),hi=Math.max(0,...eligible.map(g=>g.high));

@@ -1768,7 +1768,13 @@ node ingest/atlas_browser.mjs "$DATA" --all --frames
 The [browser check](../../ingest/atlas_browser.mjs) compares resolved
 downloads, raster links and local script requests with the expected
 files. It also exercises the timeline, arbitrary sections, photo pairs,
-filters, keyboard navigation and narrow layouts. Passing these checks
+filters, keyboard navigation and narrow layouts. It requires exit
+status zero from the browser as well as the test driver. A separate
+profile is created in the system temporary directory for each run.
+Set `CHROME_BIN` to select a specific executable. In the 26-record
+test, the macOS Chrome app completed the page assertions but its
+shutdown watchdog returned status 2. Chrome Headless Shell 159.0.8154.6
+passed the same checks and exited cleanly. Passing these checks
 establishes what the tested browser could read from this copy. It cannot
 establish whether the records match current conditions in the field.
 

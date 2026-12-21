@@ -2,7 +2,8 @@
 // node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME | --review DATA/tmp/NAME] [--screens] [--all] [--frames]
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
-import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, statSync} from "node:fs";
+import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
+import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {setTimeout as delay} from "node:timers/promises";
@@ -31,9 +32,9 @@ const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const alignment=existsSync(join(dirname(photos),"alignment.json"));
 const browser=process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const profile=join(tmp,"jade-atlas-chrome");
-mkdirSync(profile,{recursive:true});
-assert.equal(realpathSync(profile),profile);
+// Fresh local browser state, independent of any previous atlas or user profile.
+// Browser artifacts and the actual downloaded evidence stay on the data disk.
+const profile=mkdtempSync(join(realpathSync(tmpdir()),"ff-atlas-chrome-"));
 const chrome=spawn(browser,[
   "--headless","--remote-debugging-pipe","--disable-gpu","--disable-background-networking",
   "--disable-extensions","--disable-component-update","--disable-sync","--no-first-run",
@@ -43,7 +44,14 @@ const chrome=spawn(browser,[
 const waiting=new Map(), problems=[], network=[], loaded=new Set(), decoder=new StringDecoder("utf8");
 const downloads=new Map();
 let seq=0, partial="", sessionId, atlasTarget, stderr="", closed=false;
-const shutdown=new Promise(resolve=>chrome.on("close",()=>{closed=true;resolve();}));
+// An exited headless browser can leave a sandbox helper holding stderr.
+// Wait for the browser's exit status and release our copy of that pipe.
+// Waiting for every inherited descriptor can hang an otherwise finished check.
+const shutdown=new Promise(resolve=>chrome.once("exit",(code,signal)=>{
+  closed=true;
+  chrome.stderr.destroy();
+  resolve({code,signal});
+}));
 chrome.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-1500);});
 chrome.on("error",e=>{throw e;});
 chrome.stdio[4].on("data",bytes=>{
@@ -127,7 +135,7 @@ async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
 }
 async function downloaded(button,name) {
-  const folder=join(profile,"export-checks");
+  const folder=join(tmp,"jade-atlas-chrome","export-checks");
   mkdirSync(folder,{recursive:true});
   assert.equal(realpathSync(folder),folder);
   await call("Browser.setDownloadBehavior",{behavior:"allowAndName",downloadPath:folder,eventsEnabled:true},null);
@@ -1149,10 +1157,13 @@ try {
   assert.deepEqual(network,[]);
   console.log("File",page,"bytes",statSync(page).size);
   console.log("Assertions",passed,"uncaught exceptions",problems.length,"HTTP requests",network.length);
+  await call("Target.closeTarget",{targetId:atlasTarget},null);
 } finally {
   if (!closed) {
-    try { await call("Browser.close",{},null); }
-    finally { chrome.stdio[3].end(); }
+    await call("Browser.close",{},null);
   }
-  await shutdown;
+  const exit=await shutdown;
+  chrome.stdio[3].end();
+  assert.equal(exit.code,0,"Headless Chrome failed "+(exit.signal||exit.code)+" "+stderr);
+  console.log("Headless Chrome exit",exit.code);
 }

@@ -1219,6 +1219,15 @@ The [calculation](../../ingest/atlas_naip_alignment.py) rereads original
 GeoTIFFs. The [independent check](../../ingest/atlas_audit_alignment.py)
 uses row and column indices in the decoded display arrays.
 
+For a group of activities open **Compare filtered records**, select
+**Sensitivity to a 3 m image offset**, then expand **How often do 3 m
+offsets change the sign?** Compare the main count with the count on
+common support. A dash under **Span zero** means there was no comparison.
+A zero means that none of the supported ranges extended to both sides
+of zero. The last three columns summarize the largest absolute change
+per activity. The download also keeps the main result and the five
+common readings in order from center to north, east, south and west.
+
 ## Comparing structure within one reported activity
 
 A survey can be years away from the reported work. Two places that

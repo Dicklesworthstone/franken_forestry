@@ -65,6 +65,11 @@ const outcomes={
     r=>{const [,,a,b]=r.trips;return a.reason==="ok" && b.reason==="ok"?(b.with_gaps_m-a.with_gaps_m)/1000:null;}]
 };
 
+function rankedValue(sorted,q) {
+  if(!sorted.length) return null;
+  const pos=(sorted.length-1)*q,i=Math.floor(pos);
+  return sorted[i]+(sorted[Math.ceil(pos)]-sorted[i])*(pos-i);
+}
 function activityStats(rows,measure) {
   const records=rows.map(r=>[measure(r),r.district]).filter(([x])=>Number.isFinite(x));
   records.sort(([x],[y])=>x-y);
@@ -72,17 +77,15 @@ function activityStats(rows,measure) {
   const result={total:rows.length,n,districts:districts.size};
   if(!n) return result;
   const mean=values=>values.reduce((v,[x])=>v+x,0)/values.length;
-  const at=q=>{
-    const pos=(n-1)*q,i=Math.floor(pos);
-    return records[i][0]+(records[Math.ceil(pos)][0]-records[i][0])*(pos-i);
-  };
+  const values=records.map(([x])=>x);
+  const at=q=>rankedValue(values,q);
   const omitted=districts.size>1?Array.from(districts,d=>mean(records.filter(([,label])=>label!==d))):[];
   return {...result,low:at(.25),median:at(.5),high:at(.75),mean:mean(records),
     negative:records.filter(([x])=>x<0).length,zero:records.filter(([x])=>x===0).length,
     drop:omitted.length?[Math.min(...omitted),Math.max(...omitted)]:null};
 }
 
-function groupStats(rows,group,measure) {
+function bySelectionGroup(rows,group,summary) {
   const grouped=new Map();
   for(const r of rows) {
     const name=group==="district"?r.district.replace(/ Ranger District$/,""):
@@ -91,10 +94,22 @@ function groupStats(rows,group,measure) {
     if(!grouped.has(name)) grouped.set(name,[]);
     grouped.get(name).push(r);
   }
-  const groups=Array.from(grouped,([label,members])=>({label,...activityStats(members,measure)}));
+  const groups=Array.from(grouped,([label,members])=>({label,...summary(members)}));
   groups.sort((a,b)=>group==="year"?b.label.localeCompare(a.label):
     b.total-a.total || a.label.localeCompare(b.label));
-  return [{label:"All selected",...activityStats(rows,measure)},...groups];
+  return [{label:"All selected",...summary(rows)},...groups];
+}
+function groupStats(rows,group,measure) {
+  return bySelectionGroup(rows,group,members=>activityStats(members,measure));
+}
+function offsetGroups(rows,group) {
+  return bySelectionGroup(rows,group,members=>{
+    const common=members.filter(r=>Number.isFinite(r.flight?.shift?.maximum));
+    const changes=common.map(r=>r.flight.shift.maximum).sort((a,b)=>a-b);
+    return {total:members.length,main:members.filter(r=>Number.isFinite(r.flight?.contrast)).length,
+      common:common.length,spansZero:common.filter(r=>r.flight.shift.spans).length,
+      median:rankedValue(changes,.5),p95:rankedValue(changes,.95),max:changes.at(-1)??null};
+  });
 }
 
 const flightRules={
@@ -117,15 +132,31 @@ function compareRules(rows,group,rule) {
     return {activity:row.activity,district:row.district,completed:row.completed,
       main,other,base:both?main:null,alternative:both?other:null,delta:both?main-other:null};
   });
-  const stats=key=>groupStats(paired,group,r=>r[key]);
-  const main=stats("main"),other=stats("other"),base=stats("base"),alt=stats("alternative");
-  return stats("delta").map((d,i)=>{
-    check([main,other,base,alt].every(items=>items[i].label===d.label) &&
-      d.n===base[i].n && d.n===alt[i].n,"Different support groups");
-    return {label:d.label,total:d.total,main:main[i].n,other:other[i].n,both:d.n,
-      mainMean:base[i].mean??null,otherMean:alt[i].mean??null,
+  return bySelectionGroup(paired,group,members=>{
+    const count=key=>members.filter(r=>Number.isFinite(r[key])).length;
+    const d=activityStats(members,r=>r.delta);
+    const mean=key=>d.n?members.reduce((s,r)=>s+(r[key]??0),0)/d.n:null;
+    return {total:d.total,main:count("main"),other:count("other"),both:d.n,
+      mainMean:mean("base"),otherMean:mean("alternative"),
       difference:d.mean??null,medianDifference:d.median??null,omitDistrict:d.drop??null};
   });
+}
+function flightSummaryTable(id,columns,rows) {
+  table(id,columns,rows);
+  const container=$(id);
+  for(const td of container.querySelectorAll("tbody td")) td.dataset.label=columns[td.cellIndex];
+  container.scrollTop=0;
+}
+function drawOffsets() {
+  const visible=$("outcome").value==="shift";
+  $("offset-summary").hidden=!visible;
+  if(!visible) return;
+  const data=offsetGroups(matches,$("group-by").value),all=data[0];
+  text("offset-result",all.common?fraction(all.spansZero,all.common)+
+    " supported contrasts span zero. Largest change "+fmt(all.max,5)+".":"No common support for all five positions.");
+  flightSummaryTable("offset-table",["Group","Main","Common","Span zero","Median","95th","Largest"],
+    data.map(g=>[g.label,fmt(g.main),fmt(g.common),g.common?fmt(g.spansZero):"—",
+      fmt(g.median,5),fmt(g.p95,5),fmt(g.max,5)]));
 }
 function drawRules() {
   const visible=$("outcome").value==="event";
@@ -137,11 +168,8 @@ function drawRules() {
     "Main mean "+value(all.mainMean)+" · Alternative "+value(all.otherMean)+
     " · Main minus alternative "+value(all.difference):"No selected activity supports both rules.");
   const columns=["Group","Main","Alternative","Both","Main mean","Alt. mean","Difference"];
-  table("matched-table",columns,
+  flightSummaryTable("matched-table",columns,
     data.map(g=>[g.label,fmt(g.main),fmt(g.other),fmt(g.both),value(g.mainMean),value(g.otherMean),value(g.difference)]));
-  const container=$("matched-table");
-  for(const td of container.querySelectorAll("tbody td")) td.dataset.label=columns[td.cellIndex];
-  container.scrollTop=0;
 }
 function drawSelection() {
   const metric=$("outcome").value,group=$("group-by").value;
@@ -166,6 +194,7 @@ function drawSelection() {
   text("supported-summary",full.n?fraction(full.n,full.total)+" supported · "+
     fmt(full.districts)+(full.districts===1?" district":" districts"):"No support for this measure");
   drawRules();
+  drawOffsets();
   const excluded=omissions(matches,metric);
   $("omissions").hidden=full.total===full.n;
   text("omission-count","Records without support ("+fmt(full.total-full.n)+")");

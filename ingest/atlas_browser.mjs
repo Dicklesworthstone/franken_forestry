@@ -412,7 +412,17 @@ async function photoControls(home) {
   await viewport(1480,1040);
   await pick(home);
   if(!sample) {
-    for (const [filter,count] of [["noafter",127],["mixed",481]]) {
+    const partial=new Set();
+    const [header,...images]=readFileSync(join(dirname(photos),"photos.csv"),"utf8").trimEnd().split(/\r?\n/);
+    // The nominal resolution field can contain a comma. Read both counts from the numeric suffix.
+    const fields=header.split(","),index=name=>fields.indexOf(name)-fields.length;
+    for(const row of images) {
+      const values=row.split(",");
+      if(Number(values.at(index("valid")))<Number(values.at(index("centers")))) partial.add(values[0]);
+    }
+    const overall=readAerialSummary("alignment-summary.csv").find(r=>r.label==="All records");
+    for(const [filter,count] of [["noafter",127],["mixed",481],["incomplete",partial.size],
+      ["spans",Number(overall.spans_zero)],["photopair",Number(overall.primary)],["photogap",rows.length-overall.primary]]) {
       await change("evidence",filter);
       await test(el("list")+".children.length==="+count,"Flight filter "+filter);
     }
@@ -725,24 +735,30 @@ async function areasAndComparisons(home) {
   }
   await click("reset");await pick(home);
 }
-async function compareFlightRules() {
+function readAerialSummary(name) {
   // Only the first field, the activity label, can contain a comma. Read
   // the numeric suffix independently of the inline JS selection logic.
-  const [head,...lines]=readFileSync(join(dirname(photos),"aerial-summary.csv"),"utf8").trimEnd().split("\n");
+  const [head,...lines]=readFileSync(join(dirname(photos),name),"utf8").trimEnd().split(/\r?\n/);
   const fields=head.split(",").slice(1);
-  const expected=new Map();
-  for(const line of lines) {
+  return lines.map(line=>{
     const parts=line.split(","),suffix=parts.splice(-fields.length);
     const label=parts.join(",").replace(/^"|"$/g,"").replace(/""/g,'"');
-    const values=Object.fromEntries(fields.map((field,i)=>[field,suffix[i]]));
+    return {label,...Object.fromEntries(fields.map((field,i)=>[field,suffix[i]]))};
+  });
+}
+function compareSummaryValue(actual,reference) {
+  if(reference==="") assert.equal(actual,null);
+  else assert.ok(Number.isFinite(actual) && Math.abs(actual-Number(reference))<1e-10,actual+" vs "+reference);
+  passed++;
+}
+async function compareFlightRules() {
+  const expected=new Map();
+  for(const values of readAerialSummary("aerial-summary.csv")) {
+    const {label}=values;
     if(!expected.has(label)) expected.set(label,new Map());
     expected.get(label).set(values.contrast,values);
   }
-  const compare=(actual,reference)=>{
-    if(reference==="") assert.equal(actual,null);
-    else assert.ok(Number.isFinite(actual) && Math.abs(actual-Number(reference))<1e-10,actual+" vs "+reference);
-    passed++;
-  };
+  const compare=compareSummaryValue;
   await evaluate("document.querySelector('#matched-rules summary').click()");
   for(const rule of ["deep","far","shared","season","prior"]) {
     await change("other-rule",rule);
@@ -784,6 +800,35 @@ async function compareFlightRules() {
   await evaluate("document.querySelector('#matched-rules summary').click()");
   console.log("Checked five alternative rules across",expected.size,"groups against aerial-summary.csv");
 }
+async function compareOffsets() {
+  const expected=readAerialSummary("alignment-summary.csv");
+  await evaluate("document.querySelector('#offset-summary summary').click()");
+  await test(el("offset-summary")+".open && !"+el("offset-summary")+".hidden && "+el("matched-rules")+".hidden",
+    "Offset distribution visible instead of the date comparison");
+  const file=await downloaded("save-comparison","activities-shift-activity.json");
+  assert.equal(file.sha256.alignment,manifest.aerial.alignment);
+  assert.deepEqual(file.offsets.positions,["center","north","east","south","west"]);
+  assert.equal(file.records.filter(r=>r.shift?.spans).length,file.offsets.summary[0].spansZero);
+  assert.equal(file.records.filter(r=>r.primary!=null).length,file.offsets.summary[0].main);
+  passed+=4;
+  if(!sample) assert.equal(file.offsets.summary.length,expected.length);
+  for(const r of expected) {
+    const g=file.offsets.summary.find(x=>x.label===(r.label==="All records"?"All selected":r.label));
+    if(!sample) compareSummaryValue(g.total,r.activities);
+    for(const [k,col] of [["main","primary"],["common","supported"],["spansZero","spans_zero"],
+      ["median","median_change"],["p95","p95_change"],["max","max_change"]]) compareSummaryValue(g[k],r[col]);
+  }
+  await screen("offset-groups","#offset-summary");
+  await change("group-by","year");
+  await test(el("offset-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
+    "Offset distributions by completion year");
+  await viewport(320,720,true);await widthCheck();
+  await test(el("offset-table")+".scrollWidth<="+el("offset-table")+".clientWidth","Mobile offset distribution fits");
+  await screen("mobile-offsets","#offset-summary");await viewport(1480,1040);
+  await change("group-by","activity");
+  await evaluate("document.querySelector('#offset-summary summary').click()");
+  console.log("Checked five displacement readings across",expected.length,"groups against alignment-summary.csv");
+}
 async function filteredRecords(home) {
   // Independent sums from regions.csv.gz and history/activities.csv.
   // Use the published roster or the documented eleven-record check.
@@ -820,6 +865,7 @@ async function filteredRecords(home) {
       await screen("selection-aerial");
       await compareFlightRules();
     }
+    if(k==="shift") await compareOffsets();
     if(k==="extra" && rows.some(r=>r.id==="6976004010602")) {
       const trips=await downloaded("save-comparison","activities-extra-activity.json");
       assert.equal(trips.summary[0].n,rows.length-1);

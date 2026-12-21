@@ -258,6 +258,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
       Both real example rows replayed from TIFFs and from display bytes.
   - [ ] Expose the results by activity and group alongside the
     original, unchanged primary comparison.
+    - [x] Show main and common support, ranges crossing zero, median,
+      95th percentile and maximum by activity, district or year. Save
+      all five positions alongside the original contrast. Match the
+      two sample groups to the independent CSV in Chrome. Pass 729
+      assertions on 26 activities with all 48 local scripts and no HTTP.
 
 ## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
 

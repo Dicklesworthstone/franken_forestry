@@ -48,10 +48,14 @@ function comparisonExport(c,rows,filters,metric,group,rule=null) {
     ...(paired?{sameActivities:{rule,alternative:flightRules[rule],
       difference:"Main minus alternative on records supported under both rules. Each activity has equal weight.",
       summary:compareRules(rows,group,rule)}}:{}),
+    ...(metric==="shift"?{offsets:{positions:["center","north","east","south","west"],metres:3,
+      spans:"At least one strictly positive and one strictly negative contrast on common support.",
+      summary:offsetGroups(rows,group)}}:{}),
     records:rows.map(r=>({id:r.id,activity:r.activity,state:r.state,district:r.district,completed:r.completed,
       survey:r.survey,surveyPosition:r.survey_position,reportedAcres:r.acres,mappedAcres:r.area.mapped_ac,
       value:measure(r)??null,exclusion:excludedBy(r,metric),surveyPacketSHA256:r.sha256,
       ...(paired?{alternative:ruleReading(r,rule)}:{}),
+      ...(metric==="shift"?{primary:r.flight?.contrast??null,shift:r.flight?.shift??null}:{}),
       photoIndexSHA256:r.flight?.sha256??null}))};
 }
 function pixelHistory(record,id,r,col) {

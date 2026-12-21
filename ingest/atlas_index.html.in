@@ -547,11 +547,20 @@
     <summary>Compare flight rules on the same activities</summary>
     <label>Alternative to the main comparison<select id="other-rule"></select></label>
     <div id="matched-result" class="readout" role="status"></div>
-    <div id="matched-table" class="table-wrap" tabindex="0" aria-label="Support and means by flight rule"></div>
+    <div id="matched-table" class="table-wrap flight-summary" tabindex="0" aria-label="Support and means by flight rule"></div>
     <p class="hint">The first two counts use each rule independently. The column labeled Both counts
       activities with two results. The means and their difference use those same activities, with equal weight.
       A negative difference means the main contrast is lower. Each method compares the image index
       inside and outside the polygon. The chart below keeps the main comparison on its full support.</p>
+  </details>
+  <details id="offset-summary" hidden>
+    <summary>How often do 3 m offsets change the sign?</summary>
+    <div id="offset-result" class="readout" role="status"></div>
+    <div id="offset-table" class="table-wrap flight-summary" tabindex="0" aria-label="Sensitivity to a 3 m offset"></div>
+    <p class="hint">Main counts the original contrasts. Common requires the same dated observations for
+      all five positions. Span zero counts ranges with both positive and negative values.
+      The last three columns summarize each activity’s largest absolute change from the common baseline.
+      The offsets test sensitivity. The actual alignment error is unknown.</p>
   </details>
   <details id="omissions">
     <summary id="omission-count"></summary>

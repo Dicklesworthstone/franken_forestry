@@ -5,8 +5,8 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 
 const code=readFileSync(new URL("./atlas_selection.js",import.meta.url),"utf8");
-const {selectedArea,activityStats,groupStats,outcomes,compareRules}=runInNewContext(
-  code+"\n({selectedArea,activityStats,groupStats,outcomes,compareRules})",
+const {selectedArea,activityStats,groupStats,outcomes,compareRules,offsetGroups}=runInNewContext(
+  code+"\n({selectedArea,activityStats,groupStats,outcomes,compareRules,offsetGroups})",
   {check:(ok,message)=>assert.ok(ok,message)}
 );
 const a={id:"A",acres:7,area:{mapped_ac:6},district:"One",activity:"Stand Clearcut (a)",
@@ -16,6 +16,20 @@ const b={id:"B",acres:6,area:{mapped_ac:5},district:"One",activity:"Stand Clearc
 const c={id:"C",acres:3,area:{mapped_ac:3},district:"Two",activity:"Commercial Thin",
   completed:"2021-12-01",height:8,survey_position:"before",contrast:[null,null],flight:{prior:0,contrast:null}};
 const blocks=[[1,["A"]],[2,["A","B"]],[3,["A","B","C"]]];
+
+test("offsets use common support for sign changes, tail ranks and true zeros",()=>{
+  const observed=(row,maximum,spans)=>({...row,flight:{...row.flight,shift:{maximum,spans}}});
+  const rows=[observed(a,0,false),observed(b,.03,true),observed(c,null,null),
+    {...b,id:"D",flight:{contrast:0,shift:{maximum:null,spans:null}}}];
+  const [all,clearcut,thin]=offsetGroups(rows,"activity");
+  assert.equal(all.total,4);assert.equal(all.main,3);assert.equal(all.common,2);
+  assert.equal(all.spansZero,1);assert.equal(all.median,.015);
+  assert.ok(Math.abs(all.p95-.0285)<1e-15);assert.equal(all.max,.03);
+  assert.equal(clearcut.common,2);assert.equal(thin.common,0);
+  assert.equal(thin.max,null);assert.equal(thin.median,null);assert.equal(thin.p95,null);
+  assert.equal(offsetGroups([rows[0]],"year")[0].max,0);
+  assert.equal(offsetGroups([rows[1]],"district")[0].p95,.03);
+});
 
 test("one vote per region including triple-use ground, recalculated after filtering",()=>{
   assert.deepEqual({...selectedArea([a,b,c],blocks)},{reported:16,mapped:14,distinct:6,repeated:5});

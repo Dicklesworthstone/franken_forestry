@@ -12,6 +12,20 @@ const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha25
   code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
 const plain=value=>JSON.parse(JSON.stringify(value));
 
+test("offset exports keep the unshifted main result separate from the five common readings",()=>{
+  const shift={reason:"ok",weight:550,maximum:.2,values:[0,-.2,0,.1,.1],spans:true};
+  const a={id:"1",acres:5,area:{mapped_ac:5},activity:"Thin",flight:{contrast:.31,shift}};
+  const b={id:"2",acres:2,area:{mapped_ac:2},activity:"Thin"};
+  const result=plain(comparisonExport(c,[a,b],{},"shift","activity"));
+  assert.deepEqual(result.offsets.positions,["center","north","east","south","west"]);
+  assert.equal(result.offsets.metres,3);
+  assert.equal(result.records[0].primary,.31);assert.equal(result.records[0].value,.2);
+  assert.deepEqual(result.records[0].shift,shift);
+  assert.equal(result.records[1].shift,null);assert.equal(result.records[1].primary,null);
+  assert.equal(result.offsets.summary[0].spansZero,1);
+  assert.equal(result.offsets.summary[0].p95,.2);
+});
+
 test("trip comparisons use the same two-state basis, keep true ties and explain unmatched records",()=>{
   const state={reason:"ok",network_m:4000.25,origin_gap_m:900,mill_gap_m:99.75,with_gaps_m:5000};
   const gaps={...state,network_m:3610.25,with_gaps_m:4610};

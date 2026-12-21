@@ -115,7 +115,8 @@ function listRows() {
   }
 }
 function linkRecord() {
-  const hash=current ? "#id="+current.row.id+"&year="+$("year").value+lineFragment() : "";
+  const hash=current ? "#id="+current.row.id+"&year="+$("year").value+
+    (current.useSecond?"&points=second":"")+lineFragment() : "";
   if (location.hash!==hash) window.history.replaceState(null,"",location.pathname+hash);
 }
 function setNotice(message,error=false) {
@@ -148,6 +149,7 @@ function resetVisuals(year,strip) {
   for (const detail of $("record").querySelectorAll("details")) detail.open=false;
   showIdentity();
   showPair();
+  pointSources();
   showArea();
   $("variant").value="0";showContrast();
   showChecks();
@@ -171,7 +173,7 @@ function resetVisuals(year,strip) {
   resetPhotos();
   $("record").dataset.id=s.activity_cn;
 }
-async function select(id,year,requested=false,rawLine=null) {
+async function select(id,year,requested=false,rawLine=null,useSecond=false) {
   const ticket=++generation;
   const row=byID.get(id);
   current=null;
@@ -191,9 +193,13 @@ async function select(id,year,requested=false,rawLine=null) {
     if (ticket!==generation) return;
     const record=await unpack(packet,row);
     if (ticket!==generation) return;
+    check(!useSecond || row.pair,"No second survey for this activity");
     if(row.pair) {
       record.second=await secondSurvey(await readScript(row,"secondRecord"),record);
       if (ticket!==generation) return;
+      record.second.points=await secondPoints(await readScript(row,"secondPoints"),record);
+      if (ticket!==generation) return;
+      record.useSecond=useSecond;
     }
     const strip=rawLine==null?null:restoreLine(rawLine,record.win);
     current=record;
@@ -275,7 +281,7 @@ function configureScreen() {
   let pending;
   window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
   function followLink(params) {
-    const requested=params.has("id") || params.has("year") || params.has("line");
+    const requested=params.has("id") || params.has("year") || params.has("line") || params.has("points");
     const id=params.has("id")?params.get("id"):catalog.home;
     const year=params.has("year")?Number(params.get("year")):null;
     if (requested) {
@@ -283,8 +289,10 @@ function configureScreen() {
       $("query").value="";
     }
     matches=filterRows();listRows();
-    const malformed=params.has("line") && (params.getAll("line").length!==1 || params.getAll("id").length!==1);
-    select(malformed?"":id,year,requested,params.get("line"));
+    const malformed=params.has("line") && (params.getAll("line").length!==1 || params.getAll("id").length!==1) ||
+      params.has("points") && (params.getAll("points").length!==1 || params.getAll("id").length!==1 ||
+        params.get("points")!=="second");
+    select(malformed?"":id,year,requested,params.get("line"),params.has("points"));
   }
   window.addEventListener("hashchange",()=>followLink(new URLSearchParams(location.hash.slice(1))));
   followLink(initial);

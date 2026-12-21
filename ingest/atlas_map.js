@@ -101,7 +101,7 @@ function raster() {
     ramp.append(node("span",low + " " + unit), bar, node("span",high + " " + unit));
     box.append(ramp, legend([[fraction(observed,visible)+" cells", "#276350"], ["Missing",noValue]]));
     text("map-help",paired?(layer==="secondHeight"?"Second survey P95. ":"Second minus primary at common centers. ")+
-      "The point cloud and section stay on the primary survey. The color scale clips extremes.":
+      "Choose the 3D point set separately. The color scale clips extremes.":
       "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
   } else if (layer==="groups") {
     comparisonRaster(g,box,pad);

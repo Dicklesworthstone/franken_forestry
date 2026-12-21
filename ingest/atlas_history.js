@@ -25,14 +25,19 @@ function timeSeries() {
   return years.map((year,k) => ({year, local:measure(indices,k), near:measure(near,k)}));
 }
 function drawHistory() {
-  const {survey,event} = current;
+  const {survey,event,second} = current;
   const s = Number(survey.start.slice(0,4)), e = Number(survey.end.slice(0,4));
+  const other=second?.r;
+  const s2=other && Number(other.second_start.slice(0,4)), e2=other && Number(other.second_end.slice(0,4));
   const completed = Number(event.completed.slice(0,4));
   const selected = Number($("year").value);
   const metric = classLabels[Number($("signal").value)];
   const chart = $("series"), ticks = $("ticks");
+  const period=(a,b)=>a===b?String(a):a+"–"+b;
   const items = [[metric,"#106453"],["Nearby share","#b15a2e"],
-    ["Survey "+(s===e?s:s+"–"+e),"#dfe7f2"],["Completion "+completed,"#f1cdb6"]];
+    [(second?"Primary ":"Survey ")+period(s,e),"#537bb1"]];
+  if(second) items.push(["Second "+period(s2,e2),"#77519a"]);
+  items.push(["Completion "+completed,"#f1cdb6"]);
   if (current.timeline.some(t=>!t.local.n)) items.push(["No support",noValue]);
   $("history-legend").replaceChildren(legend(items));
   chart.replaceChildren();ticks.replaceChildren();
@@ -40,6 +45,7 @@ function drawHistory() {
     const col=node("button");
     col.dataset.year=year;
     if (year>=s && year<=e) col.classList.add("survey");
+    if (second && year>=s2 && year<=e2) col.classList.add("other-survey");
     if (year===completed) col.classList.add("complete");
     if (!a.n) col.classList.add("none");
     else {
@@ -52,7 +58,10 @@ function drawHistory() {
       line.style.bottom=100*b.hit/b.n+"%";
       col.append(line);
     }
-    col.title=year+" · "+metric+" · "+fraction(a.hit,a.n)+" ("+pct(a.hit,a.n)+") · Nearby "+pct(b.hit,b.n);
+    col.title=year+" · "+metric+" · "+fraction(a.hit,a.n)+" ("+pct(a.hit,a.n)+") · Nearby "+pct(b.hit,b.n)+
+      (col.classList.contains("survey")?" · Primary survey "+survey.start+" to "+survey.end:"")+
+      (col.classList.contains("other-survey")?" · Second survey "+other.second_start+" to "+other.second_end:"")+
+      (year===completed?" · Completion "+event.completed:"");
     col.setAttribute("aria-label",col.title);
     col.setAttribute("aria-pressed",String(year===selected));
     col.tabIndex=year===selected?0:-1;

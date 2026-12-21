@@ -87,7 +87,8 @@
       <div id="pair-counts" aria-hidden="true"></div>
       <div id="pair-labels"></div>
       <p class="hint">3 m centers with a height measurement in the full footprint.
-        The headline figures, point cloud, profile and annual comparisons use the primary survey.</p>
+        Headline figures and annual comparisons use the primary survey.
+        Switch point sets to see the same strip on each survey.</p>
       <details id="pair-more"><summary>Acquisition dates, common centers and differences</summary>
         <div class="table-wrap" id="pair-support" tabindex="0"></div>
         <div class="table-wrap" id="pair-detail" tabindex="0"></div>
@@ -141,6 +142,10 @@
             <option value="pulse">Return order</option><option value="strip">Flight strip</option>
           </select>
         </div>
+        <div id="cloud-surveys" class="survey-choice" hidden>
+          <label>Point set <select id="point-source" aria-label="Survey for the point cloud and profile"></select></label>
+          <span id="cloud-period"></span>
+        </div>
         <div class="cloud-frame">
           <canvas id="cloud" tabindex="0" aria-label="Three-dimensional survey sample. Drag or use the arrow keys to rotate."></canvas>
           <button id="reset-view">Reset view</button>
@@ -173,6 +178,10 @@
             <option selected value="30">30 m</option><option value="60">60 m</option><option value="120">120 m</option></select></label>
         </div>
       </div>
+      <div id="section-surveys" class="survey-choice" hidden>
+        <label>Point set <select id="section-source" aria-label="Survey for the profile and point cloud"></select></label>
+        <span id="section-period"></span>
+      </div>
       <label class="slider">Position<input id="offset" type="range" min="0" step="1"><output for="offset" id="position"></output></label>
       <div class="row line-tools" id="line-readout" hidden>
         <span id="line-coordinates"></span><button class="text" id="reverse-line">Reverse A–B</button>
@@ -182,6 +191,7 @@
       <div class="row"><span id="section-count"></span><button class="text" id="center-section">Center on returns</button></div>
       <div class="readout" id="point"></div>
       <p id="strip-cells"></p>
+      <p id="other-strip" hidden></p>
       <div class="row">
         <button class="text" id="save-strip">Save strip measurements (JSON)</button>
         <span class="small">All 3 m centers and linked annual classes, including gaps</span>

@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {runInNewContext} from "node:vm";
-const source=["map","comparison","flights","transect","selection","exports"].map(k=>
+const source=["map","comparison","flights","transect","selection","surveys","exports"].map(k=>
   readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
-const {segment,stripExport,comparisonExport,reconcileGrids}=runInNewContext(
-  source+"\n({segment,stripExport,comparisonExport,reconcileGrids})",{check:(ok,label)=>assert.ok(ok,label)});
+const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet}=runInNewContext(
+  source+"\n({segment,stripExport,comparisonExport,reconcileGrids,validatePointSet})",
+  {check:(ok,label)=>assert.ok(ok,label)});
 const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha256:"b",area_sha256:"c",
   code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
 const plain=value=>JSON.parse(JSON.stringify(value));
@@ -52,6 +53,30 @@ test("strip exports use all 3 m centers, report gaps and do not duplicate annual
   assert.equal(reverse.cells[0][2],184.5);
   const empty=stripExport(c,record,segment([0,10],[5,10],3),2024);
   assert.equal(empty.cells.length,0);assert.equal(empty.summary.meanCellP95M,null);
+  assert.equal(data.displayedPoints,"primary");assert.equal(data.secondSummary,null);
+  record.row.pair={sha256:"x",point_sha256:"y",section_sha256:"z"};
+  record.second={r:{second:1424},data:{p95:[NaN,0,8,NaN],first:[5,10,20,4],
+    ground:[NaN,6,7,NaN],over5:[0,0,15,0]}};
+  record.useSecond=true;
+  const paired=plain(stripExport(c,record,line,2024));
+  assert.deepEqual(paired.summary,data.summary);
+  assert.deepEqual(paired.secondSummary,{centers:4,supported:2,meanCellP95M:4,supportedFirst:30,above5M:15});
+  assert.equal(paired.displayedPoints,"second");assert.equal(paired.secondSurvey.sectionSHA256,"z");
+  assert.equal(paired.secondSurvey.pointPacketSHA256,"y");
+  assert.deepEqual(paired.cells.map(r=>r.slice(-4)),[[null,5,null,null],[6,10,0,0],[7,20,8,15],[null,4,null,null]]);
+});
+
+test("second samples need unique observed returns and second-survey ground at their own locations",()=>{
+  const hist=n=>[n,...Array(10).fill(0)];
+  const run=(patch={},n=2,first=n)=>validatePointSet({
+    x_cm:[299,0],y_cm:[299,0],ordinal:[2,0],cls:[1,2],ret:[1,1],nret:[2,1],...patch
+  },{method:"ordered-3m-midpoints-1",eligible:n,sampled:n,by_class:[hist(n),...Array(4).fill(hist(0))],
+    first:hist(n)}, {row:{pair:{samples:n,eligible:n}},win:{width:3,height:1},index:[0,-1,1],
+    second:{r:{first_normalized:first,buffered_points:3},data:{ground:[0,NaN]}}});
+  run();run({},0);
+  assert.throws(()=>run({},2,1),/distribution/);
+  for(const bad of [{x_cm:[300,0]},{x_cm:[600,0]},{x_cm:[900,0]},{ordinal:[0,0]},
+    {ordinal:[3,0]},{ret:[3,1]},{cls:[0,2]}]) assert.throws(()=>run(bad),/Unmatched/);
 });
 
 test("comparison download includes every selected ID and accounts for omissions exactly once",()=>{

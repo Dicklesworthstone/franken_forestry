@@ -81,13 +81,27 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Audit all intersections and freeze the [comparison rules](../docs/timberland/README.md#where-a-second-survey-can-help)
   for the 42 records with two surveys. Include the two with less than
   half support. Keep the existing survey selections unchanged.
-- [ ] Traverse each second survey and verify the tile inventory. Reuse
+- [x] Traverse each second survey and verify the tile inventory. Reuse
   checksummed archives. Retrieve only missing public objects on the USB drive.
-- [ ] Rebuild clips and surfaces. Replay all bytes including empty clips.
-- [ ] Calculate joint support, paired terrain, height and cover on both
+  Six work units use 4,131 objects, 967 shared with the first pass.
+  Replay 4,040 tiles with 200,022,630 uncut point records.
+- [x] Rebuild clips and surfaces. Replay all bytes including empty clips.
+  Match all 4,531 clips and 42 surfaces, then all 42 section archives.
+- [x] Calculate joint support, paired terrain, height and cover on both
   masks. Verify boundaries, denominators, dates and gaps independently.
+  Reconcile 2,436,553 centers including 471,785 second-only measurements
+  and 125,539 with both. Check the inset separately. Survey inventory
+  SHA-256 `427cb2c3dff94c70d505421eb7f7fe55c23a7f36246662d64275c0b788615a9e`.
+- [x] Verify both sets of points in the same view. Independently read
+  139,555,445 second survey memberships for 3,668,150 drawing samples.
+  Compare all 84 scripts, dates, clips and profile bins against the CSVs.
+  Sample inventory SHA-256 `d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705`.
 - [ ] Publish coverage and disagreement in the current atlas and guide.
   Check all 42 records and the 1,315 records with one survey.
+  - [x] Check all 42 switches in a 59-record isolated selection. Pass
+    446 Chrome assertions including empty samples, both survey periods,
+    shared chart scales, invalid bookmarks, the Sabine profile and its
+    download. Read all 161 scripts with zero network requests.
 
 ## Inspect measured point profiles (ff-wp-03-bmd.40)
 
@@ -115,6 +129,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Save all strip centers with their annual location keys.
     Check the 648 downloaded centers against the original GeoTIFF
     and all 656 annual values against 16 rows of the history table.
+  - [x] Hold camera, scale and strip fixed across survey dates.
+    Reopen the earlier Sabine cloud from its address. Check both sets
+    of 237 centers and the 1,287 and 1,787 plotted returns.
   - [ ] Include every acquisition with sample denominators and clip digests.
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.

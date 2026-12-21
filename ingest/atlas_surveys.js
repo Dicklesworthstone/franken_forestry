@@ -9,6 +9,60 @@ const pairedLayers={
 const pairStatus=(p,q)=>2*Number(Number.isFinite(p))+Number(Number.isFinite(q));
 const pairCover=(a,i)=>Number.isFinite(a.p95[i])?100*a.over5[i]/a.first[i]:NaN;
 
+// The primary profile never changes. Both point sets use their own clip order
+// and ground planes, the same horizontal grid and a common display range.
+function activePoints(record) {
+  return record.useSecond?record.second.points:record;
+}
+function validatePointSet(d,p,record) {
+  const {row,second,win,index}=record;
+  const sum=a=>a.reduce((s,v)=>s+v,0);
+  const ids=new Set();
+  check(p.method==="ordered-3m-midpoints-1" && p.eligible===row.pair.eligible &&
+    p.sampled===Math.min(p.eligible,120000) && p.sampled===row.pair.samples &&
+    p.first.length===11 && sum(p.first)===second.r.first_normalized &&
+    p.by_class.length===5 && p.by_class.every(c=>c.length===11) && sum(p.by_class.map(sum))===p.eligible,
+    "Wrong return sample or height distribution");
+  for(let i=0;i<p.sampled;i++) {
+    const x=Math.floor(d.x_cm[i]/300),y=Math.floor(d.y_cm[i]/300);
+    const j=index[y*win.width+x];
+    check(x>=0 && x<win.width && y>=0 && y<win.height && j>=0 &&
+      Number.isFinite(second.data.ground[j]) && d.cls[i]>=1 && d.cls[i]<=5 &&
+      d.ret[i]>0 && d.ret[i]<=d.nret[i] && d.ordinal[i]>=0 && d.ordinal[i]<second.r.buffered_points &&
+      !ids.has(d.ordinal[i]),"Unmatched second survey return");
+    ids.add(d.ordinal[i]);
+  }
+}
+async function secondPoints(encoded,record) {
+  const {row,second:{r}}=record;
+  const obj=await envelope(encoded,row.pair.point_sha256,row.pair.samples===0);
+  const m=obj.meta,n=m.profile.sampled;
+  check(m.version===1 && m.id===row.id && m.surface===r.second_sha256 && m.clip===r.clip_sha256 &&
+    m.work_unit===r.second && m.survey===r.second_name && m.start===r.second_start && m.end===r.second_end &&
+    m.section===row.pair.section_sha256,"Different point origin or dates");
+  const data=unpackArrays(obj,{ordinal:["<i4",n],x_cm:["<i4",n],y_cm:["<i4",n],z_cm:["<i4",n],
+    height_mm:["<i4",n],cls:["|u1",n],ret:["|u1",n],nret:["|u1",n],strip:["<u2",n]});
+  validatePointSet(data,m.profile,record);
+  return {data,profile:m.profile};
+}
+function pointSources() {
+  const pair=current.second;
+  for(const [picker,panel,period] of [["point-source","cloud-surveys","cloud-period"],
+                                      ["section-source","section-surveys","section-period"]]) {
+    $(panel).hidden=!pair;
+    $(picker).replaceChildren();
+    text(period,"");
+    if(!pair) continue;
+    const {r}=pair,k=current.useSecond?"second":"primary";
+    option(picker,"Primary · "+r.primary,"primary");
+    option(picker,"Second · "+r.second,"second");
+    $(picker).value=k;
+    $(panel).classList.toggle("second",!!current.useSecond);
+    text(period,r[k+"_start"]+" to "+r[k+"_end"]+
+      (activePoints(current).profile.eligible?"":" · No supported returns"));
+  }
+}
+
 function checkPairGrid(record,extra,tests) {
   const {data:d,row}=record;
   check(tests.length===2 && tests[0].zone==="footprint" && tests[1].zone==="interior" &&
@@ -78,7 +132,7 @@ function coverageRaster(g,box,core,ground) {
   g.putImageData(img,0,0);
   box.append(legend(coverageKey(counts,ground?"ground":"structure")));
   text("map-help",(ground?"Ground planes":"Ground and a first return")+
-    " · The point cloud and profile stay on the primary survey. Inspect a center to read both surveys.");
+    " · Inspect a center to read both surveys. Choose a point set alongside the 3D view.");
 }
 function pairedValue(layer,d,i,b) {
   if(layer==="secondHeight") return b.p95[i];
@@ -128,5 +182,6 @@ function showPair() {
   pairs("pair-source",[["Primary",r.primary_name],["Second",r.second_name],
     ["Second unit quality",r.second_quality],["Second unit predicted ground bins",fraction(r.predicted_bins,r.validation_bins)],
     ["Second unit mean absolute holdout error",fmt(r.mae_m,3," m")],
-    ["Second clip list SHA-256",r.clip_sha256],["Second surface SHA-256",r.second_sha256]]);
+    ["Second clip list SHA-256",r.clip_sha256],["Second surface SHA-256",r.second_sha256],
+    ["Second section SHA-256",current.row.pair.section_sha256]]);
 }

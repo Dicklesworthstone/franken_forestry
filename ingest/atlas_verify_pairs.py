@@ -9,6 +9,7 @@ from array import array
 import base64
 from collections import Counter
 from datetime import date
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -25,9 +26,12 @@ from atlas_verify_history import match
 
 FILES = {"surveys.csv", "comparisons.csv", "centers.csv.gz", "projects.csv", "clips.csv.gz", "objects.csv.gz"}
 RELEASE = "427cb2c3dff94c70d505421eb7f7fe55c23a7f36246662d64275c0b788615a9e"
+SAMPLES = "d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705"
 SELECTION = "3b509c61b727f8aac162f51aa6157a4f467e2b37e7606a7bb5fb40c06e73cf6a"
 MEASUREMENTS = "d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695"
 FIELDS = {"cell": "<i4", "core": "|u1", "ground": "<f4", "first": "<i4", "p95": "<f4", "over5": "<i4"}
+POINTS = {"ordinal": "<i4", "x_cm": "<i4", "y_cm": "<i4", "z_cm": "<i4", "height_mm": "<i4",
+          "cls": "|u1", "ret": "|u1", "nret": "|u1", "strip": "<u2"}
 
 
 def survey(path, key, target, pin, n):
@@ -51,9 +55,10 @@ def survey(path, key, target, pin, n):
     return meta, raw
 
 
-def view(path, key, entry):
+def view(path, key, entry, *, sample=False):
     data = path.read_bytes()
-    left, right = b'window.secondRecord("'+key.encode()+b'","', b'");\n'
+    method, fields = (b"secondPoints", POINTS) if sample else (b"secondRecord", FIELDS)
+    left, right = b'window.'+method+b'("'+key.encode()+b'","', b'");\n'
     require(len(data) == entry["bytes"] and digest(data) == entry["sha256"]
             and data.startswith(left) and data.endswith(right), f"Different view at {key}")
     payload = base64.b64decode(data[len(left):-len(right)], validate=True)
@@ -62,11 +67,18 @@ def view(path, key, entry):
     size = int.from_bytes(raw[:4], "little")
     require(0 < size <= len(raw)-4 and size % 4 == 0, "Different packet header")
     meta = json.loads(raw[4:4+size])
-    require(meta["version"] == 1 and meta["id"] == meta["record"]["activity_cn"] == key
-            and meta["minimum"] == 100 and meta["layout"].keys() == FIELDS.keys(), "Incorrect survey packet")
-    n = meta["record"]["centers"]
+    require(meta["version"] == 1 and meta["id"] == key and meta["layout"].keys() == fields.keys(),
+            "Incorrect survey packet")
+    if sample:
+        n = meta["profile"]["sampled"]
+        require(type(n) is int and type(entry["eligible"]) is int and n >= 0
+                and meta["profile"]["eligible"] == entry["eligible"]
+                and n == entry["sampled"] == min(120000, entry["eligible"]), "Wrong point denominator")
+    else:
+        require(meta["record"]["activity_cn"] == key and meta["minimum"] == 100, "Incorrect activity")
+        n = meta["record"]["centers"]
     values, offset, start = {}, 0, 4+size
-    for name, kind in FIELDS.items():
+    for name, kind in fields.items():
         at = (offset+3)//4*4
         require(meta["layout"][name] == [kind, at, [n]]
                 and not any(raw[start+offset:start+at]), "Unexpected array layout")
@@ -74,6 +86,43 @@ def view(path, key, entry):
         values[name] = raw[start+at:start+offset]
     require(start+offset == len(raw), "Incorrect packet length")
     return meta, values
+
+
+def sampled(out, surveys, pin):
+    """Bind both browser callbacks to the same second return set without loading pickle or running JS."""
+    manifest = checked(out/"samples.json", pin)
+    products(out, manifest, {"height-profiles.csv"})
+    entries = manifest["views"]
+    require(manifest["surveys"] == RELEASE and entries.keys() == surveys.keys() and {k+".js" for k in entries}
+            == {f.name for f in (out/"samples").glob("*.js") if not f.name.startswith("._")}, "Different point views")
+    chain = sha256()
+    for key, r, rows in by_activity(out/"height-profiles.csv", surveys):
+        entry = entries[key]
+        section = out/"sections"/(key+".npz")
+        require(sha(section) == entry["section_sha256"], "Different second point file")
+        meta, arrays = view(out/"samples"/(key+".js"), key, entry, sample=True)
+        p = meta["profile"]
+        require(meta["work_unit"] == count(r, "second") and meta["survey"] == r["second_name"]
+                and meta["start"] == r["second_start"] and meta["end"] == r["second_end"]
+                and meta["clip"] == r["clip_sha256"] and meta["surface"] == r["second_sha256"]
+                and meta["section"] == entry["section_sha256"], "Wrong sample origin")
+        with zipfile.ZipFile(section) as src:
+            info = json.loads(vector(src, "meta", "|u1", 1_000_000))
+            require(info["id"] == key and info["surface_sha256"] == r["second_sha256"]
+                    and info["clip_sha256"] == r["clip_sha256"] and
+                    json.loads(vector(src, "profile", "|u1", 1_000_000)) == p, "Different second profile")
+            for name, kind in POINTS.items():
+                require(vector(src, name, kind, p["sampled"]) == arrays[name], "Changed point "+name)
+        require(p["classes"] == [1, 2, 3, 4, 5] and p["upper_after_low_m"] == [2, 5, 10, 15, 20, 25, 30, 40, 60]
+                and p["method"] == "ordered-3m-midpoints-1" and p["eligible"] == entry["eligible"] ==
+                sum(map(sum, p["by_class"])) and sum(p["first"]) == count(r, "first_normalized"),
+                "Different histogram counts")
+        for i, row in zip(range(11), rows, strict=True):
+            classes = {"class_"+str(c): h[i] for c, h in zip(p["classes"], p["by_class"], strict=True)}
+            equal(row, order=i, all_returns=sum(classes.values()), first_returns=p["first"][i], **classes)
+        chain.update((" ".join((key, meta["clip"], meta["surface"], meta["section"]))+"\n").encode("ascii"))
+    require(chain.hexdigest() == manifest["ordered_sha256"], "Different ordered section inventory")
+    return entries
 
 
 def unpack(raw):
@@ -226,6 +275,9 @@ def verify(base, pin):
     require(len(cohort) == 42 and cohort == surveys.keys() == plan["targets"].keys() == data["views"].keys(),
             "Different two-unit population")
     verify_sources(out, surveys, plan, data)
+    packets = sampled(out, surveys, SAMPLES)
+    print("Point views", len(packets), "samples", sum(v["sampled"] for v in packets.values()),
+          "eligible", sum(v["eligible"] for v in packets.values()), SAMPLES, flush=True)
     contrasts = by_activity(out/"comparisons.csv", surveys)
     rows = by_activity(out/"centers.csv.gz", surveys)
     totals = Counter()

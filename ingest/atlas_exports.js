@@ -2,7 +2,8 @@
 function sourcePins(c) {
   return {edition:c.sample?"test selection":c.review?"isolated full check":"published",
     sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,grids:c.grid_sha256,
-      surveyPairs:c.pairs_sha256??null,aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
+      surveyPairs:c.pairs_sha256??null,secondPoints:c.samples_sha256??null,
+      aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
 }
 function excludedBy(r,metric) {
   if(Number.isFinite(outcomes[metric][4](r))) return null;
@@ -48,6 +49,7 @@ function stripExport(c,record,line,year) {
   const second=record.second?.data;
   const cells=[],pixels=new Map();
   let count=0,first=0,above=0,sum=0;
+  let countB=0,firstB=0,aboveB=0,sumB=0;
   const point=([x,y])=>[win.left+x,win.top-y];
   for(let i=0;i<d.cell.length;i++) {
     const x=d.cell[i]%win.width*3+1.5, y=Math.floor(d.cell[i]/win.width)*3+1.5;
@@ -64,6 +66,9 @@ function stripExport(c,record,line,year) {
     }
     const good=Number.isFinite(d.p95[i]);
     if(good) {count++;first+=d.first[i];above+=d.over5[i];sum+=d.p95[i];}
+    if(second && Number.isFinite(second.p95[i])) {
+      countB++;firstB+=second.first[i];aboveB+=second.over5[i];sumB+=second.p95[i];
+    }
     cells.push([along,across,win.left+x,win.top-y,id,Boolean(d.core[i]),
       d.surface[5*i],fineValue("slope",d,i),d.dem[i],d.first[i],d.p95[i],
       good?d.over2[i]:null,good?d.over5[i]:null,
@@ -75,13 +80,17 @@ function stripExport(c,record,line,year) {
     activity:{id:row.id,type:row.activity,completed:row.completed,survey:row.survey,
       start:s.survey_start,end:s.survey_end,clipSHA256:s.clip_sha256,packetSHA256:row.sha256,
       rasterSHA256:s.geotiff_sha256},
+    displayedPoints:record.useSecond?"second":"primary",
     secondSurvey:record.second?{...record.second.r,packetSHA256:row.pair.sha256,
-      note:"These support totals cover the full footprint. The strip summary uses the primary survey."}:null,
+      pointPacketSHA256:row.pair.point_sha256,sectionSHA256:row.pair.section_sha256,
+      note:"These totals cover the footprint. Strip summaries for the two surveys are separate."}:null,
     projection:c.grid.crs,geometry:{a:point(line.a),b:point(line.b),widthM:line.width,
       lengthM:line.length,bearingDegreesFromGridNorth:line.bearing},
     membership:"All footprint grid centers in the closed rectangle. Right is positive facing B.",
     summary:{centers:cells.length,supported:count,meanCellP95M:count?sum/count:null,
       supportedFirst:first,above5M:above},
+    secondSummary:second?{centers:cells.length,supported:countB,meanCellP95M:countB?sumB/countB:null,
+      supportedFirst:firstB,above5M:aboveB}:null,
     columns:["alongM","rightM","eastingM","northingM","pixel30m","interior15m",
       "groundM","slopePct","demM","screenedFirst","firstP95M","above2M","above5M",
       ...(second?["secondGroundM","secondScreenedFirst","secondP95M","secondAbove5M"]:[])],

@@ -18,7 +18,7 @@ function filteredPoint(d,i,kind) {
   }
 }
 function pointPalette() {
-  const {data:d,profile:p} = current;
+  const {data:d,profile:p} = activePoints(current);
   const n = p.sampled, keep = $("filter").value, color = $("color").value;
   const mode = $("ordinate").value;
   const x = new Float64Array(n), y = new Float64Array(n), z = new Float32Array(n);
@@ -37,7 +37,15 @@ function pointPalette() {
     // Keep the same extent when filtering to ground or to an empty class.
     lo = Math.min(lo,z[i]); hi = Math.max(hi,z[i]);
   }
-  if (!n) { lo=0; hi=5; }
+  if(current.second) {
+    const other=current.useSecond?current.data:current.second.points.data;
+    const values=mode==="z"?other.z_cm:other.height_mm;
+    for(const v of values) {
+      const h=Math.fround(v/(mode==="z"?100:1000));
+      lo=Math.min(lo,h);hi=Math.max(hi,h);
+    }
+  }
+  if (!Number.isFinite(lo)) { lo=0; hi=5; }
   const keys = {
     height: [0,6,12,18,24,30,36].map((h,i)=>[(i===6?"≥":"")+h+" m",highColors[i]]),
     class: labels.slice(1).map((label,i)=>[label,lasColors[i+1]]),
@@ -55,7 +63,7 @@ function drawCloud() {
   const {x,y,z,lo,hi,colors,mode} = current.points;
   const cut=$("cutaway").checked;
   const order=cut && current.slice ? current.slice.pts.map(p=>p.i) : current.points.order;
-  const p=current.profile;
+  const p=activePoints(current).profile;
   text("cloud-count",fmt(order.length)+(cut?" in strip":" matching filter")+" from "+fmt(p.sampled)+
     " sampled returns. Full profile "+fmt(p.eligible)+" returns with ground support.");
   const {g,w,h,scale} = frame("cloud","#0e2a2c");
@@ -145,7 +153,7 @@ function drawCloud() {
   g.fillStyle="#f8d88e";g.fillText("N",32+25*sa,36-25*st*ca);
 }
 function returnSummary() {
-  const p=current.profile;
+  const p=activePoints(current).profile;
   const names=["< −1","−1 to 2","2 to 5","5 to 10","10 to 15","15 to 20","20 to 25","25 to 30",
     "30 to 40","40 to 60","> 60"];
   table("bins",["Height (m)","All","First","Unclassified","Ground","Low veg.","Med. veg.","High veg."],
@@ -155,7 +163,8 @@ function returnSummary() {
     }));
   text("profile-note",fmt(p.eligible)+" eligible returns before sampling. "+fmt(p.without_ground)+
     " lacked local ground support. The 2 m bin includes both limits. Higher bins include their upper limit. "+
-    "The drawing sample represents "+fraction(p.covered_cells,p.occupied_cells)+" occupied 3 m cells. "+
+    (p.occupied_cells?"The drawing sample represents "+fraction(p.covered_cells,p.occupied_cells)+" occupied 3 m cells. ":
+      "No occupied cells in this survey. ")+
     "Empty strips can reflect sampling gaps. Several returns can come from one pulse.");
 }
 
@@ -182,10 +191,12 @@ function updateOffset(center) {
 }
 function pointInfo(i) {
   if (i == null) {
-    text("point","No displayed returns in this strip. Adjust the position, width or point filter.");
+    text("point",activePoints(current).profile.eligible?
+      "No displayed returns in this strip. Adjust the position, width or point filter.":
+      "This work unit supplies no returns with ground support inside the footprint.");
     return;
   }
-  const {data:d,win,points:p} = current;
+  const {win,points:p} = current,d=activePoints(current).data;
   const along = alongLine(sectionLine(),p.x[i],p.y[i]);
   text("point",fmt(along,2," m from A")+" · "+labels[d.cls[i]]+" · Return "+d.ret[i]+"/"+d.nret[i]+
     " · Strip "+d.strip[i]+" · "+fmt(d.height_mm[i]/1000,3," m above ground")+" · "+
@@ -240,8 +251,9 @@ function drawSection() {
   current.slice = {pts,cursor};
   if ($("cutaway").checked) drawCloud();
   pointInfo(pts[cursor]?.i);
-  text("section-count",fraction(pts.length,order.length)+" displayed returns · A–B "+fmt(length,axis==="line"?2:0," m")+" · "+
-    (axis==="x"?"west to east":axis==="y"?"north to south":"drawn direction")+" · vertical axis fitted to range");
+  text("section-count",(order.length?fraction(pts.length,order.length):"0")+" displayed returns · A–B "+
+    fmt(length,axis==="line"?2:0," m")+" · "+(axis==="x"?"west to east":axis==="y"?"north to south":"drawn direction")+
+    (current.second?" · shared vertical scale":" · vertical axis fitted to range"));
   if (!pts.length) {
     g.fillStyle="#30493e";g.fillText("No sampled returns",x0+widthPx/2,h/2);
   }
@@ -270,6 +282,13 @@ function resetCamera() {
   drawCloud();
 }
 function configureSection() {
+  for(const id of ["point-source","section-source"]) on(id,"change",()=>{
+    if(!current?.second) return;
+    current.useSecond=$(id).value==="second";
+    pointSources();pointPalette();returnSummary();drawSection();
+    if(!$("cutaway").checked) drawCloud();
+    linkRecord();
+  });
   for (const id of ["color","filter","ordinate"]) on(id,"change",()=>{
     if (current) {pointPalette();drawSection();if (!$("cutaway").checked) drawCloud();}
   });

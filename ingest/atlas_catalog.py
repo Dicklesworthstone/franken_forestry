@@ -17,7 +17,8 @@ from atlas_guide import Anchors, HERE, render, supporting_files
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
 from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
-from atlas_verify_pairs import RELEASE as PAIRS_RELEASE, inventory as pairs_inventory, view as pair_view
+from atlas_verify_pairs import (RELEASE as PAIRS_RELEASE, SAMPLES as SAMPLES_RELEASE,
+                                inventory as pairs_inventory, sampled, view as pair_view)
 from atlas_verify import checked, grouped, index as table_by_id, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
@@ -26,7 +27,7 @@ ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in 
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
            "atlas_grid_membership.py", "atlas_verify_grids.py",
-           "atlas_second_survey.py", "atlas_survey_pairs.py", "atlas_verify_pairs.py",
+           "atlas_second_survey.py", "atlas_survey_pairs.py", "atlas_pair_sections.py", "atlas_verify_pairs.py",
            "atlas_naip.py", "atlas_naip_calendar.py", "atlas_naip_change.py", "atlas_naip_dates.py",
            "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
@@ -79,7 +80,9 @@ FILES = {
         "structure/second-survey/selection.json": "Supplementary point tile traversal",
         "structure/second-survey/objects.csv.gz": "Public survey source receipts",
         "structure/second-survey/clips.csv.gz": "Clip memberships in the second surveys",
-        "structure/second-survey/manifest.json": "Second survey file digests"
+        "structure/second-survey/manifest.json": "Second survey file digests",
+        "structure/second-survey/height-profiles.csv": "Second survey returns by height and class",
+        "structure/second-survey/samples.json": "Second survey point sample digests"
     },
     "Area and overlap": {
         "structure/grid-membership.json": "Survey and image grid boundaries by activity",
@@ -265,6 +268,10 @@ def area_context(base, rows):
 def pair_context(base, rows):
     root = base/"structure"
     registry = pairs_inventory(root, PAIRS_RELEASE)
+    out = root/"second-survey"
+    samples = sampled(out, table_by_id(out/"surveys.csv"), SAMPLES_RELEASE)
+    if samples.keys() != registry["views"].keys():
+        raise ValueError("Different second point roster")
     for row in rows:
         key = row["id"]
         if key not in registry["views"]:
@@ -278,8 +285,11 @@ def pair_context(base, rows):
                 or row["supported"] != full["structure_primary_only"]+full["structure_both"]
                 or row["centers"] != full["centers"] or row["interior"] != core["centers"]):
             raise ValueError(f"Different primary survey in work-unit comparison for {key}")
+        points = samples[key]
         row["pair"] = dict(sha256=entry["packet_sha256"], extra=full["structure_second_only"],
-                           both=full["structure_both"])
+                           both=full["structure_both"], point_sha256=points["packet_sha256"],
+                           section_sha256=points["section_sha256"], samples=points["sampled"],
+                           eligible=points["eligible"])
 
 
 def flight_context(base, folder, rows, sample):
@@ -374,6 +384,7 @@ def inventory(base, folder, sample):
                     raise ValueError("Different rendered comparison table")
     return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
                 catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE, pairs_sha256=PAIRS_RELEASE,
+                samples_sha256=SAMPLES_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 
 

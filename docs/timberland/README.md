@@ -491,6 +491,79 @@ returns or substitute a different survey in the LCMS comparison.
    practices prevent interpreting disagreement as growth, a treatment
    effect or an independent accuracy test.
 
+**What the second survey adds.** Of the 42 activities, 26 gain at least
+one measurement of structure. Eight have no ground or canopy support
+at all in the second survey. The 42 activities account for 474,439 of
+the 508,256 gaps across all primary surveys. A second work unit has a
+measurement at 471,785 of those locations, or 92.82% of the original
+508,256 gaps. **36,471 centers still lack a measurement** across the
+entire study. The dates differ, so the primary series keeps its gaps.
+
+| Region and measure | Primary only | Second only | Both | Neither | All centers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Footprint, structure | 1,836,575 | 471,785 | 125,539 | 2,654 | 2,436,553 |
+| Footprint, terrain | 1,837,629 | 471,813 | 125,860 | 1,251 | 2,436,553 |
+| Inset, structure | 1,671,248 | 431,854 | 100,213 | 2,395 | 2,205,710 |
+| Inset, terrain | 1,672,200 | 431,891 | 100,501 | 1,118 | 2,205,710 |
+
+Try **Survey coverage** on `2999363010602`. The second unit supplies
+5,829 centers beside the 224 in the primary survey. Only 13 have no
+measurement. The other sparse record, `6702218010602`, gains 7,806
+centers with 25 still missing. Neither record has a single center with
+measurements in both surveys. Those are good examples for inspecting
+coverage and poor examples for comparing heights.
+
+Sixteen activities have at least 100 shared structure centers. Across
+these 16, the median of the per-activity mean absolute differences is
+0.077 m for ground, 1.035 m for cell P95 and 12.73 percentage points
+for cover above 5 m. On the inset, 15 activities qualify. The
+corresponding medians are 0.076 m, 0.968 m and 11.48 points.
+`5029871010602` has only 66 common structure centers inside the inset.
+It contributes counts but no inset difference statistic.
+
+**One pair brackets a completion day.** Both collections precede
+completion in 18 activities and both follow it in 21. In two activities
+one window includes completion. The remaining activity is Sabine
+commercial thinning `4872222010602`, completed on 2018-02-03. Here the
+second unit is **earlier**. Neches unit 1424 ran from 2016-03-03 to
+2017-10-09. Eastern unit 1979 ran from 2018-03-14 to 2018-03-21.
+Although the mapped Neches intersection covers just 18.36%, both
+surveys supply structure at 16,781 of 22,156 centers.
+
+On those centers the earlier survey gives a mean cell P95 6.072 m
+higher and mean cover 23.495 percentage points higher. The median
+absolute P95 gap is only 0.917 m, yet the 95th percentile reaches
+28.598 m. On 11,448 shared interior centers the mean signed differences
+are 6.318 m and 24.741 points. Inspect **P95 difference** and **Ground
+difference** side by side with the coverage counts. The acquisition
+windows span different seasons, sampling densities differ and the dates
+do not say when work began. The comparison cannot isolate the effect
+of thinning.
+
+**Reproduce the second surveys.** The [separate traversal](../../ingest/atlas_second_survey.py)
+uses six projects and 4,131 source objects, including 4,040 LAZ tiles
+containing 200,022,630 returns. Of these objects 967 were already
+in the primary selection. Keep the overlapping inventories separate.
+The [measurement tables](../../ingest/atlas_survey_pairs.py) in
+`structure/second-survey` link the two units in `surveys.csv` and give
+both masks in `comparisons.csv`. Read `centers.csv.gz` for each
+location. The [point audit](../../ingest/atlas_pair_sections.py) checked
+139,555,445 buffered memberships in 4,531 clips. It found 94,569,729
+eligible returns and reproduced the 3,668,150 displayed points. The
+[portable check](../../ingest/atlas_verify_pairs.py) compares the stored
+arrays, CSVs, dates, histograms and browser files with the releases
+using the Python standard library. To repeat the more expensive work
+from source use the remaining commands in the GIS environment.
+
+```bash
+python3 -BI ingest/atlas_verify_pairs.py "$DATA"
+python3.13 -Bu ingest/atlas_second_survey.py "$DATA" --replay --workers 3
+python3.13 -Bu ingest/atlas_survey_pairs.py "$DATA" --replay
+SECOND="$DATA/structure/second-survey"
+python3.13 -Bu ingest/lidar_surfaces.py "$DATA" "$SECOND/selection.json" "$SECOND/surfaces" --sections "$SECOND/sections" --replay
+python3.13 -Bu ingest/atlas_pair_sections.py "$DATA" --audit --replay
+```
+
 ### From a survey return to a cross-section
 
 The [point profiles](../../ingest/lidar_sections.py) count every eligible
@@ -577,6 +650,16 @@ In **Aerial photographs**, select **Survey strip** to see where this
 same rectangle falls on earlier and later flights. Check the dates before
 comparing a canopy outline with the survey.
 
+For the 42 records with two survey units, **Point set** changes the
+cloud, section and height histogram together. The camera, strip, filter
+and vertical scale stay fixed. The two point sets use their own ground
+planes. **Center on returns** can move a horizontal or vertical strip
+to the middle of the currently visible returns. The annual chart marks
+both collection windows, even if they fall in the same year. The map
+layer is independent of the point selector. **Second P95** shows
+the second heights, while the ordinary P95 layer keeps the primary
+measurements. Empty point sets stay empty.
+
 The [strip calculation](../../ingest/atlas_transect.js) includes both
 ends and both long edges. Each plotted return is tested at its own bin
 center. The statistics below the profile use **all** footprint grid
@@ -602,6 +685,18 @@ A. A positive cross-track distance lies to the right when facing B.
 The screened first-return count can be positive where ground support
 is missing. Such a row has `null` P95 and counts above 2 m and 5 m.
 The export is independent of the drawing sample and point filter.
+
+Try the Sabine line
+`#id=4872222010602&year=2018&points=second&line=420,660,660,660,30,0`.
+This 240 m section contains 237 supported centers in each survey.
+The earlier unit displays 1,787 sampled returns. Its mean cell P95 is
+21.53 m and 5,283 of 9,355 first returns exceed 5 m. Switch to the
+primary unit to see 1,287 sampled returns, a mean cell P95 of 15.00 m
+and 1,601 of 5,132 first returns over 5 m. The JSON includes site-wide
+dates and digests in `secondSurvey`, the displayed point set in
+`displayedPoints`, both sets of center measurements and separate
+strip totals in `summary` and `secondSummary`. The primary totals
+remain in `summary` whichever point set is on screen.
 
 Use `pixel30m` to look up each center in `annual.pixels`. Keep the ID
 as a 64-bit integer or text. A 30 m pixel can contain many 3 m centers.

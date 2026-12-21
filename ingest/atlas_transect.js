@@ -59,17 +59,33 @@ function onStrip(line,x,y) {
 }
 function stripSupport(line) {
   const {data:d,win}=current;
-  let centers=0,supported=0,height=0,first=0,high=0;
+  let centers=0;
+  function gather(values) {
+    let supported=0,height=0,first=0,high=0;
+    return {
+      add(i) {
+        if (!Number.isFinite(values.p95[i])) return;
+        supported++;height+=values.p95[i];first+=values.first[i];high+=values.over5[i];
+      },
+      describe() {
+        if(!centers) return "No 3 m center inside this strip and activity.";
+        return fraction(supported,centers)+" supported 3 m centers · Mean cell P95 "+
+          fmt(height/supported,2," m")+" · First returns above 5 m "+fraction(high,first)+
+          (first?" ("+pct(high,first)+")":"");
+      }
+    };
+  }
+  const primary=gather(d),second=current.second?gather(current.second.data):null;
   for (let i=0;i<d.cell.length;i++) {
     const col=d.cell[i]%win.width, row=Math.floor(d.cell[i]/win.width);
     if (!onStrip(line,col*3+1.5,row*3+1.5)) continue;
     centers++;
-    if (!Number.isFinite(d.p95[i])) continue;
-    supported++;height+=d.p95[i];first+=d.first[i];high+=d.over5[i];
+    primary.add(i);second?.add(i);
   }
-  text("strip-cells",centers?fraction(supported,centers)+" supported 3 m centers · Mean cell P95 "+
-    fmt(height/supported,2," m")+" · First returns above 5 m "+fraction(high,first)+
-    (first?" ("+pct(high,first)+")":""):"No 3 m center inside this strip and activity.");
+  const a=(second?"Primary · ":"")+primary.describe(), b=second?"Second · "+second.describe():"";
+  text("strip-cells",current.useSecond?b:a);
+  $("other-strip").hidden=!second;
+  text("other-strip",current.useSecond?a:b);
 }
 function drawLine(g,left,top,k,draft=false) {
   let {a,b,width}=sectionLine();

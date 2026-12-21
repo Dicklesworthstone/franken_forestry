@@ -26,6 +26,7 @@ const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
 const grids=JSON.parse(readFileSync(join(base,"structure/grid-membership.json"),"utf8")).activities;
 const pairsFolder=join(base,"structure/second-survey");
 const pairs=JSON.parse(readFileSync(join(pairsFolder,"manifest.json"),"utf8")).views;
+const secondPoints=JSON.parse(readFileSync(join(pairsFolder,"samples.json"),"utf8")).views;
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const alignment=existsSync(join(dirname(photos),"alignment.json"));
@@ -662,6 +663,24 @@ async function twoSurveys(home) {
   await test(textHas("legend","Primary only · 224")+" && "+textHas("legend","Second only · 5,829")+
     " && "+el("shade")+".disabled && "+textHas("cell","Second · Ground"),"Independent map coverage");
   await screen("survey-pair","#pair-panel");
+  await test(textHas("cloud-count","54,400 sampled returns")+" && "+textHas("cloud-period","2018-12-10"),
+    "Original survey has only a narrow fringe");
+  await test(el("series")+".querySelector('.survey.other-survey')?.dataset.year==='2018'",
+    "Two collection periods can share a year");
+  await key("cloud","ArrowRight");await change("magnify",120,"input");
+  const beforeCloud=await evaluate(el("cloud")+".toDataURL()");
+  const beforeOffset=await evaluate(el("offset")+".value");
+  await change("point-source","second");
+  await test(textHas("cloud-count","120,000 sampled returns")+" && "+textHas("profile-note","934,753")+
+    " && "+textHas("cloud-period","2018-02-02")+" && "+el("section-source")+".value==='second'"+
+    " && location.hash.includes('&points=second') && "+el("offset")+".value==="+JSON.stringify(beforeOffset),
+    "The other point set keeps the same strip");
+  assert.notEqual(beforeCloud,await evaluate(el("cloud")+".toDataURL()"));passed++;
+  await screen("survey-secondary","#views");
+  await change("section-source","primary");
+  assert.equal(beforeCloud,await evaluate(el("cloud")+".toDataURL()"),"Same camera on return to primary");passed++;
+  await test("!location.hash.includes('points=') && "+el("point-source")+".value==='primary'",
+    "Restore primary cloud and link");
   await click("core");
   await test(textHas("legend","Second only · 4,493")+" && "+textHas("legend","Neither · 1"),"Inset coverage");
   await click("core");
@@ -669,9 +688,31 @@ async function twoSurveys(home) {
   await test("Array.from("+el("pair-results")+".querySelectorAll('tbody tr'),r=>r.cells[3].textContent)"+
     ".every(v=>v==='—')","No average with no common centers");
   await viewport(320,720,true);await widthCheck();await screen("mobile-pair","#pair-panel");
+  await change("point-source","second");await widthCheck();await screen("mobile-secondary","#cross");
   await viewport(1480,1040);
+  if(present("2793172010602")) {
+    await pick("2793172010602");await change("section-source","second");await click("center-section");
+    await test(textHas("cloud-period","No supported returns")+" && "+textHas("cloud-count","0 sampled returns")+
+      " && "+textHas("point","no returns")+" && "+textHas("profile-note","No occupied cells"),
+      "Empty survey must not keep the last point cloud");
+  }
   if(present("4872222010602")) {
-    await pick("4872222010602");
+    const saved="#id=4872222010602&year=2018&points=second&line=420,660,660,660,30,0";
+    await evaluate("location.hash="+JSON.stringify(saved));await ready("4872222010602");
+    await test(textHas("section-count","1,787 of 120,000")+" && "+textHas("strip-cells","5,283 of 9,355")+
+      " && "+textHas("other-strip","1,601 of 5,132")+" && "+textHas("section-period","2016-03-03"),
+      "Reopen a saved line on the earlier survey");
+    await test(textHas("history-legend","Second 2016–2017")+" && "+
+      el("series")+".querySelectorAll('.other-survey').length===2 && "+
+      el("series")+".querySelector('.complete.survey')?.title.includes('2018-02-03')",
+      "Keep both survey windows and completion on the timeline");
+    await click("cutaway");await change("section-source","primary");
+    await test(textHas("cloud-count","1,287 in strip")+" && "+textHas("strip-cells","Primary · 237 of 237")+
+      " && "+textHas("other-strip","21.53 m"),"Change survey with the cutaway active");
+    await change("section-source","second");
+    assert.equal(await evaluate("location.hash"),saved);passed++;
+    await screen("survey-section","#cross");
+    await click("cutaway");
     await evaluate(el("pair-more")+".open=true");
     await test(textHas("pair-support","Before completion")+" && "+textHas("pair-support","After completion")+
       " && "+textHas("pair-results","16,781")+" && "+textHas("pair-results","6.072")+
@@ -690,11 +731,19 @@ async function twoSurveys(home) {
     assert.equal(strip.secondSurvey.packetSHA256,pairs["4872222010602"].packet_sha256);
     assert.equal(strip.columns.length,17);
     assert.ok(strip.cells.length && strip.cells.every(r=>r.length===17 && (r[15]===null)===(r[16]===null)));
-    passed+=4;
+    assert.equal(strip.displayedPoints,"second");
+    assert.equal(strip.secondSurvey.pointPacketSHA256,secondPoints["4872222010602"].packet_sha256);
+    assert.equal(strip.secondSurvey.sectionSHA256,secondPoints["4872222010602"].section_sha256);
+    assert.deepEqual(strip.summary,{centers:237,supported:237,meanCellP95M:15.000997964947048,
+      supportedFirst:5132,above5M:1601});
+    assert.deepEqual(strip.secondSummary,{centers:237,supported:237,meanCellP95M:21.53126612997256,
+      supportedFirst:9355,above5M:5283});
+    passed+=9;
   }
   await pick(home);
   await test(el("pair-panel")+".hidden && !"+el("pair-layers")+".children.length && !"+
-    el("shade")+".disabled && !"+textHas("cell","Second · Ground"),"Clear the second survey on navigation");
+    el("shade")+".disabled && !"+textHas("cell","Second · Ground")+" && "+el("other-strip")+".hidden && "+
+    el("cloud-surveys")+".hidden && "+el("section-surveys")+".hidden","Clear the second survey on navigation");
 }
 async function visit(row) {
   await pick(row.id);
@@ -720,6 +769,14 @@ async function visit(row) {
     edits===grids[row.id].edits.length && oneSurvey===!pairs[row.id] && twoRows===(oneSurvey?0:6) &&
     tif===pathToFileURL(join(base,"structure/geotiff",row.id+".tif")).href;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
+  if (!oneSurvey) {
+    await change("point-source","second");
+    const points=secondPoints[row.id];
+    await test(textHas("cloud-count",format(points.sampled)+" sampled returns")+" && "+
+      textHas("profile-note",format(points.eligible)+" eligible returns")+" && "+textHas("strip-cells","Second · ")+
+      " && "+textHas("other-strip","Primary · ")+" && !/undefined|NaN|Infinity/.test("+el("record")+".textContent)",
+      "Second point sample and profile "+row.id);
+  }
 }
 async function downloadLinks() {
   const actual=await evaluate("Array.from(document.querySelectorAll('#data-links a'),a=>a.href)");
@@ -732,7 +789,8 @@ async function downloadLinks() {
 }
 function allRequests() {
   const expected=new Set(rows.map(r=>pathToFileURL(join(scripts,r.id+".js")).href));
-  for(const r of rows) if(pairs[r.id]) expected.add(pathToFileURL(join(pairsFolder,"views",r.id+".js")).href);
+  for(const r of rows) if(pairs[r.id]) for(const folder of ["views","samples"])
+    expected.add(pathToFileURL(join(pairsFolder,folder,r.id+".js")).href);
   const folder=join(dirname(photos),"views");
   for(const [id,record] of Object.entries(flights)) {
     expected.add(pathToFileURL(join(folder,id+".js")).href);
@@ -808,6 +866,8 @@ async function regression(first) {
     await pick(home);
   }
   for (const suffix of ["id=invalid","id="+home+"&year=2026","line=1,1,2,2,3,0",
+      "points=second","id="+home+"&points=second","id="+home+"&points=second&points=second",
+      "id="+home+"&points=unavailable",
       ...["1,1,1,1,30,0","0,0,3,4,7,0","0,0,3,4,30,45","3,4,3,Infinity,3,0",
         "0,0,3,4,3,0&line=1,2,3,4,30,1"].map(s=>"id="+home+"&line="+s)]) {
     await evaluate("location.hash="+JSON.stringify(suffix));

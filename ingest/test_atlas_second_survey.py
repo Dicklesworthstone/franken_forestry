@@ -1,4 +1,5 @@
 """Cohort and source isolation tests. Use real on-disk SQLite databases offline."""
+from base64 import b64encode
 from hashlib import sha256
 from importlib.util import find_spec
 from pathlib import Path
@@ -11,6 +12,7 @@ import atlas_verify_pairs as audit
 GIS = all(find_spec(m) for m in ("numpy", "pyproj", "shapely", "rasterio", "scipy", "laspy"))
 if GIS:
     import numpy as np
+    from atlas_payload import encode
     from atlas_second_survey import alternate, Supplement
     from atlas_survey_pairs import cell_rows, compare, package, paired
     from lidar_capture import ORIGIN, Source
@@ -94,6 +96,28 @@ class SecondSurvey(unittest.TestCase):
 
 @unittest.skipUnless(GIS, "Requires the GIS runtime")
 class PairStudy(unittest.TestCase):
+    def test_second_point_callback_handles_empty_views_and_unsigned_strip_ids(self):
+        for n in (0, 3):
+            fields = {name: np.arange(n, dtype=kind) for name, kind in audit.POINTS.items()}
+            fields["strip"][:] = 65535
+            packet = encode(dict(id="42", profile=dict(sampled=n, eligible=n)), fields)
+            body = b'window.secondPoints("42","'+b64encode(packet)+b'");\n'
+            entry = dict(bytes=len(body), sha256=sha256(body).hexdigest(),
+                         packet_sha256=sha256(packet).hexdigest(), sampled=n, eligible=n)
+            with self.subTest(n=n), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp)/"42.js"
+                path.write_bytes(body)
+                _, recovered = audit.view(path, "42", entry, sample=True)
+                self.assertEqual(recovered, {k: v.tobytes() for k, v in fields.items()})
+                with self.assertRaisesRegex(ValueError, "Different view"):
+                    audit.view(path, "42", entry)
+                with self.assertRaisesRegex(ValueError, "denominator"):
+                    audit.view(path, "42", dict(entry, eligible=n+1), sample=True)
+                with self.assertRaisesRegex(ValueError, "denominator"):
+                    audit.view(path, "42", dict(entry, sampled=n+1), sample=True)
+                with self.assertRaisesRegex(ValueError, "compressed input"):
+                    audit.view(path, "42", dict(entry, packet_sha256="0"*64), sample=True)
+
     @staticmethod
     def record(size=102):
         return dict(cell=np.arange(size, dtype="<i4"), core=np.arange(size) < 99,

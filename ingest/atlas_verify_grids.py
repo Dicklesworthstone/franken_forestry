@@ -29,7 +29,7 @@ def inventory(source):
 
 def vector(archive, name, kind, size, columns=None):
     """Read at most size rows of a fixed-width NPY v1 array without a pickle loader."""
-    require(kind in ("<i4", "<f4", "|b1", "|u1") and (columns is None or columns == 5),
+    require(kind in ("<i4", "<u2", "<f4", "|b1", "|u1") and (columns is None or columns == 5),
             "Unsupported survey format")
     stride = (columns or 1)*int(kind[-1])
     info = archive.getinfo(name+".npy")

@@ -132,12 +132,24 @@ def scripts(base, root, manifest, catalog, *, quick=False):
     views = read(path.read_bytes())["views"]
     require(len(views) == 42 and (sample or views.keys() <= set(keys))
             and all(IDENTIFIER.fullmatch(k) for k in views), "Unknown second survey")
+    path = local(second, "samples.json")
+    verify_file(path, catalog["samples_sha256"])
+    second_points = read(path.read_bytes())
+    samples = second_points["views"]
+    require(second_points["surveys"] == catalog["pairs_sha256"] and samples.keys() == views.keys(),
+            "Different second survey samples")
     for row in catalog["rows"]:
         entry = views.get(row["id"])
-        require(("pair" in row) == bool(entry) and
-                (not entry or row["pair"]["sha256"] == entry["packet_sha256"]), "Missing or different second survey")
+        require(("pair" in row) == bool(entry), "Missing or unexpected second survey")
+        if entry:
+            points, pair = samples[row["id"]], row["pair"]
+            require(pair["sha256"] == entry["packet_sha256"] and pair["point_sha256"] == points["packet_sha256"]
+                    and pair["section_sha256"] == points["section_sha256"] and pair["samples"] == points["sampled"]
+                    and pair["eligible"] == points["eligible"], "Different second survey or point sample")
     size = asset_set(second/"views", {k+".js": v for k, v in views.items()}, quick=quick)
-    print("Second surveys", len(views), "bytes", size, "in this selection", len(views.keys() & set(keys)), flush=True)
+    points_size = asset_set(second/"samples", {k+".js": v for k, v in samples.items()}, quick=quick)
+    print("Second surveys", len(views), "bytes", size, "point bytes", points_size,
+          "in this selection", len(views.keys() & set(keys)), flush=True)
 
     aerial = catalog["aerial"]
     require(aerial == manifest["aerial"] and (sample or aerial), "Wrong aerial inventory")
@@ -217,6 +229,8 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
             "Different survey and image grid crosswalk")
     require(catalog["pairs_sha256"] == m["inputs"][prefix+"structure/second-survey/manifest.json"]["sha256"],
             "Different second survey release")
+    require(catalog["samples_sha256"] == m["inputs"][prefix+"structure/second-survey/samples.json"]["sha256"],
+            "Different second point release")
     code = json.dumps(m["code"], sort_keys=True, separators=(",", ":")).encode()
     require(catalog["code_sha256"] == sha256(code).hexdigest() and catalog["root"] == prefix
             and catalog["sample"] is m["test_selection"] and catalog["review"] is m["review"]

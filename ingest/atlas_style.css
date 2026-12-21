@@ -104,6 +104,11 @@ main{min-width:0;padding:clamp(18px,2vw,40px);outline:0}
 #pair-source{font-size:.86rem;overflow-wrap:anywhere}
 #pair-source dd{min-width:0}
 #pair-support,#pair-detail,#pair-results{max-height:none}
+.survey-choice{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 12px;
+ padding:8px 10px;border-radius:6px;background:#eaf3ed;color:var(--ink);font-size:.82rem}
+.survey-choice select{font-size:inherit;max-width:100%;margin-left:3px}
+.survey-choice.second{background:#fff0dc}
+#other-strip{font-size:.89rem}
 .views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 section,dialog{min-width:0;background:var(--card);border:1px solid var(--line);
  border-radius:12px;padding:clamp(13px,1.24vw,22px);scroll-margin-top:15px}
@@ -188,6 +193,9 @@ canvas{display:block;width:100%;height:100%}
 #series button{position:relative;padding:0;border:0;border-radius:0;background:transparent}
 #series button:hover,#series button[aria-pressed=true]{background:#e7e1cd;outline:2px solid #c17131;outline-offset:0;z-index:1}
 #series button.survey{background:#dfe7f2}
+#series button.survey:before,#series button.other-survey:after{content:"";position:absolute;left:0;right:0;
+  height:4px;top:-7px;background:#537bb1}
+#series button.other-survey:after{top:-13px;background:#77519a}
 #series button.complete{box-shadow:inset 0 3px #b9572a;background:#fff3e4}
 #series button[aria-pressed=true]{box-shadow:inset 0 3px #b9572a}
 #series b,#series i{position:absolute;pointer-events:none}

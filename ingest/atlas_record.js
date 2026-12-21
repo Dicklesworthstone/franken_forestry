@@ -90,7 +90,7 @@ function xy(e) {
 function check(ok, why) {
   if (!ok) throw new Error(why);
 }
-async function envelope(encoded, pin) {
+async function envelope(encoded, pin, emptySample=false) {
   check(typeof encoded === "string" && encoded.length <= 116000000, "Invalid activity length");
   let packed;
   if (Uint8Array.fromBase64) packed=Uint8Array.fromBase64(encoded);
@@ -106,7 +106,9 @@ async function envelope(encoded, pin) {
   const buffer = await new Response(stream).arrayBuffer();
   check(buffer.byteLength <= 80 * 1024 * 1024 && buffer.byteLength > 4, "Invalid package size");
   const length = new DataView(buffer).getUint32(0, true), start = 4 + length;
-  check(length % 4 === 0 && start < buffer.byteLength, "Invalid header size");
+  // A pinned zero-return sample has nine zero-length arrays after its header.
+  check(length>0 && length % 4 === 0 && (emptySample?start===buffer.byteLength:start<buffer.byteLength),
+    "Invalid header size");
   const meta = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(new Uint8Array(buffer, 4, length)));
   return {buffer, meta, start};
 }
@@ -190,7 +192,7 @@ function indexedActivity(meta,data,row) {
 let current = null, generation = 0;
 function readScript(row,kind="fieldRecord",feed=null) {
   return new Promise((resolve, reject) => {
-    check(keyPattern.test(row.id) && ["fieldRecord","flightIndex","aerialRecord","secondRecord"].includes(kind),
+    check(keyPattern.test(row.id) && ["fieldRecord","flightIndex","aerialRecord","secondRecord","secondPoints"].includes(kind),
       "Invalid record request");
     const photo=kind==="aerialRecord";
     check(photo?typeof feed==="string" && /^(?:20[12]\d|current)$/.test(feed):feed===null,"Invalid campaign");
@@ -202,6 +204,7 @@ function readScript(row,kind="fieldRecord",feed=null) {
       done();
     };
     const root=kind==="fieldRecord"?catalog.assets:
+      kind==="secondPoints"?catalog.root+"structure/second-survey/samples/":
       kind==="secondRecord"?catalog.root+"structure/second-survey/views/":catalog.aerial.assets;
     const path=root+(photo?feed+"/":"")+row.id+".js";
     tag.onerror = () => { done(); reject(new Error("Missing local file " + path)); };
@@ -212,5 +215,6 @@ function readScript(row,kind="fieldRecord",feed=null) {
 }
 window.fieldRecord=(key,data)=>document.currentScript?.receive?.("fieldRecord",key,null,data);
 window.secondRecord=(key,data)=>document.currentScript?.receive?.("secondRecord",key,null,data);
+window.secondPoints=(key,data)=>document.currentScript?.receive?.("secondPoints",key,null,data);
 window.flightIndex=(key,data)=>document.currentScript?.receive?.("flightIndex",key,null,data);
 window.aerialRecord=(key,feed,data)=>document.currentScript?.receive?.("aerialRecord",key,feed,data);

@@ -361,6 +361,56 @@ more than once. The error rows include the following comparisons.
 | Predicted ground minus held 1 m bins | 2,056,571 of 2,056,704 | −0.0018 m | 0.0494 m | 0.1417 m |
 | Fitted ground minus USGS elevation | 6,664,867 of 6,679,795 | 0.0182 m | 0.1938 m | 0.5304 m |
 
+### Comparing structure within one reported activity
+
+A survey can be years away from the reported work. Two places that
+look different on a single flight might already have differed before
+the activity. This comparison asks whether satellite removal pixels and
+other observed pixels **within the same polygon** differ in their measured
+height and cover on that flight. We have one selected acquisition per
+record. There is no estimate of growth, treatment effect or removed volume.
+
+The following choices were fixed before computing these contrasts.
+The annual LCMS counts and summaries of 288 survey footprints were
+already known. This is an exploratory comparison.
+
+1. Use all activity IDs. Separate surveys ending before the calendar
+   year of completion from those starting after it. Keep a third group
+   when even one year overlaps. A reported day within that year cannot
+   order an annual classification. A year beyond 2025 is unobserved.
+2. The primary comparison uses native 30 m centers at least 15 m inside
+   a single recorded footprint. Require at least 80 supported 3 m
+   subcells out of 100. In every whole year strictly between the survey
+   and completion require a valid LCMS class with neither removal nor
+   wildfire. Report each exclusion in order. An empty gap is allowed.
+3. Split by completion-year class 9 versus all other observed classes
+   (1–15). Require at least five eligible pixels on **each** side.
+   Within each group take equal-weight pixel means. Subtract the other
+   mean from the class 9 mean. The measures are mean cell P95 in metres,
+   first returns above 5 m in percentage points, terrain elevation in
+   metres and slope in percentage points. The latter two help detect
+   differences in where the groups occur.
+4. Report contrasts by acquisition timing and activity. Give each
+   supported activity one vote. Show median, middle half, mean,
+   fraction positive and the range of means after dropping each
+   contributing district in turn. Suppress that range with just one
+   district. This range measures sensitivity to grouping. Overlap and
+   correlated space preclude treating pixels as independent trials.
+5. Repeat on the same roster with one change at a time. Allow shared
+   and edge centers, allow any intervening classes, or require a full
+   work-unit footprint. As a separate terrain check, compare within
+   5 m elevation and five-percentage-point slope bins, weighting bins
+   by the smaller of the two counts. Require five pairs in total.
+   Repeat the primary analysis using removal in any of the three
+   years centered on completion. Require all three observations and
+   a survey entirely outside that window. Apply the gap rule to the
+   remaining years. Always show how many activities qualify.
+
+Partial survey footprints are retained in the primary analysis because
+support is checked at the subcell. A measured cell describes a much
+smaller area than the activity. Missing low returns, weak ground support,
+canopy penetration and timing can all affect which pixels qualify.
+
 ## Ownership, markets and access
 
 A modeled ownership category, a conservation easement intersection or a

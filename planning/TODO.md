@@ -68,6 +68,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.
 
+## Relate earlier or later structure to the same native pixels (ff-wp-03-bmd.41)
+
+- [x] Fix the [comparison protocol](../docs/timberland/README.md#comparing-structure-within-one-reported-activity)
+  before computing contrasts. Keep partial coverage and timing identifiable.
+- [ ] Rebuild activity membership, dates, first-return summaries and the
+  strict gap screen from portable inputs. Save successive exclusion counts.
+- [ ] Check primary and five sensitivity definitions, including shared
+  centers, full coverage, balanced terrain and the wider time window.
+- [ ] Recalculate the differences independently. Verify district omission,
+  equal activity weights, timing boundaries and missing values.
+- [ ] Publish the tables in the guide and current atlas and record the
+  exact supported denominators and limitations.
+
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 
 - [x] Pin 41 USFS LCMS annual releases. Reread the three existing archives.

@@ -10,13 +10,14 @@ import {
   CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry,
   LineBasicMaterial, LineSegments, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh,
   MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Ray,
-  RepeatWrapping, RGBAFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
+  RepeatWrapping, RGBAFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, SRGBColorSpace, Vector2, Vector3, Vector4,
   type Material,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Plan } from "../model/dispatch";
 import { BAY, DEEP, landing, LANE, mainRoad, tractRoad, trucks, yards, type Kind, type Yard } from "./haul";
 import { $, breathe, clamp, fit, loop, mix, pace, reduced, rng, smooth } from "./lib";
+import { rendererFor } from "./renderer";
 
 export interface Shown {
   plan: Plan;
@@ -810,13 +811,14 @@ float rule(float x, float period, float w) {
   return (1.0 - smoothstep(w, w + fw * 1.4, d)) * smoothstep(period * 0.6, period * 0.25, fw);
 }`;
 
-export async function basket(view: HTMLElement, first: Shown, hooks: Hooks): Promise<Basket> {
+export async function basket(view: HTMLElement, first: Shown, hooks: Hooks): Promise<Basket | null> {
   const canvas = $<HTMLCanvasElement>(view, "canvas");
   const tagLayer = $(view, ".scene-labels");
   const small = innerWidth < 800;
   // Opening the graphics context takes the browser a while, so it gets a turn of its own.
   await breathe();
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = rendererFor(canvas);
+  if (!renderer) return null;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
   renderer.shadowMap.enabled = true;

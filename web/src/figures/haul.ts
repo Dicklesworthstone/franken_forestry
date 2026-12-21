@@ -335,6 +335,10 @@ export default function (root: HTMLElement) {
           tell();
         },
       });
+      if (!built) {
+        root.dataset.flat = "";
+        return;
+      }
       scene = built;
       tell();
       root.dataset.live = "";

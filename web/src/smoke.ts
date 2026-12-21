@@ -84,12 +84,8 @@ async function dispatch(page: Page) {
   await sum.filter({ hasText: "$9,172.80" }).waitFor({ timeout: 5_000 });
 }
 
-async function figures() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
-  await page.goto("/");
-
-  /* The hero: it draws, its label follows the slider, and leaving the stand alone changes the numbers. */
-  await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
+/** The numbers must follow the clock, management choice and reader even on the still picture. */
+async function stand(page: Page) {
   const read = async (n: string) => Number((await page.locator(`#fig-hero [data-n=${n}]`).innerText()).replace(/\D/g, ""));
   await slide(page, "fig-hero", "clock", 2041.5);
   assert.match(await page.locator("#fig-hero output").innerText(), /2041, final cut/);
@@ -100,6 +96,13 @@ async function figures() {
   assert((await read("volume")) > thinned, "Leaving the stand alone should leave more standing in 2030");
   await page.locator("#fig-hero [data-seg=role] button", { hasText: "Forester" }).click();
   assert.match(await page.locator("#fig-hero [data-read]").innerText(), /Basal area/);
+}
+
+async function figures() {
+  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
+  await page.goto("/");
+  await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
+  await stand(page);
   assert.equal(await page.locator(".steps .step").count(), 6);
 
   /* Every figure mounts when it comes on screen. */
@@ -298,6 +301,56 @@ async function flatDispatch() {
   await page.close();
 }
 
+/** Exercise the real browser with context creation disabled, including the smaller paired sample. */
+async function noWebGL() {
+  const software = await chromium.launch({ channel: "chrome", headless: true, args: ["--disable-webgl"] });
+  try {
+    const page = watch(await software.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1240, height: 860 } }));
+    await page.goto("/");
+    assert.equal(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")), false);
+    await page.locator("#fig-hero[data-flat][data-ready]").waitFor();
+    await stand(page);
+    await mounted(page, "fig-haul");
+    await page.locator("#fig-haul[data-flat] [data-sketch] svg").waitFor();
+    await dispatch(page);
+
+    const figure = page.locator("#fig-lidar[data-flat]");
+    const canvas = figure.locator("canvas");
+    const image = () => canvas.evaluate(async (el) => {
+      // Input schedules a paint on the next animation frame.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const c = el as HTMLCanvasElement;
+      const { data } = c.getContext("2d")!.getImageData(0, 0, c.width, c.height);
+      let hits = 0;
+      let green = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]) hits++;
+        if (data[i + 1]! > data[i]!) green++;
+      }
+      return { hits, green };
+    });
+    for (const partial of [false, true]) {
+      if (partial) {
+        await page.route("**/data/sabine-rest.bin", (route) => route.abort("failed"));
+        await page.reload();
+      }
+      await mounted(page, "fig-lidar");
+      assert.equal((await figure.locator("figcaption").innerText()).includes("24,000"), partial);
+      await slide(page, "fig-lidar", "wipe", 0);
+      assert.equal(await figure.locator("output").innerText(), "All after");
+      const after = await image();
+      await slide(page, "fig-lidar", "wipe", 100);
+      assert.equal(await figure.locator("output").innerText(), "All before");
+      const before = await image();
+      assert(after.hits > 1000 && before.hits > 1000 && before.green > after.green, "Expected a denser canopy in the first sample");
+      await canvas.press("ArrowRight");
+      assert.notDeepEqual(await image(), before, "Turning the survey left it unchanged");
+    }
+  } finally {
+    await software.close();
+  }
+}
+
 /** Visitors who ask for less motion get a still stand that the slider moves. */
 async function calm() {
   const context = await browser.newContext({ reducedMotion: "reduce", baseURL: base, viewport: { width: 1280, height: 800 } });
@@ -312,8 +365,9 @@ async function calm() {
 
 try {
   await Promise.all([figures(), pages(), phones(), plain(), calm(), flatDispatch()]);
+  await noWebGL();
   assert.deepEqual(errors, []);
-  console.log(`${base}: figures, search, share cards, phones, no-JavaScript and reduced-motion checks passed.`);
+  console.log(`${base}: figures, search, share cards, phones, no-WebGL, no-JavaScript and reduced-motion checks passed.`);
 } finally {
   await browser.close();
 }

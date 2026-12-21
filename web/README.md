@@ -24,6 +24,10 @@ This exercises the figures, plan search, share images, phone layout, keyboard
 shortcuts, reduced motion and pages with JavaScript disabled. The dispatch
 checks move a truck from the keyboard, close each mill and verify actual shift
 totals on both the 3D scene and the map shown when its download fails.
+With WebGL disabled, the stand’s numbers still follow the year, the dispatch
+map follows the trucks, and a software renderer draws the same survey returns.
+The smoke test moves the dividing line and turns the view with the keyboard.
+It also checks that each survey remains usable if only its first 24,000 returns arrive.
 The static server does not run the production hostname redirects in [worker.js](worker.js).
 
 The build replaces `out/`. To preserve another preview, set `OUT_DIR` to a new

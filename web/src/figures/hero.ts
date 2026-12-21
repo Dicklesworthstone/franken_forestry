@@ -23,13 +23,13 @@ import {
   ShaderMaterial,
   Vector2,
   Vector3,
-  WebGLRenderer,
   type BufferGeometry,
 } from "three";
 import { read, type Role } from "../model/roles";
 import { END, project, START, type Year } from "../model/stand";
 import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth } from "./lib";
 import { patch } from "./patch";
+import { rendererFor } from "./renderer";
 
 const FT = 0.3048;
 const HALF = 44;
@@ -380,10 +380,20 @@ function pooled(source: BufferGeometry, per: number, extra?: (k: number, u: () =
   return g;
 }
 
-export default async function (root: HTMLElement) {
+interface Stand {
+  year: number;
+  thin: "yes" | "no";
+  still: boolean;
+}
+
+async function drawStand(root: HTMLElement, s: Stand, now: () => Year) {
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const small = innerWidth < 1000;
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const renderer = rendererFor(canvas);
+  if (!renderer) {
+    canvas.hidden = true;
+    return;
+  }
   renderer.setClearColor(new Color("#060907"));
   const scene = new Scene();
   const camera = new PerspectiveCamera(42, 1, 0.3, 260);
@@ -482,7 +492,6 @@ export default async function (root: HTMLElement) {
     put(i, 2, 0, 0, t.seed, 0.44);
   });
 
-  const s = { year: START, thin: "yes" as "yes" | "no", playing: !reduced, still: reduced };
   /** Places every tree for one moment of the timeline. */
   const pose = () => {
     const rows = runs[s.thin];
@@ -525,34 +534,6 @@ export default async function (root: HTMLElement) {
     uniforms.cover.value = clamp(height / 14, 0, 1) * (t >= cut ? 1 - smooth((t - cut) / 0.6) : 1);
     state.needsUpdate = true;
   };
-
-  /* ---------- The console ---------- */
-  const spot = (n: string) => $(root, `[data-n="${n}"]`);
-  const [volume, trees, removed] = [spot("volume"), spot("trees"), spot("removed")];
-  const bars = { standing: $(root, '[data-bar="standing"]'), removed: $(root, '[data-bar="removed"]') };
-  /** The recorded year at this moment. Until the thinning crew starts, 2026 shows the stand as they find it. */
-  const now = (): Year => {
-    const rows = runs[s.thin];
-    if (s.thin === "yes" && s.year < 2026.7) return { ...runs.no[0]!, event: s.year < 2026.25 ? "" : "thin" };
-    return rows[Math.min(rows.length - 1, Math.floor(s.year) - START)]!;
-  };
-  const EVENT = { thin: "thinning", cut: "final cut", plant: "replanting", "": "" };
-  const label = (v: number) => {
-    s.year = v;
-    const y = now();
-    return `${y.year}${y.event ? `, ${EVENT[y.event]}` : ""}`;
-  };
-  /* What the acre looks like to the person reading it. */
-  const readout = $(root, "[data-read]");
-  let role: Role = "owner";
-  const explain = () => {
-    const y = now();
-    patch(readout, read(role, y, runs.no[0]!).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(""));
-  };
-  seg(root, "role", (v) => {
-    role = v as Role;
-    explain();
-  });
 
   /* Labels pinned to one tree of each generation: its top, its trunk and the ground beside it. */
   const pins = Object.fromEntries(["top", "trunk", "floor"].map((n) => {
@@ -618,21 +599,6 @@ export default async function (root: HTMLElement) {
     }
   };
 
-  let shown = "";
-  const tell = () => {
-    const y = now();
-    const key = `${y.year}${s.thin}${y.event}${y.trees}`;
-    if (key === shown) return;
-    shown = key;
-    explain();
-    pinned();
-    volume.textContent = fmt(y.volume);
-    trees.textContent = fmt(y.trees);
-    removed.textContent = fmt(y.removed);
-    bars.standing.style.flexGrow = String(y.volume);
-    bars.removed.style.flexGrow = String(y.removed);
-  };
-
   let width = 1;
   let aim = 0;
   let nod = 0;
@@ -665,72 +631,17 @@ export default async function (root: HTMLElement) {
     frames = 20;
     spent = 0;
   };
-  const ticker = loop(root, (dt) => {
+  const frame = (dt: number) => {
     keepUp(dt);
     uniforms.time.value += dt;
     aim += (pointer.x - aim) * Math.min(1, dt * 2);
     nod += (pointer.y - nod) * Math.min(1, dt * 2);
-    if (s.playing) {
-      const whole = Math.floor(s.year);
-      const busy = (s.thin === "yes" && whole === 2026) || whole === 2041 || whole === 2042 || whole === 2073 || whole === 2074;
-      s.year += dt * (busy ? 0.3 : 1.5);
-      if (s.year >= END + 0.9) s.year = START;
-      clock.set(s.year);
-      pose();
-      tell();
-    }
     render();
-  });
-  const pause = $<HTMLButtonElement>(root, "[data-pause]");
-  const hold = (paused: boolean) => {
-    s.playing = !paused;
-    pause.setAttribute("aria-pressed", String(paused));
-    pause.setAttribute("aria-label", paused ? "Play" : "Pause");
   };
-  const clock = range(root, "clock", label, (v) => {
-    s.year = v;
-    hold(true);
-    pose();
-    tell();
-    ticker.poke();
-  });
-  // The slider moves in recorded years for the keyboard, and freely while it plays.
-  const input = $<HTMLInputElement>(root, '[data-range="clock"] input');
-  input.addEventListener("keydown", (event) => {
-    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    // Late in the year, when that year's cut or planting is done.
-    s.year = Math.min(END, clamp(Math.floor(s.year) + step, START, END) + 0.75);
-    hold(true);
-    clock.set(s.year);
-    pose();
-    tell();
-    ticker.poke();
-  });
-  seg(root, "thin", (v) => {
-    s.thin = v as "yes" | "no";
-    shown = "";
-    clock.set(s.year);
-    pose();
-    tell();
-    ticker.poke();
-  });
-  pause.addEventListener("click", () => {
-    const paused = pause.getAttribute("aria-pressed") !== "true";
-    hold(paused);
-    // Pause stops the wind as well as the years.
-    s.still = paused;
-    ticker.running = !paused;
-    ticker.poke();
-  });
-  if (reduced) hold(true);
   if (matchMedia("(hover: hover)").matches && !reduced)
     root.addEventListener("pointermove", (event) => pointer.set(event.clientX / innerWidth - 0.5, 0.5 - event.clientY / innerHeight), { passive: true });
 
   pose();
-  tell();
-  clock.set(s.year);
   fit(
     canvas,
     (w, h, r) => {
@@ -747,9 +658,123 @@ export default async function (root: HTMLElement) {
       settle();
       pinned();
       render();
-      ticker.poke();
     },
     small ? 1.6 : 1.5,
   );
   root.dataset.live = "";
+  return { pose, pinned, frame };
+}
+
+export default async function (root: HTMLElement) {
+  const s: Stand = { year: START, thin: "yes", still: reduced };
+  let playing = !reduced;
+  /** The recorded year at this moment. Until the thinning crew starts, 2026 shows the stand as they find it. */
+  const now = (): Year => {
+    const rows = runs[s.thin];
+    if (s.thin === "yes" && s.year < 2026.7) return { ...runs.no[0]!, event: s.year < 2026.25 ? "" : "thin" };
+    return rows[Math.min(rows.length - 1, Math.floor(s.year) - START)]!;
+  };
+  const stand = await drawStand(root, s, now);
+  if (!stand) {
+    root.dataset.flat = "";
+    $(root, ".console-note").append(" The picture stays in 2026. The numbers follow the year you choose.");
+  }
+
+  /* ---------- The console ---------- */
+  const spot = (n: string) => $(root, `[data-n="${n}"]`);
+  const [volume, trees, removed] = [spot("volume"), spot("trees"), spot("removed")];
+  const bars = { standing: $(root, '[data-bar="standing"]'), removed: $(root, '[data-bar="removed"]') };
+  const EVENT = { thin: "thinning", cut: "final cut", plant: "replanting", "": "" };
+  const label = (v: number) => {
+    s.year = v;
+    const y = now();
+    return `${y.year}${y.event ? `, ${EVENT[y.event]}` : ""}`;
+  };
+  /* What the acre looks like to the person reading it. */
+  const readout = $(root, "[data-read]");
+  let role: Role = "owner";
+  const explain = () => {
+    const y = now();
+    patch(readout, read(role, y, runs.no[0]!).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(""));
+  };
+  seg(root, "role", (v) => {
+    role = v as Role;
+    explain();
+  });
+
+  let shown = "";
+  const tell = () => {
+    const y = now();
+    const key = `${y.year}${s.thin}${y.event}${y.trees}`;
+    if (key === shown) return;
+    shown = key;
+    explain();
+    stand?.pinned();
+    volume.textContent = fmt(y.volume);
+    trees.textContent = fmt(y.trees);
+    removed.textContent = fmt(y.removed);
+    bars.standing.style.flexGrow = String(y.volume);
+    bars.removed.style.flexGrow = String(y.removed);
+  };
+
+  const ticker = loop(root, (dt) => {
+    if (playing) {
+      const whole = Math.floor(s.year);
+      const busy = (s.thin === "yes" && whole === 2026) || whole === 2041 || whole === 2042 || whole === 2073 || whole === 2074;
+      s.year += dt * (busy ? 0.3 : 1.5);
+      if (s.year >= END + 0.9) s.year = START;
+      clock.set(s.year);
+      stand?.pose();
+      tell();
+    }
+    stand?.frame(dt);
+  });
+  const pause = $<HTMLButtonElement>(root, "[data-pause]");
+  const hold = (paused: boolean) => {
+    playing = !paused;
+    if (!stand) ticker.running = playing;
+    pause.setAttribute("aria-pressed", String(paused));
+    pause.setAttribute("aria-label", paused ? "Play" : "Pause");
+  };
+  const clock = range(root, "clock", label, (v) => {
+    s.year = v;
+    hold(true);
+    stand?.pose();
+    tell();
+    ticker.poke();
+  });
+  // The slider moves in recorded years for the keyboard, and freely while it plays.
+  const input = $<HTMLInputElement>(root, '[data-range="clock"] input');
+  input.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    // Late in the year, when that year's cut or planting is done.
+    s.year = Math.min(END, clamp(Math.floor(s.year) + step, START, END) + 0.75);
+    hold(true);
+    clock.set(s.year);
+    stand?.pose();
+    tell();
+    ticker.poke();
+  });
+  seg(root, "thin", (v) => {
+    s.thin = v as "yes" | "no";
+    shown = "";
+    clock.set(s.year);
+    stand?.pose();
+    tell();
+    ticker.poke();
+  });
+  pause.addEventListener("click", () => {
+    const paused = pause.getAttribute("aria-pressed") !== "true";
+    hold(paused);
+    // Pause stops the wind as well as the years.
+    s.still = paused;
+    ticker.running = !paused;
+    ticker.poke();
+  });
+  if (reduced) hold(true);
+
+  tell();
+  clock.set(s.year);
 }

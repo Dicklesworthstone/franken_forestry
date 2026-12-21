@@ -1,6 +1,8 @@
 """Coincident imagery must agree at a common coordinate, not at an array offset."""
 import importlib.util
+from datetime import date
 import unittest
+import atlas_verify_repeated as audit
 
 GIS = all(importlib.util.find_spec(name) for name in ("numpy", "shapely", "pyproj", "scipy", "rasterio"))
 if GIS:
@@ -28,7 +30,35 @@ class SameGround(unittest.TestCase):
 
     def compare(self):
         p = repeated.Shared("101", "202", "TX", *self.offsets())
-        return repeated.compare(p, "2017", self.a, self.b, self.first, self.second)
+        data = repeated.compare(p, "2017", self.a, self.b, self.first, self.second)
+        row = {k: str(v) if v is not None else "" for k, v in data.items()}
+        audit.values(row)
+        def decoded(plan, photo):
+            days = np.zeros(256, dtype="i4")
+            for n, day in enumerate(photo.days, 1):
+                days[n] = date.fromisoformat(day).toordinal()
+            return (photo.bands.transpose(1, 2, 0), photo.valid, days[photo.dates],
+                    [dict(box=b, ids=ids) for b, ids in zip(plan["boxes"], plan["flights"]["2017"], strict=True)])
+        positions = audit.match_positions((self.a["window"], np.ones((3, 6), dtype="u1")),
+                                          (self.b["window"], self.mask))
+        inputs = (positions, decoded(self.a, self.first), decoded(self.b, self.second))
+        audit.verify_observations(row, *inputs)
+        for col in ("changed", "sum_abs", "ratios", "rgbn_a", "north_m", "request", "different_day"):
+            with self.subTest(column=col), self.assertRaises(ValueError):
+                audit.verify_observations(dict(row, **{col: "900000000"}), *inputs)
+        return data
+
+    def test_dual_reader_checks_varied_masks_day_codes_and_coordinates(self):
+        rng = np.random.default_rng(3918)
+        for _ in range(40):
+            self.mask[:] = rng.integers(0, 2, size=self.mask.shape)
+            for photo in (self.first, self.second):
+                photo.bands[:] = rng.integers(0, 256, size=photo.bands.shape)
+                photo.valid[:] = rng.uniform(size=photo.valid.shape) > .15
+                photo.dates[:] = rng.choice([0, 1, 1, 1, 1, 2, 254, 255], size=photo.dates.shape)
+            sample = self.compare()
+            if sample["compared"]:
+                self.assertEqual(audit.at(self.a["window"], sample)[0]-3, audit.at(self.b["window"], sample)[0])
 
     def test_displaced_windows_and_nested_positions(self):
         i, j, inner = self.offsets()

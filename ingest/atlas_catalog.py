@@ -35,7 +35,7 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_source.py", "at
            "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_repeated.py", "atlas_audit_packets.py",
            "atlas_audit_comparisons.py", "atlas_naip_alignment.py", "atlas_audit_alignment.py",
-           "atlas_verify_aerial.py", "atlas_verify_area.py",
+           "atlas_verify_aerial.py", "atlas_verify_area.py", "atlas_verify_repeated.py",
            "atlas_verify_catalog.py", "atlas_verify_history.py", "atlas_verify_inspect.py",
            "atlas_verify_sections.py", "atlas_road_sources.py", "atlas_road_graph.py",
            "atlas_road_choices.py", "atlas_verify_roads.py",

@@ -34,7 +34,7 @@
     <div id="region-label"></div>
   </div>
   <label class="query"><span class="sr">Search activity, unit ID, record ID or district</span>
-    <input id="query" type="search" placeholder="Search ID, unit, district or activity" autocomplete="off">
+    <input id="query" type="search" placeholder="Activity, district, unit or mill ID" autocomplete="off">
   </label>
   <div class="filters">
     <label>District<select id="district"></select></label>
@@ -73,10 +73,11 @@
         <button data-target="views">Survey</button><button data-target="aerial">Photos</button>
         <button data-target="history">Change</button>
         <button data-target="compare">Compare</button><button data-target="acreage">Area</button>
-        <button data-target="checks">Evidence</button>
+        <button data-target="hauls">Haul</button><button data-target="checks">Evidence</button>
       </nav>
     </div>
     <button id="area-warning" data-target="acreage" hidden></button>
+    <button id="route-warning" data-target="hauls" hidden></button>
     <div id="stats" class="stats"></div>
     <div id="timing"><strong id="phase-text"></strong><span id="interval"></span></div>
     <section id="pair-panel" hidden>
@@ -458,23 +459,47 @@
         <div id="grid-changes" class="table-wrap" tabindex="0"></div>
       </details>
     </section>
-    <div class="views" id="checks">
-      <section>
-        <h2>Measurement checks</h2>
+    <section class="block" id="hauls">
+      <div class="row heading">
+        <h2>Candidate mills and road gaps</h2>
+        <button id="save-trips">Save trip comparisons</button>
+      </div>
+      <div class="views">
+        <div>
+          <label class="trip-choice">Show<select id="trip">
+            <option value="state">Original in-state network</option>
+            <option value="joined">Louisiana and Texas roads</option>
+            <option value="gaps">Count both gaps in the ranking</option>
+            <option value="substitute">Remove the leading site and neighbors</option>
+          </select></label>
+          <canvas id="route" aria-label="Mapped road with dashed gaps from the activity and to a candidate mill"></canvas>
+          <div id="trip-warning" role="status"></div>
+          <div id="trip-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div id="trip-key"></div>
+        </div>
+        <div>
+          <strong id="trip-winner"></strong>
+          <p class="hint" id="trip-rule"></p>
+          <div id="access"></div>
+          <div class="controls" id="scenario">
+            <label>USD per truck mile<input type="number" min="0" step="any" id="rate" inputmode="decimal"></label>
+            <label>Payload in short tons<input type="number" min="0" step="any" id="tons" inputmode="decimal"></label>
+          </div>
+          <output id="cost"></output>
+        </div>
+      </div>
+      <div class="table-wrap" id="trip-table" tabindex="0"></div>
+      <p class="hint">One-way distances on 2025 primary and secondary roads. Prices apply to twice the mapped
+        length only. The dashed gaps are straight lines, with no assumed road or cost. A registry code and
+        active flag identify candidates. Verify an entrance, rights, restrictions and mill acceptance separately.</p>
+    </section>
+    <section class="block" id="checks">
+      <h2>Measurement checks</h2>
+      <div class="views">
         <div id="quality"></div>
         <details><summary>Survey, sampling and source hashes</summary><div id="provenance"></div></details>
-      </section>
-      <section>
-        <h2>Market access</h2>
-        <canvas id="route" aria-label="Simplified in-state road segment between two unresolved gaps"></canvas>
-        <div id="access"></div>
-        <div class="controls" id="scenario">
-          <label>USD per truck mile<input type="number" min="0" step="any" id="rate" inputmode="decimal"></label>
-          <label>Payload in short tons<input type="number" min="0" step="any" id="tons" inputmode="decimal"></label>
-        </div>
-        <output id="cost"></output>
-      </section>
-    </div>
+      </div>
+    </section>
     <footer>
       <strong>Research use</strong>
       <span>These activity polygons can overlap. Verify stands, inventory, rights and access separately.</span>

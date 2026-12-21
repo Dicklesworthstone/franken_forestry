@@ -210,6 +210,12 @@ can cover different activities. Choose **Aerial change across minus earlier**
 to subtract the earlier result within each activity supported in both
 periods before computing the group summary.
 
+For a transport comparison, select **In-state mapped road**, **In-state
+share in gaps** or **Extra distance to a substitute**. Each uses the
+unrounded one-way lengths. Only the last measure compares two choices.
+It counts the two gaps for each choice, leaves them unpriced and requires
+a positive mapped length for both destinations.
+
 Open **Records without support** to see how many activities each rule
 removed from the selected measure. An activity can fail several rules.
 The list gives one reason per omitted activity. **Save comparison (JSON)**
@@ -1254,6 +1260,144 @@ truck rate and payload, mapped round-trip cost per short ton equals
 `2 × network km ÷ 1.609344 × dollars per truck mile ÷ payload tons`.
 An unavailable route has no computed cost. The regional public sales
 reports do not determine an individual mill's price.
+
+### How much of the trip is actually mapped?
+
+Open **Haul** on Calcasieu record `5752816010602`. The original
+in-state route has just two vertices, 123 m apart by road. The
+activity reference is 5,196 m from the first vertex and the candidate
+is 1,105 m from the last. A calculation based only on the mapped
+segment would price about 2% of the sum of these distances. The two
+orange segments on the diagram show where road information is missing.
+They do not identify a meter of usable road. The diagram scales to
+each trip. Compare the numbers to compare distances.
+
+In **Evidence** choose **In-state gaps at least as long as road**
+to find the ten activities with this problem. Search for a registry
+ID to find activities where the site appears in any of the four
+rankings. Select a ranking on an activity to see its map. Set the
+truck rate and short tons yourself. **Save trip comparisons** writes
+the four choices, input assumptions, one-way lengths in metres,
+simplified lines, unpriced gaps and source digests. The first screen
+keeps the previously published metre rounding. All other screens
+use unrounded mapped lengths in the calculation.
+
+### What if the first candidate cannot take the load?
+
+The [source check](../../ingest/atlas_road_sources.py) reads the archived
+[EPA ECHO export](https://echo.epa.gov/files/echodownloads/echo_exporter.zip).
+Of 3,247,913 rows, the two-state screen retains 31 Louisiana and 21
+Texas sites. It requires industry code 321113, active flag Y, a usable
+position and an unambiguous registry ID among wood-related records.
+These are candidates at the date of the source snapshot. There is
+no acceptance, capacity, timber specification or price record.
+
+The [road calculation](../../ingest/atlas_road_graph.py) uses classes
+S1100 and S1200 of the archived 2025 Census TIGER/Line files for
+[Louisiana](https://www2.census.gov/geo/tiger/TIGER2025/PRISECROADS/tl_2025_22_prisecroads.zip)
+and [Texas](https://www2.census.gov/geo/tiger/TIGER2025/PRISECROADS/tl_2025_48_prisecroads.zip).
+It attaches the activity's original interior point and each registry
+coordinate to the nearest published vertex in its own state using
+EPSG 5070. It uses GRS80 ellipsoid distances for edges and gaps.
+The origin limit is 25 km and the candidate limit is 10 km. These
+are screening cutoffs. No local connector is invented.
+
+The joined graph has 1,147,844 vertices and 1,156,045 distinct
+undirected edges. Fifteen published vertices occur in both states.
+A road crossing in a picture does not create a junction. Conversely,
+an identical vertex need not permit a truck to turn there. An
+alternative route through a third state is outside this comparison.
+
+The [comparison](../../ingest/atlas_road_choices.py) holds those fitted
+endpoints fixed. Each successive row asks a separate question.
+
+| Ranking | What changes |
+| --- | --- |
+| In-state | Reproduce the previous choice by minimum mapped distance using only roads and candidates in the activity's state. |
+| Two-state | Permit both networks and candidate lists. Minimize mapped distance. |
+| Count gaps | Minimize mapped distance plus the two straight gaps. This tests sensitivity to the locations used to enter and leave the network. |
+| Substitute | Remove the winner of the preceding row, all sites within 1 km of its registry location and all sites at its road vertex. Rank the remaining candidates by the same sum. |
+
+Ties use the shorter candidate gap, then registry ID. If the activity
+and candidate use the same vertex, there is no positive road length
+to price. The screen preserves that result instead of advancing to
+another candidate. A different location can have the same operator,
+share roads or face the same closure. The substitute exercise tests
+the loss of a location. It does not establish an independent buyer.
+
+### What changed across the 1,357 activities?
+
+All 41,607 in-state pairs and all 70,564 two-state pairs have a
+network distance. Those counts include the shared vertex for Calcasieu
+record `6976004010602` and site `110071842212`. Their gaps total
+6.305 km. The first three rankings select that site and give no
+price. The substitute has 22.776 km of mapped road. Without a positive
+first trip this record cannot contribute a difference.
+
+Across the other 1,356 activities the original destination and all
+three original lengths reproduce to the published metre. Median
+mapped distance is 29.394 km and the median combined gap is 2.684 km.
+The median of the individual gap shares is 8.5%. In 46 records the
+unmapped portion accounts for at least a quarter of the sum.
+
+Joining the two states changed no first choices. Counting both gaps
+changed two, Winn records `3500778010602` and `3827015010602`. They
+use the same origin vertex. Site `110007302711` adds 274 m of road
+compared with `110013389289`, but saves 310 m of gap. A difference
+of just 36 m in the sum is small given what is unknown about the
+actual entrances. Both are examples of the same network comparison.
+
+Removing the leading location and its neighbors leaves a positive
+mapped substitute for all 1,357 activities. On the 1,356 paired
+records, the additional one-way distance including gaps has a median
+of 4.873 km. The middle half ranges from 3.042 to 11.811 km. The mean
+is 10.530 km and varies from 5.386 to 13.993 km when one district at
+a time is left out. In **Evidence**, select **Substitute adds at
+least 10 km** to see all 367 such cases.
+Of these, 255 add at least 20 km.
+
+| Ranger district | Paired activities | Median additional km | Substitutes in the other state |
+| --- | ---: | ---: | ---: |
+| Angelina | 14 | 0.189 | 0 |
+| Calcasieu | 516 | 10.840 | 0 |
+| Catahoula | 110 | 5.193 | 0 |
+| Davy Crockett | 24 | 1.870 | 0 |
+| Kisatchie | 193 | 3.042 | 0 |
+| Sabine | 8 | 22.492 | 7 |
+| Winn | 491 | 4.462 | 0 |
+
+Only 14 of 52 candidates lead the gap ranking for the paired records.
+The most common replacement, from `110071842212` to `110033648658`,
+occurs 251 times. Repetition, nearby origins and the eight-record
+Sabine denominator all matter when interpreting the district results.
+Each record counts once regardless of acreage or potential loads.
+
+### Replaying the road comparisons
+
+Start in the repository with the GIS environment described below.
+All files are read locally. The two Python 3.13 commands rebuild the
+networks and the path choices, checking against `structure/access`.
+The other two use only the standard library.
+
+```bash
+NET=ae351453dcff9e75a210dca6e9af2467d0528045ee97523abcf00eb25ee6552b
+TRIPS=6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979
+python3 -BI ingest/atlas_road_sources.py "$DATA"
+python3.13 -Bu ingest/atlas_road_graph.py "$DATA" --replay
+python3.13 -Bu ingest/atlas_road_choices.py "$DATA" --pin "$NET" --replay
+python3 -BI ingest/atlas_verify_roads.py "$DATA" --pin "$TRIPS"
+```
+
+For each of 104 candidate and network combinations the solver checks
+that no edge shortens the computed distance and every reachable
+nonterminal vertex has an edge to a smaller value that accounts for
+the distance. The edge sum tolerance is one millionth of a metre.
+The [independent reader](../../ingest/atlas_verify_roads.py) checks
+the endpoint tables, all four rankings, 40 summaries and the original
+TIGER shape and attribute bytes for the 2,581 selected paths. The
+atlas uses 53,424 display vertices from 1,385,032 retained in
+`paths.jsonl.gz`. Lengths come from the full paths. The portable
+check alone cannot exclude a shorter path elsewhere on the graph.
 
 ## What the growth experiment establishes
 

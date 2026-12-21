@@ -20,10 +20,11 @@ from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_invent
 from atlas_verify_pairs import (RELEASE as PAIRS_RELEASE, SAMPLES as SAMPLES_RELEASE,
                                 inventory as pairs_inventory, sampled, view as pair_view)
 from atlas_verify_structure import comparison_inventory
+from atlas_verify_roads import view as trip_view
 from atlas_verify import checked, grouped, index as table_by_id, inventories, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "screen")
+         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "trips", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -35,7 +36,8 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
            "atlas_audit_comparisons.py", "atlas_naip_alignment.py", "atlas_audit_alignment.py",
            "atlas_verify_aerial.py", "atlas_verify_area.py",
            "atlas_verify_catalog.py", "atlas_verify_history.py", "atlas_verify_inspect.py",
-           "atlas_verify_sections.py",
+           "atlas_verify_sections.py", "atlas_road_sources.py", "atlas_road_graph.py",
+           "atlas_road_choices.py", "atlas_verify_roads.py",
            "atlas_verify_structure.py", "atlas_verify_terrain.py", "atlas_verify.py",
            "atlas_browser.mjs", "atlas_capture.py", "lidar_capture.py", "lidar_compare.py",
            "lidar_footprints.py", "lidar_points.py", "lidar_report.py", "lidar_sections.py",
@@ -45,6 +47,7 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 ACTIVITY_CATALOG = "895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0"
+TRIP_RELEASE = "6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979"
 HOME = "4524870010602"
 AERIAL = "structure/aerial/"
 PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
@@ -129,6 +132,16 @@ FILES = {
         "national/timing-records.csv": "Timing by record",
         "national/timing-cohorts.csv": "Timing by activity",
         "national/timing-pooled.csv": "Pooled timing"
+    },
+    "Roads and candidate mills": {
+        "structure/access/choices.csv": "Four trip choices by activity, with both gaps",
+        "structure/access/sensitivity.csv": "Changes by state and district",
+        "structure/access/distances.csv.gz": "Distances to every candidate, in metres",
+        "structure/access/endpoints.csv": "Original positions and road vertices",
+        "structure/access/separation.csv": "Distances between registry sites",
+        "structure/access/paths.jsonl.gz": "Full path coordinates and display vertices",
+        "structure/access/network.json": "Road inventory and verified distance counts",
+        "structure/access/manifest.json": "Trip comparison digests"
     },
     "Sources and integrity": {
         "structure/field/measurements.json": "Measurement file digests",
@@ -391,7 +404,7 @@ def inventory(base, folder, sample):
                     raise ValueError("Different rendered comparison table")
     return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
                 catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE, pairs_sha256=PAIRS_RELEASE,
-                samples_sha256=SAMPLES_RELEASE,
+                samples_sha256=SAMPLES_RELEASE, trips=trip_view(base/"structure/access", TRIP_RELEASE, set(keys)),
                 home=HOME if HOME in keys else keys[0]), tiffs
 
 

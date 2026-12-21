@@ -2,7 +2,7 @@
 function sourcePins(c) {
   return {edition:c.sample?"test selection":c.review?"isolated full check":"published",
     sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,grids:c.grid_sha256,
-      surveyPairs:c.pairs_sha256??null,secondPoints:c.samples_sha256??null,
+      surveyPairs:c.pairs_sha256??null,secondPoints:c.samples_sha256??null,roads:c.trips?.sha256??null,
       aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
 }
 function excludedBy(r,metric) {
@@ -10,6 +10,10 @@ function excludedBy(r,metric) {
   if(metric==="removal") return r.completed.slice(0,4)>"2025"?
     "Completion beyond 2025":"No observed footprint centers that year";
   if(metric==="height") return "No supported first-return heights";
+  if(["road","gapShare","extra"].includes(metric)) {
+    const candidates=metric==="extra"?r.trips.slice(2):[r.trips[0]];
+    return tripReasons[candidates.find(t=>t.reason!=="ok")?.reason] || "No supported trip comparison";
+  }
   if(["priorHeight","priorCover","laterHeight","laterCover"].includes(metric)) {
     if(r.survey_position==="overlap") return contrastReasons.same_year;
     const before=metric.startsWith("prior");

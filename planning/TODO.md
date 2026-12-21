@@ -26,14 +26,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - Price only positive mapped road lengths at a supplied truck rate
     and payload. Never impute road access, handling, product acceptance,
     a commercial bid or a cost across either gap.
-- [ ] Check the archived source files, rebuild the networks, verify
+- [x] Check the archived source files, rebuild the networks, verify
   distance optimality and the original choices. Preserve all eligible,
   disconnected, excluded and coincident candidate rows.
-- [ ] Reconcile alternatives, omissions, gaps and changes of destination
+- [x] Reconcile alternatives, omissions, gaps and changes of destination
   independently. Check paths and summarize sensitivity by district.
+  - [x] Rebuild and replay 41,607 in-state and 70,564 two-state distances.
+    Check optimality for all 104 roots. Reconcile the 5,428 decisions,
+    40 regional summaries and 1,385,032 vertices of 2,581 paths.
+    A shared road vertex on one activity still has no price.
 - [ ] Connect the evidence to the single field atlas. Test desktop and
   narrow layouts, the gap warning, the missing route, distinct backups
   and cost arithmetic. Document actual support, assumptions and replay.
+  - [x] Exercise 26 records including the ten long gaps, two changes
+    of destination and the coincident endpoints. Verify the downloads,
+    support, replacement and original rounding in Chrome. Pass 520
+    assertions with 48 local scripts and zero HTTP requests.
+  - [ ] Check all 1,357 records in the integrated release, including
+    the extra 10 km filter (367) and the seven cross-state substitutes.
 
 ## Inspect the treatment evidence at field scale
 

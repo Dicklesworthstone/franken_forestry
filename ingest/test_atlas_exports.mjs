@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {runInNewContext} from "node:vm";
-const source=["map","comparison","flights","transect","selection","surveys","exports"].map(k=>
+const source=["map","comparison","flights","transect","selection","surveys","trips","exports"].map(k=>
   readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
 const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue}=runInNewContext(
   source+"\n({segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue})",
@@ -11,6 +11,27 @@ const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supp
 const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha256:"b",area_sha256:"c",
   code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
 const plain=value=>JSON.parse(JSON.stringify(value));
+
+test("trip comparisons use the same two-state basis, keep true ties and explain unmatched records",()=>{
+  const state={reason:"ok",network_m:4000.25,origin_gap_m:900,mill_gap_m:99.75,with_gaps_m:5000};
+  const gaps={...state,network_m:3610.25,with_gaps_m:4610};
+  const absent={reason:"coincident",network_m:0,with_gaps_m:700};
+  const a={id:"1",acres:5,area:{mapped_ac:5},activity:"Thin",trips:[state,state,gaps,state]};
+  const b={...a,id:"2",acres:2,area:{mapped_ac:2},trips:[absent,absent,absent,state]};
+  const summary=(metric,row=a)=>comparisonExport({...c,trips:{sha256:"p"}},[row,b],{},metric,"activity");
+  assert.equal(summary("road").records[0].value,4.00025);
+  assert.equal(summary("gapShare").records[0].value,19.995);
+  assert.equal(summary("extra").records[0].value,.39);
+  assert.equal(summary("extra",{...a,trips:[state,state,gaps,gaps]}).summary[0].zero,1);
+  for(const metric of ["road","gapShare","extra"]) {
+    const result=plain(summary(metric));
+    assert.equal(result.sha256.roads,"p");
+    assert.equal(result.summary[0].n,1);
+    assert.equal(result.records[1].value,null);
+    assert.match(result.records[1].exclusion,/same road vertex/);
+    assert.deepEqual(result.omitted,[{reason:result.records[1].exclusion,n:1}]);
+  }
+});
 
 test("terrain can exist without a first return and the coarser DEM never fills in the plane",()=>{
   const hole=Array(5).fill(NaN);

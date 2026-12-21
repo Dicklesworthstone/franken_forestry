@@ -57,13 +57,17 @@ function renderOptions() {
     ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
     ["incomplete","Gaps in photo coverage"]]) option("evidence",label,v);
   if(catalog.aerial?.alignment) option("evidence","Image offsets span zero","spans");
+  option("evidence","In-state gaps at least as long as road","longgap");
+  option("evidence","Substitute in the other state","otherstate");
+  option("evidence","Destination changes when counting gaps","gapchange");
+  option("evidence","Substitute adds at least 10 km","detour");
 }
 function filterRows() {
   const {activity,completed,phase,district,evidence}=Object.fromEntries(choiceIDs.map(id=>[id,$(id).value]));
   const words=$("query").value.toLowerCase().trim().split(/\s+/);
   const sort=$("sort").value;
   const rows=catalog.rows.filter(r=>{
-    const a=r.area, ratio=a.mapped_over_reported;
+    const a=r.area, ratio=a.mapped_over_reported, trips=r.trips;
     if ((activity && activity!==r.activity) || (completed && !r.completed.startsWith(completed))
         || (phase && phase!==r.phase) || (district && district!==r.district)) return false;
     if (evidence && !({partial:!r.full,gaps:r.supported<r.centers,recent:r.completed.slice(0,4)>"2025",
@@ -74,9 +78,12 @@ function filterRows() {
       gridEdge:a.edits.some(e=>e.layer==="footprint"),insetEdge:a.edits.some(e=>e.layer==="interior"),
       photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
       noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial,
-      spans:r.flight?.shift?.spans
+      spans:r.flight?.shift?.spans,longgap:longGap(trips[0]),
+      otherstate:trips[3].reason==="ok" && trips[3].destination_state!==r.state,
+      gapchange:changesSite(trips[1],trips[2]),detour:outcomes.extra[4](r)>=10
     })[evidence]) return false;
-    const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey,a.activity_unit_cn,a.facts_id,a.activity_code].join(" ").toLowerCase();
+    const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey,a.activity_unit_cn,a.facts_id,
+      a.activity_code,...trips.map(t=>t.registry_id)].join(" ").toLowerCase();
     return words.every(word=>word.startsWith("unit=")?
       word.slice(5)===a.activity_unit_cn.toLowerCase():fields.includes(word));
   });
@@ -234,6 +241,7 @@ function resizeViews() {
 }
 function configureScreen() {
   const initial=new URLSearchParams(location.hash.slice(1));
+  for(const r of catalog.rows) r.trips=catalog.trips.records[r.id];
   $("sample-note").hidden=!catalog.sample && !catalog.review;
   if(catalog.review) text("sample-note","Isolated full check · Excluded from publication");
   text("scope",fmt(catalog.rows.length)+" recorded activities · LCMS 1985–2025 · "+fmt(catalog.rows.filter(r=>r.routed).length)+
@@ -242,6 +250,8 @@ function configureScreen() {
     ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
     ["Survey and image grid membership SHA-256",catalog.grid_sha256],
     ["Two-survey comparison SHA-256",catalog.pairs_sha256],
+    ["Second survey points SHA-256",catalog.samples_sha256],
+    ["Trip comparisons SHA-256",catalog.trips.sha256],
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),
@@ -279,6 +289,8 @@ function configureScreen() {
   for(const id of ["files","resources"]) on(id,"click",()=>$("downloads").showModal());
   on("close","click",()=>$("downloads").close());
   for(const id of ["rate","tons"]) on(id,"input",cost);
+  on("trip","change",displayTrip);
+  on("save-trips","click",saveTrips);
   let pending;
   window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
   function followLink(params) {

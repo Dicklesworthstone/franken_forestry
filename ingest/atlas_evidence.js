@@ -61,7 +61,7 @@ function showChecks() {
 }
 function drawRoute() {
   if (!current) return;
-  const {origin,route:r}=current.meta.geo;
+  const {origin}=current.meta.geo,r=selectedRoute();
   $("route").hidden=!r;
   if (!r) return;
   const {g,w,h}=frame("route","#edf1e8");
@@ -87,30 +87,4 @@ function drawRoute() {
   g.fillStyle="#34594b";g.textAlign="left";g.fillText("A   Activity    ·    M   Candidate mill",10,h-10);
   g.fillText("N ↑",10,18);
   g.textAlign="right";g.fillText("Gaps dashed",w-10,18);
-}
-function cost() {
-  const rate=$("rate").valueAsNumber, payload=$("tons").valueAsNumber;
-  const route=current?.meta.geo.route;
-  const value=route && (2*route.network_km/1.609344)*rate/payload;
-  text("cost",!route ? "" : rate>0 && payload>0 && Number.isFinite(value) && value>0 ?
-    new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(value)+
-      " per short ton · mapped round trip only" : "Enter a positive rate and payload for a scenario.");
-}
-function showAccess() {
-  const r=current.meta.geo.route;
-  $("scenario").hidden=!r;
-  $("rate").value="";$("tons").value="";
-  drawRoute();cost();
-  if (!r) {
-    text("access","No supported route to a candidate mill on this state network. Cost remains unknown.");
-    return;
-  }
-  pairs("access",[
-    ["EPA registry candidate",r.registry_id],
-    ["Mapped segment",fmt(r.network_km,2," km")],
-    ["Unresolved origin gap",fmt(r.origin_gap_km,3," km")],
-    ["Unresolved mill gap",fmt(r.mill_gap_km,3," km")]
-  ]);
-  $("access").append(node("p","Simplified line on 2025 primary and secondary roads. The rate applies to twice the mapped length. "+
-    "Both gaps remain unpriced. Check the actual roads, ownership, restrictions, mill status and product acceptance.","hint"));
 }

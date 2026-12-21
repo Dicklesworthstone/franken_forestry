@@ -231,6 +231,10 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
             "Different second survey release")
     require(catalog["samples_sha256"] == m["inputs"][prefix+"structure/second-survey/samples.json"]["sha256"],
             "Different second point release")
+    from atlas_verify_roads import view as trip_view
+    trip_pin = m["inputs"][prefix+"structure/access/manifest.json"]["sha256"]
+    require(catalog["trips"] == trip_view(base/"structure/access", trip_pin, {r["id"] for r in catalog["rows"]}),
+            "Different trip choices or display geometry")
     code = json.dumps(m["code"], sort_keys=True, separators=(",", ":")).encode()
     require(catalog["code_sha256"] == sha256(code).hexdigest() and catalog["root"] == prefix
             and catalog["sample"] is m["test_selection"] and catalog["review"] is m["review"]

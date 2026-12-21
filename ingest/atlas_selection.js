@@ -52,7 +52,17 @@ const outcomes={
   shift:["Sensitivity to a 3 m image offset","",5,
     "Largest absolute change in the aerial contrast when the later lookup moves 3 m north, east, south or west. "+
     "Each activity uses one common set of dated centers for all positions.",
-    r=>r.flight?.shift?.maximum]
+    r=>r.flight?.shift?.maximum],
+  road:["In-state mapped road"," km",3,
+    "One-way distance on the original state network, before rounding to metres. Both endpoint gaps are excluded.",
+    r=>r.trips[0].reason==="ok"?r.trips[0].network_m/1000:null],
+  gapShare:["In-state share in gaps","%",1,
+    "The two straight gaps as a share of the in-state road distance plus the gaps. No road access is assumed.",
+    r=>{const t=r.trips[0];return t.reason==="ok"?100*(t.origin_gap_m+t.mill_gap_m)/t.with_gaps_m:null;}],
+  extra:["Extra distance to a substitute"," km",3,
+    "Increase in mapped distance plus both straight gaps after removing the leading site and its neighbors. "+
+    "Both choices use the same two-state ranking including gaps and must have a positive mapped segment.",
+    r=>{const [,,a,b]=r.trips;return a.reason==="ok" && b.reason==="ok"?(b.with_gaps_m-a.with_gaps_m)/1000:null;}]
 };
 
 function activityStats(rows,measure) {

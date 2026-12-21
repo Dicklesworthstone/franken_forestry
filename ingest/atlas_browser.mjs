@@ -631,6 +631,29 @@ async function filteredRecords(home) {
       el("selection-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
       "Support and sensitivity table for "+k);
     if(k==="event") await screen("selection-aerial");
+    if(k==="extra" && rows.some(r=>r.id==="6976004010602")) {
+      const trips=await downloaded("save-comparison","activities-extra-activity.json");
+      assert.equal(trips.summary[0].n,rows.length-1);
+      assert.equal(trips.measure.units,"km");
+      assert.equal(trips.omitted.length,1);
+      assert.equal(trips.omitted[0].n,1);
+      assert.match(trips.omitted[0].reason,/same road vertex/);
+      assert.equal(trips.records.find(r=>r.id==="6976004010602").value,null);
+      assert.equal(trips.sha256.roads,manifest.inputs[(isolated?"../../":"")+"structure/access/manifest.json"].sha256);
+      passed+=7;
+      if(!sample) {
+        assert.equal(trips.summary[0].median.toFixed(6),"4.873472");
+        assert.equal(trips.records.filter(r=>r.value>=10).length,367);
+        assert.equal(trips.records.filter(r=>r.value>=20).length,255);
+        passed+=3;
+      }
+      await screen("selection-trips");
+    }
+    if(!sample && ["road","gapShare","extra"].includes(k)) {
+      const median={road:"29.394 km",gapShare:"8.5%",extra:"4.873 km"}[k];
+      await test(textHas("supported-summary","1,356 of 1,357")+" && "+textHas("selection-plot",median),
+        "Common support and trip median for "+k);
+    }
     await test("!"+el("omission-table")+".textContent.includes('undefined')","Known omissions for "+k);
     if(k==="priorHeight" && known && sample) await test(textHas("supported-summary","3 of 11")+
       " && "+textHas("selection-plot","-2.31 m"),"Strictly earlier surveys");
@@ -856,6 +879,13 @@ async function visit(row) {
     edits===grids[row.id].edits.length && oneSurvey===!pairs[row.id] && twoRows===(oneSurvey?0:6) &&
     tif===pathToFileURL(join(base,"structure/geotiff",row.id+".tif")).href;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
+  const results=await evaluate("Array.from("+el("trip")+".options,o=>{const el="+el("trip")+
+    ";el.value=o.value;el.dispatchEvent(new Event('change'));return ["+el("scenario")+".hidden,"+
+    el("route")+".hidden,"+el("trip-table")+".querySelectorAll('tbody tr').length,"+
+    el("rate")+".value,"+el("cost")+".textContent.includes('$')];})");
+  assert.deepEqual(results,[0,1,2,3].map(i=>[i<3 && !row.routed,i<3 && !row.routed,4,"",false]),
+    "All trip screens, including unavailable and substitute choices "+row.id);passed++;
+  await change("trip","state");
   if (!oneSurvey) {
     await change("point-source","second");
     const points=secondPoints[row.id];
@@ -891,6 +921,81 @@ function allRequests() {
   passed+=2;
   console.log("Distinct local script requests",loaded.size,"of",expected.size);
 }
+async function tripControls(home) {
+  const gap="5752816010602";
+  const known=rows.some(r=>r.id===gap);
+  if(known) {
+    await pick(gap);
+    await test(textHas("route-warning","6.301 km")+" && "+textHas("route-warning","0.123 km")+
+      " && !"+el("route-warning")+".hidden","Both original gaps exceed the mapped portion");
+    await click("route-warning");
+  } else await pick(home);
+  const key=known?gap:home;
+  await test(el("trip-table")+".querySelectorAll('tbody tr').length===4 && !"+el("scenario")+".hidden",
+    "Four trip screens and explicit inputs");
+  await change("rate",5,"input");await change("tons",25,"input");
+  const basis=JSON.parse(readFileSync(join(base,"national/results/treatment-access.json"),"utf8"))[key];
+  const file=await downloaded("save-trips","trips-"+key+".json");
+  assert.equal(file.sha256.roads,manifest.inputs[(isolated?"../../":"")+"structure/access/manifest.json"].sha256);
+  assert.equal(file.selected,"state");
+  assert.equal(file.choices[0].registry_id,basis.registry_id);
+  assert.equal(file.choices[0].pricedNetworkKm,basis.network_km);
+  assert.deepEqual(file.choices[0].line,basis.line);
+  assert.deepEqual(file.choices.map(t=>t.method),["state","joined","gaps","substitute"]);passed+=6;
+  await screen("trips","#hauls");
+  for(const t of file.choices) {
+    await change("trip",t.method);
+    await test(el("trip-table")+".querySelector('tr.mark')!==null","Chosen route has a highlighted row");
+    if(t.reason==="ok") {
+      assert.equal(t.mappedUSDPerShortTon,2*t.pricedNetworkKm/1.609344*5/25);
+      assert.ok(Math.abs(t.with_gaps_m-t.network_m-t.origin_gap_m-t.mill_gap_m)<1e-6);
+      const val=new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(t.mappedUSDPerShortTon);
+      await test(textHas("trip-winner",t.registry_id)+" && "+textHas("cost",val)+" && !"+el("route")+".hidden",
+        "Only the mapped length is priced for "+t.method);passed+=2;
+    } else {
+      assert.equal(t.mappedUSDPerShortTon,null);
+      await test(el("scenario")+".hidden && !"+el("cost")+".textContent","Unknown route has no price");
+    }
+  }
+  const [,,leader,sub]=file.choices;
+  if(sub.reason==="ok") {
+    assert.ok(sub.excluded>=1 && sub.registry_id!==leader.registry_id);
+    assert.ok(sub.with_gaps_m>=leader.with_gaps_m-1e-6);passed+=2;
+  }
+  await viewport(390,844,true);await widthCheck();await screen("mobile-trips","#hauls");
+  await viewport(320,720,true);await widthCheck();await viewport(1480,1040);
+  const same="6976004010602";
+  if(rows.some(r=>r.id===same)) {
+    await pick(same);
+    await test(el("scenario")+".hidden && "+el("route")+".hidden && "+
+      textHas("trip-warning","same road vertex")+" && !"+el("cost")+".textContent",
+      "A shared vertex gives neither a drawn route nor a price");
+    await change("trip","substitute");
+    await test("!"+el("scenario")+".hidden && !"+el("route")+".hidden && "+
+      textHas("trip-winner","110071240331"),"There can still be a substitute after a shared vertex");
+    await change("rate",5,"input");await change("tons",25,"input");
+    const backup=await downloaded("save-trips","trips-"+same+".json");
+    assert.equal(backup.selected,"substitute");
+    for(const t of backup.choices.slice(0,3)) {
+      assert.equal(t.reason,"coincident");
+      assert.equal(t.mappedUSDPerShortTon,null);assert.equal(t.line,null);
+    }
+    assert.ok(backup.choices[3].mappedUSDPerShortTon>0);passed+=11;
+  }
+  await change("evidence","longgap");
+  const n=await evaluate(el("list")+".children.length");
+  if(!sample) {assert.equal(n,10);passed++;}
+  if(known) await test(rowButton(gap)+"!==null","Find unresolved gaps");
+  if(!sample) {
+    for(const [filter,count] of [["otherstate",7],["gapchange",2],["detour",367]]) {
+      await change("evidence",filter);
+      await test(el("list")+".children.length==="+count,"Trip filter "+filter);
+    }
+  }
+  await click("reset");await pick(home);
+  await test(el("rate")+".value==='' && "+el("tons")+".value==='' && "+el("trip")+
+    ".value==='state'","No stale cost assumptions");
+}
 async function regression(first) {
   assert.ok(rows.length>=2 && rows.some(r=>r.id==="4524870010602"));
   const home="4524870010602";
@@ -900,6 +1005,7 @@ async function regression(first) {
   await twoSurveys(home);
   await filteredRecords(home);
   await photoControls(home);
+  await tripControls(home);
   await arbitraryLine(home);
   const row=rows.find(r=>r.id===home);
   const route=JSON.parse(readFileSync(join(base,"national/results/treatment-access.json"),"utf8"))[home];

@@ -15,8 +15,19 @@ fn years(n: u64) -> Ratio {
 }
 
 pub(in crate::fit::mfia) fn mortality_panel() -> MfiaDesign {
+    events(control().seed.seed, 0, |_, _| 0.).0
+}
+
+/// Return the latent log hazards separately. They are never fit inputs.
+pub(super) fn events(
+    seed: u64,
+    first_county: u32,
+    effect: impl Fn(u32, f64) -> f64,
+) -> (MfiaDesign, Vec<f64>) {
     let mut d = super::panel();
+    let mut truth = Vec::new();
     let mut key = control().seed;
+    key.seed = seed;
     key.tile = 23;
     for i in 0..40 {
         for j in 0..48 {
@@ -45,7 +56,12 @@ pub(in crate::fit::mfia) fn mortality_panel() -> MfiaDesign {
             };
             let initial_dbh_in = 5. + 17. * unit(6);
             let pbal_ft2_ac = 65. * unit(7);
-            let eta = -5.0 + 0.007 * initial_dbh_in * initial_dbh_in + 0.028 * pbal_ft2_ac;
+            let ln_crown_fraction = det::ln(0.15 + 0.7 * unit(11));
+            let eta = -5.0
+                + 0.007 * initial_dbh_in * initial_dbh_in
+                + 0.028 * pbal_ft2_ac
+                + effect(i, ln_crown_fraction);
+            truth.push(eta);
             let event = -det::ln(unit(8)) / det::exp(eta);
             let interval = if unit(9) < 0.5 { 4 } else { 6 };
             let (time, record) = if unit(10) < 0.15 {
@@ -72,12 +88,12 @@ pub(in crate::fit::mfia) fn mortality_panel() -> MfiaDesign {
             let final_dbh_in =
                 matches!(censoring, CensoringRecord::Uncensored).then_some(initial_dbh_in + 1.);
             d.stems.push(StemObservation {
-                id: id(i, j),
+                id: id(first_county + i, j),
                 condition,
                 remper_y: interval as f64,
                 initial_dbh_in,
                 final_dbh_in,
-                ln_crown_fraction: det::ln(0.15 + 0.7 * unit(11)),
+                ln_crown_fraction,
                 relht: 0.4 + 0.75 * unit(12),
                 pbal_ft2_ac,
                 censoring,
@@ -87,7 +103,7 @@ pub(in crate::fit::mfia) fn mortality_panel() -> MfiaDesign {
     d.support.missing_status = 5;
     d.support.excluded_mortality = 3;
     d.support.initial_loblolly = d.stems.len() + 8;
-    d
+    (d, truth)
 }
 
 #[test]

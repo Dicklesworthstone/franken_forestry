@@ -4,6 +4,7 @@ mod calibration;
 mod form;
 mod joint;
 mod project;
+mod selection;
 pub(super) mod survival;
 use super::*;
 use fforest_core::kernelctl::{

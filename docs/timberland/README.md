@@ -450,6 +450,47 @@ python3.13 -Bu ingest/treatment_history_report.py "$DATA"
    Use the row and column or global cell ID to locate the observation.
    A global ID can exceed the range of a 32-bit integer.
 
+### Where a second survey can help
+
+The primary work unit has the largest mapped overlap, with ties decided
+by the smaller numeric work-unit ID. A full outline can hide a gap. For
+the Kisatchie thinning `2999363010602`, work unit 1921 covers the entire
+polygon on the source map. Only 224 of 6,066 centers have both a ground
+plane and a screened first return. For the clearcut `6702218010602`,
+the same unit covers 91.24% on the map but supplies structure at just
+1,571 of 9,402 centers. Both intersect another work unit.
+
+**Comparison rules set before processing the second survey.** Keep
+the primary choice and every original estimate. Include all 42 of
+1,357 polygons that intersect two archived work units, even when the
+primary coverage is excellent. Keep a zero count if the other work
+unit contributes nothing. For each second work unit use the original
+polygon, 24 m search margin, additive tile traversal, point screening,
+3 m centers, ground estimator and canopy definition. Never merge
+returns or substitute a different survey in the LCMS comparison.
+
+1. Record both work-unit IDs, date ranges, positions relative to the
+   reported completion day and nominal intersections. Count centers
+   supported only by the primary unit, only by the second, by both
+   and by neither. Report structure and ground support separately.
+   Extra support means a second observation source covers a gap.
+   It cannot fill in heights on the primary survey date.
+2. Compare the same center in both surveys. For terrain require two
+   ground planes. For height and cover require two supported first-return
+   measurements. Subtract primary from second. Retain counts even for
+   small intersections. Show mean signed difference, mean absolute
+   difference, median and 95th percentile of absolute differences
+   only with at least 100 common centers for that measure. Give each
+   center equal weight. Cover uses the fraction of screened first
+   returns above 5 m in each cell and is compared in percentage points.
+3. Repeat the support and disagreement checks on the 15 m inset.
+   Keep empty insets empty. Aggregate counts as activity memberships
+   and report the number of activities gaining any support. Shared
+   ground can occur more than once. Overlapping acquisition intervals,
+   shared flight lines, different collection dates and classification
+   practices prevent interpreting disagreement as growth, a treatment
+   effect or an independent accuracy test.
+
 ### From a survey return to a cross-section
 
 The [point profiles](../../ingest/lidar_sections.py) count every eligible

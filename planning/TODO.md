@@ -70,8 +70,24 @@ done only with evidence: a commit, test output or bead close. When the list is e
     document differences in spatial support and potential shared sources.
     - [x] Reopen 180 GeoTIFFs. Verify 11 bands, coordinates, missing data,
       counts and shape. Test planar interpolation and the 3 m to 30 m joins.
+  - [x] Verify all 5,428 activity files and the annual array. Reconcile
+    405,162 clips, 312,824 objects totaling 94,216,185,338 bytes and
+    418,508 native center memberships against the portable field tables.
   - [ ] Reconcile native-grid histories and compare dated activity cohorts.
     Publish a reproducible field-scale view with explicit evidence limits.
+
+## Test actual coverage across work-unit boundaries (ff-wp-03-bmd.45)
+
+- [x] Audit all intersections and freeze the [comparison rules](../docs/timberland/README.md#where-a-second-survey-can-help)
+  for the 42 records with two surveys. Include the two with less than
+  half support. Keep the existing survey selections unchanged.
+- [ ] Traverse each second survey and verify the tile inventory. Reuse
+  checksummed archives. Retrieve only missing public objects on the USB drive.
+- [ ] Rebuild clips and surfaces. Replay all bytes including empty clips.
+- [ ] Calculate joint support, paired terrain, height and cover on both
+  masks. Verify boundaries, denominators, dates and gaps independently.
+- [ ] Publish coverage and disagreement in the current atlas and guide.
+  Check all 42 records and the 1,315 records with one survey.
 
 ## Inspect measured point profiles (ff-wp-03-bmd.40)
 

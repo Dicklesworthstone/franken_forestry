@@ -9,7 +9,9 @@ pub(super) mod tests;
 use super::cv;
 use super::joint::CountyBlock;
 use super::terms::Predictors;
-use super::{MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad};
+use super::{
+    DiameterShock, ExposureYears, MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad,
+};
 use crate::fit::cluster::Cr1Covariance;
 use crate::fit::contract;
 use crate::fit::eiv::{D0Domain, EivConfig, EndpointLaw, quadrature_tables};
@@ -120,19 +122,23 @@ impl SurvivorGrowth {
     }
 
     /// Expected outside-bark diameter increment conditional on survival.
-    pub fn increment_in(&self, tree: TreeTerms<'_>, remper_y: f64) -> Result<f64, KernelStop> {
+    pub fn increment_in(
+        &self,
+        tree: TreeTerms<'_>,
+        remper_y: ExposureYears,
+    ) -> Result<f64, KernelStop> {
         let eta = self.fit.linear(Predictors::Tree(tree))?;
         let law = EndpointLaw::AdrGrow07InsideBark {
             bark_ratio: f64::from(self.protocol.bark_ratio),
         };
-        expected_increment(tree.dbh_in, remper_y, eta, self.sigma_zeta(), law)
+        expected_increment(tree.dbh_in, remper_y.0, eta, self.sigma_zeta(), law)
     }
 
     /// Squared inside-bark increment for one standardized normal draw over
     /// a five-year period. Partial periods scale diameter, not this value.
-    pub fn dds5_in2(&self, tree: TreeTerms<'_>, z: f64) -> Result<f64, KernelStop> {
+    pub fn dds5_in2(&self, tree: TreeTerms<'_>, z: DiameterShock) -> Result<f64, KernelStop> {
         let eta = self.fit.linear(Predictors::Tree(tree))?;
-        let dds = det::exp(eta + self.sigma_zeta() * z);
+        let dds = det::exp(eta + self.sigma_zeta() * z.0);
         if !dds.is_finite() || dds <= 0. {
             return Err(invalid());
         }

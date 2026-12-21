@@ -32,7 +32,7 @@ pub(super) struct Shocks {
 }
 
 impl Shocks {
-    pub fn new(sigma: f64, q: &QuadratureTables) -> Self {
+    pub(super) fn new(sigma: f64, q: &QuadratureTables) -> Self {
         let offsets = q.gh32_normal_nodes.map(|z| sigma * z);
         Self {
             factors: offsets.map(det::exp),
@@ -49,7 +49,7 @@ pub(super) struct Derivatives {
 }
 
 impl<'a> Grid<'a> {
-    pub fn new(
+    pub(super) fn new(
         stem: &'a StemObservation,
         cfg: EivConfig,
         q: &QuadratureTables,
@@ -94,12 +94,12 @@ impl<'a> Grid<'a> {
     }
 
     #[cfg(test)]
-    pub fn opening_nodes(&self) -> impl Iterator<Item = f64> + '_ {
+    pub(super) fn opening_nodes(&self) -> impl Iterator<Item = f64> + '_ {
         self.nodes.iter().map(|n| n.d0)
     }
 
     /// Columns of the small derivative block are constant, ln D, D², ln σ.
-    pub fn evaluate(
+    pub(super) fn evaluate(
         &self,
         eta: [f64; 3],
         shocks: &Shocks,

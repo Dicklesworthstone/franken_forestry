@@ -20,6 +20,7 @@ mod terms;
 #[cfg(test)]
 mod tests;
 
+pub use crate::state::DbhIn;
 pub use baseline::{Baseline, PlotBasis, PreviousCondition, PreviousVisit, Publication};
 pub use calibration::{MfiaCalibration, MfiaCandidate};
 pub use cv::{FOLDS, HeldPrediction, PathStep, Selection, county_folds};
@@ -42,6 +43,24 @@ pub use terms::{CONDITION_TERMS, Columns, EcoCoding, HEIGHT_TERMS, TREE_TERMS, T
 fn bad(where_: &str) -> Refusal {
     Refusal::at(REF_218, where_).expect("registered integrity refusal")
 }
+
+/// Site index in feet at the reference age. The opening requires a positive value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SiteIndexFt(pub f64);
+
+/// Exposure in years, including fractional remeasurement intervals and
+/// scaled hazard exposures. A zero interval is valid for survival and
+/// diameter change. A count model needs positive exposure.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExposureYears(pub f64);
+
+/// Fraction of a sampled subplot occupied by this condition, in `(0, 1]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ConditionShare(pub f64);
+
+/// Standard normal variate before multiplication by the fitted log residual SD.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DiameterShock(pub f64);
 
 /// A measured site on the preceding visit and the subsequent county weather.
 #[derive(Clone, Debug, PartialEq)]

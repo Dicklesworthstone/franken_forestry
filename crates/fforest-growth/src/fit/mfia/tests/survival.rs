@@ -2,7 +2,8 @@
 use super::{control, id, near};
 use crate::fit::MortalityEstimand;
 use crate::fit::mfia::{
-    ConditionTerms, MfiaDesign, SiteTerms, StemObservation, TREE_TERMS, Term, TreeTerms,
+    ConditionTerms, ExposureYears, MfiaDesign, SiteTerms, StemObservation, TREE_TERMS, Term,
+    TreeTerms,
 };
 use fforest_core::data_contract::CensoringRecord;
 use fforest_core::kernelctl::{CancelProbe, KernelStop, WorkBudget};
@@ -171,10 +172,10 @@ fn mfia_independent_censoring_declared() {
         };
         near(point.nll, -det::ln(likelihood), 1e-10);
         let tree = TreeTerms::from(row);
-        let risk = model.probability(tree, 1.).unwrap();
-        let two = model.probability(tree, 2.).unwrap();
+        let risk = model.probability(tree, ExposureYears(1.)).unwrap();
+        let two = model.probability(tree, ExposureYears(2.)).unwrap();
         near(two, risk + (1. - risk) * risk, 1e-14);
-        assert_eq!(model.probability(tree, 0.).unwrap(), 0.);
+        assert_eq!(model.probability(tree, ExposureYears(0.)).unwrap(), 0.);
         let eta = -5.0 + 0.007 * tree.dbh_in * tree.dbh_in + 0.028 * tree.pbal_ft2_ac;
         risk_sum += (risk + det::expm1(-det::exp(eta))).abs();
         held_risk_sum += (det::expm1(-rate) - det::expm1(-det::exp(eta))).abs();
@@ -193,9 +194,11 @@ fn mfia_independent_censoring_declared() {
         model.fit().max_abs_score
     );
     let mut bad = TreeTerms::from(&panel.mortality()[0]);
-    assert!(model.probability(bad, -1.).is_err());
+    for exposure in [-1., f64::NAN, f64::INFINITY] {
+        assert!(model.probability(bad, ExposureYears(exposure)).is_err());
+    }
     bad.pbal_ft2_ac = bad.condition.ba_ft2_ac + 1.;
-    assert!(model.probability(bad, 1.).is_err());
+    assert!(model.probability(bad, ExposureYears(1.)).is_err());
 }
 
 #[test]

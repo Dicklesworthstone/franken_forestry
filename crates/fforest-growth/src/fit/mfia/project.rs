@@ -3,7 +3,10 @@
 //! A caller supplies live condition TPA, the site and the normal variates.
 //! An expectation for arrivals on a subplot is not a realized cohort.
 use super::roster::{Initial, LOBLOLLY, competition};
-use super::{ConditionTerms, Entrants, MfiaFit, SiteTerms, TreeTerms, bad};
+use super::{
+    ConditionShare, ConditionTerms, DbhIn, DiameterShock, Entrants, ExposureYears, MfiaFit,
+    SiteIndexFt, SiteTerms, TreeTerms, bad,
+};
 use crate::families::{DdsChain, DdsIn2, FluxAxis, MortalityProb, StepOverride};
 use crate::projection::inside_bark_increment;
 use crate::state::{MAX_REC_ID, TreeRecord};
@@ -37,7 +40,12 @@ pub struct MfiaOpening {
 impl MfiaOpening {
     /// TPA is per acre of this condition. Do not apply a subplot expansion
     /// factor twice. Zero live TPA carries no competition or draw.
-    pub fn new(records: &[TreeRecord], site: SiteTerms, si_ft: f64) -> Result<Self, KernelStop> {
+    pub fn new(
+        records: &[TreeRecord],
+        site: SiteTerms,
+        si_ft: SiteIndexFt,
+    ) -> Result<Self, KernelStop> {
+        let si_ft = si_ft.0;
         let components = site.slope_cos_aspect * site.slope_cos_aspect
             + site.slope_sin_aspect * site.slope_sin_aspect;
         let magnitude = site.slope * site.slope;
@@ -194,7 +202,7 @@ impl<'f> MfiaCycle<'f> {
     pub fn project(
         &self,
         opening: &MfiaOpening,
-        draws: &BTreeMap<u32, f64>,
+        draws: &BTreeMap<u32, DiameterShock>,
         years: u8,
         chain: DdsChain,
         ov: &StepOverride,
@@ -203,7 +211,7 @@ impl<'f> MfiaCycle<'f> {
         meter.checkpoint()?;
         if !(1..=5 - self.elapsed_y).contains(&years)
             || draws.len() != opening.subjects.len()
-            || draws.values().any(|v| !v.is_finite())
+            || draws.values().any(|v| !v.0.is_finite())
             || !draws.keys().eq(opening.subjects.keys())
             || !(chain.f.is_finite() && chain.f > 0. && chain.m.is_finite() && chain.m >= 0.)
             || ov.accretion_shift < Ratio::ZERO
@@ -224,8 +232,8 @@ impl<'f> MfiaCycle<'f> {
         if ov.neutralize != Some(FluxAxis::Ingrowth) {
             let mut rate = self.fit.ingrowth().predict(
                 opening.condition(),
-                f64::from(years),
-                self.condprop.as_f64(),
+                ExposureYears(f64::from(years)),
+                ConditionShare(self.condprop.as_f64()),
             )?;
             next.pending_count += rate.expected_subplot_count;
             if !next.pending_count.is_finite() {
@@ -254,7 +262,7 @@ impl MfiaFit {
         &self,
         rec_id: u32,
         tree: TreeTerms<'_>,
-        z: f64,
+        z: DiameterShock,
         years: u8,
         chain: DdsChain,
         ov: &StepOverride,
@@ -276,8 +284,8 @@ impl MfiaFit {
         } else {
             tau * self.height().increment_ft(
                 &tree.condition.site,
-                tree.dbh_in,
-                tree.dbh_in + dg / bark,
+                DbhIn(tree.dbh_in),
+                DbhIn(tree.dbh_in + dg / bark),
             )?
         };
         let mortality = if ov.neutralize == Some(FluxAxis::BackgroundMortality)
@@ -287,10 +295,10 @@ impl MfiaFit {
         } else {
             // Multiply exposure before exponentiating. This evaluates
             // 1 - (1 - p)^k even when p would first round to one or zero.
-            MortalityProb(
-                self.mortality()
-                    .probability(tree, f64::from(years) * ov.mortality_scale.as_f64())?,
-            )
+            MortalityProb(self.mortality().probability(
+                tree,
+                ExposureYears(f64::from(years) * ov.mortality_scale.as_f64()),
+            )?)
         };
         if !(dds5.0.is_finite()
             && dds5.0 >= 0.

@@ -11,8 +11,10 @@ use fforest_core::refusal::{REF_218, REF_257, REF_717};
 use fforest_core::units::UnknownWhy;
 use fforest_core::units::{Known, Ratio};
 use fforest_growth::fit::mfia::{
-    Baseline, MfiaDesign, PlotBasis, PreviousCondition, PreviousVisit, Publication,
+    Baseline, ConditionShare, ExposureYears, MfiaDesign, PlotBasis, PreviousCondition,
+    PreviousVisit, Publication,
 };
+use fforest_growth::inventory::obs::DbhIn;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -564,14 +566,17 @@ fn mfia_models_from_p8_replay_after_pair_and_stem_permutations() {
     let estimate = design.fit_ingrowth(&ctl).unwrap();
     assert_eq!(estimate.selection().terms(), [Term::BasalArea]);
     for row in design.ingrowth() {
-        let p = estimate.predict(&row.terms, 5., 0.5).unwrap();
+        let p = estimate
+            .predict(&row.terms, ExposureYears(5.), ConditionShare(0.5))
+            .unwrap();
         let observed = if row.terms.ba_ft2_ac < 10. { 2. } else { 8. };
         assert!((p.expected_subplot_count - observed).abs() < 1e-11);
         assert_eq!(p.dbh_in, 5.);
     }
     let heights = design.fit_height(&ctl).unwrap();
     for row in design.heights() {
-        let predicted = heights.height_ft(&row.site, row.dbh_in).unwrap();
+        // The existing inventory import and the fitted equation share one diameter type.
+        let predicted = heights.height_ft(&row.site, DbhIn(row.dbh_in)).unwrap();
         assert!((predicted - row.height_ft).abs() < 1e-10);
     }
     train.pairs.reverse();

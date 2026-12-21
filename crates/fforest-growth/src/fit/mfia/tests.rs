@@ -215,13 +215,23 @@ fn mfia_selection_per_submodel() {
                 .unwrap()
         );
     }
+    let first = TreeTerms::from(design.growth().next().unwrap());
+    assert_eq!(growth.increment_in(first, ExposureYears(0.)).unwrap(), 0.);
+    for years in [-1., f64::NAN, f64::INFINITY] {
+        assert!(growth.increment_in(first, ExposureYears(years)).is_err());
+    }
+    for z in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+        assert!(growth.dds5_in2(first, DiameterShock(z)).is_err());
+    }
     for (s, held) in design.growth().zip(&growth.selection().held) {
         assert_eq!(s.id, held.id);
         assert!(held.prediction > 0. && held.nll.is_finite());
         let tree = TreeTerms::from(s);
-        let five = growth.increment_in(tree, 5.).unwrap();
+        let five = growth.increment_in(tree, ExposureYears(5.)).unwrap();
         near(
-            growth.increment_in(tree, s.remper_y).unwrap(),
+            growth
+                .increment_in(tree, ExposureYears(s.remper_y))
+                .unwrap(),
             five * s.remper_y / 5.,
             1e-12,
         );
@@ -282,11 +292,11 @@ fn mfia_height_site_tree_design() {
     for row in design.heights().iter().take(50) {
         let site = &row.site;
         near(
-            h.increment_ft(site, 6., 11.).unwrap(),
+            h.increment_ft(site, DbhIn(6.), DbhIn(11.)).unwrap(),
             height(site, 11.) - height(site, 6.),
             1e-12,
         );
-        assert_eq!(h.increment_ft(site, 11., 11.).unwrap(), 0.);
+        assert_eq!(h.increment_ft(site, DbhIn(11.), DbhIn(11.)).unwrap(), 0.);
     }
     let mut shift = design.clone();
     for row in &mut shift.heights {
@@ -298,7 +308,9 @@ fn mfia_height_site_tree_design() {
         shift.fit_height(&ctl).unwrap().fit().coefficients,
         fit.coefficients
     );
-    assert!(h.height_ft(&design.heights()[0].site, 0.).is_err());
+    for dbh in [0., -1., f64::NAN, f64::INFINITY] {
+        assert!(h.height_ft(&design.heights()[0].site, DbhIn(dbh)).is_err());
+    }
 }
 
 #[test]
@@ -354,19 +366,39 @@ fn mfia_ingrowth_condition_terms() {
         );
     }
     let terms = &design.ingrowth()[5].terms;
-    let estimate = model.predict(terms, 5., 0.25).unwrap();
+    let estimate = model
+        .predict(terms, ExposureYears(5.), ConditionShare(0.25))
+        .unwrap();
     near(estimate.expected_subplot_count, 5., 1e-12);
     assert_eq!(estimate.tpa_per_tree, 6.018_046);
     assert_eq!(estimate.dbh_in, 5.75);
-    assert_eq!(estimate, model.predict(terms, 2.5, 0.5).unwrap());
+    assert_eq!(
+        estimate,
+        model
+            .predict(terms, ExposureYears(2.5), ConditionShare(0.5))
+            .unwrap()
+    );
+    assert_eq!(
+        estimate,
+        model
+            .predict(terms, ExposureYears(1.25), ConditionShare(1.))
+            .unwrap()
+    );
     for (years, area) in [
         (0., 1.),
         (1., 0.),
         (1., 1.1),
+        (1., f64::NAN),
+        (1., f64::INFINITY),
+        (-1., 1.),
         (f64::INFINITY, 0.5),
         (f64::NAN, 0.5),
     ] {
-        assert!(model.predict(terms, years, area).is_err());
+        assert!(
+            model
+                .predict(terms, ExposureYears(years), ConditionShare(area))
+                .is_err()
+        );
     }
 }
 

@@ -21,6 +21,7 @@ use super::measurements::{
 use super::site::admit_treemap_claim;
 use crate::cards::{ResponseCard, TreatmentKind};
 use crate::families::WorldDraw;
+pub use crate::state::DbhIn;
 use crate::state::{Design, StandView, StockClass, TreatmentHistory};
 use fforest_core::data_contract::{ProductRecord, SpeciesCode, TreeMapStandPrior};
 use fforest_core::ids::{AoaId, Digest32, ScaleTicketRef, SpecHash, StandId};
@@ -62,10 +63,6 @@ pub struct DispersionShape(pub f64);
 /// Expansion factor in trees per acre (`INV-UNIT-1`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TpaAc(pub f64);
-
-/// Tree diameter at breast height in inches (`INV-UNIT-1`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DbhIn(pub f64);
 
 /// Multiplicative spatial-support factor (`> 0`, dimensionless; `INV-UNIT-1`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -278,9 +275,7 @@ pub fn sample_negbin(
     if lambda == 0.0 {
         return Ok(0);
     }
-    let pois_tag = gamma_slot
-        .saturating_add(1)
-        .saturating_mul(4096);
+    let pois_tag = gamma_slot.saturating_add(1).saturating_mul(4096);
     sample_poisson(key, pois_tag, lambda)
 }
 
@@ -639,7 +634,12 @@ fn mnar_point_count_log_lik(
     }
 }
 
-fn round_exact_qty(val: f64, scale: u8, unit: MeasUnit, locator: &str) -> Result<ExactQty, Refusal> {
+fn round_exact_qty(
+    val: f64,
+    scale: u8,
+    unit: MeasUnit,
+    locator: &str,
+) -> Result<ExactQty, Refusal> {
     if !val.is_finite() {
         return Err(ref_218(locator));
     }
@@ -1128,8 +1128,11 @@ impl ObservationOperator for CruiseOperator<'_> {
                 )?;
             } else {
                 for (i, &c) in counts.iter().enumerate() {
-                    total_ll +=
-                        negbin_log_pmf(c, MeanRate(rec_mu_count[i]), DispersionShape(law.nb_shape))?;
+                    total_ll += negbin_log_pmf(
+                        c,
+                        MeanRate(rec_mu_count[i]),
+                        DispersionShape(law.nb_shape),
+                    )?;
                 }
             }
         }
@@ -1146,7 +1149,10 @@ struct ResolvedScaleLaw {
     row_id: String,
 }
 
-fn resolve_scale_law(registry: &Measurements, spec: &ObsLawSpec) -> Result<ResolvedScaleLaw, Refusal> {
+fn resolve_scale_law(
+    registry: &Measurements,
+    spec: &ObsLawSpec,
+) -> Result<ResolvedScaleLaw, Refusal> {
     let row = registry.resolve_complete(spec)?;
     if row.design != Design::Scale {
         return Err(ref_218("growth.obs.scale.row_design_mismatch"));
@@ -1323,7 +1329,10 @@ struct ResolvedStemsLaw {
     vol_log_sd: f64,
 }
 
-fn resolve_stems_law(registry: &Measurements, spec: &ObsLawSpec) -> Result<ResolvedStemsLaw, Refusal> {
+fn resolve_stems_law(
+    registry: &Measurements,
+    spec: &ObsLawSpec,
+) -> Result<ResolvedStemsLaw, Refusal> {
     let row = registry.resolve_complete(spec)?;
     if row.design != Design::Stems {
         return Err(ref_218("growth.obs.stems.row_design_mismatch"));
@@ -1361,9 +1370,10 @@ impl ObservationOperator for HarvesterStemsOperator<'_> {
                 continue;
             }
             let base = (idx as u64) * 2;
-            let d_obs = (f64::from(rec.dbh_in) + law.dbh_sd_in * standard_normal(&key, base)).max(0.0001);
-            let l_obs =
-                (f64::from(rec.ht_ft) + law.length_sd_ft * standard_normal(&key, base + 1)).max(0.0001);
+            let d_obs =
+                (f64::from(rec.dbh_in) + law.dbh_sd_in * standard_normal(&key, base)).max(0.0001);
+            let l_obs = (f64::from(rec.ht_ft) + law.length_sd_ft * standard_normal(&key, base + 1))
+                .max(0.0001);
             let log = StemLog {
                 length_ft: round_exact_qty(
                     l_obs * 0.7,
@@ -1651,8 +1661,8 @@ mod mnar_unit_tests {
         assert!((unvis - log_logistic(-a)).abs() < 1e-12);
         for c in [0u32, 1, 5, 12, 25] {
             let ll = mnar_point_count_log_lik(&[c], &[mu], k, a, 0.0, 120.0).unwrap();
-            let exact = negbin_log_pmf(c, MeanRate(mu), DispersionShape(k)).unwrap()
-                + log_logistic(a);
+            let exact =
+                negbin_log_pmf(c, MeanRate(mu), DispersionShape(k)).unwrap() + log_logistic(a);
             assert!(
                 (ll - exact).abs() < 1e-10,
                 "c={c}: ll={ll} vs exact={exact}"

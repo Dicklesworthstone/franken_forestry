@@ -3,7 +3,9 @@
 use super::{control, eco, height, near};
 use crate::cards::TreatmentKind;
 use crate::families::{DdsChain, FluxAxis, K_BA, StepOverride};
-use crate::fit::mfia::{MfiaCycle, MfiaFit, MfiaOpening, SUBPLOT_TPA, SiteTerms};
+use crate::fit::mfia::{
+    DiameterShock, MfiaCycle, MfiaFit, MfiaOpening, SUBPLOT_TPA, SiteIndexFt, SiteTerms,
+};
 use crate::state::{PackedOrigin, TreeOrigin, TreeRecord, VACANT_REC_ID};
 use fforest_core::kernelctl::{KernelStop, WorkBudget};
 use fforest_core::lift::det;
@@ -44,9 +46,12 @@ fn records() -> [TreeRecord; 5] {
 #[test]
 fn mfia_opening_top_40_ties_other_species_and_zero_weight() {
     let mut rows = records();
-    let opening = MfiaOpening::new(&rows, site(), 65.).unwrap();
+    let opening = MfiaOpening::new(&rows, site(), SiteIndexFt(65.)).unwrap();
     rows.reverse();
-    assert_eq!(MfiaOpening::new(&rows, site(), 65.).unwrap(), opening);
+    assert_eq!(
+        MfiaOpening::new(&rows, site(), SiteIndexFt(65.)).unwrap(),
+        opening
+    );
     let upper = 16. * 16. * 20. * K_BA;
     let middle = upper + 12. * 12. * 40. * K_BA;
     let total = middle + 8. * 8. * 90. * K_BA;
@@ -63,9 +68,9 @@ fn mfia_opening_top_40_ties_other_species_and_zero_weight() {
         near(t.pbal_ft2_ac, pbal, 1e-12);
         near(t.relht, ht / dominant, 1e-14);
     }
-    let short = MfiaOpening::new(&rows[1..3], site(), 65.).unwrap();
+    let short = MfiaOpening::new(&rows[1..3], site(), SiteIndexFt(65.)).unwrap();
     assert_eq!(short.dominant_height_ft(), Some(65.));
-    let empty = MfiaOpening::new(&[], site(), 65.).unwrap();
+    let empty = MfiaOpening::new(&[], site(), SiteIndexFt(65.)).unwrap();
     assert_eq!(empty.dominant_height_ft(), None);
     assert_eq!(empty.trees().len(), 0);
 }
@@ -87,7 +92,10 @@ fn mfia_opening_invalid_predictors_are_not_imputed() {
             9 => rows[0].species = 0,
             _ => rows[3].cr_pct = 101,
         }
-        assert!(MfiaOpening::new(&rows, site(), 65.).is_err(), "case {i}");
+        assert!(
+            MfiaOpening::new(&rows, site(), SiteIndexFt(65.)).is_err(),
+            "case {i}"
+        );
     }
     for i in 0..5 {
         let mut s = site();
@@ -99,13 +107,20 @@ fn mfia_opening_invalid_predictors_are_not_imputed() {
             3 => si = 0.,
             _ => si = f64::NAN,
         }
-        assert!(MfiaOpening::new(&records(), s, si).is_err());
+        assert!(MfiaOpening::new(&records(), s, SiteIndexFt(si)).is_err());
     }
 }
 
-fn inputs() -> (MfiaOpening, BTreeMap<u32, f64>) {
-    let opening = MfiaOpening::new(&records(), site(), 65.).unwrap();
-    (opening, BTreeMap::from([(2, 0.75), (5, -0.5), (7, 0.)]))
+fn inputs() -> (MfiaOpening, BTreeMap<u32, DiameterShock>) {
+    let opening = MfiaOpening::new(&records(), site(), SiteIndexFt(65.)).unwrap();
+    (
+        opening,
+        BTreeMap::from([
+            (2, DiameterShock(0.75)),
+            (5, DiameterShock(-0.5)),
+            (7, DiameterShock(0.)),
+        ]),
+    )
 }
 
 fn check_independent_endpoints(fit: &MfiaFit) {
@@ -155,7 +170,7 @@ fn check_independent_endpoints(fit: &MfiaFit) {
             ][i];
             assert_eq!(id, r.rec_id);
             let eta = b[0] + b[1] * det::ln(d) + b[2] * ba + b[3] * 65.;
-            let dds = det::exp(eta + det::exp(b[4]) * draws[&id]) * 1.1 * 0.85 * 0.875;
+            let dds = det::exp(eta + det::exp(b[4]) * draws[&id].0) * 1.1 * 0.85 * 0.875;
             let bark = f64::from(0.91_f32);
             let dg = (det::sqrt(d * bark * d * bark + dds) - d * bark) / bark;
             let ht = height(&site(), d + dg) - height(&site(), d);
@@ -250,7 +265,7 @@ fn check_interventions(fit: &MfiaFit) {
     );
     let mut changed = records();
     changed[0].tpa = 15.;
-    let after = MfiaOpening::new(&changed, site(), 65.).unwrap();
+    let after = MfiaOpening::new(&changed, site(), SiteIndexFt(65.)).unwrap();
     let end = start
         .next
         .project(&after, &draws, 3, chain, &ov, &mut meter)
@@ -312,13 +327,13 @@ fn check_refusals(fit: &MfiaFit) {
             }
             3 => {
                 d.remove(&5);
-                d.insert(3, 0.);
+                d.insert(3, DiameterShock(0.));
             }
             4 => {
-                d.insert(2, f64::NAN);
+                d.insert(2, DiameterShock(f64::NAN));
             }
             5 => {
-                d.insert(7, f64::MAX);
+                d.insert(7, DiameterShock(f64::MAX));
             }
             6 => ov.mortality_scale = Ratio::new(-1, 1).unwrap(),
             7 => ov.accretion_shift = Ratio::new(-1, 1).unwrap(),

@@ -3,8 +3,8 @@ use super::joint::CountyBlock;
 use super::linear::{self, Observation, Response};
 use super::terms::Predictors;
 use super::{
-    CONDITION_TERMS, ConditionTerms, HEIGHT_TERMS, MfiaDesign, Regression, Selection, SiteTerms,
-    bad,
+    CONDITION_TERMS, ConditionShare, ConditionTerms, DbhIn, ExposureYears, HEIGHT_TERMS,
+    MfiaDesign, Regression, Selection, SiteTerms, bad,
 };
 use fforest_core::kernelctl::{KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
@@ -21,8 +21,16 @@ impl Wykoff {
         &self.fit
     }
 
-    pub fn height_ft(&self, site: &SiteTerms, dbh_in: f64) -> Result<f64, KernelStop> {
-        let eta = self.fit.linear(Predictors::Height(site, dbh_in))?;
+    /// Estimate height in feet from outside-bark diameter in inches.
+    ///
+    /// ```compile_fail,E0308
+    /// use fforest_growth::fit::mfia::{SiteIndexFt, SiteTerms, Wykoff};
+    /// fn wrong_measurement(model: &Wykoff, site: &SiteTerms) {
+    ///     let _ = model.height_ft(site, SiteIndexFt(65.0));
+    /// }
+    /// ```
+    pub fn height_ft(&self, site: &SiteTerms, dbh_in: DbhIn) -> Result<f64, KernelStop> {
+        let eta = self.fit.linear(Predictors::Height(site, dbh_in.0))?;
         let h = 4.5 + det::exp(eta);
         if !h.is_finite() || h <= 4.5 {
             return Err(bad("growth.mfia.height").into());
@@ -33,8 +41,8 @@ impl Wykoff {
     pub fn increment_ft(
         &self,
         site: &SiteTerms,
-        initial_dbh_in: f64,
-        final_dbh_in: f64,
+        initial_dbh_in: DbhIn,
+        final_dbh_in: DbhIn,
     ) -> Result<f64, KernelStop> {
         Ok(self.height_ft(site, final_dbh_in)? - self.height_ft(site, initial_dbh_in)?)
     }
@@ -64,12 +72,21 @@ impl PoissonIngrowth {
 
     /// Predicted count on the sampled share. The per-tree expansion is
     /// separate from both the model offset and any stand-level aggregation.
+    ///
+    /// ```compile_fail,E0308
+    /// use fforest_growth::fit::mfia::{ConditionShare, ConditionTerms, ExposureYears, PoissonIngrowth};
+    /// fn swapped(model: &PoissonIngrowth, terms: &ConditionTerms) {
+    ///     let _ = model.predict(terms, ConditionShare(0.5), ExposureYears(0.25));
+    /// }
+    /// ```
     pub fn predict(
         &self,
         terms: &ConditionTerms,
-        remper_y: f64,
-        condprop: f64,
+        remper_y: ExposureYears,
+        condprop: ConditionShare,
     ) -> Result<Entrants, KernelStop> {
+        let remper_y = remper_y.0;
+        let condprop = condprop.0;
         if !(remper_y.is_finite()
             && remper_y > 0.
             && condprop > 0.

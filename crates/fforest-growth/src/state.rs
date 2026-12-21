@@ -12,11 +12,11 @@ pub use slab::{
     WorldTreeSlab,
 };
 pub use types::{
-    ContentHash, Design, EnvPeriod, EvalSetHash, FormSpecHash, ListKey, MAX_BATCH_SIZE,
-    MAX_REC_ID, ORIGIN_BASE_YEAR, ORIGIN_MAX_YEAR, ObsBiasDraw, PackedDefect, ParticleIdx, Period,
-    PopEvalHash, RecordStage, SealedMemberHash, SeedRoot, SiteDraw, StagedRecord, StandMeta,
-    StandViewMut, StateError, StemProfileRef, StockClass, TreatmentHistory, TreatmentHistoryEntry,
-    VACANT_REC_ID, Variant, Weight, default_slack, rec_id_for, rec_id_for_index,
+    ContentHash, Design, EnvPeriod, EvalSetHash, FormSpecHash, ListKey, MAX_BATCH_SIZE, MAX_REC_ID,
+    ORIGIN_BASE_YEAR, ORIGIN_MAX_YEAR, ObsBiasDraw, PackedDefect, ParticleIdx, Period, PopEvalHash,
+    RecordStage, SealedMemberHash, SeedRoot, SiteDraw, StagedRecord, StandMeta, StandViewMut,
+    StateError, StemProfileRef, StockClass, TreatmentHistory, TreatmentHistoryEntry, VACANT_REC_ID,
+    Variant, Weight, default_slack, rec_id_for, rec_id_for_index,
 };
 
 use fforest_core::money::wide::{WideError, WideFrac, WideInt, WorkBudget};
@@ -24,6 +24,11 @@ use fforest_core::refusal::{REF_218, REF_701, Refusal, RefusalError};
 use fforest_core::units::ProductClass;
 use std::cmp::Ordering;
 use std::fmt;
+
+/// Tree diameter at breast height in inches (`INV-UNIT-1`).
+/// Shared by observation operators and fitted growth equations.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DbhIn(pub f64);
 
 /// The canonical six-product ordering used by step witnesses and inventory.
 pub const PRODUCTS: [ProductClass; 6] = [
@@ -236,7 +241,8 @@ impl StepWitness {
             } else {
                 // Convert exact residual numerator/denominator via f64 ratio bounded by max_abs.
                 let approx_res = (self.closing.0[i]
-                    - (self.opening.0[i] + self.accretion.0[i] - self.mortality.0[i]
+                    - (self.opening.0[i] + self.accretion.0[i]
+                        - self.mortality.0[i]
                         - self.removals.0[i]
                         + self.reclass_in.0[i]
                         - self.reclass_out.0[i]))

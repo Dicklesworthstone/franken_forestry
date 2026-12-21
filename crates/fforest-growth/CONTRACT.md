@@ -575,6 +575,15 @@ against the original design and split. It does not refit, infer recovery
 or confer registration. The inline `FitReceipt` diagnostic API retains its
 original format.
 
+The M-FIA prediction API takes `DbhIn` for outside-bark diameter and
+`SiteIndexFt` for site index. Both `inventory::obs` and `fit::mfia` re-export
+the same `state::DbhIn`. Use `ExposureYears` for fractional intervals and
+scaled mortality exposure, `ConditionShare` for the sampled fraction and
+`DiameterShock` for each standardized draw keyed by record ID. The equations
+check the wrapped values before use. Zero years gives zero diameter change
+and zero mortality probability. Ingrowth needs positive exposure and a
+share in (0, 1]. These types leave the observation and receipt formats intact.
+
 `MfiaOpening` consumes a live tree list with expansion weights already
 on the condition basis. The previous-visit and projection rosters use the
 same diameter groups, strictly larger basal area and pro-rata top 40 TPA

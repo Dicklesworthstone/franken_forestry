@@ -3,7 +3,7 @@ use super::super::MortalityEstimand;
 use super::joint::CountyBlock;
 use super::linear::{self, Observation, Response};
 use super::terms::Predictors;
-use super::{MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad};
+use super::{ExposureYears, MfiaDesign, Regression, Selection, TREE_TERMS, TreeTerms, bad};
 use fforest_core::kernelctl::{KernelCtl, KernelStop, WorkMeter};
 use fforest_core::lift::det;
 
@@ -49,7 +49,12 @@ impl CloglogMortality {
         self.fit.linear(Predictors::Tree(tree))
     }
 
-    pub fn probability(&self, tree: TreeTerms<'_>, years: f64) -> Result<f64, KernelStop> {
+    pub fn probability(
+        &self,
+        tree: TreeTerms<'_>,
+        years: ExposureYears,
+    ) -> Result<f64, KernelStop> {
+        let years = years.0;
         if !years.is_finite() || years < 0. {
             return Err(bad("growth.mfia.mortality_years").into());
         }

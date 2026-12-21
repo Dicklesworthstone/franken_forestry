@@ -1,5 +1,7 @@
 """Spatial checks for reference sampling, exports and the 30 m crosswalk."""
 import importlib.util
+from pathlib import Path
+import tempfile
 import unittest
 
 GIS = all(importlib.util.find_spec(x) for x in ("numpy", "shapely", "pyproj", "rasterio", "scipy"))
@@ -7,6 +9,54 @@ GIS = all(importlib.util.find_spec(x) for x in ("numpy", "shapely", "pyproj", "r
 
 @unittest.skipUnless(GIS, "Use the field guide GIS environment")
 class CompareTests(unittest.TestCase):
+    def test_replay_requires_every_selected_archive_before_processing(self):
+        from lidar_surfaces import prepare_outputs, write
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            targets = [(root/name, ext) for name, ext in (
+                ("surfaces", ".npz"), ("sections", ".npz"), ("terrain", ".npz"), ("geotiff", ".tif"))]
+
+            def prepare(ids=None, replay=True, ready=False):
+                return prepare_outputs({"b", "a"}, ids, targets, replay=replay, ready=ready)
+
+            with self.assertRaises(FileNotFoundError):
+                prepare()
+            self.assertEqual(list(root.iterdir()), [])
+            for ids in ([], ["a", "a"], ["unknown"]):
+                with self.assertRaises(ValueError):
+                    prepare(ids)
+            with self.assertRaises(ValueError):
+                prepare(ready=True)
+            self.assertEqual(prepare(replay=False), ["a", "b"])
+            for folder, suffix in targets:
+                write(folder/("a"+suffix), b"first")
+            self.assertEqual(prepare(["a"]), ["a"])
+            for folder, suffix in targets:
+                path = folder/("b"+suffix)
+                with self.assertRaises(FileNotFoundError):
+                    prepare()
+                self.assertFalse(path.exists())
+                write(path, b"second")
+            self.assertEqual(prepare(), ["a", "b"])
+
+    def test_replay_cannot_create_or_replace_evidence_even_after_preflight(self):
+        from lidar_surfaces import write
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"42.npz"
+            with self.assertRaises(FileNotFoundError):
+                write(path, b"expected", replay=True)
+            self.assertFalse(path.exists())
+            write(path, b"original")
+            before = path.stat().st_mtime_ns
+            for replay in (False, True):
+                write(path, b"original", replay=replay)
+                with self.assertRaisesRegex(ValueError, "Divergent"):
+                    write(path, b"changed", replay=replay)
+            self.assertEqual(path.read_bytes(), b"original")
+            self.assertEqual(path.stat().st_mtime_ns, before)
+
     def test_plane_and_strict_interpolation_mask(self):
         import numpy as np
         from rasterio.io import MemoryFile

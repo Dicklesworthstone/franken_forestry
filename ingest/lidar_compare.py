@@ -20,7 +20,7 @@ from rasterio.windows import Window
 from atlas_capture import DEM_KEYS, digest, verify, path_of
 from lidar_footprints import check, HASHES, TABLE
 from lidar_points import pack, sha
-from lidar_surfaces import centers, inventory, read, write
+from lidar_surfaces import centers, inventory, prepare_outputs, read, write
 from lidar_tiles import FOOTPRINT_HASH
 from treatment_history import compress, contains, ordered, GRID_PIN
 
@@ -195,12 +195,10 @@ def compare(base, keys, *, ready=False, replay=False):
     projects = json.loads((root/"footprints-first.json").read_bytes())["projects"]
     history, grid = inventory(base)
     tr = Transformer.from_crs(grid["crs"], 4269, always_xy=True)
-    (root/"terrain").mkdir(exist_ok=True)
-    (root/"geotiff").mkdir(exist_ok=True)
-    if keys and (len(set(keys)) != len(keys) or any(k not in history for k in keys)):
-        raise ValueError("Duplicate or unknown activity")
+    targets = [(root/"terrain", ".npz"), (root/"geotiff", ".tif")]
+    keys = prepare_outputs(history, keys, targets, ready=ready, replay=replay)
     with elevation(base) as (tiles, receipt):
-        for k in sorted(keys or history):
+        for k in keys:
             src = root/"surfaces"/(k+".npz")
             if ready and not src.exists():
                 continue
@@ -223,8 +221,8 @@ def compare(base, keys, *, ready=False, replay=False):
             raw = geotiff(a["cell"], values, win, grid, tags)
             meta = dict(id=k, sources=tags, geotiff_sha256=sha(raw), tiles=used, difference=stats)
             data = compress(meta=np.frombuffer(pack(meta), dtype=np.uint8), dem=dem, **coarse)
-            write(tif, raw)
-            write(dst, data)
+            write(tif, raw, replay=replay)
+            write(dst, data, replay=replay)
             print(k, "paired", stats["count"], "mae", stats["mae_m"], "p95", stats["p95_abs_m"],
                   "coarse", len(ref), len(coarse["cell"]), "sha256", sha(data), sha(raw), flush=True)
 
@@ -235,6 +233,6 @@ if __name__ == "__main__":
     parser.add_argument("--ids", nargs="+")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--ready", action="store_true")
-    mode.add_argument("--replay", action="store_true")
+    mode.add_argument("--replay", action="store_true", help="Compare all requested terrain files without writing")
     args = parser.parse_args()
     compare(args.base, args.ids, ready=args.ready, replay=args.replay)

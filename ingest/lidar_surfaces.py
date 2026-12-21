@@ -168,8 +168,27 @@ def reconstruct(p, shape, grid, history, transform, section=None):
     return win, summary, layers
 
 
-def write(path, data):
-    if path.exists():
+def prepare_outputs(available, ids, targets, *, ready, replay):
+    """Check the whole requested roster before the first expensive reconstruction."""
+    if ready and replay:
+        raise ValueError("Replay cannot skip incomplete activities")
+    keys = sorted(available if ids is None else ids)
+    if not keys or len(set(keys)) != len(keys) or any(k not in available for k in keys):
+        raise ValueError("Empty selection, duplicate or unknown activity")
+    for folder, suffix in targets:
+        if replay:
+            for key in keys:
+                path = folder/(key+suffix)
+                if not path.is_file():
+                    raise FileNotFoundError(f"Missing archived result {path}")
+        else:
+            folder.mkdir(exist_ok=True)
+    return keys
+
+
+def write(path, data, *, replay=False):
+    # A file can disappear during a multi-hour run. Replay must still only read.
+    if replay or path.exists():
         if path.read_bytes() != data:
             raise ValueError(f"Divergent archived result {path}")
     else:
@@ -211,13 +230,13 @@ def process(base, bundle_path, output, ids=None, replay=False, ready=False, sect
     if bundle["padding_m"] != PADDING_M:
         raise ValueError("Unexpected search margin")
     paths = inverse(bundle)
-    keys = sorted(paths if ids is None else ids)
-    _, hashes = margins(geoms, keys, PADDING_M)
-    output.mkdir(exist_ok=True)
+    targets = [(output, ".npz")]
     if sections is not None:
         if output.resolve() == sections.resolve():
             raise ValueError("Provide separate section and surface directories")
-        sections.mkdir(exist_ok=True)
+        targets.append((sections, ".npz"))
+    keys = prepare_outputs(paths, ids, targets, ready=ready, replay=replay)
+    _, hashes = margins(geoms, keys, PADDING_M)
     with Clips(root) as clips, Source(root) as source:
         for k in keys:
             started = time.monotonic()
@@ -248,12 +267,12 @@ def process(base, bundle_path, output, ids=None, replay=False, ready=False, sect
                         window=win, summary=summary,
                         survey_sha256=sha(source.read(survey+"/ept.json")))
             raw = archive(meta, arrays)
-            write(path, raw)
+            write(path, raw, replay=replay)
             detail = []
             if section_path is not None:
                 section = archive(dict(id=k, surface_sha256=sha(raw), clip_sha256=fingerprint),
                                   selection)
-                write(section_path, section)
+                write(section_path, section, replay=replay)
                 sample, _ = read_section(section_path, sha(raw), fingerprint)
                 detail = ["section", sample["sampled"], "/", sample["eligible"], sha(section)]
                 del selection, section
@@ -270,8 +289,9 @@ if __name__ == "__main__":
     parser.add_argument("plan", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--ids", nargs="+")
-    parser.add_argument("--replay", action="store_true", help="Recompute and compare existing archives")
-    parser.add_argument("--ready", action="store_true", help="Skip incomplete tile sets during capture")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--replay", action="store_true", help="Compare every requested archive without writing")
+    mode.add_argument("--ready", action="store_true", help="Skip incomplete tile sets during capture")
     parser.add_argument("--sections", type=Path, help="Retain measured profiles and display samples")
     args = parser.parse_args()
     process(args.base, args.plan, args.output, args.ids, args.replay, args.ready, args.sections)

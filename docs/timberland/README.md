@@ -619,7 +619,11 @@ source receipts, counts, dates and both grids. Use `--files` to hash all
 5,428 primary archives and rasters plus the common annual array. The
 remaining commands need the GIS environment. The last three are the
 long offline replay, starting from retained LAZ files. They require
-the original directory layout.
+the original directory layout. In the current checkout, `--replay` requires
+every requested archive and raster to exist. It compares bytes without
+creating missing outputs. Use `--ready` only during capture. For a frozen
+edition, run the portable file check first and use the scripts bundled
+with that edition for exact reproduction.
 
 ```bash
 python3 -BI ingest/atlas_verify.py "$DATA" --files

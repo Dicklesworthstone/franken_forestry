@@ -6,6 +6,7 @@
 //! signature, or import `fforest-ingest`. Compiled S0 [`fforest_core::data_contract::FiaPairCorpus`]
 //! values are supplied in memory by the caller.
 
+pub mod candidate;
 pub mod cluster;
 pub mod contract;
 pub mod design;

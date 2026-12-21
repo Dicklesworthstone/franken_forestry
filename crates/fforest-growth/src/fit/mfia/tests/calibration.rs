@@ -1,9 +1,9 @@
 //! The data and measurement protocol in this panel are invented.
 //! A candidate here exercises identity and replay only.
 use super::*;
+use crate::fit::candidate::{self, FormSpecHash};
 use crate::fit::cluster::Cr1Covariance;
 use crate::fit::contract::FIT_RECEIPT_DOMAIN;
-use crate::inventory::skill::{self, FormSpecHash};
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::data_contract::FiaSnapshotRef;
 use fforest_core::ids::SourceId;
@@ -211,7 +211,7 @@ pub(super) fn check_fit(d: &MfiaDesign, held: &FiaHoldoutManifest, c: &MfiaCandi
         &CONDITION_TERMS,
     );
     let digest = Digest32::derive(FIT_RECEIPT_DOMAIN, &records.receipt);
-    let id = skill::reform_candidate_id(
+    let id = candidate::reform_candidate_id(
         FormSpecHash(fit.form().digest()),
         digest,
         None,

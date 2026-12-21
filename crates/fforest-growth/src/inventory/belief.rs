@@ -918,19 +918,7 @@ impl EvidenceLog {
     }
 }
 
-/// Content digest identifying a candidate model `(form + fit + inflation)` (§14.4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ModelCandidateId(pub Digest32);
-
-impl Canonical for ModelCandidateId {
-    fn to_value(&self) -> Value {
-        self.0.to_value()
-    }
-
-    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
-        Ok(Self(Digest32::from_value(value)?))
-    }
-}
+pub use crate::fit::candidate::ModelCandidateId;
 
 /// Proper scoring rule carried by one [`SkillTest`] (`B3D-WP-05a-14`, `B3D-WP-05b-01`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

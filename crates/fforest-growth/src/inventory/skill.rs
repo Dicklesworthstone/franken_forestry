@@ -22,13 +22,15 @@
 //!   step-down Holm at `α = 0.05`, diagnostic-only `ess_over_n`/`log_bf` (never read by
 //!   `preferred`), and `FFOREST-REF-712` refusal on unsupported preferred-family claims.
 
-use super::belief::{FamilyUpdate, ModelCandidateId, NullCellCounts, PairedBound, Score, SkillTest};
-use super::contrast::{canon_f64, map_kernel_stop, ref_218};
-use super::score::{
-    NonNegativeScale, NonNegativeWeight, NormalLaw, ScalarValue, crps_normal, mae,
+use super::belief::{
+    FamilyUpdate, ModelCandidateId, NullCellCounts, PairedBound, Score, SkillTest,
 };
+use super::contrast::{canon_f64, map_kernel_stop, ref_218};
+use super::score::{NonNegativeScale, NonNegativeWeight, NormalLaw, ScalarValue, crps_normal, mae};
 use crate::families::FluxAxis;
-use fforest_core::canonical::{self, Canonical, Value, obj};
+use crate::fit::candidate;
+#[cfg(test)]
+use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::data_contract::{FiaHoldoutManifest, FiaPairRow};
 use fforest_core::ids::{CorpusId, Digest32, Fips, Sha256, SnapshotDigest};
 use fforest_core::kernelctl::{DeterminismClass, KernelCtl};
@@ -39,14 +41,10 @@ use fforest_core::units::{Known, Ratio};
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
-/// Domain separation label for `ModelCandidateId` (`B3D-WP-05a-52`, `B3D-WP-05a-116`).
-pub const MODEL_CANDIDATE_ID_DOMAIN: &str = "ModelCandidateId";
-/// Domain separation label for training lineage-set digests (`B3D-WP-05a-116`).
-pub const LINEAGE_SET_DOMAIN: &str = "FMT-FIAPAIR-1/lineage-set";
-/// Domain separation label for inflation factor digests (`B3D-WP-05a-52`).
-pub const INFLATION_DIGEST_DOMAIN: &str = "FMT-BELIEF-1/inflation";
-/// Domain separation label for `FormSpecHash` (`B3D-WP-05a-52`).
-pub const FORM_SPEC_HASH_DOMAIN: &str = "FormSpecHash";
+pub use crate::fit::candidate::{
+    FORM_SPEC_HASH_DOMAIN, FormSpecHash, INFLATION_DIGEST_DOMAIN, LINEAGE_SET_DOMAIN,
+    MODEL_CANDIDATE_ID_DOMAIN, lineage_set_digest,
+};
 
 /// Standard Normal 90th percentile `Φ⁻¹(0.90)` for central 80% intervals `μ ± z_80 · σ`.
 const Z_CENTRAL_80: f64 = 1.281_551_565_544_600_4;
@@ -64,10 +62,6 @@ fn ref_712(locator: &str) -> Refusal {
 fn ref_717(locator: &str) -> Refusal {
     Refusal::at(REF_717, locator).expect("registered REF_717")
 }
-
-/// Content digest of a candidate model's functional form spec (`B3D-WP-05a-52`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct FormSpecHash(pub Digest32);
 
 /// One compiled FIA-pair observation record consumed by pure K1 skill machinery (`BD-172`).
 #[derive(Clone, Debug, PartialEq)]
@@ -142,29 +136,11 @@ pub fn check_no_holdout_lineage(
     Ok(())
 }
 
-/// Compute `derive_key("FMT-FIAPAIR-1/lineage-set")` over the P-8 array of distinct training pair
-/// `lineage` digests sorted strictly ascending by raw bytes (`B3D-WP-05a-116`).
-#[allow(clippy::result_large_err)]
-pub fn lineage_set_digest(train_lineages: &[Digest32]) -> Result<Digest32, Refusal> {
-    let mut distinct: Vec<Digest32> = train_lineages.to_vec();
-    distinct.sort_by_key(|a| a.0);
-    distinct.dedup();
-    let arr = Value::Array(distinct.iter().map(Canonical::to_value).collect());
-    let bytes =
-        canonical::encode(&arr).map_err(|_| ref_218("growth.skill.lineage_set_encode"))?;
-    Ok(Digest32::derive(LINEAGE_SET_DOMAIN, &bytes))
-}
-
 /// Compute the P-8 inflation digest (`None` for provisional `BD-169` id, `Some(k_m)` once frozen;
 /// `B3D-WP-05a-52`).
 #[allow(clippy::result_large_err)]
 pub fn inflation_digest(k_m: Option<NonNegativeScale>) -> Result<Digest32, Refusal> {
-    let val = match k_m {
-        None => Value::Null,
-        Some(k) => canon_f64(k.get()).to_value(),
-    };
-    let bytes = canonical::encode(&val).map_err(|_| ref_218("growth.skill.inflation_encode"))?;
-    Ok(Digest32::derive(INFLATION_DIGEST_DOMAIN, &bytes))
+    candidate::inflation_digest(k_m.map(NonNegativeScale::get))
 }
 
 /// Form or re-form a [`ModelCandidateId`] over `(FormSpecHash, FitReceipt digest, inflation digest,
@@ -180,26 +156,13 @@ pub fn reform_candidate_id(
     train_lineages: &[Digest32],
     holdout_manifest: Option<&FiaHoldoutManifest>,
 ) -> Result<ModelCandidateId, Refusal> {
-    if let Some(manifest) = holdout_manifest {
-        crate::fit::design::check_candidate_training_lineage(
-            &train_lineages.iter().copied().collect(),
-            manifest,
-        )?;
-    }
-    let infl_digest = inflation_digest(k_m)?;
-    let lset_digest = lineage_set_digest(train_lineages)?;
-    let body = obj([
-        ("fit_receipt", fit_receipt.to_value()),
-        ("form", form.0.to_value()),
-        ("inflation", infl_digest.to_value()),
-        ("lineage_set", lset_digest.to_value()),
-    ]);
-    let bytes =
-        canonical::encode(&body).map_err(|_| ref_218("growth.skill.candidate_id_encode"))?;
-    Ok(ModelCandidateId(Digest32::derive(
-        MODEL_CANDIDATE_ID_DOMAIN,
-        &bytes,
-    )))
+    candidate::reform_candidate_id(
+        form,
+        fit_receipt,
+        k_m.map(NonNegativeScale::get),
+        train_lineages,
+        holdout_manifest,
+    )
 }
 
 /// Output of [`inflate_member`] (`§14.1`, `BD-172`).

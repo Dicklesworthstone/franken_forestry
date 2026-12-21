@@ -2,10 +2,9 @@
 //! candidate ID. The identity does not authenticate a source or authorize a card.
 use super::{MfiaDesign, bad};
 use crate::families::DataLineage;
+use crate::fit::candidate::{self, FormSpecHash, ModelCandidateId};
 use crate::fit::contract::{self, FitReceipt};
 use crate::fit::{GrowthEstimand, GrowthEstimatorKind, HeightChangeRule};
-use crate::inventory::ModelCandidateId;
-use crate::inventory::skill::{self, FormSpecHash};
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::data_contract::{EvalType, FMT_FIAPAIR_1_DOMAIN, FiaHoldoutManifest, StateCode};
 use fforest_core::ids::Digest32;
@@ -49,7 +48,7 @@ impl MfiaDesign {
     /// The distinct lineages include pairs whose trees are all excluded.
     #[allow(clippy::result_large_err)]
     pub fn lineage_set_digest(&self) -> Result<Digest32, Refusal> {
-        skill::lineage_set_digest(&self.lineages.iter().copied().collect::<Vec<_>>())
+        candidate::lineage_set_digest(&self.lineages.iter().copied().collect::<Vec<_>>())
     }
 
     #[allow(clippy::result_large_err)]
@@ -140,7 +139,7 @@ impl MfiaDesign {
         form: Digest32,
         receipt: Digest32,
     ) -> Result<ModelCandidateId, Refusal> {
-        skill::reform_candidate_id(
+        candidate::reform_candidate_id(
             FormSpecHash(form),
             receipt,
             None,

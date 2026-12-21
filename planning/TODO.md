@@ -298,6 +298,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The release and independent replay](../docs/delivery/artifacts/59b74ca605b00de176fb838ee70c86b80144ded6909204a761ea86ffc6715a71) checked
     34 selection steps and 1,920 training lineages. Mortality included
     an extra log crown effect. This is a synthetic provisional fit.
+- [ ] Remove reverse imports in the shared model identity (ff-wp-05-5uf.76).
+  - [x] Locate the layer refusal on `93ccc96b`. Keep the prescribed K1
+    inventory-to-growth direction and preserve both public API paths.
+  - [ ] Recheck invalid scales, null and zero, lineage ordering, the frozen
+    split, and byte equality of all four retained calibration documents.
+  - [ ] Rerun the entire growth suite, Clippy and 18 static checks.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

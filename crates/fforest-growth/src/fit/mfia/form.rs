@@ -4,9 +4,8 @@ use super::{
     PoissonIngrowth, SurvivorGrowth, TREE_TERMS, Term, Wykoff, bad,
 };
 use crate::families::{FluxAxis, FormLineage};
+use crate::fit::candidate::{FORM_SPEC_HASH_DOMAIN, ModelCandidateId};
 use crate::fit::contract::FitReceipt;
-use crate::inventory::ModelCandidateId;
-use crate::inventory::skill::FORM_SPEC_HASH_DOMAIN;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::FiaHoldoutManifest;
 use fforest_core::ids::{Digest32, valid_key};

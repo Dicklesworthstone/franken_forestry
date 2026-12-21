@@ -542,6 +542,12 @@ Form binding checks the receipt's form digest and parameter count before
 checking its training data and frozen holdout. Changing coefficients
 alone changes the candidate ID while preserving the form lineage.
 
+`fit::candidate` owns the shared form and model identifiers, the
+canonical lineage set and the four-input digest. Inventory consumes
+these definitions through its existing belief and skill API. The fit
+has no dependency on inventory. Absent inflation hashes as P-8 null
+and differs from a fitted scale of zero, including signed zero.
+
 `MfiaDesign::fit` runs all three selection paths and four final regressions
 under one solver budget. The point estimates have separate information
 matrices. Their county scores are joined by FIPS, with zero contribution

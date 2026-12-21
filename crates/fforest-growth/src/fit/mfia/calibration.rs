@@ -2,9 +2,9 @@
 //! The receipt contains references. The older inline diagnostics remain
 //! readable through fit::contract::FitReceipt. This module performs no I/O.
 use super::{DiameterProtocol, MfiaDesign, MfiaFit, Selection, Support, bad, form::term_name};
+use crate::fit::candidate::ModelCandidateId;
 use crate::fit::cluster::Cr1Covariance;
 use crate::fit::contract::FIT_RECEIPT_DOMAIN;
-use crate::inventory::ModelCandidateId;
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::FiaHoldoutManifest;
 use fforest_core::ids::Digest32;
@@ -155,7 +155,7 @@ impl MfiaCalibration {
             || receipt.get("counties") != Some(&cov.clusters.to_value())
             || receipt.get("converged") != Some(&Value::Bool(true))
             || digest_field(&receipt, "form")?
-                != Digest32::derive(crate::inventory::skill::FORM_SPEC_HASH_DOMAIN, &form)
+                != Digest32::derive(crate::fit::candidate::FORM_SPEC_HASH_DOMAIN, &form)
         {
             return Err(refusal());
         }

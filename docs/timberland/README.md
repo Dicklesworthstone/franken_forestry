@@ -341,6 +341,26 @@ measures local interpolation within the survey. It cannot detect a
 common vertical bias. Acquisition dates precede the 2024 treatments by
 years. Growth and intervening disturbance both matter.
 
+### All 288 activities completed in 2023–25
+
+All 288 have earlier acquisitions with at least some usable ground and
+first returns. A single survey covers 284 completely. In one case fewer
+than half the 3 m centers have structure measurements. Of 6,679,795
+fine centers, 6,662,675 have support and 310,224 fall outside the native
+center mask. These counts can overlap. The 66,757 native center
+memberships include 126
+without a usable structure measurement. Retain the two denominators.
+
+These records contribute 1,482,923,889 normalized returns, including
+781,308,764 first returns. The viewer retains 34,560,000 for point displays.
+Across overlapping activities these counts can include the same return
+more than once. The error rows include the following comparisons.
+
+| Comparison | Paired observations | Mean signed difference | Mean absolute difference | 95th percentile absolute difference |
+| --- | ---: | ---: | ---: | ---: |
+| Predicted ground minus held 1 m bins | 2,056,571 of 2,056,704 | −0.0018 m | 0.0494 m | 0.1417 m |
+| Fitted ground minus USGS elevation | 6,664,867 of 6,679,795 | 0.0182 m | 0.1938 m | 0.5304 m |
+
 ## Ownership, markets and access
 
 A modeled ownership category, a conservation easement intersection or a
@@ -400,8 +420,50 @@ individual report in `6d2b5f1c` or later. The
 also checked negative cases in both the normal build and the test layer,
 including a duplicate registration in a temporary fixture.
 
+### What the four equations selected
+
+The M-FIA synthetic panel spans 40 counties and 1,920 eligible initial
+stems. Of the 859 measured survivors, 36 had an unchanged or smaller
+diameter. The mortality fit uses all 1,920 stems with known status and
+predictors. The height and ingrowth fits each use 320 observations.
+Each selection path holds out whole counties in five folds and scores
+the mean negative log likelihood per held row. The selected step is the
+first within one paired county standard error of the lowest loss.
+
+| Equation | Steps including intercept | Minimum-loss step | Selected step | Selected terms beyond the intercept |
+| --- | ---: | ---: | ---: | --- |
+| Diameter | 13 | 6 | 3 | Log diameter, basal area and site index |
+| Mortality | 13 | 5 | 3 | Squared diameter, larger-tree basal area and log crown fraction |
+| Ingrowth | 8 | 1 | 1 | Basal area with a sampled exposure offset |
+
+Height uses a fixed Wykoff form. The fitted intercept and slopes match
+the noiseless synthetic curve. The estimated growth slopes are 1.4665,
+−0.01192 and 0.02341 for targets of 1.45, −0.012 and 0.022. The residual
+SD is 0.3264 for a target of 0.33. The county covariance covers all 19
+parameters together, including log residual SD. The fitted correlation
+between equations matters when projecting growth and survival together.
+
+The simulated mortality law used **no crown effect**. The selection
+procedure added log crown with an estimated coefficient of 0.2113 and a
+county standard error of 0.0814. A coefficient more than two standard
+errors from zero can appear after searching a sequence of models. The
+standard error is conditional on the selected form. One synthetic panel
+cannot measure how often this happens or justify using the crown term
+in a real stand.
+
+The [receipt](../delivery/artifacts/cbd195475f656208c1fb22b78176a596b7f683e7ffba2c6e0ad27bab82afcd12),
+[selection paths](../delivery/artifacts/73c4a1d9ac1c105e998c196c16fa86fedcfbacd2100819306c5b1497e81e89dc),
+[coefficients](../delivery/artifacts/eb3fb13a87f82917abe7d5ca0f34b39bdee53e59d9b041b457905f471173f1d6)
+and [joint covariance](../delivery/artifacts/456cf95f85e4bba09e21c7e3670914e5d0400b25646dc6ee113ed38e2bc55c17)
+are the actual P-8 bytes. The [independent reader](../../e2e/wp05_mfia.py)
+rebuilds the provisional identity with `b3sum`, checks the measurement
+protocol and equations, and audits the selection and coefficient layout.
+The `--lineages` option also reconstructs all 1,920 synthetic IDs. The
+provisional candidate carries no inflation or registered recovery result.
+
 ```bash
 python3 -BI e2e/wp05_replay.py
+python3 -BI e2e/wp05_mfia.py --lineages
 python3 -BI -m unittest discover -s e2e -p 'test_wp05_*.py'
 python3 -BI -m unittest discover -s ingest -p 'test_*.py'
 ```

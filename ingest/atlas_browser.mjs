@@ -132,8 +132,11 @@ const change=(id,value,type="change")=>evaluate(
 async function key(id,k,shift=false) {
   await evaluate(el(id)+".focus()");
   const code={Enter:13,Escape:27,ArrowUp:38,ArrowDown:40,ArrowLeft:37,ArrowRight:39,Home:36,End:35}[k];
-  for (const type of ["keyDown","keyUp"])
-    await call("Input.dispatchKeyEvent",{type,key:k,code:k,windowsVirtualKeyCode:code,modifiers:shift?8:0});
+  for (const type of ["keyDown","keyUp"]) {
+    // Native buttons need the Enter character as well as the keydown event.
+    const character=k==="Enter" && type==="keyDown"?{text:"\r",unmodifiedText:"\r"}:{};
+    await call("Input.dispatchKeyEvent",{type,key:k,code:k,windowsVirtualKeyCode:code,modifiers:shift?8:0,...character});
+  }
 }
 async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);

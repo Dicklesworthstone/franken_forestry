@@ -19,6 +19,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Verify lookups, filters, keyboard navigation, desktop and narrow
   views. Check the actual download against the captured rows. Document
   the denominators and their limits without assigning plots to land.
+  - [x] Test the new panel in an isolated atlas. Compare four SE limits
+    for each of 40 states and the country. Check the 629-row JSON and
+    the 12-row intersection, including all four estimates, plot counts,
+    leading zeros, empty results and missing values. Check the 390 and
+    320 pixel layouts. Chrome passed 17,425 assertions across the panel
+    and supporting maps, with no HTTP requests or page exceptions.
+  - [ ] Repeat against the root files and the released source archive.
 
 ## Stress-test the mapped trip to a candidate mill (ff-wp-03-bmd.46)
 

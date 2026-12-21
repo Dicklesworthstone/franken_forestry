@@ -3,6 +3,38 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Stress-test the mapped trip to a candidate mill (ff-wp-03-bmd.46)
+
+- [x] Inspect the existing in-state results. At 5752816010602 the mapped
+  trip is 123 m and the two unpriced gaps total 6,301 m. In 10 records
+  the gaps exceed the mapped distance. Keep all existing values.
+- [x] Fix the comparison rules before computing the alternatives.
+  Use all 1,357 reference points and all 52 active-flagged registry
+  candidates coded 321113 in Louisiana or Texas. Keep 2025 TIGER
+  primary and secondary road vertices and their original state snaps.
+  Distances are in metres on GRS80. Use the original 25 km origin
+  and 10 km mill cutoffs and undirected edges. Join the two states
+  only at identical published vertices. Never bridge a crossing.
+  - Compare the original state-only result with the minimum over the
+    two-state network, then rank that same network by mapped distance
+    plus the two straight gaps. Enforce the original no-trip rule at
+    a shared endpoint. Resolve equal scores by mill gap and registry ID.
+  - For the last ranking, omit the selected destination, all candidates
+    within 1 km of that location and all sharing its snapped vertex.
+    Test a substitute under the same distance rules. Distinct locations
+    need not mean independent owners. Report missing choices explicitly.
+  - Price only positive mapped road lengths at a supplied truck rate
+    and payload. Never impute road access, handling, product acceptance,
+    a commercial bid or a cost across either gap.
+- [ ] Check the archived source files, rebuild the networks, verify
+  distance optimality and the original choices. Preserve all eligible,
+  disconnected, excluded and coincident candidate rows.
+- [ ] Reconcile alternatives, omissions, gaps and changes of destination
+  independently. Check paths and summarize sensitivity by district.
+- [ ] Connect the evidence to the single field atlas. Test desktop and
+  narrow layouts, the gap warning, the missing route, distinct backups
+  and cost arithmetic. Document actual support, assumptions and replay.
+
 ## Inspect the treatment evidence at field scale
 
 - [ ] Publish a single current guide and offline catalog (ff-wp-03-bmd.37).

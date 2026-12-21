@@ -26,7 +26,8 @@ from atlas_verify_roads import view as trip_view
 from atlas_verify import checked, grouped, index as table_by_id, inventories, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "overlap", "trips", "screen")
+         "flights", "photo_map", "photos", "surveys", "selection", "change_plot", "exports", "site", "overlap",
+         "trips", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_source.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -51,6 +52,8 @@ ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 ACTIVITY_CATALOG = "895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0"
 TRIP_RELEASE = "6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979"
 IMAGE_RELEASE = "47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55"
+VIEW_RELEASE = "d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0"
+ALIGNMENT_RELEASE = "55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2"
 HOME = "4524870010602"
 AERIAL = "structure/aerial/"
 PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
@@ -320,8 +323,9 @@ def flight_context(base, folder, rows, sample):
     study = Study(base, folder if sample else None,
                   alignment=not sample or (folder/"aerial/alignment.json").is_file())
     registry = study.registry
-    if not sample and registry["images"] != IMAGE_RELEASE:
-        raise ValueError("Different source image collection")
+    if not sample and (registry["images"], study.pin, study.alignment_pin) != (
+            IMAGE_RELEASE, VIEW_RELEASE, ALIGNMENT_RELEASE):
+        raise ValueError("Different source images, display frames or displacement comparison")
     keys = registry["records"].keys()
     roster = {r["id"] for r in rows}
     if not keys <= roster or (not sample and keys != roster):
@@ -342,6 +346,10 @@ def flight_context(base, folder, rows, sample):
         item = registry["records"][key]
         row["flight"] = dict(sha256=item["packet_sha256"], reason=result["reason"], days=days,
                              contrast=float(result["contrast"]) if result["contrast"] else None,
+                             inside=float(result["change_in"]) if result["change_in"] else None,
+                             outside=float(result["change_out"]) if result["change_out"] else None,
+                             matched=int(result["matched"]) if result["matched"] else None,
+                             weight=int(result["weight"]) if result["weight"] else None,
                              prior=float(prior["contrast"]) if prior["contrast"] else None,
                              prior_reason=prior["reason"],
                              mixed=any(len(d) > 1 for d in days),

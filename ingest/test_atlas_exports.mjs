@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {runInNewContext} from "node:vm";
-const source=["map","comparison","flights","transect","selection","surveys","trips","exports"].map(k=>
+const source=["map","comparison","flights","transect","selection","change_plot","surveys","trips","exports"].map(k=>
   readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
 const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue}=runInNewContext(
   source+"\n({segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue})",
@@ -132,10 +132,17 @@ test("second samples need unique observed returns and second-survey ground at th
 
 test("download separates all eligible observations from the paired rule comparison",()=>{
   const a={id:"1",activity:"Thin",district:"One",area:{mapped_ac:5},acres:5,
-    flight:{contrast:0,alternatives:{season:{value:.3,reason:"ok"}}}};
-  const b={...a,id:"2",area:{mapped_ac:2},flight:{contrast:1,alternatives:{season:{value:null,reason:"empty_zone"}}}};
+    flight:{contrast:0,inside:.25,outside:.25,matched:2,weight:951,alternatives:{season:{value:.3,reason:"ok"}}}};
+  const b={...a,id:"2",area:{mapped_ac:2},flight:{contrast:1,inside:-.25,outside:-1.25,
+    matched:1,weight:513,alternatives:{season:{value:null,reason:"empty_zone"}}}};
   const x=plain(comparisonExport(c,[a,b],{},"event","activity","season"));
   assert.equal(x.summary[0].mean,.5);
+  assert.equal(x.components[0].inside,0);
+  assert.equal(x.components[0].outside,-.5);
+  assert.equal(x.components[0].opposite,1);
+  assert.equal(x.records[1].outside,-1.25);
+  assert.equal(x.records[1].weight,513);
+  assert.equal(x.records[0].matched,2);
   assert.equal(x.sameActivities.rule,"season");
   assert.equal(x.sameActivities.summary[0].difference,-.3);
   assert.equal(x.records[1].alternative.reason,"empty_zone");
@@ -145,7 +152,7 @@ test("download separates all eligible observations from the paired rule comparis
 
 test("comparison download includes every selected ID and accounts for omissions exactly once",()=>{
   const a={id:"1",activity:"Commercial Thin",completed:"2019-04-20",district:"One",
-    area:{mapped_ac:5},acres:5,observed:10,removal:0,flight:{contrast:0,prior:0}};
+    area:{mapped_ac:5},acres:5,observed:10,removal:0,flight:{contrast:0,prior:0,inside:0,outside:0}};
   const b={...a,id:"2",completed:"2026-03-16",area:{mapped_ac:2},acres:2,observed:0,removal:null,
     flight:{contrast:null,prior:null,reason:"no_after",prior_reason:"no_prior"}};
   for(const metric of ["removal","event","prior","paired"]) {

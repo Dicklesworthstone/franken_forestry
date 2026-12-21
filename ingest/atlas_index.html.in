@@ -212,7 +212,7 @@
     </section>
     <section id="aerial" class="block">
       <div class="row heading">
-        <h2>Aerial photographs <span class="small">USDA NAIP</span></h2>
+        <h2 id="aerial-title" tabindex="-1">Aerial photographs <span class="small">USDA NAIP</span></h2>
         <div class="controls">
           <button id="photo-retry" hidden>Retry local files</button>
           <button id="photo-load">Open photographs</button>
@@ -543,6 +543,31 @@
   </div>
   <p id="outcome-help" class="hint"></p>
   <p id="supported-summary" aria-live="polite"></p>
+  <details id="change-points" hidden>
+    <summary>How did the interior change compared with nearby ground?</summary>
+    <p id="change-means"></p>
+    <div class="change-pair">
+      <div>
+        <canvas id="change-plot" width="900" height="900" role="img"
+          aria-label="Nearby change horizontally, interior change vertically. Use the activity slider to inspect every point."></canvas>
+        <p class="hint">Each point is one activity. On the diagonal both areas changed equally.
+          Below it, the interior fell more or rose less. The vertical gap is the contrast.</p>
+      </div>
+      <div>
+        <p id="change-count"></p>
+        <p class="hint">Orange diamonds mark opposite signs for the interior change and
+          the contrast. Choose a point or use the slider to inspect overlapping points.</p>
+        <div class="readout">
+          <label for="change-which">Activity by contrast, lowest first</label>
+          <input id="change-which" type="range" min="0" step="1" value="0">
+          <strong id="change-key"></strong>
+          <div id="change-who"></div>
+          <div id="change-reading"></div>
+          <button id="change-open">Inspect these photographs</button>
+        </div>
+      </div>
+    </div>
+  </details>
   <details id="matched-rules" hidden>
     <summary>Compare flight rules on the same activities</summary>
     <label>Alternative to the main comparison<select id="other-rule"></select></label>

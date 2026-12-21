@@ -17,6 +17,30 @@ const c={id:"C",acres:3,area:{mapped_ac:3},district:"Two",activity:"Commercial T
   completed:"2021-12-01",height:8,survey_position:"before",contrast:[null,null],flight:{prior:0,contrast:null}};
 const blocks=[[1,["A"]],[2,["A","B"]],[3,["A","B","C"]]];
 
+const {changeGeometry,changeComponents,oppositeChange,closestChange}=runInNewContext(
+  readFileSync(new URL("./atlas_change_plot.js",import.meta.url),"utf8")+
+  "\n({changeGeometry,changeComponents,oppositeChange,closestChange})");
+test("nearby change falls on the diagonal and signed vertical distance is the matched contrast",()=>{
+  const point=(id,inside,outside)=>({id,flight:{inside,outside,contrast:inside-outside}});
+  const rows=[point("2",-.25,-.5),point("1",.25,.5),point("3",-.1,-.1),point("4",0,0),c,{id:"5"}];
+  const {size,points}=changeGeometry(rows);
+  assert.equal(size,.5);
+  assert.deepEqual(Array.from(points,p=>p.row.id),["1","3","4","2"]);
+  for(const [i,p] of points.entries()) {
+    assert.ok(Math.abs((200-(p.x-252)-p.y)*size/172-p.row.flight.contrast)<1e-14);
+    assert.equal(closestChange(points,p.x+.1,p.y-.1),i);
+  }
+  assert.equal(oppositeChange(point("5",0,-.3)),false);
+  assert.equal(oppositeChange(point("6",-.3,.3)),false);
+  assert.equal(oppositeChange(c),false);
+  assert.deepEqual({...changeComponents(rows)},{total:6,n:4,opposite:2,contrast:0,inside:-.025,outside:-.025});
+  assert.equal(changeComponents([c]).inside,null);
+  assert.equal(changeGeometry([point("1",0,0)]).size,.1);
+  assert.equal(closestChange([],0,0),-1);
+  const tied=changeGeometry([point("b",0,0),point("a",0,0)]).points;
+  assert.equal(tied[closestChange(tied,252,200)].row.id,"a");
+});
+
 test("offsets use common support for sign changes, tail ranks and true zeros",()=>{
   const observed=(row,maximum,spans)=>({...row,flight:{...row.flight,shift:{maximum,spans}}});
   const rows=[observed(a,0,false),observed(b,.03,true),observed(c,null,null),

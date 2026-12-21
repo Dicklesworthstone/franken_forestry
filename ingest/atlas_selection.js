@@ -195,6 +195,7 @@ function drawSelection() {
     fmt(full.districts)+(full.districts===1?" district":" districts"):"No support for this measure");
   drawRules();
   drawOffsets();
+  updateChangePlot();
   const excluded=omissions(matches,metric);
   $("omissions").hidden=full.total===full.n;
   text("omission-count","Records without support ("+fmt(full.total-full.n)+")");
@@ -225,6 +226,7 @@ function drawSelection() {
       fmt(g.negative),fmt(g.zero),fmt(g.districts),g.drop?g.drop.map(format).join(" to "):"—"]));
 }
 function configureSelection() {
+  configureChangePlot();
   for(const [key,label] of Object.entries(flightRules)) option("other-rule",label,key);
   on("other-rule","change",drawRules);
   for(const [key,[label]] of Object.entries(outcomes)) {

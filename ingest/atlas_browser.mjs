@@ -422,6 +422,7 @@ async function photoControls(home) {
     }
     const overall=readAerialSummary("alignment-summary.csv").find(r=>r.label==="All records");
     for(const [filter,count] of [["noafter",127],["mixed",481],["incomplete",partial.size],
+      ["reversal",249],
       ["spans",Number(overall.spans_zero)],["photopair",Number(overall.primary)],["photogap",rows.length-overall.primary]]) {
       await change("evidence",filter);
       await test(el("list")+".children.length==="+count,"Flight filter "+filter);
@@ -753,6 +754,7 @@ function compareSummaryValue(actual,reference) {
 }
 async function compareFlightRules() {
   const expected=new Map();
+  let comparison;
   for(const values of readAerialSummary("aerial-summary.csv")) {
     const {label}=values;
     if(!expected.has(label)) expected.set(label,new Map());
@@ -765,6 +767,7 @@ async function compareFlightRules() {
     await test(el("matched-rules")+".open && !"+el("matched-rules")+".hidden && "+
       "!/undefined|NaN|Infinity/.test("+el("matched-table")+".textContent)","Compare rule "+rule);
     const file=await downloaded("save-comparison","activities-event-vs-"+rule+"-activity.json");
+    comparison=file;
     const paired=file.sameActivities;
     assert.equal(paired.rule,rule);
     assert.equal(file.records.length,rows.length);
@@ -799,6 +802,61 @@ async function compareFlightRules() {
   await change("group-by","activity");
   await evaluate("document.querySelector('#matched-rules summary').click()");
   console.log("Checked five alternative rules across",expected.size,"groups against aerial-summary.csv");
+  await inspectChanges(comparison);
+}
+async function inspectChanges(file) {
+  // Use the table on disk for the coordinates and counts, including reported zeros.
+  const [head,...lines]=readFileSync(join(dirname(photos),"aerial-contrasts.csv"),"utf8").trimEnd().split(/\r?\n/);
+  const columns=head.split(","),source=new Map();
+  for(const line of lines) {
+    const fields=line.split(",");
+    const field=k=>fields.at(columns.indexOf(k)-columns.length);
+    const value=k=>field(k)===""?null:Number(field(k));
+    if(field("variant")==="primary") source.set(fields[0],["change_in","change_out","contrast","matched","weight"].map(value));
+  }
+  for(const r of file.records) {
+    assert.deepEqual([r.inside,r.outside,r.value,r.matched,r.weight],source.get(r.id)??Array(5).fill(null));
+    passed++;
+  }
+  const rows=file.records.filter(r=>r.value!=null).sort((a,b)=>a.value-b.value||a.id.localeCompare(b.id));
+  assert.equal(rows.length,file.components[0].n);
+  assert.equal(rows.filter(r=>r.inside*r.value<0).length,file.components[0].opposite);
+  passed+=2;
+  if(!rows.length) {
+    await test(el("change-points")+".hidden","No plot without matched records");return;
+  }
+  if(!sample) {
+    assert.equal(file.components[0].n,1132);assert.equal(file.components[0].opposite,249);
+    assert.equal(file.components.find(g=>g.label==="Stand Clearcut").opposite,7);
+    assert.equal(file.components.find(g=>g.label==="Commercial Thin").opposite,189);
+    passed+=4;
+  }
+  await evaluate("document.querySelector('#change-points summary').click()");
+  await key("change-which","Home");await test(textHas("change-key",rows[0].id),"Smallest contrast");
+  await key("change-which","End");await test(textHas("change-key",rows.at(-1).id),"Largest contrast");
+  const row=rows.find(r=>r.id==="4452055010602")??rows[0];
+  const unit=Math.max(.1,Math.ceil(10*Math.max(...rows.flatMap(r=>[Math.abs(r.inside),Math.abs(r.outside)])))/10);
+  const x=(252+172*row.outside/unit)/450,y=(200-172*row.inside/unit)/450;
+  await evaluate("(()=>{const el="+el("change-plot")+",b=el.getBoundingClientRect();"+
+    "el.dispatchEvent(new MouseEvent('click',{clientX:b.left+b.width*"+x+",clientY:b.top+b.height*"+y+"}))})()");
+  // The browser rounds mouse events to CSS pixels. Dense groups need the slider to disambiguate.
+  const chosen=await evaluate(el("change-which")+".valueAsNumber");
+  assert.ok(Math.hypot(rows[chosen].inside-row.inside,rows[chosen].outside-row.outside)<.02);passed++;
+  await change("change-which",rows.indexOf(row),"input");
+  await test(textHas("change-key",row.id),"Select exact activity by rank");
+  await screen("aerial-components","#change-points");
+  await viewport(320,720,true);await widthCheck();
+  await test(el("change-points")+".scrollWidth<="+el("change-points")+".clientWidth","Mobile plot fits");
+  await screen("mobile-components","#change-points");
+  await viewport(1480,1040);
+  await click("change-open");await ready(row.id);await photoReady();
+  await test("!"+el("selection-panel")+".open && "+el("photo-method")+".value==='primary' && "+
+    el("photo-align")+".hidden && document.activeElement==="+el("aerial-title"),"Open the measured pair");
+  if(row.id==="4452055010602") await test(textHas("photo-estimate","-0.1448")+" && "+
+    textHas("photo-estimate","-0.1583")+" && "+textHas("photo-estimate","+0.0134"),"Matched date reversal");
+  await click("selection-open");
+  await evaluate("document.querySelector('#change-points summary').click()");
+  console.log("Compared",file.records.length,"interior and nearby measurements with CSV. Opposite signs",file.components[0].opposite);
 }
 async function compareOffsets() {
   const expected=readAerialSummary("alignment-summary.csv");

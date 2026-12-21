@@ -54,6 +54,7 @@ function renderOptions() {
     ["insetEdge","15 m inset differs by method"],
     ["compared","Structure comparison supported"],["held","Structure comparison withheld"],
     ["photopair","Aerial comparison supported"],["photogap","Aerial comparison withheld"],
+    ["reversal","Interior change and contrast have opposite signs"],
     ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
     ["incomplete","Gaps in photo coverage"]]) option("evidence",label,v);
   if(catalog.aerial?.alignment) option("evidence","Image offsets span zero","spans");
@@ -82,6 +83,7 @@ function filterRows() {
       gridEdge:a.edits.some(e=>e.layer==="footprint"),insetEdge:a.edits.some(e=>e.layer==="interior"),
       photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
       noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial,
+      reversal:oppositeChange(r),
       sharedPhoto:a.links.some(([peer])=>overlapSeries(catalog,r.id,peer)?.some(x=>x.compared)),
       sharedGap:a.links.some(([peer])=>overlapSeries(catalog,r.id,peer)?.some(x=>x.missing_either)),
       spans:r.flight?.shift?.spans,longgap:longGap(trips[0]),

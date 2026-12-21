@@ -83,6 +83,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
       files and pin the source archive in the retained receipt.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
+      - [x] Reproduce the 1,357 activity scripts (4,161,297,164 bytes)
+        and the separate annual array for all 899,614 native locations.
+        Replay all 41 raw years and the eight history tables. Check
+        field, area, road and second-survey data in 25 successful runs.
   - [ ] Put all 41 annual classes and nearby comparisons in the current
     interactive view. Mark gaps between the survey and the operation.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
@@ -256,6 +260,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     - [x] Seven tests cover the comparison, including the drop from
       weight 500 to 499, missing days, axis reversal and strict zeros.
       Both real example rows replayed from TIFFs and from display bytes.
+    - [x] Replay all offsets from the original GeoTIFFs. Keep all
+      1,132 main comparisons. Of these, 188 have less common weight
+      and 26 ranges span zero. Alignment manifest SHA-256
+      `55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2`.
+    - [ ] Check all five lookups from the packed frame bytes.
   - [ ] Expose the results by activity and group alongside the
     original, unchanged primary comparison.
     - [x] Show main and common support, ranges crossing zero, median,
@@ -276,8 +285,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Reproject the original vertices and reproduce both sets of
     outlines and 15 m insets. Verify the exact differences at four
     footprint centers and 610 inset centers across 115,487,900 positions.
-- [ ] Retain valid counts, both component changes, per-date strata and
+- [x] Retain valid counts, both component changes, per-date strata and
   unsupported activities, including reasons. Test the earlier period.
+  - [x] Keep 10,856 dated photographs, 8,142 activity and rule rows,
+    8,067 strata and 176 summaries. Check that the components reproduce
+    all 1,132 main results. Of these, 1,029 also support the earlier
+    period. Photo manifest SHA-256
+    `d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0`.
+  - [x] Inspect the 249 opposite signs between interior change and
+    matched contrast. Let readers move from the plot to the actual
+    images. Check the Kisatchie example, slider, pointer, downloads
+    and phone width in the 26-record trial (765 Chrome assertions).
 - [ ] Compare four changes in assumptions and the earlier period. Replay
   individual records and summaries. Make the results accessible offline.
   - [x] Keep the independently supported counts and the two means on

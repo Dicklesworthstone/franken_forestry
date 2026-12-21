@@ -112,6 +112,8 @@ async function flightIndex(encoded,record) {
   });
   contrasts.forEach((t,j)=>checkPhotoTest(t,matches.filter(s=>s.variant===t.variant),counts,series,j));
   check(contrasts[0].reason===row.flight.reason && contrasts[0].contrast===row.flight.contrast &&
+    contrasts[0].change_in===row.flight.inside && contrasts[0].change_out===row.flight.outside &&
+    contrasts[0].matched===row.flight.matched && contrasts[0].weight===row.flight.weight &&
     contrasts.at(-1).contrast===row.flight.prior && contrasts.at(-1).reason===row.flight.prior_reason,
     "Different primary aerial contrast");
   for(const t of contrasts.slice(1,-1)) {

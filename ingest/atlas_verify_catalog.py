@@ -133,6 +133,15 @@ def flight_values(row, photos, dates, results, alignment):
         value = float(result["contrast"]) if result["contrast"] else None
         require((value is not None) == (result["reason"] == "ok")
                 and shown[name] == dict(reason=result["reason"], value=value), problem)
+    main = results["primary"]
+    for name, column, convert in (("inside", "change_in", float), ("outside", "change_out", float),
+                                  ("matched", "matched", int), ("weight", "weight", int)):
+        require(flight[name] == (convert(main[column]) if main[column] else None), problem)
+    if flight["contrast"] is not None:
+        require(flight["inside"] - flight["outside"] == flight["contrast"] and flight["weight"] >= 500
+                and flight["matched"] > 0, problem)
+    else:
+        require(flight["inside"] is None and flight["outside"] is None, problem)
     if alignment is None:
         require("shift" not in flight, problem)
         return

@@ -45,6 +45,7 @@ function comparisonExport(c,rows,filters,metric,group,rule=null) {
     acres:selectedArea(rows,c.blocks),groupBy:group,
     weighting:"One vote per supported activity. Each mapped region counts once for distinct or repeated land.",
     summary:groupStats(rows,group,measure),omitted:omissions(rows,metric).map(([reason,n])=>({reason,n})),
+    ...(metric==="event"?{components:bySelectionGroup(rows,group,changeComponents)}:{}),
     ...(paired?{sameActivities:{rule,alternative:flightRules[rule],
       difference:"Main minus alternative on records supported under both rules. Each activity has equal weight.",
       summary:compareRules(rows,group,rule)}}:{}),
@@ -55,6 +56,8 @@ function comparisonExport(c,rows,filters,metric,group,rule=null) {
       survey:r.survey,surveyPosition:r.survey_position,reportedAcres:r.acres,mappedAcres:r.area.mapped_ac,
       value:measure(r)??null,exclusion:excludedBy(r,metric),surveyPacketSHA256:r.sha256,
       ...(paired?{alternative:ruleReading(r,rule)}:{}),
+      ...(metric==="event"?{inside:r.flight?.inside??null,outside:r.flight?.outside??null,
+        matched:r.flight?.matched??null,weight:r.flight?.weight??null}:{}),
       ...(metric==="shift"?{primary:r.flight?.contrast??null,shift:r.flight?.shift??null}:{}),
       photoIndexSHA256:r.flight?.sha256??null}))};
 }

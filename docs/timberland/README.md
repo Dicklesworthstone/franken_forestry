@@ -1027,6 +1027,15 @@ counts include margins and repeats across activities and campaigns.
 They measure the contents of the downloads. Use `photos.csv` for the
 count **inside** each polygon.
 
+Inside the polygons, the eight campaigns supply **3,014,580,404
+usable observations out of 3,014,580,648 positions**. All usable
+observations have a defined ratio. Seven photographs across seven
+activities lack a combined 244 observations. Five are from the 2024
+campaign and one each from 2013 and 2025. For `AC2011337010602`,
+179 of 3,350,881 positions are missing in 2024. Find these records
+with **Gaps in photo coverage**. These are activity memberships.
+A missing position shared by two activities counts twice.
+
 The projected grid uses EPSG 5070. At the actual polygon vertices,
 the largest numerical difference from the LCMS Albers coordinates
 was under 0.000023 m. Each 3 m sample uses the center of the middle
@@ -1180,6 +1189,89 @@ unrecorded treatments. The completion date may be much later than the
 start of work. This contrast cannot identify a cause, resolve individual
 trees, establish timber volume or validate the annual satellite classes.
 
+#### What the photographs show
+
+Of the 1,357 activities, **1,132 meet the main comparison rules**.
+Another 127 have no later dated flight, 78 have an empty comparison
+zone and 20 have too little weight across matching flight dates.
+The 1,132 include 100 that use more than one pair of dates.
+Values are in image index units. They cannot measure the percentage
+of wood removed.
+
+| Activity | Supported / recorded | Mean change inside | Mean change nearby | Mean contrast | Median contrast | Negative |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All activities | 1,132 / 1,357 | −0.1052 | −0.0422 | −0.0630 | −0.0597 | 921 |
+| Stand clearcut, both variants | 124 / 173 | −0.1886 | −0.0563 | −0.1324 | −0.1538 | 107 |
+| Commercial thin | 781 / 930 | −0.0953 | −0.0466 | −0.0487 | −0.0481 | 625 |
+
+The nearby change matters even for the **direction** of a comparison.
+For 88 activities the interior index fell but the surrounding index
+fell more. Another 161 had a rising interior index and a larger rise
+nearby. That makes **249 of 1,132** where the interior change and the
+contrast have opposite signs, including 7 clearcuts and 189 commercial
+thinnings. This count describes the observed data. It was not a
+prespecified test.
+
+Select **Interior change and contrast have opposite signs** under
+Evidence to inspect those records. In **Compare filtered records**
+choose **Aerial change across completion**, then expand **How did the
+interior change compared with nearby ground?** Each point represents
+one supported activity. Its horizontal position shows nearby change.
+Its vertical position shows interior change. A point below the diagonal
+has a negative contrast. Orange diamonds identify the 249 cases when
+all filters are open. Select a point or use the slider to move through
+activities in order of contrast. **Inspect these photographs** opens
+the recorded pair, including its dates and zone counts. Try
+`4452055010602` to see how two decreases give a positive contrast.
+
+Across all activities the middle half of the contrasts runs from
+−0.1120 to −0.0155. Omitting one of the seven contributing districts
+at a time puts the mean between −0.0642 and −0.0610. The corresponding
+ranges are −0.1360 to −0.1273 for clearcuts (six districts) and
+−0.0509 to −0.0431 for commercial thinning (seven). These ranges
+measure sensitivity to which districts contribute. The polygons and
+flight conditions differ between groups.
+
+#### Which changes in the rules matter?
+
+The first count gives the number supported by each alternative alone.
+All three means in a row use only the activities supported under both
+rules. We compute differences before rounding.
+
+| Alternative | Supported | Both | Main mean | Alternative mean | Main minus alternative |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Interior at least 24 m from the edge | 1,127 | 1,127 | −0.06310 | −0.06414 | +0.00104 |
+| Exterior band 24–36 m away | 1,106 | 1,106 | −0.06285 | −0.06513 | +0.00227 |
+| Include shared interior | 1,150 | 1,132 | −0.06298 | −0.06341 | +0.00043 |
+| Seasonal gap at most 60 days | 750 | 750 | −0.06069 | −0.06088 | +0.00018 |
+| Two earlier campaigns | 1,153 | 1,029 | −0.06415 | −0.01262 | −0.05153 |
+
+Restricting season removes 382 of the 1,132 main results. It changes
+the contrast by more than 10⁻¹² in just 16 of the remaining 750.
+The small average difference among those 750 says little about the
+382 excluded cases. Including shared interior adds 18 activities.
+Moving the inner edge of the exterior band to 24 m gives the largest
+mean difference among the four spatial and seasonal alternatives.
+For the 117 clearcuts eligible for that comparison, moving the
+exterior band changes the mean from −0.13807 to −0.14564.
+
+For the **earlier period**, 109 records lack two earlier campaigns,
+77 have an empty zone and 18 have insufficient weight. On the 1,029
+records with both periods, the main contrast is lower in 782 cases.
+Among clearcuts, 117 records qualify for both periods. Their mean
+contrast is −0.1361 across completion and −0.0373 earlier. The
+difference is negative in 100 of 117. For 687 commercial thinnings
+the means are −0.0489 and −0.0081, with a negative difference in
+509 cases. The earlier photographs can already show work, storms
+or changes unrelated to the reported activity. Neither comparison
+isolates a treatment effect.
+
+The **Guide & data** tables retain 8,142 activity and rule rows in
+`aerial-contrasts.csv`, including exclusions. `date-matches.csv` gives
+8,067 date-pair rows, of which 7,054 pass the per-pair checks. An
+activity still has to reach weight 500. `aerial-summary.csv` gives
+176 summaries covering the whole study and ten activity groups.
+
 ### How much could a three-metre displacement matter?
 
 This additional check was specified after inspecting the two examples
@@ -1227,6 +1319,74 @@ A zero means that none of the supported ranges extended to both sides
 of zero. The last three columns summarize the largest absolute change
 per activity. The download also keeps the main result and the five
 common readings in order from center to north, east, south and west.
+
+#### Results on common support
+
+All 1,132 supported main comparisons still qualify with the five
+lookups. **188 have less weight** after excluding positions without
+the same date and usable values in all directions. The largest
+absolute change from restricting the baseline alone is 0.00235,
+at `5387062010602`. The table measures the extra change from moving
+the later lookup on that common set.
+
+| Activity | Supported | Less weight | Median | 95th percentile | Largest | Range spans zero |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All activities | 1,132 | 188 | 0.00272 | 0.01099 | 0.05593 | 26 |
+| Stand clearcut | 124 | 20 | 0.00432 | 0.01226 | 0.05593 | 0 |
+| Commercial thin | 781 | 127 | 0.00253 | 0.01194 | 0.03411 | 21 |
+
+Two Calcasieu records illustrate why both size and sign matter. The
+largest change is at clearcut `4822252010602`. Moving the later lookup
+north shifts the contrast from −0.17544 to −0.11951. It stays negative
+in every direction. At thinning `4245398010602` the baseline is
+−0.00226. The north lookup gives +0.01811 and the south lookup
+−0.02054. Neither direction has a stronger claim to the true alignment.
+
+### Replaying the aerial study
+
+Use the environment in [Checking a copy of the atlas](#checking-a-copy-of-the-atlas).
+The first six commands read the retained replies, grids and GeoTIFFs
+on the data drive. They need the GIS packages. Leave retrieval turned
+off. The request plan, dates and checksums describe one edition of
+the imagery. A later response at the same address could differ.
+
+```bash
+python3.13 -Bu ingest/atlas_naip.py "$DATA"
+python3.13 -Bu ingest/atlas_naip_plan.py "$DATA"
+python3.13 -Bu ingest/atlas_naip_dates.py "$DATA"
+python3.13 -Bu ingest/atlas_naip_calendar.py "$DATA"
+python3.13 -Bu ingest/atlas_naip_zones.py "$DATA"
+python3.13 -Bu ingest/atlas_naip_images.py "$DATA"
+```
+
+The next commands compare the saved files with fresh results. The
+[builder](../../ingest/atlas_naip_publish.py) reads the stored TIFFs,
+recreates the four bands, date codes and masks in each window and
+computes the [matching table](../../ingest/atlas_naip_change.py).
+The [summary](../../ingest/atlas_naip_summary.py) gives each qualifying
+activity one vote. The [portable reader](../../ingest/atlas_verify_aerial.py)
+rebuilds the measurements and the five offset readings from the packed
+display bytes using only the Python standard library. The separate
+overlap reader needs NumPy and uses the same projected positions in
+both windows. These checks can take hours. A checksum alone cannot
+verify a transformation.
+
+```bash
+IMAGES=47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55
+VIEWS=d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0
+REPEATED=dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78
+python3.13 -Bu ingest/atlas_naip_publish.py "$DATA" --replay
+python3.13 -Bu ingest/atlas_naip_alignment.py "$DATA" --replay
+python3.13 -Bu ingest/atlas_repeated.py "$DATA" --images "$IMAGES" --replay
+python3 -BI ingest/atlas_verify_aerial.py "$DATA" --pixels --alignment
+python3.13 -Bu ingest/atlas_verify_repeated.py "$DATA" --pin "$REPEATED" --views "$VIEWS"
+```
+
+The three values are the SHA-256 digests of `images.json`,
+`views.json` and `repeated.json` in `structure/aerial`.
+The separate `alignment.json` digest is
+`55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2`. It binds
+the displacement tables to this same set of views.
 
 ## Comparing structure within one reported activity
 

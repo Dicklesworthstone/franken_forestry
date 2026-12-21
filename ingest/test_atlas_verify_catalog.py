@@ -25,11 +25,13 @@ class FileInventory(unittest.TestCase):
                             dates=";".join(hist), centers_by_date=";".join(map(str, hist.values())))
         names = ("deep", "far", "season", "shared")
         results = {k: dict(reason="ok", contrast="0.0") for k in (*names, "primary")}
+        results["primary"].update(change_in="-0.1", change_out="-0.1", weight="550", matched="1")
         results["prior"] = dict(reason="no_pair", contrast="")
         shift = dict(reason="ok", weight=540, values=[0., .1, -.1, .2, 0.], maximum=.2, spans=True)
         alignment = dict(reason="ok", weight="540", center="0", north=".1", east="-.1", south=".2",
                          west="0", max_change=".2", spans_zero="True")
         flight = dict(days=days, mixed=True, partial=True, reason="ok", contrast=0., prior=None,
+                      inside=-.1, outside=-.1, weight=550, matched=1,
                       prior_reason="no_pair", alternatives={k: dict(reason="ok", value=0.) for k in names},
                       shift=shift)
         row = dict(id="23", area=dict(centers_1m=25), completed="2017-04-09")
@@ -39,6 +41,7 @@ class FileInventory(unittest.TestCase):
 
         check(flight)
         for change in (dict(mixed=False), dict(partial=False), dict(days=days[::-1]), dict(contrast=None),
+                       dict(inside=.1), dict(outside=None), dict(weight=551), dict(matched=2),
                        dict(prior=0.), dict(prior_reason="ok"), dict(shift=dict(shift, maximum=0.)),
                        dict(shift=dict(shift, values=shift["values"][::-1])),
                        dict(alternatives=dict(flight["alternatives"], deep=dict(reason="ok", value=.1)))):

@@ -23,7 +23,7 @@ from atlas_verify_structure import comparison_inventory
 from atlas_verify import checked, grouped, index as table_by_id, inventories, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "surveys", "selection", "exports", "screen")
+         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",

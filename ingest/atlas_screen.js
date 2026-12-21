@@ -116,7 +116,7 @@ function listRows() {
 }
 function linkRecord() {
   const hash=current ? "#id="+current.row.id+"&year="+$("year").value+
-    (current.useSecond?"&points=second":"")+lineFragment() : "";
+    (current.useSecond?"&points=second":"")+lineFragment()+(current.site?"&at="+current.site.join(","):"") : "";
   if (location.hash!==hash) window.history.replaceState(null,"",location.pathname+hash);
 }
 function setNotice(message,error=false) {
@@ -173,7 +173,7 @@ function resetVisuals(year,strip) {
   resetPhotos();
   $("record").dataset.id=s.activity_cn;
 }
-async function select(id,year,requested=false,rawLine=null,useSecond=false) {
+async function select(id,year,requested=false,rawLine=null,useSecond=false,rawSite=null) {
   const ticket=++generation;
   const row=byID.get(id);
   current=null;
@@ -202,6 +202,7 @@ async function select(id,year,requested=false,rawLine=null,useSecond=false) {
       record.useSecond=useSecond;
     }
     const strip=rawLine==null?null:restoreLine(rawLine,record.win);
+    if(rawSite!=null) record.site=restoreSite(rawSite,record);
     current=record;
     setNotice("");
     resetVisuals(year,strip);
@@ -281,7 +282,7 @@ function configureScreen() {
   let pending;
   window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
   function followLink(params) {
-    const requested=params.has("id") || params.has("year") || params.has("line") || params.has("points");
+    const requested=["id","year","line","points","at"].some(k=>params.has(k));
     const id=params.has("id")?params.get("id"):catalog.home;
     const year=params.has("year")?Number(params.get("year")):null;
     if (requested) {
@@ -289,10 +290,10 @@ function configureScreen() {
       $("query").value="";
     }
     matches=filterRows();listRows();
-    const malformed=params.has("line") && (params.getAll("line").length!==1 || params.getAll("id").length!==1) ||
-      params.has("points") && (params.getAll("points").length!==1 || params.getAll("id").length!==1 ||
-        params.get("points")!=="second");
-    select(malformed?"":id,year,requested,params.get("line"),params.has("points"));
+    const malformed=["line","points","at"].some(k=>params.has(k) &&
+      (params.getAll(k).length!==1 || params.getAll("id").length!==1)) ||
+      params.has("points") && params.get("points")!=="second";
+    select(malformed?"":id,year,requested,params.get("line"),params.has("points"),params.get("at"));
   }
   window.addEventListener("hashchange",()=>followLink(new URLSearchParams(location.hash.slice(1))));
   followLink(initial);

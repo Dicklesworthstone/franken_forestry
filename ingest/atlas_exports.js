@@ -44,8 +44,16 @@ function comparisonExport(c,rows,filters,metric,group) {
       value:measure(r)??null,exclusion:excludedBy(r,metric),surveyPacketSHA256:r.sha256,
       photoIndexSHA256:r.flight?.sha256??null}))};
 }
+function pixelHistory(record,id,r,col) {
+  const {meta,data:d,native}=record, j=native.get(id);
+  const inside=j!=null && j<meta.ninside;
+  const zone=inside?"footprint":j==null?"outside stored history":"nearby";
+  const codes=j==null?null:Array.from(d.annual.subarray(41*j,41*(j+1)));
+  return {id,row:r,column:col,zone,coveringActivities:inside?d.multiplicity[j]:null,
+    primaryComparison:inside?meta.structure.flags[d.screen[j*6]]:null,codes};
+}
 function stripExport(c,record,line,year) {
-  const {data:d,win,meta,row,s,native}=record;
+  const {data:d,win,row,s}=record;
   const second=record.second?.data;
   const cells=[],pixels=new Map();
   let count=0,first=0,above=0,sum=0;
@@ -56,14 +64,8 @@ function stripExport(c,record,line,year) {
     if(!onStrip(line,x,y)) continue;
     const along=alongLine(line,x,y),across=(x-line.a[0])*line.nx+(y-line.a[1])*line.ny;
     const col=win.col+Math.floor(x/30),r=win.row+Math.floor(y/30);
-    const id=r*c.grid.width+col,j=native.get(id);
-    if(!pixels.has(id)) {
-      const inside=j!=null && j<meta.ninside;
-      const zone=inside?"footprint":j==null?"outside stored history":"nearby";
-      const codes=j==null?null:Array.from(d.annual.subarray(41*j,41*(j+1)));
-      pixels.set(id,{id,row:r,column:col,zone,coveringActivities:inside?d.multiplicity[j]:null,
-        primaryComparison:inside?meta.structure.flags[d.screen[j*6]]:null,codes});
-    }
+    const id=r*c.grid.width+col;
+    if(!pixels.has(id)) pixels.set(id,pixelHistory(record,id,r,col));
     const good=Number.isFinite(d.p95[i]);
     if(good) {count++;first+=d.first[i];above+=d.over5[i];sum+=d.p95[i];}
     if(second && Number.isFinite(second.p95[i])) {

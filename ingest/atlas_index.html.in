@@ -267,13 +267,67 @@
           </div>
           <div class="row photo-order">
             <span>Drag to pan. Click or use arrow keys to inspect a 1 m center.</span>
-            <button id="photo-section" class="text">Locate on survey ↑</button>
+            <div class="controls">
+              <button id="photo-section" class="text">Locate on survey ↑</button>
+              <button id="site-follow" aria-controls="site">Follow this point through 8 flights</button>
+            </div>
           </div>
           <details>
             <summary>Image objects, flight polygons and source digests</summary>
             <div class="views"><div id="source-a"></div><div id="source-b"></div></div>
           </details>
         </div>
+        <section id="site" hidden aria-labelledby="site-title">
+          <div class="row heading">
+            <h3 id="site-title">One location over time</h3>
+            <div class="controls">
+              <button id="site-save" disabled>Save observations</button>
+              <button id="site-close" class="text">Clear point</button>
+            </div>
+          </div>
+          <strong id="site-coordinates"></strong>
+          <div id="site-message" role="status" aria-live="polite"></div>
+          <button id="site-retry" hidden>Retry local files</button>
+          <div id="site-result" hidden>
+            <div class="row toggles">
+              <label>Image<select id="site-band">
+                <option value="rgb">True color</option>
+                <option value="cir">Color infrared</option>
+                <option value="ratio">Infrared / red index</option>
+              </select></label>
+              <label>Width<select id="site-size">
+                <option value="61">61 m</option>
+                <option value="121" selected>121 m</option>
+                <option value="241">241 m</option>
+              </select></label>
+              <label><input id="site-marks" type="checkbox" checked> Point and 30 m square</label>
+            </div>
+            <p class="hint" id="site-key"></p>
+            <div id="site-grid"></div>
+            <p class="hint">Select a frame to compare adjacent campaigns above. Dates at the point come from
+              flight polygons. Image boundaries can differ. Dark margins fall outside the saved window.
+              Gray checks mark missing values.</p>
+            <div id="site-support" class="readout"></div>
+            <div id="site-history" hidden>
+              <div class="row photo-order">
+                <strong id="site-class"></strong><span id="site-year-count"></span>
+              </div>
+              <div id="site-years" aria-hidden="true"></div>
+              <label class="slider">1985<input id="site-year" type="range" min="1985" max="2025"
+                aria-label="Year at the selected LCMS pixel">2025</label>
+              <div id="site-runs" class="hint"></div>
+            </div>
+            <details>
+              <summary>Compare the 1 m point, 3 m center and 30 m square</summary>
+              <div class="table-wrap" tabindex="0" id="site-readings"></div>
+              <p class="hint">Each index is (near infrared − red) / (near infrared + red).
+                The square averages defined 1 m ratios over the full LCMS pixel, even outside the activity.
+                Date counts cover all 900 positions, including missing images. The 3 m column samples
+                the middle 1 m pixel of that survey cell. Differences in season, sensor response
+                and registration can change the readings without a change in trees.</p>
+            </details>
+          </div>
+        </section>
         <details>
           <summary>All eight campaigns and their footprint coverage</summary>
           <p class="hint">Date counts use all 1 m centers in the polygon. Image statistics use valid

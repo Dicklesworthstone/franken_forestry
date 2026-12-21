@@ -174,6 +174,7 @@ function loadPair() {
       [3*(middle%record.win.width)+1.5,3*Math.floor(middle/record.win.width)+1.5];
     photoProbe(...(photoMap.point||fallback));
     $("photo-scene").dataset.feeds=needed.map(s=>s.feed).join("/");
+    if(record.site && $("site").hidden) readSite(record);
   });
 }
 function alignPair(initial=false) {
@@ -209,6 +210,7 @@ function openPhotos() {
 }
 function resetPhotos() {
   ++flightTicket;
+  resetSite();
   photoObserver?.disconnect();
   blankPhotos();
   $("photo-study").hidden=true;
@@ -219,6 +221,7 @@ function resetPhotos() {
     "Aerial files are outside this isolated test selection.");
   if(!current.row.flight) return;
   photoReset(current);
+  if(current.site) photoMap.point=current.site.map(k=>k+.5);
   $("photo-study").dataset.id=current.row.id;
   $("photo-method").value="primary";
   $("photo-a").replaceChildren();$("photo-b").replaceChildren();
@@ -228,8 +231,10 @@ function resetPhotos() {
   $("photo-outline").checked=true;$("photo-zones").checked=false;$("photo-split").value=50;
   $("photo-transect").checked=false;
   photoObserver?.observe($("aerial"));
+  if(current.site) openPhotos();
 }
 function configurePhotos() {
+  configureSite();
   if("IntersectionObserver" in window) photoObserver=new IntersectionObserver(entries=>{
     if(entries.some(e=>e.isIntersecting)) openPhotos();
   },{rootMargin:"120px 0px"});

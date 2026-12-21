@@ -910,6 +910,50 @@ from the nearest 3 m center and shows its date-pair eligibility. Expand
 the date table to see how many points were retained. A positive weight
 in one row can still leave the activity below the required total.
 
+### Following a point through eight flights
+
+Select **Follow this point through 8 flights** under the photographs.
+The contact sheet stays at that location as you move the comparison
+cursor. Select a frame to compare it with the preceding campaign
+(the first opens with the second). The gold crosshair marks the 1 m
+pixel. The inside of the white square encloses its 30 m satellite pixel.
+Switch among widths of 61, 121 and 241 m. Turn off the marks to see the
+original values along the edges. The window stays north up.
+
+For a worked example, append `#id=4524870010602&year=2025&at=190,571`
+to the atlas address. The last two numbers count columns east and rows
+south from zero in this activity's image window. The point is at
+E 319,975.5 m, N 888,013.5 m in EPSG 5070. The 2018 survey found a
+24.42 m first-return P95, with 96 of 111 screened first returns above
+5 m here. The 30 m pixel `11766181905` has 40 stable annual labels and
+then tree removal in 2025. Use the year slider to follow its classes.
+The eight images show how much more varied a location can look than
+its annual labels suggest.
+
+| Measurement | April 16, 2023 | July 29, 2025 |
+| --- | ---: | ---: |
+| Red, green, blue, near infrared | 41, 54, 51, 87 | 52, 68, 83, 87 |
+| Index at the point | 0.3594 | 0.2518 |
+| Mean of the 900 ratios in its 30 m square | 0.1983 | 0.0402 |
+
+The near-infrared value stayed at 87. Red rose, so the ratio fell.
+Neither date establishes conditions after completion. A different
+pixel inside this square can have a different reading. The 3 m center
+happens to coincide with the selected pixel here. Moving one metre
+east changes the July values to 54, 68, 88, 109 while leaving the
+survey cell and satellite pixel unchanged.
+
+**Save observations** writes a local JSON file with both grids,
+source digests, flight dates and band values, survey windows and
+counts, and the 41 native classes where stored. For each square the
+[point reader](../../ingest/atlas_site.js) counts valid images and
+defined ratios separately. It averages the defined ratios across
+the entire square, including any ground outside the activity.
+Date counts include every position, even where the image is missing.
+Check them for seams. The nearest 3 m center has its own date and
+ratio. The point, square and center do not replace the study's
+matched interior and exterior observations.
+
 ### Image sources, scale and alignment
 
 The [USDA FPAC imagery service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer)

@@ -168,6 +168,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Exercise all 16 frames in the two-record viewer sample.
     Verify four-band values against the GeoTIFFs and test linked
     inspection, swipe, bad files and every method in Chrome.
+  - [x] Follow one point through eight flights. Compare with its 3 m
+    center, 900 positions in a native 30 m pixel and 41 annual classes.
+    Check all eight 121 m RGB crops against the original images, a
+    downloaded JSON file, a restored link, a damaged frame, cancellation
+    and date coverage independent of image coverage.
   - [ ] Verify all 10,856 frames from the packed bytes, including
     masks, calendar, SHA-256 and regional support in the browser.
   - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)

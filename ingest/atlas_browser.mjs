@@ -212,6 +212,81 @@ async function openPhotos(pair) {
   await evaluate("document.querySelector('[data-target=aerial]').click()");
   await photoReady(pair);
 }
+async function siteReady() {
+  await until("!"+el("site-result")+".hidden || "+el("site-message")+".role==='alert'","Eight flights",120000);
+  await test("!"+el("site-result")+".hidden","Complete point history");
+}
+async function pointHistory(home) {
+  await click("site-follow");await siteReady();
+  const saved="#id="+home+"&year=2025&at=190,571";
+  assert.equal(await evaluate("location.hash"),saved);passed++;
+  await test(textHas("site-support","24.42 m")+" && "+textHas("site-support","11766181905")+
+    " && "+textHas("site-runs","1985–2024 Stable · 2025 Tree removal"),"Measurements and native change history");
+  await screen("site","#site");
+  const file=await downloaded("site-save","site-"+home+"-190-571.json");
+  assert.equal(file.projection.photo,"EPSG:5070");
+  assert.ok(file.projection.surveyAndLCMS.includes("WGS 84"));passed+=2;
+  assert.deepEqual(file.point,{column:190,row:571,eastingM:319975.5,northingM:888013.5});
+  assert.deepEqual(file.annual.codes,[...Array(40).fill(15),9]);
+  assert.equal(file.primary.values.screenedFirst,111);
+  assert.equal(file.primary.values.above5M,96);
+  assert.ok(Math.abs(file.primary.values.firstP95M-24.419792)<1e-6);passed+=5;
+  // Rasterio reads of all eight original exports, at the point, in its
+  // native LCMS square, and over the entire displayed 121 by 121 RGB crop.
+  const source=[
+    [[70,94,90,89],.15272240,"5cc9587be669506af2fea98474b1997acc5666f6ec3ad6160570cf772c9a4001"],
+    [[63,71,68,94],.21974134,"64de221efcc8431c5011fd2f4ebeade9384d697ab60a28262f331a667f61cef9"],
+    [[96,119,74,177],.33022569,"a40a3d30e968069fef0d4d3636272ac884d17951f278a90185d41f9374504a14"],
+    [[120,160,96,194],.12437722,"e1903d49e887fcea14b6580d0004563821a31d1e9d87b349ba9acd7ad89f3165"],
+    [[89,122,78,155],.16635502,"9ef57bbb2b6edb496faee597e6f02c7b757693b3d72ed3403d973095321efc96"],
+    [[148,170,131,212],.24611954,"abcd3f5b18fa8613f04fb2199f55dcb17e75f4700b90503af02ae59c237b74bb"],
+    [[41,54,51,87],.19826988,"9909a27383b27dc02a23b412b840ffca68ca3575ebd48f8a754f810b3bda80c2"],
+    [[52,68,83,87],.04018418,"86326cfb56ea8057ce4d2c8a87f63eedd5fd7886c15406686d788b2914b78535"]
+  ];
+  await click("site-marks");
+  const crops=await evaluate("Array.from(document.querySelectorAll('#site-grid canvas'),c=>"+
+    "Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data).filter((_,i)=>i%4!==3))");
+  assert.equal(crops.length,8);assert.equal(file.readings.length,8);passed+=2;
+  source.forEach(([bands,mean,digest],i)=>{
+    const f=file.readings[i];
+    assert.deepEqual(f.point.bands,bands);
+    assert.deepEqual(f.center3m,f.point);
+    assert.equal(f.timing,"Before");
+    assert.equal(f.square30m.defined,900);
+    assert.equal(Object.values(f.square30m.dates).reduce((a,b)=>a+b),900);
+    assert.ok(Math.abs(f.square30m.meanRatio-mean)<5.1e-9);
+    assert.equal(createHash("sha256").update(Buffer.from(crops[i])).digest("hex"),digest);
+    passed+=7;
+  });
+  await change("site-band","cir");await change("site-size","61");
+  await test("Array.from(document.querySelector('#site-grid canvas').getContext('2d').getImageData(30,30,1,1).data)"+
+    ".join(',')==='89,70,94,255'","Color infrared uses NIR, R, G at the point");
+  await change("site-band","ratio");await change("site-size","241");await click("site-marks");
+  await test("document.querySelector('#site-grid canvas').width===241 && "+textHas("site-key","Brown"),"Index mode");
+  await change("site-year",2003,"input");
+  await test(textHas("site-class","2003 · Stable")+" && "+el("year")+".value==='2003' && "+
+    "location.hash.endsWith('year=2003&at=190,571')","Native year and point persist");
+  await change("site-band","rgb");await change("site-size","121");
+  await evaluate(el("site-grid")+".children[2].click()");await photoReady("2013/2015");
+  await test(textHas("photo-last","96 / 119 / 74 / 177"),"Place flight over the same point");
+  await key("photo-map","ArrowRight");
+  await test(textHas("photo-at","319,976.5")+" && "+textHas("site-coordinates","319,975.5"),"Point stays fixed");
+  await click("site-close");
+  await test(el("site")+".hidden && !location.hash.includes('&at=')","Clear point and bookmark");
+  await evaluate("location.hash="+JSON.stringify(saved));await ready(home);await siteReady();
+  await test(textHas("site-class","2025 · Tree removal")+" && "+textHas("site-coordinates","319,975.5"),
+    "Reload all eight flights from a link");
+  await evaluate("(() => {const old=window.aerialRecord;window.aerialRecord=(key,feed,data)=>{"+
+    "window.aerialRecord=old;old(key,feed,'AA'+data.slice(2))}})()");
+  await click("site-follow");await until(el("site-message")+".role==='alert'","Bad sequence");
+  await test(el("site-result")+".hidden && "+el("site-save")+".disabled && !"+el("photo-scene")+
+    ".hidden && !"+el("site-grid")+".children.length","Failed sheet cannot leak stale data or hide pair");
+  await click("site-retry");await siteReady();
+  await evaluate(el("site-follow")+".click();"+el("site-close")+".click()");
+  await change("photo-a","2010");await photoReady("2010/current");
+  await test(el("site")+".hidden && !"+el("site-grid")+".children.length","Closing cancels a pending sequence");
+  await pick(home);await openPhotos("2023/current");
+}
 async function photoControls(home) {
   if(!flights[home]) return;
   await openPhotos("2023/current");
@@ -231,6 +306,7 @@ async function photoControls(home) {
   await test(textHas("source-b","m_3109259_se_15_060_20250729")+" && "+
     textHas("source-b","5c9cfc49c906a9e34c61933f89d0ab9f9f7c79a6fe4123b92257630fd4061637"),"Tile identity");
   await screen("photo","#aerial");
+  await pointHistory(home);
   await key("photo-map","ArrowRight");
   await test(textHas("photo-last","54 / 68 / 88 / 109")+" && "+textHas("photo-change","Nearest 3 m"),
     "Neighboring 1 m cell with different data");
@@ -315,6 +391,9 @@ async function photoControls(home) {
   await widthCheck();
   await test(el("photo-mode")+".value==='swipe'","Phone starts with swipe");
   await screen("mobile-photo","#aerial");
+  await click("site-follow");await siteReady();await widthCheck();
+  await screen("mobile-site","#site");
+  await viewport(320,720,true);await widthCheck();await click("site-close");await viewport(390,844,true);
   await change("photo-method","prior");
   await screen("mobile-matches",".pair-title");
   await viewport(320,720,true);await widthCheck();
@@ -875,7 +954,8 @@ async function regression(first) {
   }
   for (const suffix of ["id=invalid","id="+home+"&year=2026","line=1,1,2,2,3,0",
       "points=second","id="+home+"&points=second","id="+home+"&points=second&points=second",
-      "id="+home+"&points=unavailable",
+      "id="+home+"&points=unavailable","at=0,0",
+      ...["600,0","0,1110","0.1,0","-1,0","10,1&at=10,1"].map(s=>"id="+home+"&at="+s),
       ...["1,1,1,1,30,0","0,0,3,4,7,0","0,0,3,4,30,45","3,4,3,Infinity,3,0",
         "0,0,3,4,3,0&line=1,2,3,4,30,1"].map(s=>"id="+home+"&line="+s)]) {
     await evaluate("location.hash="+JSON.stringify(suffix));

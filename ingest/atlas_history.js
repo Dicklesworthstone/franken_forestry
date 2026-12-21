@@ -122,6 +122,7 @@ function chooseYear(year, focus=false) {
     if ($("layer").value==="change") updateMap();
     else if (stateMap.pointer) inspect(...stateMap.pointer);
   }
+  siteYear(year);
   linkRecord();
 }
 function configureHistory() {

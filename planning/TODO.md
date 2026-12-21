@@ -78,11 +78,25 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Check masks, four bands, 1 m grid and the 2021 delivery date mismatch.
 - [ ] Retrieve the remaining bounded windows and verify all 11,208
   export addresses against 952 source image objects. Rehash offline.
-- [ ] Match USDA acquisition polygons. Preserve missing, ambiguous and
+- [x] Match USDA acquisition polygons. Preserve missing, ambiguous and
   cross-year dates. Check temporal order against the reported activity.
+  Recover 4,334 features from 109 replies and check 1,013,679 points.
+  Of 10,856 campaigns on activity polygons, 624 span multiple dates.
+  The dates alone bracket 1,230 activities.
 - [ ] Expose dated true-color and color-infrared views with effective
   scale, cloud and alignment limitations. Verify the current atlas and
   document exact source coverage, including partial observations.
+
+## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
+
+- [x] Set the [selection and comparison rules](../docs/timberland/README.md#comparing-the-same-ground-on-dated-aerial-photographs)
+  before computing outcomes. Check date coverage separately.
+- [ ] Recompute the footprint and nearby exclusions. Check overlap and
+  the inside and outside dates independently on the shared 3 m grid.
+- [ ] Retain valid counts, both component changes, per-date strata and
+  unsupported activities, including reasons. Test the earlier period.
+- [ ] Compare four changes in assumptions and the earlier period. Replay
+  individual records and summaries. Make the results accessible offline.
 
 ## Relate earlier or later structure to the same native pixels (ff-wp-03-bmd.41)
 

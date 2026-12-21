@@ -361,6 +361,62 @@ more than once. The error rows include the following comparisons.
 | Predicted ground minus held 1 m bins | 2,056,571 of 2,056,704 | −0.0018 m | 0.0494 m | 0.1417 m |
 | Fitted ground minus USGS elevation | 6,664,867 of 6,679,795 | 0.0182 m | 0.1938 m | 0.5304 m |
 
+### Comparing the same ground on dated aerial photographs
+
+A dark gap can predate an operation. A difference in the color of two
+photographs can affect a whole flight. The comparison therefore uses
+the same locations twice and asks how much more the recorded area
+changed than nearby ground photographed on those same days.
+
+We fixed these rules before computing the contrasts. The flight schedule,
+three example exports, annual satellite counts and treatment dates were
+already known. This is an exploratory measurement of image differences.
+
+1. Select the campaign whose last flight over the footprint was closest
+   **before** completion and the one whose first flight was closest
+   **after**. Use date polygons at every 1 m center inside the activity.
+   Exclude an incompletely dated or conflicting campaign and one whose
+   range includes completion day. Keep both endpoints within 1,096 days
+   of completion, including the farthest flight. Never search farther
+   for a better signal or replace an image that fails the support check.
+2. Use the 1 m sample at the center of each 3 m cell for the comparison.
+   Define the interior by a 15 m inward polygon buffer. Exclude centers
+   inside any other activity. Use an outer band from 12 to 36 m around
+   the focal area, excluding the 12 m buffers of every recorded activity.
+   Compute buffers in the projected plane with 32 segments per quarter
+   circle. Small polygons may have little or no interior.
+3. Require valid observations at both dates, unambiguous date labels
+   strictly on the right sides of completion, and a positive sum of the
+   near-infrared and red digital numbers in each image. Compute
+   (infrared − red) / (infrared + red) at each point and subtract the
+   earlier value from the later one. These are resampled digital values.
+   Exposure, sensor, shadows, weather, season and registration can all
+   affect the result. No atmospheric or reflectance correction is assumed.
+4. Match the exact **pair of flight dates** between interior and outer
+   band. For each pair with at least 100 usable points in each zone,
+   subtract mean outer change from mean interior change. Average these
+   contrasts with weights equal to the smaller zone count. Require total
+   weight at least 500. Retain support counts, discarded strata, date
+   gaps and both component means. A negative contrast means the ratio
+   fell more, or rose less, in the interior.
+5. Change one rule at a time. Use a 24 m interior margin, a 24–36 m
+   outer band, allow overlap inside, or restrict the two flights to
+   within 60 days of the same season on a circular leap-year calendar.
+   Also repeat the main spatial comparison between the last two campaigns
+   entirely before completion. Bound that earlier interval by 1,461 days
+   from first to last flight. This earlier change can itself include work.
+6. Give each eligible activity equal weight. Report the median, middle
+   half, mean, negative count and range of means omitting one district at
+   a time where possible. Report clearcuts and commercial thinning
+   separately. Compare with earlier change only among activities supported
+   in both periods. Overlap and spatial dependence make a count of
+   pixels unsuitable for independent-trial uncertainty calculations.
+
+The comparison area may differ in species or age and may contain
+unrecorded treatments. The completion date may be much later than the
+start of work. This contrast cannot identify a cause, resolve individual
+trees, establish timber volume or validate the annual satellite classes.
+
 ### Comparing structure within one reported activity
 
 A survey can be years away from the reported work. Two places that

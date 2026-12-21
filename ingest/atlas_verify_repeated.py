@@ -115,7 +115,7 @@ def inventory(base, pin, images):
             and sums["positions"] == 151223064 and sums["positions_3m"] == 16802840,
             "Missing or excess pair observations")
     require(info["totals"] == dict(**sums, max_band=max(peak), max_index=max(ratios)), "Inconsistent totals")
-    return records, plan
+    return records, plan, sums
 
 
 def at(window, row):
@@ -128,7 +128,7 @@ def at(window, row):
 
 def view(base, pin, images, keys):
     output = {}
-    records, plan = inventory(base, pin, images)
+    records, plan, _ = inventory(base, pin, images)
     for (a, b), group in records.items():
         if a not in keys or b not in keys:
             continue
@@ -214,10 +214,11 @@ def verify_observations(row, locations, a, b):
             return (arr[:, 3]-arr[:, 0])/(arr[:, 0]+arr[:, 3])
         ratio_delta = float(np.abs(index(u[ratio])-index(v[ratio])).max())
     unique = (v[:, 0]*u[:, 3] != u[:, 0]*v[:, 3]) & ratio
-    check(row, positions=len(x), positions_3m=small.sum(), missing_a=(va == 0).sum(), missing_b=(vb == 0).sum(),
+    support = dict(positions=len(x), positions_3m=int(small.sum()),
+                   compared=len(right), compared_3m=int((small & supported).sum()))
+    check(row, **support, missing_a=(va == 0).sum(), missing_b=(vb == 0).sum(),
           missing_either=(np.minimum(va, vb) == 0).sum(), unknown_day=(~known).sum(),
-          different_day=((first != last) & known).sum(), compared=len(right), changed=changed.sum(),
-          compared_3m=(small & supported).sum(), changed_3m=small[right[changed]].sum(),
+          different_day=((first != last) & known).sum(), changed=changed.sum(), changed_3m=small[right[changed]].sum(),
           sum_abs=totals.sum(), ratios=ratio.sum(), changed_ratios=unique.sum(), max_index=ratio_delta)
     labels = np.zeros(len(x), dtype="u1")
     for box_a in a[3]:
@@ -234,19 +235,35 @@ def verify_observations(row, locations, a, b):
                       label+"_changed": hit[right[changed]].sum()})
     if not len(right):
         check(row, max_band=None, **dict.fromkeys(SAMPLE))
-        return
+        return support
     k = int(peak.argmax())//4
     picked = right[k]
     check(row, east_m=x[picked].item()+.5, north_m=y[picked].item()+.5, max_band=peak.max(),
           request=KINDS[int(labels[picked])-1], day=date.fromordinal(int(first[picked])).isoformat(),
           rgbn_a=bytes(u[k].tolist()).hex(), rgbn_b=bytes(v[k].tolist()).hex())
+    return support
+
+
+def verify_pairs(records, read, image):
+    """Accumulate measured support per pair and campaign, including empty intersections."""
+    totals = Counter()
+    for n, ((a, b), group) in enumerate(records.items(), 1):
+        locations = match_positions(read(a), read(b))
+        for feed, row in group.items():
+            measured = verify_observations(row, locations, image(a, feed), image(b, feed))
+            totals.update(rows=1, **measured)
+        if n % 50 == 0 or n == len(records):
+            print("Overlaps", n, "of", len(records), "rows", totals["rows"],
+                  "positions", totals["positions"], "compared", totals["compared"],
+                  "positions_3m", totals["positions_3m"], "compared_3m", totals["compared_3m"], flush=True)
+    return totals
 
 
 def audit(base, pin, views):
     import numpy as np
     study = Study(base, None)
     require(study.pin == views, "Different image packet inventory")
-    records, plan = inventory(base, pin, study.registry["images"])
+    records, plan, sums = inventory(base, pin, study.registry["images"])
     keys = {k for pair in records for k in pair}
     pins = {}
     for key in sorted(keys):
@@ -267,15 +284,9 @@ def audit(base, pin, views):
     def image(k, f):
         return frame(study, k, f, pins[k][f])
 
-    done = positions = 0
-    for n, ((a, b), group) in enumerate(records.items(), 1):
-        locations = match_positions(read(a), read(b))
-        for f, row in group.items():
-            verify_observations(row, locations, image(a, f), image(b, f))
-            done += 1
-            positions += len(locations[0])
-        if n % 50 == 0 or n == len(records):
-            print("Overlaps", n, "of", len(records), "rows", done, "positions", positions, flush=True)
+    observed = verify_pairs(records, read, image)
+    require(observed == {k: sums[k] for k in ("rows", "positions", "compared", "positions_3m", "compared_3m")},
+            "Packed observations do not cover the full overlap table")
     print("Repeated observations verified", pin, "from", views)
     print("Reproduces same-day image measurements only. No ground reference or independent accuracy check.")
 

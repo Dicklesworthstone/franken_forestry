@@ -1,5 +1,7 @@
 """Coincident imagery must agree at a common coordinate, not at an array offset."""
 import importlib.util
+import io
+from contextlib import redirect_stdout
 from datetime import date
 import unittest
 import atlas_verify_repeated as audit
@@ -72,25 +74,41 @@ class SameGround(unittest.TestCase):
     def offsets(self):
         return repeated.intersect((self.left, np.ones((3, 6), dtype="u1")), (self.right, self.mask))
 
+    def decoded(self, plan, photo):
+        days = np.zeros(256, dtype="i4")
+        for n, day in enumerate(photo.days, 1):
+            days[n] = date.fromisoformat(day).toordinal()
+        return (photo.bands.transpose(1, 2, 0), photo.valid.copy(), days[photo.dates],
+                [dict(box=b, ids=ids) for b, ids in zip(plan["boxes"], plan["flights"]["2017"], strict=True)])
+
     def compare(self):
         p = repeated.Shared("101", "202", "TX", *self.offsets())
         data = repeated.compare(p, "2017", self.a, self.b, self.first, self.second)
         row = {k: str(v) if v is not None else "" for k, v in data.items()}
         audit.values(row)
-        def decoded(plan, photo):
-            days = np.zeros(256, dtype="i4")
-            for n, day in enumerate(photo.days, 1):
-                days[n] = date.fromisoformat(day).toordinal()
-            return (photo.bands.transpose(1, 2, 0), photo.valid, days[photo.dates],
-                    [dict(box=b, ids=ids) for b, ids in zip(plan["boxes"], plan["flights"]["2017"], strict=True)])
         positions = audit.match_positions((self.a["window"], np.ones((3, 6), dtype="u1")),
                                           (self.b["window"], self.mask))
-        inputs = (positions, decoded(self.a, self.first), decoded(self.b, self.second))
-        audit.verify_observations(row, *inputs)
+        inputs = (positions, self.decoded(self.a, self.first), self.decoded(self.b, self.second))
+        measured = audit.verify_observations(row, *inputs)
+        self.assertEqual(measured, {k: data[k] for k in ("positions", "positions_3m", "compared", "compared_3m")})
         for col in ("changed", "sum_abs", "ratios", "rgbn_a", "north_m", "request", "different_day"):
             with self.subTest(column=col), self.assertRaises(ValueError):
                 audit.verify_observations(dict(row, **{col: "900000000"}), *inputs)
         return data
+
+    def test_progress_counts_locations_for_each_campaign_including_missing_pixels(self):
+        masks = {"101": (self.a["window"], np.ones((3, 6), dtype="u1")), "202": (self.b["window"], self.mask)}
+        left = self.decoded(self.a, self.first)
+        right = self.decoded(self.b, self.second)
+        complete = self.compare()
+        self.second.valid[1, 1] = False
+        partial = self.compare()
+        images = {"101": [left, left], "202": [right, self.decoded(self.b, self.second)]}
+        with redirect_stdout(io.StringIO()) as report:
+            totals = audit.verify_pairs({("101", "202"): {0: complete, 1: partial}},
+                                        masks.__getitem__, lambda key, feed: images[key][feed])
+        self.assertEqual(totals, dict(rows=2, positions=18, compared=17, positions_3m=2, compared_3m=1))
+        self.assertIn("rows 2 positions 18 compared 17 positions_3m 2 compared_3m 1", report.getvalue())
 
     def test_dual_reader_checks_varied_masks_day_codes_and_coordinates(self):
         rng = np.random.default_rng(3918)

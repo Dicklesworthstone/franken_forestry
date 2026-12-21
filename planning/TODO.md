@@ -356,6 +356,26 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The verification](../docs/delivery/artifacts/bf4ddccb19f363ad6c99c185c2d50e73fe97851dee76c4adac95314051338abb)
     covers 75 numerical comparisons and 14 neutral axes. The committed
     growth suite at `f81bcf17` passed 607 tests and ignored seven.
+- [ ] Audit mortality selection on new panels (ff-wp-05-5uf.78).
+  - [x] Fix the design before drawing the panels. Use Philox kernel 1001,
+    seeds 78000–78099 for training and 79000–79099 for evaluation, with
+    40 counties of 48 stems per set. Use disjoint county labels. Repeat
+    tile 23 of the synthetic mortality generator and tile 24 for the
+    0.12-inch normal opening error, rounded to tenths. Score against
+    the five-year risk at the unrounded, error-free diameter.
+  - [x] Pair three cases by reusing the same draws. Start with the null
+    crown effect. Then add −0.55 × ln(crown fraction / 0.5) to log hazard.
+    Finally replace that term with a county intercept from tile 25,
+    normal with SD 0.65 and mean −0.65²/2. Keep independent censoring.
+  - [ ] Compare the existing paired one-SE choice with a fixed model
+    containing diameter squared and basal area in larger trees. Preserve
+    the entire path, coefficients, clustered SEs and named failures.
+    Count selection, including extras and crown intervals excluding zero
+    using ±1.96 SE. This is diagnostic after selection.
+  - [ ] Independently regenerate held risks. Report bias, excess expected
+    Brier score (mean squared risk error), and calibration by predicted
+    probability fifths of width 0.2. Count paired wins and ties. Keep all
+    seeds, failed fits and assumptions visible. No model tuning.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

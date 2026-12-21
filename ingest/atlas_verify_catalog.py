@@ -106,18 +106,19 @@ def priority_areas(inventory, areas):
     selected = {k for k, r in inventory.items() if r["all_acres"] and Decimal(r["all_acres"]) >= 250000}
     require(selected == areas.keys(), "Different national inventory selection")
     fields = ["county", "state", "evaluation", *(m+s for m in INVENTORY for s in ("", "_se_pct", "_plots"))]
-    precise = 0
+    precise = set()
     for k, r in areas.items():
         require(all(r[f] == inventory[k][f] for f in fields), f"Different FIA estimate or support in {k}")
-        errors = [r[m+"_se_pct"] for m in INVENTORY]
-        precise += all(x and 0 <= Decimal(x) <= 20 for x in errors)
+        if all(r[m] and r[m+"_se_pct"] and 0 <= Decimal(r[m+"_se_pct"]) <= 20 for m in INVENTORY):
+            precise.add(k)
     return precise
 
 
 def state_support(areas, states):
     """Rebuild coverage by area, preserving the distinction between joint and marginal counts."""
     totals = {}
-    for row in areas.values():
+    covered = set()
+    for code, row in areas.items():
         state = totals.setdefault(row["state"], Counter())
         exact = row["matches_2024_code"]
         require(exact in ("True", "False"), "Missing boundary status")
@@ -126,6 +127,8 @@ def state_support(areas, states):
         route = Decimal(row["in_state_network_km"] or 0) > 0
         candidate = int(row["echo_sawmill_candidates"] or 0) > 0
         joint = grids and lidar and route
+        if joint:
+            covered.add(code)
         acres = Decimal(row["all_acres"])
         state.update(priority_areas=1, exact_boundaries=exact == "True", all_seven_grids=grids,
                      lidar_footprint_hits=lidar, routes=route, local_sawmill_candidate_present=candidate,
@@ -139,7 +142,7 @@ def state_support(areas, states):
             Decimal(row[k]) == (round(v, 2) if isinstance(v, Decimal) else v) for k, v in counts.items()),
             f"Different national coverage for {key}")
         national.update(counts)
-    return national
+    return national, covered
 
 
 def national_tables(base):
@@ -148,15 +151,19 @@ def national_tables(base):
     areas = index(local(base, "national/landscapes.csv"), "fia_fips")
     states = index(local(base, "national/state-coverage.csv"), "state")
     precise = priority_areas(inventory, areas)
-    totals = state_support(areas, states)
-    require((len(inventory), len(areas), len(states), precise) == (2748, 629, 40, 13)
+    totals, covered = state_support(areas, states)
+    both = precise & covered
+    require((len(inventory), len(areas), len(states), len(precise)) == (2748, 629, 40, 13)
             and (totals["exact_boundaries"], totals["all_seven_grids"],
-                 totals["grids_plus_lidar_footprint_plus_route"]) == (623, 617, 596),
+                 totals["grids_plus_lidar_footprint_plus_route"]) == (623, 617, 596)
+            and precise - covered == {"23021"} and len(both) == 12,
             "Different national inventory coverage")
-    print("FIA areas", len(areas), "of", len(inventory), "states", len(states), "four SEs <=20%", precise,
+    print("FIA areas", len(areas), "of", len(inventory), "states", len(states), "four SEs <=20%", len(precise),
           "estimated acres", round(totals["estimated_timberland_ac"], 2), "joint areas",
           totals["grids_plus_lidar_footprint_plus_route"], "estimated acres in joint areas",
           round(totals["estimated_timberland_ac_in_joint_areas"], 2), flush=True)
+    print("Coverage and precision", len(both), "estimated acres", round(sum(
+        Decimal(areas[k]["all_acres"]) for k in both), 2), "FIA codes", *sorted(both), flush=True)
 
 
 def overlap_links(catalog):

@@ -21,7 +21,9 @@ class NationalTables(unittest.TestCase):
         inventory = {"01001": area, "01003": dict(area, all_acres="249999.9999"),
                      "01005": dict(area, all_removals_ft3_yr_se_pct=""), "01007": dict(area, all_acres="")}
         selected = {k: inventory[k].copy() for k in ("01001", "01005")}
-        self.assertEqual(audit.priority_areas(inventory, selected), 1)
+        self.assertEqual(audit.priority_areas(inventory, selected), {"01001"})
+        absent = dict(area, all_removals_ft3_yr="")
+        self.assertEqual(audit.priority_areas({"01001": absent}, {"01001": absent}), set())
         with self.assertRaisesRegex(ValueError, "selection"):
             audit.priority_areas(inventory, {**selected, "01003": inventory["01003"]})
         with self.assertRaisesRegex(ValueError, "reporting code"):
@@ -40,7 +42,8 @@ class NationalTables(unittest.TestCase):
         state = dict(state="AL", priority_areas="4", estimated_timberland_ac="1000000.02", exact_boundaries="4",
                      all_seven_grids="3", lidar_footprint_hits="3", routes="3", local_sawmill_candidate_present="1",
                      grids_plus_lidar_footprint_plus_route="1", estimated_timberland_ac_in_joint_areas="250000.00")
-        totals = audit.state_support(areas, {"AL": state})
+        totals, covered = audit.state_support(areas, {"AL": state})
+        self.assertEqual(covered, {"01001"})
         self.assertEqual(str(totals["estimated_timberland_ac"]), "1000000.016")
         for field in audit.GRIDS:
             altered = {**areas, "01001": {**row, field: ""}}

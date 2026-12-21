@@ -40,8 +40,8 @@ def raster(blob, descriptor, n):
     return data
 
 
-def packet(data, pin, key, shapes, feed=None):
-    """Parse one literal callback. Never execute text read from an asset."""
+def literal(data, pin, key, feed=None):
+    """Reject any text other than the one callback, even in a file-only audit."""
     name = 'flightIndex' if feed is None else 'aerialRecord'
     fields = [key] if feed is None else [key, feed]
     left = ('window.'+name+'("'+ '","'.join(fields)+'","').encode()
@@ -49,7 +49,12 @@ def packet(data, pin, key, shapes, feed=None):
     require(data.startswith(left) and data.endswith(right), "Unexpected script")
     body = base64.b64decode(data[len(left):-len(right)], validate=True)
     require(digest(body) == pin, "Different packet hash")
-    data = inflate(body, LIMIT, 31)
+    return body
+
+
+def packet(data, pin, key, shapes, feed=None):
+    """Parse one literal callback. Never execute text read from an asset."""
+    data = inflate(literal(data, pin, key, feed), LIMIT, 31)
     n = int.from_bytes(data[:4], "little")
     require(0 < n <= len(data)-4 and n % 4 == 0, "Invalid metadata extent")
     meta = json.loads(data[4:n+4])

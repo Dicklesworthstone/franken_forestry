@@ -453,6 +453,103 @@ more than once. The error rows include the following comparisons.
 | Predicted ground minus held 1 m bins | 2,056,571 of 2,056,704 | −0.0018 m | 0.0494 m | 0.1417 m |
 | Fitted ground minus USGS elevation | 6,664,867 of 6,679,795 | 0.0182 m | 0.1938 m | 0.5304 m |
 
+## Reading aerial photographs
+
+Use **Photos** to compare the same piece of ground in two USDA National
+Agriculture Imagery Program (NAIP) campaigns. The date printed over each
+view identifies a campaign. The dates above the photograph come from
+the acquisition polygons across the whole activity. Inspect a point
+for its own day. A day can be missing or disputed even when color
+values are available.
+
+| State | Activities | Campaigns | Records with a multiple-day campaign |
+| --- | ---: | --- | ---: |
+| Louisiana | 1,311 | 2010, 2013, 2015, 2017, 2019, 2021, 2023, 2025 | 464 |
+| Texas | 46 | 2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024 | 17 |
+
+Of 10,856 activity and campaign combinations, 622 cover two days and
+two cover three days. For example, the 2010 photograph of record
+`4551863010602` spans August 1, 3 and 8. Of the Louisiana records
+in the **2021** campaign, 85 were photographed entirely in 2022 and
+23 span both years. Assigning January 1 of the campaign year could put
+an observation on the wrong side of completion. The date polygons alone
+give 1,230 activities with eligible flights before and after completion,
+127 without a later flight and 1,248 with an eligible earlier pair.
+Image support can reduce those counts.
+
+### What to look for
+
+* **Calcasieu, `4524870010602`**. Toggle between the April 16, 2023
+  and July 29, 2025 photos. There is a visible difference within the
+  outline. Both exposures precede the August 13, 2025 completion date.
+  The comparison across completion is unavailable. A later report can
+  describe work already under way when the picture was taken.
+* **Kisatchie, `4452055010602`**. Turn on **Comparison zones**. The
+  gold interior avoids the boundary. The blue band skips nearby
+  recorded activity buffers. Between July 24, 2015 and September 9,
+  2017 the mean index fell by 0.1448 inside but also by 0.1583 outside.
+  Subtracting the two changes gives **+0.0134**. An interior change
+  alone would miss the change in the surroundings.
+* **Inspect a point**. Use **Swipe** or **Side by side**. Drag to pan,
+  then click or tap a location. Arrow keys move one metre, Shift and
+  an arrow move ten. Use the zoom controls to inspect the same detail
+  in both photographs. **Locate on survey** moves the cross-section
+  to this location. **Locate on photos** makes the reverse trip.
+  Check the survey interval before relating heights to the photograph.
+
+True color shows red, green and blue. Color infrared maps near infrared,
+red and green to the display's red, green and blue channels. Near infrared
+alone is grayscale. The index view ranges from −1 to 1. **Index change**
+subtracts the earlier image from the later at each valid 1 m center.
+Colors saturate at ±0.5. Inspect the numerical values for larger changes.
+Hatching identifies unsupported pixels. The index needs a positive
+red plus infrared sum in addition to a valid image.
+
+The two selectors change the displayed images. They cannot change the
+preselected comparisons. **Show these flights** returns to the pair
+used by the selected method. The zone overlay identifies the spatial
+candidates. The point readout distinguishes the selected 1 m value
+from the nearest 3 m center and shows its date-pair eligibility. Expand
+the date table to see how many points were retained. A positive weight
+in one row can still leave the activity below the required total.
+
+### Image sources, scale and alignment
+
+The [USDA FPAC imagery service](https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer)
+supplied the most recent campaign for each state. Historical images
+and the 2010 date polygons come from the
+[GeoPlatform IIPP archive](https://imagery.geoplatform.gov/iipp/rest/services/NAIP/).
+The [acquisition reader](../../ingest/atlas_naip_dates.py) identifies
+the USDA FPAC seamline layers used for 2012–25, including their item IDs.
+The [catalog reader](../../ingest/atlas_naip.py) checked 45 replies.
+It rejected overviews and used named primary image objects. The date
+inventory checked 4,334 features in 109 replies against the publisher
+ID lists. Each request is bounded by public activity geometry. No FIA
+plot coordinates were used.
+
+The [export plan](../../ingest/atlas_naip_plan.py) fixes the object IDs,
+order, windows and nearest-neighbor resampling. Of 952 source objects,
+480 had nominal spacing of 1 m, 267 of 0.6 m and 205 of 0.3 m. The
+11,208 requests partition the activity windows into rectangles of at
+most 2,400 by 2,400 cells. The [image reader](../../ingest/atlas_naip_images.py)
+checks the 1 m grid, four unsigned byte bands, exact transform and
+dimensions of each GeoTIFF. Masked values, all-black and all-white
+four-band observations are excluded. The [display packets](../../ingest/atlas_naip_tiles.py)
+retain all four bands and the resulting validity mask.
+
+The projected grid uses EPSG 5070. At the actual polygon vertices,
+the largest numerical difference from the LCMS Albers coordinates
+was under 0.000023 m. Each 3 m sample uses the center of the middle
+pixel in a three-by-three block. The [date overlay](../../ingest/atlas_naip_calendar.py)
+checks 1,013,679 coordinates against the vector polygons. A separate
+[zone calculation](../../ingest/atlas_naip_zones.py) checks 112,438
+direct distances away from buffer approximation boundaries.
+These tests check coordinates and arithmetic. They cannot detect
+every image displacement. Crown lean, shadows and mosaic seams can
+shift a visible boundary. The flight polygons describe acquisition
+dates separately from the choice of image at overlapping tile edges.
+Do not substitute a tile's delivery date or infer sub-metre accuracy.
+
 ### Comparing the same ground on dated aerial photographs
 
 A dark gap can predate an operation. A difference in the color of two
@@ -509,7 +606,7 @@ unrecorded treatments. The completion date may be much later than the
 start of work. This contrast cannot identify a cause, resolve individual
 trees, establish timber volume or validate the annual satellite classes.
 
-### Comparing structure within one reported activity
+## Comparing structure within one reported activity
 
 A survey can be years away from the reported work. Two places that
 look different on a single flight might already have differed before

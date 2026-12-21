@@ -69,7 +69,8 @@
     <div class="row under">
       <div id="identity"></div>
       <nav aria-label="Record sections" class="tabs">
-        <button data-target="views">Survey</button><button data-target="history">Change</button>
+        <button data-target="views">Survey</button><button data-target="aerial">Photos</button>
+        <button data-target="history">Change</button>
         <button data-target="compare">Compare</button><button data-target="acreage">Area</button>
         <button data-target="checks">Evidence</button>
       </nav>
@@ -102,6 +103,7 @@
           <label><input type="checkbox" id="slice-show" checked> Section</label>
           <label><input type="checkbox" id="shade" checked> Relief</label>
           <label><input type="checkbox" id="core"> Interior only</label>
+          <button class="text" id="map-photo">Locate on photos ↓</button>
         </div>
         <p class="hint" id="map-help">Pan by dragging. Select a location to move the section. Use the arrow keys and Enter for precise placement.</p>
       </section>
@@ -150,6 +152,107 @@
       <details><summary>Full return counts by class and height</summary>
         <p id="profile-note"></p><div class="table-wrap" id="bins" tabindex="0"></div>
       </details>
+    </section>
+    <section id="aerial" class="block">
+      <div class="row heading">
+        <h2>Aerial photographs <span class="small">USDA NAIP</span></h2>
+        <div class="controls">
+          <button id="photo-retry" hidden>Retry local files</button>
+          <button id="photo-load">Open photographs</button>
+        </div>
+      </div>
+      <p id="photo-message" role="status"></p>
+      <div id="photo-study" hidden>
+        <div class="flight-picker">
+          <label>Earlier<select id="photo-a"></select></label>
+          <label>Later<select id="photo-b"></select></label>
+          <label>Image<select id="photo-band">
+            <option value="rgb">True color</option>
+            <option value="cir">Color infrared</option>
+            <option value="nir">Near infrared</option>
+            <option value="ratio">Infrared / red index</option>
+            <option value="dates">Acquisition dates</option>
+          </select></label>
+          <label>Compare<select id="photo-mode">
+            <option value="pair">Side by side</option>
+            <option value="swipe">Swipe</option>
+            <option value="first">Earlier only</option>
+            <option value="last">Later only</option>
+            <option value="change">Index change</option>
+          </select></label>
+        </div>
+        <div class="row photo-order">
+          <strong id="photo-period"></strong><span id="photo-when"></span>
+        </div>
+        <div id="photo-scene" hidden>
+          <div class="photo-frame">
+            <canvas id="photo-map" tabindex="0" aria-label="Aligned aerial comparison. Drag to pan. Use arrow keys to move by a metre, plus or minus to zoom and Enter to locate the cross-section."></canvas>
+            <div class="zoom">
+              <button id="photo-plus" aria-label="Zoom in on photos">+</button>
+              <button id="photo-minus" aria-label="Zoom out on photos">−</button>
+              <button id="photo-fit" aria-label="Fit full photo window">⤢</button>
+            </div>
+          </div>
+          <label id="photo-swipe" class="slider" hidden>Earlier
+            <input id="photo-split" type="range" min="0" max="100" value="50" aria-label="Width of earlier photo">Later
+          </label>
+          <div class="row toggles">
+            <label><input type="checkbox" id="photo-outline" checked> Activity outline</label>
+            <label><input type="checkbox" id="photo-zones"> Comparison zones</label>
+            <span id="photo-scale"></span>
+          </div>
+          <div id="photo-key"></div>
+          <div class="readout" id="photo-probe">
+            <div id="photo-at"></div>
+            <div class="views"><div id="photo-first"></div><div id="photo-last"></div></div>
+            <div id="photo-change"></div>
+            <div id="photo-membership"></div>
+          </div>
+          <div class="row photo-order">
+            <span>Drag to pan. Click or use arrow keys to inspect a 1 m center.</span>
+            <button id="photo-section" class="text">Locate on survey ↑</button>
+          </div>
+          <details>
+            <summary>Image objects, flight polygons and source digests</summary>
+            <div class="views"><div id="source-a"></div><div id="source-b"></div></div>
+          </details>
+        </div>
+        <details>
+          <summary>All eight campaigns and their footprint coverage</summary>
+          <p class="hint">Date counts use all 1 m centers in the polygon. Image statistics use valid
+            centers only. The acquisition polygons and the locked image tiles are separate sources.
+            Their edges may differ. A date label cannot establish which overlapping tile supplied a pixel.</p>
+          <div class="table-wrap" tabindex="0" id="campaigns"></div>
+        </details>
+        <div class="row heading pair-title">
+          <h2>Interior and nearby change</h2>
+          <select id="photo-method" aria-label="Aerial comparison">
+            <option value="primary">15 m interior · unshared</option>
+            <option value="deep">24 m interior</option>
+            <option value="far">24–36 m exterior</option>
+            <option value="shared">Include shared interior</option>
+            <option value="season">Within 60 days of season</option>
+            <option value="prior">Two flights before completion</option>
+          </select>
+        </div>
+        <div class="row photo-order">
+          <strong id="photo-test"></strong><button id="photo-align" class="text" hidden>Show these flights ↑</button>
+        </div>
+        <p id="photo-result" aria-live="polite"></p>
+        <div id="photo-estimate" class="stats" hidden></div>
+        <p class="hint" id="photo-rule"></p>
+        <details>
+          <summary>Matched flight dates and exclusions</summary>
+          <div class="table-wrap" id="photo-support" tabindex="0"></div>
+          <div class="table-wrap" id="photo-strata" tabindex="0"></div>
+          <p class="hint">Each included date pair needs 100 valid points per zone.
+            Its weight is the smaller count. An estimate needs at least 500 total weight.
+            Multiple points on a photograph can show the same crown or shadow.</p>
+        </details>
+        <p class="hint">The index uses (near infrared − red) / (near infrared + red) from image
+          digital values. Clouds, shadows, exposure, season, registration and unrecorded work
+          can change it. A difference cannot identify the cause or establish timber volume.</p>
+      </div>
     </section>
     <section id="history" class="block">
       <div class="row heading">

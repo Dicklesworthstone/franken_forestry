@@ -1,7 +1,7 @@
 """Verify imagery, date order, paired samples and equal-activity summaries offline.
 
 Uses Python's standard library. Default checks index packets and tables.
---files checks the length and digest of every image file. --pixels also
+--files checks every image script, its digest and packed bytes. --pixels also
 reassembles decoded bands and masks, computes the image means, and repeats
 the six 3 m comparisons directly from the display files. A sample explicitly
 excludes the complete inventory test and comparison to the TIFF checksums.
@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_audit_comparisons import VIEWS, check, contrast, pairs, recount, spatial_counts, summaries
-from atlas_audit_packets import bands, bits, check_blocks, describe, digest, observations, packet, raster
+from atlas_audit_packets import bands, bits, check_blocks, describe, digest, literal, observations, packet, raster
 from atlas_verify import DIGEST, EVENTS, checked, index, require, sha, table
 
 
@@ -123,7 +123,7 @@ def check_photos(study, key, meta, descriptor, win, *, files, pixels):
         if pixels:
             samples[f] = flight(key, f, path, info, study, row, footprint)
         elif files:
-            verify_file(path, info["file"])
+            literal(verify_file(path, info["file"], read=True), info["packet_sha256"], key, f)
     return samples
 
 
@@ -180,7 +180,9 @@ class Study:
         keys = self.events.keys()
         require(len(keys) == 1357 and keys == self.plan["activities"].keys() == self.cal["records"].keys()
                 == self.zones["entries"].keys() == self.dates.keys(), "Inconsistent source activities")
-        self.registry = json.loads((self.dest/"views.json").read_bytes())
+        registry_bytes = (self.dest/"views.json").read_bytes()
+        self.pin = digest(registry_bytes)
+        self.registry = json.loads(registry_bytes)
         entries = self.registry["records"]
         require(self.registry["sample"] is (sample is not None) and self.registry["calendar"] == CALENDAR
                 and self.registry["zones"] == ZONES, "Inconsistent view manifest")
@@ -217,8 +219,8 @@ class Study:
                 self.strata[r["activity_cn"]][r["variant"]].append(r)
 
 
-def run(base, *, sample=None, files=False, pixels=False):
-    study = Study(base, sample)
+def audit(study, *, files=False, pixels=False, verbose=False):
+    """Check the same inventory used by the browser and the command-line audit."""
     entries = study.registry["records"]
     expected = set()
     size = 0
@@ -227,7 +229,7 @@ def run(base, *, sample=None, files=False, pixels=False):
         expected.add(k+".js")
         expected.update(f"{feed}/{k}.js" for feed in row["campaigns"])
         size += row["file"]["bytes"]+sum(x["bytes"] for x in row["campaigns"].values())
-        if n % 25 == 0 or n == len(entries):
+        if verbose and (n % 25 == 0 or n == len(entries)):
             print("activities", n, "photographs", n*8, "bytes listed", size, flush=True)
     require(study.registry["frame_bytes"] == size, "Different byte total")
     if files or pixels:
@@ -235,8 +237,13 @@ def run(base, *, sample=None, files=False, pixels=False):
         found = {p.relative_to(folder).as_posix() for p in folder.rglob("*.js") if not p.name.startswith("._")}
         require(found == expected, "Missing or leftover views")
     summaries(study.results, table(study.dest/"aerial-summary.csv"))
+
+
+def run(base, *, sample=None, files=False, pixels=False):
+    study = Study(base, sample)
+    audit(study, files=files, pixels=pixels, verbose=True)
     print("primary", dict(Counter(v["primary"]["reason"] for v in study.results.values())))
-    print("dates, region counts, pair selection, weights and summaries passed", sha(study.dest/"views.json"))
+    print("dates, region counts, pair selection, weights and summaries passed", study.pin)
     print("sample", sample is not None, "image files", bool(files or pixels), "decoded pixels", pixels,
           "TIFF comparison", pixels and study.captures is not None)
     print("Digital numbers only. No reflectance calibration, independent dating or treatment attribution.")

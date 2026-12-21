@@ -186,20 +186,27 @@ function indexedActivity(meta,data,row) {
 
 // One request at a time can become visible. A stale response cannot replace a later choice.
 let current = null, generation = 0;
-function readScript(row) {
+function readScript(row,kind="fieldRecord",feed=null) {
   return new Promise((resolve, reject) => {
-    check(keyPattern.test(row.id), "Invalid key");
+    check(keyPattern.test(row.id) && ["fieldRecord","flightIndex","aerialRecord"].includes(kind),
+      "Invalid record request");
+    const photo=kind==="aerialRecord";
+    check(photo?typeof feed==="string" && /^(?:20[12]\d|current)$/.test(feed):feed===null,"Invalid campaign");
     const tag = document.createElement("script");
-    const done = () => { tag.remove(); tag.onerror = tag.onload = null; };
-    tag.receive = (key, payload) => {
-      if (key !== row.id) reject(new Error("A local file names a different activity"));
+    const done = () => { tag.remove(); tag.onerror = tag.onload = tag.receive = null; };
+    tag.receive = (type, key, source, payload) => {
+      if (type!==kind || key!==row.id || source!==feed) reject(new Error("Different activity or campaign"));
       else resolve(payload);
       done();
     };
-    tag.onerror = () => { done(); reject(new Error("Missing local activity file " + row.id)); };
-    tag.onload = () => { done(); reject(new Error("No activity packet in " + row.id)); };
-    tag.src = catalog.assets + row.id + ".js";
+    const root=kind==="fieldRecord"?catalog.assets:catalog.aerial.assets;
+    const path=root+(photo?feed+"/":"")+row.id+".js";
+    tag.onerror = () => { done(); reject(new Error("Missing local file " + path)); };
+    tag.onload = () => { done(); reject(new Error("No data in " + path)); };
+    tag.src = path;
     document.head.append(tag);
   });
 }
-window.fieldRecord = (key, payload) => document.currentScript?.receive?.(key, payload);
+window.fieldRecord=(key,data)=>document.currentScript?.receive?.("fieldRecord",key,null,data);
+window.flightIndex=(key,data)=>document.currentScript?.receive?.("flightIndex",key,null,data);
+window.aerialRecord=(key,feed,data)=>document.currentScript?.receive?.("aerialRecord",key,feed,data);

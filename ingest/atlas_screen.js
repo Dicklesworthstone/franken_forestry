@@ -49,7 +49,10 @@ function renderOptions() {
     ["area10","Acreage differs by over 10%"],["area25","Acreage differs by over 25%"],
     ["factor","Acreage differs over twofold"],["overlap","Shares at least one acre"],
     ["fiscal","Different fiscal and completion years"],
-    ["compared","Structure comparison supported"],["held","Structure comparison withheld"]]) option("evidence",label,v);
+    ["compared","Structure comparison supported"],["held","Structure comparison withheld"],
+    ["photopair","Aerial comparison supported"],["photogap","Aerial comparison withheld"],
+    ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
+    ["incomplete","Gaps in photo coverage"]]) option("evidence",label,v);
 }
 function filterRows() {
   const {activity,completed,phase,district,evidence}=Object.fromEntries(choiceIDs.map(id=>[id,$(id).value]));
@@ -62,7 +65,9 @@ function filterRows() {
     if (evidence && !({partial:!r.full,gaps:r.supported<r.centers,recent:r.completed.slice(0,4)>"2025",
       repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed,area10:Math.abs(1-ratio)>.1,
       area25:Math.abs(1-ratio)>.25,factor:ratio<.5||ratio>2,overlap:a.shared_ac>=1,
-      fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok"
+      fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok",
+      photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
+      noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial
     })[evidence]) return false;
     const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey,a.activity_unit_cn,a.facts_id,a.activity_code].join(" ").toLowerCase();
     return words.every(word=>word.startsWith("unit=")?
@@ -133,13 +138,15 @@ function resetVisuals(year) {
   showAccess();
   current.timeline=timeSeries();drawHistory();chooseYear(year);
   pointPalette();updateOffset(true);returnSummary();
-  stateMap.pointer=null;
+  stateMap.pointer=null;stateMap.selected=null;
   const middle=d.cell[Math.floor(s.centers/2)];
   if (middle!=null) {
     const w=meta.window.width;
     inspect((middle%w+.5)*3,(Math.floor(middle/w)+.5)*3);
+    stateMap.selected=stateMap.pointer;
   } else text("cell","No 3 m centers in this polygon");
   updateMap(true);resetCamera();drawSection();
+  resetPhotos();
   $("record").dataset.id=s.activity_cn;
 }
 async function select(id,year,requested=false) {
@@ -189,18 +196,20 @@ function navigate(id) {
 }
 function resizeViews() {
   drawRegion();
-  if (current) {drawMap();drawCloud();drawSection();drawRoute();}
+  if (current) {drawMap();drawCloud();drawSection();drawRoute();drawPhotos();}
 }
 function configureScreen() {
   const initial=new URLSearchParams(location.hash.slice(1));
   $("sample-note").hidden=!catalog.sample;
   text("scope",fmt(catalog.rows.length)+" recorded activities · LCMS 1985–2025 · "+fmt(catalog.rows.filter(r=>r.routed).length)+
-    " mapped road segments. The supporting national maps use their own inventory dates.");
+    " mapped road segments · "+fmt(catalog.aerial?.frames||0)+" aerial frames. The supporting national maps use their own inventory dates.");
   pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],
     ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
+    ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
+      ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
-  configureMap();configureSection();configureHistory();configureComparison();
+  configureMap();configureSection();configureHistory();configureComparison();configurePhotos();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
   on("browse","click",()=>{
     const open=$("finder").classList.toggle("open");
@@ -224,6 +233,7 @@ function configureScreen() {
     navigate(matches[matches.findIndex(r=>r.id===selection)+step]?.id);
   });
   for(const btn of document.querySelectorAll("[data-target]")) btn.addEventListener("click",()=>{
+    if(btn.dataset.target==="aerial") openPhotos();
     $(btn.dataset.target).scrollIntoView({block:"start"});
   });
   for(const id of ["files","resources"]) on(id,"click",()=>$("downloads").showModal());

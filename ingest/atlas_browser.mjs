@@ -1,7 +1,7 @@
 // Run a private headless Chrome through an inherited pipe. No server or debugging port.
-// node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME] [--screens] [--all]
+// node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME] [--screens] [--all] [--frames]
 import {spawn} from "node:child_process";
-import {readFileSync, writeFileSync, realpathSync, mkdirSync, statSync} from "node:fs";
+import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, statSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {setTimeout as delay} from "node:timers/promises";
@@ -17,6 +17,8 @@ const page=join(root,sample?"check-atlas.html":"index.html");
 const guide=join(root,sample?"check-guide.html":"guide.html");
 const scripts=sample?root:join(base,"structure/inspect");
 const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
+const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
+const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const browser=process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const profile=join(tmp,"jade-atlas-chrome");
 mkdirSync(profile,{recursive:true});
@@ -67,8 +69,8 @@ async function evaluate(expression) {
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description||exceptionDetails.text);
   return result.value;
 }
-async function until(condition,reason) {
-  const end=Date.now()+30000;
+async function until(condition,reason,timeout=30000) {
+  const end=Date.now()+timeout;
   do {
     if (problems.length) throw new Error(problems.join("\n"));
     if (await evaluate(condition)) return;
@@ -108,16 +110,21 @@ async function key(id,k) {
 async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
 }
-async function open() {
+async function loadAtlas() {
   const {targetId}=await call("Target.createTarget",{url:"about:blank"});
   sessionId=(await call("Target.attachToTarget",{targetId,flatten:true})).sessionId;
   await call("Page.enable");await call("Runtime.enable");await call("Network.enable");
+  await call("Network.setCacheDisabled",{cacheDisabled:true});
   await viewport(1480,1040);
   await call("Page.navigate",{url:pathToFileURL(page).href});
   await until(el("record")+"?.dataset.id || "+el("notice")+"?.role==='alert'","Opening page");
-  console.log("Chrome",await evaluate("navigator.userAgent.match(/Chrome\\/[0-9.]+/)[0]"));
   const first=await evaluate(el("record")+".dataset.id");
   if (!first) throw new Error(await evaluate(el("notice")+".textContent"));
+  return first;
+}
+async function open() {
+  const first=await loadAtlas();
+  console.log("Chrome",await evaluate("navigator.userAgent.match(/Chrome\\/[0-9.]+/)[0]"));
   await test(el("list")+".children.length==="+rows.length,"Activity inventory");
   await test("document.documentElement.scrollWidth<=innerWidth","Desktop width");
   await test(el("annual")+".querySelectorAll('tbody tr').length===41","Annual observations");
@@ -135,21 +142,6 @@ async function open() {
   }
   return first;
 }
-try {
-  const first=await open();
-  if (!args.includes("--quick")) await regression(first);
-  assert.deepEqual(problems,[]);
-  assert.deepEqual(network,[]);
-  console.log("File",page,"bytes",statSync(page).size);
-  console.log("Assertions",passed,"uncaught exceptions",problems.length,"HTTP requests",network.length);
-} finally {
-  if (!closed) {
-    try { await call("Browser.close",{},null); }
-    finally { chrome.stdio[3].end(); }
-  }
-  await shutdown;
-}
-
 async function widthCheck() {
   const over=await evaluate("Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth");
   assert.ok(over<=0,"Horizontal page overflow "+over+" px");
@@ -161,6 +153,151 @@ function rowButton(id) {
 async function pick(id) {
   await evaluate(rowButton(id)+".click()");
   await ready(id);
+}
+const textHas=(id,v)=>el(id)+".textContent.includes("+JSON.stringify(v)+")";
+async function photoReady(pair) {
+  const good=el("photo-scene")+".dataset.feeds"+(pair?"==="+JSON.stringify(pair):"");
+  await until(good+" || "+el("photo-message")+".role==='alert'","Loading photos "+(pair||""),120000);
+  assert.ok(await evaluate(good),"Photo failure "+await evaluate(el("photo-message")+".textContent"));
+}
+async function openPhotos(pair) {
+  await evaluate("document.querySelector('[data-target=aerial]').click()");
+  await photoReady(pair);
+}
+async function photoControls(home) {
+  if(!flights[home]) return;
+  await openPhotos("2023/current");
+  await test(textHas("photo-when","Both before completion · 2025-08-13")+" && "+
+    textHas("photo-period","2025-07-29"),"Calendar before late completion");
+  await test(el("photo-estimate")+".hidden && "+textHas("photo-result","No completely dated campaign follows"),
+    "No substitution for a missing endpoint");
+  await test(el("campaigns")+".querySelectorAll('tbody tr').length===8","Eight campaigns");
+  // Direct rasterio reads of the original four-band TIFFs at row 571,
+  // column 190, and its eastern neighbor, counting from zero.
+  await test(textHas("photo-first","41 / 54 / 51 / 87")+" && "+textHas("photo-last","52 / 68 / 83 / 87")+
+    " && "+textHas("photo-at","319,975.5")+" && "+textHas("photo-at","888,013.5"),"Co-registered image values");
+  await test(textHas("photo-last","0.2518")+" && "+textHas("photo-change","At the 3 m sample center"),
+    "Measured centre and ratio");
+  await test(textHas("source-b","m_3109259_se_15_060_20250729")+" && "+
+    textHas("source-b","5c9cfc49c906a9e34c61933f89d0ab9f9f7c79a6fe4123b92257630fd4061637"),"Tile identity");
+  await screen("photo","#aerial");
+  await key("photo-map","ArrowRight");
+  await test(textHas("photo-last","54 / 68 / 88 / 109")+" && "+textHas("photo-change","Nearest 3 m"),
+    "Neighboring 1 m cell with different data");
+  await click("photo-plus");
+  await test(textHas("photo-scale","1.6×"),"Photo zoom");
+  await click("photo-fit");await click("photo-section");
+  await test(textHas("cell","P95 24.42 m")+" && "+el("offset")+".value==='572'","Profile at same map point");
+  await click("map-photo");await photoReady("2023/current");
+  await test(textHas("photo-last","54 / 68 / 88 / 109"),"Survey to photo at the same location");
+  const layers=new Set();
+  for (const band of ["rgb","cir","nir","ratio","dates"]) {
+    await change("photo-band",band);
+    const data=await evaluate(el("photo-map")+".toDataURL()");
+    assert.ok(data.length>5000 && !layers.has(data),"Different photo layer "+band);
+    layers.add(data);passed++;
+    if(band==="cir") await screen("infrared","#aerial");
+  }
+  await change("photo-mode","change");
+  await test(el("photo-band")+".disabled && "+textHas("photo-key","−0.5"),"Difference legend");
+  await screen("change-photo","#aerial");
+  await change("photo-band","rgb");
+  await change("photo-mode","swipe");
+  await change("photo-split",12,"input");await delay(140);
+  const partial=await evaluate(el("photo-map")+".toDataURL()");
+  await change("photo-split",85,"input");await delay(140);
+  assert.notEqual(partial,await evaluate(el("photo-map")+".toDataURL()"),"Swipe moves comparison");passed++;
+  await change("photo-method","prior");
+  await test(textHas("photo-estimate","-0.1620")+" && "+textHas("photo-estimate","3,547"),
+    "Supported change entirely before completion");
+  await change("photo-a","2010");
+  await photoReady("2010/current");
+  await test(textHas("photo-first","73 / 98 / 92 / 111")+" && !"+el("photo-align")+".hidden && "+
+    textHas("photo-test","Different from photos"),"Browsing leaves fixed comparison intact");
+  await click("photo-align");await photoReady("2023/current");
+  await test(el("photo-align")+".hidden","Return to the selected study pair");
+  const older="4452055010602";
+  if(flights[older]) {
+    await pick(older);await openPhotos("2015/2017");
+    await test(textHas("photo-first","65 / 92 / 69 / 136")+" && "+textHas("photo-last","77 / 119 / 89 / 131"),
+      "Independent event pixel");
+    await test(textHas("photo-when","Flights bracket completion")+" && "+textHas("photo-strata","2015-07-24")+
+      " && "+textHas("photo-strata","2017-09-09"),"Study dates");
+    await test(textHas("photo-membership","Included · date-pair weight 1,965"),"Selected 3 m center contributes");
+    await click("photo-zones");
+    await test(textHas("photo-key","Interior centers")+" && "+textHas("photo-key","Exterior centers"),"Zone overlay");
+    await screen("zones","#aerial");
+    await screen("matches",".pair-title");
+    for (const [v,delta,count] of [["deep","+0.0159","1,784"],["far","+0.0103","1,018"],
+      ["shared","+0.0134","1,965"],["season","+0.0134","1,965"],["prior","+0.0329","1,965"],
+      ["primary","+0.0134","1,965"]]) {
+      await change("photo-method",v);
+      await photoReady(v==="prior"?"2013/2015":"2015/2017");
+      await test(textHas("photo-estimate",delta)+" && "+textHas("photo-estimate",count),"Estimate "+v);
+    }
+    await change("photo-a","2023");
+    await change("photo-b","2015");
+    await photoReady("2013/2015");
+    await test(textHas("photo-first","93 / 109 / 90 / 119"),"Rapid pair changes keep only the latest");
+    await change("photo-a","2010");await pick(home);
+    await openPhotos("2023/current");
+    await test(textHas("photo-last","52 / 68 / 83 / 87"),"Previous activity results stay hidden");
+  }
+  for(const expr of ["[key,'2011',data]","[key,feed,'AA'+data.slice(2)]"]) {
+    await evaluate("(() => {const old=window.aerialRecord;window.aerialRecord=(key,feed,data)=>{"+
+      "window.aerialRecord=old;old(..."+expr+")}})()");
+    await change("photo-a","2010");
+    await until(el("photo-message")+".role==='alert'","Bad photograph");
+    await test(el("photo-scene")+".hidden && !"+el("photo-scene")+".dataset.feeds && !"+el("record")+
+      ".hidden && !"+el("photo-last")+".textContent","Corrupt image hides old measurements and leaves survey available");
+    await click("photo-retry");await photoReady("2010/current");
+    await change("photo-a","2023");await photoReady("2023/current");
+  }
+  await viewport(390,844,true);await pick(home);await openPhotos("2023/current");
+  await widthCheck();
+  await test(el("photo-mode")+".value==='swipe'","Phone starts with swipe");
+  await screen("mobile-photo","#aerial");
+  await change("photo-method","prior");
+  await screen("mobile-matches",".pair-title");
+  await viewport(320,720,true);await widthCheck();
+  await viewport(1480,1040);
+  await pick(home);
+  if(!sample) {
+    for (const [filter,count] of [["noafter",127],["mixed",481]]) {
+      await change("evidence",filter);
+      await test(el("list")+".children.length==="+count,"Flight filter "+filter);
+    }
+    await click("reset");await pick(home);
+  }
+}
+
+async function visitFrames(id) {
+  const record=flights[id];
+  if(!record) {
+    assert.ok(sample,"No flight record for "+id);
+    await test(el("photo-load")+".hidden && "+el("photo-study")+".hidden","Sample has no photo selection");
+    return 0;
+  }
+  await openPhotos();
+  const feeds=Object.keys(record.campaigns).sort();
+  assert.equal(feeds.length,8);
+  for(let k=0;k<8;k+=2) {
+    const pair=feeds.slice(k,k+2);
+    await evaluate(el("photo-a")+".value="+JSON.stringify(pair[0]));
+    await change("photo-b",pair[1]);
+    await photoReady(pair.join("/"));
+    const evidence=await evaluate("["+[el("photo-study")+".dataset.id", el("source-a")+".textContent",
+      el("source-b")+".textContent", el("photo-probe")+".textContent",
+      el("photo-map")+".width",el("photo-map")+".height",el("photo-scene")+".hidden"].join(",")+"]");
+    const [key,left,right,values,width,height,hidden]=evidence;
+    const year=f=>f==="current"?"":f;
+    assert.ok(key===id && left.includes(year(pair[0])) && right.includes(year(pair[1])) &&
+      left.includes("Packet SHA-256") && right.includes("Packet SHA-256") &&
+      values.includes("EPSG 5070") && !/undefined|NaN|Infinity/.test(values) &&
+      width>200 && height>200 && !hidden,"Photo pair "+id+" "+pair.join("/"));
+    passed++;
+  }
+  return feeds.length;
 }
 async function keyboardAndCharts() {
   const visible=await evaluate(el("cloud")+".toDataURL()");
@@ -328,6 +465,7 @@ async function regression(first) {
   if (first!==home) await pick(home);
   await keyboardAndCharts();
   await areasAndComparisons(home);
+  await photoControls(home);
   const row=rows.find(r=>r.id===home);
   const route=JSON.parse(readFileSync(join(base,"national/results/treatment-access.json"),"utf8"))[home];
   await change("rate",5,"input");await change("tons",25,"input");
@@ -419,11 +557,24 @@ async function regression(first) {
     rows.find(r=>r.shared),rows.find(r=>!r.full),rows.find(r=>!r.height),
     ...Array.from(new Set(rows.map(r=>r.activity)),v=>rows.find(r=>r.activity===v))
   ].filter(Boolean)));
+  let frames=0;
   for (const [index,r] of selection.entries()) {
+    if(index && index%25===0) {
+      // File scripts include large string constants. Retire a whole renderer
+      // between batches so Chrome can release its script and frame caches.
+      const {targetInfo}=await call("Target.getTargetInfo");
+      await call("Target.closeTarget",{targetId:targetInfo.targetId},null);
+      await loadAtlas();
+    }
     await visit(r);
-    if ((index+1)%100===0) console.log("Validated",index+1,"records through",r.id);
+    if(args.includes("--frames")) frames+=await visitFrames(r.id);
+    if ((index+1)%25===0) console.log("Validated",index+1,"records through",r.id,"frames",frames);
   }
   console.log("Validated records",selection.length,"of",rows.length);
+  if(args.includes("--frames")) {
+    if(args.includes("--all")) assert.equal(frames,8*Object.keys(flights).length);
+    console.log("Validated distinct aerial frames",frames,"of",8*Object.keys(flights).length);
+  }
   await call("Page.navigate",{url:pathToFileURL(guide).href});
   await until("document.querySelector('#references') && document.readyState==='complete'","Offline guide");
   await test("document.querySelectorAll('details').length>=25","Embedded evidence");
@@ -432,4 +583,19 @@ async function regression(first) {
   await viewport(375,820,true);
   await widthCheck();
   await screen("mobile-guide");
+}
+
+try {
+  const first=await open();
+  if (!args.includes("--quick")) await regression(first);
+  assert.deepEqual(problems,[]);
+  assert.deepEqual(network,[]);
+  console.log("File",page,"bytes",statSync(page).size);
+  console.log("Assertions",passed,"uncaught exceptions",problems.length,"HTTP requests",network.length);
+} finally {
+  if (!closed) {
+    try { await call("Browser.close",{},null); }
+    finally { chrome.stdio[3].end(); }
+  }
+  await shutdown;
 }

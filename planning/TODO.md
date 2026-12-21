@@ -95,6 +95,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   document exact source coverage, including partial observations.
   - [x] Reproduce the first 24 four-band frames, dates and tables.
     Check day pairing, empty zones and district omissions in 18 tests.
+  - [x] Rebuild the complete request plan, calendar and comparison
+    zones offline. Count 624 multi-day views in 481 records and
+    108 Louisiana views with dates outside their campaign year.
+  - [x] Exercise all 16 frames in the two-record viewer sample.
+    Verify four-band values against the GeoTIFFs and test linked
+    inspection, swipe, bad files and every method in Chrome.
+  - [ ] Verify all 10,856 frames from the packed bytes, including
+    masks, calendar, SHA-256 and regional support in the browser.
 
 ## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
 

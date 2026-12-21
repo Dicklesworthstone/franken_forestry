@@ -10,7 +10,7 @@ const groundPalette = ["#165659","#459274","#d7d593","#b17f55","#715145"];
 const classColor = code => !supported(code) ? noValue : ({
   9:"#b25227",7:"#8d2348",14:"#188469",15:"#c6d6bc"
 })[code] || "#746b9f";
-const stateMap = {scale: 1, x: 0, y: 0, pointer: null};
+const stateMap = {scale: 1, x: 0, y: 0, pointer: null, selected: null};
 function gradient(stops) {
   const colors = stops.map(s => [1,3,5].map(i => parseInt(s.slice(i,i+2),16)));
   return Array.from({length: 256}, (_, i) => {
@@ -199,6 +199,7 @@ function setMapCursor(x,y,move) {
   if (!current) return;
   inspect(x,y);
   if (move) {
+    stateMap.selected=[x,y];
     $("slice-show").checked = true;
     $("offset").value = String(Math.round($("axis").value === "x" ? y : x));
     drawSection();
@@ -245,6 +246,9 @@ function configureMap() {
     start=null;
   });
   on("map","pointercancel",() => { start=null; });
+  on("map","pointerleave",()=>{
+    if(current && !start && m.selected) setMapCursor(...m.selected,false);
+  });
   on("map","keydown", e => {
     if (!current) return;
     let [x,y] = m.pointer || [m.x,m.y];
@@ -259,6 +263,7 @@ function configureMap() {
     e.preventDefault();
     const pad = isCoarse() ? 300 : 0;
     setMapCursor(clamp(x,-pad,3*current.win.width+pad-.1),clamp(y,-pad,3*current.win.height+pad-.1),false);
+    m.selected=m.pointer;
   });
   for (const [name,factor] of [["plus",1.45],["minus",.7]]) on(name,"click",() => changeZoom(factor));
   on("fit","click",() => updateMap(true));

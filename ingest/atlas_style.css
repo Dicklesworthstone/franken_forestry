@@ -139,6 +139,31 @@ canvas{display:block;width:100%;height:100%}
 #profile,#route{height:222px;margin:10px 0;border-radius:7px;background:#f0f3ec}
 #profile{cursor:crosshair}
 #cross .controls select{margin-left:7px}
+.flight-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.flight-picker label{display:grid;gap:4px;min-width:0}
+.flight-picker select{width:100%}
+.photo-order{gap:6px 15px;margin:10px 0;color:var(--muted);font-size:.88rem;flex-wrap:wrap}
+.photo-order strong{color:var(--ink)}
+#photo-message{padding:10px 12px;margin-bottom:12px;font-size:.9rem;
+ color:var(--green);background:var(--light);border-radius:7px;overflow-wrap:anywhere}
+#photo-message[role=alert]{background:#fff1e7;color:#88321b}
+.photo-frame{position:relative;background:#132825;border-radius:8px;overflow:hidden}
+#photo-map{height:clamp(330px,36vw,610px);touch-action:none;cursor:crosshair;outline-offset:-3px}
+#photo-map:active{cursor:grabbing}
+#photo-swipe{margin-top:10px}
+#photo-probe{margin-top:12px}
+#photo-probe .views{padding:.5em 0}
+#photo-probe strong{color:var(--green)}
+#photo-key i{outline:1px solid #17363035}
+#photo-scale{margin-left:auto;color:var(--muted)}
+#source-a,#source-b{min-width:0;font-size:.82rem}
+#source-a dl div,#source-b dl div{display:block}
+#source-a dd,#source-b dd{font:normal .8rem/1.45 ui-monospace,monospace;text-align:left;margin-top:2px}
+.pair-title{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+#photo-estimate{margin-top:14px;background:#f5f8f2}
+#photo-estimate div:nth-child(3) strong{font-weight:600;color:var(--green)}
+#photo-estimate div:nth-child(3){background:#e0efdf;margin:0;padding-block:13px}
+#photo-strata{font-size:.86rem;color:var(--muted)}
 .axis-chart{position:relative;padding-left:38px}
 .y-labels{position:absolute;left:0;top:-8px;height:157px;display:flex;flex-direction:column;
  justify-content:space-between;align-items:flex-end;font-size:.74rem;color:var(--muted)}
@@ -264,6 +289,13 @@ dialog::backdrop{background:#08221edd}
   #decision-counts dl{display:block}
   #area-bars>div{gap:6px}
   #area-warning{font-size:.86rem}
+  .flight-picker{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .flight-picker select{padding:9px 4px;font-size:.83rem}
+  #photo-map{height:clamp(300px,94vw,460px)}
+  #photo-scale{margin:0}
+  #photo-estimate div:nth-child(3){padding-block:10px}
+  #photo-probe .views{gap:6px}
+  #photo-probe{font-size:.82rem}
 }
 @media(max-width:385px){
   main{padding:12px}section{padding:11px}header button{padding:7px}

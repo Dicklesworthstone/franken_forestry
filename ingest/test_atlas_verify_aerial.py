@@ -52,6 +52,14 @@ class WireFormat(unittest.TestCase):
             with self.assertRaises(ValueError):
                 frame.check_blocks(metadata, bands, b"101001", {"f/A/0": dict(receipt, **change)})
 
+    def test_file_only_verification_rejects_a_second_callback_or_wrong_feed(self):
+        script, pin, key, _, feed = self.frame()
+        self.assertEqual(frame.digest(frame.literal(script, pin, key, feed)), pin)
+        for data in (script+script, script.replace(b"2015", b"2017"), script.replace(b"AC12", b"AC13"),
+                     script.replace(b"aerialRecord", b"flightIndex"), script.replace(b'");', b'");void 0')):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                frame.literal(data, pin, key, feed)
+
     def test_zero_ratio_denominator_gap_and_partial_support(self):
         points = bytes([1, 1, 1, 1, 1, 0])
         codes = bytes([1, 254, 255, 0, 2, 2])

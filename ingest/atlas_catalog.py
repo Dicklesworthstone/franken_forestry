@@ -12,16 +12,26 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_capture import digest
 from atlas_guide import Anchors, HERE, render
+from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE
 from atlas_verify import checked, index as table_by_id, products, table
 
-PARTS = ("record", "map", "section", "history", "evidence", "comparison", "screen")
+PARTS = ("record", "map", "section", "history", "evidence", "comparison",
+         "flights", "photo_map", "photos", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
-           "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py")
+           "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
+           "atlas_naip.py", "atlas_naip_calendar.py", "atlas_naip_change.py", "atlas_naip_dates.py",
+           "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
+           "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
+           "atlas_audit_comparisons.py", "atlas_verify_aerial.py", "atlas_verify_area.py",
+           "atlas_verify_history.py", "atlas_verify.py")
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 HOME = "4524870010602"
+AERIAL = "structure/aerial/"
+PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
+                 "views.json", "images.json"}
 FILES = {
     "Field measurements": {
         "structure/field/structure.csv": "Activity summaries and uncertainty",
@@ -29,6 +39,20 @@ FILES = {
         "structure/field/height-profiles.csv": "Return classes and height bins",
         "structure/field/quality.csv": "Withheld terrain and DEM differences",
         "structure/field/surveys.csv": "Support by survey"
+    },
+    "Aerial photography · USDA NAIP": {
+        AERIAL+"photos.csv": "Image dates, digital values and coverage",
+        AERIAL+"flight-calendar.csv": "Acquisition days across each footprint",
+        AERIAL+"aerial-contrasts.csv": "Interior and exterior changes by activity",
+        AERIAL+"date-matches.csv": "Included and excluded date pairs",
+        AERIAL+"aerial-summary.csv": "Equal-activity comparisons and district sensitivity",
+        AERIAL+"views.json": "Photo and comparison file digests",
+        AERIAL+"images.json": "Source GeoTIFF receipts",
+        AERIAL+"windows.json": "Image objects and request windows",
+        AERIAL+"calendar.json": "Date regions and acquisition metadata",
+        AERIAL+"calendar.bin": "Compressed date and footprint masks",
+        AERIAL+"zones.json": "Comparison regions and selected flights",
+        AERIAL+"zones.bin": "Compressed comparison masks"
     },
     "Area and overlap": {
         "structure/area/activities.csv": "Planned, reported, mapped and sampled acres",
@@ -162,6 +186,38 @@ def area_context(base, rows):
         row["area"]["links"] = sorted(links[key], key=lambda r: (-r[1], r[0]))
 
 
+def flight_context(base, folder, rows, sample):
+    """Bind every frame through its index. Only isolated tests may omit flights."""
+    if sample and not (folder/"aerial").exists():
+        return None
+    study = Study(base, folder if sample else None)
+    registry = study.registry
+    keys = registry["records"].keys()
+    roster = {r["id"] for r in rows}
+    if not keys <= roster or (not sample and keys != roster):
+        raise ValueError("Flight and survey inventories differ")
+    audit(study, files=True, verbose=not sample)
+    for row in rows:
+        key = row["id"]
+        if key not in keys:
+            continue
+        cal = study.cal["records"][key]
+        counts = study.zones["entries"][key]["counts"]
+        if cal["pixels"] != row["area"]["centers_1m"] or counts["inside"] != row["centers"]:
+            raise ValueError(f"Different aerial and survey support for {key}")
+        days = [cal["campaigns"][str(y) if y < 2024 else "current"]["counts"]
+                for y in CAMPAIGNS[row["state"]]]
+        result = study.results[key]["primary"]
+        item = registry["records"][key]
+        row["flight"] = dict(sha256=item["packet_sha256"], reason=result["reason"], days=days,
+                             contrast=float(result["contrast"]) if result["contrast"] else None,
+                             mixed=any(len(d) > 1 for d in days),
+                             partial=any(int(p["valid"]) < cal["pixels"] for p in study.photos[key].values()))
+    return dict(assets=("aerial/" if sample else AERIAL)+"views/", records=len(keys),
+                frames=8*len(keys), bytes=registry["frame_bytes"], views=study.pin,
+                calendar=registry["calendar"], images=registry["images"], zones=registry["zones"])
+
+
 def inventory(base, folder, sample):
     catalog = (folder/"catalog.json").read_bytes()
     obj = json.loads(catalog)
@@ -191,6 +247,7 @@ def inventory(base, folder, sample):
             raise ValueError(f"Missing elevation raster {k}")
         tiffs[path] = digest(base/path)
     area_context(base, obj["rows"])
+    aerial = flight_context(base, folder, obj["rows"], sample)
     if not sample:
         fields = base/"structure/field"
         expected = {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz"}
@@ -203,11 +260,12 @@ def inventory(base, folder, sample):
             with opener(fields/name, "rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
                     raise ValueError("Different rendered comparison table")
-    return dict(obj, locator=geo, locator_sha256=LOCATOR, catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
+    return dict(obj, locator=geo, aerial=aerial, locator_sha256=LOCATOR,
+                catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 
 
-def resources(base, sample, prefix):
+def resources(base, folder, sample, prefix):
     def link(path, label):
         size = "CSV.GZ" if path.endswith(".csv.gz") else path.split(".")[-1].upper()
         return f'<a href="{escape(path)}">{escape(label)}<small>{size}</small></a>'
@@ -219,13 +277,16 @@ def resources(base, sample, prefix):
     for title, paths in FILES.items():
         group = []
         for rel, name in paths.items():
-            path = base/rel
+            url, path = prefix+rel, base/rel
+            if sample and rel.startswith(AERIAL) and path.name in PHOTO_OUTPUTS:
+                url = "aerial/"+path.name
+                path = folder/url
             if sample and not path.is_file():
                 continue
             if not path.is_file() or not path.resolve().is_relative_to(base.resolve()) or not path.stat().st_size:
                 raise ValueError(f"Unavailable supporting file {rel}")
-            receipts[rel] = dict(bytes=path.stat().st_size, sha256=digest(path))
-            group.append(link(prefix+rel, name))
+            receipts[url] = dict(bytes=path.stat().st_size, sha256=digest(path))
+            group.append(link(url, name))
         if group:
             items.append(f"<h3>{escape(title)}</h3>")
             items.extend(group)
@@ -240,7 +301,7 @@ def generate(base, folder, *, sample=False):
         raise ValueError("Unexpected package location")
     prefix = "../../" if sample else ""
     catalog, tiffs = inventory(base, folder, sample)
-    links, files = resources(base, sample, prefix)
+    links, files = resources(base, folder, sample, prefix)
     sources = {name: digest(HERE/name) for name in SOURCES}
     guide, info = render(sample)
     catalog.update(root=prefix, sample=sample, assets="" if sample else "structure/inspect/",
@@ -258,12 +319,12 @@ def generate(base, folder, *, sample=False):
     methods = "check-guide.html" if sample else "guide.html"
     parsed = Anchors()
     parsed.feed(page)
-    parsed.check({prefix+k for k in files} | {methods, "atlas.json"})
+    parsed.check(set(files) | {methods, "atlas.json"})
     if parsed.external:
         raise ValueError("Unexpected network link on the field page")
     manifest = dict(current=index, guide=methods, test_selection=sample, from_year=1985, through_year=2025,
                     activities=len(catalog["rows"]), pages={index: sha(page.encode()), methods: sha(guide)},
-                    inputs=files, geotiffs=tiffs, code=sources, guide_build=info,
+                    inputs=files, geotiffs=tiffs, code=sources, guide_build=info, aerial=catalog["aerial"],
                     activity_catalog=catalog["catalog_sha256"], annual=catalog["change_sha256"],
                     locator=LOCATOR, contents=sum(row["bytes"] for row in catalog["rows"]))
     return {methods: guide, ("check-replay.json" if sample else "atlas.json"): json_bytes(manifest)+b"\n",

@@ -25,6 +25,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
       all ten measures, paired support, missing and zero values, quartiles
       and district exclusions. Pass 216 Chrome assertions including two
       renderer changes on 11 records and 16 photographs.
+    - [x] Check the retained maps and their indirect links. Bind six
+      nested files through 40 local links across seven supporting pages.
+      Require the complete data in an isolated staged review. Exercise
+      the read-only verifier on 11 activity packages, 11 rasters and two
+      eight-frame sequences. Verify 29 of 29 local script requests.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current

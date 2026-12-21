@@ -965,6 +965,71 @@ standard errors and 3.81 × 10⁻¹³ or less for held-bin sums.
 python3 -BI e2e/wp05_selection.py --input docs/delivery/artifacts/ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7 --refit-path
 ```
 
+## Checking a copy of the atlas
+
+The [read-only check](../../ingest/atlas_verify_catalog.py) uses Python
+3.11 or later and the [guide reader](../../ingest/atlas_guide.py).
+Run it from the repository root with the data directory as its argument.
+It does not execute JavaScript, request a web page or rebuild a measurement.
+
+```bash
+DATA=/Volumes/USBNVME16TB/franken_forestry
+python3 -BI ingest/atlas_verify_catalog.py "$DATA"
+```
+
+Compare the printed SHA-256 of `atlas.json` with the digest in the
+retained publication receipt. Supply that digest with `--sha256` to
+require a specific edition. Without a separate digest the result shows
+only that the files agree with the manifest on the same disk.
+
+The check reads both pages, their embedded sources, the activity and
+image indexes, all downloads, the 11-band GeoTIFFs and the script bytes.
+It follows 40 local links in seven supporting pages, including the two
+older READMEs. Those links reach six files outside the direct download
+list. Publisher links require a connection. The check counts those
+links without contacting their hosts.
+
+Use `--sources` with the checkout that produced the atlas to compare
+the source files and cited evidence as well. For a faster inventory,
+`--quick` skips the byte digests of the annual array, activity scripts,
+image scripts and survey rasters. It still checks the two pages and
+downloads and detects stale or missing scripts. A same-length change
+in a skipped file requires the full check.
+
+### Before changing the current pages
+
+The [builder](../../ingest/atlas_catalog.py) requires the complete
+regional roster, aerial comparisons, displacement checks, activity files
+and GeoTIFFs. From the repository root, stage a full check under
+`tmp`. This needs Pandoc, `b3sum`, Node and Chrome in addition to Python.
+The browser check uses a private profile and a pipe, with no web server.
+
+```bash
+CHECK="$DATA/tmp/atlas-review"
+python3 -BI ingest/atlas_catalog.py "$DATA" --review "$CHECK"
+python3 -BI ingest/atlas_verify_catalog.py "$DATA" --review "$CHECK" --sources
+node ingest/atlas_browser.mjs "$DATA" --review "$CHECK" --all --frames
+```
+
+The staging pages say **Isolated full check**. They load the complete
+data and keep the same coverage requirements as a publication. The
+separate `--sample` mode accepts a subset and can omit imagery. Neither
+mode writes the current root pages. On a prepared drive, `--publish`
+creates the root files and refuses to replace different published bytes.
+To reproduce them in memory and compare the results, use `--replay`.
+
+```bash
+python3 -BI ingest/atlas_catalog.py "$DATA" --replay
+node ingest/atlas_browser.mjs "$DATA" --all --frames
+```
+
+The [browser check](../../ingest/atlas_browser.mjs) compares resolved
+downloads, raster links and local script requests with the expected
+files. It also exercises the timeline, arbitrary sections, photo pairs,
+filters, keyboard navigation and narrow layouts. Passing these checks
+establishes what the tested browser could read from this copy. It cannot
+establish whether the records match current conditions in the field.
+
 ## Version policy
 
 The repository carries source, tests and small retained results. The

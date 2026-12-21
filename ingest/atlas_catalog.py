@@ -13,7 +13,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_capture import digest
 from atlas_audit_packets import LIMIT, inflate
-from atlas_guide import Anchors, HERE, render
+from atlas_guide import Anchors, HERE, render, supporting_files
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
 from atlas_verify import checked, grouped, index as table_by_id, products, table
@@ -28,7 +28,12 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
            "atlas_audit_comparisons.py", "atlas_naip_alignment.py", "atlas_audit_alignment.py",
            "atlas_verify_aerial.py", "atlas_verify_area.py",
-           "atlas_verify_history.py", "atlas_verify.py")
+           "atlas_verify_catalog.py", "atlas_verify_history.py", "atlas_verify_structure.py", "atlas_verify.py",
+           "atlas_browser.mjs", "atlas_capture.py", "lidar_capture.py", "lidar_compare.py",
+           "lidar_footprints.py", "lidar_points.py", "lidar_report.py", "lidar_sections.py",
+           "lidar_sources.py", "lidar_surfaces.py", "lidar_terrain.py", "lidar_tiles.py",
+           "treatment_history.py", "treatment_history_report.py", "treatment_overlap.py",
+           "treatment_timing.py")
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 HOME = "4524870010602"
@@ -329,9 +334,10 @@ def resources(base, folder, sample, prefix):
         size = "CSV.GZ" if path.endswith(".csv.gz") else path.split(".")[-1].upper()
         return f'<a href="{escape(path)}">{escape(label)}<small>{size}</small></a>'
 
-    items = [link("check-guide.html" if sample else "guide.html", "Read the field guide")]
+    items = [link("check-guide.html" if prefix else "guide.html", "Read the field guide")]
     if not sample:
-        items.append(link("atlas.json", "Current atlas manifest"))
+        items.append(link("check-replay.json" if prefix else "atlas.json",
+                          "Test manifest" if prefix else "Current atlas manifest"))
     receipts = {}
     for title, paths in FILES.items():
         group = []
@@ -352,18 +358,25 @@ def resources(base, folder, sample, prefix):
     return "".join(items), receipts
 
 
-def generate(base, folder, *, sample=False):
+def generate(base, folder, *, sample=False, review=False):
+    """A review has the same coverage and checks as publication, with links from tmp."""
+    if sample and review:
+        raise ValueError("A full review cannot use a sample")
     if sample:
         if folder.resolve().parent != (base/"tmp").resolve():
             raise ValueError("Use a data drive tmp subdirectory for isolated test records")
     elif folder.resolve() != (base/"structure/inspect").resolve():
         raise ValueError("Unexpected package location")
-    prefix = "../../" if sample else ""
+    isolated = sample or review
+    prefix = "../../" if isolated else ""
     catalog, tiffs = inventory(base, folder, sample)
     links, files = resources(base, folder, sample, prefix)
+    supporting = supporting_files(base, {name.removeprefix(prefix) for name in files})
     sources = {name: digest(HERE/name) for name in SOURCES}
-    guide, info = render(sample)
-    catalog.update(root=prefix, sample=sample, assets="" if sample else "structure/inspect/",
+    guide, info = render(isolated)
+    if review:
+        catalog["aerial"]["assets"] = prefix+catalog["aerial"]["assets"]
+    catalog.update(root=prefix, sample=sample, review=review, assets="" if sample else prefix+"structure/inspect/",
                    code_sha256=sha(json_bytes(sources)))
     template = (HERE/ASSETS[0]).read_text(encoding="utf-8")
     code = "\n".join((HERE/name).read_text(encoding="utf-8") for name in ASSETS[2:])
@@ -374,20 +387,22 @@ def generate(base, folder, *, sample=False):
     if set(re.findall("@@([A-Z]+)@@", template)) != set(values):
         raise ValueError("Template and source code differ")
     page = re.sub("@@([A-Z]+)@@", lambda m: values[m[1]], template)
-    index = "check-atlas.html" if sample else "index.html"
-    methods = "check-guide.html" if sample else "guide.html"
+    index = "check-atlas.html" if isolated else "index.html"
+    methods = "check-guide.html" if isolated else "guide.html"
+    receipt = "check-replay.json" if isolated else "atlas.json"
     parsed = Anchors()
     parsed.feed(page)
-    parsed.check(set(files) | {methods, "atlas.json"})
-    if parsed.external:
-        raise ValueError("Unexpected network link on the field page")
-    manifest = dict(current=index, guide=methods, test_selection=sample, from_year=1985, through_year=2025,
+    expected = set(files) | {methods} | (set() if sample else {receipt})
+    parsed.check(expected)
+    if parsed.external or not expected <= parsed.links:
+        raise ValueError("Unexpected network link or missing download on the field page")
+    manifest = dict(current=index, guide=methods, test_selection=sample, review=review, supporting=supporting,
+                    from_year=1985, through_year=2025,
                     activities=len(catalog["rows"]), pages={index: sha(page.encode()), methods: sha(guide)},
                     inputs=files, geotiffs=tiffs, code=sources, guide_build=info, aerial=catalog["aerial"],
                     activity_catalog=catalog["catalog_sha256"], annual=catalog["change_sha256"],
                     locator=LOCATOR, contents=sum(row["bytes"] for row in catalog["rows"]))
-    return {methods: guide, ("check-replay.json" if sample else "atlas.json"): json_bytes(manifest)+b"\n",
-            index: page.encode()}
+    return {methods: guide, receipt: json_bytes(manifest)+b"\n", index: page.encode()}
 
 
 def install(output, pages, *, sample=False, replay=False):
@@ -414,10 +429,17 @@ if __name__ == "__main__":
     parser.add_argument("base", type=Path)
     choice = parser.add_mutually_exclusive_group(required=True)
     choice.add_argument("--sample", type=Path, help="Isolated activity directory directly inside tmp")
+    choice.add_argument("--review", type=Path, help="Test all published inputs in a directory inside tmp")
     choice.add_argument("--publish", action="store_true")
     choice.add_argument("--replay", action="store_true")
     args = parser.parse_args()
     sample = args.sample is not None
     folder = args.sample if sample else args.base/"structure/inspect"
-    pages = generate(args.base, folder, sample=sample)
-    install(folder if sample else args.base, pages, sample=sample, replay=args.replay)
+    review = args.review is not None
+    if review:
+        if args.review.is_symlink() or args.review.resolve().parent != (args.base/"tmp").resolve():
+            raise ValueError("Use an isolated directory directly inside tmp for the full review")
+        args.review.mkdir(exist_ok=True)
+    pages = generate(args.base, folder, sample=sample, review=review)
+    destination = args.review if review else folder if sample else args.base
+    install(destination, pages, sample=sample or review, replay=args.replay)

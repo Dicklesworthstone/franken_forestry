@@ -214,7 +214,8 @@ function resizeViews() {
 }
 function configureScreen() {
   const initial=new URLSearchParams(location.hash.slice(1));
-  $("sample-note").hidden=!catalog.sample;
+  $("sample-note").hidden=!catalog.sample && !catalog.review;
+  if(catalog.review) text("sample-note","Isolated full check · Excluded from publication");
   text("scope",fmt(catalog.rows.length)+" recorded activities · LCMS 1985–2025 · "+fmt(catalog.rows.filter(r=>r.routed).length)+
     " mapped road segments · "+fmt(catalog.aerial?.frames||0)+" aerial frames. The supporting national maps use their own inventory dates.");
   pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],

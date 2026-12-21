@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 import atlas_catalog as catalog
-from atlas_guide import Anchors
+from atlas_guide import Anchors, supporting_files
 
 
 def sample():
@@ -128,6 +128,52 @@ class PublishedAtlas(unittest.TestCase):
         anchors.check({"index.html"})
         with self.assertRaises(ValueError):
             anchors.feed('<h2 id="method">Obsolete</h2>')
+
+    def test_follow_indirect_map_links_once_and_pin_nested_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            a, b = base/"national", base/"us-timberland"
+            a.mkdir()
+            b.mkdir()
+            (a/"index.html").write_text('<a href="README.md">Methods</a><a href="https://example.org">Source</a>')
+            (a/"README.md").write_text("[FIA](../us-timberland/atlas.html) [Map](index.html)")
+            leaf = b/"atlas.html"
+            leaf.write_text('<a href="areas.csv">Data</a>')
+            direct = {"national/index.html"}
+            with self.assertRaisesRegex(ValueError, "areas.csv"):
+                supporting_files(base, direct)
+            (b/"areas.csv").write_bytes(b"test")
+            info = supporting_files(base, direct)
+            self.assertEqual((info["pages"], info["links"]), (3, 4))
+            self.assertEqual(len(info["files"]), 3)
+            self.assertEqual(info["files"]["us-timberland/areas.csv"],
+                             dict(bytes=4, sha256=catalog.sha(b"test")))
+            (base/"tmp").mkdir()
+            (base/"tmp/old.html").write_text("obsolete")
+            for ref in ('<a href="../tmp/old.html">old</a>', '<script src="https://example.org"></script>',
+                        '<a href="#missing">here</a>', '<a href="file:///tmp/page">outside</a>'):
+                leaf.write_text(ref)
+                with self.subTest(ref=ref), self.assertRaises(ValueError):
+                    supporting_files(base, direct)
+
+    def test_review_keeps_full_data_paths_and_uses_isolated_navigation(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            for group in catalog.FILES.values():
+                for key in group:
+                    path = base/key
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.write_bytes(b"test")
+            links, files = catalog.resources(base, base/"structure/inspect", False, "../../")
+            self.assertIn('href="check-replay.json"', links)
+            self.assertIn('href="check-guide.html"', links)
+            self.assertIn("../../structure/aerial/views.json", files)
+            self.assertNotIn('href="atlas.json"', links)
+            with self.assertRaises(ValueError):
+                catalog.generate(base, base/"tmp/check", sample=True, review=True)
+            (base/"structure/aerial/images.json").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "images.json"):
+                catalog.resources(base, base/"structure/inspect", False, "../../")
 
     def test_catalog_uses_no_test_directories(self):
         paths = [k for group in catalog.FILES.values() for k in group]

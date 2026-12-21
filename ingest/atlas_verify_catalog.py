@@ -1,0 +1,230 @@
+"""Read an installed field atlas without running scripts, Pandoc or GIS software.
+
+Supply --sha256 from the retained release receipt to check a specific edition.
+Without it, the test establishes consistency with the local atlas manifest only.
+The default rehashes all published assets. --quick still verifies both pages,
+their links and tables, but checks only the inventory of per-activity files.
+"""
+import argparse
+from hashlib import file_digest, sha256
+from html import unescape
+import json
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from atlas_guide import Anchors, HERE, REPO, supporting_files
+
+IDENTIFIER = re.compile(r"(?:AC)?[0-9]{1,24}")
+FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+PIN = re.compile(r"[0-9a-f]{64}")
+ATTACHMENT = re.compile(
+    r'<details id="(ref-[0-9a-f]{16})"><summary>([^<]+)</summary><p>SHA-256 <code>'
+    r'([0-9a-f]{64})</code></p><pre tabindex="0">([^<]*)</pre></details>')
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def unique(fields):
+    result = dict(fields)
+    require(len(result) == len(fields), "Duplicate JSON key")
+    return result
+
+
+def read(data):
+    return json.loads(data, object_pairs_hook=unique)
+
+
+def local(root, name):
+    require(all(FILENAME.fullmatch(part) for part in name.split("/")), f"Invalid local name {name}")
+    path = root/name
+    require(path.resolve() == path and path.is_file(), f"Missing file or unexpected link {name}")
+    return path
+
+
+def verify_file(path, pin, length=None, *, quick=False):
+    require(PIN.fullmatch(pin), f"Invalid digest for {path.name}")
+    size = path.stat().st_size
+    require(size and (length is None or size == length), f"Different size for {path}")
+    if not quick:
+        with path.open("rb") as stream:
+            require(file_digest(stream, "sha256").hexdigest() == pin, f"Different bytes for {path}")
+    return size
+
+
+def parse_page(path, pin, links, *, guide=False):
+    data = path.read_bytes()
+    require(sha256(data).hexdigest() == pin, f"Different page {path}")
+    text = data.decode()
+    parser = Anchors()
+    parser.feed(text)
+    parser.close()
+    parser.check(links)
+    require(links <= parser.links and (guide or not parser.external), f"Wrong downloads on {path.name}")
+    return text, parser
+
+
+def attachments(text, parser, build):
+    expected = dict(build["inputs"])
+    require(PIN.fullmatch(expected.pop("docs/timberland/README.md")), "Invalid guide reference")
+    require(len(expected) == build["repository_links"] and len(parser.external) == build["publisher_links"],
+            "Wrong number of references")
+    for anchor, name, pin, content in ATTACHMENT.findall(text):
+        name = unescape(name)
+        require(anchor == "ref-"+sha256(name.encode()).hexdigest()[:16] and "#"+anchor in parser.links
+                and expected.pop(name, None) == sha256(unescape(content).encode()).hexdigest() == pin,
+                f"Different embedded source {name}")
+    require(not expected, "Missing embedded sources")
+
+
+def asset_set(folder, expected, *, quick=False):
+    """macOS can create ._ resource forks on the external exFAT volume."""
+    require(folder.resolve() == folder, "Unexpected script directory")
+    found = {p.relative_to(folder).as_posix() for p in folder.rglob("*.js") if not p.name.startswith("._")}
+    require(found == expected.keys(), f"Missing or stale scripts in {folder}: {sorted(found ^ expected.keys())[:3]}")
+    size = 0
+    for name, r in expected.items():
+        size += verify_file(local(folder, name), r["sha256"], r["bytes"], quick=quick)
+    return size
+
+
+def scripts(base, root, manifest, catalog, *, quick=False):
+    sample = manifest["test_selection"]
+    folder = root if sample else base/"structure/inspect"
+    path = local(folder, "catalog.json")
+    verify_file(path, manifest["activity_catalog"])
+    original = read(path.read_bytes())
+    require(original["version"] == catalog["version"] == 1 and original["grid"] == catalog["grid"]
+            and original["study_sha256"] == catalog["study_sha256"]
+            and original["change_sha256"] == manifest["annual"] == catalog["change_sha256"]
+            and catalog["catalog_sha256"] == manifest["activity_catalog"], "Different activity catalog")
+    entries = original["rows"]
+    keys = [r["id"] for r in entries]
+    require(len(catalog["rows"]) == len(keys) == manifest["activities"] and keys == sorted(set(keys))
+            and all(IDENTIFIER.fullmatch(k) for k in keys) and 0 < len(keys) <= 1357
+            and (sample or len(keys) == 1357), "Wrong roster")
+    activity = {}
+    for r, display in zip(entries, catalog["rows"], strict=True):
+        require(all(display[k] == v for k, v in r.items()), f"Wrong activity fields for {r['id']}")
+        activity[r["id"]+".js"] = dict(bytes=r["bytes"], sha256=r["script_sha256"])
+    if sample:
+        # The sample keeps its aerial subdirectory next to its survey scripts.
+        names = {p.name for p in folder.glob("*.js") if not p.name.startswith("._")}
+        require(names == activity.keys(), "Different sample scripts")
+        size = sum(verify_file(local(folder, name), r["sha256"], r["bytes"], quick=quick)
+                   for name, r in activity.items())
+    else:
+        size = asset_set(folder, activity, quick=quick)
+    require(size == manifest["contents"], "Different activity bytes")
+    rasters = manifest["geotiffs"]
+    require({f"structure/geotiff/{key}.tif" for key in keys} == rasters.keys(), "Different raster list")
+    for name, pin in rasters.items():
+        verify_file(local(base, name), pin, quick=quick)
+    print("Survey scripts", len(keys), "bytes", size, "GeoTIFFs", len(rasters), flush=True)
+
+    aerial = catalog["aerial"]
+    require(aerial == manifest["aerial"] and (sample or aerial), "Wrong aerial inventory")
+    if not aerial:
+        return
+    folder = root/"aerial" if sample else base/"structure/aerial"
+    path = local(folder, "views.json")
+    verify_file(path, aerial["views"])
+    registry = read(path.read_bytes())
+    records = registry["records"]
+    require(registry["sample"] is sample and records.keys() <= set(keys)
+            and (sample or len(records) == len(keys)) and len(records) == aerial["records"]
+            and all(registry[k] == aerial[k] for k in ("calendar", "zones", "images")), "Different photo roster")
+    if aerial["alignment"] or not sample:
+        verify_file(local(folder, "alignment.json"), aerial["alignment"])
+    photos = {}
+    for r in catalog["rows"]:
+        key = r["id"]
+        if key not in records:
+            require("flight" not in r, "Missing flight index")
+            continue
+        info = records[key]
+        require(r["flight"]["sha256"] == info["packet_sha256"] and len(info["campaigns"]) == 8,
+                f"Different flight index for {key}")
+        photos[key+".js"] = info["file"]
+        for feed, details in info["campaigns"].items():
+            require(re.fullmatch(r"20[0-9]{2}|current", feed), "Invalid campaign")
+            photos[f"{feed}/{key}.js"] = details
+    size = asset_set(folder/"views", photos, quick=quick)
+    require(size == registry["frame_bytes"] == aerial["bytes"] and len(photos)-len(records) == aerial["frames"],
+            "Different image totals")
+    print("Flight indexes", len(records), "frames", aerial["frames"], "combined bytes", size)
+
+
+def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=False):
+    base = base.resolve()
+    isolated = sample is not None or review is not None
+    root = (sample or review or base).resolve()
+    if isolated:
+        require(root.parent == base/"tmp", "Checks belong inside the drive tmp directory")
+    home, guide, receipt = (("check-atlas.html", "check-guide.html", "check-replay.json") if isolated
+                            else ("index.html", "guide.html", "atlas.json"))
+    raw = local(root, receipt).read_bytes()
+    digest = sha256(raw).hexdigest()
+    require(pin is None or digest == pin, "Different atlas manifest")
+    m = read(raw)
+    require(m["current"] == home and m["guide"] == guide and m["pages"].keys() == {home, guide}
+            and m["test_selection"] is (sample is not None) and m["review"] is (review is not None)
+            and (m["from_year"], m["through_year"]) == (1985, 2025), "Unexpected edition")
+    if not isolated:
+        require({p.name for p in root.glob("*.html") if not p.name.startswith("._")} == {home, guide},
+                "Unexpected HTML page at the atlas root")
+    prefix = "../../" if isolated else ""
+    paths = set()
+    for url, info in m["inputs"].items():
+        if sample and url.startswith("aerial/"):
+            file = local(root, url)
+        else:
+            name = url.removeprefix(prefix)
+            require(url == prefix+name and name.startswith(("national/", "us-timberland/", "structure/")),
+                    "Unexpected link outside data directories")
+            file = local(base, name)
+            paths.add(name)
+        verify_file(file, info["sha256"], info["bytes"])
+    extra = supporting_files(base, paths)
+    require(extra == m["supporting"], "Different supporting map dependencies")
+    print("Downloads", len(m["inputs"]), "indirect files", len(extra["files"]),
+          "supporting pages", extra["pages"], "local links", extra["links"], flush=True)
+    required = m["inputs"].keys() | {guide} | ({receipt} if not sample else set())
+    page, _ = parse_page(local(root, home), m["pages"][home], required)
+    text, parser = parse_page(local(root, guide), m["pages"][guide], {home}, guide=True)
+    attachments(text, parser, m["guide_build"])
+    parts = re.findall(r'<script type="application/json" id="catalog">([^<]*)</script>', page)
+    require(len(parts) == 1, "Missing or ambiguous inline catalog")
+    catalog = read(parts[0])
+    code = json.dumps(m["code"], sort_keys=True, separators=(",", ":")).encode()
+    require(catalog["code_sha256"] == sha256(code).hexdigest() and catalog["root"] == prefix
+            and catalog["sample"] is m["test_selection"] and catalog["review"] is m["review"]
+            and catalog["assets"] == ("" if sample else prefix+"structure/inspect/")
+            and (not catalog["aerial"] or catalog["aerial"]["assets"] ==
+                 ("aerial/views/" if sample else prefix+"structure/aerial/views/")), "Different script targets")
+    if sources:
+        for folder, group in ((HERE, m["code"]), (REPO, m["guide_build"]["inputs"])):
+            for name, expected in group.items():
+                verify_file(local(folder, name), expected)
+    verify_file(local(base, "structure/locator.json"), m["locator"])
+    verify_file(local(base, "structure/change.npz"), m["annual"], quick=quick)
+    scripts(base, root, m, catalog, quick=quick)
+    print(receipt, digest, "external pin", pin is not None, "source checkout", sources,
+          "all asset digests", not quick, "isolated", isolated)
+    return digest
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("base", type=Path)
+    choice = cli.add_mutually_exclusive_group()
+    choice.add_argument("--sample", type=Path)
+    choice.add_argument("--review", type=Path)
+    cli.add_argument("--sha256", dest="pin", help="Expected digest of atlas.json from an independent receipt")
+    cli.add_argument("--sources", action="store_true", help="Check the generator and cited files in this checkout")
+    cli.add_argument("--quick", action="store_true", help="Skip annual array, script and raster byte digests")
+    verify(**vars(cli.parse_args()))

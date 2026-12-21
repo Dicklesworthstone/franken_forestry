@@ -3,6 +3,7 @@ from hashlib import sha256
 from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 
@@ -53,6 +54,45 @@ class Anchors(HTMLParser):
         for value in self.links:
             if value not in files and not (value.startswith("#") and value[1:] in self.ids):
                 raise ValueError(f"Unresolved local link {value}")
+
+
+def supporting_files(base, inputs):
+    """Follow local links in the retained, self-contained HTML and Markdown snapshots.
+
+    The regional map links back to the national map. Walk each page only
+    once. Keep indirect files separate from the top-level table of links.
+    """
+    base = base.resolve()
+    pending = {p for p in inputs if p.endswith((".html", ".md"))}
+    visited, extra = set(), {}
+    edges = 0
+    while pending:
+        page = pending.pop()
+        visited.add(page)
+        source = (base/page).read_text(encoding="utf-8")
+        if page.endswith(".html"):
+            parser = Anchors()
+            parser.feed(source)
+            parser.close()
+            if re.search(r"<(?:script|img|iframe|embed|audio|video|source)\b[^>]*\bsrc\s*=", source, re.I):
+                raise ValueError(f"Unexpected external asset in {page}")
+            links = {v for v in parser.links if not v.startswith("#")}
+            parser.check(links)
+        else:
+            links = {v for v in re.findall(r"\]\(([^)]+)\)", source) if not v.startswith("https://")}
+        edges += len(links)
+        for link in links:
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(page), link))
+            target = base/path
+            if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", link)
+                    or not path.startswith(("national/", "us-timberland/"))
+                    or target.resolve() != target or not target.is_file() or not target.stat().st_size):
+                raise ValueError(f"Invalid supporting link {link} in {page}")
+            if path not in inputs and path not in extra:
+                extra[path] = dict(bytes=target.stat().st_size, sha256=sha256(target.read_bytes()).hexdigest())
+            if path.endswith((".html", ".md")) and path not in visited:
+                pending.add(path)
+    return dict(pages=len(visited), links=edges, files=extra)
 
 
 def render(sample=False):

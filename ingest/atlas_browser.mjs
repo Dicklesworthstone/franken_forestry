@@ -1,5 +1,5 @@
 // Run a private headless Chrome through an inherited pipe. No server or debugging port.
-// node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME] [--screens] [--all] [--frames]
+// node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME | --review DATA/tmp/NAME] [--screens] [--all] [--frames]
 import {spawn} from "node:child_process";
 import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, statSync} from "node:fs";
 import {dirname, join} from "node:path";
@@ -10,11 +10,16 @@ import assert from "node:assert/strict";
 
 const args=process.argv.slice(2);
 const base=realpathSync(args[0]), tmp=realpathSync(join(base,"tmp"));
-const sample=args.includes("--sample");
-const root=sample?realpathSync(args[args.indexOf("--sample")+1]):base;
-if (sample) assert.equal(dirname(root),tmp);
-const page=join(root,sample?"check-atlas.html":"index.html");
-const guide=join(root,sample?"check-guide.html":"guide.html");
+const sample=args.includes("--sample"),review=args.includes("--review"),isolated=sample||review;
+assert.ok(!(sample && review));
+const root=isolated?realpathSync(args[args.indexOf(sample?"--sample":"--review")+1]):base;
+if (isolated) assert.equal(dirname(root),tmp);
+const page=join(root,isolated?"check-atlas.html":"index.html");
+const guide=join(root,isolated?"check-guide.html":"guide.html");
+const receipt=join(root,isolated?"check-replay.json":"atlas.json");
+const manifest=JSON.parse(readFileSync(receipt,"utf8"));
+assert.equal(manifest.test_selection,sample);
+assert.equal(manifest.review,review);
 const scripts=sample?root:join(base,"structure/inspect");
 const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
@@ -30,7 +35,7 @@ const chrome=spawn(browser,[
   "--no-default-browser-check","--user-data-dir="+profile,"--disk-cache-dir="+join(profile,"cache"),
   "--host-resolver-rules=MAP * ~NOTFOUND","about:blank"
 ],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
-const waiting=new Map(), problems=[], network=[], decoder=new StringDecoder("utf8");
+const waiting=new Map(), problems=[], network=[], loaded=new Set(), decoder=new StringDecoder("utf8");
 let seq=0, partial="", sessionId, atlasTarget, stderr="", closed=false;
 const shutdown=new Promise(resolve=>chrome.on("close",()=>{closed=true;resolve();}));
 chrome.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-1500);});
@@ -50,6 +55,7 @@ chrome.stdio[4].on("data",bytes=>{
     } else if (msg.method==="Network.requestWillBeSent") {
       const url=msg.params.request.url;
       if (/^https?:/.test(url)) network.push(url);
+      if(url.startsWith("file:") && url.endsWith(".js")) loaded.add(url);
     }
   }
 });
@@ -130,6 +136,7 @@ async function open() {
   const first=await loadAtlas();
   console.log("Chrome",await evaluate("navigator.userAgent.match(/Chrome\\/[0-9.]+/)[0]"));
   await test(el("list")+".children.length==="+rows.length,"Activity inventory");
+  await test(el("sample-note")+".hidden==="+!isolated,"Publication status");
   await test("document.documentElement.scrollWidth<=innerWidth","Desktop width");
   await test(el("annual")+".querySelectorAll('tbody tr').length===41","Annual observations");
   await test(el("bins")+".querySelectorAll('tbody tr').length===11","Height bins");
@@ -572,8 +579,8 @@ async function visit(row) {
     el("annual")+".querySelectorAll('tbody tr').length",el("bins")+".querySelectorAll('tbody tr').length",
     el("cloud-count")+".textContent",el("provenance")+".textContent",el("year")+".value",
     "/undefined|NaN|Infinity/.test("+el("record")+".textContent)",el("contrast-plot")+".children.length",
-    el("area-bars")+".children.length"].join(",")+"]");
-  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas]=values;
+    el("area-bars")+".children.length",el("provenance")+".querySelector('a[download]').href"].join(",")+"]");
+  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas,tif]=values;
   const format=n=>n.toLocaleString("en-US");
   const expect=row.observed?format(row.removal)+" of "+format(row.observed):
     row.completed.startsWith("2026")?"Beyond 2025":"No support";
@@ -582,8 +589,33 @@ async function visit(row) {
     hidden===!row.routed && history===41 && histogram===11 && counts.includes(format(row.samples)) &&
     counts.includes(format(row.returns)) && hashes.includes(row.sha256) &&
     year===String(Math.min(2025,+row.completed.slice(0,4))) && !bad &&
-    contrasts===(row.comparison==="ok"?4:0) && areas===3;
+    contrasts===(row.comparison==="ok"?4:0) && areas===3 &&
+    tif===pathToFileURL(join(base,"structure/geotiff",row.id+".tif")).href;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
+}
+async function downloadLinks() {
+  const actual=await evaluate("Array.from(document.querySelectorAll('#data-links a'),a=>a.href)");
+  const expected=Object.keys(manifest.inputs).map(k=>pathToFileURL(join(root,k)).href);
+  expected.push(pathToFileURL(guide).href);
+  if(!sample) expected.push(pathToFileURL(receipt).href);
+  assert.deepEqual(actual.sort(),expected.sort());passed++;
+  assert.equal(await evaluate(el("national")+".href"),pathToFileURL(join(base,"national/index.html")).href);
+  passed++;
+}
+function allRequests() {
+  const expected=new Set(rows.map(r=>pathToFileURL(join(scripts,r.id+".js")).href));
+  const folder=join(dirname(photos),"views");
+  for(const [id,record] of Object.entries(flights)) {
+    expected.add(pathToFileURL(join(folder,id+".js")).href);
+    for(const feed of Object.keys(record.campaigns))
+      expected.add(pathToFileURL(join(folder,feed,id+".js")).href);
+  }
+  const absent=[...expected].filter(url=>!loaded.has(url));
+  const extra=[...loaded].filter(url=>!expected.has(url));
+  assert.deepEqual(absent.slice(0,5),[],"Missing file requests");
+  assert.deepEqual(extra.slice(0,5),[],"Unexpected file requests");
+  passed+=2;
+  console.log("Distinct local script requests",loaded.size,"of",expected.size);
 }
 async function regression(first) {
   assert.ok(rows.length>=2 && rows.some(r=>r.id==="4524870010602"));
@@ -660,6 +692,7 @@ async function regression(first) {
   await click("resources");
   await test(el("downloads")+".open","Dialog opens");
   await test(el("data-links")+".querySelectorAll('a').length>=20","Supporting inputs");
+  await downloadLinks();
   await click("close");
   await test("!"+el("downloads")+".open","Dialog closes");
   for (const width of [320,375,390,720,900,940,1100,1280,1600]) {
@@ -708,10 +741,13 @@ async function regression(first) {
   if(args.includes("--frames")) {
     if(args.includes("--all")) assert.equal(frames,8*Object.keys(flights).length);
     console.log("Validated distinct aerial frames",frames,"of",8*Object.keys(flights).length);
+    if(args.includes("--all")) allRequests();
   }
   await call("Page.navigate",{url:pathToFileURL(guide).href});
   await until("document.querySelector('#references') && document.readyState==='complete'","Offline guide");
-  await test("document.querySelectorAll('details').length>=25","Embedded evidence");
+  await test("document.querySelectorAll('details').length==="+manifest.guide_build.repository_links,
+    "Embedded evidence");
+  assert.equal(await evaluate("document.querySelector('nav a').href"),pathToFileURL(page).href);passed++;
   await test("Array.from(document.links).every(l=>!l.hash || l.protocol!=='file:' || !!document.getElementById(l.hash.slice(1)))",
     "Guide anchor integrity");
   await viewport(375,820,true);

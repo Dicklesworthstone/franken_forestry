@@ -96,7 +96,7 @@ function drawSelection() {
   const {reported,mapped,distinct,repeated}=selectedArea(matches,catalog.blocks);
   const scope=choiceIDs.filter(id=>$(id).value).map(id=>$(id).selectedOptions[0].textContent);
   if($("query").value.trim()) scope.push("“"+$("query").value.trim()+"”");
-  text("selection-scope",(catalog.sample?"Isolated test selection · ":"")+
+  text("selection-scope",(catalog.sample || catalog.review?"Isolated test selection · ":"")+
     fraction(matches.length,catalog.rows.length)+" activities · "+
     (scope.length?scope.join(" · "):"All filters open"));
   metrics("land-summary",[

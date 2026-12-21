@@ -151,6 +151,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Compare 112,438 direct distances with the region masks. Keep
     the 127 activities without a later campaign. A separate earlier
     comparison is possible by date alone for 1,248 records.
+  - [x] Reproject the original vertices and reproduce both sets of
+    outlines and 15 m insets. Verify the exact differences at four
+    footprint centers and 610 inset centers across 115,487,900 positions.
 - [ ] Retain valid counts, both component changes, per-date strata and
   unsupported activities, including reasons. Test the earlier period.
 - [ ] Compare four changes in assumptions and the earlier period. Replay
@@ -160,12 +163,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
 
 - [x] Fix the [comparison protocol](../docs/timberland/README.md#comparing-structure-within-one-reported-activity)
   before computing contrasts. Keep partial coverage and timing identifiable.
-- [ ] Rebuild activity membership, dates, first-return summaries and the
+- [x] Rebuild activity membership, dates, first-return summaries and the
   strict gap screen from portable inputs. Save successive exclusion counts.
-- [ ] Check primary and five sensitivity definitions, including shared
+- [x] Check primary and five sensitivity definitions, including shared
   centers, full coverage, balanced terrain and the wider time window.
-- [ ] Recalculate the differences independently. Verify district omission,
+- [x] Recalculate the differences independently. Verify district omission,
   equal activity weights, timing boundaries and missing values.
+  Reconcile 8,142 contrasts, 418,508 memberships, 2,511,048 flags and
+  41,869,447 survey centers across 1,357 GeoTIFFs. Replay SHA-256
+  `93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215`.
 - [ ] Publish the tables in the guide and current atlas and record the
   exact supported denominators and limitations.
 
@@ -193,8 +199,14 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Recompute repeated ground inside a search. Reconcile the full
     set and 930 commercial thinnings separately with the region table.
     Test ground covered by three polygons after dropping any members.
-  - [ ] Cross-check all 1,357 records against the completed structure
-    table and verify the filters and activity links in the current atlas.
+  - [x] Cross-check all 1,357 records against the completed structure
+    table. Retain both 3 m masks and verify each difference by location
+    and direction. Count 39,799,805 distinct survey centers and
+    39,799,807 distinct image centers.
+  - [x] Exercise the four footprint differences in a 19-record browser
+    check. Inspect the coordinates and causes at 4600676010602. Pass
+    261 assertions with all 37 script requests local.
+  - [ ] Verify the filters and activity links in the current atlas.
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 

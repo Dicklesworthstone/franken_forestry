@@ -149,8 +149,19 @@ function showArea() {
     ["Activity unit",a.activity_unit_cn],["FACTS ID",a.facts_id],["Layer / object",a.layer+" / "+a.objectid]]);
   pairs("area-grids",[["Parts / holes",fmt(a.parts)+" / "+fmt(a.holes)],
     ["1 m · "+fmt(a.centers_1m)+" centers",areaNumber(a.grid_1m_ac)],
-    ["3 m · "+fmt(current.s.centers)+" centers",areaNumber(a.grid_3m_ac)],
-    ["30 m · "+fmt(a.centers_30m)+" centers",areaNumber(a.grid_30m_ac)]]);
+    ["3 m images · "+fmt(a.centers_3m)+" centers",areaNumber(a.grid_3m_ac)],
+    ["3 m survey · "+fmt(current.s.centers)+" centers",areaNumber(current.s.centers*9/4046.8564224)],
+    ["30 m · "+fmt(a.centers_30m)+" centers",areaNumber(a.grid_30m_ac)],
+    ["15 m inset · images",fmt(a.aerial_interior)+" centers"],
+    ["15 m inset · survey",fmt(current.s.core_centers)+" centers"]]);
+  const changes=$("grid-differences"),n=a.edits.length;
+  changes.hidden=!n;
+  changes.open=false;
+  text("grid-title","Grid boundary differences · "+fmt(n));
+  if(n) table("grid-changes",["Layer","Easting · m","Northing · m","Included only in","Source of difference"],
+    a.edits.map(e=>[e.layer==="footprint"?"Footprint":"15 m inset",fmt(e.e,1),fmt(e.n,1),
+      e.only==="survey"?"Survey":"Images",{arc:"Arc detail",projection:"Projection",interaction:"Both"}[e.factor]]));
+  else $("grid-changes").replaceChildren();
   $("overlap-list").hidden=!a.links.length;
   text("overlap-title","Overlapping records · "+fmt(a.links.length));
   const list=$("overlap-links");

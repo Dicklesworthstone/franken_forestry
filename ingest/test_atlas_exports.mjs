@@ -5,11 +5,27 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 const source=["map","comparison","flights","transect","selection","exports"].map(k=>
   readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
-const {segment,stripExport,comparisonExport}=runInNewContext(
-  source+"\n({segment,stripExport,comparisonExport})",{check:(ok,label)=>assert.ok(ok,label)});
+const {segment,stripExport,comparisonExport,reconcileGrids}=runInNewContext(
+  source+"\n({segment,stripExport,comparisonExport,reconcileGrids})",{check:(ok,label)=>assert.ok(ok,label)});
 const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha256:"b",area_sha256:"c",
   code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
 const plain=value=>JSON.parse(JSON.stringify(value));
+
+test("canceling grid membership differences must match each recorded location and direction",()=>{
+  const edits=[
+    {cell:0,e:61.5,n:28.5,layer:"footprint",only:"survey"},{cell:1,e:64.5,n:28.5,layer:"footprint",only:"aerial"},
+    {cell:2,e:61.5,n:25.5,layer:"interior",only:"aerial"},{cell:3,e:64.5,n:25.5,layer:"interior",only:"survey"}
+  ];
+  const run=(list=edits,mask=[0,1,7,1],aerial_interior=1)=>reconcileGrids(mask,{
+    row:{area:{edits:list,centers_3m:3,aerial_interior}},win:{width:2,height:2,left:60,top:30},
+    index:[0,-1,1,2],data:{core:[0,0,1]}});
+  assert.deepEqual(plain(run()),{core:0,inclusive:1,deep:0,near:0,far:0});
+  for(const bad of [[],edits.slice(0,2),edits.slice(2),[...edits,edits[0]],
+    [{...edits[0],only:"aerial"},...edits.slice(1)],[{...edits[0],n:25.5},...edits.slice(1)]])
+    assert.throws(()=>run(bad),/difference/);
+  assert.throws(()=>run(edits,[0,1,7,1],2),/denominator/);
+  assert.throws(()=>run(edits,[0,1,1,7]),/difference/);
+});
 
 test("strip exports use all 3 m centers, report gaps and do not duplicate annual history",()=>{
   const id=70000*c.grid.width+40000;

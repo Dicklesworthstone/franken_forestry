@@ -120,6 +120,7 @@ async function unpack(encoded, row) {
     && s.survey === history.survey && history.survey_phase === s.phase && s.phase === row.phase
     && event.completed === row.completed && s.completed === row.completed && event.activity === row.activity
     && history.completed === row.completed && s.centers === row.centers && s.supported === row.supported
+    && s.surfaces_sha256 === row.surface_sha256 && s.core_centers === row.interior
     && s.normalized_returns === profile.eligible && s.normalized_returns === row.returns
     && row.samples === profile.sampled && row.routed === Boolean(meta.geo.route),
     "Conflicting activity, survey, route or support");
@@ -165,15 +166,16 @@ function indexedActivity(meta,data,row) {
   const m=row.centers, b=meta.ninside+row.nearby;
   // Store local indices, never coerce a national grid ID to a 32-bit integer.
   const index = new Int32Array(win.width * win.height).fill(-1);
-  let supported = 0;
+  let supported = 0, interior = 0;
   for (let i = 0; i < m; i++) {
     const k = data.cell[i];
     check(k >= 0 && k < index.length && (i === 0 || k > data.cell[i - 1])
-      && data.over5[i] <= data.over2[i] && data.over2[i] <= data.first[i], "Invalid fine cell");
+      && data.core[i] <= 1 && data.over5[i] <= data.over2[i] && data.over2[i] <= data.first[i], "Invalid fine cell");
     index[k] = i;
+    interior+=data.core[i];
     if (Number.isFinite(data.p95[i])) supported++;
   }
-  check(supported === row.supported, "Changed structure coverage");
+  check(supported === row.supported && interior === row.interior, "Changed structure coverage");
   const native = new Map();
   for (let i = 0; i < b; i++) {
     const x = data.native[2*i], y = data.native[2*i+1];

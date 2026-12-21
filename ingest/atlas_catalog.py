@@ -16,6 +16,7 @@ from atlas_audit_packets import LIMIT, inflate
 from atlas_guide import Anchors, HERE, render, supporting_files
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
+from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
 from atlas_verify import checked, grouped, index as table_by_id, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
@@ -23,6 +24,7 @@ PARTS = ("record", "map", "transect", "section", "history", "evidence", "compari
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
+           "atlas_grid_membership.py", "atlas_verify_grids.py",
            "atlas_naip.py", "atlas_naip_calendar.py", "atlas_naip_change.py", "atlas_naip_dates.py",
            "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
@@ -68,6 +70,7 @@ FILES = {
         AERIAL+"zones.bin": "Compressed comparison masks"
     },
     "Area and overlap": {
+        "structure/grid-membership.json": "Survey and image grid boundaries by activity",
         "structure/area/activities.csv": "Planned, reported, mapped and sampled acres",
         "structure/area/overlap.csv": "Intersecting activities and dates",
         "structure/area/multiplicity.csv": "Repeated ground by count of records",
@@ -195,6 +198,8 @@ def selection_context(compressed, row, tif):
             or (int(history["footprint_completed_removal"]) if row["observed"] else None) != row["removal"]):
         raise ValueError(f"Different measurement in the selection for {key}")
     row["contrast"] = [p["difference_height_m"], p["difference_cover_pp"]]
+    row["surface_sha256"] = s["surfaces_sha256"]
+    row["interior"] = s["core_centers"]
     for v in row["contrast"]:
         if ((v is None) != (p["reason"] != "ok")
                 or (v is not None and (type(v) not in (int, float) or not math.isfinite(v)))):
@@ -205,6 +210,9 @@ def area_context(base, rows):
     folder = base/"structure/area"
     products(folder, checked(folder/"manifest.json", AREA_RELEASE), AREA_FILES)
     areas = table_by_id(folder/"activities.csv")
+    grids = grid_inventory(base/"structure")["activities"]
+    if areas.keys() != grids.keys():
+        raise ValueError("Different grid and area rosters")
     parts = list(grouped(folder/"regions.csv.gz"))
     _, totals, _, _ = regions(parts, areas)
     links = {r["id"]: [] for r in rows}
@@ -216,8 +224,10 @@ def area_context(base, rows):
     for row in rows:
         key = row["id"]
         a = areas[key]
+        grid = grids[key]
+        grid_totals(grid, row["centers"], row["interior"], int(a["centers_3m"]), row["surface_sha256"])
         if (a["completed"] != row["completed"] or a["activity"] != row["activity"]
-                or float(a["reported_ac"]) != row["acres"] or int(a["centers_3m"]) != row["centers"]
+                or float(a["reported_ac"]) != row["acres"]
                 or len(links[key]) != int(a["overlap_records"])
                 or not math.isclose(totals[key]["mapped_ac"], float(a["mapped_ac"]), abs_tol=1.e-7)):
             raise ValueError(f"Inconsistent polygon evidence for {key}")
@@ -228,6 +238,8 @@ def area_context(base, rows):
                   "grid_1m_ac", "grid_3m_ac", "grid_30m_ac", "centers_1m", "centers_30m"):
             row["area"][k] = float(a[k])
         row["area"]["links"] = sorted(links[key], key=lambda r: (-r[1], r[0]))
+        row["area"].update(centers_3m=grid["aerial"], aerial_interior=grid["aerial_interior"],
+                           edits=grid["edits"], zone_sha256=grid["zone_sha256"])
     # One row per set of members. Retain all its ground when a filter
     # removes one member, but count it as repeated only within the filter.
     blocks = []
@@ -256,7 +268,8 @@ def flight_context(base, folder, rows, sample):
             continue
         cal = study.cal["records"][key]
         counts = study.zones["entries"][key]["counts"]
-        if cal["pixels"] != row["area"]["centers_1m"] or counts["inside"] != row["centers"]:
+        if (cal["pixels"] != row["area"]["centers_1m"] or counts["inside"] != row["area"]["centers_3m"]
+                or study.zones["entries"][key]["raster"]["sha256"] != row["area"]["zone_sha256"]):
             raise ValueError(f"Different aerial and survey support for {key}")
         days = [cal["campaigns"][str(y) if y < 2024 else "current"]["counts"]
                 for y in CAMPAIGNS[row["state"]]]
@@ -326,7 +339,7 @@ def inventory(base, folder, sample):
             with opener(fields/name, "rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
                     raise ValueError("Different rendered comparison table")
-    return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR,
+    return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
                 catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 

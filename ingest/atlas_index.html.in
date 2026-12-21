@@ -357,7 +357,13 @@
       <details><summary>Planning, source fields and grid scales</summary>
         <div class="views"><div id="area-fields"></div><div id="area-grids"></div></div>
         <p class="hint">Each grid area uses the number of centers inside the polygon.
-          Observation quality and image availability are checked separately.</p>
+          Inset counts include shared ground. Observation quality and image availability are checked separately.</p>
+      </details>
+      <details id="grid-differences"><summary id="grid-title"></summary>
+        <p class="hint">The survey uses WGS84 Albers and the images use NAD83 Albers.
+          The survey draws a quarter circle with 16 segments at the 15 m inset and the image study uses 32.
+          Here are the 3 m centers where the two methods disagree. Both studies keep their own masks.</p>
+        <div id="grid-changes" class="table-wrap" tabindex="0"></div>
       </details>
     </section>
     <div class="views" id="checks">

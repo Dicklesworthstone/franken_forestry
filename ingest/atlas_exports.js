@@ -1,7 +1,7 @@
 // Export only on explicit request. These files contain observations, not a saved session.
 function sourcePins(c) {
   return {edition:c.sample?"test selection":c.review?"isolated full check":"published",
-    sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,
+    sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,grids:c.grid_sha256,
       aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
 }
 function excludedBy(r,metric) {

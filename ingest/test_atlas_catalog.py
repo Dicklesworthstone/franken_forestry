@@ -44,7 +44,8 @@ class PublishedAtlas(unittest.TestCase):
         row.update(survey_position="before", comparison="ok")
         comparison = dict(activity_cn=key, method="primary", survey_position="before", reason="ok",
                           difference_height_m=0., difference_cover_pp=-1.25)
-        summary = dict(activity_cn=key, geotiff_sha256=tif, median_cell_p95_m=0., supported=1100)
+        summary = dict(activity_cn=key, geotiff_sha256=tif, median_cell_p95_m=0., supported=1100,
+                       surfaces_sha256="3"*64, core_centers=979)
         annual = dict(activity_cn=key, footprint_completed_observed="11", footprint_completed_removal="0")
 
         def packet(**edit):

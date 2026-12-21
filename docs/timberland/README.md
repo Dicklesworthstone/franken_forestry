@@ -109,7 +109,8 @@ later overlaps can cover the same place and must remain separate.
 | Center grid | Distinct centers | Median absolute area discrepancy | 95th percentile | Maximum |
 | --- | ---: | ---: | ---: | ---: |
 | 1 m aerial window | 358,196,201 | 0.0046% | 0.022% | 0.235% |
-| 3 m terrain window | 39,799,807 | 0.0252% | 0.128% | 1.647% |
+| 3 m image comparison | 39,799,807 | 0.0252% | 0.128% | 1.647% |
+| 3 m survey window | 39,799,805 | 0.0252% | 0.128% | 1.647% |
 | 30 m annual change | 397,831 | 0.869% | 3.678% | 27.058% |
 
 Each discrepancy compares the number of centers inside one polygon times
@@ -117,6 +118,35 @@ cell area with its projected area. The denominator is the projected area.
 A center counts geometrically even where observations fail. Use measured
 counts for image and height statistics. Center support alone says nothing
 about valid returns or spectral data. An acre here is 4,046.8564224 m².
+
+**Why the 3 m counts differ.** Both studies place centers at the same
+numeric grid coordinates. The survey projects the FACTS outline to
+WGS84 Albers. The image and area calculations use NAD83 Albers. Across
+115,487,900 window positions, four centers fall on opposite sides of
+the outline. Each is within 0.017 mm of both projected edges. The image
+study includes three of these centers and the survey includes one. The
+tiny distances describe a numerical difference between two calculations.
+They say nothing about the accuracy of the source map.
+
+The 15 m inset contains 35,478,641 survey memberships and 35,478,039
+image memberships before removing shared ground. It differs at 610
+centers in 414 records. Changing the projection alone accounts for
+three. The other 607 come from approximating a quarter circle with
+16 straight segments in the survey and 32 in the image study. Changing
+the two settings in either order gives the same attribution. Keep both
+original masks. When comparing cell by cell, use the intersection and
+apply the support requirements of each measurement.
+
+Use the **3 m footprint differs by grid** or **15 m inset differs by
+method** filter and open **Grid boundary differences** under acreage. In
+`4600676010602` the image footprint includes E 266,758.5, N 885,808.5
+and the survey omits it. The separate `structure/grid-membership.json`
+lists each difference by position, direction and cause. The
+[geometry replay](../../ingest/atlas_grid_membership.py) reconstructs
+both complete masks from the original vertices. A separate
+[standard-library reader](../../ingest/atlas_verify_grids.py) checks
+all the saved mask bytes against the list, including changes that
+cancel in the totals.
 
 The directory `structure/area` holds the following files.
 
@@ -135,11 +165,13 @@ The directory `structure/area` holds the following files.
   assumptions separate.
 
 ```bash
-python3 -BI ingest/atlas_verify_area.py "$DATA"
+python3 -BI ingest/atlas_verify_area.py "$DATA" --field
+python3 -BI ingest/atlas_verify_grids.py "$DATA"
 python3.13 -Bu ingest/atlas_area.py "$DATA" --replay
+python3.13 -Bu ingest/atlas_grid_membership.py "$DATA" --replay
 ```
 
-The first command uses only the standard library. The second uses the
+The first two commands use only the standard library. The others use the
 GIS runtime described below. Keep the published paths in place for replay.
 
 ### Comparing a selection

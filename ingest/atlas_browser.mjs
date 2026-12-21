@@ -23,6 +23,7 @@ assert.equal(manifest.test_selection,sample);
 assert.equal(manifest.review,review);
 const scripts=sample?root:join(base,"structure/inspect");
 const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
+const grids=JSON.parse(readFileSync(join(base,"structure/grid-membership.json"),"utf8")).activities;
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const alignment=existsSync(join(dirname(photos),"alignment.json"));
@@ -455,7 +456,8 @@ async function areasAndComparisons(home) {
     (sample?rows.filter(r=>[home,"4524979010602"].includes(r.id)).length:15),"Exact unit membership");
   await click("reset");
   if (!sample) {
-    for (const [filter,count] of [["area10",164],["area25",65],["factor",24],["overlap",176],["fiscal",324]]) {
+    for (const [filter,count] of [["area10",164],["area25",65],["factor",24],["overlap",176],["fiscal",324],
+        ["gridEdge",4],["insetEdge",414]]) {
       await change("evidence",filter);
       await test(el("list")+".children.length==="+count,"Area filter "+filter);
     }
@@ -467,6 +469,16 @@ async function areasAndComparisons(home) {
       "Comparison filter "+filter);
   }
   await click("reset");
+  if(has("4600676010602")) {
+    await pick("4600676010602");
+    await click("grid-title");
+    await test(el("grid-differences")+".open && "+contains("grid-changes","266,758.5")+
+      " && "+contains("grid-changes","885,808.5")+" && "+contains("grid-changes","ImagesProjection")+
+      " && "+contains("area-grids","15,594 centers")+" && "+contains("area-grids","15,595 centers"),
+      "Image-only center from the projection and the original survey denominator");
+    await screen("boundaries","#acreage");
+    await pick(home);
+  }
   const winn="AC1861343010602", sanitation="4477535010602", neighbor="6371350010602";
   if (has(winn)) {
     await pick(winn);
@@ -637,8 +649,10 @@ async function visit(row) {
     el("annual")+".querySelectorAll('tbody tr').length",el("bins")+".querySelectorAll('tbody tr').length",
     el("cloud-count")+".textContent",el("provenance")+".textContent",el("year")+".value",
     "/undefined|NaN|Infinity/.test("+el("record")+".textContent)",el("contrast-plot")+".children.length",
-    el("area-bars")+".children.length",el("provenance")+".querySelector('a[download]').href"].join(",")+"]");
-  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas,tif]=values;
+    el("area-bars")+".children.length",el("provenance")+".querySelector('a[download]').href",
+    el("grid-differences")+".hidden",el("grid-changes")+".querySelectorAll('tbody tr').length"].join(",")+"]");
+  const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas,tif,
+    same,edits]=values;
   const format=n=>n.toLocaleString("en-US");
   const expect=row.observed?format(row.removal)+" of "+format(row.observed):
     row.completed.startsWith("2026")?"Beyond 2025":"No support";
@@ -647,7 +661,8 @@ async function visit(row) {
     hidden===!row.routed && history===41 && histogram===11 && counts.includes(format(row.samples)) &&
     counts.includes(format(row.returns)) && hashes.includes(row.sha256) &&
     year===String(Math.min(2025,+row.completed.slice(0,4))) && !bad &&
-    contrasts===(row.comparison==="ok"?4:0) && areas===3 &&
+    contrasts===(row.comparison==="ok"?4:0) && areas===3 && same===(edits===0) &&
+    edits===grids[row.id].edits.length &&
     tif===pathToFileURL(join(base,"structure/geotiff",row.id+".tif")).href;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
 }

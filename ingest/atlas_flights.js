@@ -66,23 +66,41 @@ function checkPhotoTest(test,strata,counts,series,j) {
       close(test.change_in-test.change_out,test.contrast),"Different image comparison");
   }
 }
+// The two published masks use different Albers datums and arc resolutions.
+// Reconcile location, layer and direction, including offsets that cancel in the totals.
+function reconcileGrids(zones,{row,win,index,data}) {
+  const {edits,centers_3m,aerial_interior}=row.area;
+  check(zones.length===win.width*win.height && zones.length===index.length,"Different grid windows");
+  const expected=new Map();
+  for(const e of edits) {
+    const k=e.cell,bit=e.layer==="footprint"?1:4;
+    check(Number.isInteger(k) && k>=0 && k<zones.length &&
+      e.e===win.left+3*(k%win.width)+1.5 && e.n===win.top-3*Math.floor(k/win.width)-1.5 &&
+      ["footprint","interior"].includes(e.layer) && ["aerial","survey"].includes(e.only) &&
+      !(expected.get(k)&bit) && Boolean(zones[k]&bit)===(e.only==="aerial"),"Invalid boundary difference");
+    expected.set(k,(expected.get(k)||0)|bit);
+  }
+  const freq=new Uint32Array(256);
+  for(let k=0;k<zones.length;k++) {
+    const z=zones[k],mask=index[k]<0?0:1+4*data.core[index[k]];
+    check(((z&5)^mask)===(expected.get(k)||0),"Unrecorded difference between survey and image masks");
+    freq[z]++;
+  }
+  const f=keys=>keys.reduce((n,k)=>n+freq[k],0);
+  const counts={core:f([5,13]),inclusive:f([5,7,13,15]),deep:freq[13],near:f([16,48]),far:freq[48]};
+  check(f([0,1,3,5,7,13,15,16,48])===zones.length && counts.inclusive===aerial_interior &&
+    counts.inclusive+freq[1]+freq[3]===centers_3m,"Invalid aerial zone or denominator");
+  return counts;
+}
 async function flightIndex(encoded,record) {
-  const {row,win,index}=record;
+  const {row,win}=record;
   const obj=await envelope(encoded,row.flight.sha256);
   const {id,calendar,series,contrasts,matches}=obj.meta;
   check(obj.meta.version===1 && id===row.id && calendar===catalog.aerial.calendar &&
     series.length===8 && contrasts.length===6 && matches.every(s=>photoMethods.includes(s.variant)),
     "Different flight study or activity");
   const {zones}=unpackArrays(obj,{zones:["|u1",win.height,win.width]});
-  const freq=new Uint32Array(256);
-  for(let k=0;k<zones.length;k++) {
-    const z=zones[k];
-    check(Boolean(z&1)===(index[k]>=0),"Misaligned aerial and survey footprint");
-    freq[z]++;
-  }
-  const f=keys=>keys.reduce((n,k)=>n+freq[k],0);
-  const counts={core:f([5,13]),inclusive:f([5,7,13,15]),deep:freq[13],near:f([16,48]),far:freq[48]};
-  check(f([0,1,3,5,7,13,15,16,48])===zones.length,"Invalid aerial zone");
+  const counts=reconcileGrids(zones,record);
   series.forEach((s,i)=>{
     const dates=row.flight.days[i], year=photoYears[row.state][i];
     check(s.activity_cn===id && s.feed===(i===7?"current":String(year)) && s.campaign===year &&

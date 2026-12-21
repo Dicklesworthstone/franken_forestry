@@ -48,7 +48,8 @@ function renderOptions() {
     ["isolated","No eligible nearby pixels"],["no-route","Without a supported route"],
     ["area10","Acreage differs by over 10%"],["area25","Acreage differs by over 25%"],
     ["factor","Acreage differs over twofold"],["overlap","Shares at least one acre"],
-    ["fiscal","Different fiscal and completion years"],
+    ["fiscal","Different fiscal and completion years"],["gridEdge","3 m footprint differs by grid"],
+    ["insetEdge","15 m inset differs by method"],
     ["compared","Structure comparison supported"],["held","Structure comparison withheld"],
     ["photopair","Aerial comparison supported"],["photogap","Aerial comparison withheld"],
     ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
@@ -67,6 +68,7 @@ function filterRows() {
       repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed,area10:Math.abs(1-ratio)>.1,
       area25:Math.abs(1-ratio)>.25,factor:ratio<.5||ratio>2,overlap:a.shared_ac>=1,
       fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok",
+      gridEdge:a.edits.some(e=>e.layer==="footprint"),insetEdge:a.edits.some(e=>e.layer==="interior"),
       photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
       noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial,
       spans:r.flight?.shift?.spans
@@ -220,6 +222,7 @@ function configureScreen() {
     " mapped road segments · "+fmt(catalog.aerial?.frames||0)+" aerial frames. The supporting national maps use their own inventory dates.");
   pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],
     ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
+    ["Survey and image grid membership SHA-256",catalog.grid_sha256],
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),

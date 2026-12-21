@@ -200,6 +200,8 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
     parts = re.findall(r'<script type="application/json" id="catalog">([^<]*)</script>', page)
     require(len(parts) == 1, "Missing or ambiguous inline catalog")
     catalog = read(parts[0])
+    require(catalog["grid_sha256"] == m["inputs"][prefix+"structure/grid-membership.json"]["sha256"],
+            "Different survey and image grid crosswalk")
     code = json.dumps(m["code"], sort_keys=True, separators=(",", ":")).encode()
     require(catalog["code_sha256"] == sha256(code).hexdigest() and catalog["root"] == prefix
             and catalog["sample"] is m["test_selection"] and catalog["review"] is m["review"]

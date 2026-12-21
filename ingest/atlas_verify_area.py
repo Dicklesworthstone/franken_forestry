@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_area import ACRE, GRIDS, inputs
 from atlas_verify import checked, count, equal, grouped, index, products, require, table
 from atlas_verify_history import match
+from atlas_verify_grids import inventory as grid_inventory, totals as grid_totals
 
 RELEASE = "c98bfbbcc58e386169d54d0e78a64bf196700915e980f9f91a6367958a8b1b05"
 FILES = {"activities.csv", "overlap.csv", "multiplicity.csv", "regions.csv.gz", "reporting-units.csv"}
@@ -57,7 +58,7 @@ def regions(data, rows):
     return labels, by_area, pairs, groups
 
 
-def verify_event(row, raw, totals, calendar, zones, history, field):
+def verify_event(row, raw, totals, calendar, zones, history, field, registration=None):
     equal(row, **raw)
     for key in ("mapped_ac", "exclusive_ac", "shared_ac", "shared_earlier_ac", "shared_same_day_ac", "shared_later_ac"):
         match(row, key, totals[key])
@@ -73,7 +74,10 @@ def verify_event(row, raw, totals, calendar, zones, history, field):
     equal(row, centers_1m=calendar["pixels"], centers_3m=zones["inside"], shared_centers_3m=zones["shared"],
           centers_30m=history["footprint_cells"], shared_centers_30m=history["shared_cells"])
     if field is not None:
-        equal(row, centers_3m=field["centers"], centers_30m=field["native_centers"])
+        require(registration is not None, "Missing survey and aerial crosswalk")
+        grid_totals(registration, count(field, "centers"), count(field, "core_centers"),
+                    count(row, "centers_3m"), field["surfaces_sha256"])
+        equal(row, centers_30m=field["native_centers"])
     for q in GRIDS:
         n = count(row, f"centers_{q}m")
         require(count(row, f"shared_centers_{q}m") <= n, "Too many shared centers")
@@ -94,9 +98,14 @@ def verify(base, *, field=False):
     zones = checked(source/"aerial"/"zones.json", ZONES)["entries"]
     history = index(source/"history"/"activities.csv")
     measured = index(source/"field"/"structure.csv") if field else None
+    inventory = grid_inventory(source) if field else None
+    grids = inventory["activities"] if field else None
+    if field:
+        require(measured.keys() == grids.keys() == rows.keys(), "Different field and area rosters")
     units = defaultdict(list)
     for k, r in rows.items():
-        verify_event(r, raw[k], totals[k], cal[k], zones[k]["counts"], history[k], measured[k] if field else None)
+        verify_event(r, raw[k], totals[k], cal[k], zones[k]["counts"], history[k],
+                     measured[k] if field else None, grids[k] if field else None)
         units[r["activity_unit_cn"]].append(r)
     summaries = index(folder/"reporting-units.csv", "activity_unit_cn")
     require(units.keys() == summaries.keys() == groups.keys(), "Unknown unit")
@@ -142,6 +151,15 @@ def verify(base, *, field=False):
         errors = [100*abs(float(r[f"grid_{q}m_ac"])/float(r["mapped_ac"])-1) for r in rows.values()]
         print(q, "m distinct centers", sum(totals.values()), "absolute % difference from polygon median p95 max",
               median(errors), quantiles(errors, n=20, method="inclusive")[-1], max(errors))
+        if field and q == 3:
+            require(sum(totals.values()) == inventory["totals"]["aerial_distinct"]
+                    and sum(v for n, v in totals.items() if n > 1) == inventory["totals"]["aerial_shared"],
+                    "Different image grid in the area and boundary studies")
+            survey = [100*abs(count(measured[k], "centers")*9/ACRE/float(r["mapped_ac"])-1)
+                      for k, r in rows.items()]
+            print("3 m survey distinct centers", inventory["totals"]["survey_distinct"],
+                  "absolute % difference from polygon median p95 max",
+                  median(survey), quantiles(survey, n=20, method="inclusive")[-1], max(survey))
     print("Distinct mapped acres", math.fsum(labels.values()), "shared", math.fsum(v for n, v in labels.items() if n > 1))
     print("Field crosswalk", field, "area manifest", RELEASE)
     print("Agreement with retained reporting fields and area accounting only. Extent treated remains unverified.")

@@ -180,9 +180,11 @@ function photoProbe(x,y) {
   const z=study.zones[index],group=photoGroup(z,$("photo-method").value);
   const place=["Outside comparison zones","Interior","Exterior"][group];
   const fine=current.index[index];
-  const label=fine<0?"No footprint center": "Survey P95 "+fmt(current.data.p95[fine],2," m");
+  const label=fine<0?"No survey footprint center": "Survey P95 "+fmt(current.data.p95[fine],2," m");
+  const differences=current.row.area.edits.filter(e=>e.cell===index)
+    .map(e=>(e.layer==="footprint"?"Footprint":"15 m inset")+" · "+e.only+" only");
   text("photo-at","E "+fmt(current.win.left+u+.5,1)+" · N "+fmt(current.win.top-v-.5,1)+
-    " m · EPSG 5070 · "+place+(z&2?" · Shared center":"")+" · "+label);
+    " m · EPSG 5070 · "+place+(z&2?" · Shared center":"")+" · "+[label,...differences].join(" · "));
   function read(f,id) {
     const s=photoPixel(f,u,v);
     const line=$(id);

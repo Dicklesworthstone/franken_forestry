@@ -1,0 +1,233 @@
+let matches=[], selection="", sites=[], selectedButton=null;
+const choiceIDs=["district","completed","activity","phase","evidence"];
+const labelDistrict=s=>s.replace(/ Ranger District$/,"");
+function drawRegion() {
+  if (!$("region").getBoundingClientRect().width) return;
+  const {g,w,h}=frame("region","#eaf1eb"), {extent,states,counties}=catalog.locator;
+  const [x0,y0,x1,y1]=extent, k=Math.min(w/(x1-x0),h/(y1-y0));
+  const pt=(x,y)=>[w/2+k*(x-(x1+x0)/2),h/2-k*(y-(y1+y0)/2)];
+  function outline(rings) {
+    g.beginPath();
+    for (const ring of rings) {
+      ring.forEach(([x,y],i)=>g[i?"lineTo":"moveTo"](...pt(x,y)));
+      g.closePath();
+    }
+  }
+  for (const [st,rings] of Object.entries(states)) {
+    outline(rings);g.fillStyle=st==="LA"?"#e1ecdc":"#efeadb";g.fill("evenodd");
+  }
+  g.lineWidth=.65;g.strokeStyle="#b9c8ba";
+  for(const part of Object.values(counties)) {outline(part.rings);g.stroke();}
+  g.lineWidth=1.2;g.strokeStyle="#93a690";
+  for(const rings of Object.values(states)) {outline(rings);g.stroke();}
+  g.fillStyle="#627460";g.font="bold 11px system-ui";
+  g.fillText("TX",10,17);g.fillText("LA",w-25,17);
+  sites=matches.map(r=>[...pt(r.x,r.y),r.id]);
+  for (const [x,y,id] of sites) {
+    if (id===selection) continue;
+    g.fillStyle="#1465578c";g.beginPath();g.arc(x,y,sites.length<50?2.8:1.6,0,2*Math.PI);g.fill();
+  }
+  const active=byID.get(selection);
+  if (active) {
+    const [u,v]=pt(active.x,active.y);
+    g.lineWidth=2;g.strokeStyle="white";g.fillStyle="#bf4e22";g.beginPath();g.arc(u,v,5,0,Math.PI*2);g.fill();g.stroke();
+  }
+  text("region-label",active?labelDistrict(active.district)+" · "+active.state:"2024 Census outlines");
+}
+function renderOptions() {
+  for (const [id,label] of [["district","All districts"],["completed","All years"],["activity","All types"]]) {
+    option(id,label,"");
+    const values=Array.from(new Set(catalog.rows.map(r=>id==="completed"?r.completed.slice(0,4):r[id]))).sort();
+    if (id==="completed") values.reverse();
+    for (const v of values) option(id,id==="district"?labelDistrict(v):v,v);
+  }
+  for (const [v,label] of [["","All surveys"],["before","Before completion"],["after","After completion"],["overlap","Overlapping"]])
+    option("phase",label,v);
+  for (const [v,label] of [["","All records"],["partial","Partial survey footprint"],["gaps","Gaps in structure support"],
+    ["recent","Completion outside LCMS years"],["repeat","Shares one or more pixels"],
+    ["isolated","No eligible nearby pixels"],["no-route","Without a supported route"]]) option("evidence",label,v);
+}
+function filterRows() {
+  const {activity,completed,phase,district,evidence}=Object.fromEntries(choiceIDs.map(id=>[id,$(id).value]));
+  const words=$("query").value.toLowerCase().trim().split(/\s+/);
+  const sort=$("sort").value;
+  const rows=catalog.rows.filter(r=>{
+    if ((activity && activity!==r.activity) || (completed && !r.completed.startsWith(completed))
+        || (phase && phase!==r.phase) || (district && district!==r.district)) return false;
+    if (evidence && !({partial:!r.full,gaps:r.supported<r.centers,recent:r.completed.slice(0,4)>"2025",
+      repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed})[evidence]) return false;
+    const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey].join(" ").toLowerCase();
+    return words.every(word=>fields.includes(word));
+  });
+  const score=r=>({height:r.height??-Infinity,acres:r.acres,
+    removal:r.observed?r.removal/r.observed:-Infinity,support:r.coverage==null?Infinity:-r.coverage})[sort];
+  rows.sort((a,b)=>{
+    const time=b.completed.localeCompare(a.completed);
+    return (sort==="latest"?time:sort==="oldest"?-time:score(b)-score(a)) || time || a.id.localeCompare(b.id);
+  });
+  return rows;
+}
+function listRows() {
+  const frag=document.createDocumentFragment();
+  for(const row of matches) {
+    const btn=node("button");
+    btn.dataset.id=row.id;
+    const title=node("strong",row.activity);
+    const details=node("small",labelDistrict(row.district)+" · "+row.completed);
+    const data=node("small",fmt(row.acres,1," ac")+" · P95 "+fmt(row.height,1," m"));
+    btn.append(title,details,data);
+    btn.title=row.id;
+    frag.append(btn);
+  }
+  $("list").replaceChildren(frag);
+  text("count",fmt(matches.length)+" of "+fmt(catalog.rows.length));
+}
+function linkRecord() {
+  const hash=current ? "#id="+current.row.id+"&year="+$("year").value : "";
+  if (location.hash!==hash) window.history.replaceState(null,"",location.pathname+hash);
+}
+function setNotice(message,error=false) {
+  $("notice").setAttribute("role",error?"alert":"status");
+  text("notice",message);
+  $("notice").hidden=!message;
+  $("record").hidden=Boolean(message);
+}
+function updateSelected(id) {
+  selection=id;
+  const position=matches.findIndex(r=>r.id===id);
+  selectedButton?.removeAttribute("aria-current");
+  selectedButton=$("list").children[position] || null;
+  if (selectedButton) {
+    selectedButton.setAttribute("aria-current","true");
+    const list=$("list"),r=selectedButton.getBoundingClientRect(),p=list.getBoundingClientRect();
+    if (r.bottom>p.bottom || r.top<p.top) list.scrollTop+=r.top-p.top-p.height*.3;
+  }
+  $("prev").disabled=position<=0;
+  $("next").disabled=position<0 || position===matches.length-1;
+  drawRegion();
+}
+function resetVisuals(year) {
+  const {s,data:d,meta}=current;
+  $("year").value=String(year);
+  for(const [id,value] of Object.entries({layer:"p95",filter:"all",color:"height",ordinate:"z",
+    zone:"footprint",signal:"9",axis:"x",width:"30"})) $(id).value=value;
+  $("slice-show").checked=true;$("shade").checked=true;$("core").checked=false;
+  $("cutaway").checked=false;
+  for (const detail of $("record").querySelectorAll("details")) detail.open=false;
+  showIdentity();
+  showChecks();
+  showAccess();
+  current.timeline=timeSeries();drawHistory();chooseYear(year);
+  pointPalette();updateOffset(true);returnSummary();
+  stateMap.pointer=null;
+  const middle=d.cell[Math.floor(s.centers/2)];
+  if (middle!=null) {
+    const w=meta.window.width;
+    inspect((middle%w+.5)*3,(Math.floor(middle/w)+.5)*3);
+  } else text("cell","No 3 m centers in this polygon");
+  updateMap(true);resetCamera();drawSection();
+  $("record").dataset.id=s.activity_cn;
+}
+async function select(id,year,requested=false) {
+  const ticket=++generation;
+  const row=byID.get(id);
+  current=null;
+  delete $("record").dataset.id;
+  document.title="Timberland field atlas";
+  updateSelected(row?id:"");
+  if (!row) {
+    if (requested) setNotice("This link names an unknown activity. Search for an exact ID or reset the filters.",true);
+    else {linkRecord();setNotice("No activities match these filters. Remove a filter or reset to see all records.");}
+    return;
+  }
+  if (year==null) year=Math.min(2025,Number(row.completed.slice(0,4)));
+  if (!years.includes(year)) {setNotice("This link names an unsupported year. Choose a year from 1985 through 2025.",true);return;}
+  setNotice("Reading activity "+id+"…");
+  try {
+    const packet=await readScript(row);
+    if (ticket!==generation) return;
+    const record=await unpack(packet,row);
+    if (ticket!==generation) return;
+    current=record;
+    setNotice("");
+    resetVisuals(year);
+  } catch (error) {
+    if (ticket!==generation) return;
+    current=null;
+    setNotice("Activity "+id+" unavailable. "+error.message+". Keep the atlas directory together and use a current browser.",true);
+  }
+}
+function filterList(preserve=true) {
+  matches=filterRows();
+  listRows();
+  if (preserve && current && matches.some(row=>row.id===selection)) updateSelected(selection);
+  else select(matches[0]?.id);
+}
+function closeFinder() {
+  $("finder").classList.remove("open");
+  $("browse").setAttribute("aria-expanded","false");
+}
+function navigate(id) {
+  if (!id) return;
+  closeFinder();
+  select(id);
+  $("main").scrollIntoView({block:"start"});
+}
+function resizeViews() {
+  drawRegion();
+  if (current) {drawMap();drawCloud();drawSection();drawRoute();}
+}
+function configureScreen() {
+  const initial=new URLSearchParams(location.hash.slice(1));
+  $("sample-note").hidden=!catalog.sample;
+  text("scope",fmt(catalog.rows.length)+" recorded activities · LCMS 1985–2025 · "+fmt(catalog.rows.filter(r=>r.routed).length)+
+    " mapped road segments. The supporting national maps use their own inventory dates.");
+  pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],
+    ["Locator SHA-256",catalog.locator_sha256],["Atlas source SHA-256",catalog.code_sha256]]);
+  renderOptions();
+  configureMap();configureSection();configureHistory();
+  on("skip","click",e=>{e.preventDefault();$("main").focus();});
+  on("browse","click",()=>{
+    const open=$("finder").classList.toggle("open");
+    $("browse").setAttribute("aria-expanded",String(open));
+    if (open) {drawRegion();$("query").focus({preventScroll:true});}
+  });
+  on("list","click",e=>navigate(e.target.closest("button")?.dataset.id));
+  on("region","click",e=>{
+    const [x,y]=xy(e);
+    const near=sites.map(([u,v,id])=>[Math.hypot(x-u,y-v),id]).sort((a,b)=>a[0]-b[0])[0];
+    if (near && near[0]<=13) navigate(near[1]);
+  });
+  for (const id of [...choiceIDs,"sort"]) on(id,"change",()=>filterList());
+  let inputTimer;
+  on("query","input",()=>{clearTimeout(inputTimer);inputTimer=setTimeout(()=>filterList(),150);});
+  on("reset","click",()=>{
+    for (const id of choiceIDs) $(id).value="";
+    $("query").value="";$("sort").value="latest";filterList(false);
+  });
+  for(const [id,step] of [["prev",-1],["next",1]]) on(id,"click",()=>{
+    navigate(matches[matches.findIndex(r=>r.id===selection)+step]?.id);
+  });
+  for(const btn of document.querySelectorAll("[data-target]")) btn.addEventListener("click",()=>{
+    $(btn.dataset.target).scrollIntoView({block:"start"});
+  });
+  for(const id of ["files","resources"]) on(id,"click",()=>$("downloads").showModal());
+  on("close","click",()=>$("downloads").close());
+  for(const id of ["rate","tons"]) on(id,"input",cost);
+  let pending;
+  window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
+  function followLink(params) {
+    const requested=params.has("id") || params.has("year");
+    const id=params.has("id")?params.get("id"):catalog.home;
+    const year=params.has("year")?Number(params.get("year")):null;
+    if (requested) {
+      for (const id of choiceIDs) $(id).value="";
+      $("query").value="";
+    }
+    matches=filterRows();listRows();
+    select(id,year,requested);
+  }
+  window.addEventListener("hashchange",()=>followLink(new URLSearchParams(location.hash.slice(1))));
+  followLink(initial);
+}
+configureScreen();

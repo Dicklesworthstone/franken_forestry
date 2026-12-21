@@ -48,13 +48,16 @@ function pointPalette() {
   if (color === "strip" && strips.size > 8)
     box.append(node("span",fmt(strips.size)+" strips · colors repeat"));
   $("point-key").replaceChildren(box);
-  text("cloud-count",fmt(order.length)+" visible from "+fmt(n)+" sampled returns. Full profile "+
-    fmt(p.eligible)+" returns with ground support. Heights are in metres above fitted ground.");
   current.points = {x,y,z,lo,hi,colors,order,mode};
 }
 function drawCloud() {
   if (!current?.points) return;
-  const {x,y,z,lo,hi,colors,order,mode} = current.points;
+  const {x,y,z,lo,hi,colors,mode} = current.points;
+  const cut=$("cutaway").checked;
+  const order=cut && current.slice ? current.slice.pts.map(p=>p.i) : current.points.order;
+  const p=current.profile;
+  text("cloud-count",fmt(order.length)+(cut?" in strip":" matching filter")+" from "+fmt(p.sampled)+
+    " sampled returns. Full profile "+fmt(p.eligible)+" returns with ground support.");
   const {g,w,h,scale} = frame("cloud","#0e2a2c");
   const yaw=camera.azimuth*Math.PI/180, tilt=camera.tilt*Math.PI/180;
   const ca=Math.cos(yaw),sa=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
@@ -86,7 +89,7 @@ function drawCloud() {
     const cw=g.canvas.width,ch=g.canvas.height;
     const image=g.getImageData(0,0,cw,ch);
     const depth=new Float32Array(cw*ch).fill(-Infinity),pixels=image.data;
-    const extent=Math.max(1,Math.round(scale*.72));
+    const extent=Math.max(0,Math.round(scale*(cut||zoom>=1.8 ? 1.55 : 1.15))-1);
     const unit=scale*size;
     // Each sample is drawn once as a bounded splat. Larger depth faces the viewer.
     for (let n=0;n<order.length;n++) {
@@ -197,6 +200,7 @@ function drawSection() {
   pts.sort((a,b)=>a.u-b.u || a.v-b.v);
   const cursor=Math.floor(pts.length/2);
   current.slice = {pts,cursor};
+  if ($("cutaway").checked) drawCloud();
   pointInfo(pts[cursor]?.i);
   text("section-count",fraction(pts.length,order.length)+" displayed returns · A–B "+fmt(length)+" m · "+
     (horizontal?"west to east":"north to south")+" · vertical axis fitted to range");
@@ -228,7 +232,7 @@ function resetCamera() {
 }
 function configureSection() {
   for (const id of ["color","filter","ordinate"]) on(id,"change",()=>{
-    if (current) {pointPalette();drawCloud();drawSection();}
+    if (current) {pointPalette();drawSection();if (!$("cutaway").checked) drawCloud();}
   });
   on("axis","change",recenter);
   on("offset","input",()=>{drawMap();drawSection();});
@@ -236,6 +240,7 @@ function configureSection() {
   on("center-section","click",recenter);
   on("reset-view","click",resetCamera);
   on("exaggeration","change",drawCloud);
+  on("cutaway","change",drawCloud);
   on("magnify","input",drawCloud);
   let drag=null, waiting=false;
   on("cloud","pointerdown",e=>{

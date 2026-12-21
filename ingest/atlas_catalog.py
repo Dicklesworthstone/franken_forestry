@@ -1,0 +1,246 @@
+"""Compile and verify the single current file:// atlas. No network access."""
+import argparse
+import base64
+import csv
+from hashlib import sha256
+from html import escape
+import json
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from atlas_capture import digest
+from atlas_guide import Anchors, HERE, render
+
+PARTS = ("record", "map", "section", "history", "evidence", "screen")
+ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
+SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py")
+LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
+ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
+HOME = "4524870010602"
+FILES = {
+    "Field measurements": {
+        "structure/field/structure.csv": "Activity summaries and uncertainty",
+        "structure/field/native-grid.csv.gz": "3 m to 30 m crosswalk",
+        "structure/field/height-profiles.csv": "Return classes and height bins",
+        "structure/field/quality.csv": "Withheld terrain and DEM differences",
+        "structure/field/surveys.csv": "Support by survey"
+    },
+    "Annual change · 1985–2025": {
+        "structure/history/activities.csv": "Completion and survey gaps",
+        "structure/history/annual.csv": "Four zones by year",
+        "structure/history/cohorts.csv": "Activity, year and district",
+        "structure/history/profiles.csv": "Fixed follow-up panels",
+        "structure/history/locations.csv": "Overlapping locations",
+        "structure/history/subsequent.csv": "First subsequent classifications",
+        "structure/history/cell-years.csv.gz": "Raw classes at 899,614 locations",
+        "structure/history/membership.csv.gz": "Spatial membership and interior flags"
+    },
+    "National inventory and market screen": {
+        "national/index.html": "Map of 629 reporting areas",
+        "national/landscapes.csv": "Inventory and public layers",
+        "national/state-coverage.csv": "Coverage by state",
+        "us-timberland/atlas/index.html": "Supporting FIA inventory snapshot"
+    },
+    "Supporting comparisons · 2023–25 only": {
+        "national/treatments.html": "Regional treatment map",
+        "national/treatments.csv": "Activities, TreeMap and routes",
+        "national/completion-cohorts.csv": "Completion cohorts",
+        "national/overlap.html": "Repeated observations",
+        "national/overlap-records.csv": "Record overlap counts",
+        "national/overlap-cohorts.csv": "Overlap by activity",
+        "national/timing-records.csv": "Timing by record",
+        "national/timing-cohorts.csv": "Timing by activity",
+        "national/timing-pooled.csv": "Pooled timing"
+    },
+    "Sources and integrity": {
+        "structure/field/measurements.json": "Measurement file digests",
+        "structure/field/acquisition.json": "Point cloud inventory",
+        "structure/field/objects.csv.gz": "Original 3DEP file receipts",
+        "structure/field/projects.csv": "Survey source lists",
+        "structure/field/clips.csv.gz": "Return ordinals by source tile",
+        "structure/history/manifest.json": "Change tables and digests",
+        "structure/change-sources.json": "LCMS archive receipts",
+        "structure/elevation-sources.json": "DEM receipts",
+        "national/sources.json": "National capture manifest",
+        "us-timberland/atlas/sources.json": "FIA source manifest",
+        "us-timberland/harvest/sources.json": "Activity polygons and sources"
+    }
+}
+
+
+def sha(data):
+    return sha256(data).hexdigest()
+
+
+def json_bytes(obj):
+    return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False,
+                      separators=(",", ":")).encode()
+
+
+def embed(obj):
+    return json_bytes(obj).decode().replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+
+
+def validate(row, event, box):
+    k = row["id"]
+    if not isinstance(k, str) or not re.fullmatch(r"(?:AC)?[0-9]{1,24}", k):
+        raise ValueError("Invalid activity ID")
+    if (event["activity_cn"] != k or any(row[name] != event[name] for name in
+                                        ("state", "completed", "activity", "district"))
+            or row["routed"] != bool(event["registry_id"])
+            or row["acres"] != float(event["reported_acres"])):
+        raise ValueError(f"Different dated activity {k}")
+    if not (box[0] < row["x"] < box[2] and box[1] < row["y"] < box[3]
+            and row["phase"] in ("before", "after", "overlap")
+            and all(re.fullmatch("[0-9a-f]{64}", row[name]) for name in ("script_sha256", "sha256"))):
+        raise ValueError(f"Invalid locator or phase {k}")
+    if (any(type(row[name]) is not int or row[name] < 0 for name in
+            ("samples", "returns", "centers", "supported", "shared", "observed", "nearby"))
+            or row["samples"] != min(row["returns"], 120000)
+            or row["supported"] > row["centers"]
+            or (row["height"] is None) != (row["supported"] == 0)
+            or (row["removal"] is None) != (row["observed"] == 0)
+            or (row["observed"] and not 0 <= row["removal"] <= row["observed"])
+            or (int(row["completed"][:4]) > 2025 and row["observed"])):
+        raise ValueError(f"Inconsistent support {k}")
+
+
+def check_script(path, row):
+    data = path.read_bytes()
+    start = b'window.fieldRecord("'+row["id"].encode()+b'","'
+    if (len(data) != row["bytes"] or sha(data) != row["script_sha256"] or not data.startswith(start)
+            or not data.endswith(b'");' + b'\n')):
+        raise ValueError(f"Invalid script for {row['id']}")
+    compressed = base64.b64decode(data[len(start):-4], validate=True)
+    if sha(compressed) != row["sha256"]:
+        raise ValueError(f"Changed packet for {row['id']}")
+
+
+def inventory(base, folder, sample):
+    catalog = (folder/"catalog.json").read_bytes()
+    obj = json.loads(catalog)
+    locator = (base/"structure/locator.json").read_bytes()
+    events = base/"national/treatments.csv"
+    if sha(locator) != LOCATOR or digest(events) != ACTIVITIES:
+        raise ValueError("Different base inventory")
+    geo = json.loads(locator)
+    if obj["version"] != 1 or geo["grid"] != obj["grid"] or obj["change_sha256"] != digest(base/"structure/change.npz"):
+        raise ValueError("Different grid or annual surface")
+    with events.open(encoding="utf-8", newline="") as stream:
+        rows = {r["activity_cn"]: r for r in csv.DictReader(stream)}
+    keys = [r["id"] for r in obj["rows"]]
+    if (not keys or keys != sorted(set(keys)) or not set(keys) <= rows.keys()
+            or (not sample and (set(keys) != rows.keys() or len(keys) != 1357))):
+        raise ValueError("Partial, duplicated or unknown activities")
+    if {p.stem for p in folder.glob("*.js") if not p.name.startswith("._")} != set(keys):
+        raise ValueError("Stale or missing activity scripts")
+    geo.pop("grid")
+    tiffs = {}
+    for row in obj["rows"]:
+        k = row["id"]
+        validate(row, rows[k], geo["extent"])
+        check_script(folder/(k+".js"), row)
+        path = "structure/geotiff/"+k+".tif"
+        if not (base/path).is_file():
+            raise ValueError(f"Missing elevation raster {k}")
+        tiffs[path] = digest(base/path)
+    return dict(obj, locator=geo, locator_sha256=LOCATOR, catalog_sha256=sha(catalog),
+                home=HOME if HOME in keys else keys[0]), tiffs
+
+
+def resources(base, sample, prefix):
+    def link(path, label):
+        size = "CSV.GZ" if path.endswith(".csv.gz") else path.split(".")[-1].upper()
+        return f'<a href="{escape(path)}">{escape(label)}<small>{size}</small></a>'
+
+    items = [link("check-guide.html" if sample else "guide.html", "Read the field guide")]
+    if not sample:
+        items.append(link("atlas.json", "Current atlas manifest"))
+    receipts = {}
+    for title, paths in FILES.items():
+        group = []
+        for rel, name in paths.items():
+            path = base/rel
+            if sample and not path.is_file():
+                continue
+            if not path.is_file() or not path.resolve().is_relative_to(base.resolve()) or not path.stat().st_size:
+                raise ValueError(f"Unavailable supporting file {rel}")
+            receipts[rel] = dict(bytes=path.stat().st_size, sha256=digest(path))
+            group.append(link(prefix+rel, name))
+        if group:
+            items.append(f"<h3>{escape(title)}</h3>")
+            items.extend(group)
+    return "".join(items), receipts
+
+
+def generate(base, folder, *, sample=False):
+    if sample:
+        if folder.resolve().parent != (base/"tmp").resolve():
+            raise ValueError("Use a data drive tmp subdirectory for isolated test records")
+    elif folder.resolve() != (base/"structure/inspect").resolve():
+        raise ValueError("Unexpected package location")
+    prefix = "../../" if sample else ""
+    catalog, tiffs = inventory(base, folder, sample)
+    links, files = resources(base, sample, prefix)
+    sources = {name: digest(HERE/name) for name in SOURCES}
+    guide, info = render(sample)
+    catalog.update(root=prefix, sample=sample, assets="" if sample else "structure/inspect/",
+                   code_sha256=sha(json_bytes(sources)))
+    template = (HERE/ASSETS[0]).read_text(encoding="utf-8")
+    code = "\n".join((HERE/name).read_text(encoding="utf-8") for name in ASSETS[2:])
+    if "</script" in code.lower():
+        raise ValueError("Unescaped script boundary")
+    values = dict(CSS=(HERE/ASSETS[1]).read_text(encoding="utf-8"), ROOT=prefix, LINKS=links,
+                  CATALOG=embed(catalog), JS=code)
+    if set(re.findall("@@([A-Z]+)@@", template)) != set(values):
+        raise ValueError("Template and source code differ")
+    page = re.sub("@@([A-Z]+)@@", lambda m: values[m[1]], template)
+    index = "check-atlas.html" if sample else "index.html"
+    methods = "check-guide.html" if sample else "guide.html"
+    parsed = Anchors()
+    parsed.feed(page)
+    parsed.check({prefix+k for k in files} | {methods, "atlas.json"})
+    if parsed.external:
+        raise ValueError("Unexpected network link on the field page")
+    manifest = dict(current=index, guide=methods, test_selection=sample, from_year=1985, through_year=2025,
+                    activities=len(catalog["rows"]), pages={index: sha(page.encode()), methods: sha(guide)},
+                    inputs=files, geotiffs=tiffs, code=sources, guide_build=info,
+                    activity_catalog=catalog["catalog_sha256"], annual=catalog["change_sha256"],
+                    locator=LOCATOR, contents=sum(row["bytes"] for row in catalog["rows"]))
+    return {methods: guide, ("check-replay.json" if sample else "atlas.json"): json_bytes(manifest)+b"\n",
+            index: page.encode()}
+
+
+def install(output, pages, *, sample=False, replay=False):
+    for name, data in pages.items():
+        path = output/name
+        if sample != name.startswith("check-") or path.is_symlink() or Path(name).name != name:
+            raise ValueError("Invalid output location")
+        if replay and not path.is_file():
+            raise ValueError(f"Missing published file {name}")
+        if (replay or not sample) and path.exists() and path.read_bytes() != data:
+            raise ValueError(f"Refusing to replace a different published file {name}")
+    for name, data in pages.items():
+        path = output/name
+        if not replay and (sample or not path.exists()):
+            with path.open("wb" if sample else "xb") as f:
+                f.write(data)
+        if path.read_bytes() != data:
+            raise ValueError(f"Read-back failure {name}")
+        print("Checked", name, len(data), "SHA-256", sha(data), flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base", type=Path)
+    choice = parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--sample", type=Path, help="Isolated activity directory directly inside tmp")
+    choice.add_argument("--publish", action="store_true")
+    choice.add_argument("--replay", action="store_true")
+    args = parser.parse_args()
+    sample = args.sample is not None
+    folder = args.sample if sample else args.base/"structure/inspect"
+    pages = generate(args.base, folder, sample=sample)
+    install(folder if sample else args.base, pages, sample=sample, replay=args.replay)

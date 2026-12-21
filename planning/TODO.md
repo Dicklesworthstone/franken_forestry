@@ -14,6 +14,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     retained map, table and manifest files. See the [field guide](../docs/timberland/README.md).
   - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
+    - [x] Assemble the six-record test set. Replay the activity packages
+      byte for byte, including 41 annual classes and measured profiles.
+    - [x] Pass 74 headless assertions on all six activities with no HTTP
+      requests. Inspect maps, transects, the chart and the mobile guide.
+    - [ ] Verify the full inventory against the tables, then check every
+      activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current
     interactive view. Mark gaps between the survey and the operation.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
@@ -56,6 +62,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   number, class, strip, precision, masks and deterministic replay.
 - [ ] Link the interactive profile to the selected survey and activity.
   Make transect direction, width, distance and height scale legible.
+  - [x] Test both directions, empty strips, keyboard selection of a return,
+    movement from the surface, camera rotation, elevation and height.
+  - [ ] Include every acquisition with sample denominators and clip digests.
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.
 

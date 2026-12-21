@@ -73,6 +73,8 @@ function chooseYear(year, focus=false) {
   if (!current) return;
   year=clamp(year,1985,2025);
   $("year").value=String(year);
+  $("map-slider").value=String(year);
+  text("map-date",year);
   $("earlier").disabled=year===1985;
   $("later").disabled=year===2025;
   const bars=$("series").children;
@@ -116,6 +118,7 @@ function chooseYear(year, focus=false) {
 function configureHistory() {
   for (const y of years) option("year",String(y),String(y));
   on("year","change",()=>chooseYear(Number($("year").value)));
+  on("map-slider","input",()=>chooseYear(Number($("map-slider").value)));
   on("series","keydown",e=>{
     if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
     e.preventDefault();

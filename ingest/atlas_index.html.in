@@ -91,6 +91,7 @@
             <button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit footprint">⤢</button>
           </div>
         </div>
+        <label id="map-scrub" class="slider" hidden>LCMS year<input id="map-slider" type="range" min="1985" max="2025" step="1"><output for="map-slider" id="map-date"></output></label>
         <div id="legend"></div>
         <div id="cell" class="readout"></div>
         <div class="row toggles">
@@ -121,6 +122,10 @@
           <label>Vertical<select id="exaggeration"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>×</label>
         </div>
         <label class="slider magnify">Zoom<input id="magnify" type="range" min="100" max="400" step="10" value="100"><output for="magnify" id="zoom3"></output></label>
+        <div class="row toggles">
+          <label><input type="checkbox" id="cutaway"> Show A–B strip only</label>
+          <span class="small">Drag or use arrows to rotate</span>
+        </div>
         <div id="point-key" class="key"></div>
         <div id="cloud-count" class="hint"></div>
       </section>
@@ -156,8 +161,11 @@
         </div>
       </div>
       <div id="history-legend" class="key"></div>
-      <div id="series" role="group" aria-label="Annual classes. Use arrows to move through years."></div>
-      <div id="ticks" aria-hidden="true"></div>
+      <div class="axis-chart">
+        <div class="y-labels" aria-hidden="true"><span>100%</span><span>50%</span><span>0%</span></div>
+        <div id="series" role="group" aria-label="Annual classes. Use arrows to move through years."></div>
+        <div id="ticks" aria-hidden="true"></div>
+      </div>
       <div class="row year-tools">
         <div class="controls"><button id="earlier" aria-label="Previous year">←</button>
           <select id="year" aria-label="Satellite year"></select><button id="later" aria-label="Following year">→</button></div>

@@ -59,6 +59,7 @@ function raster() {
   const g = cv.getContext("2d");
   const box = $("legend");
   box.replaceChildren();
+  $("map-scrub").hidden = layer !== "change";
   $("shade").disabled = !fine;
   let visible = 0, observed = 0;
   if (fine) {
@@ -171,7 +172,9 @@ function inspect(x, y) {
     const z = d.surface[5*cell], visible = d.core[cell] || !$("core").checked;
     const val = fineValue($("layer").value,d,cell);
     const unit = layerSpec($("layer").value,current.s)?.[2];
-    line = (visible ? "" : "Excluded edge · ") + (unit ? fmt(val,2," "+unit)+" • " : "") +
+    const label = $("layer").selectedOptions[0].textContent;
+    line = (visible ? "" : "Excluded edge · ") + (unit && !["p95","terrain"].includes($("layer").value) ?
+      label+" "+fmt(val,2," "+unit)+" · " : "") +
       "Ground "+fmt(z,2," m")+" · P95 "+fmt(d.p95[cell],2," m")+" · "+fmt(d.first[cell])+" first returns";
   }
   let annual = "No included 30 m center";
@@ -243,7 +246,7 @@ function configureMap() {
     else if (e.key === "ArrowUp") y-=step;
     else if (e.key === "ArrowDown") y+=step;
     else if (e.key === "Enter") {e.preventDefault();setMapCursor(x,y,true);return;}
-    else if (["+", "=", "-"].includes(e.key)) {e.preventDefault();changeZoom(e.key==="-"?.7:1.45);return;}
+    else if (["+", "=", "-"].includes(e.key)) {e.preventDefault();changeZoom(e.key==="-" ? .7 : 1.45);return;}
     else return;
     e.preventDefault();
     const pad = isCoarse() ? 300 : 0;

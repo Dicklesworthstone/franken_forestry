@@ -41,7 +41,9 @@ The rules these checks enforce are the ones most often broken:
 
 ## Branch and worktree discipline
 
-- **Always work directly on `main`.** Never create feature branches, and **never use git worktrees** (`git worktree add`, etc.) for any reason.
+- **Work only in the primary checkout on `main`.** Never create or switch to a feature branch.
+- **Never create, attach, or use any additional Git worktree for any reason.** This includes detached and
+  temporary worktrees for tests, reviews, builds, or recovery. Never ask an agent or tool to create one.
 - Keep `main` and `master` mirrored (both local and `origin`), so `main` is the single canonical branch and `master` matches it after every push (`git push origin main && git branch -f master main && git push origin master`).
 
 ## Builds

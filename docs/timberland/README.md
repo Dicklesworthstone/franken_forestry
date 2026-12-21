@@ -575,6 +575,19 @@ python3.13 -Bu ingest/lidar_surfaces.py "$DATA" "$SURVEY/treatments-all.json" "$
 python3.13 -Bu ingest/lidar_compare.py "$DATA" --replay
 ```
 
+For a separate check of the input inventory, rerun the
+[source traversal](../../ingest/lidar_sources.py). It walks the selected
+EPT subtrees, checks the original URLs, timestamps and digests and
+reconstructs the ordinal ranges in each activity, including empty
+clips. The [field report](../../ingest/lidar_report.py) recomputes the
+five measurement tables and checks the existing files byte for byte.
+These steps use the saved point databases on the data drive.
+
+```bash
+python3.13 -Bu ingest/lidar_report.py "$DATA"
+python3.13 -Bu ingest/lidar_sources.py "$DATA"
+```
+
 ### Where a second survey can help
 
 The primary work unit has the largest mapped overlap, with ties decided
@@ -1713,6 +1726,7 @@ layout of the source files. The packaged atlas opens without Python.
 ```bash
 export DATA=/Volumes/USBNVME16TB/franken_forestry
 GEO=/Volumes/FForestGeo
+PROFILE_BASE=${TMPDIR:-/tmp}
 export PYTHONPATH="$PWD/ingest:$GEO/routing:$GEO/lib"
 export TMPDIR="$DATA/tmp" PYTHONDONTWRITEBYTECODE=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=1 GDAL_CACHEMAX=192
@@ -1735,6 +1749,9 @@ only that the files agree with the manifest on the same disk.
 
 The check reads both pages, their embedded sources, the activity and
 image indexes, all downloads, the 11-band GeoTIFFs and the script bytes.
+It compares the calendar, image coverage, six contrasts and displacement
+results used by the filters with the CSVs, including activities whose
+images you never open.
 It follows 40 local links in seven supporting pages, including the two
 older READMEs. Those links reach six files outside the direct download
 list. Publisher links require a connection. The check counts those
@@ -1817,7 +1834,7 @@ The browser check uses a private profile and a pipe, with no web server.
 CHECK="$DATA/tmp/atlas-review"
 python3 -BI ingest/atlas_catalog.py "$DATA" --review "$CHECK"
 python3 -BI ingest/atlas_verify_catalog.py "$DATA" --review "$CHECK" --sources
-node ingest/atlas_browser.mjs "$DATA" --review "$CHECK" --all --frames
+TMPDIR="${PROFILE_BASE:-/tmp}" node ingest/atlas_browser.mjs "$DATA" --review "$CHECK" --all --frames
 ```
 
 The staging pages say **Isolated full check**. They load the complete
@@ -1829,7 +1846,7 @@ To reproduce them in memory and compare the results, use `--replay`.
 
 ```bash
 python3 -BI ingest/atlas_catalog.py "$DATA" --replay
-node ingest/atlas_browser.mjs "$DATA" --all --frames
+TMPDIR="${PROFILE_BASE:-/tmp}" node ingest/atlas_browser.mjs "$DATA" --all --frames
 ```
 
 The [browser check](../../ingest/atlas_browser.mjs) compares resolved
@@ -1838,6 +1855,8 @@ files. It also exercises the timeline, arbitrary sections, photo pairs,
 filters, keyboard navigation and narrow layouts. It requires exit
 status zero from the browser as well as the test driver. A separate
 profile is created in the system temporary directory for each run.
+Keep that directory on a local file system that supports Unix sockets.
+The downloaded files and any screenshots stay under `$DATA/tmp`.
 Set `CHROME_BIN` to select a specific executable. In the 26-record
 test, the macOS Chrome app completed the page assertions but its
 shutdown watchdog returned status 2. Chrome Headless Shell 159.0.8154.6

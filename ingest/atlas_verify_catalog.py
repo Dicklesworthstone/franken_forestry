@@ -108,6 +108,44 @@ def overlap_links(catalog):
     require(len(seen) == 2*len(series), "Missing activity overlap links")
 
 
+def flight_values(row, photos, dates, results, alignment):
+    """Check the fields used for filtering and grouping, even if no image is opened."""
+    key, flight = row["id"], row["flight"]
+    problem = f"Different aerial measurements for {key}"
+    require(dates.keys() == photos.keys() and len(photos) == 8, problem)
+    days = []
+    for feed, photo in sorted(photos.items(), key=lambda item: item[1]["campaign"]):
+        d = dates[feed]
+        counts = dict(zip(d["dates"].split(";"), map(int, d["centers_by_date"].split(";")), strict=True))
+        require(photo["campaign"] == d["campaign"] and d["completed"] == row["completed"]
+                and sum(counts.values()) == int(photo["centers"]) == row["area"]["centers_1m"]
+                and len(counts) == int(d["days"]), problem)
+        days.append(counts)
+    require(days == flight["days"] and flight["mixed"] is any(len(x) > 1 for x in days)
+            and flight["partial"] is any(int(p["valid"]) < int(p["centers"]) for p in photos.values()), problem)
+
+    variants = {"deep", "far", "shared", "season"}
+    require(flight["alternatives"].keys() == variants and results.keys() == variants | {"primary", "prior"},
+            problem)
+    shown = dict(flight["alternatives"], primary=dict(reason=flight["reason"], value=flight["contrast"]),
+                 prior=dict(reason=flight["prior_reason"], value=flight["prior"]))
+    for name, result in results.items():
+        value = float(result["contrast"]) if result["contrast"] else None
+        require((value is not None) == (result["reason"] == "ok")
+                and shown[name] == dict(reason=result["reason"], value=value), problem)
+    if alignment is None:
+        require("shift" not in flight, problem)
+        return
+    a, shift = alignment, flight["shift"]
+    require(a["reason"] == shift["reason"] and str(shift["weight"] if shift["weight"] is not None else "")
+            == a["weight"], problem)
+    if a["reason"] == "ok":
+        require(shift["values"] == [float(a[k]) for k in ("center", "north", "east", "south", "west")]
+                and shift["maximum"] == float(a["max_change"]) and str(shift["spans"]) == a["spans_zero"], problem)
+    else:
+        require(all(shift[k] is None for k in ("values", "maximum", "spans")), problem)
+
+
 def scripts(base, root, manifest, catalog, *, quick=False):
     sample = manifest["test_selection"]
     folder = root if sample else base/"structure/inspect"
@@ -193,8 +231,25 @@ def scripts(base, root, manifest, catalog, *, quick=False):
     require(registry["sample"] is sample and records.keys() <= set(keys)
             and (sample or len(records) == len(keys)) and len(records) == aerial["records"]
             and all(registry[k] == aerial[k] for k in ("calendar", "zones", "images")), "Different photo roster")
+    from atlas_verify import grouped, index, products
+    from atlas_verify_aerial import indexed
+    expected = {"photos.csv", "aerial-contrasts.csv", "aerial-summary.csv", "date-matches.csv"}
+    if sample and "date-matches.csv" not in registry["outputs"]:
+        expected.remove("date-matches.csv")
+    products(folder, dict(products=registry["outputs"]), expected)
+    dates = indexed(grouped(base/"structure/aerial/flight-calendar.csv"), "feed")
+    coverage = indexed(grouped(folder/"photos.csv"), "feed")
+    results = indexed(grouped(folder/"aerial-contrasts.csv"), "variant")
+    require(results.keys() == coverage.keys() == records.keys() <= dates.keys(), "Different flight tables")
+    shifts = {}
     if aerial["alignment"] or not sample:
-        verify_file(local(folder, "alignment.json"), aerial["alignment"])
+        path = local(folder, "alignment.json")
+        verify_file(path, aerial["alignment"])
+        comparison = read(path.read_bytes())
+        require(comparison["views"] == aerial["views"], "Different displacement source")
+        products(folder, comparison, {"alignment.csv", "alignment-summary.csv"})
+        shifts = index(folder/"alignment.csv")
+        require(shifts.keys() == records.keys(), "Different displacement activities")
     photos = {}
     for r in catalog["rows"]:
         key = r["id"]
@@ -204,6 +259,7 @@ def scripts(base, root, manifest, catalog, *, quick=False):
         info = records[key]
         require(r["flight"]["sha256"] == info["packet_sha256"] and len(info["campaigns"]) == 8,
                 f"Different flight index for {key}")
+        flight_values(r, coverage[key], dates[key], results[key], shifts.get(key))
         photos[key+".js"] = info["file"]
         for feed, details in info["campaigns"].items():
             require(re.fullmatch(r"20[0-9]{2}|current", feed), "Invalid campaign")

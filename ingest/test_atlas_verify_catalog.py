@@ -14,6 +14,43 @@ def pin(data):
 
 
 class FileInventory(unittest.TestCase):
+    def test_filter_inputs_agree_with_per_activity_flight_tables(self):
+        days = [{f"{year}-08-15": 25} for year in range(2010, 2026, 2)]
+        days[-1] = {"2024-08-01": 18, "2024-08-02": 7}
+        photos, dates = {}, {}
+        for i, hist in enumerate(days):
+            year = str(2010+2*i)
+            photos[i] = dict(campaign=year, valid="24" if i == 0 else "25", centers="25")
+            dates[i] = dict(campaign=year, completed="2017-04-09", days=str(len(hist)),
+                            dates=";".join(hist), centers_by_date=";".join(map(str, hist.values())))
+        names = ("deep", "far", "season", "shared")
+        results = {k: dict(reason="ok", contrast="0.0") for k in (*names, "primary")}
+        results["prior"] = dict(reason="no_pair", contrast="")
+        shift = dict(reason="ok", weight=540, values=[0., .1, -.1, .2, 0.], maximum=.2, spans=True)
+        alignment = dict(reason="ok", weight="540", center="0", north=".1", east="-.1", south=".2",
+                         west="0", max_change=".2", spans_zero="True")
+        flight = dict(days=days, mixed=True, partial=True, reason="ok", contrast=0., prior=None,
+                      prior_reason="no_pair", alternatives={k: dict(reason="ok", value=0.) for k in names},
+                      shift=shift)
+        row = dict(id="23", area=dict(centers_1m=25), completed="2017-04-09")
+
+        def check(f, a=alignment):
+            audit.flight_values(dict(row, flight=f), photos, dates, results, a)
+
+        check(flight)
+        for change in (dict(mixed=False), dict(partial=False), dict(days=days[::-1]), dict(contrast=None),
+                       dict(prior=0.), dict(prior_reason="ok"), dict(shift=dict(shift, maximum=0.)),
+                       dict(shift=dict(shift, values=shift["values"][::-1])),
+                       dict(alternatives=dict(flight["alternatives"], deep=dict(reason="ok", value=.1)))):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "aerial measurements for 23"):
+                check(dict(flight, **change))
+        unavailable = dict(reason="too_few", weight=0, values=None, maximum=None, spans=None)
+        check(dict(flight, shift=unavailable), dict(reason="too_few", weight="0"))
+        no_shift = {k: v for k, v in flight.items() if k != "shift"}
+        check(no_shift, None)
+        with self.assertRaises(ValueError):
+            check(flight, None)
+
     def test_overlapping_activities_must_link_both_ways(self):
         def record(key, *peers):
             return dict(id=key, area=dict(links=[[peer, .13] for peer in peers]))

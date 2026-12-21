@@ -116,6 +116,19 @@ test("second samples need unique observed returns and second-survey ground at th
     {ordinal:[3,0]},{ret:[3,1]},{cls:[0,2]}]) assert.throws(()=>run(bad),/Unmatched/);
 });
 
+test("download separates all eligible observations from the paired rule comparison",()=>{
+  const a={id:"1",activity:"Thin",district:"One",area:{mapped_ac:5},acres:5,
+    flight:{contrast:0,alternatives:{season:{value:.3,reason:"ok"}}}};
+  const b={...a,id:"2",area:{mapped_ac:2},flight:{contrast:1,alternatives:{season:{value:null,reason:"empty_zone"}}}};
+  const x=plain(comparisonExport(c,[a,b],{},"event","activity","season"));
+  assert.equal(x.summary[0].mean,.5);
+  assert.equal(x.sameActivities.rule,"season");
+  assert.equal(x.sameActivities.summary[0].difference,-.3);
+  assert.equal(x.records[1].alternative.reason,"empty_zone");
+  assert.equal(x.records[1].value,1);
+  assert.equal(x.records[1].alternative.value,null);
+});
+
 test("comparison download includes every selected ID and accounts for omissions exactly once",()=>{
   const a={id:"1",activity:"Commercial Thin",completed:"2019-04-20",district:"One",
     area:{mapped_ac:5},acres:5,observed:10,removal:0,flight:{contrast:0,prior:0}};

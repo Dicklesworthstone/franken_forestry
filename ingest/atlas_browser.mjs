@@ -725,6 +725,65 @@ async function areasAndComparisons(home) {
   }
   await click("reset");await pick(home);
 }
+async function compareFlightRules() {
+  // Only the first field, the activity label, can contain a comma. Read
+  // the numeric suffix independently of the inline JS selection logic.
+  const [head,...lines]=readFileSync(join(dirname(photos),"aerial-summary.csv"),"utf8").trimEnd().split("\n");
+  const fields=head.split(",").slice(1);
+  const expected=new Map();
+  for(const line of lines) {
+    const parts=line.split(","),suffix=parts.splice(-fields.length);
+    const label=parts.join(",").replace(/^"|"$/g,"").replace(/""/g,'"');
+    const values=Object.fromEntries(fields.map((field,i)=>[field,suffix[i]]));
+    if(!expected.has(label)) expected.set(label,new Map());
+    expected.get(label).set(values.contrast,values);
+  }
+  const compare=(actual,reference)=>{
+    if(reference==="") assert.equal(actual,null);
+    else assert.ok(Number.isFinite(actual) && Math.abs(actual-Number(reference))<1e-10,actual+" vs "+reference);
+    passed++;
+  };
+  await evaluate("document.querySelector('#matched-rules summary').click()");
+  for(const rule of ["deep","far","shared","season","prior"]) {
+    await change("other-rule",rule);
+    await test(el("matched-rules")+".open && !"+el("matched-rules")+".hidden && "+
+      "!/undefined|NaN|Infinity/.test("+el("matched-table")+".textContent)","Compare rule "+rule);
+    const file=await downloaded("save-comparison","activities-event-vs-"+rule+"-activity.json");
+    const paired=file.sameActivities;
+    assert.equal(paired.rule,rule);
+    assert.equal(file.records.length,rows.length);
+    assert.equal(file.records.filter(r=>r.value!=null && r.alternative.value!=null).length,paired.summary[0].both);
+    assert.ok(file.records.every(r=>(r.alternative.value!=null)===(r.alternative.reason==="ok")));
+    passed+=4;
+    if(!sample) assert.equal(paired.summary.length,expected.size);
+    for(const [label,methods] of expected) {
+      const g=paired.summary.find(r=>r.label===(label==="All records"?"All selected":label));
+      const base=methods.get("primary_alongside_"+rule),delta=methods.get("primary_minus_"+rule);
+      compare(g.main,methods.get("primary").supported);
+      compare(g.other,methods.get(rule).supported);
+      compare(g.both,base.supported);
+      compare(g.mainMean,base.mean);
+      compare(g.difference,delta.mean);compare(g.medianDifference,delta.median);
+      compare(g.omitDistrict?.[0]??null,delta.min_drop_district);
+      compare(g.omitDistrict?.[1]??null,delta.max_drop_district);
+      compare(g.otherMean,base.mean===""?"":Number(base.mean)-Number(delta.mean));
+    }
+    if(rule==="season") {
+      await screen("matched-rules","#matched-rules");
+      await viewport(320,720,true);await widthCheck();
+      await test(el("matched-table")+".scrollWidth<="+el("matched-table")+".clientWidth && "+
+        "getComputedStyle(document.querySelector('#matched-table tbody tr')).display==='grid'",
+        "Mobile flight comparison keeps the difference beside both means");
+      await screen("mobile-rules","#matched-rules");await viewport(1480,1040);
+    }
+  }
+  await change("group-by","district");
+  await test(el("matched-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
+    "Matching districts on the shared sample");
+  await change("group-by","activity");
+  await evaluate("document.querySelector('#matched-rules summary').click()");
+  console.log("Checked five alternative rules across",expected.size,"groups against aerial-summary.csv");
+}
 async function filteredRecords(home) {
   // Independent sums from regions.csv.gz and history/activities.csv.
   // Use the published roster or the documented eleven-record check.
@@ -757,7 +816,10 @@ async function filteredRecords(home) {
     await test("!/undefined|NaN|Infinity/.test("+panel+".textContent) && "+
       el("selection-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
       "Support and sensitivity table for "+k);
-    if(k==="event") await screen("selection-aerial");
+    if(k==="event") {
+      await screen("selection-aerial");
+      await compareFlightRules();
+    }
     if(k==="extra" && rows.some(r=>r.id==="6976004010602")) {
       const trips=await downloaded("save-comparison","activities-extra-activity.json");
       assert.equal(trips.summary[0].n,rows.length-1);

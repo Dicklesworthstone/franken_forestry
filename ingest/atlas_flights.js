@@ -114,6 +114,10 @@ async function flightIndex(encoded,record) {
   check(contrasts[0].reason===row.flight.reason && contrasts[0].contrast===row.flight.contrast &&
     contrasts.at(-1).contrast===row.flight.prior && contrasts.at(-1).reason===row.flight.prior_reason,
     "Different primary aerial contrast");
+  for(const t of contrasts.slice(1,-1)) {
+    const other=row.flight.alternatives[t.variant];
+    check(other.reason===t.reason && other.value===t.contrast,"Different aerial sensitivity result");
+  }
   const d=row.flight.shift;
   if(catalog.aerial.alignment) {
     const w=contrasts[0].weight;

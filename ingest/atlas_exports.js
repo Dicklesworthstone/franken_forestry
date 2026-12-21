@@ -37,16 +37,21 @@ function omissions(rows,metric) {
   }
   return [...n].sort((a,b)=>b[1]-a[1] || a[0].localeCompare(b[0]));
 }
-function comparisonExport(c,rows,filters,metric,group) {
+function comparisonExport(c,rows,filters,metric,group,rule=null) {
   const [label,units,,definition,measure]=outcomes[metric];
+  const paired=metric==="event" && rule!=null;
   return {format:"Timberland field atlas comparison",version:1,...sourcePins(c),filters,
     measure:{key:metric,label,units:units.trim()||"index difference",definition},
     acres:selectedArea(rows,c.blocks),groupBy:group,
     weighting:"One vote per supported activity. Each mapped region counts once for distinct or repeated land.",
     summary:groupStats(rows,group,measure),omitted:omissions(rows,metric).map(([reason,n])=>({reason,n})),
+    ...(paired?{sameActivities:{rule,alternative:flightRules[rule],
+      difference:"Main minus alternative on records supported under both rules. Each activity has equal weight.",
+      summary:compareRules(rows,group,rule)}}:{}),
     records:rows.map(r=>({id:r.id,activity:r.activity,state:r.state,district:r.district,completed:r.completed,
       survey:r.survey,surveyPosition:r.survey_position,reportedAcres:r.acres,mappedAcres:r.area.mapped_ac,
       value:measure(r)??null,exclusion:excludedBy(r,metric),surveyPacketSHA256:r.sha256,
+      ...(paired?{alternative:ruleReading(r,rule)}:{}),
       photoIndexSHA256:r.flight?.sha256??null}))};
 }
 function pixelHistory(record,id,r,col) {
@@ -119,7 +124,9 @@ function configureExports() {
     if(!matches.length) return;
     const filters=Object.fromEntries(["query",...choiceIDs,"sort"].map(id=>[id,$(id).value]));
     const metric=$("outcome").value,group=$("group-by").value;
-    saveJSON("activities-"+metric+"-"+group+".json",comparisonExport(catalog,matches,filters,metric,group));
+    const rule=metric==="event"?$("other-rule").value:null;
+    const name="activities-"+metric+(rule?"-vs-"+rule:"")+"-"+group+".json";
+    saveJSON(name,comparisonExport(catalog,matches,filters,metric,group,rule));
   });
   on("save-strip","click",()=>{
     if(!current) return;

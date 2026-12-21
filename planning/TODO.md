@@ -275,6 +275,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   unsupported activities, including reasons. Test the earlier period.
 - [ ] Compare four changes in assumptions and the earlier period. Replay
   individual records and summaries. Make the results accessible offline.
+  - [x] Keep the independently supported counts and the two means on
+    common records side by side. Check the downloaded paired differences,
+    medians and district exclusions against the separate summary CSV
+    for all five alternatives. The 26-record trial passed 703 browser
+    assertions, including 16 frames and the 320-pixel comparison layout.
+  - [ ] Repeat for all groups in the complete release and document how
+    support changes between the main and alternative comparisons.
 
 ## Relate earlier or later structure to the same native pixels (ff-wp-03-bmd.41)
 

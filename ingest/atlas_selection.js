@@ -97,6 +97,52 @@ function groupStats(rows,group,measure) {
   return [{label:"All selected",...activityStats(rows,measure)},...groups];
 }
 
+const flightRules={
+  deep:"24 m interior instead of 15 m",
+  far:"24–36 m exterior instead of 12–36 m",
+  shared:"Include the shared interior",
+  season:"Seasonal gap at most 60 days",
+  prior:"Two earlier campaigns"
+};
+function ruleReading(row,rule) {
+  const f=row.flight;
+  if(!f) return {value:null,reason:"outside_selection"};
+  return rule==="prior"?{value:f.prior,reason:f.prior_reason}:f.alternatives[rule];
+}
+function compareRules(rows,group,rule) {
+  check(Object.hasOwn(flightRules,rule),"Unknown comparison rule");
+  const paired=rows.map(row=>{
+    const main=row.flight?.contrast,other=ruleReading(row,rule).value;
+    const both=Number.isFinite(main) && Number.isFinite(other);
+    return {activity:row.activity,district:row.district,completed:row.completed,
+      main,other,base:both?main:null,alternative:both?other:null,delta:both?main-other:null};
+  });
+  const stats=key=>groupStats(paired,group,r=>r[key]);
+  const main=stats("main"),other=stats("other"),base=stats("base"),alt=stats("alternative");
+  return stats("delta").map((d,i)=>{
+    check([main,other,base,alt].every(items=>items[i].label===d.label) &&
+      d.n===base[i].n && d.n===alt[i].n,"Different support groups");
+    return {label:d.label,total:d.total,main:main[i].n,other:other[i].n,both:d.n,
+      mainMean:base[i].mean??null,otherMean:alt[i].mean??null,
+      difference:d.mean??null,medianDifference:d.median??null,omitDistrict:d.drop??null};
+  });
+}
+function drawRules() {
+  const visible=$("outcome").value==="event";
+  $("matched-rules").hidden=!visible;
+  if(!visible) return;
+  const data=compareRules(matches,$("group-by").value,$("other-rule").value),all=data[0];
+  const value=n=>fmt(n,4);
+  text("matched-result",all.both?"Both rules cover "+fraction(all.both,all.total)+" activities. "+
+    "Main mean "+value(all.mainMean)+" · Alternative "+value(all.otherMean)+
+    " · Main minus alternative "+value(all.difference):"No selected activity supports both rules.");
+  const columns=["Group","Main","Alternative","Both","Main mean","Alt. mean","Difference"];
+  table("matched-table",columns,
+    data.map(g=>[g.label,fmt(g.main),fmt(g.other),fmt(g.both),value(g.mainMean),value(g.otherMean),value(g.difference)]));
+  const container=$("matched-table");
+  for(const td of container.querySelectorAll("tbody td")) td.dataset.label=columns[td.cellIndex];
+  container.scrollTop=0;
+}
 function drawSelection() {
   const metric=$("outcome").value,group=$("group-by").value;
   const [,units,digits,help,measure]=outcomes[metric];
@@ -119,6 +165,7 @@ function drawSelection() {
     "Support is shown against all selected records in the group, including those outside the comparison period.");
   text("supported-summary",full.n?fraction(full.n,full.total)+" supported · "+
     fmt(full.districts)+(full.districts===1?" district":" districts"):"No support for this measure");
+  drawRules();
   const excluded=omissions(matches,metric);
   $("omissions").hidden=full.total===full.n;
   text("omission-count","Records without support ("+fmt(full.total-full.n)+")");
@@ -149,6 +196,8 @@ function drawSelection() {
       fmt(g.negative),fmt(g.zero),fmt(g.districts),g.drop?g.drop.map(format).join(" to "):"—"]));
 }
 function configureSelection() {
+  for(const [key,label] of Object.entries(flightRules)) option("other-rule",label,key);
+  on("other-rule","change",drawRules);
   for(const [key,[label]] of Object.entries(outcomes)) {
     if(["event","prior","paired","shift"].includes(key) && !catalog.aerial) continue;
     if(key==="shift" && !catalog.aerial.alignment) continue;

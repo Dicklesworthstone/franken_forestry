@@ -346,6 +346,10 @@ def flight_context(base, folder, rows, sample):
                              prior_reason=prior["reason"],
                              mixed=any(len(d) > 1 for d in days),
                              partial=any(int(p["valid"]) < cal["pixels"] for p in study.photos[key].values()))
+        row["flight"]["alternatives"] = {
+            method: dict(reason=r["reason"], value=float(r["contrast"]) if r["contrast"] else None)
+            for method, r in study.results[key].items() if method not in ("primary", "prior")
+        }
         if study.alignment:
             a = study.alignment[key]
             row["flight"]["shift"] = dict(

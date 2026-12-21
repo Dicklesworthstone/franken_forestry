@@ -5,8 +5,8 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 
 const code=readFileSync(new URL("./atlas_selection.js",import.meta.url),"utf8");
-const {selectedArea,activityStats,groupStats,outcomes}=runInNewContext(
-  code+"\n({selectedArea,activityStats,groupStats,outcomes})",
+const {selectedArea,activityStats,groupStats,outcomes,compareRules}=runInNewContext(
+  code+"\n({selectedArea,activityStats,groupStats,outcomes,compareRules})",
   {check:(ok,message)=>assert.ok(ok,message)}
 );
 const a={id:"A",acres:7,area:{mapped_ac:6},district:"One",activity:"Stand Clearcut (a)",
@@ -55,4 +55,24 @@ test("clearcut variants form a group and empty groups remain visible",()=>{
   assert.equal(groups[2].label,"Commercial Thin");assert.equal(groups[2].n,0);
   const byYear=groupStats([a,b,c],"year",outcomes.height[4]);
   assert.equal(byYear[1].label,"2021");assert.equal(byYear[1].median,8);
+});
+
+test("a large unpaired change cannot move the difference on common support",()=>{
+  const rows=[a,b,c].map((row,i)=>({...row,flight:{...row.flight,
+    alternatives:{deep:{value:[-.2,null,.7][i]}}}}));
+  const [all,cuts,thin]=compareRules(rows,"activity","deep");
+  assert.deepEqual([all.main,all.other,all.both,all.mainMean,all.otherMean,all.difference],[2,2,1,0,-.2,.2]);
+  assert.equal(cuts.both,1);
+  assert.equal(thin.other,1);
+  assert.equal(thin.difference,null);
+  assert.equal(thin.medianDifference,null);
+  assert.equal(all.omitDistrict,null);
+  assert.throws(()=>compareRules(rows,"activity","stale"));
+});
+
+test("paired arithmetic includes supported zeros and leaves out only contributing districts",()=>{
+  const d={...b,district:"Four",flight:{contrast:.2,prior:.2}};
+  const [all]=compareRules([a,b,c,d,{...c,flight:undefined}],"district","prior");
+  assert.deepEqual([all.total,all.main,all.other,all.both,all.difference],[5,3,3,2,.1]);
+  assert.deepEqual([...all.omitDistrict],[0,.2]);
 });

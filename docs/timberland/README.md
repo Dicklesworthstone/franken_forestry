@@ -221,6 +221,18 @@ can cover different activities. Choose **Aerial change across minus earlier**
 to subtract the earlier result within each activity supported in both
 periods before computing the group summary.
 
+To see why a result changes, choose **Aerial change across completion**
+and open **Compare flight rules on the same activities**. Try the 24 m
+interior or the season restriction. Compare the two support counts
+first. The **Both** column counts records that survived both rules.
+Only those records contribute to either mean in this table. The last
+column subtracts the alternative from the main contrast within each
+record, then averages the differences. A blank estimate means that
+the two rules had no records in common. The chart below the table
+continues to describe all supported main results. The JSON download
+includes the selected alternative, coverage, exclusion codes and
+paired results for each group.
+
 For a transport comparison, select **In-state mapped road**, **In-state
 share in gaps** or **Extra distance to a substitute**. Each uses the
 unrounded one-way lengths. Only the last measure compares two choices.

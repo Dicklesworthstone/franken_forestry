@@ -280,13 +280,14 @@
         </div>
         <section id="site" hidden aria-labelledby="site-title">
           <div class="row heading">
-            <h3 id="site-title">One location over time</h3>
+            <h3 id="site-title" tabindex="-1">One location over time</h3>
             <div class="controls">
               <button id="site-save" disabled>Save observations</button>
               <button id="site-close" class="text">Clear point</button>
             </div>
           </div>
           <strong id="site-coordinates"></strong>
+          <div id="site-shared" class="readout row" hidden></div>
           <div id="site-message" role="status" aria-live="polite"></div>
           <button id="site-retry" hidden>Retry local files</button>
           <div id="site-result" hidden>
@@ -329,6 +330,7 @@
             </details>
           </div>
         </section>
+        <button class="text" id="photo-overlap" aria-controls="same-ground" hidden>Check this ground in overlapping records ↓</button>
         <details>
           <summary>All eight campaigns and their footprint coverage</summary>
           <p class="hint">Date counts use all 1 m centers in the polygon. Image statistics use valid
@@ -446,6 +448,22 @@
       </div>
       <details id="overlap-list"><summary id="overlap-title"></summary>
         <div id="overlap-links"></div>
+      </details>
+      <details id="same-ground" hidden>
+        <summary>Do the photographs agree on shared ground?</summary>
+        <label>Compare this activity with<select id="shared-peer"></select></label>
+        <p id="shared-count" role="status"></p>
+        <div id="shared-study">
+          <p class="hint">Pick a campaign to compare exports made for the two records.
+            Each center needs two valid images with the same known date.
+            A difference in any of the four bands counts once.</p>
+          <div id="shared-years" role="group" aria-label="Campaign on shared ground"></div>
+          <div id="shared-example" class="readout" aria-live="polite"></div>
+          <p class="hint">The example shows the largest single-band difference. Ties go to the first
+            center from the north, then the west. Each link opens all eight flights at that exact point.
+            The largest index difference can occur elsewhere. Matching exports can share a misplaced
+            boundary or a wrong date.</p>
+        </div>
       </details>
       <details><summary>Planning, source fields and grid scales</summary>
         <div class="views"><div id="area-fields"></div><div id="area-grids"></div></div>

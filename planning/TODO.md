@@ -205,8 +205,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   area. Keep the named tiles distinct from low-resolution overviews.
 - [x] Read and replay 24 GeoTIFFs at three locations across all campaigns.
   Check masks, four bands, 1 m grid and the 2021 delivery date mismatch.
-- [ ] Retrieve the remaining bounded windows and verify all 11,208
+- [x] Retrieve the remaining bounded windows and verify all 11,208
   export addresses against 952 source image objects. Rehash offline.
+  The second offline decode reproduced the image inventory SHA-256
+  `47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55`.
+  Of 8,315,128,800 positions in the export rectangles, 2,139 lack values.
 - [x] Match USDA acquisition polygons. Preserve missing, ambiguous and
   cross-year dates. Check temporal order against the reported activity.
   Recover 4,334 features from 109 replies and check 1,013,679 points.
@@ -238,6 +241,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     request differences, acquisition days and disagreement counts.
     - [x] Match all 752 pairs with independently windowed masks.
       Count 18,902,883 shared positions at 1 m and 2,100,355 at 3 m.
+    - [x] Recompute all 6,016 rows from the GeoTIFFs. Of 151,223,064
+      paired positions, seven are missing on both sides. All four
+      bands agree at 151,223,057 comparable positions. Retain the
+      400 rows with no 1 m centers. Manifest SHA-256
+      `dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78`.
   - [ ] Link each example to the same ground in both activities.
     Verify the measured values and links in the local viewer.
   - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)

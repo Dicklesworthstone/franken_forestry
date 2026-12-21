@@ -20,12 +20,13 @@ from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regi
 from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
 from atlas_verify_pairs import (RELEASE as PAIRS_RELEASE, SAMPLES as SAMPLES_RELEASE,
                                 inventory as pairs_inventory, sampled, view as pair_view)
+from atlas_verify_repeated import RELEASE_PIN as REPEATED_RELEASE, view as overlap_view
 from atlas_verify_structure import comparison_inventory
 from atlas_verify_roads import view as trip_view
 from atlas_verify import checked, grouped, index as table_by_id, inventories, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "trips", "screen")
+         "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "overlap", "trips", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_source.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -49,11 +50,12 @@ LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 ACTIVITY_CATALOG = "895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0"
 TRIP_RELEASE = "6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979"
+IMAGE_RELEASE = "47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55"
 HOME = "4524870010602"
 AERIAL = "structure/aerial/"
 PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
                  "alignment.csv", "alignment-summary.csv", "alignment.json",
-                 "views.json", "images.json"}
+                 "views.json", "images.json", "repeated.csv", "repeated.json"}
 FILES = {
     "Field measurements": {
         "structure/field/structure.csv": "Activity summaries and uncertainty",
@@ -71,6 +73,8 @@ FILES = {
         AERIAL+"alignment.csv": "Four 3 m offsets and common support",
         AERIAL+"alignment-summary.csv": "Sensitivity to image displacement by activity type",
         AERIAL+"alignment.json": "Displacement test receipt",
+        AERIAL+"repeated.csv": "Same-day pixels in overlapping activity exports",
+        AERIAL+"repeated.json": "Overlap counts and source digests",
         AERIAL+"views.json": "Photo and comparison file digests",
         AERIAL+"images.json": "Source GeoTIFF receipts",
         AERIAL+"windows.json": "Image objects and request windows",
@@ -316,6 +320,8 @@ def flight_context(base, folder, rows, sample):
     study = Study(base, folder if sample else None,
                   alignment=not sample or (folder/"aerial/alignment.json").is_file())
     registry = study.registry
+    if not sample and registry["images"] != IMAGE_RELEASE:
+        raise ValueError("Different source image collection")
     keys = registry["records"].keys()
     roster = {r["id"] for r in rows}
     if not keys <= roster or (not sample and keys != roster):
@@ -392,7 +398,10 @@ def inventory(base, folder, sample):
     blocks = area_context(base, obj["rows"])
     pair_context(base, obj["rows"])
     aerial = flight_context(base, folder, obj["rows"], sample)
+    repeated = None
     if not sample:
+        repeated = overlap_view(base, REPEATED_RELEASE, aerial["images"], set(keys))
+        aerial["repeated"] = repeated["sha256"]
         expected = {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz"}
         if obj["study_sha256"].keys() != expected:
             raise ValueError("Incomplete comparison tables")
@@ -403,7 +412,8 @@ def inventory(base, folder, sample):
             with opener(fields/name, "rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
                     raise ValueError("Different rendered comparison table")
-    return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
+    return dict(obj, locator=geo, aerial=aerial, repeated=repeated, blocks=blocks,
+                locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
                 catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE, pairs_sha256=PAIRS_RELEASE,
                 samples_sha256=SAMPLES_RELEASE, trips=trip_view(base/"structure/access", TRIP_RELEASE, set(keys)),
                 home=HOME if HOME in keys else keys[0]), tiffs

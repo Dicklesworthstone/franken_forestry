@@ -21,7 +21,7 @@ TESTS = (
     "treatment_overlap", "treatment_timing",
 )
 EXTRAS = ("LICENSE", *(f"ingest/test_{name}.py" for name in TESTS),
-          *(f"ingest/test_atlas_{name}.mjs" for name in ("exports", "selection", "site", "transect", "trips")))
+          *(f"ingest/test_atlas_{name}.mjs" for name in ("exports", "overlap", "selection", "site", "transect", "trips")))
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]*")
 STAMP = (1980, 1, 1, 0, 0, 0)
 MODE = 0o100644 << 16

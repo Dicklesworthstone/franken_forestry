@@ -177,6 +177,7 @@ function showSite(record) {
   paintSite();
   $("site-result").hidden=false;
   $("site-save").disabled=false;
+  showSharedSite(record);
   const n=readings.filter(r=>r.point.ok).length,dated=readings.filter(r=>isoDay(r.point.day)).length;
   const mixed=readings.filter(r=>Object.keys(r.square30m.dates).length>1).length;
   text("site-message",fraction(n,8)+" valid images · "+dated+" unambiguous dates at the point · "+
@@ -184,6 +185,8 @@ function showSite(record) {
 }
 function resetSite() {
   ++siteTicket;
+  $("site-shared").hidden=true;
+  $("site-shared").replaceChildren();
   $("site").hidden=true;$("site-result").hidden=true;$("site-retry").hidden=true;
   $("site-save").disabled=true;
   $("site-message").setAttribute("role","status");
@@ -229,12 +232,13 @@ function configureSite() {
   on("site-follow","click",()=>{
     if(!current?.flights?.frames || !photoMap.point) return;
     current.site=photoMap.point.map(Math.floor);
+    current.overlap=null;
     linkRecord();readSite(current);
     $("site").scrollIntoView();
   });
   on("site-close","click",()=>{
     if(!current) return;
-    current.site=null;
+    current.site=null;current.overlap=null;
     resetSite();linkRecord();
     $("site-follow").focus();
   });

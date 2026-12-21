@@ -57,6 +57,10 @@ function renderOptions() {
     ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
     ["incomplete","Gaps in photo coverage"]]) option("evidence",label,v);
   if(catalog.aerial?.alignment) option("evidence","Image offsets span zero","spans");
+  if(catalog.repeated) {
+    option("evidence","Photo centers shared with another record","sharedPhoto");
+    option("evidence","Missing image on shared ground","sharedGap");
+  }
   option("evidence","In-state gaps at least as long as road","longgap");
   option("evidence","Substitute in the other state","otherstate");
   option("evidence","Destination changes when counting gaps","gapchange");
@@ -78,6 +82,8 @@ function filterRows() {
       gridEdge:a.edits.some(e=>e.layer==="footprint"),insetEdge:a.edits.some(e=>e.layer==="interior"),
       photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
       noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial,
+      sharedPhoto:a.links.some(([peer])=>overlapSeries(catalog,r.id,peer)?.some(x=>x.compared)),
+      sharedGap:a.links.some(([peer])=>overlapSeries(catalog,r.id,peer)?.some(x=>x.missing_either)),
       spans:r.flight?.shift?.spans,longgap:longGap(trips[0]),
       otherstate:trips[3].reason==="ok" && trips[3].destination_state!==r.state,
       gapchange:changesSite(trips[1],trips[2]),detour:outcomes.extra[4](r)>=10
@@ -123,7 +129,8 @@ function listRows() {
 }
 function linkRecord() {
   const hash=current ? "#id="+current.row.id+"&year="+$("year").value+
-    (current.useSecond?"&points=second":"")+lineFragment()+(current.site?"&at="+current.site.join(","):"") : "";
+    (current.useSecond?"&points=second":"")+lineFragment()+(current.site?"&at="+current.site.join(","):"")+
+    (current.overlap?"&peer="+current.overlap.peer+"&flight="+current.overlap.item.campaign:"") : "";
   if (location.hash!==hash) window.history.replaceState(null,"",location.pathname+hash);
 }
 function setNotice(message,error=false) {
@@ -158,6 +165,7 @@ function resetVisuals(year,strip) {
   showPair();
   pointSources();
   showArea();
+  showOverlap();
   $("variant").value="0";showContrast();
   showChecks();
   showAccess();
@@ -180,7 +188,7 @@ function resetVisuals(year,strip) {
   resetPhotos();
   $("record").dataset.id=s.activity_cn;
 }
-async function select(id,year,requested=false,rawLine=null,useSecond=false,rawSite=null) {
+async function select(id,year,requested=false,rawLine=null,useSecond=false,rawSite=null,peer=null,flight=null) {
   const ticket=++generation;
   const row=byID.get(id);
   current=null;
@@ -210,6 +218,7 @@ async function select(id,year,requested=false,rawLine=null,useSecond=false,rawSi
     }
     const strip=rawLine==null?null:restoreLine(rawLine,record.win);
     if(rawSite!=null) record.site=restoreSite(rawSite,record);
+    if(peer!=null || flight!=null) record.overlap=restoreOverlap(catalog,record,peer,flight);
     current=record;
     setNotice("");
     resetVisuals(year,strip);
@@ -255,9 +264,11 @@ function configureScreen() {
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),
+    ...(catalog.repeated?[["Shared photo measurements SHA-256",catalog.repeated.sha256]]:[]),
     ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
   configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();
+  configureOverlap();
   configureSelection();
   configureExports();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
@@ -294,7 +305,7 @@ function configureScreen() {
   let pending;
   window.addEventListener("resize",()=>{clearTimeout(pending);pending=setTimeout(resizeViews,80);});
   function followLink(params) {
-    const requested=["id","year","line","points","at"].some(k=>params.has(k));
+    const requested=["id","year","line","points","at","peer","flight"].some(k=>params.has(k));
     const id=params.has("id")?params.get("id"):catalog.home;
     const year=params.has("year")?Number(params.get("year")):null;
     if (requested) {
@@ -302,10 +313,12 @@ function configureScreen() {
       $("query").value="";
     }
     matches=filterRows();listRows();
-    const malformed=["line","points","at"].some(k=>params.has(k) &&
+    const malformed=["line","points","at","peer","flight"].some(k=>params.has(k) &&
       (params.getAll(k).length!==1 || params.getAll("id").length!==1)) ||
+      params.has("peer")!==params.has("flight") || (params.has("peer") && !params.has("at")) ||
       params.has("points") && params.get("points")!=="second";
-    select(malformed?"":id,year,requested,params.get("line"),params.has("points"),params.get("at"));
+    select(malformed?"":id,year,requested,params.get("line"),params.has("points"),params.get("at"),
+      params.get("peer"),params.get("flight"));
   }
   window.addEventListener("hashchange",()=>followLink(new URLSearchParams(location.hash.slice(1))));
   followLink(initial);

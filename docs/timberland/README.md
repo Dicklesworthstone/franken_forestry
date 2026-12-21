@@ -25,6 +25,7 @@ The national map and earlier inventory pages are supporting views.
 | How can I reproduce these measurements? | `guide.html` and `atlas.json` | A method, its source references and the expected file digests |
 | Where is estimated timberland concentrated? | `national/index.html` | One FIA reporting area across all owners |
 | What changed before and after the recorded work? | `structure/history/activities.csv` | A dated record linked to its annual history and nearby comparison |
+| Did overlapping exports return the same colors? | `structure/aerial/repeated.csv` | A pair of activity polygons in one campaign, with counts and a shared 1 m location where available |
 | What did the agency report doing here? | `national/treatments.html` | One activity identifier and its mapped footprint |
 | Did two signals affect the same ground? | `national/overlap.html` | A group of distinct 30 m locations for the 2023–25 comparison |
 | How uncertain is the regional starting inventory? | `us-timberland/atlas/index.html` | Supporting FIA inventory snapshot |
@@ -994,6 +995,13 @@ dimensions of each GeoTIFF. Masked values, all-black and all-white
 four-band observations are excluded. The [display packets](../../ingest/atlas_naip_tiles.py)
 retain all four bands and the resulting validity mask.
 
+The offline replay read all 11,208 saved GeoTIFFs, totaling
+37,525,886,523 bytes. Their rectangles contain 8,315,128,800 pixel
+positions. Of these, 2,139 lacked a usable four-band value. These
+counts include margins and repeats across activities and campaigns.
+They measure the contents of the downloads. Use `photos.csv` for the
+count **inside** each polygon.
+
 The projected grid uses EPSG 5070. At the actual polygon vertices,
 the largest numerical difference from the LCMS Albers coordinates
 was under 0.000023 m. Each 3 m sample uses the center of the middle
@@ -1043,6 +1051,53 @@ comparing the separate exports on that ground.
 This checks agreement between requests. Even identical bytes can
 share a geometric offset, an incorrect date or a mosaic artifact.
 These comparisons cannot establish positional accuracy in the field.
+
+#### What matched
+
+The [comparison](../../ingest/atlas_repeated.py) found **no differences
+in the four bands** at 151,223,057 same-day positions across eight
+campaigns. All had defined, matching image ratios. All 16,802,840
+nested 3 m comparisons agreed as well. No flight dates conflicted or
+were missing at the shared positions.
+
+| Export requests at the shared center | Positions | Comparable | Different |
+| --- | ---: | ---: | ---: |
+| Identical | 4,161,536 | 4,161,529 | 0 |
+| Same ordered image IDs, different windows | 105,121,684 | 105,121,684 | 0 |
+| Different ordered image lists | 41,939,844 | 41,939,844 | 0 |
+
+An image list can include tiles far from the center. Different lists
+can still use the same tile there. Of 752 pairs, 736 are in Louisiana
+and 16 in Texas. Only 702 have a shared 1 m center and 641 have a
+shared 3 m center. The 50 pairs without a 1 m center account for
+400 of the 6,016 campaign rows. They provide no test of agreement.
+The other 5,616 rows each have a measured example.
+
+To inspect a pair, select **Photo centers shared with another record**
+in the Evidence filter. This finds 699 activities. Under **Area**,
+expand **Do the photographs agree on shared ground?** Choose a second
+record and campaign. The color swatches use red, green and blue.
+The four numbers include near infrared. Follow either link to see
+the eight flights, the nearest survey cell and the annual history.
+The highlighted frame identifies the campaign. The annual slider
+starts in the year of the photographed day, which can differ from
+the campaign year.
+
+For example, choose `2654207010602` and `4788849010602` in 2010.
+Both show 85, 112, 104, 198 on July 15 at E 295,091.5 m,
+N 974,293.5 m. The first window places it at column 296, row 61.
+The second puts it at column 806, row 241. The address for the first
+view ends in `#id=2654207010602&year=2010&at=296,61&peer=4788849010602&flight=2010`.
+Use the link above the images to move between the records.
+
+**Missing image on shared ground** finds the only pair with missing
+values, `6252674010602` and `6252696010602` in Texas. In 2024 both
+exports lacked values at the same seven positions. The comparison
+covers 131,075 of 131,082 shared positions and all 14,566 nested
+centers. The [display reader](../../ingest/atlas_verify_repeated.py)
+checks the saved table against the packed frames. It locates each
+center by projected coordinate, decodes the dates separately for
+the two records and compares the bands before computing ratios.
 
 ### Comparing the same ground on dated aerial photographs
 

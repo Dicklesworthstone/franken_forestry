@@ -3,7 +3,8 @@ function sourcePins(c) {
   return {edition:c.sample?"test selection":c.review?"isolated full check":"published",
     sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,grids:c.grid_sha256,
       surveyPairs:c.pairs_sha256??null,secondPoints:c.samples_sha256??null,roads:c.trips?.sha256??null,
-      aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
+      aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,
+      overlappingPhotos:c.repeated?.sha256??null,code:c.code_sha256}};
 }
 function excludedBy(r,metric) {
   if(Number.isFinite(outcomes[metric][4](r))) return null;

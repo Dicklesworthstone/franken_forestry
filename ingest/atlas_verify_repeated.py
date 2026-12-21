@@ -19,11 +19,13 @@ from atlas_verify_aerial import CALENDAR, CAMPAIGNS, Study, WINDOWS, verify_file
 from atlas_verify_area import FILES, RELEASE
 
 KINDS = ("same_request", "same_ids_other_window", "different_ids")
+RELEASE_PIN = "dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78"
 COUNTS = ("positions", "positions_3m", "missing_a", "missing_b", "missing_either",
           "unknown_day", "different_day", "compared", "changed", "compared_3m", "changed_3m",
           "sum_abs", "ratios", "changed_ratios",
           *(k+s for k in KINDS for s in ("", "_compared", "_changed")))
 SAMPLE = ("east_m", "north_m", "day", "request", "rgbn_a", "rgbn_b")
+COLUMNS = {"activity_a", "activity_b", "state", "campaign", "feed", *COUNTS, "max_band", "max_index", *SAMPLE}
 
 
 def values(row):
@@ -41,18 +43,33 @@ def values(row):
             "Inconsistent repeated support")
     lost = n["positions"]-n["compared"]
     days = n["unknown_day"]+n["different_day"]
-    require(max(days, n["missing_either"]) <= lost <= days+n["missing_either"], "Missing observations")
+    require(max(days, n["missing_either"], n["positions_3m"]-n["compared_3m"]) <= lost <= days+n["missing_either"],
+            "Missing observations")
+    require(n["changed"]-n["changed_3m"] <= n["compared"]-n["compared_3m"]
+            and bool(n["changed"]) == bool(n["sum_abs"]), "Inconsistent changed counts")
     require(all(bool(row[k]) == bool(n["compared"]) for k in (*SAMPLE, "max_band"))
             and bool(row["max_index"]) == bool(n["ratios"]), "Missing or unsupported observation")
-    if n["ratios"]:
-        value = float(row["max_index"])
+    value = float(row["max_index"]) if n["ratios"] else None
+    if value is not None:
         require(0 <= value <= 2 and bool(value) == bool(n["changed_ratios"]), "Index range mismatch")
     if n["compared"]:
         require(all(re.fullmatch("[0-9a-f]{8}", row[k]) for k in ("rgbn_a", "rgbn_b"))
                 and row["request"] in KINDS and n[row["request"]+"_compared"], "Bad example")
-        diff = max(abs(u-v) for u, v in zip(bytes.fromhex(row["rgbn_a"]), bytes.fromhex(row["rgbn_b"])))
+        a, b = (bytes.fromhex(row[k]) for k in ("rgbn_a", "rgbn_b"))
+        changes = [abs(u-v) for u, v in zip(a, b, strict=True)]
+        diff = max(changes)
         require(diff == count(row, "max_band") and bool(diff) == bool(n["changed"])
-                and max(n["changed"], diff) <= n["sum_abs"] <= 4*diff*n["changed"], "Different band example")
+                and (not diff or n[row["request"]+"_changed"])
+                and n["changed"]+max(0, sum(changes)-1) <= n["sum_abs"] <= 4*diff*n["changed"],
+                "Different band example")
+        denom = (a[0]+a[3])*(b[0]+b[3])
+        if denom:
+            numer = 2*abs(a[0]*b[3]-b[0]*a[3])
+            require(value is not None and numer/denom <= value and (not numer or n["changed_ratios"]),
+                    "Different example index")
+        else:
+            require(n["ratios"] < n["compared"], "Unsupported example index")
+        require(date.fromisoformat(row["day"]).isoformat() == row["day"], "Noncanonical example date")
     return n
 
 
@@ -65,6 +82,7 @@ def inventory(base, pin, images):
             and info["windows"] == WINDOWS and info["images"] == images, "Changed source inventories")
     products(folder, info, {"repeated.csv"})
     plan = checked(folder/"windows.json", WINDOWS)["activities"]
+    calendar = checked(folder/"calendar.json", CALENDAR)["records"]
     records = {}
     sums = Counter()
     peak = []
@@ -77,13 +95,18 @@ def inventory(base, pin, images):
         records[a, b] = {}
         for year in CAMPAIGNS[state]:
             feed = str(year) if year < 2024 else "current"
-            r = next(rows)
+            r = next(rows, None)
+            require(r is not None and r.keys() == COLUMNS and None not in r.values(), "Missing or malformed pair row")
             check(r, activity_a=a, activity_b=b, state=state, campaign=year, feed=feed,
                   positions=pair["centers_1m"], positions_3m=pair["centers_3m"])
             nums = values(r)
             sums.update(nums)
             sums.update(rows=1, supported=int(bool(nums["compared"])), different=int(bool(nums["changed"])))
             if r["max_band"]:
+                for key in (a, b):
+                    require(calendar[key]["campaigns"][feed]["counts"].get(r["day"], 0) > 0,
+                            "Example date absent from activity")
+                    at(plan[key]["window"], r)
                 peak.append(int(r["max_band"]))
             if r["max_index"]:
                 ratios.append(float(r["max_index"]))
@@ -111,10 +134,12 @@ def view(base, pin, images, keys):
             continue
         items = []
         for row in group.values():
-            item = {k: int(row[k]) for k in ("campaign", "positions", "compared", "changed", "compared_3m",
-                                             "changed_3m", "ratios", "changed_ratios")}
+            item = {k: int(row[k]) for k in ("campaign", "positions", "positions_3m", "compared", "changed",
+                                             "compared_3m", "changed_3m", "ratios", "changed_ratios",
+                                             "missing_either", "unknown_day", "different_day")}
             if item["compared"]:
                 item.update(a=at(plan[a]["window"], row), b=at(plan[b]["window"], row),
+                            east=float(row["east_m"]), north=float(row["north_m"]),
                             day=row["day"], request=row["request"], peak=int(row["max_band"]),
                             left=row["rgbn_a"], right=row["rgbn_b"])
             if item["ratios"]:
@@ -151,7 +176,10 @@ def frame(study, key, feed, pin):
     file = study.registry["records"][key]["campaigns"][feed]
     data = verify_file(study.dest/"views"/feed/(key+".js"), file, read=True)
     meta, fields = packet(data, pin, key, dict(delta=[4, h, w], valid=[(h*w+7)//8], dates=[h, w]), feed)
+    dates = study.cal["records"][key]["campaigns"][feed]
     require(meta["window"] == win and meta["calendar"] == CALENDAR
+            and meta["dates"] == study.cal["groups"][dates["item"]]["dates"]
+            and fields["dates"] == raster(study.days, dates["raster"], h*w)
             and [box["box"] for box in meta["boxes"]] == source["boxes"]
             and [box["ids"] for box in meta["boxes"]] == source["flights"][feed], "Unexpected boxes")
     raw = np.frombuffer(fields["delta"], dtype="u1").reshape(4, h, w)

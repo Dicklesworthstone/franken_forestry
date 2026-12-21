@@ -31,6 +31,9 @@ const secondPoints=JSON.parse(readFileSync(join(pairsFolder,"samples.json"),"utf
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const alignment=existsSync(join(dirname(photos),"alignment.json"));
+const evidenceDir=mkdtempSync(join(tmp,"field-browser-"));
+console.log("Browser evidence",evidenceDir);
+const overlaps=sample?null:sharedLocations();
 const browser=process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 // Fresh local browser state, independent of any previous atlas or user profile.
 // Browser artifacts and the actual downloaded evidence stay on the data disk.
@@ -112,7 +115,7 @@ async function screen(name,selector) {
   await evaluate(selector?"document.querySelector("+JSON.stringify(selector)+").scrollIntoView()":"scrollTo(0,0)");
   await delay(120);
   const {data}=await call("Page.captureScreenshot",{format:"png"});
-  writeFileSync(join(tmp,"field-check-"+name+".png"),Buffer.from(data,"base64"));
+  writeFileSync(join(evidenceDir,name+".png"),Buffer.from(data,"base64"),{flag:"wx"});
 }
 let passed=0;
 async function test(expression,label) {
@@ -135,7 +138,7 @@ async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
 }
 async function downloaded(button,name) {
-  const folder=join(tmp,"jade-atlas-chrome","export-checks");
+  const folder=join(evidenceDir,"exports");
   mkdirSync(folder,{recursive:true});
   assert.equal(realpathSync(folder),folder);
   await call("Browser.setDownloadBehavior",{behavior:"allowAndName",downloadPath:folder,eventsEnabled:true},null);
@@ -153,9 +156,10 @@ async function downloaded(button,name) {
       const data=readFileSync(join(folder,status.guid),"utf8");
       const result=JSON.parse(data);
       assert.equal(result.sha256.surveyCatalog,manifest.activity_catalog);
+      assert.equal(result.sha256.overlappingPhotos,manifest.aerial?.repeated??null);
       assert.equal(result.edition,sample?"test selection":review?"isolated full check":"published");
       console.log("Export",name,"SHA-256",createHash("sha256").update(data).digest("hex"));
-      passed+=5;
+      passed+=6;
       return result;
     }
     await delay(60);
@@ -416,6 +420,121 @@ async function photoControls(home) {
   }
 }
 
+// Derive both bookmarks from the projected position in the CSV, independently
+// of the local offsets and image lists embedded by the page builder.
+function sharedLocations() {
+  const dir=dirname(photos);
+  const plan=JSON.parse(readFileSync(join(dir,"windows.json"),"utf8")).activities;
+  const csv=readFileSync(join(dir,"repeated.csv"),"utf8");
+  assert.ok(!csv.includes('"') && !csv.includes("\r"),"Unexpected quoting or newline in numeric comparison data");
+  const [header,...lines]=csv.trimEnd().split("\n"), names=header.split(",");
+  assert.equal(lines.length,6016);
+  const out=new Map();
+  for(const line of lines) {
+    const values=line.split(",");
+    assert.equal(values.length,names.length);
+    const r=Object.fromEntries(names.map((k,i)=>[k,values[i]]));
+    const {activity_a:a,activity_b:b,campaign,day}=r;
+    function link(key,other) {
+      const {left,top}=plan[key].window;
+      const u=Number(r.east_m)-left-.5,v=top-Number(r.north_m)-.5;
+      return "#id="+key+"&year="+day.slice(0,4)+"&at="+u+","+v+"&peer="+other+"&flight="+campaign;
+    }
+    for(const [id,peer] of [[a,b],[b,a]]) {
+      if(!out.has(id)) out.set(id,new Map());
+      const byPeer=out.get(id);
+      if(!byPeer.has(peer)) byPeer.set(peer,[]);
+      byPeer.get(peer).push({campaign,centers:Number(r.positions),
+        links:Number(r.compared)?[link(id,peer),link(peer,id)]:[]});
+    }
+  }
+  return out;
+}
+let sharedPairs=0,sharedRows=0,sharedLinks=0;
+async function visitShared(id) {
+  const expected=overlaps?.get(id);
+  if(!expected) {
+    await test(el("same-ground")+".hidden && !"+el("shared-peer")+".children.length && !"+
+      el("shared-example")+".children.length","No stale shared image "+id);
+    return;
+  }
+  const actual=await evaluate(`(()=>{
+    const select=document.getElementById("shared-peer"), panel=document.getElementById("same-ground");
+    if(panel.hidden) throw new Error("Missing shared photographs");
+    return Array.from(select.options,option=>{
+      select.value=option.value;
+      select.dispatchEvent(new Event("change"));
+      const buttons=document.querySelectorAll("#shared-years button");
+      const links=Array.from(buttons,b=>{
+        b.click();
+        return [b.value,...Array.from(document.querySelectorAll("#shared-example a"),a=>a.hash)];
+      });
+      return [option.value,document.getElementById("shared-study").hidden,links];
+    });
+  })()`);
+  assert.deepEqual(actual.map(r=>r[0]).sort(),[...expected.keys()].sort(),"Overlap roster "+id);passed++;
+  for(const [peer,hidden,links] of actual) {
+    const items=expected.get(peer);
+    assert.equal(hidden,items[0].centers===0);
+    assert.deepEqual(links,hidden?[]:items.map(r=>[r.campaign,...r.links]),"Same-location links "+id+" and "+peer);
+    passed+=2;
+    if(id<peer) {
+      sharedPairs++;
+      sharedRows+=items.length;
+      sharedLinks+=links.reduce((n,l)=>n+l.length-1,0);
+    }
+  }
+}
+async function sharedControls(home) {
+  if(sample) return;
+  for(const [filter,n] of [["sharedPhoto",699],["sharedGap",2]]) {
+    await change("evidence",filter);
+    await test(el("list")+".children.length==="+n,"Shared image support "+filter);
+  }
+  const gap="6252674010602";
+  await pick(gap);
+  await openPhotos();
+  await key("photo-overlap","Enter");
+  await test(el("same-ground")+".open && document.activeElement==="+el("shared-peer")+" && "+
+    textHas("shared-count","131,082 shared")+" && "+textHas("shared-example","0 of 131,075 differ")+
+    " && "+textHas("shared-example","Missing image on either side 7"),"Seven excluded observations");
+  await screen("shared-gap","#same-ground");
+  await click("reset");await pick(home);
+  await test(textHas("shared-count","no 1 m centers")+" && "+el("shared-study")+".hidden && !"+
+    el("shared-example")+".children.length","Positive area without shared pixels");
+  const a="2654207010602",b="4788849010602";
+  await pick(a);await openPhotos();await click("photo-overlap");
+  await change("shared-peer",b);
+  await evaluate("document.querySelector('#shared-years button').click()");
+  await test(textHas("shared-example","295,091.5")+" && "+textHas("shared-example","974,293.5")+
+    " && "+textHas("shared-example","85 / 112 / 104 / 198")+" && "+textHas("shared-example","2010-07-15"),
+    "Same day and bands at a shared position");
+  await screen("shared-exports","#same-ground");
+  await viewport(390,844,true);await widthCheck();await screen("mobile-shared","#same-ground");
+  await viewport(320,720,true);await widthCheck();await viewport(1380,930);
+  await evaluate("document.querySelector('#shared-example a:last-child').click()");
+  for(const [id,at] of [[b,"806,241"],[a,"296,61"]]) {
+    await ready(id);await siteReady();
+    await test("location.hash.includes('&at="+at+"&peer=') && "+textHas("site-coordinates","295,091.5")+
+      " && "+textHas("site-coordinates","974,293.5")+" && "+textHas("site-readings","85 / 112 / 104 / 198")+
+      " && document.querySelector('#site-grid [aria-current] strong').textContent==='2010'",
+      "Open the correct shared pixel in "+id);
+    if(id===b) {
+      await screen("site-shared","#site");
+      await evaluate("document.querySelector('#site-shared a').click()");
+    }
+  }
+  await click("site-close");
+  await test("!location.hash.includes('&peer=') && !location.hash.includes('&flight=') && "+
+    el("site-shared")+".hidden","Clear shared point");
+  for(const bad of ["&at=296,62&peer="+b+"&flight=2010","&at=296,61&peer="+b,
+    "&at=296,61&peer="+b+"&flight=2010&flight=2010","&peer="+b+"&flight=2010"]) {
+    await evaluate("location.hash="+JSON.stringify("id="+a+bad));
+    await until(el("notice")+".role==='alert'","Invalid pair bookmark");
+    await test(el("record")+".hidden","Bad shared link rejected");
+    await pick(home);
+  }
+}
 async function visitFrames(id) {
   const record=flights[id];
   if(!record) {
@@ -1016,6 +1135,7 @@ async function regression(first) {
   await twoSurveys(home);
   await filteredRecords(home);
   await photoControls(home);
+  await sharedControls(home);
   await tripControls(home);
   await arbitraryLine(home);
   const row=rows.find(r=>r.id===home);
@@ -1129,10 +1249,15 @@ async function regression(first) {
       passed+=2;
     }
     await visit(r);
+    await visitShared(r.id);
     if(args.includes("--frames")) frames+=await visitFrames(r.id);
     if ((index+1)%batch===0) console.log("Validated",index+1,"records through",r.id,"frames",frames);
   }
   console.log("Validated records",selection.length,"of",rows.length);
+  if(!sample && args.includes("--all")) {
+    assert.deepEqual([sharedPairs,sharedRows,sharedLinks],[752,6016,11232]);passed++;
+    console.log("Verified overlap pairs",sharedPairs,"campaign rows",sharedRows,"example links",sharedLinks);
+  }
   if(args.includes("--frames")) {
     if(args.includes("--all")) assert.equal(frames,8*Object.keys(flights).length);
     console.log("Validated distinct aerial frames",frames,"of",8*Object.keys(flights).length);

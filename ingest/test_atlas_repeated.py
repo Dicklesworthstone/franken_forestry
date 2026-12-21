@@ -12,6 +12,50 @@ if GIS:
     import atlas_repeated as repeated
 
 
+class OverlapTable(unittest.TestCase):
+    def setUp(self):
+        self.row = dict.fromkeys(audit.COUNTS, "0")
+        self.row.update(positions="4", positions_3m="2", compared="3", compared_3m="2", ratios="3",
+                        different_ids="4", different_ids_compared="3", missing_a="1", missing_either="1",
+                        day="2022-01-08", request="different_ids", east_m="2.5", north_m="1.5",
+                        rgbn_a="01020304", rgbn_b="01020304", max_band="0", max_index="0.0")
+
+    def test_zero_difference_and_no_observation_are_distinct(self):
+        self.assertEqual(audit.values(self.row)["compared"], 3)
+        none = dict.fromkeys(audit.COUNTS, "0")
+        none.update(dict.fromkeys((*audit.SAMPLE, "max_band", "max_index"), ""))
+        self.assertEqual(audit.values(none)["compared"], 0)
+        for edit in (dict(max_band="0"), dict(sum_abs="1"), dict(day="2019-04-03"), dict(max_index="0.0")):
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                audit.values(dict(none, **edit))
+
+    def test_inconsistent_support_dates_ratios_and_peaks(self):
+        # Two changed points cannot both be outside the two nested samples
+        # when only three points were compared.
+        changed = dict(changed="2", different_ids_changed="2", rgbn_b="02020304", max_band="1",
+                       max_index="0.4", changed_ratios="1", sum_abs="2")
+        altered = dict(self.row, **changed, changed_3m="1")
+        self.assertEqual(audit.values(altered)["changed"], 2)
+        for edit in (dict(changed_3m="0"), dict(sum_abs="1"), dict(max_band="2"),
+                     dict(different_ids_changed="1"), dict(missing_either="0"), dict(positions_3m="4"),
+                     dict(day="2021-02-29"), dict(day="20220108"), dict(max_index="NaN"),
+                     dict(max_index="0.1"), dict(unknown_day="2"), dict(request="same_request"),
+                     dict(rgbn_b="0102030"), dict(ratios="03"), dict(compared_3m="1", positions_3m="3")):
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                audit.values(dict(altered, **edit))
+
+    def test_undefined_index_and_integer_grid_alignment(self):
+        dark = dict(self.row, rgbn_a="00010400", rgbn_b="00010400", max_index="", ratios="0")
+        self.assertEqual(audit.values(dark)["ratios"], 0)
+        with self.assertRaises(ValueError):
+            audit.values(dict(dark, max_index="0.0", ratios="3"))
+        w = dict(left=0, top=3, height=1, width=1)
+        self.assertEqual(audit.at(w, self.row), [2, 1])
+        for edit in (dict(east_m="3.5"), dict(east_m="1"), dict(north_m="3.5"), dict(north_m="nan")):
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                audit.at(w, dict(self.row, **edit))
+
+
 @unittest.skipUnless(GIS, "requires the spatial runtime")
 class SameGround(unittest.TestCase):
     def setUp(self):

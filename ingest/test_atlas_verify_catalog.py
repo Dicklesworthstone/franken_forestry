@@ -14,6 +14,18 @@ def pin(data):
 
 
 class FileInventory(unittest.TestCase):
+    def test_overlapping_activities_must_link_both_ways(self):
+        def record(key, *peers):
+            return dict(id=key, area=dict(links=[[peer, .13] for peer in peers]))
+        def compare(*records):
+            audit.overlap_links(dict(rows=records, repeated=dict(pairs={"1-2": []})))
+        a, b = record("1", "2"), record("2", "1")
+        compare(a, b, record("3"))
+        for rows in ((a,), (a, record("2")), (a, record("2", "2")),
+                     (record("1", "2", "2"), record("2")), (a, b, record("3", "1"))):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                compare(*rows)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

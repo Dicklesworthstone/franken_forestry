@@ -93,6 +93,21 @@ def asset_set(folder, expected, *, quick=False):
     return size
 
 
+def overlap_links(catalog):
+    """Every directed activity link must have exactly one reverse link and one shared photo series."""
+    series = catalog["repeated"]["pairs"]
+    members = {r["id"] for r in catalog["rows"]}
+    seen = set()
+    for row in catalog["rows"]:
+        k = row["id"]
+        for peer, area in row["area"]["links"]:
+            pair = "-".join(sorted((k, peer)))
+            require(k != peer and peer in members and (k, peer) not in seen and pair in series
+                    and area > 0, "Wrong activity overlap link")
+            seen.add((k, peer))
+    require(len(seen) == 2*len(series), "Missing activity overlap links")
+
+
 def scripts(base, root, manifest, catalog, *, quick=False):
     sample = manifest["test_selection"]
     folder = root if sample else base/"structure/inspect"
@@ -154,6 +169,20 @@ def scripts(base, root, manifest, catalog, *, quick=False):
 
     aerial = catalog["aerial"]
     require(aerial == manifest["aerial"] and (sample or aerial), "Wrong aerial inventory")
+    if sample:
+        require(catalog["repeated"] is None and (not aerial or "repeated" not in aerial),
+                "Full comparison in a test selection")
+    else:
+        from atlas_verify_repeated import RELEASE_PIN, view
+        prefix = catalog["root"]+"structure/aerial/"
+        for name, pin in (("images", aerial["images"]), ("views", aerial["views"]),
+                          ("alignment", aerial["alignment"]), ("repeated", RELEASE_PIN)):
+            require(manifest["inputs"][prefix+name+".json"]["sha256"] == pin, "Different aerial release")
+        require(prefix+"repeated.csv" in manifest["inputs"] and aerial["repeated"] == RELEASE_PIN
+                and catalog["repeated"] == view(base, RELEASE_PIN, aerial["images"], set(keys)),
+                "Different shared photo measurements")
+        overlap_links(catalog)
+        print("Verified same-location image pairs", len(catalog["repeated"]["pairs"]), RELEASE_PIN)
     if not aerial:
         return
     folder = root/"aerial" if sample else base/"structure/aerial"

@@ -150,7 +150,9 @@ async function flightFrame(encoded,record,info) {
   for(let start=0;start<bands.length;start+=w) {
     for(let k=start+1;k<start+w;k++) bands[k]+=bands[k-1];
   }
-  return {w,h,size,meta,info,days,valid,dates,bands,frequencies};
+  const frame={w,h,size,meta,info,days,valid,dates,bands,frequencies};
+  checkOverlapPixels(catalog,record,frame);
+  return frame;
 }
 function photoPixel(frame,x,y) {
   const {w,h,size,days,valid,dates,bands}=frame;

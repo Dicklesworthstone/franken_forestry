@@ -184,6 +184,8 @@ canvas{display:block;width:100%;height:100%}
 #site .toggles label{display:flex;gap:6px;align-items:center;min-width:0}
 #site-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:13px 0}
 #site-grid button{padding:0;overflow:hidden;text-align:left;line-height:1.3}
+#site-grid button[aria-current]{border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+#site-shared{flex-wrap:wrap}
 #site-grid .row{padding:6px 8px;gap:2px 5px;flex-wrap:wrap}
 #site-grid small{font-size:.8rem;font-weight:450;color:var(--muted)}
 #site-grid .timing{color:var(--green)}
@@ -269,6 +271,23 @@ canvas{display:block;width:100%;height:100%}
 #overlap-links>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
  font-size:.9rem;padding:9px 0;border-bottom:1px solid var(--line)}
 #overlap-links strong{white-space:nowrap}
+#same-ground label{display:grid;margin-top:12px;gap:4px}
+#shared-peer{width:100%}
+#shared-years{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:12px 0}
+#shared-years button{padding:8px 3px;line-height:1.4}
+#shared-years small{display:block;font-size:.76rem;font-weight:450}
+#shared-years [aria-pressed=true]{background:var(--pine);color:white;border-color:var(--pine)}
+#shared-example{font-size:.9rem;padding:13px;overflow-wrap:anywhere}
+#shared-example .views{margin-top:10px;gap:10px}
+#shared-example a{background:var(--card);border:1px solid var(--line);border-radius:6px;
+  display:grid;grid-template-columns:38px auto;align-items:center;padding:10px;column-gap:10px;text-decoration:none}
+#shared-example a:hover{border-color:var(--green)}
+#shared-example i{height:38px;border-radius:50%;grid-row:1/3;border:1px solid #0001}
+#shared-example a span:last-child{grid-column:1/-1;text-decoration:underline;margin-top:4px}
+@media(max-width:1250px){#shared-years{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:470px){#shared-years{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #shared-example{padding:9px}#shared-example a{padding:8px;font-size:.82rem;grid-template-columns:24px auto}
+  #shared-example i{height:24px}}
 #area-fields dt,#area-grids dt,#overlap-links a{overflow-wrap:anywhere}
 #checks,#hauls{font-size:.9rem}
 .trip-choice{display:flex;gap:10px;align-items:center}

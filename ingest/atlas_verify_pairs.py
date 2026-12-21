@@ -19,7 +19,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_audit_packets import digest, inflate, LIMIT
-from atlas_verify import (FOOTPRINTS, PLAN, by_activity, checked, count, equal, index, products,
+from atlas_verify import (FOOTPRINTS, MEASUREMENTS, PLAN, by_activity, checked, count, equal, index, products,
                           require, sha, verify_sources)
 from atlas_verify_grids import vector
 from atlas_verify_history import match
@@ -28,7 +28,6 @@ FILES = {"surveys.csv", "comparisons.csv", "centers.csv.gz", "projects.csv", "cl
 RELEASE = "427cb2c3dff94c70d505421eb7f7fe55c23a7f36246662d64275c0b788615a9e"
 SAMPLES = "d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705"
 SELECTION = "3b509c61b727f8aac162f51aa6157a4f467e2b37e7606a7bb5fb40c06e73cf6a"
-MEASUREMENTS = "d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695"
 FIELDS = {"cell": "<i4", "core": "|u1", "ground": "<f4", "first": "<i4", "p95": "<f4", "over5": "<i4"}
 POINTS = {"ordinal": "<i4", "x_cm": "<i4", "y_cm": "<i4", "z_cm": "<i4", "height_mm": "<i4",
           "cls": "|u1", "ret": "|u1", "nret": "|u1", "strip": "<u2"}

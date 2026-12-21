@@ -27,6 +27,15 @@ def measurement(x, elevation=3, slope=2):
 
 
 class Pixels(unittest.TestCase):
+    def test_verifier_checks_the_fixed_release_before_trusting_its_product_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            folder = base/"structure/field"
+            folder.mkdir(parents=True)
+            (folder/"structure-comparison.json").write_bytes(b'{"activities":1357,"products":{}}')
+            with self.assertRaisesRegex(ValueError, "Changed structure-comparison"):
+                verifier.verify(base)
+
     def test_altered_summary_weights_and_membership(self):
         def as_csv(rows):
             return list(csv.DictReader(StringIO(s.csv_bytes(rows).decode())))

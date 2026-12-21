@@ -8,13 +8,12 @@ import argparse
 from collections import Counter, defaultdict
 from datetime import date
 import math
-import json
 from pathlib import Path
 from statistics import mean, median, quantiles
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas_verify import (FIELD, PIN, WIDTH, YEARS, by_activity, checked, count, equal, index,
+from atlas_verify import (FIELD, MEASUREMENTS, PIN, WIDTH, YEARS, by_activity, checked, count, equal, index,
                           memberships, products, read_cells, require, sha, table)
 from atlas_verify_history import match
 
@@ -25,6 +24,7 @@ GRID = ("ground_m", "slope_pct", "ground_bins", "radius_m", "first_count", "firs
         "first_over2_pct", "first_over5_pct", "usgs_m", "ground_minus_usgs_m", "interior_15m")
 VARIANTS = ("primary", "all_centers", "any_gap", "full_unit", "terrain", "three_years")
 OUTPUTS = {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz", "structure-groups.csv"}
+RELEASE = "93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215"
 CATEGORIES = ("outside_series", "same_year", "partial_unit", "edge", "shared", "sparse",
               "missing_gap", "disturbed_gap", "missing_class", "removal", "other")
 
@@ -222,12 +222,17 @@ def verify_summary(rows, summaries):
     require(not groups, "Incomplete structure summary")
 
 
+def comparison_inventory(root):
+    spec = checked(root/"structure-comparison.json", RELEASE)
+    require(spec["history"] == PIN and spec["measurements"] == MEASUREMENTS, "Different study population")
+    products(root, spec, OUTPUTS)
+    return spec
+
+
 def verify(base, *, geotiffs=False):
     source = base/"structure"
     root, history = source/"field", source/"history"
-    spec = json.loads((root/"structure-comparison.json").read_bytes())
-    require(spec["history"] == PIN, "Different time series")
-    products(root, spec, OUTPUTS)
+    spec = comparison_inventory(root)
     data = checked(root/"measurements.json", spec["measurements"])
     products(root, data, FIELD)
     prior = checked(history/"manifest.json", PIN)

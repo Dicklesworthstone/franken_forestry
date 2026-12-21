@@ -25,6 +25,8 @@ FOOTPRINTS = "f1c937a287b3b1e089f166028ac5b452b00862b8b69ab51a2d49d714a15169ed"
 EVENTS = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 PLAN = "e2da9a3980efc877ed26386953da91baf02e98136cfa3a63072971cd021c887c"
 ELEVATION = "e0ce00cd6bc35e171261a258c15851c5cd63bb72eb8c1a0eb22f1c6a8f57fc40"
+MEASUREMENTS = "d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695"
+RECEIPTS = "af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854"
 ORIGIN = "https://usgs-lidar-public.s3.amazonaws.com/"
 WIDTH, HEIGHT = 154180, 97279
 FIELD = {"structure.csv", "height-profiles.csv", "surveys.csv", "quality.csv", "native-grid.csv.gz"}
@@ -339,6 +341,17 @@ def verify_sources(root, records, plan, source):
     print("Clips", clips, "buffered memberships", points, "including repeated locations")
 
 
+def inventories(root):
+    acquisition = checked(root/"acquisition.json", RECEIPTS)
+    products(root, acquisition, ACQUISITION)
+    data = checked(root/"measurements.json", MEASUREMENTS)
+    products(root, data, FIELD)
+    require(acquisition["selection"] == data["plan"] == PLAN and acquisition["footprints"] == FOOTPRINTS
+            and acquisition["measurements"] == MEASUREMENTS and data["elevation"] == ELEVATION
+            and data["table"] == EVENTS, "Wrong input releases")
+    return acquisition, data
+
+
 def verify(base, *, files=False):
     source = base/"structure"
     root, history = source/"field", source/"history"
@@ -347,12 +360,7 @@ def verify(base, *, files=False):
     units = checked(source/"footprints-first.json", FOOTPRINTS)["projects"]
     require(sha(base/"national/treatments.csv") == EVENTS
             and sha(source/"elevation-sources.json") == ELEVATION, "Original survey inputs changed")
-    acquisition = json.loads((root/"acquisition.json").read_bytes())
-    products(root, acquisition, ACQUISITION)
-    data = checked(root/"measurements.json", acquisition["measurements"])
-    products(root, data, FIELD)
-    require(acquisition["selection"] == data["plan"] == PLAN and acquisition["footprints"] == FOOTPRINTS
-            and data["elevation"] == ELEVATION and data["table"] == EVENTS, "Wrong input releases")
+    acquisition, data = inventories(root)
     history_manifest = json.loads((history/"manifest.json").read_bytes())
     for name in ("activities.csv", "cell-years.csv.gz", "membership.csv.gz"):
         require(sha(history/name) == history_manifest["products"][name]["sha256"], f"Changed {name}")

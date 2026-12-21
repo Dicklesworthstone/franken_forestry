@@ -221,13 +221,15 @@ class Builder:
     def row(self, key, meta, data, checksum):
         x, y = self.tr.transform(*self.roads[key]["origin"], errcheck=True)
         r, h = meta["summary"], meta["chronology"]
+        observed = int(h["footprint_completed_observed"] or 0)
+        removed = h["footprint_completed_removal"]
+        if not observed and removed not in (None, "", 0, "0"):
+            raise ValueError(f"Removal without observed centers for {key}")
         return dict(id=key, x=round(x), y=round(y), state=r["state"], district=r["district"],
                     activity=r["activity"], completed=r["completed"], survey=r["survey"],
                     phase=r["phase"], coverage=r["structure_pct"], full=r["full_footprint"],
                     acres=float(r["reported_acres"]), height=r["median_cell_p95_m"],
-                    removal=int(h["footprint_completed_removal"] or 0)
-                    if h["footprint_completed_observed"] else None,
-                    observed=int(h["footprint_completed_observed"] or 0),
+                    removal=int(removed) if observed else None, observed=observed,
                     nearby=int(h["neighbour_cells"]), shared=int(h["shared_cells"]),
                     routed=bool(meta["geo"]["route"]), samples=r["sampled_returns"],
                     returns=r["normalized_returns"], centers=r["centers"], supported=r["supported"],

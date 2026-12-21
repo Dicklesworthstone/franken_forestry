@@ -43,6 +43,7 @@
     <label>LiDAR timing<select id="phase"></select></label>
     <label class="wide">Evidence<select id="evidence"></select></label>
   </div>
+  <button id="selection-open" aria-haspopup="dialog">Compare filtered records</button>
   <div class="row results">
     <output id="count" aria-live="polite"></output>
     <select id="sort" aria-label="Sort activities">
@@ -380,6 +381,32 @@
   </article>
 </main>
 </div>
+<dialog id="selection-panel" aria-labelledby="selection-title">
+  <div class="row heading">
+    <h2 id="selection-title">Filtered records</h2><button id="selection-close">Close</button>
+  </div>
+  <p id="selection-scope"></p>
+  <div id="land-summary" class="stats"></div>
+  <p class="hint">Repeated ground occurs in at least two selected polygons. Count it once, even in
+    three or more. A mapped footprint cannot establish which acres were treated.</p>
+  <div class="row controls">
+    <label>Measure<select id="outcome"></select></label>
+    <label>Group by<select id="group-by">
+      <option value="activity">Activity</option><option value="district">District</option>
+      <option value="year">Completion year</option>
+    </select></label>
+  </div>
+  <p id="outcome-help" class="hint"></p>
+  <p id="supported-summary" aria-live="polite"></p>
+  <div id="selection-range" class="hint"></div>
+  <div id="selection-plot"></div>
+  <details><summary>Values and district sensitivity</summary>
+    <p class="hint">Omit each contributing district in turn. The range of the remaining means shows
+      sensitivity to location. At least two districts must contribute. The bars show variation among
+      recorded activities. Overlapping ground and related observations limit generalization.</p>
+    <div id="selection-table" class="table-wrap" tabindex="0"></div>
+  </details>
+</dialog>
 <dialog id="downloads" aria-labelledby="data-title">
   <div class="row heading"><h2 id="data-title">Guide &amp; data</h2><button id="close">Close</button></div>
   <p id="scope"></p>

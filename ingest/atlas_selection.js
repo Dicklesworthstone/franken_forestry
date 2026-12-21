@@ -1,0 +1,152 @@
+// Ground is counted once per membership region. Observations and the
+// distributions below always refer to recorded activities, not acres.
+function selectedArea(rows,blocks) {
+  const chosen=new Set(rows.map(r=>r.id));
+  let distinct=0,repeated=0,assigned=0;
+  for(const [area,members] of blocks) {
+    let n=0;
+    for(const id of members) if(chosen.has(id)) n++;
+    if(n) distinct+=area;
+    if(n>1) repeated+=area;
+    assigned+=area*n;
+  }
+  const reported=rows.reduce((v,r)=>v+r.acres,0);
+  const mapped=rows.reduce((v,r)=>v+r.area.mapped_ac,0);
+  check(chosen.size===rows.length && Math.abs(mapped-assigned)<1e-6+mapped*1e-9,"Inconsistent selected ground");
+  return {reported,mapped,distinct,repeated};
+}
+
+const outcomes={
+  removal:["LCMS removal share","%",1,
+    "Share of observed 30 m footprint centers classified as tree removal in the completion year. "+
+    "A blank or an activity beyond 2025 cannot establish zero removal.",
+    r=>r.observed?100*r.removal/r.observed:null],
+  height:["Survey height"," m",2,
+    "Median first-return P95 across supported 3 m centers in each activity. The survey can predate or follow the work.",
+    r=>r.height],
+  priorHeight:["P95 difference · before"," m",2,
+    "Mean P95 in removal pixels minus other pixels. The entire survey precedes the completion year.",
+    r=>r.survey_position==="before"?r.contrast[0]:null],
+  laterHeight:["P95 difference · after"," m",2,
+    "Mean P95 in removal pixels minus other pixels. The entire survey follows the completion year.",
+    r=>r.survey_position==="after"?r.contrast[0]:null],
+  priorCover:["Cover difference · before"," pp",2,
+    "Share of first returns above 5 m in removal pixels minus other pixels, in percentage points. "+
+    "Survey before the completion year.",
+    r=>r.survey_position==="before"?r.contrast[1]:null],
+  laterCover:["Cover difference · after"," pp",2,
+    "Share of first returns above 5 m in removal pixels minus other pixels, in percentage points. "+
+    "Survey after the completion year.",
+    r=>r.survey_position==="after"?r.contrast[1]:null],
+  event:["Aerial change across completion","",4,
+    "Change in the digital image index inside minus change outside, matched on flight dates. "+
+    "The main comparison uses a 15 m interior margin and excludes shared ground.",
+    r=>r.flight?.contrast],
+  prior:["Aerial change before completion","",4,
+    "The same spatial comparison between the last two eligible campaigns before completion. Work may already have begun.",
+    r=>r.flight?.prior],
+  paired:["Aerial change across minus earlier","",4,
+    "For each activity supported in both periods, subtract the earlier contrast from the one across completion. "+
+    "Only those paired records enter the distribution.",
+    r=>r.flight?.contrast!=null && r.flight.prior!=null?r.flight.contrast-r.flight.prior:null],
+  shift:["Sensitivity to a 3 m image offset","",5,
+    "Largest absolute change in the aerial contrast when the later lookup moves 3 m north, east, south or west. "+
+    "Each activity uses one common set of dated centers for all positions.",
+    r=>r.flight?.shift?.maximum]
+};
+
+function activityStats(rows,measure) {
+  const records=rows.map(r=>[measure(r),r.district]).filter(([x])=>Number.isFinite(x));
+  records.sort(([x],[y])=>x-y);
+  const n=records.length, districts=new Set(records.map(([,d])=>d));
+  const result={total:rows.length,n,districts:districts.size};
+  if(!n) return result;
+  const mean=values=>values.reduce((v,[x])=>v+x,0)/values.length;
+  const at=q=>{
+    const pos=(n-1)*q,i=Math.floor(pos);
+    return records[i][0]+(records[Math.ceil(pos)][0]-records[i][0])*(pos-i);
+  };
+  const omitted=districts.size>1?Array.from(districts,d=>mean(records.filter(([,label])=>label!==d))):[];
+  return {...result,low:at(.25),median:at(.5),high:at(.75),mean:mean(records),
+    negative:records.filter(([x])=>x<0).length,zero:records.filter(([x])=>x===0).length,
+    drop:omitted.length?[Math.min(...omitted),Math.max(...omitted)]:null};
+}
+
+function groupStats(rows,group,measure) {
+  const grouped=new Map();
+  for(const r of rows) {
+    const name=group==="district"?r.district.replace(/ Ranger District$/,""):
+      group==="year"?r.completed.slice(0,4):
+      r.activity.startsWith("Stand Clearcut")?"Stand Clearcut":r.activity;
+    if(!grouped.has(name)) grouped.set(name,[]);
+    grouped.get(name).push(r);
+  }
+  const groups=Array.from(grouped,([label,members])=>({label,...activityStats(members,measure)}));
+  groups.sort((a,b)=>group==="year"?b.label.localeCompare(a.label):
+    b.total-a.total || a.label.localeCompare(b.label));
+  return [{label:"All selected",...activityStats(rows,measure)},...groups];
+}
+
+function drawSelection() {
+  const metric=$("outcome").value,group=$("group-by").value;
+  const [,units,digits,help,measure]=outcomes[metric];
+  const format=x=>fmt(x,digits,units);
+  const data=groupStats(matches,group,measure),eligible=data.filter(d=>d.n);
+  const full=data[0];
+  const {reported,mapped,distinct,repeated}=selectedArea(matches,catalog.blocks);
+  const scope=choiceIDs.filter(id=>$(id).value).map(id=>$(id).selectedOptions[0].textContent);
+  if($("query").value.trim()) scope.push("“"+$("query").value.trim()+"”");
+  text("selection-scope",(catalog.sample?"Isolated test selection · ":"")+
+    fraction(matches.length,catalog.rows.length)+" activities · "+
+    (scope.length?scope.join(" · "):"All filters open"));
+  metrics("land-summary",[
+    ["Reported acres",fmt(reported,2),"Sum of record values"],
+    ["Mapped acres",fmt(mapped,2),"Each record counted"],
+    ["Distinct acres",fmt(distinct,2),"Each location once"],
+    ["Repeated acres",fmt(repeated,2),pct(repeated,distinct)+" of distinct ground"]
+  ]);
+  text("outcome-help",help+" Each supported activity counts once. "+
+    "Support is shown against all selected records in the group, including those outside the comparison period.");
+  text("supported-summary",full.n?fraction(full.n,full.total)+" supported · "+
+    fmt(full.districts)+(full.districts===1?" district":" districts"):"No support for this measure");
+  const plot=$("selection-plot");
+  plot.replaceChildren();
+  const lo=Math.min(0,...eligible.map(g=>g.low)),hi=Math.max(0,...eligible.map(g=>g.high));
+  const position=x=>(hi===lo?50:100*(x-lo)/(hi-lo))+"%";
+  text("selection-range",eligible.length?"Scale "+format(lo)+" to "+format(hi)+
+    ". Bar covers the middle half. Dot marks the median. Vertical line marks zero.":"");
+  for(const g of data) {
+    const row=node("div");
+    const label=node("div",g.label);
+    label.append(node("small",fraction(g.n,g.total)+" supported"));
+    const track=node("div",null,"spread");
+    track.setAttribute("aria-hidden","true");
+    if(g.n) {
+      const bar=node("i"),dot=node("b"),zero=node("span");
+      zero.style.left=position(0);dot.style.left=position(g.median);
+      bar.style.left=position(g.low);bar.style.right="calc(100% - "+position(g.high)+")";
+      track.append(zero,bar,dot);
+    }
+    row.append(label,track,node("strong",g.n?format(g.median):"—"));
+    plot.append(row);
+  }
+  table("selection-table",["Group","Support","Mean","25th","Median","75th","Negative","Zero","Districts","Omit one district"],
+    data.map(g=>[g.label,fraction(g.n,g.total),format(g.mean),format(g.low),format(g.median),format(g.high),
+      fmt(g.negative),fmt(g.zero),fmt(g.districts),g.drop?g.drop.map(format).join(" to "):"—"]));
+}
+function configureSelection() {
+  for(const [key,[label]] of Object.entries(outcomes)) {
+    if(["event","prior","paired","shift"].includes(key) && !catalog.aerial) continue;
+    if(key==="shift" && !catalog.aerial.alignment) continue;
+    option("outcome",label,key);
+  }
+  on("selection-open","click",()=>{
+    if(!matches.length) return;
+    drawSelection();
+    $("selection-panel").showModal();
+    $("selection-panel").scrollTop=0;
+  });
+  on("outcome","change",drawSelection);
+  on("group-by","change",drawSelection);
+  on("selection-close","click",()=>$("selection-panel").close());
+}

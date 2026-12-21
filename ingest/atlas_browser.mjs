@@ -31,7 +31,7 @@ const chrome=spawn(browser,[
   "--host-resolver-rules=MAP * ~NOTFOUND","about:blank"
 ],{stdio:["ignore","ignore","pipe","pipe","pipe"]});
 const waiting=new Map(), problems=[], network=[], decoder=new StringDecoder("utf8");
-let seq=0, partial="", sessionId, stderr="", closed=false;
+let seq=0, partial="", sessionId, atlasTarget, stderr="", closed=false;
 const shutdown=new Promise(resolve=>chrome.on("close",()=>{closed=true;resolve();}));
 chrome.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-1500);});
 chrome.on("error",e=>{throw e;});
@@ -59,7 +59,7 @@ function call(method,params={},sid=sessionId) {
     const timer=setTimeout(()=>reject(new Error("Chrome timeout for "+method+" "+stderr)),60000);
     waiting.set(id,reply=>{
       clearTimeout(timer);
-      if (reply.error) reject(new Error(reply.error.message));
+      if (reply.error) reject(new Error(method+" "+reply.error.message));
       else resolve(reply.result);
     });
     chrome.stdio[3].write(JSON.stringify({id,method,params,sessionId:sid ?? undefined})+"\0");
@@ -112,8 +112,11 @@ async function ready(id) {
   await until(el("record")+".dataset.id==="+JSON.stringify(id),"Activity failed "+id);
 }
 async function loadAtlas() {
-  const {targetId}=await call("Target.createTarget",{url:"about:blank"});
-  sessionId=(await call("Target.attachToTarget",{targetId,flatten:true})).sessionId;
+  // Target creation and attachment belong to the browser. No commands
+  // should use the previous renderer's session after it has been closed.
+  const {targetId}=await call("Target.createTarget",{url:"about:blank"},null);
+  atlasTarget=targetId;
+  sessionId=(await call("Target.attachToTarget",{targetId,flatten:true},null)).sessionId;
   await call("Page.enable");await call("Runtime.enable");await call("Network.enable");
   await call("Network.setCacheDisabled",{cacheDisabled:true});
   await viewport(1480,1040);
@@ -453,6 +456,58 @@ async function areasAndComparisons(home) {
   }
   await click("reset");await pick(home);
 }
+async function filteredRecords(home) {
+  // Independent sums from regions.csv.gz and history/activities.csv.
+  // Use the published roster or the documented eleven-record check.
+  const demo="2654207010602 4452055010602 4477535010602 4524870010602 4524979010602 5438416010602 "+
+    "6371350010602 7100106010602 AC1729886010602 AC1861340010602 AC1861343010602";
+  const known=!sample || rows.map(r=>r.id).join(" ")===demo;
+  const panel=el("selection-panel");
+  const checkLand=async expected=>{
+    const read=await evaluate("Array.from("+el("land-summary")+".querySelectorAll('strong'),x=>x.textContent)");
+    assert.deepEqual(read,expected);passed++;
+  };
+  await click("selection-open");
+  await test(panel+".open","Open comparison of all filtered records");
+  if(known) {
+    await checkLand(sample?["2,869.00","1,917.86","1,908.33","9.53"]:["94,051.40","93,114.72","88,512.07","4,534.57"]);
+    await test(textHas("supported-summary",sample?"11 of 11":"1,284 of 1,357")+" && "+
+      textHas("selection-table",sample?"25.4%":"27.6%")+" && "+
+      el("selection-plot")+".querySelector('strong').textContent==="+JSON.stringify(sample?"10.5%":"12.1%"),
+      "Observed zero and unsupported annual observations stay distinct");
+  }
+  await screen("selection");
+  await change("group-by","district");
+  await test(el("selection-plot")+".children.length==="+(new Set(rows.map(r=>r.district)).size+1),"District groups");
+  await change("group-by","year");
+  await test(el("selection-plot")+".children.length==="+(new Set(rows.map(r=>r.completed.slice(0,4))).size+1),
+    "Year groups");
+  await change("group-by","activity");
+  for(const k of await evaluate("Array.from("+el("outcome")+".options,o=>o.value)")) {
+    await change("outcome",k);
+    await test("!/undefined|NaN|Infinity/.test("+panel+".textContent) && "+
+      el("selection-table")+".querySelectorAll('tbody tr').length==="+el("selection-plot")+".children.length",
+      "Support and sensitivity table for "+k);
+    if(k==="event") await screen("selection-aerial");
+    if(k==="priorHeight" && known && sample) await test(textHas("supported-summary","3 of 11")+
+      " && "+textHas("selection-plot","-2.31 m"),"Strictly earlier surveys");
+    if(k==="paired" && known && sample && Object.keys(flights).length===2)
+      await test(textHas("supported-summary","1 of 11")+" && "+textHas("selection-plot","-0.0194"),
+        "Aerial difference on jointly supported records");
+  }
+  await change("outcome","removal");await click("selection-close");
+  await change("activity","Commercial Thin");
+  await click("selection-open");
+  if(known) {
+    await checkLand(sample?["433.00","313.93","313.93","0.00"]:["62,272.40","62,286.59","62,234.65","51.94"]);
+    await test(textHas("supported-summary",sample?"7 of 7":"883 of 930"),"Thinning comparison denominator");
+  }
+  await viewport(320,720,true);await widthCheck();
+  await test(panel+".scrollWidth<="+panel+".clientWidth","Selection at 320 px");
+  await screen("mobile-selection");
+  await click("selection-close");await viewport(1480,1040);
+  await click("reset");await pick(home);
+}
 async function arbitraryLine(home) {
   await pick(home);
   await click("draw-line");
@@ -536,6 +591,7 @@ async function regression(first) {
   if (first!==home) await pick(home);
   await keyboardAndCharts();
   await areasAndComparisons(home);
+  await filteredRecords(home);
   await photoControls(home);
   await arbitraryLine(home);
   const row=rows.find(r=>r.id===home);
@@ -557,6 +613,7 @@ async function regression(first) {
   await change("query","___missing___","input");
   await until(el("list")+".children.length===0","Empty search");
   await test(el("record")+".hidden","Empty results hide old data");
+  await test(el("selection-open")+".disabled","No stale statistics on an empty filter");
   await click("reset");
   await until(el("record")+".dataset.id","List reset");
   const alpha=rows.find(r=>r.id.startsWith("AC"));
@@ -631,18 +688,21 @@ async function regression(first) {
     rows.find(r=>r.shared),rows.find(r=>!r.full),rows.find(r=>!r.height),
     ...Array.from(new Set(rows.map(r=>r.activity)),v=>rows.find(r=>r.activity===v))
   ].filter(Boolean)));
+  const batch=sample?5:25;
   let frames=0;
   for (const [index,r] of selection.entries()) {
-    if(index && index%25===0) {
+    if(index && index%batch===0) {
       // File scripts include large string constants. Retire a whole renderer
       // between batches so Chrome can release its script and frame caches.
-      const {targetInfo}=await call("Target.getTargetInfo");
-      await call("Target.closeTarget",{targetId:targetInfo.targetId},null);
-      await loadAtlas();
+      const previous=atlasTarget;
+      await call("Target.closeTarget",{targetId:previous},null);
+      assert.equal(await loadAtlas(),first);
+      assert.notEqual(atlasTarget,previous);
+      passed+=2;
     }
     await visit(r);
     if(args.includes("--frames")) frames+=await visitFrames(r.id);
-    if ((index+1)%25===0) console.log("Validated",index+1,"records through",r.id,"frames",frames);
+    if ((index+1)%batch===0) console.log("Validated",index+1,"records through",r.id,"frames",frames);
   }
   console.log("Validated records",selection.length,"of",rows.length);
   if(args.includes("--frames")) {

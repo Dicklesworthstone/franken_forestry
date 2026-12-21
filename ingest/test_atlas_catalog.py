@@ -1,5 +1,6 @@
 """Offline acceptance tests for the field index. No geospatial libraries required."""
 import base64
+import gzip
 import json
 from pathlib import Path
 import tempfile
@@ -27,6 +28,7 @@ class PublishedAtlas(unittest.TestCase):
         for edit in (dict(id="001"), dict(phase="unknown"), dict(x=0), dict(routed=True),
                      dict(sha256="x"*64), dict(supported=1300), dict(returns=5000), dict(nearby=-1),
                      dict(observed=True), dict(observed=0), dict(removal=None), dict(removal=12),
+                     dict(removal=False), dict(removal=0.5),
                      dict(completed="2026-01-01"), dict(supported=0), dict(height=None)):
             with self.subTest(edit=edit), self.assertRaises(ValueError):
                 catalog.validate({**row, **edit}, event, box)
@@ -35,6 +37,45 @@ class PublishedAtlas(unittest.TestCase):
             catalog.validate(row, event, box)
         row.update(observed=0, removal=None, supported=0, height=None)
         catalog.validate(row, event, box)
+
+    def test_selection_matches_the_primary_record_and_its_raster(self):
+        row, _ = sample()
+        key, tif = row["id"], "b"*64
+        row.update(survey_position="before", comparison="ok")
+        comparison = dict(activity_cn=key, method="primary", survey_position="before", reason="ok",
+                          difference_height_m=0., difference_cover_pp=-1.25)
+        summary = dict(activity_cn=key, geotiff_sha256=tif, median_cell_p95_m=0., supported=1100)
+        annual = dict(activity_cn=key, footprint_completed_observed="11", footprint_completed_removal="0")
+
+        def packet(**edit):
+            header = json.dumps(dict(id=key, version=1, summary=summary, chronology=annual,
+                                     structure=dict(variants=[{**comparison, **edit}]))).encode()
+            header += b" "*(-len(header) % 4)
+            return gzip.compress(len(header).to_bytes(4, "little")+header+b"grid")
+
+        catalog.selection_context(packet(), row, tif)
+        self.assertEqual(row["contrast"], [0., -1.25])
+        for changed in (dict(method="wide"), dict(survey_position="after"), dict(reason="unsupported"),
+                        dict(activity_cn="AC0002"), dict(difference_height_m=None),
+                        dict(difference_cover_pp=False), dict(difference_height_m=float("nan"))):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                catalog.selection_context(packet(**changed), row, tif)
+        for field, other in (("height", 0.2), ("observed", 10), ("removal", 1), ("supported", 1099)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                catalog.selection_context(packet(), {**row, field: other}, tif)
+        for data, pin in ((packet(), "0"*64), (gzip.compress(b"\x00"*8), tif), (packet()+b"!", tif)):
+            with self.assertRaises(ValueError):
+                catalog.selection_context(data, row, pin)
+
+        row.update(observed=0, removal=None, comparison="no_year")
+        comparison.update(reason="no_year", difference_height_m=None, difference_cover_pp=None)
+        for empty in ("", "0"):
+            annual.update(footprint_completed_observed=empty, footprint_completed_removal=empty)
+            catalog.selection_context(packet(), row, tif)
+            self.assertEqual(row["contrast"], [None, None])
+        annual["footprint_completed_removal"] = "1"
+        with self.assertRaises(ValueError):
+            catalog.selection_context(packet(), row, tif)
 
     def test_inline_catalog_cannot_close_script(self):
         obj = dict(text="</script>\n<script>alert(1)</script>", tree="山 & <pine>")

@@ -27,6 +27,7 @@ function validateContrast(meta,d,row) {
   const {variants,flags,bins}=meta.structure;
   check(flags.join("|")===Object.keys(groupKey).join("|") && variants.length===6 &&
     variants[0].reason===row.comparison && variants[0].survey_position===row.survey_position &&
+    variants[0].difference_height_m===row.contrast[0] && variants[0].difference_cover_pp===row.contrast[1] &&
     meta.ninside===row.area.centers_30m,"Different comparison series");
   variants.forEach((test,j)=>{
     const radius=Number(contrastMethods[j]==="three_years"), year=Number(row.completed.slice(0,4));

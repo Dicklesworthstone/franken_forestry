@@ -5,19 +5,21 @@ import csv
 from hashlib import sha256
 from html import escape
 import json
+import math
 from pathlib import Path
 import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_capture import digest
+from atlas_audit_packets import LIMIT, inflate
 from atlas_guide import Anchors, HERE, render
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
-from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE
-from atlas_verify import checked, index as table_by_id, products, table
+from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
+from atlas_verify import checked, grouped, index as table_by_id, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "screen")
+         "flights", "photo_map", "photos", "selection", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
@@ -149,7 +151,8 @@ def validate(row, event, box):
             or row["supported"] > row["centers"]
             or (row["height"] is None) != (row["supported"] == 0)
             or (row["removal"] is None) != (row["observed"] == 0)
-            or (row["observed"] and not 0 <= row["removal"] <= row["observed"])
+            or (row["observed"] and (type(row["removal"]) is not int
+                                     or not 0 <= row["removal"] <= row["observed"]))
             or (int(row["completed"][:4]) > 2025 and row["observed"])):
         raise ValueError(f"Inconsistent support {k}")
 
@@ -163,12 +166,41 @@ def check_script(path, row):
     compressed = base64.b64decode(data[len(start):-4], validate=True)
     if sha(compressed) != row["sha256"]:
         raise ValueError(f"Changed packet for {row['id']}")
+    return compressed
+
+
+def selection_context(compressed, row, tif):
+    """Expose the same primary comparison used in a record, without loading it in the finder."""
+    data = inflate(compressed, LIMIT, 31)
+    n = int.from_bytes(data[:4], "little")
+    if n % 4 or not 0 < n < len(data)-4:
+        raise ValueError("Invalid activity header")
+    meta = json.loads(data[4:4+n])
+    s, history = meta["summary"], meta["chronology"]
+    p = meta["structure"]["variants"][0]
+    key = row["id"]
+    if (meta["version"] != 1 or not (meta["id"] == s["activity_cn"] == p["activity_cn"]
+                                    == history["activity_cn"] == key)
+            or p["method"] != "primary" or p["reason"] != row["comparison"]
+            or p["survey_position"] != row["survey_position"] or s["geotiff_sha256"] != tif
+            or s["median_cell_p95_m"] != row["height"] or s["supported"] != row["supported"]
+            or int(history["footprint_completed_observed"] or 0) != row["observed"]
+            or (not row["observed"] and history["footprint_completed_removal"] not in (None, "", 0, "0"))
+            or (int(history["footprint_completed_removal"]) if row["observed"] else None) != row["removal"]):
+        raise ValueError(f"Different measurement in the selection for {key}")
+    row["contrast"] = [p["difference_height_m"], p["difference_cover_pp"]]
+    for v in row["contrast"]:
+        if ((v is None) != (p["reason"] != "ok")
+                or (v is not None and (type(v) not in (int, float) or not math.isfinite(v)))):
+            raise ValueError("Invalid primary canopy comparison")
 
 
 def area_context(base, rows):
     folder = base/"structure/area"
     products(folder, checked(folder/"manifest.json", AREA_RELEASE), AREA_FILES)
     areas = table_by_id(folder/"activities.csv")
+    parts = list(grouped(folder/"regions.csv.gz"))
+    _, totals, _, _ = regions(parts, areas)
     links = {r["id"]: [] for r in rows}
     for pair in table(folder/"overlap.csv"):
         a, b = pair["activity_a"], pair["activity_b"]
@@ -180,7 +212,8 @@ def area_context(base, rows):
         a = areas[key]
         if (a["completed"] != row["completed"] or a["activity"] != row["activity"]
                 or float(a["reported_ac"]) != row["acres"] or int(a["centers_3m"]) != row["centers"]
-                or len(links[key]) != int(a["overlap_records"])):
+                or len(links[key]) != int(a["overlap_records"])
+                or not math.isclose(totals[key]["mapped_ac"], float(a["mapped_ac"]), abs_tol=1.e-7)):
             raise ValueError(f"Inconsistent polygon evidence for {key}")
         row["area"] = {k: a[k] for k in ("activity_unit_cn", "facts_id", "layer", "objectid",
                                           "fy_completed", "planned", "method", "activity_code")}
@@ -189,6 +222,14 @@ def area_context(base, rows):
                   "grid_1m_ac", "grid_3m_ac", "grid_30m_ac", "centers_1m", "centers_30m"):
             row["area"][k] = float(a[k])
         row["area"]["links"] = sorted(links[key], key=lambda r: (-r[1], r[0]))
+    # One row per set of members. Retain all its ground when a filter
+    # removes one member, but count it as repeated only within the filter.
+    blocks = []
+    for part in parts:
+        keys = [key for key in part["members"].split("|") if key in links]
+        if keys:
+            blocks.append([float(part["mapped_ac"]), keys])
+    return blocks
 
 
 def flight_context(base, folder, rows, sample):
@@ -213,10 +254,11 @@ def flight_context(base, folder, rows, sample):
             raise ValueError(f"Different aerial and survey support for {key}")
         days = [cal["campaigns"][str(y) if y < 2024 else "current"]["counts"]
                 for y in CAMPAIGNS[row["state"]]]
-        result = study.results[key]["primary"]
+        result, prior = (study.results[key][k] for k in ("primary", "prior"))
         item = registry["records"][key]
         row["flight"] = dict(sha256=item["packet_sha256"], reason=result["reason"], days=days,
                              contrast=float(result["contrast"]) if result["contrast"] else None,
+                             prior=float(prior["contrast"]) if prior["contrast"] else None,
                              mixed=any(len(d) > 1 for d in days),
                              partial=any(int(p["valid"]) < cal["pixels"] for p in study.photos[key].values()))
         if study.alignment:
@@ -257,12 +299,13 @@ def inventory(base, folder, sample):
     for row in obj["rows"]:
         k = row["id"]
         validate(row, rows[k], geo["extent"])
-        check_script(folder/(k+".js"), row)
+        compressed = check_script(folder/(k+".js"), row)
         path = "structure/geotiff/"+k+".tif"
         if not (base/path).is_file():
             raise ValueError(f"Missing elevation raster {k}")
         tiffs[path] = digest(base/path)
-    area_context(base, obj["rows"])
+        selection_context(compressed, row, tiffs[path])
+    blocks = area_context(base, obj["rows"])
     aerial = flight_context(base, folder, obj["rows"], sample)
     if not sample:
         fields = base/"structure/field"
@@ -276,7 +319,7 @@ def inventory(base, folder, sample):
             with opener(fields/name, "rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
                     raise ValueError("Different rendered comparison table")
-    return dict(obj, locator=geo, aerial=aerial, locator_sha256=LOCATOR,
+    return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR,
                 catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 

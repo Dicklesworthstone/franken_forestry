@@ -93,7 +93,8 @@ async function flightIndex(encoded,record) {
       Object.values(dates).reduce((x,y)=>x+y,0)===s.centers,"Wrong campaign or photo support");
   });
   contrasts.forEach((t,j)=>checkPhotoTest(t,matches.filter(s=>s.variant===t.variant),counts,series,j));
-  check(contrasts[0].reason===row.flight.reason && contrasts[0].contrast===row.flight.contrast,
+  check(contrasts[0].reason===row.flight.reason && contrasts[0].contrast===row.flight.contrast &&
+    contrasts.at(-1).contrast===row.flight.prior,
     "Different primary aerial contrast");
   const d=row.flight.shift;
   if(catalog.aerial.alignment) {

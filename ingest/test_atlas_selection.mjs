@@ -1,0 +1,58 @@
+// node --test ingest/test_atlas_selection.mjs
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import {runInNewContext} from "node:vm";
+
+const code=readFileSync(new URL("./atlas_selection.js",import.meta.url),"utf8");
+const {selectedArea,activityStats,groupStats,outcomes}=runInNewContext(
+  code+"\n({selectedArea,activityStats,groupStats,outcomes})",
+  {check:(ok,message)=>assert.ok(ok,message)}
+);
+const a={id:"A",acres:7,area:{mapped_ac:6},district:"One",activity:"Stand Clearcut (a)",
+  completed:"2019-02-01",height:0,survey_position:"before",contrast:[-1,-12],flight:{contrast:0,prior:-.2}};
+const b={id:"B",acres:6,area:{mapped_ac:5},district:"One",activity:"Stand Clearcut (b)",
+  completed:"2019-04-23",height:1,survey_position:"after",contrast:[0,0],flight:{contrast:.9,prior:null}};
+const c={id:"C",acres:3,area:{mapped_ac:3},district:"Two",activity:"Commercial Thin",
+  completed:"2021-12-01",height:8,survey_position:"before",contrast:[null,null],flight:{prior:0,contrast:null}};
+const blocks=[[1,["A"]],[2,["A","B"]],[3,["A","B","C"]]];
+
+test("one vote per region including triple-use ground, recalculated after filtering",()=>{
+  assert.deepEqual({...selectedArea([a,b,c],blocks)},{reported:16,mapped:14,distinct:6,repeated:5});
+  assert.deepEqual({...selectedArea([a,c],blocks)},{reported:10,mapped:9,distinct:6,repeated:3});
+  assert.deepEqual({...selectedArea([c],blocks)},{reported:3,mapped:3,distinct:3,repeated:0});
+  assert.throws(()=>selectedArea([a,a],blocks),/ground/);
+  assert.throws(()=>selectedArea([a,b],blocks.slice(1)),/ground/);
+});
+
+test("interpolate quartiles and leave out contributing districts, not records",()=>{
+  const s=activityStats([c,a,b,{height:null,district:"Unavailable"}],r=>r.height);
+  assert.equal(s.n,3);assert.equal(s.total,4);assert.equal(s.districts,2);
+  assert.equal(s.low,.5);assert.equal(s.median,1);assert.equal(s.high,4.5);
+  assert.equal(s.mean,3);assert.equal(s.zero,1);
+  assert.deepEqual(Array.from(s.drop),[.5,8]);
+  const two=activityStats([a,b],r=>r.height);
+  assert.equal(two.drop,null);
+  assert.equal(two.low,.25);assert.equal(two.high,.75);
+  assert.equal(activityStats([{}],r=>r.height).n,0);
+});
+
+test("compare changes only for the same eligible activities in both periods",()=>{
+  for(const [key,n,delta] of [["event",2,.45],["prior",2,-.1],["paired",1,.2],
+      ["priorHeight",1,-1],["laterCover",1,0]]) {
+    const item=activityStats([a,b,c],outcomes[key][4]);
+    assert.equal(item.n,n);assert.equal(item.mean,delta);
+  }
+  assert.equal(outcomes.removal[4]({observed:0,removal:null}),null);
+  assert.equal(outcomes.removal[4]({observed:10,removal:0}),0);
+});
+
+test("clearcut variants form a group and empty groups remain visible",()=>{
+  const groups=groupStats([a,b,c],"activity",outcomes.priorCover[4]);
+  assert.equal(groups.length,3);
+  assert.equal(groups[1].label,"Stand Clearcut");assert.equal(groups[1].total,2);
+  assert.equal(groups[1].n,1);assert.equal(groups[1].median,-12);
+  assert.equal(groups[2].label,"Commercial Thin");assert.equal(groups[2].n,0);
+  const byYear=groupStats([a,b,c],"year",outcomes.height[4]);
+  assert.equal(byYear[1].label,"2021");assert.equal(byYear[1].median,8);
+});

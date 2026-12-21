@@ -100,6 +100,11 @@ function listRows() {
   }
   $("list").replaceChildren(frag);
   text("count",fmt(matches.length)+" of "+fmt(catalog.rows.length));
+  $("selection-open").disabled=!matches.length;
+  if($("selection-panel").open) {
+    if(matches.length) drawSelection();
+    else $("selection-panel").close();
+  }
 }
 function linkRecord() {
   const hash=current ? "#id="+current.row.id+"&year="+$("year").value+lineFragment() : "";
@@ -220,6 +225,7 @@ function configureScreen() {
     ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
   configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();
+  configureSelection();
   on("skip","click",e=>{e.preventDefault();$("main").focus();});
   on("browse","click",()=>{
     const open=$("finder").classList.toggle("open");

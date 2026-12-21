@@ -142,6 +142,42 @@ python3.13 -Bu ingest/atlas_area.py "$DATA" --replay
 The first command uses only the standard library. The second uses the
 GIS runtime described below. Keep the published paths in place for replay.
 
+### Comparing a selection
+
+Choose **Compare filtered records** to see the ground covered by the
+current search. The atlas counts each region in `regions.csv.gz` once
+if any selected activity covers it. A region counts as repeated only
+if at least two of those activities remain in the selection. These
+figures change with the filters. The area panel on a single record
+still shows its intersections with the whole inventory.
+
+Try **Commercial Thin** in the activity filter. The 930 records add up
+to 62,272.40 reported acres and 62,286.59 mapped acres. The selection
+contains 62,234.65 distinct acres. Of these, 51.94 occur at least twice.
+For completion-year LCMS removal, 883 records have observed centers.
+Of those, 310 have zero centers classified as removal. The median share
+is 8.7% and the mean is 21.2%. A missing year has no vote in either.
+Reset the filters to see 1,284 supported activities, 435 observed zeros
+and 73 without support. The median is 12.1% and the mean is 27.6%.
+
+Group the selection by activity, ranger district or calendar year.
+The [comparison code](../../ingest/atlas_selection.js) gives each
+supported activity equal weight. It groups the Stand Clearcut variants
+together. The dot marks the median. The bar covers the middle half of
+the activity values, with quartiles interpolated between ordered values.
+Open **Values and district sensitivity** to see the mean and its range
+when each contributing district is left out in turn. A single district
+cannot support this check. These summaries describe the selected records.
+The bars and ranges are not confidence intervals.
+
+The LiDAR timing filter compares survey dates with the reported day of
+completion. The within-activity height and cover differences require
+strictly separate calendar years and use the primary comparison below.
+An aerial comparison across completion and one entirely before completion
+can cover different activities. Choose **Aerial change across minus earlier**
+to subtract the earlier result within each activity supported in both
+periods before computing the group summary.
+
 ### Reading the survey layers
 
 * **FIA** reports sampled growing-stock timberland estimates. Growth and

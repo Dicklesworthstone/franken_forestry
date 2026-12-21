@@ -21,6 +21,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     - [x] Expand the local check to 11 records. Pass 103 Chrome assertions
       with no uncaught exceptions or HTTP requests. Inspect the acreage
       bars, overlapping records, time ordering and six comparison screens.
+    - [x] Compare filtered records by activity, district and year. Check
+      all ten measures, paired support, missing and zero values, quartiles
+      and district exclusions. Pass 216 Chrome assertions including two
+      renderer changes on 11 records and 16 photographs.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current
@@ -169,6 +173,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Exercise the source warning for both Calcasieu and Winn. Verify
     the 23-record overlap list, the reporting-unit filter and the three
     differently scaled grids in the local browser selection.
+  - [x] Recompute repeated ground inside a search. Reconcile the full
+    set and 930 commercial thinnings separately with the region table.
+    Test ground covered by three polygons after dropping any members.
   - [ ] Cross-check all 1,357 records against the completed structure
     table and verify the filters and activity links in the current atlas.
 

@@ -1,0 +1,184 @@
+import { blurbs } from "./blurbs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { home, homeNav } from "./home";
+import { questions } from "./questions";
+import { keep } from "./html";
+import { origin, shell, type Shell } from "./layout";
+import { bytes, definitions, entries, ref, render, version, words } from "./plan";
+import { library, missing, reader, readerDock, search } from "./reader";
+
+const root = resolve(import.meta.dir, "..");
+const standard = join(root, "out");
+const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : standard;
+// Pagefind needs a clean directory. Only the dedicated build output belongs
+// to this script. Never recursively clear a path supplied by the caller.
+if (out !== standard && existsSync(out) && readdirSync(out).length)
+  throw Error("OUT_DIR must be empty or new");
+if (out === standard && existsSync(standard)) rmSync(standard, { recursive: true, force: true });
+
+function emit(path: string, data: string | Uint8Array) {
+  const dest = join(out, path);
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, data);
+}
+const hash = (data: string | Uint8Array) => Bun.hash(data).toString(16).padStart(16, "0").slice(0, 10);
+/** Files the build writes in place of their copy in static/. */
+const built = new Map<string, string | Uint8Array>();
+// The home page's stylesheet, followed by each figure's own (static/fig/*.css), as one file.
+const figDir = join(root, "static/fig");
+built.set(
+  "/home.css",
+  [
+    readFileSync(join(root, "static/home.css"), "utf8"),
+    ...(existsSync(figDir) ? readdirSync(figDir).filter((f) => f.endsWith(".css")).sort() : []).map((f) =>
+      readFileSync(join(figDir, f), "utf8"),
+    ),
+  ].join("\n"),
+);
+const versions = new Map<string, string>();
+/** A static file's address, with its content hash so that a deploy never mixes two versions. */
+function asset(file: string) {
+  if (!versions.has(file))
+    versions.set(file, `${file}?v=${hash(built.get(file) ?? readFileSync(join(root, "static", file)))}`);
+  return versions.get(file)!;
+}
+
+/* ---------- Scripts ---------- */
+const bundle = await Bun.build({
+  entrypoints: [join(root, "src/client/home.ts")],
+  target: "browser",
+  format: "esm",
+  splitting: true,
+  // FF_PROFILE=1 keeps names readable in a CPU profile.
+  minify: !process.env.FF_PROFILE,
+  naming: { entry: "[name]-[hash].[ext]", chunk: "[name]-[hash].[ext]" },
+});
+if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
+let client = "";
+for (const file of bundle.outputs) {
+  const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
+  if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
+  emit(path, new Uint8Array(await file.arrayBuffer()));
+}
+if (!client) throw Error("Missing the home bundle");
+
+/* ---------- Pages ---------- */
+/** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
+function share(id: string, alt: string): Shell["share"] {
+  const file = (name: string) => {
+    const path = `/media/share/${name}.jpg`;
+    const disk = join(root, path);
+    return existsSync(disk) ? `${path}?v=${hash(readFileSync(disk))}` : undefined;
+  };
+  const home = {
+    src: file("home")!,
+    wide: file("home-wide"),
+    alt: "Rows of tall loblolly pines at dawn. Headline: Run the numbers before you cut.",
+  };
+  if (id === "home") return home;
+  const src = file(id);
+  // X shows a 1200×600 card; every page has its own beside the 1200×630 one.
+  return src ? { src, alt, wide: file(`${id}-wide`) } : home;
+}
+const page = (o: Omit<Shell, "version">) =>
+  emit(`${o.path}index.html`, shell({ ...o, version: asset }));
+const round = (v: number) => (Math.round(v / 1000) * 1000).toLocaleString("en-US");
+// The class is set before the first paint, so that content waits for its entrance only where scripts run.
+const js = `<script>document.documentElement.classList.add("js")</script>`;
+page({
+  path: "/",
+  share: share("home", ""),
+  title: "FrankenForestry · Run the numbers before you cut",
+  body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
+  nav: homeNav,
+  head: `${js}<link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+});
+page({
+  path: "/questions/",
+  share: share("questions", "Questions FrankenForestry can work through, over a pine stand at dawn."),
+  title: "Questions it can work through",
+  description:
+    "Worked examples for landowners, timber buyers, loggers, foresters and agent builders: bids, loans, dispatch, settlements, cruises, harvest timing and public forest data.",
+  body: questions(),
+  head: js,
+  solid: true,
+});
+for (const entry of entries) {
+  const { html, used } = render(entry);
+  const cards: Record<string, [string, string]> = {};
+  for (const id of used) {
+    const d = definitions.get(id)!;
+    cards[id] = [d.entry.label, d.text];
+  }
+  emit(`${entry.url}definitions.json`, JSON.stringify(cards));
+  page({
+    path: entry.url,
+    share: share(entry.id, `${entry.label}, ${entry.title}. The section's name over a pine stand at dawn.`),
+    title: `${entry.label} · ${entry.title}`,
+    description: blurbs[entry.id] ?? (entry.summary || undefined),
+    body: reader(entry, html),
+    dock: readerDock(entry),
+    head: js,
+    solid: true,
+  });
+}
+page({ path: "/plan/", share: share("library", "The plan, over a pine stand at dawn."), title: "The plan", description: `The full design of FrankenForestry in ${entries.length - 1} sections and appendices: tree growth, harvest schedules, mills, markets, risk, accounts and how an AI agent’s decisions would be scored.`, body: library(), head: js, solid: true });
+page({ path: "/search/", share: share("search", "Search the plan, over a pine stand at dawn."), title: "Search the plan", description: "Search every section of the FrankenForestry plan, from log rules and stumpage to harvest schedules and refusal codes.", body: search, head: js, solid: true });
+emit("404.html", shell({ path: "/404/", share: share("home", ""), title: "Page not found", body: missing, head: js, solid: true, version: asset }));
+
+/* ---------- Files ---------- */
+emit("plan.md", bytes);
+// What the search palette can jump to without reading the index.
+const NUMBERED = /^(\d+(?:\.\d+)+|[A-I]\.\d+(?:\.\d+)*)\.?\s+(.+)$/;
+const jumps = entries.flatMap((e) => [
+  [e.label, e.title, e.url],
+  ...e.sub.flatMap((s) => {
+    const m = s.title.match(NUMBERED);
+    return m ? [[/^\d/.test(m[1]!) ? `§${m[1]}` : m[1]!, m[2]!, `${e.url}#${s.id}`]] : [];
+  }),
+]);
+emit("jump.json", JSON.stringify({ sections: jumps, ids: Object.fromEntries([...definitions].map(([id, d]) => [id, d.href])) }));
+cpSync(join(root, "static"), out, { recursive: true, filter: (from) => !from.startsWith(figDir) });
+for (const [file, data] of built) emit(file, data);
+if (existsSync(join(root, "media"))) cpSync(join(root, "media"), join(out, "media"), { recursive: true });
+for (const [font, pkg, file] of [
+  ["inter-latin", "inter", "inter-latin-opsz-normal"],
+  ["inter-greek", "inter", "inter-greek-opsz-normal"],
+  ["mono-latin", "jetbrains-mono", "jetbrains-mono-latin-wght-normal"],
+  ["mono-greek", "jetbrains-mono", "jetbrains-mono-greek-wght-normal"],
+] as const) {
+  const dir = join(root, "node_modules/@fontsource-variable", pkg);
+  emit(`fonts/${font}.woff2`, readFileSync(join(dir, "files", `${file}.woff2`)));
+  if (!existsSync(join(out, `fonts/${pkg}-license.txt`))) emit(`fonts/${pkg}-license.txt`, readFileSync(join(dir, "LICENSE")));
+}
+emit(
+  "sitemap.xml",
+  `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[
+    "/",
+    "/questions/",
+    "/plan/",
+    "/search/",
+    ...entries.map((e) => e.url),
+  ]
+    .map((p) => `<url><loc>${origin}${p}</loc></url>`)
+    .join("")}</urlset>`,
+);
+emit("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
+emit(
+  "_headers",
+  `/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/data/*
+  Cache-Control: public, max-age=86400
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+`,
+);
+console.log(
+  `Built plan ${version}: ${entries.length} reader entries, ${definitions.size} linked identifiers, ${bytes.length} Markdown bytes.`,
+);
+if (process.argv.includes("--index")) await Bun.$`${join(root, "node_modules/.bin/pagefind")} --site ${out} --quiet`;

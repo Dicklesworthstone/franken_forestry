@@ -1,0 +1,173 @@
+/** Every county in the Forest Service's timberland inventory, lit where its sampling error is small enough. */
+import { $, $$, fit, fmt, range, seg } from "./lib";
+import { patch } from "./patch";
+
+/** Name, state, four estimates each followed by its sampling error in percent, and the outline. */
+type Row = [name: string, state: string, values: (number | null)[] | 0, rings: number[][]];
+const W = 970;
+const H = 680;
+export const MEASURES = [
+  ["Timberland", "acres"],
+  ["Standing wood", "ft³"],
+  ["Net growth", "ft³ a year"],
+  ["Removals", "ft³ a year"],
+] as const;
+/** Reporting areas that pass at 20% for each measure. The build writes them; the figure counts for itself. */
+export const AT_TWENTY = [1277, 883, 437, 14];
+export const AREAS = 2748;
+
+export function said(measure: number, limit: number, pass: number) {
+  const what = ["timberland acres", "standing wood", "annual net growth", "annual removals"][measure]!;
+  return `<b>${fmt(pass)} of ${fmt(AREAS)} reporting areas</b> have an estimate of ${what} with a sampling error of ${limit}% or less.`;
+}
+const big = (v: number) => (v >= 1e9 ? `${fmt(v / 1e9, 2)} billion` : v >= 1e6 ? `${fmt(v / 1e6, 1)} million` : fmt(v));
+
+export default async function (root: HTMLElement) {
+  const response = await fetch("/data/counties.json");
+  if (!response.ok) throw Error(`County data: ${response.status}`);
+  const { counties } = (await response.json()) as { counties: Row[] };
+  const canvas = $<HTMLCanvasElement>(root, "canvas");
+  const g = canvas.getContext("2d")!;
+  const answer = $(root, "[data-said]");
+  const card = $(root, "[data-card]");
+
+  const shapes = counties.map(([name, state, values, rings]) => {
+    const path = new Path2D();
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const ring of rings) {
+      let x = 0;
+      let y = 0;
+      for (let i = 0; i < ring.length; i += 2) {
+        x += ring[i]! / 2;
+        y += ring[i + 1]! / 2;
+        if (i) path.lineTo(x, y);
+        else path.moveTo(x, y);
+        box[0] = Math.min(box[0]!, x);
+        box[1] = Math.min(box[1]!, y);
+        box[2] = Math.max(box[2]!, x);
+        box[3] = Math.max(box[3]!, y);
+      }
+      path.closePath();
+    }
+    return { name, state, values: values || null, path, box, drawn: rings.length > 0 };
+  });
+  const s = { measure: 0, limit: 20, over: -1 };
+  let scale = 1;
+  let left = 0;
+  let top = 0;
+  let ratio = 1;
+  const error = (c: (typeof shapes)[number]) => c.values?.[s.measure * 2 + 1] ?? null;
+
+  const draw = () => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * left, ratio * top);
+    let pass = 0;
+    g.lineWidth = 0.45;
+    g.strokeStyle = "#060907";
+    for (const c of shapes) {
+      const e = error(c);
+      const ok = e !== null && e <= s.limit;
+      if (ok) pass++;
+      if (!c.drawn) continue;
+      if (ok) {
+        // Brighter where the estimate is firmer.
+        const t = 1 - e / Math.max(s.limit, 20);
+        g.fillStyle = `rgb(${46 + 150 * t} ${118 + 118 * t} ${160 + 88 * t})`;
+      } else g.fillStyle = e === null ? "#0f1511" : "#2b3a30";
+      g.fill(c.path);
+      g.stroke(c.path);
+    }
+    const c = shapes[s.over];
+    if (c?.drawn) {
+      g.lineWidth = 1.8;
+      g.strokeStyle = "#fff";
+      g.stroke(c.path);
+    }
+    patch(answer, said(s.measure, s.limit, pass));
+  };
+  let queued = 0;
+  const soon = () => (queued ||= requestAnimationFrame(() => ((queued = 0), draw())));
+
+  const show = (i: number) => {
+    s.over = i;
+    const c = shapes[i];
+    card.hidden = !c;
+    if (c)
+      patch(
+        card,
+        `<p class="micro">${c.name}, ${c.state}</p>${
+          c.values
+            ? `<dl>${MEASURES.map(([label, unit], m) => {
+                const v = c.values![m * 2];
+                const e = c.values![m * 2 + 1];
+                return `<div class="${m === s.measure ? "on" : ""}"><dt>${label}</dt><dd>${v === null || v === undefined ? "No estimate" : `${big(v)} ${unit}`}</dd><dd class="${e !== null && e !== undefined && e <= s.limit ? "pass" : "miss"}">${e === null || e === undefined ? "" : `±${fmt(e, 1)}%`}</dd></div>`;
+              }).join("")}</dl>`
+            : "<p>No timberland estimate.</p>"
+        }`,
+      );
+    soon();
+  };
+  const hit = (event: PointerEvent) => {
+    const box = canvas.getBoundingClientRect();
+    const x = (event.clientX - box.left - left) / scale;
+    const y = (event.clientY - box.top - top) / scale;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return shapes.findIndex((c) => c.drawn && x >= c.box[0]! && x <= c.box[2]! && y >= c.box[1]! && y <= c.box[3]! && g.isPointInPath(c.path, x, y, "evenodd"));
+  };
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const i = hit(event);
+    if (i !== s.over && i >= 0) show(i);
+  });
+  canvas.addEventListener("pointerdown", (event) => show(hit(event)));
+
+  // Find a county by name: the list is filled here, so the page does not carry it.
+  const field = $<HTMLInputElement>(root, "[data-county]");
+  const names = new Map(shapes.map((c, i) => [`${c.name}, ${c.state}`.toLowerCase(), i] as const).filter(([, i]) => shapes[i]!.values));
+  const list = $(root, "datalist");
+  list.append(
+    ...[...names.values()].map((i) => {
+      const o = document.createElement("option");
+      o.value = `${shapes[i]!.name}, ${shapes[i]!.state}`;
+      return o;
+    }),
+  );
+  field.addEventListener("input", () => {
+    const i = names.get(field.value.trim().toLowerCase());
+    if (i !== undefined) show(i);
+  });
+  // Enter takes the first county that starts with what was typed.
+  field.addEventListener("keydown", (event) => {
+    const typed = field.value.trim().toLowerCase();
+    if (event.key !== "Enter" || !typed) return;
+    const all = [...names];
+    const found = all.find(([name]) => name.startsWith(typed)) ?? all.find(([name]) => name.includes(typed));
+    if (!found) return;
+    field.value = `${shapes[found[1]]!.name}, ${shapes[found[1]]!.state}`;
+    show(found[1]);
+  });
+
+  range(root, "limit", (v) => `${v}%`, (v) => {
+    s.limit = v;
+    if (s.over >= 0) show(s.over);
+    soon();
+  });
+  seg(root, "measure", (v) => {
+    s.measure = Number(v);
+    if (s.over >= 0) show(s.over);
+    soon();
+  });
+  fit(canvas, (w, h, r) => {
+    ratio = r;
+    scale = Math.min(w / W, h / H);
+    left = (w - W * scale) / 2;
+    top = (h - H * scale) / 2;
+    draw();
+  });
+  // Open on the county that the survey above was flown in.
+  const home = names.get("sabine, tx") ?? names.get("sabine, texas");
+  if (home === undefined) throw Error("Sabine County is missing");
+  show(home);
+  for (const el of $$(root, "[data-wait]")) el.removeAttribute("data-wait");
+}

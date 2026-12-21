@@ -8,6 +8,10 @@ areas and a [detailed study of 1,357 public activities](#inspect-the-offline-fie
 in Texas and Louisiana. Follow a point through eight aerial campaigns, inspect
 measured returns in a cross-section and look up its annual classifications.
 
+The [project website](https://franken-forestry.com/) lets you compare timber bids,
+check a mill statement and explore two laser surveys of a Sabine thinning.
+[Build the site locally](web/README.md) to run the examples against this checkout.
+
 > **M0 foundations are in progress.** The workspace supports exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,
@@ -182,8 +186,8 @@ unfinished resources.
 
 The supplied `growth_run` example connects this executor to atomic stand advancement over 30 annual steps,
 two stands and 16 replicates. It compares one and four workers, reversed stand order, complete restart, an
-insufficient work budget and pre-cancellation. Its biological terms are synthetic. The example now belongs to
-the runtime crate, so pure gym policy and environment tests do not build the native executor. The runtime
+insufficient work budget and pre-cancellation. Its biological terms are synthetic. The example belongs to
+`fforest-runtime`. The gym also builds that crate for Unix sockets, peer credentials and other OS services. The runtime
 drains the native retirement epilogue for the last active caller while preserving independent concurrent batches.
 A historical [GitHub CI run](https://github.com/Dicklesworthstone/franken_forestry/actions/runs/46929251949/job/143632885509)
 (from before `.github/workflows/` was removed under ADR-SCOPE-05; CI is `xtask ci` via `dsr`)

@@ -24,6 +24,10 @@ from atlas_verify_history import PIN, YEARS, memberships, read_cells, require, s
 FOOTPRINTS = "f1c937a287b3b1e089f166028ac5b452b00862b8b69ab51a2d49d714a15169ed"
 EVENTS = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 PLAN = "e2da9a3980efc877ed26386953da91baf02e98136cfa3a63072971cd021c887c"
+COHORTS = (
+    ("cohort-2024.json", [2024], "140df7dcfd670094251d8a53f63ec5dead28e1d9b8034def643f206caaddeffc"),
+    ("dated.json", [2023, 2024, 2025], "0b071a30f2a49556bd29cf74b33ce4d2f2f213ff271d03de9f37efaaafef08d1"),
+)
 ELEVATION = "e0ce00cd6bc35e171261a258c15851c5cd63bb72eb8c1a0eb22f1c6a8f57fc40"
 MEASUREMENTS = "d5626dc198d84db0376e8eca84f5fdeb49720c90784f34ea74fb6e508ecb1695"
 RECEIPTS = "af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854"
@@ -299,6 +303,34 @@ def selected(plan, projects):
     return expected, clips
 
 
+def cohort_counts(plan, records, cohort, years):
+    """Restrict the verified full selection to completion years, preserving shared tiles."""
+    keys = {k for k, r in records.items() if date.fromisoformat(r["completed"]).year in years}
+    targets = {k: plan["targets"][k] for k in keys}
+    projects = {t["name"] for t in targets.values()}
+    require(keys and cohort["years"] == years and cohort["padding_m"] == plan["padding_m"]
+            and cohort["targets"] == targets and cohort["projects"].keys() == projects,
+            "Different dated activity or survey selection")
+    tiles = points = clips = 0
+    for name, subset in cohort["projects"].items():
+        full = plan["projects"][name]
+        require(set(subset["hierarchies"]) <= set(full["hierarchies"]), "Unknown hierarchy page")
+        selected_tiles = 0
+        for node, (n, recipients) in full["tiles"].items():
+            hits = [k for k in recipients if k in keys]
+            if not hits:
+                continue
+            require(subset["tiles"].get(node) == [n, hits], f"Different cohort tile {name}/{node}")
+            selected_tiles += 1
+            points += n
+            clips += len(hits)
+        require(selected_tiles == len(subset["tiles"]), f"Extra cohort tiles in {name}")
+        tiles += selected_tiles
+    require(clips == sum(count(records[k], "tile_memberships") for k in keys), "Different cohort clip count")
+    return dict(activities=len(keys), surveys=len(projects), tiles=tiles, uncut_points=points, clips=clips,
+                buffered_memberships=sum(count(records[k], "buffered_points") for k in keys))
+
+
 def verify_sources(root, records, plan, source):
     expected, wanted = selected(plan, index(root/"projects.csv", "survey"))
     previous, size, uncut = "", 0, 0
@@ -352,7 +384,7 @@ def inventories(root):
     return acquisition, data
 
 
-def verify(base, *, files=False):
+def verify(base, *, files=False, cohorts=False):
     source = base/"structure"
     root, history = source/"field", source/"history"
     checked(history/"manifest.json", PIN)
@@ -387,6 +419,10 @@ def verify(base, *, files=False):
           survey["supported"], "of", survey["centers"])
     print("Normalized return memberships", survey["normalized_returns"], "sampled", survey["sampled_returns"])
     verify_sources(root, records, plan, acquisition)
+    if cohorts:
+        for name, years, pin in COHORTS:
+            counts = cohort_counts(plan, records, checked(source/name, pin), years)
+            print("Completion cohort", name, json.dumps(counts, sort_keys=True))
     del plan
     cells, expected = read_cells(history)
     groups = memberships(history, records, expected)
@@ -405,5 +441,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path)
     parser.add_argument("--files", action="store_true", help="Also rehash the activity files and annual array")
+    parser.add_argument("--cohorts", action="store_true", help="Check the 2024 and 2023–25 selections against the full plan")
     args = parser.parse_args()
-    verify(args.base, files=args.files)
+    verify(args.base, files=args.files, cohorts=args.cohorts)

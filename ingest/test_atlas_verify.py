@@ -16,6 +16,36 @@ def window(observations, start=2018, end=2019, completed=2020):
 
 
 class PortableAudit(unittest.TestCase):
+    def test_completion_cohort_counts_shared_nodes_once_and_checks_every_recipient(self):
+        records = {
+            "1": dict(completed="2024-01-01", tile_memberships="1", buffered_points="4"),
+            "2": dict(completed="2024-12-31", tile_memberships="2", buffered_points="8"),
+            "3": dict(completed="2025-01-01", tile_memberships="2", buffered_points="8"),
+        }
+        targets = {k: dict(name="survey", fid=42) for k in records}
+        project = dict(hierarchies=["root", "child"], tiles={
+            "parent": [5, ["1", "2", "3"]], "leaf": [4, ["2"]], "outside": [6, ["3"]]})
+        plan = dict(padding_m=24, years=[2024, 2025], targets=targets, projects={"survey": project})
+        tiles = {"parent": [5, ["1", "2"]], "leaf": [4, ["2"]]}
+        subset = dict(hierarchies=["root"], tiles=tiles)
+        cohort = dict(padding_m=24, years=[2024], targets={k: targets[k] for k in ("1", "2")},
+                      projects={"survey": subset})
+        counts = audit.cohort_counts(plan, records, cohort, [2024])
+        self.assertEqual(counts, dict(activities=2, surveys=1, tiles=2, uncut_points=9,
+                                      clips=3, buffered_memberships=12))
+        for changed in ({"parent": tiles["parent"]}, {**tiles, "leaf": [5, ["2"]]},
+                        {**tiles, "parent": [5, ["2", "3"]]}, {**tiles, "extra": [1, ["1"]]}):
+            with self.subTest(tiles=changed), self.assertRaises(ValueError):
+                audit.cohort_counts(plan, records, {**cohort, "projects": {
+                    "survey": {**subset, "tiles": changed}}}, [2024])
+        for edit in (dict(padding_m=25), dict(years=[2025]), dict(targets=targets),
+                     dict(projects={}), dict(projects={"survey": {**subset, "hierarchies": ["unknown"]}})):
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                audit.cohort_counts(plan, records, {**cohort, **edit}, [2024])
+        records["2"]["tile_memberships"] = "1"
+        with self.assertRaisesRegex(ValueError, "clip count"):
+            audit.cohort_counts(plan, records, cohort, [2024])
+
     def test_time_skips_both_endpoints_and_masks(self):
         timeline = {1985: 9, 1993: 7, 2016: 14, 2017: 9, 2018: 9, 2019: 9,
                     2020: 16, 2021: 255, 2022: 7, 2023: 9, 2024: 9, 2025: 15}

@@ -634,6 +634,24 @@ python3.13 -Bu ingest/lidar_surfaces.py "$DATA" "$SURVEY/treatments-all.json" "$
 python3.13 -Bu ingest/lidar_compare.py "$DATA" --replay
 ```
 
+The current checkout can also check the two earlier selections. Run
+`python3 -BI ingest/atlas_verify.py "$DATA" --files --cohorts` with
+`cohort-2024.json` and `dated.json` in `structure/`. The portable reader
+selects records by completion date and checks each source tile’s point
+count and list of activity IDs against the full plan. Each parent and
+child tile contributes once to the source count. A return in two
+overlapping buffers contributes twice to the membership count.
+
+| Completion years | Activities | LAZ tiles | Source points | Activity clips | Buffered memberships |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2024 | 125 | 27,575 | 1,405,683,932 | 32,310 | 1,027,409,717 |
+| 2023–2025 | 288 | 62,235 | 3,199,615,739 | 75,474 | 2,436,497,660 |
+| 2010–2026 | 1,357 | 310,955 | 15,325,382,450 | 405,162 | 13,030,907,058 |
+
+The rows overlap. In the 2023–2025 group all 288 primary surveys ended
+before recorded completion. Across all years 794 ended before completion,
+518 began later and 45 spanned the recorded day.
+
 For a separate check of the input inventory, rerun the
 [source traversal](../../ingest/lidar_sources.py). It walks the selected
 EPT subtrees, checks the original URLs, timestamps and digests and

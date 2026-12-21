@@ -148,11 +148,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     of 125 fit fully in an earlier acquisition and four only partially.
   - [x] Resolve the eight work units to USGS block-specific EPT projects.
     Verify the older delivery suffixes and the Bayou Nezpique B1 project.
-  - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
+  - [x] Traverse the public EPT hierarchy. Verify each point count, file,
     projection and acquisition reference. Keep downloads on the USB disk.
     - [x] Replay 27,575 tiles for the 2024 sample. The dated expansion added
       34,660 files. The remaining 248,720 tiles bring the total to 310,955.
-    - [ ] Recover the interrupted full clip batch. Isolate the prepared
+    - [x] Recover the interrupted full clip batch. Isolate the prepared
       geometry index per worker, then compare all saved clip bytes with
       freshly decompressed tiles, including zero-length intersections.
       - [x] Recompute the EPT traversal and reconcile 312,824 source
@@ -162,9 +162,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
         SHA-256 `af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854`.
       - [x] Finish all eight surveys. Count 13,030,907,058 buffered
         observations across the activity clips, including overlaps.
-      - [ ] Replay every LAZ source and compare the saved point bytes.
-  - [ ] Reconcile additive point counts for the 2024 records first, then all
+      - [x] Replay every LAZ source and compare the saved point bytes.
+        Keep the completed six-survey prefix and replay Neches B2 and B3
+        from the start. The joined 668 lines match both full reference
+        logs. SHA-256 `99f7c67dbf88ad75231a9f72ae2f722c3613890e9a5853d340fc39d78342d630`.
+  - [x] Reconcile additive point counts for the 2024 records first, then all
     288 dated records and all documented years. Retain the input manifests.
+    - [x] Rebuild all three selection manifests from their EPT hierarchies.
+      `atlas_verify.py --files --cohorts` finds 27,575, 62,235 and 310,955
+      unique tiles. Check the recipient IDs of shared tiles and preserve
+      the distinct clip counts of 32,310, 75,474 and 405,162.
+    - [x] Require every selected archive and raster before replay. Reject
+      duplicate IDs, missing outputs and capture-only skips. Compare the
+      new read-only path on 21 primary and three supplementary activity
+      archives across all eight primary survey projects.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.
       The second pass reproduced all 288 files byte for byte.
     - [x] Replay the full set of surfaces and section archives. Check
@@ -187,8 +198,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Verify all 5,428 activity files and the annual array. Reconcile
     405,162 clips, 312,824 objects totaling 94,216,185,338 bytes and
     418,508 native center memberships against the portable field tables.
-  - [ ] Reconcile native-grid histories and compare dated activity cohorts.
+  - [x] Reconcile native-grid histories and compare dated activity cohorts.
     Publish a reproducible field-scale view with explicit evidence limits.
+    The separate history reader checked 222,548 zone-years. The structure
+    comparison matched 8,142 contrasts and 418,508 native memberships.
+    Verified the published source bundle and all atlas asset digests.
+    No independent ground truth, causal effect or growth calibration.
 
 ## Test actual coverage across work-unit boundaries (ff-wp-03-bmd.45)
 

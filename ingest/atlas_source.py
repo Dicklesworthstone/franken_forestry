@@ -13,7 +13,7 @@ from atlas_guide import REPO
 
 TESTS = (
     "atlas_alignment", "atlas_area", "atlas_catalog", "atlas_grids", "atlas_naip",
-    "atlas_naip_change", "atlas_naip_summary", "atlas_payload", "atlas_roads",
+    "atlas_naip_change", "atlas_naip_summary", "atlas_payload", "atlas_repeated", "atlas_roads",
     "atlas_second_survey", "atlas_source", "atlas_structure", "atlas_verify",
     "atlas_verify_aerial", "atlas_verify_catalog", "atlas_verify_history", "atlas_verify_inspect",
     "atlas_verify_sections", "atlas_verify_terrain", "lidar_compare", "lidar_points",

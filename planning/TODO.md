@@ -110,6 +110,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
     288 dated records and all documented years. Retain the input manifests.
     - [x] Rebuild the 288 dated surface archives from the clipped returns.
       The second pass reproduced all 288 files byte for byte.
+    - [x] Replay the full set of surfaces and section archives. Check
+      1,054 previous and 303 new results against the published field
+      table. All 1,357 sample sizes, validation counts and hashes agree.
   - [x] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
     All 125 records completed in 2024 have structure measurements. Of 895,185
@@ -233,6 +236,8 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Reconcile 1 m and 3 m counts from the two masks against
     the area tables. Repeat with the packed frames. Preserve gaps,
     request differences, acquisition days and disagreement counts.
+    - [x] Match all 752 pairs with independently windowed masks.
+      Count 18,902,883 shared positions at 1 m and 2,100,355 at 3 m.
   - [ ] Link each example to the same ground in both activities.
     Verify the measured values and links in the local viewer.
   - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)

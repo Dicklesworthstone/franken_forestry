@@ -670,6 +670,16 @@ primary contrast across completion.
 This is a sensitivity test. It does not estimate the actual displacement,
 correct the photographs or measure absolute positional accuracy.
 
+In the **15 m interior · unshared** view, expand **What if the later
+image is off by 3 m?** For Kisatchie record `4452055010602` the common
+weight remains 1,965. The contrast ranges from +0.0115 at the eastern
+lookup to +0.0142 at the western lookup. The largest change from
++0.0134 is about 0.00191. **Image offsets span zero** in the Evidence
+filter selects cases where the direction of the difference changes.
+The [calculation](../../ingest/atlas_naip_alignment.py) rereads original
+GeoTIFFs. The [independent check](../../ingest/atlas_audit_alignment.py)
+uses row and column indices in the decoded display arrays.
+
 ## Comparing structure within one reported activity
 
 A survey can be years away from the reported work. Two places that

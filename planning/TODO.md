@@ -115,6 +115,9 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Compare the baseline and four 3 m offsets on exactly the
     same valid dates and centers. Check boundaries, denominators,
     lost support and sign changes independently from display bytes.
+    - [x] Seven tests cover the comparison, including the drop from
+      weight 500 to 499, missing days, axis reversal and strict zeros.
+      Both real example rows replayed from TIFFs and from display bytes.
   - [ ] Expose the results by activity and group alongside the
     original, unchanged primary comparison.
 

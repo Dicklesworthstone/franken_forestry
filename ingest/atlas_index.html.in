@@ -255,6 +255,14 @@
         <p id="photo-result" aria-live="polite"></p>
         <div id="photo-estimate" class="stats" hidden></div>
         <p class="hint" id="photo-rule"></p>
+        <details id="displacement" hidden>
+          <summary>What if the later image is off by 3 m?</summary>
+          <p id="shift-result"></p>
+          <div id="shift-grid" class="table-wrap" tabindex="0"></div>
+          <p class="hint">Move the later lookup one 3 m cell, leaving the earlier image and regions fixed.
+            Every column uses the same dated points valid at all five positions. This can reduce
+            the weight and change the unshifted result. The test cannot tell us the actual image error.</p>
+        </details>
         <details>
           <summary>Matched flight dates and exclusions</summary>
           <div class="table-wrap" id="photo-support" tabindex="0"></div>

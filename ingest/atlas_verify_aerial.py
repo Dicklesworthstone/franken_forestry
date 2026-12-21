@@ -5,6 +5,8 @@ Uses Python's standard library. Default checks index packets and tables.
 reassembles decoded bands and masks, computes the image means, and repeats
 the six 3 m comparisons directly from the display files. A sample explicitly
 excludes the complete inventory test and comparison to the TIFF checksums.
+--alignment checks the separately recorded three-metre displacement test,
+including all five lookups from display data when combined with --pixels.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -14,6 +16,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import atlas_audit_alignment as alignment_test
 from atlas_audit_comparisons import VIEWS, check, contrast, pairs, recount, spatial_counts, summaries
 from atlas_audit_packets import bands, bits, check_blocks, describe, digest, literal, observations, packet, raster
 from atlas_verify import DIGEST, EVENTS, checked, index, require, sha, table
@@ -156,6 +159,8 @@ def check_activity(study, key, *, files, pixels):
         for study_period in ("event", "prior"):
             variants = {k: r for k, r in cases.items() if (k == "prior") == (study_period == "prior")}
             recount(areas, samples, comparisons[study_period], variants, strata)
+        if study.alignment:
+            alignment_test.recount(study.alignment[key], areas, win["width"], samples)
 
 
 
@@ -167,7 +172,7 @@ def read_grid(root, name, expected):
 
 
 class Study:
-    def __init__(self, base, sample):
+    def __init__(self, base, sample, *, alignment=False):
         root = base/"structure"/"aerial"
         self.dest = root if sample is None else sample/"aerial"
         treatments = base/"national"/"treatments.csv"
@@ -217,6 +222,7 @@ class Study:
             for r in table(self.dest/"date-matches.csv"):
                 require(r["activity_cn"] in entries and r["variant"] in VIEWS, "Unknown match")
                 self.strata[r["activity_cn"]][r["variant"]].append(r)
+        self.alignment, self.alignment_pin = alignment_test.load(self) if alignment else ({}, None)
 
 
 def audit(study, *, files=False, pixels=False, verbose=False):
@@ -239,11 +245,14 @@ def audit(study, *, files=False, pixels=False, verbose=False):
     summaries(study.results, table(study.dest/"aerial-summary.csv"))
 
 
-def run(base, *, sample=None, files=False, pixels=False):
-    study = Study(base, sample)
+def run(base, *, sample=None, files=False, pixels=False, alignment=False):
+    study = Study(base, sample, alignment=alignment)
     audit(study, files=files, pixels=pixels, verbose=True)
     print("primary", dict(Counter(v["primary"]["reason"] for v in study.results.values())))
     print("dates, region counts, pair selection, weights and summaries passed", study.pin)
+    if alignment:
+        print("alignment", study.alignment_pin, "support", dict(Counter(
+            r["reason"] for r in study.alignment.values())), "lookups recomputed", pixels)
     print("sample", sample is not None, "image files", bool(files or pixels), "decoded pixels", pixels,
           "TIFF comparison", pixels and study.captures is not None)
     print("Digital numbers only. No reflectance calibration, independent dating or treatment attribution.")
@@ -255,5 +264,6 @@ if __name__ == "__main__":
     cli.add_argument("--sample", type=Path)
     cli.add_argument("--files", action="store_true")
     cli.add_argument("--pixels", action="store_true")
+    cli.add_argument("--alignment", action="store_true")
     opts = cli.parse_args()
-    run(opts.base, sample=opts.sample, files=opts.files, pixels=opts.pixels)
+    run(opts.base, sample=opts.sample, files=opts.files, pixels=opts.pixels, alignment=opts.alignment)

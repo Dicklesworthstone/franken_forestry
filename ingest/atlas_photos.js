@@ -43,11 +43,29 @@ function showSources(id,f) {
   ];
   pairs(id,entries);
 }
+function showDisplacement(t) {
+  const d=current.row.flight.shift, box=$("displacement");
+  box.hidden=!d || t.variant!=="primary";
+  $("shift-grid").replaceChildren();text("shift-result","");
+  if(box.hidden) return;
+  const weight=d.weight===null?"":"Common weight "+fmt(d.weight)+" of "+fmt(t.weight)+". ";
+  if(d.reason!=="ok") {
+    text("shift-result",weight+photoReasons[d.reason]);
+    return;
+  }
+  text("shift-result",weight+"Largest absolute change from the common baseline "+fmt(d.maximum,5)+". "+
+    (d.spans?"The contrast changes sign across these positions.":"The range does not extend across zero."));
+  table("shift-grid",["Later lookup","Baseline","North","East","South","West"],[
+    ["Interior − exterior",...d.values.map(signedIndex)],
+    ["Change from baseline",...d.values.map(n=>signedIndex(n-d.values[0]))]
+  ]);
+}
 function photoComparison() {
   const study=current.flights, t=chosenTest(study), prior=t.variant==="prior";
   const [a,b]=flightPair(study,t);
   const [first,last]=selectedPair();
   const aligned=a===first && b===last;
+  showDisplacement(t);
   const labels=[a,b].map(k=>k<0?"unavailable":study.series[k].campaign);
   text("photo-test",(prior?"Earlier comparison":"Completion comparison")+" · "+labels.join(" → ")+
     (a>=0 && b>=0?(aligned?" · Shown above":" · Different from photos above"):""));

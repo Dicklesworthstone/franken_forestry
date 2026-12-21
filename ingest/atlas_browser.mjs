@@ -19,6 +19,7 @@ const scripts=sample?root:join(base,"structure/inspect");
 const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
+const alignment=existsSync(join(dirname(photos),"alignment.json"));
 const browser=process.env.CHROME_BIN || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const profile=join(tmp,"jade-atlas-chrome");
 mkdirSync(profile,{recursive:true});
@@ -171,6 +172,8 @@ async function photoControls(home) {
     textHas("photo-period","2025-07-29"),"Calendar before late completion");
   await test(el("photo-estimate")+".hidden && "+textHas("photo-result","No completely dated campaign follows"),
     "No substitution for a missing endpoint");
+  if(alignment) await test(textHas("shift-result","No completely dated campaign follows")+" && !"+
+    el("shift-grid")+".textContent","Displacement needs the original campaign pair");
   await test(el("campaigns")+".querySelectorAll('tbody tr').length===8","Eight campaigns");
   // Direct rasterio reads of the original four-band TIFFs at row 571,
   // column 190, and its eastern neighbor, counting from zero.
@@ -228,12 +231,20 @@ async function photoControls(home) {
     await test(textHas("photo-key","Interior centers")+" && "+textHas("photo-key","Exterior centers"),"Zone overlay");
     await screen("zones","#aerial");
     await screen("matches",".pair-title");
+    if(alignment) {
+      await evaluate(el("displacement")+".open=true");
+      await test(textHas("shift-result","1,965 of 1,965")+" && "+textHas("shift-result","0.00191")+
+        " && "+textHas("shift-grid","+0.0115")+" && "+textHas("shift-grid","+0.0142"),
+        "Same-day 3 m offsets in Kisatchie");
+      await screen("offsets",".pair-title");
+    }
     for (const [v,delta,count] of [["deep","+0.0159","1,784"],["far","+0.0103","1,018"],
       ["shared","+0.0134","1,965"],["season","+0.0134","1,965"],["prior","+0.0329","1,965"],
       ["primary","+0.0134","1,965"]]) {
       await change("photo-method",v);
       await photoReady(v==="prior"?"2013/2015":"2015/2017");
       await test(textHas("photo-estimate",delta)+" && "+textHas("photo-estimate",count),"Estimate "+v);
+      if(alignment) await test(el("displacement")+".hidden==="+(v!=="primary"),"Displacement only on primary "+v);
     }
     await change("photo-a","2023");
     await change("photo-b","2015");
@@ -279,6 +290,9 @@ async function visitFrames(id) {
     return 0;
   }
   await openPhotos();
+  if(alignment) await test("!"+el("displacement")+".hidden && "+el("shift-result")+
+    ".textContent.length>0 && !/undefined|NaN|Infinity/.test("+el("displacement")+".textContent)",
+    "Check common support or explicit exclusions "+id);
   const feeds=Object.keys(record.campaigns).sort();
   assert.equal(feeds.length,8);
   for(let k=0;k<8;k+=2) {

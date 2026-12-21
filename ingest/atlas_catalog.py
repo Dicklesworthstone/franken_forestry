@@ -24,13 +24,15 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
            "atlas_naip.py", "atlas_naip_calendar.py", "atlas_naip_change.py", "atlas_naip_dates.py",
            "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
-           "atlas_audit_comparisons.py", "atlas_verify_aerial.py", "atlas_verify_area.py",
+           "atlas_audit_comparisons.py", "atlas_naip_alignment.py", "atlas_audit_alignment.py",
+           "atlas_verify_aerial.py", "atlas_verify_area.py",
            "atlas_verify_history.py", "atlas_verify.py")
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
 HOME = "4524870010602"
 AERIAL = "structure/aerial/"
 PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
+                 "alignment.csv", "alignment-summary.csv", "alignment.json",
                  "views.json", "images.json"}
 FILES = {
     "Field measurements": {
@@ -46,6 +48,9 @@ FILES = {
         AERIAL+"aerial-contrasts.csv": "Interior and exterior changes by activity",
         AERIAL+"date-matches.csv": "Included and excluded date pairs",
         AERIAL+"aerial-summary.csv": "Equal-activity comparisons and district sensitivity",
+        AERIAL+"alignment.csv": "Four 3 m offsets and common support",
+        AERIAL+"alignment-summary.csv": "Sensitivity to image displacement by activity type",
+        AERIAL+"alignment.json": "Displacement test receipt",
         AERIAL+"views.json": "Photo and comparison file digests",
         AERIAL+"images.json": "Source GeoTIFF receipts",
         AERIAL+"windows.json": "Image objects and request windows",
@@ -190,7 +195,8 @@ def flight_context(base, folder, rows, sample):
     """Bind every frame through its index. Only isolated tests may omit flights."""
     if sample and not (folder/"aerial").exists():
         return None
-    study = Study(base, folder if sample else None)
+    study = Study(base, folder if sample else None,
+                  alignment=not sample or (folder/"aerial/alignment.json").is_file())
     registry = study.registry
     keys = registry["records"].keys()
     roster = {r["id"] for r in rows}
@@ -213,9 +219,19 @@ def flight_context(base, folder, rows, sample):
                              contrast=float(result["contrast"]) if result["contrast"] else None,
                              mixed=any(len(d) > 1 for d in days),
                              partial=any(int(p["valid"]) < cal["pixels"] for p in study.photos[key].values()))
+        if study.alignment:
+            a = study.alignment[key]
+            row["flight"]["shift"] = dict(
+                reason=a["reason"],
+                weight=int(a["weight"]) if a["weight"] else None,
+                values=[float(a[k]) for k in ("center", "north", "east", "south", "west")]
+                if a["reason"] == "ok" else None,
+                maximum=float(a["max_change"]) if a["max_change"] else None,
+                spans=None if not a["spans_zero"] else a["spans_zero"] == "True")
     return dict(assets=("aerial/" if sample else AERIAL)+"views/", records=len(keys),
                 frames=8*len(keys), bytes=registry["frame_bytes"], views=study.pin,
-                calendar=registry["calendar"], images=registry["images"], zones=registry["zones"])
+                calendar=registry["calendar"], images=registry["images"], zones=registry["zones"],
+                alignment=study.alignment_pin)
 
 
 def inventory(base, folder, sample):

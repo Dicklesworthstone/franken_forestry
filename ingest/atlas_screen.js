@@ -53,6 +53,7 @@ function renderOptions() {
     ["photopair","Aerial comparison supported"],["photogap","Aerial comparison withheld"],
     ["noafter","No later dated flight"],["mixed","Multiple flight days in a campaign"],
     ["incomplete","Gaps in photo coverage"]]) option("evidence",label,v);
+  if(catalog.aerial?.alignment) option("evidence","Image offsets span zero","spans");
 }
 function filterRows() {
   const {activity,completed,phase,district,evidence}=Object.fromEntries(choiceIDs.map(id=>[id,$(id).value]));
@@ -67,7 +68,8 @@ function filterRows() {
       area25:Math.abs(1-ratio)>.25,factor:ratio<.5||ratio>2,overlap:a.shared_ac>=1,
       fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok",
       photopair:r.flight?.reason==="ok",photogap:r.flight && r.flight.reason!=="ok",
-      noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial
+      noafter:r.flight?.reason==="no_after",mixed:r.flight?.mixed,incomplete:r.flight?.partial,
+      spans:r.flight?.shift?.spans
     })[evidence]) return false;
     const fields=[r.district,r.state,r.activity,r.id,r.completed,r.survey,a.activity_unit_cn,a.facts_id,a.activity_code].join(" ").toLowerCase();
     return words.every(word=>word.startsWith("unit=")?
@@ -214,6 +216,7 @@ function configureScreen() {
     ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
+    ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),
     ["Atlas source SHA-256",catalog.code_sha256]]);
   renderOptions();
   configureMap();configureSection();configureTransect();configureHistory();configureComparison();configurePhotos();

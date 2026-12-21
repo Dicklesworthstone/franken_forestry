@@ -44,7 +44,14 @@ The rules these checks enforce are the ones most often broken:
 - **Work only in the primary checkout on `main`.** Never create or switch to a feature branch.
 - **Never create, attach, or use any additional Git worktree for any reason.** This includes detached and
   temporary worktrees for tests, reviews, builds, or recovery. Never ask an agent or tool to create one.
-- Keep `main` and `master` mirrored (both local and `origin`), so `main` is the single canonical branch and `master` matches it after every push (`git push origin main && git branch -f master main && git push origin master`).
+- Keep `main` canonical and `master` identical to it, both locally and on `origin`. After the checks above, advance
+  the local mirror without switching branches and push both refs together. If a ref has diverged, reconcile its
+  commits on `main` and rerun the checks before retrying.
+
+  ```bash
+  git fetch --no-prune --no-tags . refs/heads/main:refs/heads/master &&
+    git push --atomic origin main master
+  ```
 
 ## Builds
 

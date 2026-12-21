@@ -79,6 +79,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Calculate the height distribution of all eligible returns before
   drawing a bounded spatial sample. Check position, elevation, return
   number, class, strip, precision, masks and deterministic replay.
+  - [x] Independently check order statistics and original fields for
+    480,000 displayed returns in four activities. Exercise six controls
+    including the native WGS84 Albers grid, empty source intersections,
+    changed tie order, flag exclusions and coefficient rounding.
+  - [ ] Extend the independent reading of the clips to every activity.
+    Match the combined clip, surface and section digest to the report.
 - [ ] Link the interactive profile to the selected survey and activity.
   Make transect direction, width, distance and height scale legible.
   - [x] Test both directions, empty strips, keyboard selection of a return,

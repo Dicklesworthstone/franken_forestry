@@ -444,6 +444,40 @@ zero-based in the concatenation of tiles sorted by their original paths.
 The [source export](../../ingest/lidar_sources.py) preserves every start
 and exclusive end, including empty intersections.
 
+**Checking an individual return.** The [clip reader](../../ingest/atlas_verify_sections.py)
+reads the clipped survey returns in file order and checks the saved hash
+of every block, including empty ones. It decodes the raw fields separately
+from the producer, applies the class and flag filters and counts the
+eligible observations in each 3 m cell. For a displayed observation,
+add the counts in all preceding cells to the number of earlier eligible
+observations in its own cell. That zero-based rank must equal the floor
+of `(j + 0.5) × N / k` for display index `j`, population `N` and
+sample size `k`. The check uses integer arithmetic. A correct count
+alone would miss a change in the tie order.
+
+Use **WGS84 Albers** for survey points. The LCMS projection has the same
+standard parallels as the NAD83 projection used for the aerial exports.
+On `4452055010602`, using EPSG 5070 for the survey would move a displayed
+point by at most 0.000021 m. Even that small difference puts 266 of
+120,000 displayed points in a different centimetre bin and one in a
+different 3 m cell. The explicit WGS84 definition reproduced every
+stored bin. This tests coordinate arithmetic. The recorded locations
+do not have centimetre accuracy.
+
+The reader also checks source elevation, return number, strip and class.
+It evaluates the stored ground plane at each eligible return's original
+coordinates. The archived coefficients have 32-bit precision. For
+counts at a height threshold, the reader computes a lower bound from
+returns certainly above it and an upper bound including those that could
+cross it after rounding. It applies corresponding bounds to cumulative
+height bins and to the rank of the stored first-return P95. The separate
+surface replay refits the planes at full precision.
+
+```bash
+python3.13 -Bu ingest/atlas_verify_sections.py "$DATA" --ids 4452055010602
+python3.13 -Bu ingest/atlas_verify_sections.py "$DATA"
+```
+
 **Draw a section.** Choose **Draw A–B** below the survey map. Click
 the endpoints, or use arrows and Enter. Shift with an arrow moves ten
 map cells. Escape cancels a new line. Dragging pans the map. Endpoints

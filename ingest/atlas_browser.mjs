@@ -24,6 +24,8 @@ assert.equal(manifest.review,review);
 const scripts=sample?root:join(base,"structure/inspect");
 const rows=JSON.parse(readFileSync(join(scripts,"catalog.json"),"utf8")).rows;
 const grids=JSON.parse(readFileSync(join(base,"structure/grid-membership.json"),"utf8")).activities;
+const pairsFolder=join(base,"structure/second-survey");
+const pairs=JSON.parse(readFileSync(join(pairsFolder,"manifest.json"),"utf8")).views;
 const photos=join(sample?root:join(base,"structure"),"aerial/views.json");
 const flights=sample && !existsSync(photos)?{}:JSON.parse(readFileSync(photos,"utf8")).records;
 const alignment=existsSync(join(dirname(photos),"alignment.json"));
@@ -642,6 +644,58 @@ async function arbitraryLine(home) {
   await test(el("line-readout")+".hidden && "+el("custom-line")+".disabled && !"+
     el("photo-transect")+".checked","Do not carry line geometry between records");
 }
+async function twoSurveys(home) {
+  const present=id=>rows.some(r=>r.id===id);
+  if(!present("2999363010602")) return;
+  if(Object.keys(pairs).every(present)) {
+    for(const [filter,n] of [["twoSurveys",42],["sparse",2],["added",26],["common",16]]) {
+      await change("evidence",filter);
+      await test(el("list")+".children.length==="+n,"Two-survey eligibility "+filter);
+    }
+    await click("reset");
+  }
+  await pick("2999363010602");
+  await test(textHas("stats","224 of 6,066")+" && "+textHas("pair-lead","5,829")+
+    " && "+textHas("pair-labels","Neither · 13")+" && "+textHas("pair-labels","Both · 0"),
+    "Keep the primary support visible when the second survey covers nearly all the gaps");
+  await click("pair-map");
+  await test(textHas("legend","Primary only · 224")+" && "+textHas("legend","Second only · 5,829")+
+    " && "+el("shade")+".disabled && "+textHas("cell","Second · Ground"),"Independent map coverage");
+  await screen("survey-pair","#pair-panel");
+  await click("core");
+  await test(textHas("legend","Second only · 4,493")+" && "+textHas("legend","Neither · 1"),"Inset coverage");
+  await click("core");
+  await evaluate(el("pair-more")+".open=true");
+  await test("Array.from("+el("pair-results")+".querySelectorAll('tbody tr'),r=>r.cells[3].textContent)"+
+    ".every(v=>v==='—')","No average with no common centers");
+  await viewport(320,720,true);await widthCheck();await screen("mobile-pair","#pair-panel");
+  await viewport(1480,1040);
+  if(present("4872222010602")) {
+    await pick("4872222010602");
+    await evaluate(el("pair-more")+".open=true");
+    await test(textHas("pair-support","Before completion")+" && "+textHas("pair-support","After completion")+
+      " && "+textHas("pair-results","16,781")+" && "+textHas("pair-results","6.072")+
+      " && "+textHas("pair-results","23.495"),"Second precedes the primary survey in Sabine");
+    await screen("survey-differences","#pair-panel");
+    const images=new Set();
+    for(const layer of ["pairSupport","pairTerrain","secondHeight","deltaHeight","deltaGround","deltaCover"]) {
+      await change("layer",layer);
+      const data=await evaluate(el("map")+".toDataURL()");
+      assert.ok(data.length>5000 && !images.has(data),"Different survey map "+layer);
+      images.add(data);passed++;
+      if(layer==="deltaHeight") await screen("survey-height","#views");
+    }
+    const strip=await downloaded("save-strip","survey-strip-4872222010602.json");
+    assert.equal(strip.secondSurvey.second,1424);
+    assert.equal(strip.secondSurvey.packetSHA256,pairs["4872222010602"].packet_sha256);
+    assert.equal(strip.columns.length,17);
+    assert.ok(strip.cells.length && strip.cells.every(r=>r.length===17 && (r[15]===null)===(r[16]===null)));
+    passed+=4;
+  }
+  await pick(home);
+  await test(el("pair-panel")+".hidden && !"+el("pair-layers")+".children.length && !"+
+    el("shade")+".disabled && !"+textHas("cell","Second · Ground"),"Clear the second survey on navigation");
+}
 async function visit(row) {
   await pick(row.id);
   const values=await evaluate("["+[el("identity")+".textContent",el("location")+".textContent",
@@ -650,9 +704,10 @@ async function visit(row) {
     el("cloud-count")+".textContent",el("provenance")+".textContent",el("year")+".value",
     "/undefined|NaN|Infinity/.test("+el("record")+".textContent)",el("contrast-plot")+".children.length",
     el("area-bars")+".children.length",el("provenance")+".querySelector('a[download]').href",
-    el("grid-differences")+".hidden",el("grid-changes")+".querySelectorAll('tbody tr').length"].join(",")+"]");
+    el("grid-differences")+".hidden",el("grid-changes")+".querySelectorAll('tbody tr').length",
+    el("pair-panel")+".hidden",el("pair-results")+".querySelectorAll('tbody tr').length"].join(",")+"]");
   const [identity,region,removal,name,hidden,history,histogram,counts,hashes,year,bad,contrasts,areas,tif,
-    same,edits]=values;
+    same,edits,oneSurvey,twoRows]=values;
   const format=n=>n.toLocaleString("en-US");
   const expect=row.observed?format(row.removal)+" of "+format(row.observed):
     row.completed.startsWith("2026")?"Beyond 2025":"No support";
@@ -662,7 +717,7 @@ async function visit(row) {
     counts.includes(format(row.returns)) && hashes.includes(row.sha256) &&
     year===String(Math.min(2025,+row.completed.slice(0,4))) && !bad &&
     contrasts===(row.comparison==="ok"?4:0) && areas===3 && same===(edits===0) &&
-    edits===grids[row.id].edits.length &&
+    edits===grids[row.id].edits.length && oneSurvey===!pairs[row.id] && twoRows===(oneSurvey?0:6) &&
     tif===pathToFileURL(join(base,"structure/geotiff",row.id+".tif")).href;
   assert.ok(valid,"Activity "+row.id+" has mismatched fields "+JSON.stringify(values));passed++;
 }
@@ -677,6 +732,7 @@ async function downloadLinks() {
 }
 function allRequests() {
   const expected=new Set(rows.map(r=>pathToFileURL(join(scripts,r.id+".js")).href));
+  for(const r of rows) if(pairs[r.id]) expected.add(pathToFileURL(join(pairsFolder,"views",r.id+".js")).href);
   const folder=join(dirname(photos),"views");
   for(const [id,record] of Object.entries(flights)) {
     expected.add(pathToFileURL(join(folder,id+".js")).href);
@@ -696,6 +752,7 @@ async function regression(first) {
   if (first!==home) await pick(home);
   await keyboardAndCharts();
   await areasAndComparisons(home);
+  await twoSurveys(home);
   await filteredRecords(home);
   await photoControls(home);
   await arbitraryLine(home);

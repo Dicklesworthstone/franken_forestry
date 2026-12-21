@@ -126,6 +126,19 @@ def scripts(base, root, manifest, catalog, *, quick=False):
         verify_file(local(base, name), pin, quick=quick)
     print("Survey scripts", len(keys), "bytes", size, "GeoTIFFs", len(rasters), flush=True)
 
+    second = base/"structure/second-survey"
+    path = local(second, "manifest.json")
+    verify_file(path, catalog["pairs_sha256"])
+    views = read(path.read_bytes())["views"]
+    require(len(views) == 42 and (sample or views.keys() <= set(keys))
+            and all(IDENTIFIER.fullmatch(k) for k in views), "Unknown second survey")
+    for row in catalog["rows"]:
+        entry = views.get(row["id"])
+        require(("pair" in row) == bool(entry) and
+                (not entry or row["pair"]["sha256"] == entry["packet_sha256"]), "Missing or different second survey")
+    size = asset_set(second/"views", {k+".js": v for k, v in views.items()}, quick=quick)
+    print("Second surveys", len(views), "bytes", size, "in this selection", len(views.keys() & set(keys)), flush=True)
+
     aerial = catalog["aerial"]
     require(aerial == manifest["aerial"] and (sample or aerial), "Wrong aerial inventory")
     if not aerial:
@@ -202,6 +215,8 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
     catalog = read(parts[0])
     require(catalog["grid_sha256"] == m["inputs"][prefix+"structure/grid-membership.json"]["sha256"],
             "Different survey and image grid crosswalk")
+    require(catalog["pairs_sha256"] == m["inputs"][prefix+"structure/second-survey/manifest.json"]["sha256"],
+            "Different second survey release")
     code = json.dumps(m["code"], sort_keys=True, separators=(",", ":")).encode()
     require(catalog["code_sha256"] == sha256(code).hexdigest() and catalog["root"] == prefix
             and catalog["sample"] is m["test_selection"] and catalog["review"] is m["review"]

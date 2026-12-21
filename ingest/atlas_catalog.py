@@ -17,14 +17,16 @@ from atlas_guide import Anchors, HERE, render, supporting_files
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
 from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
+from atlas_verify_pairs import RELEASE as PAIRS_RELEASE, inventory as pairs_inventory, view as pair_view
 from atlas_verify import checked, grouped, index as table_by_id, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
-         "flights", "photo_map", "photos", "selection", "exports", "screen")
+         "flights", "photo_map", "photos", "surveys", "selection", "exports", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
 SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
            "atlas_grid_membership.py", "atlas_verify_grids.py",
+           "atlas_second_survey.py", "atlas_survey_pairs.py", "atlas_verify_pairs.py",
            "atlas_naip.py", "atlas_naip_calendar.py", "atlas_naip_change.py", "atlas_naip_dates.py",
            "atlas_naip_images.py", "atlas_naip_plan.py", "atlas_naip_publish.py", "atlas_naip_summary.py",
            "atlas_naip_tiles.py", "atlas_naip_zones.py", "atlas_audit_packets.py",
@@ -68,6 +70,16 @@ FILES = {
         AERIAL+"calendar.bin": "Compressed date and footprint masks",
         AERIAL+"zones.json": "Comparison regions and selected flights",
         AERIAL+"zones.bin": "Compressed comparison masks"
+    },
+    "Two survey work units": {
+        "structure/second-survey/surveys.csv": "Both acquisitions and measured support",
+        "structure/second-survey/comparisons.csv": "Counts and differences on common centers",
+        "structure/second-survey/centers.csv.gz": "Both sets of 3 m measurements by location",
+        "structure/second-survey/projects.csv": "Second work units and source totals",
+        "structure/second-survey/selection.json": "Supplementary point tile traversal",
+        "structure/second-survey/objects.csv.gz": "Public survey source receipts",
+        "structure/second-survey/clips.csv.gz": "Clip memberships in the second surveys",
+        "structure/second-survey/manifest.json": "Second survey file digests"
     },
     "Area and overlap": {
         "structure/grid-membership.json": "Survey and image grid boundaries by activity",
@@ -250,6 +262,26 @@ def area_context(base, rows):
     return blocks
 
 
+def pair_context(base, rows):
+    root = base/"structure"
+    registry = pairs_inventory(root, PAIRS_RELEASE)
+    for row in rows:
+        key = row["id"]
+        if key not in registry["views"]:
+            continue
+        entry = registry["views"][key]
+        meta, _ = pair_view(root/"second-survey/views"/(key+".js"), key, entry)
+        left = meta["record"]
+        full, core = meta["comparisons"]
+        if (row["surface_sha256"] != left["primary_sha256"] or row["survey"] != left["primary_name"]
+                or row["completed"] != left["completed"] or row["phase"] != left["primary_phase"]
+                or row["supported"] != full["structure_primary_only"]+full["structure_both"]
+                or row["centers"] != full["centers"] or row["interior"] != core["centers"]):
+            raise ValueError(f"Different primary survey in work-unit comparison for {key}")
+        row["pair"] = dict(sha256=entry["packet_sha256"], extra=full["structure_second_only"],
+                           both=full["structure_both"])
+
+
 def flight_context(base, folder, rows, sample):
     """Bind every frame through its index. Only isolated tests may omit flights."""
     if sample and not (folder/"aerial").exists():
@@ -326,6 +358,7 @@ def inventory(base, folder, sample):
         tiffs[path] = digest(base/path)
         selection_context(compressed, row, tiffs[path])
     blocks = area_context(base, obj["rows"])
+    pair_context(base, obj["rows"])
     aerial = flight_context(base, folder, obj["rows"], sample)
     if not sample:
         fields = base/"structure/field"
@@ -340,7 +373,7 @@ def inventory(base, folder, sample):
                 if hashlib.file_digest(stream, "sha256").hexdigest() != pin:
                     raise ValueError("Different rendered comparison table")
     return dict(obj, locator=geo, aerial=aerial, blocks=blocks, locator_sha256=LOCATOR, grid_sha256=GRID_RELEASE,
-                catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE,
+                catalog_sha256=sha(catalog), area_sha256=AREA_RELEASE, pairs_sha256=PAIRS_RELEASE,
                 home=HOME if HOME in keys else keys[0]), tiffs
 
 

@@ -543,6 +543,73 @@ throughout would give 8.82. The step accumulates exposure by interval.
 These are expected counts. They do not count measured seedlings, predict
 a particular operation or establish that thinning causes this response.
 
+### When does another term improve predictions?
+
+The original example prompted a separate experiment. Its seed 124 stays
+outside the new sample. We fixed the design at `05d444ee` before the
+300 [trial records](../delivery/artifacts/ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7) were drawn.
+The [experiment](../../crates/fforest-growth/src/fit/mfia/tests/selection.rs) compares
+the same selection rule with a fixed model using squared diameter and
+basal area in larger trees. Both include an intercept. For each case there
+are 100 fits of each model, 40 training counties per fit, and 40 entirely
+new evaluation counties with 48 trees each. All 600 fits completed.
+
+| Simulated law | Selected exactly the planted predictors | Included extras | Selected crown | Better / tied / worse on new counties |
+| --- | ---: | ---: | ---: | ---: |
+| Two predictors | 84 | 16 | 0 | 0 / 84 / 16 |
+| Plus a crown effect | 93 | 7 | 100 | 100 / 0 / 0 |
+| Unobserved county effect | 83 | 17 | 3 | 0 / 83 / 17 |
+
+Each pair uses the same trees. A win means lower mean squared error
+against the generating five-year mortality probability. This is the
+expected excess Brier score over knowing the probability. Ties allow
+an absolute difference of 10⁻¹². No evaluation events are used to fit or
+choose terms. These probabilities are available because the process
+is simulated. In real inventories we observe outcomes subject to censoring.
+
+| Case | Selected risk error | Fixed risk error | Mean selected minus true probability |
+| --- | ---: | ---: | ---: |
+| Two predictors | 0.000400 | 0.000302 | −0.00127 |
+| Crown | 0.000438 | 0.004162 | −0.00131 |
+| County | 0.021284 | 0.021114 | +0.00638 |
+
+**Check the high-risk tail.** With a hidden county effect, 13,412
+evaluation trees fell in the 80–100% predicted bin. Mean predicted
+mortality was 88.78% and mean generating risk 84.42%. The average bias
+over all trees was just 0.64 percentage points. Three fits selected
+crown with a conditional 1.96-SE interval excluding zero even though
+the planted crown effect was zero. One fit, seed 78044, substituted log
+diameter for squared diameter. In the real-effect simulation, the mean
+selected crown coefficient was −0.556 against a planted −0.55.
+
+The generator uses annual log hazard −5 + 0.007 D² + 0.028 PBAL,
+where D is true opening diameter in inches and PBAL is larger-tree
+basal area in square feet per acre. The crown case adds
+−0.55 ln(crown fraction / 0.5). The third case instead adds a shared
+normal county effect with SD 0.65 and mean −0.65²/2. Neither candidate
+observes that effect. Comparing to conditional latent risk includes
+unpredictable county variation. All cases share the same draws, four-
+or six-year checks, independent removals, and 0.12-inch measurement
+noise before rounding to tenths. Philox kernel 1001 uses seeds
+78000–78099 for training and 79000–79099 for evaluation.
+
+The [reader](../../e2e/wp05_selection.py) checks all paths, denominators,
+paired outcomes and five probability bins from the retained records.
+The [independent computation](../../e2e/wp05_selection_fit.py) redraws
+the synthetic observations, checks the likelihood scores, calculates
+county-clustered standard errors and evaluates held risks. With NumPy
+and `b3sum`, `--refit-path` also fits every candidate in all five folds.
+The figures describe these three designs. They provide no calibration
+of forest mortality or crown response in a particular stand.
+
+The independent run reproduced all 300 choices across **118,500 fold
+fits**. The largest absolute differences were 1.31 × 10⁻¹² or less for
+standard errors and 3.81 × 10⁻¹³ or less for held-bin sums.
+
+```bash
+python3 -BI e2e/wp05_selection.py --input docs/delivery/artifacts/ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7 --refit-path
+```
+
 ## Version policy
 
 The repository carries source, tests and small retained results. The

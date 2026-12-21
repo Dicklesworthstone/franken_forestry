@@ -1,0 +1,91 @@
+Sensitivity to the road network, endpoint gaps and lost destinations
+ff-wp-03-bmd.46
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Compare state roads, joined roads, the two endpoint gaps and a distinct substitute. The
+comparison preserves the original reference and registry coordinates and uses only identical
+boundary vertices. One shared endpoint leaves the trip unsupported. Among 1,356 supported
+comparisons, 367 substitutes add at least 10 km under the combined-distance rule. Seven
+substitutes cross a state boundary.
+
+The candidate registry does not confirm operation, acceptance, price or ownership. Neither a
+landing nor legal or usable access was checked. The calculator prices positive mapped road
+distance only, with no price on either gap.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3","-BI","ingest/atlas_verify_roads.py","/Volumes/USBNVME16TB/franken_forestry","--pin","6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979"]
+utc=2026-12-21T17:50:56.062554+00:00 to 2026-12-21T17:50:59.337829+00:00
+source_sha256=e4d37c081a396dead89f331517c81a871371cf348abd8c005b9a53dfe32efda0
+exit=0 bytes=431 log_sha256=a58acf1bd16c856c25369f36f4da608058dc6a489917b323366e67292ebc1bb6
+Compared {('both', 'pairs'): 70564, ('both', 'measured'): 70564, ('LA', 'pairs'): 40641, ('LA', 'measured'): 40641, ('TX', 'pairs'): 966, ('TX', 'measured'): 966} choices 5428 summaries 40
+Paths 2581 vertices 1385032 display 53424 different edges by scope {'LA': 15702, 'TX': 2873, 'both': 28253}
+Verified trip sensitivity 6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979 No commercial or road access verification.
+
+command=["python3","-BI","ingest/atlas_road_sources.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T17:50:38.431242+00:00 to 2026-12-21T17:50:56.060208+00:00
+source_sha256=9f781b41c046444b3d5fd7e431686143bc48f421a86f9be30e16c95448b5ea54
+exit=0 bytes=440 log_sha256=5cc7c047f91a9c28025f8fde1891ea12ab865ec535232c5e320be9bf8969ea63
+EPA rows 3247913 matching registry candidates 52 {'LA': 31, 'TX': 21}
+raw/echo_exporter.zip 449158314 6604c4190c130e8a0bc3d9e28cbd9009f8bb2bc50f0a77a81d76dde568999f95
+raw/tl_2025_22_prisecroads.zip 8600527 e284ed7e8937157d5da4efd1728a1b6a03409c33263db531fb01a3f51515bc55
+raw/tl_2025_48_prisecroads.zip 12161852 ab9b94248f46577b22e3bc87acdf03d1d7b988d93a7d4b6a32d46b9fc9edb56a
+Active flag and industry code only. No operational mill survey.
+
+command=["python3.13","-Bu","ingest/atlas_road_graph.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T17:50:59.338984+00:00 to 2026-12-21T17:51:36.261224+00:00
+source_sha256=b3825f811b78faab87d8d42d6545eff66004e714240c9f516b4eb52bba4e1a3c
+exit=0 bytes=1343 log_sha256=763da6999679a90a2723ce230777dea59ac1b196be542a64b30ed61ea5e7ef3b
+Graph vertices 1147844 edges 1156045 common vertices 15 common edges 0
+LA checked 5 of 31 candidates 6555 distances
+LA checked 10 of 31 candidates 13110 distances
+LA checked 15 of 31 candidates 19665 distances
+LA checked 20 of 31 candidates 26220 distances
+LA checked 25 of 31 candidates 32775 distances
+LA checked 30 of 31 candidates 39330 distances
+LA checked 31 of 31 candidates 40641 distances
+TX checked 5 of 21 candidates 230 distances
+TX checked 10 of 21 candidates 460 distances
+TX checked 15 of 21 candidates 690 distances
+TX checked 20 of 21 candidates 920 distances
+TX checked 21 of 21 candidates 966 distances
+both checked 5 of 52 candidates 6785 distances
+both checked 10 of 52 candidates 13570 distances
+both checked 15 of 52 candidates 20355 distances
+both checked 20 of 52 candidates 27140 distances
+both checked 25 of 52 candidates 33925 distances
+both checked 30 of 52 candidates 40710 distances
+both checked 35 of 52 candidates 47495 distances
+both checked 40 of 52 candidates 54280 distances
+both checked 45 of 52 candidates 61065 distances
+both checked 50 of 52 candidates 67850 distances
+both checked 52 of 52 candidates 70564 distances
+Certified networks [('LA', 31, 40641, 40641), ('TX', 21, 966, 966), ('both', 52, 70564, 70564)]
+Road graph ae351453dcff9e75a210dca6e9af2467d0528045ee97523abcf00eb25ee6552b replay True
+
+command=["python3.13","-Bu","ingest/atlas_road_choices.py","/Volumes/USBNVME16TB/franken_forestry","--pin","ae351453dcff9e75a210dca6e9af2467d0528045ee97523abcf00eb25ee6552b","--replay"]
+utc=2026-12-21T17:51:36.267771+00:00 to 2026-12-21T17:52:02.511931+00:00
+source_sha256=55be447a09000737d6e20e1edc3b721623f745f1b956ee0a5e0ea4f863f5f969
+exit=0 bytes=1837 log_sha256=73be9d3fa0a654655a19767efe100b63e350c87557688a39cb4e8ace90c7a1e9
+All {'region': 'All', 'method': 'state', 'activities': 1357, 'supported': 1356, 'coincident': 1, 'no_origin': 0, 'unreachable': 0, 'other_state': 0, 'gaps_at_least_road': 10, 'median_network_m': 29394.26542044764, 'median_gaps_m': 2684.3873504542958, 'common': 0, 'different_candidate': None, 'median_change_with_gaps_m': None}
+All {'region': 'All', 'method': 'joined', 'activities': 1357, 'supported': 1356, 'coincident': 1, 'no_origin': 0, 'unreachable': 0, 'other_state': 0, 'gaps_at_least_road': 10, 'median_network_m': 29394.26542044764, 'median_gaps_m': 2684.3873504542958, 'common': 1356, 'different_candidate': 0, 'median_change_with_gaps_m': 0.0}
+All {'region': 'All', 'method': 'gaps', 'activities': 1357, 'supported': 1356, 'coincident': 1, 'no_origin': 0, 'unreachable': 0, 'other_state': 0, 'gaps_at_least_road': 10, 'median_network_m': 29394.26542044764, 'median_gaps_m': 2684.3873504542958, 'common': 1356, 'different_candidate': 2, 'median_change_with_gaps_m': 0.0}
+All {'region': 'All', 'method': 'substitute', 'activities': 1357, 'supported': 1357, 'coincident': 0, 'no_origin': 0, 'unreachable': 0, 'other_state': 7, 'gaps_at_least_road': 0, 'median_network_m': 39617.28441702767, 'median_gaps_m': 2469.5167155369577, 'common': 1356, 'different_candidate': 1356, 'median_change_with_gaps_m': 4873.471907005114}
+LA reconstructed 5 of 9 selected endpoints
+LA reconstructed 9 of 9 selected endpoints
+TX reconstructed 5 of 5 selected endpoints
+both reconstructed 5 of 25 selected endpoints
+both reconstructed 10 of 25 selected endpoints
+both reconstructed 15 of 25 selected endpoints
+both reconstructed 20 of 25 selected endpoints
+both reconstructed 25 of 25 selected endpoints
+Route evidence 2581 paths 1385032 vertices 53424 displayed
+Choices 6a9dd3a7abc26f4e669bac60e28c3d8947918f951ad181230ecd42f852a5c979 replay True

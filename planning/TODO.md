@@ -8,15 +8,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] Cross-check the 629 estimates against the FIA table and the
   original national ranking. Reconcile plot counts, evaluations,
   historical codes and the 40 state coverage totals.
-- [ ] Put the two questions side by side in the current atlas.
-  - [ ] Show the joint presence of all seven grids, a lidar footprint
+- [x] Put the two questions side by side in the current atlas.
+  - [x] Show the joint presence of all seven grids, a lidar footprint
     and a positive mapped road distance in the same reporting area.
-  - [ ] Require a nonmissing relative sampling error at or below 20%
+  - [x] Require a nonmissing relative sampling error at or below 20%
     for each of acreage, volume, growth and removals. Let readers
     change the cutoff and inspect missing estimates and plot counts.
-  - [ ] Reconcile both tests, either alone and neither by state and
+  - [x] Reconcile both tests, either alone and neither by state and
     in the full study. Keep each area's FIA evaluation and text code.
-- [ ] Verify lookups, filters, keyboard navigation, desktop and narrow
+- [x] Verify lookups, filters, keyboard navigation, desktop and narrow
   views. Check the actual download against the captured rows. Document
   the denominators and their limits without assigning plots to land.
   - [x] Test the new panel in an isolated atlas. Compare four SE limits
@@ -29,7 +29,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
     rows with the source table. Check error labels, units, missing values,
     historical codes and plot counts independently of the download. The
     expanded 26-activity map trial passed 18,054 browser assertions.
-  - [ ] Repeat against the root files and the released source archive.
+  - [x] Repeat against the root files and the released source archive.
+- [x] [Rebuild the two CSVs](../docs/delivery/artifacts/1b5186e622818227c3efa5d1102aadfe03c29ab337896f211bd0ef1b73771d59).
+  All 12 FIA reports and 13 spatial summaries produced the retained
+  tables byte for byte. The 20% limit selects 13 reporting areas.
+  Twelve have all layers, with 19,148,425 estimated timberland acres.
 
 ## Stress-test the mapped trip to a candidate mill (ff-wp-03-bmd.46)
 
@@ -63,26 +67,29 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Check optimality for all 104 roots. Reconcile the 5,428 decisions,
     40 regional summaries and 1,385,032 vertices of 2,581 paths.
     A shared road vertex on one activity still has no price.
-- [ ] Connect the evidence to the single field atlas. Test desktop and
+- [x] Connect the evidence to the single field atlas. Test desktop and
   narrow layouts, the gap warning, the missing route, distinct backups
   and cost arithmetic. Document actual support, assumptions and replay.
   - [x] Exercise 26 records including the ten long gaps, two changes
     of destination and the coincident endpoints. Verify the downloads,
     support, replacement and original rounding in Chrome. Pass 520
     assertions with 48 local scripts and zero HTTP requests.
-  - [ ] Check all 1,357 records in the integrated release, including
+  - [x] Check all 1,357 records in the integrated release, including
     the extra 10 km filter (367) and the seven cross-state substitutes.
+- [x] [Verify the trip comparisons](../docs/delivery/artifacts/ba068a6e92b8f82c7fc2688e13783e22154fe4bc2e7ddf269e699259d0240d7d).
+  The full browser run exercised all four route choices for all
+  1,357 activities, including the record without a priced route.
 
 ## Inspect the treatment evidence at field scale
 
-- [ ] Publish a single current guide and offline catalog (ff-wp-03-bmd.37).
+- [x] Publish a single current guide and offline catalog (ff-wp-03-bmd.37).
   - [x] Inspect the active sources and previews. Initialize local Eidetic
     Engine tracking and verify the repository instructions are unchanged.
   - [x] Check references, preserve all cited originals and archive abandoned
     previews with an inventory of the original locations and bytes.
     Four retired directories contain 13 files. SHA-256 unchanged across 12
     retained map, table and manifest files. See the [field guide](../docs/timberland/README.md).
-  - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
+  - [x] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
     - [x] Rebuild the 629-area cutoff from 2,748 FIA codes and compare
       all 40 state summaries. Check the original maps in Chrome. The
@@ -113,16 +120,27 @@ done only with evidence: a commit, test output or bead close. When the list is e
       each member against the catalog. Rebuild the 26-record test atlas
       without the original checkout. Pass 162 GIS and 20 JavaScript
       tests from that extracted copy. Reproduce the ZIP and pages.
-    - [ ] Repeat the source-only reconstruction against the published
+    - [x] Repeat the source-only reconstruction against the published
       files and pin the source archive in the retained receipt.
-    - [ ] Verify the full inventory against the tables, then check every
+    - [x] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
       - [x] Reproduce the 1,357 activity scripts (4,161,297,164 bytes)
         and the separate annual array for all 899,614 native locations.
         Replay all 41 raw years and the eight history tables. Check
         field, area, road and second-survey data in 25 successful runs.
-  - [ ] Put all 41 annual classes and nearby comparisons in the current
+  - [x] Put all 41 annual classes and nearby comparisons in the current
     interactive view. Mark gaps between the survey and the operation.
+  - [x] [Check the published edition](../docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d).
+    Match all 143 ZIP members to source commit `2c628ba1`.
+    Reproduce all four files from both the checkout and a fresh
+    extraction. Chrome passed 34,588 assertions on the root copy,
+    including 1,357 activities, 10,856 frames, 13,654 local scripts
+    and four guide links. It made no HTTP requests and reported no
+    uncaught exceptions. From the ZIP, all 202 GIS and 33 JavaScript
+    tests passed. Isolated Python passed 121 and skipped 81.
+    WebKit at 320 pixels and Firefox at 390 pixels each matched
+    107,723 height counts and 500,733 annual rows across all signal
+    and spatial filter combinations. Check repeat counts for removals.
 - [ ] Measure topography and canopy returns (ff-wp-03-bmd.38).
   - [x] Compare activity polygons with actual work-unit geometry, acquisition
     windows and publication dates. Distinguish partial, absent and full support.
@@ -192,12 +210,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   139,555,445 second survey memberships for 3,668,150 drawing samples.
   Compare all 84 scripts, dates, clips and profile bins against the CSVs.
   Sample inventory SHA-256 `d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705`.
-- [ ] Publish coverage and disagreement in the current atlas and guide.
+- [x] Publish coverage and disagreement in the current atlas and guide.
   Check all 42 records and the 1,315 records with one survey.
   - [x] Check all 42 switches in a 59-record isolated selection. Pass
     446 Chrome assertions including empty samples, both survey periods,
     shared chart scales, invalid bookmarks, the Sabine profile and its
     download. Read all 161 scripts with zero network requests.
+- [x] [Check the second surveys](../docs/delivery/artifacts/04a3f30cee32817dbd083745632f3d0d90dd99bc9e725e996173820dfe581f1b).
+  Exercise all 42 switches and the other 1,315 single-survey
+  records. Keep the 471,785 centers supported by the second survey
+  alone separate from the 125,539 supported by both.
 
 ## Inspect measured point profiles (ff-wp-03-bmd.40)
 
@@ -205,20 +227,20 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Reconcile bins, first returns and thresholds against those products.
   Six profile controls exercise class and height bins, the sample cap,
   incomplete ground, input order, clip identity and surface identity.
-- [ ] Calculate the height distribution of all eligible returns before
+- [x] Calculate the height distribution of all eligible returns before
   drawing a bounded spatial sample. Check position, elevation, return
   number, class, strip, precision, masks and deterministic replay.
   - [x] Independently check order statistics and original fields for
     480,000 displayed returns in four activities. Exercise six controls
     including the native WGS84 Albers grid, empty source intersections,
     changed tie order, flag exclusions and coefficient rounding.
-  - [ ] Extend the independent reading of the clips to every activity.
+  - [x] Extend the independent reading of the clips to every activity.
     Match the combined clip, surface and section digest to the report.
   - [x] Check the 29,854 typed arrays in the 1,357 activity files against
     the original surfaces, DEM, section archives and CSVs. Verify
     162,638,314 sampled returns, 45,960,221 annual labels including
     masks, 12,069 terrain bins and 1,356 activities with routes.
-- [ ] Link the interactive profile to the selected survey and activity.
+- [x] Link the interactive profile to the selected survey and activity.
   Make transect direction, width, distance and height scale legible.
   - [x] Test both directions, empty strips, keyboard selection of a return,
     movement from the surface, camera rotation, elevation and height.
@@ -232,9 +254,13 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Hold camera, scale and strip fixed across survey dates.
     Reopen the earlier Sabine cloud from its address. Check both sets
     of 237 centers and the 1,287 and 1,787 plotted returns.
-  - [ ] Include every acquisition with sample denominators and clip digests.
-- [ ] Check exact activity links, keyboard movement and narrow views.
+  - [x] Include every acquisition with sample denominators and clip digests.
+- [x] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.
+- [x] [Recheck the profiles](../docs/delivery/artifacts/6e90c2e4e43f2ef84798784b524c2402a332c5ed0078a9b7778d7cff2892a35a).
+  The independent reading reconciled 13,030,907,058 buffered
+  memberships and 162,638,314 sampled returns. The ordered clip,
+  surface and point-section digest matches the field report.
 
 ## Inspect dated aerial imagery (ff-wp-03-bmd.42)
 
@@ -254,7 +280,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Recover 4,334 features from 109 replies and check 1,013,679 points.
   Of 10,856 campaigns on activity polygons, 624 span multiple dates.
   The dates alone bracket 1,230 activities.
-- [ ] Expose dated true-color and color-infrared views with effective
+- [x] Expose dated true-color and color-infrared views with effective
   scale, cloud and alignment limitations. Verify the current atlas and
   document exact source coverage, including partial observations.
   - [x] Reproduce the first 24 four-band frames, dates and tables.
@@ -270,12 +296,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     Check all eight 121 m RGB crops against the original images, a
     downloaded JSON file, a restored link, a damaged frame, cancellation
     and date coverage independent of image coverage.
-  - [ ] Verify all 10,856 frames from the packed bytes, including
+  - [x] Verify all 10,856 frames from the packed bytes, including
     masks, calendar, SHA-256 and regional support in the browser.
   - [x] Specify the [overlapping image check](../docs/timberland/README.md#do-separate-exports-show-the-same-ground-the-same-way)
     before comparing color values across activity exports. Keep all
     752 pairs, even the 50 without a shared 1 m center.
-  - [ ] Reconcile 1 m and 3 m counts from the two masks against
+  - [x] Reconcile 1 m and 3 m counts from the two masks against
     the area tables. Repeat with the packed frames. Preserve gaps,
     request differences, acquisition days and disagreement counts.
     - [x] Match all 752 pairs with independently windowed masks.
@@ -285,11 +311,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
       bands agree at 151,223,057 comparable positions. Retain the
       400 rows with no 1 m centers. Manifest SHA-256
       `dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78`.
-  - [ ] Link each example to the same ground in both activities.
+  - [x] Link each example to the same ground in both activities.
     Verify the measured values and links in the local viewer.
   - [x] Specify the [image displacement check](../docs/timberland/README.md#how-much-could-a-three-metre-displacement-matter)
     before calculating shifted measurements.
-  - [ ] Compare the baseline and four 3 m offsets on exactly the
+  - [x] Compare the baseline and four 3 m offsets on exactly the
     same valid dates and centers. Check boundaries, denominators,
     lost support and sign changes independently from display bytes.
     - [x] Seven tests cover the comparison, including the drop from
@@ -299,20 +325,25 @@ done only with evidence: a commit, test output or bead close. When the list is e
       1,132 main comparisons. Of these, 188 have less common weight
       and 26 ranges span zero. Alignment manifest SHA-256
       `55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2`.
-    - [ ] Check all five lookups from the packed frame bytes.
-  - [ ] Expose the results by activity and group alongside the
+    - [x] Check all five lookups from the packed frame bytes.
+  - [x] Expose the results by activity and group alongside the
     original, unchanged primary comparison.
     - [x] Show main and common support, ranges crossing zero, median,
       95th percentile and maximum by activity, district or year. Save
       all five positions alongside the original contrast. Match the
       two sample groups to the independent CSV in Chrome. Pass 729
       assertions on 26 activities with all 48 local scripts and no HTTP.
+- [x] [Recheck the photographs](../docs/delivery/artifacts/0302039d156c3d57c3442598516b7823a3896620e630e50058a9d52264d386ee).
+  Compare 6,016 campaign rows. Keep the seven missing positions,
+  151,223,057 comparable positions and 16,802,840 nested positions
+  distinct. Chrome checked 11,232 links into the two records.
+  Recompute all five offset readings and verify the 11 group summaries.
 
 ## Compare changes on photographs with the same flight dates (ff-wp-03-bmd.43)
 
 - [x] Set the [selection and comparison rules](../docs/timberland/README.md#comparing-the-same-ground-on-dated-aerial-photographs)
   before computing outcomes. Check date coverage separately.
-- [ ] Recompute the footprint and nearby exclusions. Check overlap and
+- [x] Recompute the footprint and nearby exclusions. Check overlap and
   the inside and outside dates independently on the shared 3 m grid.
   - [x] Compare 112,438 direct distances with the region masks. Keep
     the 127 activities without a later campaign. A separate earlier
@@ -331,15 +362,19 @@ done only with evidence: a commit, test output or bead close. When the list is e
     matched contrast. Let readers move from the plot to the actual
     images. Check the Kisatchie example, slider, pointer, downloads
     and phone width in the 26-record trial (765 Chrome assertions).
-- [ ] Compare four changes in assumptions and the earlier period. Replay
+- [x] Compare four changes in assumptions and the earlier period. Replay
   individual records and summaries. Make the results accessible offline.
   - [x] Keep the independently supported counts and the two means on
     common records side by side. Check the downloaded paired differences,
     medians and district exclusions against the separate summary CSV
     for all five alternatives. The 26-record trial passed 703 browser
     assertions, including 16 frames and the 320-pixel comparison layout.
-  - [ ] Repeat for all groups in the complete release and document how
+  - [x] Repeat for all groups in the complete release and document how
     support changes between the main and alternative comparisons.
+- [x] [Recompute the matched comparisons](../docs/delivery/artifacts/35e8a4759bda9d3b9725f05b3b2895b301d0a8285267240ed6414fe4a2f586c7).
+  Check all 11 groups and five alternatives. Of 1,132 supported
+  comparisons, 249 have opposite signs for the interior change and
+  its difference from nearby ground.
 
 ## Relate earlier or later structure to the same native pixels (ff-wp-03-bmd.41)
 
@@ -354,12 +389,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
   Reconcile 8,142 contrasts, 418,508 memberships, 2,511,048 flags and
   41,869,447 survey centers across 1,357 GeoTIFFs. Replay SHA-256
   `93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215`.
-- [ ] Publish the tables in the guide and current atlas and record the
+- [x] Publish the tables in the guide and current atlas and record the
   exact supported denominators and limitations.
   - [x] Pin the full comparison and measurement inventories before
     reading their tables. Repeat the 1,357-raster check. Document the
     six methods, 336 earlier and 246 later comparisons, uneven terrain
     and the six later clearcuts. Check the 59-record isolated catalog.
+- [x] [Check survey timing and common support](../docs/delivery/artifacts/4f5437e30d2d2f21e21564799ff48e3fe220b889897de242179f86377869fcfa).
+  Use the 336 earlier and 246 later surveys that support the
+  primary comparison. Keep the 100 that overlap the completion year
+  outside these ordered groups.
 
 ## Check the meaning of reported treatment acreage (ff-wp-03-bmd.44)
 
@@ -374,7 +413,7 @@ done only with evidence: a commit, test output or bead close. When the list is e
   grids. Check the discrepancy against the original attributes.
   Count 88,512.07 distinct mapped acres. Of these, 4,534.57 acres
   appear at least twice. Preserve all 24 twofold discrepancies.
-- [ ] Publish the evidence, verify area sums and explain which denominators
+- [x] Publish the evidence, verify area sums and explain which denominators
   are appropriate. Retain all reported values and show them beside the
   mapped measurements in the current viewer.
   - [x] Reproduce the five tables and manifest byte for byte. Verify
@@ -392,7 +431,11 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [x] Exercise the four footprint differences in a 19-record browser
     check. Inspect the coordinates and causes at 4600676010602. Pass
     261 assertions with all 37 script requests local.
-  - [ ] Verify the filters and activity links in the current atlas.
+  - [x] Verify the filters and activity links in the current atlas.
+- [x] [Verify area and overlap](../docs/delivery/artifacts/7f4c83b9d03f7fe7308443a4ff070b56ba9749ee4534e1c7328505de98c58d58).
+  Reconcile 94,051.4 reported acres, 93,114.72 summed mapped acres
+  and 88,512.07 distinct mapped acres. The measurements cannot
+  establish what acreage the crew treated.
 
 ## Recover the longer treatment history (ff-wp-03-bmd.39)
 

@@ -1,0 +1,118 @@
+FIA reporting areas with both data coverage and sampling precision
+ff-wp-03-bmd.47
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Of 2,748 FIA reporting codes, 629 meet the 250,000-acre threshold using unrounded estimates.
+In 40 states this yields 623 exact boundary matches and 596 areas with pixels in all seven
+grids, a 3DEP footprint hit and a positive in-state route. Requiring all four relative
+sampling errors at or below 20 percent leaves 13 areas. Twelve of those have all layers. The
+road screen excludes Piscataquis, Maine. At 10, 20, 30 and 50 percent, both tests hold in 0,
+12, 119 and 416 areas. Chrome checked 2,516 displayed measurement rows, downloads for all 629
+and for the 12, and group counts and acreage for each state and the country at all four
+limits.
+
+These are separate layers within the same reporting area and can refer to different land and
+dates. The acreage sums describe entire reporting units. They cannot locate individual plots,
+identify owners, establish access or a commercial buyer, or validate stand-level forecasts.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["node","ingest/atlas_browser.mjs","/Volumes/USBNVME16TB/franken_forestry","--maps","--screens"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:25.405475+00:00 to 2026-12-21T20:04:35.807130+00:00
+source_sha256=f2d0a7f9598646fb2b2e3ea708c35e0e9f2abc199b2b26de100723bab478e968
+exit=0 bytes=759 log_sha256=59fb9171eed41729fad504584322905ce9a4903eeb7377fb8a5a011d14e22f7d
+Chrome Chrome/159.0.8154.6
+Export us-coverage-all-20.json SHA-256 ba08b139b304e39dbde34b41a5b602f5978f2c9f8c2518851474f0e3136523eb
+Verified rendered FIA tables 629 measurement rows 2516
+Export us-coverage-both-20.json SHA-256 416ef99a7b1375c65b2894b0a38e05f47c4be174f88738645ac439b3a48a776a
+Verified US coverage 41 scopes by 4 limits, both tests 0/12/119/416 downloaded records 629 subset 12
+Verified national rankings 17 measures 629 areas 10693 rows
+Verified supporting maps 623 boundary matches 1357 treatment and overlap records
+File /Volumes/USBNVME16TB/franken_forestry/index.html bytes 9864928
+Assertions 18054 uncaught exceptions 0 HTTP requests 0
+Headless Chrome exit 0
+Checked 8 PNG files and 2 downloaded JSON files in tmp/field-browser-Hz92kp.
+SHA-256 of the sorted screenshot digest, name and size list 97b81e63f543d559e78bbfe48ee6814f23c08c473a08b40b3a9a2954ba7977bd
+Downloaded JSON files
+ba08b139b304e39dbde34b41a5b602f5978f2c9f8c2518851474f0e3136523eb us-coverage-all-20.json
+416ef99a7b1375c65b2894b0a38e05f47c4be174f88738645ac439b3a48a776a us-coverage-both-20.json
+
+command=["python3","-BI","ingest/fia_counties.py","/Volumes/USBNVME16TB/franken_forestry/us-timberland/report-3.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/report-18.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/middle-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/middle-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/north-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/north-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/sabine-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/sabine-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/south-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/south-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/west-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/west-232.json"]
+utc=2026-12-21T19:33:43.932199+00:00 to 2026-12-21T19:33:44.748656+00:00
+source_sha256=8a830e2b0c9a582e895e346459fcfe38ff226e24e25db8aec45d40b01f09b902
+exit=0 bytes=1794220 log_sha256=b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de
+Exact stdout match for us-timberland/atlas/counties.csv, 2748 records.
+All 12 FIA reports match the source byte counts and SHA-256 digests.
+6b08dcbb95be7472232362fe951b08f94f98dcbcd820c3d89cfe632fc16baef3 us-timberland/report-3.json
+3f4390f3633144f7f521dbafd27a84af209e400cfe7fc51c5bc284cf714a7d4b us-timberland/report-18.json
+7b9d5bbcc255b42b93925579f84ccca110a72b6fa95d46dc58474edcaf6aa98a us-timberland/middle-208.json
+b0ec73057ee15d873e14b7a9f998dfc93de5b58c09d568ad0af8ea1bcd4198ff us-timberland/middle-232.json
+4763b8d868b1846465a828f114bde1c6d67ea98c762a4ca457d606f2f79c3a4f us-timberland/north-208.json
+059c6d141cb26eeb17bc36867c0d4861c858a8b1be53ff0b28ff9aea16072a4e us-timberland/north-232.json
+00edd9430524b37e08d654b9a7ccc32ccc82dbdd67aa04aa63e5c2bdfee59769 us-timberland/sabine-208.json
+faa789edd90ddcd50df5edbce4b85b7cac56f427ed33b61e839a756331becefa us-timberland/sabine-232.json
+fc64c1c19436a6b9bd8d054fba24a8624b82bca546110925677a7c54e8db74b3 us-timberland/south-208.json
+0067cbd33ba45d17e945cc6b8a3b42a61928cddf234f93c260e8880f7f7c34a9 us-timberland/south-232.json
+19e1da7f0c3e267c1f39ee57e29d324ca7f3b8cb5175380fbf3bcf6085c0c5f3 us-timberland/west-208.json
+943143fdcc9f9ae11a794a330126e23acdbc5b71de3709261b9c91571274e7b2 us-timberland/west-232.json
+
+command=["python3","-BI","ingest/timber_screen.py","/Volumes/USBNVME16TB/franken_forestry/us-timberland/atlas/major-areas.csv","/Volumes/USBNVME16TB/franken_forestry/national/results"]
+utc=2026-12-21T19:33:44.754769+00:00 to 2026-12-21T19:33:45.019087+00:00
+source_sha256=11b0df54f6a398ae43d1453d7c3b50a8ec954d0f0de0fd1827aaae5322fca3d3
+exit=0 bytes=308851 log_sha256=d71ec64cc1e79c7cb5edcffaaed746c087911181926a51471f874b6efa1de885
+Exact stdout match for national/landscapes.csv, 629 records.
+Used the pinned ranking and 13 saved GIS summaries. This step checks the join.
+fef27eae8acb8037a07414865254bf2096d5125fc6934532b8200c4ecf095aa2 us-timberland/atlas/major-areas.csv
+60fafa26b899f564ad49ea597a7b76c43bf9b2cc4ddc4f1f080a8588eeb84c21 national/results/cells-FORTYPCD.json
+2bf3a0102697bbb8e3c65b0964f7ad7c80a24992496fef48e405e8530fac949f national/results/cells-STANDHT.json
+1fecec9f2b3e72c9faf2ce6779f78c50ee0bfd448d4c72a8289319e35771e24b national/results/cells-VOLCFNET_L.json
+8c0131947734954bd0b3e57f22742bbd3444761208a64a81d3b03bcfb61c3c7c national/results/cells-own.json
+a98f50f6731ed7ac3062738e1d4acebeb44f026ec27c102168eddf528ab47565 national/results/wesm.json
+96e2071a48e42a671a9f3b36ac1d44b1e6d472b82dc586c2fda05576636565ae national/results/PADUS-matches.json
+957b132fec97dd408877c1764b5273ed9ea668b67f214afe584f807a7867dc8c national/results/ME-matches.json
+be81c32182432868cb69f75a3470df064c7b92977989331aca1df61bdd785f84 national/results/roads.json
+98ab31eba568f01892d85251c909d570b6901fe435a70f4f4ce254143745c33c national/results/destinations.json
+bbfbaecb9e10df858dcdc83c51018c150a9c1a2a3ff1d1549d519b2ea706492c national/results/routes.json
+08461a4d1bc0142b0d3e7909647474d68e30d94a6ef737d57c851d181cc192a4 national/results/cells-2023.json
+5352e46931a34560e96406d7c80e2b8516ab893fd45037412052e99421655c2e national/results/cells-2024.json
+5d88e4527b75222959aacbb30bdc9d0d862cda7c9f8f194425ea456d85145610 national/results/cells-2025.json
+
+command=["python3","-BI","ingest/fia_counties.py","/Volumes/USBNVME16TB/franken_forestry/us-timberland/report-3.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/report-18.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/middle-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/middle-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/north-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/north-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/sabine-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/sabine-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/south-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/south-232.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/west-208.json","/Volumes/USBNVME16TB/franken_forestry/us-timberland/west-232.json"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:32.601720+00:00 to 2026-12-21T20:04:33.008039+00:00
+source_sha256=8a830e2b0c9a582e895e346459fcfe38ff226e24e25db8aec45d40b01f09b902
+exit=0 bytes=1794220 log_sha256=b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de
+Exact stdout match for us-timberland/atlas/counties.csv, 2748 records.
+All 12 FIA reports match the source byte counts and SHA-256 digests.
+
+command=["python3","-BI","ingest/timber_screen.py","/Volumes/USBNVME16TB/franken_forestry/us-timberland/atlas/major-areas.csv","/Volumes/USBNVME16TB/franken_forestry/national/results"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:33.014829+00:00 to 2026-12-21T20:04:33.217402+00:00
+source_sha256=11b0df54f6a398ae43d1453d7c3b50a8ec954d0f0de0fd1827aaae5322fca3d3
+exit=0 bytes=308851 log_sha256=d71ec64cc1e79c7cb5edcffaaed746c087911181926a51471f874b6efa1de885
+Exact stdout match for national/landscapes.csv, 629 records.
+Used the pinned ranking and 13 saved GIS summaries. This step checks the join.
+
+command=["python3","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sources","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95"]
+utc=2026-12-21T20:04:12.652972+00:00 to 2026-12-21T20:05:53.248110+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1821 log_sha256=4812293b562ba4a57ca22a915eb33a0dae6dc0b936cba25f2b3375814512f8eb
+FIA areas 629 of 2748 states 40 four SEs <=20% 13 estimated acres 305138412.53 joint areas 596 estimated acres in joint areas 286325864.83
+Coverage and precision 12 estimated acres 19148425.36 FIA codes 01025 01131 23003 23017 27061 27137 41017 41019 41023 41039 53065 55007
+FIA source tables b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de fef27eae8acb8037a07414865254bf2096d5125fc6934532b8200c4ecf095aa2
+Downloads 84 indirect files 6 supporting pages 7 local links 40
+Verified source archive 143 files 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Survey scripts 1357 bytes 4161297164 GeoTIFFs 1357
+Second surveys 42 bytes 12644126 point bytes 54633634 in this selection 42
+Verified same-location image pairs 752 dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78
+Flight indexes 1357 frames 10856 combined bytes 33886142815
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests True isolated False

@@ -1,0 +1,66 @@
+Measured point profiles and transects
+ff-wp-03-bmd.40
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Count eligible returns and compute the height bins before drawing a bounded spatial sample.
+The clip audit verifies primary return fields, deterministic ordering, flags and geometry. The
+browser independently checks a chosen section in both directions and its link to annual cells.
+The additional surveys remain separate.
+
+The counts describe returns. An empty bin gives no height estimate. Tree counts, biomass,
+ownership, operational access and later canopy remain unverified.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3","-BI","ingest/atlas_verify_inspect.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T17:56:45.357201+00:00 to 2026-12-21T17:58:31.905238+00:00
+source_sha256=4403be2a019e23a5e5aa4c7a999d399918b689c1560e4f27e5c65cf0b8881602
+exit=0 bytes=806 log_sha256=1380d3604ea2df9ea3b05ca2567b6b2ed6b9ff0dca1c366f13242e08d6c1e6ab
+Checked 100 through 3842950010602
+Checked 200 through 4165798010602
+Checked 300 through 4477510010602
+Checked 400 through 4687092010602
+Checked 500 through 4990588010602
+Checked 600 through 5361235010602
+Checked 700 through 5577893010602
+Checked 800 through 5765204010602
+Checked 900 through 6047931010602
+Checked 1000 through 6369370010602
+Checked 1100 through 6568549010602
+Checked 1200 through 6761722010602
+Checked 1300 through AC1610753010602
+Primary fieldRecord arrays {'activities': 1357, 'annual': 45960221, 'arrays': 29854, 'bins': 12069, 'centers': 41869447, 'flags': 2511048, 'footprint': 418508, 'neighbour': 702473, 'routes': 1356, 'samples': 162638314}
+Matched original measurement, section, comparison, route and annual files 895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0
+
+command=["nice","-n","15","python3.13","-X","faulthandler","-Bu","/Users/jemanuel/projects/franken_forestry/ingest/atlas_verify_sections.py","/Volumes/USBNVME16TB/franken_forestry"]
+cwd=/Volumes/USBNVME16TB/franken_forestry/structure
+source_sha256=1175882461cefaade0d3f53f8ee22da3d7ee09edb1a265ebe8de0e7fc9baec70
+exit=0 bytes=6114 log_sha256=b365d86c583c96a5a627470393b64ad90022e3e757aacf2575295f269a71841e
+checked 1 of 1357 through 2654207010602 memberships 2250423 samples 120000 seconds 7.8
+[55 intermediate lines omitted]
+checked 1350 of 1357 through AC2021019010602 memberships 12980552920 samples 161798314 seconds 10043.2
+checked 1357 of 1357 through AC2046096010602 memberships 13030907058 samples 162638314 seconds 10088.0
+records 1357 full roster True {"boundary_intervals": 17468, "buffered": 13030907058, "eligible": 7990989912, "first": 4522347350, "observed": 10237898585, "occupied": 41376436, "p95": 41361191, "rejected": 2244840120, "sampled": 162638314, "without_ground": 1808267}
+Ordered activity, clip, surface, section SHA-256 8ffa46c6895b4c3a90911e207cf6b59e3871233d0535c1b1eea915f46eee904d
+Exact sample ranks and source fields. Height tests allow archived rounding. No terrain refit.
+
+command=["python3.13","-Bu","ingest/atlas_pair_sections.py","/Volumes/USBNVME16TB/franken_forestry","--audit","--replay"]
+utc=2026-12-21T18:06:30.357223+00:00 to 2026-12-21T18:08:03.435837+00:00
+source_sha256=71926086f2b67eaa43181549e84a81bd4d44ffb188f78f07371f82b3a2b4d489
+exit=0 bytes=695 log_sha256=a4180b314acc799cc10386c80326d0180dfcf81272aec5e30292360ea9427f35
+Second point views 10 of 42 sampled 547012
+Second point views 20 of 42 sampled 1747012
+Second point views 30 of 42 sampled 2584909
+Second point views 40 of 42 sampled 3428150
+Second point views 42 of 42 sampled 3668150
+Point membership totals {'buffered': 139555445, 'observed': 117331125, 'rejected': 22577768, 'without_ground': 181589, 'eligible': 94569729, 'sampled': 3668150, 'occupied': 597672, 'p95': 597324, 'first': 59922188, 'boundary_intervals': 205}
+Ordered activity, clip, surface, section SHA-256 a0b684d55ce22d3361f12d830a3bc7c2f6bf9d09f266192ef1c79968517cbc0c
+Second section inventory d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705 replay True source audit True

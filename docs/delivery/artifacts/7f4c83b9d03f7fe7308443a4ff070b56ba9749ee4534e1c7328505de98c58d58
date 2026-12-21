@@ -1,0 +1,102 @@
+Distinct land, overlapping activity records and grid coverage
+ff-wp-03-bmd.44
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Keep the reported 94,051.4 accomplished acres, 93,114.72 summed mapped acres and 88,512.07
+distinct mapped acres separate. Shared area is 4,534.57 acres. The two fine-grid methods
+retain their own masks and an exact list of disagreements.
+
+The administrative unit key does not identify a persistent stand. Reported area, polygon area
+and sampled coverage cannot establish treated extent, title, accuracy, or efficacy.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3","-BI","ingest/atlas_verify_area.py","/Volumes/USBNVME16TB/franken_forestry","--field"]
+utc=2026-12-21T17:50:24.471587+00:00 to 2026-12-21T17:50:25.044907+00:00
+source_sha256=0579b17b2f40000c2764e09ef3eb41624392d7a0f55974b85c171dd2c800a497
+exit=0 bytes=889 log_sha256=5e85df8929b0a722ce3013b9b3fc453954957d265586a12b2c2dcc8400df67ad
+Activity IDs 1357 administrative units 251 overlap pairs 752
+1 m distinct centers 358196201 absolute % difference from polygon median p95 max 0.004570012283533487 0.022231196968003353 0.23479307927185555
+3 m distinct centers 39799807 absolute % difference from polygon median p95 max 0.025161100451676077 0.1281967064133127 1.6465507282756864
+3 m survey distinct centers 39799805 absolute % difference from polygon median p95 max 0.025161100451676077 0.1281967064133127 1.6465507282756864
+30 m distinct centers 397831 absolute % difference from polygon median p95 max 0.8685685156453848 3.678416251022056 27.0581884103446
+Distinct mapped acres 88512.06827336554 shared 4534.572269818877
+Field crosswalk True area manifest c98bfbbcc58e386169d54d0e78a64bf196700915e980f9f91a6367958a8b1b05
+Agreement with retained reporting fields and area accounting only. Extent treated remains unverified.
+
+command=["python3.13","-Bu","ingest/atlas_area.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T17:52:23.158319+00:00 to 2026-12-21T17:52:30.766607+00:00
+source_sha256=0692e88e43d7b22dc64609bf9499eebe49d02ca3efba0815539592a81e784f13
+exit=0 bytes=1679 log_sha256=7ad3689144f751a69f6cf54155f9803e7408b34d3756ef1d038895b8d02a0fe8
+activities.csv 623122 2c6bc2b18717d117fc6bc44c191bf258e09ea4465f0a6fc31bf33f3b16282b18
+overlap.csv 94171 1d7f613bd0c9e8ce2ec870b8aff401cfb0334828514ad278c2f6a3a069d6e153
+multiplicity.csv 352 828528edcc288171a632a6a5cb5231b3a2c0c037931e5a8360e8b1c81bc9b0da
+reporting-units.csv 27251 5c6d55875592c4c4a64ca27617e4e441aa1afc81035e3bb7291db5ca4420e0d7
+regions.csv.gz 31832 9816af79b68c964fce28b72d7ef4cf88c83314f69cebeeb71321b8388f0789b7
+manifest.json 1188 c98bfbbcc58e386169d54d0e78a64bf196700915e980f9f91a6367958a8b1b05
+Activities 1357 units 251 intersections 752 plan differs 22
+parts 3868.0
+holes 1463.0
+planned_ac 93783.4
+reported_ac 94051.4
+mapped_ac 93114.71830080137
+ellipsoid_ac 93114.72352935415
+differs_over_10pct 164.0
+differs_over_25pct 65.0
+differs_over_twofold 24.0
+{'multiplicity': 1, 'distinct_ac': 83977.49600354666, 'membership_ac': 83977.49600354666, 'centers_1m': 339845348, 'centers_3m': 37760768, 'centers_30m': 377464}
+{'multiplicity': 2, 'distinct_ac': 4466.7345507131, 'membership_ac': 8933.4691014262, 'centers_1m': 18076297, 'centers_3m': 2008546, 'centers_30m': 20058}
+{'multiplicity': 3, 'distinct_ac': 67.59911800301305, 'membership_ac': 202.79735400903914, 'centers_1m': 273590, 'centers_3m': 30383, 'centers_30m': 308}
+{'multiplicity': 4, 'distinct_ac': 0.23716369443999008, 'membership_ac': 0.9486547777599603, 'centers_1m': 961, 'centers_3m': 110, 'centers_30m': 1}
+{'multiplicity': 5, 'distinct_ac': 0.0014374083237391406, 'membership_ac': 0.007187041618695703, 'centers_1m': 5, 'centers_3m': 0, 'centers_30m': 0}
+Mapped distinct acres 88512.06827336554
+Overlapping records and grid center counts. No inferred corrections or acreage certification.
+
+command=["python3","-BI","ingest/atlas_verify_grids.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T17:50:25.048178+00:00 to 2026-12-21T17:50:38.429724+00:00
+source_sha256=805da9a8e25344a87ce06f715f674b703268bffa28d93bf3481ea15b5cd389ce
+exit=0 bytes=519 log_sha256=65d3378ca379a5b363fb84444ac8f6a46a615fb8ae02d505feeef1e981d5e08c
+Checked 250 of 1357
+Checked 500 of 1357
+Checked 750 of 1357
+Checked 1000 of 1357
+Checked 1250 of 1357
+Checked 1357 of 1357
+{"aerial": 41869449, "aerial_interior": 35478039, "survey": 41869447, "survey_interior": 35478641, "window_centers": 115487900}
+footprint projection aerial 3
+footprint projection survey 1
+interior arc aerial 3
+interior arc survey 604
+interior projection aerial 1
+interior projection survey 2
+Every membership difference reconciled 9d92f938683f925438d43fbf17cac59bfb46e57e237568360760eabdbb91b3cd
+
+command=["python3.13","-Bu","ingest/atlas_grid_membership.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T17:52:30.771757+00:00 to 2026-12-21T17:53:20.838914+00:00
+source_sha256=4bab80c445a54f9145d38d4a45a5edd80afaa4fcc8bfdaca81fc0b23214adb41
+exit=0 bytes=880 log_sha256=27f898aa21720178f6bd412665aeecac24a4a9bd0fc601c7d7eb233e2c38580c
+Compared 250 of 1357
+Compared 500 of 1357
+Compared 750 of 1357
+Compared 1000 of 1357
+Compared 1250 of 1357
+Compared 1357 of 1357
+Largest projected vertex difference, metres 2.2444270402821317e-05
+Totals {"aerial": 41869449, "aerial_distinct": 39799807, "aerial_interior": 35478039, "aerial_shared": 2039039, "survey": 41869447, "survey_distinct": 39799805, "survey_interior": 35478641, "survey_shared": 2039039, "window_centers": 115487900}
+footprint 4 in 4 activities. Largest boundary residual, metres 1.60386e-05
+interior 610 in 414 activities. Largest boundary residual, metres 0.02898847179999997
+footprint aerial projection 3
+footprint survey projection 1
+interior aerial arc 3
+interior aerial projection 1
+interior survey arc 604
+interior survey projection 2
+Grid membership 461143 9d92f938683f925438d43fbf17cac59bfb46e57e237568360760eabdbb91b3cd inspect False replay True

@@ -1,0 +1,66 @@
+Matched interior and exterior image changes
+ff-wp-03-bmd.43
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Each matched date stratum requires at least 100 centers on both sides. Activity weight must
+reach 500. All qualifying activities have equal weight in group summaries. The primary rule
+supports 1,132 of 1,357 activities including 124 of 173 clearcuts and 781 of 930 commercial
+thinnings. Of the 1,132, 1,029 support both the primary and earlier comparisons. The 249
+opposite signs between raw interior change and contrast are descriptive.
+
+Resampled digital ratios are sensitive to date, exposure, season, shadows, registration and
+the choice of surrounding ground. The completion date may follow work. No untreated control,
+causal effect, timber volume or satellite classification accuracy is established.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3.13","-Bu","ingest/atlas_verify_aerial.py","/Volumes/USBNVME16TB/franken_forestry","--pixels","--alignment"]
+source_sha256=b3757d9f1d91abae21f1a33db3ba4c10cceee2e224cca78201d5dfe18a615887
+exit=0 bytes=3693 log_sha256=5510d1a01c2f81052347f19ac1c9742e8c53ea5a0e95ba6cb7da1f2a21a67185
+activities 1357 photographs 10856 bytes listed 33886142815
+primary {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127}
+dates, region counts, pair selection, weights and summaries passed d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0
+alignment 55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2 support {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127} lookups recomputed True
+sample False image files True decoded pixels True TIFF comparison True
+Digital numbers only. No reflectance calibration, independent dating or treatment attribution.
+
+command=["python3.13","-Bu","ingest/atlas_naip_publish.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:56:23.046982+00:00 to 2026-12-21T20:00:58.867328+00:00
+source_sha256=6b607a913a3880eada418650b62e7f91a969b38ca79625f95c6362947241d98c
+exit=0 bytes=7852 log_sha256=429b90a7bdb7dca004f586f5e527bd9951c0405eb2f1af10bfd3aaaf9ad01358
+photos.csv 10856 {'bytes': 1941076, 'sha256': '17623ad846582a5f38e50d5e2386a92c491a04ffc14f3a6cddd7151ed04b9eae'}
+aerial-contrasts.csv 8142 {'bytes': 1973008, 'sha256': '91f168efda22c8ad9c6e58b1348b43598c02cfadca7a3afd3a867874612602b8'}
+date-matches.csv 8067 {'bytes': 1166422, 'sha256': '0d1dd2b3c211ebbc4500c267fcdd929e4d8e1419f5447b39f24f0679f00e57b3'}
+aerial-summary.csv 176 {'bytes': 24091, 'sha256': '081bc6f2d161df9c0746572c9292f94f2f938a2aad515ef776424972a5d2907b'}
+manifest d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0 primary {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127}
+
+command=["python3.13","-Bu","ingest/atlas_naip_alignment.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:17:26.472823+00:00 to 2026-12-21T18:21:38.185899+00:00
+source_sha256=4184621948ea66c028ab20b416bb55a6d13a910f3daab47f0c65c3047452b703
+exit=0 bytes=1043 log_sha256=0a71e201424775966d42eea20e4652fbf160772a1bae294b916f862924766002
+checked 100 of 1357
+checked 200 of 1357
+checked 300 of 1357
+checked 400 of 1357
+checked 500 of 1357
+checked 600 of 1357
+checked 700 of 1357
+checked 800 of 1357
+checked 900 of 1357
+checked 1000 of 1357
+checked 1100 of 1357
+checked 1200 of 1357
+checked 1300 of 1357
+checked 1357 of 1357
+alignment 55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2 replay True sample False
+{'activity_group': 'All records', 'activities': 1357, 'primary': 1132, 'supported': 1132, 'spans_zero': 26, 'median_change': 0.0027195920374007143, 'p95_change': 0.010989311642616966, 'max_change': 0.055932252173653274}
+{'activity_group': 'Commercial Thin', 'activities': 930, 'primary': 781, 'supported': 781, 'spans_zero': 21, 'median_change': 0.0025297341757271607, 'p95_change': 0.011942976848029724, 'max_change': 0.03410971152992251}
+{'activity_group': 'Stand Clearcut', 'activities': 173, 'primary': 124, 'supported': 124, 'spans_zero': 0, 'median_change': 0.004321311182704651, 'p95_change': 0.012259183841622254, 'max_change': 0.055932252173653274}

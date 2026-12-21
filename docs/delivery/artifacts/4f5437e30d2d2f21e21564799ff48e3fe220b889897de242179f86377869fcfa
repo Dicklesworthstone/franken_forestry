@@ -1,0 +1,71 @@
+Within-activity structure by annual classification
+ff-wp-03-bmd.41
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Reconcile six contrast definitions, chronology, intervening changes, coverage and edge flags.
+Of 1,357 activities, 336 earlier surveys and 246 later surveys support the primary comparison.
+An additional 100 surveys overlap a completion year and cannot be ordered by annual class.
+
+Different survey timing groups cover different ground. Neither annual class accuracy nor the
+effect of an intervention follows from these differences. No ground validation or growth
+calibration.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3.13","-Bu","ingest/atlas_verify_structure.py","/Volumes/USBNVME16TB/franken_forestry","--geotiffs"]
+utc=2026-12-21T17:54:10.800703+00:00 to 2026-12-21T17:55:18.774841+00:00
+source_sha256=4aa8df8c2333d5f2232507477050eb8dffbd7222e9d8dd2925f8d297c3fae29d
+exit=0 bytes=655 log_sha256=91cf7d801cb47d026469181bc7cf30d6b81eb49afd836b31c75c21f797b7aa06
+checked 100 memberships 24515
+checked 200 memberships 52338
+checked 300 memberships 82462
+checked 400 memberships 107366
+checked 500 memberships 131405
+checked 600 memberships 160576
+checked 700 memberships 191712
+checked 800 memberships 219462
+checked 900 memberships 245208
+checked 1000 memberships 284470
+checked 1100 memberships 350032
+checked 1200 memberships 371187
+checked 1300 memberships 395923
+checked contrasts 8142 memberships 418508 flags 2511048
+GeoTIFFs 1357 fine centers 41869447
+verified 93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215
+Single selected survey per footprint. No ground validation or treatment attribution.
+
+command=["python3","-BI","ingest/atlas_structure.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T17:58:31.939123+00:00 to 2026-12-21T17:58:46.088298+00:00
+source_sha256=a1bcaa11fe729650cec95ca9c4452764b27343b8d9176f61428e4eee4071711c
+exit=0 bytes=5933 log_sha256=5e02d522e70121895b14f5035039019babc2318c035279dbbe094f5eeb23a058
+structure-membership.csv.gz 1669569 b8cb81225bc1dfa695fa52149985bc826d14743b8851a17e6f6689085aa09dc0
+[10 intermediate lines omitted]
+{'activity_group': 'Commercial Thin', 'survey_position': 'overlap', 'method': 'primary', 'measure': 'height_m', 'activities': 55, 'outside_series': 0, 'same_year': 55, 'partial_unit': 0, 'limited_pixels': 0, 'limited_pairs': 0, 'supported': 0, 'districts': 0, 'positive': 0, 'positive_pct': None, 'mean': None, 'q25': None, 'median': None, 'q75': None, 'min_drop_district': None, 'max_drop_district': None, 'common_primary': 0, 'primary_mean': None, 'variant_mean': None, 'change_from_primary': None}
+{'activity_group': 'Stand Clearcut', 'survey_position': 'after', 'method': 'primary', 'measure': 'height_m', 'activities': 24, 'outside_series': 0, 'same_year': 0, 'partial_unit': 0, 'limited_pixels': 18, 'limited_pairs': 0, 'supported': 6, 'districts': 3, 'positive': 2, 'positive_pct': 33.333333333333336, 'mean': -6.214853837645357, 'q25': -11.593546852813972, 'median': -4.542155794364424, 'q75': 0.007025884808918685, 'min_drop_district': -7.488119297237921, 'max_drop_district': 0.04809598072894916, 'common_primary': 6, 'primary_mean': -6.214853837645357, 'variant_mean': -6.214853837645357, 'change_from_primary': 0.0}
+{'activity_group': 'Stand Clearcut', 'survey_position': 'before', 'method': 'primary', 'measure': 'height_m', 'activities': 137, 'outside_series': 18, 'same_year': 0, 'partial_unit': 0, 'limited_pixels': 95, 'limited_pairs': 0, 'supported': 24, 'districts': 4, 'positive': 14, 'positive_pct': 58.333333333333336, 'mean': 0.9094474297734281, 'q25': -0.7766823728453964, 'median': 0.855114319782702, 'q75': 2.3985646513535555, 'min_drop_district': 0.6086100337300098, 'max_drop_district': 1.4342116753823169, 'common_primary': 24, 'primary_mean': 0.9094474297734281, 'variant_mean': 0.9094474297734281, 'change_from_primary': 0.0}
+{'activity_group': 'Stand Clearcut', 'survey_position': 'overlap', 'method': 'primary', 'measure': 'height_m', 'activities': 12, 'outside_series': 0, 'same_year': 12, 'partial_unit': 0, 'limited_pixels': 0, 'limited_pairs': 0, 'supported': 0, 'districts': 0, 'positive': 0, 'positive_pct': None, 'mean': None, 'q25': None, 'median': None, 'q75': None, 'min_drop_district': None, 'max_drop_district': None, 'common_primary': 0, 'primary_mean': None, 'variant_mean': None, 'change_from_primary': None}
+Within one recorded footprint and one selected survey. No causal or volume interpretation.
+
+command=["python3","-BI","ingest/atlas_verify_history.py","/Volumes/USBNVME16TB/franken_forestry/structure/history"]
+utc=2026-12-21T17:53:20.842169+00:00 to 2026-12-21T17:53:32.692892+00:00
+source_sha256=3975cec8e51893e8905450e4f976616349bdf8d02d1e5a364b8ce52ac5dbe309
+exit=0 bytes=974 log_sha256=dcc0f895e6bfdd20566cf58c63a1459f94d0e14817cbd2751696434bc6b7f94f
+Manifest 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614 8 tables
+Locations 899614 footprint 397831 neighbour 501783
+Memberships 1120981 shared treatment 20367
+Audited 1357 activities 222548 zone-years 1284 observed completion years 1273 six-year matched comparisons
+footprint distinct 397831 ever removal 152622 repeat 23052 adjacent 7733 separated 17563
+neighbour distinct 501783 ever removal 128367 repeat 34389 adjacent 13443 separated 24876
+multiple_activities distinct 20367 ever removal 7206 repeat 957 adjacent 243 separated 747
+Earlier acquisition 794 whole years between 663 any removal 167 at least half 31 any wildfire 6
+Clearcut half at completion 97 / 155 four zones 143 [94, 95, 93, 0] common three-year 126 same year 81 union 108
+Commercial Thin half at completion 146 / 883 four zones 833 [141, 154, 139, 1] common three-year 773 same year 118 union 173
+Portable tables only. Nearby pixels can include unrecorded work. No field validation.

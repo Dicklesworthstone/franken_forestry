@@ -1,0 +1,82 @@
+Overlapping lidar surveys on common survey cells
+ff-wp-03-bmd.45
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Preserve all primary selections and count both units on identical 3 m centers for every
+eligible activity. Across the 42 records, 471,785 cells have structure in the second survey
+only and 125,539 in both. Retain unsupported cells and each survey's own drawing sample.
+
+Flights can have different dates and shared sources. Their differences do not isolate change.
+No pooling, extrapolation to gaps, update to the primary survey or field validation.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3","-BI","ingest/atlas_verify_pairs.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T17:52:02.513887+00:00 to 2026-12-21T17:52:23.154695+00:00
+source_sha256=fda8e07f1c520bb3b493c04a555c1310241c9b78cc0b3f13ac24e1d87960f3f7
+exit=0 bytes=780 log_sha256=66e61747f4032a9d898660e366508040a59acc95c619fc37fac2891353545737
+Public receipts 4131 bytes 1244767710 uncut points 200022630
+Clips 4531 buffered memberships 139555445 including repeated locations
+Point views 42 samples 3668150 eligible 94569729 d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705
+Checked 10 centers 180708
+Checked 20 centers 544014
+Checked 30 centers 1275478
+Checked 40 centers 2409830
+Two-unit activities {"activities": 42, "centers": 2436553, "gain": 26, "ground_both": 125860, "ground_neither": 1251, "ground_primary_only": 1837629, "ground_second_only": 471813, "structure_both": 125539, "structure_neither": 2654, "structure_primary_only": 1836575, "structure_second_only": 471785}
+Matched surfaces, counts, dates, CSV and browser measurements 427cb2c3dff94c70d505421eb7f7fe55c23a7f36246662d64275c0b788615a9e
+
+command=["python3.13","-Bu","ingest/atlas_second_survey.py","/Volumes/USBNVME16TB/franken_forestry","--workers","3","--replay"]
+utc=2026-12-21T17:58:46.090418+00:00 to 2026-12-21T18:02:24.487550+00:00
+source_sha256=85edba7a917648341ae5fd096a910dbd5cd52ba9d253956eaec45cc192c6988e
+exit=0 bytes=11207 log_sha256=aa6dd4d66168df95bcfa2af233e3036fd161aa912fd16dc0d00ad442384359f3
+LA_CPRA_B5_2019 work-unit records 5 tiles 232 points 9312150
+[69 intermediate lines omitted]
+6702218010602 centers 9402 supported 7806 validation 2664 / 2679 p95 height 21.977436065673828 mae m 0.03468580971067308 sha256 0bc198477d1adcf566ef89a0d3e8f23ea278390267031a813091dab6422b7ae7 seconds 2.08
+6891052010602 centers 63154 supported 0 validation 0 / 0 p95 height None mae m None sha256 8896465e785d104338c8e64a880997650b6941cb736bebe7d1c04138257f052c seconds 0.08
+7079660010602 centers 8865 supported 2073 validation 713 / 737 p95 height 23.344194412231445 mae m 0.04695218486403524 sha256 0c57c39b4e58d0746f9689dd590a9940a99bf652e46d264c71158981724f91f0 seconds 0.36
+7079670010602 centers 17858 supported 1194 validation 379 / 384 p95 height 18.716197967529297 mae m 0.04104008276962447 sha256 4750cb72e2d4f921340ff9c7fbc1bbf959b7b1adf1e3cb11587ced2afc13203c seconds 0.23
+Second survey complete 42 replay True
+
+command=["python3.13","-Bu","ingest/atlas_survey_pairs.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:02:24.556302+00:00 to 2026-12-21T18:04:11.783942+00:00
+source_sha256=6934476b3904473cb4316a5a2f5e6a8da5514522490115ae3f4080f0f5d85ab6
+exit=0 bytes=911 log_sha256=527f0cfcc58e717e86fd0e458381a4750a48c9a34a2b0f0f43b3eb4649479ce1
+Second survey inventory {'minimum': 100, 'activities': 42, 'objects': 4131, 'bytes': 1244767710, 'uncut_points': 200022630, 'clips': 4531, 'buffered_memberships': 139555445}
+footprint {'centers': 2436553, 'ground_primary_only': 1837629, 'ground_second_only': 471813, 'ground_both': 125860, 'ground_neither': 1251, 'structure_primary_only': 1836575, 'structure_second_only': 471785, 'structure_both': 125539, 'structure_neither': 2654}
+Records gaining support 26 eligible for P95 comparison 16
+interior {'centers': 2205710, 'ground_primary_only': 1672200, 'ground_second_only': 431891, 'ground_both': 100501, 'ground_neither': 1118, 'structure_primary_only': 1671248, 'structure_second_only': 431854, 'structure_both': 100213, 'structure_neither': 2395}
+Records gaining support 24 eligible for P95 comparison 15
+Second survey manifest 427cb2c3dff94c70d505421eb7f7fe55c23a7f36246662d64275c0b788615a9e replay True
+
+command=["python3.13","-Bu","ingest/lidar_surfaces.py","/Volumes/USBNVME16TB/franken_forestry","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/selection.json","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/surfaces","--sections","/Volumes/USBNVME16TB/franken_forestry/structure/second-survey/sections","--replay"]
+utc=2026-12-21T18:04:11.853593+00:00 to 2026-12-21T18:06:30.313136+00:00
+source_sha256=5bf2c9b96c57dde1398a7ede6d7803c78742e3992c346874b044b8f72ca1fb5e
+exit=0 bytes=12005 log_sha256=852a3bf9fac68f25636ee069198a83b2487a6ec0d20caa3806e73994e37b00ca
+2793172010602 centers 7260 supported 0 validation 0 / 0 p95 height None mae m None sha256 2f1b9bed7c217135a49a7869385665e8ae4c647166ceb3083d643cf24eb21ad5 section 0 / 0 1a27516b78e3693cf1cacc4295026010d53674485ba3514b25a79b635ce25141 seconds 0.14
+[36 intermediate lines omitted]
+6702126010602 centers 30431 supported 6405 validation 2246 / 2276 p95 height 21.321739196777344 mae m 0.03410559120064908 sha256 5aed542446ae48357a1a306c6b5cb31e533b7edc99edd28c7e82c489fab48474 section 120000 / 1392945 aed8a95f8109aa0b9dc759d6afdcf7063441ec578250eef68f5459239af057b8 seconds 1.11
+6702218010602 centers 9402 supported 7806 validation 2664 / 2679 p95 height 21.977436065673828 mae m 0.03468580971067308 sha256 0bc198477d1adcf566ef89a0d3e8f23ea278390267031a813091dab6422b7ae7 section 120000 / 2055483 a338e74c59f4c8d5f8803ed68036b77bdf7f341608dad530d17ef1a2c0ff9c6b seconds 3.34
+6891052010602 centers 63154 supported 0 validation 0 / 0 p95 height None mae m None sha256 8896465e785d104338c8e64a880997650b6941cb736bebe7d1c04138257f052c section 0 / 0 8f9b951aa32eb4b1e299e667fdb3d127fb1bc13e6ae7540c7526d5fcfbd39956 seconds 1.24
+7079660010602 centers 8865 supported 2073 validation 713 / 737 p95 height 23.344194412231445 mae m 0.04695218486403524 sha256 0c57c39b4e58d0746f9689dd590a9940a99bf652e46d264c71158981724f91f0 section 120000 / 859536 195bbda2c97a7a1a9227ea38ec7844dcd39a93dedc4c7f4fc1f5d2def2b5c574 seconds 0.85
+7079670010602 centers 17858 supported 1194 validation 379 / 384 p95 height 18.716197967529297 mae m 0.04104008276962447 sha256 4750cb72e2d4f921340ff9c7fbc1bbf959b7b1adf1e3cb11587ced2afc13203c section 120000 / 433807 e891ab958e46862e1ecef99789bed747b932c4e8b76e4ec80d3f90987d61f0c6 seconds 0.52
+
+command=["python3.13","-Bu","ingest/atlas_pair_sections.py","/Volumes/USBNVME16TB/franken_forestry","--audit","--replay"]
+utc=2026-12-21T18:06:30.357223+00:00 to 2026-12-21T18:08:03.435837+00:00
+source_sha256=71926086f2b67eaa43181549e84a81bd4d44ffb188f78f07371f82b3a2b4d489
+exit=0 bytes=695 log_sha256=a4180b314acc799cc10386c80326d0180dfcf81272aec5e30292360ea9427f35
+Second point views 10 of 42 sampled 547012
+Second point views 20 of 42 sampled 1747012
+Second point views 30 of 42 sampled 2584909
+Second point views 40 of 42 sampled 3428150
+Second point views 42 of 42 sampled 3668150
+Point membership totals {'buffered': 139555445, 'observed': 117331125, 'rejected': 22577768, 'without_ground': 181589, 'eligible': 94569729, 'sampled': 3668150, 'occupied': 597672, 'p95': 597324, 'first': 59922188, 'boundary_intervals': 205}
+Ordered activity, clip, surface, section SHA-256 a0b684d55ce22d3361f12d830a3bc7c2f6bf9d09f266192ef1c79968517cbc0c
+Second section inventory d0ca6b843cdedb87daf9bbfa12938dc49bfc9541cb7694b24bcc1cec3976f705 replay True source audit True

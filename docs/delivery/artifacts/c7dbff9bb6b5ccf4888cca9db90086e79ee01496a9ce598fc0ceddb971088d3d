@@ -1,0 +1,792 @@
+Offline field atlas and reproducible guide
+ff-wp-03-bmd.37
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+atlas.json SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+atlas-source.zip SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Source archive 2314531 bytes and 143 files.
+Archive members matched against Git 143 of 143, against extraction 143 of 143.
+The ZIP bytes matched the full review archive.
+guide.html SHA-256 eff59908aba903dec7fc62cccfcc35e5d0d13ebbf3bdc7dee6256bb3ffea1261
+index.html SHA-256 36c5eabd2ed234fb3fd018ddfd4279884732022b44f17382a2346fce760b9559
+
+Open /Volumes/USBNVME16TB/franken_forestry/index.html with the drive mounted. A copy needs the
+same paths below the data root. Use the atlas.json digest above as the external pin. The first
+command below is the full integrity check from a matching checkout, including the source
+files. The read-only check also passed on isolated Python 3.11.14. Python 3.12.12, 3.13.9 and
+3.14.0 ran the shorter inventory check that skips per-activity byte digests.
+
+This check starts at the root of the prepared USB data. All commands use the recorded local
+files. The two reconstructions use the original checkout and the extracted source archive. The
+latter has its own ingest directory on PYTHONPATH, alongside the same external GIS runtime.
+
+macOS 27.0.1 arm64, Python 3.15.0 isolated and Python 3.13.9 with GIS packages.
+Node v26.8.1, Chrome Headless Shell 159.0.8154.6, Pandoc 3.9.0.2, b3sum 1.8.7.
+NumPy 2.3.5, SciPy 1.17.1, Shapely 2.2.0, Rasterio 1.5.2, pyproj 3.8.0,
+laspy 2.7.0, lazrs 0.8.2, GDAL 3.12.2, GEOS 3.14.1, PROJ 9.8.1.
+GIS PYTHONPATH=$PWD/ingest:/Volumes/FForestGeo/routing:/Volumes/FForestGeo/lib
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 RAYON_NUM_THREADS=1 GDAL_CACHEMAX=192
+
+One current directory, with the national inventory and earlier studies as supporting material.
+The activity catalog accesses 1,357 public records in Louisiana and Texas, 42 second surveys,
+41 years of native classifications and eight aerial campaigns per activity. It opens directly
+from the data drive.
+
+The full frame and script sweep used Chrome. Firefox and WebKit tested the release at desktop
+and narrow viewport widths. These were headless engines. They do not verify physical devices,
+every browser, a publisher's live service, survey accuracy or ownership. There is no
+operational approval, field calibration, authorized mirror handoff or milestone gate.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sources","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95"]
+utc=2026-12-21T20:04:12.652972+00:00 to 2026-12-21T20:05:53.248110+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1821 log_sha256=4812293b562ba4a57ca22a915eb33a0dae6dc0b936cba25f2b3375814512f8eb
+FIA areas 629 of 2748 states 40 four SEs <=20% 13 estimated acres 305138412.53 joint areas 596 estimated acres in joint areas 286325864.83
+Coverage and precision 12 estimated acres 19148425.36 FIA codes 01025 01131 23003 23017 27061 27137 41017 41019 41023 41039 53065 55007
+FIA source tables b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de fef27eae8acb8037a07414865254bf2096d5125fc6934532b8200c4ecf095aa2
+Downloads 84 indirect files 6 supporting pages 7 local links 40
+Verified source archive 143 files 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Survey scripts 1357 bytes 4161297164 GeoTIFFs 1357
+Second surveys 42 bytes 12644126 point bytes 54633634 in this selection 42
+Verified same-location image pairs 752 dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78
+Flight indexes 1357 frames 10856 combined bytes 33886142815
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests True isolated False
+
+command=["node","ingest/atlas_browser.mjs","/Volumes/USBNVME16TB/franken_forestry","--all","--frames","--screens"]
+utc=2026-12-21T20:05:53.254861+00:00 to 2026-12-21T20:22:41.713299+00:00
+source_sha256=f2d0a7f9598646fb2b2e3ea708c35e0e9f2abc199b2b26de100723bab478e968
+exit=0 bytes=5733 log_sha256=6a8b08b0e3769bc48931b3007cca02bf6b4ea9cba1a20bfea4658cda95ffa7d5
+Chrome Chrome/159.0.8154.6
+Verified rendered FIA tables 629 measurement rows 2516
+Verified US coverage 41 scopes by 4 limits, both tests 0/12/119/416 downloaded records 629 subset 12
+Checked five alternative rules across 11 groups against aerial-summary.csv
+Compared 1357 interior and nearby measurements with CSV. Opposite signs 249
+Checked five displacement readings across 11 groups against alignment-summary.csv
+Validated records 1357 of 1357
+Verified overlap pairs 752 campaign rows 6016 example links 11232
+Validated distinct aerial frames 10856 of 10856
+Distinct local script requests 13654 of 13654
+Verified guide bookmarks 4
+Verified national rankings 17 measures 629 areas 10693 rows
+Verified supporting maps 623 boundary matches 1357 treatment and overlap records
+File /Volumes/USBNVME16TB/franken_forestry/index.html bytes 9864928
+Assertions 34588 uncaught exceptions 0 HTTP requests 0
+Headless Chrome exit 0
+Checked 59 PNG files and 15 downloaded JSON files in tmp/field-browser-kY9OAG.
+SHA-256 of the sorted screenshot digest, name and size list de83cf8cc6d085ff3b77cfbb1e097db47bea094c7d318d0965656da2e610da60
+Downloaded JSON files
+d630a2e9f2c3428fe45a07692d93c2a599e99d87a0d09fa16ba358274a77fdfe activities-event-vs-deep-activity.json
+127927d628645f35eaa524a16ed7fc99f65cb88ca0d82f2c618690415fe122ee activities-event-vs-far-activity.json
+048ab51baa165febe200a03d5f3e97e2321a7c267edc4f159fe94d5f48cf2a90 activities-event-vs-prior-activity.json
+58ff1addc9bb8849c2fd8edefd55d224df89604acda0d4825200529875121beb activities-event-vs-season-activity.json
+e1255c57dd714d2a632bf06150f3ff82d4e2236ac44684f2dc924f9e349fe412 activities-event-vs-shared-activity.json
+509afe5bb74cd25e04866847cd3c15f732c2d2a27d7ff7b395ab7d90e361b170 activities-extra-activity.json
+f59143c97214fe5491fd3dcbfd1a27d574ddfffc9f6e238030e1dadaebe96468 activities-removal-activity.json
+31c51d6f7e31659bd494f287a7e11354a3596fa667c8bbd5b5f09a1935060ba4 activities-shift-activity.json
+3fb6b4cdd1ca3ed0f61a6feb3d2f277c0fa950f9d08ef119d3c69086bb59e9cb site-4524870010602-190-571.json
+2cbd9d502d5d30f0236087af103aa374079e7a845e8a59c3a70befd8bc43faef survey-strip-4524870010602.json
+793fb25d516051d20896ac813535419dc82dde9de1f81ab4107ef598f08cb359 survey-strip-4872222010602.json
+5c74a9477fe7fa5405ba8696f1ef7e8c87d0b064f489717ba031dfc7cea61c9a trips-5752816010602.json
+d681f10adb722b861dc6c75ec2a1782eeb3d08226ed25b33d36526bbd28ddc63 trips-6976004010602.json
+ba08b139b304e39dbde34b41a5b602f5978f2c9f8c2518851474f0e3136523eb us-coverage-all-20.json
+416ef99a7b1375c65b2894b0a38e05f47c4be174f88738645ac439b3a48a776a us-coverage-both-20.json
+
+command=["python3","-BI","ingest/atlas_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T20:22:41.717355+00:00 to 2026-12-21T20:25:55.042607+00:00
+source_sha256=eab53ad5ee0d2ea2cf187cef7c9afb3fe8dd0f33ef8a4d7d41ee2c5175e8a4f5
+exit=0 bytes=3535 log_sha256=10cdf8c930a7775a0dac36a7d141237edbde0acf68db4577b1ab4f455b6eed43
+activities 1357 photographs 10856 bytes listed 33886142815
+Checked atlas-source.zip 2314531 SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Checked guide.html 2156022 SHA-256 eff59908aba903dec7fc62cccfcc35e5d0d13ebbf3bdc7dee6256bb3ffea1261
+Checked atlas.json 175447 SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+Checked index.html 9864928 SHA-256 36c5eabd2ed234fb3fd018ddfd4279884732022b44f17382a2346fce760b9559
+
+command=["node","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/engines.cjs","/Volumes/USBNVME16TB/franken_forestry","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","firefox","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/smoke-firefox"]
+utc=2026-12-21T20:06:58.253303+00:00 to 2026-12-21T20:07:09.160299+00:00
+exit=0 bytes=813 log_sha256=c3b1e23abe22734348e994a01cae8921f7b3210df574e3ed45c8da942b260d90
+Test SHA-256 71d02acb1cd25cf2190348653cea6930b3137578c491e9aad75e44c1797c4937 manifest a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+firefox 159.0 playwright-core 1.65.1
+Verified 1357 activities in list, 41 annual bars, 11 height bins, 629 national rows and 12-row download 416ef99a7b1375c65b2894b0a38e05f47c4be174f88738645ac439b3a48a776a
+Checked guide bookmark #id=4524870010602&year=2025&line=190.5,571.5,310.5,421.5,30,0
+Checked guide bookmark #id=4872222010602&year=2018&points=second&line=420,660,660,660,30,0
+Checked guide bookmark #id=4524870010602&year=2025&at=190,571
+Checked guide bookmark #id=2654207010602&year=2010&at=296,61&peer=4788849010602&flight=2010
+Verified 4 guide examples, 2 survey transects and 2 eight-campaign photo grids with no HTTP requests or uncaught exceptions.
+
+command=["node","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/engines.cjs","/Volumes/USBNVME16TB/franken_forestry","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","webkit","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/smoke-webkit"]
+utc=2026-12-21T20:07:09.166082+00:00 to 2026-12-21T20:07:14.660400+00:00
+exit=0 bytes=811 log_sha256=5ec4649466f753e64c4195bf7902854a721f819fbe2af42a3d82447c691a3943
+Test SHA-256 71d02acb1cd25cf2190348653cea6930b3137578c491e9aad75e44c1797c4937 manifest a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+webkit 27.2 playwright-core 1.65.1
+Verified 1357 activities in list, 41 annual bars, 11 height bins, 629 national rows and 12-row download 416ef99a7b1375c65b2894b0a38e05f47c4be174f88738645ac439b3a48a776a
+Checked guide bookmark #id=4524870010602&year=2025&line=190.5,571.5,310.5,421.5,30,0
+Checked guide bookmark #id=4872222010602&year=2018&points=second&line=420,660,660,660,30,0
+Checked guide bookmark #id=4524870010602&year=2025&at=190,571
+Checked guide bookmark #id=2654207010602&year=2010&at=296,61&peer=4788849010602&flight=2010
+Verified 4 guide examples, 2 survey transects and 2 eight-campaign photo grids with no HTTP requests or uncaught exceptions.
+
+command=["node","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/profiles.cjs","/Volumes/USBNVME16TB/franken_forestry","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","firefox","all"]
+utc=2026-12-21T20:19:55.948135+00:00 to 2026-12-21T20:32:48.841524+00:00
+exit=0 bytes=2353 log_sha256=71a7b4e019b37b45b2279556125cd192db0913a158d9e6b985a592e00ecb00b7
+Test SHA-256 952b132f3a7fce49a1039e17876779ecf969583773e3ab477cbc34e8b85621bf tables 664754b130593b593e91b5e4007475f129161574fb3865c8649967d769c3cfce manifest a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+firefox 159.0 playwright-core 1.65.1 viewport 390
+Read 1350 of 1357 through AC2021019010602 profiles 1392 annual rows 498150
+Verified 1357 activities 1399 profiles 107723 height counts 500733 annual rows, zero horizontal page overflow, HTTP requests or uncaught exceptions.
+
+command=["node","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/profiles.cjs","/Volumes/USBNVME16TB/franken_forestry","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","webkit","all"]
+utc=2026-12-21T20:15:54.868816+00:00 to 2026-12-21T20:19:55.943599+00:00
+exit=0 bytes=2351 log_sha256=c3c47e12d848f560801e69c3a96cfdfe48094d873b0ff892eaf7b3bb06993b8b
+Test SHA-256 952b132f3a7fce49a1039e17876779ecf969583773e3ab477cbc34e8b85621bf tables 664754b130593b593e91b5e4007475f129161574fb3865c8649967d769c3cfce manifest a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+webkit 27.2 playwright-core 1.65.1 viewport 320
+Read 1350 of 1357 through AC2021019010602 profiles 1392 annual rows 498150
+Verified 1357 activities 1399 profiles 107723 height counts 500733 annual rows, zero horizontal page overflow, HTTP requests or uncaught exceptions.
+
+command=["python3","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sources","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:33.220208+00:00 to 2026-12-21T20:05:53.247877+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1821 log_sha256=4812293b562ba4a57ca22a915eb33a0dae6dc0b936cba25f2b3375814512f8eb
+FIA areas 629 of 2748 states 40 four SEs <=20% 13 estimated acres 305138412.53 joint areas 596 estimated acres in joint areas 286325864.83
+Coverage and precision 12 estimated acres 19148425.36 FIA codes 01025 01131 23003 23017 27061 27137 41017 41019 41023 41039 53065 55007
+FIA source tables b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de fef27eae8acb8037a07414865254bf2096d5125fc6934532b8200c4ecf095aa2
+Downloads 84 indirect files 6 supporting pages 7 local links 40
+Verified source archive 143 files 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Survey scripts 1357 bytes 4161297164 GeoTIFFs 1357
+Second surveys 42 bytes 12644126 point bytes 54633634 in this selection 42
+Verified same-location image pairs 752 dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78
+Flight indexes 1357 frames 10856 combined bytes 33886142815
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests True isolated False
+
+command=["python3","-BI","ingest/atlas_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:05:53.256149+00:00 to 2026-12-21T20:08:33.364569+00:00
+source_sha256=eab53ad5ee0d2ea2cf187cef7c9afb3fe8dd0f33ef8a4d7d41ee2c5175e8a4f5
+exit=0 bytes=3535 log_sha256=10cdf8c930a7775a0dac36a7d141237edbde0acf68db4577b1ab4f455b6eed43
+activities 1357 photographs 10856 bytes listed 33886142815
+Checked atlas-source.zip 2314531 SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Checked guide.html 2156022 SHA-256 eff59908aba903dec7fc62cccfcc35e5d0d13ebbf3bdc7dee6256bb3ffea1261
+Checked atlas.json 175447 SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+Checked index.html 9864928 SHA-256 36c5eabd2ed234fb3fd018ddfd4279884732022b44f17382a2346fce760b9559
+
+command=["python3.11","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","--sources"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:27:17.812853+00:00 to 2026-12-21T20:29:17.449268+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1821 log_sha256=4812293b562ba4a57ca22a915eb33a0dae6dc0b936cba25f2b3375814512f8eb
+Python 3.11.14
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests True isolated False
+
+command=["python3.12","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","--sources","--quick"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:29:17.457183+00:00 to 2026-12-21T20:29:30.489482+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1796 log_sha256=27f5cd14ce0d9c1556ac9ed0ef4e6b98f00a6e763c4404c52876d0eff8dbf327
+Python 3.12.12
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests False isolated False
+
+command=["python3.13","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","--sources","--quick"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:29:30.492681+00:00 to 2026-12-21T20:29:40.383300+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1796 log_sha256=27f5cd14ce0d9c1556ac9ed0ef4e6b98f00a6e763c4404c52876d0eff8dbf327
+Python 3.13.9
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests False isolated False
+
+command=["python3.14","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--sha256","a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95","--sources","--quick"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:29:40.388260+00:00 to 2026-12-21T20:29:46.691179+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1796 log_sha256=27f5cd14ce0d9c1556ac9ed0ef4e6b98f00a6e763c4404c52876d0eff8dbf327
+Python 3.14.0
+atlas.json a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95 external pin True source checkout True all asset digests False isolated False
+
+command=["python3","-BI","-m","unittest","discover","-s","ingest","-p","test_*.py","-v"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:24.648155+00:00 to 2026-12-21T20:04:26.433778+00:00
+exit=0 bytes=30789 log_sha256=8d2b49973b240dc367eba31a5c1560ebdb9f5589f35ec704f8953dda2593d534
+Tests 202 passed 121 skipped 81
+
+command=["python3.13","-Bu","-m","unittest","discover","-s","ingest","-p","test_*.py","-v"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:26.440489+00:00 to 2026-12-21T20:04:32.410488+00:00
+exit=0 bytes=27807 log_sha256=a6edb707c48001fa3c8f09550046c45f44e346327258a881db90b32e3e10d006
+Tests 202 passed 202 skipped 0
+
+command=["node","--test","ingest/test_atlas_exports.mjs","ingest/test_atlas_national.mjs","ingest/test_atlas_overlap.mjs","ingest/test_atlas_selection.mjs","ingest/test_atlas_site.mjs","ingest/test_atlas_transect.mjs","ingest/test_atlas_trips.mjs"]
+cwd=independently extracted atlas-source.zip
+utc=2026-12-21T20:04:32.415466+00:00 to 2026-12-21T20:04:32.598271+00:00
+exit=0 bytes=3292 log_sha256=2ad9d0a6b21f2e6024f0663a0cde540d9dd0382a7e5eb0b859b2d31acbc3fc1f
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+command=["python3","-BI","-m","unittest","discover","-s","ingest","-p","test_*.py","-v"]
+utc=2026-12-21T19:33:35.264381+00:00 to 2026-12-21T19:33:37.097035+00:00
+exit=0 bytes=30789 log_sha256=eab0bb9d0f3188cef392d79e25d1e231e1bf113120b0319de26759ff6f0d32d3
+Tests 202 passed 121 skipped 81
+
+command=["python3.13","-Bu","-m","unittest","discover","-s","ingest","-p","test_*.py","-v"]
+utc=2026-12-21T19:33:37.104972+00:00 to 2026-12-21T19:33:43.724184+00:00
+exit=0 bytes=27807 log_sha256=716a318fc0692c9f1f160c4247dcb72b8a5ed5a7a14675c694ad5b5916bb45e3
+Tests 202 passed 202 skipped 0
+
+command=["node","--test","ingest/test_atlas_exports.mjs","ingest/test_atlas_national.mjs","ingest/test_atlas_overlap.mjs","ingest/test_atlas_selection.mjs","ingest/test_atlas_site.mjs","ingest/test_atlas_transect.mjs","ingest/test_atlas_trips.mjs"]
+utc=2026-12-21T19:33:43.726433+00:00 to 2026-12-21T19:33:43.927211+00:00
+exit=0 bytes=3296 log_sha256=49c372e1acdf4e0b3446419b7802e7eab3f85d906287d0a3e7f041fdebf4ff3d
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+command=["python3","-BI","ingest/atlas_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--review","/Volumes/USBNVME16TB/franken_forestry/tmp/field-review-20261221-HUXiC5"]
+utc=2026-12-21T19:34:42.742582+00:00 to 2026-12-21T19:37:48.088242+00:00
+source_sha256=eab53ad5ee0d2ea2cf187cef7c9afb3fe8dd0f33ef8a4d7d41ee2c5175e8a4f5
+exit=0 bytes=3554 log_sha256=7e31968c0c47300bf9c3d234fe7a1b210039671a5b7d4f84e7ac0f75898bad02
+activities 1357 photographs 10856 bytes listed 33886142815
+Checked check-source.zip 2314531 SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Checked check-guide.html 2156052 SHA-256 12567c0315d61f1ff7261e6dd248a7488414e2d7752e71c3de4780d7800a08bf
+Checked check-replay.json 176004 SHA-256 01f757a5983b681ecc95f715853d9c9a29279d80983f79f8cf93c5dae3037ea5
+Checked check-atlas.html 9865465 SHA-256 e04dae266218b1934b0ab180f12edb4fd1bbf208a0bb2aec942b299570868bad
+
+command=["python3","-BI","ingest/atlas_verify_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--review","/Volumes/USBNVME16TB/franken_forestry/tmp/field-review-20261221-HUXiC5","--sources"]
+utc=2026-12-21T19:37:48.091703+00:00 to 2026-12-21T19:40:08.904103+00:00
+source_sha256=a3cbf6b0e075c8cfc142f968db66b32de70231b4d703f80695ccbe313ac8d3e8
+exit=0 bytes=1828 log_sha256=76fbb903b96ce8a7697459d01bf6379840d451b02772c99a396019370ebe4f54
+FIA areas 629 of 2748 states 40 four SEs <=20% 13 estimated acres 305138412.53 joint areas 596 estimated acres in joint areas 286325864.83
+Coverage and precision 12 estimated acres 19148425.36 FIA codes 01025 01131 23003 23017 27061 27137 41017 41019 41023 41039 53065 55007
+FIA source tables b39b5f4fe15a83eddafa77c582cb5cfd897b6f2d15404eeab96e93d0a3eef9de fef27eae8acb8037a07414865254bf2096d5125fc6934532b8200c4ecf095aa2
+Downloads 84 indirect files 6 supporting pages 7 local links 40
+Verified source archive 143 files 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Survey scripts 1357 bytes 4161297164 GeoTIFFs 1357
+Second surveys 42 bytes 12644126 point bytes 54633634 in this selection 42
+Verified same-location image pairs 752 dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78
+Flight indexes 1357 frames 10856 combined bytes 33886142815
+check-replay.json 01f757a5983b681ecc95f715853d9c9a29279d80983f79f8cf93c5dae3037ea5 external pin False source checkout True all asset digests True isolated True
+
+command=["node","ingest/atlas_browser.mjs","/Volumes/USBNVME16TB/franken_forestry","--review","/Volumes/USBNVME16TB/franken_forestry/tmp/field-review-20261221-HUXiC5","--screens","--all","--frames"]
+utc=2026-12-21T19:40:08.911148+00:00 to 2026-12-21T19:56:22.036143+00:00
+source_sha256=f2d0a7f9598646fb2b2e3ea708c35e0e9f2abc199b2b26de100723bab478e968
+exit=0 bytes=5772 log_sha256=8c14145706f6946160f3ea45258f12c17d627636d2acf06baf7c771e2c38b03d
+Chrome Chrome/159.0.8154.6
+Verified rendered FIA tables 629 measurement rows 2516
+Verified US coverage 41 scopes by 4 limits, both tests 0/12/119/416 downloaded records 629 subset 12
+Checked five alternative rules across 11 groups against aerial-summary.csv
+Compared 1357 interior and nearby measurements with CSV. Opposite signs 249
+Checked five displacement readings across 11 groups against alignment-summary.csv
+Validated records 1357 of 1357
+Verified overlap pairs 752 campaign rows 6016 example links 11232
+Validated distinct aerial frames 10856 of 10856
+Distinct local script requests 13654 of 13654
+Verified guide bookmarks 4
+Verified national rankings 17 measures 629 areas 10693 rows
+Verified supporting maps 623 boundary matches 1357 treatment and overlap records
+File /Volumes/USBNVME16TB/franken_forestry/tmp/field-review-20261221-HUXiC5/check-atlas.html bytes 9865465
+Assertions 34588 uncaught exceptions 0 HTTP requests 0
+Headless Chrome exit 0
+Checked 59 PNG files and 15 downloaded JSON files in tmp/field-browser-j7rFJX.
+SHA-256 of the sorted screenshot digest, name and size list e325d6aa769f5584ff1d06905572935c447a194a3b3e1230a2fd0106e168fa7b
+Downloaded JSON files
+ecce468c53effcc3bc072ce8676152e566b5eba892342c4afb473cf2ec181f77 activities-event-vs-deep-activity.json
+60aec5808588d00d607a27e915bcc4ba0f0cafe34b52a5784c1382dc53b87317 activities-event-vs-far-activity.json
+d016ef27322277853b60834fd0861acdc90ea6e2810b578a6f33004c8b1bca2d activities-event-vs-prior-activity.json
+a7efb5f9adfd72162dcd1c0c408c4e93e6a3a5a0fc45c287382cd7925bb2060a activities-event-vs-season-activity.json
+cb0d5763933d2ebdc91b51e24b0e4edd9f279aa06318fb6e6419b79e0c5053ef activities-event-vs-shared-activity.json
+b9156a6846b6fc9df53fc82aa91f986f020f2168bc76768e47e5e8710e07f118 activities-extra-activity.json
+2c81c7f62d821ee12b1fbb08044dd671e2d1cf1b1ae14e1b230983ad4d326a2a activities-removal-activity.json
+c45a1b2d35e8996196b95a0e9573a82da1bac4a2440fbae58c0712b672f41003 activities-shift-activity.json
+168b6b0b9909e9484e1117e2d52aa02f5b974df6966882e96933bf0cb4bff9fd site-4524870010602-190-571.json
+bf0614bc119f1a083922d68a1bcb3eeff19163b1fc44dc04b56e6be2ab37f18d survey-strip-4524870010602.json
+c71032a5c570d5884a14ce776e6ae2cd77a82fc0ddd31db0f89a919fd18f0ef5 survey-strip-4872222010602.json
+45afae17ef26bcfbd73658593884a79e34865db742a1e5bd4a72d505f2cedc00 trips-5752816010602.json
+7950dde8af0e3dc461c09d3c63c556befa010f0fa0d98d3ef796e28a965f99f8 trips-6976004010602.json
+d60ee4549a19dd3e62c453f7f5299a0b8faefc92843624f47cc663cbec309aa1 us-coverage-all-20.json
+82d5914178e47a8fbd972c461a38ab402f856b874edbd632bad03e79a3848f91 us-coverage-both-20.json
+
+command=["python3","-BI","-c","from pathlib import Path\nimport sys\nscript, base, review = map(Path,sys.argv[1:])\nsys.path.insert(0,str(script.parent.resolve()))\nimport atlas_catalog\nassert Path(atlas_catalog.__file__).resolve() == script.resolve()\npages = atlas_catalog.generate(base, base / \"structure/inspect\", review=True)\natlas_catalog.install(review, pages, sample=True, replay=True)","ingest/atlas_catalog.py","/Volumes/USBNVME16TB/franken_forestry","/Volumes/USBNVME16TB/franken_forestry/tmp/field-review-20261221-HUXiC5"]
+cwd=independently extracted check-source.zip
+utc=2026-12-21T19:38:08.687687+00:00 to 2026-12-21T19:40:51.397271+00:00
+source_sha256=eab53ad5ee0d2ea2cf187cef7c9afb3fe8dd0f33ef8a4d7d41ee2c5175e8a4f5
+exit=0 bytes=3554 log_sha256=7e31968c0c47300bf9c3d234fe7a1b210039671a5b7d4f84e7ac0f75898bad02
+Checked check-source.zip 2314531 SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Checked check-guide.html 2156052 SHA-256 12567c0315d61f1ff7261e6dd248a7488414e2d7752e71c3de4780d7800a08bf
+Checked check-replay.json 176004 SHA-256 01f757a5983b681ecc95f715853d9c9a29279d80983f79f8cf93c5dae3037ea5
+Checked check-atlas.html 9865465 SHA-256 e04dae266218b1934b0ab180f12edb4fd1bbf208a0bb2aec942b299570868bad
+
+command=["python3","-BI","ingest/atlas_catalog.py","/Volumes/USBNVME16TB/franken_forestry","--publish"]
+utc=2026-12-21T20:01:43.549489+00:00 to 2026-12-21T20:04:06.800469+00:00
+source_sha256=eab53ad5ee0d2ea2cf187cef7c9afb3fe8dd0f33ef8a4d7d41ee2c5175e8a4f5
+exit=0 bytes=3535 log_sha256=10cdf8c930a7775a0dac36a7d141237edbde0acf68db4577b1ab4f455b6eed43
+activities 1357 photographs 10856 bytes listed 33886142815
+Checked atlas-source.zip 2314531 SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Checked guide.html 2156022 SHA-256 eff59908aba903dec7fc62cccfcc35e5d0d13ebbf3bdc7dee6256bb3ffea1261
+Checked atlas.json 175447 SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+Checked index.html 9864928 SHA-256 36c5eabd2ed234fb3fd018ddfd4279884732022b44f17382a2346fce760b9559
+
+command=["python3.13","-Bu","ingest/atlas_locator.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:09:19.259956+00:00 to 2026-12-21T18:09:23.976769+00:00
+source_sha256=8b49c52a9ca0552d911ddd7a40edc875eb316648f5b1c80c411162a2c7a487a1
+exit=0 bytes=154 log_sha256=2fac450d5b08e817cac5a5bf3f7ce121dd0d7219f717dfbdf32758f1875519f4
+2024 Census 39 outlines ['LA', 'TX'] [65240, 853398, 363877, 1035833] metres 29452 bytes 5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c
+
+command=["python3.13","-Bu","ingest/treatment_history.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:09:38.604955+00:00 to 2026-12-21T18:11:14.132984+00:00
+source_sha256=3024ea8c58ccaf7f5ed687b6dbc1f1f01a26a8b009dbf2bf29cd4ea8cacfc92a
+exit=0 bytes=4791 log_sha256=2eff6415ff4b4420c64191b639d45cb737b64994a0563dc8b7711930e4c7fd7a
+locations 1357 records 397831 distinct footprint 418508 memberships 354893 interior 501783 distinct outside 702473 outside memberships 438418 excluded 11 empty reference zones sha256 29c86f5ea59aa8cd799140399e506090b5a993d8e0465cb232b1d25e3820f197
+[38 intermediate lines omitted]
+2023 899614 observed 13062 removal sha256 1e479159b5450c7b9b588902f5078eedb2c25142f3c94f2abde6265490a566ca
+2024 899614 observed 12898 removal sha256 b102f4b9b336380537081be0f1f06f817a763b0d72db1217e90d9ecf1c2ccbdb
+2025 899607 observed 25012 removal sha256 f04baf1c13f1895f47999a0c7bc4ac01ee9486de1ef590d2ba862e27f02c6348
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+change.npz 899614 41 1773009 bytes sha256 d1f6b2bbe94875a059d6ea546071a7e7a34b481dfe50a15de38d8ab1b0489b49
+
+command=["python3.13","-Bu","ingest/treatment_history_report.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:11:14.234789+00:00 to 2026-12-21T18:11:39.789534+00:00
+source_sha256=4275a71ff4385f4c3b30011727d3270a4d5c07fb6f84ff9e19af30b5640d647a
+exit=0 bytes=2576 log_sha256=686c5df669eac9cae9b23e49aaec096493e3648bd5ad13a598bb0e02ab7dfe31
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+annual.csv 13514758 d79c9f26358c22cd106521ca1d48cc122c2a853929f23baabaa50b18636ad5b8
+activities.csv 473240 bf800c179b8939ebe5cd0ac0c3a32c3d7b9a5c328cb56bf01d962761ab04bbf5
+profiles.csv 292645 010de3abd30d864e9b50f99e26ceb1a1bef02eb925ca2b03051e109b7634c2a1
+cohorts.csv 249540 de14cfb1d575df7018c6fc59e7039b08ae53768c9fb4cc8788c8de326dcaedd9
+locations.csv 443 a04eba6a9b7d609f94c55b194e80bbf5a40b7d79d03494005b39d5f8eb73752d
+subsequent.csv 2540 a5ab424ba08d9e9b1980243053be2e116bcb44e87198503f3d70a1f87c676764
+cell-years.csv.gz 6046407 07a7eefa643e35500c7e1ca39f27ffbdc6154d6d410e76b8f1db9faed69cab6b
+membership.csv.gz 3628396 a076de0d6ff8a9f0e9044fbc7f62c09f80024caf2b0f74051061e5ab5ee0b640
+Reproduced 2023–25 all records 288 210 93
+Reproduced 2023–25 Clearcut 63 51 47
+Reproduced 2023–25 Commercial Thin 186 136 34
+completion years {2010: 3, 2011: 34, 2012: 65, 2013: 23, 2014: 67, 2015: 80, 2016: 83, 2017: 112, 2018: 140, 2019: 63, 2020: 96, 2021: 104, 2022: 126, 2023: 81, 2024: 125, 2025: 82, 2026: 73}
+records 1357 observed 1284 paired 1273
+{'grouping': 'activity', 'group': 'Commercial Thin', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 930, 'completion_in_series': 883, 'included': 883, 'supported': 883, 'any_removal': 573, 'at_least_half': 146, 'mean_removal_pct': 21.15358928, 'compared_to_neighbour': 873, 'mean_excess_change_pp': 19.19917745}
+{'grouping': 'all', 'group': 'All records', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 1357, 'completion_in_series': 1284, 'included': 1284, 'supported': 1284, 'any_removal': 849, 'at_least_half': 318, 'mean_removal_pct': 27.62671638, 'compared_to_neighbour': 1273, 'mean_excess_change_pp': 25.73868902}
+{'grouping': 'type', 'group': 'Both clearcut variants', 'panel': 'available', 'zone': 'footprint', 'window': 'completed', 'records': 173, 'completion_in_series': 155, 'included': 155, 'supported': 155, 'any_removal': 118, 'at_least_half': 97, 'mean_removal_pct': 59.8798223, 'compared_to_neighbour': 154, 'mean_excess_change_pp': 57.4490164}
+{'zone': 'footprint', 'unique_cells': 397831, 'complete_support': 395693, 'observed_cell_years': 16308933, 'removal_cell_years': 178516, 'ever_removal': 152622, 'multiple_removal_years': 23052, 'adjacent_removal': 7733, 'separated_by_observed_nonremoval': 17563, 'ever_fire': 4383, 'removal_then_fire': 686, 'removal_then_growth': 123546}
+manifest.json 1767 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614
+
+command=["python3","-BI","ingest/atlas_verify_history.py","/Volumes/USBNVME16TB/franken_forestry/structure/history"]
+utc=2026-12-21T17:53:20.842169+00:00 to 2026-12-21T17:53:32.692892+00:00
+source_sha256=3975cec8e51893e8905450e4f976616349bdf8d02d1e5a364b8ce52ac5dbe309
+exit=0 bytes=974 log_sha256=dcc0f895e6bfdd20566cf58c63a1459f94d0e14817cbd2751696434bc6b7f94f
+Manifest 76ef73d4cd1e8f147d25d7e17f27327f97f2ee38c4e164703f0e529ebb751614 8 tables
+Locations 899614 footprint 397831 neighbour 501783
+Memberships 1120981 shared treatment 20367
+Audited 1357 activities 222548 zone-years 1284 observed completion years 1273 six-year matched comparisons
+footprint distinct 397831 ever removal 152622 repeat 23052 adjacent 7733 separated 17563
+neighbour distinct 501783 ever removal 128367 repeat 34389 adjacent 13443 separated 24876
+multiple_activities distinct 20367 ever removal 7206 repeat 957 adjacent 243 separated 747
+Earlier acquisition 794 whole years between 663 any removal 167 at least half 31 any wildfire 6
+Clearcut half at completion 97 / 155 four zones 143 [94, 95, 93, 0] common three-year 126 same year 81 union 108
+Commercial Thin half at completion 146 / 883 four zones 833 [141, 154, 139, 1] common three-year 773 same year 118 union 173
+Portable tables only. Nearby pixels can include unrecorded work. No field validation.
+
+command=["python3.13","-Bu","ingest/atlas_payload.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:09:45.853420+00:00 to 2026-12-21T18:22:18.139274+00:00
+source_sha256=e80b3ed92582a0d73850f4474be531788e8c3bd94a6ba0fad580e08a3cbba862
+exit=0 bytes=1471 log_sha256=d2a083877874f677fb7c9b7434ab4e28fa2b32da7d08f2685f735092e2889eb1
+reconciled 4071 record-years 1255524 cell-year memberships 36015 tree removal
+reconciled 50 of 1357 through 3526920010602
+reconciled 100 of 1357 through 3842950010602
+reconciled 150 of 1357 through 3884964010602
+reconciled 200 of 1357 through 4165798010602
+reconciled 250 of 1357 through 4209981010602
+reconciled 300 of 1357 through 4477510010602
+reconciled 350 of 1357 through 4537881010602
+reconciled 400 of 1357 through 4687092010602
+reconciled 450 of 1357 through 4868060010602
+reconciled 500 of 1357 through 4990588010602
+reconciled 550 of 1357 through 5283552010602
+reconciled 600 of 1357 through 5361235010602
+reconciled 650 of 1357 through 5419606010602
+reconciled 700 of 1357 through 5577893010602
+reconciled 750 of 1357 through 5699282010602
+reconciled 800 of 1357 through 5765204010602
+reconciled 850 of 1357 through 5872225010602
+reconciled 900 of 1357 through 6047931010602
+reconciled 950 of 1357 through 6175778010602
+reconciled 1000 of 1357 through 6369370010602
+reconciled 1050 of 1357 through 6527943010602
+reconciled 1100 of 1357 through 6568549010602
+reconciled 1150 of 1357 through 6702132010602
+reconciled 1200 of 1357 through 6761722010602
+reconciled 1250 of 1357 through 6961474010602
+reconciled 1300 of 1357 through AC1610753010602
+reconciled 1350 of 1357 through AC2021019010602
+reconciled 1357 of 1357 through AC2046096010602
+catalog 1357 scripts 4161297164 bytes catalog SHA-256 895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0
+
+command=["python3","-BI","/Volumes/USBNVME16TB/franken_forestry/tmp/field-20261221-HUXiC5/retained.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:37:33.810720+00:00 to 2026-12-21T18:37:48.093021+00:00
+exit=0 bytes=422 log_sha256=e802436e3b4c5eb88c380343fe211a38fbbb9f67971621d8fe689e3290f597d5
+inventory.json SHA-256 cc9d4b6dec1affb4446eb927a0a1e6d7ceb31f2fc29bf1e891adff66b37ba7eb
+Retained files unchanged 12
+national/preview archived as national-early 3 files
+national/preview2 archived as national-before-volume 4 files
+us-timberland/checked archived as fia-before-final-sources 3 files
+us-timberland/preview archived as fia-incomplete 3 files
+Verified retired files 13 in 4 directories outside the current atlas
+Verification code for the original data drive
+"""Read the archived previews at their original data-drive location."""
+from pathlib import Path
+from hashlib import file_digest
+import json
+import sys
+
+base = Path(sys.argv[1]).resolve()
+retired = base / "tmp/retired-previews-20261220"
+manifest = retired / "inventory.json"
+
+def digest(p):
+    assert p.is_file() and p.resolve() == p and p.is_relative_to(base)
+    with p.open("rb") as f:
+        return file_digest(f, "sha256").hexdigest()
+
+inventory = json.loads(manifest.read_bytes())
+print("inventory.json SHA-256", digest(manifest))
+for filename, pin in inventory["retained"].items():
+    assert digest(base / filename) == pin, filename
+print("Retained files unchanged", len(inventory["retained"]))
+count = 0
+for original, group in inventory["retired"].items():
+    assert not (base / original).exists(), original
+    directory = retired / group["archived_as"]
+    files = group["files"]
+    assert {str(f.relative_to(directory)) for f in directory.rglob("*")
+            if f.is_file() and not f.name.startswith("._")} == files.keys()
+    for name, r in files.items():
+        path = directory / name
+        assert digest(path) == r["sha256"] and path.stat().st_size == r["bytes"], name
+        count += 1
+    print(original, "archived as", group["archived_as"], len(files), "files")
+assert (len(inventory["retained"]), len(inventory["retired"]), count) == (12, 4, 13)
+print("Verified retired files", count, "in 4 directories outside the current atlas")
+
+Supplementary browser checks
+
+After publication a separate reader exercised the installed pages with Firefox and WebKit.
+Both engines downloaded the same 12-area JSON bytes as Chrome and restored the four guide
+links. For every activity, the narrow-width checks used DOM selection and change events and
+read back the rendered cells. They compared the 11 height bins in every primary and secondary
+survey. The annual denominator counts renderings of 41 years under three spatial filters and
+three signals for 1,357 activities. The underlying years repeat across filters. Annual counts
+and shares include nearby ground. Only tree removal has recurrence counts in the retained
+annual CSV. These checks do not establish field accuracy, device usability or the independence
+of observations.
+
+These three supplementary scripts are retained here, separate from the source ZIP. Save the
+text of each file as UTF-8 with one trailing LF. Keep them in one directory. Set PW_CORE to
+the installed playwright-core 1.65.1 directory with its matching browsers available. Run the
+listed commands with the script directory and fresh screenshot destinations adjusted to your
+copy.
+
+engines.cjs SHA-256 71d02acb1cd25cf2190348653cea6930b3137578c491e9aad75e44c1797c4937
+
+// Check the installed edition through normal file navigation in other headless engines.
+const {readFileSync, mkdirSync} = require("node:fs");
+const {join} = require("node:path");
+const {pathToFileURL} = require("node:url");
+const {createHash} = require("node:crypto");
+const assert = require("node:assert/strict");
+const pw = require(process.env.PW_CORE);
+const [base,expectedHash,engine,out] = process.argv.slice(2);
+const sha = value=>createHash("sha256").update(value).digest("hex");
+const manifestData = readFileSync(join(base,"atlas.json"));
+assert.equal(sha(manifestData),expectedHash);
+const m = JSON.parse(manifestData);
+assert.equal(m.current,"index.html");
+assert.equal(m.guide,"guide.html");
+for(const [name,hash] of Object.entries(m.pages)) assert.equal(sha(readFileSync(join(base,name))),hash);
+assert.ok(["webkit","firefox"].includes(engine));
+const root=pathToFileURL(join(base,m.current)).href;
+const guide=pathToFileURL(join(base,m.guide)).href;
+const errors=[],requests=[];
+let browser, page;
+async function test() {
+  mkdirSync(out);
+  console.log("Test SHA-256",sha(readFileSync(__filename)),"manifest",expectedHash);
+  browser=await pw[engine].launch({headless:true});
+  console.log(engine,browser.version(),"playwright-core",require(join(process.env.PW_CORE,"package.json")).version);
+  const context=await browser.newContext({offline:true,acceptDownloads:true,viewport:{width:1360,height:940}});
+  page=await context.newPage();
+  page.setDefaultTimeout(45000);
+  page.on("pageerror",e=>errors.push(e.message));
+  context.on("request",r=>{if(/^https?:/.test(r.url())) requests.push(r.url());});
+  const $=id=>page.locator("#"+id);
+  const snap=async name=>{await page.screenshot({path:join(out,name+".png")})};
+  const fits=async()=>assert.equal(await page.evaluate(()=>Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth),0);
+  await page.goto(root);
+  await page.locator('#record[data-id="4524870010602"]').waitFor();
+  await fits();
+  assert.equal(await page.locator("#list button").count(),1357);
+  assert.equal(await $("sample-note").isHidden(),true);
+  assert.equal(await page.locator("#bins tbody tr").count(),11);
+  assert.equal(await page.locator("#annual tbody tr").count(),41);
+  assert.equal(await page.locator("#series > *").count(),41);
+  await snap("open");
+  await $("us-open").press("Enter");
+  await $("us-panel").waitFor();
+  assert.equal(await page.locator("#us-list button").count(),629);
+  await page.locator('#us-groups [data-group="both"]').click();
+  assert.equal(await page.locator("#us-list button").count(),12);
+  await $("us-limit").selectOption("10");
+  assert.equal(await $("save-national").isDisabled(),true);
+  await $("us-limit").selectOption("20");
+  await $("us-state").selectOption("AL");
+  assert.equal(await page.locator("#us-list button").count(),2);
+  assert.match(await $("us-code").textContent(),/^01025 /);
+  await page.locator('#us-list button[aria-current="true"]').press("ArrowDown");
+  assert.match(await $("us-code").textContent(),/^01131 /);
+  await page.setViewportSize({width:390,height:844});
+  await fits();
+  await $("us-detail").scrollIntoViewIfNeeded();
+  await snap("area");
+  await $("us-reset").click();
+  await page.locator('#us-groups [data-group="both"]').click();
+  const [download]=await Promise.all([page.waitForEvent("download"),$("save-national").click()]);
+  assert.equal(download.suggestedFilename(),"us-coverage-both-20.json");
+  const raw=readFileSync(await download.path());
+  const report=JSON.parse(raw);
+  assert.equal(report.edition,"published");
+  assert.equal(report.records.length,12);
+  assert.equal(report.records.filter(r=>r.layers&&r.precision).length,12);
+  assert.equal(report.nationalSources.areas,sha(readFileSync(join(base,"national/landscapes.csv"))));
+  console.log("Verified 1357 activities in list, 41 annual bars, 11 height bins, 629 national rows and 12-row download",sha(raw));
+  await $("us-close").click();
+  await page.goto(guide);
+  await fits();
+  const targets=await page.locator("a.example").evaluateAll(nodes=>nodes.map(x=>x.href));
+  assert.equal(targets.length,4);
+  assert.deepEqual(targets,m.guide_build.examples.map(x=>new URL(x,guide).href));
+  let strips=0,grids=0;
+  for(const url of targets) {
+    assert.ok(url.startsWith(root+"#"));
+    const params=new URLSearchParams(new URL(url).hash.slice(1));
+    await page.goto(url);
+    await page.locator('#record[data-id="'+params.get("id")+'"]').waitFor();
+    if(params.has("line")) {
+      const second=params.has("points");
+      await page.waitForFunction(text=>document.getElementById("section-count").textContent.includes(text),
+          second?"1,787 of 120,000":"2,876 of 120,000");
+      assert.ok((await $("strip-cells").textContent()).includes(second?"5,283 of 9,355":"36,539 of 57,046"));
+      await $("profile").scrollIntoViewIfNeeded();
+      strips++;
+    } else {
+      await page.locator("#site-result:not([hidden])").waitFor({timeout:120000});
+      assert.equal(await page.locator("#site-grid canvas").count(),8);
+      assert.equal(await $("site-shared").isVisible(),params.has("peer"));
+      await $("site-grid").scrollIntoViewIfNeeded();
+      grids++;
+    }
+    await fits();
+    await snap(params.get("id")+(params.has("line")?"-strip":"-photos"));
+    console.log("Checked guide bookmark",new URL(url).hash);
+  }
+  assert.deepEqual([strips,grids],[2,2]);
+  assert.deepEqual(errors,[]);
+  assert.deepEqual(requests,[]);
+  await context.close();
+  console.log("Verified 4 guide examples, 2 survey transects and 2 eight-campaign photo grids with no HTTP requests or uncaught exceptions.");
+}
+test().catch(async e=>{
+  process.exitCode=1;
+  console.error(e);
+  console.error("Exceptions",errors,"HTTP requests",requests.length);
+  if(page&&!page.isClosed()) {
+    console.error(await page.locator("#notice, #site-message, #photo-message").allTextContents().catch(()=>[]));
+    await page.screenshot({path:join(out,"failure.png")}).catch(()=>{});
+  }
+}).finally(async()=>{if(browser)await browser.close()});
+
+tables.py SHA-256 664754b130593b593e91b5e4007475f129161574fb3865c8649967d769c3cfce
+
+"""Read the retained CSVs independently of the viewer and its renderer."""
+from pathlib import Path
+from hashlib import sha256
+import csv
+import json
+import sys
+
+root = Path(sys.argv[1])
+manifest = (root / "atlas.json").read_bytes()
+assert sha256(manifest).hexdigest() == sys.argv[2]
+pins = json.loads(manifest)["inputs"]
+
+def file(name):
+    key = "structure/" + name
+    data = root / key
+    assert data.stat().st_size == pins[key]["bytes"]
+    assert sha256(data.read_bytes()).hexdigest() == pins[key]["sha256"]
+    return data
+
+def rows(name):
+    with file(name).open(encoding="utf-8", newline="") as stream:
+        yield from csv.DictReader(stream)
+
+fields = ("observed", "removal", "wildfire", "growth", "paired_prior",
+          "repeated_previous", "repeated_any_prior_year")
+records = {}
+for r in rows("field/structure.csv"):
+    key = r["activity_cn"]
+    assert key and key not in records
+    records[key] = dict(activity=r["activity"], district=r["district"], date=r["completed"],
+                        eligible=int(r["normalized_returns"]), sampled=int(r["sampled_returns"]),
+                        profiles=[[]], annual={})
+assert len(records) == 1357
+extra = json.loads(file("second-survey/samples.json").read_bytes())["views"]
+assert len(extra) == 42
+for k, v in extra.items():
+    records[k]["second"] = dict(sampled=v["sampled"], eligible=v["eligible"])
+    records[k]["profiles"].append([])
+for i, folder in enumerate(("field", "second-survey")):
+    for r in rows(folder+"/height-profiles.csv"):
+        bins = records[r["activity_cn"]]["profiles"][i]
+        assert len(bins) == int(r["order"])
+        counts = [int(r[k]) for k in ("all_returns", "first_returns", "class_1", "class_2", "class_3", "class_4", "class_5")]
+        assert sum(counts[2:]) == counts[0] and 0 <= counts[1] <= counts[0]
+        bins.append(counts)
+for r in rows("history/annual.csv"):
+    series = records[r["activity_cn"]]["annual"].setdefault(r["zone"], [])
+    assert len(series) + 1985 == int(r["year"])
+    series.append([int(r[f]) if r[f] else None for f in fields])
+for k, record in records.items():
+    for i,bins in enumerate(record["profiles"]):
+        reading = record["second"] if i else record
+        assert len(bins) == 11 and sum(row[0] for row in bins) == reading["eligible"], k
+    assert set(record["annual"]) == {"footprint", "neighbour", "interior", "unshared"}
+    assert all(len(series) == 41 for series in record["annual"].values())
+print(json.dumps(records, separators=(",",":")))
+
+profiles.cjs SHA-256 952b132f3a7fce49a1039e17876779ecf969583773e3ab477cbc34e8b85621bf
+
+// Independent check of the published annual and height tables at narrow widths.
+const {execFileSync}=require("node:child_process");
+const {readFileSync}=require("node:fs");
+const {join}=require("node:path");
+const {pathToFileURL}=require("node:url");
+const {createHash}=require("node:crypto");
+const assert=require("node:assert/strict");
+const pw=require(process.env.PW_CORE);
+const [base,pin,engine,scope]=process.argv.slice(2);
+const width=engine==="webkit"?320:390;
+assert.ok(["webkit","firefox"].includes(engine));
+assert.ok(["trial","all"].includes(scope));
+const read=join(__dirname,"tables.py");
+const sha=file=>createHash("sha256").update(readFileSync(file)).digest("hex");
+console.log("Test SHA-256",sha(__filename),"tables",sha(read),"manifest",pin);
+const data=JSON.parse(execFileSync("python3",["-BI",read,base,pin],{maxBuffer:128*1024*1024}));
+const ids=scope==="trial"?["2654207010602","2793172010602","4524870010602","4872222010602","AC1861343010602"]:Object.keys(data).sort();
+const url=pathToFileURL(join(base,"index.html")).href;
+const whole=new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
+const one=new Intl.NumberFormat("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
+const f=n=>whole.format(n);
+const fraction=(a,b)=>b?f(a)+" of "+f(b):"No support";
+const percent=(a,b)=>b?one.format(100*a/b)+"%":"—";
+const zones=["footprint","interior","unshared"];
+const signals=["9","7","14"];
+const errors=[],net=[];
+let browser,page,active,profiles=0,years=0;
+async function verifyActivity(k) {
+  const r=data[k];
+  const observed=await page.evaluate(({zones,signals})=>{
+    const by=id=>document.getElementById(id);
+    const rows=id=>Array.from(by(id).querySelectorAll("tbody tr"),tr=>Array.from(tr.cells,c=>c.textContent));
+    const change=(id,v)=>{
+      const control=by(id);
+      control.value=v;
+      if(control.value!==v) throw Error(id+" missing "+v);
+      control.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    let maxOverflow=0;
+    function measure() {
+      maxOverflow=Math.max(maxOverflow,document.documentElement.scrollWidth-innerWidth,document.body.scrollWidth-innerWidth);
+    }
+    function profile() {
+      measure();
+      return {counts:by("cloud-count").textContent,bins:rows("bins").map(t=>t.slice(1))};
+    }
+    const result={key:by("record").dataset.id,identity:by("identity").textContent,name:by("name").textContent,
+      region:by("location").textContent,profiles:[profile()],series:[]};
+    if(!by("pair-panel").hidden) {
+      change("section-source","second");
+      result.profiles.push(profile());
+      change("section-source","primary");
+    }
+    for(const zone of zones) {
+      change("zone",zone);
+      for(const code of signals) {
+        change("signal",code);
+        measure();
+        result.series.push(rows("annual"));
+      }
+    }
+    result.overflow=maxOverflow;
+    return result;
+  },{zones,signals});
+  assert.equal(observed.key,k);
+  assert.equal(observed.name,r.activity);
+  assert.ok(observed.identity.includes(k)&&observed.identity.includes(r.date));
+  assert.ok(observed.region.includes(r.district));
+  assert.equal(observed.overflow,0,"Horizontal page overflow at "+width+" pixels for "+k);
+  assert.equal(observed.profiles.length,r.profiles.length);
+  for(const [i,bins] of r.profiles.entries()) {
+    const numbers=i?r.second:r;
+    assert.deepEqual(observed.profiles[i].bins,bins.map(row=>row.map(f)),"Height counts "+k+" survey "+i);
+    assert.ok(observed.profiles[i].counts.includes("from "+f(numbers.sampled)+" sampled returns. Full profile "+f(numbers.eligible)+" returns"));
+    profiles++;
+  }
+  assert.equal(observed.series.length,zones.length*signals.length);
+  for(const [i,table] of observed.series.entries()) {
+    const zone=zones[Math.floor(i/3)],metric=1+i%3;
+    assert.equal(table.length,41);
+    for(const [j,line] of table.entries()) {
+      const a=r.annual[zone][j], b=r.annual.neighbour[j];
+      const expected=[String(1985+j),fraction(a[metric],a[0]),percent(a[metric],a[0]),
+        fraction(b[metric],b[0]),percent(b[metric],b[0])];
+      // Only the removal series has published recurrence denominators.
+      if(metric===1) expected.push(j?fraction(a[5],a[4]):"—",j&&a[0]?f(a[6]):"—");
+      assert.deepEqual(line.slice(0,expected.length),expected,[k,zone,signals[metric-1],1985+j].join(" "));
+      years++;
+    }
+  }
+}
+async function run() {
+  browser=await pw[engine].launch({headless:true});
+  console.log(engine,browser.version(),"playwright-core",require(join(process.env.PW_CORE,"package.json")).version,"viewport",width);
+  const context=await browser.newContext({offline:true,viewport:{width,height:844}});
+  context.on("request",r=>{if(/^https?:/.test(r.url()))net.push(r.url())});
+  for(const [i,id] of ids.entries()) {
+    active=id;
+    if(i%25===0) {
+      if(page)await page.close();
+      page=await context.newPage();
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.goto(url+"#id="+id,{timeout:90000});
+    } else {
+      await page.evaluate(id=>document.querySelector('#list button[data-id="'+id+'"]').click(),id);
+    }
+    await page.waitForFunction(id=>document.getElementById("record").dataset.id===id,id,{timeout:90000});
+    await verifyActivity(id);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(net,[]);
+    if((i+1)%50===0)console.log("Read",i+1,"of",ids.length,"through",id,"profiles",profiles,"annual rows",years);
+  }
+  await context.close();
+  if(scope==="all")assert.deepEqual([ids.length,profiles,years],[1357,1399,1357*3*3*41]);
+  console.log("Verified",ids.length,"activities",profiles,"profiles",profiles*11*7,"height counts",years,"annual rows, zero horizontal page overflow, HTTP requests or uncaught exceptions.");
+}
+run().catch(async e=>{
+  process.exitCode=1;
+  console.error("Failed at",active,e,errors,net.length);
+  if(page&&!page.isClosed())console.error(await page.locator("#notice").allTextContents().catch(()=>[]));
+}).finally(async()=>{if(browser)await browser.close()});

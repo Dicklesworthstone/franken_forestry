@@ -1,0 +1,263 @@
+Dated four-band imagery and common-ground tests
+ff-wp-03-bmd.42
+
+Source commit 2c628ba15cb346dd1e1a98cf559443c2080a8ac1
+Source tree   37ba8e9bf38ef75ddbf3016722bbaf5ae86277c9
+
+Atlas publication and full browser checks
+docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d
+Atlas manifest SHA-256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+
+Original exports and display bytes have separate readers. Overlap compares all 752
+positive-area pairs, including 50 with no common 1 m center. Across campaigns 151,223,057
+positions support a same-day band comparison. Seven are missing on both sides. The 16,802,840
+nested comparisons at 3 m are a subset. The displacement test uses a fixed earlier observation
+and five lookups of the later image.
+
+These are repeated exports from overlapping sources. Agreement does not establish independent
+evidence, image registration, timing of physical work, a cloud-free image, or true vegetation
+change. No private plot locations were used.
+
+Commands ran from the project root unless noted. Each log digest covers complete console
+output. Long logs have excerpts below. SHA-256 is used for source files, data and logs. The
+receipt name is its BLAKE3 digest.
+
+command=["python3.13","-Bu","ingest/atlas_verify_repeated.py","/Volumes/USBNVME16TB/franken_forestry","--pin","dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78","--views","d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0"]
+utc=2026-12-21T18:57:32.515137+00:00 to 2026-12-21T19:35:55.873954+00:00
+source_sha256=0fecf3b1341ab566f8989aafec7bea7c8f48a3757c22fb9434aa447b1b83a522
+exit=0 bytes=2017 log_sha256=974b52544fc03df2f55cd49313768a61182322c2540b8df2d0ddd24282059908
+Overlaps 752 of 752 rows 6016 positions 151223064 compared 151223057 positions_3m 16802840 compared_3m 16802840
+Repeated observations verified dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78 from d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0
+Reproduces same-day image measurements only. No ground reference or independent accuracy check.
+
+command=["python3.13","-Bu","ingest/atlas_naip.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:08:03.497199+00:00 to 2026-12-21T18:08:08.311660+00:00
+source_sha256=a8e459ebda16e4523731f75281aec77d4631d41e00a96226652d5222003f0d2b
+exit=0 bytes=1019 log_sha256=b597dfa0e932dfba543794d21d1d522a1f7e465f53291abcfff17a2e86d945d7
+current/LA tiles 308 years {'2025': 308}
+current/TX tiles 240 years {'2024': 240}
+2023/LA tiles 308 years {'2023': 308}
+2023/TX tiles 0 years {}
+2022/LA tiles 0 years {}
+2022/TX tiles 240 years {'2022': 240}
+2021/LA tiles 308 years {'2021': 292, '2022': 16}
+2021/TX tiles 0 years {}
+2020/LA tiles 0 years {}
+2020/TX tiles 240 years {'2020': 240}
+2019/LA tiles 308 years {'2019': 308}
+2019/TX tiles 0 years {}
+2018/LA tiles 0 years {}
+2018/TX tiles 240 years {'2018': 240}
+2017/LA tiles 308 years {'2017': 308}
+2017/TX tiles 0 years {}
+2016/LA tiles 0 years {}
+2016/TX tiles 240 years {'2016': 240}
+2015/LA tiles 308 years {'2015': 308}
+2015/TX tiles 0 years {}
+2014/LA tiles 0 years {}
+2014/TX tiles 240 years {'2014': 240}
+2013/LA tiles 308 years {'2013': 308}
+2013/TX tiles 0 years {}
+2012/LA tiles 0 years {}
+2012/TX tiles 240 years {'2012': 240}
+2011/LA tiles 0 years {}
+2011/TX tiles 0 years {}
+2010/LA tiles 308 years {'2010': 308}
+2010/TX tiles 240 years {'2010': 240}
+Captured catalog replies 45 unavailable []
+
+command=["python3.13","-Bu","ingest/atlas_naip_plan.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:08:08.356115+00:00 to 2026-12-21T18:08:16.859371+00:00
+source_sha256=4263d990ac0145abade6b848b1ba1454a4c3ec9b182f12e25982f70018de16e4
+exit=0 bytes=944 log_sha256=5bb37824ff3e244496f7e0b903a45196887fd66b1839c6df03bc899c6598e190
+Largest vertex transform difference, metres 2.244430670989119e-05
+LA current tiles 98 requests 1342 pixels 956063700
+TX current tiles 16 requests 59 pixels 83327400
+LA 2023 tiles 103 requests 1342 pixels 956063700
+TX 2022 tiles 17 requests 59 pixels 83327400
+LA 2021 tiles 102 requests 1342 pixels 956063700
+TX 2020 tiles 16 requests 59 pixels 83327400
+LA 2019 tiles 104 requests 1342 pixels 956063700
+TX 2018 tiles 16 requests 59 pixels 83327400
+LA 2017 tiles 103 requests 1342 pixels 956063700
+TX 2016 tiles 17 requests 59 pixels 83327400
+LA 2015 tiles 103 requests 1342 pixels 956063700
+TX 2014 tiles 17 requests 59 pixels 83327400
+LA 2013 tiles 103 requests 1342 pixels 956063700
+TX 2012 tiles 17 requests 59 pixels 83327400
+LA 2010 tiles 103 requests 1342 pixels 956063700
+TX 2010 tiles 17 requests 59 pixels 83327400
+requests 11208 catalog objects 952 activities 1357 plan 2d19ad99b69ab5ab23cea4cf308bd3b6c68945d04ca5801a223df8d27ffdecb6
+
+command=["python3.13","-Bu","ingest/atlas_naip_dates.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:08:16.935703+00:00 to 2026-12-21T18:08:28.845696+00:00
+source_sha256=d4fa03ada82b954b06708f433e899186af2749c97388ed35e44c88f84c435e48
+exit=0 bytes=1146 log_sha256=5fcbffc88d3c8f468b189c0279a275b632ea500b46836406ea9d35adf247a497
+current/TX 360 dates 9 range ['2024-08-08'] ['2024-10-10'] undated 0
+current/LA 1858 dates 7 range ['2025-05-21'] ['2025-08-06'] undated 0
+2023/LA 1267 dates 8 range ['2023-04-16'] ['2023-07-26'] undated 0
+2022/TX 15 dates 4 range ['2022-09-13'] ['2022-09-21'] undated 0
+2021/LA 126 dates 15 range ['2021-10-30'] ['2022-02-08'] undated 0
+2020/TX 48 dates 8 range ['2020-08-22'] ['2020-10-31'] undated 0
+2019/LA 17 dates 4 range ['2019-09-01'] ['2019-09-07'] undated 0
+2018/TX 24 dates 5 range ['2018-11-21'] ['2018-12-04'] undated 0
+2017/LA 23 dates 5 range ['2017-09-07'] ['2017-10-04'] undated 0
+2016/TX 17 dates 5 range ['2016-09-01'] ['2016-10-22'] undated 0
+2015/LA 86 dates 10 range ['2015-05-01'] ['2015-08-10'] undated 0
+2014/TX 49 dates 5 range ['2014-09-24'] ['2014-10-24'] undated 0
+2013/LA 386 dates 7 range ['2013-06-29'] ['2013-08-09'] undated 0
+2012/TX 36 dates 8 range ['2012-07-28'] ['2012-09-09'] undated 0
+2010/TX 5 dates 5 range ['2010-07-31'] ['2010-09-13'] undated 0
+2010/LA 17 dates 17 range ['2010-05-06'] ['2010-08-15'] undated 0
+catalog 109 f5dcc5a1f03bdc1f681ee11d55044726c5ae4e250ad0c8fd491b0a8843aa2fe9 unverified []
+
+command=["python3.13","-Bu","ingest/atlas_naip_calendar.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:08:28.915100+00:00 to 2026-12-21T18:09:20.981082+00:00
+source_sha256=da7c9b9dc19aa497c906267afc8923078b8fea343a468f0176374cd580fa7bbf
+exit=0 bytes=2304 log_sha256=276e030536cdcb7f9b8533c4881fb72c402e5732c579dad26a562936dc117076
+2010/LA {'windows': 1311, 'inside': 352273441, 'mixed': 117, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2010/TX {'windows': 46, 'inside': 24549140, 'mixed': 1, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2012/TX {'windows': 46, 'inside': 24549140, 'mixed': 5, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2013/LA {'windows': 1311, 'inside': 352273441, 'mixed': 62, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2014/TX {'windows': 46, 'inside': 24549140, 'mixed': 2, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2015/LA {'windows': 1311, 'inside': 352273441, 'mixed': 127, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2016/TX {'windows': 46, 'inside': 24549140, 'mixed': 7, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2017/LA {'windows': 1311, 'inside': 352273441, 'mixed': 37, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2018/TX {'windows': 46, 'inside': 24549140, 'mixed': 3, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2019/LA {'windows': 1311, 'inside': 352273441, 'mixed': 44, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2020/TX {'windows': 46, 'inside': 24549140, 'mixed': 1, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2021/LA {'windows': 1311, 'inside': 352273441, 'mixed': 92, 'outside_year': 108, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2022/TX {'windows': 46, 'inside': 24549140, 'mixed': 0, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+2023/LA {'windows': 1311, 'inside': 352273441, 'mixed': 64, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+current/LA {'windows': 1311, 'inside': 352273441, 'mixed': 61, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+current/TX {'windows': 46, 'inside': 24549140, 'mixed': 1, 'outside_year': 0, 'no_date': 0, 'gap': 0, 'undated': 0, 'conflict': 0}
+activities 1357 independent probes 1013679 calendar bytes 51011819 SHA-256 a8795346825a97e0798ae55dce535d7428c273200c6f473afee878a500594f45 metadata 5c401aa347036ac803bcb82e06199d5457eb467ce0c7fc11a5e91eb40985ce93
+
+command=["python3.13","-Bu","ingest/atlas_naip_zones.py","/Volumes/USBNVME16TB/franken_forestry"]
+utc=2026-12-21T18:09:21.050627+00:00 to 2026-12-21T18:09:45.750778+00:00
+source_sha256=6497f303e272b695c6c3f1392ab29d5245eaca6b423b353b271f2d21a64a7bb1
+exit=0 bytes=444 log_sha256=8a2fd2ed69fe648ce7fa1e9105d1bfa8bf7c04ad5e2c8eee7ccb7676d5c3a4c5
+aligned 200
+aligned 400
+aligned 600
+aligned 800
+aligned 1000
+aligned 1200
+date support {'event/ok': 1230, 'prior/no_prior': 109, 'prior/ok': 1248, 'event/no_after': 127}
+records 1357 distance checks 112438 timeline 10856 f3fb284757bef3327266419a1f10ab429293b2a4bfcf61d2c611687e14037756
+bytes 4833220 grid d2f42b67f0e03497c3250e1d31e81d54b43cce9750ade6b773a2d84a6a11eb34 metadata 43d471b874fefffe6793fbef9062854f050d1aa6cd46175f4113d5b7bb852eaf
+
+command=["nice","-n","12","python3.13","-Bu","ingest/atlas_naip_images.py","/Volumes/USBNVME16TB/franken_forestry"]
+source_sha256=7dc9d0352fa001f1c34f519cabdf20b2fe7129c09a033e6b0c18d0ce94a43acb
+exit=0 bytes=1123 log_sha256=18cc334874cc8846ddf14b0d7351d895b1d359d6636b2aeb3746c1bdf4a11c82
+decoded 250 of 11208
+decoded 500 of 11208
+decoded 750 of 11208
+decoded 1000 of 11208
+decoded 1250 of 11208
+decoded 1500 of 11208
+decoded 1750 of 11208
+decoded 2000 of 11208
+decoded 2250 of 11208
+decoded 2500 of 11208
+decoded 2750 of 11208
+decoded 3000 of 11208
+decoded 3250 of 11208
+decoded 3500 of 11208
+decoded 3750 of 11208
+decoded 4000 of 11208
+decoded 4250 of 11208
+decoded 4500 of 11208
+decoded 4750 of 11208
+decoded 5000 of 11208
+decoded 5250 of 11208
+decoded 5500 of 11208
+decoded 5750 of 11208
+decoded 6000 of 11208
+decoded 6250 of 11208
+decoded 6500 of 11208
+decoded 6750 of 11208
+decoded 7000 of 11208
+decoded 7250 of 11208
+decoded 7500 of 11208
+decoded 7750 of 11208
+decoded 8000 of 11208
+decoded 8250 of 11208
+decoded 8500 of 11208
+decoded 8750 of 11208
+decoded 9000 of 11208
+decoded 9250 of 11208
+decoded 9500 of 11208
+decoded 9750 of 11208
+decoded 10000 of 11208
+decoded 10250 of 11208
+decoded 10500 of 11208
+decoded 10750 of 11208
+decoded 11000 of 11208
+replayed 11208 exports bytes 37525886523 pixels 8315128800 measured 8315126661 manifest 47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55
+
+command=["python3.13","-Bu","ingest/atlas_repeated.py","/Volumes/USBNVME16TB/franken_forestry","--images","47af65ca31419f049cdca53fc31d0d90d4daa798db75483c3469046366e16b55","--replay"]
+source_sha256=93e4bcf270e26e90e26074d5dea47561e135ce908f4508b49a8dad87a4ed81df
+exit=0 bytes=1803 log_sha256=37fee5232c45e487061f14d9740500ec14258d01181c323886064bdb9b27aeb1
+Pairs, 1 m and 3 m positions 752 18902883 2100355 without centers 50 111
+Verified source windows LA 2010 through 736 pair campaigns
+Verified source windows LA 2013 through 1472 pair campaigns
+Verified source windows LA 2015 through 2208 pair campaigns
+Verified source windows LA 2017 through 2944 pair campaigns
+Verified source windows LA 2019 through 3680 pair campaigns
+Verified source windows LA 2021 through 4416 pair campaigns
+Verified source windows LA 2023 through 5152 pair campaigns
+Verified source windows LA 2025 through 5888 pair campaigns
+Verified source windows TX 2010 through 5904 pair campaigns
+Verified source windows TX 2012 through 5920 pair campaigns
+Verified source windows TX 2014 through 5936 pair campaigns
+Verified source windows TX 2016 through 5952 pair campaigns
+Verified source windows TX 2018 through 5968 pair campaigns
+Verified source windows TX 2020 through 5984 pair campaigns
+Verified source windows TX 2022 through 6000 pair campaigns
+Verified source windows TX 2024 through 6016 pair campaigns
+Comparison totals {'rows': 6016, 'supported': 5616, 'different': 0, 'positions': 151223064, 'positions_3m': 16802840, 'missing_a': 7, 'missing_b': 7, 'missing_either': 7, 'unknown_day': 0, 'different_day': 0, 'compared': 151223057, 'changed': 0, 'compared_3m': 16802840, 'changed_3m': 0, 'sum_abs': 0, 'ratios': 151223057, 'changed_ratios': 0, 'same_request': 4161536, 'same_request_compared': 4161529, 'same_request_changed': 0, 'same_ids_other_window': 105121684, 'same_ids_other_window_compared': 105121684, 'same_ids_other_window_changed': 0, 'different_ids': 41939844, 'different_ids_compared': 41939844, 'different_ids_changed': 0, 'max_band': 0, 'max_index': 0.0}
+Same-ground comparison dc96b41493e47fb8b69c29dc8e3446101df0101038c2ab2dd65336a846fccf78 replay True
+
+command=["python3.13","-Bu","ingest/atlas_naip_publish.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:56:23.046982+00:00 to 2026-12-21T20:00:58.867328+00:00
+source_sha256=6b607a913a3880eada418650b62e7f91a969b38ca79625f95c6362947241d98c
+exit=0 bytes=7852 log_sha256=429b90a7bdb7dca004f586f5e527bd9951c0405eb2f1af10bfd3aaaf9ad01358
+photos.csv 10856 {'bytes': 1941076, 'sha256': '17623ad846582a5f38e50d5e2386a92c491a04ffc14f3a6cddd7151ed04b9eae'}
+aerial-contrasts.csv 8142 {'bytes': 1973008, 'sha256': '91f168efda22c8ad9c6e58b1348b43598c02cfadca7a3afd3a867874612602b8'}
+date-matches.csv 8067 {'bytes': 1166422, 'sha256': '0d1dd2b3c211ebbc4500c267fcdd929e4d8e1419f5447b39f24f0679f00e57b3'}
+aerial-summary.csv 176 {'bytes': 24091, 'sha256': '081bc6f2d161df9c0746572c9292f94f2f938a2aad515ef776424972a5d2907b'}
+manifest d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0 primary {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127}
+
+command=["python3.13","-Bu","ingest/atlas_naip_alignment.py","/Volumes/USBNVME16TB/franken_forestry","--replay"]
+utc=2026-12-21T18:17:26.472823+00:00 to 2026-12-21T18:21:38.185899+00:00
+source_sha256=4184621948ea66c028ab20b416bb55a6d13a910f3daab47f0c65c3047452b703
+exit=0 bytes=1043 log_sha256=0a71e201424775966d42eea20e4652fbf160772a1bae294b916f862924766002
+checked 100 of 1357
+checked 200 of 1357
+checked 300 of 1357
+checked 400 of 1357
+checked 500 of 1357
+checked 600 of 1357
+checked 700 of 1357
+checked 800 of 1357
+checked 900 of 1357
+checked 1000 of 1357
+checked 1100 of 1357
+checked 1200 of 1357
+checked 1300 of 1357
+checked 1357 of 1357
+alignment 55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2 replay True sample False
+{'activity_group': 'All records', 'activities': 1357, 'primary': 1132, 'supported': 1132, 'spans_zero': 26, 'median_change': 0.0027195920374007143, 'p95_change': 0.010989311642616966, 'max_change': 0.055932252173653274}
+{'activity_group': 'Commercial Thin', 'activities': 930, 'primary': 781, 'supported': 781, 'spans_zero': 21, 'median_change': 0.0025297341757271607, 'p95_change': 0.011942976848029724, 'max_change': 0.03410971152992251}
+{'activity_group': 'Stand Clearcut', 'activities': 173, 'primary': 124, 'supported': 124, 'spans_zero': 0, 'median_change': 0.004321311182704651, 'p95_change': 0.012259183841622254, 'max_change': 0.055932252173653274}
+
+command=["python3.13","-Bu","ingest/atlas_verify_aerial.py","/Volumes/USBNVME16TB/franken_forestry","--pixels","--alignment"]
+source_sha256=b3757d9f1d91abae21f1a33db3ba4c10cceee2e224cca78201d5dfe18a615887
+exit=0 bytes=3693 log_sha256=5510d1a01c2f81052347f19ac1c9742e8c53ea5a0e95ba6cb7da1f2a21a67185
+activities 1357 photographs 10856 bytes listed 33886142815
+primary {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127}
+dates, region counts, pair selection, weights and summaries passed d19ae67ef3b2cfbff9babc08fe854d964fe9e74535cc1969e33e1525715bffe0
+alignment 55ea659c0a95a53ec2aa017190e54463800da282754ac1bc413e9b7a5370b2d2 support {'ok': 1132, 'insufficient_weight': 20, 'empty_zone': 78, 'no_after': 127} lookups recomputed True
+sample False image files True decoded pixels True TIFF comparison True
+Digital numbers only. No reflectance calibration, independent dating or treatment attribution.

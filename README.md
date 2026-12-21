@@ -3,9 +3,10 @@
 A bottom-up timberland-management simulation and an adversarial AI-agent gym being built in Rust, on [asupersync](https://github.com/Dicklesworthstone/asupersync), the franken
 suite, [FrankenSim](https://github.com/Dicklesworthstone/frankensim) and its materials database, matdb.
 
-Start with the [timberland field guide](docs/timberland/README.md) to explore
-the public inventory, maps, dated treatment records and point-cloud measurements.
-It explains how to interpret a particular location and replay the evidence.
+The [timberland field guide](docs/timberland/README.md) covers 629 US reporting
+areas and a [detailed study of 1,357 public activities](#inspect-the-offline-field-atlas)
+in Texas and Louisiana. Follow a point through eight aerial campaigns, inspect
+measured returns in a cross-section and look up its annual classifications.
 
 > **M0 foundations are in progress.** The workspace supports exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
@@ -6538,6 +6539,50 @@ licence tiers. A source listed here still needs approved terms, capture and admi
 - **Other Appendix E references** include PAD-US, gridMET, Canada's National Forest Inventory, BC Harvest Billing System, Ontario FRI, Quebec SIEF and CBM-CFS3. Check the planned use and admission of each source separately.
 
 Paid series appear only as optional, licence-gated inputs. No result depends on them.
+
+### Inspect the offline field atlas
+
+With the data drive mounted, open `/Volumes/USBNVME16TB/franken_forestry/index.html`.
+On a copy, open `index.html` at its root. **Guide & data** leads to the methods,
+downloadable tables, checksums and the exact source archive for that edition.
+The large imagery, lidar and satellite files stay on the drive.
+
+Use **National map** to rank reporting areas across 40 states. Open
+**US coverage** and select **Both tests** to see where the seven grids,
+a lidar footprint and a road route coincide with four inventory estimates
+at or below 20% relative sampling error. [Twelve areas meet both tests](docs/timberland/README.md#where-do-the-national-data-meet-both-tests).
+The layers can cover different ground within an area. The
+[national checks](docs/delivery/artifacts/1b5186e622818227c3efa5d1102aadfe03c29ab337896f211bd0ef1b73771d59) trace the numbers back to
+the 12 FIA reports and 13 spatial summaries.
+
+The detailed observations cover 88,512 distinct mapped acres in two states.
+Use **Find activity** on narrow screens or the search box on the left to
+look up these examples.
+
+- Select `4524870010602` and follow a point through 41 satellite years and
+  eight flights. The last photo predates the reported completion date.
+- Open `4452055010602` to compare changes inside the polygon and nearby.
+  The image index fell in both places and fell more outside. Of 1,132
+  supported activities, 249 have opposite signs for the interior change
+  and the difference from nearby ground.
+- Select `4872222010602` to compare the same cross-section in two surveys.
+  Only 42 of the 1,357 activities intersect two work units.
+
+The atlas is an observational study. Its map keys come from public activity
+polygons. They do not identify ownership, individual FIA plots, harvestable
+volume or the cause of a change. The [landbase compiler](ingest/crates/fforest-ingest/src/compile/lbsrc.rs)
+keeps lidar, canopy height models and 1 m elevation inputs out of MVC-0.
+These observations cannot calibrate a stand or certify a simulation decision.
+
+The [publication receipt](docs/delivery/artifacts/c7dbff9bb6b5ccf4888cca9db90086e79ee01496a9ce598fc0ceddb971088d3d) covers the
+four root files, the full Chrome run and independent Firefox and WebKit
+checks of the displayed tables. To [verify a copy](docs/timberland/README.md#checking-a-copy-of-the-atlas)
+from this checkout with Python 3.11 or later, run
+
+```bash
+python3 -BI ingest/atlas_verify_catalog.py /Volumes/USBNVME16TB/franken_forestry \
+  --sha256 a5628e7887039018ad976ff8bbfd147dd284eaf372d52956ba47cd09fc8cdf95
+```
 
 ### Check a detached export
 

@@ -1,0 +1,152 @@
+ff-wp-05-5uf.69
+Latent survivor diameter, GL48 by GH32 with 36 nonpositive increments retained. The step metric must be positive definite. No damping of the final covariance. One seeded synthetic panel. Mortality selected log crown despite a planted zero. No field calibration, prediction qualification, production card, source admission or owner gate.
+
+Initial failed selection at 8a721c9a. The shared law test passed.
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture fit::mfia::
+RCH 30162036042236254 on hz2, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output dcc7e8c69af2b81438f942519115dd96c4c6538cbaf97b46602739879d380124
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 318 filtered out; finished in 16.43s
+Total 1 passed, 1 failed, 0 ignored.
+
+Temporary trace on ac684e6a. Log SD has negative information at the nonconverged point.
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --test-threads=1 mortality_diagnostic_agrees joint_report_requires mfia_diameter_single_term_fold_scores --include-ignored --nocapture
+RCH 30162036042236581 on vmi1153651, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 7500efbd1728d98b334ea43409206478a1ac7b097620be9fde2ed0a4f9a4a62d
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 329 filtered out; finished in 81.18s
+Total 2 passed, 1 failed, 0 ignored.
+
+Five independent county folds for every single term, including the failing fold. Two-sided log SD perturbations.
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_diameter_single_term_fold_scores
+RCH 30162036042236644 on vmi1227854, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 910df7ee58a4df416b79594f5a9bcb421b14b45650da49a53dfb5682c9f207f8
+[RCH] clean-overlay receipt: base=fc05e007815564c8fc420b77d34f49fcbef43214 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=5e4739c44aef5d937f9088d542d45a731f9cde3a
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 332 filtered out; finished in 37.90s
+Total 1 passed, 0 failed, 0 ignored.
+
+Release panel. Separate selections and fixed inside-bark equivalence
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_selection_per_submodel mfia_same_endpoint_likelihood_as_four_coefficient_solver
+RCH 30162036042236669 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output a3383d414c36e1d697cb5e368456301f7caafa3a6190caaa601c02481f309a4a
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 331 filtered out; finished in 257.33s
+Total 2 passed, 0 failed, 0 ignored.
+
+All growth unit and integration targets. Seven opt-in experiments ignored by default.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236681 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 371f119151e759498a95d1f8e3cd89f11792dc6dde6bcdb15f13e3f95a862c46
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+test fit::mfia::diameter::newton::tests::mfia_ascent_rejects_saddle_despite_positive_directional_derivative ... ok
+test fit::mfia::diameter::tests::mfia_eiv_inputs_declared ... ok
+test fit::mfia::diameter::tests::mfia_fit_law_adr_grow_07 ... ok
+test fit::mfia::diameter::tests::mfia_marginal_score_and_curvature_match_finite_differences ... ok
+test fit::mfia::diameter::tests::mfia_solver_limits_and_singular_inputs ... ok
+test fit::mfia::tests::mfia_cv_se_paired_county ... ok
+test fit::mfia::tests::mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint ... ok
+test result: ok. 326 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 191.29s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 604 passed, 0 failed, 7 ignored.
+
+Growth Clippy all targets
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236682 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 258b323456b889a9aff5620ae597d424ffe2437f74c21cccf425935612c35831
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+Finished `dev` profile [unoptimized] target(s) in 46.18s
+Release measurements from 8ae98c12
+MFIA_SHARED_EIV stems=859 nll=6432.216017474674 beta=[-1.5707175867722813, 1.4664874070548373, -0.011915101292088197, 0.023409721855929065] sigma=0.3264164774150365 score=0.00000000004313189163548488
+MFIA_HELD axis=diameter sizes=[178, 178, 169, 166, 168] loss_sums=[1343.9117540378998, 1333.3249430620735, 1258.74215452299, 1242.6028121653185, 1259.495551249929] minimum=6 selected=3 nll=7.49485123985822
+MFIA_HELD axis=mortality sizes=[384, 384, 384, 384, 384] loss_sums=[349.7681959327431, 292.9514655305501, 352.67657294488976, 322.08019304113424, 350.0976284949072] minimum=5 selected=3 nll=0.8685281541376167
+MFIA_HELD axis=ingrowth sizes=[64, 64, 64, 64, 64] loss_sums=[240.51929710450224, 233.80778326080875, 215.09329108274125, 227.33731120084101, 221.10124322965086] minimum=1 selected=1 nll=3.5558091433704506
+MFIA_RECORD key=cv_nll_path bytes=4960 digest=b8c958a7eca7d4bb8d51ff7c39712823028619a37956fcf2231a670680933b61
+MFIA_RECORD key=params bytes=384 digest=4ae10b68e562293b6cd4192b6b94b7e0d6a761c602b2f7c1f3b53a4db1db3a7c
+MFIA_RECORD key=cr1_cov bytes=8330 digest=53449877fe9c38ef5b0ce76eb07ca3a13e77522caa282c1afa1dabac0eeb12dc
+MFIA_CALIBRATION paths=13/13/8 design=8d669b78686a0b0563ebabf61a5e75ccdad95fe1c589acc2a1f1ebc7c512ba41 receipt=c1e72d22f0d27a0c2b73bd7fbf2c65de4c517252ad0f4ebcf851ff855278af0b provisional=18dcf662ebf4b1b345c1918a24b9b4760af010ee1daa13f62c22fe830d79a327 corrupt_documents_refused=4
+MFIA_JOINT dim=19 counties=40 intercept_cross_cov=0.009868803808423574 solver_iters=7075
+MFIA_FORM widths=[5, 8, 4, 2] spec=43a082cdcd5dd870e45c75df0849f769bf6bbfe69af5abdcd6dec06ccacc70ec
+MFIA_GROWTH stems=859 nonpositive=36 terms=[LogDiameter, BasalArea, SiteIndex] mortality=[DiameterSquared, LargerBasalArea, LogCrown] beta=[-1.5707175867722813, 1.4664874070548373, -0.011915101292088197, 0.023409721855929065] sigma=0.3264164774150365 score=0.00000000004313189163548488 cv_nll=7.494851239858222
+Trace evidence and committed regression measurements
+M-FIA scaled it=9 factor=0.5 n=690 terms=[LogDiameter] b=[-1.340022986645744, 4.559532616996347, -0.6763064470952351] score=[-2.5161092593976864e-8, -2.5354667967372388e-8, -1.353772677899906e-8] unscaled_max=0.00000007848734243135125 info=[1312.132883776115, 990.6931781927098, -177.7323028613786, 990.6931781927098, 766.8337028624472, -207.34807573333492, -177.7323028613786, -207.34807573333492, -76.4481436148148] step=[-1.771577812369196e-12, -3.3058002567823762e-12, -2.0827150883491586e-11] trial=[-2.4211958845818393e-8, -2.5368706707811634e-8, -1.4833750041449642e-8] trial_max=0.00000007853080044190686 diff=0
+M-FIA nonconvergence [LogDiameter], n=690, score=0.00000007848734243135125 loss=5309.536686084386
+MFIA_SINGLE fold=0 term=LogDiameter stems=681 iterations=8 score=0.0000000000006111124487742251 held_nll=1368.1182692035602
+MFIA_SINGLE fold=0 term=DiameterSquared stems=681 iterations=10 score=0.00000000016560536518061415 held_nll=1380.3295398770297
+MFIA_SINGLE fold=0 term=LogCrown stems=681 iterations=6 score=0.00000000000020784589327416114 held_nll=1409.1427766229638
+MFIA_SINGLE fold=0 term=RelativeHeight stems=681 iterations=5 score=0.0000000000007669872766416508 held_nll=1406.6808979281452
+MFIA_SINGLE fold=0 term=BasalArea stems=681 iterations=8 score=0.000000000005526024863818621 held_nll=1402.9016929392492
+MFIA_SINGLE fold=0 term=LargerBasalArea stems=681 iterations=6 score=0.000000000539647994385527 held_nll=1405.6920000832047
+MFIA_SINGLE fold=0 term=SiteIndex stems=681 iterations=7 score=0.000000000029503945569185627 held_nll=1404.6893030385286
+MFIA_SINGLE fold=0 term=Slope stems=681 iterations=9 score=0.0000000000002678569172021028 held_nll=1406.490207779839
+MFIA_SINGLE fold=0 term=SlopeCosAspect stems=681 iterations=6 score=0.0000000000009269732334157843 held_nll=1407.0782347943305
+MFIA_SINGLE fold=0 term=SlopeSinAspect stems=681 iterations=7 score=0.0000000000002593593742550304 held_nll=1407.8654283926955
+MFIA_SINGLE fold=0 term=EcoUnit stems=681 iterations=6 score=0.000000000003682749201081026 held_nll=1408.093047184373
+MFIA_SINGLE fold=0 term=Water stems=681 iterations=6 score=0.00000000029757083953510346 held_nll=1409.3718431915781
+MFIA_SINGLE fold=1 term=LogDiameter stems=681 iterations=11 score=0.00000000012234042129151074 held_nll=1367.5958915834597
+MFIA_SINGLE fold=1 term=DiameterSquared stems=681 iterations=11 score=0.00000000016878417663350208 held_nll=1377.6441291591784
+MFIA_SINGLE fold=1 term=LogCrown stems=681 iterations=6 score=0.0000000000005272163998773505 held_nll=1420.456108952598
+MFIA_SINGLE fold=1 term=RelativeHeight stems=681 iterations=4 score=0.0000000000003588310204527545 held_nll=1418.4910720703401
+MFIA_SINGLE fold=1 term=BasalArea stems=681 iterations=5 score=0.0000000000011396820492051857 held_nll=1408.0570831661812
+MFIA_SINGLE fold=1 term=LargerBasalArea stems=681 iterations=11 score=0.000000000011898917878519056 held_nll=1418.6699257805033
+MFIA_SINGLE fold=1 term=SiteIndex stems=681 iterations=6 score=0.000000000056173849865246964 held_nll=1419.5531550415542
+MFIA_SINGLE fold=1 term=Slope stems=681 iterations=7 score=0.0000000000003592137438196419 held_nll=1418.8545649128785
+MFIA_SINGLE fold=1 term=SlopeCosAspect stems=681 iterations=6 score=0.000000000009703118950682432 held_nll=1418.2744471355918
+MFIA_SINGLE fold=1 term=SlopeSinAspect stems=681 iterations=7 score=0.0000000000007871423239776132 held_nll=1416.1773285565414
+MFIA_SINGLE fold=1 term=EcoUnit stems=681 iterations=8 score=0.0000000000011601010950490487 held_nll=1421.2884109155832
+MFIA_SINGLE fold=1 term=Water stems=681 iterations=8 score=0.0000000001803280819340012 held_nll=1418.2143782168607
+MFIA_SINGLE fold=2 term=LogDiameter stems=690 iterations=9 score=0.0000000000057125296637793155 held_nll=1303.1186970549202
+MFIA_SADDLE nll=5309.462980216434 log_sigma=-0.7086766166904513 delta=-0.001 perturbed=5309.463175929303
+MFIA_SADDLE nll=5309.462980216434 log_sigma=-0.7086766166904513 delta=0.001 perturbed=5309.463172064286
+MFIA_SINGLE fold=2 term=DiameterSquared stems=690 iterations=9 score=0.000000000033963168710781164 held_nll=1317.4508242798356
+MFIA_SINGLE fold=2 term=LogCrown stems=690 iterations=8 score=0.00000000004588918844526321 held_nll=1352.876444370741
+MFIA_SINGLE fold=2 term=RelativeHeight stems=690 iterations=4 score=0.000000000002304002842863927 held_nll=1351.67813834888
+MFIA_SINGLE fold=2 term=BasalArea stems=690 iterations=13 score=0.00000000003438311874600759 held_nll=1339.5472948951847
+MFIA_SINGLE fold=2 term=LargerBasalArea stems=690 iterations=5 score=0.00000000001650985403838493 held_nll=1352.6982018157944
+MFIA_SINGLE fold=2 term=SiteIndex stems=690 iterations=5 score=0.000000000007605025076237698 held_nll=1345.2933492494683
+MFIA_SINGLE fold=2 term=Slope stems=690 iterations=4 score=0.00000000000007829215698147613 held_nll=1351.6316066598818
+MFIA_SINGLE fold=2 term=SlopeCosAspect stems=690 iterations=8 score=0.00000000003958966299930024 held_nll=1351.7673931081467
+MFIA_SINGLE fold=2 term=SlopeSinAspect stems=690 iterations=6 score=0.0000000000002469285626666151 held_nll=1351.2733394391412
+MFIA_SINGLE fold=2 term=EcoUnit stems=690 iterations=5 score=0.00000000000019583987209692566 held_nll=1352.7091332223772
+MFIA_SINGLE fold=2 term=Water stems=690 iterations=6 score=0.00000000015159423704390832 held_nll=1354.582564724372
+MFIA_SINGLE fold=3 term=LogDiameter stems=693 iterations=13 score=0.0000000000018482373413829428 held_nll=1285.298359928194
+MFIA_SINGLE fold=3 term=DiameterSquared stems=693 iterations=6 score=0.00000000011606632796036001 held_nll=1300.8098844760837
+MFIA_SINGLE fold=3 term=LogCrown stems=693 iterations=5 score=0.000000000008765147028327869 held_nll=1339.400595927167
+MFIA_SINGLE fold=3 term=RelativeHeight stems=693 iterations=5 score=0.0000000000047019435599812 held_nll=1338.817024074655
+MFIA_SINGLE fold=3 term=BasalArea stems=693 iterations=6 score=0.000000000010126759255507428 held_nll=1326.683654893624
+MFIA_SINGLE fold=3 term=LargerBasalArea stems=693 iterations=6 score=0.000000000005814730133627721 held_nll=1339.144044547051
+MFIA_SINGLE fold=3 term=SiteIndex stems=693 iterations=5 score=0.0000000009318107308583989 held_nll=1329.8084138349232
+MFIA_SINGLE fold=3 term=Slope stems=693 iterations=5 score=0.0000000000006531303275991718 held_nll=1339.6480916620135
+MFIA_SINGLE fold=3 term=SlopeCosAspect stems=693 iterations=6 score=0.0000000000007318840357980333 held_nll=1339.9649505522823
+MFIA_SINGLE fold=3 term=SlopeSinAspect stems=693 iterations=5 score=0.00000000000030411903464283574 held_nll=1339.3987875489768
+MFIA_SINGLE fold=3 term=EcoUnit stems=693 iterations=17 score=0.0000000000006406631410278696 held_nll=1337.6804675405726
+MFIA_SINGLE fold=3 term=Water stems=693 iterations=5 score=0.0000000008389452609508739 held_nll=1340.261238057298
+MFIA_SINGLE fold=4 term=LogDiameter stems=691 iterations=7 score=0.00000000000026935658564708476 held_nll=1294.264011145164
+MFIA_SINGLE fold=4 term=DiameterSquared stems=691 iterations=8 score=0.000000000031395260651601685 held_nll=1303.7244517755867
+MFIA_SINGLE fold=4 term=LogCrown stems=691 iterations=6 score=0.0000000000001381872746535118 held_nll=1340.684475404258
+MFIA_SINGLE fold=4 term=RelativeHeight stems=691 iterations=5 score=0.00000000006858073635894468 held_nll=1341.9895233576074
+MFIA_SINGLE fold=4 term=BasalArea stems=691 iterations=5 score=0.00000000001251542622938818 held_nll=1330.992573637249
+MFIA_SINGLE fold=4 term=LargerBasalArea stems=691 iterations=6 score=0.00000000000037575459879950877 held_nll=1341.6938337804827
+MFIA_SINGLE fold=4 term=SiteIndex stems=691 iterations=5 score=0.0000000000005034865203807181 held_nll=1336.2163682296448
+MFIA_SINGLE fold=4 term=Slope stems=691 iterations=7 score=0.00000000000015381446116791153 held_nll=1341.2017823520785
+MFIA_SINGLE fold=4 term=SlopeCosAspect stems=691 iterations=6 score=0.00000000000006401400307523943 held_nll=1341.8473867404884
+MFIA_SINGLE fold=4 term=SlopeSinAspect stems=691 iterations=6 score=0.000000000007548603235540963 held_nll=1342.1668341536838
+MFIA_SINGLE fold=4 term=EcoUnit stems=691 iterations=5 score=0.0000000004571204751530056 held_nll=1345.8874079198256
+MFIA_SINGLE fold=4 term=Water stems=691 iterations=6 score=0.00000000007439819425488154 held_nll=1341.047536168816
+Unconfirmed wrapper rchw-2feafb70-f8ab-4863-b9fc-986589118a27 on ee159985 produced no remote build ID. No result inferred or counted.

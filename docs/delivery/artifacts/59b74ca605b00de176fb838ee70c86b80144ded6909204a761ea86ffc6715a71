@@ -1,0 +1,117 @@
+ff-wp-05-5uf.74
+External canonical P-8 records. A second reader checks the joint covariance, the 34 selection steps, 1,920 lineages, exclusions and provisional ID. Audit source at 4a7e0ecc. One seeded synthetic panel. Mortality selected log crown despite a planted zero. No field calibration, prediction qualification, production card, source admission or owner gate.
+
+Previous test failure on the zero value at the minimum. The JSON reader decodes canonical zero as an integer. The repaired check compares typed values and canonical bytes.
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_selection_per_submodel mfia_same_endpoint_likelihood_as_four_coefficient_solver
+RCH 30162036042236659 on hz2, exit 101, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output a0af2dccdc3a9909dc0feb20b3c58efc7ac464f8cee68d77c5a13b295ebc96d8
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 331 filtered out; finished in 256.68s
+Total 1 passed, 1 failed, 0 ignored.
+
+Release panel. Separate selections and fixed inside-bark equivalence
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_selection_per_submodel mfia_same_endpoint_likelihood_as_four_coefficient_solver
+RCH 30162036042236669 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output a3383d414c36e1d697cb5e368456301f7caafa3a6190caaa601c02481f309a4a
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 331 filtered out; finished in 257.33s
+Total 2 passed, 0 failed, 0 ignored.
+
+All growth unit and integration targets. Seven opt-in experiments ignored by default.
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236681 on hz2, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 371f119151e759498a95d1f8e3cd89f11792dc6dde6bcdb15f13e3f95a862c46
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+test fit::mfia::calibration::mfia_calibration_support_counts_are_checked_u32 ... ok
+test fit::mfia::tests::calibration::mfia_calibration_checks_design_identity_including_unselected_variables ... ok
+test lineage::mfia_fit_candidate_checks_the_decoded_split_before_spending_solver_budget ... ok
+test result: ok. 326 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 191.29s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 604 passed, 0 failed, 7 ignored.
+
+Growth Clippy all targets
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236682 on vmi1153651, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 258b323456b889a9aff5620ae597d424ffe2437f74c21cccf425935612c35831
+[RCH] clean-overlay receipt: base=8ae98c12aa479decb0366828bfc2d65c957930bd overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=9168b15e0a4e6905a2ddb148bab64e0c21c07e0c
+Finished `dev` profile [unoptimized] target(s) in 46.18s
+
+Independent local readers and mutation tests
+python3 -BI -m unittest discover -s e2e -v -p 'test_wp05_*.py'
+SHA-256 of full console output 97d5d15794fc35c25e3ce6d2bbb03cdcb184b8cd7999664b765ee06da0689c16
+
+Replay without Cargo, from the four retained documents
+python3 -BI e2e/wp05_mfia.py --lineages
+SHA-256 of full console output 9456880ddb3291b4ed81211ad0ec119f67dc07fa8b2a5a3637210301eb823f0d
+Release measurements from 8ae98c12
+MFIA_SHARED_EIV stems=859 nll=6432.216017474674 beta=[-1.5707175867722813, 1.4664874070548373, -0.011915101292088197, 0.023409721855929065] sigma=0.3264164774150365 score=0.00000000004313189163548488
+MFIA_HELD axis=diameter sizes=[178, 178, 169, 166, 168] loss_sums=[1343.9117540378998, 1333.3249430620735, 1258.74215452299, 1242.6028121653185, 1259.495551249929] minimum=6 selected=3 nll=7.49485123985822
+MFIA_HELD axis=mortality sizes=[384, 384, 384, 384, 384] loss_sums=[349.7681959327431, 292.9514655305501, 352.67657294488976, 322.08019304113424, 350.0976284949072] minimum=5 selected=3 nll=0.8685281541376167
+MFIA_HELD axis=ingrowth sizes=[64, 64, 64, 64, 64] loss_sums=[240.51929710450224, 233.80778326080875, 215.09329108274125, 227.33731120084101, 221.10124322965086] minimum=1 selected=1 nll=3.5558091433704506
+MFIA_RECORD key=cv_nll_path bytes=4960 digest=b8c958a7eca7d4bb8d51ff7c39712823028619a37956fcf2231a670680933b61
+MFIA_RECORD key=params bytes=384 digest=4ae10b68e562293b6cd4192b6b94b7e0d6a761c602b2f7c1f3b53a4db1db3a7c
+MFIA_RECORD key=cr1_cov bytes=8330 digest=53449877fe9c38ef5b0ce76eb07ca3a13e77522caa282c1afa1dabac0eeb12dc
+MFIA_CALIBRATION paths=13/13/8 design=8d669b78686a0b0563ebabf61a5e75ccdad95fe1c589acc2a1f1ebc7c512ba41 receipt=c1e72d22f0d27a0c2b73bd7fbf2c65de4c517252ad0f4ebcf851ff855278af0b provisional=18dcf662ebf4b1b345c1918a24b9b4760af010ee1daa13f62c22fe830d79a327 corrupt_documents_refused=4
+MFIA_JOINT dim=19 counties=40 intercept_cross_cov=0.009868803808423574 solver_iters=7075
+MFIA_FORM widths=[5, 8, 4, 2] spec=43a082cdcd5dd870e45c75df0849f769bf6bbfe69af5abdcd6dec06ccacc70ec
+MFIA_GROWTH stems=859 nonpositive=36 terms=[LogDiameter, BasalArea, SiteIndex] mortality=[DiameterSquared, LargerBasalArea, LogCrown] beta=[-1.5707175867722813, 1.4664874070548373, -0.011915101292088197, 0.023409721855929065] sigma=0.3264164774150365 score=0.00000000004313189163548488 cv_nll=7.494851239858222
+Independent checks
+test_changed_parameter_and_updated_reference (test_wp05_mfia.MfiaArchive.test_changed_parameter_and_updated_reference) ... ok
+test_covariance (test_wp05_mfia.MfiaArchive.test_covariance) ... ok
+test_equivalent_json_bytes_do_not_pass (test_wp05_mfia.MfiaArchive.test_equivalent_json_bytes_do_not_pass) ... ok
+test_invalid_paths (test_wp05_mfia.MfiaArchive.test_invalid_paths) ... ok
+test_saved_panel (test_wp05_mfia.MfiaArchive.test_saved_panel) ... ok
+test_command_pins_revision_and_isolates_foil (test_wp05_probes.Checks.test_command_pins_revision_and_isolates_foil) ... ok
+test_console_needs_receipt_and_exact_sequence (test_wp05_probes.Checks.test_console_needs_receipt_and_exact_sequence) ... ok
+test_known_answers_check_every_field (test_wp05_probes.Checks.test_known_answers_check_every_field) ... ok
+test_refusals_bind_request_exit_and_code (test_wp05_probes.Checks.test_refusals_bind_request_exit_and_code) ... ok
+test_registration_checks_repeat_and_resulting_file (test_wp05_probes.Checks.test_registration_checks_repeat_and_resulting_file) ... ok
+test_registry_pending_gates_precede_the_single_success_line (test_wp05_probes.Checks.test_registry_pending_gates_precede_the_single_success_line) ... ok
+test_replay_counts_statistic_and_order (test_wp05_probes.Checks.test_replay_counts_statistic_and_order) ... ok
+test_strict_json (test_wp05_probes.Checks.test_strict_json) ... ok
+test_threshold_equality_and_one_ulp_above (test_wp05_probes.Checks.test_threshold_equality_and_one_ulp_above) ... ok
+test_below_90_must_fail_even_with_perfect_foil (test_wp05_replay.RecoveryReplay.test_below_90_must_fail_even_with_perfect_foil) ... ok
+test_retained_fits (test_wp05_replay.RecoveryReplay.test_retained_fits) ... ok
+test_row_identity_and_integrity (test_wp05_replay.RecoveryReplay.test_row_identity_and_integrity) ... ok
+test_stale_counts_controls_and_thresholds (test_wp05_replay.RecoveryReplay.test_stale_counts_controls_and_thresholds) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.332s
+
+OK
+Synthetic training lineages 1920 c4010df3c9530751b4e687a56782a1cbe6d1c4255cabf21c706a3b1f97c17873
+Four verified P-8 documents. Provisional ID 18dcf662ebf4b1b345c1918a24b9b4760af010ee1daa13f62c22fe830d79a327
+diameter selected 3 minimum 6 loss per held row 7.494851239858222
+mortality selected 3 minimum 5 loss per held row 0.8685281541376162
+ingrowth selected 1 minimum 1 loss per held row 3.5558091433704533
+Joint CR1, 40 counties by 19 parameters. Diameter and mortality intercept covariance 0.009868803808423574
+ln diameter planted 1.45 estimate 1.4664874070548373 county SE 0.048265181347607065
+basal area planted -0.012 estimate -0.011915101292088197 county SE 0.0008265725068276344
+site index planted 0.022 estimate 0.023409721855929065 county SE 0.0018481288035434985
+log residual SD planted -1.1086626245216111 estimate -1.1195811748899125 county SE 0.051021946932971504
+diameter squared planted 0.007 estimate 0.006924190882859654 county SE 0.00032095118252362516
+larger-tree BA planted 0.028 estimate 0.02900959194566576 county SE 0.0018889904338679508
+log crown planted 0.0 estimate 0.2113296893810144 county SE 0.08135434440659553
+Synthetic panel only. Selection-conditional uncertainty. No registered fit or withheld skill.
+receipt docs/delivery/artifacts/cbd195475f656208c1fb22b78176a596b7f683e7ffba2c6e0ad27bab82afcd12
+cv_nll_path docs/delivery/artifacts/73c4a1d9ac1c105e998c196c16fa86fedcfbacd2100819306c5b1497e81e89dc
+params docs/delivery/artifacts/eb3fb13a87f82917abe7d5ca0f34b39bdee53e59d9b041b457905f471173f1d6
+cr1_cov docs/delivery/artifacts/456cf95f85e4bba09e21c7e3670914e5d0400b25646dc6ee113ed38e2bc55c17

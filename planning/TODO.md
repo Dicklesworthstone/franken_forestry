@@ -240,15 +240,18 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [All 24 focused tests passed](../docs/delivery/artifacts/dae14b53a65cd315695b8c42a4e1c69b8a791ef2fe5012daaadba2959e3f9cbb).
     The synthetic fit selected both planted terms and an extra crown term.
     Mean absolute annual probability error was 0.00911 on 1,920 held stems.
-- [ ] Fit M-FIA survivor diameter growth (ff-wp-05-5uf.69).
-  - [ ] Require the measurement scale and fixed bark ratio with their sources.
+- [x] Fit M-FIA survivor diameter growth (ff-wp-05-5uf.69).
+  - [x] Require the measurement scale and fixed bark ratio with their sources.
     Retain the initial diameter range, all increments and 0.1 inch resolution.
-  - [ ] Recheck the inside-bark endpoint at partial periods. Check both
+  - [x] Recheck the inside-bark endpoint at partial periods. Check both
     derivatives of the marginal likelihood and the bounds of all 48 nodes.
-  - [ ] Select on five county folds, keeping all 12 candidates and the paired
+  - [x] Select on five county folds, keeping all 12 candidates and the paired
     one-SE rule. Check CR1, convergence, work limits and refusal paths.
-  - [ ] Run the full synthetic recovery test with separate growth and
+  - [x] Run the full synthetic recovery test with separate growth and
     mortality selections. Keep actual FIA qualification separate.
+    [All 60 single-term folds](../docs/delivery/artifacts/cf96dc15475bd06b6ac0cc8cd16ac548f9f3bb369626ce3feae5f711f5289d95) passed after the Newton
+    step correction. A saddle in log SD had stalled one fold. The refit
+    retained 36 nonpositive increments among 859 synthetic survivors.
 - [x] Bind provisional M-FIA candidates to the frozen cut (ff-wp-05-5uf.70).
   - [x] Check raw snapshot and full evaluation hashes independently against
     the synthetic ingestion corpus. Preserve evaluation types in the digest
@@ -269,26 +272,32 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [Eight controls](../docs/delivery/artifacts/9d5c092aff6b9c85ba87e598f441fbc99b50a8ba393c2222b69d2a2de817f197)
     passed in both profiles. Seven failed on the earlier reader, including
     two dimension overflows and two indexing panics.
-- [ ] Identify the four M-FIA equations by their form (ff-wp-05-5uf.72).
-  - [ ] Bind the link, offset, term order, ecological coding and period law.
+- [x] Identify the four M-FIA equations by their form (ff-wp-05-5uf.72).
+  - [x] Bind the link, offset, term order, ecological coding and period law.
     Keep the forced Wykoff design and the condition-only ingrowth design.
-  - [ ] Check against an independent digest. Reject wrong axes, bad coding
+  - [x] Check against an independent digest. Reject wrong axes, bad coding
     and a supplied fit whose form or parameter count differs.
-  - [ ] Exercise the candidate calculation on the original frozen split.
-- [ ] Estimate a joint covariance across the four axes (ff-wp-05-5uf.73).
-  - [ ] Align county scores from the final refits. Retain the effects of
+  - [x] Exercise the candidate calculation on the original frozen split.
+    [Form checks](../docs/delivery/artifacts/d41a70c993f3356940c59ac8ed6a48a3e30f440255855d0fe4866ba8740bda7e) cover all four ordered blocks.
+- [x] Estimate a joint covariance across the four axes (ff-wp-05-5uf.73).
+  - [x] Align county scores from the final refits. Retain the effects of
     shared counties and use the union of the four observation rosters.
-  - [ ] Compare the result with a hand calculation in original units.
+  - [x] Compare the result with a hand calculation in original units.
     Check an absent county, off-diagonal terms and the log SD position.
-  - [ ] Fit all four equations using one work budget. Test cancellation,
+  - [x] Fit all four equations using one work budget. Test cancellation,
     missing protocol, exhausted work and the complete synthetic panel.
-- [ ] Verify the §14.4 calibration record (ff-wp-05-5uf.74).
-  - [ ] Preserve the existing inline diagnostics. Bind the selected paths,
+    [The 19 by 19 matrix](../docs/delivery/artifacts/c9c4c98bdd23cbe27d0c05c9b3607b8af8ad318509b601aeb220aae9095f150e) retains the diameter and
+    mortality intercept covariance of 0.0098688 in this panel.
+- [x] Verify the §14.4 calibration record (ff-wp-05-5uf.74).
+  - [x] Preserve the existing inline diagnostics. Bind the selected paths,
     exclusions, sources, diameter range, entrant diameter and frozen split.
-  - [ ] Compute digests for CV, parameters and CR1 from canonical bytes.
+  - [x] Compute digests for CV, parameters and CR1 from canonical bytes.
     Check support counts before conversion and reject mixed records.
-  - [ ] Recompute the provisional ID and replay the three referenced
+  - [x] Recompute the provisional ID and replay the three referenced
     documents on the synthetic panel. Refuse edited records and ancestry.
+    [The release and independent replay](../docs/delivery/artifacts/59b74ca605b00de176fb838ee70c86b80144ded6909204a761ea86ffc6715a71) checked
+    34 selection steps and 1,920 training lineages. Mortality included
+    an extra log crown effect. This is a synthetic provisional fit.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

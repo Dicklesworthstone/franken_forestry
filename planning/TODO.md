@@ -156,6 +156,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     changed tie order, flag exclusions and coefficient rounding.
   - [ ] Extend the independent reading of the clips to every activity.
     Match the combined clip, surface and section digest to the report.
+  - [x] Check the 29,854 typed arrays in the 1,357 activity files against
+    the original surfaces, DEM, section archives and CSVs. Verify
+    162,638,314 sampled returns, 45,960,221 annual labels including
+    masks, 12,069 terrain bins and 1,356 activities with routes.
 - [ ] Link the interactive profile to the selected survey and activity.
   Make transect direction, width, distance and height scale legible.
   - [x] Test both directions, empty strips, keyboard selection of a return,

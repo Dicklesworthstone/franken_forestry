@@ -1489,6 +1489,29 @@ image scripts and survey rasters. It still checks the two pages and
 downloads and detects stale or missing scripts. A same-length change
 in a skipped file requires the full check.
 
+To compare the contents of the primary browser files with the
+underlying measurements, run the [activity reader](../../ingest/atlas_verify_inspect.py)
+on a copy that includes the source arrays.
+
+```bash
+python3 -BI ingest/atlas_verify_inspect.py "$DATA"
+```
+
+This reads each local script as a single literal callback. It checks
+the 22 typed arrays against the surface, elevation, point and history
+files. It reconstructs the annual pixel identifiers, including nearby
+pixels outside the displayed window. It checks the class bytes and
+all six comparison flags in position, the activity and survey dates,
+the terrain groups and the road geometry linked to each candidate.
+That comparison catches a displaced value even if a writer can
+reproduce the same displacement. It cannot establish mill availability,
+road access or the accuracy of the observations.
+
+The check matched 29,854 arrays, 162,638,314 displayed returns and
+45,960,221 annual values. The last count includes masked values and
+repeated locations. It equals 41 years for each of the 418,508
+footprint and 702,473 nearby memberships.
+
 ### Before changing the current pages
 
 The [builder](../../ingest/atlas_catalog.py) requires the complete

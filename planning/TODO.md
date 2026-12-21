@@ -25,6 +25,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
     leading zeros, empty results and missing values. Check the 390 and
     320 pixel layouts. Chrome passed 17,425 assertions across the panel
     and supporting maps, with no HTTP requests or page exceptions.
+  - [x] Select each reporting area in turn and compare all 2,516 visible
+    rows with the source table. Check error labels, units, missing values,
+    historical codes and plot counts independently of the download. The
+    expanded 26-activity map trial passed 18,054 browser assertions.
   - [ ] Repeat against the root files and the released source archive.
 
 ## Stress-test the mapped trip to a candidate mill (ff-wp-03-bmd.46)
@@ -129,14 +133,15 @@ done only with evidence: a commit, test output or bead close. When the list is e
   - [ ] Traverse the public EPT hierarchy. Verify each point count, file,
     projection and acquisition reference. Keep downloads on the USB disk.
     - [x] Replay 27,575 tiles for the 2024 sample. The dated expansion added
-      34,660 files. The remaining 248,720 tiles have arrived. The full
-      traversal and byte replay still need to agree on all 310,955 tiles.
+      34,660 files. The remaining 248,720 tiles bring the total to 310,955.
     - [ ] Recover the interrupted full clip batch. Isolate the prepared
       geometry index per worker, then compare all saved clip bytes with
       freshly decompressed tiles, including zero-length intersections.
       - [x] Recompute the EPT traversal and reconcile 312,824 source
         objects including 310,955 point tiles with 15,325,382,450 points.
-        The source manifest and the clip bytes still need a full replay.
+      - [x] Rehash all 94,216,185,338 source bytes and reconcile the clip
+        index. Reproduce the three tables and the acquisition manifest.
+        SHA-256 `af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854`.
       - [x] Finish all eight surveys. Count 13,030,907,058 buffered
         observations across the activity clips, including overlaps.
       - [ ] Replay every LAZ source and compare the saved point bytes.

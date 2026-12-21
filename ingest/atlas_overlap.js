@@ -112,8 +112,6 @@ function showSharedSite(record) {
   box.append(node("strong","Shared point · "+item.campaign+" campaign · "+item.day+" · "+record.row.id),other);
   const k=record.sheet.readings.findIndex(r=>r.campaign===item.campaign);
   $("site-grid").children[k].setAttribute("aria-current","true");
-  $("site-title").focus({preventScroll:true});
-  $("site").scrollIntoView();
 }
 function configureOverlap() {
   on("shared-peer","change",()=>chooseOverlap());

@@ -14,7 +14,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas_guide import Anchors, HERE, REPO, supporting_files
+from atlas_guide import Anchors, EXAMPLES, HERE, REPO, supporting_files
 import atlas_source
 
 IDENTIFIER = re.compile(r"(?:AC)?[0-9]{1,24}")
@@ -255,7 +255,9 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
     print("Verified source archive", count, "files", package["sha256"], flush=True)
     required = m["inputs"].keys() | {guide, archive} | ({receipt} if not sample else set())
     page, _ = parse_page(local(root, home), m["pages"][home], required)
-    text, parser = parse_page(local(root, guide), m["pages"][guide], {home}, guide=True)
+    examples = [] if sample else [home+k for k in EXAMPLES]
+    require(m["guide_build"]["examples"] == examples, "Different worked examples")
+    text, parser = parse_page(local(root, guide), m["pages"][guide], {home, *examples}, guide=True)
     attachments(text, parser, m["guide_build"])
     parts = re.findall(r'<script type="application/json" id="catalog">([^<]*)</script>', page)
     require(len(parts) == 1, "Missing or ambiguous inline catalog")

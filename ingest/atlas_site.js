@@ -200,6 +200,8 @@ function readSite(record) {
   const active=()=>record===current && ticket===siteTicket;
   const context=siteContext(catalog,record),p=context.point;
   $("site").hidden=false;
+  $("site-title").focus({preventScroll:true});
+  $("site").scrollIntoView();
   text("site-coordinates","E "+fmt(p.eastingM,1)+" · N "+fmt(p.northingM,1)+
     " m · EPSG 5070 · Completed "+record.row.completed);
   text("site-message","Reading local images…");
@@ -234,7 +236,6 @@ function configureSite() {
     current.site=photoMap.point.map(Math.floor);
     current.overlap=null;
     linkRecord();readSite(current);
-    $("site").scrollIntoView();
   });
   on("site-close","click",()=>{
     if(!current) return;

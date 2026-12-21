@@ -10,6 +10,14 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 GUIDE = REPO/"docs/timberland/README.md"
+# Only these tested fragments can leave the guide for an activity. A sample
+# can omit the referenced records, so it keeps the plain Markdown examples.
+EXAMPLES = {
+    "#id=4524870010602&year=2025&line=190.5,571.5,310.5,421.5,30,0": "Open the Calcasieu cross-section",
+    "#id=4872222010602&year=2018&points=second&line=420,660,660,660,30,0": "Open the earlier Sabine survey",
+    "#id=4524870010602&year=2025&at=190,571": "Follow a point through eight flights",
+    "#id=2654207010602&year=2010&at=296,61&peer=4788849010602&flight=2010": "Inspect a shared image point",
+}
 
 CSS = """
 body {max-width:900px;margin:auto;font:17px/1.65 system-ui,sans-serif;color:#173630;
@@ -28,6 +36,9 @@ code,pre {font:normal .87em/1.55 ui-monospace,monospace}
 pre {white-space:pre-wrap;background:#edf2ec;max-height:65vh;overflow:auto;padding:1em;border-radius:.5em}
 pre code {font-size:1em}
 summary {cursor:pointer}
+.example {display:inline-block;font-weight:600;background:#e5eee1;padding:.4em .7em;
+ border-radius:.3em;margin:.25em 0;text-underline-offset:.2em}
+a:focus-visible {outline:3px solid #d57c2b;outline-offset:2px}
 details {border-bottom:1px solid #ccd9ce;padding:1em 0;scroll-margin-top:5rem}
 @media(max-width:600px){body{font-size:16px;padding:.95rem}h1{font-size:2rem}h2{font-size:1.6rem}}
 """
@@ -95,7 +106,18 @@ def supporting_files(base, inputs):
     return dict(pages=len(visited), links=edges, files=extra)
 
 
-def render(sample=False):
+def example_links(document, atlas):
+    for fragment, label in EXAMPLES.items():
+        snippet = "<code>"+escape(fragment)+"</code>"
+        if document.count(snippet) != 1:
+            raise ValueError(f"Missing or repeated example {label}")
+        link = f'<a class="example" href="{escape(atlas+fragment)}">{label} →</a>'
+        end = document.index("</p>", document.index(snippet))+4
+        document = document[:end]+"\n"+link+document[end:]
+    return document
+
+
+def render(isolated=False, *, examples=False):
     """Use exactly one Markdown source. Embed code as escaped, non-executable text."""
     source = GUIDE.read_bytes()
     version = subprocess.check_output(["pandoc", "--version"]).decode().splitlines()[0]
@@ -137,7 +159,9 @@ def render(sample=False):
                               title+'<ol>'+nav+'</ol>', document)
     if count != 1:
         raise ValueError("Missing guide title")
-    atlas = "check-atlas.html" if sample else "index.html"
+    atlas = "check-atlas.html" if isolated else "index.html"
+    if examples:
+        document = example_links(document, atlas)
     body = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -161,6 +185,7 @@ follow();
 """
     audit = Anchors()
     audit.feed(body)
-    audit.check({atlas})
+    targets = [atlas+k for k in EXAMPLES] if examples else []
+    audit.check({atlas, *targets})
     return body.encode(), dict(renderer=version, inputs=pins, repository_links=len(attachments),
-                               publisher_links=len(audit.external))
+                               publisher_links=len(audit.external), examples=targets)

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 import atlas_catalog as catalog
-from atlas_guide import Anchors, supporting_files
+from atlas_guide import Anchors, EXAMPLES, example_links, supporting_files
 
 
 def sample():
@@ -21,6 +21,18 @@ def sample():
 
 
 class PublishedAtlas(unittest.TestCase):
+    def test_worked_examples_are_local_and_unambiguous(self):
+        from html import escape
+        codes = ["<p><code>"+escape(fragment)+"</code></p>" for fragment in EXAMPLES]
+        for target in ("index.html", "check-atlas.html"):
+            parser = Anchors()
+            parser.feed(example_links("\n".join(codes), target))
+            self.assertEqual(parser.links, {target+fragment for fragment in EXAMPLES})
+            self.assertFalse(parser.external)
+            for broken in (codes[:-1], codes+[codes[0]]):
+                with self.assertRaisesRegex(ValueError, "example"):
+                    example_links("\n".join(broken), target)
+
     def test_counts_keys_and_observation_window(self):
         row, event = sample()
         box = [0, 0, 100, 100]

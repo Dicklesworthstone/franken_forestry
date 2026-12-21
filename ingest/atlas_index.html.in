@@ -179,7 +179,7 @@
     </div>
     <section id="cross" class="block">
       <div class="row heading">
-        <h2>Cross-section <span class="small">A to B</span></h2>
+        <h2 id="cross-title" tabindex="-1">Cross-section <span class="small">A to B</span></h2>
         <div class="controls">
           <label>Direction<select id="axis"><option value="x">West → east</option><option value="y">North → south</option><option id="custom-line" value="line" disabled>Drawn A–B</option></select></label>
           <label>Width<select id="width"><option value="3">3 m</option><option value="12">12 m</option>

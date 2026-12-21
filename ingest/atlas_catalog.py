@@ -464,7 +464,7 @@ def generate(base, folder, *, sample=False, review=False):
     links, files = resources(base, folder, sample, prefix)
     supporting = supporting_files(base, {name.removeprefix(prefix) for name in files})
     sources = {name: digest(HERE/name) for name in SOURCES}
-    guide, info = render(isolated)
+    guide, info = render(isolated, examples=not sample)
     archive, package = atlas_source.build(sources, info["inputs"])
     if review:
         catalog["aerial"]["assets"] = prefix+catalog["aerial"]["assets"]

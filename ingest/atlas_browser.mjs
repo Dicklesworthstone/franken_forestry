@@ -1268,11 +1268,36 @@ async function regression(first) {
   await test("document.querySelectorAll('details').length==="+manifest.guide_build.repository_links,
     "Embedded evidence");
   assert.equal(await evaluate("document.querySelector('nav a').href"),pathToFileURL(page).href);passed++;
-  await test("Array.from(document.links).every(l=>!l.hash || l.protocol!=='file:' || !!document.getElementById(l.hash.slice(1)))",
+  await test("Array.from(document.links).every(l=>!l.hash || l.protocol!=='file:' || l.matches('a.example') || "+
+    "(l.pathname===location.pathname && !!document.getElementById(l.hash.slice(1))))",
     "Guide anchor integrity");
   await viewport(375,820,true);
   await widthCheck();
   await screen("mobile-guide");
+  const examples=await evaluate("Array.from(document.querySelectorAll('a.example'),a=>a.href)");
+  assert.equal(examples.length,sample?0:4);
+  assert.deepEqual(examples,manifest.guide_build.examples.map(s=>new URL(s,pathToFileURL(guide)).href));
+  passed+=2;
+  for(const url of examples) {
+    const hash=new URL(url).hash, params=new URLSearchParams(hash.slice(1));
+    assert.equal(url,pathToFileURL(page).href+hash);passed++;
+    await call("Page.navigate",{url});
+    await until(el("record")+"?.dataset.id==="+JSON.stringify(params.get("id")),"Guide example "+hash);
+    await test("location.hash==="+JSON.stringify(hash),"Restore guide bookmark");
+    if(params.has("line")) {
+      const second=params.has("points");
+      await test(textHas("section-count",second?"1,787 of 120,000":"2,876 of 120,000")+" && "+
+        textHas("strip-cells",second?"5,283 of 9,355":"36,539 of 57,046")+" && document.activeElement==="+el("cross-title"),
+        "Guide opens the measured survey strip");
+    } else {
+      await siteReady();
+      await test(textHas("site-coordinates",params.has("peer")?"295,091.5":"319,975.5")+
+        " && document.activeElement==="+el("site-title")+" && "+el("site-shared")+".hidden==="+!params.has("peer"),
+        "Guide opens the measured photo point");
+    }
+    await widthCheck();
+  }
+  console.log("Verified guide bookmarks",examples.length);
 }
 
 try {

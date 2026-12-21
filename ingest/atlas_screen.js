@@ -222,6 +222,10 @@ async function select(id,year,requested=false,rawLine=null,useSecond=false,rawSi
     current=record;
     setNotice("");
     resetVisuals(year,strip);
+    if(strip && !record.site) {
+      $("cross-title").focus({preventScroll:true});
+      $("cross").scrollIntoView();
+    }
   } catch (error) {
     if (ticket!==generation) return;
     current=null;

@@ -307,12 +307,23 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The release and independent replay](../docs/delivery/artifacts/59b74ca605b00de176fb838ee70c86b80144ded6909204a761ea86ffc6715a71) checked
     34 selection steps and 1,920 training lineages. Mortality included
     an extra log crown effect. This is a synthetic provisional fit.
-- [ ] Remove reverse imports in the shared model identity (ff-wp-05-5uf.76).
+- [x] Remove reverse imports in the shared model identity (ff-wp-05-5uf.76).
   - [x] Locate the layer refusal on `93ccc96b`. Keep the prescribed K1
     inventory-to-growth direction and preserve both public API paths.
-  - [ ] Recheck invalid scales, null and zero, lineage ordering, the frozen
+  - [x] Recheck invalid scales, null and zero, lineage ordering, the frozen
     split, and byte equality of all four retained calibration documents.
-  - [ ] Rerun the entire growth suite, Clippy and 18 static checks.
+  - [x] Rerun the entire growth suite, Clippy and 18 static checks.
+    [The refusal and verification](../docs/delivery/artifacts/c294c1f03dcd66ba182552a2a5b61b6de4420136da03c890eeb9dca695067b19)
+    include 605 passes, seven ignored tests and two opt-in release passes.
+    All four canonical documents reproduced byte for byte at `100b21ab`.
+- [ ] Exercise the selected M-FIA equations together (ff-wp-05-5uf.77).
+  - [ ] Reuse the training competition calculation. Check the full opening
+    condition, including other species, equal diameters and partial groups.
+  - [ ] Apply the five-year law to one through five years. Check the
+    boundary for ingrowth, mortality exponent and inside-bark increments.
+  - [ ] Check neutral axes and invalid input. Compare the results with
+    independent calculations on the fitted synthetic panel and retain
+    the output. Keep real calibration and card admission separate.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

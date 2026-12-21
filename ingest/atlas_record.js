@@ -190,7 +190,7 @@ function indexedActivity(meta,data,row) {
 let current = null, generation = 0;
 function readScript(row,kind="fieldRecord",feed=null) {
   return new Promise((resolve, reject) => {
-    check(keyPattern.test(row.id) && ["fieldRecord","flightIndex","aerialRecord"].includes(kind),
+    check(keyPattern.test(row.id) && ["fieldRecord","flightIndex","aerialRecord","secondRecord"].includes(kind),
       "Invalid record request");
     const photo=kind==="aerialRecord";
     check(photo?typeof feed==="string" && /^(?:20[12]\d|current)$/.test(feed):feed===null,"Invalid campaign");
@@ -201,7 +201,8 @@ function readScript(row,kind="fieldRecord",feed=null) {
       else resolve(payload);
       done();
     };
-    const root=kind==="fieldRecord"?catalog.assets:catalog.aerial.assets;
+    const root=kind==="fieldRecord"?catalog.assets:
+      kind==="secondRecord"?catalog.root+"structure/second-survey/views/":catalog.aerial.assets;
     const path=root+(photo?feed+"/":"")+row.id+".js";
     tag.onerror = () => { done(); reject(new Error("Missing local file " + path)); };
     tag.onload = () => { done(); reject(new Error("No data in " + path)); };
@@ -210,5 +211,6 @@ function readScript(row,kind="fieldRecord",feed=null) {
   });
 }
 window.fieldRecord=(key,data)=>document.currentScript?.receive?.("fieldRecord",key,null,data);
+window.secondRecord=(key,data)=>document.currentScript?.receive?.("secondRecord",key,null,data);
 window.flightIndex=(key,data)=>document.currentScript?.receive?.("flightIndex",key,null,data);
 window.aerialRecord=(key,feed,data)=>document.currentScript?.receive?.("aerialRecord",key,feed,data);

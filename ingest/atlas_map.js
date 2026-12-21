@@ -22,13 +22,18 @@ function gradient(stops) {
 function layerSpec(layer, s) {
   const low = missing(s.ground_m_q5) ? 0 : Math.floor(s.ground_m_q5);
   const high = missing(s.ground_m_q95) ? 1 : Math.max(low+1, Math.ceil(s.ground_m_q95));
+  const difference=["#254c86","#8fc6db","#fbf9e8","#df8455","#8f2a23"];
   const specs = {
     p95: [0, 35, "m", landPalette],
+    secondHeight: [0, 35, "m", landPalette],
+    deltaHeight: [-10, 10, "m", difference],
+    deltaCover: [-50, 50, "pp", difference],
+    deltaGround: [-1, 1, "m", difference],
     over2: [0, 100, "%", landPalette], over5: [0, 100, "%", landPalette],
     density: [0, 15, "/m²", ["#f5f0d5","#94d7c8","#4094ac","#204378"]],
     slope: [0, 25, "%", ["#f7efce","#eab568","#bd753c","#732755"]],
     terrain: [low, high, "m", groundPalette],
-    difference: [-1, 1, "m", ["#254c86","#8fc6db","#fbf9e8","#df8455","#8f2a23"]]
+    difference: [-1, 1, "m", difference]
   };
   return specs[layer];
 }
@@ -62,21 +67,25 @@ function raster() {
   const box = $("legend");
   box.replaceChildren();
   $("map-scrub").hidden = layer !== "change";
-  $("shade").disabled = !fine;
+  const paired=Object.hasOwn(pairedLayers,layer);
+  $("shade").disabled = !fine || paired;
   let visible = 0, observed = 0;
-  if (fine) {
+  if(layer==="pairSupport" || layer==="pairTerrain") {
+    coverageRaster(g,box,core,layer==="pairTerrain");
+  } else if (fine) {
     const [low, high, unit, stops] = layerSpec(layer, s), lut = gradient(stops);
     const img = g.createImageData(cv.width, cv.height);
     for (let i = 0; i < d.cell.length; i++) {
       if (core && !d.core[i]) continue;
-      const index = d.cell[i]*4, value = fineValue(layer,d,i);
+      const index = d.cell[i]*4;
+      const value=paired?pairedValue(layer,d,i,current.second.data):fineValue(layer,d,i);
       visible++;
       const ok = Number.isFinite(value);
       let rgb = [179,182,178], light = 1;
       if (ok) {
         observed++;
         rgb = lut[clamp(Math.round((value-low)/(high-low)*255),0,255)];
-        if ($("shade").checked && Number.isFinite(d.surface[5*i])) {
+        if (!$("shade").disabled && $("shade").checked && Number.isFinite(d.surface[5*i])) {
           // Northwest illumination in a south-positive raster frame.
           const x = d.surface[5*i+1], y = d.surface[5*i+2];
           light = clamp((1+0.85*(x+y))/Math.sqrt(1+x*x+y*y),.58,1.22);
@@ -91,7 +100,9 @@ function raster() {
     bar.style.background = "linear-gradient(90deg," + stops.join(",") + ")";
     ramp.append(node("span",low + " " + unit), bar, node("span",high + " " + unit));
     box.append(ramp, legend([[fraction(observed,visible)+" cells", "#276350"], ["Missing",noValue]]));
-    text("map-help", "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
+    text("map-help",paired?(layer==="secondHeight"?"Second survey P95. ":"Second minus primary at common centers. ")+
+      "The point cloud and section stay on the primary survey. The color scale clips extremes.":
+      "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
   } else if (layer==="groups") {
     comparisonRaster(g,box,pad);
   } else {
@@ -157,12 +168,15 @@ function inspect(x, y) {
   let line = "No 3 m center inside the footprint";
   if (cell >= 0) {
     const z = d.surface[5*cell], visible = d.core[cell] || $("core").disabled || !$("core").checked;
-    const val = fineValue($("layer").value,d,cell);
-    const unit = layerSpec($("layer").value,current.s)?.[2];
+    const layer=$("layer").value,b=current.second?.data,paired=Object.hasOwn(pairedLayers,layer);
+    const val = paired?pairedValue(layer,d,cell,b):fineValue(layer,d,cell);
+    const unit = layerSpec(layer,current.s)?.[2];
     const label = $("layer").selectedOptions[0].textContent;
     line = (visible ? "" : "Excluded edge · ") + (unit && !["p95","terrain"].includes($("layer").value) ?
       label+" "+fmt(val,2," "+unit)+" · " : "") +
+      (b?"Primary · ":"")+
       "Ground "+fmt(z,2," m")+" · P95 "+fmt(d.p95[cell],2," m")+" · "+fmt(d.first[cell])+" first returns";
+    if(b) line+=" · Cover >5 m "+fmt(pairCover(d,cell),1,"%");
   }
   let annual = "No included 30 m center";
   if (i != null) {
@@ -172,7 +186,13 @@ function inspect(x, y) {
     annual = zone+" · "+id+" · "+year+" "+(classLabels[code]||"Masked")+
       (yearsCut.length ? " · Removal "+yearsCut.join(", ") : "");
   }
-  $("cell").replaceChildren(node("div",line),node("div",annual));
+  $("cell").replaceChildren(node("div",line));
+  if(current.second && cell>=0) {
+    const b=current.second.data;
+    $("cell").append(node("div","Second · Ground "+fmt(b.ground[cell],2," m")+" · P95 "+fmt(b.p95[cell],2," m")+
+      " · "+fmt(b.first[cell])+" first returns · Cover >5 m "+fmt(pairCover(b,cell),1,"%")));
+  }
+  $("cell").append(node("div",annual));
   if ($("layer").value==="groups" && i<meta.ninside) {
     const flag=meta.structure.flags[d.screen[6*i+Number($("variant").value)]];
     $("cell").append(node("div","Comparison · "+groupKey[flag][0]));
@@ -251,6 +271,9 @@ function configureMap() {
   for (const [name,factor] of [["plus",1.45],["minus",.7]]) on(name,"click",() => changeZoom(factor));
   on("fit","click",() => updateMap(true));
   on("layer","change",() => updateMap(true));
+  on("pair-map","click",()=>{
+    $("layer").value="pairSupport";$("core").checked=false;updateMap(true);
+  });
   for (const id of ["core","shade"]) on(id,"change",() => updateMap());
   on("slice-show","change",()=>{
     if(current?.draft && !$("slice-show").checked) {current.draft=null;lineTools();}

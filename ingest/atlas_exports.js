@@ -2,7 +2,7 @@
 function sourcePins(c) {
   return {edition:c.sample?"test selection":c.review?"isolated full check":"published",
     sha256:{surveyCatalog:c.catalog_sha256,annual:c.change_sha256,mappedArea:c.area_sha256,grids:c.grid_sha256,
-      aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
+      surveyPairs:c.pairs_sha256??null,aerial:c.aerial?.views??null,alignment:c.aerial?.alignment??null,code:c.code_sha256}};
 }
 function excludedBy(r,metric) {
   if(Number.isFinite(outcomes[metric][4](r))) return null;
@@ -45,6 +45,7 @@ function comparisonExport(c,rows,filters,metric,group) {
 }
 function stripExport(c,record,line,year) {
   const {data:d,win,meta,row,s,native}=record;
+  const second=record.second?.data;
   const cells=[],pixels=new Map();
   let count=0,first=0,above=0,sum=0;
   const point=([x,y])=>[win.left+x,win.top-y];
@@ -65,20 +66,25 @@ function stripExport(c,record,line,year) {
     if(good) {count++;first+=d.first[i];above+=d.over5[i];sum+=d.p95[i];}
     cells.push([along,across,win.left+x,win.top-y,id,Boolean(d.core[i]),
       d.surface[5*i],fineValue("slope",d,i),d.dem[i],d.first[i],d.p95[i],
-      good?d.over2[i]:null,good?d.over5[i]:null]);
+      good?d.over2[i]:null,good?d.over5[i]:null,
+      ...(second?[second.ground[i],second.first[i],second.p95[i],
+        Number.isFinite(second.p95[i])?second.over5[i]:null]:[])]);
   }
   cells.sort((a,b)=>a[0]-b[0] || a[1]-b[1]);
   return {format:"Timberland field atlas survey strip",version:1,...sourcePins(c),
     activity:{id:row.id,type:row.activity,completed:row.completed,survey:row.survey,
       start:s.survey_start,end:s.survey_end,clipSHA256:s.clip_sha256,packetSHA256:row.sha256,
       rasterSHA256:s.geotiff_sha256},
+    secondSurvey:record.second?{...record.second.r,packetSHA256:row.pair.sha256,
+      note:"These support totals cover the full footprint. The strip summary uses the primary survey."}:null,
     projection:c.grid.crs,geometry:{a:point(line.a),b:point(line.b),widthM:line.width,
       lengthM:line.length,bearingDegreesFromGridNorth:line.bearing},
     membership:"All footprint grid centers in the closed rectangle. Right is positive facing B.",
     summary:{centers:cells.length,supported:count,meanCellP95M:count?sum/count:null,
       supportedFirst:first,above5M:above},
     columns:["alongM","rightM","eastingM","northingM","pixel30m","interior15m",
-      "groundM","slopePct","demM","screenedFirst","firstP95M","above2M","above5M"],
+      "groundM","slopePct","demM","screenedFirst","firstP95M","above2M","above5M",
+      ...(second?["secondGroundM","secondScreenedFirst","secondP95M","secondAbove5M"]:[])],
     cells,annual:{displayYear:year,firstYear:1985,lastYear:2025,
       missingCodes:[0,16,255],labels:classLabels,
       note:"One row per 30 m pixel. Only footprint centers count toward activity-year statistics.",

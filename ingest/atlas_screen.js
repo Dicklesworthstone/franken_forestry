@@ -44,6 +44,8 @@ function renderOptions() {
   for (const [v,label] of [["","All surveys"],["before","Before completion"],["after","After completion"],["overlap","Overlapping"]])
     option("phase",label,v);
   for (const [v,label] of [["","All records"],["partial","Partial survey footprint"],["gaps","Gaps in structure support"],
+    ["sparse","Less than half measured"],["twoSurveys","Two survey work units"],
+    ["added","Second survey adds coverage"],["common","100+ common height centers"],
     ["recent","Completion outside LCMS years"],["repeat","Shares one or more pixels"],
     ["isolated","No eligible nearby pixels"],["no-route","Without a supported route"],
     ["area10","Acreage differs by over 10%"],["area25","Acreage differs by over 25%"],
@@ -65,6 +67,7 @@ function filterRows() {
     if ((activity && activity!==r.activity) || (completed && !r.completed.startsWith(completed))
         || (phase && phase!==r.phase) || (district && district!==r.district)) return false;
     if (evidence && !({partial:!r.full,gaps:r.supported<r.centers,recent:r.completed.slice(0,4)>"2025",
+      sparse:2*r.supported<r.centers,twoSurveys:!!r.pair,added:r.pair?.extra>0,common:r.pair?.both>=100,
       repeat:r.shared>0,isolated:!r.nearby,"no-route":!r.routed,area10:Math.abs(1-ratio)>.1,
       area25:Math.abs(1-ratio)>.25,factor:ratio<.5||ratio>2,overlap:a.shared_ac>=1,
       fiscal:a.fy_completed!==r.completed.slice(0,4),compared:r.comparison==="ok",held:r.comparison!=="ok",
@@ -95,6 +98,9 @@ function listRows() {
     const details=node("small",labelDistrict(row.district)+" · "+row.completed);
     const data=node("small",fmt(row.area.mapped_ac,1," mapped ac")+" · P95 "+fmt(row.height,1," m"));
     btn.append(title,details,data);
+    if (row.pair) btn.append(node("small","Two surveys · "+fmt(row.pair.extra)+" additional centers"));
+    if (2*row.supported<row.centers)
+      btn.append(node("small","Primary survey covers "+pct(row.supported,row.centers),"review"));
     if (Math.abs(row.area.mapped_over_reported-1)>.1)
       btn.append(node("small",fmt(row.acres,1," reported ac")+" · Check area","review"));
     btn.title=row.id;
@@ -141,6 +147,7 @@ function resetVisuals(year,strip) {
   $("cutaway").checked=false;$("face-strip").hidden=true;
   for (const detail of $("record").querySelectorAll("details")) detail.open=false;
   showIdentity();
+  showPair();
   showArea();
   $("variant").value="0";showContrast();
   showChecks();
@@ -184,6 +191,10 @@ async function select(id,year,requested=false,rawLine=null) {
     if (ticket!==generation) return;
     const record=await unpack(packet,row);
     if (ticket!==generation) return;
+    if(row.pair) {
+      record.second=await secondSurvey(await readScript(row,"secondRecord"),record);
+      if (ticket!==generation) return;
+    }
     const strip=rawLine==null?null:restoreLine(rawLine,record.win);
     current=record;
     setNotice("");
@@ -223,6 +234,7 @@ function configureScreen() {
   pairs("snapshot",[["Catalog SHA-256",catalog.catalog_sha256],["Annual classes SHA-256",catalog.change_sha256],
     ["Locator SHA-256",catalog.locator_sha256],["Area inventory SHA-256",catalog.area_sha256],
     ["Survey and image grid membership SHA-256",catalog.grid_sha256],
+    ["Two-survey comparison SHA-256",catalog.pairs_sha256],
     ...(catalog.aerial?[["Aerial views SHA-256",catalog.aerial.views],["Flight calendar SHA-256",catalog.aerial.calendar],
       ["Comparison zones SHA-256",catalog.aerial.zones],["Export receipts SHA-256",catalog.aerial.images||"Sample"]]:[]),
     ...(catalog.aerial?.alignment?[["Displacement test SHA-256",catalog.aerial.alignment]]:[]),

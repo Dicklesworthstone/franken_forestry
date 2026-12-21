@@ -96,6 +96,14 @@ main{min-width:0;padding:clamp(18px,2vw,40px);outline:0}
 #timing{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;font-size:.88rem;padding:13px 0 15px}
 #phase-text{color:var(--orange)}
 #interval{color:var(--muted)}
+#pair-panel{margin-bottom:16px}
+#pair-panel .heading{margin-bottom:7px}
+#pair-panel .hint{margin:10px 0}
+#pair-lead{font-size:.95rem}
+#pair-counts{display:flex;height:11px;overflow:hidden;border-radius:4px;margin:12px 0 6px}
+#pair-source{font-size:.86rem;overflow-wrap:anywhere}
+#pair-source dd{min-width:0}
+#pair-support,#pair-detail,#pair-results{max-height:none}
 .views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 section,dialog{min-width:0;background:var(--card);border:1px solid var(--line);
  border-radius:12px;padding:clamp(13px,1.24vw,22px);scroll-margin-top:15px}

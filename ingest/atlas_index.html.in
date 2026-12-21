@@ -79,6 +79,26 @@
     <button id="area-warning" data-target="acreage" hidden></button>
     <div id="stats" class="stats"></div>
     <div id="timing"><strong id="phase-text"></strong><span id="interval"></span></div>
+    <section id="pair-panel" hidden>
+      <div class="row heading"><h2>Two survey work units</h2>
+        <button id="pair-map" data-target="views">Map coverage ↓</button>
+      </div>
+      <div id="pair-lead"></div>
+      <div id="pair-counts" aria-hidden="true"></div>
+      <div id="pair-labels"></div>
+      <p class="hint">3 m centers with a height measurement in the full footprint.
+        The headline figures, point cloud, profile and annual comparisons use the primary survey.</p>
+      <details id="pair-more"><summary>Acquisition dates, common centers and differences</summary>
+        <div class="table-wrap" id="pair-support" tabindex="0"></div>
+        <div class="table-wrap" id="pair-detail" tabindex="0"></div>
+        <div class="table-wrap" id="pair-results" tabindex="0"></div>
+        <p class="hint">Each center counts once. Gaps are absolute differences. A dash withholds
+          the statistic below 100 common centers. Cover differences are in percentage points (pp).
+          Some collections share dates or flight lines. Compare coverage and disagreement only.
+          Keep both dates when interpreting a difference.</p>
+        <div id="pair-source"></div>
+      </details>
+    </section>
     <div id="views" class="views">
       <section class="map">
         <div class="row heading"><h2>Ground &amp; canopy</h2>
@@ -89,6 +109,7 @@
             <option value="density">First-return density</option><option value="difference">Ground − DEM</option>
             <option value="change">Annual class · 30 m</option><option value="shared">Activity overlap · 30 m</option>
             <option value="groups">Comparison groups · 30 m</option>
+            <optgroup id="pair-layers" label="Two surveys"></optgroup>
           </select>
         </div>
         <div class="map-frame">

@@ -450,6 +450,102 @@ python3.13 -Bu ingest/treatment_history_report.py "$DATA"
    Use the row and column or global cell ID to locate the observation.
    A global ID can exceed the range of a 32-bit integer.
 
+### What the primary surveys actually measure
+
+All 1,357 activities have some measured structure. Only 514 have it
+at every 3 m center. The **Height support** map separates four cases.
+Counts below are memberships in activity polygons. The same patch of
+ground can contribute to multiple records.
+
+| What exists at the 3 m center | Count | Interpretation |
+| --- | ---: | --- |
+| Ground and first return | 41,361,191 | P95 and cover can be calculated |
+| Ground only | 16,055 | No screened first return for a height |
+| First return only | 18,908 | A return without a local ground reference |
+| Neither | 473,293 | Both inputs missing |
+| Total | 41,869,447 | 98.79% have structure measurements |
+
+On the 15 m inset the count falls to 35,018,390 of 35,478,641 centers.
+The inset contains no centers for `4687391010602` and `5438416010602`.
+Requiring a native 30 m center changes the population again. There are
+1,580,730 fine centers in 73,872 boundary pixels whose native centers
+lie outside the activity. Conversely, 4,520 of the 418,508 native
+memberships have no usable first-return heights.
+
+The primary clips contain 13,030,907,058 buffered point memberships.
+Of the 10,237,898,585 in footprint cells, 7,990,989,912 pass the return
+and class screens and have ground support. These include 4,522,347,350
+first returns. Another 1,059,184 screened first returns lack a plane.
+Among normalized first returns, 4,308 fall below −1 m and 2,124 exceed
+60 m. The 162,638,314 plotted observations represent 2.04% of eligible
+returns and touch 35,514,545 of 41,376,436 occupied cells.
+
+Across activities, the median of the per-activity median cell P95 is
+23.76 m. The middle half spans 21.39–26.11 m. The corresponding
+middle half for mean cell cover above 5 m is 53.39–83.88%, with a
+median of 68.52%. The median density is 11.30 screened first returns
+per square metre of footprint grid area. Each record has equal weight
+here. The 2024 and 2023–25 summaries below are subsets of this roster.
+
+### Check ground support before reading heights
+
+Select **Ground bins in fit** or **Fit radius** and inspect a location.
+Both layers describe the primary plane used to normalize returns.
+Each occupied 1 m bin contributes one averaged location. The radius is
+the distance from the 3 m center to the farthest retained location.
+Of the 41,377,246 fitted planes, 5,184,146 use fewer than the maximum
+48 bins and 238,746 reach farther than 8 m. A small count or a long
+reach warrants inspection. Neither is an uncertainty interval.
+
+| Full-data slope | Predicted / held bins | Mean absolute error | Paired DEM centers | Mean absolute DEM gap |
+| --- | ---: | ---: | ---: | ---: |
+| Under 5% | 5,656,099 / 5,656,469 | 0.0450 m | 18,936,031 | 0.0797 m |
+| 5% to under 15% | 6,230,755 / 6,231,184 | 0.0507 m | 20,043,990 | 0.1959 m |
+| At least 15% | 770,917 / 771,110 | 0.0838 m | 2,397,225 | 0.4251 m |
+| No full-data slope | 196 / 764 | 0.1487 m | 0 | — |
+| All slopes | 12,657,967 / 12,659,527 | 0.0502 m | 41,377,246 | 0.1560 m |
+
+The withheld fit uses a different neighborhood after removing a 6 m
+square of observations. It can produce a prediction even where the
+original robust plane failed. Of 1,560 held bins without predictions,
+568 lack a full-data slope. The overall signed error is −0.0011 m
+and the 95th percentile absolute error is 0.1447 m.
+
+Select **USGS elevation** to see the coarser reference surface or
+**Ground − DEM** to inspect signed differences. A small mean signed
+gap of +0.0053 m conceals 101,120 absolute differences over 1 m,
+including 84,903 on slopes of at least 15%. The 95th percentile
+absolute gap is 0.4619 m and the largest is 3.991 m. A coarse grid
+smooths steep ground. Source dates, interpolation, classification and
+horizontal alignment can also matter. Never use the DEM to replace a
+missing plane in the canopy calculation.
+
+The [independent terrain check](../../ingest/atlas_verify_terrain.py)
+reads the original seven USGS files (3,475,565,936 bytes), recovers
+locations from the GeoTIFFs and interpolates using a separate sampler.
+Across 41,869,447 centers, 141 DEM readings differed in the last bit
+of a 32-bit float. Recomputing slope in double precision before
+rounding gave 10,972,217 last-bit differences. None exceeded one
+representable step. Masks and stored residuals agreed. The check
+also reconciles the withheld-bin locations and every one of the
+90 slope and survey rows in `structure/field/quality.csv`.
+
+The [portable field reader](../../ingest/atlas_verify.py) checks tables,
+source receipts, counts, dates and both grids. Use `--files` to hash all
+5,428 primary archives and rasters plus the common annual array. The
+remaining commands need the GIS environment. The last three are the
+long offline replay, starting from retained LAZ files. They require
+the original directory layout.
+
+```bash
+python3 -BI ingest/atlas_verify.py "$DATA" --files
+python3.13 -Bu ingest/atlas_verify_terrain.py "$DATA"
+SURVEY="$DATA/structure"
+python3.13 -Bu ingest/lidar_points.py "$DATA" "$SURVEY/footprints-first.json" "$SURVEY/treatments-all.json" --workers 3 --replay
+python3.13 -Bu ingest/lidar_surfaces.py "$DATA" "$SURVEY/treatments-all.json" "$SURVEY/surfaces" --sections "$SURVEY/sections" --replay
+python3.13 -Bu ingest/lidar_compare.py "$DATA" --replay
+```
+
 ### Where a second survey can help
 
 The primary work unit has the largest mapped overlap, with ties decided
@@ -684,6 +780,8 @@ Albers projection stored in `projection`. Distances along A–B start at
 A. A positive cross-track distance lies to the right when facing B.
 The screened first-return count can be positive where ground support
 is missing. Such a row has `null` P95 and counts above 2 m and 5 m.
+The columns `groundBins` and `fitRadiusM` record the number and reach
+of bins supporting the primary plane. They are `null` when it is absent.
 The export is independent of the drawing sample and point filter.
 
 Try the Sabine line
@@ -700,7 +798,7 @@ remain in `summary` whichever point set is on screen.
 
 Use `pixel30m` to look up each center in `annual.pixels`. Keep the ID
 as a 64-bit integer or text. A 30 m pixel can contain many 3 m centers.
-The example has 16 distinct native pixels and 656 annual values.
+The Calcasieu example has 16 distinct native pixels and 656 annual values.
 The zone tells you whether the native center belongs to the footprint,
 the nearby comparison or neither. A pixel outside the stored history
 has no code vector. Codes 0, 16 and 255 lack observation support.
@@ -950,8 +1048,9 @@ A survey can be years away from the reported work. Two places that
 look different on a single flight might already have differed before
 the activity. This comparison asks whether satellite removal pixels and
 other observed pixels **within the same polygon** differ in their measured
-height and cover on that flight. We have one selected acquisition per
-record. There is no estimate of growth, treatment effect or removed volume.
+height and cover on that flight. This comparison uses the primary
+acquisition only, including for the 42 activities with a second survey.
+There is no estimate of growth, treatment effect or removed volume.
 
 The following choices were fixed before computing these contrasts.
 The annual LCMS counts and summaries of 288 survey footprints were
@@ -993,6 +1092,107 @@ Partial survey footprints are retained in the primary analysis because
 support is checked at the subcell. A measured cell describes a much
 smaller area than the activity. Missing low returns, weak ground support,
 canopy penetration and timing can all affect which pixels qualify.
+
+### What the earlier and later surveys show
+
+**On later flights, locations mapped as removal averaged 1.95 m lower
+in cell P95 and 9.21 percentage points lower in cover than other
+locations in the same activity.** On earlier flights both mean
+differences were close to zero. The two sets contain different
+activities. Subtracting one row from the other would compare different
+ground. Even within a single record the two groups can differ in terrain.
+
+| Position of primary survey relative to completion year | Records | Beyond 2025 | Too few pixels on at least one side | Compared | Districts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Entirely before | 750 | 73 | 341 | 336 | 5 |
+| Entirely after | 507 | 0 | 261 | 246 | 6 |
+
+Another 100 records share a calendar year with their survey. This is
+why 794 acquisitions before the **day** of completion become 750 before
+the **year**, and 518 after the day become 507 after the year.
+The Sabine example above has a precisely ordered pair of survey windows
+but all 223 native centers are ineligible here. The primary survey and
+completion both fell in 2018. A day in February cannot order the
+annual satellite classification.
+
+The primary screen starts with 418,508 native center memberships.
+Exclusions, in order, are 16,432 outside the time series, 21,340 in the
+same survey year, 56,639 near edges, 34,757 shared with another record,
+4,515 below the 80-cell support threshold and 15,283 with intervening
+removal or wildfire. Neither missing intervening classes nor missing
+completion classes removed any of the remaining centers. That leaves
+63,909 removal and 205,633 other memberships **before** requiring five
+of each in a record. The 582 qualifying activities have median gaps of
+three whole intervening years for earlier surveys and two for later ones.
+
+| Survey | Removal minus other | Mean | Median | Middle half | Positive | Mean omitting one district |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Earlier | P95, m | 0.026 | −0.139 | −0.986 to 0.952 | 156/336 | −0.037 to 0.183 |
+| Earlier | Cover above 5 m, pp | −0.114 | −0.204 | −2.657 to 1.808 | 161/336 | −0.320 to 0.110 |
+| Later | P95, m | −1.946 | −1.664 | −3.103 to −0.622 | 36/246 | −2.074 to −1.701 |
+| Later | Cover above 5 m, pp | −9.206 | −8.456 | −12.352 to −3.750 | 17/246 | −9.713 to −7.589 |
+
+**Read individual cases.** On commercial thinning `5208673010602`
+in Davy Crockett, the survey ended in 2017 and the recorded work in
+2021. The screen excludes 458 edge centers and 413 disturbed in the
+gap. Among 745 removal and 1,636 other pixels, earlier P95 differs by
+−0.576 m while earlier cover differs by **+6.61** points. On Kisatchie
+`3536762010602`, completed in 2013 and surveyed in 2018, 309 removal
+pixels average 18.52 m versus 21.40 m for 803 others. Cover averages
+56.37% versus 72.31%. Ground in the first group is 1.82 m higher and
+slope 4.58 points lower. Select **Comparison groups** to locate the
+two groups and the excluded pixels.
+
+| Activity and timing | Compared / records | Mean P95 difference | Mean cover difference |
+| --- | ---: | ---: | ---: |
+| Commercial thinning, earlier | 234 / 452 | 0.131 m | 0.094 pp |
+| Commercial thinning, later | 215 / 423 | −1.788 m | −8.927 pp |
+| Stand clearcut, earlier | 24 / 137 | 0.909 m | 1.031 pp |
+| Stand clearcut, later | 6 / 24 | −6.215 m | −19.823 pp |
+
+Only six clearcuts in three districts support a later comparison.
+Dropping one contributing district at a time gives means from
+−7.488 to +0.048 m and −24.262 to +1.524 points. The negative overall
+mean is a poor guide to another clearcut. A polygon with nearly all
+pixels classified as removal often fails for lack of other pixels.
+
+### Sensitivity to support and terrain
+
+Removal pixels average 2.125 m higher in terrain and 0.782 slope points
+flatter on earlier surveys. On later surveys they average 1.659 m
+higher and 0.792 points flatter. Matching terrain changes which
+locations contribute and reduces the later contrast.
+
+| One change to eligibility | Earlier n | Earlier P95, m | Earlier cover, pp | Later n | Later P95, m | Later cover, pp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Primary | 336 | 0.026 | −0.114 | 246 | −1.946 | −9.206 |
+| Include shared and edge locations | 365 | 0.081 | −0.003 | 286 | −2.026 | −9.572 |
+| Allow any intervening classes | 339 | 0.041 | −0.049 | 251 | −1.891 | −8.911 |
+| Require full work-unit footprint | 330 | 0.050 | −0.010 | 243 | −1.942 | −9.218 |
+| Match by ground and slope bins | 327 | 0.376 | 0.990 | 245 | −1.522 | −7.753 |
+| Three-year removal window | 329 | −0.196 | −0.502 | 285 | −1.962 | −9.092 |
+
+For the same 245 later activities with terrain matches, the primary
+differences are −1.916 m and −9.078 points. Matching reduces them to
+−1.522 m and −7.753 points. The 327 earlier matches move from 0.018 m
+and −0.172 points to 0.376 m and 0.990 points. For the wider time
+window, only 232 earlier and 195 later activities qualify in both
+analyses. Read `common_primary`, `primary_mean` and `variant_mean`
+together to distinguish changed membership from changed estimates.
+
+Under `structure/field` the [comparison code](../../ingest/atlas_structure.py)
+writes `structure-membership.csv.gz` for all decisions at each native
+center, `structure-contrasts.csv` for each activity and variant,
+`structure-bins.csv` for terrain strata and `structure-groups.csv` for
+the 508 summary rows. The [separate reader](../../ingest/atlas_verify_structure.py)
+reconstructs all 2,511,048 decisions and 8,142 contrasts. With
+`--geotiffs` it also recomputes the native pixel means from the 3 m files.
+
+```bash
+python3 -BI ingest/atlas_structure.py "$DATA" --replay
+python3 -BI ingest/atlas_verify_structure.py "$DATA"
+python3.13 -Bu ingest/atlas_verify_structure.py "$DATA" --geotiffs
+```
 
 ## Ownership, markets and access
 
@@ -1194,6 +1394,27 @@ python3 -BI e2e/wp05_selection.py --input docs/delivery/artifacts/ae0ac8833beeaf
 ```
 
 ## Checking a copy of the atlas
+
+The portable checks ran in isolated Python 3.15.0. The spatial replays
+used Python 3.13.9, NumPy 2.3.5, SciPy 1.17.1, Rasterio 1.5.2 with
+GDAL 3.12.2, Affine 3.0.1, Shapely 2.2.0 with GEOS 3.14.1, pyproj
+3.8.0 with PROJ 9.8.1, laspy 2.7.0 and lazrs 0.8.2. The archive
+uses zlib 1.2.12. The raw exports remain on the data drive. A change
+in compression or projection software can change bytes even when a
+rounded summary looks unchanged.
+
+The following setup uses the owner's mounted read-only GIS environment.
+Run from the checkout with the data volume mounted. Elsewhere, use
+the same package versions, adjust the paths and keep the relative
+layout of the source files. The packaged atlas opens without Python.
+
+```bash
+export DATA=/Volumes/USBNVME16TB/franken_forestry
+GEO=/Volumes/FForestGeo
+export PYTHONPATH="$PWD/ingest:$GEO/routing:$GEO/lib"
+export TMPDIR="$DATA/tmp" PYTHONDONTWRITEBYTECODE=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 RAYON_NUM_THREADS=1 GDAL_CACHEMAX=192
+```
 
 The [read-only check](../../ingest/atlas_verify_catalog.py) uses Python
 3.11 or later and the [guide reader](../../ingest/atlas_guide.py).

@@ -32,22 +32,54 @@ function layerSpec(layer, s) {
     over2: [0, 100, "%", landPalette], over5: [0, 100, "%", landPalette],
     density: [0, 15, "/m²", ["#f5f0d5","#94d7c8","#4094ac","#204378"]],
     slope: [0, 25, "%", ["#f7efce","#eab568","#bd753c","#732755"]],
-    terrain: [low, high, "m", groundPalette],
+    terrain: [low, high, "m", groundPalette],dem: [low, high, "m", groundPalette],
+    neighbors: [6, 48, "bins", ["#af5126","#f9cd85","#a5d3b5","#106453"]],
+    radius: [0, 10, "m", ["#106453","#a5d3b5","#f9cd85","#af5126"]],
     difference: [-1, 1, "m", difference]
   };
   return specs[layer];
 }
 function fineValue(layer, d, i) {
   if (layer === "density") return d.first[i] / 9;
+  if (layer === "dem") return d.dem[i];
   if (layer === "p95") return d.p95[i];
   const j = i * 5, ground = d.surface[j];
   if (!Number.isFinite(ground)) return NaN;
   if (layer === "terrain") return ground;
+  if (layer === "neighbors") return d.surface[j+3];
+  if (layer === "radius") return d.surface[j+4];
   if (layer === "difference") return ground - d.dem[i];
   if (layer === "slope") return Math.hypot(d.surface[j+1], d.surface[j+2])*100;
   if (layer === "over2" || layer === "over5") return 100 * d[layer][i] / d.first[i];
   return NaN;
 }
+const heightSupport=["Neither","First without ground","Ground without first","Both"];
+function supportStatus(d,i) {
+  return (Number.isFinite(d.surface[5*i])?2:0)+(d.first[i]>0?1:0);
+}
+function supportMap(g,box,core) {
+  const {data:d,win,s}=current;
+  const counts=[0,0,0,0], colors=[noValue,"#b15125","#4368a2","#106453"];
+  const img=g.createImageData(win.width,win.height);
+  const rgba=colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).concat(255));
+  for(let i=0;i<d.cell.length;i++) {
+    if (core && !d.core[i]) continue;
+    const k=supportStatus(d,i);
+    img.data.set(rgba[k],4*d.cell[i]);counts[k]++;
+  }
+  const prefix=core?"core_":"";
+  check(counts[3]===s[prefix+"supported"] && counts[3]+counts[2]===s[prefix+"terrain"] &&
+    counts.reduce((a,b)=>a+b)===s[prefix+"centers"],"Different ground or height support");
+  g.putImageData(img,0,0);
+  box.append(legend([3,2,1,0].map(i=>[heightSupport[i]+" · "+fmt(counts[i]),colors[i]])));
+  text("map-help","A height needs a ground plane and a screened first return. A missing height can still have one of the two.");
+}
+const supportNotes={
+  neighbors:"Number of occupied 1 m ground bins kept in the local fit. The fit uses 6 to 48 bins.",
+  radius:"Distance to the farthest ground bin in the fit, up to 10 m. A longer reach can span gaps.",
+  dem:"USGS elevation interpolated at 3 m centers. The original grid is coarser and can share survey sources.",
+  difference:"Local ground minus USGS elevation. Positive values put the local surface higher. Colors stop at ±1 m."
+};
 function isCoarse() { return ["change", "shared", "groups"].includes($("layer").value); }
 function homeMap() {
   const {win} = current;
@@ -68,9 +100,11 @@ function raster() {
   box.replaceChildren();
   $("map-scrub").hidden = layer !== "change";
   const paired=Object.hasOwn(pairedLayers,layer);
-  $("shade").disabled = !fine || paired;
+  $("shade").disabled = !fine || paired || layer==="availability" || Object.hasOwn(supportNotes,layer);
   let visible = 0, observed = 0;
-  if(layer==="pairSupport" || layer==="pairTerrain") {
+  if(layer==="availability") {
+    supportMap(g,box,core);
+  } else if(layer==="pairSupport" || layer==="pairTerrain") {
     coverageRaster(g,box,core,layer==="pairTerrain");
   } else if (fine) {
     const [low, high, unit, stops] = layerSpec(layer, s), lut = gradient(stops);
@@ -102,7 +136,7 @@ function raster() {
     box.append(ramp, legend([[fraction(observed,visible)+" cells", "#276350"], ["Missing",noValue]]));
     text("map-help",paired?(layer==="secondHeight"?"Second survey P95. ":"Second minus primary at common centers. ")+
       "Choose the 3D point set separately. The color scale clips extremes.":
-      "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
+      supportNotes[layer] || "Colors stop at the scale limits. Select a location to move the section. Drag to pan or use arrows and Enter.");
   } else if (layer==="groups") {
     comparisonRaster(g,box,pad);
   } else {
@@ -172,10 +206,13 @@ function inspect(x, y) {
     const val = paired?pairedValue(layer,d,cell,b):fineValue(layer,d,cell);
     const unit = layerSpec(layer,current.s)?.[2];
     const label = $("layer").selectedOptions[0].textContent;
-    line = (visible ? "" : "Excluded edge · ") + (unit && !["p95","terrain"].includes($("layer").value) ?
+    line = (visible ? "" : "Excluded edge · ") + (layer==="availability"?heightSupport[supportStatus(d,cell)]+" · ":"")+
+      (unit && !["p95","terrain","neighbors","radius"].includes(layer) ?
       label+" "+fmt(val,2," "+unit)+" · " : "") +
       (b?"Primary · ":"")+
       "Ground "+fmt(z,2," m")+" · P95 "+fmt(d.p95[cell],2," m")+" · "+fmt(d.first[cell])+" first returns";
+    if(layer==="neighbors" || layer==="radius") line+=Number.isFinite(z)?
+      " · "+fmt(d.surface[5*cell+3])+" bins within "+fmt(d.surface[5*cell+4],2," m"):" · No fitted plane";
     if(b) line+=" · Cover >5 m "+fmt(pairCover(d,cell),1,"%");
   }
   let annual = "No included 30 m center";

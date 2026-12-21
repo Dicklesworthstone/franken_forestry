@@ -228,7 +228,7 @@ function drawSection() {
   const step=[1,2,5,10,20,50,100,200,500].find(t=>(top-bot)/t<=5)||1000;
   for (let j=Math.ceil(bot/step)*step;j<=top;j+=step) {
     g.beginPath();g.moveTo(x0,yp(j));g.lineTo(w-18,yp(j));g.stroke();
-    g.fillText(fmt(j),x0-7,yp(j)+3);
+    g.fillText(fmt(j || 0),x0-7,yp(j)+3);
   }
   const divisions=widthPx<400?3:6;
   g.textAlign="center";

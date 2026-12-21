@@ -400,11 +400,19 @@ async function keyboardAndCharts() {
   await click("plus");await click("minus");await click("fit");
   await click("shade");await click("core");
   const views=new Set();
-  for (const layer of ["terrain","slope","density","p95","over2","over5","difference","shared","change"]) {
+  for (const layer of ["terrain","slope","density","p95","over2","over5","availability",
+    "neighbors","radius","dem","difference","shared","change"]) {
     await change("layer",layer);
     const sample=await evaluate(el("map")+".toDataURL()");
     assert.ok(!views.has(sample),"Duplicate map for "+layer);
     views.add(sample);passed++;
+    if(layer==="radius") {
+      await test(el("shade")+".disabled && "+textHas("cell","bins within")+" && "+textHas("map-help","10 m"),
+        "Read the local ground plane support");
+      await screen("fit-radius","#views");
+    }
+    if(layer==="availability") await test(textHas("legend","Ground without first")+" && "+textHas("legend","Neither"),
+      "Separate missing terrain and missing heights on inset");
   }
   await click("core");
   await change("map-slider",1985,"input");
@@ -729,8 +737,8 @@ async function twoSurveys(home) {
     const strip=await downloaded("save-strip","survey-strip-4872222010602.json");
     assert.equal(strip.secondSurvey.second,1424);
     assert.equal(strip.secondSurvey.packetSHA256,pairs["4872222010602"].packet_sha256);
-    assert.equal(strip.columns.length,17);
-    assert.ok(strip.cells.length && strip.cells.every(r=>r.length===17 && (r[15]===null)===(r[16]===null)));
+    assert.equal(strip.columns.length,19);
+    assert.ok(strip.cells.length && strip.cells.every(r=>r.length===19 && (r[17]===null)===(r[18]===null)));
     assert.equal(strip.displayedPoints,"second");
     assert.equal(strip.secondSurvey.pointPacketSHA256,secondPoints["4872222010602"].packet_sha256);
     assert.equal(strip.secondSurvey.sectionSHA256,secondPoints["4872222010602"].section_sha256);

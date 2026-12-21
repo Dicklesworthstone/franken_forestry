@@ -71,7 +71,7 @@ function stripExport(c,record,line,year) {
     }
     cells.push([along,across,win.left+x,win.top-y,id,Boolean(d.core[i]),
       d.surface[5*i],fineValue("slope",d,i),d.dem[i],d.first[i],d.p95[i],
-      good?d.over2[i]:null,good?d.over5[i]:null,
+      good?d.over2[i]:null,good?d.over5[i]:null,d.surface[5*i+3],d.surface[5*i+4],
       ...(second?[second.ground[i],second.first[i],second.p95[i],
         Number.isFinite(second.p95[i])?second.over5[i]:null]:[])]);
   }
@@ -92,7 +92,7 @@ function stripExport(c,record,line,year) {
     secondSummary:second?{centers:cells.length,supported:countB,meanCellP95M:countB?sumB/countB:null,
       supportedFirst:firstB,above5M:aboveB}:null,
     columns:["alongM","rightM","eastingM","northingM","pixel30m","interior15m",
-      "groundM","slopePct","demM","screenedFirst","firstP95M","above2M","above5M",
+      "groundM","slopePct","demM","screenedFirst","firstP95M","above2M","above5M","groundBins","fitRadiusM",
       ...(second?["secondGroundM","secondScreenedFirst","secondP95M","secondAbove5M"]:[])],
     cells,annual:{displayYear:year,firstYear:1985,lastYear:2025,
       missingCodes:[0,16,255],labels:classLabels,

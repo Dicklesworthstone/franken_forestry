@@ -5,12 +5,26 @@ import test from "node:test";
 import {runInNewContext} from "node:vm";
 const source=["map","comparison","flights","transect","selection","surveys","exports"].map(k=>
   readFileSync(new URL("./atlas_"+k+".js",import.meta.url),"utf8")).join("\n");
-const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet}=runInNewContext(
-  source+"\n({segment,stripExport,comparisonExport,reconcileGrids,validatePointSet})",
+const {segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue}=runInNewContext(
+  source+"\n({segment,stripExport,comparisonExport,reconcileGrids,validatePointSet,supportStatus,fineValue})",
   {check:(ok,label)=>assert.ok(ok,label)});
 const c={grid:{width:150000,crs:"Native Albers"},catalog_sha256:"a",change_sha256:"b",area_sha256:"c",
   code_sha256:"d",blocks:[[2,["1","2"]],[3,["1"]]],aerial:{views:"e",alignment:"f"}};
 const plain=value=>JSON.parse(JSON.stringify(value));
+
+test("terrain can exist without a first return and the coarser DEM never fills in the plane",()=>{
+  const hole=Array(5).fill(NaN);
+  const d={dem:[0,11,13,14],first:[0,2,0,3],
+    surface:[...hole,...hole,0,0,0,6,9.3,15,0,0,48,4.6]};
+  assert.deepEqual([0,1,2,3].map(i=>supportStatus(d,i)),[0,1,2,3]);
+  assert.equal(fineValue("dem",d,0),0);
+  assert.equal(fineValue("difference",d,3),1);
+  for(const layer of ["terrain","difference","neighbors","radius"])
+    assert.ok(Number.isNaN(fineValue(layer,d,1)));
+  assert.equal(fineValue("neighbors",d,2),6);
+  assert.equal(fineValue("radius",d,2),9.3);
+  assert.equal(fineValue("terrain",d,2),0);
+});
 
 test("canceling grid membership differences must match each recorded location and direction",()=>{
   const edits=[
@@ -34,7 +48,7 @@ test("strip exports use all 3 m centers, report gaps and do not duplicate annual
     native:new Map([[id,0],[id+1,1]]),s:{},meta:{ninside:1,structure:{flags:["other"]}},
     data:{cell:[0,1,10,20],core:[1,0,1,0],p95:[0,4,NaN,NaN],first:[10,20,3,0],
       over2:[0,15,0,0],over5:[0,2,0,0],dem:[4,7,0,NaN],
-      surface:[4,0,0,0,0,7,0,0,0,0,NaN,NaN,NaN,0,0,9,0,0,0,0],screen:[0],
+      surface:[4,0,0,48,4,7,0,0,31,7,NaN,NaN,NaN,NaN,NaN,9,0,0,6,10],screen:[0],
       annual:new Uint8Array(82).fill(9),multiplicity:[2]}};
   const line=segment([1.5,1.5],[61.5,1.5],3);
   const data=plain(stripExport(c,record,line,2024));
@@ -48,6 +62,8 @@ test("strip exports use all 3 m centers, report gaps and do not duplicate annual
   assert.equal(data.cells[0][data.columns.indexOf("above5M")],0);
   assert.equal(data.cells[2][data.columns.indexOf("above5M")],null);
   assert.equal(data.cells[2][data.columns.indexOf("screenedFirst")],3);
+  assert.deepEqual(data.cells.map(r=>r[data.columns.indexOf("groundBins")]),[48,31,null,6]);
+  assert.deepEqual(data.cells.map(r=>r[data.columns.indexOf("fitRadiusM")]),[4,7,null,10]);
   const reverse=plain(stripExport(c,record,segment(line.b,line.a,3),2024));
   assert.deepEqual(data.summary,reverse.summary);
   assert.equal(reverse.cells[0][2],184.5);

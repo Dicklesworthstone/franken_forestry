@@ -66,10 +66,16 @@ done only with evidence: a commit, test output or bead close. When the list is e
     reporting heights. Keep ground support, coverage and exclusions visible.
     All 125 records completed in 2024 have structure measurements. Of 895,185
     test bins, 895,100 have a prediction with 4.72 cm mean absolute error.
-  - [ ] Compare local estimates with the seven USGS elevation tiles and
+  - [x] Compare local estimates with the seven USGS elevation tiles and
     document differences in spatial support and potential shared sources.
     - [x] Reopen 180 GeoTIFFs. Verify 11 bands, coordinates, missing data,
       counts and shape. Test planar interpolation and the 3 m to 30 m joins.
+    - [x] Recompute 1,357 rasters. Check all 41,869,447 centers with
+      a separate interpolation implementation and verify all 90
+      uncertainty rows against signed residuals and held bins. Of
+      41,377,246 fitted planes, 238,746 reach farther than 8 m.
+      Inspect bin counts, fit radii, missing height reasons and DEM
+      gaps on the map and verify the added columns in a strip download.
   - [x] Verify all 5,428 activity files and the annual array. Reconcile
     405,162 clips, 312,824 objects totaling 94,216,185,338 bytes and
     418,508 native center memberships against the portable field tables.
@@ -207,6 +213,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
   `93e6d545edfffb17a1008717125743a08c647aa095fde620dd86e2b2b3a6d215`.
 - [ ] Publish the tables in the guide and current atlas and record the
   exact supported denominators and limitations.
+  - [x] Pin the full comparison and measurement inventories before
+    reading their tables. Repeat the 1,357-raster check. Document the
+    six methods, 336 earlier and 246 later comparisons, uneven terrain
+    and the six later clearcuts. Check the 59-record isolated catalog.
 
 ## Check the meaning of reported treatment acreage (ff-wp-03-bmd.44)
 

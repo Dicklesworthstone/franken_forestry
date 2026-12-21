@@ -19,7 +19,8 @@ from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regi
 from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
 from atlas_verify_pairs import (RELEASE as PAIRS_RELEASE, SAMPLES as SAMPLES_RELEASE,
                                 inventory as pairs_inventory, sampled, view as pair_view)
-from atlas_verify import checked, grouped, index as table_by_id, products, table
+from atlas_verify_structure import comparison_inventory
+from atlas_verify import checked, grouped, index as table_by_id, inventories, products, table
 
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
          "flights", "photo_map", "photos", "surveys", "selection", "exports", "screen")
@@ -34,7 +35,7 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
            "atlas_audit_comparisons.py", "atlas_naip_alignment.py", "atlas_audit_alignment.py",
            "atlas_verify_aerial.py", "atlas_verify_area.py",
            "atlas_verify_catalog.py", "atlas_verify_history.py", "atlas_verify_sections.py",
-           "atlas_verify_structure.py", "atlas_verify.py",
+           "atlas_verify_structure.py", "atlas_verify_terrain.py", "atlas_verify.py",
            "atlas_browser.mjs", "atlas_capture.py", "lidar_capture.py", "lidar_compare.py",
            "lidar_footprints.py", "lidar_points.py", "lidar_report.py", "lidar_sections.py",
            "lidar_sources.py", "lidar_surfaces.py", "lidar_terrain.py", "lidar_tiles.py",
@@ -42,6 +43,7 @@ SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "a
            "treatment_timing.py")
 LOCATOR = "5aec94e7c1410893e24726cb8580b42236712929f3cfc21600319d7b38e1469c"
 ACTIVITIES = "fdecf837a0e10d663839d43e8189bd280ff1d3aac7bb650d3186e82e912d6254"
+ACTIVITY_CATALOG = "895f0831c9068f2145721ffd7398c6a516c13736fee8a52313fa315da9bcb3b0"
 HOME = "4524870010602"
 AERIAL = "structure/aerial/"
 PHOTO_OUTPUTS = {"photos.csv", "aerial-contrasts.csv", "date-matches.csv", "aerial-summary.csv",
@@ -340,6 +342,11 @@ def flight_context(base, folder, rows, sample):
 
 def inventory(base, folder, sample):
     catalog = (folder/"catalog.json").read_bytes()
+    if not sample and sha(catalog) != ACTIVITY_CATALOG:
+        raise ValueError("Different full survey catalog")
+    fields = base/"structure/field"
+    inventories(fields)
+    comparison_inventory(fields)
     obj = json.loads(catalog)
     locator = (base/"structure/locator.json").read_bytes()
     events = base/"national/treatments.csv"
@@ -371,7 +378,6 @@ def inventory(base, folder, sample):
     pair_context(base, obj["rows"])
     aerial = flight_context(base, folder, obj["rows"], sample)
     if not sample:
-        fields = base/"structure/field"
         expected = {"structure-contrasts.csv", "structure-bins.csv", "structure-membership.csv.gz"}
         if obj["study_sha256"].keys() != expected:
             raise ValueError("Incomplete comparison tables")

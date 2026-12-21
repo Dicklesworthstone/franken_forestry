@@ -107,7 +107,14 @@
             <option value="p95">P95 height · 3 m</option>
             <option value="over2">Cover over 2 m</option><option value="over5">Cover over 5 m</option>
             <option value="terrain">Ground elevation</option><option value="slope">Slope</option>
-            <option value="density">First-return density</option><option value="difference">Ground − DEM</option>
+            <option value="density">First-return density</option>
+            <optgroup label="Primary measurement checks">
+              <option value="availability">Height support</option>
+              <option value="neighbors">Ground bins in fit</option>
+              <option value="radius">Fit radius</option>
+              <option value="dem">USGS elevation</option>
+              <option value="difference">Ground − DEM</option>
+            </optgroup>
             <option value="change">Annual class · 30 m</option><option value="shared">Activity overlap · 30 m</option>
             <option value="groups">Comparison groups · 30 m</option>
             <optgroup id="pair-layers" label="Two surveys"></optgroup>

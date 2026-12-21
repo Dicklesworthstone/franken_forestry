@@ -333,6 +333,7 @@ if (query) {
     const mine = ++revision;
     clearTimeout(timer);
     if (!term) results.replaceChildren();
+    $(".searchpage").classList.toggle("asked", !!term);
     status.textContent = term ? "Searching…" : "";
     if (now) void search(term, mine);
     else timer = setTimeout(() => search(term, mine), 160);

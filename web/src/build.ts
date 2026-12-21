@@ -6,6 +6,7 @@ import { questions } from "./questions";
 import { keep } from "./html";
 import { origin, shell, type Shell } from "./layout";
 import { bytes, definitions, entries, ref, render, version, words } from "./plan";
+import { pictures } from "./pictures";
 import { library, missing, reader, readerDock, search } from "./reader";
 
 const root = resolve(import.meta.dir, "..");
@@ -74,7 +75,7 @@ function share(id: string, alt: string): Shell["share"] {
   const home = {
     src: file("home")!,
     wide: file("home-wide"),
-    alt: "Rows of tall loblolly pines at dawn. Headline: Run the numbers before you cut.",
+    alt: "Rows of tall pines at dawn. Headline: Run the numbers before you cut. Three amounts from the sample sale: $13,480 between two bids, $1,406 more from the same 12 trucks, $1,180 short at the mill.",
   };
   if (id === "home") return home;
   const src = file(id);
@@ -96,7 +97,7 @@ page({
 });
 page({
   path: "/questions/",
-  share: share("questions", "Questions FrankenForestry can work through, over a pine stand at dawn."),
+  share: share("questions", "120 timber questions with the command to run, over a 3D scene of three mills and their trucks."),
   title: "Questions it can work through",
   description:
     "Worked examples for landowners, timber buyers, loggers, foresters and agent builders: bids, loans, dispatch, settlements, cruises, harvest timing and public forest data.",
@@ -114,7 +115,7 @@ for (const entry of entries) {
   emit(`${entry.url}definitions.json`, JSON.stringify(cards));
   page({
     path: entry.url,
-    share: share(entry.id, `${entry.label}, ${entry.title}. The section's name over a pine stand at dawn.`),
+    share: share(entry.id, `${entry.label}, ${entry.title}. The section's name beside its drawing.`),
     title: `${entry.label} · ${entry.title}`,
     description: blurbs[entry.id] ?? (entry.summary || undefined),
     body: reader(entry, html),
@@ -123,11 +124,12 @@ for (const entry of entries) {
     solid: true,
   });
 }
-page({ path: "/plan/", share: share("library", "The plan, over a pine stand at dawn."), title: "The plan", description: `The full design of FrankenForestry in ${entries.length - 1} sections and appendices: tree growth, harvest schedules, mills, markets, risk, accounts and how an AI agent’s decisions would be scored.`, body: library(), head: js, solid: true });
-page({ path: "/search/", share: share("search", "Search the plan, over a pine stand at dawn."), title: "Search the plan", description: "Search every section of the FrankenForestry plan, from log rules and stumpage to harvest schedules and refusal codes.", body: search, head: js, solid: true });
+page({ path: "/plan/", share: share("library", "The full design, open to read, beside two shelves with a book for every section."), title: "The plan", description: `The full design of FrankenForestry in ${entries.length - 1} sections and appendices: tree growth, harvest schedules, mills, markets, risk, accounts and how an AI agent’s decisions would be scored.`, body: library(), head: js, solid: true });
+page({ path: "/search/", share: share("search", "Search the whole plan, beside a magnifying glass over a pine in a dark forest."), title: "Search the plan", description: "Search every section of the FrankenForestry plan, from log rules and stumpage to harvest schedules and refusal codes.", body: search, head: js, solid: true });
 emit("404.html", shell({ path: "/404/", share: share("home", ""), title: "Page not found", body: missing, head: js, solid: true, version: asset }));
 
 /* ---------- Files ---------- */
+for (const [path, svg] of pictures) emit(path, svg);
 emit("plan.md", bytes);
 // What the search palette can jump to without reading the index.
 const NUMBERED = /^(\d+(?:\.\d+)+|[A-I]\.\d+(?:\.\d+)*)\.?\s+(.+)$/;

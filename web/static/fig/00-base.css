@@ -109,17 +109,10 @@
   bottom: 0.9rem;
   left: 0.9rem;
 }
-.hud-br {
-  bottom: 0.9rem;
-  right: 0.9rem;
-}
 @media (max-width: 699px) {
   .hud-card {
     max-width: calc(100% - 1.8rem);
     font-size: 0.76rem;
-  }
-  .hud-card.hide-sm {
-    display: none;
   }
 }
 
@@ -233,22 +226,6 @@
   right: 0.68rem;
 }
 /* A label lifted clear of another keeps a leader line down to its point */
-.label3d.lifted:not(.stem)::after {
-  content: "";
-  position: absolute;
-  left: 0.68rem;
-  top: 100%;
-  width: 1px;
-  height: var(--lift, 0);
-  background: linear-gradient(var(--line-3), rgb(255 255 255 / 0.12));
-}
-.label3d.lifted.stem::after {
-  height: calc(var(--stem, 1.6rem) + var(--lift, 0px));
-}
-.label3d.lifted.flip:not(.stem)::after {
-  left: auto;
-  right: 0.68rem;
-}
 
 /* Evidence classes: what a number rests on */
 .ev {
@@ -268,10 +245,6 @@
   background: rgb(95 211 141 / 0.1);
 }
 /* Arithmetic on measurements (a sum, a difference, a ratio): plan §7.1's Derived, coloured as the Claim figure has it. */
-.ev.derived {
-  color: #2dd4bf;
-  background: rgb(45 212 191 / 0.1);
-}
 .ev.estimated {
   color: #6cc8f7;
   background: rgb(108 200 247 / 0.1);
@@ -280,42 +253,12 @@
   color: #fbbf24;
   background: rgb(251 191 36 / 0.1);
 }
-.ev.stale {
-  color: #e4b45c;
-  background: rgb(196 231 81 / 0.1);
-}
 .ev.refused {
   color: #fb7185;
   background: rgb(251 113 133 / 0.1);
 }
 
 /* An AI agent's view and proposal */
-.agent-note {
-  border-left: 3px solid #8be27a;
-}
-.agent-note .micro {
-  color: #8be27a;
-}
-.agent-note .micro::before {
-  content: "";
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-right: 0.45rem;
-  border-radius: 50%;
-  background: #8be27a;
-  box-shadow: 0 0 10px #8be27a;
-  vertical-align: 0.05em;
-}
-.agent-note .act {
-  display: inline-flex;
-  margin-top: 0.5rem;
-  padding: 0.2rem 0.55rem;
-  border-radius: 0.45rem;
-  background: rgb(139 226 122 / 0.14);
-  color: #c8f5bd;
-  font: 600 0.7rem/1.5 var(--mono);
-}
 
 /* Controls under a scene */
 .scene-bar {
@@ -384,20 +327,6 @@
   border: 1px solid var(--line-2);
   border-radius: var(--radius);
   background: linear-gradient(160deg, rgb(255 255 255 / 0.035), transparent 60%), var(--panel);
-}
-.never-x {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  margin-bottom: 0.9rem;
-  border-radius: 0.7rem;
-  background: rgb(251 113 133 / 0.12);
-  color: var(--coral);
-}
-.never-x svg {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 .never h4 {
   margin: 0 0 0.35rem;

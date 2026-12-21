@@ -4,7 +4,9 @@ The site builds the searchable plan from the [project plan](../COMPREHENSIVE_PLA
 the question index from the [README](../README.md), and the refusal examples from the repository registry.
 The bid, dispatch and statement examples use the same inputs as the
 [timber sale calculator](../tools/timber_sale/). The pine stand is a simulation.
-The county and laser figures use public observations.
+The county and laser figures use public observations. The dispatch landscape
+illustrates the example mill capacities and load assignments. Its roads and
+mill locations are fictional.
 
 ## Build and test
 
@@ -19,8 +21,10 @@ python3 -m http.server --bind 127.0.0.1 8787 --directory out
 
 In a second terminal, run `bun run smoke http://127.0.0.1:8787` from this directory.
 This exercises the figures, plan search, share images, phone layout, keyboard
-shortcuts, reduced motion and pages with JavaScript disabled. The static server
-does not run the production hostname redirects in [worker.js](worker.js).
+shortcuts, reduced motion and pages with JavaScript disabled. The dispatch
+checks move a truck from the keyboard, close each mill and verify actual shift
+totals on both the 3D scene and the map shown when its download fails.
+The static server does not run the production hostname redirects in [worker.js](worker.js).
 
 The build replaces `out/`. To preserve another preview, set `OUT_DIR` to a new
 or empty directory and serve that directory instead. The build checks the Markdown

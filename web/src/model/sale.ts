@@ -189,12 +189,42 @@ export function information(all: Bids, cash: number, paid: number) {
   };
 }
 
+/** What the seller holds after each day on which money moves, in cents. */
+export type Path = [day: number, held: number][];
+
+/** When one volume case is paid, and how much of it after commission. */
+function collections(name: string, flow: Flow) {
+  const receipts = new Map<number, number>();
+  let paid = 0;
+  let share = 0;
+  for (const [day, part] of payments[name]!) {
+    share += part;
+    const through = rounded((flow.gross - flow.commission) * share, BASIS);
+    receipts.set(day, through - paid);
+    paid = through;
+  }
+  return receipts;
+}
+/** The seller's cash under one bid with no loan. It goes below zero where the cash runs out. */
+export function cashPaths(all: Bids, name: string, cash: number): Record<string, Path> {
+  return Object.fromEntries(
+    Object.entries(cases).map(([k, c]) => {
+      const flow = settle(all[name]!, c.quantities);
+      let held = cash - flow.upfront;
+      const path: Path = [[0, held]];
+      for (const [day, amount] of collections(name, flow)) path.push([day, (held += amount)]);
+      return [k, path];
+    }),
+  );
+}
+
 /** One volume case on a credit line: collections repay interest, then principal, then the seller. */
 function fund(flow: Flow, receipts: Map<number, number>, line: Facility, cash: number) {
   const need = Math.max(0, flow.upfront + line.fee - cash);
   if (line.fee > cash || need > line.limit) return null;
   let principal = need;
   let balance = cash + need - flow.upfront - line.fee;
+  const path: Path = [[0, balance]];
   let last = 0;
   let unpaid = 0;
   let interest = 0;
@@ -212,36 +242,31 @@ function fund(flow: Flow, receipts: Map<number, number>, line: Facility, cash: n
     const repaid = Math.min(payment - service, principal);
     principal -= repaid;
     balance += payment - service - repaid;
+    path.push([day, balance]);
     if (day === line.maturity && principal + unpaid) return null;
   }
-  return { net: balance - cash, draw: need, interest };
+  return { net: balance - cash, draw: need, interest, path };
 }
 /** The best credit line for one bid, or null when none funds every case and is repaid on time. */
 export function finance(all: Bids, name: string, cash: number) {
   const bid = all[name]!;
-  let best: { line: string; mean: number; weighted: number; worst: number; draw: number; interest: number } | null = null;
+  let best: { line: string; mean: number; weighted: number; worst: number; draw: number; interest: number; paths: Record<string, Path> } | null = null;
   for (const [line, terms] of Object.entries(facilities)) {
     let weighted = 0;
     const each: { net: number; draw: number; interest: number }[] = [];
-    for (const c of Object.values(cases)) {
+    const paths: Record<string, Path> = {};
+    for (const [label, c] of Object.entries(cases)) {
       const flow = settle(bid, c.quantities);
-      const receipts = new Map<number, number>();
-      let paid = 0;
-      let share = 0;
-      for (const [day, part] of payments[name]!) {
-        share += part;
-        const through = rounded((flow.gross - flow.commission) * share, BASIS);
-        receipts.set(day, through - paid);
-        paid = through;
-      }
-      const result = fund(flow, receipts, terms, cash);
+      const result = fund(flow, collections(name, flow), terms, cash);
       if (!result) break;
       each.push(result);
+      paths[label] = result.path;
       weighted += c.weight * result.net;
     }
     if (each.length < Object.keys(cases).length || (best && weighted <= best.weighted)) continue;
     best = {
       line,
+      paths,
       weighted,
       mean: rounded(weighted, BASIS),
       worst: Math.min(...each.map((e) => e.net)),

@@ -8,8 +8,12 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
+import { art as draw } from "./art";
+import { facts } from "./chapters";
+import { dollars } from "./model/money";
+import { tint } from "./pictures";
 import { escape, mark } from "./layout";
-import { entries, groups } from "./plan";
+import { entries } from "./plan";
 import { count } from "./questions";
 
 const root = resolve(import.meta.dir, "..");
@@ -91,44 +95,35 @@ for (const [name, w, h, scale] of [
   console.log("poster", name, `${(statSync(path).size / 1024).toFixed(0)} KB`);
 }
 
-/** Moments in the stand's life, each with something different to see. */
-const MOMENTS: Record<string, number> = {
-  dawn: 2026,
-  felling: 2026.5,
-  thinned: 2030,
-  tall: 2040.9,
-  stumps: 2041.95,
-  seedlings: 2045.5,
-  young: 2051,
-  closing: 2058,
-};
+/** The two scenes the cards use: the stand at dawn, and the wood basket with its best plan under way. */
 const shot = (name: string) => join(art, `${name}.png`);
-const missing = Object.keys(MOMENTS).filter((m) => all || !existsSync(shot(m)));
-if (missing.length) {
+if (all || !existsSync(shot("dawn"))) {
   const page = await open(1200, 630, 1.5);
-  for (const name of missing) {
-    await at(page, MOMENTS[name]!);
-    await page.screenshot({ path: shot(name) });
-  }
+  await at(page, 2026);
+  await page.screenshot({ path: shot("dawn") });
+  await page.close();
+}
+if (all || !existsSync(shot("basket"))) {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1.5 });
+  await page.goto(base, { waitUntil: "load" });
+  await page.addStyleTag({
+    content: `html{scroll-behavior:auto!important}header.top,.basket .hud-card,.wb-tag,.label3d{display:none!important}#fig-haul{border:0!important;border-radius:0!important}.wb-view{width:1200px!important;height:660px!important}`,
+  });
+  await page.evaluate(() => document.querySelector("#fig-haul .wb-view")!.scrollIntoView({ block: "start" }));
+  await page.waitForSelector("#fig-haul[data-live]", { state: "attached" });
+  await page.waitForTimeout(3500);
+  await page.locator("#fig-haul .wb-view canvas").first().screenshot({ path: shot("basket") });
   await page.close();
 }
 
 /* ---------- Cards ---------- */
-const GROUP = ["#c3e069", "#c3e069", "#6cc8f7", "#6fd6a0", "#b7a2fb", "#ee9f5f", "#fb7185", "#e6cf6c", "#8fd0c4"];
-/** Sections with an obvious moment. The rest take turns. */
-const CAST: Record<string, string> = {
-  introduction: "dawn", "1": "dawn", "5": "tall", "14": "closing", "15": "felling", "16": "stumps", "17": "felling",
-  "18": "stumps", "20": "tall", "21": "stumps", "22": "tall", "27": "dawn", "28": "thinned",
-};
-const turn = Object.keys(MOMENTS);
 interface Card {
   id: string;
   eyebrow: string;
   title: string;
   tag: string;
-  numeral: string;
+  facts: string;
   colour: string;
-  art: string;
 }
 /** Titles end where a card would have to shrink them: at a bracket, a colon or a list that runs on. */
 const short = (t: string) => {
@@ -138,20 +133,17 @@ const short = (t: string) => {
   if (cut.length <= 46 && cut.length > 7) return cut;
   return bare.split(/, | and /).slice(0, 2).join(" and ");
 };
-const cards: Card[] = entries.map((e, i) => ({
+const words = (v: number) => `${v.toLocaleString("en-US")} words`;
+const cards: Card[] = entries.map((e) => ({
   id: e.id,
   eyebrow: e.group === "Overview" ? "The plan" : e.group.replace(/ \(.+\)$/, ""),
   title: e.id === "introduction" ? "The whole plan" : short(e.title),
   tag: e.id === "introduction" ? "Introduction" : e.label,
-  numeral: e.id.match(/^appendix-(.)$/)?.[1]?.toUpperCase() ?? (e.id === "introduction" ? "" : e.id),
-  colour: GROUP[groups.indexOf(e.group)] ?? "#c3e069",
-  art: CAST[e.id] ?? turn[i % turn.length]!,
+  facts: e.id === "introduction" ? `${entries.length - 1} sections and appendices` : words(e.words),
+  colour: tint(e.group),
 }));
-cards.push(
-  { id: "questions", eyebrow: "Worked examples", title: `${count} timber questions, worked through`, tag: "Questions", numeral: "", colour: "#c3e069", art: "thinned" },
-  { id: "library", eyebrow: "The plan", title: "The full design, open to read", tag: "Library", numeral: "", colour: "#6fd6a0", art: "closing" },
-  { id: "search", eyebrow: "Search", title: "Search the whole plan", tag: "Search", numeral: "", colour: "#6cc8f7", art: "young" },
-);
+cards.push({ id: "library", eyebrow: "The plan", title: "The full design, open to read", tag: `${entries.length - 1} sections`, facts: words(Math.round(entries.reduce((n, e) => n + e.words, 0) / 1000) * 1000), colour: "#6fd6a0" });
+cards.push({ id: "search", eyebrow: "Search", title: "Search the whole plan", tag: `${entries.length - 1} sections`, facts: "Runs in your browser", colour: "#6cc8f7" });
 
 const css = `@font-face{font-family:Inter;src:url(${base}/fonts/inter-latin.woff2);font-weight:100 900}@font-face{font-family:Mono;src:url(${base}/fonts/mono-latin.woff2);font-weight:100 800}
 *{box-sizing:border-box;margin:0}body{width:1200px;overflow:hidden;background:#060907;color:#fff;font-family:Inter;font-optical-sizing:auto;-webkit-font-smoothing:antialiased}
@@ -165,25 +157,50 @@ const css = `@font-face{font-family:Inter;src:url(${base}/fonts/inter-latin.woff
 .foot{position:absolute;left:64px;bottom:48px;display:flex;gap:12px;z-index:2}
 .pill{font:600 19px/1 Mono;padding:12px 17px;border-radius:13px;border:1px solid color-mix(in srgb,var(--c) 44%,transparent);background:color-mix(in srgb,var(--c) 14%,#060907);color:color-mix(in srgb,var(--c) 50%,#fff)}
 .pill.b{border-color:rgb(255 255 255/.16);background:rgb(9 13 10/.82);color:#d5dccb;font-weight:500}
+.site{padding:12px 6px;font:600 20px/1 Mono;color:#fff}
 h1{font-weight:800;letter-spacing:-.052em;line-height:.99;padding-bottom:.08em}
 h1 em{font-style:normal;background:linear-gradient(100deg,#e4f39a,#c3e069 28%,#e6b75c 62%,#d96f3d);-webkit-background-clip:text;color:transparent;padding:0 .06em .12em 0;margin-right:-.06em}`;
+const foot = (...pills: string[]) => `<div class="foot">${pills.map((p, i) => `<span class="pill${i ? " b" : ""}">${escape(p)}</span>`).join("")}<span class="site">franken-forestry.com</span></div>`;
+/** A section's own drawing fills the right of its card, in the colour of its part. */
 const pageCard = (c: Card, h: number) => `<div class="card" style="--c:${c.colour};--h:${h}px"><style>
-.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 8%,rgb(6 9 7/.9) 36%,rgb(6 9 7/.35) 62%,transparent 82%),linear-gradient(0deg,rgb(6 9 7/.75),transparent 34%)}
-.num{position:absolute;right:52px;bottom:-34px;font-size:${c.numeral.length > 2 ? 250 : c.numeral.length > 1 ? 330 : 400}px;line-height:1;font-weight:800;letter-spacing:-.07em;color:color-mix(in srgb,var(--c) 26%,transparent);z-index:1}
-.copy{position:absolute;left:64px;top:122px;bottom:122px;width:690px;display:flex;flex-direction:column;justify-content:center;z-index:2}
+.back{position:absolute;inset:0;background:radial-gradient(620px 520px at 75% 48%,color-mix(in srgb,var(--c) 26%,transparent),transparent 72%),radial-gradient(900px 500px at 8% 112%,color-mix(in srgb,var(--c) 11%,transparent),transparent 70%)}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgb(255 255 255/.045) 1px,transparent 1px),linear-gradient(90deg,rgb(255 255 255/.045) 1px,transparent 1px);background-size:60px 60px;mask-image:radial-gradient(760px 520px at 76% 48%,#000,transparent 78%)}
+.drawing{position:absolute;right:16px;top:50%;width:${h > 615 ? 704 : 680}px;transform:translateY(-52%)}
+.drawing svg{display:block;width:100%;height:auto;overflow:visible}
+.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 34%,rgb(6 9 7/.8) 46%,transparent 58%)}
+.copy{position:absolute;left:64px;top:128px;bottom:128px;width:540px;display:flex;flex-direction:column;justify-content:center;z-index:2}
 h1{margin-top:22px;text-wrap:balance}
-</style><img class="art" src="${base}/.art/${c.art}.png"><div class="veil"></div>${c.numeral ? `<span class="num">${c.numeral}</span>` : ""}<div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">${escape(c.eyebrow)}</p><h1 data-fit>${escape(c.title)}</h1></div><div class="foot"><span class="pill">${escape(c.tag)}</span><span class="pill b">franken-forestry.com</span></div><i class="line"></i></div>`;
+</style><i class="back"></i><i class="grid"></i><div class="drawing">${draw(c.id, { colour: c.colour })}</div><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">${escape(c.eyebrow)}</p><h1 data-fit>${escape(c.title.replace(/"([^"]+)"/g, "“$1”"))}</h1></div>${foot(c.tag, c.facts)}<i class="line"></i></div>`;
+/** What the sample tract gives up at three of its steps. */
+const tiles: [value: string, label: string, colour: string][] = [
+  [dollars(facts.lead, 0), "between two bids", "#c3e069"],
+  [`+${dollars(facts.haul, 0)}`, "from the same 12 trucks", "#ee9f5f"],
+  [dollars(facts.short, 0), "short at the mill", "#fb7185"],
+];
 const homeCard = (h: number) => `<div class="card" style="--c:#c3e069;--h:${h}px"><style>
-.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 3%,rgb(6 9 7/.92) 28%,rgb(6 9 7/.4) 50%,transparent 66%),linear-gradient(0deg,rgb(6 9 7/.8),transparent 30%)}
-.copy{position:absolute;left:64px;top:${h > 615 ? 142 : 130}px;width:800px;z-index:2}
-h1{margin-top:24px;font-size:104px;line-height:.95}
-</style><img class="art" src="${base}/.art/dawn.png"><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">Free timber tools</p><h1>Run the<br>numbers <em>before<br>you cut</em>.</h1></div><div class="foot"><span class="pill">Bids, hauling, mill audits, harvest timing</span><span class="pill b">franken-forestry.com</span></div><i class="line"></i></div>`;
+.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 3%,rgb(6 9 7/.9) 30%,rgb(6 9 7/.3) 56%,rgb(6 9 7/.12) 72%),linear-gradient(0deg,rgb(6 9 7/.88),transparent 34%)}
+.copy{position:absolute;left:64px;top:${h > 615 ? 142 : 128}px;width:820px;z-index:2}
+h1{margin-top:20px;font-size:106px;line-height:.95}
+.tiles{position:absolute;right:52px;top:${h > 615 ? 112 : 97}px;width:314px;display:grid;gap:14px;z-index:2}
+.tiles div{padding:19px 24px 20px;border:1.5px solid color-mix(in srgb,var(--k) 50%,transparent);border-left:7px solid var(--k);border-radius:20px;background:rgb(8 11 8/.84);box-shadow:0 24px 50px -20px #000}
+.tiles b{display:block;font-size:50px;font-weight:800;line-height:1.04;letter-spacing:-.05em;color:color-mix(in srgb,var(--k) 72%,#fff)}
+.tiles span{font-size:22px;font-weight:550;letter-spacing:-.015em;color:#e4e9dc}
+</style><img class="art" src="${base}/.art/dawn.png"><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">Free timber tools</p><h1>Run the<br>numbers <em>before<br>you cut</em>.</h1></div><div class="tiles">${tiles.map(([v, l, k]) => `<div style="--k:${k}"><b>${v}</b><span>${l}</span></div>`).join("")}</div><div class="foot"><span class="site">franken-forestry.com</span></div><i class="line"></i></div>`;
+const asks = ["Which bid leaves the most cash?", "Which loads go to which mill?", "Did the mill pay for every truck?"];
+const questionsCard = (h: number) => `<div class="card" style="--c:#ee9f5f;--h:${h}px"><style>
+.art{width:1296px;max-width:none}
+.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 6%,rgb(6 9 7/.93) 32%,rgb(6 9 7/.45) 54%,transparent 74%),linear-gradient(0deg,rgb(6 9 7/.9),transparent 32%)}
+.copy{position:absolute;left:64px;top:${h > 615 ? 126 : 112}px;width:640px;z-index:2}
+h1{margin-top:18px;font-size:92px;line-height:.94}
+.asks{display:grid;gap:9px;justify-items:start;margin-top:18px}
+.asks span{padding:8px 16px;border:1.5px solid rgb(255 255 255/.2);border-radius:14px;background:rgb(8 11 8/.8);font-size:23px;font-weight:600;letter-spacing:-.02em;color:#f3f6ec}
+</style><img class="art" src="${base}/.art/basket.png"><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">With the command to run</p><h1><em>${count}</em> timber<br>questions</h1><div class="asks">${asks.map((a) => `<span>${a}</span>`).join("")}</div></div><div class="foot"><span class="site">franken-forestry.com/questions</span></div><i class="line"></i></div>`;
 
 const manifestPath = join(dir, "manifest.json");
 const manifest: Record<string, string> = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : {};
 // A card is redrawn when its markup changes. A change to the scenes themselves needs --all.
 const key = (html: string) => Bun.hash((css + html).replaceAll(base, "")).toString(16);
-const jobs = [{ id: "home", draw: homeCard }, ...cards.map((c) => ({ id: c.id, draw: (h: number) => pageCard(c, h) }))];
+const jobs = [{ id: "home", draw: homeCard }, { id: "questions", draw: questionsCard }, ...cards.map((c) => ({ id: c.id, draw: (h: number) => pageCard(c, h) }))];
 const due = jobs.filter(
   ({ id, draw }) => all || manifest[id] !== key(draw(630)) || !existsSync(join(dir, `${id}.jpg`)) || !existsSync(join(dir, `${id}-wide.jpg`)),
 );
@@ -202,12 +219,12 @@ await Promise.all(
           const t = document.querySelector<HTMLElement>("[data-fit]");
           const box = t?.parentElement;
           if (t && box)
-            for (let s = 112; s >= 44; s -= 2) {
+            for (let s = 100; s >= 40; s -= 2) {
               t.style.fontSize = `${s}px`;
               if (t.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight) break;
             }
         });
-        await page.screenshot({ path: join(dir, `${job.id}${suffix}.jpg`), type: "jpeg", quality: job.id === "home" ? 90 : 84 });
+        await page.screenshot({ path: join(dir, `${job.id}${suffix}.jpg`), type: "jpeg", quality: job.id === "home" || job.id === "questions" ? 90 : 86 });
       }
       manifest[job.id] = key(job.draw(630));
     }

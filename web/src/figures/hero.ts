@@ -26,8 +26,10 @@ import {
   WebGLRenderer,
   type BufferGeometry,
 } from "three";
+import { read, type Role } from "../model/roles";
 import { END, project, START, type Year } from "../model/stand";
 import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth } from "./lib";
+import { patch } from "./patch";
 
 const FT = 0.3048;
 const HALF = 44;
@@ -540,12 +542,90 @@ export default async function (root: HTMLElement) {
     const y = now();
     return `${y.year}${y.event ? `, ${EVENT[y.event]}` : ""}`;
   };
+  /* What the acre looks like to the person reading it. */
+  const readout = $(root, "[data-read]");
+  let role: Role = "owner";
+  const explain = () => {
+    const y = now();
+    patch(readout, read(role, y, runs.no[0]!).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(""));
+  };
+  seg(root, "role", (v) => {
+    role = v as Role;
+    explain();
+  });
+
+  /* Labels pinned to one tree of each generation: its top, its trunk and the ground beside it. */
+  const pins = Object.fromEntries(["top", "trunk", "floor"].map((n) => {
+    const el = $(root, `[data-pin="${n}"]`);
+    return [n, { el, value: $(el, "b"), text: $(el, ".t"), at: new Vector3(), said: "" }];
+  }));
+  /* Where there is room for each label, as shares of the picture: clear of the headline, the role card and each other. */
+  const ROOM: Record<string, [number, number]> = small ? { top: [0.2, 0.42], trunk: [0.56, 0.72], floor: [0.12, 0.83] } : { top: [0.55, 0.2], trunk: [0.79, 0.6], floor: [0.56, 0.72] };
+  type Spot = { x: number; z: number; size: number };
+  let chosen: { from: number; top: Spot; trunk: Spot; floor: Spot }[] = [];
+  const settle = () => {
+    const at = new Vector3();
+    camera.updateMatrixWorld();
+    chosen = generations.map((g) => {
+      // How tall the trees are part of the way through their time; the last planting has only just begun when the clock stops.
+      const here = (runs.yes.find((y) => y.year >= g.from + 8 && y.height)?.height ?? 20) * FT;
+      const pick = (n: string, up: (t: Spot) => number) => {
+        const [x, y] = ROOM[n]!;
+        let best: Spot = g.trees[0]!;
+        let least = Infinity;
+        for (const t of g.trees) {
+          if (t.thinned || t.luck > 0.3) continue;
+          at.set(t.x, ground(t.x, t.z) + up(t), t.z).project(camera);
+          if (at.z > 1) continue;
+          const off = (at.x * 0.5 + 0.5 - x) ** 2 * 2 + (0.5 - at.y * 0.5 - y) ** 2;
+          if (off < least) [least, best] = [off, t];
+        }
+        return best;
+      };
+      return { from: g.from, top: pick("top", (t) => here * t.size * 0.93), trunk: pick("trunk", () => 1.5), floor: pick("floor", () => 0.1) };
+    });
+  };
+  const spotted = new Vector3();
+  const pinned = () => {
+    const y = now();
+    const g = chosen.findLast((x) => s.year >= x.from);
+    if (!g) return;
+    const h = y.height * FT;
+    const say = (n: string, x: number, up: number, z: number, text: string, value: string, on: boolean) => {
+      const p = pins[n]!;
+      p.at.set(x, ground(x, z) + up, z);
+      if (p.said !== text + value) {
+        p.said = text + value;
+        p.text.textContent = text;
+        p.value.textContent = value;
+      }
+      p.el.classList.toggle("off", !on);
+    };
+    const up = y.height > 12;
+    say("top", g.top.x, h * g.top.size * 0.93, g.top.z, "Mean height", `${y.height.toFixed(0)} ft`, up);
+    say("trunk", g.trunk.x, Math.min(1.5, h * 0.4), g.trunk.z, "Trunk", `${y.dbh.toFixed(1)} in`, up);
+    if (y.trees) say("floor", g.floor.x, 0.1, g.floor.z, y.height > 12 ? "Trees an acre" : "Seedlings an acre", fmt(y.trees), true);
+    else say("floor", g.floor.x, 0.1, g.floor.z, y.event === "cut" ? "Final cut" : "Waiting to replant", String(y.year), true);
+  };
+  const place = () => {
+    const w = canvas.clientWidth;
+    const tall = canvas.clientHeight;
+    for (const p of Object.values(pins)) {
+      spotted.copy(p.at).project(camera);
+      const x = (spotted.x * 0.5 + 0.5) * w;
+      const y = (0.5 - spotted.y * 0.5) * tall;
+      p.el.style.transform = `translate(${(x - 11).toFixed(1)}px, ${(y - 54).toFixed(1)}px)`;
+    }
+  };
+
   let shown = "";
   const tell = () => {
     const y = now();
     const key = `${y.year}${s.thin}${y.event}${y.trees}`;
     if (key === shown) return;
     shown = key;
+    explain();
+    pinned();
     volume.textContent = fmt(y.volume);
     trees.textContent = fmt(y.trees);
     removed.textContent = fmt(y.removed);
@@ -566,6 +646,7 @@ export default async function (root: HTMLElement) {
     camera.updateMatrixWorld();
     uniforms.unview.value = camera.matrixWorld.clone().multiply(camera.projectionMatrixInverse);
     renderer.render(scene, camera);
+    place();
   };
   /* A phone or an old laptop that cannot keep up gets fewer pixels, never fewer trees. */
   let full = 1;
@@ -663,6 +744,8 @@ export default async function (root: HTMLElement) {
       else camera.clearViewOffset();
       camera.fov = width >= 1000 ? 40 : 50;
       camera.updateProjectionMatrix();
+      settle();
+      pinned();
       render();
       ticker.poke();
     },

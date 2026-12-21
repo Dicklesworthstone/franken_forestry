@@ -1,5 +1,5 @@
 /** Every county in the Forest Service's timberland inventory, lit where its sampling error is small enough. */
-import { $, $$, fit, fmt, range, seg } from "./lib";
+import { $, $$, fit, fmt, onWidth, range, seg } from "./lib";
 import { patch } from "./patch";
 
 /** Name, state, four estimates each followed by its sampling error in percent, and the outline. */
@@ -20,6 +20,22 @@ export function said(measure: number, limit: number, pass: number) {
   const what = ["timberland acres", "standing wood", "annual net growth", "annual removals"][measure]!;
   return `<b>${fmt(pass)} of ${fmt(AREAS)} reporting areas</b> have an estimate of ${what} with a sampling error of ${limit}% or less.`;
 }
+/** How many reporting areas fall at each sampling error, with the ones inside the limit lit. */
+export function spread(errors: number[], limit: number, w: number) {
+  const h = 190;
+  const bins = new Array<number>(21).fill(0);
+  // Five points to a bar. An error on a boundary belongs to the bar that ends there, and the last bar holds the rest.
+  for (const e of errors) bins[Math.min(20, Math.max(0, Math.ceil(e / 5) - 1))]!++;
+  const most = Math.max(1, ...bins);
+  const wide = w / bins.length;
+  const b = h - 24;
+  const bars = bins.map((v, i) => {
+    const tall = (v / most) * (b - 26);
+    return `<rect class="${(i + 1) * 5 <= limit && i < 20 ? "in" : ""}" x="${(i * wide + 1).toFixed(1)}" y="${(b - tall).toFixed(1)}" width="${(wide - 2).toFixed(1)}" height="${Math.max(v ? 1.5 : 0, tall).toFixed(1)}" rx="2"/>`;
+  });
+  const x = (limit / 5) * wide;
+  return `<svg class="chart spreadmap" viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Reporting areas by sampling error">${bars.join("")}<path class="limit" d="M${x.toFixed(1)} 4V${b}"/><text class="t" x="0" y="${h - 6}">0%</text><text class="t" x="${(10 * wide).toFixed(1)}" y="${h - 6}" text-anchor="middle">50%</text><text class="t" x="${w}" y="${h - 6}" text-anchor="end">over 100%</text></svg>`;
+}
 const big = (v: number) => (v >= 1e9 ? `${fmt(v / 1e9, 2)} billion` : v >= 1e6 ? `${fmt(v / 1e6, 1)} million` : fmt(v));
 
 export default async function (root: HTMLElement) {
@@ -30,6 +46,9 @@ export default async function (root: HTMLElement) {
   const g = canvas.getContext("2d")!;
   const answer = $(root, "[data-said]");
   const card = $(root, "[data-card]");
+  const bars = $(root, "[data-spread]");
+  const tally = $(root, "[data-tally]");
+  let side = 320;
 
   const shapes = counties.map(([name, state, values, rings]) => {
     const path = new Path2D();
@@ -85,6 +104,8 @@ export default async function (root: HTMLElement) {
       g.stroke(c.path);
     }
     patch(answer, said(s.measure, s.limit, pass));
+    tally.textContent = fmt(pass);
+    patch(bars, spread(shapes.map(error).filter((e) => e !== null), s.limit, side));
   };
   let queued = 0;
   const soon = () => (queued ||= requestAnimationFrame(() => ((queued = 0), draw())));
@@ -148,6 +169,10 @@ export default async function (root: HTMLElement) {
     show(found[1]);
   });
 
+  onWidth(bars, (w) => {
+    side = w;
+    soon();
+  });
   range(root, "limit", (v) => `${v}%`, (v) => {
     s.limit = v;
     if (s.over >= 0) show(s.over);

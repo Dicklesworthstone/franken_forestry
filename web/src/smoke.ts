@@ -40,6 +40,50 @@ const slide = (page: Page, fig: string, name: string, value: number) =>
     [fig, name, value] as const,
   );
 
+/** Check the current plan. The best price is visible even before the first move. */
+async function dispatch(page: Page) {
+  const figure = page.locator("#fig-haul");
+  const sum = figure.locator("[data-sum]");
+  const total = async (cents: number | "") => assert.equal(await sum.getAttribute("data-sum"), String(cents));
+  const best = figure.locator("[data-best]");
+  const reset = figure.locator("[data-reset]");
+  assert.equal(await figure.locator("[data-load]").count(), 12);
+  await total(776640);
+
+  const truck = figure.locator("[data-load=T01]");
+  await truck.press("Enter");
+  assert.equal(await truck.getAttribute("aria-pressed"), "true");
+  assert(await figure.locator("[data-drop=Ridge]").isDisabled());
+  const fork = figure.locator("[data-drop=Fork]");
+  await fork.press("Enter");
+  assert(await truck.evaluate((el) => el === document.activeElement), "Keyboard focus lost after sending T01");
+  await total(771642);
+  await figure.locator("[data-load=T02]").press("Enter");
+  assert(await fork.isDisabled(), "Fork should be full");
+  await reset.click();
+  await total(776640);
+
+  for (const [mill, fit] of [["Fork", 11], ["Valley", 10]] as const) {
+    const gate = figure.locator(`[data-gate=${mill}]`);
+    await gate.click();
+    await total("");
+    assert((await figure.locator(".answer").innerText()).replace(/\s+/g, " ").includes(`${fit} of the 12 loads fit`));
+    await gate.click();
+    await total(776640);
+  }
+  await figure.locator("[data-gate=Ridge]").click();
+  await total("");
+  assert.match(await truck.innerText(), /Waiting/);
+  assert.match((await truck.getAttribute("aria-label"))!, /waiting at Ridge, closed/);
+  await best.click();
+  await total(761351);
+  await reset.click();
+  await best.click();
+  await total(917280);
+  assert.equal(await figure.locator("[data-load].moved").count(), 8);
+  await sum.filter({ hasText: "$9,172.80" }).waitFor({ timeout: 5_000 });
+}
+
 async function figures() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   await page.goto("/");
@@ -54,12 +98,14 @@ async function figures() {
   const thinned = await read("volume");
   await page.locator("#fig-hero [data-seg=thin] button", { hasText: "Leave it alone" }).click();
   assert((await read("volume")) > thinned, "Leaving the stand alone should leave more standing in 2030");
+  await page.locator("#fig-hero [data-seg=role] button", { hasText: "Forester" }).click();
+  assert.match(await page.locator("#fig-hero [data-read]").innerText(), /Basal area/);
+  assert.equal(await page.locator(".steps .step").count(), 6);
 
   /* Every figure mounts when it comes on screen. */
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 11);
-  // The authority list is drawn by the server and has nothing to run.
-  for (const id of ids) if (id !== "fig-authority") await mounted(page, id);
+  assert.equal(ids.length, 12);
+  for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
 
   /* The answers the README prints, and what changes them. */
@@ -70,8 +116,12 @@ async function figures() {
   assert.match(await said("fig-cruise"), /\$5,356\.50/);
   await slide(page, "fig-cruise", "fee", 8_000);
   assert.doesNotMatch(await said("fig-cruise"), /\$5,356\.50/);
-  await page.locator("#fig-dispatch [data-best], #fig-haul [data-best]").first().click();
-  await page.locator(".race", { hasText: "$9,172.80" }).waitFor();
+  assert.match(await page.locator("#fig-cut [data-said]").innerText(), /\$6 a stem/);
+  await page.locator("#fig-cut [data-seg=first] button", { hasText: "One quarter up" }).click();
+  assert.match(await page.locator("#fig-cut [data-said]").innerText(), /Best of every way to cut it/);
+  await mounted(page, "fig-haul");
+  await page.locator("#fig-haul[data-live]").waitFor({ timeout: 20_000 });
+  await dispatch(page);
   assert.match(await said("fig-audit"), /gross shortage of \$1,180\.00/);
   await page.locator("#fig-audit [data-seg=statement] button", { hasText: "Corrected" }).click();
   assert.match(await said("fig-audit"), /Every ticket is credited/);
@@ -88,6 +138,16 @@ async function figures() {
   await page.locator("[data-ask='223']").click();
   assert(await page.locator("#ask-223").isVisible());
   assert(!(await page.locator("#ask-106").isVisible()));
+  assert.match(await said("fig-chain"), /The chain checks out/);
+  await slide(page, "fig-chain", "price", 35);
+  assert.match(await said("fig-chain"), /Caught at line 3/);
+  await page.locator("#fig-chain [data-toggle=relink]").click();
+  assert.match(await said("fig-chain"), /Caught by the receipt/);
+  await page.locator("#fig-chain [data-undo]").click();
+  assert.match(await said("fig-chain"), /The chain checks out/);
+  await page.locator("[data-tab=audit]").click();
+  assert(await page.locator("#run-audit").isVisible());
+  assert(!(await page.locator("#run-compare").isVisible()));
 
   // Only the header and the palette are fixed to the window.
   const fixed = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => getComputedStyle(e).position === "fixed").map((e) => e.className));
@@ -176,7 +236,10 @@ async function phones() {
     await phone.goto(path);
     await phone.evaluate(() => document.fonts.ready);
     if (path === "/")
-      assert(await phone.locator(".stats b").evaluateAll((els) => els.length === 5 && els.every((e) => e.scrollWidth <= e.clientWidth)), "A headline number overflows");
+      assert(
+        await phone.locator(".step-pay b, .tiles a").evaluateAll((els) => els.length === 24 && els.every((e) => e.scrollWidth <= Math.ceil(e.getBoundingClientRect().width))),
+        "A headline number overflows",
+      );
     const end = await phone.evaluate(() => document.documentElement.scrollHeight);
     for (let y = 0; y < Math.min(end, 30_000); y += 2500) {
       await phone.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), y);
@@ -200,10 +263,39 @@ async function plain() {
   const page = await context.newPage();
   await page.goto("/");
   assert.match(await page.locator("#fig-bids .answer").innerText(), /Take Ridge/);
+  assert(await page.locator("#fig-haul [data-sketch] svg").isVisible());
+  assert.equal(await page.locator("#fig-haul [data-load]").count(), 12);
+  assert.equal(await page.locator("#fig-haul [data-sum]").innerText(), "$7,766.40");
   assert(await page.locator("#ask-325").isVisible());
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask:visible").count(), 120);
   await context.close();
+}
+
+/** A failed scene download must leave a working map and keyboard controls. */
+async function flatDispatch() {
+  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 393, height: 800 }, reducedMotion: "reduce" }));
+  await page.route("**/assets/basket-*.js", (route) => route.abort("failed"));
+  await page.goto("/");
+  await mounted(page, "fig-haul");
+  await page.locator("#fig-haul[data-flat] [data-sketch] svg").waitFor({ timeout: 10_000 });
+  await dispatch(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 393, 780, 900, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const visible = await page.locator("#fig-haul").evaluate((root) => {
+      const frame = root.querySelector(".wb-view")!.getBoundingClientRect();
+      const panels = [...root.querySelectorAll(".hud-card")].map((el) => el.getBoundingClientRect());
+      return [...root.querySelectorAll("[data-sketch] text, [data-sketch] .pad")].filter((el) => {
+        const b = el.getBoundingClientRect();
+        return b.left >= frame.left && b.right <= frame.right && b.top >= frame.top && b.bottom <= frame.bottom &&
+          !panels.some((p) => b.left < p.right && b.right > p.left && b.top < p.bottom && b.bottom > p.top);
+      }).length;
+    });
+    assert.equal(visible, 6, `A mill or its name is obscured at ${width}px`);
+    assert.equal(await overflow(page), 0);
+  }
+  await page.close();
 }
 
 /** Visitors who ask for less motion get a still stand that the slider moves. */
@@ -219,7 +311,7 @@ async function calm() {
 }
 
 try {
-  await Promise.all([figures(), pages(), phones(), plain(), calm()]);
+  await Promise.all([figures(), pages(), phones(), plain(), calm(), flatDispatch()]);
   assert.deepEqual(errors, []);
   console.log(`${base}: figures, search, share cards, phones, no-JavaScript and reduced-motion checks passed.`);
 } finally {

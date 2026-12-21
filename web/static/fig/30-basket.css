@@ -1,0 +1,638 @@
+/* ---------- The wood basket: twelve trucks, three mills ----------
+ * .basket     the whole figure body; --h is the height of the scene
+ * .wb-view    the scene, .wb-shade its darkened edges, .wb-sketch the flat map under it until it is live
+ * .wb-live    the panels, the strip and the board, redrawn together
+ */
+.basket {
+  --h: clamp(34rem, 55vw, 47rem);
+  position: relative;
+}
+.basket .saw {
+  --k: #ee9f5f;
+}
+.basket .chip {
+  --k: #e6cf6c;
+}
+.basket .pulp {
+  --k: #6fd6a0;
+}
+.basket .wb-view {
+  height: var(--h);
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(120% 90% at 50% 0%, #2a2d20 0%, #14170f 60%, #0a0d09 100%);
+}
+.basket .wb-view > canvas {
+  opacity: 0;
+  transition: opacity 0.9s;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-live] .wb-view > canvas {
+  opacity: 1;
+}
+.wb-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgb(6 9 7 / 0.62), transparent 26%),
+    linear-gradient(to top, rgb(6 9 7 / 0.6), transparent 24%),
+    radial-gradient(95% 105% at 52% 54%, transparent 52%, rgb(6 9 7 / 0.72) 100%);
+}
+
+/* The flat map */
+.wb-sketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: opacity 0.9s;
+}
+[data-live] .wb-sketch {
+  opacity: 0;
+}
+.wb-sketch .road {
+  fill: none;
+  stroke: #5d5344;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wb-sketch .road.main {
+  stroke: #6b6a63;
+  stroke-width: 8;
+}
+.wb-sketch .road.dirt {
+  stroke-width: 4;
+}
+.wb-sketch .tract {
+  fill: rgb(150 106 66 / 0.22);
+  stroke: rgb(190 140 90 / 0.4);
+  stroke-dasharray: 3 3;
+}
+.wb-sketch .pad {
+  fill: #2a2a22;
+  stroke: #55513f;
+}
+.wb-sketch g rect:not(.pad) {
+  fill: var(--k);
+}
+.wb-sketch g rect.free {
+  fill: none;
+  stroke: #6f6a55;
+  stroke-width: 0.7;
+}
+.wb-sketch .shut {
+  opacity: 0.45;
+}
+.wb-sketch text {
+  fill: #fff;
+  font: 700 8px var(--sans);
+  text-anchor: middle;
+}
+/* Keep the three mill names below the desktop panels and inside the map on phones. */
+@media (min-width: 900px) {
+  .wb-sketch {
+    top: auto;
+    height: calc(100% - 10rem);
+  }
+}
+@media (max-width: 430px) {
+  .wb-sketch text {
+    font-size: 10px;
+  }
+}
+
+/* ---------- Panels ---------- */
+.basket .wb-live > * {
+  margin: 0;
+}
+.basket .hud-card {
+  border-radius: 1rem;
+  background: rgb(10 12 9 / 0.72);
+}
+.basket .hud-card p,
+.basket .hud-card table {
+  margin: 0;
+}
+.basket .hud-card .micro {
+  margin-bottom: 0.35rem;
+  font-size: 0.64rem;
+  text-align: left;
+}
+.wb-total {
+  width: 19.5rem;
+}
+.basket .wb-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7rem;
+}
+.basket .wb-sum b {
+  font: 600 2rem/1.15 var(--mono);
+  letter-spacing: -0.045em;
+  color: #fff;
+}
+.basket .wb-sum.open b {
+  font-size: 1.5rem;
+  line-height: 2.3rem;
+  color: #fda4b1;
+}
+.basket .wb-sum span {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.basket .race {
+  display: block;
+  margin-top: 0.6rem;
+}
+.basket .race p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: var(--soft);
+}
+.basket .race p b {
+  font: 600 0.78rem/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+/* The whole track is the best plan; what is hatched is still to find. */
+.basket .race > i {
+  display: block;
+  height: 0.55rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: repeating-linear-gradient(115deg, rgb(221 236 205 / 0.26) 0 2px, rgb(221 236 205 / 0.09) 2px 6px);
+}
+.basket .race > i > i {
+  display: block;
+  height: 100%;
+  border-radius: 1rem;
+  background: var(--chapter);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--chapter) 60%, transparent);
+  transition: width 1.1s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s;
+}
+.basket .wb-total.done .race > i > i {
+  background: var(--life);
+  box-shadow: 0 0 18px -2px rgb(195 224 105 / 0.7);
+}
+.basket .wb-total.done .wb-sum b {
+  color: var(--life-2);
+}
+
+.basket .wb-worth {
+  max-width: none;
+  padding-bottom: 0.6rem;
+}
+.wb-worth table {
+  border-collapse: collapse;
+}
+.wb-worth caption {
+  padding: 0;
+}
+.wb-worth thead th {
+  padding: 0.1rem 0 0.35rem 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--soft);
+  transition: opacity 0.3s;
+}
+.wb-worth thead th::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.38rem;
+  border-radius: 0.15rem;
+  background: var(--k);
+}
+.wb-worth tbody th {
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-align: left;
+  color: #fff;
+}
+.wb-worth tbody td {
+  position: relative;
+  min-width: 6.1rem;
+  height: 1.95rem;
+  padding: 0 0 0.35rem 0.75rem;
+  font: 500 0.74rem/1.2 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+  vertical-align: middle;
+  transition: opacity 0.3s;
+}
+.wb-worth tbody td i {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.24rem;
+  height: 3px;
+  max-width: calc(100% - 0.75rem);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--k) 34%, transparent);
+}
+.wb-worth tbody td.first {
+  font-weight: 700;
+  color: #fff;
+}
+.wb-worth tbody td.first i {
+  background: var(--k);
+}
+.wb-worth tbody td.none {
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  letter-spacing: 0;
+  color: var(--faint);
+}
+.wb-worth .dim {
+  opacity: 0.28;
+}
+.wb-worth tr.shut {
+  opacity: 0.4;
+}
+
+.basket .wb-said {
+  top: calc(var(--h) - 0.9rem);
+  bottom: auto;
+  max-width: 25rem;
+  padding: 0.75rem 1rem 0.8rem;
+  border-left: 3px solid var(--chapter);
+  transform: translateY(-100%);
+}
+.basket .wb-said .answer {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.basket .wb-said .answer b {
+  font: 700 0.95rem/1.45 var(--sans);
+  letter-spacing: -0.01em;
+}
+.basket .wb-total.done ~ .wb-said {
+  border-left-color: var(--life);
+}
+
+/* ---------- Labels in the scene ---------- */
+.basket .wb-tag {
+  gap: 0.3rem 0.6rem;
+  padding: 0.42rem 0.7rem 0.46rem;
+  border-radius: 0.75rem;
+  background: rgb(10 12 9 / 0.8);
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.8);
+  transition:
+    opacity 0.25s,
+    border-color 0.25s,
+    background-color 0.25s;
+}
+.basket .wb-tag::before {
+  content: none;
+}
+.basket .wb-tag::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--at);
+  width: 1px;
+  height: var(--stem);
+  background: linear-gradient(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12));
+}
+.wb-tag strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.basket .wb-tag b {
+  font-size: 0.86rem;
+}
+.wb-tag small {
+  font: 500 0.72rem/1 var(--mono);
+  color: var(--muted);
+}
+.wb-tag .pips {
+  display: flex;
+  gap: 0.18rem;
+}
+.wb-tag .pips i {
+  width: 0.5rem;
+  height: 0.72rem;
+  border: 1px solid rgb(221 236 205 / 0.42);
+  border-radius: 0.14rem;
+}
+.wb-tag .pips i[class]:not([class=""]) {
+  border-color: transparent;
+  background: var(--k);
+}
+.basket .wb-tag.of-mill {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+}
+.basket .wb-tag.of-mill > :is(b, small) {
+  justify-self: end;
+}
+.wb-tag em {
+  grid-column: 1 / -1;
+  font: 600 0.74rem/1.3 var(--mono);
+  letter-spacing: -0.01em;
+  color: var(--faint);
+}
+.wb-tag em.yes {
+  color: #ffc48d;
+}
+.basket .wb-tag.open {
+  border-color: color-mix(in srgb, var(--chapter) 70%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+}
+.basket .wb-tag.aim.open {
+  background: color-mix(in srgb, var(--chapter) 26%, rgb(10 12 9 / 0.86));
+  border-color: var(--chapter);
+}
+.basket .wb-tag.shut {
+  border-color: rgb(251 113 133 / 0.5);
+}
+.basket .wb-tag b.shut {
+  color: #fda4b1;
+}
+.basket .wb-tag.of-truck {
+  z-index: 2;
+  border-color: rgb(255 255 255 / 0.5);
+}
+.basket .wb-tag.of-truck::after {
+  content: none;
+}
+
+/* ---------- The strip and the board ---------- */
+.wb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem var(--inset) 0.9rem;
+}
+.basket .wb-bar .legend {
+  gap: 0.3rem 1.1rem;
+  margin: 0 0 0 auto;
+}
+.wb-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.wb-mill {
+  padding: 0.75rem 1.1rem 1.1rem var(--inset);
+  transition: background-color 0.25s;
+}
+.wb-mill + .wb-mill {
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--line);
+}
+.wb-mill:last-child {
+  padding-right: var(--inset);
+}
+.wb-mill.target {
+  background: color-mix(in srgb, var(--chapter) 7%, transparent);
+}
+.wb-mill header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.6rem;
+  margin-bottom: 0.55rem;
+}
+.wb-mill h4 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.wb-mill header p {
+  flex: 1;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.wb-mill.shut header p {
+  color: #fda4b1;
+}
+.wb-send {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px dashed var(--line-2);
+  border-radius: 0.75rem;
+  background: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--faint);
+}
+.wb-mill.asking .wb-send {
+  display: block;
+}
+.wb-mill.asking header p {
+  display: none;
+}
+.wb-send:not(:disabled) {
+  border: 1px solid var(--chapter);
+  background: color-mix(in srgb, var(--chapter) 24%, transparent);
+  color: #fff;
+}
+.wb-send:not(:disabled):hover {
+  background: color-mix(in srgb, var(--chapter) 38%, transparent);
+}
+.wb-gate {
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--line-2);
+  border-radius: 99rem;
+  background: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+.wb-gate:hover {
+  border-color: var(--line-3);
+  color: #fff;
+}
+.wb-gate[aria-pressed="true"] {
+  border-color: rgb(251 113 133 / 0.55);
+  color: #fda4b1;
+}
+.wb-yard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr));
+  gap: 0.4rem;
+}
+.wb-truck,
+.wb-free {
+  min-height: 2.75rem;
+  border-radius: 0.6rem;
+}
+.wb-free {
+  border: 1px dashed var(--line-2);
+}
+.wb-truck {
+  position: relative;
+  display: grid;
+  align-content: center;
+  padding: 0.2rem 0.5rem 0.25rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--k) 34%, transparent);
+  background: color-mix(in srgb, var(--k) 10%, #0c110d);
+  text-align: left;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.wb-truck::before {
+  content: "";
+  position: absolute;
+  inset: 0.45rem auto 0.45rem 0.34rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--k);
+}
+.wb-truck b {
+  font: 600 0.76rem/1.25 var(--mono);
+  color: #fff;
+}
+.wb-truck span {
+  font: 500 0.74rem/1.25 var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+}
+.wb-truck:hover {
+  border-color: var(--k);
+  background: color-mix(in srgb, var(--k) 20%, #0c110d);
+}
+.wb-truck.moved::after {
+  content: "";
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--life);
+}
+.wb-truck[aria-pressed="true"] {
+  border-color: #fff;
+  background: color-mix(in srgb, var(--k) 34%, #0c110d);
+  box-shadow: 0 0 0 1px #fff;
+}
+.wb-mill.shut .wb-truck {
+  border-style: dashed;
+  opacity: 0.75;
+}
+
+@media (max-width: 1099px) {
+  .basket .wb-worth thead th {
+    font-size: 0.66rem;
+  }
+  .basket .wb-worth tbody td {
+    min-width: 5.2rem;
+    font-size: 0.68rem;
+  }
+  .wb-total {
+    width: 17rem;
+  }
+}
+/* Too narrow to lay panels over the land: they stand under it. */
+@media (max-width: 899px) {
+  .basket {
+    --h: clamp(21rem, 100vw, 34rem);
+  }
+  .basket .hud-card {
+    position: static;
+    width: auto;
+    max-width: none;
+    padding: 0.95rem var(--inset);
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    transform: none;
+  }
+  .basket .wb-said {
+    border-left: 0;
+    background: color-mix(in srgb, var(--chapter) 6%, transparent);
+  }
+  .basket .wb-live {
+    display: flex;
+    flex-direction: column;
+  }
+  .wb-total {
+    order: 1;
+  }
+  .wb-said {
+    order: 2;
+  }
+  .wb-bar {
+    order: 3;
+  }
+  .wb-board {
+    order: 4;
+    grid-template-columns: 1fr;
+  }
+  .basket .wb-worth {
+    order: 5;
+    border-width: 1px 0 0;
+  }
+  .wb-worth table {
+    width: 100%;
+  }
+  .wb-mill,
+  .wb-mill + .wb-mill,
+  .wb-mill:last-child {
+    padding: 0.6rem var(--inset) 1rem;
+    border-left: 0;
+  }
+  .wb-mill + .wb-mill {
+    border-top: 1px solid var(--line);
+  }
+  .basket .wb-bar .legend {
+    margin: 0.2rem 0 0;
+    flex-basis: 100%;
+  }
+  .wb-yard {
+    grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  }
+  .basket .wb-tag {
+    gap: 0.22rem 0.42rem;
+    padding: 0.3rem 0.45rem 0.34rem;
+  }
+  .basket .wb-tag.of-mill > small {
+    display: none;
+  }
+  .basket .wb-tag.of-mill > .pips {
+    grid-column: 1 / -1;
+  }
+  .wb-tag strong,
+  .basket .wb-tag b {
+    font-size: 0.74rem;
+  }
+  .wb-tag em {
+    font-size: 0.68rem;
+  }
+  .wb-tag .pips i {
+    width: 0.34rem;
+    height: 0.6rem;
+  }
+
+}

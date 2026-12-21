@@ -5,6 +5,8 @@ const figures: Record<string, () => Promise<Figure>> = {
   hero: () => import("../figures/hero"),
   bids: () => import("../figures/bids"),
   cruise: () => import("../figures/cruise"),
+  cut: () => import("../figures/cut"),
+  chain: () => import("../figures/chain"),
   haul: () => import("../figures/haul"),
   audit: () => import("../figures/audit"),
   hold: () => import("../figures/hold"),
@@ -41,6 +43,15 @@ const near = new IntersectionObserver(
   { rootMargin: "900px 0px" },
 );
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
+
+// Sample commands: one at a time.
+for (const tabs of document.querySelectorAll<HTMLElement>("[data-tabs]"))
+  tabs.addEventListener("click", (event) => {
+    const picked = (event.target as Element).closest<HTMLButtonElement>("[data-tab]");
+    if (!picked) return;
+    for (const b of tabs.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed", String(b === picked));
+    for (const run of tabs.querySelectorAll(".term-run")) run.classList.toggle("on", run.id === `run-${picked.dataset.tab}`);
+  });
 
 const shown = new IntersectionObserver(
   (entries) => {

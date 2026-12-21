@@ -110,13 +110,6 @@
   color: #fff;
   transition: left 0.35s var(--ease);
 }
-.host .bid-axis {
-  display: flex;
-  justify-content: space-between;
-  margin: 0.4rem 14.5rem 0 14rem;
-  font: 500 0.72rem/1.4 var(--mono);
-  color: var(--faint);
-}
 @media (max-width: 899px) {
   .bid {
     grid-template-columns: 1fr auto;
@@ -124,9 +117,6 @@
   .bid-track {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-  .host .bid-axis {
-    margin-inline: 1.1rem;
   }
 }
 @media (max-width: 479px) {
@@ -211,245 +201,6 @@
 .way.on .sum b {
   color: color-mix(in srgb, var(--chapter) 80%, #fff);
 }
-.feebar {
-  position: relative;
-  height: 0.6rem;
-  margin-bottom: 2.4rem;
-  border-radius: 1rem;
-  background: rgb(251 113 133 / 0.28);
-}
-.feebar .ok {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 1rem 0 0 1rem;
-  background: color-mix(in srgb, var(--chapter) 60%, transparent);
-}
-.feebar .pin {
-  position: absolute;
-  top: 50%;
-  width: 1.05rem;
-  height: 1.05rem;
-  translate: -50% -50%;
-  border: 3px solid var(--panel);
-  border-radius: 50%;
-  background: #fff;
-}
-.feebar .edge {
-  position: absolute;
-  top: -0.3rem;
-  width: 2px;
-  height: 1.2rem;
-  background: #fff;
-}
-.feebar .edge span {
-  position: absolute;
-  top: 1.45rem;
-  left: 50%;
-  translate: -50% 0;
-  white-space: nowrap;
-  font: 500 0.76rem/1.2 var(--mono);
-  color: var(--soft);
-}
-@media (max-width: 599px) {
-  .feebar .edge span {
-    left: auto;
-    right: 0;
-    translate: 0 0;
-  }
-}
-
-/* ---------- Dispatch ---------- */
-.saw {
-  --k: #ee9f5f;
-}
-.chip {
-  --k: #e6cf6c;
-}
-.pulp {
-  --k: #8fc7a4;
-}
-.mills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
-}
-.mill {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  padding: 1rem 1rem 1rem;
-  border: 1px solid var(--line-2);
-  border-radius: 1.1rem;
-  background: rgb(0 0 0 / 0.22);
-  transition:
-    border-color 0.25s,
-    background-color 0.25s;
-}
-.mill.target {
-  border-color: color-mix(in srgb, var(--chapter) 75%, transparent);
-  background: color-mix(in srgb, var(--chapter) 8%, transparent);
-}
-.mill.shut {
-  border-style: dashed;
-  border-color: rgb(251 113 133 / 0.45);
-}
-.mill header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0 0.8rem;
-}
-.mill h4 {
-  font-size: 1.15rem;
-  letter-spacing: -0.02em;
-  color: #fff;
-}
-.mill header p {
-  grid-column: 1;
-  font-size: 0.82rem;
-  color: var(--muted);
-}
-.gate {
-  grid-area: 1 / 2 / 3 / 3;
-  min-height: 2.75rem;
-  padding: 0 0.85rem;
-  border: 1px solid var(--line-2);
-  border-radius: 99rem;
-  background: none;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--soft);
-}
-.gate:hover {
-  border-color: var(--line-3);
-  color: #fff;
-}
-.gate[aria-pressed="true"] {
-  border-color: rgb(251 113 133 / 0.55);
-  color: #fda4b1;
-}
-.yard {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
-  align-content: start;
-  gap: 0.45rem;
-  min-height: 10.6rem;
-}
-.truck {
-  position: relative;
-  display: grid;
-  gap: 0.05rem;
-  min-height: 3.1rem;
-  padding: 0.4rem 0.6rem 0.45rem 0.8rem;
-  border: 1px solid color-mix(in srgb, var(--k) 38%, transparent);
-  border-radius: 0.6rem 0.75rem 0.75rem 0.6rem;
-  background: color-mix(in srgb, var(--k) 11%, #0c110d);
-  text-align: left;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s;
-}
-.truck::before {
-  content: "";
-  position: absolute;
-  inset: 0.45rem auto 0.45rem 0.3rem;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--k);
-}
-.truck b {
-  font: 600 0.78rem/1.3 var(--mono);
-  color: #fff;
-}
-.truck span {
-  font: 500 0.76rem/1.3 var(--mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--soft);
-}
-.truck:hover {
-  border-color: var(--k);
-}
-.truck.moved::after {
-  content: "";
-  position: absolute;
-  top: 0.5rem;
-  right: 0.55rem;
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: var(--life);
-}
-.truck[aria-pressed="true"] {
-  border-color: #fff;
-  background: color-mix(in srgb, var(--k) 34%, #0c110d);
-  box-shadow: 0 0 0 1px #fff;
-}
-.mill.shut .truck {
-  border-style: dashed;
-  opacity: 0.75;
-}
-.drop {
-  min-height: 2.75rem;
-  margin-top: auto;
-  padding: 0.3rem 0.8rem;
-  border: 1px dashed var(--line-2);
-  border-radius: 0.8rem;
-  background: none;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--faint);
-}
-.drop:not(:disabled) {
-  border: 1px solid var(--chapter);
-  background: color-mix(in srgb, var(--chapter) 20%, transparent);
-  color: #fff;
-}
-.drop:not(:disabled):hover {
-  background: color-mix(in srgb, var(--chapter) 32%, transparent);
-}
-.race {
-  display: grid;
-  gap: 0.5rem;
-}
-.race p {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 6.6rem;
-  align-items: center;
-  gap: 0.9rem;
-  font-size: 0.88rem;
-  color: var(--soft);
-}
-.race i {
-  height: 0.6rem;
-  border-radius: 1rem;
-  background: rgb(221 236 205 / 0.32);
-  transition: width 0.5s var(--ease);
-}
-.race p:first-child i {
-  background: var(--chapter);
-}
-.race .done i {
-  background: var(--life);
-}
-.race b {
-  font: 600 0.95rem/1.4 var(--mono);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  color: #fff;
-}
-@media (max-width: 799px) {
-  .mills {
-    grid-template-columns: 1fr;
-  }
-  .yard {
-    grid-template-columns: repeat(auto-fill, minmax(4.1rem, 1fr));
-    min-height: 0;
-  }
-  .race p {
-    grid-template-columns: 4.7rem minmax(0, 1fr) 6.2rem;
-    gap: 0.6rem;
-  }
-}
 
 /* ---------- The audit ---------- */
 .totals {
@@ -524,17 +275,6 @@
   font-size: 0.86rem;
   line-height: 1.45;
 }
-.tickets .diff {
-  min-width: 9rem;
-}
-.tickets .diff i {
-  display: block;
-  height: 0.35rem;
-  margin-top: 0.35rem;
-  border-radius: 1rem;
-  background: var(--k, transparent);
-  transition: width 0.4s var(--ease);
-}
 .tickets .short {
   --k: var(--coral);
 }
@@ -543,9 +283,6 @@
 }
 .tickets .ghost {
   --k: var(--violet);
-}
-.tickets .diff b {
-  color: var(--k, var(--faint));
 }
 .tickets .short .why,
 .tickets .ghost .why,
@@ -583,14 +320,6 @@
   .tickets tbody th {
     align-self: center;
     order: -2;
-  }
-  .tickets .diff {
-    order: -1;
-    min-width: 0;
-    text-align: right;
-  }
-  .tickets .diff i {
-    margin-left: auto;
   }
   .tickets .why {
     grid-column: 1 / -1;

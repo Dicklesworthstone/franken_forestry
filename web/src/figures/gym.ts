@@ -43,7 +43,7 @@ export const start = { tries: 60, seed: 7 };
 export function chart(s: typeof start, width: number) {
   const all = scores(s.seed).slice(0, s.tries);
   const w = width;
-  const h = w < 560 ? 280 : 330;
+  const h = w < 560 ? 290 : 400;
   const l = 12;
   const b = h - 30;
   const x = (i: number) => l + ((i - 0.5) / MOST) * (w - 2 * l);
@@ -58,10 +58,13 @@ export function chart(s: typeof start, width: number) {
   });
   return `<svg class="chart gymmap" viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Scores of ${s.tries} policies that do nothing, against two pass marks"><path class="axis" d="M${l} ${y(0).toFixed(1)}H${w - l}"/><text x="${w - l}" y="${(y(0) + 16).toFixed(1)}" text-anchor="end">no real gain</text><path class="plainbar" d="M${l} ${y(plainBar).toFixed(1)}H${w - l}"/><path class="gymbar" d="M${curve.join("L")}"/><text class="plaintext" x="${w - l}" y="${(y(plainBar) - 7).toFixed(1)}" text-anchor="end">plain 5% test</text><text class="gymtext" x="${w - l}" y="${(y(bar(MOST)) - 8).toFixed(1)}" text-anchor="end">bar that rises with each try</text>${dots.join("")}<text x="${l}" y="${h - 9}">1st try</text><text x="${w - l}" y="${h - 9}" text-anchor="end">${MOST}th</text></svg>`;
 }
-export function said(s: typeof start) {
+/** How many do-nothing policies each test lets through. */
+export function winners(s: typeof start) {
   const all = scores(s.seed).slice(0, s.tries);
-  const plain = all.filter((z) => z > plainBar).length;
-  const strict = all.filter((z, i) => z > bar(i + 1)).length;
+  return { plain: all.filter((z) => z > plainBar).length, strict: all.filter((z, i) => z > bar(i + 1)).length };
+}
+export function said(s: typeof start) {
+  const { plain, strict } = winners(s);
   const chance = 1 - 0.95 ** s.tries;
   return `<div class="read plain"><small>Winners by the plain test</small><b>${plain}</b><span>All false. The chance of at least one in ${s.tries} tries is ${chance > 0.995 ? "over 99" : Math.round(chance * 100)}%.</span></div><div class="read strict"><small>Winners by the rising bar</small><b>${strict}</b><span>${strict ? "An unlucky draw. This happens less than 5% of the time, however many are tried." : "The chance of any false winner stays under 5%, however many are tried."}</span></div>`;
 }

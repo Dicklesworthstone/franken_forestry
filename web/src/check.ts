@@ -19,6 +19,7 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   const ids = new Set<string>();
   const cards = new Map<string, string>();
   let titles = 0;
+  let indexed = false;
   const page = new HTMLRewriter()
     .on("[id]", {
       element(el) {
@@ -44,11 +45,13 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
     })
     .on("[data-pagefind-body]", {
       element() {
-        chapters++;
+        indexed = true;
       },
     })
     .transform(new Response(Bun.file(join(out, path))));
   await page.text();
+  // A reader page marks both its heading and its text, and is still one entry in the index.
+  if (indexed) chapters++;
   assert.equal(titles, 1, url + " needs one document title.");
   for (const key of ["og:image", "twitter:image"]) {
     const card = cards.get(key) ?? "";

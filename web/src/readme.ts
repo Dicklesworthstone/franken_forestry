@@ -6,7 +6,7 @@ import { repo } from "./layout";
 export interface Example {
   title: string;
   url: string;
-  /** The first sentence or two under the heading, as plain text. */
+  /** A sentence from under the heading that states a finding, or failing that how it opens; empty when all it does is give orders. */
   text: string;
   /** What the example's commands need. */
   runs: "Python" | "Rust" | "";
@@ -33,6 +33,18 @@ function opening(s: string, n: number) {
   return out.length <= n * 1.35 ? out : `${out.slice(0, out.lastIndexOf(" ", n))}…`;
 }
 
+/** Sentences that tell the reader to do something are about the command; the card wants what it found. */
+const ORDER = /^(Run|Use|Assume|Ask|Append|Change|Vary|Freeze|Continue|Allow|How|Which|The median|Start|Add|Pass|Set|Keep|Save|Reuse|Repeat|Suppose|Try|Compare|Copy|Put|See|Before|After|As |For example|In the replay|This command|These|It |They |That |Its |The (following|command|calculator|tool|report|output|first run|same|file|optional))/;
+function finding(paragraphs: string[]) {
+  for (const p of paragraphs)
+    for (const s of plain(p).split(/(?<=[.?!])\s+(?=[A-Z$])/))
+      if (/\$\d|\d+(\.\d+)?%|\d[\d,]* (tons|tonnes|acres|trees|trucks|loads|days|years|counties)/.test(s) && !ORDER.test(s) && !/--|\.csv|\.json|:$/.test(s) && s.length > 40 && s.length < 190) return s;
+  return "";
+}
+
+/** An opening worth quoting: plain words, and nothing for the reader to type. */
+const spoken = (s: string) => (/--|\.json|\.csv|\$availability|SHA-256|worker|repository|revision|register to/.test(s) || /^(Run|Use|Add|Append|Keep|Reuse|Vary|Freeze|After a|As )/.test(s) ? "" : s);
+
 export const examples: Example[] = [];
 let fence = false;
 let open: { title: string; lines: string[] } | null = null;
@@ -48,7 +60,7 @@ const close = () => {
   examples.push({
     title: plain(open.title),
     url: `${repo}#${base}${n ? `-${n}` : ""}`,
-    text: opening(plain(first).replace(/:$/, "."), 190),
+    text: finding(prose.filter((p) => p && !/^[|>#-]/.test(p)).slice(0, 4)) || spoken(opening(plain(first).replace(/:$/, "."), 150)),
     runs: /^\s*(?:DATA=\S+\s+)?python3/m.test(body) ? "Python" : /cargo run|fforest /.test(body) ? "Rust" : "",
   });
 };

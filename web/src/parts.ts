@@ -1,17 +1,19 @@
 import heights from "./heights.json";
 import { escape } from "./html";
 
+const blob = "https://github.com/Dicklesworthstone/franken_forestry/blob/main/";
+
 /** Where a section, appendix or construction of the plan is published. Filled in by the build. */
 export type Refs = (id: string) => string;
 
 /** The small tag on a figure. A picture needs none. */
 export type Kind = "live" | "engine" | "scene" | "public" | "registry" | "design";
 const KIND: Record<Kind, string> = {
-  live: "Runs in your browser",
-  engine: "Matches the project’s own output",
+  live: "Simulated in your browser",
+  engine: "Matches the tool’s output",
   scene: "Real survey data",
   public: "Real public data",
-  registry: "From the project’s registry",
+  registry: "From the repository",
   design: "Planned",
 };
 
@@ -50,6 +52,7 @@ const ICONS = {
   star: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.200-2.700-5.200 2.700 1-5.800-4.200-4.100 5.800-.8z"/>',
   engine: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>',
   crash: '<path d="m13 2-7 11h5l-1 9 8-12h-5.500z"/>',
+  point: '<path d="m5 4 6.5 16 2-7 7-2z"/>',
   cross: '<path d="M6 6l12 12M18 6 6 18"/>',
 } as const;
 
@@ -74,18 +77,22 @@ export interface Chapter {
   icon: keyof typeof ICONS;
   colour: string;
   title: string;
+  /** One or two sentences. The panel beside them and the tiles below do the rest. */
   thesis: string;
-  sections: [id: string, label: string][];
+  /** Three results, each a link to the figure that works it out. */
+  tiles: [label: string, value: string, note: string, to: string][];
+  panel: { title: string; body: string; note?: string };
 }
 
 export const chapterOpen = (c: Chapter) => `
 <div class="chapter" data-chapter="${c.id}" style="--chapter:${c.colour}">
-<section class="opener" aria-labelledby="${c.id}-title"><div class="wrap" id="${c.id}"><div class="reveal">
+<section class="opener" aria-labelledby="${c.id}-title"><span class="numeral" aria-hidden="true">${c.number}</span><div class="wrap opener-grid" id="${c.id}"><div class="opener-copy reveal">
 <p class="kick"><span class="joint on" aria-hidden="true"></span>${escape(c.label)}</p>
-<h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${escape(c.thesis)}</p>
-<ul class="opener-index">${c.sections
-  .map(([id, label]) => `<li><a href="#${id}">${escape(label)}</a></li>`)
-  .join("")}</ul></div></div></section>`;
+<h2 class="d2" id="${c.id}-title">${title(c.title)}</h2><p class="lede">${copy(c.thesis)}</p></div>
+<div class="opener-panel reveal"><p class="panel-title">${title(c.panel.title)}</p>${c.panel.body}${c.panel.note ? `<p class="panel-note">${copy(c.panel.note)}</p>` : ""}</div>
+<ul class="tiles reveal">${c.tiles
+  .map(([label, value, note, to]) => `<li><a href="${to}"><span class="micro">${escape(label)}</span>${icon("down")}<b>${escape(value)}</b><span>${escape(note)}</span></a></li>`)
+  .join("")}</ul></div></section>`;
 export const chapterClose = "</div>";
 
 export function section(o: {
@@ -96,15 +103,11 @@ export function section(o: {
   /** Where the plan goes into it: what the link says, and the section it opens. */
   more?: [text: string, id: string];
   body: string;
-  layout?: "wide" | "split";
   ref: Refs;
 }) {
-  const head = `<p class="kick small"><span class="joint on" aria-hidden="true"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3>`;
   const more = o.more ? `<a class="more" href="${o.ref(o.more[1])}">${escape(o.more[0])}${icon("right")}</a>` : "";
   const kicker = o.kicker ? `<p class="kicker">${copy(o.kicker, o.ref)}</p>` : "";
-  return o.layout === "split"
-    ? `<section class="sec split" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap split-grid"><div class="sec-head reveal">${head}${kicker}${more}</div><div class="sec-body">${o.body}</div></div></section>`
-    : `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap"><div class="sec-head wide reveal"><div>${head}${kicker}</div>${more}</div><div class="sec-body">${o.body}</div></div></section>`;
+  return `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap"><div class="sec-head reveal"><div><p class="kick small"><span class="joint on" aria-hidden="true"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3></div><div>${kicker}${more}</div></div><div class="sec-body">${o.body}</div></div></section>`;
 }
 
 /** The height a figure settles at on a phone, a tablet and a desktop, kept free until its script has drawn it. */
@@ -113,18 +116,24 @@ const room = (name: string) => {
   return h ? ` style="--hp:${h[0]}px;--ht:${h[1]}px;--hd:${h[2]}px"` : "";
 };
 
-/** A figure: one line that says what to do with it, the thing itself, and a footnote where one helps. */
+/** A figure: what it found, what to do with it, where its numbers come from, and the thing itself. */
 export function figure(o: {
   name: string;
-  todo: string;
+  finding: string;
+  todo?: string;
+  /** Drawn whole by the server, with nothing to run. */
+  still?: boolean;
   kind?: Kind;
+  /** Files in the repository that the figure runs on. */
+  files?: [label: string, path: string][];
   note?: string;
   body: string;
   className?: string;
   ref?: Refs;
 }) {
-  return `<figure class="fig reveal ${o.className ?? ""}" id="fig-${o.name}" data-fig="${o.name}">
-<header class="fig-head"><p class="todo">${escape(o.todo)}</p>${o.kind ? `<span class="tagged ${o.kind}">${KIND[o.kind]}</span>` : ""}</header>
+  const chips = (o.files ?? []).map(([label, path]) => `<a class="chip" href="${blob}${path}">${escape(label)}</a>`).join("");
+  return `<figure class="fig reveal ${o.className ?? ""}" id="fig-${o.name}"${o.still ? "" : ` data-fig="${o.name}"`}>
+<header class="fig-head"><div><p class="finding">${title(o.finding)}</p>${o.todo ? `<p class="todo">${icon("point")}${escape(o.todo)}</p>` : ""}</div><p class="chips">${chips}${o.kind ? `<span class="tagged ${o.kind}">${KIND[o.kind]}</span>` : ""}</p></header>
 <div class="fig-body"${room(o.name)}>${o.body}</div>${o.note ? `
 <figcaption class="fig-foot">${copy(o.note, o.ref)}</figcaption>` : ""}</figure>`;
 }

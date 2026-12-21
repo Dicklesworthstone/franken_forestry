@@ -1,0 +1,19 @@
+Sim gross statement  |  Pine40  |  Ridge  |  5 tickets  |  5 statement rows
+Expected $5,559.00  |  stated $5,559.00  |  net difference $0.00
+Gross short $1,180.00  (missing $696.00, matched short $484.00)
+Matched excess $25.00  |  unmatched statement $1,155.00
+
+4 tickets to review  |  positive amounts are shortages
+  S-999  |  unmatched
+    expected  absent
+    stated    ChipNSaw 26.250 green_short_ton at $44.00  |  gross $1,155.00
+  S-103  $696.00  |  missing $696.00
+    expected  Pulpwood 24.000 green_short_ton at $29.00  |  gross $696.00
+    stated    absent
+  S-102  $484.00  |  quantity $59.00  |  product $375.00  |  rate $50.00
+    expected  Sawlog 26.000 green_short_ton at $59.00  |  gross $1,534.00
+    stated    ChipNSaw 25.000 green_short_ton at $42.00  |  gross $1,050.00
+  S-104  -$25.00  |  rate -$24.00  |  arithmetic -$1.00
+    expected  ChipNSaw 25.000 green_short_ton at $44.00  |  gross $1,100.00
+    stated    ChipNSaw 25.000 green_short_ton at $44.96  |  gross $1,125.00
+Gross comparison only. Verify the underlying tickets and terms before treating any amount as due.

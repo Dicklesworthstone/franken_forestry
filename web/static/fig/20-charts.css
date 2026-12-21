@@ -107,10 +107,6 @@
 }
 
 /* ---------- The county map ---------- */
-.maptop {
-  grid-template-columns: auto minmax(12rem, 1fr) minmax(11rem, 14rem);
-  align-items: end;
-}
 .county span {
   display: block;
   margin-bottom: 0.35rem;
@@ -143,16 +139,10 @@
   cursor: pointer;
 }
 .mapcard {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: min(23rem, 100%);
   padding: 0.85rem 1rem 0.9rem;
   border: 1px solid var(--line-2);
   border-radius: 1rem;
   background: rgb(9 13 10 / 0.88);
-  backdrop-filter: blur(10px);
-  pointer-events: none;
   font-size: 0.84rem;
   color: var(--soft);
 }
@@ -186,17 +176,6 @@
 .mapcard dd.miss {
   color: var(--faint);
 }
-@media (max-width: 999px) {
-  .maptop {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 479px) {
-  .maptop .seg {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-}
 @media (max-width: 1099px) {
   .mapview {
     display: flex;
@@ -209,11 +188,6 @@
     aspect-ratio: 970 / 680;
     margin-inline: calc(var(--inset) * -0.6);
     width: calc(100% + var(--inset) * 1.2);
-  }
-  .mapcard {
-    position: static;
-    width: 100%;
-    margin-top: 0.9rem;
   }
 }
 
@@ -331,100 +305,22 @@ html:not(.js) .ask-panel {
 }
 @media (max-width: 899px) {
   .asks {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* The answer stays above the requests, so a tap changes something in view. */
-  .js .ask-out {
-    order: -1;
+  /* One row to swipe, so that the answer stays in view under it. */
+  .js .ask-list {
+    display: flex;
+    gap: 0.6rem;
+    margin-inline: calc(var(--inset) * -1);
+    padding: 0 var(--inset) 0.3rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--inset);
+    scrollbar-width: none;
   }
-}
-
-/* ---------- Authority ---------- */
-.clock {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.2rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.clock::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 2.55rem;
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, #8be27a, #e6cf6c 55%, #ee9f5f 78%, var(--coral));
-}
-.clock li {
-  position: relative;
-  padding-top: 3.9rem;
-}
-.clock li::before {
-  content: "";
-  position: absolute;
-  top: 2.05rem;
-  left: 0;
-  width: 1.05rem;
-  height: 1.05rem;
-  border: 3px solid var(--panel);
-  border-radius: 50%;
-  background: #8be27a;
-}
-.clock li:nth-child(2)::before {
-  background: #c9d96f;
-}
-.clock li:nth-child(3)::before {
-  background: #eab765;
-}
-.clock li:nth-child(4)::before {
-  background: var(--coral);
-}
-.clock .when {
-  position: absolute;
-  top: 0;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: #fff;
-}
-.clock h4 {
-  font-size: 1.02rem;
-  letter-spacing: -0.015em;
-  color: #fff;
-}
-.clock h4 + p {
-  margin-top: 0.35rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-@media (max-width: 799px) {
-  .clock {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-  .clock::before {
-    left: 0.45rem;
-    right: auto;
-    top: 0.6rem;
-    bottom: 3rem;
-    width: 3px;
-    height: auto;
-    background: linear-gradient(180deg, #8be27a, #e6cf6c 55%, #ee9f5f 78%, var(--coral));
-  }
-  .clock li {
-    padding: 0 0 0 2.1rem;
-  }
-  .clock li::before {
-    top: 0.35rem;
-  }
-  .clock .when {
-    position: static;
-    margin-bottom: 0.15rem;
+  .js .ask-list button {
+    flex: 0 0 13.5rem;
+    scroll-snap-align: start;
   }
 }
 
@@ -487,15 +383,6 @@ html:not(.js) .ask-panel {
 .shell .copy:hover {
   border-color: var(--line-3);
   color: #fff;
-}
-.plan-note {
-  margin-top: clamp(3rem, 6vw, 5rem);
-  max-width: 46rem;
-}
-.plan-note p {
-  margin-top: 0.9rem;
-  color: var(--soft);
-  line-height: 1.6;
 }
 .status h3.micro {
   margin: 0;

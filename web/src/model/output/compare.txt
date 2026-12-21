@@ -1,0 +1,36 @@
+Sim timber sale  |  Pine40  |  cash $150,000.00  |  target net $0.00
+Bid   Form              Mean net      Worst net    Below    Peak outlay       Cash gap
+Ridge delivered      $116,979.50     $77,074.00    0.00%    $140,000.00          $0.00
+Oak   lump           $103,500.00    $103,500.00    0.00%      $1,000.00          $0.00
+Creek pay_as_cut     $102,711.25     $68,640.00    0.00%      $1,200.00          $0.00
+
+Expected gross and seller costs
+  Ridge  gross $232,275.00  |  commission $4,645.50  |  logging $63,425.00  |  haul $43,025.00  |  fixed $4,200.00
+  Oak    gross $110,000.00  |  commission $5,500.00  |  logging $0.00  |  haul $0.00  |  fixed $1,000.00
+  Creek  gross $107,125.00  |  commission $3,213.75  |  logging $0.00  |  haul $0.00  |  fixed $1,200.00
+
+Highest funded mean net  Ridge
+
+Owner net by volume case (* exceeds cash)
+  Base (50.00%)  Ridge $119,402.00  |  Oak $103,500.00  |  Creek $104,724.00
+  High (25.00%)  Ridge $152,040.00  |  Oak $103,500.00  |  Creek $132,757.00
+  Low (25.00%)  Ridge $77,074.00  |  Oak $103,500.00  |  Creek $68,640.00
+
+Lowest price to beat the best funded rival, moving one term at a time
+  Creek vs Ridge  |  current margin -$14,268.25
+    ChipNSaw / green_short_ton  $31.52  (quoted $19.00)
+    Pulpwood / green_short_ton  $16.66  (quoted $8.00)
+    Sawlog / green_short_ton  $38.62  (quoted $32.00)
+  Oak vs Ridge  |  current margin -$13,479.50
+    lump sum  $124,188.96  (quoted $110,000.00)
+  Ridge vs Oak  |  current margin $13,479.50
+    ChipNSaw / green_short_ton  $32.30  (quoted $44.00)
+    Pulpwood / green_short_ton  $20.91  (quoted $29.00)
+    Sawlog / green_short_ton  $52.82  (quoted $59.00)
+
+Volume check  |  free signal worth $6,606.50  |  perfect information ceiling $6,606.50
+  Highest fee without loss after funding  $6,606.50
+  At $0.00  |  net change $6,606.50
+    Light (25.00%)  Oak
+    Stocked (75.00%)  Ridge
+Same cut, full payment, one horizon. Excludes taxes, financing and the value of waiting.

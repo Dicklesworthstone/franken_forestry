@@ -75,6 +75,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     - [x] Export the selected filters and activity IDs, full-precision
       values, source digests and a reason for each unsupported record.
       Check a real browser download and mixed and zero support.
+    - [x] Include a reproducible source archive on the data disk. Check
+      each member against the catalog. Rebuild the 26-record test atlas
+      without the original checkout. Pass 162 GIS and 20 JavaScript
+      tests from that extracted copy. Reproduce the ZIP and pages.
+    - [ ] Repeat the source-only reconstruction against the published
+      files and pin the source archive in the retained receipt.
     - [ ] Verify the full inventory against the tables, then check every
       activity in Chrome. Replay the current files before release.
   - [ ] Put all 41 annual classes and nearby comparisons in the current

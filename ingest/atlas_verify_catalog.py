@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_guide import Anchors, HERE, REPO, supporting_files
+import atlas_source
 
 IDENTIFIER = re.compile(r"(?:AC)?[0-9]{1,24}")
 FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -218,7 +219,12 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
     require(extra == m["supporting"], "Different supporting map dependencies")
     print("Downloads", len(m["inputs"]), "indirect files", len(extra["files"]),
           "supporting pages", extra["pages"], "local links", extra["links"], flush=True)
-    required = m["inputs"].keys() | {guide} | ({receipt} if not sample else set())
+    archive = "check-source.zip" if isolated else "atlas-source.zip"
+    package = m["source_archive"]
+    require(package["name"] == archive, "Wrong source archive name")
+    count = atlas_source.verify(local(root, archive), package, m["code"], m["guide_build"]["inputs"])
+    print("Verified source archive", count, "files", package["sha256"], flush=True)
+    required = m["inputs"].keys() | {guide, archive} | ({receipt} if not sample else set())
     page, _ = parse_page(local(root, home), m["pages"][home], required)
     text, parser = parse_page(local(root, guide), m["pages"][guide], {home}, guide=True)
     attachments(text, parser, m["guide_build"])
@@ -242,7 +248,7 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
             and (not catalog["aerial"] or catalog["aerial"]["assets"] ==
                  ("aerial/views/" if sample else prefix+"structure/aerial/views/")), "Different script targets")
     if sources:
-        for folder, group in ((HERE, m["code"]), (REPO, m["guide_build"]["inputs"])):
+        for folder, group in ((HERE, m["code"]), (REPO, m["guide_build"]["inputs"]), (REPO, package["extras"])):
             for name, expected in group.items():
                 verify_file(local(folder, name), expected)
     verify_file(local(base, "structure/locator.json"), m["locator"])

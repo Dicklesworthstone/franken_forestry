@@ -898,6 +898,9 @@ async function visit(row) {
 async function downloadLinks() {
   const actual=await evaluate("Array.from(document.querySelectorAll('#data-links a'),a=>a.href)");
   const expected=Object.keys(manifest.inputs).map(k=>pathToFileURL(join(root,k)).href);
+  const archive=join(root,isolated?"check-source.zip":"atlas-source.zip");
+  assert.equal(createHash("sha256").update(readFileSync(archive)).digest("hex"),manifest.source_archive.sha256);
+  expected.push(pathToFileURL(archive).href);passed++;
   expected.push(pathToFileURL(guide).href);
   if(!sample) expected.push(pathToFileURL(receipt).href);
   assert.deepEqual(actual.sort(),expected.sort());passed++;

@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atlas_capture import digest
 from atlas_audit_packets import LIMIT, inflate
 from atlas_guide import Anchors, HERE, render, supporting_files
+import atlas_source
 from atlas_verify_aerial import CAMPAIGNS, Study, audit
 from atlas_verify_area import FILES as AREA_FILES, RELEASE as AREA_RELEASE, regions
 from atlas_verify_grids import RELEASE as GRID_RELEASE, inventory as grid_inventory, totals as grid_totals
@@ -26,7 +27,7 @@ from atlas_verify import checked, grouped, index as table_by_id, inventories, pr
 PARTS = ("record", "map", "transect", "section", "history", "evidence", "comparison",
          "flights", "photo_map", "photos", "surveys", "selection", "exports", "site", "trips", "screen")
 ASSETS = ("atlas_index.html.in", "atlas_style.css", *("atlas_"+k+".js" for k in PARTS))
-SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_locator.py", "atlas_payload.py",
+SOURCES = (*ASSETS, "atlas_catalog.py", "atlas_guide.py", "atlas_source.py", "atlas_locator.py", "atlas_payload.py",
            "atlas_area.py", "atlas_area_geometry.py", "atlas_structure.py",
            "atlas_grid_membership.py", "atlas_verify_grids.py",
            "atlas_second_survey.py", "atlas_survey_pairs.py", "atlas_pair_sections.py", "atlas_verify_pairs.py",
@@ -414,6 +415,7 @@ def resources(base, folder, sample, prefix):
         return f'<a href="{escape(path)}">{escape(label)}<small>{size}</small></a>'
 
     items = [link("check-guide.html" if prefix else "guide.html", "Read the field guide")]
+    items.append(link("check-source.zip" if prefix else "atlas-source.zip", "Atlas source, tests and cited files"))
     if not sample:
         items.append(link("check-replay.json" if prefix else "atlas.json",
                           "Test manifest" if prefix else "Current atlas manifest"))
@@ -453,6 +455,7 @@ def generate(base, folder, *, sample=False, review=False):
     supporting = supporting_files(base, {name.removeprefix(prefix) for name in files})
     sources = {name: digest(HERE/name) for name in SOURCES}
     guide, info = render(isolated)
+    archive, package = atlas_source.build(sources, info["inputs"])
     if review:
         catalog["aerial"]["assets"] = prefix+catalog["aerial"]["assets"]
     catalog.update(root=prefix, sample=sample, review=review, assets="" if sample else prefix+"structure/inspect/",
@@ -469,9 +472,10 @@ def generate(base, folder, *, sample=False, review=False):
     index = "check-atlas.html" if isolated else "index.html"
     methods = "check-guide.html" if isolated else "guide.html"
     receipt = "check-replay.json" if isolated else "atlas.json"
+    zip_name = "check-source.zip" if isolated else "atlas-source.zip"
     parsed = Anchors()
     parsed.feed(page)
-    expected = set(files) | {methods} | (set() if sample else {receipt})
+    expected = set(files) | {methods, zip_name} | (set() if sample else {receipt})
     parsed.check(expected)
     if parsed.external or not expected <= parsed.links:
         raise ValueError("Unexpected network link or missing download on the field page")
@@ -479,9 +483,10 @@ def generate(base, folder, *, sample=False, review=False):
                     from_year=1985, through_year=2025,
                     activities=len(catalog["rows"]), pages={index: sha(page.encode()), methods: sha(guide)},
                     inputs=files, geotiffs=tiffs, code=sources, guide_build=info, aerial=catalog["aerial"],
+                    source_archive=dict(name=zip_name, **package),
                     activity_catalog=catalog["catalog_sha256"], annual=catalog["change_sha256"],
                     locator=LOCATOR, contents=sum(row["bytes"] for row in catalog["rows"]))
-    return {methods: guide, receipt: json_bytes(manifest)+b"\n", index: page.encode()}
+    return {zip_name: archive, methods: guide, receipt: json_bytes(manifest)+b"\n", index: page.encode()}
 
 
 def install(output, pages, *, sample=False, replay=False):

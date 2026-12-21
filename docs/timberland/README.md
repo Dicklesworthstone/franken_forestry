@@ -7,12 +7,22 @@ the GIS runtime live on the data drive.
 
 ## Where to start
 
-The atlas root is `/Volumes/USBNVME16TB/franken_forestry`. In these
-instructions `DATA` means that directory. The national and regional
-views answer different questions.
+Open **`/Volumes/USBNVME16TB/franken_forestry/index.html`** in a
+browser. That is the current atlas. Select **Guide & data** for
+the offline guide, tables, source archive and publication manifest.
+You can disconnect from the network while using the atlas. Leave
+the data drive mounted. The page loads local files as you navigate.
+Only links to the original publishers need an internet connection.
+
+In these instructions `DATA` means `/Volumes/USBNVME16TB/franken_forestry`.
+Start at the root after copying the data to another drive. Keep the
+relative paths under `national`, `us-timberland` and `structure`.
+The national map and earlier inventory pages are supporting views.
 
 | Question | View on the data drive | What one row represents |
 | --- | --- | --- |
+| What can I see at this location and when was it measured? | `index.html` | One of 1,357 public activities in Texas and Louisiana |
+| How can I reproduce these measurements? | `guide.html` and `atlas.json` | A method, its source references and the expected file digests |
 | Where is estimated timberland concentrated? | `national/index.html` | One FIA reporting area across all owners |
 | What changed before and after the recorded work? | `structure/history/activities.csv` | A dated record linked to its annual history and nearby comparison |
 | What did the agency report doing here? | `national/treatments.html` | One activity identifier and its mapped footprint |
@@ -1632,6 +1642,41 @@ the source files and cited evidence as well. For a faster inventory,
 image scripts and survey rasters. It still checks the two pages and
 downloads and detects stale or missing scripts. A same-length change
 in a skipped file requires the full check.
+
+### Reproducing this edition away from the original checkout
+
+The **Atlas source, tests and cited files** download is
+`atlas-source.zip`. It contains the field atlas scripts, viewer,
+checks, tests, license, this Markdown guide and the repository files
+the guide cites. The ZIP has neither raw data nor a GIS installation.
+The historical growth and national studies have their own dependencies.
+To run a field check, use the source that accompanies the atlas.
+The current repository may have moved on.
+
+First compare the digests of `atlas.json` and `atlas-source.zip`
+with the retained publication receipt. The first command below
+prints both. Extract the checked copy into a new directory, separate
+from the data. Here `CHECKOUT` is the location of that new directory.
+
+```bash
+shasum -a 256 "$DATA/atlas.json" "$DATA/atlas-source.zip"
+CHECKOUT=$(mktemp -d)
+python3 -BI -m zipfile -e "$DATA/atlas-source.zip" "$CHECKOUT"
+cd "$CHECKOUT"
+python3 -BI ingest/atlas_verify_catalog.py "$DATA" --sources
+python3 -BI -m unittest discover -s ingest -p 'test_*.py'
+node --test ingest/test_atlas_*.mjs
+```
+
+The standard library run skips tests that require GIS packages.
+Repeat the environment setup from the extracted directory, including
+the new `$PWD/ingest` on `PYTHONPATH`, then run
+`python3.13 -Bu -m unittest discover -s ingest -p 'test_*.py'`.
+The [source packer](../../ingest/atlas_source.py) includes a fixed
+list of files in sorted order with uniform timestamps. The verifier
+checks the ZIP itself and every member against the manifest even
+without a checkout. The separate `--sources` step checks the files on
+disk as well. A page replay compares all four root files byte for byte.
 
 To compare the contents of the primary browser files with the
 underlying measurements, run the [activity reader](../../ingest/atlas_verify_inspect.py)

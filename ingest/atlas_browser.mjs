@@ -1,5 +1,6 @@
 // Run a private headless Chrome through an inherited pipe. No server or debugging port.
 // node ingest/atlas_browser.mjs DATA [--sample DATA/tmp/NAME | --review DATA/tmp/NAME] [--screens] [--all] [--frames]
+// --maps checks just the opening view and the four supporting maps.
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {existsSync,readFileSync, writeFileSync, realpathSync, mkdirSync, mkdtempSync, statSync} from "node:fs";
@@ -144,7 +145,9 @@ async function downloaded(button,name) {
   await call("Browser.setDownloadBehavior",{behavior:"allowAndName",downloadPath:folder,eventsEnabled:true},null);
   downloads.clear();
   await click(button);
-  const end=Date.now()+20000;
+  // The external disk can be busy replaying survey tiles. Wait for Chrome to
+  // finish writing the download before checking the actual bytes on that disk.
+  const end=Date.now()+90000;
   while(Date.now()<end) {
     if(problems.length) throw new Error(problems.join("\n"));
     const status=[...downloads.values()][0];
@@ -164,7 +167,8 @@ async function downloaded(button,name) {
     }
     await delay(60);
   }
-  throw new Error("Missing download "+name);
+  const states=[...downloads.values()].map(d=>[d.suggestedFilename,d.state,d.receivedBytes,d.totalBytes]);
+  throw new Error("Missing download "+name+" after 90 s, download events "+JSON.stringify(states));
 }
 async function loadAtlas() {
   // Target creation and attachment belong to the browser. No commands
@@ -431,20 +435,25 @@ async function photoControls(home) {
   }
 }
 
+function unquotedTable(path,count) {
+  const csv=readFileSync(path,"utf8");
+  assert.ok(!csv.includes('"') && !csv.includes("\r"),"Unexpected quoting or newline in "+path);
+  const [header,...lines]=csv.trimEnd().split("\n"), names=header.split(",");
+  assert.equal(lines.length,count);
+  assert.equal(new Set(names).size,names.length);
+  return lines.map(line=>{
+    const values=line.split(",");
+    assert.equal(values.length,names.length);
+    return Object.fromEntries(names.map((k,i)=>[k,values[i]]));
+  });
+}
 // Derive both bookmarks from the projected position in the CSV, independently
 // of the local offsets and image lists embedded by the page builder.
 function sharedLocations() {
   const dir=dirname(photos);
   const plan=JSON.parse(readFileSync(join(dir,"windows.json"),"utf8")).activities;
-  const csv=readFileSync(join(dir,"repeated.csv"),"utf8");
-  assert.ok(!csv.includes('"') && !csv.includes("\r"),"Unexpected quoting or newline in numeric comparison data");
-  const [header,...lines]=csv.trimEnd().split("\n"), names=header.split(",");
-  assert.equal(lines.length,6016);
   const out=new Map();
-  for(const line of lines) {
-    const values=line.split(",");
-    assert.equal(values.length,names.length);
-    const r=Object.fromEntries(names.map((k,i)=>[k,values[i]]));
+  for(const r of unquotedTable(join(dir,"repeated.csv"),6016)) {
     const {activity_a:a,activity_b:b,campaign,day}=r;
     function link(key,other) {
       const {left,top}=plan[key].window;
@@ -1217,6 +1226,95 @@ function allRequests() {
   passed+=2;
   console.log("Distinct local script requests",loaded.size,"of",expected.size);
 }
+async function supportingPage(name,target) {
+  const url=pathToFileURL(join(base,name)).href;
+  await viewport(1360,880);
+  await call("Page.navigate",{url});
+  await until("location.href==="+JSON.stringify(url)+" && document.readyState==='complete' && "+
+    "document.querySelector("+JSON.stringify(target)+")","Opening "+name);
+  await widthCheck();
+}
+
+function mapValue(row,key) {
+  if(key==="lidar") return Number(row.wesm_nodes)?100*Number(row.wesm_lidar_nodes)/Number(row.wesm_nodes):null;
+  if(key==="managed") return row.modeled_corporate_pct && row.modeled_timo_reit_pct
+    ?Number(row.modeled_corporate_pct)+Number(row.modeled_timo_reit_pct):null;
+  assert.ok(Object.hasOwn(row,key),"Missing metric "+key);
+  return row[key]===""?null:Number(row[key]);
+}
+
+async function nationalRanking(areas) {
+  const metrics=await evaluate("Array.from(document.querySelectorAll('#metric option'),o=>o.value)");
+  assert.equal(metrics.length,17);
+  assert.equal(new Set(metrics).size,17);
+  const whole=new Intl.NumberFormat("en-US",{maximumFractionDigits:0});
+  const tenths=new Intl.NumberFormat("en-US",{maximumFractionDigits:1});
+  for(const metric of metrics) {
+    await change("metric",metric,"input");
+    const expected=areas.map(r=>({r,value:mapValue(r,metric)}));
+    expected.sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity)||a.r.fia_fips.localeCompare(b.r.fia_fips));
+    const actual=await evaluate("Array.from(document.querySelectorAll('#ranking tr'),"+
+      "tr=>[tr.dataset.k,...Array.from(tr.cells,c=>c.textContent)])");
+    assert.equal(actual.length,expected.length);
+    const format=["lidar","managed","in_state_network_km","treemap_mean_height_ft",
+      "treemap_mean_live_ft3_ac"].includes(metric)?tenths:whole;
+    const supported=expected.filter(v=>v.value!==null).length;
+    await test(textHas("status","629 areas · "+supported+" measured or modeled"),"Map support "+metric);
+    for(const [i,{r,value}] of expected.entries()) {
+      const cell=value===null?"—":format.format(value);
+      assert.deepEqual(actual[i],[r.fia_fips,r.county+", "+r.state,whole.format(Number(r.all_acres)),
+        metric==="all_acres"?r.fia_fips:cell],"Map ranking "+metric+" at "+i);
+      passed++;
+    }
+  }
+  console.log("Verified national rankings",metrics.length,"measures",areas.length,"areas",metrics.length*areas.length,"rows");
+}
+
+async function supportingMaps() {
+  // The historical maps have separate viewers and CSVs. Exercise the rendered controls
+  // so a broken viewer cannot pass on the strength of a working download link.
+  const areas=unquotedTable(join(base,"national/landscapes.csv"),629);
+  const exact=areas.filter(r=>r.matches_2024_code==="True").map(r=>r.fia_fips).sort();
+  const ids=unquotedTable(join(base,"national/overlap-records.csv"),1357).map(r=>r.activity_cn).sort();
+  if(!sample) assert.deepEqual(ids,rows.map(r=>r.id).sort());
+  await supportingPage("national/index.html","#ranking tr");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#map path[data-k]'),p=>p.dataset.k).sort()"),exact);
+  assert.equal(exact.length,623);
+  await screen("national");
+  await nationalRanking(areas);
+  await change("state","AL","input");
+  await test(el("ranking")+".children.length===49","Alabama inventory");
+  await change("state","","input");await change("query","02201","input");
+  await test(textHas("detail","02201")+" && !document.querySelector('#map path[data-k]') && "+
+    textHas("price","No supported route"),"Unmapped FIA code with a leading zero");
+  await change("query","00000","input");
+  await test(el("scenario")+".hidden && !"+el("ranking")+".children.length","No stale national results");
+  await change("query","","input");await change("metric","all_acres","input");
+  await viewport(390,844,true);await widthCheck();await screen("mobile-national");
+
+  await supportingPage("us-timberland/atlas/index.html","#list button");
+  await change("floor","250000","input");
+  await test(textHas("caption","629 areas · 623 mapped · 6 without matching boundaries"),"FIA inventory screen");
+  await change("search","02201","input");
+  await test(textHas("scope","02201")+" && "+textHas("vintage","No boundary match"),"FIA unmatched code");
+
+  await supportingPage("national/treatments.html","#list button");
+  await test("document.querySelectorAll('#map .event').length===1357","Regional polygons");
+  const mapped=await evaluate(`Array.from(document.querySelectorAll("#list button"),b=>{
+    b.click();
+    if(document.querySelectorAll("#map .event.hit").length!==1) throw new Error("Activity map selection");
+    return document.querySelector("#detail small").textContent.split(" ")[2];
+  }).sort()`);
+  assert.deepEqual(mapped,ids,"Treatment map activity links");
+  await supportingPage("national/overlap.html","#list button");
+  await test(el("list")+".children.length===14","Original repeated classification cohort");
+  await click("reset");
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#list button'),b=>b.dataset.id).sort()"),ids);
+  await change("query","4524870010602","input");
+  await test(textHas("key","4524870010602")+" && "+el("list")+".children.length===1","Selected annual record");
+  console.log("Verified supporting maps",exact.length,"boundary matches",mapped.length,"treatment and overlap records");
+}
+
 async function tripControls(home) {
   const gap="5752816010602";
   const known=rows.some(r=>r.id===gap);
@@ -1464,11 +1562,15 @@ async function regression(first) {
     await widthCheck();
   }
   console.log("Verified guide bookmarks",examples.length);
+  await supportingMaps();
 }
 
 try {
   const first=await open();
-  if (!args.includes("--quick")) await regression(first);
+  if (args.includes("--maps")) {
+    assert.ok(!args.some(s=>["--quick","--all","--frames"].includes(s)),"Use --maps by itself");
+    await supportingMaps();
+  } else if (!args.includes("--quick")) await regression(first);
   assert.deepEqual(problems,[]);
   assert.deepEqual(network,[]);
   console.log("File",page,"bytes",statSync(page).size);

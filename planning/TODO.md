@@ -56,6 +56,12 @@ done only with evidence: a commit, test output or bead close. When the list is e
     retained map, table and manifest files. See the [field guide](../docs/timberland/README.md).
   - [ ] Connect maps, tables, uncertainty, replay steps and dependencies.
     Check every published link and test keyboard and narrow-screen access.
+    - [x] Rebuild the 629-area cutoff from 2,748 FIA codes and compare
+      all 40 state summaries. Check the original maps in Chrome. The
+      supporting-map run matched 10,693 displayed rows across 17 measures,
+      623 mapped codes and all 1,357 records in both regional viewers.
+      It passed 10,729 assertions with no HTTP requests. The full field
+      catalog and its downloads have separate checks below.
     - [x] Assemble the six-record test set. Replay the activity packages
       byte for byte, including 41 annual classes and measured profiles.
     - [x] Pass 74 headless assertions on all six activities with no HTTP

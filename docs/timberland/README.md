@@ -45,6 +45,14 @@ inventory. Six historical codes lack exact 2024 boundary matches. Of the
 20% relative sampling error screen on all four inventory measures. Carry
 the standard errors and plot counts into comparisons.
 
+The acreage cutoff applies to the unrounded estimate. For example,
+search for `02201` in **National map**. Prince of Wales-Outer Ketchikan
+Census Area remains in the ranking with its historical code. No current
+boundary is drawn for it. In the supporting FIA inventory, setting
+**Minimum acres** to **250,000** reproduces the same 629 areas from
+2,748 reporting codes. Neither view assigns the six historical areas
+to new boundaries.
+
 The seven grids measure forest type, height, live volume, modeled ownership
 and three annual satellite change classes. The state table counts 596
 areas with some support from all seven grids, a 3DEP footprint hit and an
@@ -1905,6 +1913,11 @@ The [read-only check](../../ingest/atlas_verify_catalog.py) uses Python
 3.11 or later and the [guide reader](../../ingest/atlas_guide.py).
 Run it from the repository root with the data directory as its argument.
 It does not execute JavaScript, request a web page or rebuild a measurement.
+It reselects the national screen from the FIA table, checks the four
+estimates, relative sampling errors and plot counts, and rebuilds the
+40 state summaries. It adds the unrounded estimates before rounding
+each total. Adding the printed state totals can differ by a few
+hundredths of an acre.
 
 ```bash
 DATA=/Volumes/USBNVME16TB/franken_forestry
@@ -2032,6 +2045,13 @@ shutdown watchdog returned status 2. Chrome Headless Shell 159.0.8154.6
 passed the same checks and exited cleanly. Passing these checks
 establishes what the tested browser could read from this copy. It cannot
 establish whether the records match current conditions in the field.
+
+For a shorter check of the supporting maps, run
+`node ingest/atlas_browser.mjs "$DATA" --maps` with a local `TMPDIR`.
+It checks every displayed rank for all 17 national measures against
+`national/landscapes.csv`, the 623 mapped identifiers, the separate
+FIA acreage filter and all 1,357 activity IDs in the treatment and
+overlap viewers. The full browser run includes these checks.
 
 ## Version policy
 

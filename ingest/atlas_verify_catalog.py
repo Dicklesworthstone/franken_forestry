@@ -6,6 +6,8 @@ The default rehashes all published assets. --quick still verifies both pages,
 their links and tables, but checks only the inventory of per-activity files.
 """
 import argparse
+from collections import Counter
+from decimal import Decimal
 from hashlib import file_digest, sha256
 from html import unescape
 import json
@@ -91,6 +93,70 @@ def asset_set(folder, expected, *, quick=False):
     for name, r in expected.items():
         size += verify_file(local(folder, name), r["sha256"], r["bytes"], quick=quick)
     return size
+
+
+INVENTORY = ("all_acres", "all_volume_ft3", "all_growth_ft3_yr", "all_removals_ft3_yr")
+GRIDS = ("treemap_type_pixels", "treemap_height_pixels", "treemap_volume_pixels", "ownership_pixels",
+         "lcms_2023_pixels", "lcms_2024_pixels", "lcms_2025_pixels")
+
+
+def priority_areas(inventory, areas):
+    """Select on unrounded acreage. Historical codes with no boundary stay in the ranking."""
+    require(all(re.fullmatch("[0-9]{5}", k) for k in inventory), "Invalid FIA reporting code")
+    selected = {k for k, r in inventory.items() if r["all_acres"] and Decimal(r["all_acres"]) >= 250000}
+    require(selected == areas.keys(), "Different national inventory selection")
+    fields = ["county", "state", "evaluation", *(m+s for m in INVENTORY for s in ("", "_se_pct", "_plots"))]
+    precise = 0
+    for k, r in areas.items():
+        require(all(r[f] == inventory[k][f] for f in fields), f"Different FIA estimate or support in {k}")
+        errors = [r[m+"_se_pct"] for m in INVENTORY]
+        precise += all(x and 0 <= Decimal(x) <= 20 for x in errors)
+    return precise
+
+
+def state_support(areas, states):
+    """Rebuild coverage by area, preserving the distinction between joint and marginal counts."""
+    totals = {}
+    for row in areas.values():
+        state = totals.setdefault(row["state"], Counter())
+        exact = row["matches_2024_code"]
+        require(exact in ("True", "False"), "Missing boundary status")
+        grids = all(int(row[k] or 0) > 0 for k in GRIDS)
+        lidar = int(row["wesm_lidar_nodes"] or 0) > 0
+        route = Decimal(row["in_state_network_km"] or 0) > 0
+        candidate = int(row["echo_sawmill_candidates"] or 0) > 0
+        joint = grids and lidar and route
+        acres = Decimal(row["all_acres"])
+        state.update(priority_areas=1, exact_boundaries=exact == "True", all_seven_grids=grids,
+                     lidar_footprint_hits=lidar, routes=route, local_sawmill_candidate_present=candidate,
+                     grids_plus_lidar_footprint_plus_route=joint, estimated_timberland_ac=acres,
+                     estimated_timberland_ac_in_joint_areas=acres if joint else Decimal(0))
+    require(states.keys() == totals.keys(), "Different state roster")
+    national = Counter()
+    for key, counts in totals.items():
+        row = states[key]
+        require(row.keys() == counts.keys() | {"state"} and all(
+            Decimal(row[k]) == (round(v, 2) if isinstance(v, Decimal) else v) for k, v in counts.items()),
+            f"Different national coverage for {key}")
+        national.update(counts)
+    return national
+
+
+def national_tables(base):
+    from atlas_verify import index
+    inventory = index(local(base, "us-timberland/atlas/counties.csv"), "fia_fips")
+    areas = index(local(base, "national/landscapes.csv"), "fia_fips")
+    states = index(local(base, "national/state-coverage.csv"), "state")
+    precise = priority_areas(inventory, areas)
+    totals = state_support(areas, states)
+    require((len(inventory), len(areas), len(states), precise) == (2748, 629, 40, 13)
+            and (totals["exact_boundaries"], totals["all_seven_grids"],
+                 totals["grids_plus_lidar_footprint_plus_route"]) == (623, 617, 596),
+            "Different national inventory coverage")
+    print("FIA areas", len(areas), "of", len(inventory), "states", len(states), "four SEs <=20%", precise,
+          "estimated acres", round(totals["estimated_timberland_ac"], 2), "joint areas",
+          totals["grids_plus_lidar_footprint_plus_route"], "estimated acres in joint areas",
+          round(totals["estimated_timberland_ac_in_joint_areas"], 2), flush=True)
 
 
 def overlap_links(catalog):
@@ -311,6 +377,7 @@ def verify(base, *, pin=None, sample=None, review=None, sources=False, quick=Fal
         verify_file(file, info["sha256"], info["bytes"])
     extra = supporting_files(base, paths)
     require(extra == m["supporting"], "Different supporting map dependencies")
+    national_tables(base)
     print("Downloads", len(m["inputs"]), "indirect files", len(extra["files"]),
           "supporting pages", extra["pages"], "local links", extra["links"], flush=True)
     archive = "check-source.zip" if isolated else "atlas-source.zip"

@@ -13,6 +13,45 @@ def pin(data):
     return sha256(data).hexdigest()
 
 
+class NationalTables(unittest.TestCase):
+    def test_apply_acre_threshold_before_rounding_and_preserve_missing_precision(self):
+        area = dict(state="AL", county="Autauga", evaluation="012025")
+        for name in audit.INVENTORY:
+            area.update({name: "250000", name+"_se_pct": "20", name+"_plots": "3"})
+        inventory = {"01001": area, "01003": dict(area, all_acres="249999.9999"),
+                     "01005": dict(area, all_removals_ft3_yr_se_pct=""), "01007": dict(area, all_acres="")}
+        selected = {k: inventory[k].copy() for k in ("01001", "01005")}
+        self.assertEqual(audit.priority_areas(inventory, selected), 1)
+        with self.assertRaisesRegex(ValueError, "selection"):
+            audit.priority_areas(inventory, {**selected, "01003": inventory["01003"]})
+        with self.assertRaisesRegex(ValueError, "reporting code"):
+            audit.priority_areas({"1001": area}, {"1001": area})
+        for change in (dict(all_removals_ft3_yr_se_pct="0"), dict(evaluation="12025"),
+                       dict(all_volume_ft3_plots="2"), dict(all_growth_ft3_yr="0")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "01005"):
+                audit.priority_areas(inventory, {**selected, "01005": {**selected["01005"], **change}})
+
+    def test_joint_support_requires_all_inputs_in_the_same_area(self):
+        row = dict.fromkeys(audit.GRIDS, "1")
+        row.update(state="AL", matches_2024_code="True", wesm_lidar_nodes="2", in_state_network_km="0.1",
+                   all_acres="250000.004", echo_sawmill_candidates="0")
+        areas = {"01001": row, "01003": dict(row, lcms_2023_pixels="0"), "01005": dict(row, wesm_lidar_nodes=""),
+                 "01007": dict(row, in_state_network_km="0", echo_sawmill_candidates="2")}
+        state = dict(state="AL", priority_areas="4", estimated_timberland_ac="1000000.02", exact_boundaries="4",
+                     all_seven_grids="3", lidar_footprint_hits="3", routes="3", local_sawmill_candidate_present="1",
+                     grids_plus_lidar_footprint_plus_route="1", estimated_timberland_ac_in_joint_areas="250000.00")
+        totals = audit.state_support(areas, {"AL": state})
+        self.assertEqual(str(totals["estimated_timberland_ac"]), "1000000.016")
+        for field in audit.GRIDS:
+            altered = {**areas, "01001": {**row, field: ""}}
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "coverage"):
+                audit.state_support(altered, {"AL": state})
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            audit.state_support(areas, {"AL": dict(state, grids_plus_lidar_footprint_plus_route="3")})
+        with self.assertRaisesRegex(ValueError, "roster"):
+            audit.state_support(areas, {})
+
+
 class FileInventory(unittest.TestCase):
     def test_filter_inputs_agree_with_per_activity_flight_tables(self):
         days = [{f"{year}-08-15": 25} for year in range(2010, 2026, 2)]

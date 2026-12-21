@@ -68,6 +68,22 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [ ] Check exact activity links, keyboard movement and narrow views.
   Document unsupported areas and why return counts cannot count trees.
 
+## Inspect dated aerial imagery (ff-wp-03-bmd.42)
+
+- [x] Reuse the two public activity layers. Keep FIA locations out of all
+  requests. Check digital coordinates at each polygon vertex.
+- [x] Capture 45 catalog replies and identify eight campaigns per study
+  area. Keep the named tiles distinct from low-resolution overviews.
+- [x] Read and replay 24 GeoTIFFs at three locations across all campaigns.
+  Check masks, four bands, 1 m grid and the 2021 delivery date mismatch.
+- [ ] Retrieve the remaining bounded windows and verify all 11,208
+  export addresses against 952 source image objects. Rehash offline.
+- [ ] Match USDA acquisition polygons. Preserve missing, ambiguous and
+  cross-year dates. Check temporal order against the reported activity.
+- [ ] Expose dated true-color and color-infrared views with effective
+  scale, cloud and alignment limitations. Verify the current atlas and
+  document exact source coverage, including partial observations.
+
 ## Relate earlier or later structure to the same native pixels (ff-wp-03-bmd.41)
 
 - [x] Fix the [comparison protocol](../docs/timberland/README.md#comparing-structure-within-one-reported-activity)
@@ -329,14 +345,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
     [The refusal and verification](../docs/delivery/artifacts/c294c1f03dcd66ba182552a2a5b61b6de4420136da03c890eeb9dca695067b19)
     include 605 passes, seven ignored tests and two opt-in release passes.
     All four canonical documents reproduced byte for byte at `100b21ab`.
-- [ ] Exercise the selected M-FIA equations together (ff-wp-05-5uf.77).
-  - [ ] Reuse the training competition calculation. Check the full opening
+- [x] Exercise the selected M-FIA equations together (ff-wp-05-5uf.77).
+  - [x] Reuse the training competition calculation. Check the full opening
     condition, including other species, equal diameters and partial groups.
-  - [ ] Apply the five-year law to one through five years. Check the
+  - [x] Apply the five-year law to one through five years. Check the
     boundary for ingrowth, mortality exponent and inside-bark increments.
-  - [ ] Check neutral axes and invalid input. Compare the results with
+  - [x] Check neutral axes and invalid input. Compare the results with
     independent calculations on the fitted synthetic panel and retain
     the output. Keep real calibration and card admission separate.
+    [The verification](../docs/delivery/artifacts/bf4ddccb19f363ad6c99c185c2d50e73fe97851dee76c4adac95314051338abb)
+    covers 75 numerical comparisons and 14 neutral axes. The committed
+    growth suite at `f81bcf17` passed 607 tests and ignored seven.
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

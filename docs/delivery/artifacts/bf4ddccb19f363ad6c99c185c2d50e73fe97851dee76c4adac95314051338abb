@@ -1,0 +1,93 @@
+ff-wp-05-5uf.77
+Synthetic four-equation forecasts only. Opening competition includes all live species. Only loblolly receives predictions. Expected subplot entrants are released on cycle boundaries. No card admission, validity box, applied stand updates, real treatment effect or independent field validation.
+
+Selected fit, endpoint checks, integrated hazard and five-year boundary
+cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- --ignored --test-threads=1 --nocapture mfia_selection_per_submodel mfia_same_endpoint_likelihood_as_four_coefficient_solver
+RCH 30162036042236747 on hz3, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 095b24a6ba493f5e74a0fbe358dfc2d2dc35c726d420a636be1ab61a67b2f6c4
+[RCH] clean-overlay receipt: base=084050f1c8765ad12cac24c63cd12a51a14f82d8 overlay-fingerprint=44ff03e3cda3fe5a56e2f92c2d8538e41802ce571a1b7058ed7852086508a7ec tree=dd41fc60618bd54a38d4720b127e254980ecc75d
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 334 filtered out; finished in 347.62s
+Total 2 passed, 0 failed, 0 ignored.
+
+All growth targets with the same five-file overlay
+cargo clippy -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p fforest-growth --all-targets --features t-layer --no-deps -- -D warnings
+RCH 30162036042236746 on hz3, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 114a9a23ae1b9ad70b18f972643512d56e9625bad23db9f9aee71bc2648868dc
+[RCH] clean-overlay receipt: base=084050f1c8765ad12cac24c63cd12a51a14f82d8 overlay-fingerprint=44ff03e3cda3fe5a56e2f92c2d8538e41802ce571a1b7058ed7852086508a7ec tree=dd41fc60618bd54a38d4720b127e254980ecc75d
+Finished `dev` profile [unoptimized] target(s) in 13.92s
+
+Committed growth library and tests
+cargo test -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-growth --lib --tests -- --test-threads=2
+RCH 30162036042236752 on trj, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 83a513817bc10888262e06da50259e7962a24d80b2106f95d1acecfcd176f0d0
+[RCH] clean-overlay receipt: base=f81bcf1735bac1b4e0af9a2f102e622f3aaa9cc2 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=82551bfd32da85c7640a8405f2dd611e6ca9a29d
+test fit::mfia::tests::project::mfia_opening_invalid_predictors_are_not_imputed ... ok
+test fit::mfia::tests::project::mfia_opening_top_40_ties_other_species_and_zero_weight ... ok
+test result: ok. 329 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 220.47s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.57s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total 607 passed, 0 failed, 7 ignored.
+
+Repository checks on the integrated commit
+cargo run -q -j 2 --locked --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p xtask --config 'target.x86_64-unknown-linux-gnu.runner="python3 -BI .scratch/ff-jade-wp05/checks-f81bcf17/history.py"'
+RCH 30162036042236753 on hz3, exit 0, acknowledged, pair and sources released, tree retired.
+SHA-256 of full console output 54d826ce2488267bb481f1da2e953bf38bcba8144a88f151e7add86462bba3be
+[RCH] clean-overlay receipt: base=f81bcf1735bac1b4e0af9a2f102e622f3aaa9cc2 overlay-fingerprint=1cd2fde225a56f53aa1b7087f49f8a5737b5ab074458609d691803179af432ae tree=82551bfd32da85c7640a8405f2dd611e6ca9a29d
+
+Exact comparisons of release output with retained canonical documents
+receipt identical, 993 bytes, BLAKE3 cbd195475f656208c1fb22b78176a596b7f683e7ffba2c6e0ad27bab82afcd12
+cv_nll_path identical, 4960 bytes, BLAKE3 73c4a1d9ac1c105e998c196c16fa86fedcfbacd2100819306c5b1497e81e89dc
+params identical, 384 bytes, BLAKE3 eb3fb13a87f82917abe7d5ca0f34b39bdee53e59d9b041b457905f471173f1d6
+cr1_cov identical, 8330 bytes, BLAKE3 456cf95f85e4bba09e21c7e3670914e5d0400b25646dc6ee113ed38e2bc55c17
+MFIA_CALIBRATION paths=13/13/8 design=8d669b78686a0b0563ebabf61a5e75ccdad95fe1c589acc2a1f1ebc7c512ba41 receipt=c1e72d22f0d27a0c2b73bd7fbf2c65de4c517252ad0f4ebcf851ff855278af0b provisional=18dcf662ebf4b1b345c1918a24b9b4760af010ee1daa13f62c22fe830d79a327 corrupt_documents_refused=4
+MFIA_JOINT dim=19 counties=40 intercept_cross_cov=0.009868803808423574 solver_iters=7075
+MFIA_PROJECT years=1..5 subjects=3 reference_checks=75 max_abs_error=2.842170943040401e-14 ingrowth_boundary=5
+MFIA_PROJECT neutral_axes=14 split_y=2+3 mixed_mean=11.75508294509697 initial_only=16.15414099746196 final_only=8.822377576853643
+MFIA_PROJECT invalid_shares=3 invalid_step_inputs=11 exhausted_budget=1
+Release and lint ran from 084050f1 with the 5 files below overlaid before integration. The 607-test suite and 18 checks ran on f81bcf17.
+SHA-256 049e9f8090905ea46d6ca3212189d9801105bd00147c600b99673de09d7d1070 crates/fforest-growth/src/fit/mfia/mod.rs
+SHA-256 4e87435a583455100494256bdf0b51229c2e1871dfa91ddf39260e0f19d8ea9f crates/fforest-growth/src/fit/mfia/project.rs
+SHA-256 763edbd9f74070e155b6eeb0fb6fa264d1316af8ebf283ec96fe446f7a372b45 crates/fforest-growth/src/fit/mfia/roster.rs
+SHA-256 add29b40167b5e8944d16202ffd9bc59c190e5ef21592be331fa3d61e4e65a0d crates/fforest-growth/src/fit/mfia/tests.rs
+SHA-256 7dcae039fa238bd357aaeb4f81255f9644fb079bc57aa72857d5bc5dd2f25bfd crates/fforest-growth/src/fit/mfia/tests/project.rs
+
+f81bcf17
+HEAD f81bcf1735bac1b4e0af9a2f102e622f3aaa9cc2
+Tracked differences 0 []
+check-allowlist exit 0
+check-artifacts exit 0
+check-caps exit 0
+check-contracts exit 0
+check-crossings exit 0
+check-deny exit 0
+check-features exit 0
+check-formats exit 0
+check-generated exit 0
+check-layers exit 0
+check-licences exit 0
+check-names exit 0
+check-refusals exit 0
+check-registries exit 0
+check-runtime-ids exit 0
+check-stack exit 0
+check-close-reasons exit 0
+check-close-reasons: 956 rows, 308 closed: 308 pass, 0 failures; 648 open rows unchecked
+18 of 18 checks succeeded

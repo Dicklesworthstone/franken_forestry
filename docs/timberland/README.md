@@ -518,6 +518,31 @@ python3 -BI -m unittest discover -s e2e -p 'test_wp05_*.py'
 python3 -BI -m unittest discover -s ingest -p 'test_*.py'
 ```
 
+### How a density change enters a forecast
+
+The [projection](../../crates/fforest-growth/src/fit/mfia/project.rs)
+computes competition on the live opening records. All species contribute
+to basal area. Two trees of equal diameter see the same basal area in
+strictly larger trees. The dominant height calculation takes the last
+diameter group in proportion to its live weight when the group crosses
+40 trees per acre. Only loblolly records receive predictions here.
+
+For a conditional growth draw, first calculate the five-year change
+in squared diameter inside bark. Convert that to a diameter increment
+before scaling by years divided by five. Height uses that same five-year
+endpoint. Mortality compounds over the requested years. A fresh opening
+after an intervention changes all subsequent competition terms.
+
+One [synthetic check](../delivery/artifacts/bf4ddccb19f363ad6c99c185c2d50e73fe97851dee76c4adac95314051338abb)
+starts with 90 trees per acre in the smallest diameter group. After two
+years the check reduces that group to 15. The fitted arrival rate for
+the first two years and the lower rate for the final three give **11.76
+expected arrivals on the subplot** at the five-year boundary. Holding
+the starting density fixed would give 16.15 and using the final density
+throughout would give 8.82. The step accumulates exposure by interval.
+These are expected counts. They do not count measured seedlings, predict
+a particular operation or establish that thinning causes this response.
+
 ## Version policy
 
 The repository carries source, tests and small retained results. The

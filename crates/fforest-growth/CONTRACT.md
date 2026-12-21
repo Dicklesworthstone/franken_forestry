@@ -575,6 +575,31 @@ against the original design and split. It does not refit, infer recovery
 or confer registration. The inline `FitReceipt` diagnostic API retains its
 original format.
 
+`MfiaOpening` consumes a live tree list with expansion weights already
+on the condition basis. The previous-visit and projection rosters use the
+same diameter groups, strictly larger basal area and pro-rata top 40 TPA
+height. Other species supply competition. Only loblolly receives a
+forecast. Zero weight consumes no draw. Each target record needs exactly
+one finite standardized normal variate. The fitted bark ratio, selected
+columns, ecological coding and residual SD come from one `MfiaFit`.
+
+`MfiaCycle::project` takes one to five years within the current cycle.
+The caller replaces the opening after every boundary intervention and
+each interval. Accretion acts on five-year inside-bark DDS after the
+spatial and climate multipliers. The Wykoff difference uses the full
+shifted endpoint. Diameter and height increments then scale by years
+divided by five. Multiplying the mortality hazard exposure by the scale
+preserves very small probabilities. The default uses the fitted exposure.
+The expected arrival count accumulates the Poisson mean at each opening
+and releases only at year five. A neutral boundary emits no arrivals.
+A refusal leaves the prior cycle usable. The caller accepts its successor
+only after the complete stand step succeeds.
+
+This is conditional arithmetic before slab publication. It does not
+derive a validity box, instantiate a volume card, draw actual arrivals,
+or authorize a real fit. `mfia_selection_per_submodel` exercises the
+four selected equations and all neutral axes in the release experiment.
+
 The public mortality fitter also checks directly supplied records, the county
 count and overflow in the excluded-status total. It refuses inconsistencies
 with 218. The probability reader checks event times against the supplied

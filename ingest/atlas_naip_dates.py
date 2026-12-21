@@ -51,8 +51,10 @@ def campaign(item):
 
 
 def date_text(raw):
-    if isinstance(raw, int):
+    if type(raw) is int:
         return datetime.fromtimestamp(raw/1000, timezone.utc).date().isoformat()
+    if not isinstance(raw, str):
+        raise ValueError("Expected a date string or UTC milliseconds")
     for fmt in ("%Y-%m-%d", "%Y%m%d", "%m/%d/%Y"):
         try:
             return datetime.strptime(raw.strip(), fmt).date().isoformat()
@@ -64,13 +66,16 @@ def date_text(raw):
 def parse(row, year, oid):
     fields = {k.lower(): v for k, v in row["properties"].items()}
     value = fields["date" if year == 2010 else "idate"]
-    stamp = date_text(value) if value else None
+    stamp = date_text(value) if value is not None and value != "" else None
     if stamp and date.fromisoformat(stamp).year not in (year-1, year, year+1):
         raise ValueError(f"Date unrelated to campaign {stamp}")
     geom = row.get("geometry")
     if not geom or geom["type"] not in ("Polygon", "MultiPolygon") or not geom["coordinates"]:
         raise ValueError("Missing acquisition geometry")
-    return dict(id=fields[oid.lower()], date=stamp, geometry=geom)
+    identifier = fields[oid.lower()]
+    if type(identifier) is not int or identifier < 0:
+        raise ValueError("Invalid seamline identifier")
+    return dict(id=identifier, date=stamp, geometry=geom)
 
 
 def retrieve(item, get):

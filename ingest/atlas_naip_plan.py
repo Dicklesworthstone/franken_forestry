@@ -37,6 +37,7 @@ def window_boxes(win):
     # Exact integer edges, including for the very largest activities.
     left, top = int(win["left"]), int(win["top"])
     if (left != win["left"] or top != win["top"] or
+            type(win["width"]) is not int or type(win["height"]) is not int or
             win["width"] <= 0 or win["height"] <= 0):
         raise ValueError("Misaligned window")
     right, bottom = left+3*win["width"], top-3*win["height"]

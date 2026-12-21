@@ -27,19 +27,23 @@ def inventory(source):
     return data
 
 
-def vector(archive, name, kind, size):
-    """Read a fixed-width one-dimensional NPY v1 vector without a pickle loader."""
+def vector(archive, name, kind, size, columns=None):
+    """Read at most size rows of a fixed-width NPY v1 array without a pickle loader."""
+    require(kind in ("<i4", "<f4", "|b1", "|u1") and (columns is None or columns == 5),
+            "Unsupported survey format")
+    stride = (columns or 1)*int(kind[-1])
     info = archive.getinfo(name+".npy")
-    require(info.file_size <= 1024+size*(4 if kind == "<i4" else 1), "Oversized survey vector")
+    require(info.file_size <= 1024+size*stride, "Oversized survey vector")
     blob = archive.read(info)
     start = 10+int.from_bytes(blob[8:10], "little")
     require(blob[:8] == b"\x93NUMPY\x01\x00" and start % 16 == 0 and start <= 1024, "Wrong NPY version")
     header = blob[10:start].decode("ascii")
-    match = re.fullmatch(r"\{'descr': '([^']+)', 'fortran_order': False, 'shape': \(([0-9]+),\), \} *\n",
-                         header)
+    cols = "" if columns is None else " "+str(columns)
+    match = re.fullmatch(r"\{'descr': '([^']+)', 'fortran_order': False, 'shape': \(([0-9]+),"
+                         +cols+r"\), \} *\n", header)
     data = blob[start:]
     require(match and match[1] == kind and int(match[2]) <= size
-            and len(data) == int(match[2])*(4 if kind == "<i4" else 1), "Wrong NPY header")
+            and len(data) == int(match[2])*stride, "Wrong NPY header")
     return data
 
 

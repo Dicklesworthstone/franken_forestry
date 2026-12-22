@@ -141,7 +141,8 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
         .env("TMPDIR", &inner_tmp)
         .env("CARGO_PROFILE_DEV_DEBUG", "0")
         .env("CARGO_INCREMENTAL", "0")
-        .env("CARGO_BUILD_JOBS", "4")
+        // The outer test has two worker slots. Keep the nested suites in that budget.
+        .env("CARGO_BUILD_JOBS", "2")
         .env("RUST_TEST_THREADS", "2")
         .env_remove("FFOREST_HOST")
         .stdin(Stdio::null())
@@ -172,7 +173,10 @@ fn xtask(dir: &Path, args: &[&str], host: Option<&str>, target: &Path) -> Out {
     let _ = fs::remove_file(&out_tmp);
     let _ = fs::remove_dir_all(&inner_tmp);
     let _ = fs::remove_dir_all(dir.join("target/e2e"));
-    eprintln!("ci e2e: done xtask {args:?} as {host:?}: exit {:?}", status.code());
+    eprintln!(
+        "ci e2e: done xtask {args:?} as {host:?}: exit {:?}",
+        status.code()
+    );
     Out {
         exit: status.code().unwrap_or(-1),
         stdout,
@@ -568,7 +572,7 @@ fn xtask_ci_e2e() {
     let plain = |d: &Path| -> Option<String> {
         let t = d.join("target").join("plain-dev");
         let ok = Command::new(&cargo)
-            .args(["build", "-q", "-p", "xtask", "--locked"])
+            .args(["build", "-q", "-j", "2", "-p", "xtask", "--locked"])
             .current_dir(d)
             .env("CARGO_TARGET_DIR", &t)
             .env_remove("CARGO_PROFILE_DEV_DEBUG")

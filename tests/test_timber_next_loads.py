@@ -1317,7 +1317,13 @@ class NextLoads(unittest.TestCase):
                  for i, r in enumerate(loads[:6])]
         self.write("loads", loads + extra)
         self.write("load_origins", origins + [dict(tract[r["load"]], load=e["load"]) for r, e in zip(loads, extra)])
-        plan = self.report("--funding-steps", budget="9000")
+        # With 3% of the usual limit. The bound knows what the money still to be spent can add at most.
+        limited = ("import runpy, sys; sys.path.insert(0, sys.argv[1]); import next_loads; next_loads.MAX_NODES = 60_000; "
+                   "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        proc = subprocess.run([sys.executable, "-BI", "-c", limited, str(TOOL), str(self.folder), "--next-loads", DAY,
+                               "--budget", "9000", "--json", "--funding-steps"], capture_output=True, text=True, timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        plan = json.loads(proc.stdout)
         best, funding = plan["best"], plan["funding"]
         self.assertEqual((best["net_cents"], best["cost_cents"], len(best["routes"])), (652401, 844229, 12))
         within = [step for step in funding["steps"] if step["cost_cents"] <= 900000]

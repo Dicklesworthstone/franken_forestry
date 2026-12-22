@@ -1,7 +1,7 @@
 /** The compiled engine, checked against sums worked out here a second way. */
 import { expect, test } from "bun:test";
 import growth from "../../wasm/data/growth.json";
-import { chart, plotCount, score, told } from "../figures/proof";
+import { chart, misses, plotCount, score, told } from "../figures/proof";
 import { nearest, type County } from "../figures/roads";
 import { ask, start, usual } from "../figures/race";
 import { LOADS, tickets } from "../figures/scale";
@@ -41,6 +41,40 @@ test("a repeated visit counts as an interval, never another plot", () => {
   expect(bound - score(held).median).toBeLessThan(0.1);
   expect(told(held, -1)).toContain(bake.within);
   expect(chart(held, 320)).toContain("45 comparisons on 25 plots");
+});
+
+test("the field readout preserves small measurements and distinguishes a near miss from a match", () => {
+  const { held } = bake;
+  const reading = (county: string, plot: string, from: number) =>
+    told(held, held.findIndex((r) => r.county === county && r.plot === plot && r.from === from));
+  expect(reading("Tyler", "88", 2006)).toContain("0.3% low");
+  expect(reading("Sabine", "86", 2015)).toContain("0.3% high");
+  expect(reading("Polk", "12", 2019)).toContain("0.4 ft²");
+  const equal = { ...held[0]!, seen: 100, model: 100 };
+  expect(told([equal], 0)).toContain("an exact match");
+  expect(told([{ ...equal, model: 99.99 }], 0)).toContain("less than 0.1% low");
+  expect(told([{ ...equal, model: 100.01 }], 0)).toContain("less than 0.1% high");
+});
+
+test("every field error lands in its own ten-point bin, including both tails", () => {
+  const { held } = bake;
+  const svg = misses(held);
+  const xs = [...svg.matchAll(/<circle [^>]*cx="([^"]+)"/g)].map((m) => Number(m[1]));
+  expect(xs).toHaveLength(held.length);
+  expect(svg).toContain("−80%");
+  expect(svg).toContain("+80%");
+  expect(svg).not.toContain("exact");
+  const byBin = new Map<number, number>();
+  held.forEach((r, i) => {
+    const bin = Math.round(((r.model - r.seen) / r.seen) * 10);
+    const x = xs[i]!;
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(340);
+    if (byBin.has(bin)) expect(x).toBe(byBin.get(bin)!);
+    byBin.set(bin, x);
+  });
+  const sorted = [...byBin].sort(([a], [b]) => a - b);
+  for (let i = 1; i < sorted.length; i++) expect(sorted[i]![1]).toBeGreaterThan(sorted[i - 1]![1]);
 });
 
 test("the held-out plots: the engine agrees with the fit's own arithmetic", () => {

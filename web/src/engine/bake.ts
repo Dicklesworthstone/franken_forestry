@@ -34,7 +34,7 @@ export const digest = answer(same.acre).digest;
 
 /* ---------- The plots held back from the fit ---------- */
 export const held = (plots as unknown as proof.Plot[]).map((p) => proof.row(p, answer(proof.ask(p))));
-/** Half the plots are at least this close, as text for the copy. */
+/** At least half the intervals are this close, counting each pair of visits once. */
 export const within = proof.within(held);
 export const heldPlots = proof.plotCount(held);
 

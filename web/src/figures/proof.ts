@@ -4,7 +4,7 @@
  */
 import { run } from "../engine/client";
 import { BASAL, grow, type Growth, type Tree } from "../engine/jobs";
-import { $, clamp, fmt, loop, mix, onWidth, reduced, seen, smooth, spent } from "./lib";
+import { $, fmt, loop, mix, onWidth, reduced, seen, smooth, spent } from "./lib";
 import { patch } from "./patch";
 
 /** Its first `pines` trees were measured on both visits and are the ones compared. The others only take up light. */
@@ -60,44 +60,55 @@ const sample = (rows: Row[]) => `${rows.length} comparisons on ${plotCount(rows)
 /** `t` runs from the first visit, 0, to the second, 1. */
 export function chart(rows: Row[], w: number, on = -1, t = 1) {
   const h = Math.min(520, Math.max(330, w * 0.72));
-  const [l, b] = [44, h - 40];
-  const hi = Math.max(170, ...rows.map((r) => r.model + 6));
+  const [l, b, top] = [44, h - 40, 32];
+  const hi = Math.max(170, ...rows.map((r) => Math.max(r.start, r.seen, r.model) + 6));
   const x = (v: number) => l + (v / hi) * (w - l - 14);
-  const y = (v: number) => b - (v / hi) * (b - 14);
+  const y = (v: number) => b - (v / hi) * (b - top);
   const band = `M${n(x(0))} ${n(y(0))}L${n(x(hi / 1.1))} ${n(y(hi))}H${n(x(hi))}V${n(y(hi * 0.9))}Z`;
   const grid = [0, 50, 100, 150].map(
-    (v) => `<path class="grid" d="M${n(x(v))} 14V${n(b)}M${l} ${n(y(v))}H${w - 14}"/><text class="t" x="${n(x(v))}" y="${n(b + 17)}" text-anchor="middle">${v}</text><text class="t" x="${l - 8}" y="${n(y(v) + 4)}" text-anchor="end">${v}</text>`,
+    (v) => `<path class="grid" d="M${n(x(v))} ${top}V${n(b)}M${l} ${n(y(v))}H${w - 14}"/><text class="t" x="${n(x(v))}" y="${n(b + 17)}" text-anchor="middle">${v}</text><text class="t" x="${l - 8}" y="${n(y(v) + 4)}" text-anchor="end">${v}</text>`,
   );
   // From where each plot started to where it ended up, so the growth itself can be seen.
   const dots = rows.map((r, i) => {
     const now = [x(mix(r.start, r.seen, t)), y(after(r.path, r.years * t))] as const;
     return `<g class="plot${Math.abs(miss(r)) <= 0.1 ? " good" : ""}${i === on ? " on" : ""}" data-i="${i}"><path d="M${n(x(r.start))} ${n(y(r.start))}L${n(now[0])} ${n(now[1])}"/><circle cx="${n(now[0])}" cy="${n(now[1])}" r="${w < 520 ? 4 : 5}"/></g>`;
   });
-  return `<svg class="chart proofmap" viewBox="0 0 ${w} ${n(h)}" height="${n(h)}" role="img" aria-label="Predicted and measured basal area for ${sample(rows)}. At least half the predictions are within ${within(rows)}."><path class="band" d="${band}"/>${grid.join("")}<path class="perfect" d="M${n(x(0))} ${n(y(0))}L${n(x(hi))} ${n(y(hi))}"/>${dots.join("")}<text class="tm" x="${w - 14}" y="${n(h - 6)}" text-anchor="end">Measured by a field crew, ft² an acre</text><text class="tm" x="${l + 8}" y="26">Grown by the engine</text><text class="t" x="${n(x(141))}" y="${n(y(162))}" text-anchor="end">within 10%</text></svg>`;
+  const key = `<text class="tm" x="${l}" y="18">${w < 300 ? "Predicted" : "Grown by the engine"}</text><rect class="band" x="${w - 98}" y="8" width="12" height="10" rx="2"/><text class="t" x="${w - 14}" y="18" text-anchor="end">within 10%</text>`;
+  return `<svg class="chart proofmap" viewBox="0 0 ${w} ${n(h)}" height="${n(h)}" role="img" aria-label="Predicted and measured basal area for ${sample(rows)}. At least half the predictions are within ${within(rows)}.">${key}<path class="band" d="${band}"/>${grid.join("")}<path class="perfect" d="M${n(x(0))} ${n(y(0))}L${n(x(hi))} ${n(y(hi))}"/>${dots.join("")}<text class="tm" x="${w - 14}" y="${n(h - 6)}" text-anchor="end">Measured by a field crew, ft² an acre</text></svg>`;
 }
 /** One dot per interval, stacked by how far off the engine was. */
 export function misses(rows: Row[], on = -1) {
   const [w, h, wide] = [340, 152, 10];
-  const lane = (r: Row) => clamp(Math.round((miss(r) * 100) / wide), -5, 5);
+  const errors = rows.map((r) => miss(r) * 100);
+  // Keep zero centred and both end ticks beyond the largest miss, including underpredictions.
+  const extent = Math.max(4, 2 * Math.ceil(Math.max(...errors.map(Math.abs)) / (2 * wide)));
+  const lanes = errors.map((error) => Math.round(error / wide));
   const high = new Map<number, number>();
-  const lanes = rows.map(lane);
-  const tallest = Math.max(1, ...lanes.map((k) => lanes.filter((v) => v === k).length));
-  const step = Math.min(9.4, (h - 38) / tallest);
-  const x = (k: number) => w / 2 + k * 30;
-  const dots = rows.map((r, i) => {
-    const k = lane(r);
-    const up = high.get(k) ?? 0;
-    high.set(k, up + 1);
-    return `<circle class="${Math.abs(miss(r)) <= 0.1 ? "good" : ""}${i === on ? " on" : ""}" cx="${x(k)}" cy="${n(h - 32 - up * step)}" r="${n(Math.min(4, step * 0.46))}"/>`;
+  const levels = lanes.map((k) => {
+    const level = high.get(k) ?? 0;
+    high.set(k, level + 1);
+    return level;
   });
-  const ticks = [-4, -2, 0, 2, 4].map((k) => `<text class="t" x="${x(k)}" y="${h - 10}" text-anchor="middle">${k ? `${k < 0 ? "−" : "+"}${Math.abs(k) * wide}%` : "exact"}</text>`);
-  return `<svg class="chart missmap" viewBox="0 0 ${w} ${h}" role="img" aria-label="Prediction error for each interval"><path class="axis" d="M4 ${h - 25}H${w - 4}"/>${dots.join("")}${ticks.join("")}</svg>`;
+  const pitch = (w / 2 - 22) / extent;
+  const step = Math.min(9.4, pitch, (h - 52) / Math.max(1, ...high.values()));
+  const x = (k: number) => n(w / 2 + k * pitch);
+  const dots = rows.map((r, i) => {
+    return `<circle class="${Math.abs(miss(r)) <= 0.1 ? "good" : ""}${i === on ? " on" : ""}" cx="${x(lanes[i]!)}" cy="${n(h - 32 - levels[i]! * step)}" r="${n(Math.min(4, step * 0.46))}"/>`;
+  });
+  const ticks = [-extent, -extent / 2, 0, extent / 2, extent].map(
+    (k) => `<text class="t" x="${x(k)}" y="${h - 10}" text-anchor="middle">${k > 0 ? "+" : ""}${fmt(k * wide)}%</text>`,
+  );
+  const grouping = `Grouped to the nearest ${wide} percentage points`;
+  return `<svg class="chart missmap" viewBox="0 0 ${w} ${h}" role="img" aria-label="Prediction error for each interval. ${grouping}."><text class="tm" x="${w / 2}" y="14" text-anchor="middle">${grouping}</text><path class="axis" d="M4 ${h - 25}H${w - 4}"/>${dots.join("")}${ticks.join("")}</svg>`;
 }
+const area = (v: number) => (v > 0 && v < 0.05 ? "under 0.1" : fmt(v, 1));
 export function told(rows: Row[], i: number) {
   const r = rows[i];
   if (!r) return `<b>At least half the predictions land within ${within(rows)}.</b> Each line runs from the first visit to the second. A dot on the dashed line is a perfect call.`;
   const off = miss(r) * 100;
-  return `<b>${r.county} County, plot ${r.plot}.</b> It had ${fmt(r.start)} ft² an acre in ${r.from}. ${r.years.toFixed(1)} years later the crew measured ${fmt(r.seen)} and the engine had ${fmt(r.model)}, ${Math.abs(off).toFixed(0)}% ${off < 0 ? "low" : "high"}.`;
+  const size = Math.abs(off) < 0.1 ? "less than 0.1" : fmt(Math.abs(off), 1);
+  const comparison = off === 0 ? "an exact match" : `${size}% ${off < 0 ? "low" : "high"}`;
+  return `<b>${r.county} County, plot ${r.plot}.</b> It had ${area(r.start)} ft² an acre in ${r.from}. ${r.years.toFixed(1)} years later the crew measured ${area(r.seen)} and the engine predicted ${area(r.model)}, ${comparison}.`;
 }
 
 export default async function (root: HTMLElement) {
@@ -151,13 +162,17 @@ export default async function (root: HTMLElement) {
   host.addEventListener("pointermove", near);
   host.addEventListener("pointerdown", near);
   host.tabIndex = 0;
-  host.setAttribute("aria-label", "Pairs of visits. Use the arrow keys to step through them.");
+  host.setAttribute("aria-label", "Pairs of visits. Use the arrow keys to step through them and Escape for the overview.");
   host.setAttribute("role", "group");
+  text.setAttribute("aria-live", "polite");
+  text.setAttribute("aria-atomic", "true");
   host.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") return show(-1);
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    show((on + step + plots.length) % plots.length);
+    const start = on === -1 && step < 0 ? 0 : on;
+    show((start + step + plots.length) % plots.length);
   });
   $(root, "[data-again]").addEventListener("click", () => void all());
   onWidth(host, (v) => {

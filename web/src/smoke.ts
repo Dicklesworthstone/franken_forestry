@@ -108,7 +108,17 @@ async function labs(page: Page) {
   assert.match(await text("fig-race", "[data-tip]"), /an acre/);
   await page.locator("#fig-proof[data-grown]").waitFor();
   assert.match(await text("fig-proof", "[data-took]"), /45 comparisons on 25 plots/);
-  await changes("fig-proof", () => page.locator("#fig-proof [data-host]").press("ArrowRight"));
+  const pairs = page.locator("#fig-proof [data-host]");
+  const activePair = pairs.locator(".plot.on");
+  await pairs.press("Escape");
+  await changes("fig-proof", () => pairs.press("ArrowLeft"));
+  assert.equal(await activePair.getAttribute("data-i"), "44");
+  await changes("fig-proof", () => pairs.press("ArrowRight"));
+  assert.equal(await activePair.getAttribute("data-i"), "0");
+  await pairs.press("Escape");
+  assert.equal(await activePair.count(), 0);
+  await changes("fig-proof", () => pairs.press("ArrowRight"));
+  assert.equal(await activePair.getAttribute("data-i"), "0");
   await changes("fig-stem", () => slide(page, "fig-stem", "flaw", 40), "[data-host]");
   assert.match(await text("fig-stem", "[data-ways]"), /ways to cut this stem/);
   await page.locator("#fig-roads[data-miles]").waitFor();
@@ -276,7 +286,23 @@ async function pages() {
   await page.close();
 }
 
-/** Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
+async function narrowPlots(page: Page) {
+  await mounted(page, "fig-proof");
+  await page.locator("#fig-proof[data-grown]").waitFor();
+  const labelsFit = await page.locator("#fig-proof").evaluate((figure) => {
+    const charts = [...figure.querySelectorAll(".proofmap, .missmap")];
+    return charts.length === 2 && charts.every((chart) => {
+      const box = chart.getBoundingClientRect();
+      const labels = [...chart.querySelectorAll("text")].map((t) => t.getBoundingClientRect());
+      return labels.length && labels.every((r, i) =>
+        r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom &&
+        labels.slice(i + 1).every((s) => r.right <= s.left || s.right <= r.left || r.bottom <= s.top || s.bottom <= r.top),
+      );
+    });
+  });
+  assert(labelsFit, "Clipped or overlapping field chart labels at 320px");
+}
+
 /** The page can fit even when the dispatch panel clips its final price column. */
 async function narrowPrices(page: Page) {
   await mounted(page, "fig-haul");
@@ -296,6 +322,7 @@ async function narrowPrices(page: Page) {
   }
 }
 
+/** Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
 async function phones() {
   const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
   for (const path of ["/", "/questions/", "/plan/", "/plan/14/", "/plan/17/", "/plan/20/", "/plan/appendix-i/", "/search/"]) {
@@ -314,7 +341,10 @@ async function phones() {
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways by ${await overflow(phone)} px`);
     await phone.setViewportSize({ width: 320, height: 740 });
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways on a narrow phone`);
-    if (path === "/") await narrowPrices(phone);
+    if (path === "/") {
+      await narrowPlots(phone);
+      await narrowPrices(phone);
+    }
     if (path.startsWith("/plan/") && path !== "/plan/") {
       const fits = await phone.locator(".reader-title h1").evaluate((h) =>
         h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().right <= innerWidth,

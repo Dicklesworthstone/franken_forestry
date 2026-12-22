@@ -104,6 +104,26 @@ class Interview(unittest.TestCase):
         self.assertEqual([p.name for p in self.folder.iterdir()], ["bids.csv"])
         self.assertEqual((self.folder / "bids.csv").read_text(), "mine\n")
 
+    def test_the_next_step_says_which_sheet_it_needs(self):
+        shown = self.new("", "150000", *VOLUMES, *OAK, *RIDGE, "").stdout
+        self.assertIn('--audit "Ridge"', shown)
+        for sheet, line in (("tickets.csv", "Pine40,Ridge,S-101,Sawlog,green_short_ton,25\n"),
+                            ("statement.csv", "Pine40,Ridge,S-101,Sawlog,green_short_ton,24,59,1416\n")):
+            missing = run(self.folder, "--audit", "Ridge")
+            self.assertEqual((missing.returncode, missing.stdout), (2, ""))
+            self.assertNotIn("usage:", missing.stderr)
+            self.assertIn(f"has no {sheet}. Add one that starts with this line:", missing.stderr)
+            # Following the message is enough to get past it.
+            header = missing.stderr.splitlines()[1].strip()
+            (self.folder / sheet).write_text(header + "\n" + line)
+        checked = run(self.folder, "--audit", "Ridge")
+        self.assertEqual((checked.returncode, checked.stderr), (1, ""))
+        self.assertIn("S-101  $59.00  |  quantity $59.00", checked.stdout)
+
+    def test_a_missing_folder_is_named(self):
+        result = run(self.folder, "--cash", "5")
+        self.assertEqual((result.returncode, result.stderr), (2, f"error: there is no folder at {self.folder}\n"))
+
     def test_other_options_are_refused(self):
         for extra in (["--json"], ["--target", "100"], ["--finance"]):
             with self.subTest(extra):

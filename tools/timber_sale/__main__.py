@@ -24,7 +24,7 @@ from reconciliation import export_corrections
 from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
 from shift_progress import export_progress
-from start import menu, new_sale
+from start import explain, menu, new_sale
 from stumpage import compare_stumpage, display_guarantees, display_stumpage, export_guarantees
 
 
@@ -137,7 +137,7 @@ def main():
         try:
             return new_sale(args.directory)
         except (ValueError, OSError) as error:
-            parser.error(str(error))
+            parser.exit(2, f"error: {explain(error)}\n")
         except (EOFError, KeyboardInterrupt):
             print("\nStopped. Nothing was saved.", file=sys.stderr)
             return 130
@@ -330,7 +330,7 @@ def main():
         else:
             report = compare(*load(args.directory), args.cash, args.target or 0, args.cruise_fee or 0)
     except (ValueError, OSError, csv.Error) as error:
-        parser.error(str(error))
+        parser.exit(2, f"error: {explain(error)}\n")
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))
     elif args.next_loads and args.finance:

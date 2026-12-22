@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+from pathlib import Path
 import re
 
 from compare import compare, display
@@ -52,6 +53,23 @@ Or see an answer on the example files, then put your numbers in a copy of them."
             print(f"  {question}\n    python3 {HERE} {HERE}/{command}")
     print(f"\nEvery option: python3 {HERE} --help")
     return 0
+
+
+def explain(error):
+    """A missing sheet names its columns and an example to copy. Other messages stand as they are."""
+    if not isinstance(error, FileNotFoundError) or not str(error.filename or "").endswith(".csv"):
+        return str(error)
+    path = Path(error.filename)
+    if not path.parent.is_dir():
+        return f"there is no folder at {path.parent}"
+    for folder in ("example", "dispatch_example", "portfolio_example", "reissue_example"):
+        sample = Path(__file__).parent / folder / path.name
+        if sample.is_file():
+            with sample.open(encoding="utf-8") as stream:
+                header = stream.readline().strip()
+            return (f"{path.parent} has no {path.name}. Add one that starts with this line:\n  {header}\n"
+                    f"For a filled-in copy, see {HERE}/{folder}/{path.name}")
+    return f"{path.parent} has no {path.name}"
 
 
 def figure(text, places=2):
@@ -214,4 +232,8 @@ def new_sale(folder):
           f"  python3 {HERE} \"{folder}\" --cash {cash}")
     if len(report["cases"]) > 1:
         print("The low, likely and high volumes count 25%, 50% and 25%. Change that in volumes.csv.")
+    paid_by_load = [key for key in report["best_funded_bids"] if report["bids"][key]["form"] != "lump"]
+    if paid_by_load:
+        print(f"Once loads ship, check that {paid_by_load[0]} pays for every one:\n"
+              f"  python3 {HERE} \"{folder}\" --audit \"{paid_by_load[0]}\"")
     return 0

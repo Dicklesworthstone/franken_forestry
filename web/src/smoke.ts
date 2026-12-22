@@ -167,6 +167,21 @@ async function stand(page: Page) {
   assert.match(await page.locator("#fig-hero [data-speed]").innerText(), /[\d,]+ tree-years grown in/);
 }
 
+/** A hill slows a loaded truck, and an empty one weighs only what the tractor and trailer weigh. */
+async function haulage(page: Page) {
+  await page.locator("#fig-truck").scrollIntoViewIfNeeded();
+  await page.locator("#fig-truck[data-live]").waitFor({ timeout: 20_000 });
+  const reads = async () =>
+    (await page.locator("#fig-truck [data-reads] dd").allInnerTexts()).map((t) => Number(t.replace(/[^\d.]/g, "")));
+  // A close view runs through half a minute of driving at once when something changes.
+  await page.locator("#fig-truck [data-seg=look] button", { hasText: "Gearbox" }).click();
+  await slide(page, "fig-truck", "grade", 6);
+  await expectSoon(async () => (await reads())[1]! < 50, "The hill did not slow the truck");
+  await slide(page, "fig-truck", "grade", 0);
+  await slide(page, "fig-truck", "tons", 0);
+  await expectSoon(async () => (await reads()).at(-1)! < 31_000, "The truck kept the weight of its logs");
+}
+
 async function figures() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   await page.goto("/");
@@ -176,9 +191,10 @@ async function figures() {
 
   /* Every figure mounts when it comes on screen. */
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 17);
+  assert.equal(ids.length, 18);
   for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
+  await haulage(page);
 
   /* The answers the README prints, and what changes them. */
   const said = (id: string) => page.locator(`#${id} .answer`).innerText();

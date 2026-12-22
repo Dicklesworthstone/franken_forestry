@@ -29,8 +29,9 @@ import { ribbon, stripGeometry, stripMaterial, strips } from "./needles";
 
 /** Metres across the straw tile, and across one grass tuft. */
 export const TILE = 1.3;
-const TUFT = 0.9;
+export const TUFT = 0.9;
 const TUFTS = 4;
+export const BLADES = TUFTS;
 
 function straw() {
   const s = strips();
@@ -115,6 +116,10 @@ function bake(renderer: WebGLRenderer, size: number, across: number, wide: numbe
   return target;
 }
 
+/** The straw tile, and a strip of grass tufts to stand on cards. */
+export const straws = (renderer: WebGLRenderer, size: number) => bake(renderer, size, 1, TILE, [straw()], true);
+export const blades = (renderer: WebGLRenderer, size: number) => bake(renderer, size, TUFTS, TUFT, Array.from({ length: TUFTS }, (_, i) => tuft(300 + i)), false);
+
 /** The same rolling floor as `ground` in light.ts, for placing things on it. */
 export const rise = (x: number, z: number) => 0.32 * Math.sin(x * 0.07 + 1.1) + 0.28 * Math.sin(z * 0.09 + x * 0.03);
 
@@ -188,15 +193,15 @@ void main() {
 }`;
 
 export function lay(renderer: WebGLRenderer, studio: Studio, scene: Scene, detail: number, tufts: [x: number, z: number, size: number][], air: Record<string, { value: unknown }>) {
-  const tile = bake(renderer, detail, 1, TILE, [straw()], true);
-  const blades = bake(renderer, detail / 2, TUFTS, TUFT, Array.from({ length: TUFTS }, (_, i) => tuft(300 + i)), false);
+  const tile = straws(renderer, detail);
+  const cards = blades(renderer, detail / 2);
   const uniforms = {
     ...studio.uniforms,
     ...air,
     straw: { value: tile.textures[0] },
     strawFacing: { value: tile.textures[1] },
-    blades: { value: blades.textures[0] },
-    bladeFacing: { value: blades.textures[1] },
+    blades: { value: cards.textures[0] },
+    bladeFacing: { value: cards.textures[1] },
     green: { value: 0 },
   };
   const make = (vertexShader: string, fragmentShader: string, side: typeof FrontSide | typeof DoubleSide) =>

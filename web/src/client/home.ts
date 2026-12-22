@@ -14,6 +14,7 @@ const figures: Record<string, () => Promise<Figure>> = {
   same: () => import("../figures/same"),
   cruise: () => import("../figures/cruise"),
   chain: () => import("../figures/chain"),
+  truck: () => import("../figures/truck"),
   haul: () => import("../figures/haul"),
   audit: () => import("../figures/audit"),
   hold: () => import("../figures/hold"),

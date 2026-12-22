@@ -10,6 +10,8 @@ import * as chain from "./figures/chain";
 import * as cruise from "./figures/cruise";
 import * as gym from "./figures/gym";
 import * as haul from "./figures/haul";
+import * as lorry from "./figures/truck";
+import { flat, hill } from "./model/rig";
 import * as hold from "./figures/hold";
 import * as map from "./figures/map";
 import * as proof from "./figures/proof";
@@ -300,6 +302,25 @@ const sections: Record<string, (ref: Refs) => string> = {
         body: `<div class="roadlab"><div class="roadview"><div class="roadstill" aria-hidden="true">${countyMap(860, 1040)}</div><canvas tabindex="0" role="img" aria-label="Map of the roads of Sabine County with the shortest way from your tract to each of three delivery points. Use the arrow keys to move the tract."></canvas></div><div class="roadside"><div class="controls">${range("month", "Month", 1, 12, 1, roads.start.month + 1, roads.MONTHS[roads.start.month]!)}<div class="toggles">${toggle("wet", "Wet season shuts woods roads", roads.start.wet)}</div></div><div data-mills>${roads.table(bake.routes, roads.start.month, 1)}</div><div data-way>${roads.way(bake.sabine, bake.routes[1]!, new Set())}</div>${answer(roads.said(bake.routes, roads.start.month, 1))}${took()}</div></div>`,
       }),
     }),
+  truck: (ref) =>
+    section({
+      ref,
+      id: "truck",
+      eyebrow: "One loaded log truck",
+      title: "See what a hill does to *a load of logs*.",
+      kicker: "The pistons turn the crank, the crank turns the gears, and the gears turn the wheels. Load the trailer, point it uphill and watch the driver change down.",
+      more: ["Roads, landings and hauling", "17"],
+      body: figure({
+        name: "truck",
+        finding: `A 5% hill takes ${lorry.start.tons} tons of logs from *${flat.mph.toFixed(0)} to ${hill.mph.toFixed(0)} mph* and from *${flat.mpg.toFixed(1)} to ${hill.mpg.toFixed(1)} miles a gallon*.`,
+        todo: "Pick a part, then drag to look around it.",
+        kind: "wasm",
+        className: "scene",
+        ref,
+        note: "A 15-liter diesel, a ten-speed gearbox with two countershafts, tandem drive axles and a 42-foot log trailer. Rust steps the cylinders, shafts, springs and tires 4,000 times for every second of driving. [FrankenSim](https://github.com/Dicklesworthstone/frankensim) cuts the gear teeth and works out the crank, the clutch and the shafts.",
+        body: lorry.shell(flat),
+      }),
+    }),
   dispatch: (ref) =>
     section({
       ref,
@@ -505,7 +526,7 @@ const sections: Record<string, (ref: Refs) => string> = {
 const ORDER: Record<string, string[]> = {
   grow: ["race", "proof", "hold"],
   sell: ["bids", "cruise", "stem"],
-  haul: ["roads", "dispatch", "audit", "scale"],
+  haul: ["roads", "truck", "dispatch", "audit", "scale"],
   measure: ["lidar", "map"],
   agents: ["attempts", "gym", "chain", "authority"],
   engine: ["same", "layers"],

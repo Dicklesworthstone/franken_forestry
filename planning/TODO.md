@@ -10,9 +10,10 @@ and a zip of the source.
 
 - [x] Forest behind the headline: loblolly bark, needles, crowns and taper,
   sway from each pine's own stiffness, cut pines that fall under their weight.
-- [ ] Log truck: diesel, clutch, ten-speed gearbox, drive axles, springs,
+- [x] Log truck: diesel, clutch, ten-speed gearbox, drive axles, springs,
   tires and a load of logs, all drawn from the simulated shafts and joints.
-  Put it on a road with a cutaway view, then use it in the haul scene.
+  It drives a road through planted pine, with close views of each part.
+- [ ] Use the truck in the haul scene.
 - [ ] Log loader: hydraulic cylinders, slew ring and pinion, and a grapple
   that carries logs.
 - [ ] Mill yard: log deck chain and sprockets, drum debarker and ring gear.

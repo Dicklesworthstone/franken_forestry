@@ -21,9 +21,11 @@ import {
   Vector2,
   Vector3,
   WebGLRenderTarget,
+  type Camera,
   type PerspectiveCamera,
   type WebGLRenderer,
 } from "three";
+import { breathe } from "../figures/lib";
 
 /** Heights above the ground, in metres, at which the sun is measured under tall trees. */
 const TALL = [0.05, 2.4, 5, 8, 11.5, 15.5, 20, 25];
@@ -33,7 +35,7 @@ export const LIGHT = `
 uniform vec3 sun, sunlight, skylight, earthlight, eye;
 uniform mat4 shadeFrom;
 uniform sampler2D shadeLow, shadeHigh;
-uniform float hilly, slope, mist, mistHigh, HIGH[8];
+uniform float hilly, slope, mist, mistHigh, canopy, HIGH[8];
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /* The lie of the land. */
 float ground(vec2 p) { return slope * p.x + hilly * (0.32 * sin(p.x * 0.07 + 1.1) + 0.28 * sin(p.y * 0.09 + p.x * 0.03)); }
@@ -42,8 +44,9 @@ float ground(vec2 p) { return slope * p.x + hilly * (0.32 * sin(p.x * 0.07 + 1.1
    a little higher up, so that it does not stand in its own shadow. */
 float lit(vec3 w, float over) {
   vec3 q = (shadeFrom * vec4(w, 1.0)).xyz * 0.5 + 0.5;
-  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 1.0;
   float h = w.y - ground(w.xz) + over;
+  // Outside the map, only the tops of a stand as tall as canopy are in the sun.
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return canopy > 0.0 && h > 0.6 ? mix(0.12, 1.0, smoothstep(0.35, 0.9, h / canopy)) : 1.0;
   vec4 a = texture(shadeLow, q.xy), b = texture(shadeHigh, q.xy);
   float v[9] = float[9](a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w, 1.0);
   for (int i = 0; i < 7; i++) if (h < HIGH[i + 1]) return mix(v[i], v[i + 1], clamp((h - HIGH[i]) / (HIGH[i + 1] - HIGH[i]), 0.0, 1.0));
@@ -148,6 +151,8 @@ export interface Day {
   hilly: number;
   /** Eight heights above the ground at which the sun is measured, if not those of a tall stand. */
   heights?: number[];
+  /** How tall the trees beyond the sun's map stand, if there are any. */
+  canopy?: number;
   /** How wide the blur at a shadow's edge is, in metres. */
   blur?: number;
 }
@@ -186,6 +191,7 @@ export class Studio {
       shadeHigh: { value: this.soft.textures[1] },
       hilly: { value: day.hilly },
       slope: { value: 0 },
+      canopy: { value: day.canopy ?? 0 },
       HIGH: { value: day.heights ?? TALL },
       mist: { value: day.mist },
       mistHigh: { value: day.mistHigh },
@@ -251,6 +257,33 @@ export class Studio {
       return s;
     });
     await Promise.all([this.renderer.compileAsync(scene, camera), ...[...casters, ...passes].map((s) => this.renderer.compileAsync(s, this.sunCamera))]);
+    if (!this.main) this.resize(8, 8);
+    // The first drawing also hands every shape to the graphics card, so it goes a few shapes at a time.
+    for (const [from, eye, target] of [[scene, camera, this.main], ...casters.map((c) => [c, this.sunCamera, this.shade])] as [Scene, Camera, WebGLRenderTarget][]) {
+      const all: { o: Mesh; culled: boolean }[] = [];
+      from.traverseVisible((o) => {
+        if ((o as Mesh).isMesh) all.push({ o: o as Mesh, culled: o.frustumCulled });
+      });
+      for (const { o } of all) o.visible = o.frustumCulled = false;
+      const draw = async (some: typeof all) => {
+        for (const { o } of some) o.visible = true;
+        this.renderer.setRenderTarget(target);
+        this.renderer.render(from, eye);
+        for (const { o } of some) o.visible = false;
+        await breathe();
+      };
+      let [batch, size] = [[] as typeof all, 0];
+      for (const one of all) {
+        batch.push(one);
+        size += one.o.geometry.getAttribute("position").count;
+        if (size < 150_000) continue;
+        await draw(batch);
+        [batch, size] = [[], 0];
+      }
+      await draw(batch);
+      for (const { o, culled } of all) [o.visible, o.frustumCulled] = [true, culled];
+    }
+    this.renderer.setRenderTarget(null);
   }
   /** Draws what the sun can see. Call it when something that throws a shadow has moved. */
   cast(...casters: Scene[]) {

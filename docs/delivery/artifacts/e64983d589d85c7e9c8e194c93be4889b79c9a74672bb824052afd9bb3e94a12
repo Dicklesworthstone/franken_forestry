@@ -1,0 +1,73 @@
+# check_links.py over commit 56699164: relative links, anchors, and every line of the old README
+452 relative links, 0 broken
+guide lines lost: 1
+   writable `FFOREST_STORE`, even if a later staged-file check fails. The route harness above writes
+# the one changed line gained a link to kernels.md
+     265 README.md
+# check_links.py
+"""Every relative link and anchor resolves, and every line of the old guide survives."""
+import collections
+import pathlib
+import re
+
+import sys
+ROOT = pathlib.Path(sys.argv[1])
+OLD = pathlib.Path("/Volumes/SANDISK_SSD/tmp/claude-501/s/152191474021/scratchpad/README.before.md")
+
+
+def slug(text):
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def prose(text):
+    fence = False
+    for n, line in enumerate(text.split("\n"), 1):
+        if line.startswith("```"):
+            fence = not fence
+        elif not fence:
+            yield n, line
+    assert not fence
+
+
+def anchors(path, cache={}):
+    if path not in cache:
+        seen = collections.Counter()
+        out = set()
+        for _, line in prose(path.read_text()):
+            m = re.match(r"#+ (.*)", line)
+            if m:
+                s = slug(m[1])
+                out.add(s if not seen[s] else f"{s}-{seen[s]}")
+                seen[s] += 1
+        cache[path] = out
+    return cache[path]
+
+
+bad = total = 0
+files = [ROOT / "README.md", ROOT / "CHANGELOG.md", *sorted((ROOT / "docs/guide").glob("*.md"))]
+for f in files:
+    for n, line in prose(f.read_text()):
+        for url in re.findall(r"\]\(([^)\s]+)\)", line):
+            if re.match(r"[a-z]+:", url):
+                continue
+            total += 1
+            path, _, anchor = url.partition("#")
+            target = (f.parent / path).resolve() if path else f
+            if not target.exists() or anchor and target.suffix == ".md" and anchor not in anchors(target):
+                bad += 1
+                print("broken", f.relative_to(ROOT), n, url)
+print(total, "relative links,", bad, "broken")
+
+
+def plain(line):
+    return re.sub(r"\]\([^)]*\)", "]()", re.sub(r"^#+ ", "# ", line)).rstrip()
+
+
+old = OLD.read_text().split("\n")
+start = old.index("## The problem it takes on")
+new = collections.Counter(plain(x) for f in files if f.name != "CHANGELOG.md" for x in f.read_text().split("\n"))
+lost = collections.Counter(plain(x) for x in old[start:]) - new
+print("guide lines lost:", sum(v for k, v in lost.items() if k))
+for k in list(lost)[:10]:
+    print("  ", k[:140])

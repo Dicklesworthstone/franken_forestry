@@ -1,0 +1,71 @@
+ff-3g44  Read field measurements across browsers and handle engine downloads
+Previous site at 75ccecb8182576450de013ea63d155db5b485522
+Tested export ad46ca2010dfa3e42cc1e341d3839c4054cab63e
+Updated commit 22e49c9f717ef2229d934555fcf3e6236aba0d52
+Web subtree 3701dd43148686bf10e8b7b4c580a77652217484
+Only .beads/issues.jsonl differed between the export and the commit.
+Tests used a local Wrangler Worker on macOS. No public deployment, real phone
+or forestry qualification. Firefox used a touch viewport without mobile emulation.
+
+Before the fixes
+Firefox reported overlapping labels in the field comparison at 320 pixels.
+When given the real engine with a generic binary content type, Chrome made
+two requests instead of one. WebKit cancelled a normal streaming request on
+navigation and the fallback attempted another fetch during unload.
+In WebKit, drawing inside a ResizeObserver changed the height of the observed
+audit chart from 341 to 394 pixels at a width of 251. Across three runs of
+the narrow dispatch fixture I recorded ten undelivered resize notifications.
+
+Verified from web/ in a clean export with Bun 1.4.0
+bun install --frozen-lockfile --offline
+bun run wasm
+bun run test
+bun run build
+engine.wasm: 1372915 bytes, 517722 gzipped, SHA-256 b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101
+ 55 pass
+ 0 fail
+ 2910 expect() calls
+Ran 55 tests across 7 files. [22.76s]
+Built plan 1.0: 58 reader entries, 1930 linked identifiers, 1847328 Markdown bytes, a 506 KB engine.
+Checked 59 indexed reader entries, 7817 internal references and the exact Markdown download.
+
+The browser tests ran under each named engine, including the one-download
+assertion on the actual Wasm payload with its Content-Type changed. Every
+run also exercises Chrome with WebGL disabled. No page errors were accepted.
+The separate 45-row comparison script is retained at the end of artifact
+53c2ac7197a7159538279c624fad9e71248c3310d31672471a75a75177b4cf68.
+The Firefox and WebKit runs substitute their own headless browser launch.
+The Firefox contexts omit the unsupported isMobile flag.
+
+bun run smoke <loopback-url> chrome
+exit=0 Browser 159.0.8154.113
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+bun run smoke <loopback-url> firefox
+exit=0 firefox 159.0
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+bun run smoke <loopback-url> webkit
+exit=0 webkit 27.2
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+
+Measured SVG spacing in CSS pixels at viewport width 320
+Browser / zero tick gap / space above the axis caption / remaining margin
+firefox before -1.82 -0.78 1.37
+firefox after  3.55 4.57 3.15
+webkit before 4.2 1.85 2.77
+webkit after  9.57 7.22 4.56
+chromium before 4.2 2.23 2.37
+chromium after  9.58 7.6 4.17
+The same three WebKit resize runs now finish with zero page errors.
+The diagnostic delegated observation to native ResizeObserver and measured
+element rectangles before and after each callback. No warnings were hidden.
+
+Additional Chrome checks and Worker responses
+{'requests': 525, 'pages': 63, 'files': 464, 'bytes': 26600753, 'immutable': 104, 'wasm': 1, 'daily': 5, 'slash': 61} 0 differences
+Pagefind {"count":59,"unique":59,"expected":59,"missing":0,"noTitle":0,"wrong":0,"examples":[]}
+Interactive figures {"total":17,"mounted":17,"bad":[]}
+{"pages":63,"count":315,"problems":0,"first":[],"errors":[],"clipped":[]}
+{"searchWidths":20,"heading":[],"dispatchStates":340,"errors":[],"bad":0,"sample":[]}
+The regenerated figure heights matched the committed file byte for byte.

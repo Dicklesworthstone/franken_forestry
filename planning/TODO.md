@@ -27,6 +27,17 @@ done only with evidence: a commit, test output or bead close. When the list is e
 - [x] [Check all 45 comparisons at two widths](../docs/delivery/artifacts/53c2ac7197a7159538279c624fad9e71248c3310d31672471a75a75177b4cf68)
   and measure both charts at 25 widths. At `5af88d36` all 55 tests passed.
 
+## Check the figures in Chrome, Firefox and WebKit (ff-3g44)
+
+- [x] Measure the Firefox tick labels and leave space for the axis caption.
+  All 270 readings and 75 browser and width combinations passed at `22e49c9f`.
+- [x] Reuse the engine response when the server reports a generic binary
+  type. Confirm that the browser downloads it once and runs the comparisons.
+- [x] Defer chart redraws until the resize callback ends. Repeat the WebKit
+  dispatch test three times and check for missed resize notifications.
+  [Browser results](../docs/delivery/artifacts/05b65b316bbf66907a67abef1b430cd516b7bf75a7a363ca1b64d30188ca3ab7)
+  cover the local Worker and touch viewports. No physical phone was used.
+
 ## Integrate the browser figures and field comparisons (ff-4q1n)
 
 - [x] Rebuild the four FIA and TIGER/Line assets from the public archives.

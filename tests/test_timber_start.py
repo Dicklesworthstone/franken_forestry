@@ -54,6 +54,41 @@ class Menu(unittest.TestCase):
                     self.assertIn("Highest funded mean net  Ridge", result.stdout)
 
 
+class Readme(unittest.TestCase):
+    # Runs the tool and lists the sheets it opened.
+    WATCH = """
+import runpy, sys
+def hook(event, args):
+    if event == "open" and str(args[0]).endswith(".csv"):
+        print("opened", args[0], file=sys.stderr)
+sys.addaudithook(hook)
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+    def test_the_sheet_table_matches_what_each_question_opens(self):
+        text = (TOOL / "README.md").read_text(encoding="utf-8")
+        sheets = {}
+        for question, cell in re.findall(r"^\| (.+\?) \| (.+) \|$", text, re.MULTILINE):
+            named = set(re.findall(r"`(\w+\.csv)`", cell))
+            if "same three" in cell:
+                named |= sheets["Which bid leaves me the most?"]
+            if "the last three" in cell:
+                named |= set().union(*list(sheets.values())[-3:])
+            for other, theirs in sheets.items():
+                if other in cell:
+                    named |= theirs
+            sheets[question] = named
+        menu = re.findall(r"^  (.+\?)\n    python3 (.+)$", run().stdout, re.MULTILINE)
+        self.assertEqual({question for question, _ in menu}, set(sheets))
+        for question, command in menu:
+            with self.subTest(question):
+                watched = subprocess.run([sys.executable, "-B", "-c", self.WATCH, *shlex.split(command)],
+                                         capture_output=True, text=True, cwd=ROOT, timeout=60)
+                opened = {Path(line).name for line in re.findall(r"^opened (.+)$", watched.stderr, re.MULTILINE)}
+                self.assertEqual(opened, sheets[question])
+
+
 class Mistakes(unittest.TestCase):
     def test_a_wrong_option_shows_the_mistake_and_not_every_flag(self):
         for args, message in ((["--audit", "Ridge", "--jsn"], "error: unrecognized arguments: --jsn"),

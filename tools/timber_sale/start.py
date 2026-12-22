@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 from compare import compare, display
-from sale import dollars, label, load, number
+from sale import BASIS, dollars, label, load, number, rounded
 
 
 TOOL = Path(sys.argv[0])  # as the user typed it, so the commands printed below work from the same place
@@ -84,8 +84,7 @@ def explain(error):
 
 
 def figure(text, places=2):
-    """A typed amount as the sheets hold it: $1,400.50 becomes 1400.50."""
-    text = text.replace("$", "").strip()
+    """A typed amount as the sheets hold it: 1,400.50 becomes 1400.50."""
     if re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?", text):
         text = text.replace(",", "")
     try:
@@ -93,6 +92,10 @@ def figure(text, places=2):
     except ValueError:
         raise ValueError(f"expected an amount such as 1400 or 32.50, with up to {places} decimals") from None
     return text
+
+
+def money(text):
+    return figure(re.sub(r"^\$ ?", "", text))
 
 
 def called(text):
@@ -103,7 +106,7 @@ def called(text):
 
 
 def percentage(text):
-    text = figure(text.replace("%", ""))
+    text = figure(re.sub(r" ?%$", "", text))
     if number(text) >= 10_000:
         raise ValueError("expected less than 100%")
     return text
@@ -143,7 +146,7 @@ def interview(default):
     """Every answer, before anything is written."""
     print("Enter dollars and green short tons. Press Enter to accept a value in [brackets].\n")
     sale = ask("Name of the tract", called, default)
-    cash = ask("Cash you can spend before a buyer pays you", figure)
+    cash = ask("Cash you can spend before a buyer pays you", money)
 
     print("\nHow many tons will be cut? Give one figure, or a low, a likely and a high one such as 1400 2300 2900.")
     tons = {}
@@ -168,17 +171,17 @@ def interview(default):
     while bid := ask("\nBuyer", buyer):
         form = ask("  Do they pay (1) one lump sum, (2) by the ton as it's cut, or (3) by the ton at the mill?",
                    form_of)
-        lump = ask("  Lump sum", figure) if form == "lump" else ""
+        lump = ask("  Lump sum", money) if form == "lump" else ""
         for product, title in PRODUCTS:
             if form == "lump" or product not in tons:
                 continue
-            price = ask(f"  {title}, price a ton", figure)
+            price = ask(f"  {title}, price a ton", money)
             logging = haul = "0"
             if form == "delivered":
-                logging = ask(f"  {title}, your logging cost a ton", figure)
-                haul = ask(f"  {title}, your haul cost a ton", figure)
+                logging = ask(f"  {title}, your logging cost a ton", money)
+                haul = ask(f"  {title}, your haul cost a ton", money)
             rates.append((sale, bid, product, UNIT, price, logging, haul))
-        fixed = ask("  Other costs you pay up front, such as a forester or a survey", figure, "0")
+        fixed = ask("  Other costs you pay up front, such as a forester or a survey", money, "0")
         commission = ask("  Commission, percent of the sale", percentage, "0")
         bids.append((bid, form, lump, fixed, commission))
     return sale, cash, tons, bids, rates
@@ -197,31 +200,61 @@ def sheets(sale, tons, bids, rates):
     }
 
 
+def listed(names):
+    return " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+
+
+def outcome(cent_bp, leaves="leaves"):
+    """An exact weighted result in words. Rounding must not turn a small gain or loss into nothing."""
+    if not cent_bp:
+        return "breaks even"
+    size = dollars(abs(rounded(cent_bp, BASIS))) if abs(cent_bp) >= BASIS else "less than a cent"
+    return f"{leaves if cent_bp > 0 else 'loses'} {size}"
+
+
 def advice(report):
-    """The comparison in a few sentences."""
+    """The comparison in a few sentences. Only a bid that makes money on average is one to take."""
     bids, cash = report["bids"], dollars(report["cash_cents"])
-    ranked = sorted(bids, key=lambda k: -bids[k]["weighted_net_cent_bp"])
-    net = {k: dollars(bids[k]["mean_net_cents"]) for k in ranked}
+    exact = {k: bids[k]["weighted_net_cent_bp"] for k in bids}
+    ranked = sorted(bids, key=lambda k: -exact[k])
     upfront = {k: dollars(bids[k]["peak_upfront_cents"]) for k in ranked}
+    funded = [k for k in ranked if not bids[k]["funding_gap_cents"]]
+
+    def out_of_reach(floor):
+        return [f"{k} would leave {dollars(bids[k]['mean_net_cents'])}, but you'd need {upfront[k]} before it pays."
+                for k in ranked if k not in funded and bids[k]["mean_net_cents"] > max(floor, 0)]
+
     winners = report["best_funded_bids"]
     if not winners:
         least = min(ranked, key=lambda k: bids[k]["funding_gap_cents"])
-        return [f"No bid fits {cash}. {least} comes closest and needs {upfront[least]} before it pays."]
-    first = bids[winners[0]]
-    if len(winners) > 1:
-        lines = [f"{' and '.join(winners)} tie. Each leaves you {net[winners[0]]} on average."]
+        lines = [f"No bid fits {cash}. {least} comes closest and needs {upfront[least]} before it pays."]
+        if exact[least] <= 0:
+            lines.append(f"It {outcome(exact[least])} on average.")
+        return lines + out_of_reach(bids[least]["mean_net_cents"])
+
+    first, tie = winners[0], len(winners) > 1
+    top, names = exact[first], listed(winners)
+    if top > 0:
+        lines = [f"{names} tie. Each {outcome(top, 'leaves you')} on average." if tie else
+                 f"Take {first}. It {outcome(top, 'leaves you')} on average."]
+        if not tie and len(funded) > 1:
+            lead = outcome(top - exact[funded[1]], "is")
+            lines.append(f"That {lead} more than {funded[1]}, the next bid you can fund.")
+    elif tie:
+        lines = [f"No bid you can fund makes money. {names} each {outcome(top).replace('s ', ' ', 1)} on average."]
     else:
-        lines = [f"Take {winners[0]}. It leaves you {net[winners[0]]} on average."]
-        rivals = [k for k in ranked if k != winners[0] and not bids[k]["funding_gap_cents"]]
-        if rivals:
-            lead = dollars(first["mean_net_cents"] - bids[rivals[0]]["mean_net_cents"])
-            lines.append(f"That is {lead} more than {rivals[0]}, the next bid you can fund.")
-    if first["worst_net_cents"] != first["mean_net_cents"]:
-        lines.append(f"At worst it leaves {dollars(first['worst_net_cents'])}.")
-    for key in ranked:
-        if bids[key]["weighted_net_cent_bp"] > first["weighted_net_cent_bp"]:
-            lines.append(f"{key} would leave {net[key]}, but you'd need {upfront[key]} before it pays.")
-    return lines
+        size = outcome(top)
+        if len(funded) > 1:
+            size = size.replace("loses", "loses the least,")
+        lines = [f"No bid you can fund makes money. {first} {size} on average."]
+
+    worst = {k: bids[k]["worst_net_cents"] * BASIS for k in winners}
+    if any(worst[k] != exact[k] for k in winners):
+        if len(set(worst.values())) == 1:
+            lines.append(f"At worst {'each' if tie else 'it'} {outcome(worst[first])}.")
+        else:
+            lines.append(f"At worst {listed([f'{k} {outcome(worst[k])}' for k in winners])}.")
+    return lines + out_of_reach(bids[first]["mean_net_cents"])
 
 
 def new_sale(folder):
@@ -244,7 +277,7 @@ def new_sale(folder):
     if len(report["cases"]) > 1:
         print("The low, likely and high volumes count 25%, 50% and 25%. Change that in volumes.csv.")
     paid_by_load = [key for key in report["best_funded_bids"] if report["bids"][key]["form"] != "lump"]
-    if paid_by_load:
+    if paid_by_load and report["bids"][paid_by_load[0]]["weighted_net_cent_bp"] > 0:
         print(f"Once loads ship, check that {paid_by_load[0]} pays for every one:\n"
               f"  {command(folder, '--audit', paid_by_load[0])}")
     return 0

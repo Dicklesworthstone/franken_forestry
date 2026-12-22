@@ -91,6 +91,62 @@ class Interview(unittest.TestCase):
         self.assertEqual(none.returncode, 0)
         self.assertIn("No bid fits $500.00. Oak comes closest and needs $1,000.00 before it pays.", none.stdout)
 
+    def advice(self, cash, tons, *bids):
+        """What the interview says above the full table, for one product."""
+        folder = self.folder.with_name(f"Tract{len(list(self.folder.parent.iterdir()))}")
+        result = run("--new", folder, answers=["", cash, tons, "0", "0", *(a for bid in bids for a in bid), ""])
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        return result.stdout.split("\nBuyer: \n")[1].split("\n\nSim timber sale")[0].splitlines(), result.stdout
+
+    def test_a_bid_that_makes_no_money_is_never_recommended(self):
+        mill, oak = ["Mill", "3", "20", "15", "9", "0", "0"], ["Oak", "1", "100", "500", "0"]
+        good = ["Ridge", "3", "60", "15", "9", "0", "0"]
+        no = "No bid you can fund makes money. "
+        for cash, bids, expected in (
+            ("50000", [mill], [no + "Mill loses $4,000.00 on average."]),
+            ("50000", [mill, oak], [no + "Oak loses the least, $400.00 on average."]),
+            ("50000", [["Mill", "3", "24", "15", "9", "0", "0"]], [no + "Mill breaks even on average."]),
+            ("50000", [oak, ["Elm", *oak[1:]]], [no + "Elm and Oak each lose $400.00 on average."]),
+            ("50000", [["Oak", "1", "5", "5", "0"], ["Elm", "1", "5", "5", "0"]],
+             [no + "Elm and Oak each break even on average."]),
+            ("600", [oak, good], [no + "Oak loses $400.00 on average.",
+                                  "Ridge would leave $36,000.00, but you'd need $24,000.00 before it pays."]),
+            ("5", [mill], ["No bid fits $5.00. Mill comes closest and needs $24,000.00 before it pays.",
+                           "It loses $4,000.00 on average."]),
+        ):
+            with self.subTest(expected):
+                lines, shown = self.advice(cash, "1000", *bids)
+                self.assertEqual(lines, expected)
+                self.assertNotIn("Once loads ship", shown)
+
+    def test_a_lead_or_a_net_under_a_cent_is_not_called_zero(self):
+        # Pays $10.00, $10.00 and $10.01. The last case counts a quarter, so the lead is a quarter of a cent.
+        cut = ["Cut", "2", "10", "0", "0"]
+        lines, _ = self.advice("500", "1 1 1.001", ["Flat", "1", "10", "0", "0"], cut)
+        self.assertEqual(lines, ["Take Cut. It leaves you $10.00 on average.",
+                                 "That is less than a cent more than Flat, the next bid you can fund.",
+                                 "At worst it leaves $10.00."])
+        lines, _ = self.advice("500", "1 1 1.001", ["Cut", "2", "10", "10", "0"])
+        self.assertEqual(lines, ["Take Cut. It leaves you less than a cent on average.", "At worst it breaks even."])
+
+    def test_tied_bids_each_show_their_worst_case(self):
+        flat, cut = ["Flat", "1", "20000", "0", "0"], ["Cut", "2", "20", "0", "0"]
+        lines, _ = self.advice("500", "500 1000 1500", flat, cut)
+        self.assertEqual(lines, ["Cut and Flat tie. Each leaves you $20,000.00 on average.",
+                                 "At worst Cut leaves $10,000.00 and Flat leaves $20,000.00."])
+        lines, _ = self.advice("500", "500 1000 1500", cut, ["Elm", *cut[1:]], ["Ash", *cut[1:]])
+        self.assertEqual(lines, ["Ash, Cut and Elm tie. Each leaves you $20,000.00 on average.",
+                                 "At worst each leaves $10,000.00."])
+        lines, _ = self.advice("50000", "500 1000 1500", ["Cut", "2", "20", "15000", "0"])
+        self.assertEqual(lines, ["Take Cut. It leaves you $5,000.00 on average.", "At worst it loses $5,000.00."])
+
+    def test_a_sign_inside_a_number_is_asked_again(self):
+        result = self.new("", "1$50000", "$$5", "5$", "$ 50,000", "$1000", "10%00", "1000", "0", "0",
+                          "Oak", "1", "9$0000", "90000", "5%", "0", "$5", "5%%", "%5", "5 %", "")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(result.stdout.count("Try again"), 10)
+        self.assertIn("Take Oak. It leaves you $85,500.00 on average.", result.stdout)
+
     def test_bad_answers_are_asked_again(self):
         result = self.new("bad,name", "Hill Tract", "lots", "150000",
                           "1400,2300,2900", "2900 1400", "2900 2300 1400", "1000", "0", "0",

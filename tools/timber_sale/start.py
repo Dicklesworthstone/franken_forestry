@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import csv
+import os
 from pathlib import Path
 import re
+import shlex
+import subprocess
+import sys
 
 from compare import compare, display
 from sale import dollars, label, load, number
 
 
-HERE = "tools/timber_sale"
+TOOL = Path(sys.argv[0])  # as the user typed it, so the commands printed below work from the same place
+FOLDER = TOOL.parent if TOOL.name == "__main__.py" else TOOL
 CUTOFF = "2026-12-15"
 MENU = (
     ("Before you sell", (
@@ -40,18 +45,24 @@ CASES = (("Low", "25"), ("Likely", "50"), ("High", "25"))
 FORMS = {"1": "lump", "2": "pay_as_cut", "3": "delivered"}
 
 
+def command(*words):
+    words = [str(TOOL), *map(str, words)]
+    return "py " + subprocess.list2cmdline(words) if os.name == "nt" else "python3 " + shlex.join(words)
+
+
 def menu():
     print(f"""Compare timber bids, check a mill's statement and plan loads. Works offline.
 
 Try your own sale. It asks a few questions and takes about five minutes.
-  python3 {HERE} --new my-sale
+  {command("--new", "my-sale")}
 
 Or see an answer on the example files, then put your numbers in a copy of them.""")
     for heading, questions in MENU:
         print(f"\n{heading}")
-        for question, command in questions:
-            print(f"  {question}\n    python3 {HERE} {HERE}/{command}")
-    print(f"\nEvery option: python3 {HERE} --help")
+        for question, words in questions:
+            folder, *options = words.split()
+            print(f"  {question}\n    {command(FOLDER / folder, *options)}")
+    print(f"\nEvery option: {command('--help')}")
     return 0
 
 
@@ -68,7 +79,7 @@ def explain(error):
             with sample.open(encoding="utf-8") as stream:
                 header = stream.readline().strip()
             return (f"{path.parent} has no {path.name}. Add one that starts with this line:\n  {header}\n"
-                    f"For a filled-in copy, see {HERE}/{folder}/{path.name}")
+                    f"For a filled-in copy, see {FOLDER / folder / path.name}")
     return f"{path.parent} has no {path.name}"
 
 
@@ -229,11 +240,11 @@ def new_sale(folder):
     print("\n" + "\n".join(advice(report)) + "\n")
     display(report)
     print(f"\nSaved in {folder}. Edit bids.csv, rates.csv or volumes.csv, then compare again:\n"
-          f"  python3 {HERE} \"{folder}\" --cash {cash}")
+          f"  {command(folder, '--cash', cash)}")
     if len(report["cases"]) > 1:
         print("The low, likely and high volumes count 25%, 50% and 25%. Change that in volumes.csv.")
     paid_by_load = [key for key in report["best_funded_bids"] if report["bids"][key]["form"] != "lump"]
     if paid_by_load:
         print(f"Once loads ship, check that {paid_by_load[0]} pays for every one:\n"
-              f"  python3 {HERE} \"{folder}\" --audit \"{paid_by_load[0]}\"")
+              f"  {command(folder, '--audit', paid_by_load[0])}")
     return 0

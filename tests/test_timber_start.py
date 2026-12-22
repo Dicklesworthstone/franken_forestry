@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,8 +20,8 @@ CREEK = ["Creek", "2", "32", "19", "8", "1200", "3"]
 RIDGE = ["Ridge", "3", "59", "13", "9", "44", "12", "8", "29", "12", "8", "4200", "2"]
 
 
-def run(*args, answers=(), cwd=ROOT):
-    return subprocess.run([sys.executable, "-BI", str(TOOL), *map(str, args)], capture_output=True, text=True,
+def run(*args, answers=(), cwd=ROOT, tool="tools/timber_sale"):
+    return subprocess.run([sys.executable, "-BI", str(tool), *map(str, args)], capture_output=True, text=True,
                           cwd=cwd, input="".join(answer + "\n" for answer in answers), timeout=60)
 
 
@@ -36,6 +38,20 @@ class Menu(unittest.TestCase):
                 self.assertIn(result.returncode, (0, 1), result.stderr)
                 self.assertFalse(result.stderr)
                 self.assertTrue(result.stdout)
+
+    def test_an_unpacked_copy_prints_commands_that_work_where_it_is(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            downloads = Path(tmp) / "My Downloads"
+            shutil.copytree(TOOL, downloads / "timber_sale", ignore=shutil.ignore_patterns("__pycache__"))
+            copy = downloads / "timber_sale"
+            for tool, cwd in (("timber_sale", downloads), (copy, ROOT), (".", copy)):
+                with self.subTest(tool):
+                    shown = run(tool=tool, cwd=cwd).stdout
+                    best = shlex.split(re.search(r"Which bid leaves me the most\?\n    (.+)", shown)[1])
+                    self.assertEqual(best[:2], ["python3", str(tool)])
+                    result = run(*best[2:], tool=best[1], cwd=cwd)
+                    self.assertEqual((result.returncode, result.stderr), (0, ""))
+                    self.assertIn("Highest funded mean net  Ridge", result.stdout)
 
 
 class Interview(unittest.TestCase):
@@ -105,18 +121,22 @@ class Interview(unittest.TestCase):
         self.assertEqual((self.folder / "bids.csv").read_text(), "mine\n")
 
     def test_the_next_step_says_which_sheet_it_needs(self):
+        self.folder = self.folder.with_name("Hill Tract")
         shown = self.new("", "150000", *VOLUMES, *OAK, *RIDGE, "").stdout
-        self.assertIn('--audit "Ridge"', shown)
-        for sheet, line in (("tickets.csv", "Pine40,Ridge,S-101,Sawlog,green_short_ton,25\n"),
-                            ("statement.csv", "Pine40,Ridge,S-101,Sawlog,green_short_ton,24,59,1416\n")):
-            missing = run(self.folder, "--audit", "Ridge")
+        again, audit = (shlex.split(line)[2:] for line in re.findall(r"^  python3 .+$", shown, re.MULTILINE))
+        self.assertEqual(run(*again).returncode, 0)
+        self.assertEqual(audit, [str(self.folder), "--audit", "Ridge"])
+        for sheet, line in (("tickets.csv", "Hill Tract,Ridge,S-101,Sawlog,green_short_ton,25\n"),
+                            ("statement.csv", "Hill Tract,Ridge,S-101,Sawlog,green_short_ton,24,59,1416\n")):
+            missing = run(*audit)
             self.assertEqual((missing.returncode, missing.stdout), (2, ""))
             self.assertNotIn("usage:", missing.stderr)
             self.assertIn(f"has no {sheet}. Add one that starts with this line:", missing.stderr)
+            self.assertTrue((ROOT / re.search(r"see (.+)$", missing.stderr)[1]).is_file())
             # Following the message is enough to get past it.
             header = missing.stderr.splitlines()[1].strip()
             (self.folder / sheet).write_text(header + "\n" + line)
-        checked = run(self.folder, "--audit", "Ridge")
+        checked = run(*audit)
         self.assertEqual((checked.returncode, checked.stderr), (1, ""))
         self.assertIn("S-101  $59.00  |  quantity $59.00", checked.stdout)
 

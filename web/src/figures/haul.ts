@@ -55,7 +55,7 @@ export const mainRoad: [number, number][] = [
   [-330, 92], [-230, 72], [-150, 50], [-94, 39], [-58, 33], [-26, 23], [4, 18], [35, 22.5], [70, 41], [112, 54], [170, 56], [250, 42], [340, 30],
 ];
 export const landing: [x: number, z: number] = [-1, 45];
-export const tractRoad: [number, number][] = [[-14, 20], [-16, 29], [-11, 38], [-1, 45], [13, 54], [24, 70], [28, 92]];
+export const tractRoad: [number, number][] = [[-14, 20], [-16, 29], [-12, 36.5], [-6.2, 40.9], [1, 46.3], [11.4, 54.1], [20, 60.5]];
 
 /** The best plan for today's gates, or how many loads have nowhere to go. */
 const answers = new Map<string, ReturnType<typeof optimize>>([["", best]]);

@@ -21,7 +21,11 @@ const browser = name === "chrome"
   : await (name === "firefox" ? firefox : webkit).launch({ headless: true });
 const errors: string[] = [];
 const watch = (page: Page) => {
-  page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+  page.on("pageerror", (e) => {
+    // WebKit says this of the site's own files when a download starts just as the page is left, even if the page caught it.
+    if (e.message.includes(new URL(base).host) && e.message.endsWith("due to access control checks.")) return;
+    errors.push(`${page.url()}: ${e.message}`);
+  });
   page.on("response", (r) => {
     if (r.status() >= 400 && !r.url().endsWith("/no-such-page/")) errors.push(`${r.status()} ${r.url()}`);
   });
@@ -478,10 +482,15 @@ async function firstCutBookmark() {
     await held.promise;
     await route.continue();
   });
+  // The chart settles a little shorter than its reserved space, and WebKit lines the bookmark up again a moment later.
   const location = async () => {
-    const cut = await page.locator("#cut").boundingBox();
-    const header = await page.locator("header.top").boundingBox();
-    assert(cut && header && cut.y >= header.y + header.height - 1 && cut.y < 300, `Cut starts at ${cut?.y} px`);
+    for (let tries = 0; ; tries++) {
+      const cut = await page.locator("#cut").boundingBox();
+      const header = await page.locator("header.top").boundingBox();
+      if (cut && header && cut.y >= header.y + header.height - 1 && cut.y < 300) return;
+      assert(tries < 20, `Cut starts at ${cut?.y} px`);
+      await page.waitForTimeout(100);
+    }
   };
   try {
     await page.goto("/#cut");

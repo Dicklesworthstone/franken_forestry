@@ -18,27 +18,30 @@ import {
 } from "./parts";
 
 const TAU = Math.PI * 2;
-const STEER_X = 5.2;
-const HITCH = 0.45;
+export const STEER_X = 5.2;
+export const HITCH = 0.45;
 const PLATE = 1.25;
-const TRAILER = [-10.28, -11.52] as const;
+export const TRAILER = [-10.28, -11.52] as const;
 /** Where each body turns about when it lifts, pitches and leans. */
 const PIVOT = V(3.35, 0.75, 0);
-const DECK = 1.66;
+export const DECK = 1.66;
 const LONG = 12.8;
-const LOGS_AT = -5.55;
+export const LOGS_AT = -5.55;
 /** Green loblolly with its bark on, in kilograms a cubic metre. */
 const GREEN = 960;
 
 const matte = (colour: string, rough = 0.8): Finish => ({ colour, rough, metal: 0 });
 const lampOf = (colour: string, glow: number): Finish => ({ colour, rough: 0.2, metal: 0, glow });
-const POLISHED: Finish = { colour: "#d3d7da", rough: 0.16, metal: 1 };
+export const POLISHED: Finish = { colour: "#d3d7da", rough: 0.16, metal: 1 };
 /** A shape whose x axis should run up, or out to the side. */
 const UP = Math.PI / 2;
 const sideways = (x: number, y: number, z: number) => place(x, y, z, 0, UP);
 
 /* ---------- Wheels ---------- */
-function tire(lugs: boolean) {
+/** How far the truck goes for each radian a tire turns, in metres. */
+const ROLLS = 0.52;
+/** With `swept`, each row of tread blocks is the ring it smears into at speed, as dark as the gaps make it. */
+function tire(lugs: boolean, swept = false) {
   const p = new Piece();
   const tread = lugs ? 0.534 : 0.552;
   const grooves = (lugs ? [] : [-0.066, -0.022, 0.022, 0.066]).flatMap((x): Point[] => [[x - 0.0045, tread], [x - 0.003, tread - 0.014], [x + 0.003, tread - 0.014], [x + 0.0045, tread]]);
@@ -48,7 +51,12 @@ function tire(lugs: boolean) {
   );
   // The raised letters' band and the rim guard.
   for (const s of [-1, 1]) p.add(turned([[s * 0.139, 0.405], [s * 0.1425, 0.41], [s * 0.1425, 0.418], [s * 0.139, 0.423]], 72), RUBBER);
-  if (lugs)
+  if (lugs && swept)
+    for (let row = 0; row < 4; row++) {
+      const x = -0.0825 + row * 0.055;
+      p.add(turned([[x - 0.0225, 0.53], [x - 0.0225, 0.551], [x - 0.02, 0.5535], [x + 0.02, 0.5535], [x + 0.0225, 0.551], [x + 0.0225, 0.53]], 72), { ...RUBBER, colour: "#1a1918" });
+    }
+  else if (lugs)
     for (let row = 0; row < 4; row++)
       for (let i = 0; i < 46; i++) {
         const a = ((i + (row % 2) * 0.5) / 46) * TAU;
@@ -57,26 +65,29 @@ function tire(lugs: boolean) {
       }
   return p.build();
 }
-/** A forged aluminium disc wheel. The disc stands at `disc` from the middle of the tire, dished toward the rim. */
-function wheel(p: Piece, middle: number, disc: number, hub: number) {
+/**
+ * A forged aluminium disc wheel. The disc stands at `disc` from the middle of the tire, dished toward the rim. With `swept`
+ * its hand holes and nuts are left to the shader, which knows how far they move while the shutter is open.
+ */
+export function wheel(p: Piece, middle: number, disc: number, hub: number, swept = false) {
   const m = middle;
   p.add(turned([[m - 0.118, 0.33], [m - 0.112, 0.334], [m - 0.1, 0.314], [m - 0.05, 0.305], [m + 0.05, 0.305], [m + 0.1, 0.314], [m + 0.112, 0.334], [m + 0.118, 0.33], [m + 0.106, 0.302], [m + 0.05, 0.293], [m - 0.05, 0.293], [m - 0.106, 0.302]], 60), POLISHED);
   const d = m + disc;
   const hand = Array.from({ length: 10 }, (_, i) => circle(0.027, 16, 0.226 * Math.cos((i / 10) * TAU), 0.226 * Math.sin((i / 10) * TAU)));
-  p.add(plate(circle(0.262, 60), d - 0.011, d + 0.011, [circle(0.11, 40), ...hand]), POLISHED);
+  p.add(plate(circle(0.262, 60), d - 0.011, d + 0.011, swept ? [circle(0.11, 40)] : [circle(0.11, 40), ...hand]), POLISHED);
   const way = Math.sign(-disc) || 1;
   p.add(turned([[d - way * 0.011, 0.258], [d + way * 0.011, 0.258], [d + way * 0.06, 0.294], [d + way * 0.036, 0.296]], 60), POLISHED);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 10 && !swept; i++) {
     const a = ((i + 0.5) / 10) * TAU;
     p.add(turned([[d + 0.011, 0], [d + 0.011, 0.024], [d + 0.016, 0.024], [d + 0.018, 0.019], [d + 0.046, 0.018], [d + 0.05, 0.012], [d + 0.05, 0]], 6), CHROME, place(0, 0.1675 * Math.sin(a), 0.1675 * Math.cos(a)));
   }
   p.add(turned([[d - 0.05, 0.02], [d - 0.05, 0.109], [d + 0.012, 0.109], [d + 0.03, 0.1], [d + hub - 0.03, 0.082], [d + hub, 0.078], [d + hub + 0.006, 0.06], [d + hub + 0.006, 0]], 40), CAST);
-  for (let i = 0; i < 8; i++) p.add(bolt(0.008), STEEL, place(d + hub + 0.004, 0.062 * Math.sin((i / 8) * TAU), 0.062 * Math.cos((i / 8) * TAU)));
+  for (let i = 0; i < 8 && !swept; i++) p.add(bolt(0.008), STEEL, place(d + hub + 0.004, 0.062 * Math.sin((i / 8) * TAU), 0.062 * Math.cos((i / 8) * TAU)));
 }
 const drum = (p: Piece, x0: number, x1: number) => p.add(turned([[x0, 0.19], [x0, 0.222], [x0 + 0.02, 0.222], [x0 + 0.024, 0.214], [x1 - 0.02, 0.212], [x1, 0.2], [x1, 0.1], [x1 - 0.012, 0.1], [x1 - 0.014, 0.19]], 48), CAST);
 
 /* ---------- Logs ---------- */
-const LOG_F = `precision highp float;
+export const LOG_F = `precision highp float;
 in vec3 vw, vn, vt; in vec2 vb; in vec3 ve; layout(location = 0) out vec4 colour;
 uniform sampler2D barkColour, barkFacing; uniform float open;
 ${LIGHT}${SHINE}
@@ -101,7 +112,7 @@ void main() {
   vec3 base = c.rgb * c.rgb;
   // Hauling and the loader knock bark off in patches.
   float bare = smoothstep(0.66, 0.72, noise3(vec3(vb * vec2(3.0, 0.9), ve.z * 5.0)) * 0.75 + 0.25 * noise3(vec3(vb * vec2(17.0, 6.0), 2.0)));
-  base = mix(base, vec3(0.42, 0.25, 0.12) * (0.75 + 0.5 * noise3(vec3(vb * vec2(40.0, 5.0), 1.0))), bare);
+  base = mix(base, vec3(0.33, 0.185, 0.085) * (0.75 + 0.5 * noise3(vec3(vb * vec2(40.0, 5.0), 1.0))), bare);
   w = normalize(mix(w, n, bare));
   on = sunny(vw, n);
   // Logs deep in the load see little sky.
@@ -126,11 +137,11 @@ const radius = (l: Log, t: number) => l.top + (l.butt - l.top) * (0.82 * (1 - t)
  * Drops stems one after another between the standards and lets them roll until they lie still: each presses on the ones
  * it touches at both bunks and in the middle, and none may sink into another.
  */
-function heap(mass: number, u: () => number): Log[] {
+export function heap(mass: number, u: () => number, thin = 0.135, spread = 0.055): Log[] {
   const logs: Log[] = [];
   const [HALF, SPOTS] = [1.135, [0.06, 0.5, 0.94]];
   for (let sum = 0; sum < mass; ) {
-    const butt = 0.135 + 0.055 * u() + 0.02 * u();
+    const butt = thin + spread * u() + 0.02 * u();
     const l: Log = { butt, top: butt * (0.5 + 0.12 * u()), ends: [[0, 0], [0, 0]], mass: 0, seed: u() };
     let volume = 0;
     for (let i = 0; i < 20; i++) volume += (Math.PI * radius(l, (i + 0.5) / 20) ** 2 * LONG) / 20;
@@ -186,7 +197,7 @@ function heap(mass: number, u: () => number): Log[] {
   return down.sort((a, b) => a.ends[0][1] + a.ends[1][1] - b.ends[0][1] - b.ends[1][1]);
 }
 /** All the logs as one mesh, in the order they were loaded, and how many corners each takes. */
-function logMesh(logs: Log[], sides: number, rings: number) {
+export function logMesh(logs: Log[], sides: number, rings: number) {
   const size = rings * sides * 6 + sides * 6;
   const data = Object.fromEntries((["position", "normal", "around", "mark"] as const).map((n) => [n, new Float32Array(logs.length * size * 3)]));
   const uv = new Float32Array(logs.length * size * 2);
@@ -237,14 +248,14 @@ function logMesh(logs: Log[], sides: number, rings: number) {
 }
 
 /* ---------- The bodies ---------- */
-function frameRails(right: Piece, left: Piece, both: Piece) {
+export function frameRails(right: Piece, left: Piece, both: Piece, bolts = true) {
   for (const [p, s] of [[right, 1], [left, -1]] as const) {
     p.add(plate(band([[s * 0.342, 1.0155], [s * 0.427, 1.0155], [s * 0.427, 0.7545], [s * 0.342, 0.7545]], 0.009), -1.55, 6.12), FRAME);
-    for (let i = 0; i < 20; i++) for (const y of [0.83, 0.94]) p.put(bolt(0.008), STEEL, -1.4 + i * 0.37, y, s * 0.4315, 0, -s * UP);
+    for (let i = 0; bolts && i < 20; i++) for (const y of [0.83, 0.94]) p.put(bolt(0.008), STEEL, -1.4 + i * 0.37, y, s * 0.4315, 0, -s * UP);
   }
   for (const x of [-1.52, 0, 1.55, 3.2]) both.put(box(0.12, 0.2, 0.84, 0.01), FRAME, x, 0.885, 0);
 }
-function cab(solid: Piece, glass: Piece, trim: Piece, colour: Finish) {
+export function cab(solid: Piece, glass: Piece, trim: Piece, colour: Finish) {
   const [back, foot, belt] = [3.28, 4.78, 1.98];
   const side: Point[] = [[back, 1.14], [foot, 1.14], [foot + 0.05, belt], [4.47, 2.74], [back, 2.78]];
   const window_: Point[] = [[3.93, 2.03], [4.69, 2.03], [4.4, 2.62], [4.33, 2.65], [3.99, 2.65], [3.93, 2.6]];
@@ -295,7 +306,7 @@ function cab(solid: Piece, glass: Piece, trim: Piece, colour: Finish) {
   trim.put(box(0.3, 0.36, 1.86, 0.06), matte("#2b2a29"), 4.62, 1.82, 0);
   trim.add(pipe(Array.from({ length: 25 }, (_, i) => V(0, 0.22 * Math.sin((i / 24) * TAU), 0.22 * Math.cos((i / 24) * TAU))), 0.013, 8), BLACK, place(4.27, 1.98, -0.45, 0, 0, 0.9 - UP)).add(pipe([V(4.27, 1.98, -0.45), V(4.55, 1.75, -0.45)], 0.02, 8), BLACK);
 }
-function hood(solid: Piece, trim: Piece, colour: Finish) {
+export function hood(solid: Piece, trim: Piece, colour: Finish) {
   const loop = (x: number, w: number, top: number, r: number) => ({ x, loop: [[w / 2, 1.1] as Point, ...arc(r, 0, UP, 6, w / 2 - r, top - r), ...arc(r, UP, Math.PI, 6, r - w / 2, top - r), [-w / 2, 1.1] as Point] });
   solid.add(skin([loop(4.83, 1.2, 1.975, 0.16), loop(5.2, 1.17, 1.955, 0.16), loop(5.7, 1.13, 1.915, 0.16), loop(6.12, 1.09, 1.87, 0.16), loop(6.2, 1.08, 1.855, 0.16)]), colour);
   trim.add(pipe([V(4.85, 1.985, 0), V(6.2, 1.865, 0)], 0.01, 8), CHROME);
@@ -341,7 +352,7 @@ function hood(solid: Piece, trim: Piece, colour: Finish) {
   for (const z of [-0.8, 0.8]) trim.add(turned([[0, 0], [0, 0.06], [0.03, 0.055], [0.036, 0]], 24), lampOf("#ffe9b8", 0.15), place(6.476, 0.66, z));
   trim.put(box(0.006, 0.15, 0.3, 0.002), matte("#dfe3e4", 0.4), 6.482, 0.65, 0);
 }
-function outfit(p: Piece) {
+export function outfit(p: Piece, slots = true) {
   for (const s of [1, -1]) {
     // Fuel tank with its straps and steps.
     p.add(turned([[2.32, 0], [2.32, 0.27], [2.345, 0.3], [3.755, 0.3], [3.78, 0.27], [3.78, 0]], 48), POLISHED, place(0, 0.73, s * 0.83));
@@ -353,7 +364,7 @@ function outfit(p: Piece) {
     p.add(pipe([V(3.4, 0.98, s * 0.62), V(3.14, 1.0, s * 0.8), V(3.12, 1.12, s * 0.86), V(3.12, 1.5, s * 0.86), V(3.12, 3.55, s * 0.86), V(3.1, 3.68, s * 0.86), V(3.02, 3.8, s * 0.86)], 0.0635, 24), CHROME);
     p.frame(place(3.12, 0, s * 0.86, 0, 0, UP));
     p.add(turned([[1.6, 0.075], [1.6, 0.098], [1.64, 0.102], [2.6, 0.102], [2.64, 0.098], [2.64, 0.075]], 32), POLISHED);
-    for (let i = 0; i < 11; i++) for (let k = 0; k < 10; k++) p.put(box(0.05, 0.004, 0.018, 0.001), BLACK, 1.72 + i * 0.08, 0.1015 * Math.sin((k / 10) * TAU), 0.1015 * Math.cos((k / 10) * TAU), UP - (k / 10) * TAU);
+    for (let i = 0; slots && i < 11; i++) for (let k = 0; k < 10; k++) p.put(box(0.05, 0.004, 0.018, 0.001), BLACK, 1.72 + i * 0.08, 0.1015 * Math.sin((k / 10) * TAU), 0.1015 * Math.cos((k / 10) * TAU), UP - (k / 10) * TAU);
     p.frame();
     p.put(box(0.1, 0.03, 0.14, 0.005), FRAME, 3.14, 2.2, s * 0.77);
     // Rack behind the cab.
@@ -375,7 +386,7 @@ function outfit(p: Piece) {
   for (const z of [-0.33, 0.33]) p.put(box(0.42, 0.05, 0.12, 0.01), FRAME, HITCH, 1.045, z).put(box(0.2, 0.16, 0.05, 0.02), CAST, HITCH, 1.13, z);
   p.put(bar(-0.36, 0.36, 0.03, 16), STEEL, HITCH, 1.14, 0, 0, UP);
 }
-function trailerBody(p: Piece) {
+export function trailerBody(p: Piece) {
   const paintwork = paint("#2a3036");
   for (const s of [1, -1]) {
     const z = s * 0.47;
@@ -480,38 +491,52 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     shop.add(g, p);
     return g;
   });
-  const [slick, lugged] = [tire(false), tire(true)];
-  const front = new Piece();
-  wheel(front, 0, 0.055, 0.14);
-  drum(front, -0.16, -0.0);
-  const frontShape = front.build();
-  const dual = new Piece();
-  wheel(dual, 0.165, -0.142, 0.17);
-  dual.add(turned([[-0.283, 0.33], [-0.277, 0.334], [-0.265, 0.314], [-0.05, 0.305], [-0.053, 0.334], [-0.047, 0.33], [-0.06, 0.293], [-0.27, 0.293]], 48), POLISHED);
-  drum(dual, -0.24, -0.0);
-  const dualShape = dual.build();
+  const [slick, lugged, smeared] = [tire(false), tire(true), tire(true, true)];
+  const single = (swept: boolean) => {
+    const p = new Piece();
+    wheel(p, 0, 0.055, 0.14, swept);
+    drum(p, -0.16, -0.0);
+    return p.build();
+  };
+  const pair = (swept: boolean) => {
+    const dual = new Piece();
+    wheel(dual, 0.165, -0.142, 0.17, swept);
+    dual.add(turned([[-0.283, 0.33], [-0.277, 0.334], [-0.265, 0.314], [-0.05, 0.305], [-0.053, 0.334], [-0.047, 0.33], [-0.06, 0.293], [-0.27, 0.293]], 48), POLISHED);
+    drum(dual, -0.24, -0.0);
+    return dual.build();
+  };
+  const [frontShape, dualShape] = [[single(false), single(true)], [pair(false), pair(true)]] as const;
   interface Wheel {
     spin: Group;
     name: string;
     way: number;
     axle: number;
     tires: { made: Made; out: number }[];
+    /** What shows while it turns slowly, and what shows once it is a blur. */
+    sharp: Object3D[];
+    swept: Made[];
     hub: Object3D;
   }
   const wheels: Wheel[] = [];
-  const mount = (hub: Object3D, s: number, name: string, axle: number, rim: BufferGeometry, tread: BufferGeometry, outs: number[]) => {
+  const mount = (hub: Object3D, s: number, name: string, axle: number, [rim, blur]: readonly [BufferGeometry, BufferGeometry], [tread, smear]: readonly [BufferGeometry, BufferGeometry], outs: number[]) => {
     const face = shop.group(hub);
     face.rotation.y = -s * UP;
     const spin = shop.group(face);
-    shop.add(spin, rim);
-    wheels.push({ spin, name, way: s, axle, hub, tires: outs.map((out) => {
-      const made = shop.add(spin, tread);
-      made.mesh.position.x = out;
-      return { made, out };
-    }) });
+    const sharp: Object3D[] = [shop.add(spin, rim).mesh];
+    const swept = [shop.add(spin, blur, { coat: "swept" })];
+    const tires = outs.flatMap((out) =>
+      (tread === smear ? [tread] : [tread, smear]).map((g, i) => {
+        const made = shop.add(spin, g, { coat: "swept" });
+        made.mesh.position.x = out;
+        if (i) swept.push(made);
+        else if (tread !== smear) sharp.push(made.mesh);
+        return { made, out };
+      }),
+    );
+    wheels.push({ spin, name, way: s, axle, hub, tires, sharp, swept });
   };
-  knuckles.forEach((g, i) => mount(shop.group(g, 0, 0, (i ? -1 : 1) * 0.17), i ? -1 : 1, `front${i ? 0 : 1}`, 0, frontShape, slick, [0]));
-  axles.homes.forEach((h, a) => [1, -1].forEach((s) => mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `drive${s > 0 ? 1 : 0}`, a + 1, dualShape, lugged, [0.165, -0.165])));
+  knuckles.forEach((g, i) => mount(shop.group(g, 0, 0, (i ? -1 : 1) * 0.17), i ? -1 : 1, `front${i ? 0 : 1}`, 0, frontShape, [slick, slick], [0]));
+  axles.homes.forEach((h, a) => [1, -1].forEach((s) => mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `drive${s > 0 ? 1 : 0}`, a + 1, dualShape, [lugged, smeared], [0.165, -0.165])));
   await rest?.();
 
   /* Springs. The leaves bend between the frame and the axle, and the air bags squash. */
@@ -588,7 +613,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
       for (const x0 of [-0.05, 0.05]) p.add(pipe([V(x0, -0.07, s * 0.42), V(x0, 0.16, s * 0.42), V(x0, 0.16, s * 0.52), V(x0, -0.07, s * 0.52)], 0.009, 8), STEEL);
     }
     shop.add(h, p);
-    for (const s of [1, -1]) mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `towed${s > 0 ? 1 : 0}`, a + 3, dualShape, slick, [0.165, -0.165]);
+    for (const s of [1, -1]) mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `towed${s > 0 ? 1 : 0}`, a + 3, dualShape, [slick, slick], [0.165, -0.165]);
     return h;
   });
   const trailerPack = pack([0.5, 0.46, 0.4, 0.34, 0.26], 0.5);
@@ -688,7 +713,8 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
       shop.fade(share);
     },
     /** `slope` is how steeply the ground under the truck climbs. */
-    pose(read: Read, slope: number) {
+    /** `shutter` is how many seconds of driving each picture takes in. */
+    pose(read: Read, slope: number, shutter = 0) {
       root.rotation.z = Math.atan(slope);
       chassis.outer.position.y = PIVOT.y + read("lift");
       chassis.outer.rotation.copy(lean.set(read("lean"), 0, read("pitch"), "ZYX"));
@@ -733,8 +759,12 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
       for (const l of trailerLeaves) l.made.uniforms.bow.value.set(read(`axle${l.a + 3}`) - high(HITCH) - read("tilt") * l.x - 0.09, 0.54, 0, 0);
 
       root.updateMatrixWorld(true);
+      const sweep = (Math.abs(read("speed")) / ROLLS) * shutter;
       for (const w of wheels) {
         w.spin.rotation.x = -w.way * read(w.name);
+        for (const s of w.sharp) s.visible = sweep < 0.06;
+        for (const s of w.swept) s.mesh.visible = sweep >= 0.06;
+        for (const s of [...w.swept, ...w.tires.map((t) => t.made)]) s.uniforms.sweep.value = sweep;
         for (const { made, out } of w.tires) {
           // The road under this tire, and how far the tire is pressed into it.
           at.set(0, 0, w.way * out);

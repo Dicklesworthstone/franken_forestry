@@ -13,11 +13,12 @@ and a zip of the source.
 - [x] Log truck: diesel, clutch, ten-speed gearbox, drive axles, springs,
   tires and a load of logs, all drawn from the simulated shafts and joints.
   It drives a road through planted pine, with close views of each part.
-- [ ] Use the truck in the haul scene.
-- [ ] Log loader: hydraulic cylinders, slew ring and pinion, and a grapple
-  that carries logs.
-- [ ] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
-- [ ] Trees in the haul and lidar scenes use the new pines.
+- [x] Use the truck in the haul scene, with a loader and skidder on the landing.
+- [ ] Log loader chapter: hydraulic cylinders, slew ring and pinion, and a
+  grapple that carries logs. The machine already works in the haul scene.
+- [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
+- [x] Trees in the haul scene use the new pines. The lidar scene is real laser
+  points and has no tree models.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

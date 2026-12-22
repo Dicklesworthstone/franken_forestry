@@ -2,6 +2,40 @@
 /* eslint-disable */
 
 /**
+ * A loader putting logs on a trailer.
+ */
+export class Landing {
+    free(): void;
+    [Symbol.dispose](): void;
+    count(): number;
+    /**
+     * Where eight numbers a log sit in memory: x, y, z, a turn as x, y, z, w, and whose it is (0 pile, 1 grapple, 2 truck).
+     */
+    logs(): number;
+    /**
+     * The names of the numbers that [`Landing::step`] gives, with commas between them.
+     */
+    names(): string;
+    /**
+     * `length` and the two radii of the logs in metres, `tons` of wood the truck should carry, the share of it that is on
+     * already, and how far out the trailer stands.
+     */
+    constructor(length: number, butt: number, top: number, tons: number, ahead: number, out: number, seed: number);
+    /**
+     * Four numbers a log: how far its thick and thin ends are from the middle of its weight, and both radii.
+     */
+    sizes(): Float32Array;
+    /**
+     * Where the four stakes that hold the pile stand: x and z of each, then their height and half their thickness.
+     */
+    stakes(): Float32Array;
+    /**
+     * Moves on by `dt` seconds and returns where the numbers sit in memory.
+     */
+    step(dt: number): number;
+}
+
+/**
  * A log truck on the road.
  */
 export class Rig {
@@ -82,9 +116,17 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_landing_free: (a: number, b: number) => void;
     readonly __wbg_rig_free: (a: number, b: number) => void;
     readonly __wbg_trees_free: (a: number, b: number) => void;
     readonly fell: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly landing_count: (a: number) => number;
+    readonly landing_logs: (a: number) => number;
+    readonly landing_names: (a: number) => [number, number];
+    readonly landing_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly landing_sizes: (a: number) => [number, number];
+    readonly landing_stakes: (a: number) => [number, number];
+    readonly landing_step: (a: number, b: number) => [number, number, number];
     readonly lift: (a: number, b: number) => number;
     readonly rig_names: (a: number) => [number, number, number, number];
     readonly rig_new: (a: number, b: number, c: number, d: number) => [number, number, number];

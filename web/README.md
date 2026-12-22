@@ -25,8 +25,8 @@ prices open at the averages in Texas A&M Forest Service's
 [Timber Price Trends](https://tfsweb.tamu.edu/wp-content/uploads/2026/02/TTPT-2025-Nov-Dec.pdf)
 for November and December 2025.
 
-The forest behind the headline moves on [FrankenSim](https://github.com/Dicklesworthstone/frankensim) physics, compiled
-to `wasm/machines` from its own crate. Its [source](static/downloads/ff-machines-source.zip) includes the build steps.
+The forest behind the headline, the log truck and the loader on the dispatch landing move on
+[FrankenSim](https://github.com/Dicklesworthstone/frankensim) physics, compiled to `wasm/machines` from its own crate. Its [source](static/downloads/ff-machines-source.zip) includes the build steps.
 
 ## Build and test
 

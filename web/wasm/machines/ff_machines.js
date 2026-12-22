@@ -1,6 +1,106 @@
 /* @ts-self-types="./ff_machines.d.ts" */
 
 /**
+ * A loader putting logs on a trailer.
+ */
+export class Landing {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        LandingFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_landing_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    count() {
+        const ret = wasm.landing_count(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Where eight numbers a log sit in memory: x, y, z, a turn as x, y, z, w, and whose it is (0 pile, 1 grapple, 2 truck).
+     * @returns {number}
+     */
+    logs() {
+        const ret = wasm.landing_logs(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * The names of the numbers that [`Landing::step`] gives, with commas between them.
+     * @returns {string}
+     */
+    names() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.landing_names(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * `length` and the two radii of the logs in metres, `tons` of wood the truck should carry, the share of it that is on
+     * already, and how far out the trailer stands.
+     * @param {number} length
+     * @param {number} butt
+     * @param {number} top
+     * @param {number} tons
+     * @param {number} ahead
+     * @param {number} out
+     * @param {number} seed
+     */
+    constructor(length, butt, top, tons, ahead, out, seed) {
+        const ret = wasm.landing_new(length, butt, top, tons, ahead, out, seed);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        LandingFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Four numbers a log: how far its thick and thin ends are from the middle of its weight, and both radii.
+     * @returns {Float32Array}
+     */
+    sizes() {
+        const ret = wasm.landing_sizes(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * Where the four stakes that hold the pile stand: x and z of each, then their height and half their thickness.
+     * @returns {Float32Array}
+     */
+    stakes() {
+        const ret = wasm.landing_stakes(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * Moves on by `dt` seconds and returns where the numbers sit in memory.
+     * @param {number} dt
+     * @returns {number}
+     */
+    step(dt) {
+        const ret = wasm.landing_step(this.__wbg_ptr, dt);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+}
+if (Symbol.dispose) Landing.prototype[Symbol.dispose] = Landing.prototype.free;
+
+/**
  * A log truck on the road.
  */
 export class Rig {
@@ -274,6 +374,9 @@ function __wbg_get_imports() {
     };
 }
 
+const LandingFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_landing_free(ptr, 1));
 const RigFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_rig_free(ptr, 1));

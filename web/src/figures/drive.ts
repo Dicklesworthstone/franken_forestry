@@ -187,6 +187,8 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   let ahead = 0;
   let owed = 0;
   let time = 0;
+  /** Seconds of driving the shutter stays open for: half of each frame. */
+  let shutter = 0;
   const eye = { at: new Vector3(...VIEWS.truck.at), yaw: VIEWS.truck.yaw, pitch: VIEWS.truck.pitch, far: 24, fov: 32, ghost: 0, sun: VIEWS.truck.sun, lamp: new Vector4(5, 2.4, 2, 0) };
   const goal = { yaw: eye.yaw, pitch: eye.pitch, far: VIEWS.truck.far };
   const middle = new Vector3();
@@ -234,10 +236,11 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     camera.updateMatrixWorld();
   };
   const land = (dt: number) => {
+    shutter = Math.min(dt, 1 / 60) * rate * 0.5;
     const at = read("at");
     const slope = read("grade");
     const speed = read("speed");
-    road.follow(rig.way(BEHIND, AHEAD, GAP), at, slope, speed * Math.min(dt, 1 / 60) * rate * 0.5, clamp(speed / 26, 0, 1.2), time);
+    road.follow(rig.way(BEHIND, AHEAD, GAP), at, slope, speed * shutter, clamp(speed / 26, 0, 1.2), time);
     studio.uniforms.slope!.value = slope;
     for (let i = 0; i < pines.length; i++) {
       const p = pines[i]!;
@@ -259,7 +262,7 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   const picture = () => {
     (shop.shared.lampAt!.value as Vector4).copy(eye.lamp);
     lorry.fade(eye.ghost);
-    lorry.pose(read, read("grade"));
+    lorry.pose(read, read("grade"), shutter);
     scene.updateMatrixWorld(true);
     studio.cast(shop.casters, forest.casters);
     studio.render(scene, camera);

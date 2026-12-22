@@ -31,6 +31,12 @@ export const CUT = finish("#b23a24", 0.55, 0);
 
 const TAU = Math.PI * 2;
 
+/** The share of a shape's sides that gets built. Machines seen from the air need fewer, and none of their bolts. */
+let detail = 1;
+/** Sets how far away the shapes built next will be seen from. Set it back to 1 before anything waits. */
+export const seenFrom = (share = 1) => void (detail = share);
+const sides = (n: number, least: number) => (detail === 1 ? n : Math.max(Math.min(n, least), Math.round(n * detail)));
+
 /* ---------- Triangles ---------- */
 
 class Soup {
@@ -67,6 +73,7 @@ class Soup {
 /** A box about the origin with its edges taken off. */
 export function box(w: number, h: number, d: number, c = Math.min(w, h, d) * 0.12) {
   const s = new Soup();
+  if (detail < 1) c = 0;
   const [x, y, z] = [w / 2, h / 2, d / 2];
   const [a, b, e] = [x - c, y - c, z - c];
   const side = [1, -1] as const;
@@ -80,6 +87,7 @@ export function box(w: number, h: number, d: number, c = Math.min(w, h, d) * 0.1
     face([[i * x, b, e], [i * x, -b, e], [i * x, -b, -e], [i * x, b, -e]], [i, 0, 0]);
     face([[a, i * y, e], [-a, i * y, e], [-a, i * y, -e], [a, i * y, -e]], [0, i, 0]);
     face([[a, b, i * z], [-a, b, i * z], [-a, -b, i * z], [a, -b, i * z]], [0, 0, i]);
+    if (!c) continue;
     for (const j of side) {
       face([[i * x, j * b, e], [i * x, j * b, -e], [i * a, j * y, -e], [i * a, j * y, e]], [i, j, 0]);
       face([[i * x, b, j * e], [i * x, -b, j * e], [i * a, -b, j * z], [i * a, b, j * z]], [i, 0, j]);
@@ -94,6 +102,7 @@ export function box(w: number, h: number, d: number, c = Math.min(w, h, d) * 0.1
  * along +z and a quarter turn points up. Corners sharper than about 35 degrees stay sharp. */
 export function turned(outline: Point[], seg = 40, from = 0, to = TAU) {
   const s = new Soup();
+  seg = sides(seg, 7);
   const n = outline.length;
   const area = outline.reduce((t, [x, r], i) => t + x * outline[(i + 1) % n]![1] - outline[(i + 1) % n]![0] * r, 0);
   const line = area > 0 ? outline : [...outline].reverse();
@@ -183,6 +192,7 @@ export const circle = (r: number, n = 24, z = 0, y = 0): Point[] => Array.from({
 /** A round pipe along a line of points. */
 export function pipe(points: Vector3[], r: number | ((t: number) => number), seg = 10, ends = true) {
   const s = new Soup();
+  seg = sides(seg, 5);
   const n = points.length;
   const size = typeof r === "number" ? () => r : r;
   let side = new Vector3(0, 1, 0);
@@ -497,4 +507,4 @@ export const place = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =
 };
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** A bolt head with its washer, standing on a face that looks along +x. */
-export const bolt = (r: number) => turned([[0, 0], [0, r * 1.7], [r * 0.25, r * 1.7], [r * 0.25, r * 1.15], [r * 1.1, r * 1.1], [r * 1.3, r * 0.8], [r * 1.3, 0]], 6);
+export const bolt = (r: number) => detail < 1 ? new Soup().done() : turned([[0, 0], [0, r * 1.7], [r * 0.25, r * 1.7], [r * 0.25, r * 1.15], [r * 1.1, r * 1.1], [r * 1.3, r * 0.8], [r * 1.3, 0]], 6);

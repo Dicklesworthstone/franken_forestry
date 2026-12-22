@@ -101,10 +101,30 @@ in vec3 vw, vn, vt, vo; in vec4 vl; layout(location = 0) out vec4 colour;
 uniform float open, heat; uniform vec3 lamp; uniform vec4 lampAt; uniform float dusty;
 ${LIGHT}${SHINE}`;
 const SOLID_F = `${HEAD}
+#ifdef SWEPT
+/* A wheel turns this far, in radians, while the shutter is open. */
+uniform float sweep;
+/* Ten round holes or nuts stand in a ring that far from the axle, each reaching so wide from its middle, the first at that angle.
+   The share of the open shutter for which one of them covers this point. */
+float passing(vec2 p, float ring, float wide, float first) {
+  float r = length(p), c = (r * r + ring * ring - wide * wide) / (2.0 * r * ring);
+  if (c >= 1.0) return 0.0;
+  const float each = 0.6283185;
+  float covers = 2.0 * acos(max(c, -1.0)), turn = max(sweep, length(fwidth(p)) / r);
+  vec2 ends = atan(p.x, p.y) - first + 0.5 * covers + vec2(-0.5, 0.5) * turn;
+  vec2 past = floor(ends / each) * covers + min(mod(ends, each), covers);
+  return (past.y - past.x) / turn;
+}
+#endif
 void main() {
   vec3 n = normalize(vn); if (!gl_FrontFacing) n = -n;
   float rough = vl.x, metal = vl.y, grain = vl.z;
   vec3 base = vt;
+#ifdef SWEPT
+  // Of what lies in those rings, the disc alone is smooth.
+  float hole = grain < 0.002 ? passing(vo.yz, 0.226, 0.027, 0.0) : 0.0, nut = grain < 0.002 ? passing(vo.yz, 0.1675, 0.021, 0.3141593) : 0.0;
+  base = mix(base, vec3(0.42), nut); rough = mix(rough, 0.5, nut);
+#endif
   if (grain > 0.0) {
     // Sand leaves a cast surface pebbled.
     vec3 p = vo * 420.0; float fade = clamp(1.6 - length(eye - vw) * 0.45, 0.0, 1.0);
@@ -112,7 +132,12 @@ void main() {
     n = normalize(n + bump * grain * 0.34 * fade); base *= 1.0 + (noise3(vo * 37.0) - 0.5) * grain * 0.35;
   }
   // Road dust settles low on the outside, and thickest on what faces up.
-  float dirt = open > 0.99 ? dusty * smoothstep(1.5, 0.2, vw.y) * (0.3 + 0.7 * noise3(vo * vec3(2.0, 5.0, 2.0))) : 0.0;
+  float patch_ = noise3(vo * vec3(2.0, 5.0, 2.0));
+#ifdef SWEPT
+  // Patches of dust run together round a fast wheel.
+  patch_ = mix(patch_, noise3(vec3(vo.x * 2.0, length(vo.yz) * 9.0, 3.0)), smoothstep(0.03, 0.2, sweep));
+#endif
+  float dirt = open > 0.99 ? dusty * smoothstep(1.5, 0.2, vw.y) * (0.3 + 0.7 * patch_) : 0.0;
   base = mix(base, vec3(0.26, 0.17, 0.10), dirt * 0.55); rough = mix(rough, 0.95, dirt * 0.8); metal *= 1.0 - dirt * 0.8;
   float on = open > 0.0 ? sunny(vw, n) : 0.0;
   vec3 c = surface(vw, n, base, rough, metal, clamp(abs(open), 0.0, 1.0), on);
@@ -123,6 +148,9 @@ void main() {
     c += lamp * lampAt.w / (0.6 + far) * (base * (1.0 - metal) * nl * 0.318 + gloss(n, v, l, max(rough, 0.16)) * mix(vec3(0.05), base, metal));
   }
   c += vt * vl.w * 6.0 + vec3(1.0, 0.16, 0.02) * heat;
+#ifdef SWEPT
+  c *= 1.0 - 0.95 * hole;
+#endif
   colour = vec4(tame(c), 1.0);
 }`;
 /* Bodywork seen through: its edges and its shine stay, its faces go. */
@@ -147,10 +175,11 @@ void main() {
 const CAST_V = `precision highp float; in vec3 position; ${MOVE} void main() { gl_Position = projectionMatrix * viewMatrix * vec4(settle((modelMatrix * vec4(shape(position), 1.0)).xyz), 1.0); }`;
 const CAST_F = `precision highp float; layout(location = 0) out vec4 colour; void main() { colour = vec4(1.0); }`;
 
-export type Coat = "solid" | "ghost" | "glass";
+/** `swept` is solid metal that blurs as a wheel does, for shapes that are the same all the way round. */
+export type Coat = "solid" | "ghost" | "glass" | "swept";
 export interface Made {
   mesh: Mesh<BufferGeometry, RawShaderMaterial>;
-  uniforms: { bow: { value: Vector4 }; press: { value: Vector4 }; heat: { value: number }; open: { value: number } };
+  uniforms: { bow: { value: Vector4 }; press: { value: Vector4 }; heat: { value: number }; open: { value: number }; sweep: { value: number } };
 }
 
 /** Turns pieces into meshes that share one light, and gives each a twin for the sun to see. */
@@ -182,10 +211,11 @@ export class Workshop {
   add(parent: Object3D, from: Piece | BufferGeometry, o: { coat?: Coat; open?: number; casts?: boolean; order?: number } = {}): Made {
     const g = "build" in from ? from.build() : from;
     const coat = o.coat ?? "solid";
-    const own = { bow: { value: new Vector4(0, 0, 0, 0) }, press: { value: new Vector4(0, 0, 0, 0) }, heat: { value: 0 }, open: { value: o.open ?? 1 } };
-    const clear = coat !== "solid";
+    const own = { bow: { value: new Vector4(0, 0, 0, 0) }, press: { value: new Vector4(0, 0, 0, 0) }, heat: { value: 0 }, open: { value: o.open ?? 1 }, sweep: { value: 0 } };
+    const clear = coat === "ghost" || coat === "glass";
     const material = new RawShaderMaterial({
       glslVersion: GLSL3,
+      defines: coat === "swept" ? { SWEPT: 1 } : {},
       vertexShader: SOLID_V,
       fragmentShader: coat === "ghost" ? GHOST_F : coat === "glass" ? GLASS_F : SOLID_F,
       uniforms: { ...this.shared, ...own },
@@ -207,11 +237,11 @@ export class Workshop {
     }
     return { mesh, uniforms: own };
   }
-  /** Lets a mesh with a material of its own throw a shadow too. */
-  also(mesh: Mesh) {
-    const twin = new Mesh(mesh.geometry, this.shadow.clone());
-    twin.material.uniforms = { bow: { value: new Vector4(0, 0, 0, 0) }, press: { value: new Vector4(0, 0, 0, 0) } };
-    this.twin(mesh, twin, false);
+  /** Lets a mesh with a material of its own throw a shadow too. `vertexShader` is for one that places its own corners. */
+  also(mesh: Mesh, vertexShader = CAST_V) {
+    const material = vertexShader === CAST_V ? this.shadow.clone() : new RawShaderMaterial({ glslVersion: GLSL3, vertexShader, fragmentShader: CAST_F, blending: NoBlending });
+    material.uniforms = { bow: { value: new Vector4(0, 0, 0, 0) }, press: { value: new Vector4(0, 0, 0, 0) } };
+    this.twin(mesh, new Mesh(mesh.geometry, material), false);
   }
   private twin(from: Mesh, to: Mesh<BufferGeometry, RawShaderMaterial>, body: boolean) {
     to.matrixAutoUpdate = to.matrixWorldAutoUpdate = false;

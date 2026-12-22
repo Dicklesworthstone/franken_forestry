@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 from pathlib import Path
+import sys
 
 from compare import compare, display
 from costs import audit_costs, display_costs, export_costs
@@ -23,13 +24,18 @@ from reconciliation import export_corrections
 from sale import iso_day, load, number
 from settlement import audit, display_audit, export_exceptions
 from shift_progress import export_progress
+from start import menu, new_sale
 from stumpage import compare_stumpage, display_guarantees, display_stumpage, export_guarantees
 
 
 def main():
+    if len(sys.argv) == 1:
+        return menu()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="sale folder or portfolio folder with tracts.csv")
     mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--new", action="store_true",
+                      help="answer a few questions to set up and compare your own sale")
     mode.add_argument("--cash", type=number, help="compare volumes.csv with this much USD available")
     mode.add_argument("--audit", metavar="BID", help="check tickets.csv against statement.csv for one bid")
     mode.add_argument("--settle", metavar="YYYY-MM-DD", type=iso_day,
@@ -124,6 +130,17 @@ def main():
     scenario.add_argument("--closed", metavar="BID", help="export the plan with this mill closed")
     scenario.add_argument("--extra-slot", metavar="BID", help="export the plan with one extra shared slot here")
     args = parser.parse_args()
+    if args.new:
+        others = {key: value for key, value in vars(args).items() if key not in ("directory", "new")}
+        if any(value != parser.get_default(key) for key, value in others.items()):
+            parser.error("--new takes only a folder name")
+        try:
+            return new_sale(args.directory)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        except (EOFError, KeyboardInterrupt):
+            print("\nStopped. Nothing was saved.", file=sys.stderr)
+            return 130
     checking = args.audit is not None
     buying = args.buy is not None
     hurdles = (args.ask, args.min_profit, args.max_loss)

@@ -12,6 +12,30 @@ The [project website](https://franken-forestry.com/) lets you compare timber bid
 check a mill statement and explore two laser surveys of a Sabine thinning.
 [Build the site locally](web/README.md) to run the examples against this checkout.
 
+## Quick start
+
+Compare the offers on your own timber. You need Python 3.9 or later and nothing else.
+It runs offline and your numbers stay in a folder you choose.
+
+```bash
+git clone https://github.com/Dicklesworthstone/franken_forestry
+cd franken_forestry
+python3 tools/timber_sale --new my-sale
+```
+
+It asks for your cash, the tons to be cut and each buyer's terms, then tells you which
+offer leaves the most after logging, hauling and fees.
+
+```text
+Take Ridge. It leaves you $116,979.50 on average.
+That is $13,479.50 more than Oak, the next bid you can fund.
+At worst it leaves $77,074.00.
+```
+
+Run `python3 tools/timber_sale` for the other questions it answers, such as whether
+the mill paid for every load, which mill each truck should go to and whether a loan is worth
+taking. Each comes with a command that works on the example files.
+
 > **M0 foundations are in progress.** The workspace supports exact quantities and money,
 > certified discounting, edition-aware measurements, temporal queries, publication snapshots, checked conversion-card
 > execution, durable content-addressed storage and journals, anchored projections, evidence composition, exact negative-survey inference,

@@ -39,9 +39,17 @@ def amount(row, column, where, places=2):
 
 
 def iso_day(value):
-    day = date.fromisoformat(value)
-    if day.isoformat() != value:
-        raise ValueError(f"expected YYYY-MM-DD, got {value!r}")
+    """A calendar day as 2026-10-01, or as the 10/1/2026 that Excel writes in its place."""
+    iso, slashed = value, re.fullmatch(r"([0-9]{1,2})/([0-9]{1,2})/([0-9]{4}|[0-4][0-9])", value)
+    if slashed:
+        month, day, year = slashed.groups()
+        iso = f"{'20' if len(year) == 2 else ''}{year}-{month:0>2}-{day:0>2}"
+    try:
+        day = date.fromisoformat(iso)
+    except ValueError:
+        day = None
+    if day is None or day.isoformat() != iso:
+        raise ValueError(f"expected a date as YYYY-MM-DD or month/day/year, got {value!r}")
     return day
 
 
@@ -55,15 +63,22 @@ def rows(path, header, allow_empty=False):
     fields = header.split()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
-        if next(reader, None) != fields:
+        top, width = next(reader, []), len(fields)
+        if top[:width] != fields or any(v.strip() for v in top[width:]):
             raise ValueError(f"{path.name} needs header {','.join(fields)}")
         seen = False
         for values in reader:
-            if not values:
+            if not any(v.strip() for v in values):
                 continue
+            # A spreadsheet's blank columns run past the header too. A stray comma on one row may be a shifted value.
+            if len(values) <= len(top) and not any(v.strip() for v in values[width:]):
+                values = values[:width]
             location = f"{path.name} line {reader.line_num}"
-            if len(values) != len(fields) or any(v.strip() != v for v in values):
-                raise ValueError(f"{location} has missing or extra columns or surrounding spaces")
+            if len(values) != width:
+                raise ValueError(f"{location} has {len(values)} columns, expected {width}")
+            for name, value in zip(fields, values):
+                if value.strip() != value:
+                    raise ValueError(f"{location} column {name} has a space before or after {value.strip()!r}")
             seen = True
             yield location, dict(zip(fields, values))
         if not seen and not allow_empty:

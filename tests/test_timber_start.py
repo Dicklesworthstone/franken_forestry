@@ -1,5 +1,6 @@
 """The way in: a menu whose commands all run, and an interview that sets up a sale."""
 
+import csv
 import json
 from pathlib import Path
 import re
@@ -87,6 +88,62 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                                          capture_output=True, text=True, cwd=ROOT, timeout=60)
                 opened = {Path(line).name for line in re.findall(r"^opened (.+)$", watched.stderr, re.MULTILINE)}
                 self.assertEqual(opened, sheets[question])
+
+
+class Spreadsheets(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        shutil.copytree(TOOL, self.root / "timber_sale", ignore=shutil.ignore_patterns("__pycache__"))
+
+    def run_copy(self, command):
+        return subprocess.run([sys.executable, "-BI", *command], capture_output=True, text=True, cwd=self.root,
+                              timeout=60)
+
+    @staticmethod
+    def excel(value):
+        day = re.fullmatch(r"([0-9]{4})-([0-9]{2})-([0-9]{2})", value)
+        return f"{int(day[2])}/{int(day[3])}/{day[1]}" if day else value
+
+    def test_every_question_reads_sheets_that_excel_saved(self):
+        commands = [shlex.split(c) for c in re.findall(r"^    python3 (.+)$", self.run_copy(["timber_sale"]).stdout,
+                                                       re.MULTILINE)]
+        before = [self.run_copy(c) for c in commands]
+        dates = 0
+        for path in (self.root / "timber_sale").rglob("*.csv"):
+            with path.open(encoding="utf-8", newline="") as stream:
+                sheet = list(csv.reader(stream))
+            saved = [[self.excel(v) for v in row] for row in sheet]
+            dates += saved != sheet
+            blank = [""] * len(sheet[0])
+            path.write_bytes(("\ufeff" + "".join(",".join([*r, ""]) + "\r\n" for r in [*saved, blank, blank])).encode())
+        self.assertGreater(dates, 5)
+        self.assertEqual(len(commands), 11)
+        for command, old in zip(commands, before):
+            with self.subTest(command):
+                new = self.run_copy(command)
+                self.assertTrue(old.stdout)
+                self.assertEqual((new.returncode, new.stdout, new.stderr), (old.returncode, old.stdout, ""))
+
+    def test_a_sheet_that_is_really_wrong_is_still_refused(self):
+        example = self.root / "timber_sale" / "dispatch_example"
+        for sheet, old, new, message in [
+                ("invoices.csv", "2026-10-01", "13/1/2026", "a date as YYYY-MM-DD or month/day/year, got '13/1/2026'"),
+                ("invoices.csv", "2026-10-01", "2/30/2026", "got '2/30/2026'"),
+                ("invoices.csv", "2026-10-01", "10/1/99", "got '10/1/99'"),
+                ("bids.csv", "\n", ",7\n", "bids.csv needs header sale,bid,form"),
+                ("buyers.csv", "\n", "\nJob7,Mill\n", "buyers.csv line 2 has 2 columns, expected 5"),
+                ("buyers.csv", ",0\n", ",0,\n", "columns, expected 5")]:
+            with self.subTest(new):
+                path = example / sheet
+                original = path.read_text()
+                self.assertIn(old, original)
+                path.write_text(original.replace(old, new, 1))
+                r = self.run_copy(["timber_sale", "timber_sale/dispatch_example", "--collections", "2026-10-15"])
+                path.write_text(original)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertIn(message, r.stderr)
 
 
 class Mistakes(unittest.TestCase):

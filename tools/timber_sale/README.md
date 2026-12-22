@@ -36,7 +36,9 @@ the rows under its header. If one is missing, the calculator tells you which and
 | Which loads should I cut next with the cash I have? | the sheets for "Did the job make money?", `loads.csv`, `load_origins.csv`, `intake.csv` |
 
 - Use the same sale name on every row, and the same unit for a product on every sheet.
-- Write amounts as plain numbers: `1400.50`, with no dollar sign or comma. Dates are `2026-12-15`.
+- Write amounts as plain numbers: `1400.50`, with no dollar sign or comma.
+- Write dates as `2026-12-15`. Excel changes them to `12/15/2026` when it saves, which works too. A date with
+  slashes is always read as month/day/year.
 - In `bids.csv`, `form` is `lump` for one payment, `pay_as_cut` for a price by the ton as it's cut, or `delivered`
   for a price at the mill. Only a delivered bid takes your logging and haul costs off the price.
 - In `volumes.csv`, the `probability_pct` of the cases must add up to 100.

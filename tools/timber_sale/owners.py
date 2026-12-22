@@ -90,8 +90,8 @@ def owner_payments(directory, sale, contracts, cutoff):
             elif cleared and cleared <= cutoff:
                 status = "cleared"
             tract["payments"].append(dict(payment=ref, issued=issued.isoformat(), amount_cents=value, status=status,
-                                          cleared=row["cleared"] if cleared and cleared <= cutoff else None,
-                                          returned=row["returned"] if status == "returned" else None))
+                                          cleared=cleared.isoformat() if cleared and cleared <= cutoff else None,
+                                          returned=returned.isoformat() if status == "returned" else None))
 
 
 MONEY = ("scaled", "top_up", "purchase", "cleared", "pending", "returned", "open", "uncommitted",

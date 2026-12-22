@@ -45,7 +45,7 @@ and a zip of the source.
 - [x] Plan a 13-load shift with two loans. The search used to give up
   because it bounded every loan by the best terms of both (ff-qrhe).
 - [x] Plan 20-load shifts without hitting the search limit (ff-dzze). The
-  funding steps still refuse at 22 loads.
+  funding steps answer at 22 loads (ff-4nc6).
 
 ## Finish the ordered CI fixture (ff-bd-021-6mo)
 

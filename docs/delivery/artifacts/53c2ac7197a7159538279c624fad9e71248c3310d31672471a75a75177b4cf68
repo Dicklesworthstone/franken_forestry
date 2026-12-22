@@ -1,0 +1,150 @@
+ff-ybq3  Show the full range of errors in the field comparisons
+Prior code 767fa998f92cbe1415234ec519c78857eec78ba8
+Verified commit 5af88d36e43cdaa683813cfaa317fb41c6b9edb2
+Source tree 24ae6b9d82046adfbb70207daa211d46db62f75a
+The clean export included exactly the four changed files over its parent.
+
+The two new field tests both failed against the old implementation.
+Expected to contain: "0.3% low"
+Received: "<b>Tyler County, plot 88.</b> It had 121 ft² an acre in 2006. 4.9 years later the crew measured 155 and the engine had 155, 0% low."
+(fail) the field readout preserves small measurements and distinguishes a near miss from a match [3.02ms]
+Expected to contain: "−80%"
+(fail) every field error lands in its own ten-point bin, including both tails [0.72ms]
+The first layout adjustment left a collision on phones. The smoke test caught it.
+AssertionError: Clipped or overlapping field chart labels at 320px
+
+After the correction, in web/ on macOS with Bun 1.4.0
+bun install --frozen-lockfile --offline
+bun run wasm
+bun run test
+bun run build
+engine.wasm: 1372915 bytes, 517722 gzipped, SHA-256 b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101
+$ tsc && bun test src
+(pass) the field readout preserves small measurements and distinguishes a near miss from a match [0.55ms]
+(pass) every field error lands in its own ten-point bin, including both tails [0.62ms]
+ 55 pass
+ 0 fail
+ 2910 expect() calls
+Ran 55 tests across 7 files. [11.48s]
+Built plan 1.0: 58 reader entries, 1930 linked identifiers, 1847328 Markdown bytes, a 506 KB engine.
+Checked 59 indexed reader entries, 7817 internal references and the exact Markdown download.
+
+Chrome against a loopback Wrangler Worker
+$ bun src/smoke.ts "http://127.0.0.1:59952"
+http://127.0.0.1:59952: figures, search, share cards, phones, no-WebGL, no-JavaScript and reduced-motion checks passed.
+{'requests': 525, 'pages': 63, 'files': 464, 'bytes': 26600657, 'immutable': 104, 'wasm': 1, 'daily': 5, 'slash': 61} 0 differences
+Pagefind {"count":59,"unique":59,"expected":59,"missing":0,"noTitle":0,"wrong":0,"examples":[]}
+Interactive figures {"total":17,"mounted":17,"bad":[]}
+{"pages":63,"count":315,"problems":0,"first":[],"errors":[],"clipped":[]}
+{"searchWidths":20,"heading":[],"dispatchStates":340,"errors":[],"bad":0,"sample":[]}
+The regenerated figure heights also matched src/heights.json byte for byte.
+
+Read the actual selections, check both highlighted dots and measure the label bounds.
+The expected values come from the held-out rows in the same export. These are display
+checks on 45 intervals across 25 plots. They do not independently validate growth,
+establish field accuracy or show that the published website has been updated.
+Browser 159.0.8154.113
+320 Tyler County, plot 88. It had 121.0 ft² an acre in 2006. 4.9 years later the crew measured 155.1 and the engine predicted 154.7, 0.3% low.
+320 Polk County, plot 12. It had 0.4 ft² an acre in 2019. 5.1 years later the crew measured 21.2 and the engine predicted 5.7, 73.3% low.
+{"width":320,"checks":45,"points":{"count":45,"escaped":0,"hidden":0,"piled":0},"minimum":-73.32043826687017,"maximum":55.23665655783661,"lanes":11}
+1440 Tyler County, plot 88. It had 121.0 ft² an acre in 2006. 4.9 years later the crew measured 155.1 and the engine predicted 154.7, 0.3% low.
+1440 Polk County, plot 12. It had 0.4 ft² an acre in 2019. 5.1 years later the crew measured 21.2 and the engine predicted 5.7, 73.3% low.
+{"width":1440,"checks":45,"points":{"count":45,"escaped":0,"hidden":0,"piled":0},"minimum":-73.32043826687017,"maximum":55.23665655783661,"lanes":11}
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+
+Additional check run in web/ with bun readouts.ts <loopback-url>
+SHA-256 23507cfc36f8c48f502e0de2b0350cd3c9925c35a2f40c6d87c9883f1922aace
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {held} from './src/engine/bake';
+const url = new URL(process.argv[2]); assert.equal(url.hostname,'127.0.0.1');
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--disable-webgl']});
+const errors=[];
+try {
+  console.log("Browser",browser.version());
+  for(const width of [320,1440]) {
+    const ctx=await browser.newContext({viewport:{width,height:910},hasTouch:width===320,isMobile:width===320,reducedMotion:'reduce',baseURL:url.origin});
+    const page=await ctx.newPage();
+    await page.route("**/*",route=>{const u=new URL(route.request().url());return u.origin===url.origin||["blob:","data:"].includes(u.protocol)?route.continue():route.abort()});
+    page.on("pageerror",e=>errors.push(String(e)));
+    await page.goto("/");
+    const fig=page.locator('#fig-proof');
+    await fig.scrollIntoViewIfNeeded();
+    await page.locator('#fig-proof[data-grown]').waitFor({timeout:30000});
+    await page.evaluate(async()=>await document.fonts.ready.then(()=>true));
+    const host=fig.locator('[data-host]');
+    const caption=fig.locator('[data-said]');
+    const current=host.locator('.plot.on');
+    await host.press("Escape");
+    assert.equal(await current.count(),0);
+    await host.press("ArrowUp");assert.equal(await current.getAttribute("data-i"),"44");
+    await host.press("ArrowDown");assert.equal(await current.getAttribute("data-i"),"0");
+    await host.press("ArrowLeft");assert.equal(await current.getAttribute("data-i"),"44");
+    await host.press("Escape");assert.equal(await current.count(),0);
+    const points=await fig.locator('.missmap').evaluate(s=>{
+       const box=s.getBoundingClientRect();
+       const labels=[...s.querySelectorAll('text')].map(t=>t.getBoundingClientRect());
+       const dots=[...s.querySelectorAll('circle')].map(t=>t.getBoundingClientRect());
+       const within=r=>r.left>=box.left-.1 && r.right<=box.right+.1 && r.top>=box.top-.1 && r.bottom<=box.bottom+.1;
+       const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+       return {count:dots.length,escaped:[...labels,...dots].filter(x=>!within(x)).length,
+       hidden:labels.filter((l,i)=>[...labels.slice(i+1),...dots].some(r=>overlap(l,r))).length,
+       piled:dots.filter((l,i)=>dots.slice(i+1).some(r=>overlap(l,r))).length};
+    });
+    assert.deepEqual(points,{count:45,escaped:0,hidden:0,piled:0});
+    const checked=[];
+    for (const [i,r] of held.entries()) {
+      await host.press("ArrowRight");
+      const observed=await fig.evaluate(el=>{
+        const n=el.querySelector('[data-said]');
+        const p=el.querySelector('.plot.on');
+        const xs=el.querySelectorAll('.missmap circle');
+        const j=[...xs].findIndex(e=>e.classList.contains('on'));
+        return {label:n.innerText.replace(/\s+/g," "),index:Number(p.dataset.i),selected:j,x:Number(xs[j].getAttribute('cx')),
+          overflow:Math.max(n.scrollWidth-n.clientWidth,el.scrollWidth-el.clientWidth,document.documentElement.scrollWidth-innerWidth)};
+      });
+      const off=100*(r.model-r.seen)/r.seen;
+      assert.equal(observed.index,i); assert.equal(observed.selected,i);assert.ok(observed.overflow<=1);
+      const expected=[r.county+" County, plot "+r.plot+".",r.start.toFixed(1)+" ft²", ""+r.from, r.years.toFixed(1)+" years", "measured "+r.seen.toFixed(1),"predicted "+r.model.toFixed(1), Math.abs(off).toFixed(1)+"% "+(off<0?"low":"high")];
+      for(const part of expected)assert.ok(observed.label.includes(part),[i,observed.label,part].join(" / "));
+      assert.ok(Math.abs(observed.x-(170+(148/8)*Math.round(off/10)))<=0.05);
+      checked.push({i,off,x:observed.x});
+      if(i===28||i===17) {
+         console.log(width,observed.label);
+         await host.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+         await page.screenshot({path:process.argv[3]+"/viewport-"+width+"-"+i+".png",animations:"disabled"});
+      }
+    }
+    console.log(JSON.stringify({width,checks:checked.length,points,minimum:Math.min(...checked.map(r=>r.off)),maximum:Math.max(...checked.map(r=>r.off)),lanes:new Set(checked.map(r=>r.x)).size}));
+    await ctx.close();
+  }
+  const p = await browser.newPage({baseURL:url.origin,viewport:{width:320,height:900}, isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  await p.goto('/');
+  await p.locator('#fig-proof').scrollIntoViewIfNeeded();
+  await p.locator('#fig-proof[data-grown]').waitFor({timeout:30000});
+  await p.evaluate(async()=>await document.fonts.ready.then(()=>true));
+  const sizes=[320, 330, 350, 360, 368, 369, 370, 375, 390, 420, 468, 500, 540, 600, 680, 720, 768, 810, 820, 840, 912, 960, 1024, 1200, 1440];
+  for(const width of sizes) {
+    await p.setViewportSize({width,height:900});
+    const collision=await p.locator('#fig-proof').evaluate(async f=>{
+       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+       const collisions=[];
+       for(const chart of f.querySelectorAll('.proofmap,.missmap')) {
+          const box=chart.getBoundingClientRect(),labels=[...chart.querySelectorAll('text')];
+          const bounds=e=>e.getBoundingClientRect();
+          const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+          for(const [i,l] of labels.entries()) {
+             const r=bounds(l);
+             if(!r.width||r.left<box.left||r.right>box.right||r.bottom>box.bottom||r.top<box.top)collisions.push(l.textContent);
+             for(const other of [...labels.slice(i+1),...chart.querySelectorAll('circle,rect')]) if(overlap(r,bounds(other)))collisions.push([l.textContent,other.textContent]);
+          }
+       }
+       return collisions;
+    });
+    assert.deepEqual(collision,[],"width "+width+" "+JSON.stringify(collision));
+  }
+  console.log(sizes.length,"viewport widths, both charts. Label bounds, dots and key clear.");
+  assert.deepEqual(errors,[]);
+  console.log("90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.");
+}finally{await browser.close()}

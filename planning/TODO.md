@@ -3,6 +3,30 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Verify what the guided timber sale tells a seller (ff-mmx0)
+
+- [x] Reproduce misleading summaries against the saved JSON report at
+  `07805858`. A $100 bid with $200 in costs was recommended. A lead of
+  one quarter of a cent was described as $0.00. Two tied bids had different
+  worst cases. A misplaced dollar or percent sign could join two numbers.
+- [x] Use the exact weighted results before rounding. Distinguish a loss,
+  break-even and a positive return. Show tied bids' separate downside when
+  it differs. Keep the positive Ridge example and the cash limits intact.
+- [x] Reject malformed amounts while retaining valid currency, percentages
+  and grouped quantities. Exercise the actual interview, open the resulting
+  files again and rerun the calculator tests. At `4ef24f03` all 418 tests
+  passed. Ten interviews agreed with the reruns and the saved reports.
+  [See the commands and results](../docs/delivery/artifacts/3d7c35627b3ef7e19ebde93ca7f9c7a27315f57291f9415dc1a2b255b4078cac).
+
+## Read the full range of field errors (ff-ybq3)
+
+- [x] Keep the 0.4 ft² starting value and distinguish a 0.3% miss from an
+  exact match. Give errors of −73.3% and +55.2% their own ten-point bins.
+- [x] Let either arrow start a comparison and Escape return to the summary.
+  Clear the axis title and legend on a 320 px phone.
+- [x] [Check all 45 comparisons at two widths](../docs/delivery/artifacts/53c2ac7197a7159538279c624fad9e71248c3310d31672471a75a75177b4cf68)
+  and measure both charts at 25 widths. At `5af88d36` all 55 tests passed.
+
 ## Integrate the browser figures and field comparisons (ff-4q1n)
 
 - [x] Rebuild the four FIA and TIGER/Line assets from the public archives.

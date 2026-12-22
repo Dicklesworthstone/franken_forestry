@@ -1,0 +1,128 @@
+ff-mmx0  Guided timber sale advice checked against saved files
+Fix 2d1cfd70596e019239f7095c096520e9c47898cc
+Python 3.15.0 on macOS. Simulated bids only. No Windows run, buyer
+commitment, external settlement or deployment is covered.
+
+Original fault at 07805858. Excerpts from the real command.
+Initial transcript SHA-256 1b795df7dd9a421489abac9ce31676c0a3f52e9bbaffe093bdd4e37da01d61c2
+Take Oak. It leaves you -$100.00 on average.
+Take Oak. It leaves you $0.00 on average.
+That is $0.00 more than Oak, the next bid you can fund.
+Take Oak. It leaves you $90.00 on average.
+The last result accepted 1$00 and 1%0. On a tie neither downside appeared.
+
+Archive 013242d6cd85b5760615d85826c77eb2bff71330
+command=["python3","-BI","-m","unittest","discover","-s","tests","-v"]
+exit=0 total=416 timber_tests=297 combined_log_sha256=45ab67fe57b34029b39bc464eb63f33a9584376c6ba0280fcadeff0c0921a063
+
+Archive 4ef24f03a270c9d025f666cd58127ca88781fc60
+command=["python3","-BI","-m","unittest","discover","-s","tests","-v"]
+exit=0 total=418 timber_tests=299 combined_log_sha256=bd8dc98db65e5c5cfddebdaf6e02646f0e218f5c4406118138173c90f3cbde4e
+test_a_better_bid_you_cannot_fund_is_named (test_timber_start.Interview.test_a_better_bid_you_cannot_fund_is_named) ... ok
+test_a_bid_that_makes_no_money_is_never_recommended (test_timber_start.Interview.test_a_bid_that_makes_no_money_is_never_recommended) ... ok
+test_a_lead_or_a_net_under_a_cent_is_not_called_zero (test_timber_start.Interview.test_a_lead_or_a_net_under_a_cent_is_not_called_zero) ... ok
+test_a_missing_folder_is_named (test_timber_start.Interview.test_a_missing_folder_is_named) ... ok
+test_a_sign_inside_a_number_is_asked_again (test_timber_start.Interview.test_a_sign_inside_a_number_is_asked_again) ... ok
+test_an_existing_folder_is_left_alone (test_timber_start.Interview.test_an_existing_folder_is_left_alone) ... ok
+test_answers_reproduce_the_example_sale (test_timber_start.Interview.test_answers_reproduce_the_example_sale) ... ok
+test_bad_answers_are_asked_again (test_timber_start.Interview.test_bad_answers_are_asked_again) ... ok
+test_other_options_are_refused (test_timber_start.Interview.test_other_options_are_refused) ... ok
+test_stopping_writes_nothing (test_timber_start.Interview.test_stopping_writes_nothing) ... ok
+test_the_next_step_says_which_sheet_it_needs (test_timber_start.Interview.test_the_next_step_says_which_sheet_it_needs) ... ok
+test_tied_bids_each_show_their_worst_case (test_timber_start.Interview.test_tied_bids_each_show_their_worst_case) ... ok
+test_an_unpacked_copy_prints_commands_that_work_where_it_is (test_timber_start.Menu.test_an_unpacked_copy_prints_commands_that_work_where_it_is) ... ok
+test_no_arguments_shows_questions_and_every_command_runs (test_timber_start.Menu.test_no_arguments_shows_questions_and_every_command_runs) ... ok
+test_a_wrong_option_shows_the_mistake_and_not_every_flag (test_timber_start.Mistakes.test_a_wrong_option_shows_the_mistake_and_not_every_flag) ... ok
+test_the_sheet_table_matches_what_each_question_opens (test_timber_start.Readme.test_the_sheet_table_matches_what_each_question_opens) ... ok
+test_a_sheet_that_is_really_wrong_is_still_refused (test_timber_start.Spreadsheets.test_a_sheet_that_is_really_wrong_is_still_refused) ... ok
+test_every_question_reads_sheets_that_excel_saved (test_timber_start.Spreadsheets.test_every_question_reads_sheets_that_excel_saved) ... ok
+Ran 418 tests in 831.443s
+
+OK
+2 x 25 steps, 11 refusals and 2 interruptions per run, 18/18 planted defects caught, 0 skipped, 0 mismatches
+EARLY MINIMUM PASS enumerated=5184 available=479999,480000,480001
+CONTINGENCY MINIMUM PASS menus=9216 payments_per_menu=9
+FUNDED MIX PASS exhaustive=600 feasible=210 splits=3201 below=804999 minimum=805000 tonnes=100+3100
+CONTINGENCY CREDIT PASS trials=1200 feasible=319 debtor_counts=1,2,3
+JOINT BUDGET PASS trials=1500 feasible=252 debtor_counts=1,2,3
+47 cases, 15 decisions, 32 required refusals, 62/62 seeded defects caught, 0 skipped, 0 mismatches
+
+A separate check at 4ef24f03. Every sale folder contained spaces and
+quotation marks. The printed command had to reopen that folder and
+reproduce the table. A third invocation read the JSON report and
+checked the exact weighted total, funding gap, winning set and worst
+outcome against the individual case results. The output pairs are
+(basis points times net cents, worst net cents). The probes below
+include the threshold at exactly $100 and the same tie in both orders.
+command=["python3","-BI","-u","advice.py"]
+exit=0 transcript_sha256=bca063a6c76e37a90bcd1ab1432b1d41a3db22a5dac11924e0a7bd601c13dc99
+loss {'Oak': (-100000000, -10000)} retries 0 => No bid you can fund makes money. Oak loses $100.00 on average.
+even {'Oak': (0, 0)} retries 0 => No bid you can fund makes money. Oak breaks even on average.
+unfunded {'Oak': (150000000, 15000)} retries 0 => No bid fits $99.00. Oak comes closest and needs $100.00 before it pays.
+at limit {'Oak': (150000000, 15000)} retries 0 => Take Oak. It leaves you $150.00 on average.
+tie A {'Oak': (2000000, 200), 'Ridge': (2000000, 100)} retries 0 => Oak and Ridge tie. Each leaves you $2.00 on average. / At worst Oak leaves $2.00 and Ridge leaves $1.00.
+tie B {'Oak': (2000000, 200), 'Ridge': (2000000, 100)} retries 0 => Oak and Ridge tie. Each leaves you $2.00 on average. / At worst Oak leaves $2.00 and Ridge leaves $1.00.
+tiny lead {'Oak': (10000, 1), 'Ridge': (12500, 1)} retries 0 => Take Ridge. It leaves you $0.01 on average. / That is less than a cent more than Oak, the next bid you can fund. / At worst it leaves $0.01.
+tiny net {'Oak': (2500, 0)} retries 0 => Take Oak. It leaves you less than a cent on average. / At worst it breaks even.
+tiny loss {'Oak': (-2500, -1)} retries 0 => No bid you can fund makes money. Oak loses less than a cent on average. / At worst it loses $0.01.
+bad then grouped {'Oak': (900000000, 90000)} retries 2 => Take Oak. It leaves you $900.00 on average.
+malformed without corrections => interrupted, no files saved
+10 real guided interviews, 10 repeated commands, 10 JSON readbacks and one interrupted interview passed.
+
+Reproduction script, run in the exported project root as advice.py
+"""Read back real sales in a second process. Compute weighted results from case-level net proceeds."""
+from pathlib import Path
+import json, re, shlex, sys, subprocess, tempfile
+root = Path.cwd()
+def run(*args, answers=(), exit_code=0):
+    p = subprocess.run([sys.executable, "-BI", "tools/timber_sale", *args],
+                       input="".join(v+"\n" for v in answers), text=True, capture_output=True, timeout=60)
+    assert p.returncode == exit_code, (args,p.stdout[-500:],p.stderr)
+    if not exit_code: assert p.stderr == "", p.stderr
+    return p.stdout
+def sale(name, cash, tons, bids, checks, required, retries=0):
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / ('Pine "Hill" '+name)
+        rows = ["Test",cash,tons,"","",*bids,""]
+        text = run("--new",folder,answers=rows)
+        assert text.count("Try again:")==retries, text
+        repeat=shlex.split(re.findall(r"^  python3 tools/timber_sale .+--cash .+$",text,re.MULTILINE)[0])
+        assert repeat[:4]==['python3','tools/timber_sale',str(folder),'--cash']
+        assert run(*repeat[2:]).strip() in text
+        report=json.loads(run(*repeat[2:],"--json"))
+        advice=text.split("Buyer: \n")[-1].split("\n\nSim timber sale")[0]
+        assert all(p in advice for p in required),(name,advice)
+        assert set(checks)==set(report["bids"])
+        valid={}
+        for k,d in report["bids"].items():
+            by=d['by_case']
+            nets=[v["net_cents"] for v in by.values()]
+            weighted=sum(report['cases'][c]['probability_bp'] * row["net_cents"] for c,row in by.items())
+            assert (weighted,min(nets))==checks[k]==(d['weighted_net_cent_bp'], d['worst_net_cents'])
+            gap=max(0,max(row['upfront_cents'] for row in by.values())-report["cash_cents"])
+            assert gap==d['funding_gap_cents']
+            if gap==0:valid[k]=weighted
+        winners=sorted(k for k,v in valid.items() if v==max(valid.values()))
+        assert winners==report['best_funded_bids']
+        if len(winners)==1 and valid[winners[0]]>0:assert advice.startswith("Take "+winners[0]+".")
+        else:assert 'Take ' not in advice
+        print(name, checks, "retries", retries, "=>",advice.replace('\n',' / '))
+sale("loss","500","100",["Oak","1","100","200","0"],{"Oak":(-100000000,-10000)},["Oak loses $100.00"])
+sale("even","500","100",["Oak","1","100","100","0"],{"Oak":(0,0)},["Oak breaks even"])
+sale("unfunded","99","100",["Oak","1","250","100","0"],{"Oak":(150000000,15000)},["No bid fits $99.00","needs $100.00"])
+sale("at limit","100","100",["Oak","1","250","100","0"],{"Oak":(150000000,15000)},["leaves you $150.00"])
+flat=["Oak","1","2","0","0"]
+rated=["Ridge","2","1","0","0"]
+for name,order in (("tie A",flat+rated),("tie B",rated+flat)):
+    sale(name,"500","1 2 3",order,{"Oak":(2000000,200),"Ridge":(2000000,100)},["Oak and Ridge tie.","At worst Oak leaves $2.00 and Ridge leaves $1.00."])
+sale("tiny lead","500","1 1 2",["Oak","1","0.01","0","0","Ridge","2","0.01","0","0"],
+    {"Oak":(10000,1),"Ridge":(12500,1)},["less than a cent more than Oak"])
+sale("tiny net","500","1 1 2",["Oak","2","0.01","0.01","0"],{"Oak":(2500,0)},["leaves you less than a cent","At worst it breaks even"])
+sale("tiny loss","500","1 2 2",["Oak","2","0.01","0.02","0"],{"Oak":(-2500,-1)},["loses less than a cent","At worst it loses $0.01"])
+sale("bad then grouped","$ 1,500","1,400",["Oak","1","1$00","$ 1,000","0","1%0","10 %"],{"Oak":(900000000,90000)},["leaves you $900.00"],2)
+with tempfile.TemporaryDirectory() as tmp:
+    dest=Path(tmp)/"incomplete"
+    run("--new",dest,answers=("Test","500","100","","","Oak","1","1$00","0","1%0",""),exit_code=130)
+    assert not dest.exists()
+    print("malformed without corrections => interrupted, no files saved")
+print("10 real guided interviews, 10 repeated commands, 10 JSON readbacks and one interrupted interview passed.")

@@ -7,14 +7,14 @@ const blob = "https://github.com/Dicklesworthstone/franken_forestry/blob/main/";
 export type Refs = (id: string) => string;
 
 /** The small tag on a figure. A picture needs none. */
-export type Kind = "live" | "engine" | "scene" | "public" | "registry" | "design";
+export type Kind = "wasm" | "live" | "engine" | "scene" | "public" | "registry";
 const KIND: Record<Kind, string> = {
-  live: "Simulated in your browser",
+  wasm: "Rust, running in this page",
+  live: "Runs in your browser",
   engine: "Matches the tool’s output",
   scene: "Real survey data",
   public: "Real public data",
   registry: "From the repository",
-  design: "Planned",
 };
 
 export const icon = (name: keyof typeof ICONS) =>

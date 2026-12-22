@@ -3,7 +3,6 @@ import { join, resolve } from "node:path";
 import { audit, statements } from "./audit";
 import { current, loads, mills, net, optimize } from "./dispatch";
 import { bands, discounted, undiscounted } from "./hold";
-import { project } from "./stand";
 import { compare, finance, firstLump, information, bids } from "./sale";
 
 const root = resolve(import.meta.dir, "../../..");
@@ -51,7 +50,6 @@ describe("bids", () => {
     });
   });
 });
-
 describe("dispatch", () => {
   const theirs = python("dispatch_example", "--dispatch");
   test("today's plan and the best one", () => {
@@ -99,25 +97,5 @@ describe("harvest or hold", () => {
     expect(discounted(300, 61, 61)).toEqual({ low: 44_003, high: 97_558, outcome: "harvest" });
     expect(discounted(300, 61, 730)).toEqual({ low: -31_718, high: 21_837, outcome: "overlap" });
     expect(discounted(300, 730, 730)).toEqual({ low: -107_439, high: -53_884, outcome: "hold" });
-  });
-});
-
-describe("the stand", () => {
-  const thinned = project(true);
-  const left = project(false);
-  const at = (rows: typeof thinned, year: number) => rows.find((r) => r.year === year)!;
-  test("the README's first balance and two-year totals", () => {
-    expect(at(left, 2026).volume).toBeCloseTo(2922.99, 2);
-    expect(at(thinned, 2026).removed).toBeCloseTo(974.19, 1);
-    expect(at(thinned, 2027).volume).toBeCloseTo(2044.82, 1);
-    expect(at(thinned, 2028).volume).toBeCloseTo(2142.0, 1);
-    expect(at(left, 2028).volume).toBeCloseTo(3193.5, 1);
-  });
-  test("the README's two rotations", () => {
-    expect([at(left, 2043).trees, at(left, 2075).trees]).toEqual([450, 540]);
-    const total = (rows: typeof thinned) => at(rows, 2075).removed + at(rows, 2075).volume;
-    expect(at(left, 2072).trees * 0.98 ** (1 / 5)).toBeCloseTo(398.629, 2);
-    expect(total(thinned)).toBeCloseTo(7302.34, 1);
-    expect(total(left)).toBeCloseTo(7998.04, 1);
   });
 });

@@ -1,7 +1,9 @@
 /**
- * Fifty years of a loblolly stand at dawn. Heights, stocking, thinning, cuts and planting follow src/model/stand.ts;
- * where each tree stands and how it sways is only drawn. All trees live in one pool of instances whose state sits in a
- * small float texture, so moving through the years rewrites a few thousand numbers and no geometry.
+ * A real acre at dawn. The 56 pines on Forest Service plot 55 in Sabine County are grown by the engine in a worker, and
+ * every tree drawn here is a copy of one of them: its height, its trunk, the year it dies and the year a crew takes it
+ * are the engine's. Where it stands and how it sways is only drawn, since the Forest Service keeps the map to itself.
+ * All trees live in one pool of instances whose state sits in a small float texture, so moving through the years
+ * rewrites a few thousand numbers and no geometry.
  */
 import {
   BufferAttribute,
@@ -25,9 +27,10 @@ import {
   Vector3,
   type BufferGeometry,
 } from "three";
-import { read, type Role } from "../model/roles";
-import { END, project, START, type Year } from "../model/stand";
-import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth } from "./lib";
+import { latest, onWork, run, work } from "../engine/client";
+import type { Growth } from "../engine/jobs";
+import { ask, END, now as yearOf, read, START, tally, THIN, type Choice, type Role } from "../model/acre";
+import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth, spent } from "./lib";
 import { patch } from "./patch";
 import { rendererFor } from "./renderer";
 
@@ -44,60 +47,47 @@ const SUN = new Vector3(0.16, 0.13, -1).normalize();
 interface Tree {
   x: number;
   z: number;
-  size: number;
-  /** Where this tree sits in the order of deaths, and in the order a crew takes them. */
-  luck: number;
+  /** Which of the plot's trees this one copies, and its place among the copies: the first to go has the highest. */
+  row: number;
+  share: number;
+  /** When in the year a crew reaches it, from the front of the stand to the back. */
   turn: number;
   seed: number;
-  /** Cut in the 2026 thinning, which takes the smallest. */
-  thinned: boolean;
 }
-interface Generation {
-  from: number;
-  to: number;
-  trees: Tree[];
-  first: number;
-}
-function plant(seed: number, perAcre: number, row: number, from: number, to: number, keep = 1): Generation {
-  const u = rng(seed);
-  const step = 4046.856 / perAcre / row;
-  const trees: Tree[] = [];
+/** Planted rows with a clear lane down the middle, where the light comes through. */
+function plant(g: Growth): Tree[] {
+  const u = rng(11);
+  const opening = g.years[0]!.trees;
+  const row = 3.7;
+  const step = 4046.856 / opening / row;
+  const spots: Omit<Tree, "row" | "share">[] = [];
   for (let x = -HALF + row / 2; x < HALF; x += row)
-    for (let z = FAR + step / 2; z < NEAR; z += step) {
-      // A clear lane down the middle, where the light comes through.
-      trees.push({
+    for (let z = FAR + step / 2; z < NEAR; z += step)
+      spots.push({
         x: x + (u() - 0.5) * row * 0.22,
         z: z + (u() - 0.5) * step * 0.5,
-        size: 0.8 + 0.4 * Math.sqrt(u()),
-        luck: u(),
-        turn: clamp((NEAR - z) / (NEAR - FAR) * 0.75 + u() * 0.25, 0, 1),
+        turn: clamp(((NEAR - z) / (NEAR - FAR)) * 0.75 + u() * 0.25, 0, 1),
         seed: u(),
-        thinned: false,
       });
-    }
-  const order = [...trees].sort((a, b) => a.size - b.size);
-  order.slice(0, Math.round(order.length * (1 - keep))).forEach((t) => (t.thinned = true));
-  return { from, to, trees: trees.slice(0, POOL), first: perAcre };
-}
-const runs = { yes: project(true), no: project(false) };
-const generations = [
-  plant(11, 220, 4.6, 2026, 2042, runs.yes[0]!.trees / 220),
-  plant(12, 500, 3.6, 2042, 2074),
-  plant(13, 600, 3.4, 2074, 2077),
-];
-const ground = (x: number, z: number) => 0.32 * Math.sin(x * 0.07 + 1.1) + 0.28 * Math.sin(z * 0.09 + x * 0.03);
-
-/** Between two recorded years, for the drawing only. The numbers on the page are the recorded ones. */
-function between(rows: Year[], t: number, pick: (y: Year) => number) {
-  const i = clamp(Math.floor(t) - START, 0, rows.length - 1);
-  const a = rows[i]!;
-  const b = rows[Math.min(i + 1, rows.length - 1)]!;
-  if (b.event === "cut") {
-    const before = rows[Math.max(0, i - 1)]!;
-    return pick(a) + (pick(a) - pick(before)) * (t - Math.floor(t));
+  const used = spots.slice(0, POOL);
+  // Each measured tree stands for a number of trees an acre, and gets that share of the spots.
+  const rows: { row: number; share: number }[] = [];
+  let owed = 0;
+  for (let r = 0; r < g.count; r++) {
+    const want = (g.each[r * 4 + 2]! / opening) * used.length + owed;
+    const n = Math.round(want);
+    owed = want - n;
+    for (let k = 0; k < n; k++) rows.push({ row: r, share: (k + 0.5) / n });
   }
-  return mix(pick(a), pick(b), clamp(t - Math.floor(t), 0, 1));
+  for (let i = rows.length - 1; i > 0; i--) {
+    const j = Math.floor(u() * (i + 1));
+    [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+  }
+  return used.map((t, i) => ({ ...t, ...(rows[i] ?? rows[0]!) }));
 }
+const ground = (x: number, z: number) => 0.32 * Math.sin(x * 0.07 + 1.1) + 0.28 * Math.sin(z * 0.09 + x * 0.03);
+/** One of the plot's trees at one January, from the engine's answer. */
+const cellOf = (g: Growth, year: number, row: number, k: number) => g.each[(clamp(year, 0, g.years.length - 1) * g.count + row) * 4 + k]!;
 
 /* ---------- Shaders ---------- */
 const COMMON = `
@@ -380,13 +370,13 @@ function pooled(source: BufferGeometry, per: number, extra?: (k: number, u: () =
   return g;
 }
 
-interface Stand {
-  year: number;
-  thin: "yes" | "no";
+interface Stand extends Choice {
+  /** Years, with the fraction: 2026.5 is midsummer. */
+  clock: number;
   still: boolean;
 }
 
-async function drawStand(root: HTMLElement, s: Stand, now: () => Year) {
+async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const small = innerWidth < 1000;
   const renderer = rendererFor(canvas);
@@ -492,101 +482,109 @@ async function drawStand(root: HTMLElement, s: Stand, now: () => Year) {
     put(i, 2, 0, 0, t.seed, 0.44);
   });
 
+  const trees = plant(first);
+  /** When each drawn tree goes, in years, and whether a crew took it. */
+  let ends: { at: number; cut: boolean }[] = [];
+  let g = first;
+  /** Reads a new answer from the engine: which copies die, which are cut, and when. */
+  const take = (next: Growth) => {
+    g = next;
+    ends = trees.map((t) => {
+      const floor = t.share * cellOf(g, 0, t.row, 2);
+      for (let y = 0; y < g.years.length - 1; y++) {
+        const cut = cellOf(g, y, t.row, 3);
+        if (cut && floor > cellOf(g, y, t.row, 2) - cut) return { at: START + y + 0.2 + t.turn * 0.45, cut: true };
+        if (floor > cellOf(g, y + 1, t.row, 2)) return { at: START + y + 0.1 + t.seed * 0.7, cut: false };
+      }
+      return { at: END + 0.1 + t.turn * 0.6, cut: true };
+    });
+  };
+  take(first);
+
   /** Places every tree for one moment of the timeline. */
   const pose = () => {
-    const rows = runs[s.thin];
-    const t = s.year;
-    const g = generations.findLast((x) => t >= x.from)!;
-    const cut = g.from === 2026 ? 2041 : g.from === 2042 ? 2073 : Infinity;
-    const age = clamp(between(rows, Math.min(t, cut - 0.001), (y) => y.age ?? 0), 0, 60);
-    const height = between(rows, Math.min(t, cut - 0.001), (y) => y.height) * FT;
-    const dbh = between(rows, Math.min(t, cut - 0.001), (y) => y.dbh) * 0.0254;
-    // The share of this generation still standing by the recorded mortality. A thinning is drawn separately.
-    const natural = g.from === 2026 ? runs.no : rows;
-    const alive = between(natural, Math.min(t, cut - 0.001), (y) => y.trees) / g.first;
-    const crown = clamp(0.93 - age * 0.03, 0.4, 0.9);
+    const t = s.clock;
+    const y = Math.floor(t) - START;
+    const part = t - Math.floor(t);
+    const stand = g.years[clamp(y, 0, g.years.length - 1)]!;
+    const crown = clamp(0.66 - (t - START) * 0.011, 0.36, 0.66);
     for (let i = 0; i < POOL; i++) {
-      const tree = g.trees[i];
+      const tree = trees[i];
       if (!tree) {
         put(i, 0, 0, 0, 0, 0);
         put(i, 1, 0, 0, 0, 0);
         put(i, 2, 0, 0, 0, 0);
         continue;
       }
-      let h = Math.max(0.28, height) * tree.size;
-      if (g.from !== 2026) h *= smooth((t - g.from - tree.turn * 0.35) / 0.25);
-      const radius = Math.max(0.008, dbh * 0.5 * tree.size * 1.25);
-      // When a crew takes this tree, and how far down it is.
-      const taken = tree.thinned && s.thin === "yes" ? 2026.25 + tree.turn * 0.45 : cut + tree.turn * 0.55;
-      const dead = clamp((tree.luck - alive) * 90, 0, 1);
-      const down = Math.max(clamp((t - taken) / 0.13, 0, 1), clamp(dead * 2.5, 0, 1));
-      const gone = Math.max(clamp((t - taken - 0.16) / 0.14, 0, 1), clamp(dead * 2 - 1, 0, 1));
-      const visible = gone >= 1 ? 0 : 1;
-      const cutHere = t > taken && dead < 1;
-      put(i, 0, tree.x, ground(tree.x, tree.z), tree.z, visible * h);
+      const h = mix(cellOf(g, y, tree.row, 1), cellOf(g, y + 1, tree.row, 1), part) * FT;
+      const radius = mix(cellOf(g, y, tree.row, 0), cellOf(g, y + 1, tree.row, 0), part) * 0.0127 * 1.25;
+      const { at, cut } = ends[i]!;
+      const down = clamp((t - at) / 0.13, 0, 1);
+      const gone = clamp((t - at - 0.16) / 0.14, 0, 1);
+      put(i, 0, tree.x, ground(tree.x, tree.z), tree.z, gone >= 1 ? 0 : h);
       // Trees fall away from the reader, give or take.
       put(i, 1, radius, 1 - 0.3 * down, 1.5 * down * down, -Math.PI / 2 + (tree.seed - 0.5) * 2);
-      put(i, 2, gone, cutHere ? radius * smooth((t - taken) * 20) * (1 - smooth((t - taken - 9) / 8)) : 0, tree.seed, crown);
+      put(i, 2, gone, cut && t > at ? radius * smooth((t - at) * 20) * (1 - smooth((t - at - 9) / 8)) : 0, tree.seed, crown);
     }
-    const open = t < cut ? smooth((9 - age) / 8) : 0;
-    const bare = t >= cut ? smooth((t - cut) / 1.2) : 0;
-    uniforms.green.value = Math.max(open, bare, 0.12);
-    uniforms.cover.value = clamp(height / 14, 0, 1) * (t >= cut ? 1 - smooth((t - cut) / 0.6) : 1);
+    const bare = smooth((t - END) / 0.8);
+    uniforms.green.value = Math.max(0.12, smooth((110 - stand.basal) / 110) * 0.7, bare);
+    uniforms.cover.value = clamp(stand.basal / 120, 0.2, 1) * (1 - bare);
     state.needsUpdate = true;
   };
 
-  /* Labels pinned to one tree of each generation: its top, its trunk and the ground beside it. */
-  const pins = Object.fromEntries(["top", "trunk", "floor"].map((n) => {
-    const el = $(root, `[data-pin="${n}"]`);
-    return [n, { el, value: $(el, "b"), text: $(el, ".t"), at: new Vector3(), said: "" }];
-  }));
+  /* Labels pinned to a tree each: one's top, another's trunk, and the ground beside a third. */
+  const pins = Object.fromEntries(
+    ["top", "trunk", "floor"].map((n) => {
+      const el = $(root, `[data-pin="${n}"]`);
+      return [n, { el, value: $(el, "b"), text: $(el, ".t"), at: new Vector3(), said: "" }];
+    }),
+  );
   /* Where there is room for each label, as shares of the picture: clear of the headline, the role card and each other. */
   const ROOM: Record<string, [number, number]> = small ? { top: [0.2, 0.42], trunk: [0.56, 0.72], floor: [0.12, 0.83] } : { top: [0.55, 0.2], trunk: [0.79, 0.6], floor: [0.56, 0.72] };
-  type Spot = { x: number; z: number; size: number };
-  let chosen: { from: number; top: Spot; trunk: Spot; floor: Spot }[] = [];
+  let chosen: Record<string, number> = {};
   const settle = () => {
     const at = new Vector3();
     camera.updateMatrixWorld();
-    chosen = generations.map((g) => {
-      // How tall the trees are part of the way through their time; the last planting has only just begun when the clock stops.
-      const here = (runs.yes.find((y) => y.year >= g.from + 8 && y.height)?.height ?? 20) * FT;
-      const pick = (n: string, up: (t: Spot) => number) => {
-        const [x, y] = ROOM[n]!;
-        let best: Spot = g.trees[0]!;
-        let least = Infinity;
-        for (const t of g.trees) {
-          if (t.thinned || t.luck > 0.3) continue;
-          at.set(t.x, ground(t.x, t.z) + up(t), t.z).project(camera);
-          if (at.z > 1) continue;
-          const off = (at.x * 0.5 + 0.5 - x) ** 2 * 2 + (0.5 - at.y * 0.5 - y) ** 2;
-          if (off < least) [least, best] = [off, t];
-        }
-        return best;
-      };
-      return { from: g.from, top: pick("top", (t) => here * t.size * 0.93), trunk: pick("trunk", () => 1.5), floor: pick("floor", () => 0.1) };
-    });
+    const pick = (n: string, up: (row: number) => number) => {
+      const [x, y] = ROOM[n]!;
+      let best = 0;
+      let least = Infinity;
+      trees.forEach((t, i) => {
+        // The first copy of one of the bigger trees is the last to go.
+        if (t.share > 0.3 || cellOf(first, 0, t.row, 0) < 7.4) return;
+        at.set(t.x, ground(t.x, t.z) + up(t.row), t.z).project(camera);
+        if (at.z > 1) return;
+        const off = (at.x * 0.5 + 0.5 - x) ** 2 * 2 + (0.5 - at.y * 0.5 - y) ** 2;
+        if (off < least) [least, best] = [off, i];
+      });
+      return best;
+    };
+    chosen = {
+      top: pick("top", (row) => cellOf(first, 8, row, 1) * FT * 0.93),
+      trunk: pick("trunk", () => 1.5),
+      floor: pick("floor", () => 0.1),
+    };
   };
   const spotted = new Vector3();
   const pinned = () => {
-    const y = now();
-    const g = chosen.findLast((x) => s.year >= x.from);
-    if (!g) return;
-    const h = y.height * FT;
-    const say = (n: string, x: number, up: number, z: number, text: string, value: string, on: boolean) => {
+    const y = yearOf(g, s.clock);
+    const at = clamp(Math.floor(s.clock) - START, 0, g.years.length - 1);
+    const say = (n: string, up: (row: number) => number, text: string, value: (row: number) => string, on = true) => {
       const p = pins[n]!;
-      p.at.set(x, ground(x, z) + up, z);
-      if (p.said !== text + value) {
-        p.said = text + value;
+      const i = chosen[n]!;
+      const t = trees[i]!;
+      const shown = value(t.row);
+      p.at.set(t.x, ground(t.x, t.z) + up(t.row), t.z);
+      if (p.said !== text + shown) {
+        p.said = text + shown;
         p.text.textContent = text;
-        p.value.textContent = value;
+        p.value.textContent = shown;
       }
-      p.el.classList.toggle("off", !on);
+      p.el.classList.toggle("off", !(on && (n === "floor" || ends[i]!.at > s.clock)));
     };
-    const up = y.height > 12;
-    say("top", g.top.x, h * g.top.size * 0.93, g.top.z, "Mean height", `${y.height.toFixed(0)} ft`, up);
-    say("trunk", g.trunk.x, Math.min(1.5, h * 0.4), g.trunk.z, "Trunk", `${y.dbh.toFixed(1)} in`, up);
-    if (y.trees) say("floor", g.floor.x, 0.1, g.floor.z, y.height > 12 ? "Trees an acre" : "Seedlings an acre", fmt(y.trees), true);
-    else say("floor", g.floor.x, 0.1, g.floor.z, y.event === "cut" ? "Final cut" : "Waiting to replant", String(y.year), true);
+    say("top", (row) => cellOf(g, at, row, 1) * FT * 0.93, "This pine", (row) => `${cellOf(g, at, row, 1).toFixed(0)} ft`);
+    say("trunk", () => 1.5, "This trunk", (row) => `${cellOf(g, at, row, 0).toFixed(1)} in`);
+    say("floor", () => 0.1, y.over ? "Harvested" : "Trees an acre", () => (y.over ? String(END) : fmt(y.trees)));
   };
   const place = () => {
     const w = canvas.clientWidth;
@@ -662,68 +660,58 @@ async function drawStand(root: HTMLElement, s: Stand, now: () => Year) {
     small ? 1.6 : 1.5,
   );
   root.dataset.live = "";
-  return { pose, pinned, frame };
+  return { pose, pinned, frame, take };
 }
 
+
 export default async function (root: HTMLElement) {
-  const s: Stand = { year: START, thin: "yes", still: reduced };
+  const s: Stand = { clock: START, thin: true, leave: 80, still: reduced };
   let playing = !reduced;
-  /** The recorded year at this moment. Until the thinning crew starts, 2026 shows the stand as they find it. */
-  const now = (): Year => {
-    const rows = runs[s.thin];
-    if (s.thin === "yes" && s.year < 2026.7) return { ...runs.no[0]!, event: s.year < 2026.25 ? "" : "thin" };
-    return rows[Math.min(rows.length - 1, Math.floor(s.year) - START)]!;
-  };
-  const stand = await drawStand(root, s, now);
-  if (!stand) {
-    root.dataset.flat = "";
-    $(root, ".console-note").append(" The picture stays in 2026. The numbers follow the year you choose.");
-  }
+  const first = await run(ask(s));
+  let g = first.value;
+  const stand = await drawStand(root, s, g);
+  if (!stand) root.dataset.flat = "";
 
   /* ---------- The console ---------- */
-  const spot = (n: string) => $(root, `[data-n="${n}"]`);
-  const [volume, trees, removed] = [spot("volume"), spot("trees"), spot("removed")];
-  const bars = { standing: $(root, '[data-bar="standing"]'), removed: $(root, '[data-bar="removed"]') };
-  const EVENT = { thin: "thinning", cut: "final cut", plant: "replanting", "": "" };
+  const out = $(root, "[data-tally]");
   const label = (v: number) => {
-    s.year = v;
-    const y = now();
-    return `${y.year}${y.event ? `, ${EVENT[y.event]}` : ""}`;
+    s.clock = v;
+    const y = yearOf(g, v);
+    return `${y.year}${y.event ? `, ${y.event}` : ""}`;
   };
   /* What the acre looks like to the person reading it. */
   const readout = $(root, "[data-read]");
   let role: Role = "owner";
-  const explain = () => {
-    const y = now();
-    patch(readout, read(role, y, runs.no[0]!).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(""));
+  let shown = "";
+  const tell = (force = false) => {
+    const y = yearOf(g, s.clock);
+    const key = `${y.year}${y.event}${y.trees}`;
+    if (key === shown && !force) return;
+    shown = key;
+    patch(
+      readout,
+      read(role, y, g)
+        .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+        .join(""),
+    );
+    patch(out, tally(y, g));
+    root.dataset.year = String(y.year);
+    stand?.pinned();
   };
   seg(root, "role", (v) => {
     role = v as Role;
-    explain();
+    tell(true);
   });
-
-  let shown = "";
-  const tell = () => {
-    const y = now();
-    const key = `${y.year}${s.thin}${y.event}${y.trees}`;
-    if (key === shown) return;
-    shown = key;
-    explain();
-    stand?.pinned();
-    volume.textContent = fmt(y.volume);
-    trees.textContent = fmt(y.trees);
-    removed.textContent = fmt(y.removed);
-    bars.standing.style.flexGrow = String(y.volume);
-    bars.removed.style.flexGrow = String(y.removed);
-  };
+  const speed = $(root, "[data-speed]");
+  onWork(() => (speed.textContent = `${fmt(work.treeYears)} tree-years grown in ${spent(work.ms)}`));
 
   const ticker = loop(root, (dt) => {
     if (playing) {
-      const whole = Math.floor(s.year);
-      const busy = (s.thin === "yes" && whole === 2026) || whole === 2041 || whole === 2042 || whole === 2073 || whole === 2074;
-      s.year += dt * (busy ? 0.3 : 1.5);
-      if (s.year >= END + 0.9) s.year = START;
-      clock.set(s.year);
+      const whole = Math.floor(s.clock);
+      const busy = (s.thin && whole === THIN) || whole >= END;
+      s.clock += dt * (busy ? 0.3 : 1.15);
+      if (s.clock >= END + 1.3) s.clock = START;
+      clock.set(s.clock);
       stand?.pose();
       tell();
     }
@@ -736,34 +724,54 @@ export default async function (root: HTMLElement) {
     pause.setAttribute("aria-pressed", String(paused));
     pause.setAttribute("aria-label", paused ? "Play" : "Pause");
   };
-  const clock = range(root, "clock", label, (v) => {
-    s.year = v;
+  const move = (v: number) => {
+    s.clock = v;
     hold(true);
     stand?.pose();
     tell();
     ticker.poke();
-  });
-  // The slider moves in recorded years for the keyboard, and freely while it plays.
-  const input = $<HTMLInputElement>(root, '[data-range="clock"] input');
-  input.addEventListener("keydown", (event) => {
+  };
+  const clock = range(root, "clock", label, move);
+  // The slider moves in whole years for the keyboard, and freely while it plays.
+  $<HTMLInputElement>(root, '[data-range="clock"] input').addEventListener("keydown", (event) => {
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    // Late in the year, when that year's cut or planting is done.
-    s.year = Math.min(END, clamp(Math.floor(s.year) + step, START, END) + 0.75);
-    hold(true);
-    clock.set(s.year);
-    stand?.pose();
-    tell();
-    ticker.poke();
+    // Late in the year, when that year's cut is done.
+    move(clamp(Math.floor(s.clock) + step, START, END) + 0.8);
+    clock.set(s.clock);
   });
+
+  /* A new choice goes back through the engine, and the trees it takes or spares change on the spot. */
+  const grown = latest(
+    (c: Choice) => run(ask(c)),
+    ({ value }) => {
+      g = value;
+      stand?.take(g);
+      stand?.pose();
+      clock.set(s.clock);
+      tell(true);
+      ticker.poke();
+    },
+  );
+  const leave = $<HTMLInputElement>(root, '[data-range="leave"] input');
+  /** Far enough on for the thinning to show. */
+  const after = () => {
+    if (s.clock < THIN + 0.95 || s.clock > END) {
+      s.clock = THIN + 0.95;
+      hold(true);
+    }
+  };
   seg(root, "thin", (v) => {
-    s.thin = v as "yes" | "no";
-    shown = "";
-    clock.set(s.year);
-    stand?.pose();
-    tell();
-    ticker.poke();
+    s.thin = v === "yes";
+    leave.disabled = !s.thin;
+    after();
+    grown({ thin: s.thin, leave: s.leave });
+  });
+  range(root, "leave", (v) => `${v} ft²`, (v) => {
+    s.leave = v;
+    after();
+    grown({ thin: s.thin, leave: v });
   });
   pause.addEventListener("click", () => {
     const paused = pause.getAttribute("aria-pressed") !== "true";
@@ -776,5 +784,5 @@ export default async function (root: HTMLElement) {
   if (reduced) hold(true);
 
   tell();
-  clock.set(s.year);
+  clock.set(s.clock);
 }

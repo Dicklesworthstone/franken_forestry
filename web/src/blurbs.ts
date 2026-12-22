@@ -35,7 +35,7 @@ export const blurbs: Record<string, string> = {
   "26": "How a decision is written down: the options, their value, and the plan a person approves.",
   "27": "Sealed worlds, matched comparisons and planted cheats, so a policy’s score can be believed.",
   "28": "What an agent may do alone, what needs a person, and how authority is earned and withdrawn.",
-  "29": "The command line, its JSON answers and the planned MCP server.",
+  "29": "The command line, its JSON answers and the MCP server for agents.",
   "30": "Which libraries are allowed, how they are pinned and what their licenses permit.",
   "31": "How the Rust crates are layered, and when each one may be added.",
   "32": "Wood properties and physics to be supplied by FrankenSim, for weight, wind, fire and kilns.",

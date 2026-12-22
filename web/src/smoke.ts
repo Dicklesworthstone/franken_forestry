@@ -84,18 +84,67 @@ async function dispatch(page: Page) {
   await sum.filter({ hasText: "$9,172.80" }).waitFor({ timeout: 5_000 });
 }
 
+/** Asks until the answer is yes, for figures that reply through a worker. */
+async function expectSoon(ask: () => Promise<boolean>, message: string, found?: () => Promise<string>) {
+  for (let i = 0; i < 100; i++) {
+    if (await ask()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.fail(found ? `${message}. It says: ${await found()}` : message);
+}
+
+/** Every lab must reach the engine and answer to its controls. */
+async function labs(page: Page) {
+  const text = (id: string, part = "[data-said]") => page.locator(`#${id} ${part}`).innerText();
+  const changes = async (id: string, act: () => Promise<unknown>, part = "[data-said]") => {
+    const before = await text(id, part);
+    await act();
+    await expectSoon(async () => (await text(id, part)) !== before, `${id} did not answer`);
+  };
+  await page.locator("#fig-race[data-raced]").waitFor({ timeout: 60_000 });
+  assert.match(await text("fig-race", "[data-count]"), /7,680 acre-years/);
+  await changes("fig-race", () => slide(page, "fig-race", "saw", 48));
+  await page.locator("#fig-race [data-grid]").press("ArrowLeft");
+  assert.match(await text("fig-race", "[data-tip]"), /an acre/);
+  await page.locator("#fig-proof[data-grown]").waitFor();
+  assert.match(await text("fig-proof", "[data-took]"), /45 comparisons on 25 plots/);
+  await changes("fig-proof", () => page.locator("#fig-proof [data-host]").press("ArrowRight"));
+  await changes("fig-stem", () => slide(page, "fig-stem", "flaw", 40), "[data-host]");
+  assert.match(await text("fig-stem", "[data-ways]"), /ways to cut this stem/);
+  await page.locator("#fig-roads[data-miles]").waitFor();
+  await changes("fig-roads", () => page.locator("#fig-roads [data-shut]").first().click(), "[data-mills]");
+  await changes("fig-roads", () => page.locator("#fig-roads [data-open]").click(), "[data-mills]");
+  await slide(page, "fig-scale", "light", 0);
+  await expectSoon(async () => /honest scale|false alarm/i.test(await text("fig-scale")), "The scale did not answer");
+  await slide(page, "fig-scale", "light", 3);
+  await expectSoon(async () => /Caught \d+\sloads/.test(await text("fig-scale")), "A scale 3% light was not caught", () => text("fig-scale"));
+  for (const [i, code] of [[2, 105], [4, 140], [6, 139]] as const) {
+    await page.locator(`#fig-attempts [data-try="${i}"]`).click();
+    await page.locator("#fig-attempts .no b", { hasText: `FFOREST-REF-${code}` }).waitFor();
+  }
+  await page.locator('#fig-same[data-same="true"]').waitFor({ timeout: 20_000 });
+  await changes("fig-same", () => slide(page, "fig-same", "rate", 7), "[data-land]");
+}
+
 /** The numbers must follow the clock, management choice and reader even on the still picture. */
 async function stand(page: Page) {
-  const read = async (n: string) => Number((await page.locator(`#fig-hero [data-n=${n}]`).innerText()).replace(/\D/g, ""));
-  await slide(page, "fig-hero", "clock", 2041.5);
-  assert.match(await page.locator("#fig-hero output").innerText(), /2041, final cut/);
-  assert.equal(await read("volume"), 0);
+  const basal = async () => Number((await page.locator("#fig-hero .tally b").innerText()).replace(/\D/g, ""));
+  const settle = (then: (v: number) => boolean) =>
+    expectSoon(async () => then(await basal()), "The stand did not follow its controls");
+  await slide(page, "fig-hero", "clock", 2050.9);
+  assert.match(await page.locator("#fig-hero [data-range=clock] output").innerText(), /2050, final harvest/);
+  assert.equal(await basal(), 0);
   await slide(page, "fig-hero", "clock", 2030.5);
-  const thinned = await read("volume");
+  const thinned = await basal();
+  // Leaving more trees sends the acre back through the engine.
+  await slide(page, "fig-hero", "leave", 120);
+  await settle((v) => v > thinned + 20);
+  const light = await basal();
   await page.locator("#fig-hero [data-seg=thin] button", { hasText: "Leave it alone" }).click();
-  assert((await read("volume")) > thinned, "Leaving the stand alone should leave more standing in 2030");
+  await settle((v) => v > light);
   await page.locator("#fig-hero [data-seg=role] button", { hasText: "Forester" }).click();
   assert.match(await page.locator("#fig-hero [data-read]").innerText(), /Basal area/);
+  assert.match(await page.locator("#fig-hero [data-speed]").innerText(), /[\d,]+ tree-years grown in/);
 }
 
 async function figures() {
@@ -103,11 +152,11 @@ async function figures() {
   await page.goto("/");
   await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
   await stand(page);
-  assert.equal(await page.locator(".steps .step").count(), 6);
+  assert.equal(await page.locator(".bentogrid li").count(), 8);
 
   /* Every figure mounts when it comes on screen. */
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 12);
+  assert.equal(ids.length, 17);
   for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
 
@@ -119,9 +168,7 @@ async function figures() {
   assert.match(await said("fig-cruise"), /\$5,356\.50/);
   await slide(page, "fig-cruise", "fee", 8_000);
   assert.doesNotMatch(await said("fig-cruise"), /\$5,356\.50/);
-  assert.match(await page.locator("#fig-cut [data-said]").innerText(), /\$6 a stem/);
-  await page.locator("#fig-cut [data-seg=first] button", { hasText: "One quarter up" }).click();
-  assert.match(await page.locator("#fig-cut [data-said]").innerText(), /Best of every way to cut it/);
+  await labs(page);
   await mounted(page, "fig-haul");
   await page.locator("#fig-haul[data-live]").waitFor({ timeout: 20_000 });
   await dispatch(page);
@@ -138,9 +185,6 @@ async function figures() {
   await page.locator("[data-county]").fill("ware, g");
   await page.locator("[data-county]").press("Enter");
   await page.locator(".mapcard", { hasText: /Ware, GA/i }).waitFor();
-  await page.locator("[data-ask='223']").click();
-  assert(await page.locator("#ask-223").isVisible());
-  assert(!(await page.locator("#ask-106").isVisible()));
   assert.match(await said("fig-chain"), /The chain checks out/);
   await slide(page, "fig-chain", "price", 35);
   assert.match(await said("fig-chain"), /Caught at line 3/);
@@ -233,14 +277,33 @@ async function pages() {
 }
 
 /** Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
+/** The page can fit even when the dispatch panel clips its final price column. */
+async function narrowPrices(page: Page) {
+  await mounted(page, "fig-haul");
+  const figure = page.locator("#fig-haul");
+  const trucks = await figure.locator("[data-load]").evaluateAll((els) => els.map((el) => el.getAttribute("data-load")!));
+  assert.equal(trucks.length, 12);
+  for (const id of [null, ...trucks]) {
+    if (id) await figure.locator(`[data-load="${id}"]`).press("Enter");
+    const fits = await figure.locator(".wb-worth").evaluate((frame) => {
+      const table = frame.querySelector("table")!;
+      const box = frame.getBoundingClientRect();
+      const prices = table.getBoundingClientRect();
+      return frame.scrollWidth <= frame.clientWidth && prices.left >= box.left && prices.right <= box.right &&
+        [...table.querySelectorAll("th,td,caption")].every((cell) => cell.scrollWidth <= cell.clientWidth + 1);
+    });
+    assert(fits, `Clipped prices on a narrow phone for ${id ?? "initial dispatch"}`);
+  }
+}
+
 async function phones() {
   const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
-  for (const path of ["/", "/questions/", "/plan/", "/plan/14/", "/plan/appendix-i/", "/search/"]) {
+  for (const path of ["/", "/questions/", "/plan/", "/plan/14/", "/plan/17/", "/plan/20/", "/plan/appendix-i/", "/search/"]) {
     await phone.goto(path);
     await phone.evaluate(() => document.fonts.ready);
     if (path === "/")
       assert(
-        await phone.locator(".step-pay b, .tiles a").evaluateAll((els) => els.length === 24 && els.every((e) => e.scrollWidth <= Math.ceil(e.getBoundingClientRect().width))),
+        await phone.locator(".tiles a").evaluateAll((els) => els.length === 18 && els.every((e) => e.scrollWidth <= Math.ceil(e.getBoundingClientRect().width))),
         "A headline number overflows",
       );
     const end = await phone.evaluate(() => document.documentElement.scrollHeight);
@@ -251,6 +314,22 @@ async function phones() {
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways by ${await overflow(phone)} px`);
     await phone.setViewportSize({ width: 320, height: 740 });
     assert((await overflow(phone)) <= 0, `${path} scrolls sideways on a narrow phone`);
+    if (path === "/") await narrowPrices(phone);
+    if (path.startsWith("/plan/") && path !== "/plan/") {
+      const fits = await phone.locator(".reader-title h1").evaluate((h) =>
+        h.scrollWidth <= h.clientWidth + 1 && h.getBoundingClientRect().right <= innerWidth,
+      );
+      assert(fits, `Clipped plan title on a narrow phone at ${path}`);
+    }
+    if (path === "/search/") {
+      const fits = await phone.locator(".search-top").evaluate((top) => {
+        const heading = top.querySelector("h1")!;
+        const art = top.querySelector(".search-art svg")!.getBoundingClientRect();
+        const text = heading.getBoundingClientRect();
+        return heading.scrollWidth <= heading.clientWidth + 1 && art.left >= text.right + 8 && art.right <= innerWidth;
+      });
+      assert(fits, "Search heading overlaps the illustration on a narrow phone");
+    }
     await phone.setViewportSize({ width: 390, height: 844 });
     assert.equal(await phone.locator(".dock").isVisible(), path.startsWith("/plan/") && path !== "/plan/");
     await phone.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
@@ -269,7 +348,8 @@ async function plain() {
   assert(await page.locator("#fig-haul [data-sketch] svg").isVisible());
   assert.equal(await page.locator("#fig-haul [data-load]").count(), 12);
   assert.equal(await page.locator("#fig-haul [data-sum]").innerText(), "$7,766.40");
-  assert(await page.locator("#ask-325").isVisible());
+  assert.equal(await page.locator(".trysteps pre code").last().innerText(), "python3 tools/timber_sale --new my-sale");
+  assert.equal(await page.locator(".trysteps span code").innerText(), "python3 tools/timber_sale");
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask:visible").count(), 120);
   await context.close();
@@ -357,9 +437,9 @@ async function calm() {
   const page = watch(await context.newPage());
   await page.goto("/");
   await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
-  const before = await page.locator("#fig-hero output").innerText();
+  const before = await page.locator("#fig-hero [data-range=clock] output").innerText();
   await page.waitForTimeout(1500);
-  assert.equal(await page.locator("#fig-hero output").innerText(), before, "The years move under reduced motion");
+  assert.equal(await page.locator("#fig-hero [data-range=clock] output").innerText(), before, "The years move under reduced motion");
   await context.close();
 }
 

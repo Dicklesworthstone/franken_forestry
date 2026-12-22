@@ -514,7 +514,7 @@ A["0.1"] = (k) => {
     }
   }, 4);
   k.text(618, 40, "design plan, 1.0-draft", { anchor: "end" });
-  k.text(618, 59, "a drawing, not yet a stand", { anchor: "end", fill: MUTED });
+  k.text(618, 59, "six pines on a sheet", { anchor: "end", fill: MUTED });
 };
 
 /** One statement, split by the label it must carry. */
@@ -836,7 +836,6 @@ A["4"] = (k) => {
     k.text(x, y - 9, `G${i + 1}`, { anchor: "middle", weight: 700, fill: TEXT, size: 15 });
     k.text(x, y + 22, name, { anchor: "middle", size: 11.5 });
   }
-  k.text(618, 468, "not built: legal, tax or appraisal advice", { anchor: "end", size: 12, fill: MUTED });
 };
 
 /** A wedge opens the log. The crack runs from a small basket to a whole company. */
@@ -1601,7 +1600,8 @@ A["22"] = (k) => {
   k.dots([[a, ty]], k.pick(5, 8), hot(WOOD, 0.4));
   k.text(a, ty + 28, "issued, year 20", { anchor: "middle", fill: hot(WOOD, 0.35), size: 12 });
   k.text(b, ty + 28, "watched to year 120", { anchor: "end", fill: hot(WOOD, 0.35), size: 12 });
-  k.text(x0 - 24, by + 4, "baseline", { size: 12, anchor: "end" });
+  k.s(`M556 ${n(by + 20)}H620`, INK, 19, 0.92);
+  k.text(588, by + 24, "baseline", { size: 12, anchor: "middle" });
   k.text(at(76), 46, "a loss, repaid", { fill: hot(CORAL, 0.35), size: 12 });
 };
 

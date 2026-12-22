@@ -1412,7 +1412,7 @@ a.tag:hover {
 /* ---------- Search page ---------- */
 .search-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);
   align-items: end;
   gap: 1rem;
 }
@@ -1420,6 +1420,11 @@ a.tag:hover {
   display: block;
   width: clamp(8rem, 24vw, 17rem);
   height: auto;
+}
+@media (max-width: 400px) {
+  .search-top h1 {
+    font-size: clamp(2rem, 10.5vw, 2.5rem);
+  }
 }
 .ideas {
   display: grid;
@@ -1478,6 +1483,7 @@ a.tag:hover {
   gap: 0 3rem;
 }
 .reader-title {
+  min-width: 0;
   padding-block: 1.6rem 2.2rem;
 }
 .reader-title .lede {
@@ -1604,6 +1610,7 @@ a.tag:hover {
   color: color-mix(in srgb, var(--part, var(--life)) 60%, #fff);
 }
 .reader-title h1 {
+  overflow-wrap: anywhere;
   margin-top: 0.7rem;
   font-size: clamp(2rem, 4.1vw, 3.3rem);
   line-height: 1.02;

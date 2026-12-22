@@ -23,6 +23,10 @@ export const fmt = (v: number, digits = 0) =>
     .toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
     .replace("-", "−");
 
+/** A length of time from milliseconds, in the unit that suits it. */
+export const spent = (ms: number) =>
+  ms < 1 ? `${Math.max(1, Math.round(ms * 1000))} µs` : ms < 1000 ? `${fmt(ms, ms < 10 ? 1 : 0)} ms` : `${(ms / 1000).toFixed(1)} s`;
+
 /** Letters with a hat or a dot, which the web font has no glyph for, as markup that draws the mark. */
 export const marks = (s: string) =>
   s.replace(

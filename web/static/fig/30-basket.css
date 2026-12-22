@@ -636,3 +636,17 @@
   }
 
 }
+@media (max-width: 389px) {
+  .basket .wb-worth {
+    padding-inline: 0.55rem;
+  }
+  .basket .wb-worth tbody td,
+  .basket .wb-worth thead th {
+    min-width: 0;
+    padding-left: 0.4rem;
+  }
+  .wb-worth tbody td i {
+    left: 0.4rem;
+    max-width: calc(100% - 0.4rem);
+  }
+}

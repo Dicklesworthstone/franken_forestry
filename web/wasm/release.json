@@ -1,0 +1,30 @@
+{
+  "forestryCommit": "64c66e9507af8eb549e6a47d102fe3e8d3325188",
+  "compiler": "nightly-2026-08-31",
+  "binaryen": 125,
+  "rawSha256": "9294c22b5f92ca7421586a8b431ec032d5a415419fcf232e1bc04951241dbf6c",
+  "sha256": {
+    "wasm/engine.wasm": "b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101",
+    "static/downloads/fforest-web-source.zip": "3b8902e099e555ed3e59958ba02321f4dca7afe8c2b0e729fcbc23a336d50e1d",
+    "wasm/data/growth.json": "f150f4ad90d05510126a36d4d339b6b1d86e2fc2a5b0434aae46a8c4ea9e781a",
+    "wasm/data/roads.json": "54c435c02564aa33e54404e71c4a1d7e2293a1dcd8d76632bc1df7ade12fa7b4",
+    "static/data/held-plots.json": "3cbd7650cf27a558888e4e213cab7c0e848cb68c2dccd9fb13ca38ec7f13012a",
+    "static/data/sabine-roads.json": "54c435c02564aa33e54404e71c4a1d7e2293a1dcd8d76632bc1df7ade12fa7b4"
+  },
+  "sourceSha256": {
+    "Cargo.lock": "965b19c3120427a0f434c86803b0261f85abe298cb5e6afa6476ac9b1c720098",
+    "Cargo.toml": "dc9cf5c3547bca245226973c2256e1e10ac6eb63b39fb5ee01410d7821e1e258",
+    "LICENSE": "32a82e0a5754e72e51fae44b65a936c831c07376f21c90f5fb9e76897fcc3509",
+    "README.md": "056126023e45debada0561cbcdfbd96294bdcb1a649e64bdf3fb4075d01ed920",
+    "forestry/web/wasm/data/growth.json": "f150f4ad90d05510126a36d4d339b6b1d86e2fc2a5b0434aae46a8c4ea9e781a",
+    "forestry/web/wasm/data/roads.json": "54c435c02564aa33e54404e71c4a1d7e2293a1dcd8d76632bc1df7ade12fa7b4",
+    "forestry/web/wasm/src/lib.rs": "576e2376f57e0d7bec50e0743d50f1ebf3cd27efa0507389ce10002b6ce17916",
+    "forestry/web/wasm/src/plans.rs": "ac67bda21c8d3b2ff9a3be9cff98455a6eea360153a2f2d19ad8a2d3fed764e9",
+    "forestry/web/wasm/src/roads.rs": "5b8f94f6deb3b6ca61b49f8e73865d76ec0a971307c894bd6f99cea6adb7024a",
+    "forestry/web/wasm/src/rules.rs": "c1059b4773248283d4a1687911fb9434ae79fbab085677d93d3e7c505771911b",
+    "forestry/web/wasm/src/stand.rs": "6ae86eea71b0e1a609d2b32af63ce48b3ea6be22237a04c2b957a8cdf14af604",
+    "forestry/web/wasm/src/stem.rs": "b3a89d1a338642c119f907523d81b738cbfad84cca8522b523026007f24fe307",
+    "forestry/web/wasm/src/watch.rs": "c388a9bab8657280e46879908c21a0382f73438e485879068760020298d4efae",
+    "rust-toolchain.toml": "6303ba625c5cfc3c47fe7757d5291ec60308e3fc1630b59a67606ee5d9096071"
+  }
+}

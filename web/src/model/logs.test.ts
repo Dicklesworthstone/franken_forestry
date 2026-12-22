@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { chain, digest, EDITED, REGISTERED } from "./chain";
-import { greedy, plans, RULES } from "./logs";
+import { RULES } from "./logs";
 
 test("the chain file verifies, and an edited price breaks the next link", () => {
   const clean = chain(REGISTERED, false);
@@ -15,11 +15,6 @@ test("the chain file verifies, and an edited price breaks the next link", () => 
   // Rewriting every later link moves the break to the receipt, which somebody else holds.
   expect(chain(31, true).map((l) => l.ok)).toEqual([true, true, true, true, true, false]);
   expect(digest("")).toHaveLength(64);
-});
-
-test("cutting for the whole stem beats taking the dearest log first", () => {
-  expect(plans.map((p) => p.total)).toEqual([29, 26, 23]);
-  expect(greedy().total).toBe(23);
 });
 
 test("a 12-inch log scales three ways", () => {

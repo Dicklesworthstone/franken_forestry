@@ -2,3 +2,5 @@ node_modules/
 out/
 .wrangler/
 .preview/
+wasm/target/
+wasm/pkg/

@@ -3,7 +3,7 @@ import { blurbs } from "./blurbs";
 import { escape, repo } from "./layout";
 import { icon, title as heading } from "./parts";
 import { picture, tint, wordmap } from "./pictures";
-import { dated, entries, groups, groupSlug, ref, version, type Entry } from "./plan";
+import { entries, groups, groupSlug, ref, version, type Entry } from "./plan";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const short = (g: string) => g.split(" · ")[0]!;
@@ -83,7 +83,7 @@ const shelves = [...groups].sort((a, b) => Number(/^(Overview|Part 0)/.test(a)) 
 
 export function library() {
   const total = entries.reduce((sum, e) => sum + e.words, 0);
-  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>The plan, version ${version}</p><h1 class="d2">${heading("The *full design*.")}</h1><p class="lede">What FrankenForestry is meant to become, in ${entries.length - 1} sections and appendices. It is dated ${dated}, before the code was written, so it says “no code exists yet”. Parts of it run today; the <a class="txt" href="${repo}#readme">README</a> says which.</p><div class="cta"><a class="btn go" href="/search/" data-palette>${icon("search")}Search the text</a><a class="btn" href="/plan.md" download>Download Markdown${icon("down")}</a></div></div><div class="lib-map">${wordmap()}<p class="lib-note">One block for each section, sized by its share of ${n(total)} words.</p></div></div></section>
+  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>The plan, version ${version}</p><h1 class="d2">${heading("The *full design*.")}</h1><p class="lede">How a whole timber company can run on one engine, in ${entries.length - 1} sections and appendices: growth, harvest schedules, mills, markets, risk, law, accounts and the agents that act on them.</p><div class="cta"><a class="btn go" href="/search/" data-palette>${icon("search")}Search the text</a><a class="btn" href="/plan.md" download>Download Markdown${icon("down")}</a></div></div><div class="lib-map">${wordmap()}<p class="lib-note">One block for each section, sized by its share of ${n(total)} words.</p></div></div></section>
 <div class="wrap"><h2 class="sr">Where to start</h2><div class="paths three">${paths
     .map(
       ([name, art, steps]) =>

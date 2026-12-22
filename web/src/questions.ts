@@ -36,10 +36,10 @@ export const groups = GROUPS.map(([, name, text, art, colour], i) => ({
 export const count = groups.reduce((n, g) => n + g.list.length, 0);
 
 const row = (e: Example) =>
-  `<a class="card ask" href="${e.url}"><strong>${escape(e.title)}</strong>${e.text ? `<p>${escape(e.text)}</p>` : ""}</a>`;
+  `<a class="card ask" href="${e.url}"><strong>${escape(e.title)}</strong>${e.text ? `<p>${escape(e.text.replace("In this synthetic sale, the", "The"))}</p>` : ""}</a>`;
 
 export function questions() {
-  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>${count} worked examples</p><h1 class="d2">${title("What do you *need to know*?")}</h1><p class="lede">Each question opens an example in the README, with the command to run and the answer it gives. The tracts and prices are invented. Swap in your own CSV files to work on a real one.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Get the code</a><a class="btn" href="/#try">How to run it${icon("right")}</a></div></div><nav class="jobs" aria-label="Jobs">${groups
+  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>${count} worked examples</p><h1 class="d2">${title("What do you *need to know*?")}</h1><p class="lede">Each question opens an example in the README, with the command to run and the answer it gives. Swap in your own CSV files to work on your own tract.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Get the code</a><a class="btn" href="/#try">How to run it${icon("right")}</a></div></div><nav class="jobs" aria-label="Jobs">${groups
     .map((g, i) => `<a href="#group-${i + 1}" style="--part:${g.colour}">${picture(g.art, g.colour, false)}<b>${escape(g.name)}</b><span>${g.list.length}</span></a>`)
     .join("")}</nav></div></section>
 <div class="wrap" data-pagefind-body><label class="filter" data-filter hidden>${icon("search")}<span class="sr">Filter questions</span><input type="search" placeholder="Try loan, truck, cruise or invoice" autocomplete="off" spellcheck="false"><output aria-live="polite">${count}</output></label>${groups

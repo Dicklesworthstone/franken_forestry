@@ -6,6 +6,7 @@
     "build": "bun src/build.ts --index && bun src/check.ts",
     "test": "tsc && bun test src",
     "dev": "bun run build && wrangler dev",
+    "wasm": "bun src/wasm.ts",
     "stills": "bun src/stills.ts",
     "smoke": "bun src/smoke.ts",
     "deploy": "bun run build && bun run test && wrangler deploy"

@@ -1,7 +1,8 @@
 import { blurbs } from "./blurbs";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { home, homeNav } from "./home";
+import { bytes as engineBytes, kilobytes } from "./engine/bake";
+import { headline, home, homeNav } from "./home";
 import { questions } from "./questions";
 import { keep } from "./html";
 import { origin, shell, type Shell } from "./layout";
@@ -47,7 +48,7 @@ function asset(file: string) {
 
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
-  entrypoints: [join(root, "src/client/home.ts")],
+  entrypoints: [join(root, "src/client/home.ts"), join(root, "src/engine/worker.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -57,12 +58,19 @@ const bundle = await Bun.build({
 });
 if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
 let client = "";
+let worker = "";
 for (const file of bundle.outputs) {
-  const path = `/assets/${file.path.replace(/^\.?\//, "")}`;
-  if (file.kind === "entry-point" && path.startsWith("/assets/home-")) client = path;
+  const path = `/assets/${file.path.replace(/^\.?\//, "").split("/").at(-1)}`;
+  if (file.kind === "entry-point") {
+    if (path.startsWith("/assets/home-")) client = path;
+    else worker = path;
+  }
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
-if (!client) throw Error("Missing the home bundle");
+if (!client || !worker) throw Error("Missing the home bundle or the engine's worker");
+/** The compiled Rust, under a name that changes with its contents. */
+const engine = `/assets/engine-${hash(engineBytes)}.wasm`;
+emit(engine, engineBytes);
 
 /* ---------- Pages ---------- */
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
@@ -75,7 +83,7 @@ function share(id: string, alt: string): Shell["share"] {
   const home = {
     src: file("home")!,
     wide: file("home-wide"),
-    alt: "Rows of tall pines at dawn. Headline: Run the numbers before you cut. Three amounts from the sample sale: $13,480 between two bids, $1,406 more from the same 12 trucks, $1,180 short at the mill.",
+    alt: `Rows of tall pines at dawn. Headline: Cut the forest here first. Beside it, a grid of 4,096 plans with the winner ringed, ${headline.race} an acre better than the usual plan.`,
   };
   if (id === "home") return home;
   const src = file(id);
@@ -90,10 +98,10 @@ const js = `<script>document.documentElement.classList.add("js")</script>`;
 page({
   path: "/",
   share: share("home", ""),
-  title: "FrankenForestry · Run the numbers before you cut",
+  title: "FrankenForestry · Cut the forest here first",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
-  head: `${js}<link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
 });
 page({
   path: "/questions/",
@@ -173,6 +181,8 @@ emit(
   Cache-Control: public, max-age=31536000, immutable
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/assets/*.wasm
+  Content-Type: application/wasm
 /data/*
   Cache-Control: public, max-age=86400
 /*
@@ -181,6 +191,6 @@ emit(
 `,
 );
 console.log(
-  `Built plan ${version}: ${entries.length} reader entries, ${definitions.size} linked identifiers, ${bytes.length} Markdown bytes.`,
+  `Built plan ${version}: ${entries.length} reader entries, ${definitions.size} linked identifiers, ${bytes.length} Markdown bytes, a ${kilobytes} KB engine.`,
 );
 if (process.argv.includes("--index")) await Bun.$`${join(root, "node_modules/.bin/pagefind")} --site ${out} --quiet`;

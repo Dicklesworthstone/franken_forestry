@@ -63,6 +63,10 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
   pages.set(url, { links, ids });
 }
 
+const kit = "/downloads/fforest-web-source.zip";
+assert(pages.get("/")?.links.has(kit), "The browser client source should be downloadable from the home page.");
+assert(readFileSync(join(out, kit)).equals(readFileSync(join(root, "static", kit))), "Browser client source changed during the build.");
+
 let checked = 0;
 for (const [sourcePath, { links }] of pages) {
   for (const link of links) {

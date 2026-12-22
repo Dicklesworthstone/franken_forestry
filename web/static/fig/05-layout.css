@@ -219,6 +219,13 @@
   border-color: var(--chapter);
   color: #fff;
 }
+@media (min-width: 1200px) {
+  .chips {
+    flex: none;
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+}
 @media (max-width: 899px) {
   .fig-head {
     flex-wrap: wrap;
@@ -272,162 +279,6 @@
 }
 .duo-side .answer {
   font-size: 0.95rem;
-}
-
-/* ---------- Stump to statement: the job, step by step ---------- */
-.journey {
-  position: relative;
-  padding-block: clamp(3.2rem, 5vw, 4.6rem);
-  border-top: 1px solid var(--line);
-  overflow: clip;
-  background: radial-gradient(70rem 30rem at 50% 0%, rgb(195 224 105 / 0.06), transparent 70%);
-}
-.journey-head {
-  display: grid;
-  gap: 0.8rem 4rem;
-  align-items: end;
-  margin-bottom: clamp(1.6rem, 3vw, 2.6rem);
-}
-.journey-head p {
-  color: var(--soft);
-  max-width: 40rem;
-}
-.steps {
-  position: relative;
-  display: grid;
-  gap: 0.9rem;
-  counter-reset: step;
-}
-.step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  border: 1px solid var(--line-2);
-  border-radius: 1.3rem;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--k) 9%, #0a0d0a), #0a0d0a 58%);
-  transition:
-    border-color 0.25s,
-    transform 0.4s var(--ease);
-}
-.step-art {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  border-bottom: 1px solid var(--line);
-}
-.step-art svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.step-n {
-  position: absolute;
-  z-index: 1;
-  top: 0.85rem;
-  left: 0.95rem;
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
-  background: var(--k);
-  font: 700 0.82rem/1 var(--mono);
-  color: #060907;
-}
-.step-body {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
-  flex: 1;
-  gap: 0.3rem;
-  padding: 1rem 1.15rem 1.1rem;
-}
-.step .micro {
-  color: color-mix(in srgb, var(--k) 75%, #fff);
-}
-.step strong {
-  font-size: 1.16rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.03em;
-  color: #fff;
-  text-wrap: balance;
-}
-.step-risk {
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.step-pay {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  margin-top: 0.6rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
-  font-size: 0.84rem;
-  line-height: 1.35;
-  color: var(--soft);
-}
-.step-pay b {
-  flex: none;
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--k) 78%, #fff);
-}
-@media (hover: hover) {
-  .step:hover {
-    border-color: var(--k);
-    transform: translateY(-4px);
-  }
-}
-@media (min-width: 640px) {
-  .steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1000px) {
-  .journey-head {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  }
-  .steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 639px) {
-  .step {
-    display: grid;
-    grid-template-columns: 7.2rem minmax(0, 1fr);
-  }
-  .step-art {
-    aspect-ratio: auto;
-    min-height: 9rem;
-    border-bottom: 0;
-    border-right: 1px solid var(--line);
-  }
-  .step-art svg {
-    left: 50%;
-    width: 185%;
-    max-width: none;
-    translate: -50% 0;
-  }
-  .step-body {
-    padding: 0.85rem 0.95rem 0.95rem;
-  }
-  .step-risk {
-    display: none;
-  }
-  .step strong {
-    font-size: 1.04rem;
-  }
-  .step-n {
-    top: 0.6rem;
-    left: 0.6rem;
-  }
 }
 
 /* ---------- Panels drawn by the server ---------- */

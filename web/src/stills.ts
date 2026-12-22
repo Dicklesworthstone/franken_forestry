@@ -9,8 +9,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { art as draw } from "./art";
-import { facts } from "./chapters";
-import { dollars } from "./model/money";
+import * as bake from "./engine/bake";
+import { cell } from "./figures/race";
 import { tint } from "./pictures";
 import { escape, mark } from "./layout";
 import { entries } from "./plan";
@@ -18,7 +18,8 @@ import { count } from "./questions";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
-const media = join(root, "media");
+// MEDIA_DIR tries the pictures out somewhere else.
+const media = process.env.MEDIA_DIR ? resolve(process.env.MEDIA_DIR) : join(root, "media");
 const dir = join(media, "share");
 // Photographs of the scenes are scratch and never ship.
 const art = join(root, ".preview", "art");
@@ -45,7 +46,7 @@ const browser = await chromium.launch({
 });
 
 /* ---------- The stand, photographed ---------- */
-const HIDE = `header.top,.dock,.hero-copy,.console-wrap,.lineup::after,.hero::after,.hero::before,.skip,.hud-card,.lineup img{display:none!important}html{scroll-behavior:auto!important}body::before,body::after{display:none!important}.lineup canvas{opacity:1!important;transition:none!important}`;
+const HIDE = `header.top,.dock,.hero-copy,.console-wrap,.lineup::after,.hero::after,.hero::before,.skip,.hud-card,.lineup img,.label3d{display:none!important}html{scroll-behavior:auto!important}body::before,body::after{display:none!important}.lineup canvas{opacity:1!important;transition:none!important}`;
 const FULL = (h: number) =>
   `.hero{min-height:${h}px!important;height:${h}px;padding:0!important}.lineup{position:absolute!important;inset:0!important;margin:0!important;aspect-ratio:auto!important}`;
 async function open(w: number, h: number, scale: number) {
@@ -89,7 +90,7 @@ for (const [name, w, h, scale] of [
   const path = join(media, `${name}.webp`);
   if (!all && existsSync(path)) continue;
   const page = await open(w, h, scale);
-  await at(page, 2026);
+  await at(page, 2024.5);
   await webp(page, await page.screenshot({ type: "png" }), path, 0.78);
   await page.close();
   console.log("poster", name, `${(statSync(path).size / 1024).toFixed(0)} KB`);
@@ -99,7 +100,7 @@ for (const [name, w, h, scale] of [
 const shot = (name: string) => join(art, `${name}.png`);
 if (all || !existsSync(shot("dawn"))) {
   const page = await open(1200, 630, 1.5);
-  await at(page, 2026);
+  await at(page, 2022.4);
   await page.screenshot({ path: shot("dawn") });
   await page.close();
 }
@@ -171,21 +172,24 @@ const pageCard = (c: Card, h: number) => `<div class="card" style="--c:${c.colou
 .copy{position:absolute;left:64px;top:128px;bottom:128px;width:540px;display:flex;flex-direction:column;justify-content:center;z-index:2}
 h1{margin-top:22px;text-wrap:balance}
 </style><i class="back"></i><i class="grid"></i><div class="drawing">${draw(c.id, { colour: c.colour })}</div><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">${escape(c.eyebrow)}</p><h1 data-fit>${escape(c.title.replace(/"([^"]+)"/g, "“$1”"))}</h1></div>${foot(c.tag, c.facts)}<i class="line"></i></div>`;
-/** What the sample tract gives up at three of its steps. */
-const tiles: [value: string, label: string, colour: string][] = [
-  [dollars(facts.lead, 0), "between two bids", "#c3e069"],
-  [`+${dollars(facts.haul, 0)}`, "from the same 12 trucks", "#ee9f5f"],
-  [dollars(facts.short, 0), "short at the mill", "#fb7185"],
-];
+/** The home card: the headline over the dawn stand, and the engine's own race in the corner with the winner ringed. */
+const [wx, wy] = cell(bake.race.finalists[0]!).map((v) => ((v + 0.5) / 64) * 100);
+const gain = `+$${Math.round(bake.race.freshGain).toLocaleString("en-US")}`;
 const homeCard = (h: number) => `<div class="card" style="--c:#c3e069;--h:${h}px"><style>
-.veil{position:absolute;inset:0;background:linear-gradient(90deg,#060907 3%,rgb(6 9 7/.9) 30%,rgb(6 9 7/.3) 56%,rgb(6 9 7/.12) 72%),linear-gradient(0deg,rgb(6 9 7/.88),transparent 34%)}
-.copy{position:absolute;left:64px;top:${h > 615 ? 142 : 128}px;width:820px;z-index:2}
-h1{margin-top:20px;font-size:106px;line-height:.95}
-.tiles{position:absolute;right:52px;top:${h > 615 ? 112 : 97}px;width:314px;display:grid;gap:14px;z-index:2}
-.tiles div{padding:19px 24px 20px;border:1.5px solid color-mix(in srgb,var(--k) 50%,transparent);border-left:7px solid var(--k);border-radius:20px;background:rgb(8 11 8/.84);box-shadow:0 24px 50px -20px #000}
-.tiles b{display:block;font-size:50px;font-weight:800;line-height:1.04;letter-spacing:-.05em;color:color-mix(in srgb,var(--k) 72%,#fff)}
-.tiles span{font-size:22px;font-weight:550;letter-spacing:-.015em;color:#e4e9dc}
-</style><img class="art" src="${base}/.art/dawn.png"><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">Free timber tools</p><h1>Run the<br>numbers <em>before<br>you cut</em>.</h1></div><div class="tiles">${tiles.map(([v, l, k]) => `<div style="--k:${k}"><b>${v}</b><span>${l}</span></div>`).join("")}</div><div class="foot"><span class="site">franken-forestry.com</span></div><i class="line"></i></div>`;
+.art{width:1290px;max-width:none;left:-24px;height:${h + 26}px;filter:brightness(1.55) saturate(1.16) contrast(1.05)}
+.sun{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(330px 220px at 71% 57%,rgb(255 178 84/.62),rgb(238 140 60/.2) 48%,transparent 76%),radial-gradient(760px 420px at 74% 58%,rgb(195 150 70/.26),transparent 74%)}
+.veil{position:absolute;inset:0;background:linear-gradient(90deg,rgb(6 9 7/.95) 6%,rgb(6 9 7/.78) 34%,rgb(6 9 7/.18) 62%,transparent 76%),linear-gradient(0deg,rgb(6 9 7/.9),transparent 34%),linear-gradient(180deg,rgb(6 9 7/.55),transparent 22%)}
+.copy{position:absolute;left:64px;top:${h > 615 ? 136 : 110}px;width:860px;z-index:2}
+h1{margin-top:22px;font-size:122px;line-height:.94;text-shadow:0 6px 50px rgb(6 9 7/.7)}
+h1 em{text-shadow:none}
+.lead{margin-top:20px;font-size:29px;font-weight:550;line-height:1.28;letter-spacing:-.022em;color:#eef2e6;text-shadow:0 2px 18px #060907}
+.plans{position:absolute;right:52px;bottom:44px;display:grid;grid-template-columns:150px auto;gap:20px;align-items:center;padding:14px 26px 14px 14px;border:1.5px solid rgb(195 224 105/.5);border-radius:28px;background:rgb(7 10 7/.84);box-shadow:0 30px 80px -10px #000;z-index:3}
+.wall{position:relative;height:150px}
+.wall img{display:block;width:100%;height:100%;border-radius:17px;image-rendering:pixelated;filter:brightness(1.35)}
+.wall i{position:absolute;left:${wx!.toFixed(2)}%;top:${wy!.toFixed(2)}%;width:30px;height:30px;margin:-15px;border:4px solid #fff;border-radius:50%;box-shadow:0 0 0 4px rgb(6 9 7/.55),0 0 34px 8px rgb(233 242 143/.9)}
+.plans b{display:block;font-size:64px;font-weight:800;line-height:.95;letter-spacing:-.055em;color:#e4f39a}
+.plans span{display:block;margin-top:9px;font-size:22px;font-weight:550;line-height:1.24;letter-spacing:-.015em;color:#e9eee0}
+</style><img class="art" src="${base}/.art/dawn.png"><div class="sun"></div><div class="veil"></div><div class="brand">${mark}FrankenForestry</div><div class="copy"><p class="eyebrow">A Rust engine for timberland</p><h1>Cut the forest<br><em>here first</em>.</h1><p class="lead">Grow it, thin it, sell it and haul it,<br>all in your browser.</p></div><div class="plans"><div class="wall"><img src="${bake.grid}"><i></i></div><div><b>${gain}</b><span>an acre, for the best<br>of 4,096 plans</span></div></div><div class="foot"><span class="site" style="padding-left:0">franken-forestry.com</span></div><i class="line"></i></div>`;
 const asks = ["Which bid leaves the most cash?", "Which loads go to which mill?", "Did the mill pay for every truck?"];
 const questionsCard = (h: number) => `<div class="card" style="--c:#ee9f5f;--h:${h}px"><style>
 .art{width:1296px;max-width:none}
@@ -207,10 +211,16 @@ const due = jobs.filter(
 const queue = [...due];
 await Promise.all(
   Array.from({ length: Math.min(4, queue.length) }, async () => {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+    // A page for each size: Chrome can be caught halfway through a resize, with the picture repeated down the card.
+    const sizes = await Promise.all(
+      ([["", 630], ["-wide", 600]] as const).map(async ([suffix, h]) => ({
+        suffix,
+        h,
+        page: await browser.newPage({ viewport: { width: 1200, height: h }, deviceScaleFactor: 1 }),
+      })),
+    );
     for (let job = queue.shift(); job; job = queue.shift()) {
-      for (const [suffix, h] of [["", 630], ["-wide", 600]] as const) {
-        await page.setViewportSize({ width: 1200, height: h });
+      for (const { suffix, h, page } of sizes) {
         await page.setContent(`<!doctype html><meta charset="utf-8"><style>${css}</style>${job.draw(h)}`, { waitUntil: "load" });
         await page.evaluate(async () => {
           await document.fonts.ready;
@@ -224,11 +234,20 @@ await Promise.all(
               if (t.scrollWidth <= box.clientWidth && box.scrollHeight <= box.clientHeight) break;
             }
         });
-        await page.screenshot({ path: join(dir, `${job.id}${suffix}.jpg`), type: "jpeg", quality: job.id === "home" || job.id === "questions" ? 90 : 86 });
+        const quality = job.id === "home" || job.id === "questions" ? 90 : 86;
+        const take = () => page.screenshot({ type: "jpeg", quality });
+        let last = await take();
+        for (let tries = 0; ; tries++) {
+          const next = await take();
+          if (next.equals(last)) break;
+          if (tries > 5) throw Error(`The ${job.id} card never settles`);
+          last = next;
+        }
+        writeFileSync(join(dir, `${job.id}${suffix}.jpg`), last);
       }
       manifest[job.id] = key(job.draw(630));
     }
-    await page.close();
+    await Promise.all(sizes.map(({ page }) => page.close()));
   }),
 );
 writeFileSync(manifestPath, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1) + "\n");

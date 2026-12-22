@@ -2,13 +2,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { best } from "./figures/haul";
-import { runs } from "./figures/rotation";
+import { grown } from "./engine/bake";
 import { escape } from "./html";
+import { plot, remeasured, START } from "./model/acre";
 import { loads, mills, worth } from "./model/dispatch";
 import { dollars } from "./model/money";
 import sabine from "./model/sabine.json";
 import { bids, cases, settle } from "./model/sale";
-import { START } from "./model/stand";
 import { families } from "./refusals";
 
 const root = join(import.meta.dir, "../..");
@@ -53,33 +53,30 @@ export function earns() {
   return `<div class="heat" role="img" aria-label="What each of the twelve loads earns at each mill"><span class="h"></span>${loads.map((l) => `<span class="h"><b>${l.id.slice(1)}</b></span>`).join("")}${cells.join("")}</div><ul class="swatches heatkeys"><li class="now">The crew’s list</li><li class="best">Best plan</li><li class="no">Not taken there</li></ul>`;
 }
 
-/** One tree for every second year, drawn to height, with its trunk ten times too wide so that it can be seen. */
-export function strip() {
-  const w = 600;
-  const h = 268;
-  const ground = 222;
-  const scale = 2.2;
-  const every = runs.thinned.filter((_, i) => i % 2 === 0);
-  const x = (year: number) => 78 + ((year - START) / 48) * (w - 100);
-  const trees = every.map((y) => {
-    const cx = x(y.year);
-    if (!y.height) return `<path class="stub" d="M${n(cx - 5)} ${ground}v-5h10v5z"/>`;
-    const tall = Math.max(4, y.height * scale);
-    const top = ground - tall;
-    const crown = tall * (y.height > 30 ? 0.46 : 0.8);
-    const wide = Math.max(3, Math.min(11, 2.5 + y.dbh * 0.62));
-    const trunk = Math.max(1, y.dbh * 0.36);
-    const lobes = [0, 0.3, 0.62].map((t, i) => {
-      const r = wide * (0.55 + 0.24 * i);
-      return `M${n(cx)} ${n(top + crown * t)}q${n(r * 1.1)} ${n(crown * 0.2)} ${n(r)} ${n(crown * 0.42)}h${n(-2 * r)}q${n(-r * 0.1)} ${n(-crown * 0.22)} ${n(r)} ${n(-crown * 0.42)}Z`;
-    });
-    return `<rect class="bole" x="${n(cx - trunk / 2)}" y="${n(top + crown * 0.5)}" width="${n(trunk)}" height="${n(tall - crown * 0.5)}"/><path class="crown" d="${lobes.join("")}"/>`;
+/** Plot 55 by trunk width in February 2025: what the crew's tapes said, beside what the engine had grown from 2019. */
+export function visit() {
+  const [w, h, ground] = [600, 268, 214];
+  const crew = new Map<number, number>();
+  const ours = new Map<number, number>();
+  const add = (to: Map<number, number>, width: number, trees: number) => to.set(Math.round(width), (to.get(Math.round(width)) ?? 0) + trees);
+  for (const t of plot.trees) if (t[4]) add(crew, t[4], t[3]!);
+  const from = (remeasured.year - START) * grown.count * 4;
+  for (let i = from; i < from + grown.count * 4; i += 4) add(ours, grown.each[i]!, grown.each[i + 2]!);
+  const widths = [...crew.keys(), ...ours.keys()];
+  const [lo, hi] = [Math.min(...widths), Math.max(...widths)];
+  const most = Math.max(...crew.values(), ...ours.values());
+  const step = (w - 46) / (hi - lo + 1);
+  const tall = (v: number) => (v / most) * (ground - 34);
+  const bars = Array.from({ length: hi - lo + 1 }, (_, k) => {
+    const x = 46 + k * step;
+    const bar = (v: number, dx: number, kind: string) =>
+      v ? `<rect class="${kind}" x="${n(x + dx)}" y="${n(ground - tall(v))}" width="${n(step * 0.4)}" height="${n(tall(v))}" rx="3"/>` : "";
+    return `${bar(crew.get(lo + k) ?? 0, step * 0.08, "crewbar")}${bar(ours.get(lo + k) ?? 0, step * 0.52, "ourbar")}<text class="t" x="${n(x + step / 2)}" y="${ground + 19}" text-anchor="middle">${lo + k}</text>`;
   });
-  const notes = ([[2026, "thin"], [2041, "cut"], [2057, "grow back"], [2073, "cut"]] as const).map(
-    ([year, text]) => `<text class="t" x="${n(x(year))}" y="${ground + 20}" text-anchor="middle">${year}</text><text class="tm" x="${n(x(year))}" y="${ground + 37}" text-anchor="middle">${text}</text>`,
-  );
-  const grid = [0, 40, 80].map((ft) => `<path class="grid" d="M58 ${n(ground - ft * scale)}H${w}"/><text class="t" x="0" y="${n(ground - ft * scale + 4)}">${ft}${ft ? " ft" : ""}</text>`);
-  return `<svg class="chart stripmap" viewBox="0 0 ${w} ${h}" role="img" aria-label="Mean tree height every second year from 2026 to 2074">${grid.join("")}${trees.join("")}${notes.join("")}</svg>`;
+  const lines = [0, 50, 100, 150, 200]
+    .filter((v) => v <= most)
+    .map((v) => `<path class="grid" d="M40 ${n(ground - tall(v))}H${w}"/><text class="t" x="32" y="${n(ground - tall(v) + 4)}" text-anchor="end">${v}</text>`);
+  return `<svg class="chart visitmap" viewBox="0 0 ${w} ${h}" role="img" aria-label="Trees an acre by trunk width in 2025, as measured by a crew and as grown by the engine from the 2019 visit"><text class="tm" x="0" y="14">Trees an acre</text>${lines.join("")}${bars.join("")}<text class="tm" x="${w}" y="${h - 14}" text-anchor="end">Trunk width at chest height, inches</text></svg><ul class="swatches"><li style="--k:#f3f6ec">Measured by the crew</li><li style="--k:#6fd6a0">Grown by the engine from 2019</li></ul>`;
 }
 
 /** The canopy before and after the thinning: the share of first returns in each two-metre layer, and the share that found the ground. */
@@ -143,7 +140,7 @@ function lines(dir: string): number {
   return sum;
 }
 const home = (name: string) => [`crates/${name}`, `ingest/crates/${name}`].find((d) => existsSync(join(root, d, "Cargo.toml")));
-export const crates = table.module
+const crates = table.module
   .filter((m) => !m.path.includes("::") && m.path.startsWith("fforest-"))
   .map((m) => {
     const at = home(m.path);
@@ -162,13 +159,13 @@ export function sizes() {
 /** The crates by layer. A crate may only import from its own layer or one below it. */
 export function layers() {
   return `<div class="stack">${LAYERS.map(([id, name, colour]) => {
-    const list = crates.filter((c) => c.layer === id).sort((a, b) => b.lines - a.lines);
+    const list = built.filter((c) => c.layer === id).sort((a, b) => b.lines - a.lines);
+    const most = Math.max(...LAYERS.map(([l]) => built.filter((c) => c.layer === l).reduce((s, c) => s + c.lines, 0)));
+    if (!list.length) return "";
     return `<div class="plate" style="--k:${colour}"><p><b>${id}</b>${name}</p><ul>${list
-      .map((c) =>
-        c.at
-          ? `<li class="done"><a href="https://github.com/Dicklesworthstone/franken_forestry/tree/main/${c.at}">${c.name}<em>${k(c.lines)}</em></a></li>`
-          : `<li>${c.name}</li>`,
-      )
+      .map((c) => `<li class="done" style="--w:${((c.lines / most) * 100).toFixed(1)}%"><a href="https://github.com/Dicklesworthstone/franken_forestry/tree/main/${c.at}">${c.name}<em>${k(c.lines)}</em></a></li>`)
       .join("")}</ul></div>`;
   }).join("")}<p class="stack-way" aria-hidden="true">imports only point down</p></div>`;
 }
+/** Layers that hold code. */
+export const plates = new Set(built.map((c) => c.layer)).size;

@@ -4,17 +4,22 @@ type Figure = { default: (root: HTMLElement) => void | Promise<void> };
 const figures: Record<string, () => Promise<Figure>> = {
   hero: () => import("../figures/hero"),
   bids: () => import("../figures/bids"),
+  race: () => import("../figures/race"),
+  proof: () => import("../figures/proof"),
+  stem: () => import("../figures/stem"),
+  rules: () => import("../figures/rules"),
+  roads: () => import("../figures/roads"),
+  scale: () => import("../figures/scale"),
+  attempts: () => import("../figures/attempts"),
+  same: () => import("../figures/same"),
   cruise: () => import("../figures/cruise"),
-  cut: () => import("../figures/cut"),
   chain: () => import("../figures/chain"),
   haul: () => import("../figures/haul"),
   audit: () => import("../figures/audit"),
   hold: () => import("../figures/hold"),
-  rotation: () => import("../figures/rotation"),
   lidar: () => import("../figures/lidar"),
   map: () => import("../figures/map"),
   gym: () => import("../figures/gym"),
-  refusals: () => import("../figures/refusals"),
 };
 
 async function mount(el: HTMLElement) {

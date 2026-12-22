@@ -1,0 +1,23 @@
+test_a_better_bid_you_cannot_fund_is_named (test_timber_start.Interview.test_a_better_bid_you_cannot_fund_is_named) ... ok
+test_a_bid_that_makes_no_money_is_never_recommended (test_timber_start.Interview.test_a_bid_that_makes_no_money_is_never_recommended) ... ok
+test_a_lead_or_a_net_under_a_cent_is_not_called_zero (test_timber_start.Interview.test_a_lead_or_a_net_under_a_cent_is_not_called_zero) ... ok
+test_a_missing_folder_is_named (test_timber_start.Interview.test_a_missing_folder_is_named) ... ok
+test_a_sign_inside_a_number_is_asked_again (test_timber_start.Interview.test_a_sign_inside_a_number_is_asked_again) ... ok
+test_an_existing_folder_is_left_alone (test_timber_start.Interview.test_an_existing_folder_is_left_alone) ... ok
+test_answers_reproduce_the_example_sale (test_timber_start.Interview.test_answers_reproduce_the_example_sale) ... ok
+test_bad_answers_are_asked_again (test_timber_start.Interview.test_bad_answers_are_asked_again) ... ok
+test_other_options_are_refused (test_timber_start.Interview.test_other_options_are_refused) ... ok
+test_stopping_writes_nothing (test_timber_start.Interview.test_stopping_writes_nothing) ... ok
+test_the_next_step_says_which_sheet_it_needs (test_timber_start.Interview.test_the_next_step_says_which_sheet_it_needs) ... ok
+test_tied_bids_each_show_their_worst_case (test_timber_start.Interview.test_tied_bids_each_show_their_worst_case) ... ok
+test_an_unpacked_copy_prints_commands_that_work_where_it_is (test_timber_start.Menu.test_an_unpacked_copy_prints_commands_that_work_where_it_is) ... ok
+test_no_arguments_shows_questions_and_every_command_runs (test_timber_start.Menu.test_no_arguments_shows_questions_and_every_command_runs) ... ok
+test_a_wrong_option_shows_the_mistake_and_not_every_flag (test_timber_start.Mistakes.test_a_wrong_option_shows_the_mistake_and_not_every_flag) ... ok
+test_the_sheet_table_matches_what_each_question_opens (test_timber_start.Readme.test_the_sheet_table_matches_what_each_question_opens) ... ok
+test_a_sheet_that_is_really_wrong_is_still_refused (test_timber_start.Spreadsheets.test_a_sheet_that_is_really_wrong_is_still_refused) ... ok
+test_every_question_reads_sheets_that_excel_saved (test_timber_start.Spreadsheets.test_every_question_reads_sheets_that_excel_saved) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 14.697s
+
+OK

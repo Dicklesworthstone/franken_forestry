@@ -1,3 +1,4 @@
+import { calculator } from "./calculator";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { art } from "./art";
@@ -61,26 +62,26 @@ const paint = (text: string) =>
     })
     .join("\n");
 export const runs: [id: string, tab: string, args: string, say: string][] = [
-  ["compare", "Compare bids", "tools/timber_sale/example --cash 150000", "Every bid, every volume case, and the price that would change the winner."],
-  ["dispatch", "Send the trucks", "tools/timber_sale/dispatch_example --dispatch", "Where each load goes, and what closing a mill would cost."],
-  ["audit", "Check the mill", "tools/timber_sale/example --audit Ridge", "Each line that disagrees, split into quantity, product, rate and arithmetic."],
+  ["compare", "Compare bids", "timber_sale/example --cash 150000", "Every bid, every volume case, and the price that would change the winner."],
+  ["dispatch", "Send the trucks", "timber_sale/dispatch_example --dispatch", "Where each load goes, and what closing a mill would cost."],
+  ["audit", "Check the mill", "timber_sale/example --audit Ridge", "Each line that disagrees, split into quantity, product, rate and arithmetic."],
 ];
 const stepCommand = (cmd: string) =>
   `<div class="code"><button type="button" class="copy" data-copy hidden>Copy</button><pre tabindex="0"><code>${cmd}</code></pre></div>`;
 const close = (sections: number, words: string) => `
 <section class="libcta" id="try" aria-labelledby="try-title"><div class="lattice" aria-hidden="true"></div><div class="wrap"><div class="try reveal"><div class="try-copy"><p class="kick"><span class="joint on" aria-hidden="true"></span>Free under an MIT-based license</p><h2 class="d2" id="try-title">${title("Try it on *your own tract*.")}</h2>
 <ol class="trysteps">
-<li><b>Get the code</b>${stepCommand(`git clone ${repo}.git\ncd franken_forestry`)}</li>
-<li><b>Compare your offers</b><span>With Python 3.9 or later, answer a few questions about your timber and the bids. The calculator saves the CSV files on your computer.</span>${stepCommand("python3 tools/timber_sale --new my-sale")}</li>
-<li><b>Explore the examples</b><span>Run <code>python3 tools/timber_sale</code> for the menu. You can also copy the example folder and edit the CSV files yourself.</span></li></ol>
-<div class="cta"><a class="btn go" href="${repo}">${icon("star")}Open on GitHub</a><a class="btn" href="/questions/">${count} worked examples${icon("right")}</a></div></div>
+<li><b>Download the calculator</b><span>Unzip it, then open a terminal in the folder that now holds <code>timber_sale</code>.</span><a class="btn go" href="${calculator.url}" download>${icon("down")}timber-sale.zip, ${Math.round(calculator.bytes.length / 1000)} KB</a></li>
+<li><b>Compare your offers</b><span>With <a href="https://www.python.org/downloads/">Python 3.9 or later</a>, answer a few questions about your timber and the bids. On Windows, type <code>py</code> in place of <code>python3</code>.</span>${stepCommand("python3 timber_sale --new my-sale")}</li>
+<li><b>Explore the examples</b><span>Run <code>python3 timber_sale</code> for the menu. You can also copy the example folder and edit the CSV files yourself.</span></li></ol>
+<div class="cta"><a class="btn" href="${repo}">${icon("star")}Open on GitHub</a><a class="btn" href="/questions/">${count} worked examples${icon("right")}</a></div></div>
 <div class="term" data-tabs><div class="term-tabs" role="group" aria-label="Sample commands">${runs.map(([id, tab], i) => `<button type="button" data-tab="${id}" aria-pressed="${!i}" aria-controls="run-${id}">${tab}</button>`).join("")}</div>${runs
   .map(
     ([id, , args, say], i) =>
-      `<div class="term-run${i ? "" : " on"}" id="run-${id}"><div class="code"><button type="button" class="copy" data-copy hidden>Copy</button><pre class="ask" tabindex="0"><code>python3 -BI tools/timber_sale ${args}</code></pre></div><p>${say}</p><pre class="told" tabindex="0"><code>${paint(saved(id))}</code></pre></div>`,
+      `<div class="term-run${i ? "" : " on"}" id="run-${id}"><div class="code"><button type="button" class="copy" data-copy hidden>Copy</button><pre class="ask" tabindex="0"><code>python3 timber_sale ${args}</code></pre></div><p>${say}</p><pre class="told" tabindex="0"><code>${paint(saved(id))}</code></pre></div>`,
   )
   .join("")}</div></div>
-<div class="plan-note reveal"><div class="plan-art">${art("introduction", { colour: "#c3e069" })}</div><div><h2 class="d3">${title("Read *the whole plan*.")}</h2><p>The design is public: ${sections} sections and appendices, about ${words} words, on growth, mills, markets, risk, regulation and the tests each part has to pass.</p><div class="cta"><a class="btn" href="/plan/">Open the plan${icon("right")}</a><a class="btn" href="/search/" data-palette>${icon("search")}Search it</a><a class="btn" href="/downloads/fforest-web-source.zip" download>Browser client source (.zip)</a></div></div></div></div></section>`;
+<div class="plan-note reveal"><div class="plan-art">${art("introduction", { colour: "#c3e069" })}</div><div><h2 class="d3">${title("Read *the whole plan*.")}</h2><p>The design is public: ${sections} sections and appendices, about ${words} words, on growth, mills, markets, risk, regulation and the tests each part has to pass.</p><div class="cta"><a class="btn" href="/plan/">Open the plan${icon("right")}</a><a class="btn" href="/search/" data-palette>${icon("search")}Search it</a><a class="btn" href="/downloads/fforest-web-source.zip" download>Browser client source (.zip)</a><a class="btn" href="/downloads/ff-machines-source.zip" download>Physics source (.zip)</a></div></div></div></div></section>`;
 
 /** Amounts for the page's title, its description and its share card. */
 export const headline = {

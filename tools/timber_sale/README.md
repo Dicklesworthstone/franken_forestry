@@ -1,7 +1,9 @@
 # Timber sale calculator
 
-Compare timber bids, check a mill's statement and plan loads. It needs Python 3.9 or later and nothing else.
-It works offline and your numbers stay on your computer.
+Compare timber bids, check a mill's statement and plan loads. It works offline and your numbers stay on your computer.
+
+You need [Python](https://www.python.org/downloads/) 3.9 or later and nothing else. On Windows, type `py` in place of
+`python3`.
 
 Open a terminal in the folder that holds `timber_sale`. To set up your own sale, answer a few questions:
 

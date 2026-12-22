@@ -100,20 +100,20 @@ show` includes each stand's opening identity.
 ### Standing timber by product in Sim (2026-12-13)
 
 `forest inventory show --quantity vol` reports the same opening product
-mix as the compiler. The [standing timber example](README.md#what-is-the-standing-timber-worth-at-my-prices)
+mix as the compiler. The [standing timber example](docs/guide/stands-and-property.md#what-is-the-standing-timber-worth-at-my-prices)
 uses your quotes to calculate cents per acre for a stand or total cents
 for a fully covered ownership.
 
 ### Ownership inventory in Sim (2026-12-13)
 
 `forest inventory show --ownership` now reports [area coverage and inventory
-totals](README.md#how-much-timber-is-on-the-mapped-stands). A missing opening
+totals](docs/guide/stands-and-property.md#how-much-timber-is-on-the-mapped-stands). A missing opening
 withholds the combined result. An empty measured stand contributes its area
 to the per-acre average. The command rejects overlapping stands.
 
 ### Reuse a measured cruise in Sim (2026-12-12)
 
-Submit [cruise points](README.md#open-a-sim-stand-from-a-measured-cruise)
+Submit [cruise points](docs/guide/cruise-and-timing.md#open-a-sim-stand-from-a-measured-cruise)
 once with `forest inventory assimilate`. A stand can now use the returned
 record and its cohort year to show inventory, project growth and compile a
 regime. The CLI still accepts digest-only submissions and existing stands
@@ -121,21 +121,21 @@ that include their own points.
 
 ### Stored pine at pickup (2026-12-12)
 
-Add `--pine-degrade` to a [return trip](README.md#what-if-stored-pine-loses-value)
+Add `--pine-degrade` to a [return trip](docs/guide/policies-and-episodes.md#what-if-stored-pine-loses-value)
 to see how time at the landing changes the price and the harvest decision.
 Only the return deliveries use the adjusted price. Downgraded wood without
 a salvage market and expired wood stay in inventory.
 
 ### A second pickup for stranded timber (2026-12-12)
 
-The [fleet example](README.md#what-if-the-trucks-come-back) can now
+The [fleet example](docs/guide/policies-and-episodes.md#what-if-the-trucks-come-back) can now
 collect unsold wood with `--return`. A later shift starts with the previous
 balance. New deliveries have their own invoices and payment dates, so the
 comparison can show what waiting costs at the supplied discount rate.
 
 ### Truck capacity and harvest receipts (2026-12-12)
 
-The [episode example](README.md#can-the-trucks-deliver-the-whole-cut)
+The [episode example](docs/guide/policies-and-episodes.md#can-the-trucks-deliver-the-whole-cut)
 now accepts `--fleet`. A single shift limits how much of the two lots reaches
 the mill. Only accepted loads earn an invoice. Unshipped wood keeps its
 original cut date, and the comparison withholds a winner while that wood
@@ -143,7 +143,7 @@ has no assigned value. The example keeps freight costs fixed.
 
 ### Comparing saved Sim stands (2026-12-12)
 
-The [stand example](README.md#what-is-the-remaining-stand-worth) can value the
+The [stand example](docs/guide/cruise-and-timing.md#what-is-the-remaining-stand-worth) can value the
 timber each prescription leaves standing. Supply separate closing quotes and
 a non-timber residual, or keep using fixed values keyed by column. Closing
 inventory affects terminal value once. It generates no harvest payment.

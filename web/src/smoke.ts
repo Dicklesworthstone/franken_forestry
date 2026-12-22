@@ -392,8 +392,10 @@ async function plain() {
   assert(await page.locator("#fig-haul [data-sketch] svg").isVisible());
   assert.equal(await page.locator("#fig-haul [data-load]").count(), 12);
   assert.equal(await page.locator("#fig-haul [data-sum]").innerText(), "$7,766.40");
-  assert.equal(await page.locator(".trysteps pre code").last().innerText(), "python3 tools/timber_sale --new my-sale");
-  assert.equal(await page.locator(".trysteps span code").innerText(), "python3 tools/timber_sale");
+  assert.equal(await page.locator(".trysteps pre code").last().innerText(), "python3 timber_sale --new my-sale");
+  assert.equal(await page.locator(".trysteps span code").last().innerText(), "python3 timber_sale");
+  const zip = await page.request.get((await page.locator(".trysteps a[download]").getAttribute("href"))!);
+  assert(zip.ok() && (await zip.body()).subarray(0, 2).toString() === "PK", "The calculator did not download.");
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask:visible").count(), 120);
   await context.close();

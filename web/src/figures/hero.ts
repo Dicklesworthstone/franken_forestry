@@ -1,35 +1,17 @@
 /**
  * A real acre at dawn. The 56 pines on Forest Service plot 55 in Sabine County are grown by the engine in a worker, and
  * every tree drawn here is a copy of one of them: its height, its trunk, the year it dies and the year a crew takes it
- * are the engine's. Where it stands and how it sways is only drawn, since the Forest Service keeps the map to itself.
- * All trees live in one pool of instances whose state sits in a small float texture, so moving through the years
- * rewrites a few thousand numbers and no geometry.
+ * are the engine's. Where it stands is drawn, since the Forest Service keeps the map to itself. How it sways and how it
+ * comes down are solved in Rust from its own height and trunk (nature/wind.ts).
  */
-import {
-  BufferAttribute,
-  CanvasTexture,
-  Color,
-  CylinderGeometry,
-  DataTexture,
-  DoubleSide,
-  FloatType,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  LinearFilter,
-  LinearMipmapLinearFilter,
-  Mesh,
-  PerspectiveCamera,
-  PlaneGeometry,
-  RGBAFormat,
-  Scene,
-  ShaderMaterial,
-  Vector2,
-  Vector3,
-  type BufferGeometry,
-} from "three";
+import { DataTexture, DataUtils, HalfFloatType, LinearFilter, PerspectiveCamera, RGBAFormat, Scene, Vector2, Vector3, Vector4 } from "three";
 import { latest, onWork, run, work } from "../engine/client";
 import type { Growth } from "../engine/jobs";
-import { ask, END, now as yearOf, read, START, tally, THIN, type Choice, type Role } from "../model/acre";
+import { AGE, ask, END, now as yearOf, read, START, tally, THIN, type Choice, type Role } from "../model/acre";
+import { Forest, ROW } from "../nature/forest";
+import { lay, rise as ground } from "../nature/ground";
+import { Studio } from "../nature/light";
+import { wind, type Wind } from "../nature/wind";
 import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth, spent } from "./lib";
 import { patch } from "./patch";
 import { rendererFor } from "./renderer";
@@ -39,9 +21,21 @@ const HALF = 44;
 const NEAR = 21;
 const FAR = -67;
 const POOL = 1300;
-const EDGE = 170;
+const EDGE = 340;
 const ALL = POOL + EDGE;
-const SUN = new Vector3(0.16, 0.13, -1).normalize();
+/** Where the reader stands. */
+const STAND = new Vector3(0, 2.15, 30.5);
+/** Half past eight on an October morning. */
+const DAY = {
+  sun: new Vector3(0.3, 0.8, -1),
+  sunlight: new Vector3(17, 12.6, 8),
+  skylight: new Vector3(0.42, 0.52, 0.58),
+  earthlight: new Vector3(0.26, 0.19, 0.115),
+  mist: 0.007,
+  mistHigh: 12,
+  hilly: 1,
+  exposure: 1,
+};
 
 /* ---------- The stand ---------- */
 interface Tree {
@@ -85,290 +79,8 @@ function plant(g: Growth): Tree[] {
   }
   return used.map((t, i) => ({ ...t, ...(rows[i] ?? rows[0]!) }));
 }
-const ground = (x: number, z: number) => 0.32 * Math.sin(x * 0.07 + 1.1) + 0.28 * Math.sin(z * 0.09 + x * 0.03);
 /** One of the plot's trees at one January, from the engine's answer. */
 const cellOf = (g: Growth, year: number, row: number, k: number) => g.each[(clamp(year, 0, g.years.length - 1) * g.count + row) * 4 + k]!;
-
-/* ---------- Shaders ---------- */
-const COMMON = `
-precision highp float;
-uniform highp sampler2D state;
-uniform float time;
-uniform vec3 sun;
-uniform vec3 eye;
-float ground(vec2 p) { return 0.32 * sin(p.x * 0.07 + 1.1) + 0.28 * sin(p.y * 0.09 + p.x * 0.03); }
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-/* The air: cool overhead, warm toward the sun. */
-vec3 air(vec3 dir) {
-  float toward = max(dot(dir, sun), 0.0);
-  float low = exp(-max(dir.y, 0.0) * 4.2);
-  vec3 c = mix(vec3(0.030, 0.052, 0.048), vec3(0.150, 0.185, 0.150), low);
-  c += vec3(0.62, 0.36, 0.14) * pow(toward, 5.0) * (0.25 + 0.75 * low);
-  c += vec3(1.00, 0.70, 0.34) * pow(toward, 38.0) * 0.55;
-  c += vec3(1.00, 0.90, 0.68) * pow(toward, 900.0) * 0.9;
-  return c;
-}
-vec3 haze(vec3 col, vec3 world) {
-  vec3 ray = world - eye;
-  float d = length(ray);
-  float mist = 0.0052 + 0.0125 * exp(-max(world.y, 0.0) * 0.26);
-  mist *= 0.75 + 0.5 * noise(world.xz * 0.045 + vec2(time * 0.05, time * 0.02));
-  float a = 1.0 - exp(-max(d - 6.0, 0.0) * mist);
-  return mix(col, air(ray / d), a);
-}`;
-const TREE = `
-${COMMON}
-attribute float tree;
-vec4 row(int r) { return texelFetch(state, ivec2(int(tree), r), 0); }
-/* Leans a point of the tree, given relative to its base, over in the direction it falls. */
-vec3 topple(vec3 p, float angle, float dir) {
-  float c = cos(angle), s = sin(angle);
-  vec2 d = vec2(cos(dir), sin(dir));
-  float along = dot(p.xz, d);
-  vec2 side = p.xz - d * along;
-  return vec3(side.x, 0.0, side.y) + vec3(d.x, 0.0, d.y) * (along * c + p.y * s) + vec3(0.0, p.y * c - along * s, 0.0);
-}
-vec3 lean(float h, float seed) {
-  float s = sin(time * 0.55 + seed * 40.0) + 0.5 * sin(time * 1.17 + seed * 90.0);
-  return vec3(s * 0.010, 0.0, s * 0.006) * h * h * 0.06;
-}`;
-const TRUNK_V = `${TREE}
-varying vec3 vw; varying vec3 vn; varying vec2 vb;
-void main() {
-  vec4 a = row(0), b = row(1), c = row(2);
-  vec3 p = vec3(position.x * b.x, position.y * a.w * 0.97, position.z * b.x);
-  p.xz += vec2(sin(c.z * 60.0), cos(c.z * 47.0)) * 0.018 * a.w * sin(position.y * 2.6);
-  p += lean(p.y, c.z);
-  p = topple(p, b.z, b.w);
-  vw = vec3(a.x, a.y, a.z) + p;
-  vn = normalize(topple(vec3(normal.x, 0.05, normal.z), b.z, b.w));
-  vw.y -= c.x * (0.4 + b.x * 2.4);
-  vb = vec2(atan(position.x, position.z), position.y * a.w);
-  gl_Position = a.w < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vw, 1.0);
-}`;
-const TRUNK_F = `${COMMON}
-varying vec3 vw; varying vec3 vn; varying vec2 vb;
-void main() {
-  float plate = noise(vec2(vb.x * 5.0, vb.y * 2.4)) * 0.6 + noise(vec2(vb.x * 13.0, vb.y * 7.0)) * 0.4;
-  vec3 bark = mix(vec3(0.045, 0.034, 0.026), vec3(0.200, 0.118, 0.072), plate);
-  bark = mix(bark, vec3(0.24, 0.125, 0.06) * (0.6 + 0.6 * plate), smoothstep(6.0, 14.0, vb.y) * 0.6);
-  vec3 v = normalize(eye - vw);
-  float back = pow(1.0 - max(dot(vn, v), 0.0), 3.0) * (0.35 + 0.65 * max(dot(-v, sun), 0.0));
-  vec3 col = bark * (0.42 + 0.35 * max(dot(vn, sun), 0.0)) + vec3(1.0, 0.62, 0.27) * back * 0.75;
-  gl_FragColor = vec4(haze(col, vw), 1.0);
-}`;
-const LEAF_V = `${TREE}
-attribute vec4 slot;
-varying vec3 vw; varying vec2 vuv2; varying float vlift; varying float vseed;
-void main() {
-  vec4 a = row(0), b = row(1), c = row(2);
-  float crown = c.w;
-  float t = slot.y;
-  float base = a.w * (1.0 - crown);
-  float reach = (0.35 + a.w * 0.112) * (0.30 + 0.95 * pow(sin(3.14159 * (0.14 + 0.80 * t)), 0.9)) * (1.0 - 0.42 * t);
-  float ang = slot.x + c.z * 6.283;
-  vec3 at = vec3(cos(ang) * reach * slot.z, base + a.w * crown * t - reach * slot.z * 0.16, sin(ang) * reach * slot.z);
-  at += lean(at.y, c.z);
-  at.x += sin(time * 1.3 + ang * 3.0 + a.x) * 0.025;
-  at = topple(at, b.z, b.w);
-  vec3 world = vec3(a.x, a.y, a.z) + at;
-  float s = (0.22 + a.w * 0.066) * (0.75 + 0.5 * slot.w) * (1.0 - 0.30 * t) * b.y * (1.0 - c.x);
-  float roll = slot.w * 6.283 + sin(time * 0.9 + ang * 2.0) * 0.03;
-  vec2 q = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * position.xy * s;
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vw = world + right * q.x + up * q.y;
-  vuv2 = uv;
-  vlift = t * 0.6 + slot.z * 0.4;
-  vseed = fract(slot.w * 7.0 + c.z * 13.0);
-  gl_Position = a.w * b.y * (1.0 - c.x) < 0.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vw, 1.0);
-}`;
-const LEAF_F = `${COMMON}
-uniform sampler2D needles;
-varying vec3 vw; varying vec2 vuv2; varying float vlift; varying float vseed;
-void main() {
-  vec4 n = texture2D(needles, vuv2);
-  // The space between needles is stored as black, so the edge is brought back to the needles' own shade.
-  n.r = min(1.0, n.r / max(n.a, 0.06));
-  float lod = max(0.0, log2(max(length(dFdx(vuv2)), length(dFdy(vuv2))) * 256.0));
-  float alpha = n.a * (1.0 + lod * 0.42);
-  if (alpha < 0.32) discard;
-  vec3 ray = normalize(vw - eye);
-  float toward = max(dot(ray, sun), 0.0);
-  vec3 deep = mix(vec3(0.026, 0.048, 0.025), vec3(0.082, 0.135, 0.054), vlift);
-  vec3 col = deep * (0.55 + 0.9 * n.r) * (0.8 + 0.4 * vseed);
-  col += vec3(0.10, 0.135, 0.095) * n.r * vlift * 0.55;
-  col += vec3(0.86, 0.74, 0.25) * n.r * (0.10 + 1.05 * pow(toward, 5.0)) * (0.25 + 0.75 * vlift) * 0.62;
-  gl_FragColor = vec4(haze(col, vw), clamp((alpha - 0.32) / 0.25 + 0.4, 0.0, 1.0));
-}`;
-const STUMP_V = `${TREE}
-varying vec3 vw; varying float vtop; varying vec2 vp;
-void main() {
-  vec4 a = row(0), c = row(2);
-  float r = c.y;
-  vec3 p = vec3(position.x * r * 1.15, (position.y + 0.5) * 0.34, position.z * r * 1.15);
-  vw = vec3(a.x, a.y, a.z) + p; vtop = normal.y; vp = position.xz;
-  gl_Position = r < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vw, 1.0);
-}`;
-const STUMP_F = `${COMMON}
-varying vec3 vw; varying float vtop; varying vec2 vp;
-void main() {
-  float rings = 0.8 + 0.2 * sin(length(vp) * 38.0);
-  vec3 col = vtop > 0.5 ? vec3(0.78, 0.52, 0.28) * rings : vec3(0.10, 0.066, 0.045);
-  gl_FragColor = vec4(haze(col, vw), 1.0);
-}`;
-/* The sun is low and ahead, so every trunk throws a long shadow toward the reader. */
-const SHADE_V = `${TREE}
-varying float vk; varying float vs;
-void main() {
-  vec4 a = row(0), b = row(1), c = row(2);
-  float len = min(a.w * 2.4, 34.0) * cos(min(b.z, 1.5));
-  float w = b.x * (1.2 + 2.2 * position.y) + position.y * position.y * a.w * 0.07;
-  vec2 away = normalize(-sun.xz);
-  vec2 side = vec2(-away.y, away.x);
-  vec2 g = vec2(a.x, a.z) + away * len * position.y + side * position.x * w;
-  vk = (1.0 - position.y) * (1.0 - c.x) * b.y; vs = position.x;
-  gl_Position = a.w < 0.3 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(g.x, ground(g) + 0.03, g.y, 1.0);
-}`;
-const SHADE_F = `precision mediump float; varying float vk; varying float vs;
-void main() { gl_FragColor = vec4(0.012, 0.016, 0.012, vk * 0.62 * smoothstep(1.0, 0.35, abs(vs))); }`;
-const FLOOR_V = `${COMMON}
-varying vec3 vw;
-void main() { vw = vec3(position.x, 0.0, position.y); vw.y = ground(vw.xz); gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0); }`;
-const FLOOR_F = `${COMMON}
-uniform float green;
-varying vec3 vw;
-void main() {
-  float a = noise(vw.xz * 0.35), b = noise(vw.xz * 2.6), c = noise(vw.xz * vec2(19.0, 7.0));
-  vec3 straw = mix(vec3(0.085, 0.052, 0.030), vec3(0.235, 0.135, 0.070), b * 0.6 + c * 0.4);
-  vec3 weeds = mix(vec3(0.040, 0.062, 0.026), vec3(0.120, 0.150, 0.050), b * 0.5 + c * 0.5);
-  vec3 col = mix(straw, weeds, smoothstep(0.62 - green * 0.5, 0.95 - green * 0.5, a * 0.7 + b * 0.3));
-  vec3 ray = normalize(vw - eye);
-  col += vec3(0.95, 0.58, 0.24) * pow(max(dot(normalize(vec3(ray.x, 0.0, ray.z)), normalize(vec3(sun.x, 0.0, sun.z))), 0.0), 7.0) * (0.05 + 0.22 * c * b);
-  gl_FragColor = vec4(haze(col, vw), 1.0);
-}`;
-const GRASS_V = `${COMMON}
-attribute vec4 tuft;
-uniform float green;
-varying vec3 vw; varying vec2 vuv2; varying float vs;
-void main() {
-  float s = tuft.z * (0.55 + 0.9 * green);
-  vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
-  vw = vec3(tuft.x, ground(tuft.xy), tuft.y) + right * position.x * s * 1.5 + vec3(0.0, (position.y + 0.5) * s, 0.0);
-  vw.x += sin(time * 1.1 + tuft.x) * 0.04 * (position.y + 0.5);
-  vuv2 = uv; vs = tuft.w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
-}`;
-const GRASS_F = `${COMMON}
-uniform sampler2D blades;
-uniform float green;
-varying vec3 vw; varying vec2 vuv2; varying float vs;
-void main() {
-  vec4 n = texture2D(blades, vuv2);
-  if (n.a < 0.35) discard;
-  n.r = min(1.0, n.r / n.a);
-  vec3 ray = normalize(vw - eye);
-  vec3 dry = vec3(0.26, 0.17, 0.085), fresh = vec3(0.11, 0.16, 0.05);
-  vec3 col = mix(dry, fresh, clamp(green * 0.8 + vs * 0.5, 0.0, 1.0)) * (0.35 + 0.75 * n.r * vuv2.y);
-  col += vec3(1.0, 0.72, 0.28) * pow(max(dot(ray, sun), 0.0), 6.0) * n.r * vuv2.y * 0.55;
-  gl_FragColor = vec4(haze(col, vw), 1.0);
-}`;
-const SKY_V = `varying vec3 vd; uniform mat4 unview;
-void main() { vec4 p = unview * vec4(position.xy, 1.0, 1.0); vd = p.xyz / p.w; gl_Position = vec4(position.xy, 0.9999, 1.0); }`;
-const SKY_F = `${COMMON}
-varying vec3 vd;
-void main() { vec3 d = normalize(vd - eye); vec3 c = air(d); c += (hash(gl_FragCoord.xy) - 0.5) / 160.0; gl_FragColor = vec4(c, 1.0); }`;
-const BEAM_V = `${COMMON}
-attribute vec4 beam;
-varying vec2 vq; varying float vd;
-void main() {
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 down = normalize(vec3(-0.30, -1.0, 0.55));
-  vec3 p = vec3(beam.x, 21.0, beam.y) + down * (position.y + 0.5) * 25.0 + right * position.x * beam.z * (0.6 + 0.8 * (position.y + 0.5));
-  vq = vec2(position.x * 2.0, position.y + 0.5); vd = beam.w;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}`;
-const BEAM_F = `${COMMON}
-uniform float cover;
-varying vec2 vq; varying float vd;
-void main() {
-  float a = pow(1.0 - abs(vq.x), 1.6) * smoothstep(0.0, 0.25, vq.y) * smoothstep(1.0, 0.45, vq.y);
-  a *= 0.55 + 0.45 * sin(time * 0.17 + vd * 30.0);
-  gl_FragColor = vec4(vec3(1.0, 0.76, 0.42) * a * 0.075 * cover, 0.0);
-}`;
-
-/* ---------- Drawn textures ---------- */
-function draw(size: number, paint: (g: CanvasRenderingContext2D, u: () => number) => void) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d")!;
-  g.lineCap = "round";
-  paint(g, rng(5));
-  const texture = new CanvasTexture(canvas);
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = true;
-  texture.premultiplyAlpha = false;
-  texture.anisotropy = 4;
-  return texture;
-}
-/** Loblolly needles grow in long bundles that spray out from the shoot. */
-const needleTexture = () =>
-  draw(256, (g, u) => {
-    for (let k = 0; k < 9; k++) {
-      const a = u() * Math.PI * 2;
-      const r = Math.sqrt(u()) * 62;
-      const cx = 128 + Math.cos(a) * r;
-      const cy = 128 + Math.sin(a) * r;
-      const out = Math.atan2(cy - 128, cx - 128);
-      for (let i = 0; i < 62; i++) {
-        const way = out + (u() - 0.5) * 4.4;
-        const len = 30 + u() * 32;
-        const v = Math.round(70 + u() * 185);
-        g.strokeStyle = `rgb(${v} ${v} ${v})`;
-        g.lineWidth = 1.5 + u() * 1.3;
-        g.beginPath();
-        g.moveTo(cx, cy);
-        g.quadraticCurveTo(cx + Math.cos(way) * len * 0.6, cy + Math.sin(way) * len * 0.6, cx + Math.cos(way + 0.12) * len, cy + Math.sin(way + 0.12) * len + 4);
-        g.stroke();
-      }
-    }
-  });
-const grassTexture = () =>
-  draw(128, (g, u) => {
-    for (let i = 0; i < 46; i++) {
-      const x = 14 + u() * 100;
-      const v = Math.round(90 + u() * 165);
-      g.strokeStyle = `rgb(${v} ${v} ${v})`;
-      g.lineWidth = 1.6 + u() * 1.6;
-      g.beginPath();
-      g.moveTo(x, 128);
-      g.quadraticCurveTo(x + (u() - 0.5) * 16, 80, x + (u() - 0.5) * 54, 14 + u() * 66);
-      g.stroke();
-    }
-  });
-
-/** One mesh drawn once for every tree, `per` copies to a tree. */
-function pooled(source: BufferGeometry, per: number, extra?: (k: number, u: () => number) => number[]) {
-  const g = new InstancedBufferGeometry();
-  g.index = source.index;
-  for (const name of ["position", "normal", "uv"]) if (source.attributes[name]) g.setAttribute(name, source.attributes[name]!);
-  const id = new Float32Array(ALL * per);
-  for (let i = 0; i < id.length; i++) id[i] = Math.floor(i / per);
-  g.setAttribute("tree", new InstancedBufferAttribute(id, 1));
-  if (extra) {
-    const u = rng(21);
-    const data = new Float32Array(ALL * per * 4);
-    for (let i = 0; i < ALL * per; i++) data.set(extra(i % per, u), i * 4);
-    g.setAttribute("slot", new InstancedBufferAttribute(data, 4));
-  }
-  g.instanceCount = id.length;
-  return g;
-}
 
 interface Stand extends Choice {
   /** Years, with the fraction: 2026.5 is midsummer. */
@@ -376,160 +88,205 @@ interface Stand extends Choice {
   still: boolean;
 }
 
+/** The share of a pine's height that carries live branches. It shrinks as the stand closes up. */
+const crownAt = (clock: number) => clamp(0.66 - (clock - START) * 0.011, 0.36, 0.66);
+/** Crown radius of a pine grown in a stand, in metres. The sway model uses the same rule. */
+const spread = (h: number, dbh: number) => Math.min(0.35 + 8 * dbh, 0.24 * h);
+
+/** The wind near the ground over the stand, for the grass. */
+function breezeOver(across: number, deep: number) {
+  const step = 9;
+  const [x, z] = [-((across - 1) * step) / 2, 36 - (deep - 1) * step];
+  const cells = new Uint16Array(across * deep * 4);
+  const map = new DataTexture(cells, across, deep, RGBAFormat, HalfFloatType);
+  map.minFilter = map.magFilter = LinearFilter;
+  map.needsUpdate = true;
+  return {
+    uniforms: { gusts: { value: map }, gustBox: { value: new Vector4(x - step / 2, z - step / 2, across * step, deep * step) } },
+    read(w: Wind) {
+      const gusts = w.air(x, z, step, across, deep);
+      for (let i = 0; i < across * deep; i++) {
+        cells[i * 4] = DataUtils.toHalfFloat(gusts[i * 2]!);
+        cells[i * 4 + 1] = DataUtils.toHalfFloat(gusts[i * 2 + 1]!);
+      }
+      map.needsUpdate = true;
+    },
+  };
+}
+
 async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const small = innerWidth < 1000;
-  const renderer = rendererFor(canvas);
+  const renderer = rendererFor(canvas, false, false);
   if (!renderer) {
     canvas.hidden = true;
     return;
   }
-  renderer.setClearColor(new Color("#060907"));
+  renderer.autoClear = false;
   const scene = new Scene();
-  const camera = new PerspectiveCamera(42, 1, 0.3, 260);
-
-  /* The state of every tree: three rows of four floats each. */
-  const cells = new Float32Array(ALL * 3 * 4);
-  const state = new DataTexture(cells, ALL, 3, RGBAFormat, FloatType);
-  const uniforms = {
-    state: { value: state },
-    time: { value: 0 },
-    sun: { value: SUN },
-    eye: { value: camera.position },
-    needles: { value: needleTexture() },
-    blades: { value: grassTexture() },
-    green: { value: 0 },
-    cover: { value: 1 },
-    unview: { value: camera.matrixWorld },
-  };
-  await breathe();
-  const add = (geometry: BufferGeometry, vertexShader: string, fragmentShader: string, more: Partial<ShaderMaterial> = {}) => {
-    const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader });
-    Object.assign(material, more);
-    const mesh = new Mesh(geometry, material);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return mesh;
-  };
-
-  const screen = new PlaneGeometry(2, 2);
-  add(screen, SKY_V, SKY_F, { depthWrite: false, depthTest: false }).renderOrder = -10;
-  const floor = new PlaneGeometry(260, 190, 90, 90);
-  floor.translate(0, -58, 0);
-  add(floor, FLOOR_V, FLOOR_F, { side: DoubleSide });
-
-  const strip = new PlaneGeometry(2, 1, 1, 6);
-  strip.translate(0, 0.5, 0);
-  const shade = add(pooled(strip, 1), SHADE_V, SHADE_F, { transparent: true, depthWrite: false, side: DoubleSide });
-  shade.renderOrder = 1;
-
-  const trunk = new CylinderGeometry(0.3, 1, 1, small ? 6 : 9, 6, true);
-  trunk.translate(0, 0.5, 0);
-  add(pooled(trunk, 1), TRUNK_V, TRUNK_F).renderOrder = 2;
-  add(pooled(new CylinderGeometry(1, 1.12, 1, 10, 1), 1), STUMP_V, STUMP_F).renderOrder = 2;
-  await breathe();
-
-  const per = small ? 15 : 26;
-  const leaves = pooled(new PlaneGeometry(2, 2), per, (k, u) => {
-    const t = (k + u() * 0.8) / per;
-    return [k * 2.39996 + u() * 0.7, t, 0.35 + 0.65 * Math.sqrt(u()), u()];
-  });
-  add(leaves, LEAF_V, LEAF_F, { side: DoubleSide, alphaToCoverage: true }).renderOrder = 3;
-
-  const tufts = small ? 1300 : 3000;
-  const grass = new InstancedBufferGeometry();
-  const card = new PlaneGeometry(1, 1);
-  grass.index = card.index;
-  grass.setAttribute("position", card.attributes.position!);
-  grass.setAttribute("uv", card.attributes.uv!);
-  const u = rng(31);
-  const spots = new Float32Array(tufts * 4);
-  for (let i = 0; i < tufts; i++) spots.set([(u() - 0.5) * 70, 31 - 62 * u() ** 1.7, 0.22 + 0.42 * u() ** 2, u()], i * 4);
-  grass.setAttribute("tuft", new InstancedBufferAttribute(spots, 4));
-  grass.instanceCount = tufts;
-  add(grass, GRASS_V, GRASS_F, { side: DoubleSide }).renderOrder = 4;
-
-  const beams = new InstancedBufferGeometry();
-  beams.index = card.index;
-  beams.setAttribute("position", card.attributes.position as BufferAttribute);
-  const rays = new Float32Array(16 * 4);
-  for (let i = 0; i < 16; i++) rays.set([-26 + 56 * u(), -34 + 44 * u(), 1.6 + 3.6 * u(), u()], i * 4);
-  beams.setAttribute("beam", new InstancedBufferAttribute(rays, 4));
-  beams.instanceCount = 16;
-  // Additive: the shader gives an alpha of zero, so nothing behind is darkened.
-  const glow = add(beams, BEAM_V, BEAM_F, { transparent: true, depthWrite: false, side: DoubleSide, premultipliedAlpha: true });
-  glow.renderOrder = 5;
+  const camera = new PerspectiveCamera(42, 1, 0.3, 320);
+  const studio = new Studio(renderer, DAY, small ? { shade: 2048, steps: 18, share: 0.4 } : { shade: 4096, steps: 32, share: 0.5 });
+  scene.add(studio.sky());
+  studio.aim(new Vector3(0, 9, -14), 52, 95);
 
   /* A belt of uncut pines behind and beside the stand. It stays when the stand is cut. */
+  const trees = plant(first);
   const edge = rng(41);
   const belt = Array.from({ length: EDGE }, (_, i) => {
     const back = i < EDGE * 0.62;
     const x = back ? -78 + 156 * edge() : (edge() < 0.5 ? -1 : 1) * (HALF + 3 + 20 * edge());
     const z = back ? FAR - 4 - 26 * edge() : NEAR - 6 - 80 * edge();
-    return { x, z, h: 19 + 7 * edge(), seed: edge() };
+    // Young pines fill in along the edge, where there is light for them.
+    const young = i % 5 > 1;
+    return { x, z: young && back ? FAR - 3 - 18 * edge() : z, h: young ? 2.5 + 5.5 * edge() : 19 + 7 * edge(), seed: edge() };
   });
-  const put = (i: number, r: number, a: number, b: number, c: number, d: number) => {
-    const o = (r * ALL + i) * 4;
-    cells[o] = a;
-    cells[o + 1] = b;
-    cells[o + 2] = c;
-    cells[o + 3] = d;
-  };
+  const spots = [...trees, ...Array.from({ length: POOL - trees.length }, () => ({ x: 0, z: 0 })), ...belt];
+  const away = (i: number) => Math.hypot(spots[i]!.x - STAND.x, spots[i]!.z - STAND.z);
+  const ids = Array.from({ length: ALL }, (_, i) => i)
+    .filter((i) => i < trees.length || i >= POOL)
+    .sort((a, b) => away(a) - away(b));
+  const [close, middle] = small ? [15, 30] : [18, 44];
+  const pick = (from: number, to: number) => ids.filter((i) => away(i) >= from && away(i) < to);
+  await breathe();
+  const forest = new Forest(
+    renderer,
+    studio,
+    scene,
+    ALL,
+    [
+      { shapes: 4, grade: 2, sides: small ? 14 : 22, rings: small ? 24 : 40, trees: pick(0, close!) },
+      { shapes: 5, grade: 1, sides: 10, rings: 14, trees: pick(close!, middle!) },
+      { shapes: 6, grade: 0, sides: 6, rings: 7, trees: pick(middle!, Infinity) },
+    ],
+    { needles: small ? 256 : 512, bark: small ? 512 : 1024 },
+  );
+  await breathe();
+  const breeze = breezeOver(12, 13);
+  const u = rng(31);
+  // Grass comes up in patches, where a gap overhead lets light down.
+  const patches = Array.from({ length: 46 }, () => ({ x: (u() - 0.5) * 70, z: 30 - 62 * u() ** 1.4, wide: 0.6 + 2.6 * u() ** 2 }));
+  const tufts = Array.from({ length: small ? 1700 : 4600 }, (): [number, number, number] => {
+    const p = patches[Math.floor(u() * patches.length)]!;
+    const [a, r] = [u() * Math.PI * 2, p.wide * u() ** 0.8];
+    return [p.x + Math.cos(a) * r, Math.min(29.4, p.z + Math.sin(a) * r), (0.3 + 0.55 * u() ** 2) * (1.15 - 0.6 * (r / p.wide))];
+  });
+  const floor = lay(renderer, studio, scene, small ? 512 : 1024, tufts, breeze.uniforms);
+  await breathe();
+
   belt.forEach((t, k) => {
     const i = POOL + k;
-    put(i, 0, t.x, ground(t.x, t.z), t.z, t.h);
-    put(i, 1, 0.2 + t.h * 0.004, 1, 0, 0);
-    put(i, 2, 0, 0, t.seed, 0.44);
+    const dbh = t.h / 74;
+    forest.put(i, ROW.place, t.x, ground(t.x, t.z), t.z, t.h);
+    forest.put(i, ROW.size, dbh, t.h < 10 ? 0.92 : 0.5, spread(t.h, dbh) * (t.h < 10 ? 1.7 : 1.2), t.seed);
+    forest.put(i, ROW.state, 0, 0, 1, 0);
   });
 
-  const trees = plant(first);
-  /** When each drawn tree goes, in years, and whether a crew took it. */
-  let ends: { at: number; cut: boolean }[] = [];
+  /** When each drawn tree dies or is cut, when it comes down, and whether a crew took it. */
+  let ends: { at: number; fall: number; cut: boolean }[] = [];
   let g = first;
   /** Reads a new answer from the engine: which copies die, which are cut, and when. */
   const take = (next: Growth) => {
     g = next;
+    const thinned = g.years.slice(0, -1).findIndex((y) => y.cut.some((v) => v > 0));
     ends = trees.map((t) => {
       const floor = t.share * cellOf(g, 0, t.row, 2);
+      const last = END + 0.1 + t.turn * 0.6;
       for (let y = 0; y < g.years.length - 1; y++) {
         const cut = cellOf(g, y, t.row, 3);
-        if (cut && floor > cellOf(g, y, t.row, 2) - cut) return { at: START + y + 0.2 + t.turn * 0.45, cut: true };
-        if (floor > cellOf(g, y + 1, t.row, 2)) return { at: START + y + 0.1 + t.seed * 0.7, cut: false };
+        if (cut && floor > cellOf(g, y, t.row, 2) - cut) {
+          const at = START + y + 0.2 + t.turn * 0.45;
+          return { at, fall: at, cut: true };
+        }
+        if (floor > cellOf(g, y + 1, t.row, 2)) {
+          const at = START + y + 0.1 + t.seed * 0.7;
+          // A dead pine stands bare for a few years, unless a crew comes through first.
+          const crew = START + thinned + 0.2 + t.turn * 0.45;
+          return { at, fall: Math.min(at + 2.2 + 3 * t.turn, thinned >= 0 && crew > at ? crew : Infinity, last), cut: false };
+        }
       }
-      return { at: END + 0.1 + t.turn * 0.6, cut: true };
+      return { at: last, fall: last, cut: true };
     });
   };
   take(first);
 
-  /** Places every tree for one moment of the timeline. */
-  const pose = () => {
+  let air: Wind | undefined;
+  /** Seconds since each tree started to fall, or -1 while it stands. */
+  const falling = new Float32Array(POOL).fill(-1);
+  /** Falls worked out so far, one for each metre of height and each inch and a half of trunk. */
+  const falls = new Map<string, Float32Array>();
+  const fallOf = (h: number, dbh: number, crown: number) => {
+    const key = `${Math.round(h)} ${Math.round(dbh * 25)}`;
+    let path = falls.get(key);
+    if (!path) falls.set(key, (path = air!.fell(h, dbh, crown, spread(h, dbh))));
+    return path;
+  };
+  /** Seconds a tree lies where it fell, and takes to be cleared away. */
+  const [LIE, CLEAR] = [0.9, 1.1];
+  const sizes = new Float32Array(ALL * 2);
+  belt.forEach((t, k) => sizes.set([t.h, t.h / 74], (POOL + k) * 2));
+  let moving = 0;
+  let stale = true;
+  /** How much of the sun gets down between the crowns, and what the eye has got used to. */
+  let sunny = 0;
+  let eye = -1;
+
+  /** Places every tree for one moment of the timeline. `jump` skips to the end of any fall. */
+  const pose = (jump = false, dt = 0) => {
     const t = s.clock;
     const y = Math.floor(t) - START;
     const part = t - Math.floor(t);
     const stand = g.years[clamp(y, 0, g.years.length - 1)]!;
-    const crown = clamp(0.66 - (t - START) * 0.011, 0.36, 0.66);
-    for (let i = 0; i < POOL; i++) {
-      const tree = trees[i];
-      if (!tree) {
-        put(i, 0, 0, 0, 0, 0);
-        put(i, 1, 0, 0, 0, 0);
-        put(i, 2, 0, 0, 0, 0);
-        continue;
+    const crown = crownAt(t);
+    let leaves = 0;
+    moving = 0;
+    for (let i = 0; i < trees.length; i++) {
+      const tree = trees[i]!;
+      const { at, fall, cut } = ends[i]!;
+      // A tree stops growing when it dies.
+      const alive = Math.min(t, at);
+      const [ay, ap] = alive < t ? [Math.floor(alive) - START, alive - Math.floor(alive)] : [y, part];
+      const h = mix(cellOf(g, ay, tree.row, 1), cellOf(g, ay + 1, tree.row, 1), ap) * FT;
+      const dbh = mix(cellOf(g, ay, tree.row, 0), cellOf(g, ay + 1, tree.row, 0), ap) * 0.0254;
+      let lean = 0;
+      let gone = 0;
+      if (t < fall) falling[i] = -1;
+      else if (jump || !air) {
+        falling[i] = 99;
+        gone = 1;
+      } else {
+        falling[i] = Math.max(0, falling[i]!) + dt;
+        const path = fallOf(h, dbh, crown);
+        lean = path[Math.min(path.length - 1, Math.floor(falling[i]! * 60))]!;
+        gone = smooth((falling[i]! - path.length / 60 - LIE) / CLEAR);
+        if (gone < 1) moving++;
       }
-      const h = mix(cellOf(g, y, tree.row, 1), cellOf(g, y + 1, tree.row, 1), part) * FT;
-      const radius = mix(cellOf(g, y, tree.row, 0), cellOf(g, y + 1, tree.row, 0), part) * 0.0127 * 1.25;
-      const { at, cut } = ends[i]!;
-      const down = clamp((t - at) / 0.13, 0, 1);
-      const gone = clamp((t - at - 0.16) / 0.14, 0, 1);
-      put(i, 0, tree.x, ground(tree.x, tree.z), tree.z, gone >= 1 ? 0 : h);
-      // Trees fall away from the reader, give or take.
-      put(i, 1, radius, 1 - 0.3 * down, 1.5 * down * down, -Math.PI / 2 + (tree.seed - 0.5) * 2);
-      put(i, 2, gone, cut && t > at ? radius * smooth((t - at) * 20) * (1 - smooth((t - at - 9) / 8)) : 0, tree.seed, crown);
+      const down = falling[i]! >= 0;
+      if (!down) leaves += Math.PI * spread(h, dbh) ** 2 * crown * h;
+      const needles = cut ? 1 : clamp(1 - (t - at) * 0.9, 0, 1);
+      forest.put(i, ROW.place, tree.x, ground(tree.x, tree.z), tree.z, h);
+      forest.put(i, ROW.size, dbh, crown, spread(h, dbh), tree.seed);
+      // Crews lay trees the same way, give or take: away from the reader.
+      forest.put(i, ROW.state, lean, -Math.PI / 2 + (tree.seed - 0.5) * 1.1, needles, gone);
+      // A stump stays until it has rotted away.
+      forest.stumpCells[i * 4] = down ? dbh * 0.56 * (1 - smooth((t - fall - 9) / 8)) : 0;
+      forest.stumpCells[i * 4 + 1] = AGE + alive - START;
+      sizes[i * 2] = down ? 0 : h;
+      sizes[i * 2 + 1] = dbh;
     }
-    const bare = smooth((t - END) / 0.8);
-    uniforms.green.value = Math.max(0.12, smooth((110 - stand.basal) / 110) * 0.7, bare);
-    uniforms.cover.value = clamp(stand.basal / 120, 0.2, 1) * (1 - bare);
-    state.needsUpdate = true;
+    // Light falls off through a canopy with the depth of leaves it has to cross (Monsi and Saeki, 1953).
+    sunny = Math.exp((-0.28 * leaves) / (2 * HALF * (NEAR - FAR)));
+    if (jump) eye = sunny;
+    if (air) {
+      const bends = air.grow(sizes);
+      for (let i = 0; i < ALL; i++) {
+        forest.cells.set(bends.subarray(i * 8, i * 8 + 4), (ROW.bend1 * ALL + i) * 4);
+        forest.cells.set(bends.subarray(i * 8 + 4, i * 8 + 8), (ROW.bend2 * ALL + i) * 4);
+      }
+    }
+    floor.uniforms.green.value = clamp(Math.max(0.16, ((120 - stand.basal) / 120) * 0.75, smooth((t - END) / 0.8)), 0, 1);
+    forest.state.needsUpdate = true;
+    forest.stumps.needsUpdate = true;
+    stale = true;
   };
 
   /* Labels pinned to a tree each: one's top, another's trunk, and the ground beside a third. */
@@ -592,7 +349,8 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     for (const p of Object.values(pins)) {
       spotted.copy(p.at).project(camera);
       const x = (spotted.x * 0.5 + 0.5) * w;
-      const y = (0.5 - spotted.y * 0.5) * tall;
+      // A label follows its treetop up as far as the menu.
+      const y = Math.max(136, (0.5 - spotted.y * 0.5) * tall);
       p.el.style.transform = `translate(${(x - 11).toFixed(1)}px, ${(y - 54).toFixed(1)}px)`;
     }
   };
@@ -600,38 +358,70 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   let width = 1;
   let aim = 0;
   let nod = 0;
+  let time = 0;
+  let count = 0;
   const pointer = new Vector2();
+  /* Shadows cost as much as the picture, and a swaying shadow at 30 a second looks the same as one at 60. */
+  let castEvery = small ? 3 : 2;
   const render = () => {
     const wide = width >= 1000;
-    const drift = s.still ? 0 : uniforms.time.value;
+    const drift = s.still ? 0 : time;
     const x = 0.9 * Math.sin(drift * 0.07) + aim * 1.5;
-    camera.position.set(x, 2.15 + 0.14 * Math.sin(drift * 0.11) + nod * 0.4, 30.5);
+    camera.position.set(x, STAND.y + 0.14 * Math.sin(drift * 0.11) + nod * 0.4, STAND.z);
     camera.lookAt(x * 0.35 + 1.5, wide ? 7.4 : 8.4, -20);
     camera.updateMatrixWorld();
-    uniforms.unview.value = camera.matrixWorld.clone().multiply(camera.projectionMatrixInverse);
-    renderer.render(scene, camera);
+    // A camera stops down as a stand opens up, and the sun burns the mist off.
+    const open = 1 - Math.exp(-9 * eye);
+    studio.expose(mix(1.5, 0.36, open), mix(DAY.mist, DAY.mist * 0.28, open));
+    if (stale || count++ % castEvery === 0) studio.cast(forest.casters);
+    stale = false;
+    studio.render(scene, camera);
     place();
+  };
+  const size = () => {
+    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    studio.resize(canvas.width, canvas.height);
   };
   /* A phone or an old laptop that cannot keep up gets fewer pixels, never fewer trees. */
   let full = 1;
   let share = 1;
   let frames = 0;
-  let spent = 0;
+  let took = 0;
   const keepUp = (dt: number) => {
     frames++;
     // The first frames compile shaders and say nothing about the rest.
-    if (frames > 20) spent += dt;
+    if (frames > 20) took += dt;
     if (frames < 65) return;
-    if (spent / 45 > 0.026 && share > 0.5) {
-      share *= 0.78;
-      renderer.setPixelRatio(full * share);
+    if (took / 45 > 0.026) {
+      if (share > 0.5) {
+        share *= 0.78;
+        renderer.setPixelRatio(full * share);
+        size();
+      } else castEvery = Math.min(6, castEvery + 1);
     }
     frames = 20;
-    spent = 0;
+    took = 0;
+  };
+  const blow = (dt: number) => {
+    if (!air) return;
+    const { sway, limbs } = air.step(dt);
+    forest.swayCells.set(sway);
+    for (let i = 0; i < 64; i++) {
+      const long = limbs[i * 4 + 3]!;
+      for (let k = 0; k < 3; k++) forest.twigCells[i * 4 + k] = limbs[i * 4 + k]! / long;
+    }
+    breeze.read(air);
+    forest.sway.needsUpdate = forest.twig.needsUpdate = true;
   };
   const frame = (dt: number) => {
     keepUp(dt);
-    uniforms.time.value += dt;
+    if (!s.still) {
+      time += dt;
+      blow(dt);
+      // Trees already on their way down finish falling, whatever the years are doing.
+      if (moving) pose(false, dt);
+    }
+    eye += (sunny - eye) * Math.min(1, dt * 1.6);
     aim += (pointer.x - aim) * Math.min(1, dt * 2);
     nod += (pointer.y - nod) * Math.min(1, dt * 2);
     render();
@@ -639,14 +429,15 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   if (matchMedia("(hover: hover)").matches && !reduced)
     root.addEventListener("pointermove", (event) => pointer.set(event.clientX / innerWidth - 0.5, 0.5 - event.clientY / innerHeight), { passive: true });
 
-  pose();
+  pose(true);
+  await studio.warm(scene, camera, forest.casters);
   fit(
     canvas,
     (w, h, r) => {
       width = innerWidth;
       full = r;
       renderer.setPixelRatio(r * share);
-      renderer.setSize(w, h, false);
+      size();
       camera.aspect = w / h;
       // On a wide screen the copy takes the left, so the lane between the rows runs right of the middle.
       if (width >= 1000) camera.setViewOffset(w, h, -w * 0.17, h * 0.05, w, h);
@@ -660,9 +451,24 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     small ? 1.6 : 1.5,
   );
   root.dataset.live = "";
-  return { pose, pinned, frame, take };
+  // The trees stand still until the wind has loaded.
+  wind(
+    spots.map((t) => [t.x, t.z]),
+    0.45,
+    { speed: 3.4, toward: 0.5, top: 17, seed: 7 },
+  ).then(
+    (w) => {
+      air = w;
+      pose(true);
+      // The wind picks up from calm.
+      blow(0);
+      if (s.still) render();
+      root.dataset.wind = "";
+    },
+    (error) => console.warn("The wind did not load", error),
+  );
+  return { pose, pinned, frame, take, busy: () => moving > 0 };
 }
-
 
 export default async function (root: HTMLElement) {
   const s: Stand = { clock: START, thin: true, leave: 80, still: reduced };
@@ -710,7 +516,8 @@ export default async function (root: HTMLElement) {
       const whole = Math.floor(s.clock);
       const busy = (s.thin && whole === THIN) || whole >= END;
       s.clock += dt * (busy ? 0.3 : 1.15);
-      if (s.clock >= END + 1.3) s.clock = START;
+      // The last trees get time to come down before the years start over.
+      if (s.clock >= END + 1.3) s.clock = stand?.busy() ? END + 1.3 : START;
       clock.set(s.clock);
       stand?.pose();
       tell();
@@ -727,7 +534,7 @@ export default async function (root: HTMLElement) {
   const move = (v: number) => {
     s.clock = v;
     hold(true);
-    stand?.pose();
+    stand?.pose(true);
     tell();
     ticker.poke();
   };
@@ -748,7 +555,7 @@ export default async function (root: HTMLElement) {
     ({ value }) => {
       g = value;
       stand?.take(g);
-      stand?.pose();
+      stand?.pose(true);
       clock.set(s.clock);
       tell(true);
       ticker.poke();

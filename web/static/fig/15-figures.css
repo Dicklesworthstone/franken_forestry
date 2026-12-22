@@ -815,6 +815,11 @@
 .trysteps .code {
   margin-top: 0.55rem;
 }
+.trysteps .btn {
+  display: flex;
+  width: fit-content;
+  margin-top: 0.75rem;
+}
 .code {
   position: relative;
   min-width: 0;

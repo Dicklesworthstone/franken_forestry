@@ -1,9 +1,9 @@
 # FrankenForestry website
 
 The site builds the searchable plan from the [project plan](../COMPREHENSIVE_PLAN_FOR_FRANKEN_FORESTRY.md),
-the question index from the [README](../README.md), and the refusal examples from the repository registry.
+the question index from the [guide](../docs/guide), and the refusal examples from the repository registry.
 The bid, dispatch and statement examples use the same inputs as the
-[timber sale calculator](../tools/timber_sale/). The dispatch landscape is drawn for
+[timber sale calculator](../tools/timber_sale/), which the build also zips for download. The dispatch landscape is drawn for
 those inputs; its roads and mill locations are fictional.
 
 Eight figures on the front page run the workspace's own Rust compiled to
@@ -24,6 +24,9 @@ paint of each figure and the share cards are the engine's own answers. Timber
 prices open at the averages in Texas A&M Forest Service's
 [Timber Price Trends](https://tfsweb.tamu.edu/wp-content/uploads/2026/02/TTPT-2025-Nov-Dec.pdf)
 for November and December 2025.
+
+The forest behind the headline moves on [FrankenSim](https://github.com/Dicklesworthstone/frankensim) physics, compiled
+to `wasm/machines` from its own crate. Its [source](static/downloads/ff-machines-source.zip) includes the build steps.
 
 ## Build and test
 

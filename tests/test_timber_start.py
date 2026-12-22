@@ -2,6 +2,7 @@
 
 import csv
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -21,6 +22,15 @@ CREEK = ["Creek", "2", "32", "19", "8", "1200", "3"]
 RIDGE = ["Ridge", "3", "59", "13", "9", "44", "12", "8", "29", "12", "8", "4200", "2"]
 
 
+def printed(text, indent=4):
+    """The commands the tool printed, split the way this system's shell splits them."""
+    python = "py" if os.name == "nt" else "python3"
+    lines = re.findall(rf"^ {{{indent}}}{python} (.+)$", text, re.MULTILINE)
+    if os.name == "nt":
+        return [[word.strip('"') for word in shlex.split(line, posix=False)] for line in lines]
+    return [shlex.split(line) for line in lines]
+
+
 def run(*args, answers=(), cwd=ROOT, tool="tools/timber_sale"):
     return subprocess.run([sys.executable, "-BI", str(tool), *map(str, args)], capture_output=True, text=True,
                           cwd=cwd, input="".join(answer + "\n" for answer in answers), timeout=60)
@@ -30,11 +40,12 @@ class Menu(unittest.TestCase):
     def test_no_arguments_shows_questions_and_every_command_runs(self):
         shown = run()
         self.assertEqual((shown.returncode, shown.stderr), (0, ""))
-        commands = re.findall(r"^    python3 tools/timber_sale (.+)$", shown.stdout, re.MULTILINE)
+        commands = printed(shown.stdout)
         self.assertGreaterEqual(len(commands), 11)
-        for command in commands:
+        for tool, *command in commands:
             with self.subTest(command):
-                result = run(*command.split())
+                self.assertEqual(Path(tool), Path("tools/timber_sale"))
+                result = run(*command)
                 # 1 reports a discrepancy the example contains. 2 would be a broken command.
                 self.assertIn(result.returncode, (0, 1), result.stderr)
                 self.assertFalse(result.stderr)
@@ -48,9 +59,9 @@ class Menu(unittest.TestCase):
             for tool, cwd in (("timber_sale", downloads), (copy, ROOT), (".", copy)):
                 with self.subTest(tool):
                     shown = run(tool=tool, cwd=cwd).stdout
-                    best = shlex.split(re.search(r"Which bid leaves me the most\?\n    (.+)", shown)[1])
-                    self.assertEqual(best[:2], ["python3", str(tool)])
-                    result = run(*best[2:], tool=best[1], cwd=cwd)
+                    best, = printed(re.search(r"Which bid leaves me the most\?\n(.+)", shown)[1])
+                    self.assertEqual(best[0], str(tool))
+                    result = run(*best[1:], tool=best[0], cwd=cwd)
                     self.assertEqual((result.returncode, result.stderr), (0, ""))
                     self.assertIn("Highest funded mean net  Ridge", result.stdout)
 
@@ -80,11 +91,12 @@ runpy.run_path(sys.argv[0], run_name="__main__")
                 if other in cell:
                     named |= theirs
             sheets[question] = named
-        menu = re.findall(r"^  (.+\?)\n    python3 (.+)$", run().stdout, re.MULTILINE)
+        menu = [(question, printed(line)[0])
+                for question, line in re.findall(r"^  (.+\?)\n(    .+)$", run().stdout, re.MULTILINE)]
         self.assertEqual({question for question, _ in menu}, set(sheets))
         for question, command in menu:
             with self.subTest(question):
-                watched = subprocess.run([sys.executable, "-B", "-c", self.WATCH, *shlex.split(command)],
+                watched = subprocess.run([sys.executable, "-B", "-c", self.WATCH, *command],
                                          capture_output=True, text=True, cwd=ROOT, timeout=60)
                 opened = {Path(line).name for line in re.findall(r"^opened (.+)$", watched.stderr, re.MULTILINE)}
                 self.assertEqual(opened, sheets[question])
@@ -107,8 +119,7 @@ class Spreadsheets(unittest.TestCase):
         return f"{int(day[2])}/{int(day[3])}/{day[1]}" if day else value
 
     def test_every_question_reads_sheets_that_excel_saved(self):
-        commands = [shlex.split(c) for c in re.findall(r"^    python3 (.+)$", self.run_copy(["timber_sale"]).stdout,
-                                                       re.MULTILINE)]
+        commands = printed(self.run_copy(["timber_sale"]).stdout)
         before = [self.run_copy(c) for c in commands]
         dates = 0
         for path in (self.root / "timber_sale").rglob("*.csv"):
@@ -287,7 +298,7 @@ class Interview(unittest.TestCase):
     def test_the_next_step_says_which_sheet_it_needs(self):
         self.folder = self.folder.with_name("Hill Tract")
         shown = self.new("", "150000", *VOLUMES, *OAK, *RIDGE, "").stdout
-        again, audit = (shlex.split(line)[2:] for line in re.findall(r"^  python3 .+$", shown, re.MULTILINE))
+        again, audit = (command[1:] for command in printed(shown, indent=2))
         self.assertEqual(run(*again).returncode, 0)
         self.assertEqual(audit, [str(self.folder), "--audit", "Ridge"])
         for sheet, line in (("tickets.csv", "Hill Tract,Ridge,S-101,Sawlog,green_short_ton,25\n"),

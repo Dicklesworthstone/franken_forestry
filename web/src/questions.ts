@@ -1,10 +1,10 @@
-/** The README's worked examples as a page of questions, grouped by the job they belong to. */
+/** The guide's worked examples as a page of questions, grouped by the job they belong to. */
 import { escape, repo } from "./layout";
 import { icon, title } from "./parts";
 import { picture } from "./pictures";
 import { examples, type Example } from "./readme";
 
-/** Each group runs from its first heading to the next group's, in the README's own order. */
+/** Each group runs from its first heading to the next group's, in the order readme.ts reads the guide. */
 const GROUPS: [first: string, name: string, text: string, art: string, colour: string][] = [
   ["Which timber bid leaves the most cash?", "Selling a tract", "Compare offers, and check whether a loan is worth its cost.", "19", "#c3e069"],
   ["How much can a buyer pay for the standing cut?", "Buying standing timber", "Set a ceiling, pick tracts and know when to walk away.", "17", "#e4b45c"],
@@ -22,10 +22,10 @@ const GROUPS: [first: string, name: string, text: string, art: string, colour: s
 const same = (a: string, b: string) => a.replaceAll("’", "'") === b.replaceAll("’", "'");
 const starts = GROUPS.map(([first]) => {
   const i = examples.findIndex((e) => same(e.title, first));
-  if (i < 0) throw Error(`The README has no question “${first}”`);
+  if (i < 0) throw Error(`The guide has no question “${first}”`);
   return i;
 });
-if (starts.some((s, i) => i > 0 && s <= starts[i - 1]!)) throw Error("The README's questions changed order");
+if (starts.some((s, i) => i > 0 && s <= starts[i - 1]!)) throw Error("The guide's questions changed order");
 export const groups = GROUPS.map(([, name, text, art, colour], i) => ({
   name,
   text,
@@ -39,7 +39,7 @@ const row = (e: Example) =>
   `<a class="card ask" href="${e.url}"><strong>${escape(e.title)}</strong>${e.text ? `<p>${escape(e.text.replace("In this synthetic sale, the", "The"))}</p>` : ""}</a>`;
 
 export function questions() {
-  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>${count} worked examples</p><h1 class="d2">${title("What do you *need to know*?")}</h1><p class="lede">Each question opens an example in the README, with the command to run and the answer it gives. Swap in your own CSV files to work on your own tract.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Get the code</a><a class="btn" href="/#try">How to run it${icon("right")}</a></div></div><nav class="jobs" aria-label="Jobs">${groups
+  return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>${count} worked examples</p><h1 class="d2">${title("What do you *need to know*?")}</h1><p class="lede">Each question opens a worked example, with the command to run and the answer it gives. Swap in your own CSV files to work on your own tract.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Get the code</a><a class="btn" href="/#try">How to run it${icon("right")}</a></div></div><nav class="jobs" aria-label="Jobs">${groups
     .map((g, i) => `<a href="#group-${i + 1}" style="--part:${g.colour}">${picture(g.art, g.colour, false)}<b>${escape(g.name)}</b><span>${g.list.length}</span></a>`)
     .join("")}</nav></div></section>
 <div class="wrap" data-pagefind-body><label class="filter" data-filter hidden>${icon("search")}<span class="sr">Filter questions</span><input type="search" placeholder="Try loan, truck, cruise or invoice" autocomplete="off" spellcheck="false"><output aria-live="polite">${count}</output></label>${groups

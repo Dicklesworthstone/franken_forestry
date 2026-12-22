@@ -1,0 +1,229 @@
+/**
+ * The shape of a loblolly pine. Branches come off the trunk in rings, two or three rings for each year's growth, each
+ * ring three to five branches. They rise steeply near the top, level off lower down and turn up at their tips. Needles
+ * stay on the last two or three years of wood, so the inside of the crown is bare. Below the live crown a plantation pine
+ * keeps a ladder of dead branches. Everything is placed as a share of the tree, so one shape serves a tree as it grows,
+ * while needles and bark keep their true size.
+ */
+import { BufferGeometry, Float32BufferAttribute, Quaternion, Uint16BufferAttribute, Uint32BufferAttribute, Vector3 } from "three";
+import { rng } from "../figures/lib";
+import { COLS, frame, ROWS, SHOOT, SPRAY } from "./needles";
+
+/** The crown's outline, the same curve the sway model uses: widest a third of the way up. */
+export const reach = (t: number) => (t < 0.33 ? 0.62 + 0.38 * Math.sin(((t / 0.33) * Math.PI) / 2) : Math.max(0, (1 - t) / 0.67) ** 0.72);
+
+/** Points on a crown: height as a share of the live crown, place around it in crown radii, and what is added in metres. */
+class Parts {
+  offset: number[] = [];
+  place: number[] = [];
+  /** Height share, how freely it moves, the branch it is on, and light reaching it. */
+  about: number[] = [];
+  normal: number[] = [];
+  uv: number[] = [];
+  index: number[] = [];
+  get count() {
+    return this.offset.length / 3;
+  }
+  geometry() {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(this.offset, 3));
+    g.setAttribute("place", new Float32BufferAttribute(this.place, 3));
+    g.setAttribute("about", new Float32BufferAttribute(this.about, 4));
+    g.setAttribute("normal", new Float32BufferAttribute(this.normal, 3));
+    g.setAttribute("uv", new Float32BufferAttribute(this.uv, 2));
+    g.setIndex(this.count > 65535 ? new Uint32BufferAttribute(this.index, 1) : new Uint16BufferAttribute(this.index, 1));
+    return g;
+  }
+}
+
+interface Path {
+  t: number;
+  /** In crown radii. */
+  points: Vector3[];
+  /** In metres, for a crown two metres in radius. */
+  thick: (s: number) => number;
+  free: (s: number) => number;
+  branch: number;
+  light: (s: number) => number;
+}
+function tube(out: Parts, path: Path, sides: number) {
+  const first = out.count;
+  const { points } = path;
+  let f = frame(points[1]!.clone().sub(points[0]!));
+  points.forEach((p, i) => {
+    const run = points[Math.min(i + 1, points.length - 1)]!.clone().sub(points[Math.max(i - 1, 0)]!).normalize();
+    // Carry the ring along the branch without letting it spin.
+    const q = new Quaternion().setFromUnitVectors(f.y, run);
+    f = { x: f.x.clone().applyQuaternion(q), y: run, z: f.z.clone().applyQuaternion(q) };
+    const s = i / (points.length - 1);
+    for (let k = 0; k <= sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const n = f.x.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.z, Math.sin(a));
+      const r = path.thick(s);
+      out.offset.push(n.x * r, n.y * r, n.z * r);
+      out.place.push(p.x, p.y, p.z);
+      out.about.push(path.t, path.free(s), path.branch, path.light(s));
+      out.normal.push(n.x, n.y, n.z);
+      out.uv.push(k / sides, s);
+    }
+    if (i)
+      for (let k = 0; k < sides; k++) {
+        const a = first + (i - 1) * (sides + 1) + k;
+        out.index.push(a, a + sides + 1, a + 1, a + 1, a + sides + 1, a + sides + 2);
+      }
+  });
+}
+
+/** A flat card showing one cell of the needle texture. `y` runs along the shoot. */
+function card(out: Parts, t: number, place: Vector3, middle: Vector3, x: Vector3, y: Vector3, size: number, cell: [number, number], flip: boolean, free: number, branch: number, light: number, face: Vector3) {
+  const first = out.count;
+  for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    out.offset.push(...middle.clone().addScaledVector(x, (cx * size) / 2).addScaledVector(y, (cy * size) / 2).toArray());
+    out.place.push(place.x, place.y, place.z);
+    out.about.push(t, free, branch, light);
+    out.normal.push(face.x, face.y, face.z);
+    const u = (flip ? -cx : cx) * 0.5 + 0.5;
+    // Half a texel is kept back so neighbouring cells never bleed in.
+    out.uv.push((cell[0] + 0.004 + u * 0.992) / COLS, (cell[1] + 0.004 + (cy * 0.5 + 0.5) * 0.992) / ROWS);
+  }
+  out.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+}
+
+export interface Shape {
+  wood: BufferGeometry;
+  leaf: BufferGeometry;
+  branches: number;
+  shoots: number;
+}
+/** How closely a tree is drawn: 2 has every shoot, for trees you can walk up to, 1 shares shoots, and 0 is for the back rows. */
+export type Grade = 0 | 1 | 2;
+export function pine(seed: number, grade: Grade): Shape {
+  const fine = grade === 2;
+  const u = rng(seed);
+  const wood = new Parts();
+  const leaf = new Parts();
+  let branch = 0;
+  let shoots = 0;
+  const lean = u() * Math.PI * 2;
+  const turnOf = (a: number, tilt: number) => new Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt));
+
+  const tuft = (t: number, place: Vector3, dir: Vector3, free: number, light: number) => {
+    shoots++;
+    const f = frame(dir);
+    const spin = u() * Math.PI;
+    const x = f.x.clone().multiplyScalar(Math.cos(spin)).addScaledVector(f.z, Math.sin(spin));
+    const z = new Vector3().crossVectors(x, f.y);
+    const cell = Math.floor(u() * COLS);
+    const size = (fine ? SHOOT : grade ? SPRAY : SPRAY * 1.3) * (0.86 + 0.26 * u());
+    const row = fine ? 0 : 2;
+    // Light falls on a shoot as part of the crown, so cards share a direction that points out of it.
+    const face = new Vector3(place.x, 0.35 + 0.5 * t, place.z).normalize().lerp(dir, 0.35).normalize();
+    const middle = f.y.clone().multiplyScalar(size * (fine ? 0.3 : 0.12));
+    card(leaf, t, place, middle, x, f.y, size, [cell, row], u() < 0.5, free, branch, light, face);
+    if (grade) card(leaf, t, place, middle, z, f.y, size, [(cell + 1) % COLS, row], u() < 0.5, free, branch, light, face);
+    card(leaf, t, place, middle.clone().multiplyScalar(1.25), x, z, size, [cell, row + 1], false, free, branch, light, face);
+  };
+
+  // The leader and the rings of live branches.
+  const rings: { t: number; n: number }[] = [];
+  for (let t = 0.0; t < 0.985; t += (0.043 + 0.026 * u()) * (1 - 0.45 * t)) rings.push({ t, n: 3 + Math.floor(u() * 2.4) });
+  let turn = u() * 6;
+  for (const ring of rings) {
+    turn += 0.9 + u();
+    for (let k = 0; k < ring.n; k++) {
+      if (u() < 0.06) continue;
+      branch++;
+      const t = ring.t + 0.01 * (u() - 0.5);
+      const a = turn + (k / ring.n) * Math.PI * 2 + (u() - 0.5) * 0.6;
+      // Neighbours and chance make some branches longer than others, and one side of the crown fuller.
+      const long = reach(t) * (0.72 + 0.36 * u()) * (1 + 0.13 * Math.cos(a - lean));
+      const tilt = 0.55 + 0.95 * (1 - t) ** 0.8 + (u() - 0.5) * 0.16;
+      const rise = 1 / Math.tan(Math.max(0.35, tilt));
+      const sag = 0.1 + 0.32 * (1 - t);
+      const swerve = (u() - 0.5) * 0.35;
+      const at = (s: number) => {
+        const r = long * s;
+        const b = a + swerve * s * s;
+        return new Vector3(Math.cos(b) * r, long * (rise * s - sag * s * s + 0.3 * s ** 4), Math.sin(b) * r);
+      };
+      const steps = fine ? 7 : grade ? 4 : 2;
+      const width = 0.007 + 0.021 * long * (1.15 - 0.5 * t);
+      const light = (s: number) => Math.min(1, 0.3 + 0.7 * s * (0.5 + 0.5 * t) + 0.35 * t);
+      tube(wood, { t, points: Array.from({ length: steps + 1 }, (_, i) => at(i / steps)), thick: (s) => width * (1 - 0.78 * s), free: (s) => s * s * long, branch, light }, fine ? 5 : grade ? 3 : 2);
+      // Side branches leave the outer part of the branch, left and right in turn, and carry the needles.
+      const n = Math.max(1, Math.round((fine ? 13 : grade ? 5 : 2.4) * long * (0.8 + 0.4 * u())));
+      for (let i = 0; i <= n; i++) {
+        const s = i === n ? 1 : 0.34 + 0.62 * ((i + 0.6 * u()) / n);
+        const root = at(s);
+        const ahead = at(Math.min(1, s + 0.04)).sub(at(s - 0.04)).normalize();
+        if (i === n) {
+          tuft(t, root, ahead.lerp(new Vector3(0, 1, 0), 0.25).normalize(), long, light(1));
+          continue;
+        }
+        const f = frame(ahead);
+        const side = (i % 2 ? 1 : -1) * (0.7 + 0.35 * u());
+        const way = ahead
+          .clone()
+          .multiplyScalar(Math.cos(side))
+          .addScaledVector(f.x, Math.sin(side))
+          .addScaledVector(new Vector3(0, 1, 0), 0.12 + 0.3 * u())
+          .normalize();
+        const l = Math.max(0.05, 0.42 * long * (1.08 - s) + 0.05) * (0.7 + 0.6 * u());
+        const tip = (v: number) => root.clone().addScaledVector(way, l * v).add(new Vector3(0, 0.12 * l * v * v, 0));
+        if (fine) tube(wood, { t, points: [root, tip(0.5), tip(1)], thick: (v) => (0.0035 + 0.006 * l) * (1 - 0.4 * v), free: () => s * s * long, branch, light: () => light(s) }, 3);
+        const each = fine ? 1 + Math.floor(l * 11 + u()) : 1;
+        for (let j = 0; j < each; j++) {
+          const v = j === 0 ? 1 : 1 - (j / each) * 0.85;
+          const b = u() * Math.PI * 2;
+          const dir = j === 0 ? way.clone() : way.clone().addScaledVector(turnOf(b, 1.2), 0.75);
+          tuft(t, tip(v), dir.lerp(new Vector3(0, 1, 0), 0.22 + 0.12 * u()).normalize(), s * s * long, light(s) * (0.8 + 0.2 * v));
+        }
+      }
+    }
+  }
+  // The leader: this year's growth stands straight up with a ring of young shoots below it.
+  tuft(0.992, new Vector3(), new Vector3(0, 1, 0), 0, 1);
+  for (let k = 0; k < (fine ? 5 : 2); k++) tuft(0.972 + 0.008 * u(), new Vector3(), turnOf(k * 1.3 + u(), 0.75), 0, 1);
+
+  // Dead branches below the crown, dry, grey, sagging and mostly snapped short.
+  const dead = [5, 14, 34][grade]!;
+  for (let k = 0; k < dead; k++) {
+    branch++;
+    const t = -0.02 - 1.15 * u() ** 1.25;
+    const a = u() * Math.PI * 2;
+    const long = (0.12 + 0.5 * u() ** 2) * (1 + 0.5 * t);
+    if (long < 0.05) continue;
+    const drop = 0.1 + 0.5 * u();
+    const kink = (u() - 0.5) * 0.4;
+    const at = (s: number) => new Vector3(Math.cos(a + kink * s) * long * s, long * (0.12 * s - drop * s * s), Math.sin(a + kink * s) * long * s);
+    const w = 0.004 + 0.016 * long;
+    tube(wood, { t, points: [0, 0.35, 0.7, 1].map(at), thick: (s) => w * (1 - 0.6 * s), free: () => 0, branch: -branch, light: () => 0.55 }, fine ? 4 : 3);
+    if (fine && long > 0.25)
+      for (let j = 0; j < 3; j++) {
+        const s = 0.35 + 0.2 * j;
+        const root = at(s);
+        const b = a + (j % 2 ? 0.9 : -0.9);
+        tube(wood, { t, points: [root, root.clone().add(new Vector3(Math.cos(b), -0.35, Math.sin(b)).multiplyScalar(long * 0.3))], thick: (v) => 0.003 * (1 - 0.5 * v), free: () => 0, branch: -branch, light: () => 0.55 }, 3);
+      }
+  }
+  return { wood: wood.geometry(), leaf: leaf.geometry(), branches: branch, shoots };
+}
+
+/** A trunk one unit tall: rings closer together at the foot, where it flares into the roots. */
+export function trunk(sides: number, rings: number) {
+  const place: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const s = (i / rings) ** 1.5;
+    for (let k = 0; k <= sides; k++) place.push((k / sides) * Math.PI * 2, s, 0);
+    if (i)
+      for (let k = 0; k < sides; k++) {
+        const a = (i - 1) * (sides + 1) + k;
+        index.push(a, a + sides + 1, a + 1, a + 1, a + sides + 1, a + sides + 2);
+      }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(place, 3));
+  g.setIndex(index);
+  return g;
+}

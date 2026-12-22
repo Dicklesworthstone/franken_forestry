@@ -10,7 +10,7 @@ const repo = join(import.meta.dir, "../..");
 test("the terminal output on the front page is what the tool prints today", () => {
   for (const [id, , args] of runs) {
     // Finding discrepancies is the expected outcome of the sample audit.
-    const done = Bun.spawnSync(["python3", "-BI", "tools/timber_sale", ...args.split(" ")], { cwd: repo });
+    const done = Bun.spawnSync(["python3", "-BI", "timber_sale", ...args.split(" ")], { cwd: join(repo, "tools") });
     expect(done.exitCode, `${id}: ${done.stderr}`).toBe(id === "audit" ? 1 : 0);
     expect(done.stdout.toString(), `${id}: ${done.stderr}`).toBe(readFileSync(join(import.meta.dir, "model/output", `${id}.txt`), "utf8"));
   }

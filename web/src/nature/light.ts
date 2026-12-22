@@ -1,0 +1,298 @@
+/**
+ * Light and air for the outdoor scenes: one sun with a shadow map, a sky that lights the shade, mist that the sun has to
+ * shine through, and the last step that turns light into colours for a screen. The shafts of light between the trees
+ * are the shadow map itself, added up along each line of sight. Nothing is painted on.
+ */
+import {
+  DepthTexture,
+  FloatType,
+  GLSL3,
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  OrthographicCamera,
+  PlaneGeometry,
+  RawShaderMaterial,
+  RGBAFormat,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  type PerspectiveCamera,
+  type WebGLRenderer,
+} from "three";
+
+/** Heights above the ground, in metres, at which the sun is measured under tall trees. */
+const TALL = [0.05, 2.4, 5, 8, 11.5, 15.5, 20, 25];
+
+/** What every lit shader can use. */
+export const LIGHT = `
+uniform vec3 sun, sunlight, skylight, earthlight, eye;
+uniform mat4 shadeFrom;
+uniform sampler2D shadeLow, shadeHigh;
+uniform float hilly, slope, mist, mistHigh, HIGH[8];
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+/* The lie of the land. */
+float ground(vec2 p) { return slope * p.x + hilly * (0.32 * sin(p.x * 0.07 + 1.1) + 0.28 * sin(p.y * 0.09 + p.x * 0.03)); }
+/* How much of the sun gets to a point: 0 in shadow, 1 in the open. Two textures hold the share of sunlight that gets
+   down to eight heights above the ground, blurred by as much as the sun's own width blurs a shadow. Something solid asks
+   a little higher up, so that it does not stand in its own shadow. */
+float lit(vec3 w, float over) {
+  vec3 q = (shadeFrom * vec4(w, 1.0)).xyz * 0.5 + 0.5;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 1.0;
+  float h = w.y - ground(w.xz) + over;
+  vec4 a = texture(shadeLow, q.xy), b = texture(shadeHigh, q.xy);
+  float v[9] = float[9](a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w, 1.0);
+  for (int i = 0; i < 7; i++) if (h < HIGH[i + 1]) return mix(v[i], v[i + 1], clamp((h - HIGH[i]) / (HIGH[i + 1] - HIGH[i]), 0.0, 1.0));
+  return mix(v[7], 1.0, clamp((h - HIGH[7]) / 6.0, 0.0, 1.0));
+}
+/* Squeezes light into 0..1 while the edges of needles are averaged with the bright sky behind. finish() undoes it. */
+vec3 tame(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+/* Light from the sky and off the ground, for a surface facing n that sees a share of it. */
+vec3 ambient(vec3 n, float open) { return mix(earthlight, skylight, n.y * 0.5 + 0.5) * open; }
+vec3 air(vec3 dir) {
+  float up = max(dir.y, 0.0), toward = max(dot(dir, sun), 0.0);
+  vec3 c = mix(skylight * 1.9, skylight * vec3(0.62, 0.82, 1.18), 1.0 - exp(-up * 3.2));
+  c += sunlight * (0.045 * pow(toward, 4.0) + 0.12 * pow(toward, 24.0) + 0.5 * pow(toward, 900.0));
+  return c;
+}`;
+
+const FULL = `precision highp float; in vec3 position; out vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+/* Marches from the eye to whatever is behind the pixel, adding the light the mist sends back where the sun reaches it. */
+const MARCH = `precision highp float;
+in vec2 at; out vec4 colour;
+uniform highp sampler2D depth; uniform mat4 unview; uniform vec2 pixels; uniform int steps;
+${LIGHT}
+void main() {
+  float z = texture(depth, at).r;
+  vec4 far = unview * vec4(at * 2.0 - 1.0, z * 2.0 - 1.0, 1.0);
+  vec3 to = far.xyz / far.w - eye; float reach = min(length(to), 150.0); to = normalize(to);
+  float toward = dot(to, sun);
+  // Mist sends most light onward, so shafts are bright looking toward the sun (Henyey and Greenstein, 1941).
+  float g = 0.72, lobe = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toward, 1.5) * 0.0796;
+  float start = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+  float pass = 1.0; vec3 sum = vec3(0.0); float before = 0.0;
+  for (int i = 0; i < steps; i++) {
+    float s = (float(i) + start) / float(steps), t = reach * s * s, dt = t - before; before = t;
+    vec3 w = eye + to * t;
+    float thick = mist * exp(-max(w.y, 0.0) / mistHigh);
+    float on = lit(w, 0.0);
+    float took = 1.0 - exp(-thick * dt);
+    // Under the crowns most of the sky is hidden from the mist too.
+    sum += pass * took * (sunlight * on * lobe * 2.2 + skylight * mix(0.16, 0.55, on));
+    pass *= 1.0 - took;
+  }
+  colour = vec4(sum, pass);
+}`;
+/* Turns the sun's depth map into the share of light that gets down to each height. */
+const SOFTEN = `precision highp float;
+in vec2 at; layout(location = 0) out vec4 low; layout(location = 1) out vec4 high;
+uniform highp sampler2D sharp; uniform mat4 shadeBack; uniform vec2 gap;
+${LIGHT}
+void main() {
+  low = high = vec4(0.0);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    vec2 p = at + (vec2(x, y) - 1.5) * gap;
+    vec4 w = shadeBack * vec4(vec3(p, texture(sharp, p).r) * 2.0 - 1.0, 1.0);
+    float h = w.y - ground(w.xz);
+    low += step(h, vec4(HIGH[0], HIGH[1], HIGH[2], HIGH[3])); high += step(h, vec4(HIGH[4], HIGH[5], HIGH[6], HIGH[7]));
+  }
+  low /= 16.0; high /= 16.0;
+}`;
+const FINISH = `precision highp float;
+in vec2 at; out vec4 colour;
+uniform sampler2D scene; uniform highp sampler2D depth, thin; uniform sampler2D fog; uniform vec2 small; uniform float exposure, near, far;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float line(float z) { return near * far / (far - z * (far - near)); }
+/* Narkowicz's fit to the ACES film curve. */
+vec3 film(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+  float z = line(texture(depth, at).r);
+  // The mist was worked out on fewer pixels. Take it from neighbours at the same distance, so edges stay sharp.
+  vec4 mistSum = vec4(0.0); float weight = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 q = at + vec2(x, y) * small;
+    float w = 1.0 / (0.02 + abs(line(texture(depth, q).r) - z) / z);
+    mistSum += texture(fog, q) * w; weight += w;
+  }
+  vec4 m = mistSum / weight;
+  vec3 c = texture(scene, at).rgb;
+  c = c / max(1.0 - max(c.r, max(c.g, c.b)), 0.002) * m.a + m.rgb;
+  c = film(c * exposure);
+  c = mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  colour = vec4(c + (hash(gl_FragCoord.xy + 0.5) - 0.5) / 255.0, 1.0);
+}`;
+
+const SKY_V = `precision highp float; in vec3 position; uniform mat4 projectionMatrix, viewMatrix; out vec3 vd;
+void main() {
+  vd = transpose(mat3(viewMatrix)) * vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}`;
+const SKY_F = `precision highp float; in vec3 vd; layout(location = 0) out vec4 colour; ${LIGHT} void main() { colour = vec4(tame(air(normalize(vd))), 1.0); }`;
+
+/** The sun is half a degree across, so the edge of a shadow cast from sixteen metres up is this many metres wide. */
+const SUN_BLUR = 0.15;
+
+export interface Day {
+  sun: Vector3;
+  sunlight: Vector3;
+  skylight: Vector3;
+  earthlight: Vector3;
+  mist: number;
+  mistHigh: number;
+  exposure: number;
+  /** 1 for the rolling floor of the stand, 0 for flat ground. */
+  hilly: number;
+  /** Eight heights above the ground at which the sun is measured, if not those of a tall stand. */
+  heights?: number[];
+  /** How wide the blur at a shadow's edge is, in metres. */
+  blur?: number;
+}
+
+export class Studio {
+  /** Shared by every material in the scene. */
+  readonly uniforms: Record<string, { value: unknown }>;
+  readonly sunCamera = new OrthographicCamera();
+  private readonly shade: WebGLRenderTarget;
+  private readonly soft: WebGLRenderTarget;
+  private readonly soften: RawShaderMaterial;
+  private main!: WebGLRenderTarget;
+  private fog!: WebGLRenderTarget;
+  private readonly screen = new Mesh(new PlaneGeometry(2, 2));
+  private readonly pane = new Scene();
+  private readonly flat = new OrthographicCamera();
+  private readonly march: RawShaderMaterial;
+  private readonly finish: RawShaderMaterial;
+
+  constructor(
+    private readonly renderer: WebGLRenderer,
+    private readonly day: Day,
+    private readonly quality: { shade: number; steps: number; share: number },
+  ) {
+    this.shade = new WebGLRenderTarget(quality.shade, quality.shade, { minFilter: NearestFilter, magFilter: NearestFilter });
+    this.shade.depthTexture = new DepthTexture(quality.shade, quality.shade, FloatType);
+    this.soft = new WebGLRenderTarget(1024, 1024, { count: 2, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+    this.uniforms = {
+      sun: { value: day.sun.clone().normalize() },
+      sunlight: { value: day.sunlight },
+      skylight: { value: day.skylight },
+      earthlight: { value: day.earthlight },
+      eye: { value: new Vector3() },
+      shadeFrom: { value: new Matrix4() },
+      shadeLow: { value: this.soft.textures[0] },
+      shadeHigh: { value: this.soft.textures[1] },
+      hilly: { value: day.hilly },
+      slope: { value: 0 },
+      HIGH: { value: day.heights ?? TALL },
+      mist: { value: day.mist },
+      mistHigh: { value: day.mistHigh },
+    };
+    const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) =>
+      new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: FULL, fragmentShader, uniforms, blending: NoBlending, depthTest: false, depthWrite: false });
+    this.soften = pass(SOFTEN, { ...this.uniforms, shadeLow: { value: null }, shadeHigh: { value: null }, sharp: { value: this.shade.depthTexture }, shadeBack: { value: new Matrix4() }, gap: { value: new Vector2() } });
+    this.march = pass(MARCH, { ...this.uniforms, depth: { value: null }, unview: { value: new Matrix4() }, steps: { value: quality.steps } });
+    this.finish = pass(FINISH, { scene: { value: null }, depth: { value: null }, fog: { value: null }, small: { value: new Vector2() }, exposure: { value: day.exposure }, near: { value: 0.1 }, far: { value: 100 } });
+    this.screen.frustumCulled = false;
+    this.pane.add(this.screen);
+  }
+
+  /** The nearest thing to the sun along each of its rays. */
+  get depths() {
+    return this.shade.depthTexture!;
+  }
+  /** The sky behind everything, in the light of the day. */
+  sky() {
+    const m = new RawShaderMaterial({ glslVersion: GLSL3, uniforms: this.uniforms, vertexShader: SKY_V, fragmentShader: SKY_F, blending: NoBlending, depthWrite: false });
+    const mesh = new Mesh(this.screen.geometry, m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -1;
+    return mesh;
+  }
+
+  /** `w` and `h` are in real pixels. */
+  resize(w: number, h: number) {
+    this.main?.dispose();
+    this.fog?.dispose();
+    this.main = new WebGLRenderTarget(w, h, { samples: 4, type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter });
+    this.main.depthTexture = new DepthTexture(w, h);
+    const s = this.quality.share;
+    this.fog = new WebGLRenderTarget(Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+    (this.finish.uniforms.small!.value as Vector2).set(1 / this.fog.width, 1 / this.fog.height);
+  }
+
+  /** Sets how thick the mist is and how long the picture is exposed. */
+  expose(exposure: number, mist: number) {
+    this.finish.uniforms.exposure!.value = exposure;
+    this.uniforms.mist!.value = mist;
+  }
+
+  /** Points the sun's camera at a box around `middle`. */
+  aim(middle: Vector3, half: number, deep: number) {
+    const sun = this.uniforms.sun!.value as Vector3;
+    const c = this.sunCamera;
+    Object.assign(c, { left: -half, right: half, top: half, bottom: -half, near: 0, far: deep * 2 });
+    c.position.copy(middle).addScaledVector(sun, deep);
+    c.lookAt(middle);
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+    (this.uniforms.shadeFrom!.value as Matrix4).multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    (this.soften.uniforms.shadeBack!.value as Matrix4).copy(this.uniforms.shadeFrom!.value as Matrix4).invert();
+    (this.soften.uniforms.gap!.value as Vector2).setScalar((this.day.blur ?? SUN_BLUR) / 4 / (half * 2));
+  }
+
+  /** Has the graphics driver build every shader in the background, so that the first picture does not hold up the page. */
+  async warm(scene: Scene, camera: PerspectiveCamera, ...casters: Scene[]) {
+    const passes = [this.soften, this.march, this.finish].map((m) => {
+      const s = new Scene();
+      s.add(new Mesh(this.screen.geometry, m));
+      return s;
+    });
+    await Promise.all([this.renderer.compileAsync(scene, camera), ...[...casters, ...passes].map((s) => this.renderer.compileAsync(s, this.sunCamera))]);
+  }
+  /** Draws what the sun can see. Call it when something that throws a shadow has moved. */
+  cast(...casters: Scene[]) {
+    this.renderer.setRenderTarget(this.shade);
+    this.renderer.clear();
+    for (const c of casters) this.renderer.render(c, this.sunCamera);
+    this.screen.material = this.soften;
+    this.renderer.setRenderTarget(this.soft);
+    this.renderer.render(this.pane, this.flat);
+    this.renderer.setRenderTarget(null);
+  }
+
+  render(scene: Scene, camera: PerspectiveCamera) {
+    const { renderer, screen } = this;
+    (this.uniforms.eye!.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+    renderer.setRenderTarget(this.main);
+    renderer.clear();
+    renderer.render(scene, camera);
+    screen.material = this.march;
+    this.march.uniforms.depth!.value = this.main.depthTexture;
+    (this.march.uniforms.unview!.value as Matrix4).multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    renderer.setRenderTarget(this.fog);
+    renderer.render(this.pane, this.flat);
+    screen.material = this.finish;
+    const f = this.finish.uniforms;
+    f.scene!.value = this.main.texture;
+    f.depth!.value = this.main.depthTexture;
+    f.fog!.value = this.fog.texture;
+    f.near!.value = camera.near;
+    f.far!.value = camera.far;
+    renderer.setRenderTarget(null);
+    renderer.render(this.pane, this.flat);
+  }
+
+  dispose() {
+    this.shade.dispose();
+    this.soft.dispose();
+    this.soften.dispose();
+    this.main?.dispose();
+    this.fog?.dispose();
+    this.march.dispose();
+    this.finish.dispose();
+    this.screen.geometry.dispose();
+  }
+}

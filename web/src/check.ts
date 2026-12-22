@@ -65,7 +65,12 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
 
 const kit = "/downloads/fforest-web-source.zip";
 assert(pages.get("/")?.links.has(kit), "The browser client source should be downloadable from the home page.");
+assert(pages.get("/")?.links.has("/downloads/ff-machines-source.zip"), "The physics source should be downloadable from the home page.");
 assert(readFileSync(join(out, kit)).equals(readFileSync(join(root, "static", kit))), "Browser client source changed during the build.");
+
+const calculator = readFileSync(join(out, "/downloads/timber-sale.zip"));
+assert(calculator.length > 50_000 && calculator.toString("latin1", 0, 2) === "PK", "The calculator download is not a zip.");
+assert(pages.get("/")?.links.has("/downloads/timber-sale.zip"), "The home page should offer the calculator.");
 
 let checked = 0;
 for (const [sourcePath, { links }] of pages) {

@@ -1,4 +1,5 @@
 import { blurbs } from "./blurbs";
+import { calculator } from "./calculator";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { bytes as engineBytes, kilobytes } from "./engine/bake";
@@ -26,7 +27,7 @@ function emit(path: string, data: string | Uint8Array) {
 }
 const hash = (data: string | Uint8Array) => Bun.hash(data).toString(16).padStart(16, "0").slice(0, 10);
 /** Files the build writes in place of their copy in static/. */
-const built = new Map<string, string | Uint8Array>();
+const built = new Map<string, string | Uint8Array>([[calculator.url, calculator.bytes]]);
 // The home page's stylesheet, followed by each figure's own (static/fig/*.css), as one file.
 const figDir = join(root, "static/fig");
 built.set(
@@ -71,6 +72,10 @@ if (!client || !worker) throw Error("Missing the home bundle or the engine's wor
 /** The compiled Rust, under a name that changes with its contents. */
 const engine = `/assets/engine-${hash(engineBytes)}.wasm`;
 emit(engine, engineBytes);
+/** The Rust that moves the 3D scenes. */
+const machineBytes = readFileSync(join(root, "wasm/machines/ff_machines_bg.wasm"));
+const machines = `/assets/machines-${hash(machineBytes)}.wasm`;
+emit(machines, machineBytes);
 
 /* ---------- Pages ---------- */
 /** A page's share card, drawn by `bun run stills`. A page without one yet shows the home card. */
@@ -101,7 +106,7 @@ page({
   title: "FrankenForestry · Cut the forest here first",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
-  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
 });
 page({
   path: "/questions/",

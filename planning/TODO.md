@@ -3,6 +3,51 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Rebuild every 3D model on the site on real physics (ff-wp-18-r70.6)
+
+The physics is a separate Rust crate on FrankenSim. The site keeps the wasm
+and a zip of the source.
+
+- [x] Forest behind the headline: loblolly bark, needles, crowns and taper,
+  sway from each pine's own stiffness, cut pines that fall under their weight.
+- [ ] Log truck: diesel, clutch, ten-speed gearbox, drive axles, springs,
+  tires and a load of logs, all drawn from the simulated shafts and joints.
+  Put it on a road with a cutaway view, then use it in the haul scene.
+- [ ] Log loader: hydraulic cylinders, slew ring and pinion, and a grapple
+  that carries logs.
+- [ ] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
+- [ ] Trees in the haul and lidar scenes use the new pines.
+- [ ] Retake the still pictures and share images.
+- [ ] Say on the bead what is modelled and what is simplified.
+
+## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
+
+- [x] Give the calculator a menu and a guided new sale (`953f28af`).
+- [x] Name a missing sheet, its columns and an example (`ebe30561`).
+- [x] Print commands that work wherever the tool was unpacked (`6e65617d`).
+- [x] Stop recommending a bid that loses money (`2d1cfd70`, ff-mmx0).
+- [x] Show a mistyped option without the full flag list (`983d2f99`).
+- [x] List the sheets each question reads and test the list (`013242d6`).
+- [x] Offer `timber-sale.zip` on the home page and in the README. The build
+  makes it from `tools/timber_sale`.
+- [x] Move the README's worked examples to `docs/guide` by topic, with the
+  question links on the site.
+- [x] Read sheets that Excel has saved (`9c84b9cb`, ff-wp-18-r70.5).
+- [x] Run the README's Rust example on a worker. `--settled 230` gave every
+  figure quoted beside it: $360 in cash, $1,422 to $2,070 with the forest.
+- [x] Run the calculator on Windows with Python 3.14.9. The sale, dispatch,
+  replan and guided sale tests passed there.
+- [ ] Run the portfolio, collections and next-loads tests on Windows.
+
+## Finish the ordered CI fixture (ff-bd-021-6mo)
+
+- [ ] Run `bash e2e/xtask_ci.sh` to the end. It has never completed.
+  Record the result on the bead and fix any product failure.
+- [ ] Owner: name a build host for `registries/hosts.toml` and allow a local
+  macOS `xtask ci` on `mac-arm64-01`. 617 beads wait on this pair of receipts.
+- [ ] Owner: approve the BD-115 selection, publisher contacts, terms and
+  mirror account. 504 beads wait on the first live capture.
+
 ## Verify what the guided timber sale tells a seller (ff-mmx0)
 
 - [x] Reproduce misleading summaries against the saved JSON report at

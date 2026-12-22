@@ -1,4 +1,4 @@
-/** The README's worked examples, with the address GitHub gives each heading. */
+/** The guide's worked examples, with the address GitHub gives each heading. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repo } from "./layout";
@@ -11,7 +11,8 @@ export interface Example {
   /** What the example's commands need. */
   runs: "Python" | "Rust" | "";
 }
-const source = readFileSync(join(import.meta.dir, "../../README.md"), "utf8");
+/** In the order the questions page groups them. */
+const GUIDE = ["bids-and-tracts", "loads-and-payments", "policies-and-episodes", "stands-and-property", "cruise-and-timing", "data-and-forecasts"];
 const slug = (s: string) =>
   s
     .toLowerCase()
@@ -46,9 +47,9 @@ function finding(paragraphs: string[]) {
 const spoken = (s: string) => (/--|\.json|\.csv|\$availability|SHA-256|worker|repository|revision|register to/.test(s) || /^(Run|Use|Add|Append|Keep|Reuse|Vary|Freeze|After a|As )/.test(s) ? "" : s);
 
 export const examples: Example[] = [];
-let fence = false;
 let open: { title: string; lines: string[] } | null = null;
-const seen = new Map<string, number>();
+let seen = new Map<string, number>();
+let page = "";
 const close = () => {
   if (!open) return;
   const body = open.lines.join("\n");
@@ -59,24 +60,30 @@ const close = () => {
   seen.set(base, n + 1);
   examples.push({
     title: plain(open.title),
-    url: `${repo}#${base}${n ? `-${n}` : ""}`,
+    url: `${page}#${base}${n ? `-${n}` : ""}`,
     text: finding(prose.filter((p) => p && !/^[|>#-]/.test(p)).slice(0, 4)) || spoken(opening(plain(first).replace(/:$/, "."), 150)),
     runs: /^\s*(?:DATA=\S+\s+)?python3/m.test(body) ? "Python" : /cargo run|fforest /.test(body) ? "Rust" : "",
   });
 };
-for (const line of source.split("\n")) {
-  if (line.startsWith("```")) fence = !fence;
-  const heading = fence ? null : line.match(/^#{2,4} (.+)$/);
-  if (heading) {
-    close();
-    open = { title: heading[1]!, lines: [] };
-  } else open?.lines.push(line);
+for (const name of GUIDE) {
+  page = `${repo}/blob/main/docs/guide/${name}.md`;
+  seen = new Map();
+  let fence = false;
+  for (const line of readFileSync(join(import.meta.dir, `../../docs/guide/${name}.md`), "utf8").split("\n")) {
+    if (line.startsWith("```")) fence = !fence;
+    const heading = fence ? null : line.match(/^#{2,3} (.+)$/);
+    if (heading) {
+      close();
+      open = { title: heading[1]!, lines: [] };
+    } else open?.lines.push(line);
+  }
+  close();
+  open = null;
 }
-close();
 
-/** The address of a README heading. A heading that has gone stops the build. */
+/** The address of a guide heading. A heading that has gone stops the build. */
 export function readme(title: string) {
   const found = examples.find((e) => e.title === title);
-  if (!found) throw Error(`The README has no heading “${title}”`);
+  if (!found) throw Error(`The guide has no heading “${title}”`);
   return found.url;
 }

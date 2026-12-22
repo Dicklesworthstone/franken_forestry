@@ -28,6 +28,20 @@ function scrolled() {
 addEventListener("scroll", () => (queued ||= requestAnimationFrame(scrolled)), { passive: true });
 scrolled();
 
+/* ---------- Bookmarks ---------- */
+// A chart can settle a little shorter than the space kept for it. Safari can let go of the bookmark before then, and the
+// heading someone opened slides under the header. Put it back until they first scroll.
+if (performance.getEntriesByType("navigation")[0]?.type === "navigate" && location.hash.length > 1) {
+  const settle = new ResizeObserver(() => {
+    const heading = $(":target");
+    if (heading && Math.abs(heading.getBoundingClientRect().top) < innerHeight / 2)
+      heading.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  settle.observe(document.body);
+  for (const kind of ["wheel", "touchstart", "pointerdown", "keydown"])
+    addEventListener(kind, () => settle.disconnect(), { once: true, passive: true });
+}
+
 const menu = $(".menu");
 if (menu) {
   addEventListener("click", (event) => {

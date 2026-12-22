@@ -340,6 +340,8 @@ async function pages() {
 
 async function narrowPlots(page: Page) {
   await mounted(page, "fig-proof");
+  // The figure is taller than a short phone, and its chart waits until enough of it is on screen.
+  await page.evaluate('document.querySelector("#fig-proof [data-host]").scrollIntoView({ block: "center", behavior: "instant" })');
   await page.locator("#fig-proof[data-grown]").waitFor();
   const labelsFit = await page.locator("#fig-proof").evaluate((figure) => {
     const gap = 2;
@@ -482,7 +484,7 @@ async function firstCutBookmark() {
     await held.promise;
     await route.continue();
   });
-  // The chart settles a little shorter than its reserved space, and WebKit lines the bookmark up again a moment later.
+  // The chart settles a little shorter than its reserved space, and the page lines the bookmark up again.
   const location = async () => {
     for (let tries = 0; ; tries++) {
       const cut = await page.locator("#cut").boundingBox();
@@ -498,6 +500,10 @@ async function firstCutBookmark() {
     await page.evaluate(async () => { await document.fonts.ready; });
     assert.equal(await page.locator("#fig-stem input:disabled").count(), 5);
     await location();
+    // Any scroll, even by script, makes Safari let go of the bookmark.
+    await page.evaluate("scrollBy(0, 1)");
+    await page.waitForTimeout(150);
+    await page.evaluate("scrollBy(0, -1)");
   } finally {
     held.resolve();
   }

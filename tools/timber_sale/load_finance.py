@@ -433,13 +433,19 @@ class CollectionGoal(CollectionSteps):
             super().visit(i, cost, net, moves, first)
 
     def dominated(self, cost, upper):
-        if upper < self.target:
-            return True
-        # No continuation can reduce the credit gap or the opening cash needed.
-        least = max(self.credit_gap(), cost - self.cash - self.capacity, self.min_fee - self.cash)
-        if self.calendar:
-            least = max(least, self.boundary.required - self.cash + self.min_fee - upper)
-        return least > self.limit or (least == self.limit and upper < self.at_limit)
+        # No continuation can reduce the credit gap or the opening cash needed. Bound each loan by its
+        # own fee and limit: pooling the lowest fee with the highest limit describes a loan nobody offers.
+        credit = self.credit_gap()
+        for line in self.loans.values():
+            most = upper - line.fee_cents
+            if most < self.target:
+                continue
+            least = max(credit, line.fee_cents - self.cash, cost + line.fee_cents - self.cash - line.limit_cents)
+            if self.calendar:
+                least = max(least, self.boundary.required - self.cash - most)
+            if least < self.limit or (least == self.limit and most >= self.at_limit):
+                return False
+        return True
 
     def evaluate(self, payments, line, amount):
         opening = self.cash + amount

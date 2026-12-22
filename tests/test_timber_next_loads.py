@@ -1295,6 +1295,19 @@ class NextLoads(unittest.TestCase):
         self.assertEqual(replay["offers"]["Local"]["events"], needed["scheduled"]["events"])
         self.assertEqual(replay["offers"]["Local"]["decision_net_cents"], needed["decision_net_cents"])
 
+    def test_collection_goal_bounds_each_loan_by_its_own_fee_and_limit(self):
+        # Small has the lowest fee and Local the highest limit. A bound that pools them never closes a branch,
+        # and with one load more than the example the search used to pass its node limit and refuse.
+        loads, origins = self.read("loads"), self.read("load_origins")
+        extra = next(r for r in loads if r["load"] == "T07")
+        self.write("loads", loads + [dict(extra, load="X00")])
+        self.write("load_origins", origins + [dict(r, load="X00") for r in origins if r["load"] == "T07"])
+        goal = self.job_funded("13449.20", "--finance", "--collect-for", "500", "--collection-cap", "PineCo", "135",
+                               status=1)["collection_goal"]["minimum"]
+        self.assertEqual((goal["collection_cents"], goal["facility"]), (13500, "Local"))
+        self.assertGreaterEqual(goal["decision_net_cents"], 488656)
+        self.assertEqual(goal["one_cent_less"], dict(reason="signing_fee", gap_cents=1))
+
     def test_job_cash_exports_locks_and_bad_options(self):
         for args in [("--next-loads", DAY, "--job-cash", "0", "--budget", "0"),
                      ("--next-loads", DAY, "--cash-floor", "0", "--budget", "1"),

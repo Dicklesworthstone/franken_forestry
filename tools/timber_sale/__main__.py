@@ -31,7 +31,8 @@ from stumpage import compare_stumpage, display_guarantees, display_stumpage, exp
 def main():
     if len(sys.argv) == 1:
         return menu()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, usage="%(prog)s folder [options]   (or no arguments at all for a menu)")
     parser.add_argument("directory", type=Path, help="sale folder or portfolio folder with tracts.csv")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--new", action="store_true",

@@ -54,6 +54,22 @@ class Menu(unittest.TestCase):
                     self.assertIn("Highest funded mean net  Ridge", result.stdout)
 
 
+class Mistakes(unittest.TestCase):
+    def test_a_wrong_option_shows_the_mistake_and_not_every_flag(self):
+        for args, message in ((["--audit", "Ridge", "--jsn"], "error: unrecognized arguments: --jsn"),
+                              (["--buy", "Ridge"], "error: one of the arguments --new --cash"),
+                              (["--cash", "150000", "--portfolio"], "error: --portfolio requires --cash, --crew-days")):
+            with self.subTest(args):
+                result = run("tools/timber_sale/example", *args)
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                usage, error = result.stderr.splitlines()
+                self.assertIn("no arguments at all for a menu", usage)
+                self.assertIn(message, error)
+        shown = run("--help").stdout
+        for flag in ("--new", "--audit", "--next-loads", "--quotes-csv"):
+            self.assertIn(f"\n  {flag}", shown)
+
+
 class Interview(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

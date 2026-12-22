@@ -39,7 +39,13 @@ and a zip of the source.
   figure quoted beside it: $360 in cash, $1,422 to $2,070 with the forest.
 - [x] Run the calculator on Windows with Python 3.14.9. The sale, dispatch,
   replan and guided sale tests passed there.
-- [ ] Run the portfolio, collections and next-loads tests on Windows.
+- [x] Run the portfolio, collections and next-loads tests on Windows with
+  Python 3.14.9. The first two passed at `1a510a08` (56 and 61 tests). One
+  next-loads test ran past its 20 seconds. All 105 passed at `f2ca2bae`.
+- [x] Plan a 13-load shift with two loans. The search used to give up
+  because it bounded every loan by the best terms of both (ff-qrhe).
+- [x] Plan 20-load shifts without hitting the search limit (ff-dzze). The
+  funding steps still refuse at 22 loads.
 
 ## Finish the ordered CI fixture (ff-bd-021-6mo)
 

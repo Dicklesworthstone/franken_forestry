@@ -4,6 +4,7 @@
  */
 import { latest, run } from "../engine/client";
 import { buck, type Bucking, type Log, type LogSpec } from "../engine/jobs";
+import { KIND } from "../parts";
 import { $, clamp, fmt, onWidth, range, rng, spent } from "./lib";
 import { patch } from "./patch";
 
@@ -32,7 +33,11 @@ export const ask = (s: Stem) => buck(s.dbh, tall(s.dbh), s.flaw ? [s.flaw] : [],
 const n = (v: number) => v.toFixed(1);
 const usd = (v: number) => `$${v.toFixed(2)}`;
 /** The two stems, drawn to scale along their length and twice too thick, so the taper shows. */
-export function view(b: Bucking, s: Stem, w: number) {
+export function view(b: Bucking, s: Stem, width?: number) {
+  // At build time only the relative lengths are known. Stretch the wood
+  // to fit the page and keep the prices in unscaled text above it.
+  const w = width ?? 960;
+  const labels: string[] = [];
   const small = w < 620;
   const list = specs(s);
   const feet = (b.widths.length - 1) / 2;
@@ -43,8 +48,10 @@ export function view(b: Bucking, s: Stem, w: number) {
   const thick = (small ? 3.1 : 4.4) * (15 / Math.max(15, s.dbh));
   const half = (ft: number) => (b.widths[clamp(Math.round(ft * 2), 0, b.widths.length - 1)]! / 2) * thick;
   const tallest = half(0);
-  const row = tallest * 2 + (small ? 74 : 84);
-  const h = row * 2 + 30;
+  const row = tallest * 2 + (small ? 90 : 100);
+  const y1 = tallest + 80;
+  const y2 = y1 + row;
+  const h = y2 + tallest + (small ? 8 : 18);
   const u = rng(7);
   const lay = (logs: Log[], mid: number, id: string) => {
     let shift = x0;
@@ -62,22 +69,45 @@ export function view(b: Bucking, s: Stem, w: number) {
       const flaw = s.flaw > l.from && s.flaw < l.to ? `<g class="knot"><ellipse cx="${n(a + (s.flaw - l.from) * scale)}" cy="${n(mid)}" rx="${small ? 4 : 6}" ry="${small ? 6 : 9}"/><ellipse cx="${n(a + (s.flaw - l.from) * scale)}" cy="${n(mid)}" rx="${small ? 1.8 : 2.8}" ry="${small ? 3 : 4.4}"/></g>` : "";
       const long = l.spec < 0 ? 0 : list[l.spec]!.feet;
       const wide = z - a;
-      const label =
-        l.spec < 0 || (l.cents < 99.5 && wide < 26)
-          ? ""
-          : `<text class="tw c${mill}" x="${n((a + z) / 2)}" y="${n(mid - r0 - 21)}" text-anchor="middle">${wide > 44 ? usd(l.cents / 100) : l.cents < 99.5 ? `${Math.round(l.cents)}¢` : `$${(l.cents / 100).toFixed(0)}`}</text>${wide > 34 ? `<text class="t" x="${n((a + z) / 2)}" y="${n(mid - r0 - 8)}" text-anchor="middle">${long} ft</text>` : ""}`;
-      return `<g class="log m${mill}"><path class="wood" fill="url(#${id}${mill})" d="M${n(a)} ${n(mid - r0)}L${n(z)} ${n(mid - r1)}A${n(r1 * 0.3)} ${n(r1)} 0 0 1 ${n(z)} ${n(mid + r1)}L${n(a)} ${n(mid + r0)}Z"/><path class="barkline" d="${bark}"/><ellipse class="end" cx="${n(a)}" cy="${n(mid)}" rx="${n(r0 * 0.3)}" ry="${n(r0)}"/>${[0.7, 0.42, 0.16].map((k) => `<ellipse class="ring" cx="${n(a)}" cy="${n(mid)}" rx="${n(r0 * 0.3 * k)}" ry="${n(r0 * k)}"/>`).join("")}${flaw}${label}</g>`;
+      if (l.spec >= 0) {
+        const x = `${(a + z) * 50 / w}%`;
+        const price = wide >= 52 ? usd(l.cents / 100) : l.cents < 100 ? `${l.cents}¢` : `$${(l.cents / 100).toFixed(0)}`;
+        const size = long >= 16 ? "long" : long >= 10 ? "medium" : "short";
+        if (wide >= price.length * 8 + 3) {
+          const length = wide >= 39 ? `<text class="t" x="${x}" y="${n(mid - r0 - 6)}">${long} ft</text>` : "";
+          labels.push(`<g class="${size}"><text class="tw c${mill}" x="${x}" y="${n(mid - r0 - 26)}">${price}</text>${length}</g>`);
+        }
+      }
+      return `<g class="log m${mill}"><path class="wood" fill="url(#${id}${mill})" d="M${n(a)} ${n(mid - r0)}L${n(z)} ${n(mid - r1)}A${n(r1 * 0.3)} ${n(r1)} 0 0 1 ${n(z)} ${n(mid + r1)}L${n(a)} ${n(mid + r0)}Z"/><path class="barkline" d="${bark}"/><ellipse class="end" cx="${n(a)}" cy="${n(mid)}" rx="${n(r0 * 0.3)}" ry="${n(r0)}"/>${[0.7, 0.42, 0.16].map((k) => `<ellipse class="ring" cx="${n(a)}" cy="${n(mid)}" rx="${n(r0 * 0.3 * k)}" ry="${n(r0 * k)}"/>`).join("")}${flaw}</g>`;
     });
     return pieces.reverse().join("");
   };
   const wood: [string, string, string][] = [["#f0b868", "#b87a35", "#4d2f14"], ["#cfd873", "#8a9a3e", "#38411a"], ["#8fc4dc", "#4e7f98", "#1f3541"], ["#7d776c", "#4c4740", "#211f1c"]];
   const paint = wood.map(([a, m, z], i) => `<linearGradient id="st${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".34" stop-color="${m}"/><stop offset="1" stop-color="${z}"/></linearGradient>`).join("");
-  const y1 = tallest + 62;
-  const y2 = y1 + row;
   const head = (y: number, name: string, dollars: number, kind: string) =>
-    `<text class="ts ${kind}" x="0" y="${n(y - tallest - 44)}">${name}</text><text class="price ${kind}" x="${w}" y="${n(y - tallest - 40)}" text-anchor="end">${usd(dollars)}</text>`;
-  return `<svg class="chart buckmap" viewBox="0 0 ${w} ${n(h)}" height="${n(h)}" role="img" aria-label="The stem cut the best way is worth ${usd(b.best.dollars)}. Cut dearest log first it is worth ${usd(b.greedy.dollars)}."><defs>${paint}</defs>${head(y1, "The engine’s cuts", b.best.dollars, "won")}${lay(b.best.logs, y1, "st")}${head(y2, "Dearest log first", b.greedy.dollars, "lost")}${lay(b.greedy.logs, y2, "st")}</svg>`;
+    `<text class="ts ${kind}" x="5" y="${n(y - tallest - 57)}">${name}</text><text class="price ${kind}" x="100%" dx="-5" y="${n(y - tallest - 52)}" text-anchor="end">${usd(dollars)}</text>`;
+  return `<svg class="chart buckmap${width === undefined ? " saved" : ""}" style="height:${n(h)}px" role="img" aria-label="The stem cut the best way is worth ${usd(b.best.dollars)}. Cut dearest log first it is worth ${usd(b.greedy.dollars)}.">
+<defs>${paint}</defs>${head(y1, "The engine’s cuts", b.best.dollars, "won")}${head(y2, "Dearest log first", b.greedy.dollars, "lost")}
+<svg viewBox="0 0 ${w} ${n(h)}" width="100%" height="100%" preserveAspectRatio="none">${lay(b.best.logs, y1, "st")}${lay(b.greedy.logs, y2, "st")}</svg>
+<g text-anchor="middle">${labels.join("")}</g></svg>`;
 }
+
+/** A narrow diagram cannot fit every price. Keep the full cents for both plans. */
+export function prices(b: Bucking, s: Stem) {
+  const list = specs(s);
+  const table = (name: string, plan: Bucking["best"]) => {
+    const rows = plan.logs.filter((log) => log.spec >= 0).map((log) => {
+      const spec = list[log.spec]!;
+      return `<tr><th scope="row">${PRODUCTS[spec.mill]}</th><td>${spec.feet} ft</td><td>${usd(log.cents / 100)}</td></tr>`;
+    });
+    return `<table><caption>${name}</caption>
+<thead><tr><th>Product</th><th>Length</th><th>Price</th></tr></thead>
+<tbody>${rows.join("")}</tbody>
+<tfoot><tr><th scope="row" colspan="2">Total</th><td>${usd(plan.dollars)}</td></tr></tfoot></table>`;
+  };
+  return table("The engine’s cuts", b.best) + table("Dearest log first", b.greedy);
+}
+
 /** A count too long to read, as a number and a word. */
 export function count(v: number) {
   for (const [size, name] of [[1e15, "quadrillion"], [1e12, "trillion"], [1e9, "billion"], [1e6, "million"]] as const) if (v >= size) return `${fmt(v / size, v / size < 10 ? 1 : 0)} ${name}`;
@@ -93,6 +123,7 @@ export function said(b: Bucking) {
 export default async function (root: HTMLElement) {
   const host = $(root, "[data-host]");
   const total = $(root, "[data-ways]");
+  const breakdown = $(root, "[data-stem-prices]");
   const answer = $(root, "[data-said]");
   const took = $(root, "[data-took]");
   const s: Stem = { ...start };
@@ -102,16 +133,16 @@ export default async function (root: HTMLElement) {
     if (!last || !w) return;
     patch(host, view(last.b, last.s, w));
   };
-  const go = latest(
-    (at: Stem) => run(ask(at)),
-    ({ value, took: ms }, at) => {
-      last = { b: value, s: at };
-      draw();
-      patch(total, ways(value));
-      patch(answer, said(value));
-      took.textContent = `${fmt(value.considered)} logs priced in ${spent(ms)}`;
-    },
-  );
+  const solve = (at: Stem) => run(ask(at));
+  const show = ({ value, took: ms }: Awaited<ReturnType<typeof solve>>, at: Stem) => {
+    last = { b: value, s: at };
+    draw();
+    patch(total, ways(value));
+    patch(breakdown, prices(value, at));
+    patch(answer, said(value));
+    took.textContent = `${fmt(value.considered)} logs priced in ${spent(ms)}`;
+  };
+  const go = latest(solve, show);
   const again = () => go({ ...s });
   const set = (key: keyof Stem) => (v: number) => {
     s[key] = v;
@@ -120,6 +151,27 @@ export default async function (root: HTMLElement) {
   range(root, "dbh", (v) => `${v} in`, set("dbh"));
   const flaw = range(root, "flaw", (v) => (v ? `${v} ft up` : "none"), set("flaw"));
   for (const k of ["saw", "chip", "pulp"] as const) range(root, k, (v) => `$${v}`, set(k));
+
+  // Keep the saved answer and its controls together until the first live
+  // result. An early resize can push the next bookmark above the header.
+  let first;
+  try {
+    first = await solve(start);
+  } catch (error) {
+    console.warn("Showing the saved cuts", error);
+    took.textContent = "Reload for live pricing.";
+    return;
+  }
+  onWidth(host, (v) => {
+    w = Math.min(v, host.clientWidth);
+    draw();
+  });
+  show(first, start);
+  $<HTMLFieldSetElement>(root, "fieldset").disabled = false;
+  const tag = $(root, ".tagged");
+  tag.classList.replace("engine", "wasm");
+  tag.textContent = KIND.wasm;
+  $(root, ".todo").lastChild!.textContent = "Drag the knot along the trunk, or change a price.";
 
   /* The flaw can also be dragged along either stem. */
   let held = false;
@@ -139,10 +191,4 @@ export default async function (root: HTMLElement) {
   addEventListener("pointermove", (event: PointerEvent) => held && drag(event), { passive: true });
   addEventListener("pointerup", () => (held = false));
   addEventListener("pointercancel", () => (held = false));
-
-  onWidth(host, (v) => {
-    w = v;
-    draw();
-  });
-  again();
 }

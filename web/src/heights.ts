@@ -14,9 +14,9 @@ await Promise.all(
   ([[393, 800], [780, 1000], [1440, 900]] as const).map(async ([width, height], i) => {
     const page = await browser.newPage({ viewport: { width, height } });
     await page.goto(base, { waitUntil: "load" });
-    // The entire dispatch board already occupies its final space in the HTML.
-    // Reserving a tablet height for the three-column mill layout makes the page jump at 900px.
-    const ids = await page.locator("figure.fig[data-fig]:not([data-fig=haul])").evaluateAll((all) => all.map((e) => e.id));
+    // Dispatch and the paired rotations already occupy their final space in the HTML.
+    // A single tablet height would shift the next section when the columns reflow.
+    const ids = await page.locator("figure.fig[data-fig]:not([data-fig=haul], [data-fig=rotation])").evaluateAll((all) => all.map((e) => e.id));
     for (const id of ids) {
       await page.evaluate((x) => document.getElementById(x)!.scrollIntoView({ block: "start", behavior: "instant" }), id);
       // Until a figure says it is drawn, its height is the room this file kept for it, so that reading would only repeat

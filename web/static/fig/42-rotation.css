@@ -1,0 +1,227 @@
+/* Paired views of the forest_stand example. */
+.acres {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.acres .plot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7.4rem, 9.5rem);
+  gap: 0.8rem 1.2rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--k);
+  border-radius: 1.15rem;
+  background: rgb(0 0 0 / 0.24);
+}
+.acres .plot.thinned {
+  --k: #ee9f5f;
+}
+.acres .plot.left {
+  --k: #6fd6a0;
+}
+.plot-name {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+.plot-name b {
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.plot-name span {
+  font: 600 0.92rem/1.4 var(--mono);
+  color: color-mix(in srgb, var(--k) 70%, #fff);
+}
+.acres .plot dl {
+  display: grid;
+  align-content: space-between;
+  gap: 0.7rem;
+  margin: 0;
+}
+.acres .plot dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+.acres .plot dd {
+  margin: 0;
+  font: 600 1.16rem/1.25 var(--mono);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+.acres .plot dt {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.acre {
+  width: 100%;
+  height: auto;
+}
+.acre rect {
+  fill: #1c170f;
+}
+.acre path {
+  fill: none;
+  stroke-linecap: round;
+}
+.acre .crown {
+  stroke: color-mix(in srgb, var(--k) 60%, #16301f);
+  stroke-opacity: 0.68;
+}
+.acre .heart {
+  stroke: color-mix(in srgb, var(--k) 45%, #fff);
+}
+.acre .stump {
+  stroke: #b98a55;
+  stroke-opacity: 0.72;
+}
+/* On a phone or a tablet the two acres stay side by side, which is the point of them. */
+@media (max-width: 999px) {
+  .acres {
+    gap: 0.6rem;
+  }
+  .acres .plot {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: 0.75rem;
+  }
+  .plot-name {
+    display: grid;
+    gap: 0.25rem;
+    line-height: 1.25;
+  }
+  .plot-name b {
+    font-size: 0.96rem;
+  }
+  .plot-name span {
+    font-size: 0.78rem;
+  }
+  .acres .plot dl {
+    gap: 0.4rem;
+  }
+  .acres .plot dl div {
+    padding-top: 0.35rem;
+  }
+  .acres .plot dd {
+    font-size: 1rem;
+  }
+}
+.timebar {
+  display: grid;
+  grid-template-columns: 3.1rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1.1rem;
+}
+.playbtn {
+  display: grid;
+  place-items: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border: 1px solid color-mix(in srgb, var(--chapter) 55%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--chapter) 16%, transparent);
+  color: #fff;
+}
+.playbtn:hover {
+  background: color-mix(in srgb, var(--chapter) 30%, transparent);
+}
+.playbtn svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+@media (max-width: 429px) {
+  .acres .plot {
+    padding: 0.6rem;
+    border-radius: 0.8rem;
+  }
+  .plot-name b,
+  .plot-name span,
+  .acres .plot dt {
+    min-height: 2lh;
+  }
+}
+.year-picks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(0.3rem, 1vw, 0.65rem);
+}
+.year-picks button {
+  min-height: 2.75rem;
+  padding: 0.45rem 0.2rem;
+  background: var(--raise);
+  font: 600 0.84rem/1.35 var(--mono);
+  border: 1px solid var(--line-2);
+  border-radius: 0.7rem;
+  color: var(--text);
+}
+.year-picks button span {
+  display: block;
+  font: 500 0.78rem/1.5 var(--sans);
+  color: var(--muted);
+}
+@media (max-width: 639px) {
+  .year-picks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .year-picks button:first-child {
+    grid-row: span 2;
+  }
+}
+.year-picks button[aria-pressed="true"],
+.year-picks button:hover {
+  background: color-mix(in srgb, var(--chapter) 10%, transparent);
+  color: var(--chapter);
+  border-color: var(--chapter);
+}
+/* The host reserves the axes outside the plotting area, including on first paint. */
+#fig-rotation .host {
+  container-type: inline-size;
+  padding: 36px 12px 30px 46px;
+}
+#fig-rotation .rotmap {
+  display: block;
+  height: 154px;
+}
+.rotmap .extra-year {
+  display: none;
+}
+@container (min-width: 502px) {
+  #fig-rotation .rotmap {
+    height: 184px;
+  }
+  .rotmap .extra-year {
+    display: inline;
+  }
+}
+/* Following the first harvest both curves coincide. Keep both visible. */
+#fig-rotation .line-thin {
+  stroke-dasharray: 7 4;
+}
+#fig-rotation .swatches li::before {
+  width: 1.4rem;
+  height: 0;
+  border-radius: 0;
+  background: transparent;
+  border-top: 0.16rem solid var(--k);
+  vertical-align: middle;
+}
+#fig-rotation .swatches li:first-child::before {
+  border-top-style: dashed;
+}
+#fig-rotation:not([data-ready]) :is(.timebar, .year-picks) {
+  visibility: hidden;
+}
+html:not(.js) #fig-rotation :is(.timebar, .year-picks, .todo) {
+  display: none;
+}
+html:not(.js) #fig-rotation .drag {
+  cursor: auto;
+}

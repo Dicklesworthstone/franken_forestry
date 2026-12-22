@@ -144,7 +144,7 @@ export const bento = () => {
     },
     { to: "#same", colour: "#6cc8f7", picture: `<span class="digest">${print(bake.digest)}</span>`, who: "Reproducible", value: "Same to the last bit", label: "on our build machine and in your browser" },
   ];
-  return `<section class="bento" id="labs" aria-labelledby="labs-title"><div class="wrap"><div class="bento-head reveal"><h2 class="d2" id="labs-title">${title("One engine, from *seedling to settlement*.")}</h2><p>Each picture below opens a live version of itself. Move a price, shut a road or bend a rule, and the answer is worked out again in your browser.</p></div><ul class="bentogrid">${tiles
+  return `<section class="bento" id="labs" aria-labelledby="labs-title"><div class="wrap" id="steps"><div class="bento-head reveal" id="steps-title"><h2 class="d2" id="labs-title">${title("One engine, from *seedling to settlement*.")}</h2><p>Each picture below opens a live version of itself. Move a price, shut a road or bend a rule, and the answer is worked out again in your browser.</p></div><ul class="bentogrid">${tiles
     .map(
       (t) =>
         `<li class="reveal ${t.size ?? ""}"><a href="${t.to}" style="--k:${t.colour}"><span class="bento-pic">${t.picture}</span><span class="bento-words"><span class="micro">${t.who}</span><b>${t.value}</b><span>${t.label}</span></span>${icon("down")}</a></li>`,

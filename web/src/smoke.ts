@@ -128,7 +128,12 @@ async function labs(page: Page) {
   assert.equal(await activePair.count(), 0);
   await changes("fig-proof", () => pairs.press("ArrowRight"));
   assert.equal(await activePair.getAttribute("data-i"), "0");
+  const bills = page.locator("#fig-stem .cut-prices");
+  await bills.locator("summary").click();
   await changes("fig-stem", () => slide(page, "fig-stem", "flaw", 40), "[data-host]");
+  assert(await bills.locator("table").first().isVisible());
+  assert.deepEqual(await bills.locator("tfoot td").allInnerTexts(), await page.locator("#fig-stem .buckmap .price").allTextContents());
+  await bills.locator("summary").click();
   assert.match(await text("fig-stem", "[data-ways]"), /ways to cut this stem/);
   await page.locator("#fig-roads[data-miles]").waitFor();
   await changes("fig-roads", () => page.locator("#fig-roads [data-shut]").first().click(), "[data-mills]");
@@ -191,10 +196,27 @@ async function figures() {
 
   /* Every figure mounts when it comes on screen. */
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
-  assert.equal(ids.length, 18);
+  const required = [
+    "race", "proof", "rotation", "hold", "bids", "cruise", "stem", "rules", "roads",
+    "haul", "truck", "audit", "scale", "lidar", "map", "attempts", "gym", "chain", "same",
+  ];
+  assert.deepEqual([...ids].sort(), required.map((id) => `fig-${id}`).sort());
   for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
   await haulage(page);
+
+  /* A harvest, a planting and an established stand are three distinct dates. */
+  const paired = page.locator("#fig-rotation");
+  await slide(page, "fig-rotation", "year", 2041);
+  assert.equal(await paired.locator(".stump").count(), 2);
+  assert.equal(await paired.locator(".crown").count(), 0);
+  await paired.locator("[data-year='2042']").click();
+  assert.match(await paired.locator("[data-said]").innerText(), /500 seedlings/);
+  await paired.locator("[data-year='2043']").click();
+  assert.match(await paired.locator("[data-said]").innerText(), /450 of the 500/);
+  await paired.locator("[data-year='2075']").click();
+  assert.match(await paired.locator("[data-said]").innerText(), /540 of the 600/);
+  assert.equal(await paired.locator(".plot-name span", { hasText: "1.56 ft³" }).count(), 2);
 
   /* The answers the README prints, and what changes them. */
   const said = (id: string) => page.locator(`#${id} .answer`).innerText();
@@ -405,6 +427,37 @@ async function plain() {
   const page = await context.newPage();
   await page.goto("/");
   assert.match(await page.locator("#fig-bids .answer").innerText(), /Take Ridge/);
+  assert.equal(await page.locator("#fig-stem input:disabled").count(), 5);
+  assert.equal(await page.locator("#fig-stem .tagged.wasm").count(), 0);
+  await page.locator("#fig-stem .cut-prices summary").click();
+  const totals = await page.locator("#fig-stem tfoot td").allInnerTexts();
+  assert.deepEqual(totals, await page.locator("#fig-stem .buckmap .price").allTextContents());
+  assert.equal(await overflow(page), 0);
+  assert.equal(await page.locator("#fig-rotation .acre").count(), 2);
+  assert.equal(await page.locator("#fig-rotation .timebar").isVisible(), false);
+  await page.setViewportSize({ width: 320, height: 900 });
+  const legible = await page.locator("#fig-rotation .host").evaluate((host) => {
+    const box = host.getBoundingClientRect();
+    const labels = [...host.querySelectorAll("text")].map((t) => t.getBoundingClientRect()).filter((t) => t.width);
+    return labels.length >= 8 && labels.every((t) =>
+      t.height >= 10 && t.left >= box.left && t.right <= box.right && t.top >= box.top && t.bottom <= box.bottom);
+  });
+  assert(legible, "The static chart needs legible dates and axis labels");
+  const stem = page.locator("#fig-cut .stemmap:visible");
+  await page.locator("#fig-cut input[value='3']").focus();
+  for (const total of [23, 26, 29]) {
+    if (total !== 23) await page.keyboard.press("ArrowLeft");
+    assert((await stem.getAttribute("aria-label"))!.includes(`$${total} in all`));
+  }
+  await page.locator("#ask-106 summary").click();
+  assert.equal(JSON.parse(await page.locator("#ask-106 pre").innerText()).code, "FFOREST-REF-106");
+  const milestones = page.locator("#fig-milestones");
+  assert.match((await milestones.locator(".chip").getAttribute("href"))!, /registries\/allowlist\.toml$/);
+  const stages = milestones.locator(".roadmap a");
+  assert.equal(await stages.count(), 5);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(await stages.nth(i).getAttribute("href"), "/plan/40/#s-40." + (i + 2));
+  }
   assert(await page.locator("#fig-haul [data-sketch] svg").isVisible());
   assert.equal(await page.locator("#fig-haul [data-load]").count(), 12);
   assert.equal(await page.locator("#fig-haul [data-sum]").innerText(), "$7,766.40");
@@ -415,6 +468,57 @@ async function plain() {
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask:visible").count(), 120);
   await context.close();
+}
+
+/** Opening #cut on a phone must keep it below the fixed header while the preceding chart loads. */
+async function firstCutBookmark() {
+  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
+  const held = Promise.withResolvers<void>();
+  await page.route("**/assets/engine-*.wasm", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const location = async () => {
+    const cut = await page.locator("#cut").boundingBox();
+    const header = await page.locator("header.top").boundingBox();
+    assert(cut && header && cut.y >= header.y + header.height - 1 && cut.y < 300, `Cut starts at ${cut?.y} px`);
+  };
+  try {
+    await page.goto("/#cut");
+    await page.locator("#fig-stem input[aria-valuetext]").first().waitFor();
+    await page.evaluate(async () => { await document.fonts.ready; });
+    assert.equal(await page.locator("#fig-stem input:disabled").count(), 5);
+    await location();
+  } finally {
+    held.resolve();
+  }
+  await page.locator("#fig-stem[data-ready] [data-took]", { hasText: "logs priced" }).waitFor();
+  assert.equal(await page.locator("#fig-stem input:enabled").count(), 5);
+  await location();
+  await page.close();
+}
+
+/** A missing engine leaves the saved prices intact, with working first cuts below them. */
+async function savedCuts() {
+  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
+  let requests = 0;
+  await page.route("**/assets/engine-*.wasm", async (route) => {
+    requests++;
+    await route.abort("internetdisconnected");
+  });
+  await page.goto("/#cut");
+  const source = page.locator("#fig-stem");
+  await source.locator("[data-took]", { hasText: "Reload for live pricing" }).waitFor();
+  assert.equal(requests, 1);
+  assert.equal(await source.locator("input:disabled").count(), 5);
+  assert.equal(await source.locator(".tagged.wasm").count(), 0);
+  assert.equal(await source.locator(".buckmap.saved .price").count(), 2);
+  const cut = await page.locator("#cut").boundingBox();
+  const header = await page.locator("header.top").boundingBox();
+  assert(cut && header && cut.y >= header.y + header.height - 1 && cut.y < 300);
+  await page.locator("#fig-cut input[value='1']").check();
+  assert.match((await page.locator("#fig-cut .stemmap:visible").getAttribute("aria-label"))!, /\$29 in all/);
+  await page.close();
 }
 
 /** Static hosts can send a generic content type. Keep the actual engine bytes. */
@@ -523,6 +627,8 @@ async function calm() {
 
 try {
   await Promise.all([figures(), pages(), phones(), plain(), calm(), flatDispatch()]);
+  await firstCutBookmark();
+  await savedCuts();
   await binaryType();
   await noWebGL();
   assert.deepEqual(errors, []);

@@ -5,6 +5,7 @@ const figures: Record<string, () => Promise<Figure>> = {
   hero: () => import("../figures/hero"),
   bids: () => import("../figures/bids"),
   race: () => import("../figures/race"),
+  rotation: () => import("../figures/rotation"),
   proof: () => import("../figures/proof"),
   stem: () => import("../figures/stem"),
   rules: () => import("../figures/rules"),

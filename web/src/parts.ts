@@ -8,7 +8,7 @@ export type Refs = (id: string) => string;
 
 /** The small tag on a figure. A picture needs none. */
 export type Kind = "wasm" | "live" | "engine" | "scene" | "public" | "registry";
-const KIND: Record<Kind, string> = {
+export const KIND: Record<Kind, string> = {
   wasm: "Rust, running in this page",
   live: "Runs in your browser",
   engine: "Matches the tool’s output",

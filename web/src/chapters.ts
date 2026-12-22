@@ -1,4 +1,6 @@
 /** The home page's six chapters. Every amount in the copy is computed by the model the figure below it runs. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { art } from "./art";
 import { countyMap } from "./bento";
 import * as bake from "./engine/bake";
@@ -8,6 +10,7 @@ import * as audit from "./figures/audit";
 import * as bids from "./figures/bids";
 import * as chain from "./figures/chain";
 import * as cruise from "./figures/cruise";
+import * as cut from "./figures/cut";
 import * as gym from "./figures/gym";
 import * as haul from "./figures/haul";
 import * as lorry from "./figures/truck";
@@ -17,6 +20,7 @@ import * as map from "./figures/map";
 import * as proof from "./figures/proof";
 import * as race from "./figures/race";
 import * as roads from "./figures/roads";
+import * as rotation from "./figures/rotation";
 import * as rules from "./figures/rules";
 import * as same from "./figures/same";
 import * as scale from "./figures/scale";
@@ -27,7 +31,7 @@ import sabine from "./model/sabine.json";
 import { built, canopy, earns, layers, money, plates, rust, sizes, visit, wall } from "./panels";
 import { chapterClose, chapterOpen, figure, icon, range, section, seg, spell, toggle, type Chapter, type Refs } from "./parts";
 import { readme } from "./readme";
-import { counts, entry } from "./refusals";
+import { counts, entry, examples } from "./refusals";
 
 const ft = (v: number) => Math.round(v).toLocaleString("en-US");
 const { before, after, cells, centers } = sabine.activity;
@@ -154,6 +158,22 @@ const K = {
   land: ["value/lev.rs", "crates/fforest-market/src/value/lev.rs"],
 } satisfies Record<string, [label: string, path: string]>;
 
+/** §40 gives targets relative to the start. The allowlist says which scope is open today. */
+function roadmap(ref: Refs) {
+  const { active } = Bun.TOML.parse(readFileSync(join(import.meta.dir, "../../registries/allowlist.toml"), "utf8")) as { active: string };
+  const stages = [
+    ["M0", "Months 0–3", "Foundations", "Check inputs, preserve public data and record forecasts before outcomes arrive."],
+    ["M1", "Month 6", "One forest", "Test thinning and harvest plans on 10,000 to 25,000 acres of simulated Southern pine."],
+    ["M2", "Month 12", "Regional network", "Simulate 100,000 acres with mills and storm losses. Score the first forecast campaign."],
+    ["M3", "Month 18", "Pacific Northwest", "Route harvests on steep ground, protect streams and account for carbon."],
+    ["M4", "Month 24", "Whole company", "Compare purchases, sales and financing after tax through FrankenAccounting."],
+  ] as const;
+  if (!stages.some(([id]) => id === active)) throw new Error(`Unknown milestone ${active}`);
+  return `<ol class="roadmap">${stages.map(([id, when, name, goal], i) =>
+    `<li><a href="${ref(`40.${i + 2}`)}"${id === active ? ' aria-current="step"' : ""}><span class="micro">${id}${id === active ? " · Active" : ""}${icon("right")}</span><small>${when}</small><b>${name}</b>${goal}</a></li>`,
+  ).join("")}</ol>`;
+}
+
 const sections: Record<string, (ref: Refs) => string> = {
   proof: (ref) =>
     section({
@@ -191,6 +211,28 @@ const sections: Record<string, (ref: Refs) => string> = {
         ref,
         note: `Plot 55 as the crew left it in 2025: ${race.stand.trees.length} measured trees, 16 years old. Prices open at the Texas averages for late 2025, in dollars a ton standing. Each future moves prices and growth together for every plan, so plans are compared on the same luck. We set the spread of growth outcomes from ${bake.held.length} comparisons on the ${bake.heldPlots} plots held out of the fit.`,
         body: `<div class="race"><div class="race-grow"><p class="micro">256 schedules, square feet of trunk an acre</p><div class="race-lines"><canvas data-lines role="img" aria-label="Basal area of the 256 thinning schedules, year by year. The winner is the bright line."></canvas></div><div class="controls">${range("saw", "Sawtimber", 15, 50, 1, race.start.saw, `$${race.start.saw}`)}${range("chip", "Chip-n-saw", 8, 35, 1, race.start.chip, `$${race.start.chip}`)}${range("pulp", "Pulpwood", 2, 20, 1, race.start.pulp, `$${race.start.pulp}`)}${range("rate", "Interest rate", 1, 10, 0.5, race.start.rate * 100, `${race.start.rate * 100}%`)}</div><p class="took" data-count></p></div><div class="race-mid"><div class="race-grid" style="--grid:url(${bake.grid})"><canvas data-grid tabindex="0" role="img" aria-label="A grid of 4,096 plans. Brighter cells earn more. Use the arrow keys to read a plan."></canvas><div class="tip" data-tip hidden></div></div><ol class="rounds" data-rounds>${race.rounds(4)}</ol>${took()}</div><div class="race-win"><div data-winner>${race.winner(bake.race, race.start)}</div></div></div><p class="micro race-vs">The eight finalists, winner first. Gain an acre on 64 futures drawn after it was named</p><div data-field>${race.field(bake.race)}</div><div class="race-foot">${answer(race.said(bake.race))}<button type="button" class="btn sm" data-again>${icon("redo")}Race on new futures</button></div>`,
+      }),
+    }),
+  rotation: (ref) =>
+    section({
+      ref,
+      id: "rotation",
+      eyebrow: "One simulated acre over two rotations",
+      title: "What does an early thinning *leave for later*?",
+      kicker: `The first plan takes ${ft(rotation.runs.thinned[0]!.removed)} ft³ in 2026. Both plans clear the stand in 2041 and 2073, then replant. By 2075, wood cut plus wood still standing totals ${ft(rotation.total(rotation.runs.thinned))} ft³ with the thinning and ${ft(rotation.total(rotation.runs.left))} ft³ without it.`,
+      more: ["How the plan accounts for growth", "14"],
+      body: figure({
+        name: "rotation",
+        finding: "Watch the same pines *with and without thinning*.",
+        todo: "Play the years, choose a date or drag on the graph.",
+        kind: "engine",
+        files: [["forest_stand", "crates/fforest-cli/examples/forest_stand/main.rs"], ["Export script", "web/tools/rotation.py"], ["Annual records", "web/src/model/rotation.json"]],
+        ref,
+        note: `A synthetic loblolly stand with assumed rates. Circles show tree counts and relative diameters at illustrative locations. The model flags 12 of 50 dates in each run as outside its range. [Reproduce the comparison](${readme("Follow the stand through two final harvests")}) or [compare payments](${readme("What if the earlier harvest earns cash sooner?")}).`,
+        body: `<div class="timebar"><button type="button" class="playbtn" data-play aria-pressed="false" aria-label="Play the years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>${range("year", "Year", rotation.START, rotation.END, 1, rotation.OPEN, String(rotation.OPEN))}</div>
+<div class="year-picks" role="group" aria-label="Jump to a harvest, planting or first birthday">${[[2026, "Thin"], [2041, "Cut"], [2042, "Plant"], [2043, "Age 1"], [2073, "Cut"], [2074, "Plant"], [2075, "Age 1"]].map(([year, event]) => `<button type="button" data-year="${year}" aria-pressed="false">${year}<span>${event}</span></button>`).join("")}</div>
+<div class="acres" data-acres>${rotation.acres(rotation.OPEN)}</div>${answer(rotation.caption(rotation.OPEN))}
+${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--k:#ee9f5f">Thinned in 2026</li><li style="--k:#6fd6a0">No thinning</li></ul>`,
       }),
     }),
   hold: (ref) =>
@@ -259,12 +301,31 @@ const sections: Record<string, (ref: Refs) => string> = {
       body: figure({
         name: "stem",
         finding: `*${stem.count(bake.bucked.ways)} ways* to cut one pine, and the best of them.`,
-        todo: "Drag the knot along the trunk, or change a price.",
-        kind: "wasm",
+        todo: "Saved cuts for the trunk and prices shown.",
+        kind: "engine",
         files: [K.stem],
         ref,
         note: "Taper, volume and green weight are for loblolly pine. Prices are dollars a ton delivered. Sawlogs and chip-n-saw logs must be free of the knot. The trunk is drawn wider than life so that its taper shows.",
-        body: `${host(stem.view(bake.bucked, stem.start, 1200), "stemhost")}<div class="stemdeck"><div class="controls">${range("dbh", "Trunk width", 9, 24, 0.5, stem.start.dbh, `${stem.start.dbh} in`)}${range("flaw", "Knot", 0, 60, 1, stem.start.flaw, `${stem.start.flaw} ft up`)}${range("saw", "Sawlogs", 30, 80, 1, stem.start.saw, `$${stem.start.saw}`)}${range("chip", "Chip-n-saw", 20, 60, 1, stem.start.chip, `$${stem.start.chip}`)}${range("pulp", "Pulpwood", 15, 45, 1, stem.start.pulp, `$${stem.start.pulp}`)}</div><div class="stemsaid"><p class="waycount" data-ways>${stem.ways(bake.bucked)}</p>${answer(stem.said(bake.bucked))}${took()}</div></div><ul class="swatches products"><li class="p2">Sawlog</li><li class="p1">Chip-n-saw</li><li class="p0">Pulpwood</li><li class="p3">Left behind</li></ul>`,
+        body: `${host(stem.view(bake.bucked, stem.start), "stemhost")}<div class="stemdeck"><fieldset class="controls" disabled aria-label="Trunk and prices">${range("dbh", "Trunk width", 9, 24, 0.5, stem.start.dbh, `${stem.start.dbh} in`)}${range("flaw", "Knot", 0, 60, 1, stem.start.flaw, `${stem.start.flaw} ft up`)}${range("saw", "Sawlogs", 30, 80, 1, stem.start.saw, `$${stem.start.saw}`)}${range("chip", "Chip-n-saw", 20, 60, 1, stem.start.chip, `$${stem.start.chip}`)}${range("pulp", "Pulpwood", 15, 45, 1, stem.start.pulp, `$${stem.start.pulp}`)}</fieldset><div class="stemsaid"><p class="waycount" data-ways>${stem.ways(bake.bucked)}</p>${answer(stem.said(bake.bucked))}${took()}</div></div><ul class="swatches products"><li class="p2">Sawlog</li><li class="p1">Chip-n-saw</li><li class="p0">Pulpwood</li><li class="p3">Left behind</li></ul>
+<details class="cut-prices"><summary>What each log pays</summary><p>Sold logs run from the butt up. Lengths exclude trim.</p><div data-stem-prices>${stem.prices(bake.bucked, stem.start)}</div></details>`,
+      }),
+    }) +
+    section({
+      ref,
+      id: "cut",
+      eyebrow: "A stem in four equal parts",
+      title: `Why the *$${cut.best.logs[0][2]} log* wins.`,
+      kicker: "This small example has just three places to make the first cut. Each leaves a different length above it. The mill pays for both pieces if it can use them.",
+      more: ["How the plan values a cut", "17"],
+      body: figure({
+        name: "cut",
+        still: true,
+        kind: "engine",
+        finding: `The best pair earns *$${cut.best.total}*. Taking the dearest log first earns *$${cut.greedy.total}*.`,
+        todo: "Choose how far up the stem to make the first cut.",
+        files: [["bucking_probe.rs", "crates/fforest-market/examples/bucking_probe.rs"]],
+        note: "This example uses six fixed values. The full pine model above accounts for the knot, taper and mill requirements.",
+        body: cut.comparison(),
       }),
     }) +
     section({
@@ -432,6 +493,23 @@ const sections: Record<string, (ref: Refs) => string> = {
         body: `<div class="asks"><div class="ask-list" role="group" aria-label="Mistakes to make">${attempts.buttons(turnedDown)}</div><div class="ask-out no-card" data-reply aria-live="polite">${attempts.reply(0, bake.refused[0]!, turnedDown[0]!)}</div></div>`,
       }),
     }),
+  refusals: (ref) =>
+    section({
+      ref,
+      id: "refusals",
+      eyebrow: "Reading a refusal",
+      title: "What would make *the request valid*?",
+      kicker: "Each code identifies a rule. Open a request to read the exit status, whether a retry can help and the fix recorded in the registry.",
+      more: ["Look up the codes", "appendix-i"],
+      body: figure({
+        name: "refusals",
+        still: true,
+        kind: "registry",
+        files: [["refusals.toml", "registries/refusals.toml"]],
+        finding: "Six requests and *why they stop*.",
+        body: examples(),
+      }),
+    }),
   gym: (ref) =>
     section({
       ref,
@@ -522,14 +600,32 @@ const sections: Record<string, (ref: Refs) => string> = {
         body: layers(),
       }),
     }),
+  milestones: (ref) =>
+    section({
+      ref,
+      id: "milestones",
+      eyebrow: "Delivery plan",
+      title: "From one stand to *a whole company*.",
+      kicker: "Months are targets counted from the start of the plan. The active milestone stays open until the project records its results and a decision to close it.",
+      more: ["How milestones close", "40.1"],
+      body: figure({
+        name: "milestones",
+        still: true,
+        kind: "registry",
+        files: [["allowlist.toml", "registries/allowlist.toml"]],
+        finding: "Five milestones, each with *its own tests*.",
+        todo: "Open a milestone to read its requirements.",
+        body: roadmap(ref),
+      }),
+    }),
 };
 const ORDER: Record<string, string[]> = {
-  grow: ["race", "proof", "hold"],
+  grow: ["race", "proof", "rotation", "hold"],
   sell: ["bids", "cruise", "stem"],
   haul: ["roads", "truck", "dispatch", "audit", "scale"],
   measure: ["lidar", "map"],
-  agents: ["attempts", "gym", "chain", "authority"],
-  engine: ["same", "layers"],
+  agents: ["attempts", "refusals", "gym", "chain", "authority"],
+  engine: ["same", "layers", "milestones"],
 };
 
 export const renderChapters = (ref: Refs) =>

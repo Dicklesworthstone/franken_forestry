@@ -1,0 +1,14 @@
+test_a_better_bid_you_cannot_fund_is_named (test_timber_start.Interview.test_a_better_bid_you_cannot_fund_is_named) ... ok
+test_a_missing_folder_is_named (test_timber_start.Interview.test_a_missing_folder_is_named) ... ok
+test_an_existing_folder_is_left_alone (test_timber_start.Interview.test_an_existing_folder_is_left_alone) ... ok
+test_answers_reproduce_the_example_sale (test_timber_start.Interview.test_answers_reproduce_the_example_sale) ... ok
+test_bad_answers_are_asked_again (test_timber_start.Interview.test_bad_answers_are_asked_again) ... ok
+test_other_options_are_refused (test_timber_start.Interview.test_other_options_are_refused) ... ok
+test_stopping_writes_nothing (test_timber_start.Interview.test_stopping_writes_nothing) ... ok
+test_the_next_step_says_which_sheet_it_needs (test_timber_start.Interview.test_the_next_step_says_which_sheet_it_needs) ... ok
+test_no_arguments_shows_questions_and_every_command_runs (test_timber_start.Menu.test_no_arguments_shows_questions_and_every_command_runs) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 4.534s
+
+OK

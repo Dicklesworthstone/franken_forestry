@@ -177,6 +177,10 @@ fn wp00_exit_e2e() {
     let work = run.join("work");
     let copied = gate_e2e::checkout_with_gates(&work, BEAD);
     assert!(copied > 100, "fixture checkout copied {copied} files");
+    // xtask writes its own Git note outside git_cmd's environment. Workers
+    // need no global Git identity, and the caller's config stays untouched.
+    git_ok(&work, &["config", "user.name", "wp00-exit-e2e"]);
+    git_ok(&work, &["config", "user.email", "fixture@example.invalid"]);
     fs::create_dir_all(work.join(".beads")).expect("mkdir .beads");
     fs::write(work.join(artifacts::ISSUES), &tracker_bytes).expect("write tracker");
     planted::replace_file(

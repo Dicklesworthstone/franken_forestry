@@ -154,10 +154,20 @@ class Driver(unittest.TestCase):
             self.assertEqual([p.read_text() for p in logs], ["timeout\n"]*2)
         attempts = (self.root/"attempts").read_text().splitlines()
         self.assertEqual(len(attempts), 4)
+        cached = self.root/".scratch"/("ci-history-"+self.git("rev-parse", "HEAD")+".bundle")
+        bundles = list((self.root/".scratch").glob("*/history.bundle"))
+        self.assertEqual(len(bundles), 4)
+        self.assertTrue(all(b.samefile(cached) for b in bundles))
         for line in attempts:
             self.assertIn("--require-remote --base "+self.git("rev-parse", "HEAD"), line)
             self.assertIn("--clean-overlay --overlay-path", line)
             self.assertIn("cargo test -q -j 2", line)
+
+        # A cache entry named for the right commit with different contents
+        # must be rejected before a worker is requested.
+        cached.write_bytes(b"not a bundle")
+        self.assertNotEqual(self.invoke("wp00_exit").returncode, 0)
+        self.assertEqual((self.root/"attempts").read_text().splitlines(), attempts)
 
     def test_worker_checks_source_and_tracker_before_starting(self):
         self.git("bundle", "create", "history.bundle", "HEAD")

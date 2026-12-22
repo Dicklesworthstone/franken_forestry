@@ -45,7 +45,16 @@ if [[ ${1:-} == --rch || ${RCH_REQUIRE_REMOTE:-} == 1 ]]; then
   mkdir -p .scratch
   stage=$(mktemp -d ".scratch/$fixture.XXXXXXXX")
   bundle="$stage/history.bundle"
-  git bundle create "$bundle" HEAD
+  # Both fixtures need the same history. Publish a complete bundle once per
+  # commit so a retry doesn't spend its admission window repacking it.
+  cached=".scratch/ci-history-$base.bundle"
+  if [[ -f "$cached" ]]; then
+    ln "$cached" "$bundle"
+  else
+    git bundle create "$bundle" HEAD
+    [[ "$(git bundle list-heads "$bundle" HEAD)" == "$base HEAD" ]]
+    ln "$bundle" "$cached" 2>/dev/null || [[ -f "$cached" ]]
+  fi
   [[ "$(git bundle list-heads "$bundle" HEAD)" == "$base HEAD" ]]
   runner="bash e2e/$fixture.sh --worker $bundle $base $tracker"
   cmd+=(--target x86_64-unknown-linux-gnu --config profile.test.debug=0

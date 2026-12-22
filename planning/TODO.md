@@ -23,6 +23,9 @@ and a zip of the source.
   at its true size. They were grown trees scaled down and looked like bushes.
 - [x] Let the truck's chrome reflect the forest edge. It saw only grass and
   looked olive.
+- [x] Give the forest-edge saplings behind the headline stand their own shape,
+  and open up the far crowns so they stop reading as solid paper cut-outs
+  when the stand is thinned or harvested.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

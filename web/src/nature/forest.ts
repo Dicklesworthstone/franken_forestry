@@ -206,7 +206,7 @@ void main() {
   light += base * vec3(1.35, 1.12, 0.45) * sunlight * on * through * 0.30 * shade;
   light += shine * sunlight * on;
   // Far off, a card stands for more shoots than it shows, so it covers more.
-  float full = mix(1.2, 2.4, smoothstep(14.0, 55.0, distance(eye, vw)));
+  float full = mix(1.2, 1.5, smoothstep(14.0, 55.0, distance(eye, vw)));
   colour = vec4(tame(light), a >= 0.985 ? 1.0 : a * full + (sieve(gl_FragCoord.xy, vseed * 64.0) - 0.5) * 0.3);
 }`;
 /* What the sun's camera draws: only depth, with the gaps between needles left open. */

@@ -227,7 +227,7 @@ export function pine(seed: number, grade: Grade): Shape {
       const light = (s: number) => Math.min(1, 0.3 + 0.7 * s * (0.5 + 0.5 * t) + 0.35 * t);
       tube(wood, { t, points: Array.from({ length: steps + 1 }, (_, i) => at(i / steps)), thick: (s) => width * (1 - 0.78 * s), free: (s) => s * s * long, branch, light }, fine ? 5 : grade ? 3 : 2);
       // Side branches leave the outer part of the branch, left and right in turn, and carry the needles.
-      const n = Math.max(1, Math.round((fine ? 13 : grade ? 5 : 2.4) * long * (0.8 + 0.4 * u())));
+      const n = Math.max(1, Math.round((fine ? 13 : grade ? 5 : 4.2) * long * (0.8 + 0.4 * u())));
       for (let i = 0; i <= n; i++) {
         const s = i === n ? 1 : 0.34 + 0.62 * ((i + 0.6 * u()) / n);
         const root = at(s);

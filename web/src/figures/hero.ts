@@ -146,7 +146,8 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     .filter((i) => i < trees.length || i >= POOL)
     .sort((a, b) => away(a) - away(b));
   const [close, middle] = small ? [15, 30] : [18, 44];
-  const pick = (from: number, to: number) => ids.filter((i) => away(i) >= from && away(i) < to);
+  const young = (i: number) => i >= POOL && belt[i - POOL]!.h < 10;
+  const pick = (from: number, to: number) => ids.filter((i) => !young(i) && away(i) >= from && away(i) < to);
   await breathe();
   const forest = new Forest(
     renderer,
@@ -157,6 +158,7 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
       { shapes: 4, grade: 2, sides: small ? 14 : 22, rings: small ? 24 : 40, trees: pick(0, close!) },
       { shapes: 5, grade: 1, sides: 10, rings: 14, trees: pick(close!, middle!) },
       { shapes: 6, grade: 0, sides: 6, rings: 7, trees: pick(middle!, Infinity) },
+      { shapes: small ? 3 : 5, grade: 0, sides: 5, rings: 6, trees: ids.filter(young), young: true },
     ],
     { needles: small ? 256 : 512, bark: small ? 512 : 1024 },
   );

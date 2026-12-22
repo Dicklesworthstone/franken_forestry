@@ -84,6 +84,32 @@ and a zip of the source.
   [Browser results](../docs/delivery/artifacts/05b65b316bbf66907a67abef1b430cd516b7bf75a7a363ca1b64d30188ca3ab7)
   cover the local Worker and touch viewports. No physical phone was used.
 
+## Keep the original figure links and worked examples (ff-qax9)
+
+- [x] Compare the rendered home page at `6bbb325d` and `23131e21`.
+  Find 20 lost targets out of 74. Check the six refusal examples against
+  active registry rows and link M0 through M4 to their separate criteria.
+- [x] Retain the three choices for the first cut next to the live optimizer.
+  Compare all six prices with the Rust fixture. Check keyboard and touch
+  input with scripts enabled and disabled.
+- [x] Replay the two rotations through 2075 from saved Rust balances. Check
+  diameters, cuts, plantings, surviving trees and both ending totals. Jobs
+  `30162926291650842` and `30162926291650937` gave the same 100 annual
+  records. Use harvest-day tree counts for stumps, after mortality.
+- [x] Hold the engine download and open `#cut` on a 320-pixel phone viewport.
+  Keep the preceding chart's height until its first result is drawn.
+- [x] Check loss of connection, HTTP 503 and a truncated module at three
+  widths in three browsers. In all 27 cases the live controls are disabled,
+  the saved amounts stay visible and the first cut still works.
+- [x] Let readers open the exact prices when the diagram cannot fit all the
+  labels. Check 645 paid logs in 96 tables against the engine. Remeasure
+  the page after adding the disclosure. Only the stem gained 41 pixels.
+- [x] Recheck the combined site at `6e0310f4`. All 74 previous destinations
+  resolve. Three browsers mounted all 19 figures, including the truck.
+  The 240 visits to the restored bookmarks, 600 annual comparisons and
+  234 first-cut checks passed. The downloaded calculator passed 299 tests.
+  [See the local results and Rust commands](../docs/delivery/artifacts/628da0e2ea8b7ba9902b95e23fed69ed4842328948a35f1dd0aff69b67317071).
+
 ## Integrate the browser figures and field comparisons (ff-4q1n)
 
 - [x] Rebuild the four FIA and TIGER/Line assets from the public archives.

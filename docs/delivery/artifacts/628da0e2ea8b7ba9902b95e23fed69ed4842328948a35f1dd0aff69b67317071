@@ -1,0 +1,154 @@
+ff-qax9  Restore the original forest examples and bookmarks
+Commit 6e0310f43ca27869048a6eb92ea146842dbf7b5c
+Clean export 501c295fb19ea74725e25e74883a581ca1c5fc20
+Web subtree 662d5a337d6e0cf14943d1108d8672fe8d3c0aa0
+Scope
+Local Wrangler Worker on macOS and two offloaded Linux runs of the synthetic
+forest_stand example. The plots use the supplied rates in that example.
+The runs do not assess accuracy against field measurements. The diagram
+places stems for illustration. The species, dates and balances come from the
+saved example. No deployment, on-device trials or live data capture.
+
+Observed regressions
+At 23131e21, 20 of the 74 page targets at 6bbb325d were absent. Three
+regressions failed for bookmarks, disclosures and milestones. When the
+preceding log chart loaded, the restored #cut landed above the viewport
+in Chrome and WebKit at 320 px. The old static chart at that width gave
+3 px label boxes. The first revised caption exceeded its bounds by 3 px
+in Firefox. The first stump display used last year's count, including
+trees that died before harvest.
+
+Annual runs
+The first runner returned the raw example, opening stand and two columns.
+The second invoked the committed exporter directly. The runner arguments
+are relative to the workspace root. Both jobs exited 0, with terminal
+acknowledgement and release of their source and worker leases.
+RCH 30162926291650842 ts1 rchw-3fb89c51-7426-4710-b472-da69c582cc1c
+[RCH] clean-overlay receipt: base=23131e2117d27a076b7e7bd3dd960a1f7334a442 overlay-fingerprint=513b4a836d7f0e293b3c56c0e1b914e87c4b70271451e3b96f7a2f2ba665d3ad tree=2d7aefc79f024a560addefa0ca3bc6738368d02a
+command=["cargo","run","-q","-j","2","--locked","--target","x86_64-unknown-linux-gnu","--config","profile.dev.debug=0","--config","profile.dev.incremental=false","-p","fforest-cli","--config","target.x86_64-unknown-linux-gnu.runner=[\"python3\",\"-BI\",\".scratch/ff-rotation-23131e2117/extract.py\"]","--example","forest_stand","--","./sim-rotations","--rotations"]
+RCH 30162926291650937 ts1 rchw-4e04cd54-451f-4719-8120-8c56bf7acb0e
+[RCH] clean-overlay receipt: base=847fe532c8e9e502e390dcef01d2a478859ef29a overlay-fingerprint=b77971bd0388d94fb56ac4671b53ab28bbe42770851ce807e2de2f7ab8257bbb tree=e8da5c6eb789daf83f401bb701bd213c8ccf8832
+command=["cargo","run","-j","2","--locked","-q","--target","x86_64-unknown-linux-gnu","--config","target.x86_64-unknown-linux-gnu.runner=[\"python3\",\"-BI\",\"web/tools/rotation.py\",\"--run\"]","--config","profile.dev.debug=0","--config","profile.dev.incremental=false","-p","fforest-cli","--example","forest_stand","--","./sim-rotations","--rotations"]
+SHA-256 web/tools/rotation.py 6d53fce0d43fab2caeb5ffa6ea094b23f0d80a9b7d6bbcbd7c2b83be604d917b
+
+Raw files returned, byte count and SHA-256
+File example.json 8004 5eee0dcb3e57a3f7076f06dbc28ed3b68f0a5c59035ebc13be393c40536e59f1
+File forest/stands/S1.json 2823 6d56f8179d7ec96df2b9d5ebc564c0ab8c4c89a123a5494c89c0abf1478feae3
+File forest/columns/COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971.json 27410 b81c6e12128a2f32ff5ec5397f9f64fed3f46ddc90865a6329d414453b1c4ed5
+File forest/columns/COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a.json 26566 0072bc8729661ad6e1bef5c9f4b77043d0c1241f3699fcdc7ed9dac6db7cb52e
+Both arms matched the column, regime results, production and validity in
+c4e671b38ee81f6168196572bfcd695d041d2041f75300e8586285d2ef974aa2
+BLAKE3 web/src/model/rotation.json 87d2bfd1a5a0b6e0a3717b1683969cf59fc48a5e21d76c569bcc7eeacf345f90 bytes 17191
+thinned COL-10b9a5b2be22d3d631f24db27ab6a12b2590313c57d2f0f453e92df7462df971
+Final January stock plus all removals 7302.340877295938 ft3/ac
+left COL-eb59c0b5584aeedc0bfd5d0f51ed3b916f073fa7ddf26daf8a39ade09aa4e62a
+Final January stock plus all removals 7998.042525310627 ft3/ac
+Independent checks recovered the opening and both column identities,
+100 step hashes and 600 product balances. A separate run changed 16 inputs
+one at a time. The exporter rejected all 16. It reproduced the unmodified
+input byte for byte on return. The fixture has one cohort. Height and
+density follow the supplied rates and single-precision storage. The export
+inverts volume for diameter and checks the resulting volume within 1e-8.
+January balances follow any cut and precede that year's growth. Final cuts
+fall in 2041 and 2073. Of 500 and 600 seedlings planted the next years,
+450 and 540 enter the inventory a year later. The example flags 12 of 50
+dates in each arm outside the model's range.
+
+Local export and tests under web/
+Bun 1.4.0
+bun install --frozen-lockfile --offline
+bun run wasm
+bun run test
+bun run build
+engine.wasm: 1372915 bytes, 517722 gzipped, SHA-256 b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101
+ 65 pass
+ 0 fail
+ 3620 expect() calls
+Ran 65 tests across 10 files. [13.90s]
+Built plan 1.0: 58 reader entries, 1930 linked identifiers, 1847328 Markdown bytes, a 506 KB engine.
+Checked 59 indexed reader entries, 7826 internal references and the exact Markdown download.
+
+Tests match the six log prices to bucking_probe.rs, validate $29, $26 and
+$23 for the three first cuts, compare the six disclosures against active
+registry fields and follow M0 through M4 to their plan sections. The model
+tests check saved totals, dates, cuts, ages, stumps and labels.
+Old 74 new 104 missing 0 prior internal links to missing 0
+index.html distinct paths + fragments {'source': 25, 'heading': 16, 'directory': 12} missing 0 []
+questions/index.html distinct paths + fragments {'heading': 120} missing 0 []
+README 39 direct guide references matched 7 guide files
+Original headings 149 still under same name 149 moved or renamed []
+
+bun run smoke <loopback-url> chrome
+exit=0 Browser 159.0.8154.113
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+chrome-plain-320 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+chrome-plain-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+chrome-script-320 destinations 20 open/close 6 plan 5 offset 95 96 errors 0
+chrome-script-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+Paired stands {"cases":200,"positions":14,"phoneDesktopPlayback":2,"touch":2,"drags":2,"widths":36,"smallestChartMargin":5}
+First cuts 39 states with scripts and 39 without
+
+bun run smoke <loopback-url> firefox
+exit=0 firefox 159.0
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+firefox-plain-320 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+firefox-plain-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+firefox-script-320 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+firefox-script-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+Paired stands {"cases":200,"positions":14,"phoneDesktopPlayback":2,"touch":2,"drags":2,"widths":36,"smallestChartMargin":2}
+First cuts 39 states with scripts and 39 without
+
+bun run smoke <loopback-url> webkit
+exit=0 webkit 27.2
+25 viewport widths, both charts. Label bounds, dots and key clear.
+90/90 readouts and both selected circles agree with the engine. No clipped labels, collisions or page errors.
+webkit-plain-320 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+webkit-plain-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+webkit-script-320 destinations 20 open/close 6 plan 5 offset 96 99 errors 0
+webkit-script-1440 destinations 20 open/close 6 plan 5 offset 96 96 errors 0
+Paired stands {"cases":200,"positions":14,"phoneDesktopPlayback":2,"touch":2,"drags":2,"widths":36,"smallestChartMargin":5}
+First cuts 39 states with scripts and 39 without
+
+Three local browsers at 320 and 1440 pixels, with and without JavaScript
+240/240 visits to restored targets, 72 disclosure cycles and 60 jumps
+to milestone criteria. The three-way cut comparison passed 234 checks
+including all choices by keyboard and touch at 12 widths. Each browser
+checked two runs of 50 dates at both sizes, 14 jumps, chart taps, drags
+and playback. The separate layout pass used 36 widths per browser.
+The standard smoke test also holds and releases the Wasm response above
+#cut, opens the native examples and compares all 19 mount identifiers.
+Chrome, 31 widths from 320 through 1680 px. Static vs mounted plot
+No shifts in measured chart or figure height. Caption box at 320 px 15 px.
+Reran src/heights.ts separately. All 51 values matched src/heights.json.
+
+Download failures and saved prices
+On the earlier export I disconnected the Wasm request, returned HTTP 503
+or sent an incomplete module. The controls stayed enabled in all 27 cases
+and #cut jumped above the viewport in six. A first retry on an intermediate
+build timed out once on navigation. The completed pass used the same checks
+with a 35-second navigation limit. No timeouts count as passing.
+chrome saved 4 tables, 28 paid logs, 38 widths. Smallest label box 14.0 px.
+chrome live 28 tables, 187 paid logs, 38 widths. Smallest label box 14.0 px.
+firefox saved 4 tables, 28 paid logs, 38 widths. Smallest label box 18 px.
+firefox live 28 tables, 187 paid logs, 38 widths. Smallest label box 18 px.
+webkit saved 4 tables, 28 paid logs, 38 widths. Smallest label box 14.5 px.
+webkit live 28 tables, 187 paid logs, 38 widths. Smallest label box 14.5 px.
+27/27 failures left the priced diagram visible and the live controls disabled.
+The independent first-cut choice remained usable. The result was $29.
+In 228 browser, mode and width checks all displayed labels fit.
+645 paid logs and 96 totals matched the Rust answers, including
+edits to the knot, trunk width and prices. The tables stay open through
+changes and can be toggled by keyboard with and without JavaScript.
+
+Wrangler routes and contents {'requests': 534, 'pages': 63, 'files': 473, 'bytes': 27432973, 'immutable': 110, 'wasm': 2, 'daily': 5, 'slash': 61} 0 differences
+Search index 59 unique entries. All 19 interactive figures mounted.
+Search widths 20 dispatch states 340 page-width combinations 315
+
+Local calculator extracted to a path with spaces. The earlier tested ZIP
+was byte-identical to the ZIP in this build.
+timber-sale.zip 124616 bytes 70 members SHA-256 14d2edf56f9c205e714089ad6be324e69c3df0440d45514832995c07290c4f8d
+Python 3.15.0 ['-BI', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_timber_*.py', '-v']
+Ran 299 tests in 652.487s
+OK

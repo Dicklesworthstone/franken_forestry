@@ -33,19 +33,26 @@ def plan():
 
 def reconstruct(data):
     """Assemble numbered chunks in emission order, even after a test-name prefix."""
-    groups = {}
+    expected = ((str(seed).encode(), case.encode()) for seed, case in plan())
+    current = None
+    groups = []
     for line in data.splitlines():
         if b"MFIA_TRIAL " not in line:
             continue
         _, tail = line.split(b"MFIA_TRIAL ", 1)
         seed, case, index, payload = tail.split(b" ", 3)
-        key = int(seed), case.decode()
-        parts = groups.setdefault(key, [])
+        if (seed, case) != current:
+            # The serial emitter never returns to a previous trial. Compare
+            # the actual labels before any numeric conversion can hide edits.
+            current = next(expected, None)
+            require((seed, case) == current, "unexpected trial or chunk out of order")
+            groups.append([])
+        parts = groups[-1]
         require(index == str(len(parts)).encode() and 0 < len(payload) <= 256, "broken chunk")
         require(not parts or len(parts[-1]) == 256, "short interior chunk")
         parts.append(payload)
-    require(list(groups) == list(plan()), "incorrect order or missing trial")
-    return b"".join(b"".join(chunks)+b"\n" for chunks in groups.values())
+    require(next(expected, None) is None, "missing trial")
+    return b"".join(b"".join(chunks)+b"\n" for chunks in groups)
 
 
 def failure(record):

@@ -2,18 +2,22 @@
 
 Runs without Cargo. Recreate the model identity using b3sum and the
 pre-inflation convention. Inspect the selection paths, held rosters and
-county covariance in original units. The estimates are not refitted here.
+county covariance in original units. With --console, compare the five
+serial Rust release tests against those records and the earlier experiments.
+The estimates are not refitted here.
 """
 import argparse
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wp05_probes import count, digest, fields, parse, real, require
+from wp05_selection import plan as mortality_trials
 
 ARTIFACTS = Path(__file__).resolve().parents[1]/"docs/delivery/artifacts"
 BLOCKS = {
@@ -24,6 +28,9 @@ BLOCKS = {
 }
 CANDIDATE = "18dcf662ebf4b1b345c1918a24b9b4760af010ee1daa13f62c22fe830d79a327"
 LINEAGES = "c4010df3c9530751b4e687a56782a1cbe6d1c4255cabf21c706a3b1f97c17873"
+DIAMETER = "cf96dc15475bd06b6ac0cc8cd16ac548f9f3bb369626ce3feae5f711f5289d95"
+PROJECTION = "bf4ddccb19f363ad6c99c185c2d50e73fe97851dee76c4adac95314051338abb"
+TRIALS = "ae0ac8833beeaf96e48a3c59b3a1ea2d1f30505b3cc4190d16b8576bdf013ee7"
 TREE = {"ln(dbh_in)", "dbh_in^2", "ln(crown_fraction)", "relative_height", "pbal_ft2_ac"}
 SITE = ["slope_fraction", "slope_fraction*cos(aspect_rad)", "slope_fraction*sin(aspect_rad)",
         "eco_unit", "water_mm_y"]
@@ -109,6 +116,76 @@ def read():
     return {name: (ARTIFACTS/filename).read_bytes() for name, filename in BLOCKS.items()}
 
 
+def pinned_lines(filename):
+    data = (ARTIFACTS/filename).read_bytes()
+    require(b3(data) == filename, f"changed reference {filename}")
+    return data.splitlines()
+
+
+def chunks(label, data):
+    # Compare the emitter's order and boundaries as well as the payload.
+    for i in range(0, len(data), 256):
+        yield f"{label} {i//256} ".encode() + data[i:i+256]
+
+
+def reference_cases(raw):
+    """Recreate the serial test diagnostics from the pre-change experiments."""
+    diameter = pinned_lines(DIAMETER)
+    projects = [line for line in pinned_lines(PROJECTION) if line.startswith(b"MFIA_PROJECT ")]
+
+    def records(*tags):
+        return [line for line in diameter if line.startswith(tags)]
+
+    documents = [part for name in BLOCKS for part in chunks(f"MFIA_P8 {name}", raw[name])]
+    trials = [part for (seed, case), row in zip(mortality_trials(), pinned_lines(TRIALS), strict=True)
+              for part in chunks(f"MFIA_TRIAL {seed} {case}", row)]
+    prediction = (f"M-FIA {CANDIDATE} matched 4 documents, 859 survivors, 1920 risks, "
+                  "320 height pairs and 320 counts").encode()
+    return {
+        "diameter::tests::mfia_diameter_single_term_fold_scores":
+            records(b"MFIA_SINGLE ", b"MFIA_SADDLE "),
+        "diameter::tests::mfia_same_endpoint_likelihood_as_four_coefficient_solver":
+            records(b"MFIA_SHARED_EIV "),
+        "tests::mfia_selection_per_submodel": [
+            *records(b"MFIA_HELD ", b"MFIA_RECORD "), *documents,
+            *records(b"MFIA_CALIBRATION ", b"MFIA_JOINT "), *projects,
+            *records(b"MFIA_FORM ", b"MFIA_GROWTH "),
+        ],
+        "tests::predictions::fitted_predictions_in_recorded_units": [*projects, prediction],
+        "tests::selection::mfia_mortality_selection_stress": trials,
+    }
+
+
+def check_console(data, raw):
+    """Require one complete libtest run. Cargo and RCH can add unrelated progress lines."""
+    # Do not let a second copy disappear just because it has a prefix.
+    # Keep each original line for the byte comparison below.
+    tags = (b"running ", b"test ", b"FAILED")
+    lines = ((n, line) for n, line in enumerate(data.splitlines(), 1)
+             if line.lstrip().startswith(tags) or line.strip() == b"ok"
+             or b"MFIA_" in line or b"M-FIA " in line)
+
+    def expect(expected, label):
+        n, line = next(lines, (None, None))
+        require(n is not None, f"missing {label}")
+        require(line == expected, f"line {n} differs from {label}")
+
+    cases = reference_cases(raw)
+    expect(f"running {len(cases)} tests".encode(), "test count")
+    for name, rows in cases.items():
+        prefix = f"test fit::mfia::{name} ... ".encode()
+        for i, row in enumerate(rows):
+            label = row.split(b" ", 1)[0].decode()
+            expect(prefix + row if i == 0 else row, f"{name} record {i+1} ({label})")
+        expect(b"ok", f"{name} result")
+    _, summary = next(lines, (None, b""))
+    require(re.fullmatch(rb"test result: ok\. 5 passed; 0 failed; 0 ignored; 0 measured; "
+                         rb"[0-9]+ filtered out; finished in [0-9]+(?:\.[0-9]+)?s", summary),
+            "missing or unsuccessful five-test summary")
+    require(next(lines, None) is None, "unexpected records after test summary")
+    return sum(map(len, cases.values()))
+
+
 def verify(raw):
     require(raw.keys() == BLOCKS.keys(), "incomplete archive")
     receipt, cv, params, cov = [parse(raw[f]) for f in ("receipt", "cv_nll_path", "params", "cr1_cov")]
@@ -177,11 +254,19 @@ def verify(raw):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lineages", action="store_true", help="Recompute all 1,920 synthetic IDs")
+    parser.add_argument("--console", type=Path, help="Serial --ignored --nocapture fit::mfia:: output")
     opts = parser.parse_args()
     if opts.lineages:
         check_lineages()
         print("Synthetic training lineages", 1920, LINEAGES)
-    scores, cross, estimates = verify(read())
+    raw = read()
+    scores, cross, estimates = verify(raw)
+    if opts.console:
+        try:
+            checked = check_console(opts.console.read_bytes(), raw)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print("Five release tests matched", checked, "records including both projections and 300 trials.")
     print("Four verified P-8 documents. Provisional ID", CANDIDATE)
     for name, (choice, minimum, loss) in scores.items():
         print(name, "selected", choice, "minimum", minimum, "loss per held row", loss)

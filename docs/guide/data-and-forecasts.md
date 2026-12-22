@@ -332,13 +332,34 @@ recorded death or removal contributes to the mortality calculation.
 For growth the tree must have survived to the next measurement, and its
 diameter may have stayed the same or fallen. The solver needs a sourced
 measurement error and bark ratio. The values in the tests are synthetic.
-To run the longer [diameter checks](../../crates/fforest-growth/src/fit/mfia/diameter/tests.rs)
-use the release profile.
+The five longer release tests include the [diameter checks](../../crates/fforest-growth/src/fit/mfia/diameter/tests.rs)
+and a [prediction comparison](../../crates/fforest-growth/src/fit/mfia/tests/predictions.rs).
+Save the output in a new folder so you can check it again without fitting the
+models. The [offline reader](../../e2e/wp05_mfia.py) needs Python 3.10 or
+later and `b3sum`. Keep the tests in serial order.
 
 ```bash
+set -o pipefail
+run=$(mktemp -d) &&
 rch exec --require-remote --base "$(git rev-parse HEAD)" --clean-overlay --no-overlay -- \
   cargo test -j 2 --locked --release --target x86_64-unknown-linux-gnu -p fforest-growth --lib -- \
-  --ignored --test-threads=1 --nocapture fit::mfia::
+  --ignored --test-threads=1 --nocapture fit::mfia:: 2>&1 | tee "$run/mfia.log" &&
+  python3 -BI e2e/wp05_mfia.py --console "$run/mfia.log"
+```
+
+The reader checks each named test and its result. It compares the four
+model files, both runs of the mixed-stand projection, the diameter and
+selection diagnostics and all 300 mortality trials with the
+[saved experiment](../timberland/README.md#what-the-four-equations-selected).
+It reports 2,539 matching output records. A long file or trial spans
+several records. This measures repeatability on the synthetic panel.
+
+With NumPy installed you can also [refit the mortality models](../../e2e/wp05_selection_fit.py)
+from the same log. This step regenerates the training and evaluation
+panels and repeats the search across 118,500 candidate fits.
+
+```bash
+python3 -BI e2e/wp05_selection.py --console "$run/mfia.log" --refit-path
 ```
 
 The compiler takes reviewed measurements and county weather. Public county

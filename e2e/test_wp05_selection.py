@@ -80,6 +80,16 @@ class Evidence(unittest.TestCase):
         self.assertEqual(len(check.read(raw)), 300)
         with self.assertRaises(ValueError):
             check.reconstruct(b"\n".join(packets[1:]))
+        # The first two trials each have valid chunk numbers in isolation.
+        # Moving the start of the second into the first must break the run.
+        split = next(i for i, p in enumerate(packets) if p.startswith(b"MFIA_TRIAL 78000 Crown 0 "))
+        interleaved = packets.copy()
+        interleaved[split-1], interleaved[split] = packets[split], packets[split-1]
+        with self.assertRaises(ValueError):
+            check.reconstruct(b"\n".join(interleaved))
+        for alias in (b"+78000", b"078000", b"78_000"):
+            with self.subTest(seed=alias), self.assertRaises(ValueError):
+                check.reconstruct(b"\n".join(packets).replace(b"78000", alias, 1))
         for invalid in (raw.replace(b"79000", b"78000", 1), raw+raw, raw[:-1]):
             with self.assertRaises(ValueError):
                 check.read(invalid)

@@ -1,0 +1,66 @@
+ff-wp-03-bmd.38  Additional replay of the eight primary lidar surveys
+Original artifact 67c943e920ba6f5a95152592e2b3715d4a347bb74aaf8771ba11e40c0e15708d
+Processing code 46b78f0d75ce2468da1d64098f16e334005578bb
+Ingest tree unchanged through 75ccecb8182576450de013ea63d155db5b485522
+SHA-256 of git ls-tree --full-tree -r <revision> ingest 3384fc71cc9bb72a660dba9051bd489afbd64188757835666a4003e93c4761bb
+Published source archive SHA-256 28f583a7653272e3f2407586eb017ac25f1b19820dfb688b6a7a24fd31adfbcb
+Retained data root /Volumes/USBNVME16TB/franken_forestry. Both GIS commands ran from structure/.
+
+command=["nice","-n","15","python3.13","-X","faulthandler","-Bu","$REPO/ingest/lidar_points.py","/Volumes/USBNVME16TB/franken_forestry","footprints-first.json","treatments-all.json","--workers","3","--replay"]
+Program SHA-256 7504867f3cb5a2e5a3b0adad643fad683cd37f41831f34054761749c0c143360
+Prior full invocation exit=0 bytes=64321 sha256=99f7c67dbf88ad75231a9f72ae2f722c3613890e9a5853d340fc39d78342d630
+All 668 log lines equal both earlier logs byte for byte. The final count
+for each project agrees with the survey table and the activity clips.
+Survey, LAZ nodes, points before clipping, buffered memberships
+LA_CPRA_B5_2019 67509 2952961448 2332068971
+LA_Sabine_River_Lidar_A1_2018 93636 4521782768 4318697132
+LA_Sabine_River_Lidar_A4_2018 57569 2759507972 2296168703
+LA_Sabine_River_Lidar_A6_2018 78949 4364160917 3543346356
+USGS_LPC_LA_Bayou_Nezpique_B1_2018 5481 299835557 271827420
+USGS_LPC_TX_Eastern_B3_2018_LAS_2019 499 25098746 12744194
+USGS_LPC_TX_Neches_B2_2016_LAS_2018 7230 393588579 254772632
+USGS_LPC_TX_Neches_B3_2016_LAS_2018 82 8446463 1281650
+Total 310955 15325382450 13030907058
+Overlapping buffers may include a point more than once.
+
+command=["nice","-n","15","python3.13","-X","faulthandler","-Bu","$REPO/ingest/lidar_surfaces.py","/Volumes/USBNVME16TB/franken_forestry","treatments-all.json","surfaces","--sections","sections","--replay"]
+Program SHA-256 4a43bbdcfaf2b63a789c629fd4d4e276d8840545243b7b49cfb7ed634eefeb9a
+The earlier process stopped after 1,128 complete records. No process exit
+or uninterrupted run is claimed for this prefix. I compared each row to the
+previous two reference logs and the field table before resuming.
+First 1128 records bytes=336533 sha256=b4b7b7d42cffe6e3f146302103b3fcd35c126383ddcb5a0ee926f85b535d45e1
+The resumed invocation appended --ids and the last 229 activity_cn strings
+from field/structure.csv in ascending lexical order to the command above.
+First and last resumed IDs 6601945010602 AC2046096010602
+ID list SHA-256 with one LF per ID 0ca2dd9ed530da206a72cbc35d402fd9f9e70203390f91ef543833bd687628a5
+Last 229 records exit=0 bytes=68560 sha256=d07a3b41fcf7012e87643ba9c1a1c8883e8912c79aa27c5fdb986947ddcdb608
+All 1,357 IDs occur once, in order. All 2,714 surface and section SHA-256
+digests match. Each row agrees on height, interpolation error, supported
+centers, held bins, and normalized and sampled return memberships.
+Counts by run in order of centers, supported centers, held bins predicted,
+all held bins, normalized memberships and sampled returns
+Prefix 35442618 34958142 10704205 10705552 6625469789 135158314
+Suffix 6426829 6403049 1953762 1953975 1365520123 27480000
+Total  41869447 41361191 12657967 12659527 7990989912 162638314
+After removing the trailing " seconds <duration>" from each line, sorting
+by ID and adding one LF per record, all 1,357 lines match the reference.
+Normalized output SHA-256 efd008578d71ff632081229f7543d5183e90471f5a659d5bbf9001e3b56d4655
+
+After replay, from the repository root
+command=["nice","-n","15","python3","-BI","-u","ingest/atlas_verify.py","/Volumes/USBNVME16TB/franken_forestry","--files","--cohorts"]
+Program SHA-256 8efee9d868cfc89301f07fb278645e75bb17f616d3300ef03e53af295865c190
+exit=0 bytes=914 sha256=efe4687dd1418514a903660664f8cffe955951b26ed0efea253f74ff09d0d049
+Activities 1357 surveys 8 supported 3 m cells 41361191 of 41869447
+Normalized return memberships 7990989912 sampled 162638314
+Public receipts 312824 bytes 94216185338 uncut points 15325382450
+Clips 405162 buffered memberships 13030907058 including repeated locations
+Completion cohort cohort-2024.json {"activities": 125, "buffered_memberships": 1027409717, "clips": 32310, "surveys": 4, "tiles": 27575, "uncut_points": 1405683932}
+Completion cohort dated.json {"activities": 288, "buffered_memberships": 2436497660, "clips": 75474, "surveys": 5, "tiles": 62235, "uncut_points": 3199615739}
+Registered native pixels 418508 boundary-only pixels 73872 full temporal and support checks passed
+Rehashed 5428 activity files and annual array
+Acquisition SHA-256 af27d0a6968b29f42e7aefc63120df1ecee14a2c43522c4cfe2199f40c11b854
+Verified tables and receipts. Source bytes and geospatial transforms require the GIS replay.
+All 5,428 activity files retain their original sizes and modification times.
+The verifier output matches the earlier verification byte for byte.
+This tests reproducibility only. It makes no field calibration, accuracy,
+causal, access or timber volume claim.

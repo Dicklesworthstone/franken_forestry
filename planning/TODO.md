@@ -240,6 +240,10 @@ done only with evidence: a commit, test output or bead close. When the list is e
       table. Recover a second run with 1,004 completed activities and
       two disjoint sets of 177 and 176. All 1,357 sample sizes, validation
       counts and hashes agree on both passes.
+    - [x] [Replay all eight surveys again](../docs/delivery/artifacts/d5742107082c29aca3fe8a837d65de19f6f7bb29d8c0f969552d9a5a705e3aa9).
+      Match all 668 point log lines. Check the interrupted 1,128 records
+      and resume the final 229. All 2,714 hashes match. Rehash all 5,428
+      activity files and the annual array. This checks reproducibility only.
   - [x] Withhold ground observations and check terrain interpolation before
     reporting heights. Keep ground support, coverage and exclusions visible.
     All 125 records completed in 2024 have structure measurements. Of 895,185

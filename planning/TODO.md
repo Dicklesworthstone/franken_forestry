@@ -3,6 +3,25 @@
 The operator asked for this list so that no task is lost. It is a working list, not a status report. A task is
 done only with evidence: a commit, test output or bead close. When the list is empty, this file is retired.
 
+## Integrate the browser figures and field comparisons (ff-4q1n)
+
+- [x] Rebuild the four FIA and TIGER/Line assets from the public archives.
+  Check plot identities, visits and measured endpoints independently.
+  The 173 training intervals span 104 plots. The 45 comparisons span
+  25 different plots. Keep the three example plots out of both groups.
+- [x] Report intervals, plots and repeated tree observations separately.
+  The 4,798 growth observations come from 3,616 linked tree histories.
+  The median absolute percentage error is 8.7338%. The 8.8% bound covers
+  24 of 45 comparisons. At 8.7% only 22 qualify. Explain the road filters
+  and the wet-season assumption.
+- [x] Include the browser engine and its source distribution in `4ef24f03`.
+  Two Rust builds matched before and after optimization. The clean export
+  passed 53 site tests and reproduced all 465 files without a sibling project.
+- [x] Check narrow screens, keyboard navigation, the software fallback,
+  reduced motion, static pages, search, internal links and the full plan.
+  The local Worker passed 525 HTTP checks. Chrome mounted 17 figures and
+  passed 315 page and width checks. See the ff-4q1n receipt `1f803e43c73108e5`.
+
 ## Compare national layer support and sampling error (ff-wp-03-bmd.47)
 
 - [x] Cross-check the 629 estimates against the FIA table and the

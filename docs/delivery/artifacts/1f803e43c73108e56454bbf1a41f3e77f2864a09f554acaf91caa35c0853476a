@@ -1,0 +1,128 @@
+ff-4q1n  Browser figures and field comparisons
+
+Site commit 4ef24f03a270c9d025f666cd58127ca88781fc60
+Tree        943864425b60f5dee584b94fecf94b93ecc27d41
+Client libraries 64c66e9507af8eb549e6a47d102fe3e8d3325188
+The site and test archive was exported from that site tree before commit.
+4688 paths, 166118018 bytes, 0 mode or content differences. Tree list SHA-256 08a7608a08a562d98111046df16eb65201efe5e2c010ce0974a05e596936b3cc
+These measurements cover the tracked paths. Dependencies and generated outputs were separate.
+
+Browser engine
+The 14-member source kit includes the browser client, lockfile, inputs,
+instructions and licence. The six libraries come from the pinned Git
+archive as described in web/wasm/SOURCE.md. No extra M0 crate was added.
+Both release builds ran on the same Linux x86-64 worker, in separate
+source directories with different target paths. The second was made
+from the actual download. RCH reported cache misses on both builds.
+All three completed jobs below returned exit 0, with acknowledged
+terminals, retired trees and released worker and source leases.
+An earlier interrupted request for a different export is excluded.
+RCH recovery found its wrapper absent before admission, with no result.
+rchw-cfd7c2bb-6f8e-47b7-a25f-7ac48e9e288c
+
+RCH 30162926291650284 worker=hz2 exit=0
+command=["cargo","test","-j","2","--offline","--locked","--release","--manifest-path","Cargo.toml","-p","fforest-web","--target","x86_64-unknown-linux-gnu","--","--test-threads=2"]
+combined_log_sha256=0857d440f8f68d7ff74bbaf08bffa63f8536a86a83fba315df4ca2482e97742d bytes=589847
+test plans::tests::land_value_matches_the_plans_known_answer ... ok
+test plans::tests::every_plan_has_its_own_place ... ok
+test roads::tests::a_closed_road_sends_the_truck_round ... ok
+test rules::tests::every_mistake_is_refused_with_its_code ... ok
+test stand::tests::a_stand_grows_and_a_thinning_leaves_what_was_asked ... ok
+test stand::tests::a_stand_outside_the_fitted_range_is_refused ... ok
+test stem::tests::the_best_cuts_never_lose_to_the_greedy_ones ... ok
+test watch::tests::a_light_scale_is_caught_and_a_true_one_is_left_alone ... ok
+test plans::tests::the_race_scores_every_plan_and_retests_the_finalists ... ok
+Copied and SHA-256 matched 2911 files, 54289714 bytes, 412 Rust sources in six libraries, 14 client archive members
+build 30162926291650284 receipt_root 72ec6c403e0f92a12957d7fb8d3e4d5a14d3b6c2ca8076a6beefafa58234b025
+source_content_root 18a685804f0ce52027c40d8f4e1b42b6994f912dc14ff1f28eea6f4d8a3734ed
+
+RCH 30162926291650279 worker=ts1 exit=0
+command=["cargo","rustc","-j","2","--offline","--locked","--release","-Z","trim-paths","--config","profile.release.trim-paths=\"object\"","--target","wasm32-unknown-unknown","--manifest-path","Cargo.toml","-p","fforest-web","--lib","--target-dir","web/wasm/pkg"]
+combined_log_sha256=c2dd7e52efe0ff4310e58739a167847f4052cc85c7ead4cf26461675a126ee0a bytes=9035
+
+RCH 30162926291650379 worker=ts1 exit=0
+command=["cargo","rustc","-j","2","--offline","--locked","--release","-Z","trim-paths","--config","profile.release.trim-paths=\"object\"","--target","wasm32-unknown-unknown","--manifest-path","Cargo.toml","-p","fforest-web","--lib","--target-dir","package"]
+combined_log_sha256=08f21b0438a111d212bc235b3c5535d784c46dcc703b974425476c08b8ac3c7b bytes=5337
+
+Compiler nightly-2026-08-31, Binaryen 125, BINARYEN_CORES=1
+Source kit SHA-256 3b8902e099e555ed3e59958ba02321f4dca7afe8c2b0e729fcbc23a336d50e1d
+Raw Rust SHA-256   9294c22b5f92ca7421586a8b431ec032d5a415419fcf232e1bc04951241dbf6c
+Optimized SHA-256  b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101
+command=["bun","run","wasm","package/wasm32-unknown-unknown/release/fforest_web.wasm"]
+The last argument above is relative to the RCH result root. The verifier ran from web/.
+Rebuilt module matches the distributed bytes.
+engine.wasm: 1372915 bytes, 517722 gzipped, SHA-256 b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101
+
+FIA, TIGER/Line and the retained atlas
+The seven public archives passed the following SHA-256 pins.
+384f48242ac517d137a3e0db51a16e188f6ee672bc064277b837e36ba00533e7  fia/TX_COND.zip
+4438b6fce232df98db4ded1a96b43421c8f00f0cc1887a79d0fefb222b652ee9  fia/TX_TREE.zip
+13fda2cd7aed7d3de4fa85b5862751b0dd7cfd6c484da1c0b3a31cb4573a9dd9  fia/TX_PLOT.zip
+41548335bd2bfa92960f8425fa07b324ac8c0192a3a24d40da212590aa94fb56  tiger/water.zip
+6c098ad110fd8b6870f7629e797f0633696a467f83458cb489b4eafa9b503415  tiger/roads.zip
+5a0c4d49641f69028ee9f5c343bf09936ec00a378e5e6393115b106bab935e13  tiger/places.zip
+da4051717caec55c75e3748c3608c2a3dbde8d1ff401bbaf4f952e3c3fb63ef1  tiger/county.zip
+Python 3.15.0, NumPy 2.5.4, SciPy 1.18.1. Paths below stand for the
+FIA and TIGER input directories and a fresh destination, as in web/README.md.
+command=["python3","-BI","web/wasm/tools/fit_growth.py","FIA","OUT/held-plots.json"]
+command=["python3","-BI","web/wasm/tools/roads.py","TIGER"]
+The regenerated growth and holdout data and both road copies matched byte for byte.
+The graph has 2,389 nodes and 2,847 edges covering about 941 miles.
+November through April closures of private roads and trails are a scenario assumption.
+A second CSV reader traced previous-tree links, compared the full set of
+withheld county, plot and year keys and recomputed measured basal area
+from paired live pines at each interval endpoint.
+Independent recount script SHA-256 0fdbca612f64b42e1f9062624b590d32086fa68706e347e345a0b294f1d19be6
+fit {'plots': 104, 'pairs': 173, 'frequency': {1: 55, 2: 34, 3: 10, 4: 5}, 'visits': 304, 'paired_pines': 5108, 'deaths': 297, 'growth_steps': 4798, 'growth_lineages': 3616, 'extra_treatment_codes': 0}
+held {'plots': 25, 'pairs': 45, 'frequency': {1: 10, 2: 10, 3: 5}, 'visits': 73, 'paired_pines': 1250, 'deaths': 47, 'growth_steps': 1199, 'growth_lineages': 956, 'extra_treatment_codes': 0}
+examples {'plots': 3, 'pairs': 8, 'frequency': {2: 2, 4: 1}, 'visits': 12, 'paired_pines': 275, 'deaths': 8, 'growth_steps': 267, 'growth_lineages': 160, 'extra_treatment_codes': 0}
+Disjoint plots and disjoint visits. Every observed endpoint was recovered from the paired pines.
+Held intervals by county {'Angelina': 2, 'Jasper': 5, 'Nacogdoches': 2, 'Newton': 11, 'Polk': 11, 'Sabine': 3, 'San Augustine': 6, 'Tyler': 5}
+Engine scores, with one vote per interval. The next lower tenth is 8.7%.
+{"fitIntervals":173,"growthObservations":4798,"heldPlots":25,"intervals":45,"median":8.733779425660092,"explained":83.97974247770009,"within":"8.8%","inBound":24,"underNextTenth":22,"years":[1.1,6.7]}
+The median is absolute percentage error. The browser grows all trees
+where the Python fit holds the other species still. Repeated visits on
+one plot are correlated. These are 45 comparisons on 25 plots.
+
+command=["python3.13","-Bu","web/tools/field_assets.py","DATA"]
+Python 3.13.9, NumPy 2.3.5, PyShp 3.2.0, pyproj 3.8.0. All four files matched.
+6756f316bc10b22ffc0357a9be2fdaaf43b8b2a691a29a2758b8996ad542be14 716804 static/data/counties.json
+3f2476632391acddc7f05e7bbdbb1d5640a0f20f728a9ba08d1c36166457b640 288000 static/data/sabine-near.bin
+904cc9418568bcb406526bac3208a01fabd5e8d2f13c0add15a140a323108e0f 432000 static/data/sabine-rest.bin
+672ba87a59a01a13e4fcb3b2cb19326262b3d6296c1476cd264d6d9f63d22b87 935 src/model/sabine.json
+combined_log_sha256=19477bf4debec626b9ab9e761b93ef5c43436d8134e53ed717607b510caadb54 bytes=3131
+
+Clean export from the primary repository, no sibling project. Commands ran in web/ with Bun 1.4.0.
+command=["bun","install","--frozen-lockfile","--offline"]
+command=["bun","run","wasm"]
+command=["bun","run","test"]
+command=["bun","run","build"]
+ 53 pass
+ 0 fail
+ 2766 expect() calls
+Ran 53 tests across 7 files. [9.19s]
+$ bun src/build.ts --index && bun src/check.ts
+Built plan 1.0: 58 reader entries, 1930 linked identifiers, 1847328 Markdown bytes, a 506 KB engine.
+Checked 59 indexed reader entries, 7817 internal references and the exact Markdown download.
+combined_log_sha256=308bc94baece921a46e7402355e231d700da2487f1a104a66edf6f331e773d57 bytes=5708
+The independent checkout build wrote to a new OUT_DIR. Both builds
+produced 465 files with zero differences. SHA-256 of the concatenated
+sorted lines of hex SHA-256, two spaces, relative path and LF
+a8f4ec527450f750bc09fa88846c58012fe1e699fe82cbce3d8e6af85fedbed7
+
+Questions 120 entries 58 imports 0 functions 21
+Chrome 159.0.8154.113
+Local Wrangler 4.166.0 worker, loopback only.
+command=["wrangler","dev","--local","--infer-origin-from-routes=false","--show-interactive-dev-session=false","--ip","127.0.0.1","--inspector-ip","127.0.0.1","--port","0","--inspector-port","0","--config","wrangler.jsonc"]
+command=["bun","run","smoke","http://127.0.0.1:64820"]
+http://127.0.0.1:64820: figures, search, share cards, phones, no-WebGL, no-JavaScript and reduced-motion checks passed.
+Keyboard dispatch, closed mills, partial survey download and software rendering passed.
+Compared asset bytes, status, redirects, MIME and caching headers where applicable.
+{'requests': 525, 'pages': 63, 'files': 464, 'bytes': 26599800, 'immutable': 104, 'wasm': 1, 'daily': 5, 'slash': 61} 0 differences
+Pagefind {"count":59,"unique":59,"expected":59,"missing":0,"noTitle":0,"wrong":0,"examples":[],"sample":[["/plan/14/","Forest state, growth and inventory belief",14931],["/questions/","What do you need to know?",2484]]}
+Interactive figures {"total":17,"mounted":17,"bad":[]}
+Page checks at 320, 390, 768, 1024 and 1440 CSS pixels. Scrollable markup stays in its container.
+{"pages":63,"count":315,"problems":0,"first":[],"errors":[],"clipped":[],"scrollAreas":[["A NAV auto",771],["A.btn.go NAV auto",189],["BUTTON DIV.ask-list auto",3],["SPAN DIV.ask-list auto",3],["CODE PRE.told auto",5],["B PRE.told auto",2],["SPAN.tk-n PRE.told auto",16],["SPAN.tk-bad PRE.told auto",1]]}
+{"searchWidths":20,"heading":[],"dispatchStates":340,"errors":[],"bad":0,"sample":[]}
+The figure heights measured by src/heights.ts matched src/heights.json.
+No deployment, native phone run, field calibration, production traffic or release gate is claimed.

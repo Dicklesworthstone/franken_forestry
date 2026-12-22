@@ -49,8 +49,20 @@ and a zip of the source.
 
 ## Finish the ordered CI fixture (ff-bd-021-6mo)
 
+- [x] Reproduce a false pass from 20 unrelated step names. Check the exact
+  sequence, expected exits and shared receipt digests. Preserve each run's
+  logs and stop after a timeout so the original job can be reconciled.
+- [x] Bind the RCH run to committed source, history and tracker data.
+  The staging check refused a different commit, a changed tracker and
+  an existing destination. All five report tests passed.
+- [x] Apply the same checks to the 14-step WP-00 exit test (ff-bd-029-lw9).
+  The old script accepted 14 unrelated names. Check all five gate IDs,
+  the original receipt and each reason the hook refused an altered note.
+  All 11 report and driver tests passed on Python 3.9 and 3.15.
 - [ ] Run `bash e2e/xtask_ci.sh` to the end. It has never completed.
   Record the result on the bead and fix any product failure.
+- [ ] Retain the WP-00 exit log from `bash e2e/wp00_exit.sh` once the
+  complete run passes. Keep its dependency on the CI receipt format.
 - [ ] Owner: name a build host for `registries/hosts.toml` and allow a local
   macOS `xtask ci` on `mac-arm64-01`. 617 beads wait on this pair of receipts.
 - [ ] Owner: approve the BD-115 selection, publisher contacts, terms and

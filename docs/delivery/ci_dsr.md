@@ -74,6 +74,31 @@ On a worker with a separate build cache, put the checkout on storage that
 the ledger admits. An unsupported filesystem still fails with 245.
 The canonical xtask, ingest and planted fixtures keep their own build paths.
 
+## Exercise the driver and the WP-00 hook
+
+Run these ignored tests separately. Each invokes the full CI suite, which
+would otherwise invoke the fixture again.
+
+```bash
+bash e2e/xtask_ci.sh --rch
+bash e2e/wp00_exit.sh --rch
+```
+
+With `--rch` or `RCH_REQUIRE_REMOTE=1`, both scripts run committed HEAD
+on a Linux x86-64 worker. They check the Git history bundle, committed
+tracker, source tree and remote command. Without either option they use
+the working files. The 20-step driver test uses two fixture identities
+on one machine. The 14-step WP-00 test sends real notes to a temporary
+bare repository and checks the pre-receive result for each candidate.
+The registered dsr host pair still needs a separate run.
+
+Each invocation prints its directory under `${E2E_LOG_DIR:-target/e2e}`.
+Keep that directory's stdout, stderr and NDJSON together. The NDJSON in
+the parent directory combines attempts and may include incomplete ones.
+If a remote command is interrupted, inspect its wrapper with
+`rch --json jobs show <wrapper-id>` before retrying. Neither script
+automatically starts a second job.
+
 ## The xtask digest: canonical build and re-derivation
 
 Every receipt binds the SHA-256 of the xtask binary that ran its steps, and `compare` treats it as a bound field.

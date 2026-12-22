@@ -17,14 +17,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use gate_e2e::{Log, Run, observed};
-use xtask::{artifacts, ci, gates, p8, planted, sha256};
+use xtask::{artifacts, ci, gates, p8, planted};
 
 const BEAD: &str = "BD-029";
 const MARKER: &str = "WP00-EXIT-E2E";
 const OS: &str = std::env::consts::OS;
 const ARCH: &str = std::env::consts::ARCH;
 const DATE: &str = "2026-12-03T00:00:00Z";
-const HISTORY_BUNDLE: &str = planted::HISTORY_BUNDLE;
 
 /// The five WP-00 gates, their owning beads, and their registered M0 scopes (§40.2, gate_beads.tsv).
 const WP00_GATES: [(&str, &str, &str); 5] = [
@@ -81,9 +80,17 @@ fn run_xtask(dir: &Path, args: &[&str], host: Option<&str>, target: Option<&Path
         cmd.env(gates::HOST_ENV, h);
     }
     if let Some(t) = target {
+        // Stream the long run's progress separately from its single JSON row.
+        // Keep nested fixture files under this test's scratch directory.
+        let tmp = t.join("inner-tmp");
+        fs::create_dir_all(&tmp).expect("inner temp dir");
         cmd.env("CARGO_TARGET_DIR", t)
+            .env("TMPDIR", tmp)
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
-            .env("CARGO_INCREMENTAL", "0");
+            .env("CARGO_INCREMENTAL", "0")
+            .env("CARGO_BUILD_JOBS", "2")
+            .env("RUST_TEST_THREADS", "2")
+            .stderr(std::process::Stdio::inherit());
     }
     let out = cmd.output().expect("run xtask");
     Run {
@@ -91,62 +98,6 @@ fn run_xtask(dir: &Path, args: &[&str], host: Option<&str>, target: Option<&Path
         stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
         stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
     }
-}
-
-/// A directory with git history capable of `git show <historical-gate-commit>:...`, plus the real
-/// `docs/delivery/gates/`, `docs/delivery/artifacts/`, `registries/`, and `.beads/issues.jsonl`.
-/// Locally uses `<repo>` directly (when `<repo>/.git` exists); on a remote rch worker without `.git`, unpacks
-/// `e2e/logs/tracker/wp00_history.bundle` staged by `e2e/wp00_exit.sh`.
-fn history_repo(repo: &Path, run: &Path) -> PathBuf {
-    if repo.join(".git").exists() {
-        return repo.to_path_buf();
-    }
-    let bundle = repo.join(HISTORY_BUNDLE);
-    assert!(
-        bundle.is_file(),
-        "no .git in {} and no staged history bundle at {}; run via `bash e2e/wp00_exit.sh`",
-        repo.display(),
-        bundle.display()
-    );
-    let cloned = run.join("history-clone");
-    let out = Command::new("git")
-        .args(["clone", "-q"])
-        .arg(&bundle)
-        .arg(&cloned)
-        .output()
-        .expect("git clone bundle");
-    assert!(
-        out.status.success(),
-        "git clone bundle failed: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    // Overlay the working tree's gates, artifacts, registries and tracker export so uncommitted
-    // verification inputs match the workspace under test.
-    for rel in gate_e2e::tree_files(repo) {
-        if rel.starts_with("docs/delivery/") || rel.starts_with("registries/") {
-            let dest = cloned.join(&rel);
-            fs::create_dir_all(dest.parent().expect("parent")).expect("mkdir");
-            fs::copy(repo.join(&rel), &dest).expect("copy overlay");
-        }
-    }
-    let tracker = fs::read(artifacts::tracker_export(repo)).expect("tracker export");
-    fs::create_dir_all(cloned.join(".beads")).expect("mkdir .beads");
-    fs::write(cloned.join(artifacts::ISSUES), tracker).expect("write tracker");
-    cloned
-}
-
-/// Share historical git objects with a scratch repo so `check-close-reasons` -> `gates::verify_record`
-/// can resolve the historical commits recorded in `docs/delivery/gates/*/*.json`.
-fn attach_alternates(history: &Path, scratch: &Path) {
-    let hist_git_dir = git_ok(history, &["rev-parse", "--absolute-git-dir"]);
-    let hist_objects = Path::new(&hist_git_dir).join("objects");
-    let alt_file = scratch
-        .join(".git")
-        .join("objects")
-        .join("info")
-        .join("alternates");
-    fs::create_dir_all(alt_file.parent().expect("info dir")).expect("mkdir info");
-    fs::write(&alt_file, format!("{}\n", hist_objects.display())).expect("write alternates");
 }
 
 fn find_single_export(repo: &Path, gate: &str) -> Option<(String, PathBuf, Vec<u8>)> {
@@ -218,9 +169,26 @@ fn wp00_exit_e2e() {
     fs::create_dir_all(&run).expect("run dir");
     let mut log = Log::new(MARKER, BEAD);
     let repo = gate_e2e::repo();
-    let hist = history_repo(&repo, &run);
     let tracker_path = artifacts::tracker_export(&repo);
     let tracker_bytes = fs::read(&tracker_path).expect("tracker export");
+
+    // Verify historical records from the same fixture that runs CI. The
+    // recorded commits are read as objects, never checked out.
+    let work = run.join("work");
+    let copied = gate_e2e::checkout_with_gates(&work, BEAD);
+    assert!(copied > 100, "fixture checkout copied {copied} files");
+    fs::create_dir_all(work.join(".beads")).expect("mkdir .beads");
+    fs::write(work.join(artifacts::ISSUES), &tracker_bytes).expect("write tracker");
+    planted::replace_file(
+        &work.join(gates::HOSTS_TOML),
+        format!(
+            "# e2e fixture hosts (BD-029)\n\
+             [[host]]\nid = \"wp00-local\"\nkind = \"local\"\nos = \"{OS}\"\narch = \"{ARCH}\"\n"
+        )
+        .as_bytes(),
+    )
+    .expect("hosts.toml");
+    planted::attach_history(&repo, &work).expect("historical gate commits");
 
     // 1. five_gate_exports_verify
     let mut gate_ids = Vec::new();
@@ -228,12 +196,12 @@ fn wp00_exit_e2e() {
     let mut combined_exports = Vec::new();
     let mut scope01_id = String::new();
     for (gate, want_bead, _scope) in WP00_GATES {
-        match find_single_export(&hist, gate) {
+        match find_single_export(&work, gate) {
             Some((id, path, bytes)) => {
                 let decoded = p8::decode(&bytes).ok();
                 let got_bead = gate_e2e::header_field(decoded.as_ref(), "bead");
                 let r = run_xtask(
-                    &hist,
+                    &work,
                     &["gate", "verify", path.to_str().expect("utf8")],
                     None,
                     None,
@@ -264,14 +232,14 @@ fn wp00_exit_e2e() {
 
     // 2. gate_closure_m0_five_closed
     let cl = run_xtask(
-        &hist,
+        &work,
         &[
             "gate",
             "closure",
             "--milestone",
             "M0",
             "--repo",
-            hist.to_str().expect("utf8"),
+            work.to_str().expect("utf8"),
         ],
         None,
         None,
@@ -303,22 +271,6 @@ fn wp00_exit_e2e() {
         closure_ok,
     );
 
-    // Prepare fixture checkout + registered host + shared historical objects for steps 3, 4, 6.
-    let work = run.join("work");
-    let copied = gate_e2e::checkout_with_gates(&work, BEAD);
-    assert!(copied > 100, "fixture checkout copied {copied} files");
-    fs::create_dir_all(work.join(".beads")).expect("mkdir .beads");
-    fs::write(work.join(artifacts::ISSUES), &tracker_bytes).expect("write tracker");
-    planted::replace_file(
-        &work.join(gates::HOSTS_TOML),
-        format!(
-            "# e2e fixture hosts (BD-029)\n\
-             [[host]]\nid = \"wp00-local\"\nkind = \"local\"\nos = \"{OS}\"\narch = \"{ARCH}\"\n"
-        )
-        .as_bytes(),
-    )
-    .expect("hosts.toml");
-    attach_alternates(&hist, &work);
     git_ok(&work, &["add", "-A"]);
     git_ok(
         &work,
@@ -345,6 +297,8 @@ fn wp00_exit_e2e() {
     );
     let c1 = git_ok(&work, &["rev-parse", "HEAD"]);
 
+    let c1_tree = git_ok(&work, &["rev-parse", &format!("{c1}^{{tree}}")]);
+
     // 3. xtask_ci_clean_exit_0
     let ci_target = run.join("ci-target");
     let ci_run = run_xtask(&work, &["ci"], Some("wp00-local"), Some(&ci_target));
@@ -359,7 +313,10 @@ fn wp00_exit_e2e() {
     };
     let ok_ci = ci_run.code == 0
         && parsed_receipts.len() == 1
+        && ci::consistent(&parsed_receipts[0]).is_ok()
         && parsed_receipts[0].header.commit == c1
+        && parsed_receipts[0].header.tree == c1_tree
+        && parsed_receipts[0].header.host == "wp00-local"
         && parsed_receipts[0].close.exit == 0;
     log.emit(
         "xtask_ci_clean_exit_0",
@@ -378,11 +335,21 @@ fn wp00_exit_e2e() {
     let has_main_test = step_names.iter().any(|s| s == "cargo-test-main");
     let has_ingest_test = step_names.iter().any(|s| s == "cargo-test-ingest");
     let no_schedule = !step_names.iter().any(|s| s.contains("schedule"));
-    let steps_ok = has_artifacts && has_main_test && has_ingest_test && no_schedule;
+    let expected = ci::steps(&work);
+    let steps_ok = has_artifacts
+        && has_main_test
+        && has_ingest_test
+        && no_schedule
+        && parsed_receipts.first().is_some_and(|r| {
+            r.steps.len() == expected.len()
+                && r.steps.iter().zip(&expected).all(|(actual, want)| {
+                    actual.step == want.name && actual.argv == want.argv && actual.exit == 0
+                })
+        });
     log.emit(
         "ci_steps_include_check_artifacts_and_cargo_tests",
         &note_bytes,
-        "receipt contains check-artifacts, cargo-test-main, cargo-test-ingest, and no schedule step",
+        "receipt passes every registered command in order, including check-artifacts and both cargo suites, without schedule",
         &observed(format!(
             "steps ({}): [{}]",
             step_names.len(),
@@ -450,25 +417,34 @@ fn wp00_exit_e2e() {
     fs::write(&hook_path, &hook_body).expect("write pre-receive hook");
     fs::set_permissions(&hook_path, fs::Permissions::from_mode(0o755)).expect("chmod hook");
 
-    let good_note_str = String::from_utf8_lossy(&note_bytes).into_owned();
-    let c1_tree = git_ok(&work, &["rev-parse", &format!("{c1}^{{tree}}")]);
+    // Each probe is a distinct child of c0 with the same tree as c1. Keep
+    // HEAD at c1 so we can also prove a dirty run leaves its note intact.
+    let candidate = |label: &str| git_ok(&work, &["commit-tree", &c1_tree, "-p", &c0, "-m", label]);
+    let good_note_str = std::str::from_utf8(&note_bytes).expect("UTF-8 CI receipt");
+    let send_note = |commit: &str, note: &str| {
+        write_raw_note(&work, commit, note);
+        let push = push_ref(&work, &bare, ci::NOTES_REF);
+        assert_eq!(push.code, 0, "notes push failed: {}", push.stderr);
+        assert_eq!(
+            ci::read_note(&bare, ci::NOTES_REF, commit)
+                .expect("read received note")
+                .as_deref(),
+            Some(note.as_bytes()),
+            "the hook must examine the note under test"
+        );
+    };
+    let refused = |push: &Run, commit: &str, reason: &str| {
+        push.code == 1
+            && push.stderr.contains("FFOREST-REF-240")
+            && push.stderr.contains(commit)
+            && push.stderr.contains(reason)
+            && git_ok(&bare, &["rev-parse", "refs/heads/main"]) == c0
+    };
 
     // 6a. pre_receive_no_receipt_refused_240
-    git_ok(&work, &["checkout", "-q", "-B", "case-none", &c0]);
-    git_ok(
-        &work,
-        &[
-            "commit",
-            "-q",
-            "--allow-empty",
-            "--no-gpg-sign",
-            "-m",
-            "no-receipt",
-        ],
-    );
-    let c_none = git_ok(&work, &["rev-parse", "HEAD"]);
+    let c_none = candidate("no-receipt");
     let p_none = push_ref(&work, &bare, &format!("{c_none}:refs/heads/main"));
-    let ok_none = p_none.code != 0 && p_none.stderr.contains("FFOREST-REF-240");
+    let ok_none = refused(&p_none, &c_none, "has no FMT-CIRECEIPT-1 receipt under");
     log.emit(
         "pre_receive_no_receipt_refused_240",
         c_none.as_bytes(),
@@ -479,19 +455,7 @@ fn wp00_exit_e2e() {
 
     // 6b. pre_receive_dirty_receipt_refused_240
     // Also verify `xtask ci` itself refuses a dirty tree with 240 and writes no note, then push a forged dirty note.
-    git_ok(&work, &["checkout", "-q", "-B", "case-dirty", &c0]);
-    git_ok(
-        &work,
-        &[
-            "commit",
-            "-q",
-            "--allow-empty",
-            "--no-gpg-sign",
-            "-m",
-            "dirty-receipt",
-        ],
-    );
-    let c_dirty = git_ok(&work, &["rev-parse", "HEAD"]);
+    let c_dirty = candidate("dirty-receipt");
     // Dirty a tracked file. .gitignore cannot hide that, but it did hide the earlier untracked
     // `wp00_dirty_probe.tmp` marker (`*.tmp` is ignored), so `xtask ci` saw a clean tree and ran in full.
     let dirt_path = work.join("Cargo.toml");
@@ -503,18 +467,22 @@ fn wp00_exit_e2e() {
         !git_ok(&work, &["status", "--porcelain"]).is_empty(),
         "the dirty-tree probe must make the checkout dirty"
     );
-    let ci_dirty = run_xtask(&work, &["ci"], Some("wp00-local"), Some(&ci_target));
+    let ci_dirty = run_xtask(&work, &["ci"], Some("wp00-local"), None);
     fs::write(&dirt_path, &original).expect("restore Cargo.toml");
     let dirty_note = good_note_str
         .replace(&c1, &c_dirty)
         .replace("\"host\":", "\"dirty\":true,\"host\":");
-    write_raw_note(&work, &c_dirty, &dirty_note);
-    let _ = push_ref(&work, &bare, "+refs/notes/fforest-ci:refs/notes/fforest-ci");
+    send_note(&c_dirty, &dirty_note);
     let p_dirty = push_ref(&work, &bare, &format!("{c_dirty}:refs/heads/main"));
     let ok_dirty = ci_dirty.code == 8
-        && ci_dirty.stderr.contains("FFOREST-REF-240")
-        && p_dirty.code != 0
-        && p_dirty.stderr.contains("FFOREST-REF-240");
+        && ci_dirty
+            .stderr
+            .contains("FFOREST-REF-240 GateRecordRejected: dirty tree")
+        && ci::read_note(&work, ci::NOTES_REF, &c1)
+            .expect("read original note")
+            .as_deref()
+            == Some(note_bytes.as_slice())
+        && refused(&p_dirty, &c_dirty, "malformed receipt note");
     log.emit(
         "pre_receive_dirty_receipt_refused_240",
         dirty_note.as_bytes(),
@@ -524,27 +492,18 @@ fn wp00_exit_e2e() {
     );
 
     // 6c. pre_receive_wrong_tree_refused_240
-    git_ok(&work, &["checkout", "-q", "-B", "case-wrong-tree", &c0]);
-    git_ok(
-        &work,
-        &[
-            "commit",
-            "-q",
-            "--allow-empty",
-            "--no-gpg-sign",
-            "-m",
-            "wrong-tree",
-        ],
-    );
-    let c_wrong = git_ok(&work, &["rev-parse", "HEAD"]);
-    let wrong_tree = "0".repeat(40);
+    let c_wrong = candidate("wrong-tree");
+    let wrong_tree = "0".repeat(c1_tree.len());
     let wrong_note = good_note_str
         .replace(&c1, &c_wrong)
         .replace(&c1_tree, &wrong_tree);
-    write_raw_note(&work, &c_wrong, &wrong_note);
-    let _ = push_ref(&work, &bare, "+refs/notes/fforest-ci:refs/notes/fforest-ci");
+    send_note(&c_wrong, &wrong_note);
     let p_wrong = push_ref(&work, &bare, &format!("{c_wrong}:refs/heads/main"));
-    let ok_wrong = p_wrong.code != 0 && p_wrong.stderr.contains("FFOREST-REF-240");
+    let ok_wrong = refused(
+        &p_wrong,
+        &c_wrong,
+        &format!("receipt 1 binds tree {wrong_tree}"),
+    );
     log.emit(
         "pre_receive_wrong_tree_refused_240",
         wrong_note.as_bytes(),
@@ -554,26 +513,17 @@ fn wp00_exit_e2e() {
     );
 
     // 6d. pre_receive_unregistered_host_refused_240
-    git_ok(&work, &["checkout", "-q", "-B", "case-unreg-host", &c0]);
-    git_ok(
-        &work,
-        &[
-            "commit",
-            "-q",
-            "--allow-empty",
-            "--no-gpg-sign",
-            "-m",
-            "unregistered-host",
-        ],
-    );
-    let c_unreg = git_ok(&work, &["rev-parse", "HEAD"]);
+    let c_unreg = candidate("unregistered-host");
     let unreg_note = good_note_str
         .replace(&c1, &c_unreg)
         .replace("\"wp00-local\"", "\"ghost-unregistered-host\"");
-    write_raw_note(&work, &c_unreg, &unreg_note);
-    let _ = push_ref(&work, &bare, "+refs/notes/fforest-ci:refs/notes/fforest-ci");
+    send_note(&c_unreg, &unreg_note);
     let p_unreg = push_ref(&work, &bare, &format!("{c_unreg}:refs/heads/main"));
-    let ok_unreg = p_unreg.code != 0 && p_unreg.stderr.contains("FFOREST-REF-240");
+    let ok_unreg = refused(
+        &p_unreg,
+        &c_unreg,
+        "host ghost-unregistered-host exit 0: not registered",
+    );
     log.emit(
         "pre_receive_unregistered_host_refused_240",
         unreg_note.as_bytes(),
@@ -583,11 +533,12 @@ fn wp00_exit_e2e() {
     );
 
     // 6e. pre_receive_passing_receipt_lands
-    let push_notes = push_ref(&work, &bare, "+refs/notes/fforest-ci:refs/notes/fforest-ci");
+    // The original note travelled with the probe notes.
     assert_eq!(
-        push_notes.code, 0,
-        "push notes failed: {}",
-        push_notes.stderr
+        ci::read_note(&bare, ci::NOTES_REF, &c1)
+            .expect("read clean note")
+            .as_deref(),
+        Some(note_bytes.as_slice())
     );
     let p_pass = push_ref(&work, &bare, &format!("{c1}:refs/heads/main"));
     let bare_head = git_ok(&bare, &["rev-parse", "refs/heads/main"]);
@@ -602,11 +553,11 @@ fn wp00_exit_e2e() {
 
     // 7. close_reasons_pass_over_wp00
     let cr_real = run_xtask(
-        &hist,
+        &work,
         &[
             "check-close-reasons",
             "--root",
-            hist.to_str().expect("utf8"),
+            work.to_str().expect("utf8"),
             "--issues",
             tracker_path.to_str().expect("utf8"),
         ],
@@ -627,18 +578,20 @@ fn wp00_exit_e2e() {
                      \"close_reason\":\"output=ABCDEF0123456789 command=[\\\"echo\\\",\\\"ok\\\"]\"}\n";
     fs::write(&bad_upper, upper_row).expect("write upper jsonl");
     let cr_upper = run_xtask(
-        &hist,
+        &work,
         &[
             "check-close-reasons",
             "--root",
-            hist.to_str().expect("utf8"),
+            work.to_str().expect("utf8"),
             "--issues",
             bad_upper.to_str().expect("utf8"),
         ],
         None,
         None,
     );
-    let ok_upper = cr_upper.code == 8 && !cr_upper.stderr.contains("FFOREST-REF-240");
+    let ok_upper = cr_upper.code == 8
+        && cr_upper.stderr.contains("has uppercase hex")
+        && !cr_upper.stderr.contains("FFOREST-REF-240");
     log.emit(
         "close_reason_uppercase_hex_fails_8",
         upper_row.as_bytes(),
@@ -655,18 +608,21 @@ fn wp00_exit_e2e() {
     );
     fs::write(&bad_gate, &wrong_bead_row).expect("write wrong gate jsonl");
     let cr_wrong = run_xtask(
-        &hist,
+        &work,
         &[
             "check-close-reasons",
             "--root",
-            hist.to_str().expect("utf8"),
+            work.to_str().expect("utf8"),
             "--issues",
             bad_gate.to_str().expect("utf8"),
         ],
         None,
         None,
     );
-    let ok_wrong_gate = cr_wrong.code == 8 && cr_wrong.stderr.contains("FFOREST-REF-240");
+    let ok_wrong_gate = cr_wrong.code == 8
+        && cr_wrong.stderr.contains("FFOREST-REF-240")
+        && cr_wrong.stderr.contains("record is bead BD-023's evidence")
+        && cr_wrong.stderr.contains("BD-024");
     log.emit(
         "close_reason_wrong_bead_gate_refuses_240",
         wrong_bead_row.as_bytes(),
@@ -692,7 +648,6 @@ fn wp00_exit_e2e() {
         ok_no_wf,
     );
 
-    let _ = sha256::hex(b"ok");
     log.finish();
     let _ = fs::remove_dir_all(&run);
 }

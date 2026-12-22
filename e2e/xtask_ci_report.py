@@ -1,4 +1,6 @@
-"""Grade the ordered BD-021 fixture in one saved pair of console streams."""
+"""Grade a single BD-021 or BD-029 fixture from its own two console streams."""
+from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -32,6 +34,35 @@ STEPS = (
 )
 MARKER = b"XTASK-CI-E2E "
 
+WP00_STEPS = (
+    ("five_gate_exports_verify", 0),
+    ("gate_closure_m0_five_closed", 0),
+    ("xtask_ci_clean_exit_0", 0),
+    ("ci_steps_include_check_artifacts_and_cargo_tests", 0),
+    ("schedule_runs", 0),
+    ("pre_receive_no_receipt_refused_240", 1),
+    ("pre_receive_dirty_receipt_refused_240", 1),
+    ("pre_receive_wrong_tree_refused_240", 1),
+    ("pre_receive_unregistered_host_refused_240", 1),
+    ("pre_receive_passing_receipt_lands", 0),
+    ("close_reasons_pass_over_wp00", 0),
+    ("close_reason_uppercase_hex_fails_8", 8),
+    ("close_reason_wrong_bead_gate_refuses_240", 8),
+    ("no_github_workflows", 0),
+)
+WP00_MARKER = b"WP00-EXIT-E2E "
+GATES = ("GATE-SCOPE-01", "GATE-LAYER-01", "GATE-CONTRACT-01", "GATE-REG-01", "GATE-SUB-02")
+HOOK_REFUSALS = (
+    "has no FMT-CIRECEIPT-1 receipt under",
+    "malformed receipt note",
+    "receipt 1 binds tree " + "0" * 40,
+    "host ghost-unregistered-host exit 0: not registered",
+)
+FIXTURES = {
+    "xtask_ci": (MARKER, "BD-021", STEPS, "ci_e2e"),
+    "wp00_exit": (WP00_MARKER, "BD-029", WP00_STEPS, "wp00_exit_e2e"),
+}
+
 
 def unique(pairs):
     obj = dict(pairs)
@@ -40,30 +71,39 @@ def unique(pairs):
     return obj
 
 
-def records(lines):
+def records(lines, marker=MARKER):
     for line in lines:
-        if MARKER in line:
-            row = json.loads(line.split(MARKER, 1)[1], object_pairs_hook=unique)
+        if marker in line:
+            row = json.loads(line.split(marker, 1)[1], object_pairs_hook=unique)
             if not isinstance(row, dict):
                 raise ValueError("step is not an object")
             yield row
+        elif MARKER in line or WP00_MARKER in line:
+            raise ValueError("mixed fixture logs")
 
 
-def verify(rows):
-    if len(rows) != len(STEPS):
-        raise ValueError(f"received {len(rows)} of {len(STEPS)} steps")
-    for i, (row, (name, code)) in enumerate(zip(rows, STEPS), 1):
-        if row.get("step") != name or row.get("bead") != "BD-021":
+def verify(rows, fixture="xtask_ci"):
+    _, bead, steps, _ = FIXTURES[fixture]
+    if len(rows) != len(steps):
+        raise ValueError(f"received {len(rows)} of {len(steps)} steps")
+    for i, (row, (name, code)) in enumerate(zip(rows, steps), 1):
+        if row.get("step") != name or row.get("bead") != bead:
             raise ValueError(f"expected {name} at step {i}")
         if row.get("verdict") != "pass":
             raise ValueError(f"{name} failed")
         if "exit_code" not in row or type(row["exit_code"]) is not type(code) or row["exit_code"] != code:
             raise ValueError(f"invalid exit for {name}")
-        if not all(isinstance(row.get(k), str) and row[k] for k in ("ts", "expected", "observed")):
+        if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("ts", "expected", "observed")):
             raise ValueError(f"incomplete record for {name}")
+        if len(row["ts"]) != 20:
+            raise ValueError(f"invalid time for {name}")
+        datetime.strptime(row["ts"], "%Y-%m-%dT%H:%M:%SZ")
         digest = row.get("input_sha256")
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError(f"invalid input digest for {name}")
+    if fixture == "wp00_exit":
+        verify_exit(rows)
+        return
     # The canonical and plain builds use the same bound binary. The refusal
     # checks share the unchanged note. All planted checks share one receipt.
     for group in (rows[1:3], rows[4:8], rows[10:19]):
@@ -71,20 +111,45 @@ def verify(rows):
             raise ValueError(f"different inputs within {group[0]['step']} group")
 
 
-def check_remote(lines, base):
+def verify_exit(rows):
+    # One note is created, inspected and finally admitted by the hook.
+    if len({rows[i]["input_sha256"] for i in (2, 3, 9)}) != 1:
+        raise ValueError("the receipt admitted by the hook differs from the clean run")
+    if rows[2]["input_sha256"] == hashlib.sha256(b"").hexdigest():
+        raise ValueError("empty CI receipt")
+    if len({rows[i]["input_sha256"] for i in (2, 6, 7, 8)}) != 4:
+        raise ValueError("the three altered notes must be distinct from each other and the original")
+    for row, reason in zip(rows[5:9], HOOK_REFUSALS):
+        if "FFOREST-REF-240" not in row["observed"] or reason not in row["observed"]:
+            raise ValueError(f"wrong refusal for {row['step']}")
+    if "has uppercase hex" not in rows[11]["observed"] or "FFOREST-REF-240" in rows[11]["observed"]:
+        raise ValueError("missing uppercase digest failure")
+    if not all(s in rows[12]["observed"] for s in ("FFOREST-REF-240", "record is bead BD-023's evidence", "BD-024")):
+        raise ValueError("missing gate ownership refusal")
+    gates = re.findall(r"(GATE-[A-Z]+-\d+)=([0-9a-f]{64}) \(bead=(BD-\d+), exit=0\)", rows[0]["observed"])
+    owners = [(g, f"BD-{i:03}") for i, g in enumerate(GATES, 23)]
+    if [(gate, owner) for gate, _, owner in gates] != owners or len({key for _, key, _ in gates}) != len(GATES):
+        raise ValueError("expected five distinct WP-00 gate record IDs with their owning beads")
+
+
+def check_remote(lines, base, fixture="xtask_ci", tree="", command=()):
     # Require a terminal RCH result even if all step lines reached the client.
     receipts = [line for line in lines if line.startswith(b"[RCH] clean-overlay receipt:")]
     if len(receipts) != 1 or not receipts[0].startswith(f"[RCH] clean-overlay receipt: base={base} ".encode()):
         raise ValueError("missing or different source receipt")
+    if tree and not receipts[0].endswith(f" tree={tree}".encode()):
+        raise ValueError("RCH transferred a different source tree")
     results = [json.loads(line, object_pairs_hook=unique) for line in lines
                if line.startswith(b"{") and b'"api_version"' in line]
-    if len(results) != 1:
+    if len(results) != 1 or not isinstance(results[0], dict):
         raise ValueError("expected one RCH result")
     result = results[0]
     cmd = result.get("command")
     argv = shlex.split(cmd) if isinstance(cmd, str) else []
-    if (argv[:2] != ["cargo", "test"] or argv[-5:] != ["--", "--ignored", "--exact", "xtask_ci_e2e", "--nocapture"]
-            or ("--test", "ci_e2e") not in zip(argv, argv[1:]) or ("-p", "xtask") not in zip(argv, argv[1:])):
+    target = FIXTURES[fixture][3]
+    if (argv[:2] != ["cargo", "test"] or argv[-5:] != ["--", "--ignored", "--exact", fixture+"_e2e", "--nocapture"]
+            or ("--test", target) not in zip(argv, argv[1:]) or ("-p", "xtask") not in zip(argv, argv[1:])
+            or (command and argv != list(command))):
         raise ValueError("RCH ran a different command")
     ack = result.get("admission")
     if (result.get("location") != "remote" or result.get("outcome") != "completed"
@@ -97,29 +162,35 @@ def check_remote(lines, base):
     print("RCH", ack["remote_build_id"], result["worker_id"], ack["local_wrapper_id"])
 
 
-def main(rc, run, base):
-    # RCH can put the complete program output on stderr. Only use this run.
-    lines = [line for ext in ("stdout", "stderr")
-             for line in (run / ("xtask_ci." + ext)).read_bytes().splitlines()]
+def main(rc, run, base, fixture="xtask_ci", tree="", *command):
+    marker, _, steps, _ = FIXTURES[fixture]
+    title = "xtask ci" if fixture == "xtask_ci" else fixture
     rows = []
     try:
-        with (run.parent / "xtask_ci.ndjson").open("a", encoding="utf-8") as f:
-            for row in records(lines):
+        # RCH can put the complete program output on stderr. Only use this run.
+        lines = [line for ext in ("stdout", "stderr")
+                 for line in (run / (fixture + "." + ext)).read_bytes().splitlines()]
+        # The parent log is a running history. Only the per-run copy is
+        # suitable for retaining as evidence for this particular command.
+        name = fixture + ".ndjson"
+        with (run / name).open("w", encoding="utf-8") as saved, (run.parent / name).open("a", encoding="utf-8") as f:
+            for row in records(lines, marker):
                 rows.append(row)
                 line = json.dumps(dict(row, attempts=1), ensure_ascii=False)
                 print(line)
+                saved.write(line + "\n")
                 f.write(line + "\n")
         if rc:
             raise ValueError(f"command exited {rc}, inspect {run} before retrying")
         if base:
-            check_remote(lines, base)
-        verify(rows)
-    except (ValueError, KeyError) as error:
-        print(f"xtask ci e2e: FAIL ({len(rows)}/{len(STEPS)} steps received), {error}", file=sys.stderr)
+            check_remote(lines, base, fixture, tree, command)
+        verify(rows, fixture)
+    except (ValueError, KeyError, OSError) as error:
+        print(f"{title} e2e: FAIL ({len(rows)}/{len(steps)} steps received), {error}", file=sys.stderr)
         return 8
-    print(f"xtask ci e2e: {len(rows)}/{len(STEPS)} steps pass, cargo exit 0, attempts 1: pass")
+    print(f"{title} e2e: {len(rows)}/{len(steps)} steps pass, cargo exit 0, attempts 1: pass")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(int(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]))
+    sys.exit(main(int(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:]))

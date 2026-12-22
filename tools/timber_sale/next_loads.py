@@ -19,6 +19,8 @@ from shift_progress import (IDENTITY, MONEY, active_routes, changed_instructions
 
 MAX_LOADS = 200
 MAX_NODES = 2_000_000
+TOLL = 1 << 12  # tolls are in this part of a cent, so the bound is exact integer arithmetic
+ROWS = 500  # amounts of credit to keep for each buyer and load
 
 
 class Shift:
@@ -329,7 +331,7 @@ def prepare_shift(directory, cutoff, resume_from, max_changes, issued_from=(), j
 
 
 class Search:
-    """Branch over whole-load choices, bounding with unconstrained ticket values."""
+    """Branch over whole-load choices, bounding with ticket values after tolls on whatever is scarce."""
 
     def __init__(self, shift, budget, keep=False):
         market = shift.market
@@ -366,6 +368,123 @@ class Search:
         self.bound = [0] * (len(self.tasks) + 1)
         for i in reversed(range(len(self.tasks))):
             self.bound[i] = self.bound[i + 1] + self.tasks[i][4]
+        self.tolls = None
+
+    def set_tolls(self):
+        """Price mill slots, lanes, buyer credit and cash, so the bound cannot give every load the best mill.
+
+        For any tolls of zero or more, no plan earns more than every load's best choice after tolls, plus the tolls on all
+        that is open. Good tolls only make that total small. Poor ones cost time and never change the answer.
+        """
+        self.open = {("credit", b): n for b, n in self.room.items()} | {("lane", *k): n for k, n in self.lanes.items()}
+        self.open |= {("slot", m): n for m, n in self.slots.items()}
+        self.open = {k: max(0, n) for k, n in self.open.items()}
+        cash = {("cash",): max(0, self.budget)}
+        self.loads = []
+        for _, load, source, options, _ in self.tasks:
+            timber = max(0, (load.quantity * self.shift.rates.get(source, 0) - 1) // 1000 - self.shift.unused[source[0]])
+            self.loads.append([((gross - direct - timber) * TOLL,
+                                {("slot", mill): 1, ("lane", mill, load.product): 1,
+                                 ("credit", self.shift.buyer[mill]): gross, ("cash",): direct + timber})
+                               for mill, gross, direct, _ in options])
+        # A toll set early takes on what a later one may charge better. Credit is the lumpiest, so it goes before the
+        # mills. Cash works best first in some shifts and last in others.
+        orders = self.open | cash, cash | self.open
+        self.open |= cash
+        self.tolls = min(map(self.raise_tolls, orders), key=self.total)
+        self.left = sum(toll * self.open[k] for k, toll in self.tolls.items())
+        self.after = [0] * (len(self.loads) + 1)
+        for i in reversed(range(len(self.loads))):
+            self.after[i] = self.after[i + 1] + self.choose(self.loads[i], self.tolls)[0]
+        self.tables = {b: self.whole_loads(b) for b in self.room if self.tolls["credit", b]}
+
+    @staticmethod
+    def choose(options, tolls):
+        """A load's best value after tolls, and what that choice uses. Holding the load earns nothing."""
+        best = 0, {}
+        for value, uses in options:
+            value -= sum(tolls[k] * n for k, n in uses.items())
+            if value > best[0]:
+                best = value, uses
+        return best
+
+    def total(self, tolls):
+        return sum(tolls[k] * n for k, n in self.open.items()) + sum(self.choose(o, tolls)[0] for o in self.loads)
+
+    def raise_tolls(self, order):
+        """Set each toll in turn just high enough that the loads still wanting that thing fit."""
+        tolls = dict.fromkeys(self.open, 0)
+
+        def fits(toll):
+            used = 0
+            for options in worth:
+                best, amount = 0, 0
+                for value, uses in options:
+                    value -= toll * uses
+                    if value > best:
+                        best, amount = value, uses
+                used += amount
+            return used <= self.open[key]
+
+        for _ in range(8):
+            before = tolls.copy()
+            for key in order:
+                tolls[key] = 0
+                # Each choice's value after the other tolls, and how much of this thing it uses.
+                worth = [[(value - sum(tolls[k] * n for k, n in uses.items()), uses.get(key, 0)) for value, uses in options]
+                         for options in self.loads]
+                if fits(0):
+                    continue
+                low, high = 0, 1
+                while not fits(high):
+                    low, high = high, high * 8
+                while high - low > max(1, high >> 6):
+                    middle = (low + high) // 2
+                    low, high = (low, middle) if fits(middle) else (middle, high)
+                tolls[key] = high
+            if tolls == before:
+                break
+        return tolls
+
+    def whole_loads(self, buyer):
+        """The most that loads from each one on can add within any amount of this buyer's credit.
+
+        A toll lets part of a load use the last of the credit. Often only two or three loads fit, so that part is worth
+        more than all the differences between plans. Each row holds amounts of credit, the most that whole loads can add
+        with each over their next best use, and that next best use for all of them.
+        """
+        key = "credit", buyer
+        tolls = self.tolls | {key: 0}
+        rows = [([0], [0], 0)]
+        for options in reversed(self.loads):
+            amounts, gains, base = rows[-1]
+            other = self.choose([o for o in options if key not in o[1]], tolls)[0]
+            points = list(zip(amounts, gains))
+            for option in options:
+                extra = self.choose([option], tolls)[0] - other
+                if key in option[1] and extra > 0:
+                    points += [(a + option[1][key], g + extra) for a, g in zip(amounts, gains)
+                               if a + option[1][key] <= self.open[key]]
+            points.sort(key=lambda p: (p[0], -p[1]))
+            amounts, gains = [], []
+            for amount, gain in points:
+                if not gains or gain > gains[-1]:
+                    amounts.append(amount)
+                    gains.append(gain)
+            while len(amounts) > ROWS:
+                # Join pairs. The smaller amount with the larger gain can only raise the bound.
+                amounts, gains = amounts[::2], gains[1::2] + gains[-1:] * (len(gains) % 2)
+            rows.append((amounts, gains, base + other))
+        return rows[::-1]
+
+    def at_most(self, i):
+        """No plan can earn more than this from the loads still to be placed."""
+        most = self.after[i] + self.left
+        for buyer, rows in self.tables.items():
+            amounts, gains, base = rows[i]
+            room = self.room[buyer]
+            most = min(most, base + gains[bisect_right(amounts, room) - 1] + self.left - self.tolls["credit", buyer] * room)
+        return min(self.bound[i], most // TOLL)
 
     def dominated(self, cost, upper):
         return self.best is not None and self.best[0][0] > upper
@@ -378,7 +497,9 @@ class Search:
         self.nodes += 1
         if self.nodes > MAX_NODES:
             raise ValueError(f"next-load search exceeded {MAX_NODES} nodes, no optimum established")
-        if self.dominated(cost, net + self.bound[i]):
+        if self.tolls is None:
+            self.set_tolls()
+        if self.dominated(cost, net + self.at_most(i)):
             return
         if i == len(self.tasks):
             self.record((net, -cost, -moves, -len(self.routes)))
@@ -416,7 +537,11 @@ class Search:
             self.qty[source], self.unused[tract] = after, max(0, unused - delta)
             if limit is not None:
                 self.changes_left = limit - (original != mill)
+            tolls = self.tolls
+            paid = tolls["slot", mill] + tolls["lane", mill, grade] + tolls["credit", buyer] * gross + tolls["cash",] * extra
+            self.left -= paid
             self.visit(i + 1, cost + extra, net + gross - extra, moves + move, index if repeated else 0)
+            self.left += paid
             self.changes_left = limit
             self.qty[source], self.unused[tract] = before, unused
             del self.routes[key]

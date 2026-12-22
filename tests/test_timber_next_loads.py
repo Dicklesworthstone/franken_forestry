@@ -1308,6 +1308,24 @@ class NextLoads(unittest.TestCase):
         self.assertGreaterEqual(goal["decision_net_cents"], 488656)
         self.assertEqual(goal["one_cent_less"], dict(reason="signing_fee", gap_cents=1))
 
+    def test_eighteen_loads_answer_every_question(self):
+        # PineCo's credit takes only two or three whole loads. While the bound allowed parts of loads and gave every load
+        # the best mill, the funding question passed the node limit on a shift of this size and refused.
+        loads, origins = self.read("loads"), self.read("load_origins")
+        tract = {r["load"]: r for r in origins}
+        extra = [dict(r, load=f"X{i:02d}", quantity=f"{Decimal(r['quantity']) + Decimal(i + 1) / 20:.2f}")
+                 for i, r in enumerate(loads[:6])]
+        self.write("loads", loads + extra)
+        self.write("load_origins", origins + [dict(tract[r["load"]], load=e["load"]) for r, e in zip(loads, extra)])
+        plan = self.report("--funding-steps", budget="9000")
+        best, funding = plan["best"], plan["funding"]
+        self.assertEqual((best["net_cents"], best["cost_cents"], len(best["routes"])), (652401, 844229, 12))
+        within = [step for step in funding["steps"] if step["cost_cents"] <= 900000]
+        self.assertEqual((within[-1]["routes"], funding["peak"]["net_cents"]), (best["routes"], 653204))
+        self.assertTrue(self.report("--collection-steps")["collection_steps"]["steps"])
+        loan = self.job_funded("16549.20", "--finance", "--cover-buyer-late", "2")
+        self.assertEqual((loan["best"]["net_cents"], loan["gain_over_cash_cents"]), (651822, 162689))
+
     def test_job_cash_exports_locks_and_bad_options(self):
         for args in [("--next-loads", DAY, "--job-cash", "0", "--budget", "0"),
                      ("--next-loads", DAY, "--cash-floor", "0", "--budget", "1"),

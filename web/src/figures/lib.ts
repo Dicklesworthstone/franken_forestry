@@ -171,7 +171,9 @@ export function onWidth(el: Element, draw: (w: number) => void) {
     last = w;
     draw(w);
   };
-  new ResizeObserver(apply).observe(el);
+  // Redrawing an SVG can change this same element's height. Wait until the
+  // observer has finished delivering the current set of measurements.
+  new ResizeObserver(() => requestAnimationFrame(apply)).observe(el);
   apply();
 }
 

@@ -23,11 +23,14 @@ let module: Promise<WebAssembly.Module> | undefined;
 /** Compiled once and shared by every lane. */
 const compiled = () =>
   (module ??= (async () => {
-    const url = meta().content;
+    const response = await fetch(meta().content);
+    if (!response.ok) throw new Error(`The forest engine returned HTTP ${response.status}`);
+    // Keep the response available for static hosts that serve generic binary
+    // files. Starting a new fetch here also retries a cancelled navigation.
     try {
-      return await WebAssembly.compileStreaming(fetch(url));
+      return await WebAssembly.compileStreaming(response.clone());
     } catch {
-      return WebAssembly.compile(await (await fetch(url)).arrayBuffer());
+      return WebAssembly.compile(await response.arrayBuffer());
     }
   })());
 

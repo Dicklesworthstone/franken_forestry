@@ -60,13 +60,13 @@ const sample = (rows: Row[]) => `${rows.length} comparisons on ${plotCount(rows)
 /** `t` runs from the first visit, 0, to the second, 1. */
 export function chart(rows: Row[], w: number, on = -1, t = 1) {
   const h = Math.min(520, Math.max(330, w * 0.72));
-  const [l, b, top] = [44, h - 40, 32];
+  const [l, b, top] = [44, h - 48, 32];
   const hi = Math.max(170, ...rows.map((r) => Math.max(r.start, r.seen, r.model) + 6));
   const x = (v: number) => l + (v / hi) * (w - l - 14);
   const y = (v: number) => b - (v / hi) * (b - top);
   const band = `M${n(x(0))} ${n(y(0))}L${n(x(hi / 1.1))} ${n(y(hi))}H${n(x(hi))}V${n(y(hi * 0.9))}Z`;
   const grid = [0, 50, 100, 150].map(
-    (v) => `<path class="grid" d="M${n(x(v))} ${top}V${n(b)}M${l} ${n(y(v))}H${w - 14}"/><text class="t" x="${n(x(v))}" y="${n(b + 17)}" text-anchor="middle">${v}</text><text class="t" x="${l - 8}" y="${n(y(v) + 4)}" text-anchor="end">${v}</text>`,
+    (v) => `<path class="grid" d="M${n(x(v))} ${top}V${n(b)}M${l} ${n(y(v))}H${w - 14}"/><text class="t" x="${n(x(v))}" y="${n(b + 17)}" text-anchor="middle">${v}</text><text class="t" x="${l - 14}" y="${n(y(v) + 4)}" text-anchor="end">${v}</text>`,
   );
   // From where each plot started to where it ended up, so the growth itself can be seen.
   const dots = rows.map((r, i) => {
@@ -74,7 +74,7 @@ export function chart(rows: Row[], w: number, on = -1, t = 1) {
     return `<g class="plot${Math.abs(miss(r)) <= 0.1 ? " good" : ""}${i === on ? " on" : ""}" data-i="${i}"><path d="M${n(x(r.start))} ${n(y(r.start))}L${n(now[0])} ${n(now[1])}"/><circle cx="${n(now[0])}" cy="${n(now[1])}" r="${w < 520 ? 4 : 5}"/></g>`;
   });
   const key = `<text class="tm" x="${l}" y="18">${w < 300 ? "Predicted" : "Grown by the engine"}</text><rect class="band" x="${w - 98}" y="8" width="12" height="10" rx="2"/><text class="t" x="${w - 14}" y="18" text-anchor="end">within 10%</text>`;
-  return `<svg class="chart proofmap" viewBox="0 0 ${w} ${n(h)}" height="${n(h)}" role="img" aria-label="Predicted and measured basal area for ${sample(rows)}. At least half the predictions are within ${within(rows)}.">${key}<path class="band" d="${band}"/>${grid.join("")}<path class="perfect" d="M${n(x(0))} ${n(y(0))}L${n(x(hi))} ${n(y(hi))}"/>${dots.join("")}<text class="tm" x="${w - 14}" y="${n(h - 6)}" text-anchor="end">Measured by a field crew, ft² an acre</text></svg>`;
+  return `<svg class="chart proofmap" viewBox="0 0 ${w} ${n(h)}" height="${n(h)}" role="img" aria-label="Predicted and measured basal area for ${sample(rows)}. At least half the predictions are within ${within(rows)}.">${key}<path class="band" d="${band}"/>${grid.join("")}<path class="perfect" d="M${n(x(0))} ${n(y(0))}L${n(x(hi))} ${n(y(hi))}"/>${dots.join("")}<text class="tm" x="${w - 14}" y="${n(h - 8)}" text-anchor="end">Measured by a field crew, ft² an acre</text></svg>`;
 }
 /** One dot per interval, stacked by how far off the engine was. */
 export function misses(rows: Row[], on = -1) {

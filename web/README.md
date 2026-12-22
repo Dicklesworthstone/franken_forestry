@@ -53,6 +53,9 @@ With RCH configured for the export, set `FFOREST_WEB_ENGINE` to that directory
 and run `bun run wasm --rebuild` to compile and compare in one step.
 
 In a second terminal, run `bun run smoke http://127.0.0.1:8787` from this directory.
+Chrome is the default. With the matching Playwright browsers installed, add
+`firefox` or `webkit` after the URL. Firefox uses a narrow touch viewport.
+The WebGL-disabled pass always runs in Chrome.
 This exercises the figures, plan search, share images, phone layout, keyboard
 shortcuts, reduced motion and pages with JavaScript disabled. The dispatch
 checks move a truck from the keyboard, close each mill and verify actual shift
@@ -61,6 +64,8 @@ With WebGL disabled, the stand’s numbers still follow the year, the dispatch
 map follows the trucks, and a software renderer draws the same survey returns.
 The smoke test moves the dividing line and turns the view with the keyboard.
 It also checks that each survey remains usable if only its first 24,000 returns arrive.
+The test serves the real engine with a generic binary content type and
+checks that all 45 field comparisons run with a single engine download.
 The static server does not run the production hostname redirects in [worker.js](worker.js).
 
 The build replaces `out/`. To preserve another preview, set `OUT_DIR` to a new

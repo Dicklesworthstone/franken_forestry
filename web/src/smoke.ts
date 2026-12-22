@@ -1,19 +1,24 @@
 /**
- * Drives a running site in Chrome: every figure mounts, the controls change what they should, search and the palette
- * work, nothing overflows on a phone, and every share card is an image of the size it claims.
+ * Drives a running site in Chrome, Firefox or WebKit. Check the figures, controls,
+ * search, palette, phone layout and actual image sizes on the share cards.
  *
  *   bun run smoke                                    # the local preview
+ *   bun run smoke http://127.0.0.1:8787 firefox      # also accepts webkit
  *   bun run smoke https://franken-forestry.com       # a deployment
  */
 import assert from "node:assert/strict";
-import { chromium, type Page } from "playwright-core";
+import { chromium, firefox, webkit, type Page } from "playwright-core";
 
 const base = new URL(process.argv[2] ?? "http://localhost:8787").origin;
-const browser = await chromium.launch({
-  channel: "chrome",
-  headless: true,
-  args: ["--use-gl=angle", "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
-});
+const name = process.argv[3] ?? "chrome";
+assert(name === "chrome" || name === "firefox" || name === "webkit", "Choose chrome, firefox or webkit");
+const browser = name === "chrome"
+  ? await chromium.launch({
+      channel: "chrome",
+      headless: true,
+      args: ["--use-gl=angle", "--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"],
+    })
+  : await (name === "firefox" ? firefox : webkit).launch({ headless: true });
 const errors: string[] = [];
 const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -101,11 +106,15 @@ async function labs(page: Page) {
     await act();
     await expectSoon(async () => (await text(id, part)) !== before, `${id} did not answer`);
   };
+  // These calculations begin when the reader reaches each chart. Scrolling
+  // once through the figures can skip a frame on a fast initial load.
+  await mounted(page, "fig-race");
   await page.locator("#fig-race[data-raced]").waitFor({ timeout: 60_000 });
   assert.match(await text("fig-race", "[data-count]"), /7,680 acre-years/);
   await changes("fig-race", () => slide(page, "fig-race", "saw", 48));
   await page.locator("#fig-race [data-grid]").press("ArrowLeft");
   assert.match(await text("fig-race", "[data-tip]"), /an acre/);
+  await mounted(page, "fig-proof");
   await page.locator("#fig-proof[data-grown]").waitFor();
   assert.match(await text("fig-proof", "[data-took]"), /45 comparisons on 25 plots/);
   const pairs = page.locator("#fig-proof [data-host]");
@@ -132,6 +141,7 @@ async function labs(page: Page) {
     await page.locator(`#fig-attempts [data-try="${i}"]`).click();
     await page.locator("#fig-attempts .no b", { hasText: `FFOREST-REF-${code}` }).waitFor();
   }
+  await mounted(page, "fig-same");
   await page.locator('#fig-same[data-same="true"]').waitFor({ timeout: 20_000 });
   await changes("fig-same", () => slide(page, "fig-same", "rate", 7), "[data-land]");
 }
@@ -290,17 +300,20 @@ async function narrowPlots(page: Page) {
   await mounted(page, "fig-proof");
   await page.locator("#fig-proof[data-grown]").waitFor();
   const labelsFit = await page.locator("#fig-proof").evaluate((figure) => {
+    const gap = 2;
     const charts = [...figure.querySelectorAll(".proofmap, .missmap")];
     return charts.length === 2 && charts.every((chart) => {
       const box = chart.getBoundingClientRect();
       const labels = [...chart.querySelectorAll("text")].map((t) => t.getBoundingClientRect());
       return labels.length && labels.every((r, i) =>
         r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom &&
-        labels.slice(i + 1).every((s) => r.right <= s.left || s.right <= r.left || r.bottom <= s.top || s.bottom <= r.top),
+        labels.slice(i + 1).every((s) =>
+          r.right + gap <= s.left || s.right + gap <= r.left || r.bottom + gap <= s.top || s.bottom + gap <= r.top,
+        ),
       );
     });
   });
-  assert(labelsFit, "Clipped or overlapping field chart labels at 320px");
+  assert(labelsFit, "Field chart labels must fit with at least 2px between them at 320px");
 }
 
 /** The page can fit even when the dispatch panel clips its final price column. */
@@ -324,7 +337,8 @@ async function narrowPrices(page: Page) {
 
 /** Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
 async function phones() {
-  const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }));
+  // Firefox supports a narrow touch viewport but has no mobile device emulation.
+  const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: name !== "firefox", hasTouch: true }));
   for (const path of ["/", "/questions/", "/plan/", "/plan/14/", "/plan/17/", "/plan/20/", "/plan/appendix-i/", "/search/"]) {
     await phone.goto(path);
     await phone.evaluate(() => document.fonts.ready);
@@ -383,6 +397,22 @@ async function plain() {
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask:visible").count(), 120);
   await context.close();
+}
+
+/** Static hosts can send a generic content type. Keep the actual engine bytes. */
+async function binaryType() {
+  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
+  let downloads = 0;
+  await page.route("**/assets/engine-*.wasm", async (route) => {
+    downloads++;
+    const response = await route.fetch();
+    await route.fulfill({ response, contentType: "application/octet-stream" });
+  });
+  await page.goto("/");
+  await mounted(page, "fig-proof");
+  await page.locator("#fig-proof[data-grown]").waitFor();
+  assert.equal(downloads, 1, "A fallback must reuse the engine response");
+  await page.close();
 }
 
 /** A failed scene download must leave a working map and keyboard controls. */
@@ -475,9 +505,10 @@ async function calm() {
 
 try {
   await Promise.all([figures(), pages(), phones(), plain(), calm(), flatDispatch()]);
+  await binaryType();
   await noWebGL();
   assert.deepEqual(errors, []);
-  console.log(`${base}: figures, search, share cards, phones, no-WebGL, no-JavaScript and reduced-motion checks passed.`);
+  console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL.`);
 } finally {
   await browser.close();
 }

@@ -97,6 +97,94 @@ export interface Shape {
 }
 /** How closely a tree is drawn: 2 has every shoot, for trees you can walk up to, 1 shares shoots, and 0 is for the back rows. */
 export type Grade = 0 | 1 | 2;
+
+/** Hangs one shoot, or a spray of them, on a tree: cards that cross where it leaves the wood. */
+function hang(leaf: Parts, u: () => number, grade: Grade, t: number, place: Vector3, dir: Vector3, free: number, branch: number, light: number) {
+  const fine = grade === 2;
+  const f = frame(dir);
+  const spin = u() * Math.PI;
+  const x = f.x.clone().multiplyScalar(Math.cos(spin)).addScaledVector(f.z, Math.sin(spin));
+  const z = new Vector3().crossVectors(x, f.y);
+  const cell = Math.floor(u() * COLS);
+  const size = (fine ? SHOOT : grade ? SPRAY : SPRAY * 1.3) * (0.86 + 0.26 * u());
+  const row = fine ? 0 : 2;
+  // Light falls on a shoot as part of the crown, so cards share a direction that points out of it.
+  const face = new Vector3(place.x, 0.35 + 0.5 * t, place.z).normalize().lerp(dir, 0.35).normalize();
+  const middle = f.y.clone().multiplyScalar(size * (fine ? 0.3 : 0.12));
+  card(leaf, t, place, middle, x, f.y, size, [cell, row], u() < 0.5, free, branch, light, face);
+  if (grade) card(leaf, t, place, middle, z, f.y, size, [(cell + 1) % COLS, row], u() < 0.5, free, branch, light, face);
+  card(leaf, t, place, middle.clone().multiplyScalar(1.25), x, z, size, [cell, row + 1], false, free, branch, light, face);
+}
+
+/**
+ * A young loblolly with room around it, up to about six metres tall. It has grown for only a few years, so its rings of
+ * branches stand well apart and the stem shows between them. The branches sweep upward. Needles still cover most of their
+ * length and the top of the stem, and the leader stands clear above the last ring. Every shoot is drawn at its true size.
+ */
+export function sapling(seed: number, sides: number): Shape {
+  const u = rng(seed * 977 + 5);
+  const wood = new Parts();
+  const leaf = new Parts();
+  let branch = 0;
+  let shoots = 0;
+  const tuft = (t: number, place: Vector3, dir: Vector3, free: number, light: number) => {
+    shoots++;
+    hang(leaf, u, 2, t, place, dir, free, branch, light);
+  };
+  const sunny = u() * Math.PI * 2;
+  let turn = u() * 6;
+  for (let t = 0.02 + 0.03 * u(); t < 0.84; t += (0.085 + 0.05 * u()) * (1 - 0.3 * t)) {
+    turn += 0.9 + u();
+    const n = 3 + Math.floor(u() * 2.6);
+    for (let k = 0; k < n; k++) {
+      if (u() < 0.08) continue;
+      branch++;
+      const a = turn + (k / n) * Math.PI * 2 + (u() - 0.5) * 0.7;
+      // Widest a little above the ground, then a long taper to the leader.
+      const full = t < 0.15 ? 0.78 + 1.47 * t : ((1 - t) / 0.85) ** 0.85;
+      const long = full * (0.62 + 0.46 * u()) * (1 + 0.14 * Math.cos(a - sunny));
+      const rise = 1 / Math.tan(1.27 - 0.72 * t + (u() - 0.5) * 0.2);
+      const swerve = (u() - 0.5) * 0.4;
+      const at = (s: number) => {
+        const b = a + swerve * s * s;
+        return new Vector3(Math.cos(b) * long * s, long * (rise * s - 0.2 * (1 - t) * s * s + 0.3 * s ** 3), Math.sin(b) * long * s);
+      };
+      const ahead = (s: number) => at(Math.min(1, s + 0.04)).sub(at(s - 0.04)).normalize();
+      const light = (s: number) => Math.min(1, 0.32 + 0.5 * s + 0.3 * t);
+      const width = 0.005 + 0.013 * long;
+      tube(wood, { t, points: [0, 0.25, 0.5, 0.75, 1].map(at), thick: (s) => width * (1 - 0.72 * s), free: (s) => s * s * long, branch, light }, sides);
+      // Last year's wood and this year's carry needles, so shoots follow each other out along the branch.
+      const along = Math.max(1, Math.round(4.4 * long));
+      for (let i = 0; i < along; i++) {
+        const s = 1 - (0.72 * i) / along;
+        tuft(t, at(s), ahead(s).lerp(new Vector3(0, 1, 0), i ? 0.06 : 0.2).normalize(), s * s * long, light(s));
+      }
+      const twigs = Math.round(4.6 * long * (0.7 + 0.6 * u()));
+      for (let i = 0; i < twigs; i++) {
+        const s = 0.32 + 0.56 * ((i + 0.7 * u()) / twigs);
+        const root = at(s);
+        const run = ahead(s);
+        const f = frame(run);
+        const side = (i % 2 ? 1 : -1) * (0.6 + 0.35 * u());
+        const way = run.multiplyScalar(Math.cos(side)).addScaledVector(f.x, Math.sin(side)).add(new Vector3(0, 0.15 + 0.3 * u(), 0)).normalize();
+        const l = long * (1.12 - s) * (0.3 + 0.25 * u());
+        const tip = root.clone().addScaledVector(way, l);
+        tube(wood, { t, points: [root, tip], thick: (v) => (0.003 + 0.005 * l) * (1 - 0.4 * v), free: () => s * s * long, branch, light: () => light(s) }, 3);
+        tuft(t, tip, way.clone().lerp(new Vector3(0, 1, 0), 0.15).normalize(), s * s * long, light(s));
+        if (l > 0.24) tuft(t, root.clone().addScaledVector(way, l * 0.45), way, s * s * long, light(s) * 0.9);
+      }
+    }
+  }
+  // The stem keeps its needles for two years as well: a few shoots' worth beside it, then the leader.
+  branch++;
+  for (let t = 0.5; t < 0.99; t += 0.055 + 0.02 * u()) {
+    const a = u() * Math.PI * 2;
+    const tilt = Math.max(0.03, 0.55 * (1 - t) ** 0.5);
+    tuft(t, new Vector3(), new Vector3(Math.cos(a) * tilt, 1, Math.sin(a) * tilt).normalize(), 0, Math.min(1, 0.5 + 0.5 * t));
+  }
+  return { wood: wood.geometry(), leaf: leaf.geometry(), branches: branch, shoots };
+}
+
 export function pine(seed: number, grade: Grade): Shape {
   const fine = grade === 2;
   const u = rng(seed);
@@ -109,19 +197,7 @@ export function pine(seed: number, grade: Grade): Shape {
 
   const tuft = (t: number, place: Vector3, dir: Vector3, free: number, light: number) => {
     shoots++;
-    const f = frame(dir);
-    const spin = u() * Math.PI;
-    const x = f.x.clone().multiplyScalar(Math.cos(spin)).addScaledVector(f.z, Math.sin(spin));
-    const z = new Vector3().crossVectors(x, f.y);
-    const cell = Math.floor(u() * COLS);
-    const size = (fine ? SHOOT : grade ? SPRAY : SPRAY * 1.3) * (0.86 + 0.26 * u());
-    const row = fine ? 0 : 2;
-    // Light falls on a shoot as part of the crown, so cards share a direction that points out of it.
-    const face = new Vector3(place.x, 0.35 + 0.5 * t, place.z).normalize().lerp(dir, 0.35).normalize();
-    const middle = f.y.clone().multiplyScalar(size * (fine ? 0.3 : 0.12));
-    card(leaf, t, place, middle, x, f.y, size, [cell, row], u() < 0.5, free, branch, light, face);
-    if (grade) card(leaf, t, place, middle, z, f.y, size, [(cell + 1) % COLS, row], u() < 0.5, free, branch, light, face);
-    card(leaf, t, place, middle.clone().multiplyScalar(1.25), x, z, size, [cell, row + 1], false, free, branch, light, face);
+    hang(leaf, u, grade, t, place, dir, free, branch, light);
   };
 
   // The leader and the rings of live branches.

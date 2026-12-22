@@ -89,7 +89,7 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   const map = small ? 2048 : 4096;
   const studio = new Studio(renderer, DAY, small ? { shade: map, steps: 8, share: 0.4 } : { shade: map, steps: 14, share: 0.5 });
   scene.add(studio.sky());
-  const shop = new Workshop(studio, 0.24, LANE);
+  const shop = new Workshop(studio, 0.24, LANE, CLEARING);
   shop.shared.dusty!.value = 0.32;
 
   /* The machine. Teeth and cams are cut from the shapes Rust checks. */
@@ -158,10 +158,14 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     scene,
     pines.length,
     small
-      ? [{ shapes: 3, grade: 0, sides: 7, rings: 8, trees: of(-1, rows + 1) }]
+      ? [
+          { shapes: 3, grade: 0, sides: 7, rings: 8, trees: of(0, rows + 1) },
+          { shapes: 2, grade: 0, sides: 5, rings: 6, trees: of(-1, 0), young: true },
+        ]
       : [
-          { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(-1, 1) },
+          { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(0, 1) },
           { shapes: 5, grade: 0, sides: 6, rings: 7, trees: of(1, rows + 1) },
+          { shapes: 5, grade: 1, sides: 8, rings: 10, trees: of(-1, 0), young: true },
         ],
     { needles: small ? 256 : 512, bark: 512 },
   );
@@ -242,6 +246,8 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     const speed = read("speed");
     road.follow(rig.way(BEHIND, AHEAD, GAP), at, slope, speed * shutter, clamp(speed / 26, 0, 1.2), time);
     studio.uniforms.slope!.value = slope;
+    // The stems in the chrome repeat after 64 of them.
+    shop.shared.past!.value = at % (64 * 3.7);
     for (let i = 0; i < pines.length; i++) {
       const p = pines[i]!;
       const s = ((((p.s - at) % ring) + ring) % ring) - BEHIND + 10;

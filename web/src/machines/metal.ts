@@ -34,7 +34,7 @@ void main() {
 
 /** For anything that stands in the sun's shadow map and mirrors its surroundings. */
 export const SHINE = `
-uniform highp sampler2D sharp; uniform vec2 sharpStep; uniform vec4 woods;
+uniform highp sampler2D sharp; uniform vec2 sharpStep; uniform vec4 woods; uniform float past;
 float noise3(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   vec4 k = vec4(0.0, 157.0, 113.0, 270.0) + dot(i, vec3(1.0, 157.0, 113.0));
@@ -64,6 +64,24 @@ vec3 below(vec3 w, vec3 d, float rough, float foot) {
   float on = lit(vec3(p.x, slope * p.x + 0.02, p.z), 0.02);
   return c * (sunlight * mix(0.55, on, exp(-soft * 2.0)) * sun.y * 0.318 + skylight * 0.75);
 }
+/* A row of stems wide apart, each a little off its place: the share of a stretch of forest edge that they cover. */
+float stems(float s, float wide, float side, float soft) {
+  float i = floor(s / wide), off = (hash(vec2(mod(i, 64.0) + 0.5, side)) - 0.5) * 0.4;
+  return (1.0 - smoothstep(0.12, 0.16 + soft, abs(s - (i + 0.5 + off) * wide))) * 0.15 / (0.15 + 0.5 * soft);
+}
+/* The forest's edge beside the road, at a point p of it that is h above the ground: stems with shade between them, foliage
+   over them, and sky over that. past is how far the road has gone by. */
+vec3 edge(vec3 p, float h, float side, float soft, vec3 high) {
+  float s = p.x + past, calm = exp(-soft * 1.2);
+  float rag = mix(0.5, noise3(vec3(s * 0.9, h * 0.8, side * 9.0)), calm), slow = mix(0.5, noise3(vec3(s * 0.31, h * 0.2, side * 5.0)), calm);
+  vec3 face = vec3(0.0, 0.0, -side);
+  vec3 light = sunlight * lit(vec3(p.x, p.y, p.z), 0.3) * max(dot(face, sun), 0.0) * 0.318 + skylight * 0.42;
+  vec3 c = mix(vec3(0.030, 0.026, 0.018), vec3(0.085, 0.056, 0.036), 1.0 - smoothstep(0.0, 2.2, h)) * skylight;
+  c = mix(c, vec3(0.085, 0.060, 0.045) * light * 0.45, stems(s + 1.1, 1.23, side, soft + 0.05) * 0.8);
+  c = mix(c, vec3(0.150, 0.100, 0.070) * light, stems(s, 3.7, side, soft));
+  c = mix(c, vec3(0.072, 0.095, 0.034) * light * (0.35 + 1.3 * rag), smoothstep(6.5 - soft, 11.0 + soft, h + 5.0 * (slow - 0.5)));
+  return mix(c, high, smoothstep(17.0 - soft, 18.5 + soft, h + 4.0 * (rag - 0.5)));
+}
 /* What a mirror sees: sky over a line of trees over the road. Rough metal sees it blurred. */
 vec3 around(vec3 w, vec3 d, float rough) {
   float soft = 0.02 + rough * 0.9, foot = length(fwidth(d));
@@ -72,6 +90,13 @@ vec3 around(vec3 w, vec3 d, float rough) {
   vec3 high = air(normalize(vec3(d.x, max(d.y, 0.0) + 0.02, d.z)));
   vec3 wood = mix(vec3(0.03, 0.045, 0.02), vec3(0.09, 0.11, 0.045), 0.5 + 0.5 * dot(normalize(vec3(d.x, 0.2, d.z)), sun)) * (skylight + sunlight * 0.05);
   vec3 low = woods.y > 0.0 && d.y < slope * d.x ? below(w, d, rough, foot) : earthlight * mix(1.5, 0.85, clamp(-d.y * 2.0, 0.0, 1.0));
+  if (woods.w > 0.0) {
+    // The trees stand woods.w from the middle of the road, so a ray that sinks gently meets their stems before the grass.
+    float way = d.z < 0.0 ? -1.0 : 1.0, t = min((woods.w - way * (w.z + woods.z)) / max(abs(d.z), 1e-3), 400.0);
+    vec3 p = w + d * t; float h = p.y - slope * p.x, blur = 0.02 + t * (0.01 + rough * 0.7 + foot);
+    vec3 trees = mix(edge(p, max(h, 0.0), way, blur, high), high, 1.0 - exp(-t * mist));
+    return mix(low, trees, smoothstep(-blur, blur, h));
+  }
   vec3 c = mix(wood, high, smoothstep(tops - soft * 0.5, tops + soft * 0.5 + 0.02, d.y));
   return mix(low, c, smoothstep(-soft * 0.5 - 0.004, soft * 0.5 + 0.004, d.y));
 }
@@ -193,13 +218,15 @@ export class Workshop {
   private readonly twins: { from: Mesh; to: Mesh; body: boolean }[] = [];
   private readonly shadow = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: CAST_V, fragmentShader: CAST_F, blending: NoBlending });
 
-  /** `woods` is how high the trees stand in a mirror, as a slope. `road` is how far to the left the middle of the road lies. */
-  constructor(studio: Studio, woods: number, road?: number) {
+  /** `woods` is how high the trees stand in a mirror, as a slope. `road` is how far to the left the middle of the road lies, and
+   *  `clear` how far from there the forest begins. */
+  constructor(studio: Studio, woods: number, road?: number, clear = 0) {
     this.shared = {
       ...studio.uniforms,
       sharp: { value: studio.depths },
       sharpStep: { value: new Vector2(1, 1) },
-      woods: { value: new Vector4(woods, road === undefined ? 0 : 1, road ?? 0, 0) },
+      woods: { value: new Vector4(woods, road === undefined ? 0 : 1, road ?? 0, clear) },
+      past: { value: 0 },
       ghost: this.ghost,
       dusty: { value: 0 },
       lamp: { value: [9, 8.4, 7.4] },

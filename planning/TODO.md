@@ -19,6 +19,10 @@ and a zip of the source.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.
+- [x] Give the young pines beside the road a shape of their own, with every shoot
+  at its true size. They were grown trees scaled down and looked like bushes.
+- [x] Let the truck's chrome reflect the forest edge. It saw only grass and
+  looked olive.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

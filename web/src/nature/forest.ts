@@ -24,7 +24,7 @@ import {
 import { BARK, bakeBark } from "./bark";
 import { LIGHT, type Studio } from "./light";
 import { bakeNeedles } from "./needles";
-import { pine, trunk, type Grade, type Shape } from "./pine";
+import { pine, sapling, trunk, type Grade, type Shape } from "./pine";
 
 /**
  * Rows of the state texture.
@@ -253,6 +253,8 @@ export interface Level {
   sides: number;
   rings: number;
   trees: number[];
+  /** Saplings, which have a shape of their own. */
+  young?: boolean;
 }
 
 export class Forest {
@@ -335,7 +337,7 @@ export class Forest {
     add(stump, Array.from({ length: count }, (_, i) => i), [material(STUMP_V, STUMP_F), material(STUMP_V, CAST_SOLID)], 2);
     let seed = 1;
     for (const level of levels) {
-      const shapes: Shape[] = Array.from({ length: level.shapes }, () => pine(seed++, level.grade));
+      const shapes: Shape[] = Array.from({ length: level.shapes }, () => (level.young ? sapling(seed++, level.grade ? 5 : 3) : pine(seed++, level.grade)));
       add(trunk(level.sides, level.rings), level.trees, kinds.trunk, 1);
       shapes.forEach((shape, i) => {
         const trees = level.trees.filter((_, k) => k % shapes.length === i);

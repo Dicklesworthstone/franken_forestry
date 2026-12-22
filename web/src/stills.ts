@@ -176,8 +176,8 @@ h1{margin-top:22px;text-wrap:balance}
 const [wx, wy] = cell(bake.race.finalists[0]!).map((v) => ((v + 0.5) / 64) * 100);
 const gain = `+$${Math.round(bake.race.freshGain).toLocaleString("en-US")}`;
 const homeCard = (h: number) => `<div class="card" style="--c:#c3e069;--h:${h}px"><style>
-.art{width:1290px;max-width:none;left:-24px;height:${h + 26}px;filter:brightness(1.55) saturate(1.16) contrast(1.05)}
-.sun{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(330px 220px at 71% 57%,rgb(255 178 84/.62),rgb(238 140 60/.2) 48%,transparent 76%),radial-gradient(760px 420px at 74% 58%,rgb(195 150 70/.26),transparent 74%)}
+.art{width:1290px;max-width:none;left:-24px;height:${h + 26}px;filter:brightness(1.22) saturate(1.12) contrast(1.04)}
+.sun{position:absolute;inset:0;mix-blend-mode:screen;background:radial-gradient(330px 220px at 71% 57%,rgb(255 178 84/.3),rgb(238 140 60/.1) 48%,transparent 76%)}
 .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgb(6 9 7/.95) 6%,rgb(6 9 7/.78) 34%,rgb(6 9 7/.18) 62%,transparent 76%),linear-gradient(0deg,rgb(6 9 7/.9),transparent 34%),linear-gradient(180deg,rgb(6 9 7/.55),transparent 22%)}
 .copy{position:absolute;left:64px;top:${h > 615 ? 136 : 110}px;width:860px;z-index:2}
 h1{margin-top:22px;font-size:122px;line-height:.94;text-shadow:0 6px 50px rgb(6 9 7/.7)}

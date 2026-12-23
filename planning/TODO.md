@@ -79,6 +79,10 @@ and a zip of the source.
     the chapter went live in about 7 s instead of 20 to 23.
   - [x] Bend the hoses without making anything new each frame: they took 14%
     of the page's time at four times slower CPU. Same corners to the bit.
+  - [x] Stack and mesh the logs without making anything new in the inner
+    loops. Scrolled as a phone at four times slower CPU, they filled two of the
+    longest tasks on the page; the stack is now about four times faster and the
+    mesh about three, and both come out the same to the bit.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.

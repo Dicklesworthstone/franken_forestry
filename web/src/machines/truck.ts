@@ -181,7 +181,8 @@ export function* stack(mass: number, u: () => number, thin = 0.135, spread = 0.0
       for (let pass = 0; pass < 3; pass++) {
         for (let i = 0; i < SPOTS.length; i++)
           for (let j = 0; j < down.length - 1; j++) {
-            const [t, o] = [SPOTS[i]!, down[j]!];
+            const t = SPOTS[i]!;
+            const o = down[j]!;
             const room = mine[i]! + thick[j]![i]! + 0.002;
             const dy = at(l, t, 1) - at(o, t, 1);
             if (Math.abs(dy) >= room) continue;
@@ -196,7 +197,9 @@ export function* stack(mass: number, u: () => number, thin = 0.135, spread = 0.0
           }
         for (let j = 0; j < down.length; j++)
           for (let i = 0; i < SPOTS.length; i++) {
-            const [t, o, r] = [SPOTS[i]!, down[j]!, thick[j]![i]!];
+            const t = SPOTS[i]!;
+            const o = down[j]!;
+            const r = thick[j]![i]!;
             const z = at(o, t, 0);
             const y = at(o, t, 1);
             if (y < r) push(o, t, 0, r - y);
@@ -210,11 +213,16 @@ export function* stack(mass: number, u: () => number, thin = 0.135, spread = 0.0
   return down.sort((a, b) => a.ends[0][1] + a.ends[1][1] - b.ends[0][1] - b.ends[1][1]);
 }
 /** All the logs as one mesh, in the order they were loaded, and how many corners each takes. */
+/** The six corners of the two triangles across one face of a log's side, as steps round and along it. */
+const SIX = [0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0];
 export function logMesh(logs: Log[], sides: number, rings: number) {
   const size = rings * sides * 6 + sides * 6;
   const data = Object.fromEntries((["position", "normal", "around", "mark"] as const).map((n) => [n, new Float32Array(logs.length * size * 3)]));
   const uv = new Float32Array(logs.length * size * 2);
   let at = 0;
+  const [position, normal, around, mark] = [data.position!, data.normal!, data.around!, data.mark!];
+  /** One log's side, corner by corner: where it is, how it faces, and where the bark falls on it. */
+  const side = new Float64Array((rings + 1) * (sides + 1) * 7);
   const put = (p: number[], n: number[], t: number[], m: number[], u: number, v: number) => {
     data.position!.set(p, at * 3);
     data.normal!.set(n, at * 3);
@@ -234,13 +242,41 @@ export function logMesh(logs: Log[], sides: number, rings: number) {
       return { t, a, r, z: l.ends[0][0] + (l.ends[1][0] - l.ends[0][0]) * t + bow, y: l.ends[0][1] + (l.ends[1][1] - l.ends[0][1]) * t, x: LONG / 2 - LONG * t + (l.seed - 0.5) * 0.7 };
     };
     const wraps = Math.max(1, Math.round((TAU * l.butt) / (BARK.around * 0.62)));
-    const corner = (i: number, k: number) => {
-      const s = spot(i, k);
-      const [c, d] = [Math.cos(s.a), Math.sin(s.a)];
-      put([s.x, s.y + s.r * d, s.z + s.r * c], [0, d, c], [0, c, -d], [2, 0, l.seed], (k / sides) * wraps + l.seed * 7, (s.t * LONG) / (BARK.up * 0.62) + l.seed * 3);
-    };
+    // Each corner of the side is shared by six triangle corners, so it is worked out once and copied.
+    for (let i = 0; i <= rings; i++)
+      for (let k = 0; k <= sides; k++) {
+        const s = spot(i, k);
+        const [c, d] = [Math.cos(s.a), Math.sin(s.a)];
+        const o = (i * (sides + 1) + k) * 7;
+        side[o] = s.x;
+        side[o + 1] = s.y + s.r * d;
+        side[o + 2] = s.z + s.r * c;
+        side[o + 3] = d;
+        side[o + 4] = c;
+        side[o + 5] = (k / sides) * wraps + l.seed * 7;
+        side[o + 6] = (s.t * LONG) / (BARK.up * 0.62) + l.seed * 3;
+      }
     for (let i = 0; i < rings; i++)
-      for (let k = 0; k < sides; k++) for (const [di, dk] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]] as const) corner(i + di, k + dk);
+      for (let k = 0; k < sides; k++)
+        for (let q = 0; q < 12; q += 2) {
+          const o = ((i + SIX[q]!) * (sides + 1) + k + SIX[q + 1]!) * 7;
+          const a = at * 3;
+          position[a] = side[o]!;
+          position[a + 1] = side[o + 1]!;
+          position[a + 2] = side[o + 2]!;
+          normal[a] = 0;
+          normal[a + 1] = side[o + 3]!;
+          normal[a + 2] = side[o + 4]!;
+          around[a] = 0;
+          around[a + 1] = side[o + 4]!;
+          around[a + 2] = -side[o + 3]!;
+          mark[a] = 2;
+          mark[a + 1] = 0;
+          mark[a + 2] = l.seed;
+          uv[at * 2] = side[o + 5]!;
+          uv[at * 2 + 1] = side[o + 6]!;
+          at++;
+        }
     for (const [i, nx] of [[0, 1], [rings, -1]] as const)
       for (let k = 0; k < sides; k++) {
         const mid = spot(i, 0);

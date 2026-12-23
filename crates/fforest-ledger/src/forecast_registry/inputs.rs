@@ -121,8 +121,9 @@ pub(super) fn members(
     id: InputManifestDigest,
 ) -> Result<Option<Vec<Sha256>>, Refusal> {
     let Some(bytes) = read(base, "info", id.0)? else {
-        // Only [] has an intrinsically known preimage.
-        return Ok((id.0 == info_set_digest(&[])?).then(Vec::new));
+        // Even an empty evidence set must be explicitly retained under info/<hex>.json
+        // rather than implicitly trusted when absent from the store.
+        return Ok(None);
     };
     let v = canonical::decode(&bytes).map_err(|_| bad())?;
     let ids = Vec::<Sha256>::from_value(&v).map_err(|_| bad())?;

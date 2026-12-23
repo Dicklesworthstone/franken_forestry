@@ -1155,7 +1155,7 @@ fn forecast_m0_adapters_call_verbs() {
         clock_t,
         clock_t,
         TimeEvidence {
-            source: TimeSource::Mirror,
+            source: TimeSource::HostClock,
             receipt: None,
         },
     )
@@ -1510,4 +1510,475 @@ fn forecast_m0_adapters_call_verbs() {
     let res_val = machine_output(&cli_res_commit);
     assert_eq!(res_val.get("dry_run"), Some(&Value::Bool(false)));
     assert!(res_val.get("resolution").is_some());
+}
+
+#[test]
+fn forecast_trust_boundaries_clock_principal_procedure_and_info_set() {
+    use fforest_core::canonical::{Canonical, encode};
+    use fforest_core::data_contract::{
+        Cadence, EvidenceMethod, OutcomeProductRecord, OutcomeVintageRule, ResolverSourceSpec,
+        RowState,
+    };
+    use fforest_core::ids::{
+        CELL_FCST, ClaimId, PersonId, ReleaseId, RoleId, SeriesId, SessionId,
+    };
+    use fforest_core::sha256::sha256;
+    use fforest_core::snapshot::Snapshot;
+    use fforest_core::time::{TimeInterval, VintageRef};
+    use fforest_ledger::forecast_registry::{CorrectionTag, FcstRegistry, ForecasterIdentity};
+    use fforest_ledger::forecast_registry::resolve::{SnapshotOutcomeRow, SnapshotPayload};
+    use fforest_ledger::forecast_registry::snapshot_import::{
+        LocalGitReceiveSubmitter, MIRROR_ROLE, StagedSnapshotBundle, import_snapshot,
+    };
+    use fforest_ledger::forecast_registry::verbs::{
+        commit_study_json, parse_question_arg, question_id_of, save_store_questions,
+        save_store_resolvers,
+    };
+    use fforest_ledger::ledger::RecordKind;
+    use fforest_ledger::ledger::store::{CellJournal, StorageModel, StoreOptions};
+    use fforest_ledger::witness::{
+        GitReceiveToken, WitnessKeyRow, WitnessKeys, WitnessKind, WitnessReceipt, head_manifest,
+        prepare_witness_record, synthetic_keypair,
+    };
+    use std::collections::BTreeMap;
+
+    let store = TestDir::new("forecast-trust-bounds");
+    let store_dir = store.path().to_path_buf();
+    let t = |days: i64| ForestTime::from_micros((1_767_225_600 + days * 86_400) * 1_000_000);
+    let evidence_hex = Digest32([0xee; 32]).to_hex();
+    let write_opts = StoreOptions {
+        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
+            evidence: Digest32([0xee; 32]),
+        },
+        ..StoreOptions::default()
+    };
+    let shadow_world = WorldKind::Shadow {
+        tenant: TenantId::new("trust-pilot").unwrap(),
+    };
+    let seed = [0x51u8; 32];
+    let (pubkey, key_id) = synthetic_keypair(&seed);
+    let owner = Principal::Human {
+        person: PersonId("owner".into()),
+        role: RoleId("owner".into()),
+    };
+    let keys = WitnessKeys::from_rows(vec![WitnessKeyRow {
+        remote: "origin".into(),
+        ed25519_pub: pubkey,
+        key_id,
+        added_by: owner.clone(),
+    }])
+    .unwrap();
+    let keys_toml = format!(
+        "[[key]]\nremote = \"origin\"\ned25519_pub = \"{}\"\nkey_id = \"{}\"\n[key.added_by]\nkind = \"Human\"\nperson = \"owner\"\nrole = \"owner\"\n",
+        Digest32(pubkey).to_hex(),
+        key_id.to_hex(),
+    );
+    fs::write(store_dir.join("witness_keys.toml"), keys_toml).unwrap();
+
+    let resolver = ResolverSourceSpec {
+        source_key: "tx.tfs.ttpt".into(),
+        stream_id: "tx.ttpt.pine_saw".into(),
+        region_domain: "tx-east".into(),
+        cluster_unit: "release_epoch".into(),
+        unit_basis: "USD/green_short_ton".into(),
+        outcome_vintage_rule: OutcomeVintageRule::FirstPublicationHashed,
+        expected_lag_days: (46, 72),
+        cadence: Cadence::Bimonthly,
+        prior_rho: None,
+    };
+    save_store_resolvers(&store_dir, std::slice::from_ref(&resolver)).unwrap();
+
+    let mut reg = FcstRegistry::open(&store_dir, shadow_world.clone(), write_opts).unwrap();
+    reg.register_resolver(resolver).unwrap();
+    reg.set_witness_config("origin", keys);
+    reg.set_fixture_clock(t(10), t(10)).unwrap();
+
+    let q_json = format!(
+        "{{\"series\":\"tx.ttpt.pine_saw\",\"source\":\"tx.tfs.ttpt\",\"target\":{{\"end\":{},\"start\":{}}}}}",
+        t(90).as_micros(),
+        t(30).as_micros()
+    );
+    let q_arg = parse_question_arg(&q_json).unwrap();
+    let qid = question_id_of(&q_arg);
+    let q_spec = fforest_ledger::forecast_registry::verbs::resolve_question_arg(
+        &q_arg,
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    save_store_questions(&store_dir, &BTreeMap::from([(qid, q_spec)])).unwrap();
+    let study_json = format!(
+        "{{\"calendar\":[{},{}],\"clusters\":[[\"release_epoch\",1]],\"design\":\"QuarterMerge\",\"domain\":null,\"estimand\":{{\"bases\":[],\"kind\":\"Price\",\"method\":\"ttpt-v1\"}},\"family\":\"World\",\"hindcast_weight\":\"0/1\",\"horizon\":30,\"lane\":\"ttpt.pine_saw\",\"power\":null,\"purpose\":\"Calibration\",\"regime\":\"AnytimeValid\",\"region\":\"tx-east\",\"resolver\":\"tx.ttpt.pine_saw\",\"roster\":[[{},\"{}\"]],\"scoring\":{{\"Crps\":{{\"span\":{{\"Constant\":100}},\"weights\":\"Equal\"}}}},\"support\":{{\"cluster\":null,\"landbase\":null,\"space\":{{\"Region\":\"tx-east\"}},\"time\":{{\"Span\":{{\"hi\":{},\"lo\":{}}}}}}},\"tolerances\":[],\"version\":1,\"vintage\":\"FirstPublicationHashed\"}}",
+        t(10).as_micros(),
+        t(40).as_micros(),
+        t(10).as_micros(),
+        qid.0.to_hex(),
+        t(90).as_micros(),
+        t(30).as_micros(),
+    );
+    commit_study_json(&mut reg, study_json.as_bytes(), owner).unwrap();
+
+    // Stage witnessed historical observation so persistence baseline resolves cleanly.
+    let hist_payload = SnapshotPayload {
+        rows: vec![SnapshotOutcomeRow {
+            series: SeriesId("tx.ttpt.pine_saw".into()),
+            valid: TimeInterval::new(t(-60), t(0)).unwrap(),
+            product: OutcomeProductRecord {
+                product_id: "ttpt-pine-saw".into(),
+                source_key: "tx.tfs.ttpt".into(),
+                method: EvidenceMethod::AdministrativeReport,
+                measurand: MeasurandId::new(
+                    QuantityKind::Price,
+                    MethodEditionId::new("ttpt-v1").unwrap(),
+                    BasisSet::new(),
+                )
+                .unwrap(),
+                evalid: None,
+            },
+            row_state: RowState::Emitted,
+            value: Some(ExactQty::new(37, 0, MeasUnit(1))),
+            auction_status: None,
+            auction_price: None,
+            origin: Principal::Human {
+                person: PersonId("mirror".into()),
+                role: RoleId(MIRROR_ROLE.into()),
+            },
+        }],
+    };
+    let blob = hist_payload.p8_bytes().unwrap();
+    let hist_sha = sha256(&blob);
+    let snap = Snapshot::new(
+        SourceId("tx.tfs.ttpt".into()),
+        VintageRef {
+            source: SourceId("tx.tfs.ttpt".into()),
+            tag: "2026-01".into(),
+        },
+        ReleaseId("2026-01".into()),
+        TimeBounds::new(
+            t(5),
+            t(5),
+            TimeEvidence {
+                source: TimeSource::Mirror,
+                receipt: None,
+            },
+        )
+        .unwrap(),
+        hist_sha,
+        t(5),
+        sha256(b"terms-v1"),
+        Principal::Human {
+            person: PersonId("mirror".into()),
+            role: RoleId(MIRROR_ROLE.into()),
+        },
+    )
+    .unwrap();
+    let submitter = LocalGitReceiveSubmitter {
+        seed,
+        commit_id: "0123456789abcdef0123456789abcdef01234567".into(),
+        refname: "refs/heads/snap".into(),
+        received: t(5),
+    };
+    let h_imp = reg.expected_head().unwrap();
+    import_snapshot(
+        &mut reg,
+        &StagedSnapshotBundle {
+            snapshot_bytes: snap.p8_bytes(),
+            publisher_blob: blob,
+            mirror_receipt: None,
+        },
+        snap.id(),
+        h_imp,
+        &submitter,
+    )
+    .unwrap();
+    let info =
+        fforest_ledger::forecast_registry::inputs::retain_info_set(&store_dir, &[hist_sha]).unwrap();
+    let info_hex = info.0.to_hex();
+    let store_str = store_dir.to_str().unwrap().to_owned();
+    let dist_json = r#"{"Closed":{"Normal":{"mu":32,"sd":2}}}"#;
+
+    let run_reg = |extra: &[(&str, &str)]| {
+        let mut env = vec![
+            ("FFOREST_STORE", store_str.as_str()),
+            ("FFOREST_STORAGE_EVIDENCE", evidence_hex.as_str()),
+        ];
+        env.extend_from_slice(extra);
+        fforest_cli::with_test_env(&env, || {
+            invoke(
+                &[
+                    "forecast",
+                    "register",
+                    "--question",
+                    &q_json,
+                    "--dist",
+                    dist_json,
+                    "--rule",
+                    "strict",
+                    "--baseline",
+                    "persistence",
+                    "--world",
+                    "shadow:trust-pilot",
+                    "--json",
+                ],
+                None,
+            )
+        })
+    };
+
+    // 1. Missing clock in Shadow world refuses 222 (exit 3) without mutating head.
+    let head0 = reg.expected_head().unwrap();
+    let no_clock = run_reg(&[
+        ("FFOREST_PRINCIPAL", "human:analyst:forecaster"),
+        ("FFOREST_INFO_SET", info_hex.as_str()),
+    ]);
+    assert_refusal(&no_clock, 222, 3);
+    assert_eq!(reg.expected_head().unwrap(), head0);
+
+    // 2. Missing FFOREST_INFO_SET refuses 224 (never silently fabricates b"[]").
+    let early_s = t(10).as_micros().to_string();
+    let no_info = run_reg(&[
+        ("FFOREST_PRINCIPAL", "human:analyst:forecaster"),
+        ("FFOREST_LEDGER_CLOCK_US", early_s.as_str()),
+    ]);
+    assert_refusal(&no_info, 224, 3);
+    assert_eq!(reg.expected_head().unwrap(), head0);
+
+    // 3. Interval overlap [t(25), t(30)] and [t(25), t(35)] against window.lo = t(30) refuse 222.
+    let lo25 = t(25).as_micros().to_string();
+    for hi_day in [30, 35] {
+        let hi_s = t(hi_day).as_micros().to_string();
+        let overlap = run_reg(&[
+            ("FFOREST_PRINCIPAL", "human:analyst:forecaster"),
+            ("FFOREST_INFO_SET", info_hex.as_str()),
+            ("FFOREST_LEDGER_CLOCK_LO_US", lo25.as_str()),
+            ("FFOREST_LEDGER_CLOCK_HI_US", hi_s.as_str()),
+        ]);
+        assert_refusal(&overlap, 222, 3);
+        assert_eq!(reg.expected_head().unwrap(), head0);
+    }
+
+    // 4. All Principal variants: Baseline/Reference (string & JSON) refuse 235; Human/Agent/Model JSON succeed.
+    for bad_principal in [
+        "baseline:persistence",
+        "reference:tx.tfs.ttpt:tx.ttpt.pine_saw",
+        r#"{"Baseline":{"id":"persistence"}}"#,
+        r#"{"Reference":{"institution":"tx.tfs.ttpt","series":"tx.ttpt.pine_saw"}}"#,
+    ] {
+        let bad = run_reg(&[
+            ("FFOREST_PRINCIPAL", bad_principal),
+            ("FFOREST_INFO_SET", info_hex.as_str()),
+            ("FFOREST_LEDGER_CLOCK_US", early_s.as_str()),
+        ]);
+        assert_refusal(&bad, 235, 3);
+        assert_eq!(reg.expected_head().unwrap(), head0);
+    }
+
+    // 5. FFOREST_LEDGER_CLOCK_US in Shadow MUST stamp HostClock + receipt:None (NEVER Mirror!)
+    //    and FMT-FORECASTER-1 JSON binds procedure id cleanly; without witness it stays ineligible (225).
+    let forecaster = ForecasterIdentity::new(
+        Digest32([0x11; 32]),
+        Digest32([0x22; 32]),
+        Digest32([0x33; 32]),
+        Digest32([0x44; 32]),
+        Digest32([0x55; 32]),
+        Digest32([0x66; 32]),
+    );
+    let proc_json = String::from_utf8(forecaster.p8_bytes()).unwrap();
+    let model_json = String::from_utf8(
+        encode(
+            &Principal::Model {
+                id: fforest_core::ids::ModelId("pine-m1".into()),
+                version: fforest_core::ids::SemVer {
+                    major: 1,
+                    minor: 2,
+                    patch: 3,
+                },
+            }
+            .to_value(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let ok_fixture = run_reg(&[
+        ("FFOREST_PRINCIPAL", model_json.as_str()),
+        ("FFOREST_INFO_SET", info_hex.as_str()),
+        ("FFOREST_LEDGER_CLOCK_US", early_s.as_str()),
+        ("FFOREST_PROCEDURE", proc_json.as_str()),
+    ]);
+    assert_eq!(ok_fixture.exit, 0, "{}", ok_fixture.stderr);
+    let journal = CellJournal::open(
+        &store_dir,
+        CELL_FCST,
+        shadow_world.clone(),
+        StoreOptions {
+            storage_model: StorageModel::ReadOnly,
+            ..StoreOptions::default()
+        },
+    )
+    .unwrap();
+    let last_reg = journal
+        .records()
+        .unwrap()
+        .into_iter()
+        .rev()
+        .find(|r| r.kind == RecordKind::Registration)
+        .unwrap();
+    assert_eq!(last_reg.recorded.evidence.source, TimeSource::HostClock);
+    assert_eq!(last_reg.recorded.evidence.receipt, None);
+
+    // Without witness, forecast ledger reports ineligible (225) regardless of caller env hints.
+    let led_before = fforest_cli::with_test_env(
+        &[
+            ("FFOREST_STORE", store_str.as_str()),
+            ("FFOREST_LEDGER_CLOCK_US", early_s.as_str()),
+            ("FFOREST_PRINCIPAL", "human:owner:owner"),
+        ],
+        || invoke(&["forecast", "ledger", "--world", "shadow:trust-pilot", "--json"], None),
+    );
+    assert_eq!(led_before.exit, 0, "{}", led_before.stderr);
+    let recs = machine_output(&led_before)
+        .get("records")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .to_vec();
+    assert_eq!(recs.len(), 2);
+    assert!(recs.iter().all(|r| r.get("eligibility") == Some(&Value::str("ineligible"))));
+
+    // 6. Store-bound ledger_clock.p8.json + principal.p8.json + procedure.p8.json override env hints:
+    //    changing FFOREST_LEDGER_CLOCK_US to late, FFOREST_PRINCIPAL to baseline, and FFOREST_PROCEDURE
+    //    to garbage hex has ZERO effect on the committed record!
+    let admitted_clock = TimeBounds::new(
+        t(11),
+        t(12),
+        TimeEvidence {
+            source: TimeSource::Witness,
+            receipt: Some(Digest32([0xab; 32])),
+        },
+    )
+    .unwrap();
+    let bound_principal = Principal::Agent {
+        program: "bound-agent".into(),
+        model: "m".into(),
+        version: "2".into(),
+        session: SessionId("sess-bound".into()),
+    };
+    let bound_corr = CorrectionTag::Corrected {
+        correction: ClaimId(Digest32([0x77; 32])),
+    };
+    let bound_proc_val = Value::object([
+        ("correction", bound_corr.to_value()),
+        ("identity", forecaster.to_value()),
+    ]);
+    fs::write(
+        store_dir.join("ledger_clock.p8.json"),
+        encode(&admitted_clock.to_value()).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        store_dir.join("principal.p8.json"),
+        encode(&bound_principal.to_value()).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        store_dir.join("procedure.p8.json"),
+        encode(&bound_proc_val).unwrap(),
+    )
+    .unwrap();
+
+    let late_s = t(50).as_micros().to_string();
+    let alt_proc = Digest32([0xfe; 32]).to_hex();
+    let run_a = run_reg(&[
+        ("FFOREST_PRINCIPAL", "baseline:persistence"),
+        ("FFOREST_LEDGER_CLOCK_US", late_s.as_str()),
+        ("FFOREST_PROCEDURE", alt_proc.as_str()),
+        ("FFOREST_INFO_SET", info_hex.as_str()),
+    ]);
+    assert_eq!(run_a.exit, 0, "store-bound context must override ignored env hints: {}", run_a.stderr);
+    let run_b = run_reg(&[
+        ("FFOREST_PRINCIPAL", "human:other:role"),
+        ("FFOREST_LEDGER_CLOCK_US", early_s.as_str()),
+        ("FFOREST_PROCEDURE", "0000000000000000000000000000000000000000000000000000000000000000"),
+        ("FFOREST_INFO_SET", info_hex.as_str()),
+    ]);
+    assert_eq!(run_b.exit, 0, "{}", run_b.stderr);
+    assert_eq!(run_a.stdout, run_b.stdout, "ignored env hints must not alter result");
+
+    // Inspect committed candidate record: author, procedure, correction, and admitted clock all match store bindings.
+    let cand_id = fforest_core::ids::ForecastId(
+        Digest32::from_hex_full(machine_output(&run_a).get("id").and_then(Value::as_str).unwrap())
+            .unwrap(),
+    );
+    let view = reg
+        .view(
+            cand_id,
+            Some(t(30)),
+            &fforest_ledger::forecast_registry::eligibility::InfoSetSnapshots::default(),
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(view.record().author, bound_principal);
+    assert_eq!(view.record().segment.procedure, forecaster.id());
+    assert_eq!(view.record().segment.correction, bound_corr);
+    assert_eq!(view.record_ref().at, admitted_clock);
+
+    // 7. Independently witness head at t(15) < window.lo (t(30)) -> flips to Eligible on rebuild!
+    let mut jw = CellJournal::open(
+        &store_dir,
+        CELL_FCST,
+        shadow_world,
+        reg.options().clone(),
+    )
+    .unwrap();
+    let head_w = jw.head().unwrap().unwrap();
+    let anchor_w = jw.anchor().unwrap();
+    let manifest_w = head_manifest(&anchor_w);
+    let tok_w = GitReceiveToken::sign_with_seed(
+        &seed,
+        manifest_w,
+        "0123456789abcdef0123456789abcdef01234567",
+        "refs/heads/fcst",
+        t(15),
+    )
+    .unwrap();
+    let receipt_w = WitnessReceipt {
+        head: anchor_w.clone(),
+        manifest: manifest_w,
+        witness: WitnessKind::GitReceive,
+        token: tok_w.encode().unwrap(),
+        at: TimeBounds::new(
+            t(15),
+            t(15),
+            TimeEvidence {
+                source: TimeSource::Witness,
+                receipt: None,
+            },
+        )
+        .unwrap(),
+    };
+    let mut cas_w = fforest_ledger::cas::CasStore::open(&store_dir).unwrap();
+    let (_, wrec) = prepare_witness_record(
+        &mut cas_w,
+        &receipt_w,
+        CELL_FCST,
+        head_w.epoch(),
+        head_w.seq() + 1,
+        head_w.digest(),
+    )
+    .unwrap();
+    jw.append(head_w.expected(), &anchor_w, &[wrec], |_| Ok(()))
+        .unwrap();
+
+    let led_after = fforest_cli::with_test_env(
+        &[("FFOREST_STORE", store_str.as_str())],
+        || invoke(&["forecast", "ledger", "--world", "shadow:trust-pilot", "--json"], None),
+    );
+    assert_eq!(led_after.exit, 0, "{}", led_after.stderr);
+    let recs_after = machine_output(&led_after)
+        .get("records")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .to_vec();
+    assert_eq!(recs_after.len(), 4);
+    assert!(recs_after.iter().all(|r| r.get("eligibility") == Some(&Value::str("eligible"))));
 }

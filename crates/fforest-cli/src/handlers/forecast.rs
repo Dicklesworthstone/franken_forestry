@@ -12,11 +12,11 @@ use super::{
 use crate::{Failure, Invocation};
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{
-    BaselineId, Digest32, InputManifestDigest, InstitutionId, LaneId, ModelId, PersonId, Principal,
-    QuestionId, RoleId, SemVer, SeriesId, SessionId, WorldKind,
+    BaselineId, ClaimId, Digest32, InputManifestDigest, InstitutionId, LaneId, ModelId, PersonId,
+    Principal, QuestionId, RoleId, SemVer, SeriesId, SessionId, WorldKind,
 };
-use fforest_core::time::{Days, ForestTime, TimeBounds, TimeEvidence, TimeSource};
-use fforest_ledger::forecast_registry::FcstRegistry;
+use fforest_core::time::{Days, ForestTime, TimeBounds};
+use fforest_ledger::forecast_registry::{CorrectionTag, FcstRegistry, ForecasterIdentity};
 use fforest_ledger::forecast_registry::eligibility::InfoSetSnapshots;
 use fforest_ledger::forecast_registry::verbs::{
     self, BaselineSpec, DueRequest, LedgerRequest, RegisterRequest, ResolveRequest,
@@ -27,6 +27,91 @@ use fforest_ledger::witness::WitnessKeys;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+
+fn read_strict_p8(path: &Path, label: &str) -> Result<Option<Value>, Failure> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes =
+        fs::read(path).map_err(|e| Failure::io(format!("{}: {e}", path.display())))?;
+    let val = canonical::decode(&bytes)
+        .map_err(|e| Failure::refused(218, 8, format!("noncanonical {label}: {e}")))?;
+    let canon = canonical::encode(&val)
+        .map_err(|e| Failure::refused(218, 8, format!("cannot re-encode {label}: {e}")))?;
+    if canon != bytes {
+        return Err(Failure::refused(
+            218,
+            8,
+            format!("{label} is not canonical P-8 JSON"),
+        ));
+    }
+    Ok(Some(val))
+}
+
+fn load_store_clock(base: &Path) -> Result<Option<TimeBounds>, Failure> {
+    let path = base.join("ledger_clock.p8.json");
+    let Some(val) = read_strict_p8(&path, "ledger_clock.p8.json")? else {
+        return Ok(None);
+    };
+    let tb = TimeBounds::from_value(&val)
+        .map_err(|e| Failure::refused(218, 8, format!("invalid ledger_clock.p8.json: {e}")))?;
+    Ok(Some(tb))
+}
+
+fn load_store_principal(base: &Path) -> Result<Option<Principal>, Failure> {
+    let path = base.join("principal.p8.json");
+    let Some(val) = read_strict_p8(&path, "principal.p8.json")? else {
+        return Ok(None);
+    };
+    let p = Principal::from_value(&val)
+        .map_err(|e| Failure::refused(218, 8, format!("invalid principal.p8.json: {e}")))?;
+    Ok(Some(p))
+}
+
+fn load_store_procedure(base: &Path) -> Result<Option<(Digest32, CorrectionTag)>, Failure> {
+    let path = base.join("procedure.p8.json");
+    let Some(val) = read_strict_p8(&path, "procedure.p8.json")? else {
+        return Ok(None);
+    };
+    if let Ok(identity) = ForecasterIdentity::from_value(&val) {
+        return Ok(Some((identity.id(), CorrectionTag::Raw)));
+    }
+    if val.get("identity").is_some() {
+        canonical::require_fields(&val, &["correction", "identity"]).map_err(|e| {
+            Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}"))
+        })?;
+        let identity = ForecasterIdentity::from_value(val.get("identity").expect("checked"))
+            .map_err(|e| Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}")))?;
+        let correction = CorrectionTag::from_value(val.get("correction").expect("checked"))
+            .map_err(|e| Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}")))?;
+        return Ok(Some((identity.id(), correction)));
+    }
+    if val.get("procedure").is_some() {
+        canonical::require_fields(&val, &["correction", "procedure"]).map_err(|e| {
+            Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}"))
+        })?;
+        let proc_dig = Digest32::from_value(val.get("procedure").expect("checked"))
+            .map_err(|e| Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}")))?;
+        let correction = CorrectionTag::from_value(val.get("correction").expect("checked"))
+            .map_err(|e| Failure::refused(218, 8, format!("invalid procedure.p8.json: {e}")))?;
+        return Ok(Some((proc_dig, correction)));
+    }
+    Err(Failure::refused(
+        218,
+        8,
+        "procedure.p8.json must encode a FMT-FORECASTER-1 ForecasterIdentity or {correction, identity|procedure}",
+    ))
+}
+
+fn load_store_info_set(base: &Path) -> Result<Option<InputManifestDigest>, Failure> {
+    let path = base.join("info_set.p8.json");
+    let Some(val) = read_strict_p8(&path, "info_set.p8.json")? else {
+        return Ok(None);
+    };
+    let dig = InputManifestDigest::from_value(&val)
+        .map_err(|e| Failure::refused(218, 8, format!("invalid info_set.p8.json: {e}")))?;
+    Ok(Some(dig))
+}
 
 fn store_options_from_env(writable: bool) -> Result<StoreOptions, Failure> {
     if !writable {
@@ -87,27 +172,54 @@ fn open_registry(args: &Invocation, writable: bool) -> Result<FcstRegistry, Fail
         reg.set_witness_config(remote, keys);
     }
 
-    // Deterministic ledger clock injection for tests/e2e (never supplied by forecaster flags).
-    if let Some(raw_us) = crate::env_var("FFOREST_LEDGER_CLOCK_US")
-        && !raw_us.is_empty()
-    {
-        let micros: i64 = raw_us
-            .parse()
-            .map_err(|_| Failure::usage("FFOREST_LEDGER_CLOCK_US must be an i64 microsecond timestamp"))?;
-        let t = ForestTime::from_micros(micros);
-        let tb = TimeBounds::new(
-            t,
-            t,
-            TimeEvidence {
-                source: TimeSource::Mirror,
-                receipt: None,
-            },
-        )
-        .map_err(|e| Failure::usage(e.to_string()))?;
-        reg.set_ledger_clock(tb);
+    // Ledger-owned clock admission takes strict precedence over caller env hints so changing an
+    // ignored hint alone cannot alter committed time bounds or eligibility.
+    if let Some(admitted) = load_store_clock(&base)? {
+        reg.admit_ledger_clock(admitted).map_err(Failure::from)?;
+        return Ok(reg);
+    }
+
+    // Deterministic fixture clock injection for tests/e2e (never supplied by forecaster flags,
+    // and never labeled TimeSource::Mirror outside WorldKind::Sim).
+    let raw_lo = crate::env_var("FFOREST_LEDGER_CLOCK_LO_US").filter(|s| !s.is_empty());
+    let raw_hi = crate::env_var("FFOREST_LEDGER_CLOCK_HI_US").filter(|s| !s.is_empty());
+    match (raw_lo, raw_hi) {
+        (Some(lo_s), Some(hi_s)) => {
+            let lo: i64 = lo_s.parse().map_err(|_| {
+                Failure::usage("FFOREST_LEDGER_CLOCK_LO_US must be an i64 microsecond timestamp")
+            })?;
+            let hi: i64 = hi_s.parse().map_err(|_| {
+                Failure::usage("FFOREST_LEDGER_CLOCK_HI_US must be an i64 microsecond timestamp")
+            })?;
+            reg.set_fixture_clock(ForestTime::from_micros(lo), ForestTime::from_micros(hi))
+                .map_err(Failure::from)?;
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err(Failure::usage(
+                "FFOREST_LEDGER_CLOCK_LO_US and FFOREST_LEDGER_CLOCK_HI_US must be set together",
+            ));
+        }
+        (None, None) => {
+            if let Some(raw_us) = crate::env_var("FFOREST_LEDGER_CLOCK_US")
+                && !raw_us.is_empty()
+            {
+                let micros: i64 = raw_us.parse().map_err(|_| {
+                    Failure::usage("FFOREST_LEDGER_CLOCK_US must be an i64 microsecond timestamp")
+                })?;
+                let t = ForestTime::from_micros(micros);
+                reg.set_fixture_clock(t, t).map_err(Failure::from)?;
+            }
+        }
     }
 
     Ok(reg)
+}
+
+fn resolve_caller_principal(base: &Path) -> Result<Option<Principal>, Failure> {
+    if let Some(bound) = load_store_principal(base)? {
+        return Ok(Some(bound));
+    }
+    parse_principal_env()
 }
 
 fn parse_principal_env() -> Result<Option<Principal>, Failure> {
@@ -168,28 +280,72 @@ fn parse_principal_env() -> Result<Option<Principal>, Failure> {
     }
 }
 
-fn info_set_from_env() -> Result<InputManifestDigest, Failure> {
+fn info_set_from_context(base: &Path) -> Result<InputManifestDigest, Failure> {
+    if let Some(bound) = load_store_info_set(base)? {
+        return Ok(bound);
+    }
     if let Some(hex) = crate::env_var("FFOREST_INFO_SET")
         && !hex.is_empty()
     {
         return Ok(InputManifestDigest(parse_digest(&hex)?));
     }
-    Ok(InputManifestDigest(Digest32::derive(
-        "FMT-BOOTCHAIN-1/info",
-        b"[]",
-    )))
+    Err(Failure::refused(
+        224,
+        3,
+        "forecast register requires an explicit retained FFOREST_INFO_SET or store info_set.p8.json",
+    ))
 }
 
-fn procedure_from_env(caller: Option<&Principal>) -> Result<Digest32, Failure> {
-    if let Some(hex) = crate::env_var("FFOREST_PROCEDURE")
-        && !hex.is_empty()
-    {
-        return parse_digest(&hex);
+fn parse_correction_env() -> Result<CorrectionTag, Failure> {
+    let Some(raw) = crate::env_var("FFOREST_CORRECTION") else {
+        return Ok(CorrectionTag::Raw);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "Raw" || trimmed == "raw" {
+        return Ok(CorrectionTag::Raw);
+    }
+    if trimmed.starts_with('{') {
+        let val = canonical::decode(trimmed.as_bytes())
+            .map_err(|e| Failure::usage(format!("invalid FFOREST_CORRECTION JSON: {e}")))?;
+        return CorrectionTag::from_value(&val)
+            .map_err(|e| Failure::usage(format!("invalid FFOREST_CORRECTION: {e}")));
+    }
+    if let Some(hex) = trimmed.strip_prefix("corrected:") {
+        return Ok(CorrectionTag::Corrected {
+            correction: ClaimId(parse_digest(hex)?),
+        });
+    }
+    Err(Failure::usage(
+        "FFOREST_CORRECTION must be Raw, corrected:<64-hex>, or canonical CorrectionTag JSON",
+    ))
+}
+
+fn procedure_from_context(
+    base: &Path,
+    caller: Option<&Principal>,
+) -> Result<(Digest32, CorrectionTag), Failure> {
+    if let Some(bound) = load_store_procedure(base)? {
+        return Ok(bound);
+    }
+    let correction = parse_correction_env()?;
+    if let Some(raw) = crate::env_var("FFOREST_PROCEDURE") {
+        let trimmed = raw.trim();
+        if !trimmed.is_empty() {
+            if trimmed.starts_with('{') {
+                let identity = ForecasterIdentity::from_p8(trimmed.as_bytes()).map_err(|e| {
+                    Failure::usage(format!(
+                        "invalid FMT-FORECASTER-1 FFOREST_PROCEDURE JSON: {e}"
+                    ))
+                })?;
+                return Ok((identity.id(), correction));
+            }
+            return Ok((parse_digest(trimmed)?, correction));
+        }
     }
     let bytes = caller
         .and_then(|p| canonical::encode(&p.to_value()).ok())
         .unwrap_or_default();
-    Ok(Digest32::derive("FMT-FCST-2/procedure", &bytes))
+    Ok((Digest32::derive("FMT-FCST-2/procedure", &bytes), correction))
 }
 
 fn parse_optional_lane(args: &Invocation) -> Result<Option<LaneId>, Failure> {
@@ -216,7 +372,8 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
         None => None,
     };
     let dry_run = args.flags.contains_key("--dry-run");
-    let caller = parse_principal_env()?;
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
     if matches!(
         &caller,
         None | Some(Principal::Baseline { .. } | Principal::Reference { .. })
@@ -231,8 +388,8 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
     let q_arg = parse_question_arg(raw_question).map_err(Failure::from)?;
     let rule = parse_rule_arg(raw_rule).map_err(Failure::from)?;
     let baseline = raw_baseline.map(|token| BaselineSpec::FromInputs(token.to_owned()));
-    let procedure = procedure_from_env(caller.as_ref())?;
-    let info_set = info_set_from_env()?;
+    let (procedure, correction) = procedure_from_context(&base, caller.as_ref())?;
+    let info_set = info_set_from_context(&base)?;
 
     let req = RegisterRequest {
         question: q_arg,
@@ -248,7 +405,8 @@ pub fn register(args: &Invocation) -> Result<Value, Failure> {
     };
     // register retains the canonical question before appending. Rewriting
     // the advisory catalogue here could report failure after a durable commit.
-    let bytes = verbs::register(&mut reg, &req, caller).map_err(Failure::from)?;
+    let bytes = verbs::register_with_correction(&mut reg, &req, caller, correction)
+        .map_err(Failure::from)?;
     parse_p8_value(&bytes)
 }
 
@@ -270,6 +428,13 @@ pub fn due(args: &Invocation) -> Result<Value, Failure> {
                     .parse()
                     .map_err(|_| Failure::usage("FFOREST_NOW_US must be an i64 microsecond timestamp"))?;
                 ForestTime::from_micros(micros)
+            } else if !matches!(reg.world(), WorldKind::Sim { .. }) && reg.is_epoch_uninitialized()
+            {
+                return Err(Failure::refused(
+                    222,
+                    3,
+                    "forecast due requires --now, FFOREST_NOW_US, or an initialized ledger clock",
+                ));
             } else {
                 reg.ledger_clock().hi
             }

@@ -841,12 +841,13 @@ fn gate_eligible_computed_and_amend_refuses_223() {
     let dir = ScratchDir::new("bd277-elig-amend");
     let mut reg = open_reg(&dir, public_real_world());
     let q = ttpt_question();
+    let empty_info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
     let (b, c) = make_candidate_and_baseline(
         &reg,
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
+        empty_info,
     );
     let h0 = reg.expected_head().unwrap();
     let ids = reg
@@ -3598,12 +3599,13 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
     let dir = ScratchDir::new("bd282-real");
     let mut reg = open_reg(&dir, public_real_world());
     let q = ttpt_question();
+    let empty_info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
     let (b, c) = make_candidate_and_baseline(
         &reg,
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
+        empty_info,
     );
     let h0 = reg.expected_head().unwrap();
     reg.register(
@@ -3841,12 +3843,13 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
             tenant: TenantId::new("shadow-pilot").unwrap(),
         },
     );
+    let empty_info = super::inputs::retain_info_set(r_sh.base(), &[]).unwrap();
     let (bsh, csh) = make_candidate_and_baseline(
         &r_sh,
         &q,
         RegistrationRule::Availability,
         32.0,
-        InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap()),
+        empty_info,
     );
     let hsh = r_sh.expected_head().unwrap();
     r_sh.register(
@@ -3864,4 +3867,211 @@ fn bd282_eligibility_real_shadow_replay_sim_and_attacks() {
             .eligibility,
         Eligibility::Eligible
     );
+}
+
+#[test]
+fn wp08_w8c5_uninitialized_epoch_refused_on_write_and_excluded_on_read() {
+    use super::ClockProvenance;
+
+    // 1. Fresh non-Sim open starts in UninitializedEpoch; write refuses 222 with head unchanged.
+    for world in [
+        public_real_world(),
+        WorldKind::Shadow {
+            tenant: TenantId::new("shadow-trust").unwrap(),
+        },
+    ] {
+        let dir = ScratchDir::new("w8c5-epoch");
+        let mut reg = FcstRegistry::open(&dir.0, world.clone(), writable_options()).unwrap();
+        reg.register_resolver(ttpt_resolver()).unwrap();
+        reg.set_witness_config("origin", witness_keys());
+        assert_eq!(reg.clock_provenance(), ClockProvenance::UninitializedEpoch);
+        assert!(reg.is_epoch_uninitialized());
+
+        let q = ttpt_question();
+        let empty_info = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+        let (b, c) = make_candidate_and_baseline(&reg, &q, RegistrationRule::Strict, 32.0, empty_info);
+        let h0 = reg.expected_head().unwrap();
+        let err = reg
+            .register(
+                RegistrationBatch {
+                    records: vec![b.clone(), c.clone()],
+                    questions: BTreeMap::from([(question_id(&q), q.clone())]),
+                },
+                h0,
+            )
+            .unwrap_err();
+        assert_eq!(err.code(), REF_222);
+        assert_eq!(err.exit().0, 3);
+        assert_eq!(reg.expected_head().unwrap(), h0);
+
+        // Even if an uninitialized EPOCH+receipt:None registration is appended directly to the
+        // journal (simulating legacy/corrupt clock) and later receives a timely valid GitReceive
+        // witness, read-time eligibility MUST exclude it with 225 rather than promoting it.
+        let mut cas = CasStore::open(reg.base()).unwrap();
+        let b_bytes = encode_v2(&b).unwrap();
+        let c_bytes = encode_v2(&c).unwrap();
+        let b_obj = cas.put_bytes(&b_bytes).unwrap();
+        let c_obj = cas.put_bytes(&c_bytes).unwrap();
+        let epoch_clock = TimeBounds::new(
+            ForestTime::EPOCH,
+            ForestTime::EPOCH,
+            TimeEvidence {
+                source: TimeSource::HostClock,
+                receipt: None,
+            },
+        )
+        .unwrap();
+        let rec_b = LedgerRecord {
+            cell: CELL_FCST,
+            epoch: h0.epoch,
+            seq: h0.seq + 1,
+            prev: h0.digest,
+            body: b_obj.root,
+            cites: Vec::new(),
+            kind: RecordKind::Registration,
+            author: Some(b.author.clone()),
+            recorded: epoch_clock,
+        };
+        let dig_b = reg.append_raw_guarded(rec_b, h0).unwrap();
+        let h1 = reg.expected_head().unwrap();
+        assert_eq!(h1.digest, dig_b);
+        let rec_c = LedgerRecord {
+            cell: CELL_FCST,
+            epoch: h1.epoch,
+            seq: h1.seq + 1,
+            prev: h1.digest,
+            body: c_obj.root,
+            cites: Vec::new(),
+            kind: RecordKind::Registration,
+            author: Some(c.author.clone()),
+            recorded: epoch_clock,
+        };
+        reg.append_raw_guarded(rec_c, h1).unwrap();
+        append_head_witness(&mut reg, ts(2025, 12, 20), WitnessKind::GitReceive, false, false);
+
+        let report =
+            batch_eligibility(&reg, &[1, 2], Some(ts(2026, 1, 1)), &InfoSetSnapshots::default())
+                .unwrap();
+        assert!(report.witness.is_some());
+        assert!(
+            matches!(report.eligibility, Eligibility::Ineligible(ref r) if r.code() == REF_225),
+            "later witness must not promote uninitialized EPOCH registration: {report:?}"
+        );
+    }
+}
+
+#[test]
+fn wp08_w8c5_clock_admission_boundaries_and_empty_manifest_retention() {
+    use super::ClockProvenance;
+    use fforest_verify::forecast::{
+        LegacyAuthorSegment, PoolingMember, StoredSegment, check_pooling_members,
+    };
+
+    let dir = ScratchDir::new("w8c5-admit");
+    let mut reg = FcstRegistry::open(&dir.0, public_real_world(), writable_options()).unwrap();
+    reg.register_resolver(ttpt_resolver()).unwrap();
+    reg.set_witness_config("origin", witness_keys());
+
+    // Unreceipted Mirror or Witness clock is refused by admit_ledger_clock in Real/Shadow (218).
+    for src in [TimeSource::Mirror, TimeSource::Witness] {
+        let fake = TimeBounds::new(
+            ts(2025, 12, 15),
+            ts(2025, 12, 15),
+            TimeEvidence {
+                source: src,
+                receipt: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(reg.admit_ledger_clock(fake).unwrap_err().code(), REF_218);
+    }
+    // EPOCH with no receipt is refused by admit_ledger_clock and set_fixture_clock (222).
+    assert_eq!(
+        reg.set_fixture_clock(ForestTime::EPOCH, ForestTime::EPOCH)
+            .unwrap_err()
+            .code(),
+        REF_222
+    );
+
+    // Receipted Mirror/Witness clock is admitted as AdmittedLedger; HostClock as FixtureOverride.
+    let admitted = TimeBounds::new(
+        ts(2025, 12, 10),
+        ts(2025, 12, 12),
+        TimeEvidence {
+            source: TimeSource::Witness,
+            receipt: Some(Digest32([0x99; 32])),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        reg.admit_ledger_clock(admitted).unwrap(),
+        ClockProvenance::AdmittedLedger
+    );
+
+    // Interval overlap across window.lo (2026-01-01): lo < window.lo <= hi MUST refuse 222.
+    let q = ttpt_question();
+    let unretained_empty = InputManifestDigest(super::bootchain::info_set_digest(&[]).unwrap());
+    let (b, c) =
+        make_candidate_and_baseline(&reg, &q, RegistrationRule::Strict, 32.0, unretained_empty);
+    let h0 = reg.expected_head().unwrap();
+    for (lo, hi, label) in [
+        (ts(2025, 12, 31), ts(2026, 1, 1), "equal-hi"),
+        (ts(2025, 12, 31), ts(2026, 1, 2), "overlap"),
+        (ts(2026, 1, 2), ts(2026, 1, 3), "after"),
+    ] {
+        reg.set_fixture_clock(lo, hi).unwrap();
+        assert_eq!(reg.clock_provenance(), ClockProvenance::FixtureOverride);
+        assert_eq!(reg.ledger_clock().evidence.source, TimeSource::HostClock);
+        assert_eq!(reg.ledger_clock().evidence.receipt, None);
+        let err = reg
+            .register(
+                RegistrationBatch {
+                    records: vec![b.clone(), c.clone()],
+                    questions: BTreeMap::from([(question_id(&q), q.clone())]),
+                },
+                h0,
+            )
+            .unwrap_err();
+        assert_eq!(err.code(), REF_222, "case {label}");
+        assert_eq!(reg.expected_head().unwrap(), h0);
+    }
+
+    // Strictly before window.lo succeeds, but unretained empty info_set stays Ineligible(225)
+    // even after a timely valid witness!
+    reg.set_fixture_clock(ts(2025, 12, 10), ts(2025, 12, 15))
+        .unwrap();
+    reg.register(
+        RegistrationBatch {
+            records: vec![b, c],
+            questions: BTreeMap::from([(question_id(&q), q.clone())]),
+        },
+        h0,
+    )
+    .unwrap();
+    append_head_witness(&mut reg, ts(2025, 12, 20), WitnessKind::GitReceive, false, false);
+    let before_retain =
+        batch_eligibility(&reg, &[1, 2], Some(ts(2026, 1, 1)), &InfoSetSnapshots::default())
+            .unwrap();
+    assert!(before_retain.witness.is_some());
+    assert!(
+        matches!(before_retain.eligibility, Eligibility::Ineligible(ref r) if r.code() == REF_225),
+        "unretained empty info_set must not be implicitly trusted: {before_retain:?}"
+    );
+
+    // Explicitly retaining [] under info/<hex>.json establishes legitimacy -> Eligible!
+    let retained = super::inputs::retain_info_set(reg.base(), &[]).unwrap();
+    assert_eq!(retained, unretained_empty);
+    let after_retain =
+        batch_eligibility(&reg, &[1, 2], Some(ts(2026, 1, 1)), &InfoSetSnapshots::default())
+            .unwrap();
+    assert_eq!(after_retain.eligibility, Eligibility::Eligible);
+
+    // Procedure / legacy v1 pooling wall refuses 229.
+    let v1_err = check_pooling_members(&[PoolingMember {
+        record: Digest32([0x55; 32]),
+        segment: StoredSegment::LegacyV1(LegacyAuthorSegment(Digest32([0x66; 32]))),
+    }])
+    .unwrap_err();
+    assert_eq!(v1_err.code(), fforest_verify::forecast::REF_POOLED_PROCEDURES);
+    assert_eq!(v1_err.exit().0, 3);
 }

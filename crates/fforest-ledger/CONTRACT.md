@@ -275,8 +275,17 @@ These are disposable derived bytes, not a new authoritative ledger format.
   before committing any registrations. These checks do not compute retrospective scores.
 - `forecast_registry::inputs::retain_info_set` publishes the canonical sorted, unique SHA-256 list under
   `info/<FMT-BOOTCHAIN-1 digest>.json`. Read joins verify the digest and resolve each member against the
-  pre-registration import prefix. The known empty list has a unique digest. Missing membership denies
-  eligibility with 225 and conflicting bytes refuse 218. A caller-supplied map cannot confer eligibility.
+  pre-registration import prefix. Even an empty list (`[]`) must be explicitly retained under `info/<hex>.json`
+  rather than implicitly trusted when absent from the store. Missing membership denies eligibility with 225
+  and conflicting bytes refuse 218. A caller-supplied map cannot confer eligibility.
+- `forecast_registry` separates clock provenance (`ClockProvenance`: `UninitializedEpoch`, `SimHarness`,
+  `FixtureOverride`, `AdmittedLedger`) via `admit_ledger_clock`, `set_fixture_clock`, `clock_provenance`,
+  `is_epoch_uninitialized`, and `is_uninitialized_epoch_bounds`. Non-Sim registration writes refuse `222` on an
+  uninitialized `EPOCH` clock (`receipt: None`); `admit_ledger_clock` rejects unreceipted `Mirror`/`Witness`
+  claims in non-Sim worlds (`218`); and read-time eligibility excludes any non-Sim ordinary registration whose
+  committed `recorded` bounds are uninitialized `EPOCH` with `receipt: None` (`225`), even if a later witness
+  arrives. `fill_from_study_with_correction` and `verbs::register_with_correction` bind `CorrectionTag` alongside
+  `FMT-FORECASTER-1` procedure digests.
 - Bootstrap input checks use the first covering receipt. A missing release, multiple releases with
   the same SHA-256 before registration, or publication or fetch after that receipt yields 225.
   An exact retry uses the original registration sequence. The importer and eligibility read verify

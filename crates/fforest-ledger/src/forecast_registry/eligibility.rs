@@ -334,6 +334,7 @@ impl<'a> EligibilityReader<'a> {
         let report = check_group(
             self,
             &forecasts,
+            &group,
             first,
             *group.last().expect("nonempty request"),
             binding,
@@ -438,6 +439,7 @@ impl<'a> EligibilityReader<'a> {
 fn check_group(
     reader: &EligibilityReader<'_>,
     batch_forecasts: &[(ForecastId, &ForecastRecord)],
+    group_seqs: &BTreeSet<u64>,
     min_batch_seq: u64,
     max_batch_seq: u64,
     boot_binding: Option<(u64, Digest32)>,
@@ -527,6 +529,24 @@ fn check_group(
         witness: w_dig,
         witness_bounds: Some(witness_bounds),
     };
+    // Ordinary non-Sim registrations recorded with the uninitialized EPOCH sentinel (no receipt)
+    // or with a recorded upper bound not strictly before the publication cut are never promoted
+    // purely by receiving a later witness.
+    if boot_binding.is_none() {
+        for &seq in group_seqs {
+            if let Ok(i) = all_records.binary_search_by_key(&seq, |r| r.seq) {
+                let recorded = all_records[i].recorded;
+                if super::is_uninitialized_epoch_bounds(recorded) {
+                    return Ok(missing("forecast.eligibility.epoch_uninitialized_clock"));
+                }
+                if let Some(avail_lo) = earliest_available_lo
+                    && recorded.hi >= avail_lo
+                {
+                    return Ok(missing("forecast.eligibility.recorded_not_before_cut"));
+                }
+            }
+        }
+    }
     for (_, fcst) in batch_forecasts {
         let Some(inputs) =
             super::inputs::resolve(reg.base(), fcst.info_set, imports, min_batch_seq)?

@@ -429,9 +429,10 @@ same-seed intrusion tests, wire non-leak tests, and the ADR-GYM-04 process-bound
   when absent, `NonDecisionReason::Unsealed` score labelling), and the BD-085 toy deterministic
   world (`toy-bitwise-kernel`) with four 64-hex planted canaries (seed, world, scratch, canary file).
 - **`CELL-GYM` `RecordKind::Custom(u16)` numbers** (never reused; `B3D-WP-02b-06(d)`, `B3D-WP-02b-14`):
-  - `Custom(701)`: sealer-private campaign record (contract digest, `principals_digest`, open/closed state).
-  - `Custom(702)`: single-batch durable quote consumption (`(peer_uid, QuoteId)`) + `TranscriptEntry::Admitted`.
-  - `Custom(703)`: campaign transcript events (`Opened`, `Finalized`, `Closed`) + in-service sealed replay verdict.
+  - `Custom(701)`: sealer-private campaign record (contract digest, `principals_digest`, open/closed state, and optional `WedgeForest` workload commitment).
+  - `Custom(702)`: single-batch durable quote consumption (`(peer_uid, QuoteId)`) + `TranscriptEntry::Admitted` + optional opaque workload commitment.
+  - `Custom(703)`: campaign transcript events (`Opened`, `Finalized`, `Closed`) + in-service sealed replay verdict + post-admission quarantine/reconciliation evidence.
+- `fforest-gym::arena::workload` (layer E, `ff-wp-10-o5t.16`): binds executor-confirmed workload identity (`WorkloadKind` `ToyM0` vs `WedgeForest`, world name, growth family, campaign, ordinal, authorized build & sealer key, landbase, task & pre-cut history, policy, procedure, stream coordinates, ordered `BL-0..BL-7` baseline slate with multiplicities, and eval config) into an opaque `WorkloadCommitment` (`FMT-CREQ-1/workload`) independently reconstructed at the execution boundary from loaded components. Real sealed forest stepping runs `env::AnnualEnvironment` and `baselines::solve_micro_basket` inside `arena` with hidden realizations sealed in `SealedTruth<ForestWorldTruth>`, reconciles exact arm multisets (`reconcile_arm_slate`), measures `core_us`/`blocked_us`/`replay_us` via `fforest_runtime::wall_clock()`, refuses pre-close details with `610/6`, preserves spend and quarantines post-admission defects without auto-retry, and recovers consumed quotes and closed transcripts across service restarts.
 
 ### Typed action projection
 

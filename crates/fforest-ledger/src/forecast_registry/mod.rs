@@ -14,6 +14,8 @@ mod selection;
 pub mod snapshot_import;
 pub mod verbs;
 
+pub use fforest_verify::forecast::{CorrectionTag, ForecasterIdentity};
+
 #[cfg(test)]
 mod tests;
 
@@ -36,8 +38,8 @@ use fforest_core::refusal::{
 use fforest_core::time::{Days, ForestTime, TimeBounds, TimeEvidence, TimeSource};
 use fforest_core::units::EvidenceClass;
 use fforest_verify::forecast::{
-    CorrectionTag, ForecastRecord, Question, RegistrationRule, SegmentKey, StudyRecord, counts,
-    decode_study, decode_v2, encode_study, encode_v2, forecast_id, is_baseline_author, question_id,
+    ForecastRecord, Question, RegistrationRule, SegmentKey, StudyRecord, counts, decode_study,
+    decode_v2, encode_study, encode_v2, forecast_id, is_baseline_author, question_id,
     require_predictive_law_for_record, study_record_digest,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -159,6 +161,34 @@ impl ForecastView {
     }
 }
 
+/// Provenance of [`FcstRegistry`]'s active ledger clock.
+///
+/// Separates the uninitialized `ForestTime::EPOCH` default from `WorldKind::Sim` virtual harness
+/// time, deterministic fixture overrides (`HostClock`, `receipt: None`), and ledger-admitted
+/// receipt-backed time evidence so a fixture override can never confer prospective status.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ClockProvenance {
+    /// Default value populated by [`FcstRegistry::open`] / [`FcstRegistry::open_existing`]
+    /// (`ForestTime::EPOCH`, `receipt: None`). Refused on non-Sim registration writes (`222`) and
+    /// excluded on read-time eligibility (`225`).
+    UninitializedEpoch,
+    /// Virtual harness clock owned by a [`WorldKind::Sim`] environment.
+    SimHarness,
+    /// Deterministic local/fixture clock override (`HostClock`, `receipt: None`) permitting
+    /// unqualified research retention without conferring prospective eligibility on its own.
+    FixtureOverride,
+    /// Ledger-admitted time bounds backed by an external receipt digest (`Witness`/`Mirror`/
+    /// `Publisher` with `receipt: Some(_)`).
+    AdmittedLedger,
+}
+
+/// Returns `true` iff `tb` is the uninitialized epoch sentinel (`EPOCH..=EPOCH` with no receipt).
+pub const fn is_uninitialized_epoch_bounds(tb: TimeBounds) -> bool {
+    tb.lo.as_micros() == ForestTime::EPOCH.as_micros()
+        && tb.hi.as_micros() == ForestTime::EPOCH.as_micros()
+        && tb.evidence.receipt.is_none()
+}
+
 /// Durable S1 forecast registry over `CELL-FCST` (and `CELL-CLAIM` for resolved outcomes).
 #[derive(Clone, Debug)]
 pub struct FcstRegistry {
@@ -169,6 +199,7 @@ pub struct FcstRegistry {
     witness_remote: String,
     witness_keys: WitnessKeys,
     ledger_clock: TimeBounds,
+    clock_provenance: ClockProvenance,
 }
 
 impl FcstRegistry {
@@ -207,6 +238,11 @@ impl FcstRegistry {
         } else {
             TimeSource::HostClock
         };
+        let clock_provenance = if matches!(world, WorldKind::Sim { .. }) {
+            ClockProvenance::SimHarness
+        } else {
+            ClockProvenance::UninitializedEpoch
+        };
         let ledger_clock = TimeBounds::new(
             ForestTime::EPOCH,
             ForestTime::EPOCH,
@@ -224,6 +260,7 @@ impl FcstRegistry {
             witness_remote: "origin".to_string(),
             witness_keys: WitnessKeys::default(),
             ledger_clock,
+            clock_provenance,
         };
         reg.open_fcst_journal()?;
         Ok(reg)
@@ -280,10 +317,104 @@ impl FcstRegistry {
     /// never supplied by forecasters in `RegistrationBatch`).
     pub fn set_ledger_clock(&mut self, clock: TimeBounds) {
         self.ledger_clock = clock;
+        self.clock_provenance = if matches!(self.world, WorldKind::Sim { .. }) {
+            ClockProvenance::SimHarness
+        } else if is_uninitialized_epoch_bounds(clock) {
+            ClockProvenance::UninitializedEpoch
+        } else if matches!(
+            clock.evidence.source,
+            TimeSource::Witness | TimeSource::Mirror | TimeSource::Publisher
+        ) && clock.evidence.receipt.is_some()
+        {
+            ClockProvenance::AdmittedLedger
+        } else {
+            ClockProvenance::FixtureOverride
+        };
+    }
+
+    /// Set a deterministic fixture clock interval `[lo, hi]`.
+    ///
+    /// In [`WorldKind::Sim`] this records harness virtual time (`SimHarness`); in `Shadow`,
+    /// `Real`, and `Replay` worlds it always records `TimeSource::HostClock` with `receipt: None`
+    /// (`FixtureOverride`) and never labels caller timestamps as `Mirror` or `Witness`.
+    /// Rejects inverted bounds (`218`) and the uninitialized epoch sentinel in non-Sim worlds (`222`).
+    pub fn set_fixture_clock(&mut self, lo: ForestTime, hi: ForestTime) -> Result<(), Refusal> {
+        let source = if matches!(self.world, WorldKind::Sim { .. }) {
+            TimeSource::Mirror
+        } else {
+            TimeSource::HostClock
+        };
+        let tb = TimeBounds::new(
+            lo,
+            hi,
+            TimeEvidence {
+                source,
+                receipt: None,
+            },
+        )
+        .map_err(|_| Refusal::at(REF_218, "forecast.clock.inverted").expect("218"))?;
+        if !matches!(self.world, WorldKind::Sim { .. }) && is_uninitialized_epoch_bounds(tb) {
+            return Err(Refusal::at(REF_222, "forecast.clock.epoch_uninitialized").expect("222"));
+        }
+        self.ledger_clock = tb;
+        self.clock_provenance = if matches!(self.world, WorldKind::Sim { .. }) {
+            ClockProvenance::SimHarness
+        } else {
+            ClockProvenance::FixtureOverride
+        };
+        Ok(())
+    }
+
+    /// Admit ledger-owned time bounds through the explicit registry trust boundary.
+    ///
+    /// - `WorldKind::Sim`: accepted as [`ClockProvenance::SimHarness`].
+    /// - Non-Sim worlds: refuses uninitialized `EPOCH` with `receipt: None` (`222`), and refuses
+    ///   `TimeSource::Witness` or `TimeSource::Mirror` without a receipt digest (`218`).
+    ///   Receipt-backed external bounds become [`ClockProvenance::AdmittedLedger`]; host-clock
+    ///   bounds become [`ClockProvenance::FixtureOverride`] (never conferring prospective status
+    ///   without an independent covering witness receipt).
+    pub fn admit_ledger_clock(&mut self, clock: TimeBounds) -> Result<ClockProvenance, Refusal> {
+        if matches!(self.world, WorldKind::Sim { .. }) {
+            self.ledger_clock = clock;
+            self.clock_provenance = ClockProvenance::SimHarness;
+            return Ok(self.clock_provenance);
+        }
+        if is_uninitialized_epoch_bounds(clock) {
+            return Err(Refusal::at(REF_222, "forecast.clock.epoch_uninitialized").expect("222"));
+        }
+        if matches!(clock.evidence.source, TimeSource::Witness | TimeSource::Mirror)
+            && clock.evidence.receipt.is_none()
+        {
+            return Err(
+                Refusal::at(REF_218, "forecast.clock.unreceipted_external_source").expect("218"),
+            );
+        }
+        self.ledger_clock = clock;
+        self.clock_provenance = if matches!(self.world, WorldKind::Replay { .. }) {
+            ClockProvenance::FixtureOverride
+        } else if clock.evidence.receipt.is_some()
+            && matches!(
+                clock.evidence.source,
+                TimeSource::Witness | TimeSource::Mirror | TimeSource::Publisher
+            )
+        {
+            ClockProvenance::AdmittedLedger
+        } else {
+            ClockProvenance::FixtureOverride
+        };
+        Ok(self.clock_provenance)
     }
 
     pub const fn ledger_clock(&self) -> TimeBounds {
         self.ledger_clock
+    }
+
+    pub const fn clock_provenance(&self) -> ClockProvenance {
+        self.clock_provenance
+    }
+
+    pub const fn is_epoch_uninitialized(&self) -> bool {
+        matches!(self.clock_provenance, ClockProvenance::UninitializedEpoch)
     }
 
     pub(crate) fn open_fcst_journal(&self) -> Result<CellJournal, Refusal> {
@@ -425,6 +556,34 @@ impl FcstRegistry {
         info_set: InputManifestDigest,
         lead: Option<Days>,
     ) -> Result<ForecastRecord, Refusal> {
+        self.fill_from_study_with_correction(
+            question,
+            dist,
+            rule,
+            baselines,
+            author,
+            procedure,
+            CorrectionTag::Raw,
+            info_set,
+            lead,
+        )
+    }
+
+    /// Same as [`Self::fill_from_study`], binding an explicit [`CorrectionTag`] into the
+    /// record's structural [`SegmentKey`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn fill_from_study_with_correction(
+        &self,
+        question: &Question,
+        dist: Representation,
+        rule: RegistrationRule,
+        baselines: Vec<ForecastId>,
+        author: Principal,
+        procedure: Digest32,
+        correction: CorrectionTag,
+        info_set: InputManifestDigest,
+        lead: Option<Days>,
+    ) -> Result<ForecastRecord, Refusal> {
         let qid = question_id(question);
         let all_for_q = self.studies_for(qid, None)?.value;
         if all_for_q.is_empty() {
@@ -477,7 +636,7 @@ impl FcstRegistry {
                 region: chosen.region,
                 horizon: chosen.horizon,
                 procedure,
-                correction: CorrectionTag::Raw,
+                correction,
             },
             world: self.world.clone(),
             lane: chosen.lane,
@@ -593,6 +752,11 @@ impl FcstRegistry {
         baselines::check_same_tx_baselines(&id_refs)?;
 
         // Step 5 (222): G-FCST-1 registration timing checks (BD-278).
+        if !matches!(self.world, WorldKind::Sim { .. }) && self.is_epoch_uninitialized() {
+            return Err(
+                Refusal::at(REF_222, "forecast.register.uninitialized_clock").expect("222"),
+            );
+        }
         let recorded = self.ledger_clock;
         for (_, _, rec) in &encoded {
             // Strict rule: recorded.hi must strictly precede target.lo (= window.lo).

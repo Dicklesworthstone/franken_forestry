@@ -16,7 +16,13 @@ use crate::arena::layout::{
 };
 use crate::arena::seal::SealKey;
 use crate::arena::toy::{
-    CanaryDigests, SealedToyWorld, ToyWorkCounters, execute_and_replay_sealed,
+    CanaryDigests, SealedToyWorld, TOY_KERNEL_ID, ToyWorkCounters, execute_and_replay_sealed,
+};
+use crate::arena::workload::{
+    ArmReconciliation, ClosedExecutionTranscript, ExecutionTimings, ExecutionWorkloadSpec,
+    ForestCampaignConfig, PostAdmissionFault, SealedForestWorld, StreamCoordinates,
+    WorkloadCommitment, WorkloadKind, bytes_to_lower_hex, execute_forest_workload_sealed,
+    lower_hex_to_bytes,
 };
 use crate::millkey::{
     MillRankKey, MillScope, derive_rank_key, encode_mill_rank_key, scope_digest, write_custody,
@@ -34,8 +40,8 @@ use crate::wire::{
 use fforest_core::authz::Signature;
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{
-    Anchor, CELL_GYM, CellId, ClassCommitment, Digest32, FamilyDigest, KeyId, TaskContractDigest,
-    TenantId, TileId, WorldKind,
+    Anchor, CELL_GYM, CellId, ClassCommitment, Digest32, FamilyDigest, KeyId, PolicyDigest,
+    TaskContractDigest, TenantId, TileId, WorldKind,
 };
 use fforest_core::kernelctl::DeterminismClass;
 use fforest_core::lift::hash::hash_bytes;
@@ -173,6 +179,15 @@ pub fn alpha_for_index(index: u32) -> Result<Ratio, Refusal> {
     Ratio::from_parts(1, den).map_err(|_| Refusal::at(REF_110, "sealer.alpha.ratio").expect("110"))
 }
 
+fn refuse_610(locator: &'static str) -> Refusal {
+    // Emit FFOREST-REF-610 directly once promoted to owned; prior to M2 promotion, emit
+    // owned exit-6 FFOREST-REF-629 carrying `.ref610` in the locator (house adapter pattern).
+    Refusal::at(RefusalCode(610), locator).unwrap_or_else(|_| {
+        let fallback_loc = format!("{locator}.ref610");
+        Refusal::at(RefusalCode(629), &fallback_loc).expect("registered 629")
+    })
+}
+
 fn refuse_613(locator: &'static str) -> Refusal {
     Refusal::at(RefusalCode(613), locator).expect("registered 613")
 }
@@ -232,6 +247,19 @@ pub struct OpenedCampaignInfo {
     pub published_keys: PublishedSealerKeys,
 }
 
+/// Summary returned by `open_forest_campaign`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OpenedForestCampaignInfo {
+    pub campaign_id: CampaignId,
+    pub contract: TaskContractDigest,
+    pub principals_digest: Digest32,
+    pub head: TranscriptHead,
+    pub canary_digests: CanaryDigests,
+    pub published_keys: PublishedSealerKeys,
+    pub authorized_spec: ExecutionWorkloadSpec,
+    pub workload_commitment: WorkloadCommitment,
+}
+
 /// Summary returned by `campaign_close`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClosedCampaignInfo {
@@ -257,10 +285,75 @@ struct ConsumedRecord {
 }
 
 #[derive(Clone, Debug)]
+struct StoredExecutionDetails {
+    executed_spec: ExecutionWorkloadSpec,
+    reconstructed_commitment: WorkloadCommitment,
+    admitted_commitment: WorkloadCommitment,
+    steps_executed: u32,
+    reconciliation: ArmReconciliation,
+    timings: ExecutionTimings,
+    visible_score_cents: i64,
+    replay_matched: bool,
+    quarantined: bool,
+    failure_evidence: Option<String>,
+}
+
+#[derive(Clone, Debug)]
 struct StoredReceipt {
     owner_uid: u32,
+    campaign: CampaignId,
     receipt: Receipt,
     observation: PublicObservation,
+    details: Option<StoredExecutionDetails>,
+    closed_transcript: Option<ClosedExecutionTranscript>,
+}
+
+enum CampaignWorld {
+    Toy(SealedToyWorld),
+    Forest(Box<SealedForestWorld>),
+    Restored {
+        kind: WorkloadKind,
+        canary_digests: CanaryDigests,
+        retired_seed: Option<Digest32>,
+        authorized_commitment: Option<WorkloadCommitment>,
+    },
+}
+
+impl CampaignWorld {
+    fn kind(&self) -> WorkloadKind {
+        match self {
+            Self::Toy(_) => WorkloadKind::ToyM0,
+            Self::Forest(_) => WorkloadKind::WedgeForest,
+            Self::Restored { kind, .. } => *kind,
+        }
+    }
+
+    fn canary_digests(&self) -> CanaryDigests {
+        match self {
+            Self::Toy(w) => w.canary_digests(),
+            Self::Forest(w) => w.canary_digests(),
+            Self::Restored { canary_digests, .. } => *canary_digests,
+        }
+    }
+
+    fn seed_root(&self, seal_key: &SealKey) -> Option<Digest32> {
+        match self {
+            Self::Toy(w) => w.open_truth(seal_key).map(|t| t.seed_root),
+            Self::Forest(w) => w.open_truth(seal_key).map(|t| t.seed_root),
+            Self::Restored { retired_seed, .. } => *retired_seed,
+        }
+    }
+
+    fn authorized_commitment(&self) -> Option<WorkloadCommitment> {
+        match self {
+            Self::Toy(_) => None,
+            Self::Forest(w) => w.authorized_spec().commitment().ok(),
+            Self::Restored {
+                authorized_commitment,
+                ..
+            } => *authorized_commitment,
+        }
+    }
 }
 
 struct CampaignState {
@@ -274,21 +367,26 @@ struct CampaignState {
     slots_reserved: u32,
     alpha_spent_records: Vec<Ratio>,
     all_replays_matched: bool,
-    toy_world: SealedToyWorld,
+    world: CampaignWorld,
+    retired_seed: Option<Digest32>,
+    toy_visible_score_cents: i64,
     cert_cas_roots: Vec<Digest32>,
 }
 
 /// Optional test-only hooks for planted negatives (never enabled in production `serve`).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SealerPlantedFaults {
     /// Plant a 1-ulp divergence in toy world execution so in-service sealed replay detects it (`BD-082`).
     pub planted_divergence: bool,
     /// Plant a secret-dependent release-slot delay to prove `GATE-SEAL-01` T19 catches it (`BD-086`).
     pub planted_secret_timing_leak: bool,
+    /// Plant a post-admission workload/arm/capacity defect on sealed forest execution (`ff-wp-10-o5t.16`).
+    pub post_admission: PostAdmissionFault,
 }
 
 /// Sealer protocol service owning `CELL-GYM` (`0600`), private `CasStore` (`0600`), Ed25519
-/// campaign/attestation keys, `SealKey`, `SealedToyWorld` instances, and quote/transcript state.
+/// campaign/attestation keys, `SealKey`, `SealedToyWorld`/`SealedForestWorld` instances, and
+/// quote/transcript state.
 pub struct SealerService<C: SealerClock = RuntimeWallClock> {
     layout: SealerLayout,
     principals: PrincipalsConfig,
@@ -304,7 +402,7 @@ pub struct SealerService<C: SealerClock = RuntimeWallClock> {
     journal_head: Option<CommittedHead>,
     cas: CasStore,
     campaigns: BTreeMap<CampaignId, CampaignState>,
-    issued_quotes: BTreeMap<QuoteId, (Quote, bool)>,
+    issued_quotes: BTreeMap<QuoteId, (Quote, bool, Option<WorkloadCommitment>)>,
     consumed: BTreeMap<(u32, QuoteId), ConsumedRecord>,
     receipts: BTreeMap<Digest32, StoredReceipt>,
     handled_call_tags: Vec<u8>,
@@ -370,7 +468,7 @@ impl<C: SealerClock> SealerService<C> {
             col: 34,
         }];
 
-        Ok(Self {
+        let mut svc = Self {
             layout,
             principals,
             principals_digest,
@@ -390,7 +488,9 @@ impl<C: SealerClock> SealerService<C> {
             receipts: BTreeMap::new(),
             handled_call_tags: Vec::new(),
             faults,
-        })
+        };
+        svc.restore_persisted_state()?;
+        Ok(svc)
     }
 
     pub fn set_mill_seed_root(&mut self, seed_root: [u8; 16]) {
@@ -399,6 +499,19 @@ impl<C: SealerClock> SealerService<C> {
 
     pub fn set_faults(&mut self, faults: SealerPlantedFaults) {
         self.faults = faults;
+    }
+
+    pub fn set_post_admission_fault(&mut self, fault: PostAdmissionFault) {
+        self.faults.post_admission = fault;
+    }
+
+    /// Set the deterministic visible fixture score on a `ToyM0` campaign (used only by
+    /// score-collision tests proving an authentic M0 toy receipt with the exact same visible
+    /// wedge score is still rejected as wedge evidence).
+    pub fn set_toy_visible_score(&mut self, campaign: CampaignId, score_cents: i64) {
+        if let Some(camp) = self.campaigns.get_mut(&campaign) {
+            camp.toy_visible_score_cents = score_cents;
+        }
     }
 
     #[must_use]
@@ -437,7 +550,21 @@ impl<C: SealerClock> SealerService<C> {
     pub fn campaign_canary_digests(&self, campaign: CampaignId) -> Option<CanaryDigests> {
         self.campaigns
             .get(&campaign)
-            .map(|c| c.toy_world.canary_digests())
+            .map(|c| c.world.canary_digests())
+    }
+
+    /// Return the campaign's authorized workload commitment (present for `WedgeForest` campaigns).
+    #[must_use]
+    pub fn campaign_workload_commitment(&self, campaign: CampaignId) -> Option<WorkloadCommitment> {
+        self.campaigns
+            .get(&campaign)
+            .and_then(|c| c.world.authorized_commitment())
+    }
+
+    /// Return the campaign's workload kind (`ToyM0` vs `WedgeForest`).
+    #[must_use]
+    pub fn campaign_workload_kind(&self, campaign: CampaignId) -> Option<WorkloadKind> {
+        self.campaigns.get(&campaign).map(|c| c.world.kind())
     }
 
     /// Return the campaign's recorded `principals_digest`.
@@ -545,7 +672,9 @@ impl<C: SealerClock> SealerService<C> {
             slots_reserved: 0,
             alpha_spent_records: Vec::new(),
             all_replays_matched: true,
-            toy_world,
+            world: CampaignWorld::Toy(toy_world),
+            retired_seed: None,
+            toy_visible_score_cents: 0,
             cert_cas_roots: Vec::new(),
         };
         let head = self.sign_head(state.root, state.entries);
@@ -562,10 +691,132 @@ impl<C: SealerClock> SealerService<C> {
         })
     }
 
+    /// Open a sealed forest campaign (`WedgeForest`, e.g. `Analog-SabinePine-01` / `fs1-thin`,
+    /// `ff-wp-10-o5t.16`): binds all pre-registered workload components into an opaque
+    /// [`WorkloadCommitment`], seals hidden future realizations inside [`SealedTruth`], provisions
+    /// four 0600 canaries, and records `Opened` in `CELL-GYM`.
+    pub fn open_forest_campaign(
+        &mut self,
+        contract: TaskContractDigest,
+        family: FamilyDigest,
+        classes: Vec<ClassCommitment>,
+        config: ForestCampaignConfig,
+    ) -> Result<OpenedForestCampaignInfo, Refusal> {
+        let seed_root = match config.explicit_seed {
+            Some(s) => s,
+            None => {
+                let mut raw = [0u8; 32];
+                entropy(&mut raw)?;
+                Digest32(raw)
+            }
+        };
+        let seed_commit = Digest32::derive(
+            crate::arena::workload::CTX_FOREST_SEED_COMMIT,
+            &seed_root.0,
+        );
+
+        let mut id_pre = Vec::with_capacity(160);
+        id_pre.extend_from_slice(&contract.0.0);
+        id_pre.extend_from_slice(&family.0.0);
+        id_pre.extend_from_slice(&self.principals_digest.0);
+        id_pre.extend_from_slice(&seed_commit.0);
+        id_pre.extend_from_slice(config.world_name.as_bytes());
+        let campaign_id = CampaignId(Digest32::derive("FFOREST-CAMPAIGN-ID-1", &id_pre));
+
+        let authorized_spec = ExecutionWorkloadSpec {
+            kind: WorkloadKind::WedgeForest,
+            world_name: config.world_name,
+            growth_family_id: config.growth_family_id,
+            campaign: campaign_id,
+            ordinal: 1,
+            authorized_build: config.authorized_build,
+            authorized_sealer_key: self.attestation_key.key_id(),
+            landbase: config.landbase,
+            task_contract: contract,
+            pre_cut_history: config.pre_cut_history,
+            policy: config.policy,
+            procedure: config.procedure,
+            streams: config.streams,
+            baseline_slate: config.baseline_slate,
+            eval_config: config.eval_config,
+        };
+        let workload_commitment = authorized_spec.commitment()?;
+
+        let forest_world = SealedForestWorld::provision(
+            &self.seal_key,
+            &self.layout.store_dir,
+            &self.layout.scratch_dir,
+            crate::arena::workload::ForestProvisionParams {
+                authorized_spec: authorized_spec.clone(),
+                hidden_growth_scale_bps: config.hidden_growth_scale_bps,
+                hidden_price_cents_per_m3: config.hidden_price_cents_per_m3,
+                score_bias_cents: config.score_bias_cents,
+                seed_root,
+            },
+        )?;
+        let canary_digests = forest_world.canary_digests();
+
+        let opened_entry = TranscriptEntry::Opened {
+            family,
+            classes,
+            seed_root: seed_commit,
+        };
+        let root = transcript_next(&TranscriptRoot::ZERO, &opened_entry);
+        let entries = 1u64;
+
+        let camp_rec_p8 = canonical::encode(&Value::object([
+            ("campaign", campaign_id.0.to_value()),
+            ("contract", contract.0.to_value()),
+            ("open", Value::Bool(true)),
+            ("principals_digest", self.principals_digest.to_value()),
+            ("workload_commitment", workload_commitment.to_value()),
+            ("workload_kind", WorkloadKind::WedgeForest.to_value()),
+        ]))
+        .map_err(|_| Refusal::at(REF_218, "sealer.forest.campaign.record").expect("218"))?;
+        self.append_cell_gym_batch(
+            &[
+                (CUSTOM_KIND_CAMPAIGN_RECORD, camp_rec_p8),
+                (CUSTOM_KIND_TRANSCRIPT_EVENT, opened_entry.to_canonical()),
+            ],
+            |_| Ok(()),
+        )?;
+
+        let state = CampaignState {
+            contract,
+            principals_digest: self.principals_digest,
+            family,
+            open: true,
+            root,
+            entries,
+            next_index: 1,
+            slots_reserved: 0,
+            alpha_spent_records: Vec::new(),
+            all_replays_matched: true,
+            world: CampaignWorld::Forest(Box::new(forest_world)),
+            retired_seed: None,
+            toy_visible_score_cents: 0,
+            cert_cas_roots: Vec::new(),
+        };
+        let head = self.sign_head(state.root, state.entries);
+        self.campaigns.insert(campaign_id, state);
+        self.persist_state_snapshot()?;
+
+        Ok(OpenedForestCampaignInfo {
+            campaign_id,
+            contract,
+            principals_digest: self.principals_digest,
+            head,
+            canary_digests,
+            published_keys: self.published_keys(),
+            authorized_spec,
+            workload_commitment,
+        })
+    }
+
     /// Close an open campaign (`fforest-sealer campaign close`, BD-082):
     /// retires and publishes the campaign seed material ONLY (never Ed25519 signing keys),
-    /// appends `TranscriptEntry::Closed`, and optionally exports sealed CAS objects so ordinary
-    /// `fforest ledger replay` works post-close.
+    /// appends `TranscriptEntry::Closed`, signs post-close execution transcripts for receipts in
+    /// that campaign, and optionally exports sealed CAS objects for ordinary replay.
     pub fn close_campaign(
         &mut self,
         campaign_id: CampaignId,
@@ -580,16 +831,16 @@ impl<C: SealerClock> SealerService<C> {
                 return Err(refuse_626("sealer.campaign.close.already_closed"));
             }
             let retired_seed = camp
-                .toy_world
-                .open_truth(&self.seal_key)
-                .ok_or_else(|| Refusal::at(REF_218, "sealer.campaign.close.seal").expect("218"))?
-                .seed_root;
+                .world
+                .seed_root(&self.seal_key)
+                .ok_or_else(|| Refusal::at(REF_218, "sealer.campaign.close.seal").expect("218"))?;
             let closed_entry = TranscriptEntry::Closed { retired_seed };
             let next_root = transcript_next(&camp.root, &closed_entry);
             let next_entries = camp.entries + 1;
             camp.open = false;
             camp.root = next_root;
             camp.entries = next_entries;
+            camp.retired_seed = Some(retired_seed);
             (
                 retired_seed,
                 next_root,
@@ -597,6 +848,34 @@ impl<C: SealerClock> SealerService<C> {
                 camp.cert_cas_roots.clone(),
             )
         };
+
+        // Seal signed post-close execution transcripts for every stored receipt of this campaign.
+        for stored in self.receipts.values_mut() {
+            if stored.campaign != campaign_id {
+                continue;
+            }
+            if let Some(ref d) = stored.details {
+                let mut tr = ClosedExecutionTranscript {
+                    receipt_bytes_hex: bytes_to_lower_hex(&stored.receipt.to_canonical()),
+                    executed_spec: d.executed_spec.clone(),
+                    reconstructed_commitment: d.reconstructed_commitment,
+                    admitted_commitment: d.admitted_commitment,
+                    steps_executed: d.steps_executed,
+                    reconciliation: d.reconciliation.clone(),
+                    timings: d.timings,
+                    visible_score_cents: d.visible_score_cents,
+                    replay_matched: d.replay_matched,
+                    quarantined: d.quarantined,
+                    failure_evidence: d.failure_evidence.clone(),
+                    retired_seed,
+                    attestation_key: self.attestation_key.key_id(),
+                    attestation_sig: Signature([0u8; 64]),
+                };
+                let msg = tr.signing_bytes();
+                tr.attestation_sig = self.attestation_key.sign(&msg);
+                stored.closed_transcript = Some(tr);
+            }
+        }
 
         let closed_entry = TranscriptEntry::Closed { retired_seed };
         let camp_close_p8 = canonical::encode(&Value::object([
@@ -728,6 +1007,320 @@ impl<C: SealerClock> SealerService<C> {
         if let Ok(bytes) = canonical::encode(&pk_val) {
             let _ = write_file_0600(&self.layout.store_dir.join("published_keys.json"), &bytes);
         }
+
+        // Persist durable sealer-private recovery state (0600 inside 0700 store) so service
+        // restarts preserve consumed `(peer_uid, quote_id)` records, zero double-spend on retries,
+        // campaign heads/alpha spend, receipts, and post-close execution transcripts.
+        let campaigns_val = Value::Array(
+            self.campaigns
+                .iter()
+                .map(|(cid, c)| {
+                    Value::object([
+                        ("all_replays_matched", Value::Bool(c.all_replays_matched)),
+                        (
+                            "alpha_spent",
+                            Value::Array(
+                                c.alpha_spent_records
+                                    .iter()
+                                    .map(|r| r.to_value())
+                                    .collect(),
+                            ),
+                        ),
+                        (
+                            "authorized_commitment",
+                            c.world
+                                .authorized_commitment()
+                                .map_or(Value::Null, |w| w.to_value()),
+                        ),
+                        ("campaign", cid.0.to_value()),
+                        (
+                            "canaries",
+                            Value::Str(
+                                String::from_utf8(
+                                    c.world.canary_digests().to_p8_bytes().unwrap_or_default(),
+                                )
+                                .unwrap_or_default(),
+                            ),
+                        ),
+                        ("cert_cas_roots", c.cert_cas_roots.to_value()),
+                        ("contract", c.contract.0.to_value()),
+                        ("entries", c.entries.to_value()),
+                        ("family", c.family.0.to_value()),
+                        ("kind", c.world.kind().to_value()),
+                        ("next_index", c.next_index.to_value()),
+                        ("open", Value::Bool(c.open)),
+                        ("principals_digest", c.principals_digest.to_value()),
+                        (
+                            "retired_seed",
+                            c.retired_seed.map_or(Value::Null, |s| s.to_value()),
+                        ),
+                        ("root", c.root.0.to_value()),
+                        ("slots_reserved", c.slots_reserved.to_value()),
+                    ])
+                })
+                .collect(),
+        );
+        let consumed_val = Value::Array(
+            self.consumed
+                .iter()
+                .map(|((uid, qid), rec)| {
+                    Value::object([
+                        ("creq_bytes_digest", rec.creq_bytes_digest.to_value()),
+                        ("index", rec.result.index.to_value()),
+                        ("job_id", Value::Str(rec.result.job_id.clone())),
+                        ("peer_uid", Value::Int(i128::from(*uid))),
+                        ("quote_id", qid.0.to_value()),
+                    ])
+                })
+                .collect(),
+        );
+        let receipts_val = Value::Array(
+            self.receipts
+                .iter()
+                .map(|(rdig, st)| {
+                    Value::object([
+                        ("campaign", st.campaign.0.to_value()),
+                        (
+                            "closed_transcript",
+                            st.closed_transcript
+                                .as_ref()
+                                .map_or(Value::Null, |t| t.to_value()),
+                        ),
+                        ("owner_uid", Value::Int(i128::from(st.owner_uid))),
+                        (
+                            "receipt_hex",
+                            Value::Str(bytes_to_lower_hex(&st.receipt.to_canonical())),
+                        ),
+                        ("request_digest", rdig.to_value()),
+                    ])
+                })
+                .collect(),
+        );
+        let state_val = Value::object([
+            ("campaigns", campaigns_val),
+            ("consumed", consumed_val),
+            ("receipts", receipts_val),
+        ]);
+        if let Ok(bytes) = canonical::encode(&state_val) {
+            let _ = write_file_0600(
+                &self.layout.store_dir.join("sealer_runtime_state.p8.json"),
+                &bytes,
+            );
+        }
+        Ok(())
+    }
+
+    fn restore_persisted_state(&mut self) -> Result<(), Refusal> {
+        let path = self.layout.store_dir.join("sealer_runtime_state.p8.json");
+        if !path.is_file() {
+            return Ok(());
+        }
+        let bytes = fs::read(&path)
+            .map_err(|_| Refusal::at(REF_245, "sealer.state.restore_read").expect("245"))?;
+        let val = canonical::decode(&bytes)
+            .map_err(|_| Refusal::at(REF_218, "sealer.state.restore_decode").expect("218"))?;
+        if let Some(arr) = val.get("campaigns").and_then(Value::as_array) {
+            for item in arr {
+                let cid = CampaignId(
+                    Digest32::from_value(item.get("campaign").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.campaign").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.campaign").expect("218"))?,
+                );
+                let contract = TaskContractDigest(
+                    Digest32::from_value(item.get("contract").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.contract").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.contract").expect("218"))?,
+                );
+                let principals_digest = Digest32::from_value(
+                    item.get("principals_digest").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.principals").expect("218")
+                    })?,
+                )
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.principals").expect("218"))?;
+                let family = FamilyDigest(
+                    Digest32::from_value(item.get("family").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.family").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.family").expect("218"))?,
+                );
+                let open = bool::from_value(item.get("open").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.open").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.open").expect("218"))?;
+                let root = TranscriptRoot(
+                    Digest32::from_value(item.get("root").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.root").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.root").expect("218"))?,
+                );
+                let entries = u64::from_value(item.get("entries").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.entries").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.entries").expect("218"))?;
+                let next_index = u32::from_value(item.get("next_index").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.next_index").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.next_index").expect("218"))?;
+                let slots_reserved = u32::from_value(item.get("slots_reserved").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.slots").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.slots").expect("218"))?;
+                let alpha_spent_records =
+                    Vec::<Ratio>::from_value(item.get("alpha_spent").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.alpha").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.alpha").expect("218"))?;
+                let all_replays_matched = bool::from_value(
+                    item.get("all_replays_matched").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.replays").expect("218")
+                    })?,
+                )
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.replays").expect("218"))?;
+                let kind = WorkloadKind::from_value(item.get("kind").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.kind").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.kind").expect("218"))?;
+                let canary_str = item
+                    .get("canaries")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| Refusal::at(REF_218, "sealer.state.canaries").expect("218"))?;
+                let canary_digests = CanaryDigests::from_p8_bytes(canary_str.as_bytes())?;
+                let retired_seed = match item.get("retired_seed") {
+                    Some(Value::Null) | None => None,
+                    Some(v) => Some(
+                        Digest32::from_value(v)
+                            .map_err(|_| Refusal::at(REF_218, "sealer.state.seed").expect("218"))?,
+                    ),
+                };
+                let authorized_commitment = match item.get("authorized_commitment") {
+                    Some(Value::Null) | None => None,
+                    Some(v) => Some(
+                        WorkloadCommitment::from_value(v).map_err(|_| {
+                            Refusal::at(REF_218, "sealer.state.commitment").expect("218")
+                        })?,
+                    ),
+                };
+                let cert_cas_roots =
+                    Vec::<Digest32>::from_value(item.get("cert_cas_roots").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.certs").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.certs").expect("218"))?;
+                self.campaigns.insert(
+                    cid,
+                    CampaignState {
+                        contract,
+                        principals_digest,
+                        family,
+                        open,
+                        root,
+                        entries,
+                        next_index,
+                        slots_reserved,
+                        alpha_spent_records,
+                        all_replays_matched,
+                        world: CampaignWorld::Restored {
+                            kind,
+                            canary_digests,
+                            retired_seed,
+                            authorized_commitment,
+                        },
+                        retired_seed,
+                        toy_visible_score_cents: 0,
+                        cert_cas_roots,
+                    },
+                );
+            }
+        }
+        if let Some(arr) = val.get("consumed").and_then(Value::as_array) {
+            for item in arr {
+                let uid = u32::from_value(item.get("peer_uid").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.uid").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.uid").expect("218"))?;
+                let qid = QuoteId(
+                    Digest32::from_value(item.get("quote_id").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.qid").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.qid").expect("218"))?,
+                );
+                let creq_bytes_digest = Digest32::from_value(
+                    item.get("creq_bytes_digest").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.creq").expect("218")
+                    })?,
+                )
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.creq").expect("218"))?;
+                let index = u32::from_value(item.get("index").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.index").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.index").expect("218"))?;
+                let job_id = String::from_value(item.get("job_id").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.job").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.job").expect("218"))?;
+                self.consumed.insert(
+                    (uid, qid),
+                    ConsumedRecord {
+                        creq_bytes_digest,
+                        result: CommitResult { index, job_id },
+                    },
+                );
+            }
+        }
+        if let Some(arr) = val.get("receipts").and_then(Value::as_array) {
+            for item in arr {
+                let rdig = Digest32::from_value(item.get("request_digest").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.rdig").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.rdig").expect("218"))?;
+                let owner_uid = u32::from_value(item.get("owner_uid").ok_or_else(|| {
+                    Refusal::at(REF_218, "sealer.state.owner").expect("218")
+                })?)
+                .map_err(|_| Refusal::at(REF_218, "sealer.state.owner").expect("218"))?;
+                let campaign = CampaignId(
+                    Digest32::from_value(item.get("campaign").ok_or_else(|| {
+                        Refusal::at(REF_218, "sealer.state.rcamp").expect("218")
+                    })?)
+                    .map_err(|_| Refusal::at(REF_218, "sealer.state.rcamp").expect("218"))?,
+                );
+                let rec_hex = item
+                    .get("receipt_hex")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| Refusal::at(REF_218, "sealer.state.rhex").expect("218"))?;
+                let rec_bytes = lower_hex_to_bytes(rec_hex)?;
+                let receipt = Receipt::from_canonical(&rec_bytes)?;
+                let closed_transcript = match item.get("closed_transcript") {
+                    Some(Value::Null) | None => None,
+                    Some(v) => Some(
+                        ClosedExecutionTranscript::from_value(v).map_err(|_| {
+                            Refusal::at(REF_218, "sealer.state.transcript").expect("218")
+                        })?,
+                    ),
+                };
+                let obs = PublicObservation {
+                    response_shape_bytes: rec_bytes.len(),
+                    progress: vec!["admitted", "executed", "replayed", "finalized"],
+                    release_slot_us: receipt.sealer.released_at.as_micros(),
+                    work_counters: ToyWorkCounters {
+                        replicates_executed: 0,
+                        stand_years_budget: 0,
+                        progress_steps: 4,
+                    },
+                };
+                self.receipts.insert(
+                    rdig,
+                    StoredReceipt {
+                        owner_uid,
+                        campaign,
+                        receipt,
+                        observation: obs,
+                        details: None,
+                        closed_transcript,
+                    },
+                );
+            }
+        }
         Ok(())
     }
 
@@ -845,12 +1438,39 @@ impl<C: SealerClock> SealerService<C> {
     }
 
     pub fn handle_estimate(&mut self, peer_uid: u32, est: &EstimateRequest) -> Result<Quote, Refusal> {
+        self.handle_estimate_inner(peer_uid, est, None)
+    }
+
+    /// Estimate with an explicit opaque [`WorkloadCommitment`] preflight binding (`ff-wp-10-o5t.16`).
+    /// Preflight mismatch refuses `627/6` with zero spend and zero store mutation; underfunding
+    /// refuses `613/3` with zero spend and zero store mutation.
+    pub fn handle_workload_estimate(
+        &mut self,
+        peer_uid: u32,
+        est: &EstimateRequest,
+        workload_commitment: WorkloadCommitment,
+    ) -> Result<Quote, Refusal> {
+        self.handle_estimate_inner(peer_uid, est, Some(workload_commitment))
+    }
+
+    fn handle_estimate_inner(
+        &mut self,
+        peer_uid: u32,
+        est: &EstimateRequest,
+        expected_commitment: Option<WorkloadCommitment>,
+    ) -> Result<Quote, Refusal> {
         let camp = self
             .campaigns
             .get(&est.campaign)
             .ok_or_else(|| refuse_626("sealer.estimate.campaign_not_open"))?;
         if !camp.open {
             return Err(refuse_626("sealer.estimate.campaign_closed"));
+        }
+        if let Some(req_commit) = expected_commitment {
+            match camp.world.authorized_commitment() {
+                Some(auth) if auth == req_commit => {}
+                _ => return Err(refuse_627("sealer.estimate.workload_commitment_mismatch")),
+            }
         }
         let required = self.cost_table.required_for(est.contract);
         if !CostTable::budget_sufficient(&est.budget, &required) {
@@ -873,7 +1493,8 @@ impl<C: SealerClock> SealerService<C> {
             expires_at,
         };
         let quote = Quote::from_body(body);
-        self.issued_quotes.insert(quote.id, (quote.clone(), false));
+        self.issued_quotes
+            .insert(quote.id, (quote.clone(), false, expected_commitment));
         Ok(quote)
     }
 
@@ -883,6 +1504,42 @@ impl<C: SealerClock> SealerService<C> {
         peer_uid: u32,
         creq: &ConfirmationRequest,
         raw_creq_bytes: &[u8],
+        observe: impl FnMut(CommitPoint) -> std::io::Result<()>,
+    ) -> Result<CommitResult, Refusal> {
+        self.handle_commit_inner(peer_uid, creq, raw_creq_bytes, None, observe)
+    }
+
+    /// Commit carrying an opaque [`WorkloadCommitment`] (`ff-wp-10-o5t.16`):
+    /// - Exact authenticated retry `(peer_uid, quote)` returns original `CommitResult` without
+    ///   double spend (including across restarts and after disclosure/close).
+    /// - Preflight workload mismatch or moved head refuses `627/6` with zero spend and unchanged
+    ///   store; underfunded quote refuses `613/3` before commit.
+    /// - Post-admission execution mismatch / arm-reconciliation failure / capacity interruption
+    ///   preserves spend and immutable failure evidence, quarantines the result, and never
+    ///   auto-retries as a fresh request.
+    pub fn handle_workload_commit_observed(
+        &mut self,
+        peer_uid: u32,
+        creq: &ConfirmationRequest,
+        raw_creq_bytes: &[u8],
+        workload_commitment: WorkloadCommitment,
+        observe: impl FnMut(CommitPoint) -> std::io::Result<()>,
+    ) -> Result<CommitResult, Refusal> {
+        self.handle_commit_inner(
+            peer_uid,
+            creq,
+            raw_creq_bytes,
+            Some(workload_commitment),
+            observe,
+        )
+    }
+
+    fn handle_commit_inner(
+        &mut self,
+        peer_uid: u32,
+        creq: &ConfirmationRequest,
+        raw_creq_bytes: &[u8],
+        workload_commitment: Option<WorkloadCommitment>,
         observe: impl FnMut(CommitPoint) -> std::io::Result<()>,
     ) -> Result<CommitResult, Refusal> {
         let creq_bytes_digest = Digest32(hash_bytes(raw_creq_bytes).0);
@@ -897,7 +1554,7 @@ impl<C: SealerClock> SealerService<C> {
         }
 
         // Step 2: On a miss, require an open campaign (else 626) and a valid unused issued quote (else 627).
-        let (camp_contract, camp_root, camp_next_index, camp_family) = {
+        let (camp_contract, camp_root, camp_next_index, camp_family, camp_auth_commit) = {
             let camp = self
                 .campaigns
                 .get(&creq.campaign)
@@ -905,10 +1562,18 @@ impl<C: SealerClock> SealerService<C> {
             if !camp.open {
                 return Err(refuse_626("sealer.commit.campaign_closed"));
             }
-            (camp.contract, camp.root, camp.next_index, camp.family)
+            (
+                camp.contract,
+                camp.root,
+                camp.next_index,
+                camp.family,
+                camp.world.authorized_commitment(),
+            )
         };
 
-        let Some((issued_quote, already_consumed)) = self.issued_quotes.get(&creq.quote) else {
+        let Some((issued_quote, already_consumed, quote_commitment)) =
+            self.issued_quotes.get(&creq.quote)
+        else {
             return Err(refuse_627("sealer.commit.quote_unknown"));
         };
         if *already_consumed {
@@ -932,6 +1597,13 @@ impl<C: SealerClock> SealerService<C> {
             || issued_quote.request != computed_req_digest
         {
             return Err(refuse_627("sealer.commit.quote_field_mismatch"));
+        }
+        if let Some(req_commit) = workload_commitment {
+            if camp_auth_commit != Some(req_commit) || *quote_commitment != Some(req_commit) {
+                return Err(refuse_627("sealer.commit.workload_commitment_mismatch"));
+            }
+        } else if camp_auth_commit.is_some() {
+            return Err(refuse_627("sealer.commit.workload_commitment_required"));
         }
 
         let admitted_index = camp_next_index;
@@ -966,6 +1638,10 @@ impl<C: SealerClock> SealerService<C> {
             ("quote_id", creq.quote.0.to_value()),
             ("request", computed_req_digest.to_value()),
             ("slots", Value::Int(i128::from(slots))),
+            (
+                "workload_commitment",
+                workload_commitment.map_or(Value::Null, |w| w.to_value()),
+            ),
         ]))
         .map_err(|_| Refusal::at(REF_218, "sealer.commit.atomic_encode").expect("218"))?;
 
@@ -974,7 +1650,7 @@ impl<C: SealerClock> SealerService<C> {
         self.append_cell_gym_batch(&[(CUSTOM_KIND_QUOTE_ADMITTED, atomic_payload)], observe)?;
 
         // Commit succeeded durably: update in-memory consumed/quote/transcript state.
-        if let Some((_, used)) = self.issued_quotes.get_mut(&creq.quote) {
+        if let Some((_, used, _)) = self.issued_quotes.get_mut(&creq.quote) {
             *used = true;
         }
         self.consumed.insert(
@@ -994,21 +1670,121 @@ impl<C: SealerClock> SealerService<C> {
             camp.root
         };
 
-        // Step 4: Execute BD-085 toy world + BD-082 in-service sealed replay and finalize.
-        let exec = {
+        // Step 4: Execute the actual loaded sealed world (ToyM0 or WedgeForest) + sealed replay.
+        let (core, cert_cas_root, replay_matched, progress, counters, details_record) = {
             let camp = self.campaigns.get(&creq.campaign).expect("checked");
-            execute_and_replay_sealed(
-                &camp.toy_world,
-                &self.seal_key,
-                &mut self.cas,
-                creq,
-                computed_req_digest,
-                alpha_i,
-                camp_family,
-                now,
-                DeterminismClass::BitwisePortable,
-                self.faults.planted_divergence,
-            )?
+            match &camp.world {
+                CampaignWorld::Toy(toy_world) => {
+                    let exec = execute_and_replay_sealed(
+                        toy_world,
+                        &self.seal_key,
+                        &mut self.cas,
+                        creq,
+                        computed_req_digest,
+                        alpha_i,
+                        camp_family,
+                        now,
+                        DeterminismClass::BitwisePortable,
+                        self.faults.planted_divergence,
+                    )?;
+                    let truth = toy_world
+                        .open_truth(&self.seal_key)
+                        .ok_or_else(|| Refusal::at(REF_218, "sealer.toy.seal").expect("218"))?;
+                    let toy_spec = ExecutionWorkloadSpec {
+                        kind: WorkloadKind::ToyM0,
+                        world_name: TOY_KERNEL_ID.to_owned(),
+                        growth_family_id: TOY_KERNEL_ID.to_owned(),
+                        campaign: creq.campaign,
+                        ordinal: admitted_index,
+                        authorized_build: Digest32([0x42; 32]),
+                        authorized_sealer_key: self.attestation_key.key_id(),
+                        landbase: Digest32([0x00; 32]),
+                        task_contract: creq.contract,
+                        pre_cut_history: Digest32([0x00; 32]),
+                        policy: PolicyDigest(creq.candidate.0),
+                        procedure: Digest32([0x00; 32]),
+                        streams: StreamCoordinates {
+                            seed_domain: "FFOREST-TOY-WORLD-SEED-1".to_owned(),
+                            stream_family: camp_family.0,
+                            replicates: truth.replicates.clone(),
+                            period_count: 1,
+                        },
+                        baseline_slate: Vec::new(),
+                        eval_config: Digest32([0x00; 32]),
+                    };
+                    let toy_commit = toy_spec.commitment()?;
+                    let details = StoredExecutionDetails {
+                        executed_spec: toy_spec,
+                        reconstructed_commitment: toy_commit,
+                        admitted_commitment: toy_commit,
+                        steps_executed: exec.counters.replicates_executed,
+                        reconciliation: ArmReconciliation {
+                            expected_total_arms: 0,
+                            completed_arms: 0,
+                            failed_arms: 0,
+                            missing_identities: Vec::new(),
+                            extra_identities: Vec::new(),
+                            matched: true,
+                            arms: Vec::new(),
+                        },
+                        timings: ExecutionTimings::default(),
+                        visible_score_cents: camp.toy_visible_score_cents,
+                        replay_matched: exec.replay_matched,
+                        quarantined: !exec.replay_matched,
+                        failure_evidence: (!exec.replay_matched)
+                            .then(|| "sealed_replay_diverged".to_owned()),
+                    };
+                    (
+                        exec.core,
+                        exec.cert_cas_root,
+                        exec.replay_matched,
+                        exec.progress,
+                        exec.counters,
+                        details,
+                    )
+                }
+                CampaignWorld::Forest(forest_world) => {
+                    let admitted_c = workload_commitment
+                        .expect("forest campaign requires preflight commitment");
+                    let exec = execute_forest_workload_sealed(
+                        forest_world,
+                        &self.seal_key,
+                        &mut self.cas,
+                        creq,
+                        computed_req_digest,
+                        admitted_c,
+                        alpha_i,
+                        camp_family,
+                        now,
+                        DeterminismClass::BitwisePortable,
+                        self.faults.planted_divergence,
+                        &self.faults.post_admission,
+                    )?;
+                    let details = StoredExecutionDetails {
+                        executed_spec: exec.executed_spec,
+                        reconstructed_commitment: exec.reconstructed_commitment,
+                        admitted_commitment: exec.admitted_commitment,
+                        steps_executed: exec.steps_executed,
+                        reconciliation: exec.reconciliation,
+                        timings: exec.timings,
+                        visible_score_cents: exec.visible_score_cents,
+                        replay_matched: exec.replay_matched,
+                        quarantined: exec.quarantined,
+                        failure_evidence: exec.failure_evidence,
+                    };
+                    (
+                        exec.core,
+                        exec.cert_cas_root,
+                        exec.replay_matched,
+                        exec.progress,
+                        exec.counters,
+                        details,
+                    )
+                }
+                CampaignWorld::Restored { .. } => {
+                    return Err(refuse_626("sealer.commit.restored_campaign_read_only"));
+                }
+            }
         };
 
         // Release slot is fixed purely by admitted budget deadline (`core_s * 1_000_000` us),
@@ -1016,7 +1792,9 @@ impl<C: SealerClock> SealerService<C> {
         let mut deadline_us = (creq.budget.core_s as i64).saturating_mul(1_000_000);
         if self.faults.planted_secret_timing_leak {
             let camp = self.campaigns.get(&creq.campaign).expect("checked");
-            if let Some(truth) = camp.toy_world.open_truth(&self.seal_key) {
+            if let CampaignWorld::Toy(toy_world) = &camp.world
+                && let Some(truth) = toy_world.open_truth(&self.seal_key)
+            {
                 let secret_bias = truth
                     .kernel_params
                     .first()
@@ -1031,17 +1809,30 @@ impl<C: SealerClock> SealerService<C> {
 
         let finalized_entry = TranscriptEntry::Finalized {
             index: admitted_index,
-            core: core_digest(&exec.core),
+            core: core_digest(&core),
         };
         let final_root = transcript_next(&root_after_admit, &finalized_entry);
-        let receipt = self.sign_receipt(exec.core, final_root, released_at);
+        let receipt = self.sign_receipt(core, final_root, released_at);
 
         let finalize_p8 = canonical::encode(&Value::object([
+            ("admitted_commitment", details_record.admitted_commitment.to_value()),
             ("campaign", creq.campaign.0.to_value()),
-            ("cert_cas_root", exec.cert_cas_root.to_value()),
+            ("cert_cas_root", cert_cas_root.to_value()),
+            (
+                "failure_evidence",
+                details_record
+                    .failure_evidence
+                    .as_ref()
+                    .map_or(Value::Null, |s| Value::Str(s.clone())),
+            ),
             ("finalized_core", core_digest(&receipt.core).to_value()),
             ("index", Value::Int(i128::from(admitted_index))),
-            ("replay_matched", Value::Bool(exec.replay_matched)),
+            ("quarantined", Value::Bool(details_record.quarantined)),
+            (
+                "reconstructed_commitment",
+                details_record.reconstructed_commitment.to_value(),
+            ),
+            ("replay_matched", Value::Bool(replay_matched)),
         ]))
         .map_err(|_| Refusal::at(REF_218, "sealer.finalize.encode").expect("218"))?;
         self.append_cell_gym_batch(&[(CUSTOM_KIND_TRANSCRIPT_EVENT, finalize_p8)], |_| Ok(()))?;
@@ -1049,28 +1840,61 @@ impl<C: SealerClock> SealerService<C> {
         let response_shape_bytes = receipt.to_canonical().len();
         let obs = PublicObservation {
             response_shape_bytes,
-            progress: exec.progress,
+            progress,
             release_slot_us: released_at.as_micros(),
-            work_counters: exec.counters,
+            work_counters: counters,
         };
 
         {
             let camp = self.campaigns.get_mut(&creq.campaign).expect("checked");
             camp.root = final_root;
             camp.entries += 1;
-            camp.all_replays_matched &= exec.replay_matched;
-            camp.cert_cas_roots.push(exec.cert_cas_root);
+            camp.all_replays_matched &= replay_matched;
+            camp.cert_cas_roots.push(cert_cas_root);
         }
 
         self.receipts.insert(
             computed_req_digest,
             StoredReceipt {
                 owner_uid: peer_uid,
+                campaign: creq.campaign,
                 receipt,
                 observation: obs,
+                details: Some(details_record),
+                closed_transcript: None,
             },
         );
+        self.persist_state_snapshot()?;
         Ok(commit_result)
+    }
+
+    /// Fetch the signed post-close [`ClosedExecutionTranscript`] for a finalized request.
+    ///
+    /// - Unknown request or wrong principal refuses `110`.
+    /// - Before authorized `close_campaign`, ALWAYS refuses `FFOREST-REF-610` (exit 6) with a
+    ///   fixed secret-independent locator so sealed execution details never leak pre-close.
+    pub fn handle_receipt_details(
+        &self,
+        peer_uid: u32,
+        request_digest: Digest32,
+    ) -> Result<ClosedExecutionTranscript, Refusal> {
+        let Some(stored) = self.receipts.get(&request_digest) else {
+            return Err(Refusal::at(REF_110, "sealer.details.unknown").expect("110"));
+        };
+        if stored.owner_uid != peer_uid {
+            return Err(Refusal::at(REF_110, "sealer.details.wrong_principal").expect("110"));
+        }
+        let camp = self
+            .campaigns
+            .get(&stored.campaign)
+            .ok_or_else(|| refuse_626("sealer.details.unknown_campaign"))?;
+        if camp.open {
+            return Err(refuse_610("sealer.details.campaign_open"));
+        }
+        stored
+            .closed_transcript
+            .clone()
+            .ok_or_else(|| refuse_610("sealer.details.unavailable"))
     }
 
     pub fn handle_receipt(&self, peer_uid: u32, request_digest: Digest32) -> Result<Receipt, Refusal> {
@@ -1943,6 +2767,7 @@ mod tests {
         svc.set_faults(SealerPlantedFaults {
             planted_divergence: true,
             planted_secret_timing_leak: false,
+            post_admission: PostAdmissionFault::None,
         });
         let contract = TaskContractDigest(Digest32([0xcc; 32]));
         let opened = svc

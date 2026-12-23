@@ -10,6 +10,7 @@ pub mod probe;
 pub mod protocol;
 pub mod seal;
 pub mod toy;
+pub mod workload;
 
 #[cfg(test)]
 mod test_root {

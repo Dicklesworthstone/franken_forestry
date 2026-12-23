@@ -18,7 +18,7 @@ use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::ResolverSourceSpec;
 use fforest_core::ids::{
     BaselineId, CELL_FCST, Digest32, ForecastId, InputManifestDigest, InstitutionId, LaneId,
-    Principal, QuestionId, SeriesId,
+    Principal, QuestionId, SeriesId, WorldKind,
 };
 use fforest_core::refusal::{
     REF_110, REF_218, REF_221, REF_222, REF_224, REF_235, REF_239, Refusal,
@@ -26,8 +26,8 @@ use fforest_core::refusal::{
 use fforest_core::time::{Days, ForestTime};
 use fforest_core::units::{DistSpec, ExactQty, Ratio};
 use fforest_verify::forecast::{
-    ForecastRecord, Question, RegistrationRule, encode_v2, forecast_id, is_baseline_author,
-    question_id, require_predictive_law, require_predictive_law_for_record,
+    CorrectionTag, ForecastRecord, Question, RegistrationRule, encode_v2, forecast_id,
+    is_baseline_author, question_id, require_predictive_law, require_predictive_law_for_record,
     unpinned_snapshot_refusal,
 };
 use fforest_verify::scores::AuctionStatus;
@@ -350,6 +350,16 @@ pub fn register(
     req: &RegisterRequest,
     caller: Option<Principal>,
 ) -> Result<Vec<u8>, Refusal> {
+    register_with_correction(reg, req, caller, CorrectionTag::Raw)
+}
+
+/// Same as [`register`], binding an explicit [`CorrectionTag`] into the registered segment key.
+pub fn register_with_correction(
+    reg: &mut FcstRegistry,
+    req: &RegisterRequest,
+    caller: Option<Principal>,
+    correction: CorrectionTag,
+) -> Result<Vec<u8>, Refusal> {
     // 1. 235 MissingPrincipal
     let Some(author) = caller else {
         return Err(Refusal::at(REF_235, "forecast.register.missing_principal").expect("235"));
@@ -409,14 +419,15 @@ pub fn register(
     // 3. 239 predictive law (bare number / zero-scale / invalid shape)
     let (dist, dist_digest) = parse_dist_arg(&req.dist_json)?;
 
-    // Fill all study-owned fields via BD-277's `fill_from_study` (B3D-WP-08-66, B3D-FINAL2-08).
-    let mut candidate = reg.fill_from_study(
+    // Fill all study-owned fields via BD-277's `fill_from_study_with_correction` (B3D-WP-08-66, B3D-FINAL2-08).
+    let mut candidate = reg.fill_from_study_with_correction(
         &question,
         dist,
         req.rule,
         Vec::new(),
         author.clone(),
         req.procedure,
+        correction,
         req.info_set,
         req.lead,
     )?;
@@ -439,6 +450,11 @@ pub fn register(
         };
         let (baseline_record, basis) = match bspec {
             BaselineSpec::FromInputs(token) => {
+                if !matches!(reg.world(), WorldKind::Sim { .. }) && reg.is_epoch_uninitialized() {
+                    return Err(
+                        Refusal::at(REF_222, "forecast.register.uninitialized_clock").expect("222"),
+                    );
+                }
                 let cut = study
                     .roster
                     .iter()
@@ -483,7 +499,10 @@ pub fn register(
     }
     check_same_tx_baselines(&id_refs)?;
 
-    // 5. 222 G-FCST-1 timing check (strict vs valid.lo; availability vs first_publication)
+    // 5. 222 G-FCST-1 timing check (uninitialized epoch, strict vs valid.lo, availability vs first_publication)
+    if !matches!(reg.world(), WorldKind::Sim { .. }) && reg.is_epoch_uninitialized() {
+        return Err(Refusal::at(REF_222, "forecast.register.uninitialized_clock").expect("222"));
+    }
     let recorded = reg.ledger_clock();
     if candidate.rule == RegistrationRule::Strict && recorded.hi >= *candidate.window.lo() {
         return Err(Refusal::at(REF_222, "forecast.register.strict_after_valid_start").expect("222"));
@@ -1853,7 +1872,7 @@ mod tests {
         let dir = ScratchDir::new("ledger-join");
         let (mut reg, q1, _) = setup_registry(&dir.0);
         let mut req = base_req(&q1);
-        req.info_set = InputManifestDigest(super::super::bootchain::info_set_digest(&[]).unwrap());
+        req.info_set = super::super::inputs::retain_info_set(reg.base(), &[]).unwrap();
         register(&mut reg, &req, Some(agent_caller())).unwrap();
 
         // Before witnessing: eligibility is ineligible (225), witness is null.

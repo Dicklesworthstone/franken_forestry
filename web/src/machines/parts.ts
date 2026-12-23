@@ -454,6 +454,8 @@ const RED = [0xb2, 0x2f, 0x1c].map((v) => Math.round(Math.sqrt((v / 255) ** 2.2)
 
 /** One rigid piece of a machine: shapes merged into a single mesh, each with its own finish. A piece that is cut open
  * along the plane z = `cut` shows the faces of the cut in red. */
+/** The finish of a face cut through: rough, not metal, no grain, no glow. */
+const CUT_LOOK = [140, 0, 0, 0];
 export class Piece {
   private parts: { g: BufferGeometry; f: Finish }[] = [];
   private at = new Matrix4();
@@ -488,17 +490,27 @@ export class Piece {
       colour.set(f.colour);
       const rgb = [colour.r, colour.g, colour.b].map((v) => Math.round(Math.sqrt(v) * 255));
       const look = [f.rough, f.metal, f.grain ?? 0, f.glow ?? 0].map((v) => Math.round(v * 255));
-      for (let i = 0; i < pos.length / 3; i++) {
-        c.set(rgb, (at + i) * 3);
-        l.set(look, (at + i) * 4);
+      const [r, gr, b] = rgb as [number, number, number];
+      const [ro, me, gn, gl] = look as [number, number, number, number];
+      for (let i = 0, j = at * 3, k = at * 4; i < pos.length / 3; i++, j += 3, k += 4) {
+        c[j] = r;
+        c[j + 1] = gr;
+        c[j + 2] = b;
+        l[k] = ro;
+        l[k + 1] = me;
+        l[k + 2] = gn;
+        l[k + 3] = gl;
       }
-      if (this.cut !== undefined)
-        for (let i = 0; i < pos.length / 9; i++)
-          if ([0, 1, 2].every((k) => Math.abs(pos[i * 9 + k * 3 + 2]! - this.cut!) < 1e-4))
-            for (const k of [0, 1, 2]) {
-              c.set(RED, (at + i * 3 + k) * 3);
-              l.set([140, 0, 0, 0], (at + i * 3 + k) * 4);
-            }
+      const cut = this.cut;
+      if (cut !== undefined)
+        for (let i = 0; i < pos.length / 9; i++) {
+          const o = i * 9 + 2;
+          if (!(Math.abs(pos[o]! - cut) < 1e-4 && Math.abs(pos[o + 3]! - cut) < 1e-4 && Math.abs(pos[o + 6]! - cut) < 1e-4)) continue;
+          for (let k = 0; k < 3; k++) {
+            c.set(RED, (at + i * 3 + k) * 3);
+            l.set(CUT_LOOK, (at + i * 3 + k) * 4);
+          }
+        }
       at += pos.length / 3;
       g.dispose();
     }

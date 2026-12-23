@@ -85,6 +85,9 @@ and a zip of the source.
     mesh about three, and both come out the same to the bit.
   - [x] Make each machine triangle without making arrays: every shape builder
     comes out the same byte for byte, about 20% faster run cold.
+  - [x] Merge machine parts with plain stores. With the triangle change, a
+    slowed phone scroll has about ten fewer long tasks and 15% less time in
+    them; both merges come out the same byte for byte.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.

@@ -72,8 +72,13 @@ and a zip of the source.
     machines are made, and the physics leaves the page's frames.
   - [x] Build the big scenes one at a time, nearest the middle of the screen
     first.
-  - [ ] Smoke-test it locally in all three browsers, push, deploy, and pass the
-    live smoke test in Firefox.
+  - [x] Smoke-test it locally in all three browsers, push, deploy, and pass the
+    live smoke test in Firefox (62722b75; Firefox, Chrome and WebKit pass live).
+  - [x] Measure it at four times slower CPU, as on a phone. Chrome slows only
+    the page, not a worker, so a test copy also slowed the worker fourfold:
+    the chapter went live in about 7 s instead of 20 to 23.
+  - [x] Bend the hoses without making anything new each frame: they took 14%
+    of the page's time at four times slower CPU. Same corners to the bit.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.
@@ -100,7 +105,7 @@ and a zip of the source.
     21.7 cm between the tips; over 52 landings of one load the tips differed by
     1 to 6 cm (tenth to ninetieth percentile). Lowering cannot lean it: the
     boom's end would have to move about 2 m sideways for each radian.
-  - [ ] Try the planner with the lean the grapple really takes, and with the
+  - [x] Try the planner with the lean the grapple really takes, and with the
     whole outline, on the 18 loads (settings in the diagnostic build). On the
     six loads that did worst, empty grabs fell from 119 to 73 with 3 cm, 74
     with the outline too, 54 with 6 cm and 76 with 9 cm. On all 18, 6 cm left
@@ -109,6 +114,9 @@ and a zip of the source.
     two more seeds of every load are running with and without 6 cm. With the
     default planner the 18 loads gave 345 empty grabs on seed 6 and 227 on
     seed 7, and 13 to 16 loads had more than 8; one load gave 36 and 9.
+    At 6 cm, seeds 6 and 7 gave 601 empty grabs against 572, and one load
+    did not fill the truck (20-inch, 25 tons, 24 ft, seed 6). Dropped; noted
+    on ff-cvmy.
 - [x] Fix the live dispatch scene reading wasm memory before a step that can grow
   it (`crew.ts`, live in `54264d95`). The build before it did not grow there in
   121,075 steps, so no page had hit it.
@@ -151,11 +159,18 @@ and a zip of the source.
   - [ ] Pass the crate tests with it. Queued on the farm since about 01:30Z; the
     farm's queue filled and dropped it once.
   - [x] Drop the branch length the crate no longer reads (build 48).
+- [ ] Read each tree's sway off the grid of solved trees by its period, not
+  its frequency. A pine sways about as 1/(height x slenderness), so a straight
+  line through the frequency overshoots between grid rows: by an estimate about
+  8% too fast at 6.5 m (rows at 3 and 7 m) and 1.4% at 17 m. The period then
+  goes as height x slenderness, which a grid reads exactly. Add a test of grid
+  trees against the same trees solved alone, to measure the real error first.
+  Then change it. After tests 17 has run on the shipped source.
 - [x] Retake the still pictures and share images. The hero's first frame and
   the truck's still have the new pines (`426889c9`), and now so does the home
   card. The haul view on the questions card came out the same (0.06% of its
   pixels changed), so it stays.
-- [ ] Say on the bead what is modelled and what is simplified.
+- [x] Say on the bead what is modelled and what is simplified (ff-wp-18-r70.6).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

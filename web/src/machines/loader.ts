@@ -547,11 +547,12 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
 
   /* Hoses: across the elbow, and from the stick's nose down to the rotator. */
   seenFrom();
+  const POINTS = 15;
   const loops = [
     { hang: arm, count: inside ? 5 : 2, r: 0.014, from: V(4.32, 0.4, 0), fromWay: V(1, 0.5, 0), wide: 0.045 },
     { hang: reach, count: inside ? 4 : 1, r: 0.013, from: V(4.0, 0.47, 0), fromWay: V(1, 0.08, 0), wide: 0.04 },
   ].map((o) => {
-    const points = 15;
+    const points = POINTS;
     const lines = Array.from({ length: o.count }, () => {
       const g = pipe(Array.from({ length: points }, (_, i) => V(i * 0.1, 0, 0)), o.r, 8, false);
       const made = shop.add(o.hang, new Piece().add(g, HOSE));
@@ -560,37 +561,59 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
     });
     return { ...o, lines, points };
   });
-  /** Bends a hose: moves each ring of corners of a straight pipe onto a curve between two points that leaves along two ways. */
+  /** Bends a hose: moves each ring of corners of a straight pipe onto a curve between two points that leaves along two ways.
+   *  It runs for every hose on every frame, so each corner is worked out once, on vectors made once, and copied to the
+   *  triangles that share it. The sums are the same, in the same order, so the corners are the same to the bit. */
+  const SEG = 8;
+  const SHARE = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]] as const;
+  const line = Array.from({ length: POINTS }, () => V(0, 0, 0));
+  const outs = Array.from({ length: POINTS }, () => V(0, 0, 0));
+  const [way, d, q, z] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 1)];
+  const corners = new Float64Array(POINTS * (SEG + 1) * 6);
   const bend = (made: Made, r: number, points: number, a: Vector3, wa: Vector3, b: Vector3, wb: Vector3) => {
     const pos = made.mesh.geometry.getAttribute("position");
     const nor = made.mesh.geometry.getAttribute("normal");
     const [p, n] = [pos.array as Float32Array, nor.array as Int8Array | Float32Array];
     const unit = n instanceof Int8Array ? 127 : 1;
-    const at = (t: number) => {
+    for (let i = 0; i < points; i++) {
+      const t = i / (points - 1);
       const [t2, t3] = [t * t, t * t * t];
       const [h0, h1, h2, h3] = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, -2 * t3 + 3 * t2, t3 - t2];
-      return a.clone().multiplyScalar(h0).addScaledVector(wa, h1).addScaledVector(b, h2).addScaledVector(wb, h3);
-    };
-    const line = Array.from({ length: points }, (_, i) => at(i / (points - 1)));
-    const frames = line.map((q, i) => {
-      const way = line[Math.min(points - 1, i + 1)]!.clone().sub(line[Math.max(0, i - 1)]!).normalize();
-      const out = V(0, 0, 1).cross(way).normalize();
-      return { q, out };
-    });
-    const [seg, z] = [8, V(0, 0, 1)];
+      line[i]!.copy(a).multiplyScalar(h0).addScaledVector(wa, h1).addScaledVector(b, h2).addScaledVector(wb, h3);
+    }
+    for (let i = 0; i < points; i++) {
+      way.copy(line[Math.min(points - 1, i + 1)]!).sub(line[Math.max(0, i - 1)]!).normalize();
+      outs[i]!.set(0, 0, 1).cross(way).normalize();
+    }
+    for (let i = 0; i < points; i++)
+      for (let s = 0; s <= SEG; s++) {
+        const w = (s / SEG) * TAU;
+        d.copy(outs[i]!).multiplyScalar(Math.cos(w)).addScaledVector(z, Math.sin(w));
+        q.copy(line[i]!).addScaledVector(d, r);
+        const c = (i * (SEG + 1) + s) * 6;
+        corners[c] = q.x;
+        corners[c + 1] = q.y;
+        corners[c + 2] = q.z;
+        corners[c + 3] = unit > 1 ? Math.round(d.x * unit) : d.x;
+        corners[c + 4] = unit > 1 ? Math.round(d.y * unit) : d.y;
+        corners[c + 5] = unit > 1 ? Math.round(d.z * unit) : d.z;
+      }
     let k = 0;
-    const put = (i: number, s: number) => {
-      const { q, out } = frames[i]!;
-      const w = (s / seg) * TAU;
-      const d = out.clone().multiplyScalar(Math.cos(w)).addScaledVector(z, Math.sin(w));
-      q.clone().addScaledVector(d, r).toArray(p, k * 3);
-      for (const [j, v] of [d.x, d.y, d.z].entries()) n[k * 3 + j] = unit > 1 ? Math.round(v * unit) : v;
-      k++;
-    };
-    for (let i = 0; i < points - 1; i++) for (let s = 0; s < seg; s++) for (const [di, ds] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]] as const) put(i + di, s + ds);
+    for (let i = 0; i < points - 1; i++)
+      for (let s = 0; s < SEG; s++)
+        for (const [di, ds] of SHARE) {
+          const c = ((i + di) * (SEG + 1) + s + ds) * 6;
+          for (let j = 0; j < 3; j++) {
+            p[k * 3 + j] = corners[c + j]!;
+            n[k * 3 + j] = corners[c + 3 + j]!;
+          }
+          k++;
+        }
     pos.needsUpdate = nor.needsUpdate = true;
   };
 
+  /** The stick and hanger angles the hoses were last bent for. */
+  const bent = [NaN, NaN];
   const turnPoint = ([x, y]: Point, a: number): Point => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
   let shown = -1;
   return {
@@ -633,12 +656,20 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
       if (shown > 0) swing?.pose(turn);
 
       const [elbow, nose] = [loops[0]!, loops[1]!];
-      const end = turnPoint([0.74, 0.42], fold);
-      const way = turnPoint([1, 0.1], fold);
-      const slack = 1.5 + 0.25 * Math.sin(-fold / 2);
-      elbow.lines.forEach((m, i) => bend(m, elbow.r, elbow.points, V(4.3, 0.385 + 0.0, -0.09 + i * elbow.wide), V(slack, 0.55 * slack, 0), V(BOOM + end[0], end[1], -0.09 + i * 0.045), V(way[0] * slack, way[1] * slack, 0)));
-      const down = turnPoint([0.0, -HANGER - 0.12], read("hanger"));
-      nose.lines.forEach((m, i) => bend(m, nose.r, nose.points, V(4.0, 0.468, -0.07 + i * nose.wide), V(1.35, 0.25, 0), V(STICK + down[0] + 0.12, down[1], -0.05 + i * 0.032), V(-0.55, -0.75, 0)));
+      // A hose takes its shape from one joint, so it is bent again only when that joint has moved.
+      if (fold !== bent[0]) {
+        bent[0] = fold;
+        const end = turnPoint([0.74, 0.42], fold);
+        const way = turnPoint([1, 0.1], fold);
+        const slack = 1.5 + 0.25 * Math.sin(-fold / 2);
+        elbow.lines.forEach((m, i) => bend(m, elbow.r, elbow.points, V(4.3, 0.385 + 0.0, -0.09 + i * elbow.wide), V(slack, 0.55 * slack, 0), V(BOOM + end[0], end[1], -0.09 + i * 0.045), V(way[0] * slack, way[1] * slack, 0)));
+      }
+      const hangs = read("hanger");
+      if (hangs !== bent[1]) {
+        bent[1] = hangs;
+        const down = turnPoint([0.0, -HANGER - 0.12], hangs);
+        nose.lines.forEach((m, i) => bend(m, nose.r, nose.points, V(4.0, 0.468, -0.07 + i * nose.wide), V(1.35, 0.25, 0), V(STICK + down[0] + 0.12, down[1], -0.05 + i * 0.032), V(-0.55, -0.75, 0)));
+      }
     },
   };
 }

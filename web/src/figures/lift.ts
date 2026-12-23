@@ -13,10 +13,12 @@ import { truck } from "../machines/truck";
 import { Forest, ROW } from "../nature/forest";
 import { clearing, height, past, ROOM } from "../nature/landing";
 import { Studio } from "../nature/light";
-import { machines } from "../nature/machines";
+import { type Machines, machines } from "../nature/machines";
 import { wind } from "../nature/wind";
+import { DT, Job, type Order, type Report } from "./job";
 import { breathe, clamp, fit, loop, mix, pace, pixels, reduced, rng } from "./lib";
 import { rendererFor } from "./renderer";
+import type { Answer, Hire } from "./stepper";
 
 export type Look = "job" | "rams" | "swing" | "grapple";
 export interface Asked {
@@ -49,8 +51,7 @@ const DAY = {
   heights: [0.02, 0.45, 1, 1.7, 2.6, 3.8, 5.6, 9],
   blur: 0.05,
 };
-/** Rust's own step, in seconds, and the most milliseconds of each frame that may go into stepping. */
-const DT = 1 / 2000;
+/** The fewest milliseconds of each frame that may go into stepping. */
 const BUDGET = 13;
 /** The middle of the pile and the way its logs point, as in loader.rs: turned this far round, this far out, at this angle. */
 const PILE = [1.92, 6.5, 1.72] as const;
@@ -83,6 +84,53 @@ const VIEWS: Record<Look, View> = {
 };
 const RAD = Math.PI / 180;
 
+type Ask = (order: Order) => Promise<Report>;
+/** The job steps in a worker of its own when one starts, so that the pile settles and the physics runs on another core
+ *  while the page draws. Otherwise it steps here, in turns short enough for the page to draw between them. */
+function hire(m: Machines): Ask {
+  const here = (): Ask => {
+    const job = new Job(m);
+    return (order) => pace(job.work(order), 12);
+  };
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="ff-machines"]');
+  if (typeof Worker !== "function" || !meta?.dataset.worker) return here();
+  const worker = new Worker(meta.dataset.worker, { type: "module", name: "loader" });
+  const waiting: { order: Order; ok: (r: Report) => void; no: (e: Error) => void }[] = [];
+  let answered = false;
+  let instead: Ask | undefined;
+  const fail = (why: string) => {
+    if (instead) return;
+    worker.terminate();
+    if (answered) {
+      // Too late to start again here: the job it had is gone.
+      instead = () => Promise.reject(Error(why));
+      for (const w of waiting.splice(0)) w.no(Error(why));
+      return;
+    }
+    // Nothing has come back yet, so the page can take the job from the start.
+    instead = here();
+    for (const w of waiting.splice(0)) instead(w.order).then(w.ok, w.no);
+  };
+  worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+    if ("failed" in data) return fail(data.failed);
+    answered = true;
+    waiting.shift()?.ok(data);
+  };
+  worker.onerror = (e) => {
+    e.preventDefault();
+    fail(e.message || "The loader's worker stopped");
+  };
+  const send = (h: Hire) => worker.postMessage(h);
+  send({ kind: "open", wasm: meta.content });
+  return (order) =>
+    instead
+      ? instead(order)
+      : new Promise((ok, no) => {
+          waiting.push({ order, ok, no });
+          send(order);
+        });
+}
+
 export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: Asked, tell: Tell): Promise<Yard | undefined> {
   const small = innerWidth < 1000;
   const renderer = rendererFor(canvas, false, false);
@@ -102,34 +150,22 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
   /* The job. */
   let want = { ...first };
   let seed = 5;
-  const begin = () => new m.Landing(want.length, want.butt, want.top, want.tons, 0, want.out, seed);
-  let job = begin();
-  const names = new Map(job.names().split(",").map((n, i) => [n, i]));
-  let now = new Float32Array(names.size);
+  const job = hire(m);
+  let names = new Map<string, number>();
+  let now: Float32Array = new Float32Array(0);
+  let places: Float32Array = new Float32Array(0);
   const read = (n: string) => {
     const i = names.get(n);
     if (i === undefined) throw Error(`The loader has no ${n}`);
     return now[i]!;
   };
-  const step = (dt: number) => {
-    const at = job.step(dt);
-    now = new Float32Array(m.memory.buffer, at, names.size).slice();
+  const take = (r: Report) => {
+    if (r.names) names = new Map(r.names.split(",").map((n, i) => [n, i]));
+    now = r.now;
+    places = r.logs;
   };
-  step(DT);
-  // The logs drop into place before anyone looks, a hundredth of a second at a time so the page can draw in between.
-  // A step is only so many ticks of the physics, so this is the same pile as a quarter second at once.
-  await pace(
-    (function* () {
-      for (let i = 0; i < 20 && read("job") === 0; i++) {
-        for (let k = 0; k < 25; k++) {
-          job.step(0.01);
-          yield;
-        }
-        step(0);
-      }
-    })(),
-    12,
-  );
+  // The logs drop into place before anyone looks, while the machines are made.
+  const settled = job({ kind: "begin", want, seed, settle: true });
 
   /* The machines. Teeth are cut from the shapes Rust checks. */
   const cut: Cutter = (teeth, module, shift, o = {}) => {
@@ -157,19 +193,21 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     return standing[i]! + (n === "lift" ? read("sink") : 0);
   };
   const logs = new Logs(garage, scene, renderer, small ? 512 : 1024, small ? 14 : 24);
-  const [high, half] = job.stakes().slice(8) as unknown as [number, number];
+  const laid = await settled;
+  take(laid);
+  const [high, half] = laid.stakes!.slice(8) as unknown as [number, number];
   const posts = [0, 1, 2, 3].map(() => {
     const at = shop.group(scene);
     shop.add(at, stake(high, half));
     return at;
   });
-  const lay = () => {
-    const at = job.stakes();
+  const lay = (r: Report, out: number) => {
+    const at = r.stakes!;
     posts.forEach((p, i) => p.position.set(at[i * 2]!, 0, at[i * 2 + 1]!));
-    logs.size(job.sizes());
-    lorry.root.position.set(want.out, 0, -LOAD_AT);
+    logs.size(r.sizes!);
+    lorry.root.position.set(out, 0, -LOAD_AT);
   };
-  lay();
+  lay(laid, want.out);
 
   /* The land. */
   const heap: [number, number, number] = [PILE[1] * Math.cos(PILE[0]), -PILE[1] * Math.sin(PILE[0]), PILE[2]];
@@ -315,8 +353,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     garage.fade(0);
     rig.pose(read);
     lorry.pose(stands, 0);
-    const from = job.logs();
-    logs.move(new Float32Array(m.memory.buffer, from, job.count() * 8));
+    logs.move(places);
     scene.updateMatrixWorld(true);
   };
   const picture = () => {
@@ -341,16 +378,24 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     { window: 40, step: 0.8, floor: 0.4 },
   );
 
+  // While a new job is being laid out no steps go out, and the last one stays in the picture.
+  let laying = 0;
   const restart = () => {
-    const old = job;
     seed = (seed * 7 + 3) % 1009;
-    job = begin();
-    old.free();
-    lay();
-    land.uniforms.tracks.value = [want.out, 0, 0, 0];
-    step(DT);
-    [owed, rested] = [0, 0];
+    const out = want.out;
+    laying++;
+    void job({ kind: "begin", want, seed, settle: false }).then((r) => {
+      take(r);
+      lay(r, out);
+      land.uniforms.tracks.value = [out, 0, 0, 0];
+      [owed, rested] = [0, 0];
+      laying--;
+      if (!ticker.running) still();
+    });
   };
+  // One frame's steps are out at a time; the worker steps while the page draws, and the next frame shows them.
+  let busy = false;
+  let frameMs = 16;
   let said = 0;
   const frame = (dt: number) => {
     keepUp(dt);
@@ -359,21 +404,25 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     const slow = name === "swing" && turning < 0.03 ? 1 : v.rate;
     rate = Math.exp(mix(Math.log(rate), Math.log(slow * (hurry ? 4 : 1)), 1 - Math.exp(-dt * 4)));
     owed += Math.min(dt, 0.05) * rate;
+    frameMs = mix(frameMs, dt * 1000, 0.1);
     const due = Math.floor(owed / DT);
-    const steps = cost ? Math.min(due, Math.max(10, Math.floor(BUDGET / cost))) : due;
-    if (steps) {
-      const from = performance.now();
-      const was = read("turn");
-      step(steps * DT);
-      turning = mix(turning, Math.abs(read("turn") - was) / (steps * DT), 1 - Math.exp(-dt * 12));
-      const each = (performance.now() - from) / steps;
-      cost = cost ? mix(cost, each, 0.08) : each;
+    // The steps may take most of a frame, since they take it from another core, and no less than they could here.
+    const steps = cost ? Math.min(due, Math.max(10, Math.floor(Math.max(BUDGET, 0.8 * frameMs) / cost))) : due;
+    if (steps && !busy && !laying) {
+      busy = true;
+      void job({ kind: "step", steps }).then((r) => {
+        const was = read("turn");
+        take(r);
+        turning = mix(turning, Math.abs(read("turn") - was) / (steps * DT), 1 - Math.exp(-dt * 12));
+        cost = cost ? mix(cost, r.each, 0.08) : r.each;
+        busy = false;
+      });
       // What a slow machine cannot reach is dropped, so the picture runs slower and stays smooth.
       owed -= due * DT;
       kept = mix(kept, steps / due, 1 - Math.exp(-dt * 1.5));
     }
     // A full truck stands a while, and then the next one is there.
-    if (read("job") === 9 && (rested += dt) > 9) restart();
+    if (read("job") === 9 && !laying && (rested += dt) > 9) restart();
     time += dt;
     blow(dt);
     pose();
@@ -444,10 +493,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
   );
   // With motion turned off, the picture is of a job half done.
   if (reduced) {
-    for (let i = 0; i < 90 * 4 && read("job") !== 9; i++) {
-      step(0.25);
-      if (i % 4 === 0) await breathe();
-    }
+    take(await job({ kind: "finish" }));
     still();
   }
   root.dataset.live = "";
@@ -457,7 +503,6 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     ask(a) {
       want = { ...a };
       restart();
-      if (!ticker.running) still();
     },
     look(to) {
       name = to;

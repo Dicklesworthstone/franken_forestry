@@ -49,7 +49,7 @@ function asset(file: string) {
 
 /* ---------- Scripts ---------- */
 const bundle = await Bun.build({
-  entrypoints: [join(root, "src/client/home.ts"), join(root, "src/engine/worker.ts")],
+  entrypoints: [join(root, "src/client/home.ts"), join(root, "src/engine/worker.ts"), join(root, "src/figures/stepper.ts")],
   target: "browser",
   format: "esm",
   splitting: true,
@@ -60,15 +60,17 @@ const bundle = await Bun.build({
 if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not bundle");
 let client = "";
 let worker = "";
+let stepper = "";
 for (const file of bundle.outputs) {
   const path = `/assets/${file.path.replace(/^\.?\//, "").split("/").at(-1)}`;
   if (file.kind === "entry-point") {
     if (path.startsWith("/assets/home-")) client = path;
+    else if (path.startsWith("/assets/stepper-")) stepper = path;
     else worker = path;
   }
   emit(path, new Uint8Array(await file.arrayBuffer()));
 }
-if (!client || !worker) throw Error("Missing the home bundle or the engine's worker");
+if (!client || !worker || !stepper) throw Error("Missing the home bundle, the engine's worker or the loader's");
 /** The compiled Rust, under a name that changes with its contents. */
 const engine = `/assets/engine-${hash(engineBytes)}.wasm`;
 emit(engine, engineBytes);
@@ -106,7 +108,7 @@ page({
   title: "FrankenForestry · Cut the forest here first",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
-  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}" data-worker="${stepper}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
 });
 page({
   path: "/questions/",

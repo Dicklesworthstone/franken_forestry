@@ -50,13 +50,13 @@ async function mount(el: HTMLElement) {
 }
 
 /** Starts a figure once it comes within `margin` of the screen. */
-const within = (margin: string) => {
+const within = (margin: string, start: (el: HTMLElement) => void) => {
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         near.unobserve(e.target);
-        void mount(e.target as HTMLElement);
+        start(e.target as HTMLElement);
       }
     },
     { rootMargin: `${margin} 0px` },
@@ -64,7 +64,30 @@ const within = (margin: string) => {
   return near;
 };
 // The 3D scenes take a few seconds to build, done in short pieces so the page keeps moving, so they start further off.
-const [near, far] = [within("900px"), within("1800px")];
+/** The big scenes are built one at a time, the one nearest the middle of the screen first, so that the one in view
+ *  does not share the page with one further off. */
+const waiting: HTMLElement[] = [];
+let making = false;
+const off = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect();
+  return Math.abs(r.top + r.height / 2 - innerHeight / 2);
+};
+const next = () => {
+  if (making || !waiting.length) return;
+  waiting.sort((a, b) => off(a) - off(b));
+  making = true;
+  void mount(waiting.shift()!).finally(() => {
+    making = false;
+    next();
+  });
+};
+const [near, far] = [
+  within("900px", (el) => void mount(el)),
+  within("1800px", (el) => {
+    waiting.push(el);
+    queueMicrotask(next);
+  }),
+];
 for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (["truck", "loader", "haul", "lidar"].includes(el.dataset.fig!) ? far : near).observe(el);
 
 // Sample commands: one at a time.

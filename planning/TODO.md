@@ -65,7 +65,15 @@ and a zip of the source.
   - [x] Pass the smoke test in Firefox. The chapter took over 20 s to be ready
     there once, with the machine's load average over 600. With build 49 it
     passes in Chrome, WebKit and Firefox locally (load average about 430).
-  - [ ] Pack the source, run every check, push, deploy and test it live.
+  - [x] Pack the source, run every check, push, deploy and test it live
+    (46a1e09a). Live, Chrome and WebKit passed; Firefox timed out on the
+    chapter: settling the pile between frames took 29 s where frames are slow.
+  - [x] Step the job in a worker, so the pile settles on another core while the
+    machines are made, and the physics leaves the page's frames.
+  - [x] Build the big scenes one at a time, nearest the middle of the screen
+    first.
+  - [ ] Smoke-test it locally in all three browsers, push, deploy, and pass the
+    live smoke test in Firefox.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.

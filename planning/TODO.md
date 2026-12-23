@@ -83,6 +83,8 @@ and a zip of the source.
     loops. Scrolled as a phone at four times slower CPU, they filled two of the
     longest tasks on the page; the stack is now about four times faster and the
     mesh about three, and both come out the same to the bit.
+  - [x] Make each machine triangle without making arrays: every shape builder
+    comes out the same byte for byte, about 20% faster run cold.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.

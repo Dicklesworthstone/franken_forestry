@@ -42,21 +42,35 @@ const sides = (n: number, least: number) => (detail === 1 ? n : Math.max(Math.mi
 class Soup {
   p: number[] = [];
   n: number[] = [];
+  /** Every model on the page is made of these, so nothing new is made per triangle. */
   tri(a: number[], b: number[], c: number[], na?: number[], nb?: number[], nc?: number[]) {
-    const [ux, uy, uz, vx, vy, vz] = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!, c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
-    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const ux = b[0]! - a[0]!;
+    const uy = b[1]! - a[1]!;
+    const uz = b[2]! - a[2]!;
+    const vx = c[0]! - a[0]!;
+    const vy = c[1]! - a[1]!;
+    const vz = c[2]! - a[2]!;
+    const n0 = uy * vz - uz * vy;
+    const n1 = uz * vx - ux * vz;
+    const n2 = ux * vy - uy * vx;
     // When the caller knows which way is out, the triangle is wound to match.
-    if (na && n[0]! * na[0]! + n[1]! * na[1]! + n[2]! * na[2]! < 0) {
+    if (na && n0 * na[0]! + n1 * na[1]! + n2 * na[2]! < 0) {
       this.p.push(a[0]!, a[1]!, a[2]!, c[0]!, c[1]!, c[2]!, b[0]!, b[1]!, b[2]!);
-      this.n.push(...na, ...(nc ?? na), ...(nb ?? na));
+      this.facing(na, nc ?? na, nb ?? na);
       return;
     }
     this.p.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!, c[0]!, c[1]!, c[2]!);
-    if (na) this.n.push(...na, ...(nb ?? na), ...(nc ?? na));
+    if (na) this.facing(na, nb ?? na, nc ?? na);
     else {
-      const l = Math.hypot(n[0]!, n[1]!, n[2]!) || 1;
-      for (let i = 0; i < 3; i++) this.n.push(n[0]! / l, n[1]! / l, n[2]! / l);
+      const l = Math.hypot(n0, n1, n2) || 1;
+      for (let i = 0; i < 3; i++) this.n.push(n0 / l, n1 / l, n2 / l);
     }
+  }
+  /** Copies the three corners' given normals, element by element. */
+  private facing(x: number[], y: number[], z: number[]) {
+    for (let i = 0; i < x.length; i++) this.n.push(x[i]!);
+    for (let i = 0; i < y.length; i++) this.n.push(y[i]!);
+    for (let i = 0; i < z.length; i++) this.n.push(z[i]!);
   }
   quad(a: number[], b: number[], c: number[], d: number[], na?: number[], nb?: number[], nc?: number[], nd?: number[]) {
     this.tri(a, b, c, na, nb, nc);

@@ -192,6 +192,12 @@ if (Symbol.dispose) Rig.prototype[Symbol.dispose] = Rig.prototype.free;
  * Trees in the wind.
  */
 export class Trees {
+    static __wrap(ptr) {
+        const obj = Object.create(Trees.prototype);
+        obj.__wbg_ptr = ptr;
+        TreesFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
@@ -216,6 +222,23 @@ export class Trees {
         return ret >>> 0;
     }
     /**
+     * The same trees, with the 64 branches still to be solved. Call [`Trees::branches`] until it gives 0, and the
+     * page can draw in between. Each branch is a beam FrankenSim solves, and all 64 hold up a page for a while.
+     * @param {Float32Array} places
+     * @param {number} crown
+     * @param {number} speed
+     * @param {number} toward
+     * @param {number} top
+     * @param {number} seed
+     * @returns {Trees}
+     */
+    static bare(places, crown, speed, toward, top, seed) {
+        const ptr0 = passArrayF32ToWasm0(places, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.trees_bare(ptr0, len0, crown, speed, toward, top, seed);
+        return Trees.__wrap(ret);
+    }
+    /**
      * @param {number} speed
      * @param {number} toward
      * @param {number} top
@@ -223,6 +246,18 @@ export class Trees {
      */
     blow(speed, toward, top, seed) {
         wasm.trees_blow(this.__wbg_ptr, speed, toward, top, seed);
+    }
+    /**
+     * Solves up to `n` more branches and gives how many are left.
+     * @param {number} n
+     * @returns {number}
+     */
+    branches(n) {
+        const ret = wasm.trees_branches(this.__wbg_ptr, n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
     }
     /**
      * Gives every tree its height and trunk width. Returns where eight numbers a tree sit in memory that say how its

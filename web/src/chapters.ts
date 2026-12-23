@@ -13,7 +13,9 @@ import * as cruise from "./figures/cruise";
 import * as cut from "./figures/cut";
 import * as gym from "./figures/gym";
 import * as haul from "./figures/haul";
+import * as lifter from "./figures/loader";
 import * as lorry from "./figures/truck";
+import { pulpwood, sawlogs } from "./model/lift";
 import { flat, hill } from "./model/rig";
 import * as hold from "./figures/hold";
 import * as map from "./figures/map";
@@ -363,6 +365,24 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         body: `<div class="roadlab"><div class="roadview"><div class="roadstill" aria-hidden="true">${countyMap(860, 1040)}</div><canvas tabindex="0" role="img" aria-label="Map of the roads of Sabine County with the shortest way from your tract to each of three delivery points. Use the arrow keys to move the tract."></canvas></div><div class="roadside"><div class="controls">${range("month", "Month", 1, 12, 1, roads.start.month + 1, roads.MONTHS[roads.start.month]!)}<div class="toggles">${toggle("wet", "Wet season shuts woods roads", roads.start.wet)}</div></div><div data-mills>${roads.table(bake.routes, roads.start.month, 1)}</div><div data-way>${roads.way(bake.sabine, bake.routes[1]!, new Set())}</div>${answer(roads.said(bake.routes, roads.start.month, 1))}${took()}</div></div>`,
       }),
     }),
+  loader: (ref) =>
+    section({
+      ref,
+      id: "loader",
+      eyebrow: "On the landing",
+      title: "Load a truck *one grab at a time*.",
+      kicker: "Oil pushes the cylinders, the cylinders lift the boom, and the jaws close on whatever logs are there. Try thicker logs, a bigger load or a truck parked further out.",
+      body: figure({
+        name: "loader",
+        finding: `${lifter.start.tons} tons of ${lifter.start.inches}-inch logs go on in *${sawlogs.grabs} grabs* and ${Math.round(sawlogs.time / 60)} minutes. Eleven-inch logs take *${pulpwood.grabs} grabs* and ${Math.round(pulpwood.time / 60)} minutes.`,
+        todo: "Pick a part, then drag to look around it.",
+        kind: "wasm",
+        className: "scene",
+        ref,
+        note: "A 33,000 lb knuckleboom loader with a 32-foot reach and a 168 hp engine. Rust steps the oil, the arm and every log 2,000 times a second, and an operator in the same program picks each grab. [FrankenSim](https://github.com/Dicklesworthstone/frankensim) works out how the arm moves under its load and cuts the gear teeth in the swing drive.",
+        body: lifter.shell({ load: 0, held: 0, grabs: 0, time: 0, hoist: 0, crowd: 0, grab: 0, flow: 0, power: 0 }),
+      }),
+    }),
   truck: (ref) =>
     section({
       ref,
@@ -622,7 +642,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
 const ORDER: Record<string, string[]> = {
   grow: ["race", "proof", "rotation", "hold"],
   sell: ["bids", "cruise", "stem"],
-  haul: ["roads", "truck", "dispatch", "audit", "scale"],
+  haul: ["roads", "loader", "truck", "dispatch", "audit", "scale"],
   measure: ["lidar", "map"],
   agents: ["attempts", "refusals", "gym", "chain", "authority"],
   engine: ["same", "layers", "milestones"],

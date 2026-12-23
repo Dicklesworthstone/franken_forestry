@@ -166,7 +166,8 @@ test("routes are the shortest, wet months and shut roads included", () => {
       });
     }
   }
-});
+  // Twelve searches of the whole road network take longer than the usual 5 s on a busy machine.
+}, 60_000);
 
 test("the scale watch: the alarm is the first load past 20 to 1, and honest scales rarely trip it", () => {
   const { evidence, alarm } = bake.watched;

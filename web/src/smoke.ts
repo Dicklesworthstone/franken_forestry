@@ -94,8 +94,8 @@ async function dispatch(page: Page) {
 }
 
 /** Asks until the answer is yes, for figures that reply through a worker. */
-async function expectSoon(ask: () => Promise<boolean>, message: string, found?: () => Promise<string>) {
-  for (let i = 0; i < 100; i++) {
+async function expectSoon(ask: () => Promise<boolean>, message: string, found?: () => Promise<string>, tries = 100) {
+  for (let i = 0; i < tries; i++) {
     if (await ask()) return;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -191,6 +191,18 @@ async function haulage(page: Page) {
   await expectSoon(async () => (await reads()).at(-1)! < 31_000, "The truck kept the weight of its logs");
 }
 
+/** The loader takes logs off the pile and puts them on the truck, and a new order starts it over. */
+async function landing(page: Page) {
+  await page.locator("#fig-loader").scrollIntoViewIfNeeded();
+  await page.locator("#fig-loader[data-live]").waitFor({ timeout: 30_000 });
+  const reads = async () =>
+    (await page.locator("#fig-loader [data-reads] dd").allInnerTexts()).map((t) => Number(t.replace(/[^\d.]/g, "")));
+  await page.locator("#fig-loader [data-toggle=fast]").click();
+  await expectSoon(async () => (await reads())[0]! > 0.5, "The loader put nothing on the truck", undefined, 600);
+  await slide(page, "fig-loader", "inches", 20);
+  await expectSoon(async () => (await reads())[0] === 0, "Thicker logs did not start a new load");
+}
+
 async function figures() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   await page.goto("/");
@@ -202,11 +214,12 @@ async function figures() {
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
   const required = [
     "race", "proof", "rotation", "hold", "bids", "cruise", "stem", "rules", "roads",
-    "haul", "truck", "audit", "scale", "lidar", "map", "attempts", "gym", "chain", "same",
+    "haul", "loader", "truck", "audit", "scale", "lidar", "map", "attempts", "gym", "chain", "same",
   ];
   assert.deepEqual([...ids].sort(), required.map((id) => `fig-${id}`).sort());
   for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
+  await landing(page);
   await haulage(page);
 
   /* A harvest, a planting and an established stand are three distinct dates. */

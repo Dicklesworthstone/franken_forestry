@@ -1,4 +1,4 @@
-/* ---------- The log truck ----------
+/* ---------- The log loader and the log truck ----------
  * .rig        the whole figure body
  * .rig-top    which part to look at
  * .rig-view   the scene, .rig-still its picture until it is live, .rig-rate how slowly time runs
@@ -95,12 +95,12 @@
   .rig-view {
     height: 24rem;
   }
-  #fig-truck .rig-top .seg {
+  .rig .rig-top .seg {
     display: flex;
     flex-wrap: nowrap;
     width: 100%;
   }
-  #fig-truck .rig-top .seg button {
+  .rig .rig-top .seg button {
     flex: 1 1 auto;
     padding-inline: 0.3rem;
     font-size: 0.8rem;

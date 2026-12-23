@@ -1,9 +1,10 @@
 /**
  * A loaded log truck: a conventional tractor and a 42-foot log trailer.
  *
- * Sizes, in metres, come from published drawings of such trucks: 5.2 m from the steer axle to the middle of the drives,
- * frame rails 10.6 inches deep set 34 inches wide, 11R24.5 tires, a fifth wheel 49 inches up, trailer beams 21 inches
- * deep with 5-inch by 8-foot standards. Every part that moves is placed by a number from the Rust simulation.
+ * Sizes are in metres: 5.2 m from the steer axle to the middle of the drives, frame rails 10.6 inches deep set 34 inches
+ * wide, 11R24.5 tires, a fifth wheel 49 inches up, trailer beams 21 inches deep with 5-inch by 8-foot standards. The
+ * README of the physics crate says which come from makers' sheets. Every part that moves is placed by a number from the
+ * Rust simulation.
  */
 import { BufferAttribute, BufferGeometry, Euler, GLSL3, Matrix4, Mesh, NoBlending, RawShaderMaterial, Vector3, Vector4, type Group, type Object3D, type WebGLRenderer } from "three";
 import { pace } from "../figures/lib";
@@ -39,8 +40,8 @@ const UP = Math.PI / 2;
 const sideways = (x: number, y: number, z: number) => place(x, y, z, 0, UP);
 
 /* ---------- Wheels ---------- */
-/** How far the truck goes for each radian a tire turns, in metres. */
-const ROLLS = 0.52;
+/** How far the truck goes for each radian a tire turns, in metres: the rolling radius the physics uses (478 turns a mile). */
+const ROLLS = 0.536;
 /** With `swept`, each row of tread blocks is the ring it smears into at speed, as dark as the gaps make it. */
 function tire(lugs: boolean, swept = false) {
   const p = new Piece();

@@ -1,6 +1,6 @@
 /**
  * Loblolly foliage, rendered from its own needles. A shoot carries bundles of three needles, 13 to 21 cm long and about
- * 1.6 mm wide, set in a spiral around the twig (Pinus taeda, Flora of North America and the NYBG monograph). Four shoots
+ * 1.6 mm wide, set in a spiral around the twig (Pinus taeda, Flora of New Zealand and Gymnosperm Database). Four shoots
  * are drawn once at true size into a texture with their colour, their coverage and the way each needle faces, from the
  * side and from the tip. Four sprays of several shoots serve trees further away.
  */

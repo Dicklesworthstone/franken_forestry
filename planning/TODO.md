@@ -35,14 +35,36 @@ and a zip of the source.
   - [x] Fill the truck at every end of the three sliders, and at ten settings
     near the start.
   - [ ] Pass the crate's own tests on the shipped source.
-  - [ ] Check that no log enters the loader. In one load of 20-inch logs, a log
+  - [x] Check that no log enters the loader. In one load of 20-inch logs, a log
     lay up to 10 cm inside a stabilizer leg and foot for 17 seconds, so the
     legs are solid now. Measure all 18 loads on the new build.
-  - [ ] Correct the truck tires to the 478 turns a mile their maker lists.
-  - [ ] Say in the physics source where each size comes from.
+    - [x] Build 47 still let a log lie through a foot plate for 19 s in that
+      load, and another 9 cm into the foot of the steps for a second: neither
+      was solid. Plates, toes, gussets and the lower steps are solid now, as
+      drawn, with a test (build 48).
+    - [x] Measure against the feet and steps as they are drawn. The old box
+      for a foot was 10 cm tall and left out the gussets and toes.
+    - [x] Raise the drum to the top of the cab roof (4.52 m, drawn 4.515 m).
+      A log once lay 11 cm into the cab for a moment on top of a 4.45 m drum
+      (build 49).
+    - [x] Run all 18 loads on build 49 that way. All 18 filled the truck and no
+      log lay inside a part; the deepest a log pressed into steel was 2 cm for
+      under a second. 301 grabs held and 218 came up empty.
+  - [x] Correct the truck tires to the 478 turns a mile their maker lists, and
+    the tread blur on the page with them.
+  - [x] Say in the physics source where each size comes from (its README).
   - [x] Check the dispatch scene again with the new build.
   - [x] Take the chapter's still and reserve its height.
+  - [x] Retake it from build 49 at the scene's first frame, so the live scene
+    fades in over the same picture.
   - [x] Look at it at desktop and phone width and with reduced motion.
+  - [x] Merge the chapter onto the speed release: the shared pixel helper, the
+    pile settled a hundredth of a second at a time (the same pile), started
+    1800 px ahead. Its smoke test passes locally in Chrome and WebKit with the
+    previous physics build.
+  - [x] Pass the smoke test in Firefox. The chapter took over 20 s to be ready
+    there once, with the machine's load average over 600. With build 49 it
+    passes in Chrome, WebKit and Firefox locally (load average about 430).
   - [ ] Pack the source, run every check, push, deploy and test it live.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
@@ -76,7 +98,9 @@ and a zip of the source.
     with the outline too, 54 with 6 cm and 76 with 9 cm. On all 18, 6 cm left
     242 against 220 shipped: every load at 22 ft got worse (3 to 26, 9 to 43).
     One run of a load swings widely, so the six were partly chosen by chance;
-    two more seeds of every load are running with and without 6 cm.
+    two more seeds of every load are running with and without 6 cm. With the
+    default planner the 18 loads gave 345 empty grabs on seed 6 and 227 on
+    seed 7, and 13 to 16 loads had more than 8; one load gave 36 and 9.
 - [x] Fix the live dispatch scene reading wasm memory before a step that can grow
   it (`crew.ts`, live in `54264d95`). The build before it did not grow there in
   121,075 steps, so no page had hit it.
@@ -112,6 +136,13 @@ and a zip of the source.
   64 branch springs, each a beam FrankenSim solves when the trees are made (not
   timed alone); a few at a time between frames would give the same numbers.
   Needs a physics build.
+  - [x] Let the crate solve them a few at a time (`Trees.bare`, `branches`),
+    with a test that the branches come out the same to the bit.
+  - [x] Build it on the farm (build 47) and have the page solve four a frame
+    (in the loader release tree).
+  - [ ] Pass the crate tests with it. Queued on the farm since about 01:30Z; the
+    farm's queue filled and dropped it once.
+  - [x] Drop the branch length the crate no longer reads (build 48).
 - [x] Retake the still pictures and share images. The hero's first frame and
   the truck's still have the new pines (`426889c9`), and now so does the home
   card. The haul view on the questions card came out the same (0.06% of its

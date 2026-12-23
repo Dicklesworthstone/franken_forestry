@@ -15,6 +15,7 @@ const figures: Record<string, () => Promise<Figure>> = {
   same: () => import("../figures/same"),
   cruise: () => import("../figures/cruise"),
   chain: () => import("../figures/chain"),
+  loader: () => import("../figures/loader"),
   truck: () => import("../figures/truck"),
   haul: () => import("../figures/haul"),
   audit: () => import("../figures/audit"),
@@ -64,7 +65,7 @@ const within = (margin: string) => {
 };
 // The 3D scenes take a few seconds to build, done in short pieces so the page keeps moving, so they start further off.
 const [near, far] = [within("900px"), within("1800px")];
-for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (["truck", "haul", "lidar"].includes(el.dataset.fig!) ? far : near).observe(el);
+for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (["truck", "loader", "haul", "lidar"].includes(el.dataset.fig!) ? far : near).observe(el);
 
 // Sample commands: one at a time.
 for (const tabs of document.querySelectorAll<HTMLElement>("[data-tabs]"))

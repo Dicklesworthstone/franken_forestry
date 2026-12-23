@@ -2,6 +2,7 @@
  * Trees in the wind, stepped in Rust. The crate is a thin layer over FrankenSim: it solves how each pine bends from its
  * own height and trunk, pushes on its crown with a turbulent wind, and works out how a cut tree goes over on its hinge.
  */
+import { breathe } from "../figures/lib";
 import { machines } from "./machines";
 
 export interface Wind {
@@ -18,7 +19,9 @@ export interface Wind {
 export async function wind(places: [x: number, z: number][], crown: number, o: { speed: number; toward: number; top: number; seed: number }): Promise<Wind> {
   const m = await machines();
   const n = places.length;
-  const trees = new m.Trees(Float32Array.from(places.flat()), crown, o.speed, o.toward, o.top, o.seed);
+  const trees = m.Trees.bare(Float32Array.from(places.flat()), crown, o.speed, o.toward, o.top, o.seed);
+  // Each of the 64 branch springs is a beam FrankenSim solves. All at once they held a phone's page for half a second.
+  while (trees.branches(4) > 0) await breathe();
   // The memory can move whenever Rust asks for more of it, so every view is made fresh.
   const at = (from: number, size: number) => new Float32Array(m.memory.buffer, from, size);
   return {

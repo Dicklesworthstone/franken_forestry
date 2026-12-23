@@ -70,7 +70,16 @@ export class Trees {
      * The wind at the treetops over a grid, x and z for each point, for the grass to follow.
      */
     air(x: number, z: number, step: number, across: number, deep: number): number;
+    /**
+     * The same trees, with the 64 branches still to be solved. Call [`Trees::branches`] until it gives 0, and the
+     * page can draw in between. Each branch is a beam FrankenSim solves, and all 64 hold up a page for a while.
+     */
+    static bare(places: Float32Array, crown: number, speed: number, toward: number, top: number, seed: number): Trees;
     blow(speed: number, toward: number, top: number, seed: number): void;
+    /**
+     * Solves up to `n` more branches and gives how many are left.
+     */
+    branches(n: number): number;
     /**
      * Gives every tree its height and trunk width. Returns where eight numbers a tree sit in memory that say how its
      * trunk curves: four for the first way it bends, then four for the second.
@@ -136,7 +145,9 @@ export interface InitOutput {
     readonly shifts: (a: number, b: number) => [number, number];
     readonly tooth: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly trees_air: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
+    readonly trees_bare: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly trees_blow: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly trees_branches: (a: number, b: number) => [number, number, number];
     readonly trees_grow: (a: number, b: number, c: number) => [number, number, number];
     readonly trees_hertz: (a: number, b: number) => number;
     readonly trees_limbs: (a: number) => number;

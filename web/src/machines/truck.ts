@@ -478,7 +478,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   radiator.add(pipe([V(6.1, 1.8, 0.3), V(5.95, 1.83, 0.26), V(5.7, 1.58, 0.1)], 0.032, 12), BLACK);
   shop.add(chassis.inner, radiator, { open: 0.5 });
   await rest?.();
-  const motor = engine(shop, chassis.inner, cut, lift);
+  const motor = await engine(shop, chassis.inner, cut, lift, rest);
   await rest?.();
   const box_ = await gearbox(shop, chassis.inner, cut, shifts, rest);
   await rest?.();

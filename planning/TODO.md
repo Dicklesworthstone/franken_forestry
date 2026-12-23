@@ -71,11 +71,15 @@ and a zip of the source.
     1 to 6 cm (tenth to ninetieth percentile). Lowering cannot lean it: the
     boom's end would have to move about 2 m sideways for each radian.
   - [ ] Try the planner with the lean the grapple really takes, and with the
-    whole outline, on the 18 loads (settings in the diagnostic build). With 3 cm
-    the six hardest loads had 5 to 21 empty grabs; compare with 21.7 cm.
-- [ ] Fix the live dispatch scene reading wasm memory before a step that can grow
-  it (`crew.ts`; in the loader release and the speed release). The live build
-  did not grow there in 121,075 steps, so no page has hit it yet.
+    whole outline, on the 18 loads (settings in the diagnostic build). On the
+    six loads that did worst, empty grabs fell from 119 to 73 with 3 cm, 74
+    with the outline too, 54 with 6 cm and 76 with 9 cm. On all 18, 6 cm left
+    242 against 220 shipped: every load at 22 ft got worse (3 to 26, 9 to 43).
+    One run of a load swings widely, so the six were partly chosen by chance;
+    two more seeds of every load are running with and without 6 cm.
+- [x] Fix the live dispatch scene reading wasm memory before a step that can grow
+  it (`crew.ts`, live in `54264d95`). The build before it did not grow there in
+  121,075 steps, so no page had hit it.
 - [x] Keep the page moving while the 3D scenes build, without changing how
   anything looks (owner's request, 2026-12-22).
   - [x] Audit a desktop scroll: long tasks by figure, slow frames, canvas
@@ -101,6 +105,11 @@ and a zip of the source.
     failed in Firefox against the live host whatever was deployed: Playwright
     passed the CDN's zstd on still packed, so the step now asks for an
     encoding it can unpack.
+  - [x] Build the truck's engine in parts: with the CPU slowed fourfold, as on
+    a phone, it held one frame for about 0.43 s.
+- [ ] Build the trees' sway rigs in parts, or bake them: one Rust call holds
+  the page about 0.12 s here, and 0.6 s with the CPU slowed fourfold. Needs a
+  physics build.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

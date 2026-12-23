@@ -66,7 +66,7 @@ function lobe(rise: (angle: number) => number, n = 120): Point[] {
   });
 }
 
-export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift) {
+export async function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift, rest?: () => Promise<void>) {
   const home = shop.group(parent, 0, CRANK_Y, 0);
   const inside = shop.group(home);
   const [front, back] = [5.66, 4.638];
@@ -125,6 +125,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
   discs.add(gear(cut(20, 0.0025, 0), 20, 4.43, 4.61, 0.012), GROUND);
   const discMesh = add(discs).mesh;
 
+  await rest?.();
   /* Pistons and rods. All six share one shape. */
   const R = 0.0682;
   const piston = new Piece().frame(place(0, 0, 0, 0, 0, Math.PI / 2));
@@ -157,6 +158,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
     return { piston: pistonMesh, rod: rodMesh, gas };
   });
 
+  await rest?.();
   /* The block, cut along the middle: its left half, with a third taken out of each liner. */
   const block = new Piece(0);
   const wall: Point[] = [[-0.137, DECK - 0.002], [-0.137, 0.17], [-0.205, 0.06], [-0.205, -0.1]];
@@ -192,6 +194,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
   block.frame();
   add(block, inside, 0.75);
 
+  await rest?.();
   /* The left-hand side, whole: exhaust manifold, turbocharger, starter and oil filters. */
   const left = new Piece();
   for (let i = 0; i < 6; i++) {
@@ -212,6 +215,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
   left.frame().put(box(0.32, 0.06, 0.12, 0.015), CAST, 5.19, 0.14, -0.26);
   add(left, home, 0.8);
 
+  await rest?.();
   /* Valves, springs and buckets, a pair at a time. */
   const valve = new Piece().frame(place(0, 0, 0, 0, 0, Math.PI / 2));
   valve.add(turned([[0.0005, 0], [0.0005, 0.0205], [0.004, 0.0215], [0.007, 0.0205], [0.016, 0.0085], [0.03, 0.0046], [0.158, 0.0046], [0.158, 0]], 24), GROUND);
@@ -234,6 +238,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
     ),
   );
 
+  await rest?.();
   /* Camshafts. A lobe at angle t on the shaft meets its follower when the shaft has brought it round to face down. */
   const start = train(0);
   const camshaft = (inlet: boolean) => {
@@ -267,6 +272,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
   );
   const two = idler(new Piece().add(gear(cut(HIGH_T, M, 0), HIGH_T, 5.713, 5.737, 0.12), STEEL).add(ring(5.72, 5.73, 0.122, 0.03, 44), STEEL).add(ring(5.705, 5.744, 0.04, 0.022, 28), GROUND), second);
 
+  await rest?.();
   /* Fan and belt. The fan turns with the crank through equal pulleys. */
   const FAN_Y = 0.36;
   const fan = new Piece();
@@ -282,6 +288,7 @@ export function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift: Lift
   belt.add(plate(band([...arc(0.103, Math.PI, TAU, 20), ...arc(0.103, 0, Math.PI, 20, 0, FAN_Y), [-0.103, 0]], 0.006), 5.827, 5.852), BLACK);
   add(belt, home);
 
+  await rest?.();
   /* The bell housing's left half, and the covers that close the engine when nobody is looking inside. */
   const bell = new Piece(0);
   const shell: Point[] = [[4.638, 0.236], [4.638, 0.262], [4.618, 0.262], [4.612, 0.25], [4.5, 0.248], [4.34, 0.2], [4.215, 0.19], [4.215, 0.176], [4.34, 0.186], [4.495, 0.234], [4.62, 0.236]];

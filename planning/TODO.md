@@ -107,10 +107,15 @@ and a zip of the source.
     encoding it can unpack.
   - [x] Build the truck's engine in parts: with the CPU slowed fourfold, as on
     a phone, it held one frame for about 0.43 s.
-- [ ] Build the trees' sway rigs in parts, or bake them: one Rust call holds
-  the page about 0.12 s here, and 0.6 s with the CPU slowed fourfold. Needs a
-  physics build.
-- [ ] Retake the still pictures and share images.
+- [ ] Build the trees' sway rigs in parts: one Rust call holds the page about
+  0.12 s here, and 0.6 s with the CPU slowed fourfold. By the source it is the
+  64 branch springs, each a beam FrankenSim solves when the trees are made (not
+  timed alone); a few at a time between frames would give the same numbers.
+  Needs a physics build.
+- [x] Retake the still pictures and share images. The hero's first frame and
+  the truck's still have the new pines (`426889c9`), and now so does the home
+  card. The haul view on the questions card came out the same (0.06% of its
+  pixels changed), so it stays.
 - [ ] Say on the bead what is modelled and what is simplified.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)

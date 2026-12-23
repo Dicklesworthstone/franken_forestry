@@ -76,7 +76,7 @@ and a zip of the source.
 - [ ] Fix the live dispatch scene reading wasm memory before a step that can grow
   it (`crew.ts`; in the loader release and the speed release). The live build
   did not grow there in 121,075 steps, so no page has hit it yet.
-- [ ] Keep the page moving while the 3D scenes build, without changing how
+- [x] Keep the page moving while the 3D scenes build, without changing how
   anything looks (owner's request, 2026-12-22).
   - [x] Audit a desktop scroll: long tasks by figure, slow frames, canvas
     sharpness, flashes (the flash finder misread scroll lag; fixed).
@@ -94,9 +94,13 @@ and a zip of the source.
   - [x] Compare with the live site, built alone and scrolled whole, at desktop
     and phone sizes, the builds taking turns (numbers in the commit).
   - [x] Ship it (`54264d95`) and test it live: Chrome and WebKit passed.
-  - [ ] Build each program without a pause per material: on `54264d95` Firefox
-    brought the truck alive after 23.8 s, against 5.8 s before. Ship it and
-    test it live in all three browsers.
+  - [x] Build each program without a pause per material: on `54264d95` Firefox
+    brought the truck alive after 23.8 s, against 5.8 s before (`a4e9f570`,
+    live; the scenes photographed beside the old build look the same).
+  - [x] Pass the smoke test live in all three browsers. Its generic-binary step
+    failed in Firefox against the live host whatever was deployed: Playwright
+    passed the CDN's zstd on still packed, so the step now asks for an
+    encoding it can unpack.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

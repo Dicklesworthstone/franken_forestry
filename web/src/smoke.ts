@@ -542,7 +542,9 @@ async function binaryType() {
   let downloads = 0;
   await page.route("**/assets/engine-*.wasm", async (route) => {
     downloads++;
-    const response = await route.fetch();
+    // A CDN sends zstd to a browser that asks for it, and Playwright's own fetch in Firefox passes it on still packed, so
+    // it asks for what it can unpack.
+    const response = await route.fetch({ headers: { ...route.request().headers(), "accept-encoding": "gzip, br" } });
     await route.fulfill({ response, contentType: "application/octet-stream" });
   });
   await page.goto("/");

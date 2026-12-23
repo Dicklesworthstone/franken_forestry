@@ -383,6 +383,18 @@ Missing evidence and pending planting remain Indeterminate. This is an
 in-memory supplied-rule API, not a new persisted legal-requirement format.
 See [`requirements/CONTRACT.md`](src/env/requirements/CONTRACT.md).
 
+### Public-projection twin recovery verifier (`ff-wp-09-zki.5`, `ff-wp-09-zki.6`)
+
+`arena::public_projection` defines `OpaqueIdMap`, `PublicStepProjection`, `PublicTranscript`,
+`FirstMismatch`, `TwinEquivalenceReport`, and `verify_twin_public_projection`. It verifies
+field-for-field pre-release public equivalence across twin sealed futures that share policy,
+principal, request class, world type, observable cut, spend ceiling, and seed coordinates
+while varying one hidden post-cut observation. Random opaque identifiers must be paired in
+a pre-frozen bijective `OpaqueIdMap`; unexpected envelope fields (`extra_fields`) are never
+stripped; single-admission and single-spend counts are enforced across interrupted commits
+and authenticated retries; and post-release differences must match the revealed post-cut
+observation.
+
 ## Public types and formats
 
 ### M0 sealer socket wire (BD-865)

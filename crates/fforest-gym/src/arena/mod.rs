@@ -8,6 +8,7 @@ pub mod crypto;
 pub mod layout;
 pub mod probe;
 pub mod protocol;
+pub mod public_projection;
 pub mod seal;
 pub mod toy;
 pub mod workload;

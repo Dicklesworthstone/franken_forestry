@@ -52,6 +52,17 @@ Projection state lives only in memory. The framework does not write a database, 
 previously exported state, or delete any storage. Domain-specific semantic admission, replay execution
 and forecast-registry policy are separate work.
 
+### Isolated Sim/Shadow authority recovery (`ff-wp-12-z8m.1`, `.2`)
+
+`authority_restore` provides `AnchoredDelegationHead`, `DispatchIntent`,
+`ExternalReceiverJournal` (persisted outside any restored local store), and per-principal
+`LocalAckStore` snapshots with canonical SHA-256 verification. It enforces `FFOREST-REF-329`
+(Shadow/Replay zero receiver sends), `308` (Real disabled, revoked head, changed plan,
+unauthorized principal), `313`/`.ref313` (cap breach while preserving `ReservedUnknown`),
+`324`/`.ref324` (expired quote), `331`/`.ref331` (moved epoch), and `218` (missing anchor).
+Reconciliation against the independent receiver ensures copied stale roots never expand caps
+or duplicate accepted effects. No live instruction is sent and no production authority is minted.
+
 ## Public types and formats
 
 The existing `CasStore`, `LedgerRecord`, `Frame`, `CommittedHead`, `ExpectedHead`, `CellJournal` and

@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod authority_restore;
 pub mod bundle;
 pub mod cas;
 mod ed25519;

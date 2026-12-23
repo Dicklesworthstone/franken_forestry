@@ -17,7 +17,9 @@ pub mod harvest_bucking;
 mod harvest_custody;
 mod haul;
 pub mod logging;
+pub mod mill_lot;
 mod record;
+pub mod sort_compliance;
 mod truck;
 
 pub use allocation::*;

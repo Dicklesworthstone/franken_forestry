@@ -195,6 +195,17 @@ Linux tests do not establish the separate aarch64-darwin portability gate. Kerne
 KernelCtl/identity/replicate key derivation, full EventClock/FMT-MKTOBS-1 codecs, ConfirmationTask freeze,
 KA-12's timing optimizer, forecast registration and sealed-world wiring remain outside this slice.
 
+### Deliverable-supply filters (`ff-wp-06-fyq.2`)
+
+`market::supply_filters` defines `FilterKind`, `RatioOrRange`, `SupplyFilter`,
+`WaterfallStep`, `SupplyWaterfall`, `reject_raw_fia_as_supply`, and
+`compute_supply_waterfall`. Raw FIA standing volume is never admitted directly as
+deliverable supply (`FFOREST-REF-210`). Filters must execute in canonical order
+(`Willingness`, `SetAside`, `SeasonalOperability`, `DiameterForm`, then `Capacity`
+applied last strictly as a minimum), propagating [`EvidenceClass`] via
+`fforest_claim::claim::evidence::meet` so any uncalibrated `[U]` or weaker filter
+caps the resulting waterfall's evidence class.
+
 ## Public types and formats
 
 MarketContext borrows caller-admitted UnitRegistry, MoneyBasisBook and FaUnitScales definitions.

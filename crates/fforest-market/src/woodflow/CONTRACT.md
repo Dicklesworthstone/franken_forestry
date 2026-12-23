@@ -159,6 +159,26 @@ physical ancestry; the check does not establish ownership, route or acceptance a
 persistent uniqueness across independent histories, or invoice/cash settlement. Run
 `cargo test -p fforest-market --test custody_extension --test harvest_custody --test harvest_stock`.
 
+### Executed vs prescribed sort compliance (`ff-wp-06-fyq.1`)
+
+`woodflow::sort_compliance` models `LoggerPayScheme` (`FlatPerTon`, `TieredSortBonus`,
+`PayAsCutShare`), uncalibrated `SortCompliance` world-condition families (`leak_pairs`),
+exact rational `evaluate_executed_sort`, deterministic BLAKE3 keyed per-stem compliance
+draws (`draw_executed_sort_keyed`), `BonusPayoffComparison` (paying iff recovered leakage
+strictly exceeds incremental bonus cost), and stump-to-ticket `SortAudit` ratios. All
+tonnage and leakage calculations preserve exact per-pair conservation
+(`prescribed == executed + leaked`) and never treat compliance as a fitted behavioral model.
+
+### Material lot moisture conversion and mill settlement reconciliation (`ff-wp-11-a07.2`, `.3`)
+
+`woodflow::mill_lot` composes `fforest_core::units::moisture` (`dry_from_wet`, `wet_from_dry`,
+`oven_dry_from_green`) with whole and split delivery billing, explicit rounding-residual
+allocation, residue single-service enforcement (`FFOREST-REF-172` / `.ref172`), shared-limit
+multi-debtor receivables, canonical P-8 snapshot reload after partial payment, and per-lot /
+per-debtor debit-credit reconciliation (`reconcile_lot_and_debtor_ledger`). Swapped wet/dry
+basis tags, missing cards, repeated economic services on the same residue, oversold dry mass,
+credit-limit overruns, and swapped debtor proceeds with equal consolidated totals are refused.
+
 ## Public types and formats
 
 The harvest_bucking module connects physical cuts to the supplied merchandising compiler and exact DP.

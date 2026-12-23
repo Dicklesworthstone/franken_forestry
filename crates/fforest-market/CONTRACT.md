@@ -40,6 +40,16 @@ additive. `scenario_costs` and `empty_scenario` provide explicitly supplied Sim 
 actual receipts or terminal inventory value. The precise scope and limits are in `src/value/CONTRACT.md`;
 regressions are in `tests/cash_merge.rs`.
 
+### Terminal-rights handoff reconciliation
+
+`value::reconcile` (`reconcile_terminal_handoff`, `solve_whole_ownership_successor`,
+`classify_terminal_advantage`, `LiabilityLedger`, `TerminalBounds`, `RobustVerdict`) pairs dated DCF
+valuation (`value::dcf::discounted_cash_flow`, propagating `185` double-counting and `190`
+partial-as-total) with mandatory carry admission (`require_carry_stated`, `147`), explicit discounted
+liability deduction, whole-ownership feasible joint successors under shared mill capacity (forbidding
+reusing an independent optimum twice against one shared slot), and strict `C + L > 0` / `C + U < 0`
+classification preserving exact ties, straddling intervals, and unknown endpoints.
+
 ## Public types and formats
 
 value exports RotationCash, RotationSchedule, mandatory Carry, CashBasis, checked CashDenominator,

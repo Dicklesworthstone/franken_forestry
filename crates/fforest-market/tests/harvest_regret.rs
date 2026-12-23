@@ -324,7 +324,7 @@ fn every_schedule_and_purchase_against_two_integer_cash_ledgers() {
                     let mut best = [None; 2];
                     for (s, c) in [4, cost].into_iter().enumerate() {
                         for (bid, payment) in offers.iter().enumerate() {
-                            for mask in 0usize..8 {
+                            for (mask, cell) in table[s][bid].iter_mut().enumerate() {
                                 rows += 1;
                                 let count = i128::from(mask.count_ones());
                                 let upfront = i128::from(payment.upfront_cents);
@@ -344,7 +344,7 @@ fn every_schedule_and_purchase_against_two_integer_cash_ledgers() {
                                     .map(|i| i128::from(gross[s][i]))
                                     .sum();
                                 let net = (receipts - bills) * AREA - upfront * ACRE;
-                                table[s][bid][mask] = Some(net);
+                                *cell = Some(net);
                                 best[s] = best[s].max(Some(net));
                             }
                         }

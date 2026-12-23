@@ -507,6 +507,17 @@ residual exactly once. `StockMarks::value_pair` requires the resolved marks
 in the terms and binds the schedule and balances to the DCF scenario.
 Standing wood affects only the continuation. It creates no operating payments.
 
+### Terminal-rights handoff reconciliation
+
+`value::reconcile` (`reconcile_terminal_handoff`, `solve_whole_ownership_successor`,
+`classify_terminal_advantage`, `LiabilityLedger`, `TerminalBounds`, `RobustVerdict`)
+combines `require_carry_stated` (`FFOREST-REF-147`), `value::dcf::discounted_cash_flow`
+(`FFOREST-REF-185` on overlapping disposal/terminal rights, `FFOREST-REF-190` on partial
+coverage asserted as total), discounted liability ledgers, exact whole-ownership feasible
+joint successors under shared mill-slot capacity (forbidding using an independent optimum
+twice against one shared slot), and strict `C + L > 0` / `C + U < 0` dominance that
+preserves exact zero ties, straddling intervals, and unknown endpoints.
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

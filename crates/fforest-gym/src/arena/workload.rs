@@ -1348,14 +1348,27 @@ fn step_real_annual_forest(
         }
     }
 
-    let closing_tpa: f64 = env
+    let closing_vol_units: i64 = env
         .slab()
         .keys()
         .iter()
         .filter_map(|k| env.slab().stand(k))
-        .map(|s| s.density().trees_per_acre)
-        .sum();
-    let volume_units = (harvested_tpa_total.round() as i64).saturating_add((closing_tpa / 10.0).round() as i64);
+        .map(|s| {
+            s.records()
+                .map(|t| {
+                    // Quantize closing geometry to tenths before exact integer arithmetic so
+                    // post-cut biological growth directly shifts standing volume deterministically
+                    // across x86_64 and aarch64.
+                    let dbh_tenth = i128::from((f64::from(t.dbh_in) * 10.0).round() as i64);
+                    let ht_tenth = i128::from((f64::from(t.ht_ft) * 10.0).round() as i64);
+                    let tpa_tenth = i128::from((f64::from(t.tpa) * 10.0).round() as i64);
+                    let vol = (dbh_tenth * dbh_tenth * ht_tenth * tpa_tenth) / 10_000_000;
+                    i64::try_from(vol).unwrap_or(i64::MAX)
+                })
+                .fold(0i64, i64::saturating_add)
+        })
+        .fold(0i64, i64::saturating_add);
+    let volume_units = (harvested_tpa_total.round() as i64).saturating_add(closing_vol_units);
     let score_cents = volume_units.saturating_mul(price_cents_per_m3);
     Ok((steps_executed, score_cents))
 }

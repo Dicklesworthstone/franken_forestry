@@ -11,6 +11,7 @@ pub mod capture;
 pub mod dcf;
 pub mod physical_cash;
 pub mod price_replay;
+pub mod reconcile;
 mod lev;
 mod record;
 pub mod stand_cash;

@@ -160,10 +160,10 @@ export interface Day {
 }
 
 /**
- * Has the graphics driver build the program for each material in `scene`, one at a time, with the page getting a turn in
- * between, then reads every program back. three.js finds out whether a program is built by asking the driver, and the
- * answer comes only once everything sent ahead of the question is done: asked about a whole scene at once, or left to the
- * first drawing, it holds up the page for as long as the whole scene takes to build.
+ * Has the graphics driver build the program for each material in `scene` and reads it back, one at a time, with the page
+ * getting a turn every 12 ms. three.js finds out whether a program is built by asking the driver, and the answer comes
+ * only once everything sent ahead of the question is done: asked about a whole scene at once, or left to the first
+ * drawing, it holds up the page for as long as the whole scene takes to build.
  */
 export async function compileEach(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
   // A material can need a different program on another kind of object, so one of each kind is built.
@@ -175,13 +175,30 @@ export async function compileEach(renderer: WebGLRenderer, scene: Scene, camera:
       if (!first.has(key)) first.set(key, o);
     }
   });
-  for (const o of first.values()) {
-    await renderer.compileAsync(o, camera, scene);
+  // Where the driver can say whether a program is built without waiting for it, the page goes on until it is. Elsewhere
+  // reading it back waits for that one program, and `compileAsync` would only add a pause of its own to each.
+  const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+  let start = performance.now();
+  const rest = async () => {
+    if (performance.now() - start < 12) return;
     await breathe();
+    start = performance.now();
+  };
+  for (const o of first.values()) {
+    for (const m of renderer.compile(o, camera, scene)) {
+      const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean; getUniforms(): unknown } }).currentProgram;
+      while (parallel && p && !p.isReady()) {
+        await new Promise((res) => setTimeout(res, 5));
+        start = performance.now();
+      }
+      p?.getUniforms();
+    }
+    await rest();
   }
+  // A material drawn on two kinds of object has a program for each, and only the last is the material's own.
   for (const p of renderer.info.programs ?? []) {
     p.getUniforms();
-    await breathe();
+    await rest();
   }
 }
 /** The same for materials not yet in any scene. Only for those whose program does not depend on what they are drawn

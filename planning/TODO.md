@@ -93,7 +93,10 @@ and a zip of the source.
   - [x] Redraw the lidar scene as soon as it is resized, so it never shows blank.
   - [x] Compare with the live site, built alone and scrolled whole, at desktop
     and phone sizes, the builds taking turns (numbers in the commit).
-  - [ ] Ship and test it live.
+  - [x] Ship it (`54264d95`) and test it live: Chrome and WebKit passed.
+  - [ ] Build each program without a pause per material: on `54264d95` Firefox
+    brought the truck alive after 23.8 s, against 5.8 s before. Ship it and
+    test it live in all three browsers.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

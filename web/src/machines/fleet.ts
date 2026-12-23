@@ -2,9 +2,10 @@
  * The log truck as a fleet sees it: the same cab, hood, chassis and trailer as the truck you can open up, without the
  * parts too small to see from the air. Every tractor, trailer and wheel is one shape drawn many times.
  */
+import { pace } from "../figures/lib";
 import { HALF_TRACK, TIRE } from "./axles";
 import { box, BLACK, CAST, CHROME, circle, paint, Piece, place, plate, RUBBER, turned } from "./parts";
-import { cab, DECK, frameRails, heap, HITCH, hood, LOGS_AT, logMesh, outfit, POLISHED, STEER_X, trailerBody, TRAILER } from "./truck";
+import { cab, DECK, frameRails, HITCH, hood, LOGS_AT, logMesh, outfit, POLISHED, stack, STEER_X, trailerBody, TRAILER } from "./truck";
 
 /** Bodywork in this colour takes the colour of its own truck. */
 export const LIVERY = "#ff00ff";
@@ -59,9 +60,9 @@ export { TIRE };
 /** Thickness of the butts for each product, in metres of radius: the thinnest, and how much thicker they run. */
 export const SIZES = { saw: [0.165, 0.05], chip: [0.115, 0.035], pulp: [0.082, 0.03] } as const;
 /** A load of one product, settled between the standards. Placed from the kingpin. */
-export function load(kind: keyof typeof SIZES, dice: () => number) {
+export async function load(kind: keyof typeof SIZES, dice: () => number) {
   const [thin, spread] = SIZES[kind];
-  const logs = heap(24500, dice, thin, spread);
+  const logs = await pace(stack(24500, dice, thin, spread), 12);
   const { g } = logMesh(logs, kind === "pulp" ? 7 : 10, kind === "pulp" ? 2 : 4);
   g.applyMatrix4(place(LOGS_AT, DECK, 0));
   return g;

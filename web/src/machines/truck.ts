@@ -6,6 +6,7 @@
  * deep with 5-inch by 8-foot standards. Every part that moves is placed by a number from the Rust simulation.
  */
 import { BufferAttribute, BufferGeometry, Euler, GLSL3, Matrix4, Mesh, NoBlending, RawShaderMaterial, Vector3, Vector4, type Group, type Object3D, type WebGLRenderer } from "three";
+import { pace } from "../figures/lib";
 import { BARK, bakeBark } from "../nature/bark";
 import { LIGHT } from "../nature/light";
 import { drives, HALF_TRACK, TIRE } from "./axles";
@@ -135,9 +136,10 @@ interface Log {
 const radius = (l: Log, t: number) => l.top + (l.butt - l.top) * (0.82 * (1 - t) + 0.18 * (1 - t) ** 6);
 /**
  * Drops stems one after another between the standards and lets them roll until they lie still: each presses on the ones
- * it touches at both bunks and in the middle, and none may sink into another.
+ * it touches at both bunks and in the middle, and none may sink into another. Written as steps, one a stem, so that a page
+ * can let other work in between.
  */
-export function heap(mass: number, u: () => number, thin = 0.135, spread = 0.055): Log[] {
+export function* stack(mass: number, u: () => number, thin = 0.135, spread = 0.055): Generator<unknown, Log[]> {
   const logs: Log[] = [];
   const [HALF, SPOTS] = [1.135, [0.06, 0.5, 0.94]];
   for (let sum = 0; sum < mass; ) {
@@ -201,6 +203,7 @@ export function heap(mass: number, u: () => number, thin = 0.135, spread = 0.055
           }
       }
     }
+    yield;
   }
   // Bottom first, so a lighter load leaves the top ones off.
   return down.sort((a, b) => a.ends[0][1] + a.ends[1][1] - b.ends[0][1] - b.ends[1][1]);
@@ -477,9 +480,9 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   await rest?.();
   const motor = engine(shop, chassis.inner, cut, lift);
   await rest?.();
-  const box_ = gearbox(shop, chassis.inner, cut, shifts);
+  const box_ = await gearbox(shop, chassis.inner, cut, shifts, rest);
   await rest?.();
-  const axles = drives(shop, root, cut);
+  const axles = await drives(shop, root, cut, rest);
   await rest?.();
 
   /* Steer axle, its springs and its wheels. */
@@ -642,7 +645,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   shop.add(tilting, feet);
 
   /* The logs. */
-  const logs = heap(full, dice);
+  const logs = await pace(stack(full, dice), 12);
   const sides = fine > 512 ? 26 : 14;
   const { g: logShape, size } = logMesh(logs, sides, 10);
   const skins = bakeBark(renderer, fine);

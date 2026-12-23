@@ -24,9 +24,16 @@ const figures: Record<string, () => Promise<Figure>> = {
   gym: () => import("../figures/gym"),
 };
 
+/** How many figures are being built. Scenes already on screen draw slowly meanwhile for a reason that has nothing to do
+ *  with them; `pixels` in figures/lib reads this so that they do not take it for a slow device. */
+const busy = (by: number) => {
+  const html = document.documentElement;
+  html.dataset.building = String(Number(html.dataset.building ?? 0) + by);
+};
 async function mount(el: HTMLElement) {
   const load = figures[el.dataset.fig!];
   if (!load) return;
+  busy(1);
   try {
     await (await load()).default(el);
     el.dataset.ready = "";
@@ -36,20 +43,28 @@ async function mount(el: HTMLElement) {
     note.className = "noscript";
     note.textContent = "This didn’t load. Reloading the page usually brings it back.";
     el.append(note);
+  } finally {
+    busy(-1);
   }
 }
 
-const near = new IntersectionObserver(
-  (entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      near.unobserve(e.target);
-      void mount(e.target as HTMLElement);
-    }
-  },
-  { rootMargin: "900px 0px" },
-);
-for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) near.observe(el);
+/** Starts a figure once it comes within `margin` of the screen. */
+const within = (margin: string) => {
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        near.unobserve(e.target);
+        void mount(e.target as HTMLElement);
+      }
+    },
+    { rootMargin: `${margin} 0px` },
+  );
+  return near;
+};
+// The 3D scenes take a few seconds to build, done in short pieces so the page keeps moving, so they start further off.
+const [near, far] = [within("900px"), within("1800px")];
+for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (["truck", "haul", "lidar"].includes(el.dataset.fig!) ? far : near).observe(el);
 
 // Sample commands: one at a time.
 for (const tabs of document.querySelectorAll<HTMLElement>("[data-tabs]"))

@@ -16,9 +16,39 @@ and a zip of the source.
 - [x] Use the truck in the haul scene, with a loader and skidder on the landing.
 - [ ] Log loader chapter: hydraulic cylinders, slew ring and pinion, and a
   grapple that carries logs. The machine already works in the haul scene.
+  - [x] Stop the grapple turning over, a log rolling out of the jaws, and the
+    long waits over the trailer.
+  - [x] Keep spare logs in the pile so the tips find a gap more often.
+  - [x] Turn held logs with the boom, so their ends stay clear of the cab.
+  - [x] Read wasm memory after each step. A step that made it grow could stop
+    the dispatch scene that is live now.
+  - [x] Cap the physics in each frame and show the speed really reached.
+  - [x] Let a sunk tine, and a log pressed on its neighbor, resist turning.
+  - [x] Hang held logs closer to level. In six test loads, 5 swings tipped them
+    past 25 degrees, down from 14. Some still slide out.
+  - [x] Have the operator lift logs over the standards before their ends arrive,
+    and look along the whole log for one that is too low.
+  - [x] Ease off the swing for a low log instead of stopping dead, and take a
+    badly tilted load back to the pile for a better hold.
+  - [x] Try remembering where the jaws came up empty. Some loads got better and
+    one no longer filled, so it is out.
+  - [x] Fill the truck at every end of the three sliders, and at ten settings
+    near the start.
+  - [ ] Pass the crate's own tests on the shipped source.
+  - [ ] Check that no log enters the loader. In one load of 20-inch logs, a log
+    lay up to 10 cm inside a stabilizer leg and foot for 17 seconds, so the
+    legs are solid now. Measure all 18 loads on the new build.
+  - [ ] Correct the truck tires to the 478 turns a mile their maker lists.
+  - [ ] Say in the physics source where each size comes from.
+  - [x] Check the dispatch scene again with the new build.
+  - [x] Take the chapter's still and reserve its height.
+  - [x] Look at it at desktop and phone width and with reduced motion.
+  - [ ] Pack the source, run every check, push, deploy and test it live.
 - [x] Mill yard: log deck chain and sprockets, drum debarker and ring gear.
 - [x] Trees in the haul scene use the new pines. The lidar scene is real laser
   points and has no tree models.
+- [x] Keep an opened bookmark in place in Safari while the charts above it
+  settle (`b89df15c`, live).
 - [x] Give the young pines beside the road a shape of their own, with every shoot
   at its true size. They were grown trees scaled down and looked like bushes.
 - [x] Let the truck's chrome reflect the forest edge. It saw only grass and
@@ -28,6 +58,42 @@ and a zip of the source.
   when the stand is thinned or harvested.
 - [x] Settle the dispatch trucks' log loads in half the time, to the same heaps
   to the last bit. One load held the page for 0.2 s while the scene loaded.
+- [ ] Make the loader's grabs hold more often (ff-cvmy): no load of the 18 with
+  more than 8 empty grabs.
+  - [x] Watch empty grabs end-on. In one, the tips came down on the top logs
+    instead of between them, and rose 25 cm as the jaws closed.
+  - [ ] Report where the operator meant the grapple to go, to tell bad aim from
+    a bad plan (diagnostic build, in a copy of the crate).
+  - [x] Compare the planner's landing heights with the real ones. Judging by the
+    jaw's whole outline closes only 2 to 5 cm of a 10 to 40 cm gap.
+  - [x] Measure how far the grapple really leans as it lands. The planner allows
+    21.7 cm between the tips; over 52 landings of one load the tips differed by
+    1 to 6 cm (tenth to ninetieth percentile). Lowering cannot lean it: the
+    boom's end would have to move about 2 m sideways for each radian.
+  - [ ] Try the planner with the lean the grapple really takes, and with the
+    whole outline, on the 18 loads (settings in the diagnostic build). With 3 cm
+    the six hardest loads had 5 to 21 empty grabs; compare with 21.7 cm.
+- [ ] Fix the live dispatch scene reading wasm memory before a step that can grow
+  it (`crew.ts`; in the loader release and the speed release). The live build
+  did not grow there in 121,075 steps, so no page has hit it yet.
+- [ ] Keep the page moving while the 3D scenes build, without changing how
+  anything looks (owner's request, 2026-12-22).
+  - [x] Audit a desktop scroll: long tasks by figure, slow frames, canvas
+    sharpness, flashes (the flash finder misread scroll lag; fixed).
+  - [x] Settle the loader's pile and the truck's drive in pieces the page can
+    draw between; the pile comes out the same to the bit.
+  - [x] Settle the log heaps one stem at a time; build the gearbox and axles in
+    parts.
+  - [x] Build shader programs one material at a time and read them back before
+    the first drawing (one read stalled the page 0.3 s).
+  - [x] Let a frame be drawn after about 24 ms of building: `scheduler.yield`
+    alone ran three pieces back to back with no frame between.
+  - [x] Keep the hero and truck from dropping resolution for good because
+    another figure was building.
+  - [x] Redraw the lidar scene as soon as it is resized, so it never shows blank.
+  - [x] Compare with the live site, built alone and scrolled whole, at desktop
+    and phone sizes, the builds taking turns (numbers in the commit).
+  - [ ] Ship and test it live.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

@@ -12,7 +12,7 @@ import { Forest, ROW } from "../nature/forest";
 import { lay, rise as ground } from "../nature/ground";
 import { Studio } from "../nature/light";
 import { wind, type Wind } from "../nature/wind";
-import { $, breathe, clamp, fit, fmt, loop, mix, range, reduced, rng, seg, smooth, spent } from "./lib";
+import { $, breathe, clamp, fit, fmt, loop, mix, pixels, range, reduced, rng, seg, smooth, spent } from "./lib";
 import { patch } from "./patch";
 import { rendererFor } from "./renderer";
 
@@ -387,23 +387,15 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   /* A phone or an old laptop that cannot keep up gets fewer pixels, never fewer trees. */
   let full = 1;
   let share = 1;
-  let frames = 0;
-  let took = 0;
-  const keepUp = (dt: number) => {
-    frames++;
-    // The first frames compile shaders and say nothing about the rest.
-    if (frames > 20) took += dt;
-    if (frames < 65) return;
-    if (took / 45 > 0.026) {
-      if (share > 0.5) {
-        share *= 0.78;
-        renderer.setPixelRatio(full * share);
-        size();
-      } else castEvery = Math.min(6, castEvery + 1);
+  // Once it is down to half the pixels, the shadows are cast less often instead.
+  const keepUp = pixels((less) => {
+    if (less === share) castEvery = Math.min(6, castEvery + 1);
+    else {
+      share = less;
+      renderer.setPixelRatio(full * share);
+      size();
     }
-    frames = 20;
-    took = 0;
-  };
+  });
   const blow = (dt: number) => {
     if (!air) return;
     const { sway, limbs } = air.step(dt);

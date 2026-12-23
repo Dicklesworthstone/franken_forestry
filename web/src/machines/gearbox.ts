@@ -22,7 +22,7 @@ const HALF = 0.013;
 const TRAVEL = 0.02;
 export const OUTPUT_X = 3.5;
 
-export function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shifts: (a: number, b: number) => ArrayLike<number>) {
+export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shifts: (a: number, b: number) => ArrayLike<number>, rest?: () => Promise<void>) {
   const home = shop.group(parent, 0, CRANK_Y, 0);
   const inside = shop.group(home);
   const add = (p: Piece, open = 0.6, to: Object3D = inside) => shop.add(to, p, { open, casts: false }).mesh;
@@ -71,6 +71,7 @@ export function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shifts: (
     return mesh;
   });
 
+  await rest?.();
   /* Main shaft, splined for the collars, with the gear that feeds the back half. */
   const main = new Piece();
   const spline = cut(28, 0.0017, 0, { steps: 3 });
@@ -91,6 +92,7 @@ export function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shifts: (
     return add(p);
   });
 
+  await rest?.();
   /* Back half: two more countershafts, the low gear, and the output shaft. */
   const behind = new Piece();
   behind.add(turned([[3.6, 0], [3.6, 0.02], [3.64, 0.02], [3.645, 0.027], [3.79, 0.027], [3.795, 0.0175], [3.8, 0.0175], [3.8, 0]], 28), GROUND);
@@ -127,6 +129,7 @@ export function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shifts: (
     return { g, x, mesh: shop.add(g, collarShape, { open: 0.6, casts: false }).mesh };
   });
 
+  await rest?.();
   /* The left half of the case, and the walls that carry the bearings. */
   const shell = new Piece(0);
   const half: Point[] = [[0, 0.195], [-0.13, 0.195], [-0.265, 0.12], [-0.285, 0.05], [-0.285, -0.07], [-0.25, -0.15], [-0.15, -0.2], [0, -0.205]];

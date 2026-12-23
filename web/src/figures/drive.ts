@@ -12,7 +12,7 @@ import { Studio } from "../nature/light";
 import { machines } from "../nature/machines";
 import { AHEAD, BEHIND, CLEARING, GAP, LANE, Road } from "../nature/road";
 import { wind } from "../nature/wind";
-import { breathe, clamp, fit, loop, mix, reduced, rng } from "./lib";
+import { breathe, clamp, fit, loop, mix, pace, pixels, reduced, rng } from "./lib";
 import { rendererFor } from "./renderer";
 
 export type Look = "truck" | "engine" | "gearbox" | "axles" | "load";
@@ -123,10 +123,16 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   const settleIn = (seconds: number) => {
     for (let t = 0; t < seconds; t += 0.05) step(0.05);
   };
-  for (let i = 0; i < 10; i++) {
-    settleIn(3);
-    await breathe();
-  }
+  // Half a minute of driving before anyone looks, with the page getting a turn every few milliseconds.
+  await pace(
+    (function* () {
+      for (let i = 0; i < 610; i++) {
+        step(0.05);
+        yield;
+      }
+    })(),
+    12,
+  );
   const lorry = await truck({ shop, scene, renderer, cut, lift, shifts: m.shifts, dice: rng(7), rest: breathe, full: FULL, bark: small ? 512 : 1024 });
   lorry.pile(first.logs);
 
@@ -274,22 +280,21 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     studio.render(scene, camera);
   };
 
-  /* Fewer pixels, never fewer parts, on a machine that cannot keep up. */
-  let [full, share, frames, took] = [1, 1, 0, 0];
+  /* Fewer pixels, never fewer parts, on a machine that cannot keep up; never fewer than 0.6 to a pixel of the page. */
+  let [full, share] = [1, 1];
   const size = () => {
     renderer.setPixelRatio(full * share);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     studio.resize(canvas.width, canvas.height);
   };
-  const keepUp = (dt: number) => {
-    if (++frames > 20) took += dt;
-    if (frames < 60) return;
-    if (took / 40 > 0.026 && share > 0.5) {
-      share *= 0.8;
+  const keepUp = pixels(
+    (less) => {
+      if (less === share || full * less < 0.6) return;
+      share = less;
       size();
-    }
-    [frames, took] = [20, 0];
-  };
+    },
+    { window: 40, step: 0.8, floor: 0.4 },
+  );
 
   const steady = (n: string) => weight[n] ? mean[n]! / weight[n]! : read(n);
   let said = 0;

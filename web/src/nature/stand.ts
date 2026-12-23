@@ -11,6 +11,7 @@ import {
 } from "three";
 import { breathe, rng } from "../figures/lib";
 import { frame, grow, LEAVES, leafPicture, myrtle, oak, sweetgum, type Habit } from "./gum";
+import { prepare } from "./light";
 import { bakeNeedles } from "./needles";
 import { pine } from "./pine";
 
@@ -271,6 +272,7 @@ export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, sh
   const camera = new OrthographicCamera();
   const before = { auto: renderer.autoClear, shadow: renderer.shadowMap.enabled, clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(), tone: renderer.toneMapping };
   renderer.shadowMap.enabled = false;
+  await prepare(renderer, camera, [...Object.values(looks), ...Object.values(cuts), copy]);
 
   /** Each shape's half width and height, for the drawing. */
   const sizes: Vector4[] = [];

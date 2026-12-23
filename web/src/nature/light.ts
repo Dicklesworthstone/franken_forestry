@@ -22,6 +22,8 @@ import {
   Vector3,
   WebGLRenderTarget,
   type Camera,
+  type Material,
+  type Object3D,
   type PerspectiveCamera,
   type WebGLRenderer,
 } from "three";
@@ -157,6 +159,41 @@ export interface Day {
   blur?: number;
 }
 
+/**
+ * Has the graphics driver build the program for each material in `scene`, one at a time, with the page getting a turn in
+ * between, then reads every program back. three.js finds out whether a program is built by asking the driver, and the
+ * answer comes only once everything sent ahead of the question is done: asked about a whole scene at once, or left to the
+ * first drawing, it holds up the page for as long as the whole scene takes to build.
+ */
+export async function compileEach(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
+  // A material can need a different program on another kind of object, so one of each kind is built.
+  const first = new Map<string, Object3D>();
+  scene.traverse((o) => {
+    const m = (o as Mesh).material as Material | Material[] | undefined;
+    for (const k of !m ? [] : Array.isArray(m) ? m : [m]) {
+      const key = `${k.uuid} ${o.type} ${o.receiveShadow}`;
+      if (!first.has(key)) first.set(key, o);
+    }
+  });
+  for (const o of first.values()) {
+    await renderer.compileAsync(o, camera, scene);
+    await breathe();
+  }
+  for (const p of renderer.info.programs ?? []) {
+    p.getUniforms();
+    await breathe();
+  }
+}
+/** The same for materials not yet in any scene. Only for those whose program does not depend on what they are drawn
+ *  into or with, such as `RawShaderMaterial`. */
+export async function prepare(renderer: WebGLRenderer, camera: Camera, materials: RawShaderMaterial[]) {
+  const all = new Scene();
+  const shape = new PlaneGeometry();
+  for (const m of materials) all.add(new Mesh(shape, m));
+  await compileEach(renderer, all, camera);
+  shape.dispose();
+}
+
 export class Studio {
   /** Shared by every material in the scene. */
   readonly uniforms: Record<string, { value: unknown }>;
@@ -256,7 +293,7 @@ export class Studio {
       s.add(new Mesh(this.screen.geometry, m));
       return s;
     });
-    await Promise.all([this.renderer.compileAsync(scene, camera), ...[...casters, ...passes].map((s) => this.renderer.compileAsync(s, this.sunCamera))]);
+    for (const [s, eye] of [[scene, camera], ...[...casters, ...passes].map((c) => [c, this.sunCamera])] as [Scene, Camera][]) await compileEach(this.renderer, s, eye);
     if (!this.main) this.resize(8, 8);
     // The first drawing also hands every shape to the graphics card, so it goes a few shapes at a time.
     for (const [from, eye, target] of [[scene, camera, this.main], ...casters.map((c) => [c, this.sunCamera, this.shade])] as [Scene, Camera, WebGLRenderTarget][]) {

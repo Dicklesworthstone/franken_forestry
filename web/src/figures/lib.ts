@@ -43,8 +43,21 @@ export function finish<T>(steps: Generator<unknown, T>): T {
   }
 }
 
-/** Gives the page a moment: input and painting get a turn, then the work goes on at the same priority. */
+/** When work that paused for the page last let the browser draw. */
+let drawnAt = 0;
+/**
+ * Gives the page a moment: input gets a turn, then the work goes on at the same priority. `scheduler.yield` alone hands
+ * the work back before the browser draws again, so a long build would hold every scene and every entrance on the page
+ * still for a tenth of a second at a time. After about a frame and a half of work, it waits for a frame to be drawn.
+ */
 export const breathe = (): Promise<void> => {
+  if (typeof requestAnimationFrame === "function" && typeof document === "object" && document.visibilityState === "visible" && performance.now() - drawnAt > 24)
+    return new Promise((res) =>
+      requestAnimationFrame(() => {
+        drawnAt = performance.now();
+        setTimeout(res, 0);
+      }),
+    );
   const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   return s?.yield ? s.yield() : new Promise((res) => setTimeout(res, 0));
 };
@@ -137,6 +150,35 @@ export function loop(root: Element, draw: (dt: number, now: number) => void, run
       once = true;
       wake();
     },
+  };
+}
+
+/** Whether the page is building a figure (client/home.ts counts them). */
+const busy = () => Number(document.documentElement.dataset.building ?? 0) > 0;
+
+/**
+ * Says when a scene should draw fewer pixels: never fewer parts. It looks at stretches of `window` frames and lowers the
+ * share by `step` when the middle frame of a stretch took longer than `slow` seconds. A stretch that overlaps a figure
+ * being built, or the first frames, which compile shaders, counts for nothing, and the middle frame ignores the odd frame
+ * held up by other work. Calls `slower` with the new share, or with the same share once the floor is reached.
+ */
+export function pixels(slower: (share: number) => void, { window = 45, slow = 0.026, step = 0.78, floor = 0.5 } = {}) {
+  let share = 1;
+  let skip = 20;
+  let spoiled = false;
+  const took: number[] = [];
+  return (dt: number) => {
+    if (skip > 0) return void skip--;
+    if (busy()) spoiled = true;
+    took.push(dt);
+    if (took.length < window) return;
+    took.sort((a, b) => a - b);
+    const middle = took[took.length >> 1]!;
+    took.length = 0;
+    if (spoiled) return void (spoiled = false);
+    if (middle <= slow) return;
+    share = Math.max(floor, share * step);
+    slower(share);
   };
 }
 

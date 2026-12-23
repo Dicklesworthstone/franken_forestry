@@ -265,9 +265,13 @@ export function shafts(shop: Workshop, root: Object3D) {
 }
 
 /** Both drive axles, for a parent whose origin is on the ground between them. */
-export function drives(shop: Workshop, root: Object3D, cut: Cutter) {
+export async function drives(shop: Workshop, root: Object3D, cut: Cutter, rest?: () => Promise<void>) {
   const homes = [0.66, -0.66].map((x) => shop.group(root, x, TIRE, 0));
-  const both = homes.map((h, i) => axle(shop, h, cut, i === 0));
+  const both: ReturnType<typeof axle>[] = [];
+  for (const [i, h] of homes.entries()) {
+    both.push(axle(shop, h, cut, i === 0));
+    await rest?.();
+  }
   const join = shafts(shop, root);
   const m = [new Matrix4(), new Matrix4(), new Matrix4()];
   const wrap = (a: number, step: number) => a - step * Math.round(a / step);

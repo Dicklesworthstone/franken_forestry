@@ -165,15 +165,18 @@ export default async function (root: HTMLElement) {
   let pitch = 0.34;
   let held = false;
   let idle = 0;
-  const ticker = loop(view, (dt) => {
-    idle += dt;
-    if (renderer && !held && !reduced && idle > 2.5) yaw += dt * 0.07;
+  const show = () => {
     const narrow = camera.aspect < 1;
     const far = narrow ? 310 : 236;
     turn.rotation.y = yaw;
     camera.position.set(0, Math.sin(pitch) * far + 8, Math.cos(pitch) * far);
     camera.lookAt(0, narrow ? 16 : 3, 0);
     draw(shared.size.value, shared.dpr.value);
+  };
+  const ticker = loop(view, (dt) => {
+    idle += dt;
+    if (renderer && !held && !reduced && idle > 2.5) yaw += dt * 0.07;
+    show();
   }, !!renderer && !reduced);
   fit(
     canvas,
@@ -184,6 +187,8 @@ export default async function (root: HTMLElement) {
       camera.updateProjectionMatrix();
       shared.dpr.value = r;
       shared.size.value = h * (w < h ? 1.35 : 0.8);
+      // A new size empties the canvas, so it is drawn again now, before the page shows it blank.
+      show();
       ticker.poke();
     },
     renderer ? 2 : 1.5,

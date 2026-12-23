@@ -11,7 +11,7 @@ import { AFT, arch, barrel, bigWheel, boom, CARRY, EAR, EMPTY, FOOT, FORE, front
 import { logMesh } from "../machines/truck";
 import type { Machines } from "../nature/machines";
 import { Kit, UP, V } from "./kit";
-import { rng } from "./lib";
+import { pace, rng } from "./lib";
 
 export interface Site {
   scene: Scene;
@@ -113,7 +113,8 @@ export async function logLoader({ scene, solid, small, rest }: Site, cut: Cutter
     rig.pose(read);
     if (!job) return;
     const n = Math.min(MOST, job.count());
-    const f = new Float32Array(m!.memory.buffer, job.logs(), n * 8);
+    const from = job.logs();
+    const f = new Float32Array(m!.memory.buffer, from, n * 8);
     for (let i = 0; i < n; i++) {
       const o = i * 8;
       if (f[o + 7] === 2) aboard.add(i);
@@ -141,17 +142,32 @@ export async function logLoader({ scene, solid, small, rest }: Site, cut: Cutter
     step(1 / 60);
   };
   const step = (dt: number) => {
-    if (job) now = new Float32Array(m!.memory.buffer, job.step(dt), names.length).slice();
+    if (job) {
+      // The step can make the memory grow, and that throws the old buffer away, so it is read afterwards.
+      const at = job.step(dt);
+      now = new Float32Array(m!.memory.buffer, at, names.length).slice();
+    }
     show();
   };
   post.updateMatrixWorld(true);
   begin(0.7);
-  // Let the pile settle and the first swing begin before anyone looks.
-  if (job)
-    for (let i = 0; i < (small ? 5 : 14); i++) {
-      step(0.5);
-      await rest();
-    }
+  // Let the pile settle and the first swing begin before anyone looks: seven seconds of the simulation, a hundredth of a
+  // second at a time, with the page getting a turn every few milliseconds. Each call is a whole number of the
+  // simulation's own steps, so the pile comes out as it would in one go. Nobody sees it until the end, so it is drawn then.
+  // `begin` set the job, which TypeScript cannot see.
+  const busy = job as Job | null;
+  if (busy) {
+    await pace(
+      (function* () {
+        for (let i = 0; i < (small ? 250 : 700); i++) {
+          busy.step(0.01);
+          yield;
+        }
+      })(),
+      12,
+    );
+    step(0);
+  }
 
   /* When the truck pulls out its load goes with it. */
   let ride: { by: Matrix4; logs: Map<number, Matrix4> } | null = null;

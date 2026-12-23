@@ -151,42 +151,51 @@ export function heap(mass: number, u: () => number, thin = 0.135, spread = 0.055
     sum += l.mass;
     logs.push(l);
   }
-  const at = (l: Log, t: number): Point => [l.ends[0][0] + (l.ends[1][0] - l.ends[0][0]) * t, l.ends[0][1] + (l.ends[1][1] - l.ends[0][1]) * t];
+  /** One coordinate of a stem's middle, `t` of the way along it: 0 is across the trailer and 1 is up. */
+  const at = (l: Log, t: number, way: 0 | 1) => l.ends[0][way] + (l.ends[1][way] - l.ends[0][way]) * t;
   const push = (l: Log, t: number, dz: number, dy: number) => {
     const k = 1 / ((1 - t) ** 2 + t * t);
-    for (const [e, w] of [[0, 1 - t], [1, t]] as const) {
-      l.ends[e][0] += dz * w * k;
-      l.ends[e][1] += dy * w * k;
-    }
+    l.ends[0][0] += dz * (1 - t) * k;
+    l.ends[0][1] += dy * (1 - t) * k;
+    l.ends[1][0] += dz * t * k;
+    l.ends[1][1] += dy * t * k;
   };
   const down: Log[] = [];
+  /** The radius of each log in `down` at each spot. */
+  const thick: number[][] = [];
   for (const l of logs) {
     const z = (u() * 2 - 1) * (HALF - 0.2);
     const y = Math.max(0, ...down.map((d) => Math.max(d.ends[0][1], d.ends[1][1]))) + 0.45;
     l.ends = [[z, y], [z + (u() - 0.5) * 0.12, y]];
+    const mine = SPOTS.map((t) => radius(l, t));
     down.push(l);
+    thick.push(mine);
     for (let k = 0; k < 90; k++) {
       // Gravity, eased off as the log comes to rest.
       const fall = k < 60 ? 0.022 : 0.006;
       l.ends[0][1] -= fall;
       l.ends[1][1] -= fall;
       for (let pass = 0; pass < 3; pass++) {
-        for (const t of SPOTS)
-          for (const o of down) {
-            if (o === l) continue;
-            const [a, b] = [at(l, t), at(o, t)];
-            const [dz, dy] = [a[0] - b[0], a[1] - b[1]];
+        for (let i = 0; i < SPOTS.length; i++)
+          for (let j = 0; j < down.length - 1; j++) {
+            const [t, o] = [SPOTS[i]!, down[j]!];
+            const room = mine[i]! + thick[j]![i]! + 0.002;
+            const dy = at(l, t, 1) - at(o, t, 1);
+            if (Math.abs(dy) >= room) continue;
+            const dz = at(l, t, 0) - at(o, t, 0);
+            if (Math.abs(dz) >= room) continue;
             const far = Math.hypot(dz, dy) || 1e-4;
-            const over = radius(l, t) + radius(o, t) + 0.002 - far;
+            const over = room - far;
             if (over <= 0) continue;
             // Logs already down give way a little, the new one the rest.
             push(l, t, (dz / far) * over * 0.94, (dy / far) * over * 0.94);
             push(o, t, (-dz / far) * over * 0.06, (-dy / far) * over * 0.06);
           }
-        for (const o of down)
-          for (const t of SPOTS) {
-            const [z, y] = at(o, t);
-            const r = radius(o, t);
+        for (let j = 0; j < down.length; j++)
+          for (let i = 0; i < SPOTS.length; i++) {
+            const [t, o, r] = [SPOTS[i]!, down[j]!, thick[j]![i]!];
+            const z = at(o, t, 0);
+            const y = at(o, t, 1);
             if (y < r) push(o, t, 0, r - y);
             if (Math.abs(z) > HALF - r) push(o, t, Math.sign(z) * (HALF - r) - z, 0);
           }

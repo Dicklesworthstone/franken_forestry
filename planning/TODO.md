@@ -26,6 +26,8 @@ and a zip of the source.
 - [x] Give the forest-edge saplings behind the headline stand their own shape,
   and open up the far crowns so they stop reading as solid paper cut-outs
   when the stand is thinned or harvested.
+- [x] Settle the dispatch trucks' log loads in half the time, to the same heaps
+  to the last bit. One load held the page for 0.2 s while the scene loaded.
 - [ ] Retake the still pictures and share images.
 - [ ] Say on the bead what is modelled and what is simplified.
 

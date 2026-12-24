@@ -137,7 +137,8 @@ and a zip of the source.
           that comes after: in the six in-jaw swings followed through, the
           log starts to tip 0.6 to 2.2 s into the swing, before the machine
           turns faster than 0.1 rad/s, with the jaws moving at about 1
-          m/s2. It tips and slides out along its length together, starting
+          m/s2. It tips and slides out along its length together (the slide
+          is not shown; see the correction below), starting
           0.01 to 0.43 m off its middle, mostly without turning flat in the
           jaws (one turned 1.2 rad), and the jaws open a little as it goes
           (0.46 to 0.63 in one). So limiting the swing would not help. Of
@@ -153,25 +154,39 @@ and a zip of the source.
           single-log carries, none turned past the limit in the jaws, 4
           with the grapple hanging steep. Of the 6 followed through, the 5
           held on the tips (a tine within 6 cm of its tip, below -0.79 on
-          the jaw) all crept along their length, 12 to 28 cm in the first
-          six seconds, and tilted further as they went (by 0.09 to 0.26,
-          one to 0.35). The one held higher rose into the bowl and did
-          neither. On the tips the squeeze stays full, about 100 kN on
-          three or four tines against a log of roughly 4 to 6 kN (by its
-          size), and most tines sit at 85 to 100% of their friction
-          throughout. So the friction is nearly all spent and a pull of a
-          kilonewton or two along the log still slides it. Most likely it
-          is spent across the log, by the sideways spring left from
-          closing; which way it points is not recorded.
-        - [ ] Candidate E: a tine sunk into bark slides across the log along
+          the jaw) tilted further as they went (by 0.09 to 0.26, one to
+          0.35); the one held higher rose into the bowl and did not. On
+          the tips the squeeze stays full, about 100 kN on three or four
+          tines against a log of roughly 4 to 6 kN (by its size), and
+          most tines sit at 85 to 100% of their friction throughout.
+          Correction: this item first said those logs crept 12 to 28 cm
+          along their length. That was the log's middle measured from the
+          hinge along the log, which moves with tilt alone, as the log
+          hangs about a metre below the hinge. Where each tine touches,
+          the logs slid 0 to 5 cm in the six seconds. So they tip in the
+          jaws without sliding out. The same measure gave the 4.5 cm/s
+          above and the "slides out along its length" of the trace above,
+          so neither is shown.
+        - [x] Candidate E: a tine sunk into bark slides across the log along
           its own groove, but to slide along the log its plate has to push
           through the wood along the grain, which green pine bears many
-          times better. Give tip contacts a separate, higher hold along the
-          log's length, from that bearing on the sunk plate, and keep the
-          grip across it as it is. Record which way the friction points in
-          the same build. Judge on all 36 pairs as before, bars set first.
-          Not started: a judge needs most of a day of this machine at load
-          200 and more.
+          times better. Give bitten contacts a separate hold along the
+          log's length (three times the push), keeping the grip across it
+          as it is. Bars were set first (scratch note-candidateE.txt): a
+          quick check on the same three loads, then all 36 pairs. Failed
+          the quick check by either measure, so not judged or shipped:
+          tine contacts moved 3 to 50 cm along the logs, against 0 to 5.
+          It was aimed at a slide the corrected measure shows was not
+          there, and it made things worse: opposite tines pulled the log
+          along its length in opposite directions, 35 to 75 kN each; in
+          six of seven carries the jaws kept closing through the swing (by
+          0.05 to 0.25, where before they held within 0.02), and in one
+          the log turned flat in the jaws.
+        - [ ] What lets a log held on the tips tilt in the jaws when the
+          tines barely slide along it. Next: which way the friction points
+          on the unchanged source (a diagnostic build, queued on the farm),
+          to see whether the tilt slides the log round the tips, where the
+          friction is all but spent.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it

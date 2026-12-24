@@ -22,6 +22,10 @@ conformal-hardening = []
 t-layer = []
 
 [[example]]
+name = "adversarial_probe"
+required-features = ["t-layer"]
+
+[[example]]
 name = "gates_probe"
 required-features = ["t-layer"]
 
@@ -31,6 +35,10 @@ required-features = ["t-layer"]
 
 [[example]]
 name = "testpit_probe"
+required-features = ["t-layer"]
+
+[[test]]
+name = "adversarial_stale"
 required-features = ["t-layer"]
 
 [[test]]

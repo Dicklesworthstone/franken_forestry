@@ -4,6 +4,7 @@
 //! Layer T library code never depends on S1 (`fforest-ledger`; B3D-WP-08-94) and never spawns
 //! `std::process::Command` directly (`INV-CX-1`): git lookups delegate to `crate::testpit::git`.
 
+pub mod adv_witness;
 pub mod data01;
 pub mod data02;
 pub mod data03;
@@ -20,8 +21,12 @@ use std::path::{Path, PathBuf};
 use fforest_claim::claim::VerifiedHumanAct;
 use fforest_claim::claim::codec::{self as claim_codec, DecodedClaim};
 use fforest_core::assurance::{
-    ClaimType, FMT_GATEREC_DOMAIN, GateAddendum, GateDef, GateMeasurementRecord, GateRun,
-    GitObjectId, Verdict, parse_gates_toml,
+    AdvVerdict, AdvVerdictOutcome, AdversarialCase, ClaimType, FMT_GATEREC_DOMAIN, GateAddendum,
+    GateDef, GateMeasurementRecord, GateRun, GitObjectId, Verdict, advcase_blob_digest,
+    parse_gates_toml,
+};
+pub use fforest_core::assurance::{
+    FMT_ADVCASE_BLOB_DOMAIN, FMT_ADVCASE_DOMAIN, FMT_ADVCASE_DOMAIN_SPEC,
 };
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::evidence_outcome::{
@@ -35,11 +40,6 @@ use fforest_core::refusal::{REF_218, REF_240, REF_259, Refusal};
 use fforest_core::sha256::sha256;
 use fforest_core::time::ForestTime;
 use fforest_core::units::{EvidenceClass, Interval, Ratio};
-
-/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1` case files (`case.json`, B3D-WP-08-18).
-pub const FMT_ADVCASE_DOMAIN: &str = "FMT-ADVCASE-1";
-/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1/domain` sub-objects.
-pub const FMT_ADVCASE_DOMAIN_SPEC: &str = "FMT-ADVCASE-1/domain";
 
 fn r240(locator: &str) -> Refusal {
     Refusal::at(REF_240, locator).expect("built-in refusal 240")
@@ -296,6 +296,13 @@ pub trait GateEvidence {
     /// `crates/fforest-verify/tests/fixtures/adv/<key>/case.json` raw bytes (B3D-WP-08-18).
     fn advcase_bytes(&self, key: &str) -> Result<Vec<u8>, Refusal>;
 
+    /// Optional canonical P-8 `AdvVerdict` bytes (`{observed, outcome}`) for `key` (BD-735).
+    /// When present, `verify_advcase_witness` checks `advcase_blob_digest` against `case.verdict`
+    /// and refuses `240` if `outcome != Pass`.
+    fn advcase_verdict_bytes(&self, _key: &str) -> Option<Vec<u8>> {
+        None
+    }
+
     /// Fallback verification status for `kill` / `disposition` (B3D-WP-08-11).
     fn fallback_status(&self, kill: &KillId, disposition: Digest32) -> FallbackStatus;
 }
@@ -551,6 +558,21 @@ impl GateEvidence for FsGateEvidence {
         fs::read(&p).map_err(|_| r240("gates.advcase.missing"))
     }
 
+    fn advcase_verdict_bytes(&self, key: &str) -> Option<Vec<u8>> {
+        if key.is_empty() || key.contains('/') || key.contains('\\') || key == "." || key == ".." {
+            return None;
+        }
+        let dir = self
+            .repo_root
+            .join("crates/fforest-verify/tests/fixtures/adv")
+            .join(key);
+        let expected_path = dir.join("expected.json");
+        let raw = fs::read(&expected_path).ok()?;
+        let val = canonical::decode(&raw).ok()?;
+        let verdict = val.get("verdict")?;
+        canonical::encode(verdict).ok()
+    }
+
     fn fallback_status(&self, kill: &KillId, _disposition: Digest32) -> FallbackStatus {
         self.fallbacks.get(kill).copied().unwrap_or_default()
     }
@@ -572,6 +594,7 @@ pub struct MemGateEvidence {
     pub kill_supports: BTreeMap<(KillId, Digest32), Vec<u8>>,
     pub decisions: BTreeMap<Digest32, Vec<u8>>,
     pub advcases: BTreeMap<String, Vec<u8>>,
+    pub advcase_verdicts: BTreeMap<String, Vec<u8>>,
     pub fallbacks: BTreeMap<KillId, FallbackStatus>,
 }
 
@@ -661,6 +684,10 @@ impl GateEvidence for MemGateEvidence {
             .get(key)
             .cloned()
             .ok_or_else(|| r240("gates.advcase.missing"))
+    }
+
+    fn advcase_verdict_bytes(&self, key: &str) -> Option<Vec<u8>> {
+        self.advcase_verdicts.get(key).cloned()
     }
 
     fn fallback_status(&self, kill: &KillId, _disposition: Digest32) -> FallbackStatus {
@@ -771,6 +798,20 @@ fn verify_advcase_witness(
         };
         if case_domain != expected_domain {
             return Err(r240("gates.witness.domain_mismatch"));
+        }
+        // When a full FMT-ADVCASE-1 case is accompanied by verdict bytes (or an inline verdict
+        // object), verify its digest and refuse Pass on any failed admissible counterexample (§36.1, BD-735).
+        if let Ok(full_case) = AdversarialCase::from_p8(&bytes)
+            && let Some(vbytes) = src.advcase_verdict_bytes(key)
+        {
+            if advcase_blob_digest(&vbytes) != full_case.verdict {
+                return Err(r240("gates.witness.verdict_digest"));
+            }
+            let verdict =
+                AdvVerdict::from_p8(&vbytes).map_err(|_| r240("gates.witness.verdict_p8"))?;
+            if verdict.outcome != AdvVerdictOutcome::Pass {
+                return Err(r240("gates.witness.counterexample_failed"));
+            }
         }
     }
     Ok(())

@@ -1,0 +1,1 @@
+{"scenarios":["head-replacement-broken-lock","stale-writer-before-lock","stale-writer-after-takeover","racing-genesis"]}

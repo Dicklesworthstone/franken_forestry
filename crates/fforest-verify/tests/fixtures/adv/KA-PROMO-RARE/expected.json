@@ -1,0 +1,1 @@
+{"all_positive_prob":"0.6217372778","exact_mean":"0","indices":[1,2,5,10,20,223,4294967295],"normal_t_exceeds_100":true,"span":1000,"verdict":{"observed":"all-positive probability (999/1000)^475 = 0.6217372778 defeats normal-law witness; bounded Hoeffding rejects promotion across all 7 indices","outcome":"Pass"}}

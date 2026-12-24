@@ -1,0 +1,1 @@
+{"atoms":[{"mass_per_1000":998,"value":0},{"mass_per_1000":1,"value":475},{"mass_per_1000":1,"value":-475}],"failure_mode":"heavy tails","id":"px14-tail","jitter_half_width":"0/1","n":475,"premise":"support","support_hi":475,"support_lo":-475}

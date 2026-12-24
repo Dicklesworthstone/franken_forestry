@@ -1,0 +1,1 @@
+{"mechanism":"single-writer-fencing","predicate":"only-fenced-epoch-owner-may-publish-head","section":"12.6"}

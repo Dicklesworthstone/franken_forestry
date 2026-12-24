@@ -1,0 +1,1 @@
+{"broken_head_lock_publishers":2,"competing_genesis_winners":1,"fenced_exit_code":6,"fenced_refusal_code":238,"verdict":{"observed":"broken head-inode lock admits two publishers; fenced CellJournal rejects stale contender with FFOREST-REF-238 (exit 6) leaving head unchanged","outcome":"Pass"}}

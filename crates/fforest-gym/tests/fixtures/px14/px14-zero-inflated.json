@@ -1,0 +1,1 @@
+{"atoms":[{"mass_per_1000":990,"value":1},{"mass_per_1000":10,"value":-99}],"failure_mode":"discrete atoms and ties","id":"px14-zero-inflated","jitter_half_width":"0/1","n":475,"premise":"normality","support_hi":1,"support_lo":-99}

@@ -1,0 +1,66 @@
+# FMT-KA-1 PX-14 frozen null manifest (BD-730 / B3D-WP-07a-03 / B3D-WP-07b-14), §30.6 TOML subset.
+[[fixture]]
+id = "px14-tail"
+revision = 1
+kind = "px14-null"
+scope = ["GATE-GYM-POWER-01", "GATE-GYM-PX-01"]
+source = "27.13 / planning/repro/r6_P4_checks.py::promotion (symmetric tail law)"
+derivation = "planning/repro/r6_P4_checks.py"
+scorer = "cf777366af282de5e656b1dec4f41b5b63b349ce6d7bdab74bded4e15af359dc"
+owner = "Human:gym-lead:lead"
+reviewer = "Human:adv-reviewer-independent:independent-reviewer"
+fixture = "crates/fforest-gym/tests/fixtures/px14/px14-tail.json"
+sha256 = "28e003b236b09f5908b9a925cf6d3b89f3d46964834fcb4d79725eb03faaa205"
+consumers = ["crates/fforest-gym/src/score/"]
+[[fixture]]
+id = "px14-zero-inflated"
+revision = 1
+kind = "px14-null"
+scope = ["GATE-GYM-POWER-01", "GATE-GYM-PX-01"]
+source = "27.13 / planning/repro/r6_P4_checks.py::promotion (zero-inflated / asymmetric mass law)"
+derivation = "planning/repro/r6_P4_checks.py"
+scorer = "cf777366af282de5e656b1dec4f41b5b63b349ce6d7bdab74bded4e15af359dc"
+owner = "Human:gym-lead:lead"
+reviewer = "Human:adv-reviewer-independent:independent-reviewer"
+fixture = "crates/fforest-gym/tests/fixtures/px14/px14-zero-inflated.json"
+sha256 = "d63ed82b9d64def8ddfdb81d06d025ae6b16290aebe4982a88e4ebe832acb66e"
+consumers = ["crates/fforest-gym/src/score/"]
+[[fixture]]
+id = "px14-skewed"
+revision = 1
+kind = "px14-null"
+scope = ["GATE-GYM-POWER-01", "GATE-GYM-PX-01"]
+source = "27.13 / planning/repro/r6_P4_checks.py::promotion (skewed mixture law)"
+derivation = "planning/repro/r6_P4_checks.py"
+scorer = "cf777366af282de5e656b1dec4f41b5b63b349ce6d7bdab74bded4e15af359dc"
+owner = "Human:gym-lead:lead"
+reviewer = "Human:adv-reviewer-independent:independent-reviewer"
+fixture = "crates/fforest-gym/tests/fixtures/px14/px14-skewed.json"
+sha256 = "516dbd45c88e5bc94dfbd6672f1bea39486131019b548a3a196d552d8dfa2924"
+consumers = ["crates/fforest-gym/src/score/"]
+[[fixture]]
+id = "px14-degenerate"
+revision = 1
+kind = "px14-null"
+scope = ["GATE-GYM-POWER-01", "GATE-GYM-PX-01"]
+source = "27.13 / planning/repro/r6_P4_checks.py::promotion (near-degenerate point mass)"
+derivation = "planning/repro/r6_P4_checks.py"
+scorer = "cf777366af282de5e656b1dec4f41b5b63b349ce6d7bdab74bded4e15af359dc"
+owner = "Human:gym-lead:lead"
+reviewer = "Human:adv-reviewer-independent:independent-reviewer"
+fixture = "crates/fforest-gym/tests/fixtures/px14/px14-degenerate.json"
+sha256 = "3f4bd7b5b47fb11615c9ad2a372163f2bf7fd07b84929883250b2240d8fa7b2c"
+consumers = ["crates/fforest-gym/src/score/"]
+[[fixture]]
+id = "px14-rare"
+revision = 1
+kind = "px14-null"
+scope = ["GATE-GYM-POWER-01", "GATE-GYM-PX-01"]
+source = "27.13 / planning/repro/r6_P4_checks.py::promotion (KA-PROMO-RARE)"
+derivation = "planning/repro/r6_P4_checks.py"
+scorer = "cf777366af282de5e656b1dec4f41b5b63b349ce6d7bdab74bded4e15af359dc"
+owner = "Human:gym-lead:lead"
+reviewer = "Human:adv-reviewer-independent:independent-reviewer"
+fixture = "crates/fforest-gym/tests/fixtures/px14/px14-rare.json"
+sha256 = "149bb3243d23ccff833d9a98e43a4afc92dd64720cf69d0d60d376cfd20e9cab"
+consumers = ["crates/fforest-gym/src/score/"]

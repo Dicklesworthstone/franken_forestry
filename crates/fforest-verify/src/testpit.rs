@@ -4,6 +4,7 @@
 //! rows) and `registries/sources.toml`, enumerates fixture roots solely from `roots.json`, and
 //! replays candidate harnesses without ever invoking an oracle tool or modifying a capture.
 
+pub mod adversarial;
 pub mod exploits;
 pub mod git;
 

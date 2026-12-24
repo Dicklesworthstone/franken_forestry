@@ -367,6 +367,24 @@ retained superseded file (`CaptureError::UnreviewedRegeneration`, exit 8, no cod
 fixture directories report `CaptureError::Unlisted` (exit 8, no code). Probe exit precedence:
 `8 > 6 > 2 > 0`.
 
+### Independent adversarial search and FMT-ADVCASE-1 (BD-735, `t-layer`)
+
+`testpit::adversarial` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements the §35.5
+standing independent counterexample search, deterministic Philox generator/minimizer, frozen
+5×9 assumption × failure-mode coverage matrix (`tests/fixtures/adv/matrix.json`), reviewer
+independence verification against `.beads/issues.jsonl` (B3D-WP-08-19), and candidate replay for
+the five §35.5 regressions (`KA-ADV-TIED`, `KA-PROMO-RARE`, `KA-ADV-MOISTURE`, `KA-ADV-INTERIOR`,
+`KA-ADV-STALE`). `adversarial::search` imports strictly `std` and `fforest_core::{canonical,
+lift::hash, lift::philox, sha256}` with its own exact-rational arithmetic (enforced by
+`search_is_candidate_free`); candidate replay is isolated in `adversarial::replay` (BD-650
+`DriftMonitor`, BD-032 `dry_from_wet`, BD-049 `apply_card_interval`, BD-270 `gates` witness &
+`InvalidMechanism` enforcement) and the S1 dev-dependency integration target
+`tests/adversarial_stale.rs` (BD-062/BD-651 `CellJournal` fencing `238`, exit 6; B3D-WP-08-94).
+Gap reports list every `Untested` cell as a gap and every `Infeasible` cell with its rationale,
+and report generated sample counts strictly as coverage only (never claiming universal assurance
+from seed counts). `gates::verify_advcase_witness` checks `AdvVerdict` digests and refuses `240`
+whenever a cited case carries `Counterexample` or `InvalidMechanism`.
+
 ### Data-lane gate evaluators (`gates::{data01,data02,data03,kill_data,wedge01,wp03_exit}`, `t-layer`)
 
 #### Forest support for Sabine Pine

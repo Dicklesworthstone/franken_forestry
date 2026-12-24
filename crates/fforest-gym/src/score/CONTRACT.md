@@ -57,6 +57,22 @@ Seven regressions cover signed exact and irrational values, all nine display
 rounding rules, admitted scale extremes, malformed/mutated records, cancellation
 of false precision between paired arms and work/range refusals.
 
+### Checked finite-sample promotion procedure and PX-14 cross-check (BD-730)
+
+`score::promotion` extends the K4 numerical kernel (std-only, zero `asupersync`,
+zero filesystem/clock/OS-RNG paths) with the §27.9 pre-admission witness checks,
+controller-side `alpha_i = alpha / [i(i+1)]` spending, outward minor-unit rounding
+(`outward_money_bounds`), ADR-GYM-07 four-condition IUT evaluation
+(`evaluate_promotion_iut`), descriptive-only `PairedT` benchmark (`PairedTReport`,
+structurally incapable of yielding `Promote`), `mb-1` analytic support proof
+(`mb1_support_proof`, planning span `400 $/ac`), `FMT-KA-1` manifest/row digest
+and commit-order verification (`parse_ka_manifest`, `verify_ka_fixture_bytes`,
+`check_ka_consumer_commit_order`), the five-law × seven-index PX-14 null battery
+(`PX14_INDICES`), and the labelled 200 planted-null implementation diagnostic
+(`run_200_null_diagnostic`). `tests/promotion_bounded.rs` and
+`e2e/promotion_bounded.sh` cross-check `px14-rare` byte-for-byte against
+`BD-735`'s frozen `KA-PROMO-RARE` case bytes.
+
 ## Invariants and guards
 
 ### Exact spending and outward bounds

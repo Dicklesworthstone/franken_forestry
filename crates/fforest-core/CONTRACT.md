@@ -308,8 +308,13 @@ layout in `fforest_core::cas::tests::five_golden_roots`.
 (`ClaimType`, `Verdict`, `GitObjectId`, `GateRun`, `GateDef`, `parse_gates_toml`, `check_gate_registry`),
 `FMT-GATEREC-1` (`GateMeasurementRecord`), `FMT-GATEADD-1` (`GateAddendum`), `FMT-ORACLE-1`
 (`OracleCaptureRecord`, `oracle_manifest_digest`, `oracle_inputs_digest`, `oracle_outputs_digest`),
-and `FMT-CARDPIN-1` (`CardPin`, `CardPinFile`), alongside `Canonical` implementations for `Milestone`,
-`OracleId`, `NoticeEntry`, `SourceObligation`, and `LicenceSet` (B3D-WP-08-08, B3D-LEAD-21a).
+`FMT-CARDPIN-1` (`CardPin`, `CardPinFile`), and `FMT-ADVCASE-1` (`AdversarialCase`, `AdvVerdict`,
+`AdvVerdictOutcome`, `FMT_ADVCASE_DOMAIN`, `FMT_ADVCASE_BLOB_DOMAIN`, `FMT_ADVCASE_DOMAIN_SPEC`,
+`FMT_ADVCASE_GENERATOR_DOMAIN`, `ADVCASE_FAILURE_MODES`, `ADVCASE_NAMED_REGRESSIONS`,
+`is_valid_advcase_key`, `is_valid_advcase_failure_mode`, `advcase_blob_digest`, `advcase_domain_digest`,
+`advcase_generator_digest`; BD-735, B3D-WP-08-08, B3D-LEAD-21d), alongside `Canonical` implementations
+for `Milestone`, `OracleId`, `NoticeEntry`, `SourceObligation`, and `LicenceSet` (B3D-WP-08-08,
+B3D-LEAD-21a).
 `registries/units.toml` appends the nine SI-coherent card units (`22..=30`, `si = "1/1"`) for Stress,
 Density, Force, EnergyDensity, SpecificHeat, ThermalConductivity, Temperature, InvTemp, and InvTemp2.
 S0 holds only wire decoding and hashing; gate revalidation, projections, and oracle capture replay

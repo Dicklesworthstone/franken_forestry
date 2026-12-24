@@ -8,6 +8,7 @@ pub mod episode;
 mod experiments;
 pub use experiments::*;
 mod outcomes;
+pub mod promotion;
 mod record;
 mod slate;
 pub mod terminal;

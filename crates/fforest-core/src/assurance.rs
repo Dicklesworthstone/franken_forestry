@@ -44,6 +44,36 @@ pub const FMT_ORACLE_OUTPUTS_DOMAIN: &str = "FMT-ORACLE-1/outputs";
 pub const FMT_CARDPIN_DOMAIN: &str = "FMT-CARDPIN-1";
 /// BLAKE3 `derive_key` domain for `FMT-CARDPIN-1` individual cached file digests.
 pub const FMT_CARDPIN_FILE_DOMAIN: &str = "FMT-CARDPIN-1/file";
+/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1` adversarial case files (`case.json`; §35.5, B3D-WP-08-18).
+pub const FMT_ADVCASE_DOMAIN: &str = "FMT-ADVCASE-1";
+/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1` raw blob files (`input`, `minimized`, `expected`, `verdict`).
+pub const FMT_ADVCASE_BLOB_DOMAIN: &str = "FMT-ADVCASE-1/blob";
+/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1` admissible-domain documents (`domain.json`).
+pub const FMT_ADVCASE_DOMAIN_SPEC: &str = "FMT-ADVCASE-1/domain";
+/// BLAKE3 `derive_key` domain for `FMT-ADVCASE-1` generator documents (`generator.json`).
+pub const FMT_ADVCASE_GENERATOR_DOMAIN: &str = "FMT-ADVCASE-1/generator";
+
+/// The nine §35.5 adversarial stress dimensions (B3D-WP-08-18).
+pub const ADVCASE_FAILURE_MODES: [&str; 9] = [
+    "discrete atoms and ties",
+    "shared calibration shocks",
+    "rare liabilities",
+    "heavy tails",
+    "event order",
+    "storage and resource extremes",
+    "disconnected support",
+    "rounding ties",
+    "metadata loss",
+];
+
+/// The five §35.5 named regressions (BD-735).
+pub const ADVCASE_NAMED_REGRESSIONS: [&str; 5] = [
+    "KA-ADV-TIED",
+    "KA-PROMO-RARE",
+    "KA-ADV-MOISTURE",
+    "KA-ADV-INTERIOR",
+    "KA-ADV-STALE",
+];
 
 fn hex_encode(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
@@ -1097,6 +1127,246 @@ impl Canonical for CardPin {
     }
 }
 
+// ----------------------------------------------------------------------------- AdversarialCase (FMT-ADVCASE-1)
+
+/// Return true iff `key` is one of the five §35.5 named regressions or matches `KA-ADV-<slug>`
+/// (non-empty hyphen-separated ASCII alphanumeric segments; B3D-WP-08-18).
+pub fn is_valid_advcase_key(key: &str) -> bool {
+    if ADVCASE_NAMED_REGRESSIONS.contains(&key) {
+        return true;
+    }
+    let Some(slug) = key.strip_prefix("KA-ADV-") else {
+        return false;
+    };
+    if slug.is_empty() {
+        return false;
+    }
+    slug.split('-')
+        .all(|seg| !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+/// Return true iff `mode` is one of §35.5's nine stress dimensions (B3D-WP-08-18).
+pub fn is_valid_advcase_failure_mode(mode: &str) -> bool {
+    ADVCASE_FAILURE_MODES.contains(&mode)
+}
+
+/// `derive_key("FMT-ADVCASE-1/blob")` over raw bytes (`input`, `minimized`, `expected`, `verdict`).
+pub fn advcase_blob_digest(raw_bytes: &[u8]) -> Digest32 {
+    Digest32::derive(FMT_ADVCASE_BLOB_DOMAIN, raw_bytes)
+}
+
+/// `derive_key("FMT-ADVCASE-1/domain")` over canonical P-8 `domain.json` bytes.
+pub fn advcase_domain_digest(domain_p8: &[u8]) -> Digest32 {
+    Digest32::derive(FMT_ADVCASE_DOMAIN_SPEC, domain_p8)
+}
+
+/// `derive_key("FMT-ADVCASE-1/generator")` over canonical P-8 `generator.json` bytes.
+pub fn advcase_generator_digest(generator_p8: &[u8]) -> Digest32 {
+    Digest32::derive(FMT_ADVCASE_GENERATOR_DOMAIN, generator_p8)
+}
+
+/// Verdict outcome for an `FMT-ADVCASE-1` adversarial case (B3D-WP-08-18).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AdvVerdictOutcome {
+    Pass,
+    Counterexample,
+    InvalidMechanism,
+}
+
+impl AdvVerdictOutcome {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pass => "Pass",
+            Self::Counterexample => "Counterexample",
+            Self::InvalidMechanism => "InvalidMechanism",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        match s {
+            "Pass" => Some(Self::Pass),
+            "Counterexample" => Some(Self::Counterexample),
+            "InvalidMechanism" => Some(Self::InvalidMechanism),
+            _ => None,
+        }
+    }
+}
+
+impl Canonical for AdvVerdictOutcome {
+    fn to_value(&self) -> Value {
+        Value::str(self.as_str())
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        value
+            .as_str()
+            .and_then(Self::from_name)
+            .ok_or_else(|| {
+                CanonicalError::new(
+                    0,
+                    "AdvVerdictOutcome must be Pass, Counterexample, or InvalidMechanism",
+                )
+            })
+    }
+}
+
+/// Canonical P-8 verdict document `{observed, outcome}` hashed under `FMT-ADVCASE-1/blob`
+/// (B3D-WP-08-18).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdvVerdict {
+    pub outcome: AdvVerdictOutcome,
+    pub observed: Value,
+}
+
+impl AdvVerdict {
+    pub fn to_p8(&self) -> Result<Vec<u8>, CanonicalError> {
+        canonical::to_bytes(self)
+    }
+
+    pub fn from_p8(bytes: &[u8]) -> Result<Self, CanonicalError> {
+        canonical::from_bytes(bytes)
+    }
+
+    pub fn blob_digest(&self) -> Result<Digest32, CanonicalError> {
+        Ok(advcase_blob_digest(&self.to_p8()?))
+    }
+}
+
+impl Canonical for AdvVerdict {
+    fn to_value(&self) -> Value {
+        obj([
+            ("observed", self.observed.clone()),
+            ("outcome", self.outcome.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(value, &["observed", "outcome"])?;
+        let outcome: AdvVerdictOutcome = read_field(value, "outcome")?;
+        let observed = value
+            .get("observed")
+            .cloned()
+            .ok_or_else(|| CanonicalError::new(0, "missing AdvVerdict.observed"))?;
+        Ok(Self { outcome, observed })
+    }
+}
+
+/// §35.5 `FMT-ADVCASE-1` independent adversarial counterexample record (BD-735, B3D-WP-08-08,
+/// B3D-LEAD-21d).
+///
+/// S0 wire DTO only: canonical P-8 serialization and `derive_key("FMT-ADVCASE-1")` identity.
+/// Independent search, minimization, replay, and reviewer checks live in layer-T
+/// `fforest-verify::testpit::adversarial`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdversarialCase {
+    pub key: String,
+    pub domain: Digest32,
+    pub assumptions: Vec<String>,
+    pub failure_mode: String,
+    pub generator: Digest32,
+    pub input: Digest32,
+    pub minimized: Digest32,
+    pub expected: Digest32,
+    pub verdict: Digest32,
+    pub reviewer: Principal,
+}
+
+impl AdversarialCase {
+    pub fn to_p8(&self) -> Result<Vec<u8>, CanonicalError> {
+        canonical::to_bytes(self)
+    }
+
+    pub fn from_p8(bytes: &[u8]) -> Result<Self, CanonicalError> {
+        canonical::from_bytes(bytes)
+    }
+
+    /// `derive_key("FMT-ADVCASE-1")` over the canonical P-8 bytes of `case.json`.
+    pub fn id(&self) -> Result<Digest32, CanonicalError> {
+        Ok(Self::id_of_bytes(&self.to_p8()?))
+    }
+
+    pub fn id_of_bytes(bytes: &[u8]) -> Digest32 {
+        Digest32::derive(FMT_ADVCASE_DOMAIN, bytes)
+    }
+}
+
+impl Canonical for AdversarialCase {
+    fn to_value(&self) -> Value {
+        obj([
+            ("assumptions", self.assumptions.to_value()),
+            ("domain", self.domain.to_value()),
+            ("expected", self.expected.to_value()),
+            ("failure_mode", self.failure_mode.to_value()),
+            ("generator", self.generator.to_value()),
+            ("input", self.input.to_value()),
+            ("key", self.key.to_value()),
+            ("minimized", self.minimized.to_value()),
+            ("reviewer", self.reviewer.to_value()),
+            ("verdict", self.verdict.to_value()),
+        ])
+    }
+
+    fn from_value(value: &Value) -> Result<Self, CanonicalError> {
+        require_fields(
+            value,
+            &[
+                "assumptions",
+                "domain",
+                "expected",
+                "failure_mode",
+                "generator",
+                "input",
+                "key",
+                "minimized",
+                "reviewer",
+                "verdict",
+            ],
+        )?;
+        let key: String = read_field(value, "key")?;
+        if !is_valid_advcase_key(&key) {
+            return Err(CanonicalError::new(
+                0,
+                "AdversarialCase.key must be a §35.5 regression name or KA-ADV-<slug>",
+            ));
+        }
+        let failure_mode: String = read_field(value, "failure_mode")?;
+        if !is_valid_advcase_failure_mode(&failure_mode) {
+            return Err(CanonicalError::new(
+                0,
+                "AdversarialCase.failure_mode must be one of the nine §35.5 stress dimensions",
+            ));
+        }
+        let assumptions: Vec<String> = read_field(value, "assumptions")?;
+        if assumptions.is_empty() || assumptions.iter().any(String::is_empty) {
+            return Err(CanonicalError::new(
+                0,
+                "AdversarialCase.assumptions must be nonempty with nonempty predicate names",
+            ));
+        }
+        if assumptions
+            .windows(2)
+            .any(|w| w[0].as_bytes() >= w[1].as_bytes())
+        {
+            return Err(CanonicalError::new(
+                0,
+                "AdversarialCase.assumptions must be unique and sorted bytewise",
+            ));
+        }
+        Ok(Self {
+            key,
+            domain: read_field(value, "domain")?,
+            assumptions,
+            failure_mode,
+            generator: read_field(value, "generator")?,
+            input: read_field(value, "input")?,
+            minimized: read_field(value, "minimized")?,
+            expected: read_field(value, "expected")?,
+            verdict: read_field(value, "verdict")?,
+            reviewer: read_field(value, "reviewer")?,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1319,5 +1589,91 @@ argv = [\"xtask\", \"check-all\"]
         assert_eq!(decode_crossings_toml(bad_closure).unwrap_err().code, 522);
         let inline = b"crossing = [{ crossing = \"a\" }]\n";
         assert_eq!(decode_crossings_toml(inline).unwrap_err().code, 527);
+    }
+
+    #[test]
+    fn advcase_p8_golden() {
+        let domain_bytes = br#"{"mechanism":"drift-rank-exchangeability","section":"10.6"}"#;
+        let gen_bytes =
+            br#"{"replicates":[0,1,2],"seed_root":"000000000000000000000000000002df"}"#;
+        let raw_in = br#"{"stream":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#;
+        let min_in = br#"{"stream":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}"#;
+        let expected_bytes = br#"{"legacy_alarm_draw":20,"repair_stationary_uniform":true}"#;
+        let verdict = AdvVerdict {
+            outcome: AdvVerdictOutcome::Pass,
+            observed: Value::str("repaired rank law uniform; legacy alarms at draw 20"),
+        };
+        let verdict_bytes = verdict.to_p8().expect("verdict p8");
+        assert_eq!(
+            AdvVerdict::from_p8(&verdict_bytes).expect("verdict decode"),
+            verdict
+        );
+
+        let case = AdversarialCase {
+            key: "KA-ADV-TIED".into(),
+            domain: advcase_domain_digest(domain_bytes),
+            assumptions: vec!["drift-rank-exchangeability".into()],
+            failure_mode: "discrete atoms and ties".into(),
+            generator: advcase_generator_digest(gen_bytes),
+            input: advcase_blob_digest(raw_in),
+            minimized: advcase_blob_digest(min_in),
+            expected: advcase_blob_digest(expected_bytes),
+            verdict: advcase_blob_digest(&verdict_bytes),
+            reviewer: Principal::Human {
+                person: PersonId::new("adv-reviewer-independent").unwrap(),
+                role: RoleId::new("independent-reviewer").unwrap(),
+            },
+        };
+        let bytes = case.to_p8().expect("advcase p8");
+        let decoded = AdversarialCase::from_p8(&bytes).expect("advcase roundtrip");
+        assert_eq!(decoded, case);
+        assert_eq!(decoded.to_p8().expect("re-encode"), bytes);
+        assert_eq!(
+            case.id().expect("case id"),
+            Digest32::derive(FMT_ADVCASE_DOMAIN, &bytes)
+        );
+        // Principal is encoded in §12.4 one-key-object form.
+        let as_str = std::str::from_utf8(&bytes).expect("utf8");
+        assert!(as_str.contains(r#""reviewer":{"Human":{"#));
+    }
+
+    #[test]
+    fn advcase_noncanonical_218() {
+        let domain_bytes = br#"{"mechanism":"test"}"#;
+        let case = AdversarialCase {
+            key: "KA-ADV-CUSTOM-01".into(),
+            domain: advcase_domain_digest(domain_bytes),
+            assumptions: vec!["a-premise".into(), "b-premise".into()],
+            failure_mode: "rounding ties".into(),
+            generator: advcase_generator_digest(b"{}"),
+            input: advcase_blob_digest(b"raw"),
+            minimized: advcase_blob_digest(b"min"),
+            expected: advcase_blob_digest(b"{}"),
+            verdict: advcase_blob_digest(br#"{"observed":"ok","outcome":"Pass"}"#),
+            reviewer: Principal::Human {
+                person: PersonId::new("adv-reviewer-independent").unwrap(),
+                role: RoleId::new("independent-reviewer").unwrap(),
+            },
+        };
+        let bytes = case.to_p8().expect("canonical bytes");
+        // Trailing newline / whitespace refuses 218.
+        let mut padded = bytes.clone();
+        padded.push(b'\n');
+        assert_eq!(AdversarialCase::from_p8(&padded).unwrap_err().code(), 218);
+        // Unsorted JSON object keys refuse 218.
+        let unsorted = br#"{"key":"KA-ADV-TIED","assumptions":["a"]}"#;
+        assert_eq!(AdversarialCase::from_p8(unsorted).unwrap_err().code(), 218);
+        // Invalid failure mode refuses 218.
+        let mut bad_mode = case.clone();
+        bad_mode.failure_mode = "unknown-dimension".into();
+        assert_eq!(bad_mode.to_p8().unwrap_err().code(), 218);
+        // Invalid key refuses 218.
+        let mut bad_key = case.clone();
+        bad_key.key = "NOT-VALID-KEY".into();
+        assert_eq!(bad_key.to_p8().unwrap_err().code(), 218);
+        // Unsorted assumptions refuse 218.
+        let mut bad_assumptions = case;
+        bad_assumptions.assumptions = vec!["z-premise".into(), "a-premise".into()];
+        assert_eq!(bad_assumptions.to_p8().unwrap_err().code(), 218);
     }
 }

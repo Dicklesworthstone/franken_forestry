@@ -306,6 +306,15 @@ and a zip of the source.
       over 12 ms from 589 to 486 ms. Phone size: the mill (46), clearing
       (37) and forest (21) are all under 12 ms now. Screenshots of the
       hero, loader, truck and wood basket match the live site.
+    - [x] The wood basket's first frame still built four shaders on the
+      spot. three.js names an instanced mesh a "Mesh" too, so a material
+      drawn on both kinds was built ahead for one of them only, and its
+      `compile` leaves out the shaders it draws the shadow map with. Both
+      are built ahead now, the shadow ones by passes over the shadow map
+      that draw nothing, a few shapes at a time. The first frame went from
+      45 to 14 ms of CPU at phone size and from 38 to 17 ms on desktop; at
+      phone size no other basket task passes 23 ms. Screenshots of the
+      basket at both sizes match the live site.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

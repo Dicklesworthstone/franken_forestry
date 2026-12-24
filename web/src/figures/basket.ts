@@ -15,7 +15,7 @@ import {
 } from "three";
 import type { Plan } from "../model/dispatch";
 import { BAY, DEEP, landing, LANE, mainRoad, tractRoad, trucks, yards, type Kind, type Yard } from "./haul";
-import { compileEach } from "../nature/light";
+import { compileEach, compileShadows } from "../nature/light";
 import { cutter, machines } from "../nature/machines";
 import { Kit, UP, V } from "./kit";
 import { logLoader, OUT, skidder, trail } from "./crew";
@@ -2126,7 +2126,8 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
   void document.fonts?.ready.then(() => [...millTags, truckTag].forEach((t) => (t.w = 0)));
   placeCamera(1, 0);
   renderer.shadowMap.needsUpdate = true;
-  await Promise.race([compileEach(renderer, scene, camera), new Promise((res) => setTimeout(res, 4000))]);
+  const built = compileEach(renderer, scene, camera).then(() => compileShadows(renderer, scene, camera));
+  await Promise.race([built, new Promise((res) => setTimeout(res, 4000))]);
   fit(
     canvas,
     (w, h, ratio) => {

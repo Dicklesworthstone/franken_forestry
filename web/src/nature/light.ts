@@ -21,7 +21,9 @@ import {
   Vector2,
   Vector3,
   WebGLRenderTarget,
+  type BatchedMesh,
   type Camera,
+  type InstancedMesh,
   type Material,
   type Object3D,
   type PerspectiveCamera,
@@ -171,10 +173,77 @@ export async function compileEach(renderer: WebGLRenderer, scene: Scene, camera:
   scene.traverse((o) => {
     const m = (o as Mesh).material as Material | Material[] | undefined;
     for (const k of !m ? [] : Array.isArray(m) ? m : [m]) {
-      const key = `${k.uuid} ${o.type} ${o.receiveShadow}`;
+      const key = `${k.uuid} ${kindOf(o)}`;
       if (!first.has(key)) first.set(key, o);
     }
   });
+  await build(renderer, [...first.values()], camera, scene);
+}
+
+/**
+ * The same for the programs three.js draws its own shadow map with, which `compile` leaves out. Passes over the shadow
+ * map that draw nothing show which material it would draw each shape with. They also hand every shape to the graphics
+ * card, which the first picture would otherwise do all at once, so each pass takes a few shapes.
+ */
+export async function compileShadows(renderer: WebGLRenderer, scene: Scene, camera: Camera) {
+  const stands = new Map<string, Object3D>();
+  let eye = camera;
+  const draw = renderer.renderBufferDirect;
+  const into = new WebGLRenderTarget(1, 1);
+  const look = (shadow: Camera, onto: Scene | null, _shape: unknown, material: Material, object: Object3D) => {
+    // Only the shadow map's own drawing comes without a scene.
+    if (onto !== null) return;
+    eye = shadow;
+    const m = material as Material & { map?: { uuid: string } | null; alphaMap?: { uuid: string } | null };
+    const key = `${m.uuid} ${m.side} ${m.map?.uuid} ${m.alphaMap?.uuid} ${m.alphaTest} ${kindOf(object)}`;
+    // three.js sets one material up afresh for each shape, so a copy keeps how it was for this one.
+    if (!stands.has(key)) stands.set(key, Object.create(object, { children: { value: [] }, material: { value: m.clone() } }));
+  };
+  const all: Mesh[] = [];
+  scene.traverseVisible((o) => {
+    if ((o as Mesh).isMesh) all.push(o as Mesh);
+  });
+  // Shapes are hidden only while a pass is drawn, so a picture drawn in between misses none.
+  const pass = (some: Set<Mesh>) => {
+    const was = renderer.getRenderTarget();
+    for (const o of all) o.visible = some.has(o);
+    renderer.renderBufferDirect = look;
+    try {
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(into);
+      renderer.render(scene, camera);
+    } finally {
+      renderer.renderBufferDirect = draw;
+      renderer.setRenderTarget(was);
+      renderer.shadowMap.needsUpdate = true;
+      for (const o of all) o.visible = true;
+    }
+  };
+  let [batch, size] = [new Set<Mesh>(), 0];
+  for (const o of all) {
+    batch.add(o);
+    size += o.geometry.getAttribute("position")?.count ?? 0;
+    if (size < 150_000) continue;
+    pass(batch);
+    [batch, size] = [new Set(), 0];
+    await breathe();
+  }
+  pass(batch);
+  await build(renderer, [...stands.values()], eye, scene, into);
+  into.dispose();
+}
+
+/** What else about an object picks the program for its material. three.js calls an instanced or batched mesh a "Mesh"
+ *  too, and what the shape carries counts as well. */
+function kindOf(o: Object3D) {
+  const { isInstancedMesh, instanceColor, isBatchedMesh, morphTargetInfluences, geometry } = o as InstancedMesh & BatchedMesh;
+  const shape = !geometry ? "" : Object.entries(geometry.attributes).map(([name, a]) => name + a.itemSize).sort().join();
+  return `${o.type} ${!!isInstancedMesh} ${!!instanceColor} ${!!isBatchedMesh} ${!!morphTargetInfluences?.length} ${shape} ${o.receiveShadow}`;
+}
+
+/** Builds the programs of each object in turn, lit as in `world`. For a shadow map they are drawn into a target, `into`,
+ *  and with no mist, as three.js draws it. */
+async function build(renderer: WebGLRenderer, objects: Object3D[], camera: Camera, world: Scene, into?: WebGLRenderTarget) {
   // Where the driver can say whether a program is built without waiting for it, the page goes on until it is. Elsewhere
   // reading it back waits for that one program, and `compileAsync` would only add a pause of its own to each.
   const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
@@ -184,8 +253,18 @@ export async function compileEach(renderer: WebGLRenderer, scene: Scene, camera:
     await breathe();
     start = performance.now();
   };
-  for (const o of first.values()) {
-    for (const m of renderer.compile(o, camera, scene)) {
+  for (const o of objects) {
+    const [was, fog] = [renderer.getRenderTarget(), world.fog];
+    if (into) {
+      world.fog = null;
+      renderer.setRenderTarget(into);
+    }
+    const made = renderer.compile(o, camera, world);
+    if (into) {
+      world.fog = fog;
+      renderer.setRenderTarget(was);
+    }
+    for (const m of made) {
       const p = (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean; getUniforms(): unknown } }).currentProgram;
       while (parallel && p && !p.isReady()) {
         await new Promise((res) => setTimeout(res, 5));

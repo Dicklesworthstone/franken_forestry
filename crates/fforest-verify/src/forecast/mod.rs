@@ -8,11 +8,14 @@
 //! ledger, files, clocks, network, environment, or external randomness.
 
 pub mod cal;
+pub mod cal_eval;
 pub mod calcert;
+pub mod foil;
 pub mod honesty;
 pub mod investigation;
 pub mod live_report;
 pub mod pairing;
+pub mod pool;
 pub mod power;
 pub mod record;
 pub mod regime;

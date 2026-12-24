@@ -1,0 +1,5 @@
+//! Planted oracle-tool stub manifest (`gdal-sys`) for GATE-ORACLE-01 control (BD-272).
+//! No build script; never links or invokes GDAL.
+pub fn planted_oracle_marker() -> &'static str {
+    "planted-gdal-sys"
+}

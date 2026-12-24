@@ -39,6 +39,12 @@ use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::time::{CivilDate, ForestTime, GrowthCalendar};
 use fforest_core::units::Ratio;
 
+pub use super::cal_eval::{
+    Cal01OperatingPoint, Cal01Result, Cal02Result, KillCal1LaneInput, KillCal1LaneOutcome,
+    SuiteBlockInput, SuiteReplay, cal01_band, cal01_r_sweep_firsts, cal01_tally, cal01_verdict,
+    cal02_rerun_alpha, cal02_rerun_cutoff, cal02_tally, kill_cal1_count, replay_suite_blocks,
+};
+
 /// BLAKE3 `derive_key` domain for `FMT-CALPLAN-1` run-plan digests (`B3D-WP-08-82`).
 pub const FORMAT_CALPLAN: &str = "FMT-CALPLAN-1";
 
@@ -1667,4 +1673,6 @@ mod tests {
         assert!(line.contains(r#""core_s_per":"43/10""#));
         assert!(line.contains(r#""quote_core_h":"1505/36""#));
     }
+
+    include!("cal_eval_tests.rs");
 }

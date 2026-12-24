@@ -332,9 +332,11 @@ These are disposable derived bytes, not a new authoritative ledger format.
 
 ### Forecast registry, snapshot import, resolution and witness eligibility (BD-277, BD-880, BD-278, BD-279, BD-281, BD-282)
 
-- Permanent, never-reused `CELL-FCST` `RecordKind::Custom` numbers (B3D-WP-08-51, BD-277, BD-283):
+- Permanent, never-reused `CELL-FCST` `RecordKind::Custom` numbers (B3D-WP-08-51, BD-277, BD-283, BD-280):
   - `StudyRegistration`: `Custom(1)` — `author_required`; body is the canonical `FMT-STUDY-1` CAS root committed by `Principal::Human` (`330` on non-Human).
   - `CalibrationCertificate`: `Custom(2)` — body is an issued canonical `FMT-CALCERT-1` CAS root (`Pending`/`NotWithinTolerance` are recomputed, never persisted).
+  - `ForecasterRegistration`: `Custom(3)` — body is the canonical `FMT-FORECASTER-1` CAS root citing its CAS-stored `PoolingRuleDoc` (`BD-280`, `forecast_registry::segments`).
+- `forecast_registry::segments` (`BD-280`): `register_forecaster`, `load_forecaster`, `register_with_manifest`, `pool_forecasts`, `require_registered` (minting unforgeable `Registered` token, `221` on unregistered outputs, `229` on mismatched/legacy pooling).
 - `forecast_registry`: `FcstRegistry`, `RegistrationBatch` (deliberately no `recorded` field), `ForecastView` (private `gate_eligible`, no setter), `FcstIndexProjection` (BD-064 disposable projection), `prior_cap` (sole Elicited leaf mint via `TransformCap::leaf`), `amend_forecast` (`223`), `scored_candidate` (`221` on bare `ForecastRecord` without `StudyRecord`).
 - `forecast_registry::snapshot_import`: `StagedSnapshotBundle`, `ImportOutcome`, `SnapshotReadView`, `ImportedSnapshot`, `WitnessSubmitter`, `WitnessOutage`, `LocalGitReceiveSubmitter`, `import_snapshot`, `snapshot`, `first_publication`, `SnapshotIndexProjection`. Check order: `218` (malformed P-8, `witness != null`, blob SHA-256 mismatch) → `330` (non-`Human` or role != `fforest-mirror`) → `258` (unpinned `SnapshotId` or unregistered `source`) → dedupe by `SnapshotId` → append `RecordKind::SnapshotImport` → optional witness submit. Read-join returns `witness: Some(digest)` from the first verified covering `WitnessReceipt` without mutating the `SnapshotImport` record.
 - `forecast_registry::baselines`: `check_same_tx_baselines` (INV-FCST-4, `224` on missing/external/non-pairable baseline), `build_persistence_dirac`, `build_seasonal_naive_dirac`, `store_reference_basis`.

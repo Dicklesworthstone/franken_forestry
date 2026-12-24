@@ -1,0 +1,5 @@
+//! Planted fixture-generator stub for GATE-ORACLE-01 control (BD-272).
+//! No build script; never invokes any external oracle tool.
+pub fn planted_marker() -> &'static str {
+    "planted-fixture-generator"
+}

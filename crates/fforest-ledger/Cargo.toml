@@ -20,6 +20,10 @@ name = "bundle_probe"
 test = true
 
 [[example]]
+name = "cal_foil_probe"
+test = true
+
+[[example]]
 name = "forecast_m1_probe"
 test = true
 
@@ -49,6 +53,10 @@ test = true
 
 [[example]]
 name = "replay_probe"
+test = true
+
+[[example]]
+name = "segments_probe"
 test = true
 
 [[example]]

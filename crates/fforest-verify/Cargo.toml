@@ -30,7 +30,27 @@ name = "cal_plan_probe"
 required-features = ["t-layer"]
 
 [[example]]
+name = "cal01_probe"
+required-features = ["t-layer"]
+
+[[example]]
+name = "cal02_probe"
+required-features = ["t-layer"]
+
+[[example]]
+name = "fcst02_probe"
+required-features = ["t-layer"]
+
+[[example]]
 name = "gates_probe"
+required-features = ["t-layer"]
+
+[[example]]
+name = "kill_cal1_drill"
+required-features = ["t-layer"]
+
+[[example]]
+name = "oracle_gate_probe"
 required-features = ["t-layer"]
 
 [[example]]
@@ -54,7 +74,27 @@ name = "gate_addendum_humanact"
 required-features = ["t-layer"]
 
 [[test]]
+name = "gate_cal_01"
+required-features = ["t-layer"]
+
+[[test]]
+name = "gate_cal_02"
+required-features = ["t-layer"]
+
+[[test]]
+name = "gate_fcst_02"
+required-features = ["t-layer"]
+
+[[test]]
 name = "gate_live_01"
+required-features = ["t-layer"]
+
+[[test]]
+name = "gate_oracle_01"
+required-features = ["t-layer"]
+
+[[test]]
+name = "kill_cal1_drill"
 required-features = ["t-layer"]
 
 [[test]]

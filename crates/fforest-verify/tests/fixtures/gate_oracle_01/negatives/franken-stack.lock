@@ -1,0 +1,26 @@
+[[foundation]]
+id = "FF-ORA-SQLITE3"
+repo = "sqlite3"
+posture = "Oracle"
+crates = []
+features = []
+confined_to = ["fixtures"]
+licence_text_header = "none"
+exit_condition = "none"
+[foundation.pin]
+kind = "Tool"
+ver = "sqlite3 3.54.0 2026-04-09 12:25:13 8fa8248e303219400c646a885e36dfc52eae33d83f4412e3f369b2be5373aapl (64-bit)"
+sum = "9496b9de74d2a79ff94cf83b79d9a2ac34fccf3db0c6c0ff052e23b78ec1e044"
+[[foundation]]
+id = "FF-SIM-00"
+repo = "frankensim"
+posture = "Lift"
+closure = "Main"
+crates = ["fs-*"]
+features = []
+confined_to = []
+licence_text_header = "MIT"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.1.0"

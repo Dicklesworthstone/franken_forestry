@@ -5,10 +5,14 @@
 //! `std::process::Command` directly (`INV-CX-1`): git lookups delegate to `crate::testpit::git`.
 
 pub mod adv_witness;
+pub mod cal01;
+pub mod cal02;
 pub mod cal_plan;
 pub mod data01;
 pub mod data02;
 pub mod data03;
+pub mod fcst02;
+pub mod kill_cal1;
 pub mod kill_data;
 pub mod live01;
 pub mod wedge01;
@@ -1097,7 +1101,7 @@ const DECISION_FIELDS: &[&str] = &[
     "supersedes",
 ];
 
-fn validate_decision_entry(bytes: &[u8]) -> Result<Option<String>, Refusal> {
+pub(crate) fn validate_decision_entry(bytes: &[u8]) -> Result<Option<String>, Refusal> {
     let val = canonical::decode(bytes).map_err(|_| r240("gates.decision.p8"))?;
     canonical::require_fields(&val, DECISION_FIELDS).map_err(|_| r240("gates.decision.fields"))?;
     let inputs = val

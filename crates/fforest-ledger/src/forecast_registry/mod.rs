@@ -14,6 +14,7 @@ pub mod inputs;
 pub mod investigation;
 pub mod m1_verbs;
 pub mod resolve;
+pub mod segments;
 mod selection;
 pub mod settle;
 pub mod snapshot_import;

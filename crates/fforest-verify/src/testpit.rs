@@ -6,6 +6,7 @@
 
 pub mod adversarial;
 pub mod exploits;
+pub mod gates;
 pub mod git;
 
 use std::collections::{BTreeMap, BTreeSet};

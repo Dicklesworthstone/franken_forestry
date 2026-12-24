@@ -206,6 +206,17 @@ applied last strictly as a minimum), propagating [`EvidenceClass`] via
 `fforest_claim::claim::evidence::meet` so any uncalibrated `[U]` or weaker filter
 caps the resulting waterfall's evidence class.
 
+### Named stress-scenario library (`ff-wp-11-a07.1`)
+
+`market::stress_library` defines `Participant`, `BindingStage`, `OutletState`,
+`ShockComponent`, `UContext`, `StressScenario`, `MechanismCatalog`,
+`StressScenarioLibrary`, `Fs1FixtureBasket`, `IncidenceReport`, and
+`evaluate_stress_scenario`. The seven M2 named scenarios compose existing Layer-1
+events, Layer-2 families (`BindingStageIncidence`), diesel/freight cards, and the
+`supply_filters` deliverable-supply waterfall; unknown mechanism references and
+non-`[U]` Gemini context figures refuse `FFOREST-REF-210`. Assertions test
+structural sign patterns and keyed determinism rather than `[U]` level magnitudes.
+
 ## Public types and formats
 
 MarketContext borrows caller-admitted UnitRegistry, MoneyBasisBook and FaUnitScales definitions.

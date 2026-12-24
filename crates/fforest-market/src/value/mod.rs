@@ -8,6 +8,7 @@
 //! continuation policy for confirmation.
 
 pub mod capture;
+pub mod company;
 pub mod dcf;
 pub mod physical_cash;
 pub mod price_replay;

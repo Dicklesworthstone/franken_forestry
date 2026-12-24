@@ -12,6 +12,7 @@ pub mod federal_at_risk;
 pub mod fiadb;
 mod fiadb_week1;
 pub mod fsql02;
+pub mod hazard;
 pub mod rasters_soils;
 pub mod southern_prices;
 pub mod week1;

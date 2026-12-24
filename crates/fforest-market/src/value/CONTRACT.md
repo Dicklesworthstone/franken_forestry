@@ -518,6 +518,23 @@ joint successors under shared mill-slot capacity (forbidding using an independen
 twice against one shared slot), and strict `C + L > 0` / `C + U < 0` dominance that
 preserves exact zero ties, straddling intervals, and unknown endpoints.
 
+### FS-3 company tier and capital feedback (`ff-wp-16-tcb.1`..`.8`, `.15`)
+
+`value::company` provides pure K4 integer-cent and exact-rational company-tier capital
+accounting without any external accounting-crate dependency (`INV-ACCT-1` / `GATE-FA-02`):
+spendable opening cash binding (`project_spendable_opening_cash`, refusing missing or
+non-balance certificates `501`/`.ref501` and stale heads `214`), exact-once obligation
+deduction across overlapping plan/reservation/attempt/invoice views (`deduct_obligations_once`),
+certified monthly-close CashBridge reconciliation (`reconcile_monthly_close`), lender-date
+debt service and covenant testing (`evaluate_lender_calendar`, refusing missing tranches
+`191`/`.ref191`), timed capital-alternative comparison (`compare_capital_alternatives`),
+exact Rockafellar-Uryasev static CVaR (`exact_static_cvar`), joint shock headroom and
+resample stability (`evaluate_joint_shock_headroom`, `classify_resample_stability`),
+exact-tie `CapitalProgram` vs `DecisionCard` choice-identity reconciliation
+(`reconcile_choice_identity`), controlled REIT NAV conservation and restartable P-8 close
+snapshots (`evaluate_reit_period`, `CompanyCloseSnapshot`), and shared-buyer-limit receipt
+reconciliation (`reconcile_buyer_receipt`, refusing cross-company offsetting `308`).
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

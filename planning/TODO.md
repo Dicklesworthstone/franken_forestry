@@ -315,6 +315,22 @@ and a zip of the source.
       45 to 14 ms of CPU at phone size and from 38 to 17 ms on desktop; at
       phone size no other basket task passes 23 ms. Screenshots of the
       basket at both sizes match the live site.
+    - [x] The page laid itself out twice as it started: once with the
+      mono font missing, and again when it arrived (83 and 97 ms of CPU
+      at phone size, two runs), with the mono text changing face on
+      screen. Only Inter was preloaded; the mono font is now too, and in
+      two runs the second layout is gone.
+    - [ ] The first layout is 200 to 260 ms of CPU at phone size, spread
+      over the whole page (laying it all out again takes 6 ms, so it is
+      the first pass that costs: styles, shaping, building the boxes).
+      Letting the browser skip sections far from the screen
+      (`content-visibility: auto`) took startup from 2.0 to 1.1 s of CPU.
+      Not done: it also contains each section's painting, which would
+      clip anything that reaches past a section's edge, the guessed
+      heights move anchors and the page's length, figures inside a
+      skipped section start late, and a full-page capture shows skipped
+      parts blank. It needs every section checked for overflow, heights
+      that match, and figures watched from their section.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

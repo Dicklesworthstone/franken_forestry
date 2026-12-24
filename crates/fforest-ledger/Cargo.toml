@@ -20,7 +20,15 @@ name = "bundle_probe"
 test = true
 
 [[example]]
+name = "honesty_probe"
+test = true
+
+[[example]]
 name = "investigate_probe"
+test = true
+
+[[example]]
+name = "power_probe"
 test = true
 
 [[example]]
@@ -28,5 +36,13 @@ name = "recovery_probe"
 test = true
 
 [[example]]
+name = "regime_probe"
+test = true
+
+[[example]]
 name = "replay_probe"
+test = true
+
+[[example]]
+name = "settlement_probe"
 test = true

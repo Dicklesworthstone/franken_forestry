@@ -7,13 +7,17 @@
 //! Pure K4 kernel: `fforest-core`, `fforest-claim`, `crate::scores`, and `std` only; reads no
 //! ledger, files, clocks, network, environment, or external randomness.
 
+pub mod calcert;
 pub mod honesty;
 pub mod investigation;
 pub mod live_report;
 pub mod pairing;
+pub mod power;
 pub mod record;
+pub mod regime;
 pub mod resolution;
 pub mod rules;
+pub mod settle;
 pub mod study;
 
 pub use honesty::{

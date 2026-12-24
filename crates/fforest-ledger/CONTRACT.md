@@ -79,6 +79,22 @@ commits a CAS `Correction` claim scored in a separate `Corrected` segment (refus
 retains all evidence. Read APIs (`case`, `cases_for_segment`, `open_cases`) return `Anchored`
 results. Real non-fixture closes remain fail-closed (`247`) until owner `human_keys.toml` rows exist.
 
+### S1 cohort settlement, calibration certificates, regime guards, and honesty loop (BD-283, BD-284, BD-285, BD-286)
+
+`forecast_registry::settle` commits K4 `FMT-SETTLE-2` `SettlementReceipt` records atomically with
+their co-committed BD-650 `FMT-RANKAUDIT-1` `RankAudit` records as `RecordKind::Settlement` in
+`CELL-FCST` (zero S1-only persisted types), enforces idempotency (`219` on divergent replay),
+execution-manifest pooling checks (`229`), stale-head fencing (`238`), epoch refold verification
+(`refold_epoch`, fresh epoch-1 rearm), and dry-run/confirm `score_lane`.
+`forecast_registry::honesty` enforces G-FCST-4 (`guard_prospective` `228`/`NL-12`), G-FCST-5
+(`guard_regime` `230`), read-time `ComputedGateEligibility` (`compute_gate_eligibility`, private
+fields, no setter), `FMT-CALCERT-1` `CalibrationCertificate` commits (`Custom(2)`, `Issued` only;
+`Pending`/`NotWithinTolerance` never persisted; `232` on hand-entered or unverified certificates),
+`CalibrationEvidence::verified` capability minting (`ProspectiveReceipt`, unexpired unsuspended
+`WithinToleranceCert`, and `Hindcast` yielding `HindcastOnly` only), and `run_honesty_loop`
+connecting BD-285 settlements, BD-283 certificates, BD-276 `scan_alarms`, BD-286 K4 weights/pruning,
+and BD-045 `assess` `Color::Validated` derivation.
+
 ## Public types and formats
 
 The existing `CasStore`, `LedgerRecord`, `Frame`, `CommittedHead`, `ExpectedHead`, `CellJournal` and
@@ -286,8 +302,9 @@ These are disposable derived bytes, not a new authoritative ledger format.
 
 ### Forecast registry, snapshot import, resolution and witness eligibility (BD-277, BD-880, BD-278, BD-279, BD-281, BD-282)
 
-- Permanent, never-reused `CELL-FCST` `RecordKind::Custom` numbers (B3D-WP-08-51, BD-277):
+- Permanent, never-reused `CELL-FCST` `RecordKind::Custom` numbers (B3D-WP-08-51, BD-277, BD-283):
   - `StudyRegistration`: `Custom(1)` — `author_required`; body is the canonical `FMT-STUDY-1` CAS root committed by `Principal::Human` (`330` on non-Human).
+  - `CalibrationCertificate`: `Custom(2)` — body is an issued canonical `FMT-CALCERT-1` CAS root (`Pending`/`NotWithinTolerance` are recomputed, never persisted).
 - `forecast_registry`: `FcstRegistry`, `RegistrationBatch` (deliberately no `recorded` field), `ForecastView` (private `gate_eligible`, no setter), `FcstIndexProjection` (BD-064 disposable projection), `prior_cap` (sole Elicited leaf mint via `TransformCap::leaf`), `amend_forecast` (`223`), `scored_candidate` (`221` on bare `ForecastRecord` without `StudyRecord`).
 - `forecast_registry::snapshot_import`: `StagedSnapshotBundle`, `ImportOutcome`, `SnapshotReadView`, `ImportedSnapshot`, `WitnessSubmitter`, `WitnessOutage`, `LocalGitReceiveSubmitter`, `import_snapshot`, `snapshot`, `first_publication`, `SnapshotIndexProjection`. Check order: `218` (malformed P-8, `witness != null`, blob SHA-256 mismatch) → `330` (non-`Human` or role != `fforest-mirror`) → `258` (unpinned `SnapshotId` or unregistered `source`) → dedupe by `SnapshotId` → append `RecordKind::SnapshotImport` → optional witness submit. Read-join returns `witness: Some(digest)` from the first verified covering `WitnessReceipt` without mutating the `SnapshotImport` record.
 - `forecast_registry::baselines`: `check_same_tx_baselines` (INV-FCST-4, `224` on missing/external/non-pairable baseline), `build_persistence_dirac`, `build_seasonal_naive_dirac`, `store_reference_basis`.

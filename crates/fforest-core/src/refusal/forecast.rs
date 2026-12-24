@@ -7,8 +7,8 @@
 //! default catalogue wording untouched.
 
 use super::{
-    Locator, REF_110, REF_221, REF_224, REF_226, REF_239, REF_270, RefusalCode, RefusalError,
-    invalid,
+    Locator, REF_110, REF_221, REF_224, REF_226, REF_228, REF_239, REF_270, RefusalCode,
+    RefusalError, invalid,
 };
 
 fn token_ok(s: &str) -> bool {
@@ -170,6 +170,20 @@ pub(super) fn teaching(
             Ok(Some((
                 format!("raw n={raw_n} < n_req={n_req_s}; n_eff={n_eff_s} (diagnostic)"),
                 format!("projected {proj_s}"),
+            )))
+        }
+        REF_228 => {
+            let Some(ids) = w.strip_prefix("forecast.228/nl12/") else {
+                return Ok(None);
+            };
+            if !token_ok(ids) {
+                return Err(invalid("where", "malformed forecast.228/nl12 locator"));
+            }
+            Ok(Some((
+                format!("HindcastAsProspective (NL-12): [{ids}]"),
+                format!(
+                    "NL-12: hindcast forecasts [{ids}] yield HindcastOnly, never prospective calibration or WithinTolerance"
+                ),
             )))
         }
         REF_239 => {

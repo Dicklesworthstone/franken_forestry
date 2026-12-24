@@ -142,6 +142,28 @@ or authority.
   (`226` on unsupported or estimand-mismatched claims), and `lint_skill_wording_text` exercised by
   the `t-layer` integration test `tests/skill_wording.rs`.
 
+### Lane power, FMT-CALCERT-1, hindcast/regime guards, and cohort settlement (BD-283, BD-284, BD-285)
+
+- `forecast::power` (pure K4, BD-283) owns L-02 `det` fixed-n power (`fixed_n_required`), MDE
+  (`mde`), diagnostic-only Kish `n_eff`, exact binomial coverage-alarm power, alpha-spending
+  inflation, Poisson catastrophe events, incomplete-beta lower F-quantile and archive `rho` bound,
+  capped-bet Philox simulation (`BetSim`/`n80`, `required_n`), and raw-`n` lane admission (`admit`,
+  `admit_detailed`, `FFOREST-REF-226`, never admitting on `n_eff`).
+- `forecast::calcert` (pure K4, BD-283) owns `FMT-CALCERT-1` `CalibrationCertificate` and
+  `CalibrationMetric` P-8 codecs, `cal_cert_scope` delegating to BD-052 `CalCertScope::compute_interval`,
+  outward-rounded worst-case-missingness Hoeffding confidence regions, `181` refusal on
+  `ValidationOnly` studies, and `230` refusal on unallocated fixed-n certificates over
+  `AnytimeValid` repeated looks.
+- `forecast::regime` (pure K4, BD-284) owns G-FCST-4 hindcast classification (`is_hindcast`,
+  `is_hindcast_bounds`, `refuse_hindcast_as_prospective` `228`/`NL-12`), `vintage_split_id` under
+  `FMT-STUDY-1/vintage-split`, and G-FCST-5 mixed-regime conflict checks (`regime_conflict`,
+  `check_single_regime`, `FFOREST-REF-230`).
+- `forecast::settle` (pure K4, BD-285) owns `FMT-SETTLE-2` writer/decoder (`SettlementReceipt`),
+  `FMT-SETTLE-1` v1 legacy decoder (`LegacySettlementReceipt`, refusing `229` on pooling),
+  frozen `UpdateUnit` partitioning (`QuarterMerge`, `SubQuarterSlice`, `FixedEpisodePeriods`),
+  `B3D-WP-08-21` law/rule projection (`score_projected`), `rank_audit_monitor`, and `settle_unit`
+  delegating directly to BD-273 `RaceRoster` and BD-274/BD-275 monitors.
+
 Each resolved update returns a FMT-RANKAUDIT-1 record and exact little-endian word
 material addressed by the pure S0 FMT-CAS-1 framing. The strict version-1 P-8 codec
 rejects malformed ranks, extra/missing/duplicate fields and noncanonical bytes with

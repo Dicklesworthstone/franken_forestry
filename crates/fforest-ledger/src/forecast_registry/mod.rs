@@ -8,10 +8,12 @@
 pub mod baselines;
 pub mod bootchain;
 pub mod eligibility;
+pub mod honesty;
 pub mod inputs;
 pub mod investigation;
 pub mod resolve;
 mod selection;
+pub mod settle;
 pub mod snapshot_import;
 pub mod verbs;
 

@@ -340,7 +340,15 @@ codecs, `encode`/`decode`, `decode_sources_toml`, and `decode_terrain_thresholds
 P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 `refusal` completes the entire §33.6 data-lane refusal block (`REF_251`..=`REF_276` except retired
 `263`, plus `REF_553` and P3C `REF_410` without `docs` per B3D-FINAL-10), plus deterministic
-`refusal::forecast` teaching reconstruction for codes `221`, `224`, `239`, and `270`.
+`refusal::forecast` teaching reconstruction for codes `110`, `221`, `224`, `226`, `228`, `239`, and `270`.
+
+### Protected FIA due-slot registration DTOs (BD-560)
+
+`data_contract::fia_due` (re-exported from `data_contract`; `B3D-WP-08-01`, `B3D-WP-08-78`) owns
+`FiaSlot`, `FiaRotationPin`, `FiaSlotOutcome`, and sorted-array codecs `encode_fia_roster`,
+`decode_fia_roster`, `encode_fia_outcomes`, `decode_fia_outcomes`, frozen by goldens under
+`tests/golden/fia_due/`. S0 holds no ingest secret or `PLOT.CN` derivation; `FiaSlot` and
+`FiaSlotOutcome` derive `Ord` ascending by raw `slot` bytes.
 
 ### Frozen M0 public API (BD-059)
 

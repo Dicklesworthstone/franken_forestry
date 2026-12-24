@@ -7,6 +7,7 @@
 //! Pure K4 kernel: `fforest-core`, `fforest-claim`, `crate::scores`, and `std` only; reads no
 //! ledger, files, clocks, network, environment, or external randomness.
 
+pub mod cal;
 pub mod calcert;
 pub mod honesty;
 pub mod investigation;
@@ -20,6 +21,13 @@ pub mod rules;
 pub mod settle;
 pub mod study;
 
+pub use cal::{
+    CalArm, CalBudget, CalCampaignKind, CalCampaignResult, CalChallenge, CalRunPlan, CalTarget,
+    CalThresholds, CalWorldRow, FORMAT_CALPLAN, FORMAT_CALPLAN_RESULT, GATE_CAL_M1_SCOPE,
+    V1_HIDDEN_RANGE, V1_NULL_BLOCKS, V1_NULL_WORLDS, V1_ONSET, V1_SLOTS,
+    V1_WORLDS_PER_CHALLENGE, WedgeBindingSpec, WedgeCalSlot, calibration_suite_contracts,
+    calibration_suite_digests, encode_wedge_binding_entry, wedge_slots_on_growth_calendar,
+};
 pub use honesty::{
     BANNED_SKILL_PHRASES, CrossingView, CumulativeLoss, DiscoveryWeight, EValue, Exclusion,
     LearningRate, NullInvalid, ScoreDelta, SignDesign, SignEFactor, SkillSentence,

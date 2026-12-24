@@ -15,6 +15,18 @@ Owns (§31.4 atlas): mirrors, licence tiers, FMT-NOTICE-1 attribution generation
 - Confines future `fsqlite` reads strictly to `fforest-ingest::sources` (no `fsqlite` types leak into sibling modules or `main`).
 - Excludes `asupersync`, `fforest-ledger`, `fforest-runtime`, and all `main` crates outside S0/K0 (`fforest-core`, `fforest-landbase`, transitive `fforest-claim`). Never selects held-out draws (INV-DATA-7).
 
+### Protected FIA due-slot roster freeze and outcome matching (BD-560)
+
+`fia_roster` (Layer V, `B3D-WP-08-73`, `B3D-WP-08-77`, `B3D-WP-08-78`, `B3D-WP-08-79`, `B3D-LEAD-13`)
+derives `K_slot = derive_key("FFOREST-INGEST-KEY-1/fia-slot", secret)` and `slot = derive_key("FFOREST-FIASLOT-1", K_slot || PLOT.CN)`
+inside ingest so raw `PLOT.CN` and the 32-byte ingest secret never leave ingest or appear in CAS,
+snapshots, or logs. `freeze_roster` checks `FiadbPin` (`258`), witnessed `/rotation/<Y>` (`Pending`
+when missing/unwitnessed/ambiguous, `258` on wrong state or rotation), selects distinct
+`PLOT_STATUS_CD = 1` plots sorted ascending by raw `slot` bytes, stages `<frame>/roster/<Y>` with
+`witness: null`, reports GA (any nonempty) vs AL/SC/VA (`>= 300`) qualification, promotes only under
+`fforest-mirror` (`330` for agents), and matches first-publication `PREV_PLT_CN` into sorted
+`FiaSlotOutcome` snapshots (`<frame>/outcome/<Y>`).
+
 ## Public types and formats
 
 - Exchanges frozen S0/K0 formats (`INV-SUB-1`): `FMT-DATASRC-1` (`DataSourceRecord`, `SourceRow`, `MirrorReceipt`, `QuarantineReport`, `EmittedRow`, `EmittedCell`, `RowState`, `IngestLeafResult`), `FMT-CORPUS-1` (`ValidationCorpusManifest`), `FMT-COVMASK-1` (`CoverageMask`), `FMT-NOTICE-1` (`NoticeBundle`, `NoticeLine`), `FMT-DIALECT-1` (`registries/dialects.toml`), `FMT-MILLU-1` (`AnalogMillUniverse`, `AnalogMillNode`, `AnalogFringe`, `AnalogMillEvent`, `MillJurisdiction`), `FMT-MILLKEY-1` (`MillRankKey`), `FMT-MILLEVT-1`, `FMT-LBSRC-1` (`compile::lbsrc`), `FMT-LB-1` (`compile::oracle`), `FMT-ORACLE-1` (`OracleCaptureRecord`), and `FMT-CAS-1` (4 MiB raw leaves, fanout-16 BLAKE3 nodes).

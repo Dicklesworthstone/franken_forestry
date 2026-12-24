@@ -24,6 +24,10 @@ name = "forecast_m1_probe"
 test = true
 
 [[example]]
+name = "fia_due_probe"
+test = true
+
+[[example]]
 name = "honesty_probe"
 test = true
 

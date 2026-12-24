@@ -8,6 +8,7 @@
 pub mod baselines;
 pub mod bootchain;
 pub mod eligibility;
+pub mod fia_due;
 pub mod honesty;
 pub mod inputs;
 pub mod investigation;

@@ -26,6 +26,10 @@ name = "adversarial_probe"
 required-features = ["t-layer"]
 
 [[example]]
+name = "cal_plan_probe"
+required-features = ["t-layer"]
+
+[[example]]
 name = "gates_probe"
 required-features = ["t-layer"]
 

@@ -15,6 +15,7 @@ mod capture;
 pub mod exchange;
 mod fia;
 pub mod fia_baseline;
+pub mod fia_due;
 mod lane;
 pub mod licence_check;
 mod notice;
@@ -40,6 +41,10 @@ pub use fia::{
     FMT_FIAPAIR_1_DOMAIN, FiaEpochEntry, FiaHoldoutManifest, FiaPairCond, FiaPairCorpus,
     FiaPairRow, FiaPairTree, FiaSiteTree, FiaSnapshotRef, FiaTreeStatus, SpeciesCode, StateCode,
     StemMeasurementProtocol,
+};
+pub use fia_due::{
+    FiaRotationPin, FiaSlot, FiaSlotOutcome, decode_fia_outcomes, decode_fia_roster,
+    encode_fia_outcomes, encode_fia_roster,
 };
 pub use lane::{
     CoverageMask, DataLaneProvenance, DataSourceRecord, EmittedCell, EmittedRow, Entitlement,
@@ -1086,6 +1091,92 @@ mod mill {
                     "expected 218 for {}",
                     String::from_utf8_lossy(bad)
                 );
+            }
+        }
+
+        #[test]
+        fn fia_slot_p8_golden() {
+            use crate::data_contract::FiaSlot;
+            let golden = include_bytes!("../tests/golden/fia_due/fia_slot.json");
+            let slot = FiaSlot::from_p8(golden).expect("golden FiaSlot must decode");
+            assert_eq!(slot.statecd, 13);
+            assert_eq!(slot.prev_invyr, 2020);
+            assert_eq!(slot.prev_cycle, 10);
+            assert_eq!(slot.prev_subcycle, 1);
+            assert_eq!(
+                slot.slot.to_hex(),
+                "f6f206420691fca5a958719e104de0585cde2ae94b8cdf0a7b680c307b50aaac"
+            );
+            assert_eq!(slot.p8_bytes(), golden);
+            // Verify exact key order: prev_cycle, prev_invyr, prev_subcycle, slot, statecd.
+            let text = std::str::from_utf8(golden).unwrap();
+            let i_pc = text.find("\"prev_cycle\"").unwrap();
+            let i_pi = text.find("\"prev_invyr\"").unwrap();
+            let i_ps = text.find("\"prev_subcycle\"").unwrap();
+            let i_sl = text.find("\"slot\"").unwrap();
+            let i_st = text.find("\"statecd\"").unwrap();
+            assert!(i_pc < i_pi && i_pi < i_ps && i_ps < i_sl && i_sl < i_st);
+
+            // Non-canonical bytes (whitespace, wrong key order, uppercase hex) refuse 218 / exit 8.
+            let ws = format!(" {}", text);
+            let bad_order = r#"{"statecd":13,"prev_cycle":10,"prev_invyr":2020,"prev_subcycle":1,"slot":"f6f206420691fca5a958719e104de0585cde2ae94b8cdf0a7b680c307b50aaac"}"#;
+            let upper = text.replace(
+                "f6f206420691fca5a958719e104de0585cde2ae94b8cdf0a7b680c307b50aaac",
+                "F6F206420691FCA5A958719E104DE0585CDE2AE94B8CDF0A7B680C307B50AAAC",
+            );
+            for bad in [ws.as_bytes(), bad_order.as_bytes(), upper.as_bytes()] {
+                let err = FiaSlot::from_p8(bad).unwrap_err();
+                assert_eq!(err.code(), REF_218);
+                assert_eq!(err.exit().0, 8);
+            }
+        }
+
+        #[test]
+        fn fia_rotation_pin_p8_golden() {
+            use crate::data_contract::FiaRotationPin;
+            let golden = include_bytes!("../tests/golden/fia_due/fia_rotation_pin.json");
+            let pin = FiaRotationPin::from_p8(golden).expect("golden FiaRotationPin must decode");
+            assert_eq!(pin.statecd, 13);
+            assert_eq!(pin.target_y, 2025);
+            assert_eq!(pin.prev, (2020, 10, 1));
+            assert_eq!(pin.target, (11, 1));
+            assert_eq!(pin.field_day_lo.as_micros(), 1_735_689_600_000_000);
+            assert_eq!(pin.frame, crate::ids::SnapshotId(Digest32([0x22; 32])));
+            assert_eq!(pin.evidence.len(), 1);
+            assert_eq!(pin.p8_bytes(), golden);
+
+            // Non-canonical whitespace or missing field refuses 218 / exit 8.
+            let ws = format!("{} ", std::str::from_utf8(golden).unwrap());
+            let err = FiaRotationPin::from_p8(ws.as_bytes()).unwrap_err();
+            assert_eq!(err.code(), REF_218);
+            assert_eq!(err.exit().0, 8);
+            let err2 = FiaRotationPin::from_p8(b"{\"statecd\":13}").unwrap_err();
+            assert_eq!(err2.code(), REF_218);
+            assert_eq!(err2.exit().0, 8);
+        }
+
+        #[test]
+        fn fia_slot_outcome_p8_golden() {
+            use crate::data_contract::FiaSlotOutcome;
+            let golden = include_bytes!("../tests/golden/fia_due/fia_slot_outcome.json");
+            let out = FiaSlotOutcome::from_p8(golden).expect("golden FiaSlotOutcome must decode");
+            assert_eq!(
+                out.slot.to_hex(),
+                "f6f206420691fca5a958719e104de0585cde2ae94b8cdf0a7b680c307b50aaac"
+            );
+            assert_eq!(out.status, Some(1));
+            assert_eq!(out.measured.map(|t| t.as_micros()), Some(1_749_945_600_000_000));
+            assert!(!out.ambiguous);
+            assert!(!out.duplicate);
+            assert_eq!(out.p8_bytes(), golden);
+
+            // Non-canonical whitespace or reordered keys refuse 218 / exit 8.
+            let ws = format!(" {}", std::str::from_utf8(golden).unwrap());
+            let reordered = r#"{"status":1,"ambiguous":false,"duplicate":false,"measured":1749945600000000,"slot":"f6f206420691fca5a958719e104de0585cde2ae94b8cdf0a7b680c307b50aaac"}"#;
+            for bad in [ws.as_bytes(), reordered.as_bytes()] {
+                let err = FiaSlotOutcome::from_p8(bad).unwrap_err();
+                assert_eq!(err.code(), REF_218);
+                assert_eq!(err.exit().0, 8);
             }
         }
     }

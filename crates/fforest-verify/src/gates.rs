@@ -5,6 +5,7 @@
 //! `std::process::Command` directly (`INV-CX-1`): git lookups delegate to `crate::testpit::git`.
 
 pub mod adv_witness;
+pub mod cal_plan;
 pub mod data01;
 pub mod data02;
 pub mod data03;

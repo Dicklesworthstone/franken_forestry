@@ -158,6 +158,20 @@ or authority.
   `is_hindcast_bounds`, `refuse_hindcast_as_prospective` `228`/`NL-12`), `vintage_split_id` under
   `FMT-STUDY-1/vintage-split`, and G-FCST-5 mixed-regime conflict checks (`regime_conflict`,
   `check_single_regime`, `FFOREST-REF-230`).
+
+### GATE-CAL world families and `FMT-CALPLAN-1` run plans (BD-292)
+
+- `forecast::cal` (pure K4, BD-292; `B3D-WP-08-01`, `B3D-WP-08-82`, `B3D-WP-08-83`, `B3D-WP-08-84`,
+  `B3D-WP-10-37`, `B3D-LEAD-22e`, `B3D-FINAL2-09`) owns `CalChallenge`, `CalTarget`, `CalArm`,
+  `CalThresholds`, `CalBudget`, read-only `CalRunPlan` (`design_v1` with fixed `R = 500`, 24 slots,
+  onset 13, hidden `(13, 24)`, 2,000 × 24 nulls, exact `1505/36` core-h quote, `decode`,
+  `verify_frozen`), `calibration_suite_contracts` / `calibration_suite_digests` (`Coverage`,
+  `SequentialPit`, diagnostic `Cusum`), `CalWorldRow`, `CalCampaignKind`, `CalCampaignResult`
+  (`FMT-CALPLAN-1/result`), `wedge_slots_on_growth_calendar`, and `encode_wedge_binding_entry`,
+  frozen by goldens under `tests/golden/cal_plan/`.
+- `gates::cal_plan` (Layer T behind `t-layer`, zero S1 library dependency per `B3D-WP-08-94`) owns
+  `PlanCasStore`, idempotent `freeze`, `read_and_verify`, `budget_quote_line`, and
+  `write_wedge_binding_entry`, exercised by `examples/cal_plan_probe.rs` and `e2e/wp08_cal_plan.sh`.
 - `forecast::settle` (pure K4, BD-285) owns `FMT-SETTLE-2` writer/decoder (`SettlementReceipt`),
   `FMT-SETTLE-1` v1 legacy decoder (`LegacySettlementReceipt`, refusing `229` on pooling),
   frozen `UpdateUnit` partitioning (`QuarterMerge`, `SubQuarterSlice`, `FixedEpisodePeriods`),

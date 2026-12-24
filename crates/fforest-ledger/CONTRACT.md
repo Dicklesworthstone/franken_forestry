@@ -111,6 +111,20 @@ record and its `prev`-linked transition history by 64-hex `CaseId` or P-8 `Monit
 `investigate_close` enforces Human-only (`330`/exit 7 before any write), `--dry-run`/`--confirm`
 digest binding, BD-063 `VerifiedHumanAct` (`247`/`325`), and BD-048/050 catch-all floor (`490`).
 
+### S1 protected FIA due-slot registration and outcome matching (`BD-560`)
+
+`forecast_registry::fia_due` (`B3D-WP-08-78`, `B3D-WP-08-79`) registers candidate `Bernoulli { p }`
+and `Principal::Reference` `Bernoulli { p: 1/2 }` forecasts in one atomic `CELL-FCST` transaction
+over a BD-880 imported `FiaSlot` roster and witnessed `FiaRotationPin` (`Strict`, `Brier` with
+`Constant(LossSpan(3/4))` and `Equal` weights, `FirstPublicationHashed`, `window = target`,
+`lane = "<statecd>.fia.plot_status"`, `series = "fia.slot.<hex>"`). Enforces `222` on late witness
+(`at.hi >= field_day_lo` or `>= pub_lo`), `225` on unwitnessed batches, `224` on missing reference,
+`223` on forecast amendment, `239` on bare/invalid laws, and `110` on slots outside the frozen
+roster (with the roster `SnapshotId` in `fix_hint`), publishing only counts and digests in
+`FiaDueReceipt`. Strict first-publication matching converts unique, unambiguous status `1|2`
+`FiaSlotOutcome` rows measured after witness `at.hi` into `Resolution { kind: First }` via
+`CELL-CLAIM` + `CELL-FCST`.
+
 ## Public types and formats
 
 The existing `CasStore`, `LedgerRecord`, `Frame`, `CommittedHead`, `ExpectedHead`, `CellJournal` and

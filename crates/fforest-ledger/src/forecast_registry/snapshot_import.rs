@@ -17,7 +17,9 @@ use crate::witness::{
     decode as decode_witness, digest as witness_digest,
 };
 use fforest_core::canonical::{self, Canonical, Value, require_fields};
-use fforest_core::data_contract::OutcomeVintageRule;
+use fforest_core::data_contract::{
+    FiaRotationPin, OutcomeVintageRule, decode_fia_outcomes, decode_fia_roster,
+};
 use fforest_core::ids::{
     Anchor, CELL_FCST, Digest32, Principal, RoleId, SnapshotId, VerbId, WitnessDigest,
 };
@@ -632,6 +634,16 @@ fn snapshot_covers_question(blob: &[u8], question: &Question) -> bool {
         .is_ok_and(|r| matches!(r.author, Principal::Reference { .. }))
     {
         return false;
+    }
+    // Protected FIA due-slot rosters and frozen rotation pins are inputs, never outcomes (BD-560).
+    if decode_fia_roster(blob).is_ok() || FiaRotationPin::from_p8(blob).is_ok() {
+        return false;
+    }
+    // Protected FIA first-publication slot outcomes cover only their matching `fia.slot.<hex>` question.
+    if let Ok(outcomes) = decode_fia_outcomes(blob) {
+        return outcomes
+            .iter()
+            .any(|o| format!("fia.slot.{}", o.slot.to_hex()) == question.series.as_str());
     }
     let Ok(val) = canonical::decode(blob) else {
         // Non-JSON raw publisher artifact: covers by source match.

@@ -61,6 +61,15 @@ pub(super) fn teaching(
     let w = where_.as_str();
     match code {
         REF_110 => {
+            if let Some(hex) = w.strip_prefix("forecast.fia_due.110/roster=") {
+                if hex.len() != 64 || !hex.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+                    return Err(invalid("where", "malformed forecast.fia_due.110 roster digest"));
+                }
+                return Ok(Some((
+                    "SlotOutsideFrozenRoster: supplied FIA slot digest is not in the frozen roster".to_string(),
+                    format!("Supply only slot digests present in frozen roster snapshot {hex}."),
+                )));
+            }
             let Some(tail) = w.strip_prefix("forecast.investigate.110/") else {
                 return Ok(None);
             };

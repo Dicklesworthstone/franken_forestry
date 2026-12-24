@@ -63,6 +63,22 @@ unauthorized principal), `313`/`.ref313` (cap breach while preserving `ReservedU
 Reconciliation against the independent receiver ensures copied stale roots never expand caps
 or duplicate accepted effects. No live instruction is sent and no production authority is minted.
 
+### S1 `InvestigationCase` (`FMT-INVCASE-1`) ledger automaton (BD-276)
+
+`forecast_registry::investigation` provides `InvestigationStore` over `CELL-FCST` (`LedgerCell(3)`),
+`CELL-CLAIM` (`LedgerCell(1)`), and `CasStore` with zero S1-only persisted types (`B3D-WP-08-01`).
+Every transition appends one `RecordKind::Investigation` (`FMT-INVCASE-1`) record linked by `prev`.
+Closes consume only BD-063 `humanact::verify` (`VerifiedHumanAct`, refusing `330`/exit 7 for
+non-Human, `247`/exit 7 on unverified/mismatched acts, and `325`/exit 7 in `Real`) and require a
+verified BD-068 `FMT-WITNESS-1` receipt (`HarnessVirtual` in `Sim`, `GitReceive` outside `Sim`)
+before reading `Closed`. `HypothesisAdded` reads `FloorTable` (`registries/refclass.toml`),
+derives the superseding catch-all claim via BD-050 `derive`, refreshes its `ClaimAssessment` via
+BD-045 `assess`, and commits `RecordKind::Supersede` without editing prior claims. `Recalibrated`
+commits a CAS `Correction` claim scored in a separate `Corrected` segment (refusing `181` on
+`ValidationOnly` studies), `DataDefect` commits `Supersede` records, and `FalseAlarmLogged`
+retains all evidence. Read APIs (`case`, `cases_for_segment`, `open_cases`) return `Anchored`
+results. Real non-fixture closes remain fail-closed (`247`) until owner `human_keys.toml` rows exist.
+
 ## Public types and formats
 
 The existing `CasStore`, `LedgerRecord`, `Frame`, `CommittedHead`, `ExpectedHead`, `CellJournal` and

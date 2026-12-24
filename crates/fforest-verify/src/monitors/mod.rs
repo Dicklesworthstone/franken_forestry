@@ -17,5 +17,13 @@ pub use forestry::{
     ProofAdmission, RaceStep,
 };
 
+pub mod seqpit;
+pub use seqpit::{
+    AlarmLevels, ClaimLabel, CusumParams, DiagnosticCusum, FixtureVParams, GateRecordRef, Monitor,
+    PitInput, PitObs, PitSlot, PitValue, ResolutionOrder, SeqPitStatus, SeqPitStep, SequentialPit,
+    UpdateUnit, alarm_levels, fixture_v, fixture_v_params, latency_label, order_slots,
+    pit_histogram_10, pit_value, pit_value_exact, run_seqpit_probe_fixture, seqpit_advance,
+};
+
 #[cfg(test)]
 mod eproc_golden;

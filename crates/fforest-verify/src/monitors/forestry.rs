@@ -18,7 +18,7 @@ use fforest_core::snapshot::DocRef;
 use fforest_core::units::Ratio;
 use std::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MonitorKind {
     Coverage,
     Race,
@@ -30,7 +30,27 @@ pub enum MonitorKind {
     Drift,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+impl Canonical for MonitorKind {
+    fn to_value(&self) -> Value {
+        Value::str(kind_name(*self))
+    }
+
+    fn from_value(value: &Value) -> Result<Self, canonical::Error> {
+        match value.as_str() {
+            Some("Coverage") => Ok(Self::Coverage),
+            Some("Race") => Ok(Self::Race),
+            Some("Cusum") => Ok(Self::Cusum),
+            Some("SequentialPit") => Ok(Self::SequentialPit),
+            Some("Aoa") => Ok(Self::Aoa),
+            Some("Staleness") => Ok(Self::Staleness),
+            Some("Conformal") => Ok(Self::Conformal),
+            Some("Drift") => Ok(Self::Drift),
+            _ => Err(canonical::Error::new(0, "unknown monitor kind")),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NullBasis {
     RankExchangeability,
     ConditionalMoments,
@@ -317,9 +337,23 @@ impl Path {
         kind: MonitorKind,
         admission: ProofAdmission,
     ) -> Result<Self, MonitorError> {
+        Self::new_with_multiplier(contract, kind, admission, 1.0)
+    }
+
+    fn new_with_multiplier(
+        contract: NullContract,
+        kind: MonitorKind,
+        admission: ProofAdmission,
+        threshold_multiplier: f64,
+    ) -> Result<Self, MonitorError> {
         contract.validate()?;
         if contract.monitor != kind {
             return Err(MonitorError::WrongMonitor);
+        }
+        if !threshold_multiplier.is_finite() || threshold_multiplier < 1.0 {
+            return Err(MonitorError::InvalidInput(
+                "threshold multiplier must be finite and >= 1",
+            ));
         }
         let digest = contract.digest()?;
         let validity = match admission {
@@ -341,7 +375,7 @@ impl Path {
             .alpha
             .map(|alpha| interior_probability(alpha, false))
             .transpose()?
-            .map(|alpha| -det::ln(alpha));
+            .map(|alpha| det::ln(threshold_multiplier) - det::ln(alpha));
         Ok(Self {
             contract,
             digest,
@@ -703,6 +737,19 @@ impl BlockPair {
         contract: NullContract,
         admission: ProofAdmission,
     ) -> Result<Self, MonitorError> {
+        Self::new_for_kind(MonitorKind::Coverage, mean, contract, admission, 1.0)
+    }
+
+    /// Construct a two-sided `BlockPair` for a named monitor kind with an explicit
+    /// threshold multiplier (e.g., `2.0` for `SequentialPit` so each of `loc`/`disp`
+    /// alarms at `2/alpha = 200` at `alpha = 1/100`).
+    pub(crate) fn new_for_kind(
+        kind: MonitorKind,
+        mean: Ratio,
+        contract: NullContract,
+        admission: ProofAdmission,
+        threshold_multiplier: f64,
+    ) -> Result<Self, MonitorError> {
         if mean <= Ratio::ZERO || mean >= Ratio::ONE {
             return Err(MonitorError::InvalidMean);
         }
@@ -712,7 +759,7 @@ impl BlockPair {
             .ok_or(MonitorError::ArithmeticOverflow)?;
         let down = interior_probability(complement, true)?;
         Ok(Self {
-            path: Path::new(contract, MonitorKind::Coverage, admission)?,
+            path: Path::new_with_multiplier(contract, kind, admission, threshold_multiplier)?,
             mean,
             up: BettingEProcess::new(m),
             down: BettingEProcess::new(down),
@@ -721,6 +768,9 @@ impl BlockPair {
 
     pub fn contract(&self) -> &NullContract {
         &self.path.contract
+    }
+    pub fn validity(&self) -> PathValidity {
+        self.path.validity
     }
     pub fn mean(&self) -> Ratio {
         self.mean
@@ -733,6 +783,12 @@ impl BlockPair {
     }
     pub fn log_e_value(&self) -> f64 {
         log_mean(self.up.log_e_value(), self.down.log_e_value())
+    }
+    pub fn log_up(&self) -> f64 {
+        self.up.log_e_value()
+    }
+    pub fn log_down(&self) -> f64 {
+        self.down.log_e_value()
     }
 
     pub fn advance(&mut self, ordinal: u32, input: BlockInput) -> Result<BlockStep, MonitorError> {
@@ -755,9 +811,37 @@ impl BlockPair {
             monitor,
         })
     }
+
+    /// Advance a `BlockPair` from checked `[0, 1]` scalar means (used by `SequentialPit`,
+    /// where `u_i` and `4(u_i - 1/2)^2` are binary64 randomized PIT values).
+    pub(crate) fn advance_scalars(
+        &mut self,
+        ordinal: u32,
+        scalar_up: f64,
+        scalar_down: f64,
+    ) -> Result<(f64, f64, MonitorStep), MonitorError> {
+        self.path.check_ordinal(ordinal)?;
+        if !scalar_up.is_finite()
+            || !scalar_down.is_finite()
+            || !(0.0..=1.0).contains(&scalar_up)
+            || !(0.0..=1.0).contains(&scalar_down)
+        {
+            return Err(MonitorError::InvalidInput(
+                "block scalar inputs must lie in [0,1]",
+            ));
+        }
+        let mut up = self.up.clone();
+        let mut down = self.down.clone();
+        let log_up = up.observe(scalar_up);
+        let log_down = down.observe(scalar_down);
+        let monitor = self.path.finish(log_mean(log_up, log_down))?;
+        self.up = up;
+        self.down = down;
+        Ok((log_up, log_down, monitor))
+    }
 }
 
-fn log_mean(a: f64, b: f64) -> f64 {
+pub(crate) fn log_mean(a: f64, b: f64) -> f64 {
     let hi = a.max(b);
     let lo = a.min(b);
     hi + det::ln((1.0 + det::exp(lo - hi)) * 0.5)

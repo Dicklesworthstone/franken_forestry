@@ -118,6 +118,30 @@ against the keyed (study, segment, epoch, ordinal, "drift-rank") stream. Mechani
 tests and deterministic replay do not establish statistical validity, calibration
 or authority.
 
+### SequentialPit calibration monitor (BD-275), InvestigationCase automaton (BD-276), and Honesty K4 core (BD-286)
+
+- `monitors::seqpit` (pure K4, BD-275) owns `UpdateUnit`, `ResolutionOrder`, `PitSlot`,
+  `PitObs`, `SequentialPit` (`loc` at `1/2`, `disp` at `1/3`, alarming at `2/alpha = 200`),
+  `DiagnosticCusum` (`k = 0.5, h = 6.25`, always `Diagnostic`), `Monitor`, `AlarmLevels`,
+  B3D-WP-08-28 `fixture_v` (`derive_key("FFOREST-PHILOX-1/fixture")` over `[question, "seqpit-v"]`),
+  10-bin PIT histograms, worst-value missingness (`0` to both complemented arms), and
+  `ClaimLabel::Hypothesis` until `GATE-CAL-01` records measured latency.
+- `forecast::investigation` (pure K4, BD-276) owns `MonitorKey`, `ProbeRef`, `Correction`,
+  `InvestigationState`, `CaseDisposition`, `InvestigationCase`, `InvCaseRecord` (`FMT-INVCASE-1`),
+  `case_id` (`FMT-INVCASE-1/case`), `close_subject` (`FMT-INVCASE-1/close`), `scan_alarms`
+  (skipping `Diagnostic` monitors, implicit `Armed`), idempotent `open_case`, `add_probe` (`235`),
+  exact rational `compute_catch_all_debit` (`3/20 -> 1/10` at `1/20`, `3/20 -> 1/8` at `1/10`,
+  `6/100` refused `490`), `close_case` (`330`/exit 7 non-Human, `247` unverified/mismatch, `181`
+  on `ValidationOnly` `Recalibrated`, `110`/exit 2 illegal transitions with state in `fix_hint`),
+  and `rearm_case` (`epoch + 1`, wealth 1).
+- `forecast::honesty` (pure K4, BD-286; zero `fforest_market` imports) owns log-space `weights`
+  (strictly positive, KAT `0.5 -> 0.1192`), `SignEFactor::new` enforcing `E_{p0}[f] <= 1` in exact
+  `Ratio` (`FFOREST-REF-248` `InvalidEFactor`, exit 3 on the `1.36` skip design), `exclusion`
+  (`K=1` bar 20, `K=5` bar 100, `causal_identified = false => Ambiguity`), `discovery_weight`
+  (hindcasts never prune), private-constructor `SkillSentence` minted only by `render_skill`
+  (`226` on unsupported or estimand-mismatched claims), and `lint_skill_wording_text` exercised by
+  the `t-layer` integration test `tests/skill_wording.rs`.
+
 Each resolved update returns a FMT-RANKAUDIT-1 record and exact little-endian word
 material addressed by the pure S0 FMT-CAS-1 framing. The strict version-1 P-8 codec
 rejects malformed ranks, extra/missing/duplicate fields and noncanonical bytes with

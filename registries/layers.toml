@@ -436,6 +436,10 @@ to = "fforest-market::market"
 
 [[edge]]
 from = "fforest-verify::forecast"
+to = "fforest-verify::monitors"
+
+[[edge]]
+from = "fforest-verify::forecast"
 to = "fforest-verify::scores"
 
 [[edge]]

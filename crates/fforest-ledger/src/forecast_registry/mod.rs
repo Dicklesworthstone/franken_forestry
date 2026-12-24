@@ -9,6 +9,7 @@ pub mod baselines;
 pub mod bootchain;
 pub mod eligibility;
 pub mod inputs;
+pub mod investigation;
 pub mod resolve;
 mod selection;
 pub mod snapshot_import;

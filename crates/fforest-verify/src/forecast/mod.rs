@@ -7,12 +7,30 @@
 //! Pure K4 kernel: `fforest-core`, `fforest-claim`, `crate::scores`, and `std` only; reads no
 //! ledger, files, clocks, network, environment, or external randomness.
 
+pub mod honesty;
+pub mod investigation;
 pub mod live_report;
 pub mod pairing;
 pub mod record;
 pub mod resolution;
 pub mod rules;
 pub mod study;
+
+pub use honesty::{
+    BANNED_SKILL_PHRASES, CrossingView, CumulativeLoss, DiscoveryWeight, EValue, Exclusion,
+    LearningRate, NullInvalid, ScoreDelta, SignDesign, SignEFactor, SkillSentence,
+    default_sign_lambda, discovery_weight, exclusion, exclusion_for_study, lint_skill_wording_text,
+    render_descriptive_difference, render_result_wording, render_skill, robustness_wording,
+    weights, weights_for_study,
+};
+pub use investigation::{
+    AlarmCandidate, CLOSE_ACT_NAME, CaseDisposition, CloseContext, Correction, FORMAT_CORRECTION,
+    FORMAT_INVCASE, FORMAT_INVCASE_CASE, FORMAT_INVCASE_CLOSE, InvCaseRecord, InvestigationCase,
+    InvestigationState, MonitorKey, ProbeRef, add_probe, case_id, close_case, close_subject,
+    compute_catch_all_debit, decode_correction, decode_invcase_record, encode_correction,
+    encode_invcase_record, invcase_record_digest, open_case, open_missing_case_refusal, rearm_case,
+    refusal_validation_only_181, scan_alarms, validate_hypothesis_added,
+};
 
 pub use live_report::{
     Admission, AuditClaim, ClaimAuditKind, ClaimsAuditReport, FORMAT_LIVE01_REPORT, FlaggedClaim,

@@ -7,7 +7,8 @@
 //! default catalogue wording untouched.
 
 use super::{
-    Locator, REF_221, REF_224, REF_226, REF_239, REF_270, RefusalCode, RefusalError, invalid,
+    Locator, REF_110, REF_221, REF_224, REF_226, REF_239, REF_270, RefusalCode, RefusalError,
+    invalid,
 };
 
 fn token_ok(s: &str) -> bool {
@@ -59,6 +60,22 @@ pub(super) fn teaching(
 ) -> Result<Option<(String, String)>, RefusalError> {
     let w = where_.as_str();
     match code {
+        REF_110 => {
+            let Some(tail) = w.strip_prefix("forecast.investigate.110/") else {
+                return Ok(None);
+            };
+            let parts: Vec<&str> = tail.split('/').collect();
+            if parts.len() != 2 || !token_ok(parts[0]) || !token_ok(parts[1]) {
+                return Err(invalid("where", "malformed forecast.investigate.110 locator"));
+            }
+            let (state, action) = (parts[0], parts[1]);
+            Ok(Some((
+                format!("Illegal investigation transition `{action}` from state {state}"),
+                format!(
+                    "Current investigation state is {state}; follow Armed -> Alarmed -> Open -> Closed -> Rearmed."
+                ),
+            )))
+        }
         REF_221 => {
             let Some(tail) = w.strip_prefix("forecast.221/") else {
                 return Ok(None);

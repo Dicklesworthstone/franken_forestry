@@ -34,6 +34,10 @@ name = "wedge_join"
 required-features = ["t-layer"]
 
 [[example]]
+name = "seqpit_probe"
+required-features = ["t-layer"]
+
+[[example]]
 name = "testpit_probe"
 required-features = ["t-layer"]
 
@@ -51,6 +55,10 @@ required-features = ["t-layer"]
 
 [[test]]
 name = "planted_exploit"
+required-features = ["t-layer"]
+
+[[test]]
+name = "skill_wording"
 required-features = ["t-layer"]
 
 [[test]]

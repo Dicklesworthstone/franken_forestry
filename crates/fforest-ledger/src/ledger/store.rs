@@ -813,6 +813,49 @@ impl CellJournal {
         )
     }
 
+    /// Append an atomic batch containing one `RecordKind::HumanAct` record authenticated by a
+    /// `VerifiedHumanAct` proof alongside its co-committed transition record(s) (BD-276
+    /// `[HumanAct, Investigation(Closed)]`), exposing `observe` on commit points.
+    pub fn append_batch_with_verified_human_act_observed(
+        &mut self,
+        expected: ExpectedHead,
+        anchor: &Anchor,
+        records: &[LedgerRecord],
+        verified: &VerifiedHumanAct,
+        guard: impl FnOnce(&GuardContext<'_>) -> Result<(), StoreError>,
+        observe: impl FnMut(CommitPoint) -> io::Result<()>,
+    ) -> Result<CommitReceipt, StoreError> {
+        if matches!(self.world, WorldKind::Real { .. }) {
+            return Err(StoreError::refused(
+                325,
+                7,
+                "Real HumanAct requires the authority admission path",
+            ));
+        }
+        let human_acts: Vec<&LedgerRecord> = records
+            .iter()
+            .filter(|r| r.kind == RecordKind::HumanAct)
+            .collect();
+        if human_acts.len() != 1 {
+            return Err(StoreError::refused(
+                247,
+                7,
+                "append_batch_with_verified_human_act_observed requires exactly one HumanAct record",
+            ));
+        }
+        let rec_digest = record_digest(human_acts[0])?;
+        if rec_digest != verified.act().0
+            || human_acts[0].author.as_ref() != Some(verified.signer())
+        {
+            return Err(StoreError::refused(
+                247,
+                7,
+                "VerifiedHumanAct proof does not match the HumanAct record digest or author",
+            ));
+        }
+        self.append_observed_inner(expected, anchor, records, Some(verified), guard, observe)
+    }
+
     fn append_observed_inner(
         &mut self,
         expected: ExpectedHead,

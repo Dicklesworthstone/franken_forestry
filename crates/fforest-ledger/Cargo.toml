@@ -20,6 +20,10 @@ name = "bundle_probe"
 test = true
 
 [[example]]
+name = "investigate_probe"
+test = true
+
+[[example]]
 name = "recovery_probe"
 test = true
 

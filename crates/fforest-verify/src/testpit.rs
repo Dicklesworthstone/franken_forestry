@@ -1648,6 +1648,22 @@ pub fn run_probe_cli() -> std::process::ExitCode {
     }
 }
 
+/// Layer-T CLI entry point for `examples/seqpit_probe.rs` (BD-275, INV-CX-1).
+pub fn run_seqpit_probe_cli() -> i32 {
+    let args: Vec<String> = std::env::args().collect();
+    let fixture = args.get(1).map(String::as_str).unwrap_or("atoms");
+    match crate::monitors::seqpit::run_seqpit_probe_fixture(fixture) {
+        Ok(json) => {
+            println!("{json}");
+            0
+        }
+        Err(msg) => {
+            eprintln!("{msg}");
+            2
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

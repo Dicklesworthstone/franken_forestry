@@ -182,11 +182,40 @@ and a zip of the source.
           six of seven carries the jaws kept closing through the swing (by
           0.05 to 0.25, where before they held within 0.02), and in one
           the log turned flat in the jaws.
-        - [ ] What lets a log held on the tips tilt in the jaws when the
-          tines barely slide along it. Next: which way the friction points
-          on the unchanged source (a diagnostic build, queued on the farm),
-          to see whether the tilt slides the log round the tips, where the
-          friction is all but spent.
+        - [x] What lets a log held on the tips tilt in the jaws when the
+          tines barely slide along it. Found on a diagnostic build of the
+          shipped source that also gives each tine's pull along the log
+          (`grips9.ts`, `rock.py`, `twist2.py`, the same three loads; every
+          row it shares with the grip build matches to the last digit).
+          Eight single-log carries, six held on the tips. The friction
+          points mostly along the log (median 63 to 80% of each tine's
+          pull, per carry), and the two jaws pull it opposite ways, so the
+          tilt does not slide the log round the tips. That pull holds a
+          twist: the tines are staggered (one jaw's at 0.2 m either side,
+          the other's at 0.07 m), so when one jaw's push is centred further
+          along the log than the other's, the squeeze turns the log flat.
+          In 166 of the 167 rows big enough to read, the wide jaw's pull
+          along the log opposed that offset. The tilt itself is a rock. In
+          all six carries the tine on each jaw nearest the log's middle
+          ended up pushing 42 to 50 kN. The narrow jaw's other tine let go
+          in all five carries where it touched, and the wide jaw's fell to
+          0.5 to 10 kN as its contact climbed 1 to 10 cm up the jaw. A tip
+          can only push, so nothing holds that end down, and a log rocking
+          on a tine does not slide on it. What keeps the log on the tips is
+          the V they make. At the jaws' 0.62 to 0.66 its faces lean 24 to
+          27 degrees from upright. The tips' grip of 0.807 (a friction
+          angle of 39 degrees) locks a log in a V that steep at any opening
+          short of 0.875, past shut at 0.86, so the squeeze cannot push it
+          up into the bowl. Through each carry the jaws held within 0.02
+          and the near tines stayed within 7 cm of their tips, inside the
+          10 cm that takes the tips' grip. Plain
+          steel's grip (0.45) would let a log rise from about 0.62.
+        - [ ] Test that lock: candidate F gives the tips plain steel's
+          grip. Bars were set first (scratch note-candidateF.txt); it is
+          building. If logs caught on the tips then rise into the bowl and
+          stop tilting, the lock is what keeps them there. The question
+          then becomes how hard a real tip holds once it has bitten in: the
+          code gives a reason for 0.807 but no source for the number.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it

@@ -320,6 +320,15 @@ and a zip of the source.
       at phone size, two runs), with the mono text changing face on
       screen. Only Inter was preloaded; the mono font is now too, and in
       two runs the second layout is gone.
+    - [x] The hero built its forest at startup in one task of 107 to 119
+      ms of CPU at phone size (the needle atlas and 18 tree shapes), and
+      its floor in another of 48 to 54 ms (2,300 bundles of straw). Both
+      are built a step at a time now, pausing for input but not for
+      frames, as nothing on the page moves yet: waiting for frames put
+      the hero's start off by 0.35 s or more. In three runs each the hero
+      went live as soon as before (0.82 to 1.05 s, against 0.83 to 1.21
+      s) and no step passed 23 ms. The loader and the truck build their
+      forests in the same steps, with their usual pauses.
     - [ ] The first layout is 200 to 260 ms of CPU at phone size, spread
       over the whole page (laying it all out again takes 6 ms, so it is
       the first pass that costs: styles, shaping, building the boxes).

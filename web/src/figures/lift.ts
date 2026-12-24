@@ -235,18 +235,21 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
       }
     }
   const of = (near: boolean) => pines.map((_, i) => i).filter((i) => pines[i]!.near === near);
-  const forest = new Forest(
-    renderer,
-    studio,
-    scene,
-    pines.length,
-    small
-      ? [{ shapes: 3, grade: 0, sides: 7, rings: 8, trees: pines.map((_, i) => i) }]
-      : [
-          { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(true) },
-          { shapes: 5, grade: 0, sides: 6, rings: 7, trees: of(false) },
-        ],
-    { needles: small ? 256 : 512, bark: 512 },
+  const forest = await pace(
+    Forest.grow(
+      renderer,
+      studio,
+      scene,
+      pines.length,
+      small
+        ? [{ shapes: 3, grade: 0, sides: 7, rings: 8, trees: pines.map((_, i) => i) }]
+        : [
+            { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(true) },
+            { shapes: 5, grade: 0, sides: 6, rings: 7, trees: of(false) },
+          ],
+      { needles: small ? 256 : 512, bark: 512 },
+    ),
+    12,
   );
   await breathe();
   pines.forEach((p, i) => {

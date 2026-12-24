@@ -21,7 +21,7 @@ import {
   WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
-import { rng } from "../figures/lib";
+import { finish, rng } from "../figures/lib";
 
 /** Metres across one cell of the texture: a shoot, or a spray of shoots. */
 export const SHOOT = 0.52;
@@ -179,7 +179,10 @@ function sprigs(c: number) {
 }
 
 /** Draws every cell once. Colour is stored as its square root, and the empty space around it as nothing at all. */
-export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
+export const bakeNeedles = (renderer: WebGLRenderer, cell: number) => finish(bakingNeedles(renderer, cell));
+
+/** The same, a column of cells a step, for `pace`. The renderer is left as it was found between steps. */
+export function* bakingNeedles(renderer: WebGLRenderer, cell: number) {
   const target = new WebGLRenderTarget(COLS * cell, ROWS * cell, {
     count: 2,
     samples: 4,
@@ -191,12 +194,12 @@ export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
   target.textures.forEach((t) => (t.anisotropy = 4));
   const camera = new OrthographicCamera();
   const material = stripMaterial();
-  const before = { target: renderer.getRenderTarget(), auto: renderer.autoClear, alpha: renderer.getClearAlpha() };
-  renderer.setRenderTarget(target);
-  renderer.setClearColor(0x000000, 0);
-  renderer.clear();
-  renderer.autoClear = false;
   for (let c = 0; c < COLS; c++) {
+    const before = { target: renderer.getRenderTarget(), auto: renderer.autoClear, alpha: renderer.getClearAlpha() };
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    if (c === 0) renderer.clear();
+    renderer.autoClear = false;
     const { near, far } = (cells[c] ??= sprigs(c));
     for (const [row, shape, size] of [[0, near, SHOOT], [1, near, SHOOT], [2, far, SPRAY], [3, far, SPRAY]] as const) {
       const scene = new Scene();
@@ -216,10 +219,11 @@ export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
     // Frees this context's copy; the shapes stay for the next scene's bake.
     near.dispose();
     far.dispose();
+    renderer.setRenderTarget(before.target);
+    renderer.autoClear = before.auto;
+    renderer.setClearColor(0x000000, before.alpha);
+    yield;
   }
   material.dispose();
-  renderer.setRenderTarget(before.target);
-  renderer.autoClear = before.auto;
-  renderer.setClearColor(0x000000, before.alpha);
   return { colour: target.textures[0]!, facing: target.textures[1]!, dispose: () => target.dispose() };
 }

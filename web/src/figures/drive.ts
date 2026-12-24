@@ -158,22 +158,25 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     for (let s = 0; s < ring - 2; s += small ? 7 : 4.6) pines.push({ s, q: side * (deep + 7 * u()), h: 8 + 7 * u(), dbh: 0.15, crown: 0.93, row: rows, seed: u() });
   const wide = (h: number, dbh: number) => Math.min(0.35 + 8 * dbh, 0.24 * h);
   const of = (from: number, to: number) => pines.map((_, i) => i).filter((i) => pines[i]!.row >= from && pines[i]!.row < to);
-  const forest = new Forest(
-    renderer,
-    studio,
-    scene,
-    pines.length,
-    small
-      ? [
-          { shapes: 3, grade: 0, sides: 7, rings: 8, trees: of(0, rows + 1) },
-          { shapes: 2, grade: 0, sides: 5, rings: 6, trees: of(-1, 0), young: true },
-        ]
-      : [
-          { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(0, 1) },
-          { shapes: 5, grade: 0, sides: 6, rings: 7, trees: of(1, rows + 1) },
-          { shapes: 5, grade: 1, sides: 8, rings: 10, trees: of(-1, 0), young: true },
-        ],
-    { needles: small ? 256 : 512, bark: 512 },
+  const forest = await pace(
+    Forest.grow(
+      renderer,
+      studio,
+      scene,
+      pines.length,
+      small
+        ? [
+            { shapes: 3, grade: 0, sides: 7, rings: 8, trees: of(0, rows + 1) },
+            { shapes: 2, grade: 0, sides: 5, rings: 6, trees: of(-1, 0), young: true },
+          ]
+        : [
+            { shapes: 4, grade: 1, sides: 12, rings: 16, trees: of(0, 1) },
+            { shapes: 5, grade: 0, sides: 6, rings: 7, trees: of(1, rows + 1) },
+            { shapes: 5, grade: 1, sides: 8, rings: 10, trees: of(-1, 0), young: true },
+          ],
+      { needles: small ? 256 : 512, bark: 512 },
+    ),
+    12,
   );
   await breathe();
   pines.forEach((p, i) => {

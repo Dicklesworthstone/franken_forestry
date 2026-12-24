@@ -62,15 +62,27 @@ export const breathe = (): Promise<void> => {
   return s?.yield ? s.yield() : new Promise((res) => setTimeout(res, 0));
 };
 
+/** Gives input a turn and goes straight on, without waiting for a frame: for work done before anything on the page
+ *  moves, where waiting for frames only puts off the moment it starts to. */
+export const soon = (): Promise<void> => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (s?.yield) return s.yield();
+  return new Promise((res) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => res();
+    c.port2.postMessage(0);
+  });
+};
+
 /** Runs a builder written as steps, pausing for the page whenever a stretch of steps has taken more than `budget` ms,
  *  so a big scene never holds the page in one long task. The steps and their results are the same as `finish`. */
-export async function pace<T>(steps: Generator<unknown, T>, budget = 16): Promise<T> {
+export async function pace<T>(steps: Generator<unknown, T>, budget = 16, rest = breathe): Promise<T> {
   let start = performance.now();
   for (;;) {
     const r = steps.next();
     if (r.done) return r.value;
     if (performance.now() - start > budget) {
-      await breathe();
+      await rest();
       start = performance.now();
     }
   }

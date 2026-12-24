@@ -9,10 +9,10 @@ import { latest, onWork, run, work } from "../engine/client";
 import type { Growth } from "../engine/jobs";
 import { AGE, ask, END, now as yearOf, read, START, tally, THIN, type Choice, type Role } from "../model/acre";
 import { Forest, ROW } from "../nature/forest";
-import { lay, rise as ground } from "../nature/ground";
+import { lay, rise as ground, strawReady } from "../nature/ground";
 import { Studio } from "../nature/light";
 import { wind, type Wind } from "../nature/wind";
-import { $, breathe, clamp, fit, fmt, loop, mix, pixels, range, reduced, rng, seg, smooth, spent } from "./lib";
+import { $, breathe, clamp, fit, fmt, loop, mix, pace, pixels, range, reduced, rng, seg, smooth, soon, spent } from "./lib";
 import { patch } from "./patch";
 import { rendererFor } from "./renderer";
 
@@ -149,18 +149,22 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   const young = (i: number) => i >= POOL && belt[i - POOL]!.h < 10;
   const pick = (from: number, to: number) => ids.filter((i) => !young(i) && away(i) >= from && away(i) < to);
   await breathe();
-  const forest = new Forest(
-    renderer,
-    studio,
-    scene,
-    ALL,
-    [
-      { shapes: 4, grade: 2, sides: small ? 14 : 22, rings: small ? 24 : 40, trees: pick(0, close!) },
-      { shapes: 5, grade: 1, sides: 10, rings: 14, trees: pick(close!, middle!) },
-      { shapes: 6, grade: 0, sides: 6, rings: 7, trees: pick(middle!, Infinity) },
-      { shapes: small ? 3 : 5, grade: 0, sides: 5, rings: 6, trees: ids.filter(young), young: true },
-    ],
-    { needles: small ? 256 : 512, bark: small ? 512 : 1024 },
+  const forest = await pace(
+    Forest.grow(
+      renderer,
+      studio,
+      scene,
+      ALL,
+      [
+        { shapes: 4, grade: 2, sides: small ? 14 : 22, rings: small ? 24 : 40, trees: pick(0, close!) },
+        { shapes: 5, grade: 1, sides: 10, rings: 14, trees: pick(close!, middle!) },
+        { shapes: 6, grade: 0, sides: 6, rings: 7, trees: pick(middle!, Infinity) },
+        { shapes: small ? 3 : 5, grade: 0, sides: 5, rings: 6, trees: ids.filter(young), young: true },
+      ],
+      { needles: small ? 256 : 512, bark: small ? 512 : 1024 },
+    ),
+    12,
+    soon,
   );
   await breathe();
   const breeze = breezeOver(12, 13);
@@ -172,6 +176,7 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     const [a, r] = [u() * Math.PI * 2, p.wide * u() ** 0.8];
     return [p.x + Math.cos(a) * r, Math.min(29.4, p.z + Math.sin(a) * r), (0.3 + 0.55 * u() ** 2) * (1.15 - 0.6 * (r / p.wide))];
   });
+  await pace(strawReady(), 12, soon);
   const floor = lay(renderer, studio, scene, small ? 512 : 1024, tufts, breeze.uniforms);
   await breathe();
 

@@ -23,7 +23,7 @@ import {
   type BufferGeometry,
   type WebGLRenderer,
 } from "three";
-import { rng } from "../figures/lib";
+import { finish, rng } from "../figures/lib";
 import { LIGHT, type Studio } from "./light";
 import { ribbon, stripGeometry, stripMaterial, strips } from "./needles";
 
@@ -33,7 +33,7 @@ export const TUFT = 0.9;
 const TUFTS = 4;
 export const BLADES = TUFTS;
 
-function straw() {
+function* straw() {
   const s = strips();
   const u = rng(77);
   const pile = 2300;
@@ -62,6 +62,7 @@ function straw() {
           ribbon(s, points.map((p) => new Vector3(p.x + dx * TILE, p.y + dy * TILE, p.z)), (t) => 0.00095 * (1 - 0.5 * t), tint, () => 0.35 + 0.65 * (i / pile));
         }
     }
+    if (i % 100 === 99) yield;
   }
   return stripGeometry(s);
 }
@@ -121,7 +122,13 @@ function bake(renderer: WebGLRenderer, size: number, across: number, wide: numbe
  *  the straw again cost each later scene 24 ms of building as it scrolled in, and a phone four times that. */
 let strawShape: BufferGeometry | undefined;
 let tuftShapes: BufferGeometry[] | undefined;
-export const straws = (renderer: WebGLRenderer, size: number) => bake(renderer, size, 1, TILE, [(strawShape ??= straw())], true);
+export const straws = (renderer: WebGLRenderer, size: number) => bake(renderer, size, 1, TILE, [(strawShape ??= finish(straw()))], true);
+/** Makes the straw a hundred bundles a step, for `pace`, if no scene has yet. */
+export function* strawReady() {
+  if (strawShape) return;
+  const made = yield* straw();
+  strawShape ??= made;
+}
 export const blades = (renderer: WebGLRenderer, size: number) =>
   bake(renderer, size, TUFTS, TUFT, (tuftShapes ??= Array.from({ length: TUFTS }, (_, i) => tuft(300 + i))), false);
 

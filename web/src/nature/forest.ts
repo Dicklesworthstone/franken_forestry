@@ -23,7 +23,7 @@ import {
 } from "three";
 import { BARK, bakeBark } from "./bark";
 import { LIGHT, type Studio } from "./light";
-import { bakeNeedles } from "./needles";
+import { bakingNeedles, type bakeNeedles } from "./needles";
 import { pine, sapling, trunk, type Grade, type Shape } from "./pine";
 
 /**
@@ -271,13 +271,30 @@ export class Forest {
   readonly info = { triangles: 0, shoots: 0, branches: 0 };
   private readonly gone: { dispose(): void }[] = [];
 
-  constructor(
-    renderer: WebGLRenderer,
+  /** Builds a forest a step at a time, for `pace`: the needles a column at a time, then the bark, then each shape. */
+  static *grow(renderer: WebGLRenderer, studio: Studio, scene: Scene, count: number, levels: Level[], detail: { needles: number; bark: number }) {
+    const needles = yield* bakingNeedles(renderer, detail.needles);
+    const bark = bakeBark(renderer, detail.bark);
+    yield;
+    let seed = 1;
+    const shapes: Shape[][] = [];
+    for (const level of levels) {
+      const made: Shape[] = [];
+      for (let i = 0; i < level.shapes; i++) {
+        made.push(level.young ? sapling(seed++, level.grade ? 5 : 3) : pine(seed++, level.grade));
+        yield;
+      }
+      shapes.push(made);
+    }
+    return new Forest(studio, scene, count, levels, { needles, bark, shapes });
+  }
+
+  private constructor(
     studio: Studio,
     scene: Scene,
     readonly count: number,
     levels: Level[],
-    detail: { needles: number; bark: number },
+    { needles, bark, shapes: made }: { needles: ReturnType<typeof bakeNeedles>; bark: ReturnType<typeof bakeBark>; shapes: Shape[][] },
   ) {
     const float = (data: Float32Array, w: number, h: number) => {
       const t = new DataTexture(data, w, h, RGBAFormat, FloatType);
@@ -292,8 +309,6 @@ export class Forest {
     this.twig = float(this.twigCells, 64, 1);
     this.stumpCells = new Float32Array(count * 4);
     this.stumps = float(this.stumpCells, count, 1);
-    const needles = bakeNeedles(renderer, detail.needles);
-    const bark = bakeBark(renderer, detail.bark);
     this.gone.push(this.state, this.sway, this.twig, this.stumps, needles, bark);
     const uniforms = {
       ...studio.uniforms,
@@ -335,9 +350,8 @@ export class Forest {
       this.gone.push(g);
     };
     add(stump, Array.from({ length: count }, (_, i) => i), [material(STUMP_V, STUMP_F), material(STUMP_V, CAST_SOLID)], 2);
-    let seed = 1;
-    for (const level of levels) {
-      const shapes: Shape[] = Array.from({ length: level.shapes }, () => (level.young ? sapling(seed++, level.grade ? 5 : 3) : pine(seed++, level.grade)));
+    levels.forEach((level, l) => {
+      const shapes = made[l]!;
       add(trunk(level.sides, level.rings), level.trees, kinds.trunk, 1);
       shapes.forEach((shape, i) => {
         const trees = level.trees.filter((_, k) => k % shapes.length === i);
@@ -346,7 +360,7 @@ export class Forest {
         add(shape.wood, trees, kinds.wood, 2);
         add(shape.leaf, trees, kinds.leaf, 3);
       });
-    }
+    });
   }
   put(tree: number, row: number, a: number, b: number, c: number, d: number) {
     const o = (row * this.count + tree) * 4;

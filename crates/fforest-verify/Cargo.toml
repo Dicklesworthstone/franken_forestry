@@ -38,5 +38,13 @@ name = "gate_addendum_humanact"
 required-features = ["t-layer"]
 
 [[test]]
+name = "gate_live_01"
+required-features = ["t-layer"]
+
+[[test]]
+name = "planted_exploit"
+required-features = ["t-layer"]
+
+[[test]]
 name = "testpit_seeded_replay"
 required-features = ["t-layer"]

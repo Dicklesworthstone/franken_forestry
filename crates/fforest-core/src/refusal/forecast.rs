@@ -7,7 +7,7 @@
 //! default catalogue wording untouched.
 
 use super::{
-    Locator, REF_221, REF_224, REF_239, REF_270, RefusalCode, RefusalError, invalid,
+    Locator, REF_221, REF_224, REF_226, REF_239, REF_270, RefusalCode, RefusalError, invalid,
 };
 
 fn token_ok(s: &str) -> bool {
@@ -17,6 +17,40 @@ fn token_ok(s: &str) -> bool {
         && !s.starts_with('.')
         && !s.ends_with('.')
         && !s.chars().any(|c| c.is_control() || c.is_whitespace())
+}
+
+fn decimal_token_ok(s: &str) -> bool {
+    if s == "na" {
+        return true;
+    }
+    let mut parts = s.split('.');
+    let Some(int_part) = parts.next() else {
+        return false;
+    };
+    if int_part.is_empty() || !int_part.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    match parts.next() {
+        None => true,
+        Some(frac) => {
+            parts.next().is_none()
+                && !frac.is_empty()
+                && frac.bytes().all(|b| b.is_ascii_digit())
+        }
+    }
+}
+
+fn proj_date_token_ok(s: &str) -> bool {
+    if s == "unknown" {
+        return true;
+    }
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[8..10].iter().all(u8::is_ascii_digit)
 }
 
 pub(super) fn teaching(
@@ -74,6 +108,51 @@ pub(super) fn teaching(
                 "BaselineMissing".to_string(),
                 "Supply a pairable same-transaction baseline on the same info_set (--baseline persistence|seasonal|reference:<id>)."
                     .to_string(),
+            )))
+        }
+        REF_226 => {
+            let Some(tail) = w.strip_prefix("forecast.226/") else {
+                return Ok(None);
+            };
+            let parts: Vec<&str> = tail.split('/').collect();
+            if parts.len() != 4 {
+                return Err(invalid("where", "malformed forecast.226 locator"));
+            }
+            let Some(raw_n_s) = parts[0].strip_prefix("n=") else {
+                return Err(invalid("where", "malformed forecast.226 n segment"));
+            };
+            let raw_n: u32 = raw_n_s
+                .parse()
+                .map_err(|_| invalid("where", "invalid forecast.226 n"))?;
+            if raw_n.to_string() != raw_n_s {
+                return Err(invalid("where", "noncanonical forecast.226 n"));
+            }
+            let Some(n_req_s) = parts[1].strip_prefix("n_req=") else {
+                return Err(invalid("where", "malformed forecast.226 n_req segment"));
+            };
+            if n_req_s != "none" {
+                let n_req: u32 = n_req_s
+                    .parse()
+                    .map_err(|_| invalid("where", "invalid forecast.226 n_req"))?;
+                if n_req.to_string() != n_req_s {
+                    return Err(invalid("where", "noncanonical forecast.226 n_req"));
+                }
+            }
+            let Some(n_eff_s) = parts[2].strip_prefix("n_eff=") else {
+                return Err(invalid("where", "malformed forecast.226 n_eff segment"));
+            };
+            if !decimal_token_ok(n_eff_s) {
+                return Err(invalid("where", "invalid forecast.226 n_eff"));
+            }
+            let Some(proj_s) = parts[3].strip_prefix("proj=") else {
+                return Err(invalid("where", "malformed forecast.226 proj segment"));
+            };
+            if !proj_date_token_ok(proj_s) {
+                return Err(invalid("where", "invalid forecast.226 proj"));
+            }
+            Ok(Some((
+                format!("raw n={raw_n} < n_req={n_req_s}; n_eff={n_eff_s} (diagnostic)"),
+                format!("projected {proj_s}"),
             )))
         }
         REF_239 => {

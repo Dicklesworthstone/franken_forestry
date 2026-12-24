@@ -7,11 +7,21 @@
 //! Pure K4 kernel: `fforest-core`, `fforest-claim`, `crate::scores`, and `std` only; reads no
 //! ledger, files, clocks, network, environment, or external randomness.
 
+pub mod live_report;
 pub mod pairing;
 pub mod record;
 pub mod resolution;
 pub mod rules;
 pub mod study;
+
+pub use live_report::{
+    Admission, AuditClaim, ClaimAuditKind, ClaimsAuditReport, FORMAT_LIVE01_REPORT, FlaggedClaim,
+    LIVE01_KEYS, LaneAdmission, LaneReportInput, LiveLaneRow, LiveReport, SettlementReceiptSummary,
+    admit, admit_calibration_certificate, approximate_power, audit_claims_beyond_power,
+    f_stat_from_balanced_quarters, format_ratio_2dp, kish_n_eff, live_report, mde_at_n,
+    projected_date_string, require_prospective_calibration, require_single_test_regime,
+    rho_from_f_pivot,
+};
 
 pub use pairing::{
     PairingObservation, is_baseline_author, pairable, paired_difference, parse_baseline_cli_token,
@@ -423,6 +433,35 @@ pub fn check_pooling_members(members: &[PoolingMember]) -> Result<Vec<SegmentKey
                 let refusal = Refusal::at(REF_POOLED_PROCEDURES, locator)
                     .expect("FFOREST-REF-229 row and hex digest locator are valid");
                 return Err(refusal);
+            }
+        }
+    }
+    Ok(keys)
+}
+
+/// Strict INV-FCST-5 segment-homogeneity check for pooled forecast queries (`BD-280`, `BD-287`):
+/// refuses `FFOREST-REF-229 PooledProcedures` (exit 3) if any member is a legacy v1 author segment,
+/// if two members belong to different `ForecasterIdentity` procedures, or if `Raw` and `Corrected`
+/// segments are mixed.
+pub fn check_homogeneous_segment_pool(
+    members: &[PoolingMember],
+) -> Result<Vec<SegmentKey>, Refusal> {
+    let keys = check_pooling_members(members)?;
+    if let Some(first) = keys.first() {
+        for key in &keys[1..] {
+            if key.procedure != first.procedure {
+                return Err(Refusal::at(
+                    REF_POOLED_PROCEDURES,
+                    "forecast.pool.incompatible_procedure",
+                )
+                .expect("FFOREST-REF-229"));
+            }
+            if key.correction != first.correction {
+                return Err(Refusal::at(
+                    REF_POOLED_PROCEDURES,
+                    "forecast.pool.raw_vs_corrected",
+                )
+                .expect("FFOREST-REF-229"));
             }
         }
     }

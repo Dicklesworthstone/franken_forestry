@@ -244,6 +244,12 @@ B3D-WP-02a-02/-08/-26, B3D-LEAD-02, B3D-WP-08-39):
 - **Ratchet rule:** Zero `FFOREST-SUPPLIED-*` domains exist in `fforest-verify`, and `xtask
   check-formats` forbids introducing any.
 
+### `GATE-LIVE-01` power report, claims audit, and planted-exploit corpus (BD-288, BD-287)
+
+- **`forecast::live_report` (K4, BD-288):** pure per-lane `GATE-LIVE-01` report generator (`live_report`, `LiveReport`, `LiveLaneRow`, `LIVE01_KEYS` frozen in `tests/fixtures/live01/keys.json` with canonical golden `live_report_golden.json`), exact §10.5/§10.9 power primitives (`kish_n_eff`, `mde_at_n`, `rho_from_f_pivot`, `f_stat_from_balanced_quarters`, `approximate_power`, `admit` refusing `FFOREST-REF-226` with exact `what`/`fix_hint`), `audit_claims_beyond_power` (flagging beyond-power claims with `226`, separating estimand overreach, never flagging descriptive claims), and K4 study/calibration guards (`require_prospective_calibration` `228`, `require_single_test_regime` `230`, `admit_calibration_certificate` `232`), plus `check_homogeneous_segment_pool` (`229`).
+- **`gates::live01` (`t-layer`, BD-288):** `verify_live01_seeded_row` (`GATE-LIVE-01`, `Reconciliation`, `KILL-FCST-1`), `build_live01_measure_doc` / `validate_live01_measure_doc` (`FFOREST-REF-240`), and `tests/gate_live_01.rs` (S1 dev-dependency only, `B3D-WP-08-94`).
+- **`testpit::exploits` (`t-layer`, BD-287):** canonical P-8 `ExploitCase` schema, `load_verified_corpus` (`kind: "planted"` in `tests/fixtures/roots.json`, `capture: null` in `tests/fixtures/exploits/MANIFEST.json`, `FFOREST-REF-218` on flipped byte), `evaluate_case_verdict` (100% refusal, unchanged cell heads, `never_227`, `control_must_pass`), `check_code_range_coverage` (`{221..232 \ {227}, 239, 256, 258}`), and S1 dev-dependency integration target `tests/planted_exploit.rs`.
+
 ### Gate revalidation and addenda (BD-270, `t-layer`)
 
 `gates` (layer T, `#[cfg(feature = "t-layer")]`, default off) implements the §36.1 standing

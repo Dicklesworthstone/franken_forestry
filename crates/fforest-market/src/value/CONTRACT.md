@@ -551,6 +551,21 @@ default-off selective sparse replay with cold-rebuild validation (`run_sparse_re
 `evaluate_sparse_replay_screen`), and full-denominator paired review effort evaluation
 withholding benefit claims on scripted-only runs (`evaluate_paired_review`).
 
+### DecisionCard (`FMT-DECCARD-1`) and §26.4/§26.8 selection rules (`value::cards`, BD-220)
+
+`value::cards` defines `DecisionCard` (`FMT-DECCARD-1`), `CardTier::{QuoteHorizon, Strategic}`,
+`PricingMode::{FixedPrice, QuoteBook}`, `Alternative`, `Headline`, `TailField` (bound to S0
+`RiskPreference`), `DominanceFlag`, `NextExperiment` (referencing `fforest_growth::inventory::voi::VoiEstimate`),
+and strict P-8 canonical JSON encode/decode with self-digest validation. Enforces required
+charter fields (`evidence_class`, `next_experiment`), exact EV-under-CVaR headline selection
+and leave-one-out stability (`G-DEC-SLATE`), Pathwise/FSD/weighted-SSD dominance, exact
+`VaR95`/`CVaR95` tails with `Indeterminate` ranking strictly above every ceiling (`INV-DEC-3`),
+4,096-byte blockers-first summaries, `ObjectiveUnit` checks (`105`/`117`), `QuoteBook`
+admission (`162`/`.ref162`), stale parents (`192`/`.ref192`), mandate estimator requirement
+(`193`/`.ref193`), frozen slate (`194`/`.ref194`), required alternatives (`195`/`.ref195`),
+lookahead `108` (never retired `196`), and `whatif` confirmation denial (`615`/`.ref615`) with
+zero authority-bearing fields (`INV-DEC-4`).
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

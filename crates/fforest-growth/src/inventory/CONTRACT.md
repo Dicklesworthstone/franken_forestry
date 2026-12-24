@@ -76,6 +76,13 @@ draws, draws equicorrelated stand log-residuals (`range_m = 0 m` in `MeasUnit(5)
 cross-set `join_on_r` with `FFOREST-REF-703`, evaluates `ConvergenceAxis { W, Rs }`, and provides
 the closed-form FS-09 common-mode share calculation via `lift::det::sqrt`.
 
+### §14.7 VOI wire data types (`inventory::voi`, BD-220 / B3D-WP-06b-19)
+
+`inventory::voi` declares the §14.7 value-of-information wire data types (`VoiEstimate`
+with all 13 fields in verbatim plan order, `VoiVerdict` with 4 variants, and `VoiWhy` with
+3 variants) and strict P-8 `Canonical` codecs as data only for `BD-221` to populate and
+`fforest-market::value::cards` (`DecisionCard`) to reference.
+
 ### Observation operators, `FMT-MEAS-1`, Landbase site wiring, and assimilation (partial BD-161)
 
 - `inventory::measurements` parses `registries/measurements.toml` (`FMT-MEAS-1`) via the S0 §30.6

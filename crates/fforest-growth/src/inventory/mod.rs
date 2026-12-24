@@ -27,6 +27,7 @@ pub mod score;
 pub mod site;
 pub mod skill;
 mod transition;
+pub mod voi;
 
 pub use belief::{
     BeliefScope, BeliefSpec, CUSTOM_GROWTH_EVIDENCE, Evidence, EvidenceCut, EvidenceEntry,

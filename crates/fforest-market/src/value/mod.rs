@@ -8,6 +8,7 @@
 //! continuation policy for confirmation.
 
 pub mod capture;
+pub mod cards;
 pub mod company;
 pub mod company_review;
 pub mod dcf;

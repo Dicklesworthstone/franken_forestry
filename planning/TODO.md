@@ -81,23 +81,83 @@ and a zip of the source.
       steep: on the 20-inch 28 t load, 6 of 10 were the log turned in
       the jaws and 4 the grapple hanging 0.27-0.35 rad off plumb; on the
       12-inch 25 t load, 15 of 24 in the jaws and 9 the grapple, and 6
-      of those 15 also had the grapple 0.70-1.08 rad off plumb. So both
-      matter, and these dampers let the grapple hang far further than a
-      braked one would.
-      - [ ] Candidate B: a 1500 N·m friction brake on each pin (the
+      of those 15 also had the grapple 0.70-1.08 rad off plumb; on the
+      11-inch 28 t load, 10 of 24 in the jaws and 14 the grapple
+      (0.23-1.04 rad). Over the three, 58 of 104 swings were steep: 31
+      the log in the jaws, 27 the grapple. So both matter, and these
+      dampers let the grapple hang far further than a braked one would.
+      - [x] Candidate B: a 1500 N·m friction brake on each pin (the
         middle of the X), the dampers down to 300. Bars, set before it
         was built: on all 36 pairs, no load left unfilled and steep
         swings, empty grabs (+10%), time (+10%) and dropped logs no
         worse than build 49.
-      - [ ] Candidate C: each jaw plate bears on a log in two places, its
+        - [ ] Its first load (11-inch 10 t, seed 5) came up empty 28 times
+          against 3. Over that load's first 400 s it held 7 of 21 grabs
+          where build 49 held all 8, though it steadied over the pile
+          sooner (5.6 s against 8.5 on average). Its jaw hinge moved 0.15
+          to 0.3 m outward between closing and the end of the lift; build
+          49's stayed within 0.1. So the braked grapple seems to close
+          hanging inward of plumb.
+        - [x] Both pins at each close, first 250 s of that load: boom,
+          stick and hanger angles add up to the grapple's tilt in the
+          boom's plane. Build 49 closed within 0.045 rad of plumb; B
+          closed 0.10 to 0.16 rad off every time (misses 0.14 on average,
+          holds 0.11), and on the other pin every miss was 0.04 to 0.08
+          where build 49 never went above 0. The brake holds the grapple
+          to the stick, so it tilts as the stick does while the boom
+          reaches, and under 11 degrees its weight cannot turn it back.
+          A brake that let it hang within 3 degrees would be about 400
+          N·m, the bottom of the range, and would damp a swing less than
+          the dampers on the page now. So brakes trade swinging for
+          closing tilted; how the operator swings may matter more.
+        - [x] Failed its bars, so stopped after 3 of the 36 pairs: two
+          loads (11-inch, 25 t at 24 ft and 28 t at 28 ft, seed 5) had not
+          filled the truck at 2400 s, with 65 and 38 empty grabs, and a log
+          went 2.42 m into the machine. Over the three, 131 empty grabs
+          against 53 and 38 steep swings against 20.
+      - [x] Candidate C: each jaw plate bears on a log in two places, its
         arm near the hinge and its floor, where it bore only at the
         single nearest point, so a log in the bowl could pivot on the
         floor with the arm above it never touching. Same bars as B.
-    - [ ] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
+        - [x] Failed its bars, so stopped after 21 of the 36 pairs: the
+          12-inch 25 t load at 24 ft, seed 6, had not filled the truck at
+          2400 s, and steep swings stood at 144 against 99. On the 20-inch
+          loads, where the two places merge, it ran the same as build 49
+          to the last number; elsewhere steep swings were worse on 10
+          loads and better on 4. Empty grabs 274 against 266.
+      - [ ] Both candidates made the logs tip more, not less, and both
+        left a load unfilled. The page keeps build 49. Before another
+        candidate, find what tips the logs in the jaws on build 49 itself
+        (the 31 in-jaw swings above), one swing at a time, rather than
+        changing the contact model and judging the whole set.
+        - [x] Traced on build 49 (`tipwhy.ts`), three loads (11-inch: 10 t
+          seed 5, 25 t at 24 ft seed 5, 28 t at 28 ft seed 6). Swings that
+          tip turn the machine about twice as hard as level ones (median
+          0.31 to 0.58 rad/s2 against 0.14 to 0.27, single logs too), but
+          that comes after: in the six in-jaw swings followed through, the
+          log starts to tip 0.6 to 2.2 s into the swing, before the machine
+          turns faster than 0.1 rad/s, with the jaws moving at about 1
+          m/s2. It tips and slides out along its length together, starting
+          0.01 to 0.43 m off its middle, mostly without turning flat in the
+          jaws (one turned 1.2 rad), and the jaws open a little as it goes
+          (0.46 to 0.63 in one). So limiting the swing would not help. Of
+          the 18 in-jaw swings, 6 began with the log already tipped, the
+          same log carried again after the swing before, so the counts
+          overstate distinct holds.
+        - [ ] Show what holds a single log in those first seconds: each
+          tine's push and whether it sticks, and the squeeze. Needs a
+          diagnostic build; a log tilted about 0.15 crept 4.5 cm/s (25 t,
+          swing 2), pulled along by about 15% of its weight, which the grip
+          should hold still.
+    - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
-      Check it against the speed the power matches, worked out.
-    - [ ] The leg test rolled a log against a foot that the solid plate now
+      Check it against the speed the power matches, worked out. Done: it
+      asks for that speed, from the truck's weight and drag, within 3%
+      (38.2 against 38.0 mph, `mach-test18`, 2026-12-24). Its "106% of full
+      fuel" is of `strongest`, a fit the engine test holds within 8%.
+    - [x] The leg test rolled a log against a foot that the solid plate now
       stops first, so it never met the leg. Accept the plate as the stop.
+      Done, and passed (17, 0 and 11 mm deep, `mach-test18`).
   - [x] Check that no log enters the loader. In one load of 20-inch logs, a log
     lay up to 10 cm inside a stabilizer leg and foot for 17 seconds, so the
     legs are solid now. Measure all 18 loads on the new build.
@@ -246,13 +306,35 @@ and a zip of the source.
       over 12 ms from 589 to 486 ms. Phone size: the mill (46), clearing
       (37) and forest (21) are all under 12 ms now. Screenshots of the
       hero, loader, truck and wood basket match the live site.
-    - [ ] One phone-size run had a 54 ms task where the lift's trees solve
+    - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive
       solve the same rows again, each in its own stand. Share solved rows
-      between stands of the same crown (a physics build; stack it with the
-      period change below).
-- [ ] Build the trees' sway rigs in parts: one Rust call holds the page about
+      between stands of the same crown (a physics build).
+      - [x] Written with a test that a second stand of the same crown
+        solves no rows and sways the same to the bit. Run first on the
+        period change (below): both rows tests passed and the period test
+        failed, so the rows went onto build 49's own tree code and every
+        tree test ran again (`ff_machines_rows`): 11 of 11. The first chain
+        went on to the browser build after the failure, because the farm
+        runner exited 0 whatever cargo did; it passes cargo's code on now.
+      - [x] That only spares the drive: the lift is the first stand of its
+        crown. So the crate also solves the rows a set of sizes needs, a
+        few at a time (`Trees.rows`, as `branches` does), with a test that
+        it solves at most that many a call and leaves none for sizing. The
+        page solves one a frame before the lift and the drive size their
+        pines, and the hero solves every size its trees take over the
+        years once its wind has loaded, rather than one row each time a
+        tree grows past it while the years play. Shipped with the build.
+        One load and both kept truckloads came out the same as build 49 to
+        the last digit. In one phone-size run no `grow` task passed 12 ms,
+        and the rows came one a call, the longest 13 ms (22 ms on desktop,
+        in one run each with the machine at load 300). The 54 ms task had
+        shown in one of three earlier phone runs.
+      - [ ] A row is still one task: 13 to 22 ms here, so likely 50 to 90
+        ms on a phone, where all of them were one task before. Solve a row
+        in parts (its bisection, then its five rigs) if a phone shows it.
+- [x] Build the trees' sway rigs in parts: one Rust call holds the page about
   0.12 s here, and 0.6 s with the CPU slowed fourfold. By the source it is the
   64 branch springs, each a beam FrankenSim solves when the trees are made (not
   timed alone); a few at a time between frames would give the same numbers.
@@ -261,8 +343,10 @@ and a zip of the source.
     with a test that the branches come out the same to the bit.
   - [x] Build it on the farm (build 47) and have the page solve four a frame
     (in the loader release tree).
-  - [ ] Pass the crate tests with it. Queued on the farm since about 01:30Z; the
-    farm's queue filled and dropped it once.
+  - [x] Pass the crate tests with it. The branches test passed on build 49's
+    source (2026-12-23, `mach-test17`) and in the rows run. Since then no
+    profile (all unslowed, as the 0.12 s was) has a task near it; the
+    longest is `grow` (54 ms), above.
   - [x] Drop the branch length the crate no longer reads (build 48).
 - [ ] Read each tree's sway off the grid of solved trees by its period, not
   its frequency. A pine sways about as 1/(height x slenderness), so a straight
@@ -271,6 +355,14 @@ and a zip of the source.
   goes as height x slenderness, which a grid reads exactly. Add a test of grid
   trees against the same trees solved alone, to measure the real error first.
   Then change it. After tests 17 has run on the shipped source.
+  - [x] Measured on the farm (2026-12-24): 38 trees between the grid's rows
+    and shapes, against the same trees solved alone. Reading rates is up to
+    10.6% too fast (5 m, the stoutest), reading periods up to 8.9% too slow
+    (5 m, the thinnest). Periods are within 1.8% up to 85 thin, 1 to 3.6%
+    at 100 and 4 to 9% at 115, where rates are within 2.3%. The bar set
+    beforehand (under 2%, and better than rates) failed, so the page keeps
+    reading rates. Neither reading holds at the thin edge of the grid; that
+    needs a closer column there, not another way of reading it.
 - [x] Retake the still pictures and share images. The hero's first frame and
   the truck's still have the new pines (`426889c9`), and now so does the home
   card. The haul view on the questions card came out the same (0.06% of its

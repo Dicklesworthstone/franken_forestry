@@ -95,6 +95,12 @@ export class Trees {
      */
     constructor(places: Float32Array, crown: number, speed: number, toward: number, top: number, seed: number);
     /**
+     * Solves up to `n` more of the rows of solved pines that trees of these heights and trunk widths are read from,
+     * and gives how many are left. [`Trees::grow`] solves the rest itself; calling this first until it gives 0 lets
+     * the page draw in between.
+     */
+    rows(sizes: Float32Array, n: number): number;
+    /**
      * Moves on by `dt` seconds and returns where the four numbers a tree now sit in memory.
      */
     step(dt: number): number;
@@ -152,6 +158,7 @@ export interface InitOutput {
     readonly trees_hertz: (a: number, b: number) => number;
     readonly trees_limbs: (a: number) => number;
     readonly trees_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly trees_rows: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly trees_step: (a: number, b: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;

@@ -451,7 +451,15 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     0.45,
     { speed: 3.4, toward: 0.5, top: 17, seed: 7 },
   ).then(
-    (w) => {
+    async (w) => {
+      // Every size the trees take over the years, so that the pines they are read from are solved now, a few between
+      // frames, rather than each time a tree grows past a row of them while the years play.
+      const years = new Float32Array(g.years.length * g.count * 2);
+      for (let y = 0; y < g.years.length; y++) {
+        for (let r = 0; r < g.count; r++) years.set([cellOf(g, y, r, 1) * FT, cellOf(g, y, r, 0) * 0.0254], (y * g.count + r) * 2);
+      }
+      await w.ready(sizes);
+      await w.ready(years);
       air = w;
       pose(true);
       // The wind picks up from calm.

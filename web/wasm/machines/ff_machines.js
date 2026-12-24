@@ -311,6 +311,23 @@ export class Trees {
         return this;
     }
     /**
+     * Solves up to `n` more of the rows of solved pines that trees of these heights and trunk widths are read from,
+     * and gives how many are left. [`Trees::grow`] solves the rest itself; calling this first until it gives 0 lets
+     * the page draw in between.
+     * @param {Float32Array} sizes
+     * @param {number} n
+     * @returns {number}
+     */
+    rows(sizes, n) {
+        const ptr0 = passArrayF32ToWasm0(sizes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.trees_rows(this.__wbg_ptr, ptr0, len0, n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+    /**
      * Moves on by `dt` seconds and returns where the four numbers a tree now sit in memory.
      * @param {number} dt
      * @returns {number}

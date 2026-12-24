@@ -6,6 +6,9 @@ import { breathe } from "../figures/lib";
 import { machines } from "./machines";
 
 export interface Wind {
+  /** Solves, a row between frames, the pines that trees of these sizes are read from, so that `grow` has none left
+   *  to solve. Optional: `grow` solves what it needs itself, in one go. */
+  ready(sizes: Float32Array): Promise<void>;
   /** Takes height and trunk width for every tree in metres. Gives eight numbers a tree for how its trunk curves. */
   grow(sizes: Float32Array): Float32Array;
   /** Moves on by some seconds. Gives four numbers a tree, and four for each of the 64 branch springs. */
@@ -25,6 +28,11 @@ export async function wind(places: [x: number, z: number][], crown: number, o: {
   // The memory can move whenever Rust asks for more of it, so every view is made fresh.
   const at = (from: number, size: number) => new Float32Array(m.memory.buffer, from, size);
   return {
+    // A row is about a dozen pines solved through FrankenSim; a stand needs several, and all at once they held a
+    // phone's page for 54 ms. Rows already solved for another stand with the same crowns are read, not solved again.
+    async ready(sizes) {
+      while (trees.rows(sizes, 1) > 0) await breathe();
+    },
     grow: (sizes) => at(trees.grow(sizes), n * 8),
     step(dt) {
       const sway = trees.step(dt);

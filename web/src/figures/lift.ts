@@ -255,7 +255,9 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     forest.put(i, ROW.state, 0, 0, 1, 0);
   });
   const air = await wind(pines.map((p) => [p.x, p.z]), 0.42, { speed: 3, toward: 0.6, top: 19, seed: 5 });
-  const bends = air.grow(Float32Array.from(pines.flatMap((p) => [p.h, p.dbh])));
+  const sizes = Float32Array.from(pines.flatMap((p) => [p.h, p.dbh]));
+  await air.ready(sizes);
+  const bends = air.grow(sizes);
   pines.forEach((_, i) => {
     forest.cells.set(bends.subarray(i * 8, i * 8 + 4), (ROW.bend1 * pines.length + i) * 4);
     forest.cells.set(bends.subarray(i * 8 + 4, i * 8 + 8), (ROW.bend2 * pines.length + i) * 4);

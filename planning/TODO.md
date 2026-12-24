@@ -34,7 +34,70 @@ and a zip of the source.
     one no longer filled, so it is out.
   - [x] Fill the truck at every end of the three sliders, and at ten settings
     near the start.
-  - [ ] Pass the crate's own tests on the shipped source.
+  - [ ] Pass the crate's own tests on the shipped source. Run 2026-12-23 on
+    build 49's source: 40 of 43 pass. Run again 2026-12-24 on the same
+    loader with the leg and hill test changes below: those two pass, and
+    the loading test still fails the same way (0.81). Its first steep grab
+    (157.8 s, grab 4, two logs) was a log turned 0.47 in the jaws.
+    - [ ] The loading test had a log tilt 0.81 in the jaws mid-swing (the
+      limit is 0.4). Find which grab and why, and fix the hold. Traced in
+      the wasm: loads tip three ways.
+      - [ ] Lopsided: a regrab caught a log 2.1 m off its middle, so the
+        grapple tipped on its free pin (0.84). Plan grabs, and check what
+        comes up, by where the load will hang; put back what would hang
+        steeply. Build 51 had this with the pinched check below, judged
+        together (result there). Not shipped.
+      - [ ] Pinched: a log held across its widest part by the tips turns in
+        the jaws and slides (0.65). Putting back holds with the tips less
+        than 0.4 radii under the middle catches it, but also about as many
+        carries that stay level. Build 51 had it: on 18 pairs, half the
+        dropped logs (58 to 29) but no fewer steep swings (62 to 60), half
+        again as many empty grabs and 14% slower. Not shipped.
+      - [ ] Scissor: two logs that point opposite ways, the jaws barely
+        closed, turn against each other in the jaws (0.72 to 0.99). Not
+        understood well enough to fix yet.
+      - [ ] In-jaw turning with the jaws well shut (0.66): a pair held
+        with their weights 0.3 m either side of the hinge turned 0.6 in
+        the jaws and one slid 1 m, while the grapple hung within 0.2 of
+        plumb (11-inch, 10-ton job, seed 5, 53-72 s). The squeeze is let
+        off to about half once the load is up. Tested keeping it full: no
+        help (0.87 against 0.82). The lower log sits in the V at the tips,
+        the upper one loose on it in a slot twice its width, with nothing
+        above either, and each has its weight just outside the plates. The
+        plates' spread fits a real grapple (Tigercat LG4053 is 520 mm
+        wide, Cat GLL52 561 mm), so it is the hold, not the drawing.
+        Holds with a log's middle beyond the outer plates tipped in 8 of
+        10 carries, and others in 4 of about 35. Candidate D refused such
+        grabs and put back such lifts. On all 36 pairs against build 49:
+        steep swings 186 and 186, two loads no longer filled (11-inch
+        28 t), empty grabs 777 against 567, 19% slower, dropped logs 108
+        against 132. Fails four of the five bars set beforehand. Not
+        shipped. Putting them back 163 times left the count of steep
+        swings unchanged, so this is not what tips them.
+    - [ ] The grapple's two pins have viscous dampers of 2200 N·m·s/rad, a
+      damping ratio near 0.06 with a 12 m log. Real brake links are
+      friction brakes of 0.4-2.2 kN·m (Black Bruin's L, S, X and 2S).
+      Each steep swing on build 49's worst loads, sorted by what was
+      steep: on the 20-inch 28 t load, 6 of 10 were the log turned in
+      the jaws and 4 the grapple hanging 0.27-0.35 rad off plumb; on the
+      12-inch 25 t load, 15 of 24 in the jaws and 9 the grapple, and 6
+      of those 15 also had the grapple 0.70-1.08 rad off plumb. So both
+      matter, and these dampers let the grapple hang far further than a
+      braked one would.
+      - [ ] Candidate B: a 1500 N·m friction brake on each pin (the
+        middle of the X), the dampers down to 300. Bars, set before it
+        was built: on all 36 pairs, no load left unfilled and steep
+        swings, empty grabs (+10%), time (+10%) and dropped logs no
+        worse than build 49.
+      - [ ] Candidate C: each jaw plate bears on a log in two places, its
+        arm near the hinge and its floor, where it bore only at the
+        single nearest point, so a log in the bowl could pivot on the
+        floor with the arm above it never touching. Same bars as B.
+    - [ ] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
+      settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
+      Check it against the speed the power matches, worked out.
+    - [ ] The leg test rolled a log against a foot that the solid plate now
+      stops first, so it never met the leg. Accept the plate as the stop.
   - [x] Check that no log enters the loader. In one load of 20-inch logs, a log
     lay up to 10 cm inside a stabilizer leg and foot for 17 seconds, so the
     legs are solid now. Measure all 18 loads on the new build.
@@ -156,6 +219,39 @@ and a zip of the source.
     encoding it can unpack.
   - [x] Build the truck's engine in parts: with the CPU slowed fourfold, as on
     a phone, it held one frame for about 0.43 s.
+  - [ ] What still holds the page (live build, CPU slowed fourfold, whole page
+    scrolled at 1400 px/s, 2026-12-23 at load 300, so slower and noisier than
+    a fourfold phone): 101 long tasks, 11.8 s in all. The longest are each
+    scene starting as it comes into view: the loader 509 ms (77 ms of it
+    making the WebGL context), 427 ms near it, 404 ms with 249 ms in the first
+    branch call (a branch alone takes about 3 ms, so probably the first call
+    compiling), a 375 ms shader compile, and the log pile 327 ms. Measure
+    again on a quiet machine, the builds taking turns, before changing any.
+    - [x] There is no quiet machine, so measure each task's own CPU time
+      from a Chrome trace instead (`cputasks.ts`): the wait for a core is in
+      wall time only, which made the list above about nine times too long.
+      Unslowed, the whole page scrolled: 19,969 tasks, 6.3 s of CPU, 12 over
+      25 ms. During the scroll the longest were scenes being built: a mill
+      in the wood basket 42 ms, the lift's clearing 39 ms (straw tile),
+      a pile 37 ms, the forests in the drive and the lift 32 ms each
+      (needles). A phone takes about four times as long.
+    - [x] The straw tile, the grass tufts and the needle cells are the same
+      seeded shapes in every scene that bakes them: made once and kept now.
+      The clearing went from 39 to 14 ms, the forests from 32 to 17 and 16;
+      tasks over 25 ms from 12 to 7, startup included.
+    - [x] A mill and its yard built in one task: it waits for a frame after
+      the mill and after its moving parts now. Scrolling the whole page,
+      desktop: tasks over 25 ms from 6 to 2, the longest from 42 to 31 ms
+      (the wood basket's first frame, mostly shaders), the time in tasks
+      over 12 ms from 589 to 486 ms. Phone size: the mill (46), clearing
+      (37) and forest (21) are all under 12 ms now. Screenshots of the
+      hero, loader, truck and wood basket match the live site.
+    - [ ] One phone-size run had a 54 ms task where the lift's trees solve
+      their sway rigs (`grow`). What it costs depends on how far the hero's
+      years have run when the lift is built, and the lift and the drive
+      solve the same rows again, each in its own stand. Share solved rows
+      between stands of the same crown (a physics build; stack it with the
+      period change below).
 - [ ] Build the trees' sway rigs in parts: one Rust call holds the page about
   0.12 s here, and 0.6 s with the CPU slowed fourfold. By the source it is the
   64 branch springs, each a beam FrankenSim solves when the trees are made (not
@@ -220,6 +316,14 @@ and a zip of the source.
   All 11 report and driver tests passed on Python 3.9 and 3.15.
 - [ ] Run `bash e2e/xtask_ci.sh` to the end. It has never completed.
   Record the result on the bead and fix any product failure.
+  - [ ] The owner allows it locally (real toolchain cargo, -j 2, a clean
+    clone under ~/projects, one at a time). Not started 2026-12-23 23:30Z:
+    the clone's volume had 142 GiB free (3.8%) and `sbh check --need 40G`
+    reported critical, at a load near 300. Start when sbh passes. Checked
+    again 2026-12-24 03:40Z: the clone's volume 57 GiB free (1.6%) and the
+    SSD, where the build would write, 86 GiB (2.2%); sbh refuses both. Its
+    override flag would pass a shared safety check, so not without the owner.
+    Even a full local run leaves BD-021 open for the dsr host.
 - [ ] Retain the WP-00 exit log from `bash e2e/wp00_exit.sh` once the
   complete run passes. Keep its dependency on the CI receipt format.
 - [ ] Owner: name a build host for `registries/hosts.toml` and allow a local
@@ -306,6 +410,16 @@ and a zip of the source.
   reduced motion, static pages, search, internal links and the full plan.
   The local Worker passed 525 HTTP checks. Chrome mounted 17 figures and
   passed 315 page and width checks. See the ff-4q1n receipt `1f803e43c73108e5`.
+- [ ] The rotation figure shows the thinned and unthinned acres with the same
+  trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
+  `forest_stand` example is one cohort of 220 identical trees: a thinning
+  from below has no smaller trees to take, so the mean stays at 10.0 in. The
+  engine is not at fault. On plot 55 (56 measured pines, the hero's acre) the
+  2026 thinning to 80 ft² lifts the mean from 8.6 to 10.8 in, and the same
+  134 trees an acre then grow 3.14 in over ten years against 2.37 in left
+  alone. Give the example stand a spread of diameters, or export the figure
+  from plot 55. The fixture is shared with the ff-wp-05-5uf.5x tests, so this
+  needs their owner.
 
 ## Compare national layer support and sampling error (ff-wp-03-bmd.47)
 

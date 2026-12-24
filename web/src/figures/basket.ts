@@ -881,6 +881,8 @@ vec3 shine;
     k.zone = i + 1;
     k.base.makeRotationY(p.angle).setPosition(p.gate[0], p.level, p.gate[1]);
     const works = MILLS[i]!(k, p.deep, cut);
+    // A mill, its moving parts and its yard together held a phone's page for about 180 ms.
+    await breathe();
     const base = k.base.clone();
     const meshes = works.movers.map((w) => {
       const own = new Kit();
@@ -895,6 +897,7 @@ vec3 shine;
       return mesh;
     });
     running.push({ works, base, meshes, clock: 40 });
+    await breathe();
     // Posts beyond the far lane and at the gate, each with a lamp, all clear of a turning trailer.
     const post = (x: number, z: number, h: number) => {
       k.tube(V(x, 0, z), V(x, h, z), 0.11, "#4b4f4d", { seg: 5 });

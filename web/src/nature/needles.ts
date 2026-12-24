@@ -167,6 +167,17 @@ void main() {
 }`;
 export const stripMaterial = () => new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, blending: NoBlending, side: 2 });
 
+/** One shoot and one spray of a cell, from their own seeds. Every scene that bakes needles draws the same ones, so they
+ *  are made once and kept; making them again held each later scene's first frame for about 12 ms. */
+const cells: { near: BufferGeometry; far: BufferGeometry }[] = [];
+function sprigs(c: number) {
+  const near = strips();
+  const far = strips();
+  shoot(near, rng(100 + c), new Vector3(0, -0.17, 0), up, 0.25 + 0.03 * (c % 3), 0.17);
+  spray(far, rng(200 + c), up);
+  return { near: stripGeometry(near), far: stripGeometry(far) };
+}
+
 /** Draws every cell once. Colour is stored as its square root, and the empty space around it as nothing at all. */
 export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
   const target = new WebGLRenderTarget(COLS * cell, ROWS * cell, {
@@ -186,13 +197,10 @@ export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
   renderer.clear();
   renderer.autoClear = false;
   for (let c = 0; c < COLS; c++) {
-    const near = strips();
-    const far = strips();
-    shoot(near, rng(100 + c), new Vector3(0, -0.17, 0), up, 0.25 + 0.03 * (c % 3), 0.17);
-    spray(far, rng(200 + c), up);
-    for (const [row, set, size] of [[0, near, SHOOT], [1, near, SHOOT], [2, far, SPRAY], [3, far, SPRAY]] as const) {
+    const { near, far } = (cells[c] ??= sprigs(c));
+    for (const [row, shape, size] of [[0, near, SHOOT], [1, near, SHOOT], [2, far, SPRAY], [3, far, SPRAY]] as const) {
       const scene = new Scene();
-      const mesh = new Mesh(stripGeometry(set), material);
+      const mesh = new Mesh(shape, material);
       // Rows one and three look down the shoot from its tip.
       if (row % 2) mesh.rotation.x = Math.PI / 2;
       scene.add(mesh);
@@ -204,8 +212,10 @@ export function bakeNeedles(renderer: WebGLRenderer, cell: number) {
       target.scissorTest = true;
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
-      mesh.geometry.dispose();
     }
+    // Frees this context's copy; the shapes stay for the next scene's bake.
+    near.dispose();
+    far.dispose();
   }
   material.dispose();
   renderer.setRenderTarget(before.target);

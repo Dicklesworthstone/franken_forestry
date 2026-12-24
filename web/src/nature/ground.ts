@@ -116,9 +116,14 @@ function bake(renderer: WebGLRenderer, size: number, across: number, wide: numbe
   return target;
 }
 
-/** The straw tile, and a strip of grass tufts to stand on cards. */
-export const straws = (renderer: WebGLRenderer, size: number) => bake(renderer, size, 1, TILE, [straw()], true);
-export const blades = (renderer: WebGLRenderer, size: number) => bake(renderer, size, TUFTS, TUFT, Array.from({ length: TUFTS }, (_, i) => tuft(300 + i)), false);
+/** The straw tile, and a strip of grass tufts to stand on cards. Three scenes bake them, each in its own context, from
+ *  the same seeded needles and blades, so those are made once and kept: a bake frees only its context's copy. Making
+ *  the straw again cost each later scene 24 ms of building as it scrolled in, and a phone four times that. */
+let strawShape: BufferGeometry | undefined;
+let tuftShapes: BufferGeometry[] | undefined;
+export const straws = (renderer: WebGLRenderer, size: number) => bake(renderer, size, 1, TILE, [(strawShape ??= straw())], true);
+export const blades = (renderer: WebGLRenderer, size: number) =>
+  bake(renderer, size, TUFTS, TUFT, (tuftShapes ??= Array.from({ length: TUFTS }, (_, i) => tuft(300 + i))), false);
 
 /** The same rolling floor as `ground` in light.ts, for placing things on it. */
 export const rise = (x: number, z: number) => 0.32 * Math.sin(x * 0.07 + 1.1) + 0.28 * Math.sin(z * 0.09 + x * 0.03);

@@ -535,6 +535,22 @@ exact-tie `CapitalProgram` vs `DecisionCard` choice-identity reconciliation
 snapshots (`evaluate_reit_period`, `CompanyCloseSnapshot`), and shared-buyer-limit receipt
 reconciliation (`reconcile_buyer_receipt`, refusing cross-company offsetting `308`).
 
+### FS-3 window coverage, collection choice, impact queue, brief, VOI & review (`ff-wp-16-tcb.9`..`.14`, `.16`)
+
+`value::company_review` extends the pure K4 FS-3 kernel with zero external accounting-crate
+dependencies (`INV-ACCT-1` / `GATE-FA-02`): independent-roster feed-window coverage across
+multi-subject feeds (`reconcile_feed_window`, detecting joined omissions, same-amount
+substitutions, shifted recorded prefixes, zero-net gross sides, Unknown slots, and
+unavailable native manifest operations with zero retries), exact-cent collection vs reroute
+vs wait boundaries (`evaluate_collection_choice`, never counting disputed/proposed or late
+receipts as current cash), clearance-partitioned impact queue grouping (`build_impact_queue`),
+4,096-byte UTF-8-bounded funding briefs preserving blocked status and `305` escalation
+proposals without submitting (`project_funding_brief`, `refuse_delegation_305`), VOI request
+ranking against act-now/wait baselines and `108` post-cut refusals (`rank_evidence_requests`),
+default-off selective sparse replay with cold-rebuild validation (`run_sparse_replay`,
+`evaluate_sparse_replay_screen`), and full-denominator paired review effort evaluation
+withholding benefit claims on scripted-only runs (`evaluate_paired_review`).
+
 ## Public types and formats
 
 RotationCash, RotationSchedule and Carry hold the schedule. CashBasis binds SupportRef and an optional checked

@@ -15,6 +15,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ "$CASE" == "window_coverage" || "$CASE" == "collection_choice" ]]; then
+  exec bash "$ROOT/e2e/company_review.sh" --case "$CASE"
+fi
+
 RUNNER="${FFOREST_FS3_COMPANY_RUNNER_BIN:-}"
 if [[ -z "$RUNNER" ]]; then
   echo "FFOREST_FS3_COMPANY_RUNNER_BIN not set; build fforest-cli --example fs3_company_runner via rch first" >&2

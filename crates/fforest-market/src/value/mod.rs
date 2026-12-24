@@ -9,6 +9,7 @@
 
 pub mod capture;
 pub mod company;
+pub mod company_review;
 pub mod dcf;
 pub mod physical_cash;
 pub mod price_replay;

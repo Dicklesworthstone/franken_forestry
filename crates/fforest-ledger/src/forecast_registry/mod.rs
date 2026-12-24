@@ -11,6 +11,7 @@ pub mod eligibility;
 pub mod honesty;
 pub mod inputs;
 pub mod investigation;
+pub mod m1_verbs;
 pub mod resolve;
 mod selection;
 pub mod settle;

@@ -266,6 +266,52 @@ impl InvestigationStore {
         })
     }
 
+    pub fn base(&self) -> &Path {
+        &self.base
+    }
+
+    pub fn world(&self) -> &WorldKind {
+        &self.world
+    }
+
+    pub fn options(&self) -> &StoreOptions {
+        &self.options
+    }
+
+    pub fn open_existing(
+        base: impl AsRef<Path>,
+        world: WorldKind,
+        options: StoreOptions,
+    ) -> Result<Self, Refusal> {
+        let base_path = base.as_ref().to_path_buf();
+        let fcst = CellJournal::open(&base_path, CELL_FCST, world.clone(), options.clone())
+            .map_err(map_store_err)?;
+        let claims = CellJournal::open(&base_path, CELL_CLAIM, world.clone(), options.clone())
+            .map_err(map_store_err)?;
+        let cas = CasStore::open(&base_path)
+            .map_err(|_| Refusal::at(REF_218, "forecast.investigate.cas_open").expect("218"))?;
+        let floors = FloorTable::load(b"")
+            .map_err(|_| Refusal::at(REF_218, "forecast.investigate.floors_default").expect("218"))?;
+        let witness_keys = WitnessKeys::from_rows(Vec::new())
+            .map_err(|_| Refusal::at(REF_218, "forecast.investigate.witness_keys").expect("218"))?;
+        Ok(Self {
+            base: base_path,
+            world,
+            options,
+            fcst,
+            claims,
+            cas,
+            floors,
+            witness_remote: "origin".to_owned(),
+            witness_keys,
+            segment_catch_all: BTreeMap::new(),
+            policy: PolicyDigest(Digest32::derive(
+                "FMT-INVCASE-1/policy",
+                b"default-investigation-policy",
+            )),
+        })
+    }
+
     pub fn set_floors(&mut self, refclass_toml: &[u8]) -> Result<(), Refusal> {
         self.floors = FloorTable::load(refclass_toml)
             .map_err(|_| Refusal::at(REF_218, "forecast.investigate.refclass_toml").expect("218"))?;

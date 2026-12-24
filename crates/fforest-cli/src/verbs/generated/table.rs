@@ -60,6 +60,12 @@ pub static VERBS: &[VerbDef] = &[
     VerbDef { name: "units time show", kind: "read", aliases: &[], flags: &["--view"], switches: &[], positionals: 1, worlds: &["sim", "replay", "shadow", "real"], runs_as: &[], help: "fforest units time show\nread | M0 | worlds: sim, replay, shadow, real\nfast_sync | timeout: 10 s\nInput: units.time.show.request.v1 | Output: units.time.show.v1\n\nArguments:\n  <claim>\n  --view | --json | --ndjson | --color auto|always|never | --world kind:identity\nExamples:\n  fforest units time show <claim> --json\nAvoid: Using valid time in place of available time for as-of decision queries.\nScope: Read-only inspection of a claim's TemporalStamp (valid, collected, available, recorded, vintage).\nDo not: Treat recorded or collected timestamps as decision-time availability.\nRefusals: FFOREST-REF-110, FFOREST-REF-114 | exits: [0, 2, 3]\nAGENT/AUTOMATION: --json or --ndjson emits canonical P-8 payloads.\nExits: 0 success, 2 usage, 3 evidence, 4 partial, 5 unavailable, 6 stale, 7 authority, 8 integrity, 9 unknown effect.\n", handler: crate::handlers::units::time_show },
 ];
 pub static LOCKED_ABOVE_CEILING: &[(&str, &str)] = &[
+    ("forecast investigate close", "M1"),
+    ("forecast investigate open", "M1"),
+    ("forecast investigate show", "M1"),
+    ("forecast lanes", "M1"),
+    ("forecast monitor show", "M1"),
+    ("forecast score", "M1"),
     ("forest growth contrast", "M1"),
     ("forest growth fit", "M1"),
     ("forest growth forecast register", "M1"),

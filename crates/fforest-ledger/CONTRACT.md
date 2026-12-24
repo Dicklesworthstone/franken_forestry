@@ -95,6 +95,22 @@ fields, no setter), `FMT-CALCERT-1` `CalibrationCertificate` commits (`Custom(2)
 connecting BD-285 settlements, BD-283 certificates, BD-276 `scan_alarms`, BD-286 K4 weights/pruning,
 and BD-045 `assess` `Color::Validated` derivation.
 
+### S1 M1 forecast leaves (`BD-285` `score`, `BD-770` `lanes`, `monitor_show`, `investigate_*`)
+
+`forecast_registry::m1_verbs` (re-exported via `forecast_registry::verbs`) provides the six
+canonical P-8 JSON S1 M1 leaf functions (`score`, `score_from_p8`, `lanes`, `monitor_show`,
+`investigate_open`, `investigate_show`, `investigate_close`) stating their committed `Anchor`
+and complete `WorldKind` on every answer. `lanes` reports committed `StudyRecord` design, raw
+settled `n` (admission basis), labelled diagnostic `n_eff`, `n_req`, projected date (`"projected
+unknown"` at zero rate), `s/SD`, `rho_limit`, archive `231` rate, and `PerSlot` span ratio,
+refusing `110` on unknown `--lane` and never emitting a skill verdict. `monitor_show` returns
+paginated per-unit `MonitorKey` paths across all epochs (preserving prior epochs after rearm)
+with explicit `NullBasis` and `diagnostic` labels. `investigate_open` opens alarmed cases
+idempotently and appends `ProbeRef`s; `investigate_show` returns the latest `FMT-INVCASE-1`
+record and its `prev`-linked transition history by 64-hex `CaseId` or P-8 `MonitorKey`; and
+`investigate_close` enforces Human-only (`330`/exit 7 before any write), `--dry-run`/`--confirm`
+digest binding, BD-063 `VerifiedHumanAct` (`247`/`325`), and BD-048/050 catch-all floor (`490`).
+
 ## Public types and formats
 
 The existing `CasStore`, `LedgerRecord`, `Frame`, `CommittedHead`, `ExpectedHead`, `CellJournal` and

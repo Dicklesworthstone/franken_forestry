@@ -1,6 +1,6 @@
 # fforest-cli contract
 
-Status: partial M0 implementation (§0.4). Version: M0 command surface (57/59 M0 verbs wired; 12 M1/M2 rows locked above ceiling). Determinism: canonical leaf payloads and registry-generated dispatch.
+Status: partial M0 implementation (§0.4). Version: M0 command surface (57/59 M0 verbs wired; 18 M1/M2 rows locked above ceiling). Determinism: canonical leaf payloads and registry-generated dispatch.
 
 ## Purpose, layer, closure and unlock
 
@@ -33,7 +33,9 @@ read inspection, role-gated witness anchoring (`anchor`), and signature-verified
 `fforest-ledger::bundle` for offline `FMT-BUNDLE-1` verification (`bundle verify`), and
 `fforest-ledger::forecast_registry::verbs` for M0 forecast registration, due listing, mirrored
 resolution with `--dry-run`/`--confirm`, and read-time witness-joined ledger listing (`forecast *`;
-BD-289). Forecast registration retains canonical question bytes before
+BD-289), plus the six M1 forecast adapters (`lanes`, `monitor_show`, `investigate_open`,
+`investigate_show`, `investigate_close`, `score`; BD-285, BD-770, locked above the M0 ceiling
+until M1 unlock). Forecast registration retains canonical question bytes before
 appending to the journal. On reopen, registration by ID, ledger and
 resolution read those bytes. Registration by ID and by JSON both
 refuse 218 on conflicting saved question bytes, including during
@@ -97,7 +99,7 @@ The generator supports the active M0 `read`/`explain`/`commit`/`admin` surface w
 `plan`/`prepare`/`execute`, unknown M1/M2 roles, action classes, async jobs, non-read pagination,
 batch input, unbound confirmation or `dry_run = "required"` protocols until those dispatch paths
 exist. M0 missing-adapter leaves (`substrate drift record`, `substrate lift verify`) use 110;
-registered rows above the active milestone ceiling (`M1`/`M2` `forest` rows including
+registered rows above the active milestone ceiling (`M1`/`M2` `forecast` and `forest` rows including
 `forest inventory voi`) are omitted from discovery and refuse `FFOREST-REF-322` (exit 2) via the
 generated `LOCKED_ABOVE_CEILING` table. Full M1 discovery, async job execution and top-level
 explanation by typed ID remain open.
@@ -548,7 +550,7 @@ are checked against their authoritative inputs; no embedded path or clock affect
 
 ## Verbs and gates
 
-Available leaves (57/59 M0 verbs; 71 rows registered including 12 locked M1/M2 `forest` rows):
+Available leaves (57/59 M0 verbs; 77 rows registered including 18 locked M1/M2 `forecast`/`forest` rows):
 all ten M0 `ledger` verbs (`fforest ledger head`,
 `fforest ledger verify`, `fforest ledger anchor`, `fforest ledger bundle verify`,
 `fforest ledger cas get`, `fforest ledger cas verify`, `fforest ledger cert show`,
@@ -571,8 +573,10 @@ read-only `substrate` verbs (`fforest substrate ask list`, `fforest substrate ca
 `fforest substrate card show`, `fforest substrate card verify`, `fforest substrate status`,
 `fforest substrate scope status`, `fforest substrate crate contract`,
 `fforest substrate lift list`, `fforest substrate drift`). Two M0 verbs (`substrate drift record`,
-`substrate lift verify`) remain locked (110); the eleven M1 `forest` verbs and M2 `forest inventory voi`
-are locked above ceiling (322). Leaf help supplies the exact syntax.
+`substrate lift verify`) remain locked (110); the six M1 `forecast` verbs (`fforest forecast lanes`,
+`fforest forecast monitor show`, `fforest forecast investigate open`, `fforest forecast investigate show`,
+`fforest forecast investigate close`, `fforest forecast score`), the eleven M1 `forest` verbs, and
+M2 `forest inventory voi` are locked above ceiling (322). Leaf help supplies the exact syntax.
 
 Integration tests and a parser unit test exercise the public dispatcher, canonical offline
 ledger/CAS fixtures, all four complete world identities, transitive damage, stale roots, resource

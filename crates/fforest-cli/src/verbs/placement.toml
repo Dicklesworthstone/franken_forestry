@@ -76,9 +76,29 @@ name = "forecast due"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "forecast investigate close"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forecast investigate open"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forecast investigate show"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "forecast lanes"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
 name = "forecast ledger"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forecast monitor show"
+milestone = "M1"
+built = ["locked-name"]
 [[verb]]
 name = "forecast register"
 milestone = "M0"
@@ -87,6 +107,10 @@ built = ["dispatch", "discovery", "robot-docs"]
 name = "forecast resolve"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
+[[verb]]
+name = "forecast score"
+milestone = "M1"
+built = ["locked-name"]
 [[verb]]
 name = "forest growth contrast"
 milestone = "M1"

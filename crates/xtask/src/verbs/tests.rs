@@ -76,11 +76,17 @@ const BUILT_DATA: [&str; 12] = [
     "data verify",
 ];
 
-const BUILT_FORECAST: [&str; 4] = [
+const BUILT_FORECAST: [&str; 10] = [
     "forecast due",
+    "forecast investigate close",
+    "forecast investigate open",
+    "forecast investigate show",
+    "forecast lanes",
     "forecast ledger",
+    "forecast monitor show",
     "forecast register",
     "forecast resolve",
+    "forecast score",
 ];
 
 const BUILT_FOREST: [&str; 21] = [
@@ -1013,6 +1019,7 @@ fn verb_args_verb_specific_grant_false() {
             | "data exchange withdraw"
             | "data mirror"
             | "data resolver snapshot" => Some(&["fforest-mirror"]),
+            "forecast investigate close" => Some(&["human"]),
             "ledger anchor" => Some(&["ledger:operator"]),
             "ledger act commit" | "ledger act digest" => Some(&[]),
             _ => None,
@@ -1241,7 +1248,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 71 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 77 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

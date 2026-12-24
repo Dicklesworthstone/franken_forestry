@@ -18,13 +18,17 @@ use fforest_core::ids::{
 use fforest_core::time::{Days, ForestTime, TimeBounds};
 use fforest_ledger::forecast_registry::{CorrectionTag, FcstRegistry, ForecasterIdentity};
 use fforest_ledger::forecast_registry::eligibility::InfoSetSnapshots;
+use fforest_ledger::forecast_registry::investigation::InvestigationStore;
 use fforest_ledger::forecast_registry::verbs::{
-    self, BaselineSpec, DueRequest, LedgerRequest, RegisterRequest, ResolveRequest,
-    load_store_resolvers, parse_question_arg, parse_rule_arg, question_id_of, resolve_question_arg,
+    self, BaselineSpec, CaseLookup, DueRequest, InvestigateCloseMode, InvestigateCloseRequest,
+    InvestigateOpenRequest, InvestigateShowRequest, LanesRequest, LedgerRequest, MonitorShowRequest,
+    RegisterRequest, ResolveRequest, ScoreMode, StudyPurpose, load_store_resolvers,
+    parse_case_id_hex, parse_question_arg, parse_rule_arg, question_id_of, resolve_question_arg,
 };
+use fforest_ledger::humanact::{HumanActBody, HumanKeys};
 use fforest_ledger::ledger::store::{StorageModel, StoreOptions};
 use fforest_ledger::witness::WitnessKeys;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -490,4 +494,236 @@ pub fn ledger(args: &Invocation) -> Result<Value, Failure> {
     let bytes = verbs::ledger(&reg, &req).map_err(Failure::from)?;
     let val = parse_p8_value(&bytes)?;
     paginate_array_field(val, "records", args)
+}
+
+// ------------------------------------------------------------------------------------------------
+// M1 forecast adapters (`BD-285` `score`; `BD-770` `lanes`, `monitor_show`, `investigate_*`;
+// `B3D-LEAD-15c-2`, locked above M0 allowlist ceiling until M1 unlock).
+// ------------------------------------------------------------------------------------------------
+
+fn open_investigation_store(
+    args: &Invocation,
+    writable: bool,
+) -> Result<InvestigationStore, Failure> {
+    let base = store_root(args);
+    let world = resolve_store_world(args, &base)?;
+    let opts = store_options_from_env(writable)?;
+    let mut store = if writable {
+        InvestigationStore::open(&base, world, opts).map_err(Failure::from)?
+    } else {
+        InvestigationStore::open_existing(&base, world, opts).map_err(Failure::from)?
+    };
+    let floors_path = base.join("refclass.toml");
+    if floors_path.is_file() {
+        let raw = fs::read(&floors_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", floors_path.display())))?;
+        store.set_floors(&raw).map_err(Failure::from)?;
+    }
+    let keys_path = base.join("witness_keys.toml");
+    if keys_path.is_file() {
+        let text = fs::read_to_string(&keys_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", keys_path.display())))?;
+        let keys = WitnessKeys::load(&text)
+            .map_err(|e| Failure::refused(e.code.0, e.exit, e.message))?;
+        let remote = crate::env_var("FFOREST_WITNESS_REMOTE")
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "origin".to_string());
+        store.set_witness_config(remote, keys);
+    }
+    Ok(store)
+}
+
+fn parse_case_target(args: &Invocation) -> Result<CaseLookup, Failure> {
+    match (args.flags.get("--case"), args.flags.get("--key")) {
+        (Some(raw_case), None) => {
+            let cid = parse_case_id_hex(raw_case).map_err(Failure::from)?;
+            Ok(CaseLookup::ById(cid))
+        }
+        (None, Some(raw_key)) => Ok(CaseLookup::ByMonitorKeyJson(raw_key.clone())),
+        (Some(_), Some(_)) => Err(Failure::usage(
+            "pass either --case <64-hex> or --key <P-8 MonitorKey>, not both",
+        )),
+        (None, None) => Err(Failure::usage(
+            "missing --case <64-hex> or --key <P-8 MonitorKey>",
+        )),
+    }
+}
+
+fn recorded_at_from_context(base: &Path) -> Result<ForestTime, Failure> {
+    if let Some(clock) = load_store_clock(base)? {
+        return Ok(clock.hi);
+    }
+    if let Some(raw) = crate::env_var("FFOREST_LEDGER_CLOCK_US")
+        && !raw.is_empty()
+    {
+        let micros: i64 = raw
+            .parse()
+            .map_err(|_| Failure::usage("FFOREST_LEDGER_CLOCK_US must be an i64 microsecond timestamp"))?;
+        return Ok(ForestTime::from_micros(micros));
+    }
+    Ok(ForestTime::EPOCH)
+}
+
+pub fn lanes(args: &Invocation) -> Result<Value, Failure> {
+    let reg = open_registry(args, false)?;
+    let lane = parse_optional_lane(args)?;
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
+    let req = LanesRequest {
+        lane,
+        diagnostics: BTreeMap::new(),
+    };
+    let bytes = verbs::lanes(&reg, &req, caller.as_ref()).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
+}
+
+pub fn monitor_show(args: &Invocation) -> Result<Value, Failure> {
+    let reg = open_registry(args, false)?;
+    let lane = parse_optional_lane(args)?;
+    let monitor = args.flags.get("--monitor").cloned();
+    let epoch = match args.flags.get("--epoch") {
+        Some(raw) => Some(
+            raw.parse::<u32>()
+                .map_err(|_| Failure::usage("--epoch requires a non-negative integer"))?,
+        ),
+        None => None,
+    };
+    let cursor = match args.flags.get("--cursor") {
+        Some(raw) => raw
+            .parse::<usize>()
+            .map_err(|_| Failure::usage("--cursor requires a non-negative integer"))?,
+        None => 0,
+    };
+    let limit = match args.flags.get("--limit") {
+        Some(raw) => Some(
+            raw.parse::<usize>()
+                .map_err(|_| Failure::usage("--limit requires a non-negative integer"))?,
+        ),
+        None => None,
+    };
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
+    let req = MonitorShowRequest {
+        lane,
+        monitor,
+        epoch,
+        null_bases: BTreeMap::new(),
+        cursor,
+        limit,
+    };
+    let bytes = verbs::monitor_show(&reg, &req, caller.as_ref()).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
+}
+
+pub fn investigate_open(args: &Invocation) -> Result<Value, Failure> {
+    let target = parse_case_target(args)?;
+    let probe_p8 = args.flags.get("--probe").cloned();
+    let dry_run = args.flags.contains_key("--dry-run");
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
+    let recorded_at = recorded_at_from_context(&base)?;
+    let mut store = open_investigation_store(args, !dry_run)?;
+    let req = InvestigateOpenRequest {
+        target,
+        probe_p8,
+        dry_run,
+        expected_head: None,
+        recorded_at,
+    };
+    let bytes = verbs::investigate_open(&mut store, &req, caller.as_ref()).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
+}
+
+pub fn investigate_show(args: &Invocation) -> Result<Value, Failure> {
+    let target = parse_case_target(args)?;
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
+    let store = open_investigation_store(args, false)?;
+    let req = InvestigateShowRequest { target };
+    let bytes = verbs::investigate_show(&store, &req, caller.as_ref()).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
+}
+
+pub fn investigate_close(args: &Invocation) -> Result<Value, Failure> {
+    let case_id_hex = args.required("--case")?;
+    let disposition_p8 = args.required("--disposition")?;
+    let dry_run = args.flags.contains_key("--dry-run");
+    let mode = if dry_run {
+        InvestigateCloseMode::DryRun
+    } else {
+        let confirm = args.required("--confirm")?;
+        InvestigateCloseMode::Confirm(parse_digest(confirm)?)
+    };
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?;
+    let recorded_at = recorded_at_from_context(&base)?;
+
+    let human_keys_path = base.join("human_keys.toml");
+    let human_keys = if human_keys_path.is_file() {
+        let text = fs::read_to_string(&human_keys_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", human_keys_path.display())))?;
+        HumanKeys::load(&text)
+            .map_err(|e| Failure::refused(e.code.0, e.exit, e.message))?
+    } else {
+        HumanKeys::from_rows(Vec::new())
+            .map_err(|e| Failure::refused(e.code.0, e.exit, e.message))?
+    };
+
+    let human_act_path = base.join("human_act.p8.json");
+    let human_act_body = if human_act_path.is_file() {
+        let bytes = fs::read(&human_act_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", human_act_path.display())))?;
+        Some(
+            HumanActBody::decode_p8(&bytes)
+                .map_err(|e| Failure::refused(e.code.0, e.exit, e.message))?,
+        )
+    } else {
+        None
+    };
+
+    let mut store = open_investigation_store(args, !dry_run)?;
+    let registered_members = BTreeSet::new();
+    let req = InvestigateCloseRequest {
+        case_id_hex,
+        disposition_p8,
+        mode,
+        human_act_body: human_act_body.as_ref(),
+        human_keys: &human_keys,
+        study_purpose: StudyPurpose::Calibration,
+        registered_members: &registered_members,
+        correction_detail: None,
+        expected_head: None,
+        recorded_at,
+    };
+    let bytes =
+        verbs::investigate_close(&mut store, &req, caller.as_ref()).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
+}
+
+pub fn score(args: &Invocation) -> Result<Value, Failure> {
+    let raw_lane = args.required("--lane")?;
+    let lane = LaneId::new(raw_lane).map_err(|e| Failure::usage(e.to_string()))?;
+    let dry_run = args.flags.contains_key("--dry-run");
+    let mode = if dry_run {
+        ScoreMode::DryRun
+    } else {
+        let confirm = args.required("--confirm")?;
+        ScoreMode::Confirm(parse_digest(confirm)?)
+    };
+    let base = store_root(args);
+    let caller = resolve_caller_principal(&base)?.ok_or_else(|| {
+        Failure::refused(235, 3, "forecast score requires an explicit principal")
+    })?;
+    let unit_path = base.join("score_unit.p8.json");
+    let unit_bytes = fs::read(&unit_path).map_err(|e| {
+        Failure::refused(
+            218,
+            8,
+            format!("missing or unreadable {}: {e}", unit_path.display()),
+        )
+    })?;
+    let mut reg = open_registry(args, !dry_run)?;
+    let bytes =
+        verbs::score_from_p8(&mut reg, &lane, &unit_bytes, mode, &caller).map_err(Failure::from)?;
+    parse_p8_value(&bytes)
 }

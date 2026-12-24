@@ -144,11 +144,34 @@ and a zip of the source.
           the 18 in-jaw swings, 6 began with the log already tipped, the
           same log carried again after the swing before, so the counts
           overstate distinct holds.
-        - [ ] Show what holds a single log in those first seconds: each
+        - [x] Show what holds a single log in those first seconds: each
           tine's push and whether it sticks, and the squeeze. Needs a
           diagnostic build; a log tilted about 0.15 crept 4.5 cm/s (25 t,
           swing 2), pulled along by about 15% of its weight, which the grip
-          should hold still.
+          should hold still. Done on a diagnostic build of the shipped
+          source (`Landing.grips`, `grips.ts`), the same three loads: 12
+          single-log carries, none turned past the limit in the jaws, 4
+          with the grapple hanging steep. Of the 6 followed through, the 5
+          held on the tips (a tine within 6 cm of its tip, below -0.79 on
+          the jaw) all crept along their length, 12 to 28 cm in the first
+          six seconds, and tilted further as they went (by 0.09 to 0.26,
+          one to 0.35). The one held higher rose into the bowl and did
+          neither. On the tips the squeeze stays full, about 100 kN on
+          three or four tines against a log of roughly 4 to 6 kN (by its
+          size), and most tines sit at 85 to 100% of their friction
+          throughout. So the friction is nearly all spent and a pull of a
+          kilonewton or two along the log still slides it. Most likely it
+          is spent across the log, by the sideways spring left from
+          closing; which way it points is not recorded.
+        - [ ] Candidate E: a tine sunk into bark slides across the log along
+          its own groove, but to slide along the log its plate has to push
+          through the wood along the grain, which green pine bears many
+          times better. Give tip contacts a separate, higher hold along the
+          log's length, from that bearing on the sunk plate, and keep the
+          grip across it as it is. Record which way the friction points in
+          the same build. Judge on all 36 pairs as before, bars set first.
+          Not started: a judge needs most of a day of this machine at load
+          200 and more.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it
@@ -329,6 +352,12 @@ and a zip of the source.
       went live as soon as before (0.82 to 1.05 s, against 0.83 to 1.21
       s) and no step passed 23 ms. The loader and the truck build their
       forests in the same steps, with their usual pauses.
+    - [x] Scrolled whole again on `05fad73d`, at 1440 and 390 px, with the
+      flash finder lining frames up to the pixel (it found a white box
+      planted for two frames): no flashes. Its 8 hits left are trunks
+      sliding past in the truck scene (held still, it flags them in 200 of
+      237 frames) and one scroll step. After the first layout, no task in
+      the phone-size scroll passes 23 ms of CPU.
     - [ ] The first layout is 200 to 260 ms of CPU at phone size, spread
       over the whole page (laying it all out again takes 6 ms, so it is
       the first pass that costs: styles, shaping, building the boxes).

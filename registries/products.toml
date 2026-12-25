@@ -1,0 +1,130 @@
+# FMT-PRODUCT-1, §17.4 / §19.9 (BD-703, B3D-WP-06b-12, Gemini §4).
+# M1 wedge fixture rows labelled Assumed (pulpwood, chip-and-saw, sawtimber).
+# Partner launch rows are supplied by the §17 owner before BD-229 uses launch rows;
+# no Real offer or contract may cite these Assumed fixture rows.
+
+[[standard_edition]]
+id = "fixture-wedge-spec-v1"
+family = "wedge-fixture-grading"
+source = "BD-703 M1 wedge Assumed fixture"
+evidence = "Assumed"
+
+[[standard_edition]]
+id = "fixture-cert-sfi-v1"
+family = "chain-of-custody"
+source = "BD-703 M1 fixture certification"
+evidence = "Assumed"
+
+[[product_spec]]
+id = "wedge.pulpwood.fixture"
+class = "Pulpwood"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 152
+min_len_mm = 3048
+quantity_unit = 3
+evidence = "Assumed"
+fixture = true
+
+[product_spec.basis]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]
+
+[product_spec.material]
+class = "Pulpwood"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 152
+min_len_mm = 3048
+max_sweep_mm_m = "25/1"
+defect_limit = "1/5"
+
+[product_spec.sku]
+sku = "SKU-WEDGE-PULP-FIXTURE"
+substitutions = []
+
+[product_spec.sku.use_spec]
+edition = "fixture-wedge-spec-v1"
+certification = ["fixture-cert-sfi-v1"]
+
+[product_spec.sku.use_spec.scale_rule]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]
+
+[[product_spec]]
+id = "wedge.chip_n_saw.fixture"
+class = "ChipNSaw"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 229
+max_sed_mm = 356
+max_butt_dib_mm = 457
+min_len_mm = 4877
+quantity_unit = 3
+evidence = "Assumed"
+fixture = true
+
+[product_spec.basis]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]
+
+[product_spec.material]
+class = "ChipNSaw"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 229
+max_sed_mm = 356
+max_butt_dib_mm = 457
+min_len_mm = 4877
+max_sweep_mm_m = "12/1"
+defect_limit = "1/10"
+
+[product_spec.sku]
+sku = "SKU-WEDGE-CNS-FIXTURE"
+substitutions = ["SKU-WEDGE-PULP-FIXTURE"]
+
+[product_spec.sku.use_spec]
+edition = "fixture-wedge-spec-v1"
+certification = ["fixture-cert-sfi-v1"]
+
+[product_spec.sku.use_spec.scale_rule]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]
+
+[[product_spec]]
+id = "wedge.sawtimber.fixture"
+class = "Sawlog"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 305
+max_butt_dib_mm = 610
+min_len_mm = 4877
+quantity_unit = 3
+evidence = "Assumed"
+fixture = true
+
+[product_spec.basis]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]
+
+[product_spec.material]
+class = "Sawlog"
+species = ["PINUS-TAEDA", "PINUS-ELLIOTTII"]
+min_sed_mm = 305
+max_butt_dib_mm = 610
+min_len_mm = 4877
+max_sweep_mm_m = "8/1"
+defect_limit = "1/20"
+
+[product_spec.sku]
+sku = "SKU-WEDGE-SAW-FIXTURE"
+substitutions = ["SKU-WEDGE-CNS-FIXTURE", "SKU-WEDGE-PULP-FIXTURE"]
+
+[product_spec.sku.use_spec]
+edition = "fixture-wedge-spec-v1"
+certification = ["fixture-cert-sfi-v1"]
+
+[product_spec.sku.use_spec.scale_rule]
+kind = "Mass"
+method = "scale-house-green-ton-v1"
+bases = ["Green", "OutsideBark"]

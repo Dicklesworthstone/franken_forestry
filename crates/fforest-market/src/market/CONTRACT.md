@@ -217,6 +217,22 @@ events, Layer-2 families (`BindingStageIncidence`), diesel/freight cards, and th
 non-`[U]` Gemini context figures refuse `FFOREST-REF-210`. Assertions test
 structural sign patterns and keyed determinism rather than `[U]` level magnitudes.
 
+### KPI and product registry readers (`BD-583`, `BD-703`)
+
+`market::kpis` implements the §26.8 `FMT-KPI-1` (`registries/kpis.toml`) §30.6 TOML
+reader, canonical P-8 row hashing (`derive_key("FMT-KPI-1")`), dated rule-edition
+evaluation (`Kpi`, `CashBridge`, `QoePack`), period-end window enforcement
+(`FFOREST-REF-512` exit 3), strict structural validation (`FFOREST-REF-218` exit 8),
+and subset enforcement (`FFOREST-REF-527` exit 8).
+
+`market::products_toml` implements the §17.4 / §19.9 `FMT-PRODUCT-1`
+(`registries/products.toml`) §30.6 TOML reader, canonical row hashing
+(`derive_key("FMT-PRODUCT-1")`), multi-product physical/commercial qualification,
+single-sale custody guard (`FFOREST-REF-165` exit 8), treatment/use-category mismatch
+refusal (`FFOREST-REF-161` exit 3), and standard-edition supersession staling
+(`FFOREST-REF-214` exit 6). Launch rows remain supplied downstream; M1 fixture rows
+are explicitly labelled `fixture = true` / `Assumed`.
+
 ## Public types and formats
 
 MarketContext borrows caller-admitted UnitRegistry, MoneyBasisBook and FaUnitScales definitions.

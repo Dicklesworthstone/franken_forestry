@@ -1,0 +1,98 @@
+# FMT-KPI-1, §26.8 (BD-583, B3D-WP-06b-11, Gemini §24).
+# M1 schema plus labelled fixture rows: one [[kpi]] per formula kind (Ratio, Sum, Claim)
+# and one [[rule_edition]] per KpiRuleKind (Kpi, CashBridge, QoePack).
+# Launch rows are supplied by the §25/§26 owners before M4 evaluation.
+
+[[rule_edition]]
+id = "fixture-cashbridge-v1"
+kind = "CashBridge"
+effective_start = "2026-01-01"
+effective_end = "2026-12-31"
+fixture = true
+evidence = "U"
+
+[[rule_edition]]
+id = "fixture-kpi-v1"
+kind = "Kpi"
+effective_start = "2026-01-01"
+effective_end = "2026-12-31"
+fixture = true
+evidence = "U"
+
+[[rule_edition]]
+id = "fixture-qoepack-v1"
+kind = "QoePack"
+effective_start = "2026-01-01"
+effective_end = "2026-12-31"
+fixture = true
+evidence = "U"
+
+[[kpi]]
+id = "fixture.pure_timber_fcf_per_acre"
+rules_version = "fixture-kpi-v1"
+excludes = [2, 5]
+higher_is_better = true
+fixture = true
+evidence = "U"
+
+[kpi.formula]
+kind = "Sum"
+terms = [
+  "timber_harvest_receipts_per_acre",
+  "hunting_lease_income_per_acre",
+  "silviculture_and_mgmt_cost_per_acre",
+]
+
+[kpi.per]
+kind = "Area"
+method = "fia-area-v1"
+bases = []
+
+[kpi.basis]
+level = "Nominal"
+tax = "PreTax"
+financing = "Unlevered"
+
+[[kpi]]
+id = "fixture.sawlog_growth_to_drain.sawlog"
+excludes = []
+higher_is_better = true
+fixture = true
+evidence = "U"
+cohort = "sawlog"
+
+[kpi.formula]
+kind = "Ratio"
+num = "sawlog_annual_growth_tons"
+den = "sawlog_annual_drain_tons"
+
+[kpi.per]
+kind = "Dimensionless"
+method = "timber-cohort-gd-v1"
+bases = []
+
+[kpi.basis]
+level = "Nominal"
+tax = "PreTax"
+financing = "Unlevered"
+
+[[kpi]]
+id = "fixture.winter_operable_share"
+excludes = []
+higher_is_better = true
+fixture = true
+evidence = "U"
+
+[kpi.formula]
+kind = "Claim"
+claim = "CLM-1111111111111111111111111111111111111111111111111111111111111111"
+
+[kpi.per]
+kind = "Dimensionless"
+method = "operability-share-v1"
+bases = []
+
+[kpi.basis]
+level = "Nominal"
+tax = "PreTax"
+financing = "Unlevered"

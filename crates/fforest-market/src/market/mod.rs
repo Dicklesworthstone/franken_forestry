@@ -6,8 +6,10 @@
 
 pub mod basket;
 pub mod clearing;
+pub mod kpis;
 pub mod process;
 pub mod products;
+pub mod products_toml;
 pub mod response;
 pub mod stress_library;
 pub mod supply_filters;

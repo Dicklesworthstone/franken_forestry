@@ -1,0 +1,1 @@
+{"alternatives":[],"code":"FFOREST-REF-624","docs":"robot-docs#FFOREST-REF-624","exit":3,"fix_cmd":null,"fix_hint":"stay within the declared campaign budget limit","requires_input":[],"retry_after_s":null,"retryable":false,"stale_refs":[],"what":"campaign budget limit exceeded (max_actions=50)","where":"gym.budget","why":"registries/refusals.toml#FFOREST-REF-624"}

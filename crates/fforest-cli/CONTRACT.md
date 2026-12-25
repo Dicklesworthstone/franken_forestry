@@ -594,6 +594,18 @@ from `registries/ids.toml` with `>= 12`-hex abbreviation expansion, `CertRef` pl
 milestone ceiling masking (`322`), and `DecodedId` replies for prefixed IDs without an explain verb.
 Exercised via `fforest-cli --lib explain::tests`, `explain_probe`, and `e2e/explain.sh`.
 
+### Teaching refusal renderer and async jobs (`BD-304`, `BD-810`)
+
+Layer-U `refusal_render` renders structured refusal envelopes with runtime-held ID binding
+(`INV-AUTH-8`), milestone-ceiling masking of locked commands, alias and `FFOREST_*` env-var stderr
+hints, and untrusted-text confinement (`ADR-FIELD-02`). Verified via `refusal_render::tests`,
+`refusal_snapshots` (11 golden snapshots), `refusal_render_probe`, and `e2e/refusals.sh`.
+
+Layer-U `jobs` implements append-only NDJSON async job tracking (`--wait`, `--async`, list/status/
+result/cancel), BLAKE3-verified CAS envelope replay (`FFOREST-REF-218` on tamper), 1 s stderr
+progress heartbeats, sealer deadline-only timing non-disclosure, and checkpoint resume without
+re-spend or re-send. Exercised via `jobs::tests`, `jobs_probe`, and `e2e/jobs.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

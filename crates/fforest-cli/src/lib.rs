@@ -6,6 +6,8 @@ pub mod data;
 pub mod explain;
 pub mod forest;
 pub mod handlers;
+pub mod jobs;
+pub mod refusal_render;
 pub mod verbs;
 
 use fforest_core::canonical::{self, Canonical, Value};

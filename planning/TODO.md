@@ -543,6 +543,22 @@ and a zip of the source.
       server-side excludes or HTTPS rewrites: all three off for ten
       minutes changed nothing, and they are back on. A page has no
       validator, so it is fetched whole on each visit, as before.
+    - [x] Since the pages go out as the edge packs them, make the home page
+      itself smaller. Two maps drawn into it were 46% of it packed: the
+      county under the roads figure (39 KB) and the close-up on the wall
+      of results (28 KB). Their roads were written as whole positions;
+      now each step is written from the point before, the same points to
+      the pixel. The page went from 484,502 to 409,783 bytes, 145 to 118
+      KB packed. Of four shots of the maps (phone and desktop, no
+      scripts), three are pixel for pixel the same and one differs in two
+      pixels where a road meets the county line, by 15 in 255.
+    - [ ] WebKit's smoke sometimes fails with "Importing a module script
+      failed." on the home page: twice in six runs of this build. Leaving
+      the home page mid-load in WebKit raises it on the build before as
+      well (2 of 66 departures, against 4 of 66 now), so it is WebKit
+      reporting a module cut off by leaving, like the "access control
+      checks" message the smoke already lets pass. A missing chunk still
+      fails the smoke as a 404. Left as it is; the check is not loosened.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

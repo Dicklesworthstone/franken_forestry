@@ -41,15 +41,20 @@ export function countyMap(w: number, h: number, close = false) {
     return false;
   };
   const at = (x: number, y: number) => `${Math.round(x * k + ox)} ${Math.round(y * k + oy)}`;
+  /** A run of points as one subpath, to the nearest pixel: where it starts, then each step from the point before,
+   *  leaving out a step that stays on the same pixel. Steps are short numbers, so the maps cost the page about half the
+   *  bytes that whole positions would. */
   const line = (pts: number[]) => {
-    let last = "";
     let out = "";
+    let [lx, ly] = [0, 0];
+    let steps = 0;
     for (let i = 0; i < pts.length; i += 2) {
-      const p = at(pts[i]!, pts[i + 1]!);
-      if (p !== last) out += `${out ? "L" : "M"}${p}`;
-      last = p;
+      const [x, y] = [Math.round(pts[i]! * k + ox), Math.round(pts[i + 1]! * k + oy)];
+      if (!out) out = `M${x} ${y}`;
+      else if (x !== lx || y !== ly) out += `${steps++ ? (x < lx ? "" : " ") : "l"}${x - lx}${y < ly ? "" : " "}${y - ly}`;
+      [lx, ly] = [x, y];
     }
-    return out.includes("L") ? out : "";
+    return steps ? out : "";
   };
   const edge = (i: number) => {
     const [a, b, , , , inner] = c.edges[i]!;

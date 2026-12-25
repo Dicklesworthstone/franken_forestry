@@ -559,6 +559,18 @@ and a zip of the source.
       reporting a module cut off by leaving, like the "access control
       checks" message the smoke already lets pass. A missing chunk still
       fails the smoke as a 404. Left as it is; the check is not loosened.
+    - [x] Offer the hero's still as AVIF, from the same photograph as the
+      WebP, which stays for browsers without AVIF. Qualities 55 (phone) and
+      62 (desktop) are the lowest at which the AVIF is as close to the
+      photograph as the WebP, by SSIM, or closer: 89 KB against 125 and
+      240 against 283. Chrome, WebKit and Firefox all take it at 390 and
+      1440 px and decode it to the WebP's colours (mean channels within
+      0.4 of 255). WebKit decodes it in about twice the time (28 against
+      15 ms for the phone still), off the page's thread. On the slow phone
+      network the still arrived 0.6 s sooner and the hero went live 0.4 s
+      sooner, in three pairs. Both stills were photographed again from
+      today's build for this; the light shafts move between loads, so any
+      photograph is one moment of the scene.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

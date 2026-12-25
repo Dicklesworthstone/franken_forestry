@@ -672,6 +672,17 @@ re-authorized `--since` delta emission falling back to a full brief with `brief_
 warning whenever the base is absent or clearance-revoked (`ADR-SURF-05`, `OPEN-SURF-2`,
 `INV-SURF-7`). Exercised via `brief::tests`, `brief_probe`, and `e2e/brief.sh`.
 
+### Installation health diagnostics (`BD-309`)
+
+Layer-U `doctor` implements the read-only 10-component installation health aggregator (`sealer`,
+`separation`, `real`, `fa_bridge`, `mcp_sidecar`, `mirrors`, `pins`, `registries`,
+`clock_anchor`, `rider`): fail-closed sealer and separation probes, `KILL-GYM-SEAL` and
+ledger-scanned `KILL-GEO-1` fallback notices, single-source `DOCTOR_VOCABULARY` shared with
+`robot-docs examples` and golden `tests/golden/doctor/vocabulary.ndjson`, `OPEN-SUB-RIDER` default
+`pending` handling, unknown `--component` `FFOREST-REF-110` (exit 2) with edit-distance-1 repair
+suggestions, and verified zero-write read-only execution. Exercised via `doctor::tests`,
+`doctor_probe`, and `e2e/doctor.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

@@ -1,0 +1,3 @@
+{"component":"sealer","condition":"stopped_sealer","details":"absent","fallbacks_active":["KILL-GYM-SEAL"],"fix_hint":"start fforest-sealer under its own OS user (§27.7)","recommended_action":null,"state":"unhealthy"}
+{"component":"registries","condition":"stale_generated_verbs","details":"generated_stale","fallbacks_active":[],"fix_hint":"run xtask gen verbs","recommended_action":null,"state":"unhealthy"}
+{"component":"pins","condition":"duplicate_runtime","details":"second_runtime_id","fallbacks_active":[],"fix_hint":"review stack-lock and isolate incompatible dependencies","recommended_action":null,"state":"unhealthy"}

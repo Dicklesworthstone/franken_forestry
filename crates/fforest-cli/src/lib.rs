@@ -6,6 +6,7 @@ pub mod brief;
 pub mod claim_why;
 pub mod data;
 pub mod dispatch;
+pub mod doctor;
 pub mod envelope;
 pub mod explain;
 pub mod forest;

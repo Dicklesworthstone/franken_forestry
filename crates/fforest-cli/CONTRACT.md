@@ -606,6 +606,15 @@ result/cancel), BLAKE3-verified CAS envelope replay (`FFOREST-REF-218` on tamper
 progress heartbeats, sealer deadline-only timing non-disclosure, and checkpoint resume without
 re-spend or re-send. Exercised via `jobs::tests`, `jobs_probe`, and `e2e/jobs.sh`.
 
+### FMT-ENV-1 execution envelope (`BD-303`)
+
+Layer-U `envelope` implements the §11.4 / §29.6 21-key `FMT-ENV-1` envelope with compile-time
+constant `false` `NoClaimFlags` (`G-ENV-1`, `FFOREST-REF-233` quarantine on tampered true flag),
+claim-only `Data` (`INV-ENV-2`), composed `Epistemic` (`EpistemicFold` + `DataLaneProvenance`),
+`Page`/`Cursor`/`Omitted`, `CeilingGuard`, `wrap_p8`, TTY disclaimer rendering, and `GATE-ENV-01`
+validation. Exercised via `envelope::tests`, `envelope_provenance`, `envelope_probe`, and
+`e2e/envelope.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

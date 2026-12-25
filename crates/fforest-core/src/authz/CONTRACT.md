@@ -13,6 +13,13 @@ Boundary module of `fforest-core` (§31.6) owning S0 authorization, confidential
 - Re-exports `LicenceSet` and `Untrusted<T>` from `fforest-core::data_contract` (`Untrusted<T>` is data only; INV-AUTH-8).
 - Excludes all signing keys, verification keys, policy engines, and authority minting (deferred to M2 `fforest-authz` / `fforest-authd`; INV-P1).
 
+### M1 envelope authorization subset (`BD-303`)
+
+`authz::m1_subset` adds the pure S0 P-8 DTOs `SendOutcome`, `EffectState`, `EffectStateView`,
+`MandateView`, and `PlanInvalidated`, plus domain-separated preimages `derive_mandate_id`
+(`FMT-MANDATE-1`) and `derive_occurrence_id` (`FMT-EFFECT-1/occurrence`). At M1 `Envelope.mandate`
+remains `None` and no authority or key material is introduced.
+
 ## Public types and formats
 
 - `WorldKind::{Real { tenant }, Shadow { tenant }, Sim { scenario }, Replay { anchor }}` with `WorldKind::join(&self, other) -> Option<Self>`.

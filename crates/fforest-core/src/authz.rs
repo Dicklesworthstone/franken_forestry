@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 pub mod eligibility;
+pub mod m1_subset;
 pub mod ratify;
 pub use eligibility::{
     EligibilityDecision, EligibilityScope, EligibilitySubject, EligibilityUse, EligibilityVerdict,

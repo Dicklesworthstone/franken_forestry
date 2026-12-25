@@ -559,6 +559,24 @@ and a zip of the source.
       server-side excludes or HTTPS rewrites: all three off for ten
       minutes changed nothing, and they are back on. A page has no
       validator, so it is fetched whole on each visit, as before.
+      - [x] One cause was the zone's "replace insecure JavaScript
+        libraries" setting, which reads every page for links to a few public
+        script hosts. No page links to any of them. Turned off (2026-12-25),
+        the edge sends each page to curl as the build packed it: the home
+        page at 89,738 bytes against 109,738, with its length and its own
+        ETag, and a second visit gets a 304. All 62 pages go out as brotli
+        and decode to the build's bytes.
+      - [ ] The other is the host's visit counter (Web Analytics), which the
+        edge writes into every page for a browser's user agent only: Chrome
+        gets the home page as zstd, 114,659 bytes, with the counter's script
+        tag added. Tried: site.js adding the same counter once the page had
+        loaded, and the edge's writing turned off. The edge stopped taking
+        the counter's reports at once (404) but kept writing its tag for at
+        least 15 minutes, so for about 15 minutes on 2026-12-25 visits went
+        uncounted. The edge's writing is back on, its reports are taken
+        again, and site.js is as it was. Whether to keep the counter is the
+        owner's choice: while the edge writes it in, a browser gets every
+        page about 28% larger than the build packs it and with no validator.
     - [x] Since the pages go out as the edge packs them, make the home page
       itself smaller. Two maps drawn into it were 46% of it packed: the
       county under the roads figure (39 KB) and the close-up on the wall

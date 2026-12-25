@@ -42,10 +42,17 @@ built.set(
   ].join("\n"),
 );
 const versions = new Map<string, string>();
-/** A static file's address, with its content hash so that a deploy never mixes two versions. */
+/** The address of a copy of a file in static/ or media/ (or built in its place) under /assets/, named for its content.
+ *  The edge lets a browser keep anything there for a year, so a page after the first paints without asking for its
+ *  stylesheet again, and since a name only ever holds one version, a deploy never mixes two. */
 function asset(file: string) {
-  if (!versions.has(file))
-    versions.set(file, `${file}?v=${hash(built.get(file) ?? readFileSync(join(root, "static", file)))}`);
+  if (!versions.has(file)) {
+    const data = built.get(file) ?? readFileSync(join(root, file.startsWith("/media/") ? "" : "static", file));
+    const dot = file.lastIndexOf(".");
+    const path = `/assets${file.slice(0, dot)}-${hash(data)}${file.slice(dot)}`;
+    emit(path, data);
+    versions.set(file, path);
+  }
   return versions.get(file)!;
 }
 
@@ -112,7 +119,7 @@ page({
   path: "/",
   share: share("home", ""),
   title: "FrankenForestry · Cut the forest here first",
-  body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
+  body: keep(home({ ref, sections: entries.length - 1, words: round(words), asset })),
   nav: homeNav,
   head: `${js}${later}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}" data-worker="${stepper}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js','later')"></script>`,
 });

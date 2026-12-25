@@ -571,6 +571,15 @@ and a zip of the source.
       sooner, in three pairs. Both stills were photographed again from
       today's build for this; the light shafts move between loads, so any
       photograph is one moment of the scene.
+    - [x] Give the stylesheets, site.js and the hero's stills names that
+      hold their content, under /assets/, which the edge lets a browser
+      keep for a year. `_headers` matches paths, not queries, so the
+      `?v=` addresses were kept for no time at all: on every page after
+      the first, the browser asked again for site.css and site.js (and on
+      the home page home.css and the still) before it painted. Live
+      before, at phone size on the slow network: a second plan page
+      painted at 0.63-0.67 s after three 304s; a return to the home page
+      at 0.62-0.68 s, its still at up to 1.60 s.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

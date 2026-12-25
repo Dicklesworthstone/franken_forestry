@@ -8,7 +8,7 @@ import { home } from "./home";
 import { escape, keep } from "./html";
 import { entries, ref } from "./plan";
 
-const page = keep(home({ ref, sections: entries.length - 1, words: "100,000" }));
+const page = keep(home({ ref, sections: entries.length - 1, words: "100,000", asset: (file) => file }));
 const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 const examples = [106, 122, 223, 703, 116, 325];
 const registry = (file: string) => Bun.TOML.parse(readFileSync(join(import.meta.dir, "../../registries", file), "utf8")) as Record<string, unknown>;

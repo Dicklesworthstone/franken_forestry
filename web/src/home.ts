@@ -27,9 +27,9 @@ const opening = now(bake.thinned, START);
 const tiny = (name: string) => `url(data:image/webp;base64,${readFileSync(join(import.meta.dir, "../media", `${name}-tiny.webp`)).toString("base64")})`;
 const pin =(name: string, text: string, value: string) => `<span class="label3d stem off" data-pin="${name}"><span class="t">${text}</span><b>${value}</b></span>`;
 
-const hero = () => `
+const hero = (asset: (file: string) => string) => `
 <section class="hero stand-hero" aria-labelledby="hero-title" id="fig-hero" data-fig="hero" data-opening="${bake.thinned.years[0]!.trees}">
-<div class="lineup" style="--tiny:${tiny("lineup-tall")};--tiny-wide:${tiny("lineup")}"><picture><source media="(max-width: 999px)" type="image/avif" srcset="/media/lineup-tall.avif" width="1080" height="1180"><source media="(max-width: 999px)" srcset="/media/lineup-tall.webp" width="1080" height="1180"><source type="image/avif" srcset="/media/lineup.avif" width="1920" height="1056"><img src="/media/lineup.webp" width="1920" height="1056" alt="" fetchpriority="high" onload="this.dataset.loaded=''"></picture><canvas role="img" aria-label="A pine plantation at dawn, grown from a real plot in Texas. As the years pass the stand is thinned, grows on and is harvested."></canvas><div class="scene-labels pins" aria-hidden="true">${pin("top", "This pine", "50 ft")}${pin("trunk", "This trunk", "9.6 in")}${pin("floor", "Trees an acre", "475")}</div></div>
+<div class="lineup" style="--tiny:${tiny("lineup-tall")};--tiny-wide:${tiny("lineup")}"><picture><source media="(max-width: 999px)" type="image/avif" srcset="${asset("/media/lineup-tall.avif")}" width="1080" height="1180"><source media="(max-width: 999px)" srcset="${asset("/media/lineup-tall.webp")}" width="1080" height="1180"><source type="image/avif" srcset="${asset("/media/lineup.avif")}" width="1920" height="1056"><img src="${asset("/media/lineup.webp")}" width="1920" height="1056" alt="" fetchpriority="high" onload="this.dataset.loaded=''"></picture><canvas role="img" aria-label="A pine plantation at dawn, grown from a real plot in Texas. As the years pass the stand is thinned, grows on and is harvested."></canvas><div class="scene-labels pins" aria-hidden="true">${pin("top", "This pine", "50 ft")}${pin("trunk", "This trunk", "9.6 in")}${pin("floor", "Trees an acre", "475")}</div></div>
 <div class="wrap hero-copy"><p class="pill"><span class="joint on" aria-hidden="true"></span>Free<i></i>Source on GitHub<i></i><span class="wide-only">Rust, </span>running in this page</p>
 <h1 class="d1" id="hero-title"><span>Cut the forest</span> <span><em class="g">here first</em>.</span></h1>
 <p class="lede">FrankenForestry grows every tree, prices every log, routes every truck and checks every payment. Try a plan on the screen before you pay for it in the woods.</p>
@@ -92,6 +92,6 @@ export const headline = {
   short: dollars(facts.short, 0),
 };
 
-export function home(o: { ref: Refs; sections: number; words: string }) {
-  return hero() + bento() + renderChapters(o.ref) + versus() + close(o.sections, o.words);
+export function home(o: { ref: Refs; sections: number; words: string; asset: (file: string) => string }) {
+  return hero(o.asset) + bento() + renderChapters(o.ref) + versus() + close(o.sections, o.words);
 }

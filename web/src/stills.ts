@@ -128,9 +128,37 @@ const tiny = async (poster: string, path: string, width: number) => {
   if (!existsSync(path)) throw new Error(`No picture in the copy of ${poster}`);
   await page.close();
 };
+/** The hero as it goes live, with no animation frame let run after that and nothing over it. Its stills are not loaded,
+ *  so that its camera starts with its own lens. On a desktop the hero is made the window's height. */
+async function first(w: number, h: number, scale: number) {
+  const tall = w < 1000;
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: tall, hasTouch: tall });
+  page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await page.route(/lineup[^/]*\.(webp|avif)$/, (r) => r.abort());
+  await page.addInitScript((css) => {
+    const next = window.requestAnimationFrame.bind(window);
+    let held = false;
+    window.requestAnimationFrame = (draw) => next((now) => (held ? undefined : draw(now)));
+    new MutationObserver(() => (held ||= !!document.getElementById("fig-hero")?.hasAttribute("data-live"))).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-live"],
+    });
+    const style = () => document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
+    document.addEventListener("readystatechange", style, { once: true });
+  }, HIDE + (tall ? "" : FULL(h)));
+  await page.goto(base, { waitUntil: "load" });
+  await page.waitForSelector("#fig-hero[data-live]", { state: "attached", timeout: 120_000 });
+  await page.waitForTimeout(400);
+  return page;
+}
+// The hero's stills are its first frame, so that the canvas fades in over the same picture. Under 1000 px its box is
+// always 1.02 times as wide as it is high, with the same camera at any width, so the one still taken in that box fits
+// every phone. A desktop's box is the hero, which takes the window's height; its still is taken at 1920 x 1056, and a
+// box of another shape starts with the lens that still was taken with (settle and lens in figures/lib.ts).
 for (const [name, w, h, scale, small, quality] of [
   ["lineup", 1920, 1056, 1, 64, 62],
-  ["lineup-tall", 540, 590, 2, 40, 55],
+  ["lineup-tall", 561, 900, 2, 40, 55],
 ] as const) {
   const path = join(media, `${name}.webp`);
   const also = join(media, `${name}.avif`);
@@ -138,9 +166,8 @@ for (const [name, w, h, scale, small, quality] of [
   // Both come from one photograph, so a browser shows the same moment whichever it takes.
   const made = all || !existsSync(path) || !existsSync(also);
   if (made) {
-    const page = await open(w, h, scale);
-    await at(page, 2024.5);
-    const png = await page.screenshot({ type: "png" });
+    const page = await first(w, h, scale);
+    const png = await page.locator(".lineup canvas").screenshot({ type: "png" });
     await webp(page, png, path, 0.78);
     await avif(png, also, quality);
     await page.close();

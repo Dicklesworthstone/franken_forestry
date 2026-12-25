@@ -652,6 +652,21 @@ and a zip of the source.
       now starts with the room of the one it becomes and keeps that width
       as it changes. In Chrome the header is the same height before and
       after at 360 to 430 px; the first tag is 18 px wider, centred.
+    - [x] The hero's still showed the stand in 2024.5, and its scene starts
+      in 2020: as the canvas faded in, the trees went back four years and
+      the light changed. On a phone the still was also taken in a taller
+      box than the one it fills, so it showed the trees a tenth larger.
+      Both stills are now the scene's first frame, the phone one in the
+      1.02 box every screen under 1000 px gets. On a desktop of another
+      shape the camera starts with the lens the still was taken with and
+      eases to its own after the 0.9 s fade (`lens` in figures/lib.ts,
+      tested by projecting points through the still and the live lens).
+      Still against first live frame in Chrome: 3.6 to 5.0 on phones
+      (22.9 to 26.0 before), 2.7 to 4.0 at 1000 to 2560 px (14.2 to 16.5);
+      WebKit 4.0 to 4.5, Firefox 3.2 to 3.9. Five seconds on, the labels
+      stand where they did before to 0.1 px at 390, 1000, 1440 and 2560
+      px, and the canvas differs no more than the build before does from
+      itself.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
-import { narrow, settle } from "./lib";
+import { expect, spyOn, test } from "bun:test";
+import { PerspectiveCamera, Vector3 } from "three";
+import { lens, narrow, settle } from "./lib";
 
 // The truck's rule on the page: 17.5 m, times 1.55 over the box's shape between 1 and 1.45, and no farther than the
 // trees beside the road allow: 20 m from its usual side, 29.9 m from the side a box narrower than 1.2 looks from.
@@ -57,4 +58,58 @@ test("nothing moves at the still's own shape, without a loaded still, or once dr
 test("a view's height is shortened through the tangent of half its angle", () => {
   expect(narrow(32, 1)).toBe(32);
   expect(Math.tan((narrow(32, 0.9) * Math.PI) / 360)).toBeCloseTo(0.9 * Math.tan((16 * Math.PI) / 180), 12);
+});
+
+test("a longer fade holds the still's lens that much longer", () => {
+  let now = 0;
+  const clock = spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    // The hero's desktop still (1920 x 1056) in a 1000 x 800 box, whose canvas fades in over 0.9 s.
+    const k = 1920 / 1056 / 1.25;
+    const s = settle(view(1920, 1056), 1.25, (a) => a, 0.9);
+    expect([s.k, s.z]).toEqual([k, 1]);
+    now = 880;
+    s.step(1 / 60);
+    expect(s.k).toBe(k);
+    now = 910;
+    s.step(1 / 60);
+    expect(s.k).toBeLessThan(k);
+    expect(s.k).toBeGreaterThan(1);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("a lens started from its still puts every point where the still shows it, in a box of any other shape", () => {
+  // The hero's lens on a wide screen: 40 degrees high, the picture moved left by 17% of the box and down by 5%.
+  const [w0, h0] = [1920, 1056];
+  const taken = new PerspectiveCamera();
+  lens(taken, w0, h0, 40, -0.17, 0.05);
+  const points = [new Vector3(-6, 2, -20), new Vector3(3, 9, -35), new Vector3(0.5, -1, -8), new Vector3(9, 14, -60)];
+  /** Where a point shows in a box `w` by `h`, through the still (object-fit: cover, which scales it to fill the box
+   *  and centres it) and through the live lens. */
+  const both = (p: Vector3, w: number, h: number, live: PerspectiveCamera) => {
+    const [a, b, scale] = [p.clone().project(taken), p.clone().project(live), Math.max(w / w0, h / h0)];
+    return [
+      [(w - w0 * scale) / 2 + ((a.x + 1) / 2) * w0 * scale, (h - h0 * scale) / 2 + ((1 - a.y) / 2) * h0 * scale],
+      [((b.x + 1) / 2) * w, ((1 - b.y) / 2) * h],
+    ] as const;
+  };
+  for (const [w, h] of [[1000, 800], [1440, 900], [1440, 1056], [1920, 1056], [2560, 1080], [3440, 1440]] as const) {
+    const s = settle(view(w0, h0), w / h, (a) => a, 0.9);
+    const live = new PerspectiveCamera();
+    lens(live, w, h, 40, -0.17, 0.05, s.k, s.z);
+    for (const p of points) {
+      const [still, shown] = both(p, w, h, live);
+      expect(shown[0]).toBeCloseTo(still[0], 6);
+      expect(shown[1]).toBeCloseTo(still[1], 6);
+    }
+  }
+  // The camera's own lens does not: in a 1000 x 800 box the scene is moved sideways, and at 2560 x 1080 it is wider.
+  for (const [w, h] of [[1000, 800], [2560, 1080]] as const) {
+    const own = new PerspectiveCamera();
+    lens(own, w, h, 40, -0.17, 0.05);
+    const [still, shown] = both(points[0]!, w, h, own);
+    expect(Math.hypot(shown[0] - still[0], shown[1] - still[1])).toBeGreaterThan(20);
+  }
 });

@@ -12,7 +12,7 @@ import { Forest, ROW } from "../nature/forest";
 import { lay, rise as ground, strawReady } from "../nature/ground";
 import { Studio } from "../nature/light";
 import { wind, type Wind } from "../nature/wind";
-import { $, breathe, clamp, fit, fmt, loop, mix, pace, pixels, range, reduced, rng, seg, smooth, soon, spent } from "./lib";
+import { $, breathe, clamp, fit, fmt, lens, loop, mix, pace, pixels, range, reduced, rng, seg, settle as fromStill, smooth, soon, spent } from "./lib";
 import { patch } from "./patch";
 import { rendererFor } from "./renderer";
 
@@ -369,6 +369,9 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
   };
 
   let width = 1;
+  /** The canvas's size in CSS pixels, and where its camera starts: the lens its still was taken with. */
+  let [vw, vh] = [1, 1];
+  let start: ReturnType<typeof fromStill> | undefined;
   let aim = 0;
   let nod = 0;
   let time = 0;
@@ -394,6 +397,12 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
   const size = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     studio.resize(canvas.width, canvas.height);
+  };
+  /** On a wide screen the copy takes the left, so the lane between the rows runs right of the middle. Until the canvas
+   *  has faded in over the still, the lens shows what the still shows; `own` is the camera's own lens. */
+  const look = (own = false) => {
+    const wide = width >= 1000;
+    lens(camera, vw, vh, wide ? 40 : 50, wide ? -0.17 : 0, wide ? 0.05 : 0, own ? 1 : start?.k, own ? 1 : start?.z);
   };
   /* A phone or an old laptop that cannot keep up gets fewer pixels, never fewer trees. */
   let full = 1;
@@ -429,6 +438,9 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     eye += (sunny - eye) * Math.min(1, dt * 1.6);
     aim += (pointer.x - aim) * Math.min(1, dt * 2);
     nod += (pointer.y - nod) * Math.min(1, dt * 2);
+    const easing = start && (start.k !== 1 || start.z !== 1);
+    start?.step(dt);
+    if (easing) look();
     render();
   };
   if (matchMedia("(hover: hover)").matches && !reduced)
@@ -447,13 +459,14 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
       full = r;
       renderer.setPixelRatio(r * share);
       size();
-      camera.aspect = w / h;
-      // On a wide screen the copy takes the left, so the lane between the rows runs right of the middle.
-      if (width >= 1000) camera.setViewOffset(w, h, -w * 0.17, h * 0.05, w, h);
-      else camera.clearViewOffset();
-      camera.fov = width >= 1000 ? 40 : 50;
-      camera.updateProjectionMatrix();
+      // A box of another shape than the one the camera started in drops the still's lens.
+      if (!start) start = fromStill(canvas.parentElement!, w / h, (a) => a, 0.9);
+      else if (w / h !== vw / vh) start.drop();
+      [vw, vh] = [w, h];
+      // The labels go where they would with the camera's own lens.
+      look(true);
       settle();
+      look();
       pinned();
       render();
     },

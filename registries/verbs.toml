@@ -224,8 +224,8 @@ mistakes = ["Treating a source-level label as permission to admit a ModelBasedEs
 dont = ["Infer T1PublicDomain from a .gov URL without checking the pinned SourceRow licence."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.core"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--region"
 grant_flag = false
@@ -266,8 +266,8 @@ mistakes = ["Pooling multiple FIA EVALIDs or treating unflown IDS / >51.6N GEDI 
 dont = ["Promote a synthetic or Transferred oracle-lane manifest to a real-data gate (259)."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.corpus"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--manifest"
 grant_flag = false
@@ -302,8 +302,8 @@ mistakes = ["Expecting data corpus build to run landbase compile or select held-
 dont = ["Admit T4Banned sources into a PublicCore MVC manifest (251)."]
 next_action = "fforest data corpus audit --manifest <p> --check-evalid --check-gaps"
 [verb.mcp]
-profile = "core"
-cluster = "data.corpus"
+profile = "steward"
+cluster = "data.act"
 [[verb.arg]]
 name = "--tier"
 grant_flag = false
@@ -410,8 +410,8 @@ mistakes = ["Checking LicenceSet.tiers instead of per-source LicenceSet.sources 
 dont = ["Export raw T3 files or verbatim excerpts above max_verbatim_bytes (264)."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.core"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--corpus"
 grant_flag = false
@@ -479,8 +479,8 @@ mistakes = ["Confusing NoticeBundle.notice_txt SHA-256 with notice_digest (P-8 N
 dont = ["Export a T2 or T2+T3 dataset with a missing, stale, or change-note-deficient NOTICE bundle (253)."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.core"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--corpus"
 grant_flag = false
@@ -512,8 +512,8 @@ mistakes = ["Inferring column units from CSV headers or coercing suppressed '*' 
 dont = ["Skip malformed records or interpolate Untrusted<String> free text into commands or SQL."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.core"
+profile = "steward"
+cluster = "data.act"
 [[verb.arg]]
 name = "--file"
 grant_flag = false
@@ -548,8 +548,8 @@ mistakes = ["Passing comma-separated or repeated --domain flags to pool across c
 dont = ["Treat expected_lag_days scheduling windows as authoritative Snapshot available timestamps."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.resolver"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--domain"
 grant_flag = false
@@ -611,8 +611,8 @@ mistakes = ["Passing both --corpus and --manifest together or omitting receipt r
 dont = ["Open custody/ bytes as an agent; verify protected objects through mirror-role --verify-only receipts."]
 next_action = ""
 [verb.mcp]
-profile = "core"
-cluster = "data.core"
+profile = "steward"
+cluster = "data.read"
 [[verb.arg]]
 name = "--corpus"
 grant_flag = false

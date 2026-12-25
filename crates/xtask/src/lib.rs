@@ -58,6 +58,7 @@ pub mod inflate;
 pub mod layers;
 pub mod licences;
 pub mod lifts;
+pub mod mcp_clusters;
 pub mod names;
 pub mod p8;
 pub mod partners;

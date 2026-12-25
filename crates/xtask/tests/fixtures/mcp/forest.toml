@@ -1,0 +1,877 @@
+# Frozen 21-row forest cluster fixture for BD-312 (7/7/7).
+
+[[verb]]
+name = "forest growth contrast"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Physical paired regime contrast on one shared RealizationSetId (ADR-GROW-04, ADR-GROW-13, INV-GROW-16); uses latest passing GATE-GROW-HOLDOUT-01 record for h_cal_y (0 and NotCalibratable until present, B3D-WP-05a-89)."]
+input_schema = "forest.growth.contrast.input"
+output_schema = "forest.growth.contrast.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-700", "FFOREST-REF-701", "FFOREST-REF-702", "FFOREST-REF-703", "FFOREST-REF-708", "FFOREST-REF-716"]
+exits = [0, 2, 3, 4, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth contrast --stand <id> --a <regime> --b <regime> --currency cubic --world shadow:<tenant> --json", "fforest forest growth contrast --type <t> --a <regime> --b <regime> --currency envelope --world sim:W-<digest> --json"]
+mistakes = ["Passing a priced currency to growth contrast instead of forest regime compare, or declaring mechanism_axes manually (708)."]
+dont = ["Evaluate arms on independent draws (703), treat beyond-H_cal horizons as calibrated, or set site index / SDImax (621)."]
+next_action = "fforest forest regime compare --stand <id> --a <regime> --b <regime> --currency <c> --prices <scenario>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--type"
+grant_flag = false
+[[verb.arg]]
+name = "--a"
+grant_flag = false
+[[verb.arg]]
+name = "--b"
+grant_flag = false
+[[verb.arg]]
+name = "--currency"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth family show"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only inspection of published growth family members, weights and data lineages; sealed members appear as content hashes only (INV-P1)."]
+input_schema = "forest.growth.family.show.input"
+output_schema = "forest.growth.family.show.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-712"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth family show --axis <axis> --world shadow:<tenant> --json"]
+mistakes = ["Treating ESS or log-Bayes-factor diagnostics as preference authority (712) or expecting sealed member bodies."]
+dont = ["Read sealed truth members (INV-P1) or claim a preferred growth family without a passing held-out skill test (712)."]
+next_action = "fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--axis"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth fit"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Async growth-model fit job (--wait default 30s, --async; B3D-LEAD-12); persists FMT-FITREC-1 FitReceipt in CAS under derive_key(\"FMT-FITREC-1\") and cites its digest on the fitted card (B3D-WP-05a-48)."]
+input_schema = "forest.growth.fit.input"
+output_schema = "forest.growth.fit.output"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-218", "FFOREST-REF-257", "FFOREST-REF-258", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-716", "FFOREST-REF-717"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth fit --corpus <id> --member M-FIA --recover --async --world shadow:<tenant> --json"]
+mistakes = ["Including held-out plot lineages in training (717), mixing FIA EVALIDs (257), or using an unpinned corpus snapshot (258)."]
+dont = ["Draft fitted cards as Elicited rather than quarantined Assertions, or set site index / SDImax directly (621)."]
+next_action = "fforest forest growth skill test --axis <axis> --panel <snapshot> --against null,inflated-single --score crps,mae --async"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--corpus"
+grant_flag = false
+[[verb.arg]]
+name = "--member"
+grant_flag = false
+[[verb.arg]]
+name = "--recover"
+grant_flag = false
+[[verb.arg]]
+name = "--wait"
+grant_flag = false
+[[verb.arg]]
+name = "--async"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth forecast register"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Wraps the §10.9 protected due-roster registrar (BD-560, ADR-GROW-10) for M-FIA growth forecasts against a pinned predecessor FIA frame; returns counts and digests only without PLOT.CN or slot keys (B3D-WP-08-74, -79)."]
+input_schema = "forest.growth.forecast.register.input"
+output_schema = "forest.growth.forecast.register.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-218", "FFOREST-REF-257", "FFOREST-REF-258", "FFOREST-REF-308", "FFOREST-REF-717"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forest growth forecast register --panel TX,2027 --snapshot <digest> --world shadow:<tenant> --json", "fforest forest growth forecast register --panel TX,2027 --snapshot <digest> --dry-run --world shadow:<tenant> --json"]
+mistakes = ["Supplying an unpinned or state/rotation-mismatched predecessor snapshot (258) or registering a slot outside the frozen roster (110)."]
+dont = ["Emit PLOT.CN or slot hex keys in any output receipt, or register after target panel publication (INV-P4)."]
+next_action = "fforest forecast ledger"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--panel"
+grant_flag = false
+[[verb.arg]]
+name = "--snapshot"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth project"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Physical stand projection only (cubic, tons, envelope, biomass; ADR-GROW-13, INV-GROW-16); returns StepWitness digests and validity report with zero priced cash lines."]
+input_schema = "forest.growth.project.input"
+output_schema = "forest.growth.project.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-700", "FFOREST-REF-701", "FFOREST-REF-702", "FFOREST-REF-705", "FFOREST-REF-716"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic --world shadow:<tenant> --json"]
+mistakes = ["Passing a priced currency such as dollars or lev to growth project instead of forest regime compare, or supplying unlabelled board feet (705)."]
+dont = ["Edit projections or submit cached projections as evidence (706), or set site index / PLANT / MANAGED / SDImax (621)."]
+next_action = "fforest forest growth family show --axis diameter"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--cut"
+grant_flag = false
+[[verb.arg]]
+name = "--regime"
+grant_flag = false
+[[verb.arg]]
+name = "--horizon"
+grant_flag = false
+[[verb.arg]]
+name = "--currency"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth skill test"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Async held-out county-cluster CRPS/MAE skill test (--wait default 30s, --async; B3D-LEAD-12) against frozen null and training-selected inflated single member with Holm-adjusted bounds (INV-GROW-14)."]
+input_schema = "forest.growth.skill.test.input"
+output_schema = "forest.growth.skill.test.output"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-218", "FFOREST-REF-257", "FFOREST-REF-258", "FFOREST-REF-308", "FFOREST-REF-712", "FFOREST-REF-717"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth skill test --axis <axis> --panel <snapshot> --against null,inflated-single --score crps,mae --async --world shadow:<tenant> --json"]
+mistakes = ["Claiming a preferred family from ESS or in-sample metrics (712) or reusing held-out plot lineages in training/inflation (717)."]
+dont = ["Pool multiple FIA EVALIDs (257) or impute Unknown stdage_y pairs instead of excluding them."]
+next_action = "fforest forest growth family show --axis <axis>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--axis"
+grant_flag = false
+[[verb.arg]]
+name = "--panel"
+grant_flag = false
+[[verb.arg]]
+name = "--against"
+grant_flag = false
+[[verb.arg]]
+name = "--score"
+grant_flag = false
+[[verb.arg]]
+name = "--wait"
+grant_flag = false
+[[verb.arg]]
+name = "--async"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest growth validity"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Read-only validity-box inspection reporting stand-years outside each growth member or response-card box and out-of-domain share (G-VBOX)."]
+input_schema = "forest.growth.validity.input"
+output_schema = "forest.growth.validity.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-700", "FFOREST-REF-716"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest growth validity --stand <id> --regime <id> --world shadow:<tenant> --json"]
+mistakes = ["Treating out-of-box extrapolations as certified or zero-filling Unknown site inputs instead of refusing 700."]
+dont = ["Override member or card validity boxes directly."]
+next_action = "fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic"
+[verb.mcp]
+profile = "land"
+cluster = "forest.growth"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--regime"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory assimilate"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Appends FMT-BELIEF-1 Evidence to CELL-EVID as Custom(501). Use --dry-run to preview. The result includes evidence_cut and payload.appended_records in input order.", "In Sim, CruisePlot.tally can be a canonical array of points. A commit retains the points by digest. Use the returned record and cohort_year in the stand's cruise object. Digest-only inputs still work.", "To correct an observation, supply {\"kind\":\"Supersede\",\"replacement\":<evidence>,\"supersedes\":\"<record digest>\"}. Use the digest from appended_records and the current cut. Earlier cuts stay readable.", "One canonical JSON array can mix additions and corrections. Each target must exist in the selected cut (217). A stale cut or repeated target refuses the batch (238).", "This command records evidence only. The ess object is empty. It does not regenerate projections."]
+input_schema = "forest.inventory.assimilate.input"
+output_schema = "forest.inventory.assimilate.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-238", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-706", "FFOREST-REF-709", "FFOREST-REF-710", "FFOREST-REF-714", "FFOREST-REF-715", "FFOREST-REF-718"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forest inventory assimilate --cut <id> --evidence <path> --world shadow:<tenant> --json", "fforest forest inventory assimilate --cut <id> --evidence <path> --dry-run --world shadow:<tenant> --json"]
+mistakes = ["Submitting cached projections (706) or FVS oracle outputs (709) as evidence, or editing prior evidence instead of appending a Supersede."]
+dont = ["Delete or rewrite CELL-EVID history, or set site index / PLANT / MANAGED / SDImax directly (621)."]
+next_action = "fforest forest inventory show --stand <id> --quantity ba,tpa,vol --support stand"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--cut"
+grant_flag = false
+[[verb.arg]]
+name = "--evidence"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory cut"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Commits an immutable EvidenceCut boundary as of --as-of <t> over CELL-EVID growth evidence records (RecordKind::Custom(501); B3D-WP-05a-04) and emits its EvidenceCutId."]
+input_schema = "forest.inventory.cut.input"
+output_schema = "forest.inventory.cut.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-715", "FFOREST-REF-718"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forest inventory cut --as-of 2026-01-01T00:00:00Z --world shadow:<tenant> --json", "fforest forest inventory cut --as-of 2026-01-01T00:00:00Z --dry-run --world shadow:<tenant> --json"]
+mistakes = ["Mutating an existing EvidenceCut instead of committing a new cut after assimilating evidence."]
+dont = ["Use an unverified future timestamp to back-date evidence or set non-agent-settable parameters (621)."]
+next_action = "fforest forest inventory assimilate --cut <id> --evidence <path>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--as-of"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory drain"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Reports realized harvest drain beside normalized 5-year age-class capacity (opening stock / 5 y; IW-03, B3D-WP-05a-96), with mortality separate and exact growth/drain Ratio only when drain > 0 (never across rows)."]
+input_schema = "forest.inventory.drain.input"
+output_schema = "forest.inventory.drain.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-711"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest inventory drain --by age,product --world shadow:<tenant> --json"]
+mistakes = ["Combining growth/drain ratios across age or product classes (E212) or folding mortality into harvest drain."]
+dont = ["Report a single cross-row growth-to-drain ratio or substitute planned yield for realized harvest."]
+next_action = "fforest forest inventory rollforward --period <p> --by age,product"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--by"
+grant_flag = false
+[[verb.arg]]
+name = "--period"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory reconcile"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Per-lot log-ratio cruise/scale reconciliation (BD-176); --chain accepts cruise and scale only (mill refuses 110; mill reconciliation belongs to §24.3 at M3, B3D-WP-05b-09). Non-identifiable designs refuse 704 naming the separating FMT-MEAS-1 row."]
+input_schema = "forest.inventory.reconcile.input"
+output_schema = "forest.inventory.reconcile.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-704", "FFOREST-REF-714"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest inventory reconcile --units <ids> --chain cruise,scale --world shadow:<tenant> --json"]
+mistakes = ["Passing --chain cruise,scale,mill (refused 110, exit 2) or pooling rank-deficient cruise/scale data without a separating measurement (704)."]
+dont = ["Move conversion-card bias parameters from scale tickets under OPEN-GROW-15 default policy."]
+next_action = "fforest forest inventory rollforward --period <p> --by age,product"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--units"
+grant_flag = false
+[[verb.arg]]
+name = "--chain"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory rollforward"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Exact biological-capital roll-forward table (ADR-GROW-08, INV-GROW-2, INV-GROW-13) with per-(age, product, period) growth, mortality, realized harvest drain, and exact growth/drain Ratio only when drain > 0."]
+input_schema = "forest.inventory.rollforward.input"
+output_schema = "forest.inventory.rollforward.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-701", "FFOREST-REF-711"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest inventory rollforward --period <p> --by age,product --world shadow:<tenant> --json"]
+mistakes = ["Silently deduplicating harvest bookings or plugging an unexplained conservation residual (701/711)."]
+dont = ["Commit a roll-forward row that fails exact INV-GROW-13 conservation or emit a cross-row growth/drain ratio."]
+next_action = "fforest forest inventory drain --by age,product"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--period"
+grant_flag = false
+[[verb.arg]]
+name = "--by"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory show"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Sim shows one opening per supplied stand at a shared cut. Ownership reports GIS area coverage and, only with all disjoint stands present, area-weighted rates and totals. Volume includes the compiler's six standing products. No joint posterior or calibrated claim."]
+input_schema = "forest.inventory.show.input"
+output_schema = "forest.inventory.show.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-621", "FFOREST-REF-700"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest inventory show --stand <id> --quantity ba,tpa,vol --support stand --world shadow:<tenant> --json", "fforest forest inventory show --ownership --quantity ba,tpa,vol --support ownership --world shadow:<tenant> --json"]
+mistakes = ["Supplying both --stand and --ownership, omitting --quantity/--support, or treating beyond-H_cal claims as calibrated."]
+dont = ["Disaggregate ownership totals to stands without an explicit observation or set site index / SDImax (621)."]
+next_action = "fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--ownership"
+grant_flag = false
+[[verb.arg]]
+name = "--quantity"
+grant_flag = false
+[[verb.arg]]
+name = "--support"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest inventory voi"
+aliases = []
+cluster = "forest"
+milestone = "M2"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = ["Locked before M2 (refused FFOREST-REF-322 exit 2 and absent from discovery before M2); async Value-of-Information job (--wait default 30s, --async; B3D-LEAD-12) refusing 714 without an observation error model."]
+input_schema = "forest.inventory.voi.input"
+output_schema = "forest.inventory.voi.output"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-322", "FFOREST-REF-714"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest inventory voi --card <id> --measurement <id> --stands <ids> --sizes 10,20 --async --world shadow:<tenant> --json"]
+mistakes = ["Invoking forest inventory voi before M2 unlock (322) or targeting a measurement row lacking error-scale parameters (714)."]
+dont = ["Fabricate observation error models when FMT-MEAS-1 omits owner-filed scales (714)."]
+next_action = "fforest forest inventory assimilate --cut <id> --evidence <path>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.inventory"
+[[verb.arg]]
+name = "--card"
+grant_flag = false
+[[verb.arg]]
+name = "--cards"
+grant_flag = false
+[[verb.arg]]
+name = "--ownership"
+grant_flag = false
+[[verb.arg]]
+name = "--measurement"
+grant_flag = false
+[[verb.arg]]
+name = "--stands"
+grant_flag = false
+[[verb.arg]]
+name = "--sizes"
+grant_flag = false
+[[verb.arg]]
+name = "--wait"
+grant_flag = false
+[[verb.arg]]
+name = "--async"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime check"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Checks silvicultural regime legality against pinned rule editions in Sim, Replay and Shadow only (Real refuses 308); emits a LegalityReceipt with zero cash lines (INV-REG-1, INV-REG-2)."]
+input_schema = "forest.regime.check.input"
+output_schema = "forest.regime.check.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-140", "FFOREST-REF-141", "FFOREST-REF-142", "FFOREST-REF-144", "FFOREST-REF-146", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forest regime check --spec <regime.json> --world shadow:<tenant> --json", "fforest forest regime check --spec <regime.json> --dry-run --world shadow:<tenant> --json"]
+mistakes = ["Running regime check in a Real world (308) or triggering on unobservable truth quantities (142)."]
+dont = ["Edit pinned rule editions or admit cash lines without a valid LegalityReceipt."]
+next_action = "fforest forest regime compile --spec <regime.json> --stand <id> --cut <id>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--spec"
+grant_flag = false
+[[verb.arg]]
+name = "--edition"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime compare"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Paired economic comparison of two legal compiled regimes in Sim, Replay and Shadow only (Real refuses 308); enforces INV-REG-7 verdict inheritance, explicit carry choice (147), and copied K1 flip margins."]
+input_schema = "forest.regime.compare.input"
+output_schema = "forest.regime.compare.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-140", "FFOREST-REF-141", "FFOREST-REF-142", "FFOREST-REF-143", "FFOREST-REF-144", "FFOREST-REF-145", "FFOREST-REF-146", "FFOREST-REF-147", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-703"]
+exits = [0, 2, 3, 4, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest regime compare --stand <id> --a <regime> --b <regime> --currency lev --prices <scenario> --world shadow:<tenant> --json"]
+mistakes = ["Omitting carry convention when valuing carry-sensitive currencies (147) or changing currency/slate after viewing results (G-DEC-SLATE)."]
+dont = ["Run regime compare in a Real world (308) or recompute K1 flip margins with altered rounding."]
+next_action = "fforest forest regime flip --stand <id> --regime <id> --quantity age-gross"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--a"
+grant_flag = false
+[[verb.arg]]
+name = "--b"
+grant_flag = false
+[[verb.arg]]
+name = "--currency"
+grant_flag = false
+[[verb.arg]]
+name = "--prices"
+grant_flag = false
+[[verb.arg]]
+name = "--carry"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime compile"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Compiles a legal RegimeSpec into per-r RegimeColumns via the growth kernel in Sim, Replay and Shadow only (Real refuses 308); --class takes an exact StandClassRule.class_key (B3D-WP-05b-14) and 143 suggests forest regime treatments."]
+input_schema = "forest.regime.compile.input"
+output_schema = "forest.regime.compile.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-140", "FFOREST-REF-141", "FFOREST-REF-142", "FFOREST-REF-143", "FFOREST-REF-144", "FFOREST-REF-145", "FFOREST-REF-146", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308", "FFOREST-REF-700"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest forest regime compile --spec <regime.json> --stand <id> --cut <id> --world shadow:<tenant> --json", "fforest forest regime compile --spec <regime.json> --class <class_key> --cut <id> --dry-run --world shadow:<tenant> --json"]
+mistakes = ["Omitting a response card covering the stand's class key (143), claiming undebited yield (145), or running in a Real world (308)."]
+dont = ["Bypass legality checks or fabricate missing response cards instead of running forest regime treatments."]
+next_action = "fforest forest regime explain <column_id>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--spec"
+grant_flag = false
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--class"
+grant_flag = false
+[[verb.arg]]
+name = "--cut"
+grant_flag = false
+[[verb.arg]]
+name = "--cards"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime explain"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "explain"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Explains a compiled RegimeColumn (COL-...) in Sim, Replay and Shadow only (Real refuses 308): triggers fired, observations read, response cards used, and obligations created (B3D-WP-09-76)."]
+input_schema = "forest.regime.explain.input"
+output_schema = "forest.regime.explain.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest regime explain <column_id> --world shadow:<tenant> --json"]
+mistakes = ["Passing a malformed column ID or invoking regime explain in a Real world (308)."]
+dont = ["Infer unrecorded triggers or mutate stored column digests."]
+next_action = "fforest forest regime treatments --stand-type <t>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "<column_id>"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime flip"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Computes regime flip thresholds with explicit basis for age-gross, mortality-k, or response-band in Sim, Replay and Shadow only (Real refuses 308)."]
+input_schema = "forest.regime.flip.input"
+output_schema = "forest.regime.flip.output"
+latency_class = "bounded_sync"
+default_timeout_s = 120
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-147", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest regime flip --stand <id> --regime <id> --quantity age-gross --world shadow:<tenant> --json"]
+mistakes = ["Supplying a quantity outside age-gross, mortality-k, or response-band (110) or running in a Real world (308)."]
+dont = ["Drop the flip threshold basis digest or round away the sign-change bracket."]
+next_action = "fforest forest regime compare --stand <id> --a <regime> --b <regime> --currency lev --prices <scenario>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--regime"
+grant_flag = false
+[[verb.arg]]
+name = "--quantity"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime search"
+aliases = []
+cluster = "forest"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Async ADR-REG-07 legal-first paired regime search (--wait default 30s, --async; B3D-WP-05b-15, B3D-LEAD-12): <=4,096 specs (139 above), 16/32/64 shared-draw race (98,816 spec-draws), <=8 finalists + 64-draw disjoint Holm holdout retaining incumbent."]
+input_schema = "forest.regime.search.input"
+output_schema = "forest.regime.search.output"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-139", "FFOREST-REF-140", "FFOREST-REF-141", "FFOREST-REF-142", "FFOREST-REF-143", "FFOREST-REF-144", "FFOREST-REF-145", "FFOREST-REF-146", "FFOREST-REF-147", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 3, 4, 5, 6, 7, 8]
+idempotency = "principal+inputs"
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest regime search --grammar <g.toml> --stand <id> --cut <id> --currency lev --prices <scenario> --async --world shadow:<tenant> --json", "fforest forest regime search --grammar <g.toml> --class <class_key> --cut <id> --currency lev --prices <scenario> --wait 30 --world shadow:<tenant> --json"]
+mistakes = ["Submitting a grammar expanding above 4,096 specs (139) or running regime search in a Real world (308)."]
+dont = ["Drop the legal incumbent from offered regimes or peek at holdout draws during racing."]
+next_action = "fforest forest regime compare --stand <id> --a <incumbent> --b <winner> --currency lev --prices <scenario>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--grammar"
+grant_flag = false
+[[verb.arg]]
+name = "--stand"
+grant_flag = false
+[[verb.arg]]
+name = "--class"
+grant_flag = false
+[[verb.arg]]
+name = "--cut"
+grant_flag = false
+[[verb.arg]]
+name = "--currency"
+grant_flag = false
+[[verb.arg]]
+name = "--prices"
+grant_flag = false
+[[verb.arg]]
+name = "--carry"
+grant_flag = false
+[[verb.arg]]
+name = "--wait"
+grant_flag = false
+[[verb.arg]]
+name = "--async"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false
+
+[[verb]]
+name = "forest regime treatments"
+aliases = []
+cluster = "forest"
+milestone = "M0"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Lists response cards whose GrowthValidity.regimes contain --stand-type <t> by exact StandClassRule.class_key equality (B3D-WP-05b-14) in Sim, Replay and Shadow only (Real refuses 308): lineage, band, box and source."]
+input_schema = "forest.regime.treatments.input"
+output_schema = "forest.regime.treatments.output"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-114", "FFOREST-REF-217", "FFOREST-REF-218", "FFOREST-REF-308"]
+exits = [0, 2, 3, 5, 6, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest forest regime treatments --stand-type <class_key> --world shadow:<tenant> --json"]
+mistakes = ["Using fuzzy/substring stand-type names instead of exact StandClassRule.class_key equality (B3D-WP-05b-14), or running in a Real world (308)."]
+dont = ["Edit cards or assume a card listed for a stand type covers an out-of-box stand age/BA."]
+next_action = "fforest forest regime compile --spec <regime.json> --class <class_key> --cut <id>"
+[verb.mcp]
+profile = "land"
+cluster = "forest.regime"
+[[verb.arg]]
+name = "--stand-type"
+grant_flag = false
+[[verb.arg]]
+name = "--cards"
+grant_flag = false
+[[verb.arg]]
+name = "--store"
+grant_flag = false

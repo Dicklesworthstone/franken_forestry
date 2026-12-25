@@ -42,6 +42,14 @@ and the generated CLI table: every `kind = "prepare"` row declares `dry_run` in
 and every `kind = "execute"` row declares `confirm_digest_required = true` with `--confirm`
 (`grant_flag = false`). Violations emit NDJSON rows and fail with `FFOREST-REF-218` (exit 8).
 
+### MCP cluster projection check (`BD-312`, `§29.4`, `§29.9`)
+
+`xtask check-mcp-clusters` (wired into `xtask ci::CHECKS` under `BD-312`) deterministically computes
+the 4-step §29.4 MCP bucket projection from `registries/verbs.toml`, enforces §29.9 profile mappings,
+required `[verb.mcp.excluded]` declarations, `grant_flag = true` exclusion, resource projection for
+`robot-docs`, and the ≤ 7 tools/cluster and ≤ 40 tools/profile (including the two meta-tools) caps.
+Any violation fails with `FFOREST-REF-218` (exit 8).
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

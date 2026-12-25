@@ -452,6 +452,15 @@ and a zip of the source.
       (One reading of 72 px for the race at 640 px was 0 measured again.)
       Firefox at 1440 px: 86 to 1 px. The stem's instruction is now one
       line at 390 px, as its saved one is.
+    - [x] Half the plan's pages (31 of 62) have Greek letters, which only
+      the Greek faces carry. Each page fetched them when its first layout
+      met one, and then laid out and shaped the whole page again, with the
+      letters changing font on screen: 118 to 126 ms more CPU at phone
+      size for the bead table (§42). Each page now preloads the Greek faces
+      it has letters for, Inter's for text and the mono one for code. In
+      Chrome none of the 31 fetches one late now (30 faces did), no preload
+      goes unused, and §42 lays out in 160 to 163 ms of CPU instead of 281
+      to 290. The other 31 pages are unchanged.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

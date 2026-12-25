@@ -211,11 +211,31 @@ and a zip of the source.
           10 cm that takes the tips' grip. Plain
           steel's grip (0.45) would let a log rise from about 0.62.
         - [ ] Test that lock: candidate F gives the tips plain steel's
-          grip. Bars were set first (scratch note-candidateF.txt); it is
-          building. If logs caught on the tips then rise into the bowl and
-          stop tilting, the lock is what keeps them there. The question
-          then becomes how hard a real tip holds once it has bitten in: the
-          code gives a reason for 0.807 but no source for the number.
+          grip. Bars were set first (scratch note-candidateF.txt). If logs
+          caught on the tips then rise into the bowl and stop tilting, the
+          lock is what keeps them there. The question then becomes how hard
+          a real tip holds once it has bitten in: the code gives a reason
+          for 0.807 but no source for the number.
+          - [x] Quick check (2026-12-25), the same three loads as the grip
+            runs, 600 s each. On the shipped grip (the diagnostic build)
+            4 of 12 single-log swings tipped the grapple, and of the 7 level
+            ones shown, 6 hung on the tips (lowest tine -0.81 to -0.83) and
+            tilted 0.09 to 0.26. With F all 13 were level and tilted 0.00 to
+            0.02, none tipped the grapple or turned past 23.6 degrees, and
+            only one started on the tips (-0.82); it rose into the bowl
+            (-0.51) within 0.7 s as the jaws closed to 0.77. The prediction
+            holds: the lock is what kept logs on the tips.
+          - [ ] The full judge, 36 pairs against build 49 with the bars in
+            the note, is running. Even if it passes, F stays off the page
+            until a source supports a grip that low at a bitten tip.
+          - [ ] Find a source for a tip's hold on bark. A search (2026-12-25)
+            found none for bark on steel. The abstracts found give sawn pine
+            on steel from 0.1 (slash pine, smooth steel, static) to 0.263
+            (spruce pine, kinetic) and 0.14 to 0.78 over all conditions, and
+            spruce logs with bark holding more than peeled ones only in their
+            first week. A tine that has bitten in holds by its bite as well,
+            which none of them measures, so neither 0.807 nor 0.45 has a
+            source yet.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it
@@ -478,6 +498,14 @@ and a zip of the source.
       would widen the headings by 8% before the swap. The system font the
       page falls back to is already within 1 to 3.6% at every size and
       weight, and a page cannot scale it. Left as it is.
+    - [x] Tried loading the engine as soon as the home page's script runs,
+      at low priority, instead of after the hero's scripts. Over a 9 Mbit/s,
+      60 ms network, three paired runs each, it started 0.2 to 0.26 s
+      sooner but finished only 0.05 to 0.1 s sooner, the link being full of
+      three.js meanwhile, and the hero went live no sooner (2.24 to 2.49 s
+      against 2.19 to 2.50). Not shipped. The hero waits on the engine's
+      first answer and then 0.8 s of building its scene; that wait is what
+      is left.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

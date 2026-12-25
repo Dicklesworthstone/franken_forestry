@@ -16,6 +16,7 @@ pub mod belief;
 pub mod contrast;
 pub mod contrast_flip;
 pub mod draws;
+pub mod fia_pair;
 pub mod measurements;
 pub mod obs;
 pub mod posterior;

@@ -247,6 +247,19 @@ checking via `exact_rank` / `row_increases_rank`, `nonidentifiable` resolving se
   `fixture-v1` is frozen in `registries/gates.toml`; live `xtask gate record` export waits on an
   owner-registered build host in `registries/hosts.toml`.
 
+### §14.1 FIA-pair population likelihood operator (partial BD-846)
+
+- `inventory::fia_pair` implements the pure K1 FIA-pair population likelihood operator over
+  `FiaPairCorpus`: `EcoCrosswalk::fvs_sn` resolution into `SiteDraw.fvs_sn_eco_unit` (`m-fvs-sn`
+  never calls lookup directly and refuses `FFOREST-REF-700` on `Unknown`, while `m-fia` scores
+  ECOMAP07 directly), common-support `DropCounts` by `(MemberId, DropReason)`, removal/cutting
+  (`trtcd == 10` or `FiaTreeStatus::Removed`) exclusion, `LatentEndpointEiv` growth scoring keeping
+  nonpositive increments (`D1 <= D0`), cloglog mortality and Poisson ingrowth log-likelihoods,
+  shift-invariant log-sum-exp `family_weights`, 200-step analytic Gaussian-mixture bisection
+  `mixture_interval`, `check_holdout_lineage` (`FFOREST-REF-717` exit 3) gating, and canonical
+  P-8 `FiaPairCalibrationRecord` (`FMT-BELIEF-1/fia-pair-cal`). Synthetic fixtures only; live FIA
+  state snapshot ingestion and calibration gate records remain open.
+
 ## Invariants and guards
 
 Exact identity: opening + growth + remeasurement + reclass_in

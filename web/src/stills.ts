@@ -1,6 +1,7 @@
 /**
- * Renders the pictures that have to exist before a browser can draw anything: the hero's first frame and one share
- * card per page. The forest in them is the site's own stand at different years, photographed in Chrome from a build.
+ * Renders the pictures that have to exist before a browser can draw anything: the hero's first frame, the truck's and
+ * the loader's, and one share card per page. The forest in them is the site's own stand at different years,
+ * photographed in Chrome from a build.
  *
  *   OUT_DIR=<build> bun src/stills.ts          # whatever is missing or whose text has changed
  *   OUT_DIR=<build> bun src/stills.ts --all    # everything, scenes photographed again
@@ -149,6 +150,65 @@ for (const [name, w, h, scale, small, quality] of [
     await tiny(path, blur, small);
     console.log("poster", `${name}-tiny`, `${statSync(blur).size} bytes`);
   }
+}
+
+/* ---------- The machines, as they first appear ---------- */
+// The truck's and the loader's scenes fade in over a still, and any other picture shows through the fade as a second
+// machine out of place. So each still is the scene's own first frame, the one it draws as it goes live, kept on screen
+// by letting no animation frame run after that. The wide ones are taken where the scene is widest, 2:1 at 1440 px; a
+// narrower desktop box crops their sides, and so does the camera, which keeps its height of view there. Under 1000 px
+// the scenes plant a lighter forest, so the middle ones are taken at 999 px and cropped the same way down to 768. The
+// tall ones are taken at 440 px, the widest phone at which the camera stands as far back as it goes and so the same as
+// on any narrower phone, which crops their sides too. The figures' markup (rigStill) takes the tall ones up to 500 px,
+// as far as the camera keeps its view for a narrow box (from 442 px it stands nearer, by up to 11% at 500), and the
+// middle ones up to 999. Between 501 and 767 the camera stands up to a third farther back than in the middle ones.
+/** A photograph, `width` pixels wide. */
+const shrink = async (png: Buffer, width: number) => {
+  const run = Bun.spawn(["magick", "png:-", "-resize", `${width}x`, "png:-"], { stdin: new Uint8Array(png), stdout: "pipe", stderr: "pipe" });
+  const data = Buffer.from(await new Response(run.stdout).arrayBuffer());
+  if (await run.exited) throw new Error(`ImageMagick could not shrink a photograph: ${await new Response(run.stderr).text()}`);
+  return data;
+};
+// Each AVIF's quality is the lowest that keeps it as close to the photograph as its WebP or closer, as for the posters:
+// 23 to 25% fewer bytes for the truck, 16 to 18% for the loader.
+for (const [fig, name, w, h, scale, width, quality] of [
+  ["truck", "truck", 1440, 900, 1.5, 1600, 60],
+  ["truck", "truck-mid", 999, 900, 1.75, 1600, 60],
+  ["truck", "truck-tall", 440, 844, 1.75, 0, 60],
+  ["loader", "loader", 1440, 900, 1.5, 1600, 60],
+  ["loader", "loader-mid", 999, 900, 1.75, 1600, 60],
+  ["loader", "loader-tall", 440, 844, 1.75, 0, 63],
+] as const) {
+  const path = join(media, `${name}.webp`);
+  const also = join(media, `${name}.avif`);
+  if (!all && existsSync(path) && existsSync(also)) continue;
+  const tall = w < 640;
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: tall, hasTouch: tall });
+  page.on("pageerror", (e) => console.log("pageerror:", String(e).slice(0, 200)));
+  await page.addInitScript((id) => {
+    const next = window.requestAnimationFrame.bind(window);
+    let held = false;
+    window.requestAnimationFrame = (draw) => next((now) => (held ? undefined : draw(now)));
+    new MutationObserver(() => (held ||= !!document.getElementById(id)?.hasAttribute("data-live"))).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-live"],
+    });
+  }, `fig-${fig}`);
+  await page.goto(`${base}/#fig-${fig}`, { waitUntil: "load" });
+  await page.addStyleTag({
+    content: `html{scroll-behavior:auto!important}header.top,.dock,.hud-card,.rig-rate,.rig-still{visibility:hidden!important}#fig-${fig} .rig-view>canvas{opacity:1!important;transition:none!important}`,
+  });
+  await page.locator(`#fig-${fig} .rig-view`).scrollIntoViewIfNeeded();
+  await page.waitForSelector(`#fig-${fig}[data-live]`, { state: "attached", timeout: 120_000 });
+  await page.waitForTimeout(400);
+  const frame = await page.locator(`#fig-${fig} .rig-view > canvas`).screenshot({ type: "png" });
+  const png = width ? await shrink(frame, width) : frame;
+  await webp(page, png, path, 0.78);
+  await avif(png, also, quality);
+  writeFileSync(join(art, `${name}.png`), png);
+  await page.close();
+  console.log("still", name, `${(statSync(path).size / 1024).toFixed(0)} KB, AVIF ${(statSync(also).size / 1024).toFixed(0)} KB`);
 }
 
 /** The two scenes the cards use: the stand at dawn, and the wood basket with its best plan under way. */

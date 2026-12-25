@@ -599,6 +599,23 @@ and a zip of the source.
       after (29a207c8, three rounds): 0.46 s, and 0.51-0.53 s with the
       still at 1.44-1.46 s, every file from the cache (0 bytes). A first
       visit to the home page is unchanged.
+    - [x] The truck and the loader showed two machines for most of a
+      second as they started: their scenes fade in over a still for 0.8 s,
+      and the stills no longer matched the scenes' first frames, at any
+      width (a scrolled desktop film caught the truck doubled). The camera
+      had moved since they were taken, a phone looks from another side and
+      farther back, and under 1000 px the scenes plant a lighter forest.
+      `stills.ts` now photographs each scene's own first frame, holding the
+      page's animation frames once it goes live: wide at 1440 px, middle at
+      999 px and tall at 440 px, where the camera is the same as on any box
+      that crops them. The figures pick them at 500 and 999 px, AVIF first
+      (16 to 25% smaller than the WebP and as close to the photograph).
+      Mean difference between the still and the first live frame, of 255,
+      in Chrome: 6.3 to 7.7 at 360 to 440 px (34 to 43 before), 5.2 to 13.2
+      at 768 to 999 (17 to 24), 4.9 to 7.2 at 1000 to 1920 (19 to 28).
+      WebKit and Firefox at 390, 820 and 1440 px: 1.9 to 10. Between 501
+      and 767 px the camera stands up to a third farther back than in the
+      middle still (26 to 33 at 520 to 700); a fourth still would close it.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

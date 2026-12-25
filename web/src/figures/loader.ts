@@ -4,7 +4,7 @@
  */
 import { range as slider, seg as tabs, toggle as button } from "../parts";
 import type { Look, Yard } from "./lift";
-import { $, fmt, range, seg, toggle } from "./lib";
+import { $, fmt, range, rigStill, seg, toggle } from "./lib";
 import { patch } from "./patch";
 
 export interface Dials {
@@ -44,7 +44,7 @@ export function dials(r: Readout) {
 
 export const shell = (first: Readout) =>
   `<div class="rig"><div class="rig-top">${tabs("look", "Which part to look at", LOOKS, "job")}<div class="toggles">${button("open", "See inside")}${button("fast", "4× speed")}</div></div>
-<div class="scene-view rig-view"><img class="rig-still" src="/media/loader.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"><canvas tabindex="0" role="img" aria-label="A log loader on a landing in planted pine, lifting logs off a pile and stacking them on a trailer. Drag or use the arrow keys to look around."></canvas><p class="rig-rate" data-rate hidden></p></div>
+<div class="scene-view rig-view">${rigStill("loader")}<canvas tabindex="0" role="img" aria-label="A log loader on a landing in planted pine, lifting logs off a pile and stacking them on a trailer. Drag or use the arrow keys to look around."></canvas><p class="rig-rate" data-rate hidden></p></div>
 <div class="hud-card hud-tr rig-reads" data-reads>${dials(first)}</div>
 <div class="scene-bar">${slider("inches", "Logs, across the thick end", 11, 20, 1, start.inches, `${start.inches} in`)}${slider("tons", "Load for the truck", 10, 28, 1, start.tons, `${start.tons} tons`)}${slider("feet", "Truck stands this far out", 22, 28, 1, start.feet, `${start.feet} ft`)}<button type="button" class="btn" data-again>Load the next truck</button></div></div>`;
 

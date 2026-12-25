@@ -194,6 +194,16 @@ export function pixels(slower: (share: number) => void, { window = 45, slow = 0.
   };
 }
 
+/** A machine scene's picture until it is live: the scene's own first frame, which stills.ts photographs wide, in the
+ *  lighter forest a screen under 1000 px gets, and tall for a phone up to 500 px. */
+export const rigStill = (name: string) =>
+  `<picture>${[
+    ["(max-width: 500px)", "-tall"],
+    ["(max-width: 999px)", "-mid"],
+  ]
+    .map(([media, size]) => `<source media="${media}" type="image/avif" srcset="/media/${name}${size}.avif"><source media="${media}" srcset="/media/${name}${size}.webp">`)
+    .join("")}<source type="image/avif" srcset="/media/${name}.avif"><img class="rig-still" src="/media/${name}.webp" alt="" width="1600" height="800" loading="lazy" decoding="async"></picture>`;
+
 /** Keeps a canvas at its displayed size. Calls back with CSS pixels after every change. */
 export function fit(
   canvas: HTMLCanvasElement,

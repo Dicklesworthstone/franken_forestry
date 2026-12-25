@@ -4,7 +4,7 @@
  */
 import { range as slider, seg as tabs, toggle as button } from "../parts";
 import type { Drive, Look } from "./drive";
-import { $, fmt, range, seg, toggle } from "./lib";
+import { $, fmt, range, rigStill, seg, toggle } from "./lib";
 import { patch } from "./patch";
 
 export const MPH = 0.44704;
@@ -48,7 +48,7 @@ export function dials(r: Readout) {
 
 export const shell = (first: Readout) =>
   `<div class="rig"><div class="rig-top">${tabs("look", "Which part to look at", LOOKS, "truck")}${button("open", "See through the bodywork")}</div>
-<div class="scene-view rig-view"><img class="rig-still" src="/media/truck.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"><canvas tabindex="0" role="img" aria-label="A log truck on a county road through planted pine. Its engine, gearbox, axles, springs and tires all move. Drag or use the arrow keys to look around."></canvas><p class="rig-rate" data-rate hidden></p></div>
+<div class="scene-view rig-view">${rigStill("truck")}<canvas tabindex="0" role="img" aria-label="A log truck on a county road through planted pine. Its engine, gearbox, axles, springs and tires all move. Drag or use the arrow keys to look around."></canvas><p class="rig-rate" data-rate hidden></p></div>
 <div class="hud-card hud-tr rig-reads" data-reads>${dials(first)}</div>
 <div class="scene-bar">${slider("tons", "Logs on the trailer", 0, 28, 1, start.tons, `${start.tons} tons`)}${slider("grade", "Hill", -6, 8, 1, start.grade, climb(start.grade))}${slider("mph", "Speed the driver holds", 25, 65, 5, start.mph, `${start.mph} mph`)}<button type="button" class="btn" data-again>Pull away from a stop</button></div></div>`;
 

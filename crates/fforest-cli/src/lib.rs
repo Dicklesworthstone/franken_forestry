@@ -12,9 +12,11 @@ pub mod handlers;
 pub mod jobs;
 pub mod next_actions;
 pub mod occurrence;
+pub mod orientation;
 pub mod refusal_render;
 pub mod untrusted;
 pub mod verbs;
+pub mod world;
 
 use fforest_core::canonical::{self, Canonical, Value};
 use fforest_core::ids::{RoleId, VerbId};

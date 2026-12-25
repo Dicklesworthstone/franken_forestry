@@ -646,6 +646,19 @@ edges, cheapest-move `next_actions` selection rendered strictly through `BD-305`
 cursor pagination (`Data::Why`, `Data::Trace`). Exercised via `claim_why::tests`,
 `claim_why_probe`, and `e2e/claim_why.sh`.
 
+### Orientation surface and world binding (`BD-307`)
+
+Layer-U `world` implements explicit world-binding resolution (`--world` > `FFOREST_WORLD` >
+`FFOREST_SESSION`), refusing implicit `Real` bindings and disallowed world kinds with
+`FFOREST-REF-308` (exit 7, `world show` fix) and unbound domain verbs with `FFOREST-REF-110`
+(exit 2, `world list` fix), plus `WorldCatalogue` and paginated `world list` / `world show`.
+Layer-U `orientation` implements bare invocation / `triage` (byte-identical, 1 s per-slice
+deadline emitting `SliceState::Timeout`, `triage_slice_timeout` warning, `triage --focus <slice>`
+next action, `status: degraded`, exit 4), `next` (canonical slice order and `--actionable`
+filtering), and milestone-masked `capabilities` (omitting locked names while advertising
+`FFOREST-REF-322` with `capabilities --json` fix). Exercised via `world::tests`,
+`orientation::tests`, `orientation_probe`, and `e2e/orientation.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

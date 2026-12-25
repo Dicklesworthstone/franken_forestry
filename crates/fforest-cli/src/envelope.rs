@@ -103,6 +103,11 @@ const STRUCTURAL_INT_FIELDS: &[&str] = &[
     "scale",
     "unit",
     "at",
+    "retry_after_s",
+    "alt_exits",
+    "as_of",
+    "seq",
+    "since",
 ];
 
 /// Composed §11.4 `Epistemic` = `EpistemicFold` + `DataLaneProvenance` (`B3D-WP-01b-11`, `B3D-WP-09-01`).
@@ -1731,19 +1736,74 @@ fn encode_data(data: &Data) -> Result<String, String> {
             format!("[{}]", items.join(","))
         }
         Data::Landbase(lb) => String::from_utf8(lb.p8_bytes()).map_err(|e| e.to_string())?,
-        Data::Brief(b) => format!(
-            "{{\"subject\":{},\"build\":{},\"view\":{},\"sections_count\":{}}}",
-            json_str(&b.subject.0),
-            json_str(&b.build.0.to_hex()),
-            json_str(&b.view.to_hex()),
-            b.sections.len()
-        ),
-        Data::BriefDelta(d) => format!(
-            "{{\"base\":{},\"current\":{},\"sections_count\":{}}}",
-            json_str(&d.base.to_hex()),
-            json_str(&d.current.to_hex()),
-            d.sections.len()
-        ),
+        Data::Brief(b) => {
+            let sections: Vec<String> = b
+                .sections
+                .iter()
+                .map(|s| {
+                    let items: Vec<String> = s
+                        .items
+                        .iter()
+                        .map(encode_brief_item)
+                        .collect::<Result<_, _>>()?;
+                    Ok(format!(
+                        "{{\"id\":{},\"items\":[{}]}}",
+                        json_str(&s.id.0),
+                        items.join(",")
+                    ))
+                })
+                .collect::<Result<_, String>>()?;
+            let omitted: Vec<String> = b
+                .omitted
+                .iter()
+                .map(encode_omitted)
+                .collect::<Result<_, String>>()?;
+            format!(
+                "{{\"subject\":{},\"anchor\":{},\"build\":{},\"view\":{},\"sections\":[{}],\"omitted\":[{}]}}",
+                json_str(&b.subject.0),
+                encode_anchor_view(&b.anchor)?,
+                json_str(&b.build.0.to_hex()),
+                json_str(&b.view.to_hex()),
+                sections.join(","),
+                omitted.join(",")
+            )
+        }
+        Data::BriefDelta(d) => {
+            let sections: Vec<String> = d
+                .sections
+                .iter()
+                .map(|s| {
+                    let added: Vec<String> = s
+                        .added
+                        .iter()
+                        .map(encode_brief_item)
+                        .collect::<Result<_, _>>()?;
+                    let removed: Vec<String> = s
+                        .removed
+                        .iter()
+                        .map(|r| json_str(&r.to_hex()))
+                        .collect();
+                    Ok(format!(
+                        "{{\"id\":{},\"added\":[{}],\"removed\":[{}]}}",
+                        json_str(&s.id.0),
+                        added.join(","),
+                        removed.join(",")
+                    ))
+                })
+                .collect::<Result<_, String>>()?;
+            let omitted: Vec<String> = d
+                .omitted
+                .iter()
+                .map(encode_omitted)
+                .collect::<Result<_, String>>()?;
+            format!(
+                "{{\"base\":{},\"current\":{},\"sections\":[{}],\"omitted\":[{}]}}",
+                json_str(&d.base.to_hex()),
+                json_str(&d.current.to_hex()),
+                sections.join(","),
+                omitted.join(",")
+            )
+        }
         Data::Why(w) => format!(
             "{{\"root\":{},\"class_rule\":{},\"color_rule\":{}}}",
             String::from_utf8(w.root.p8_bytes()).map_err(|e| e.to_string())?,
@@ -1780,15 +1840,36 @@ fn encode_data(data: &Data) -> Result<String, String> {
                 health.join(",")
             )
         }
-        Data::Doctor(d) => format!(
-            "{{\"components_count\":{},\"recommended_action\":{}}}",
-            d.components.len(),
-            match &d.recommended_action {
-                Some(c) => encode_canonical(&c.to_value())?,
-                None => "null".to_owned(),
-            }
-        ),
+        Data::Doctor(d) => {
+            let comps: Vec<String> = d
+                .components
+                .iter()
+                .map(|h| {
+                    format!(
+                        "{{\"component\":{},\"details\":{},\"since\":{},\"state\":{}}}",
+                        json_str(&h.component),
+                        json_str(&h.details),
+                        h.since.map_or("null".to_owned(), |t| t.as_micros().to_string()),
+                        json_str(h.state.as_str())
+                    )
+                })
+                .collect();
+            format!(
+                "{{\"components\":[{}],\"recommended_action\":{}}}",
+                comps.join(","),
+                match &d.recommended_action {
+                    Some(c) => encode_canonical(&c.to_value())?,
+                    None => "null".to_owned(),
+                }
+            )
+        }
         Data::Capabilities(c) => {
+            let global_flags: Vec<String> = c
+                .global_flags
+                .iter()
+                .map(|f| json_str(f.as_str()))
+                .collect();
+            let env_vars: Vec<String> = c.env_vars.iter().map(|v| json_str(v)).collect();
             let exits: Vec<String> = c.exits.iter().map(|e| e.0.to_string()).collect();
             let limits: Vec<String> = c
                 .limits
@@ -1802,12 +1883,71 @@ fn encode_data(data: &Data) -> Result<String, String> {
                     )
                 })
                 .collect();
+            let verbs: Vec<String> = c
+                .verbs
+                .iter()
+                .map(|v| {
+                    let args: Vec<String> = v.args.iter().map(|a| json_str(a.as_str())).collect();
+                    let id_disc: Vec<String> = v
+                        .id_discovery
+                        .iter()
+                        .map(|(k, vv)| format!("{}:{}", json_str(k), json_str(vv.as_str())))
+                        .collect();
+                    let refs: Vec<String> = v
+                        .refusals
+                        .iter()
+                        .map(|rc| json_str(&rc.to_string()))
+                        .collect();
+                    format!(
+                        "{{\"name\":{},\"kind\":{},\"latency_class\":{},\"input_schema\":{},\"output_schema\":{},\"args\":[{}],\"id_discovery\":{{{}}},\"refusals\":[{}]}}",
+                        json_str(v.name.as_str()),
+                        json_str(&v.kind),
+                        json_str(&v.latency_class),
+                        json_str(&v.input_schema.0),
+                        json_str(&v.output_schema.0),
+                        args.join(","),
+                        id_disc.join(","),
+                        refs.join(",")
+                    )
+                })
+                .collect();
+            let refusals: Vec<String> = c
+                .refusals
+                .iter()
+                .map(|r| {
+                    let alts: Vec<String> = r.alternatives.iter().map(|a| json_str(a)).collect();
+                    let alt_exits: Vec<String> =
+                        r.alt_exits.iter().map(|e| e.0.to_string()).collect();
+                    let retired: Vec<String> =
+                        r.retired_by.iter().map(|rc| json_str(&rc.to_string())).collect();
+                    format!(
+                        "{{\"code\":{},\"name\":{},\"exit\":{},\"retryable\":{},\"retry_after_s\":{},\"owner\":{},\"fix_cmd\":{},\"docs\":{},\"what\":{},\"fix_hint\":{},\"alternatives\":[{}],\"alt_exits\":[{}],\"retired_by\":[{}]}}",
+                        json_str(&r.code.to_string()),
+                        json_str(&r.name),
+                        r.exit.0,
+                        r.retryable,
+                        r.retry_after_s.map_or("null".to_owned(), |s| s.to_string()),
+                        json_str(&r.owner),
+                        r.fix_cmd.as_ref().map_or("null".to_owned(), |s| json_str(s)),
+                        json_str(&r.docs.0),
+                        json_str(&r.what),
+                        json_str(&r.fix_hint),
+                        alts.join(","),
+                        alt_exits.join(","),
+                        retired.join(",")
+                    )
+                })
+                .collect();
             format!(
-                "{{\"contract_version\":{},\"build\":{},\"exits\":[{}],\"limits\":[{}]}}",
+                "{{\"contract_version\":{},\"build\":{},\"global_flags\":[{}],\"env_vars\":[{}],\"exits\":[{}],\"limits\":[{}],\"verbs\":[{}],\"refusals\":[{}]}}",
                 json_str(&format!("{}.{}.{}", c.contract_version.major, c.contract_version.minor, c.contract_version.patch)),
                 json_str(&c.build.0.to_hex()),
+                global_flags.join(","),
+                env_vars.join(","),
                 exits.join(","),
-                limits.join(",")
+                limits.join(","),
+                verbs.join(","),
+                refusals.join(",")
             )
         }
         Data::Doc(d) => {
@@ -1857,6 +1997,33 @@ fn encode_data(data: &Data) -> Result<String, String> {
         Data::Empty => unreachable!(),
     };
     Ok(format!("{{{}:{}}}", json_str(tag), inner))
+}
+
+fn encode_omitted(o: &Omitted) -> Result<String, String> {
+    Ok(format!(
+        "{{\"name\":{},\"bytes\":{},\"drilldown\":{}}}",
+        json_str(&o.name.0),
+        o.bytes,
+        encode_canonical(&o.drilldown.to_value())?
+    ))
+}
+
+fn encode_brief_item(item: &BriefItem) -> Result<String, String> {
+    match item {
+        BriefItem::Card(c) => Ok(format!(
+            "{{\"card\":{}}}",
+            String::from_utf8(c.p8_bytes()).map_err(|e| e.to_string())?
+        )),
+        BriefItem::Stale(s) => Ok(format!(
+            "{{\"stale\":{}}}",
+            encode_canonical(&s.to_value())?
+        )),
+        BriefItem::Ref(r) => Ok(format!(
+            "{{\"ref\":{}}}",
+            encode_canonical(&r.to_value())?
+        )),
+        BriefItem::Action(a) => Ok(format!("{{\"action\":{}}}", encode_next_action(a)?)),
+    }
 }
 
 /// Parse strict declaration-order JSON (preserving object key order for `FMT-ENV-1`) while

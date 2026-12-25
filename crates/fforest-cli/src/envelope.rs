@@ -1515,6 +1515,21 @@ fn scan_value_for_bare_numbers(
                         continue;
                     }
                 }
+                if k == "cells"
+                    && let Value::Array(arr) = v
+                    && arr.iter().all(|row| {
+                        matches!(
+                            row,
+                            Value::Array(cols)
+                                if cols.len() == 3
+                                    && matches!(cols[0], Value::Int(_))
+                                    && matches!(cols[1], Value::Int(_))
+                                    && matches!(cols[2], Value::Str(_))
+                        )
+                    })
+                {
+                    continue;
+                }
                 let child_in_claim = matches!(k.as_str(), "card" | "root" | "area_gis");
                 scan_value_for_bare_numbers(v, &format!("{path}.{k}"), child_in_claim, findings);
             }

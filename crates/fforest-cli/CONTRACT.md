@@ -659,6 +659,19 @@ filtering), and milestone-masked `capabilities` (omitting locked names while adv
 `FFOREST-REF-322` with `capabilities --json` fix). Exercised via `world::tests`,
 `orientation::tests`, `orientation_probe`, and `e2e/orientation.sh`.
 
+### Deterministic byte-budgeted briefs (`BD-310`)
+
+Layer-U `brief` implements the six M1 `FMT-BRIEF-1` brief leaves (`stand`, `tract`, `basket`,
+`portfolio`, `plan`, `sale`; `company` locked at `M4` refusing `FFOREST-REF-322` with
+`capabilities --json` fix): strict `--budget-bytes` enforcement refusing `--budget-tokens` with
+`FFOREST-REF-110`, wrong-kind subject ID refusal naming supplied and expected ID kinds with
+`fix_cmd = null`, fixed 5-section class order (`claims`, `obligations`, `market`, `decisions`,
+`next_actions`) sorted by minimum `FlipMargin` then canonical digest, greedy byte-budget clipping
+recording `omitted` sections and drilldown `next_actions`, `FMT-BRIEF-1` CAS storage, and
+re-authorized `--since` delta emission falling back to a full brief with `brief_base_unavailable`
+warning whenever the base is absent or clearance-revoked (`ADR-SURF-05`, `OPEN-SURF-2`,
+`INV-SURF-7`). Exercised via `brief::tests`, `brief_probe`, and `e2e/brief.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

@@ -2,6 +2,7 @@
 //! M0 CLI: registry-generated parsing and ledger adapters (BD-070 / BD-301).
 //! Leaf payloads use canonical P-8 JSON; the M1 execution envelope is not built.
 
+pub mod brief;
 pub mod claim_why;
 pub mod data;
 pub mod dispatch;

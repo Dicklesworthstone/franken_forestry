@@ -102,13 +102,17 @@ const page = (o: Omit<Shell, "version">) =>
 const round = (v: number) => (Math.round(v / 1000) * 1000).toLocaleString("en-US");
 // The class is set before the first paint, so that content waits for its entrance only where scripts run.
 const js = `<script>document.documentElement.classList.add("js")</script>`;
+// On a plain visit to the top of the home page, home.css skips laying out its far sections at first (client/home.ts).
+// Not on a reload, a step back or a link to a place in the page: each goes straight to a scroll position, which sections
+// still skipped would put somewhere else.
+const later = `<script>try{var n=performance.getEntriesByType("navigation")[0];if(!location.hash&&n&&n.type==="navigate")document.documentElement.classList.add("later")}catch(e){}</script>`;
 page({
   path: "/",
   share: share("home", ""),
   title: "FrankenForestry · Cut the forest here first",
   body: keep(home({ ref, sections: entries.length - 1, words: round(words) })),
   nav: homeNav,
-  head: `${js}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}" data-worker="${stepper}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js')"></script>`,
+  head: `${js}${later}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}" data-worker="${stepper}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js','later')"></script>`,
 });
 page({
   path: "/questions/",

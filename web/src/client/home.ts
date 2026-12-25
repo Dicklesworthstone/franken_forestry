@@ -40,6 +40,8 @@ async function mount(el: HTMLElement) {
     el.dataset.ready = "";
   } catch (error) {
     console.error(`Figure ${el.dataset.fig} did not start`, error);
+    // home.css then gives back what the server drew all its height.
+    el.dataset.failed = "";
     const note = document.createElement("p");
     note.className = "noscript";
     note.textContent = "This didn’t load. Reloading the page usually brings it back.";
@@ -49,14 +51,104 @@ async function mount(el: HTMLElement) {
   }
 }
 
-/** Starts a figure once it comes within `margin` of the screen. */
+/* ---------- Sections far from the screen ---------- */
+// On a plain visit to the top (`later`, set in the head), home.css skips laying out these sections until they are
+// marked near. Each is marked as it comes within 2400 px of the screen, before a figure in it can start (1800 px off at
+// most); every one up to the target of an in-page link before the link jumps, so that it lands on the true place; and
+// the rest one at a time once the page is idle, so that it soon has its true length.
+const skipped = new Set<HTMLElement>(
+  document.documentElement.classList.contains("later") ? document.querySelectorAll<HTMLElement>(".chapter > section, #main > .versus, #main > .libcta") : [],
+);
+const bring = (el: HTMLElement) => {
+  if (!skipped.delete(el)) return;
+  approach.unobserve(el);
+  el.classList.add("near");
+};
+const approach = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) if (e.isIntersecting) bring(e.target as HTMLElement);
+  },
+  { rootMargin: "2400px 0px" },
+);
+const upTo = (target: Element) => {
+  for (const el of skipped) if (el.contains(target) || el.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) bring(el);
+};
+const named = (hash: string) => {
+  try {
+    return hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  } catch {
+    return null;
+  }
+};
+for (const el of skipped) approach.observe(el);
+
+/* ---------- Jumps ---------- */
+// A link to another place in the page scrolls the reader past figures that would start as they came near. They wait
+// until the scroll ends, for they cannot be seen, and a figure that changes height as it starts moves the place the
+// scroll is going to: the browser keeps the reader's place by moving the scroll, and WebKit then ends a smooth scroll
+// where it is, thousands of pixels short.
+let jumping = false;
+let settle: ReturnType<typeof setTimeout> | undefined;
+const passed = new Map<Element, IntersectionObserver>();
+const ends = "onscrollend" in window;
+const land = () => {
+  if (!jumping) return;
+  jumping = false;
+  clearTimeout(settle);
+  // Watched again, each starts at once if it is near where the reader landed.
+  for (const [el, watch] of passed) watch.observe(el);
+  passed.clear();
+};
+// A jump ends at `scrollend`, or where that is missing once a quarter of a second passes without a scroll; one that
+// never scrolls, a second after the click.
+addEventListener(
+  "scroll",
+  () => {
+    if (!jumping) return;
+    clearTimeout(settle);
+    settle = setTimeout(land, ends ? 3000 : 250);
+  },
+  { passive: true },
+);
+addEventListener("scrollend", land);
+addEventListener(
+  "click",
+  (event) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
+    const target = link && named(link.hash);
+    if (!target) return;
+    upTo(target);
+    jumping = true;
+    clearTimeout(settle);
+    settle = setTimeout(land, 1000);
+  },
+  true,
+);
+// Safari has no idle callback: there each is laid out just after a frame is drawn, the longest wait before the next.
+const idle = (fn: (deadline?: IdleDeadline) => void) =>
+  "requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 1500 }) : requestAnimationFrame(() => setTimeout(fn, 0));
+const rest = (deadline?: IdleDeadline) => {
+  // Each is laid out here, in time the page has spare, rather than in the next frame, where it would hold a scene. The
+  // biggest takes about 15 ms at phone size, under the 23 ms the scenes keep their steps to.
+  while (skipped.size && (!deadline || deadline.didTimeout || deadline.timeRemaining() > 6)) {
+    const [el] = skipped;
+    bring(el!);
+    void el!.offsetHeight;
+    if (!deadline || deadline.didTimeout) break;
+  }
+  if (skipped.size) idle(rest);
+};
+addEventListener("load", () => setTimeout(() => idle(rest), 1000), { once: true });
+
+/** Starts a figure once it comes within `margin` of the screen, unless a link is only taking the reader past it. */
 const within = (margin: string, start: (el: HTMLElement) => void) => {
   const near = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         near.unobserve(e.target);
-        start(e.target as HTMLElement);
+        if (jumping) passed.set(e.target, near);
+        else start(e.target as HTMLElement);
       }
     },
     { rootMargin: `${margin} 0px` },

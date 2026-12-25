@@ -616,17 +616,26 @@
 .fig-body > * + * {
   margin-top: 1.3rem;
 }
-.js .fig:not([data-ready]) > .fig-body {
-  min-height: var(--hp, auto);
-}
-@media (min-width: 640px) {
-  .js .fig:not([data-ready]) > .fig-body {
-    min-height: var(--ht, auto);
+/* Until its script has drawn it, a figure keeps the room it settles in (heights.json, written by parts.ts), so that it
+   moves nothing after it as it starts: at least that tall, or exactly, where what the server drew for it is taller, and
+   the rest is clipped. */
+@media screen {
+  .js .fig[data-fig]:not([data-ready], [data-failed]) > .fig-body {
+    min-height: var(--hp, auto);
+    max-height: var(--xp, none);
+    overflow-y: clip;
   }
 }
-@media (min-width: 1000px) {
-  .js .fig:not([data-ready]) > .fig-body {
+@media screen and (min-width: 640px) {
+  .js .fig[data-fig]:not([data-ready], [data-failed]) > .fig-body {
+    min-height: var(--ht, auto);
+    max-height: var(--xt, none);
+  }
+}
+@media screen and (min-width: 1000px) {
+  .js .fig[data-fig]:not([data-ready], [data-failed]) > .fig-body {
     min-height: var(--hd, auto);
+    max-height: var(--xd, none);
   }
 }
 .fig-foot {
@@ -1004,5 +1013,19 @@ svg.chart {
     display: grid;
     grid-template-columns: 1fr 1fr;
     width: 100%;
+  }
+}
+
+/* ---------- Sections far from the screen ---------- */
+/* Laying out the whole page before its first paint is most of the time a phone takes to show it. On a plain visit to
+   the top (`later`, set in the head), the browser skips these sections until client/home.ts marks them near, which it
+   does well before one can be seen or a figure in it starts, so nothing on screen is ever clipped or late; the rest
+   are marked while the page is idle. */
+@media screen {
+  .later .chapter > section:not(.near),
+  .later #main > .versus:not(.near),
+  .later #main > .libcta:not(.near) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1100px;
   }
 }

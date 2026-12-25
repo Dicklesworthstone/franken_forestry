@@ -110,10 +110,15 @@ export function section(o: {
   return `<section class="sec" id="${o.id}" aria-labelledby="${o.id}-title"><div class="wrap"><div class="sec-head reveal"><div><p class="kick small"><span class="joint on" aria-hidden="true"></span>${escape(o.eyebrow)}</p><h3 class="d3" id="${o.id}-title">${title(o.title)}</h3></div><div>${kicker}${more}</div></div><div class="sec-body">${o.body}</div></div></section>`;
 }
 
-/** The height a figure settles at on a phone, a tablet and a desktop, kept free until its script has drawn it. */
+/** The height a figure settles at on a phone, a tablet and a desktop, kept for it until its script has drawn it: at least
+ *  that, or exactly that where heights.json has it negative, and nothing where it has 0 (heights.ts says why). */
 const room = (name: string) => {
-  const h = (heights as Record<string, number[]>)[name];
-  return h ? ` style="--hp:${h[0]}px;--ht:${h[1]}px;--hd:${h[2]}px"` : "";
+  const h = (heights as Record<string, number[]>)[name] ?? [];
+  const keep = ["p", "t", "d"].flatMap((band, i) => {
+    const v = h[i] ?? 0;
+    return v > 0 ? [`--h${band}:${v}px`] : v < 0 ? [`--h${band}:${-v}px`, `--x${band}:${-v}px`] : [];
+  });
+  return keep.length ? ` style="${keep.join(";")}"` : "";
 };
 
 /** A figure: what it found, what to do with it, where its numbers come from, and the thing itself. */

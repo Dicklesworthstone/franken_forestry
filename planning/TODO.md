@@ -402,17 +402,56 @@ and a zip of the source.
       sliding past in the truck scene (held still, it flags them in 200 of
       237 frames) and one scroll step. After the first layout, no task in
       the phone-size scroll passes 23 ms of CPU.
-    - [ ] The first layout is 200 to 260 ms of CPU at phone size, spread
-      over the whole page (laying it all out again takes 6 ms, so it is
-      the first pass that costs: styles, shaping, building the boxes).
-      Letting the browser skip sections far from the screen
-      (`content-visibility: auto`) took startup from 2.0 to 1.1 s of CPU.
-      Not done: it also contains each section's painting, which would
-      clip anything that reaches past a section's edge, the guessed
-      heights move anchors and the page's length, figures inside a
-      skipped section start late, and a full-page capture shows skipped
-      parts blank. It needs every section checked for overflow, heights
-      that match, and figures watched from their section.
+    - [x] The first layout was 200 to 260 ms of CPU at phone size, spread
+      over the whole page. On a plain visit to the top, the browser now
+      skips laying out each section until it comes within 2400 px of the
+      screen (`content-visibility: auto`), before any figure in it can
+      start (1800 px off at most). A link to a place in the page first
+      lays out every section up to its target. The rest are laid out one
+      at a time while the page is idle: at phone size all within 3 s of
+      the hero going live, at 1440 px and in Firefox a few seconds later
+      (7 s in Firefox). A reload, a step back or a link from elsewhere to
+      a place in the page skips nothing. In three paired phone-size runs
+      (load average about 270), the first paint
+      came at 0.19 to 0.22 s instead of 0.35 to 0.47 s, the hero went live
+      at 0.85 to 1.02 s instead of 1.00 to 1.04 s, and the longest layout
+      took 31 to 32 ms instead of 143 to 153 ms. At 1440 px, in two:
+      0.25 to 0.28 s against 0.40 to 0.48 s, 0.82 to 0.96 s against 1.00
+      to 1.07 s, and 29 to 34 ms against 117 to 160 ms. In a whole-page
+      scroll at phone size the longest task fell from 126 to 46 ms of
+      CPU; the rest are as before. Checked in Chrome at both sizes, in
+      phone WebKit and in Firefox: no section clips anything once laid
+      out, every figure is ready after a fast scroll from the top, and a
+      reload comes back where it did before. The settled screens I
+      compared by eye match, apart from the changes below and the
+      repository's new crate sizes. Not tried on a real phone or in
+      Safari itself.
+    - [x] In WebKit a link to a far place in the page often stopped short:
+      to the last section at phone size, 3 times in 6 by 800 to 20,000 px,
+      with or without the skipping. Each stop came as a figure
+      the scroll was passing started and changed height, and the browser
+      moved the scroll to keep the reader's place, which ends a smooth
+      scroll. Figures that a link only passes now wait until the scroll
+      ends. Then 8 of 8 landed exactly, and the figures near each landing
+      place started within 6 s in WebKit and Chrome.
+    - [x] Figures moved what follows them as they started, even at the
+      widths `heights.json` is measured at. Some charts are drawn on the
+      server at one width and scaled to the column, so they were taller
+      than the figure once drawn, and every timing line grew 2.4 px when
+      its time was written in. `heights.ts` now measures what the server
+      drew too. It keeps exact room where that is taller (the rest is
+      clipped until the figure starts), at least the room where it is
+      shorter, and none where it is already right. Summed over the
+      figures in Chrome, the moves fell from 33 to 0 px at 393 px, 131 to
+      0 at 780 and 85 to 0 at 1440. Between those widths they fell too:
+      295 to 224 at 360, 1280 to 540 at 900, 480 to 81 at 1100. Every
+      link in the page now lands on its place at 1440 px in Chrome and
+      Firefox; before, the haul and measuring chapters landed 11 to 74 px
+      off. No figure moved more than before, by over 3 px, except the
+      stem's heading at 412 px (7 to 40 px): its tag widens as it starts.
+      (One reading of 72 px for the race at 640 px was 0 measured again.)
+      Firefox at 1440 px: 86 to 1 px. The stem's instruction is now one
+      line at 390 px, as its saved one is.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

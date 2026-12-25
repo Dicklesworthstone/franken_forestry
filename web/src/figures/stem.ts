@@ -171,7 +171,7 @@ export default async function (root: HTMLElement) {
   const tag = $(root, ".tagged");
   tag.classList.replace("engine", "wasm");
   tag.textContent = KIND.wasm;
-  $(root, ".todo").lastChild!.textContent = "Drag the knot along the trunk, or change a price.";
+  $(root, ".todo").lastChild!.textContent = "Drag the knot up the trunk, or set prices.";
 
   /* The flaw can also be dragged along either stem. */
   let held = false;

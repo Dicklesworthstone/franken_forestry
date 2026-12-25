@@ -1,7 +1,10 @@
 /**
  * Measures how tall each figure is once it has drawn itself, at a phone's, a tablet's and a desktop's width, and writes
- * heights.json. The page keeps that much room free, so nothing jumps when a figure loads: Safari does not hold the
- * reader's place when something above it grows.
+ * heights.json. Until a figure starts, the page keeps that much room for it, so nothing jumps when it loads: a smooth
+ * scroll that passes a figure as it changes height stops short in WebKit. A height is the least the figure is given
+ * while what the server drew for it is shorter. Negative, it is exactly what the figure is given, for what the server
+ * drew is taller, a chart drawn at one width and scaled to the column, and the rest is clipped. 0 keeps nothing: what
+ * the server drew is already as tall as the figure becomes, and at other widths too it is the best guess.
  *
  *   bun src/heights.ts http://127.0.0.1:8787     # a preview of the built site
  */
@@ -17,6 +20,20 @@ await Promise.all(
     // Dispatch and the paired rotations already occupy their final space in the HTML.
     // A single tablet height would shift the next section when the columns reflow.
     const ids = await page.locator("figure.fig[data-fig]:not([data-fig=haul], [data-fig=rotation])").evaluateAll((all) => all.map((e) => e.id));
+    // How tall what the server drew is, before any figure starts, with the kept height taken away.
+    const own = await page.evaluate((ids) => {
+      const out: Record<string, number> = {};
+      for (const id of ids) {
+        const fig = document.getElementById(id)!;
+        if (fig.hasAttribute("data-ready")) continue;
+        const body = fig.querySelector<HTMLElement>(":scope > .fig-body")!;
+        body.style.minHeight = "auto";
+        body.style.maxHeight = "none";
+        out[id] = Math.round(body.getBoundingClientRect().height);
+        body.style.minHeight = body.style.maxHeight = "";
+      }
+      return out;
+    }, ids);
     for (const id of ids) {
       await page.evaluate((x) => document.getElementById(x)!.scrollIntoView({ block: "start", behavior: "instant" }), id);
       // Until a figure says it is drawn, its height is the room this file kept for it, so that reading would only repeat
@@ -36,7 +53,8 @@ await Promise.all(
         }
         return last;
       }, id);
-      if (h > 0) (heights[id.slice(4)] ??= [])[i] = h;
+      const drawn = own[id] ?? 0;
+      if (h > 0) (heights[id.slice(4)] ??= [])[i] = Math.abs(drawn - h) <= 1 ? 0 : drawn > h ? -h : h;
     }
     await page.close();
   }),

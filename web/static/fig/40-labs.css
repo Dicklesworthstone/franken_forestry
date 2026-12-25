@@ -19,7 +19,8 @@
   box-shadow: 0 0 10px #ee9f5f;
 }
 .took {
-  min-height: 1.3em;
+  /* One line, as tall empty as once the time is written in. */
+  min-height: 1.5em;
   font: 500 0.76rem/1.5 var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--muted);

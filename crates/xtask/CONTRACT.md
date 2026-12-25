@@ -50,6 +50,15 @@ required `[verb.mcp.excluded]` declarations, `grant_flag = true` exclusion, reso
 `robot-docs`, and the ≤ 7 tools/cluster and ≤ 40 tools/profile (including the two meta-tools) caps.
 Any violation fails with `FFOREST-REF-218` (exit 8).
 
+### Schema-fence extraction and verb documentation checks (`BD-308`, `B3D-WP-09-68`)
+
+`xtask gen verbs` / `xtask check-generated` extract defining `FMT-*` code fences (or App. H.2 row
+fallbacks) from `planning/plan_parts/*.md` into deterministic
+`crates/fforest-cli/src/verbs/generated/schema_fences.txt`, failing with `FFOREST-REF-528` (exit 8)
+on staleness. `xtask check-verbs --static` additionally verifies non-empty `examples` and `mistakes`
+on every `registries/verbs.toml` row and resolves every `robot-docs#<anchor>` reference across
+`registries/refusals.toml` and `registries/verbs.toml` (`FFOREST-REF-218`, exit 8).
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

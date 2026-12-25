@@ -16,6 +16,7 @@ pub mod next_actions;
 pub mod occurrence;
 pub mod orientation;
 pub mod refusal_render;
+pub mod robot_docs;
 pub mod untrusted;
 pub mod verbs;
 pub mod world;

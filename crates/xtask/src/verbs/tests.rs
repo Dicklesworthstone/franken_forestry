@@ -44,6 +44,17 @@ const BUILT_LEDGER: [&str; 10] = [
     "ledger verify",
 ];
 
+const BUILT_ROBOT_DOCS: [&str; 8] = [
+    "robot-docs autonomy",
+    "robot-docs ceiling",
+    "robot-docs examples",
+    "robot-docs exit-codes",
+    "robot-docs flags",
+    "robot-docs guide",
+    "robot-docs refusals",
+    "robot-docs schema",
+];
+
 const BUILT_SUBSTRATE_CARDS: [&str; 4] = [
     "substrate ask list",
     "substrate card explain",
@@ -450,7 +461,8 @@ fn decided() -> Vec<Verb> {
                disc: &[(&str, &str)],
                args: &[&str],
                next: &str,
-               example: &str| Verb {
+               example: &str,
+               mistake: &str| Verb {
         name: name.into(),
         aliases: vec![],
         cluster: "substrate".into(),
@@ -472,7 +484,7 @@ fn decided() -> Vec<Verb> {
         dry_run: DryRun::NotApplicable,
         confirm_digest_required: false,
         examples: vec![example.into()],
-        mistakes: vec![],
+        mistakes: vec![mistake.into()],
         dont: vec![],
         next_action: next.into(),
         id_discovery: disc
@@ -506,6 +518,7 @@ fn decided() -> Vec<Verb> {
         &["--since"],
         "",
         "fforest substrate drift record --since <date> --dry-run",
+        "Omitting --dry-run when previewing a drift record or re-pinning without admitted gates.",
     );
     record.idempotency = "quarter+probe".into();
     record.dry_run = DryRun::Available;
@@ -525,6 +538,7 @@ fn decided() -> Vec<Verb> {
             &["<crate>", "--section"],
             "",
             "fforest substrate crate contract <crate> --section refusals",
+            "Passing an unlisted crate name or an unknown contract section heading.",
         ),
         row(
             "substrate drift",
@@ -537,6 +551,7 @@ fn decided() -> Vec<Verb> {
             &["--since"],
             "fforest substrate drift record",
             "fforest substrate drift --since <date>",
+            "Treating a drift report as an automatic re-pin without running substrate drift record.",
         ),
         record,
         row(
@@ -550,6 +565,7 @@ fn decided() -> Vec<Verb> {
             &["--id"],
             "",
             "fforest substrate lift list --id L-03",
+            "Assuming a lift ID exists without checking registries/lifts.toml via lift list.",
         ),
         row(
             "substrate lift verify",
@@ -562,6 +578,7 @@ fn decided() -> Vec<Verb> {
             &["--id"],
             "",
             "fforest substrate lift verify --id L-03",
+            "Editing a lifted file in place instead of updating the registered patch (519).",
         ),
         row(
             "substrate scope status",
@@ -574,6 +591,7 @@ fn decided() -> Vec<Verb> {
             &[],
             "",
             "fforest substrate scope status --json",
+            "Expecting scope status to ratify a milestone unlock or mutate registries/allowlist.toml.",
         ),
         row(
             "substrate status",
@@ -586,6 +604,7 @@ fn decided() -> Vec<Verb> {
             &["--closure"],
             "",
             "fforest substrate status --closure <id> --json",
+            "Passing a crate name instead of a registered closure ID to --closure.",
         ),
     ];
     // Recomputed §29.4 MCP packing for 10 MCP substrate rows (BD-821): first 7 -> substrate.read.1, rest -> substrate.read.2.
@@ -668,6 +687,14 @@ fn seven_staged_rows_present_and_valid() {
         BUILT_FOREST
     );
     assert_eq!(
+        reg.verbs
+            .iter()
+            .filter(|v| v.cluster == "robot-docs")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_ROBOT_DOCS
+    );
+    assert_eq!(
         reg.verbs.len(),
         STAGED.len()
             + BUILT_SUBSTRATE_CARDS.len()
@@ -677,6 +704,7 @@ fn seven_staged_rows_present_and_valid() {
             + BUILT_DATA.len()
             + BUILT_FORECAST.len()
             + BUILT_FOREST.len()
+            + BUILT_ROBOT_DOCS.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
     assert_eq!(
@@ -1233,7 +1261,8 @@ fn real_tree_static_passes_with_three_probes() {
                 + BUILT_UNITS.len()
                 + BUILT_DATA.len()
                 + BUILT_FORECAST.len()
-                + BUILT_FOREST.len(),
+                + BUILT_FOREST.len()
+                + BUILT_ROBOT_DOCS.len(),
             STAGED.len()
         ),
         "{o:#?}"
@@ -1248,7 +1277,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 77 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 85 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

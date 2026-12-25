@@ -683,6 +683,19 @@ ledger-scanned `KILL-GEO-1` fallback notices, single-source `DOCTOR_VOCABULARY` 
 suggestions, and verified zero-write read-only execution. Exercised via `doctor::tests`,
 `doctor_probe`, and `e2e/doctor.sh`.
 
+### Self-describing documentation surface (`BD-308`)
+
+Layer-U `robot_docs` renders all eight §29.5 `robot-docs` topics (`guide`, `schema`, `exit-codes`,
+`refusals`, `flags`, `ceiling`, `autonomy`, `examples`) directly from registries, extracted
+`schema_fences.txt`, and `DOCTOR_VOCABULARY` into validated `FMT-ENV-1` `Data::Doc` envelopes.
+The `< 80`-line `guide` template is registered in `registries/noclaim_allowlist.toml` and linted
+through `G-NOCLAIM-1` (`FFOREST-REF-491`); `schema` refuses unknown targets (`110/2` with
+edit-distance-1 hint) and locked higher-milestone verbs (`322/2` without echoing the locked name).
+All eight M1 `robot-docs` rows are registered in `registries/verbs.toml` (locked above M0 ceiling
+via `placement.toml` / `LOCKED_ABOVE_CEILING` and projected as MCP resources under `core`).
+Exercised via `robot_docs::tests`, `robot_docs_probe`, `xtask::gen::schema_fences::tests`, and
+`e2e/robot_docs.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

@@ -1477,22 +1477,16 @@ pub fn check_command(args: &[String]) -> u8 {
         let abytes = read(&root.join(allowlist::ALLOWLIST_TOML))?;
         let allow = allowlist::parse_allowlist(allowlist::ALLOWLIST_TOML, &abytes)
             .map_err(|e| e.to_string())?;
-        Ok((
-            bytes,
-            rreg.refusals
-                .iter()
-                .map(|r| r.code)
-                .collect::<BTreeSet<u16>>(),
-            allow,
-        ))
+        Ok((bytes, rreg, allow))
     })();
-    let (bytes, codes, allow) = match inputs {
+    let (bytes, rreg, allow) = match inputs {
         Ok(x) => x,
         Err(e) => {
             eprintln!("{e}");
             return 5;
         }
     };
+    let codes: BTreeSet<u16> = rreg.refusals.iter().map(|r| r.code).collect();
     let mut o = evaluate(
         &root,
         &file,
@@ -1503,6 +1497,27 @@ pub fn check_command(args: &[String]) -> u8 {
             allow: Some(&allow),
         },
     );
+    if let Ok(parsed_reg) = parse(&file, &bytes) {
+        o.findings.extend(
+            crate::r#gen::schema_fences::check_examples_and_mistakes(&file, &parsed_reg),
+        );
+        let parts_dir = root.join("planning/plan_parts");
+        if parts_dir.is_dir() {
+            match crate::r#gen::schema_fences::parse_h2_rows(&parts_dir) {
+                Ok(h2) => {
+                    let fmt_ids: BTreeSet<String> = h2.into_keys().collect();
+                    o.findings.extend(
+                        crate::r#gen::schema_fences::check_robot_docs_anchors(
+                            &rreg,
+                            &parsed_reg,
+                            &fmt_ids,
+                        ),
+                    );
+                }
+                Err(e) => o.unchecked.push(e),
+            }
+        }
+    }
     if let (Some(r), Some(p)) = (record, probe) {
         match (read(Path::new(&r)), read(Path::new(&p))) {
             (Ok(rb), Ok(pb)) => {

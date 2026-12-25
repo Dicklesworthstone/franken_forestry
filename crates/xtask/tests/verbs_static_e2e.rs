@@ -87,8 +87,8 @@ fn row_text(name: &str, cluster: &str, milestone: &str, profile: &str) -> String
         "[[verb]]\nname = \"{name}\"\naliases = []\ncluster = \"{cluster}\"\nmilestone = \"{milestone}\"\nkind = \"read\"\naction_class = \"\"\n\
          worlds = [\"sim\"]\ncaveats = []\ninput_schema = \"{name}\"\noutput_schema = \"{name}\"\nlatency_class = \"fast_sync\"\n\
          default_timeout_s = 30\npagination_supported = false\nbatch_stdin_supported = false\nrefusals = [\"FFOREST-REF-110\"]\n\
-         exits = [0, 2]\nidempotency = \"none (read)\"\ndry_run = \"n/a\"\nconfirm_digest_required = false\nexamples = []\n\
-         mistakes = []\ndont = []\nnext_action = \"\"\n[verb.mcp]\nprofile = \"{profile}\"\ncluster = \"{cluster}\"\n"
+         exits = [0, 2]\nidempotency = \"none (read)\"\ndry_run = \"n/a\"\nconfirm_digest_required = false\nexamples = [\"fforest {name} --json\"]\n\
+         mistakes = [\"passing invalid flags\"]\ndont = []\nnext_action = \"\"\n[verb.mcp]\nprofile = \"{profile}\"\ncluster = \"{cluster}\"\n"
     )
 }
 
@@ -180,7 +180,7 @@ fn verbs_static_e2e() {
         "real_tree_static",
         &st,
         0,
-        "check-verbs --static: ok: 77 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
+        "check-verbs --static: ok: 85 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked",
         reg.clone(),
     ));
     steps.push(step("probe_519_observed", &st, 0, "probe 519 `substrate lift verify` (check-lifts, a lift target with one changed byte; listed in its refusals): observed: FFOREST-REF-519 LiftDrift", reg.clone()));

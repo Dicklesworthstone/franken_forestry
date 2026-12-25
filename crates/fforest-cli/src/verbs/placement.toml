@@ -236,6 +236,38 @@ name = "ledger verify"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "robot-docs autonomy"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs ceiling"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs examples"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs exit-codes"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs flags"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs guide"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs refusals"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "robot-docs schema"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
 name = "substrate ask list"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

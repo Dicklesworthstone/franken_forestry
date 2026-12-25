@@ -12,7 +12,7 @@ import { Studio } from "../nature/light";
 import { machines } from "../nature/machines";
 import { AHEAD, BEHIND, CLEARING, GAP, LANE, Road } from "../nature/road";
 import { wind } from "../nature/wind";
-import { breathe, clamp, fit, loop, mix, pace, pixels, reduced, rng } from "./lib";
+import { breathe, clamp, fit, loop, mix, narrow, pace, pixels, reduced, rng, settle } from "./lib";
 import { rendererFor } from "./renderer";
 
 export type Look = "truck" | "engine" | "gearbox" | "axles" | "load";
@@ -220,6 +220,14 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   aimSun();
 
   const facing = (v: View) => (aspect < 1.2 ? (v.tall ?? v.yaw) : v.yaw);
+  // A narrow screen needs a longer look to take in the same machine, and the verge ends where the trees begin.
+  const reach = (a: number) => {
+    const far = eye.far * clamp((name === "truck" || name === "load" ? 1.55 : 1.25) / a, 1, VIEWS[name].back);
+    const side = Math.sin(eye.yaw * RAD) * Math.cos(eye.pitch * RAD);
+    const room = side > 0 ? CLEARING - 2.6 - LANE : CLEARING - 2.6 + LANE;
+    return Math.abs(side) > 1e-3 ? Math.min(far, room / Math.abs(side)) : far;
+  };
+  let start: ReturnType<typeof settle> | undefined;
   const place = (dt: number) => {
     const v = VIEWS[name];
     const k = dt < 0 ? 1 : 1 - Math.exp(-dt * 3.4);
@@ -233,18 +241,15 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     if (Math.abs(eye.ghost - (bare ? 1 : v.ghost)) < 0.01) eye.ghost = bare ? 1 : v.ghost;
     const lamp = v.lamp ?? (bare ? [5, 2.9, 2.4, 1.1] : [eye.lamp.x, eye.lamp.y, eye.lamp.z, 0]);
     eye.lamp.lerp(new Vector4(...(lamp as [number, number, number, number])), k);
-    // A narrow screen needs a longer look to take in the same machine, and a low hill carries the truck up with it.
+    // A low hill carries the truck up with it.
     const slope = read("grade");
-    let far = eye.far * clamp((name === "truck" || name === "load" ? 1.55 : 1.25) / aspect, 1, v.back);
+    const far = reach(aspect) * (start?.k ?? 1);
     const [cy, cp] = [eye.yaw * RAD, eye.pitch * RAD];
-    // The verge ends where the trees begin.
     const side = Math.sin(cy) * Math.cos(cp);
-    const room = side > 0 ? CLEARING - 2.6 - LANE : CLEARING - 2.6 + LANE;
-    if (Math.abs(side) > 1e-3) far = Math.min(far, room / Math.abs(side));
     camera.position.set(eye.at.x + far * Math.cos(cy) * Math.cos(cp), eye.at.y + slope * eye.at.x + far * Math.sin(cp), eye.at.z + far * side);
     const floor = slope * camera.position.x + 0.35;
     camera.position.y = Math.max(camera.position.y + slope * (camera.position.x - eye.at.x) * 0.6, floor);
-    camera.fov = eye.fov;
+    camera.fov = narrow(eye.fov, start?.z ?? 1);
     camera.near = v.near * 0.1;
     camera.updateProjectionMatrix();
     camera.lookAt(eye.at.x, eye.at.y + slope * eye.at.x, eye.at.z);
@@ -326,6 +331,7 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     time += dt * rate;
     blow(dt * rate);
     land(dt);
+    start?.step(dt);
     place(dt);
     picture();
     if ((said += dt) > 0.12) {
@@ -381,6 +387,7 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     canvas,
     (w, h, ratio) => {
       full = ratio;
+      if (w / h !== aspect) start?.drop();
       aspect = w / h;
       camera.aspect = aspect;
       if (!hand.used) goal.yaw = facing(VIEWS[name]);
@@ -389,6 +396,8 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
     },
     small ? 1.75 : 1.5,
   );
+  start = settle(canvas.parentElement!, aspect, reach);
+  still();
   root.dataset.live = "";
   const ticker = loop(canvas, frame, !reduced);
 

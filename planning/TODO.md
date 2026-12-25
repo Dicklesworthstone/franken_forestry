@@ -634,6 +634,19 @@ and a zip of the source.
       WebKit and Firefox at 390, 820 and 1440 px: 1.9 to 10. Between 501
       and 767 px the camera stands up to a third farther back than in the
       middle still (26 to 33 at 520 to 700); a fourth still would close it.
+    - [x] Closed without more stills: as a scene goes live, its camera
+      stands where its still was taken and holds there through the 0.8 s
+      fade, then eases back to its own place at the rate a change of view
+      does (`settle` in figures/lib.ts). A box narrower than its still
+      shows it filled by height, which is that camera's own picture; a
+      wider one (441 to 500 px) shows it filled by width, so the view is
+      also shortened to the part shown. Where the cameras already agree
+      (up to 440 px, 768 px and wider) nothing moves. Still against first
+      live frame in Chrome: 1.3 to 10.4 at 390 to 740 px (19 to 33 before
+      from 480 to 700), 7.8 and 1.7 at 1440. Drawn in software, against
+      the build before: 9.1 to 10.2 at 520 and 700 px (26.6 to 32.7),
+      as at 820 px where nothing changed (9.7 and 10.1). After 300 frames
+      both machines stand where they did before, at 480 and 520 px.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

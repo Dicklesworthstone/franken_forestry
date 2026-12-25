@@ -204,6 +204,42 @@ export const rigStill = (name: string) =>
     .map(([media, size]) => `<source media="${media}" type="image/avif" srcset="/media/${name}${size}.avif"><source media="${media}" srcset="/media/${name}${size}.webp">`)
     .join("")}<source type="image/avif" srcset="/media/${name}.avif"><img class="rig-still" src="/media/${name}.webp" alt="" width="1600" height="800" loading="lazy" decoding="async"></picture>`;
 
+/** Starts a machine scene's camera where its still was taken, so the canvas fades in over the same picture, and eases
+ *  it back to its own place once the fade is over. Between the sizes the stills are taken at, a narrow screen's camera
+ *  stands farther back than the still's. The still was taken with the camera a box of its own shape gets, and fills
+ *  this box (object-fit: cover) by height when this box is narrower: the same camera then shows it. When this box is
+ *  wider, it fills it by width, cropping top and bottom: the same camera then shows it with a view that much shorter.
+ *  `reach` is where the camera stands for a box of a given shape. `k` multiplies this box's distance and `z` the height
+ *  of its view (narrow). With motion turned off, or no still showing, both stay 1. */
+export function settle(view: Element, aspect: number, reach: (aspect: number) => number) {
+  const still = view.querySelector<HTMLImageElement>(".rig-still");
+  const shot = !reduced && still?.complete && still.naturalWidth ? still.naturalWidth / still.naturalHeight : 0;
+  let k = shot ? reach(shot) / reach(aspect) : 1;
+  let z = shot ? Math.min(1, shot / aspect) : 1;
+  const from = performance.now();
+  return {
+    get k() {
+      return k;
+    },
+    get z() {
+      return z;
+    },
+    /** Waits out the canvas's 0.8 s fade, then eases at the rate a change of view does. */
+    step(dt: number) {
+      if ((k === 1 && z === 1) || performance.now() - from < 800) return;
+      const t = 1 - Math.exp(-dt * 3.4);
+      [k, z] = [mix(k, 1, t), mix(z, 1, t)];
+      if (Math.abs(k - 1) < 5e-4 && Math.abs(z - 1) < 5e-4) k = z = 1;
+    },
+    drop() {
+      k = z = 1;
+    },
+  };
+}
+
+/** A camera's field of view, in degrees, with its height multiplied by `z`. */
+export const narrow = (fov: number, z: number) => (z === 1 ? fov : (360 / Math.PI) * Math.atan(Math.tan((fov * Math.PI) / 360) * z));
+
 /** Keeps a canvas at its displayed size. Calls back with CSS pixels after every change. */
 export function fit(
   canvas: HTMLCanvasElement,

@@ -16,7 +16,7 @@ import { Studio } from "../nature/light";
 import { type Machines, machines } from "../nature/machines";
 import { wind } from "../nature/wind";
 import { DT, Job, type Order, type Report } from "./job";
-import { breathe, clamp, fit, loop, mix, pace, pixels, reduced, rng } from "./lib";
+import { breathe, clamp, fit, loop, mix, narrow, pace, pixels, reduced, rng, settle } from "./lib";
 import { rendererFor } from "./renderer";
 import type { Answer, Hire } from "./stepper";
 
@@ -312,6 +312,18 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     studio.aim(mark, v.sun, 44);
     for (const s of [shop, garage]) (s.shared.sharpStep!.value as { set(x: number, y: number): void }).set(1.4 / map, (2.8 * v.sun) / map);
   };
+  // A narrow screen needs a longer look to take in the same machine.
+  const reach = (a: number) => eye.far * clamp((VIEWS[name].on === "ground" ? 1.6 : 1.25) / a, 1, VIEWS[name].back);
+  /** Puts the camera `far` from what it looks at, inside the clearing and off the ground, and says how far that is. */
+  const stand = (far: number) => {
+    const yaw = eye.yaw * RAD - (VIEWS[name].on === "upper" ? read("turn") : 0);
+    const pitch = eye.pitch * RAD;
+    camera.position.set(at.x + far * Math.cos(yaw) * Math.cos(pitch), at.y + far * Math.sin(pitch), at.z + far * Math.sin(yaw) * Math.cos(pitch));
+    for (let i = 0; i < 12 && past(camera.position.x, camera.position.z) > -1.5; i++) camera.position.lerp(at, 0.06);
+    camera.position.y = Math.max(camera.position.y, 0.5);
+    return camera.position.distanceTo(at);
+  };
+  let start: ReturnType<typeof settle> | undefined;
   const place = (dt: number) => {
     const v = VIEWS[name];
     const k = dt < 0 ? 1 : 1 - Math.exp(-dt * 3.4);
@@ -330,14 +342,13 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     const l = v.lamp ?? [0, 4, -3, 0];
     const [lx, lz] = upper(l[0], l[2]);
     eye.lamp.lerp(lamp.set(lx, l[1], lz, l[3]), k);
-    const far = eye.far * clamp((v.on === "ground" ? 1.6 : 1.25) / aspect, 1, v.back);
-    const yaw = eye.yaw * RAD - (v.on === "upper" ? read("turn") : 0);
-    const pitch = eye.pitch * RAD;
-    camera.position.set(at.x + far * Math.cos(yaw) * Math.cos(pitch), at.y + far * Math.sin(pitch), at.z + far * Math.sin(yaw) * Math.cos(pitch));
-    // Stay inside the clearing and off the ground.
-    for (let i = 0; i < 12 && past(camera.position.x, camera.position.z) > -1.5; i++) camera.position.lerp(at, 0.06);
-    camera.position.y = Math.max(camera.position.y, 0.5);
-    camera.fov = eye.fov;
+    stand(reach(aspect));
+    // Where its still was taken, while the canvas fades in over it: along the same line, so still inside the clearing.
+    if (start && start.k !== 1) {
+      camera.position.sub(at).multiplyScalar(start.k).add(at);
+      camera.position.y = Math.max(camera.position.y, 0.5);
+    }
+    camera.fov = narrow(eye.fov, start?.z ?? 1);
     camera.near = v.near * 0.1;
     camera.updateProjectionMatrix();
     camera.lookAt(at);
@@ -431,6 +442,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     time += dt;
     blow(dt);
     pose();
+    start?.step(dt);
     place(dt);
     if (v.on !== "ground") aimSun();
     picture();
@@ -488,6 +500,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     canvas,
     (w, h, ratio) => {
       full = ratio;
+      if (w / h !== aspect) start?.drop();
       aspect = w / h;
       camera.aspect = aspect;
       if (!hand.used) goal.yaw = facing(VIEWS[name]);
@@ -501,6 +514,8 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     take(await job({ kind: "finish" }));
     still();
   }
+  start = settle(canvas.parentElement!, aspect, (a) => stand(reach(a)));
+  still();
   root.dataset.live = "";
   const ticker = loop(canvas, frame, !reduced);
 

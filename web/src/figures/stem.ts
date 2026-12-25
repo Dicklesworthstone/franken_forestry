@@ -169,6 +169,8 @@ export default async function (root: HTMLElement) {
   show(first, start);
   $<HTMLFieldSetElement>(root, "fieldset").disabled = false;
   const tag = $(root, ".tagged");
+  tag.style.minWidth = `${tag.getBoundingClientRect().width}px`;
+  tag.removeAttribute("data-becomes");
   tag.classList.replace("engine", "wasm");
   tag.textContent = KIND.wasm;
   $(root, ".todo").lastChild!.textContent = "Drag the knot up the trunk, or set prices.";

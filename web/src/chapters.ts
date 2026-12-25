@@ -305,6 +305,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         finding: `*${stem.count(bake.bucked.ways)} ways* to cut one pine, and the best of them.`,
         todo: "Saved cuts for the trunk and prices shown.",
         kind: "engine",
+        becomes: "wasm",
         files: [K.stem],
         ref,
         note: "Taper, volume and green weight are for loblolly pine. Prices are dollars a ton delivered. Sawlogs and chip-n-saw logs must be free of the knot. The trunk is drawn wider than life so that its taper shows.",

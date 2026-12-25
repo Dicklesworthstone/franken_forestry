@@ -647,6 +647,11 @@ and a zip of the source.
       the build before: 9.1 to 10.2 at 520 and 700 px (26.6 to 32.7),
       as at 820 px where nothing changed (9.7 and 10.1). After 300 frames
       both machines stand where they did before, at 480 and 520 px.
+    - [x] The stem's heading moved what is under it by 40 px at 412 to
+      427 px as the figure started: its tag gains a dot and wrapped. It
+      now starts with the room of the one it becomes and keeps that width
+      as it changes. In Chrome the header is the same height before and
+      after at 360 to 430 px; the first tag is 18 px wider, centred.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

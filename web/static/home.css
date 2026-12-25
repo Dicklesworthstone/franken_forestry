@@ -609,6 +609,7 @@
   flex: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 0.34rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--chapter) 30%, transparent);
@@ -631,6 +632,11 @@
   border-color: var(--line-2);
   background: none;
   color: var(--soft);
+}
+/* A tag that changes once its figure runs starts as wide as the one it becomes: room for the dot and its gap, and a
+   little over, which it keeps as it changes. Otherwise the header can wrap again and move what is under it. */
+.tagged[data-becomes] {
+  padding-inline: 1.3rem;
 }
 
 .fig-body {

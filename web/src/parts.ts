@@ -129,6 +129,8 @@ export function figure(o: {
   /** Drawn whole by the server, with nothing to run. */
   still?: boolean;
   kind?: Kind;
+  /** The tag the figure takes once it runs. Its tag has that one's room from the start, so the header stays put. */
+  becomes?: Kind;
   /** Files in the repository that the figure runs on. */
   files?: [label: string, path: string][];
   note?: string;
@@ -138,7 +140,7 @@ export function figure(o: {
 }) {
   const chips = (o.files ?? []).map(([label, path]) => `<a class="chip" href="${blob}${path}">${escape(label)}</a>`).join("");
   return `<figure class="fig reveal ${o.className ?? ""}" id="fig-${o.name}"${o.still ? "" : ` data-fig="${o.name}"`}>
-<header class="fig-head"><div><p class="finding">${title(o.finding)}</p>${o.todo ? `<p class="todo">${icon("point")}${escape(o.todo)}</p>` : ""}</div><p class="chips">${chips}${o.kind ? `<span class="tagged ${o.kind}">${KIND[o.kind]}</span>` : ""}</p></header>
+<header class="fig-head"><div><p class="finding">${title(o.finding)}</p>${o.todo ? `<p class="todo">${icon("point")}${escape(o.todo)}</p>` : ""}</div><p class="chips">${chips}${o.kind ? `<span class="tagged ${o.kind}"${o.becomes ? ` data-becomes="${o.becomes}"` : ""}>${KIND[o.kind]}</span>` : ""}</p></header>
 <div class="fig-body"${room(o.name)}>${o.body}</div>${o.note ? `
 <figcaption class="fig-foot">${copy(o.note, o.ref)}</figcaption>` : ""}</figure>`;
 }

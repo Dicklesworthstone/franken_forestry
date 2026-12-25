@@ -220,10 +220,10 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
     let expected_exit = match row.code.0 {
         110 | 139 | 147 | 322 => 2,
         245 | 268 | 553 => 5,
-        135 | 214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 526 | 530 | 537 | 625 | 626 | 627
-        | 629 => 6,
+        135 | 214 | 217 | 223 | 227 | 238 | 241 | 258 | 270 | 314 | 526 | 530 | 537 | 625 | 626
+        | 627 | 629 => 6,
         247 | 251 | 252 | 253 | 264 | 265 | 266 | 269 | 274 | 275 | 276 | 304 | 308 | 316 | 319
-        | 325 | 329 | 330 | 410 | 618 | 621 => 7,
+        | 323 | 325 | 329 | 330 | 410 | 618 | 621 => 7,
         101 | 130 | 165 | 218 | 219 | 233 | 240 | 246 | 259 | 261 | 267 | 271 | 272 | 527 | 529
         | 539 | 701 | 710 => 8,
         531 | 532 | 533 | 538 | 711 => 3,
@@ -275,6 +275,7 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         273 => Some("fforest data catalog --source <id>"),
         304 => Some("fforest effect request-authority <digest> --card"),
         308 => Some("fforest world show"),
+        314 => Some("fforest effect show <digest>"),
         329 => Some("fforest effect status <digest>"),
         553 => Some("fforest doctor --json"),
         _ => None,

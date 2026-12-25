@@ -684,7 +684,7 @@ pub fn corpus_build_leaf(
     argv: &[String],
     staging: &Path,
 ) -> Result<Vec<(String, Digest32)>, Refusal> {
-    let flags = parse_kv(argv, &[])?;
+    let flags = parse_kv(argv, &["--dry-run"])?;
     let Some(tier_s) = flags.get("--tier") else {
         return Err(ref_at(REF_110, "ingest.corpus_build.missing_tier"));
     };
@@ -713,6 +713,9 @@ pub fn corpus_build_leaf(
     };
     manifest.validate()?;
     let bytes = encode(&manifest)?;
+    if flags.contains_key("--dry-run") {
+        return Ok(Vec::new());
+    }
     let out_path = Path::new(out_p);
     if let Some(parent) = out_path.parent()
         && !parent.as_os_str().is_empty()

@@ -615,6 +615,26 @@ claim-only `Data` (`INV-ENV-2`), composed `Epistemic` (`EpistemicFold` + `DataLa
 validation. Exercised via `envelope::tests`, `envelope_provenance`, `envelope_probe`, and
 `e2e/envelope.sh`.
 
+### Registry-templated `next_actions`, untrusted confinement, and dry-run/confirm discipline (`BD-305`, `BD-306`)
+
+Layer-U `next_actions` renders typed-only suggestions (`TypedValue`, compile-fail rejecting raw
+`String`) strictly from published `FMT-VERBS-1` templates with §28.11 clearance redaction (dropping
+any unreadable action whole) and `--actionable` filtering (`ADR-SURF-04`). Layer-U `untrusted`
+confines imported `Untrusted<String>` under `x-fforest-untrusted` stripped of C0/DEL/C1/bidi
+controls and capped at 4,096 UTF-8 bytes on a char boundary, records raw and stripped digests in
+`.fforest/untrusted_digests`, and refuses `FFOREST-REF-323` (exit 7) before handler execution when
+imported text reaches argv (`INV-AUTH-8`, `ADR-FIELD-02`).
+
+Layer-U `occurrence` and `dispatch` define `OccurrenceStore` + `FixtureOccurrenceStore` and a
+process-argv-only (`&[OsString]`) dispatcher enforcing side-effect-free `--dry-run`, `--confirm`
+plan invalidation (`FFOREST-REF-214`, exit 6, `Data::Plan(PlanInvalidated)` with `stale_refs ==
+changed` and fresh dry-run suggestion), idempotent exact retries exiting `9` exclusively while
+`EffectState::Unknown`, and changed-intent amendment in `Prepared` vs `FFOREST-REF-314` (exit 6)
+from `Reserved` onward (`INV-SURF-6`). `data corpus build` exposes derived `--dry-run` through
+`fforest-ingest` without writing manifest output or staging bytes when `--dry-run` is set.
+Exercised via `next_actions::tests`, `untrusted::tests`, `occurrence::tests`, `dispatch::tests`,
+`untrusted_probe`, `dry_run_probe`, `e2e/untrusted.sh`, and `e2e/dry_run.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

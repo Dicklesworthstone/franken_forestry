@@ -1862,7 +1862,7 @@ fn encode_data(data: &Data) -> Result<String, String> {
 /// Parse strict declaration-order JSON (preserving object key order for `FMT-ENV-1`) while
 /// rejecting duplicate keys, invalid escapes, raw controls, leading zeros, non-finite numbers,
 /// excessive nesting (> 128), and trailing bytes.
-fn parse_envelope_json(text: &str) -> Result<Value, String> {
+pub(crate) fn parse_envelope_json(text: &str) -> Result<Value, String> {
     struct EnvJsonParser<'a> {
         bytes: &'a [u8],
         text: &'a str,

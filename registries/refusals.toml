@@ -1917,7 +1917,13 @@ retired_by = []
 code = "FFOREST-REF-314"
 name = "Same occurrence id, changed intent"
 exit = 6
+retryable = false
 owner = "28.14"
+fix_cmd = "fforest effect show <digest>"
+docs = "robot-docs#FFOREST-REF-314"
+what = "Same occurrence id, changed intent"
+fix_hint = "Inspect the existing occurrence with fforest effect show <digest>; amend only while Prepared, or issue a new occurrence id after Reserved."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]
@@ -1995,7 +2001,12 @@ retired_by = []
 code = "FFOREST-REF-323"
 name = "Untrusted text in a command position"
 exit = 7
+retryable = false
 owner = "28.14"
+docs = "robot-docs#FFOREST-REF-323"
+what = "Untrusted text in a command position"
+fix_hint = "Imported text is confined under x-fforest-untrusted and may not appear in command position; pass it as data instead."
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

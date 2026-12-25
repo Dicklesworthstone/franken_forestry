@@ -34,6 +34,14 @@ Lift L-08 (registries/lifts.toml): `xtask::blake3` is FrankenSim `crates/fs-blak
 
 Planned: the owner bead fills this section when it builds the code.
 
+### Dry-run and confirm-digest static check (`BD-306`, `INV-SURF-6`)
+
+`xtask check-dry-run` (wired into `xtask ci::CHECKS` under `BD-306`) validates `registries/verbs.toml`
+and the generated CLI table: every `kind = "prepare"` row declares `dry_run` in
+`{"required", "available"}` and exposes `--dry-run` as a derived switch (never a `[[verb.arg]]`),
+and every `kind = "execute"` row declares `confirm_digest_required = true` with `--confirm`
+(`grant_flag = false`). Violations emit NDJSON rows and fail with `FFOREST-REF-218` (exit 8).
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

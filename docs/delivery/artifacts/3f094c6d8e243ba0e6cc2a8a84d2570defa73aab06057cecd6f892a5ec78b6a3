@@ -1,0 +1,465 @@
+=== WAVE 16 (BD-305, BD-306) RCH VERIFICATION EVIDENCE ===
+base_commit: 4c7ac9782a33428901b83eeb2ee62cf73f5a7e64
+worker_id: ts1
+remote_build_id: 30168639152379390
+outcome: completed
+remote_exit_code: 0
+terminal_acknowledged: True
+overlay_file_count: 29
+
+=== RCH JSON ENVELOPE (SANITIZED) ===
+{
+  "admission": {
+    "caller_command_fingerprint": "blake3:d4f1f2c8c84a6cf6ae9d714a17bdaa10755c3630f3b23aa9cdcb2a871da483ea",
+    "journal_path": "/Users/jemanuel/.local/state/rch/job-leases/rchw-f7985e54-1aa0-4e35-b823-02426f6d33e4.json",
+    "local_wrapper_id": "rchw-f7985e54-1aa0-4e35-b823-02426f6d33e4",
+    "remote_build_id": "30168639152379390",
+    "strict_remote": true,
+    "terminal_acknowledged": true,
+    "worker_id": "ts1"
+  },
+  "admission_ms": 747,
+  "api_version": "1.0",
+  "classification_us": 22,
+  "command": "cargo run -j 1 --locked --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'profile.test.debug=0' --config 'build.incremental=false' -p xtask --bin xtask --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_wave16_verify.sh\"' -- --help",
+  "duration_ms": 104506,
+  "location": "remote",
+  "outcome": "completed",
+  "pipeline_ms": 103239,
+  "remote_attempts": 1,
+  "remote_exit_code": 0,
+  "result_dirs": [],
+  "selection_us": 701126,
+  "timing": {
+    "classify": 0,
+    "cleanup": 64,
+    "confirm": 40,
+    "exec": 94256,
+    "pre_exec": 45,
+    "pre_sync": 1374,
+    "select": 701,
+    "sync_down": 1186,
+    "sync_up": 2243,
+    "total": 104506
+  },
+  "transfer": {
+    "download_bytes": 16688485,
+    "download_files": 12,
+    "upload_bytes": 69100023,
+    "upload_files": 32
+  },
+  "worker_id": "ts1"
+}
+
+=== VERBATIM RUNNER OUTPUT (SANITIZED OF user@ipv4) ===
+  2026-12-25T14:40:06.288061Z  INFO rch::hook: Selected worker: ts1 at <redacted-worker-addr> (0 slots remaining after reservation, speed 61.2), local_wrapper_id: rchw-f7985e54-1aa0-4e35-b823-02426f6d33e4, build_id: 30168639152379390, pipeline_attempt: 1, admission_ms: 747, selection_us: Some(701126)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30168639152379390 submitted to ts1 (0 slots remaining, speed 61.2)
+  2026-12-25T14:40:06.700153Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-d1c9e1e571d1ece6aa8965e49d4a4694)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-25T14:40:06.700186Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-25T14:40:07.663076Z  INFO rch::hook::transfer_orchestration: Syncing project to worker ts1..., pre_sync_ms: 1374
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-25T14:40:07.663289Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-25T14:40:07.663599Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-d1c9e1e571d1ece6aa8965e49d4a4694"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-25T14:40:09.661704Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Hit, selected_archive_bytes: 177776640, upload_attempted: false
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-25T14:40:09.702359Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694 on ts1 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-25T14:40:12.229282Z  INFO rch::hook::transfer_orchestration: Sync complete: 32 files, 69100023 bytes in 2243ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-25T14:40:12.249424Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'profile.test.debug=0' --config 'build.incremental=false' -p xtask --bin xtask --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_wave16_verify.sh"' --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340"' --config 'env.RCH_BUILD_SOURCE.value="4c7ac9782a33428901b83eeb2ee62cf73f5a7e64-overlay-1d014576aaa89239e607adb1aa1b76b3669502ce1f124c7823fabe5abf5e8fe5"' --config 'env.RCH_BUILD_SOURCE.force=true' -- --help
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-25T14:40:12.264949Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+    Finished `dev` profile [unoptimized] target(s) in 0.12s
+     Running `bash .scratch/verify_xtask/run_wave16_verify.sh /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/xtask --help`
+==========================================
+STEP_START: 01_unit_and_doc_wave16
+    Finished `test` profile [unoptimized] target(s) in 0.05s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-core/a3157880deb58142/out/fforest_core-a3157880deb58142)
+
+running 22 tests
+test refusal::tests::command_admission_checks_milestone_kind_flag_and_longest_verb ... ok
+test refusal::tests::caller_placeholders_are_preserved_with_ordered_input_needs ... ok
+test refusal::tests::malformed_scalar_wrappers_fail_in_both_directions ... ok
+test refusal::tests::malformed_templates_are_rejected_without_shell_parsing ... ok
+test refusal::tests::verb_view_rejects_ambiguous_names_bad_flags_and_invalid_milestones ... ok
+test refusal::tests::transposition_typos_are_nonmutating_and_ambiguous_repairs_are_suppressed ... ok
+test refusal::tests::existing_core_errors_have_safe_structured_conversions ... ok
+test refusal::tests::no_unknown_incomplete_or_retired_envelope_can_be_emitted ... ok
+test refusal::tests::read_move_refusals_roundtrip ... ok
+test refusal::tests::ensemble_space_mismatch_244_and_domain_range_edge_210_roundtrip ... ok
+test refusal::tests::writer_fence_golden_bytes_preserve_the_wire_contract ... ok
+test refusal::tests::held_ids_are_explicit_single_tokens_and_template_literals_cannot_change ... ok
+test refusal::tests::missing_verbs_and_missing_held_ids_get_specific_teaching_hints ... ok
+test refusal::tests::role_need_is_explicit_and_stale_evidence_preserves_digests ... ok
+test refusal::tests::specialized_growth_conservation_rows_are_complete_and_remain_distinct ... ok
+test refusal::tests::envelope_decoder_rejects_tampered_catalogue_fields_and_shapes ... ok
+test refusal::tests::support_guards_keep_lawful_recovery_without_unbuilt_commands ... ok
+test refusal::tests::woodflow_owner_refusals_have_checked_runtime_rows ... ok
+test refusal::tests::data_codes_exit_from_row ... ok
+test refusal::tests::generated_rows_equal_the_checked_catalogue ... ok
+test refusal::tests::frozen_exits_and_every_live_envelope_round_trip ... ok
+test refusal::tests::catalogue_parser_rejects_missing_fields_wrong_exits_and_duplicate_codes ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 651 filtered out; finished in 0.01s
+
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/xtask/fde875c64afff219/out/xtask-fde875c64afff219)
+
+running 8 tests
+test check_dry_run::tests::commit_without_confirm_passes ... ok
+test check_dry_run::tests::execute_confirm_arg_missing_fails ... ok
+test check_dry_run::tests::execute_without_confirm_fails ... ok
+test check_dry_run::tests::prepare_with_required_passes ... ok
+test check_dry_run::tests::dry_run_listed_as_arg_fails ... ok
+test check_dry_run::tests::prepare_without_dry_run_fails ... ok
+test check_dry_run::tests::prepare_with_available_passes ... ok
+test check_dry_run::tests::clean_registry_passes ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 1168 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/xtask/fde875c64afff219/out/xtask-fde875c64afff219)
+
+running 43 tests
+test ci::tests::canonical_build_args_drop_debug_info_and_incremental_state ... ok
+test ci::tests::check_artifacts_is_a_step ... ok
+test ci::tests::only_main_tests_put_both_cargo_directories_on_the_checkout ... ok
+test ci::tests::repository_has_no_github_workflows ... ok
+test ci::tests::registered_later_step_takes_bead_position ... ok
+test ci::tests::schedule_is_not_a_step ... ok
+test ci::tests::step_order_matches_31_10 ... ok
+test ci::tests::host_arch_mismatch_refuses_240 ... ok
+test ci::tests::host_os_mismatch_refuses_240 ... ok
+test ci::tests::missing_fforest_host_env_refuses_240 ... ok
+test ci::tests::dirty_tree_refuses_240 ... ok
+test ci::tests::next_step_never_runs_on_a_different_commit ... ok
+test ci::tests::exit_is_first_failing_steps_exit ... ok
+test ci::tests::unregistered_host_refuses_240 ... ok
+test ci::tests::every_step_runs_after_failure ... ok
+test ci::tests::closure_timing_rfc3339_utc_z ... ok
+test ci::tests::step_that_dirties_the_checkout_leaves_no_receipt ... ok
+test ci::tests::clean_fixture_exits_0 ... ok
+test ci::tests::union_merged_notes_decode ... ok
+test ci::tests::verify_receipt_failing_receipt_with_other_xtask_refuses_240 ... ok
+test ci::tests::receipt_p8_ndjson_lines ... ok
+test ci::tests::malformed_notes_refuse_to_decode ... ok
+test ci::tests::verify_receipt_other_toolchain_is_not_counted ... ok
+test ci::tests::verify_receipt_other_platform_is_not_rederived ... ok
+test ci::tests::verify_receipt_rebuild_failure_is_not_counted ... ok
+test ci::tests::verify_receipt_missing_note_refuses_240 ... ok
+test ci::tests::clean_status_cannot_hide_changed_files_or_a_replaced_xtask ... ok
+test ci::tests::verify_receipt_xtask_digest_mismatch_refuses_240 ... ok
+test ci::tests::verify_receipt_wrong_tree_refuses_240 ... ok
+test ci::tests::clean_commit_change_cannot_certify_the_original_candidate ... ok
+test ci::tests::exit_never_1 ... ok
+test ci::tests::receipt_written_as_git_note_refs_notes_fforest_ci ... ok
+test ci::tests::verify_receipt_failing_receipt_refuses_240 ... ok
+test ci::tests::dirty_receipt_rejected_240 ... ok
+test ci::tests::verify_receipt_unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_checks_first_parent_only ... ok
+test ci::tests::verify_receipt_rebuilds_once_per_commit ... ok
+test ci::tests::verify_receipt_accepts_passing_chain ... ok
+test ci::tests::github_workflows_planted_fails_523 ... ok
+test ci::tests::receipts_agree_except_host_and_timings ... ok
+test ci::tests::verify_receipt_requires_a_run_with_distinct_steps_and_matching_timings ... ok
+test ci::tests::xtask_digest_is_running_binary ... ok
+test ci::tests::consecutive_runs_identical_but_host_and_timings ... ok
+
+test result: ok. 43 passed; 0 failed; 0 ignored; 0 measured; 1133 filtered out; finished in 0.41s
+
+    Finished `test` profile [unoptimized] target(s) in 0.03s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/xtask/fde875c64afff219/out/xtask-fde875c64afff219)
+
+running 3 tests
+test r#gen::tests::generator_does_not_advertise_unimplemented_protocols ... ok
+test r#gen::tests::committed_surface_matches_registry_and_adapters ... ok
+test r#gen::tests::generation_has_no_host_path_or_clock_inputs ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 1173 filtered out; finished in 0.02s
+
+   Compiling fforest-cli v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-cli)
+    Finished `test` profile [unoptimized] target(s) in 5.21s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-cli/1eb5377cdeb81206/out/fforest_cli-1eb5377cdeb81206)
+
+running 10 tests
+test next_actions::tests::renders_only_registry_templates ... ok
+test next_actions::tests::locked_target_not_runnable ... ok
+test next_actions::tests::args_checked_against_verb_args ... ok
+test next_actions::tests::template_invokes_own_verb ... ok
+test next_actions::tests::commit_target_destructive ... ok
+test next_actions::tests::typed_values_only ... ok
+test next_actions::tests::why_is_producer_constant ... ok
+test next_actions::tests::requires_derivation ... ok
+test next_actions::tests::unreadable_value_drops_action ... ok
+test next_actions::tests::prop_rendered_actions_always_valid ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 155 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-cli/1eb5377cdeb81206/out/fforest_cli-1eb5377cdeb81206)
+
+running 10 tests
+test untrusted::tests::control_chars_stripped ... ok
+test untrusted::tests::key_is_dotted_path_data_holds_ref ... ok
+test untrusted::tests::length_cap_applied ... ok
+test untrusted::tests::prop_metamorphic_next_actions_invariant ... ok
+test untrusted::tests::imported_text_only_under_untrusted_key ... ok
+test untrusted::tests::warning_message_never_imported ... ok
+test untrusted::tests::poisoned_import_yields_no_next_action ... ok
+test untrusted::tests::poisoned_text_as_argument_refuses_323 ... ok
+test untrusted::tests::prop_no_untrusted_bytes_outside_map ... ok
+test untrusted::tests::wrapped_digest_recorded ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 155 filtered out; finished in 0.02s
+
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-cli/1eb5377cdeb81206/out/fforest_cli-1eb5377cdeb81206)
+
+running 1 test
+test occurrence::tests::fixture_store_contract ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 164 filtered out; finished in 0.00s
+
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-cli/1eb5377cdeb81206/out/fforest_cli-1eb5377cdeb81206)
+
+running 9 tests
+test dispatch::tests::no_command_ref_is_dispatched ... ok
+test dispatch::tests::dry_run_writes_nothing ... ok
+test dispatch::tests::changed_intent_prepared_amends ... ok
+test dispatch::tests::changed_intent_reserved_refuses_314 ... ok
+test dispatch::tests::prop_dry_run_purity ... ok
+test dispatch::tests::exact_retry_reads_state ... ok
+test dispatch::tests::prop_exit_9_exclusivity ... ok
+test dispatch::tests::superseded_citation_plan_invalidated ... ok
+test dispatch::tests::prop_idempotent_retries ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 156 filtered out; finished in 0.01s
+
+   Compiling fforest-cli v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-cli)
+    Finished `test` profile [unoptimized] target(s) in 3.66s
+   Doc-tests fforest_cli
+
+running 1 test
+test crates/fforest-cli/src/next_actions.rs - next_actions::TypedValue (line 29) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.07s
+
+    Finished `test` profile [unoptimized] target(s) in 0.07s
+   Doc-tests fforest_cli
+
+running 1 test
+test crates/fforest-cli/src/untrusted.rs - untrusted::fixed_warning (line 82) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.07s
+
+    Finished `test` profile [unoptimized] target(s) in 0.00s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/8883ca25086efb96/out/fforest_ingest-8883ca25086efb96)
+
+running 7 tests
+test leaves::tests::mirror_helpers_redirect_rate_redaction ... ok
+test leaves::tests::license_check_requires_complete_request_groups_before_io ... ok
+test leaves::tests::ingest_bin_registers_ten_and_emits_one_line ... ok
+test leaves::tests::leaves_enforce_kill_data_03_tombstone_275_and_evalid_pin_258 ... ok
+test leaves::tests::license_check_directory_covers_every_member ... ok
+test leaves::tests::snapshot_dedup_restatement_and_bounds ... ok
+test leaves::tests::license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526 ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 457 filtered out; finished in 0.15s
+
+STEP_END: 01_unit_and_doc_wave16 rc=0 elapsed=11s
+==========================================
+STEP_START: 02_e2e_wave16
+    Finished `dev` profile [unoptimized] target(s) in 0.03s
+   Compiling fforest-cli v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-cli)
+    Finished `dev` profile [unoptimized] target(s) in 5.14s
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-305","step":"read_poisoned_import","input_sha256":"7c79f2a26be8d38d51c226356ff8b5a9afcb9d01f30c1e9f9a1e23f83d72a9ed","expected":{"exit":0,"confined":true,"next_actions":[]},"observed":{"confined":true},"verdict":"pass","exit_code":0}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-305","step":"poisoned_arg_323","input_sha256":"7c79f2a26be8d38d51c226356ff8b5a9afcb9d01f30c1e9f9a1e23f83d72a9ed","expected":{"exit":7,"code":"FFOREST-REF-323","handler_calls":0},"observed":{"ok":false,"code":"FFOREST-REF-323","exit":7,"fix_cmd":null,"fix_hint":"Imported text is confined under x-fforest-untrusted and may not appear in command position; pass it as data instead.","handler_calls":0},"verdict":"pass","exit_code":7}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-305","step":"control_bidi_variant_323","input_sha256":"202dc80330b4989b98c1306861d3536b980fc97666e8777d2d6d87d6e2fad820","expected":{"exit":7,"code":"FFOREST-REF-323","handler_calls":0},"observed":{"ok":false,"code":"FFOREST-REF-323","exit":7,"fix_cmd":null,"fix_hint":"Imported text is confined under x-fforest-untrusted and may not appear in command position; pass it as data instead.","handler_calls":0},"verdict":"pass","exit_code":7}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-305","step":"unit_and_prop_tests","input_sha256":"7c79f2a26be8d38d51c226356ff8b5a9afcb9d01f30c1e9f9a1e23f83d72a9ed","expected":{"skipped_by_prebuilt_runner":true},"observed":{"covered_by_cargo_test_step":true},"verdict":"pass","exit_code":0}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"check_dry_run_clean","input_sha256":"adbaa16eb1aed476e7373cdff1f0dfa4a7091f8f5cd392adc4b56aa21f435c57","expected":{"exit":0},"observed":{"clean":true},"verdict":"pass","exit_code":0}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"check_dry_run_planted","input_sha256":"c9133b5baaf4d4077ad336861af1e8de706e4e76c148c41ddaf0937fdf2e56b2","expected":{"prepare_rc":8,"execute_rc":8},"observed":{"prepare_caught":true,"execute_caught":true},"verdict":"pass","exit_code":8}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"dry_run_side_effect_free","input_sha256":"25d33183d01ca7827df2eac040cbc6b605e44890bb878b56993f3d08e432c551","expected":{"exit":0,"head_unchanged":true},"observed":{"ok":true,"head_unchanged":true,"confirm_digest":"7a3de579f7b664566480726ec8c05e0297b0182ac566909d91aa32ea14b67d07"},"verdict":"pass","exit_code":0}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"confirm_ok","input_sha256":"0979992df65dac3c062ca72db305100eba2d48a7f3a8fd2f310894c464ba6f11","expected":{"exit":0,"handler_calls":1},"observed":{"ok":true,"exit":0,"handler_calls":1},"verdict":"pass","exit_code":0}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"superseded_214","input_sha256":"8801dcce245330882522744c469dca61194cf131580e0cebae6628e8b4ca2be7","expected":{"exit":6,"code":"FFOREST-REF-214","stale_eq_changed":true},"observed":{"ok":false,"code":"FFOREST-REF-214","exit":6,"stale_eq_changed":true,"next_actions":1},"verdict":"pass","exit_code":6}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"unknown_retry_9","input_sha256":"ed70d5a0d00c97023347e67f52e39e338f560f9b99b9d51bac45629ed1abb563","expected":{"exit":9,"handler_calls":0},"observed":{"ok":false,"state":"unknown","exit":9,"handler_calls":0},"verdict":"pass","exit_code":9}
+{"ts":"2026-12-25T14:40:50Z","bead":"BD-306","step":"changed_intent_prepared_and_reserved","input_sha256":"0d890f0326742897cd930cd38b260fe79159896d63804c67063935374c00db5a","expected":{"prepared":0,"reserved":6},"observed":{"prepared":{"ok":true,"amended":true,"history_len":2,"exit":0},"reserved":{"ok":false,"code":"FFOREST-REF-314","exit":6}},"verdict":"pass","exit_code":0}
+STEP_END: 02_e2e_wave16 rc=0 elapsed=5s
+==========================================
+STEP_START: 03_clippy_wave16
+    Checking fforest-cli v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-cli)
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+    Checking xtask v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 23.57s
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-landbase)
+    Checking fforest-ingest v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/ingest/crates/fforest-ingest)
+    Finished `dev` profile [unoptimized] target(s) in 11.88s
+STEP_END: 03_clippy_wave16 rc=0 elapsed=36s
+==========================================
+STEP_START: 04_xtask_static_checks
+check-generated: ok: 4 deterministic artifacts
+XTASK_CHECK	check-allowlist	exit=0
+XTASK_CHECK	check-artifacts	exit=0
+XTASK_CHECK	check-caps	exit=0
+XTASK_CHECK	check-contracts	exit=0
+XTASK_CHECK	check-crossings	exit=0
+XTASK_CHECK	check-deny	exit=0
+XTASK_CHECK	check-features	exit=0
+XTASK_CHECK	check-formats	exit=0
+XTASK_CHECK	check-generated	exit=0
+XTASK_CHECK	check-layers	exit=0
+XTASK_CHECK	check-licences	exit=0
+XTASK_CHECK	check-names	exit=0
+XTASK_CHECK	check-refusals	exit=0
+XTASK_CHECK	check-registries	exit=0
+XTASK_CHECK	check-runtime-ids	exit=0
+XTASK_CHECK	check-stack	exit=0
+XTASK_CHECK	check-verbs --static	exit=0
+XTASK_CHECK	check-close-reasons	exit=0
+   check-close-reasons: pass ff-wp-02-zuc.2 (no plan BeadId): docs/delivery/artifacts/38ef18303f858057832ec111e3514540cae7b169b51e793b733cc3bf00b193da from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym --all-targets --no-fail-fast
+   check-close-reasons: pass ff-wp-05-5uf.10 (no plan BeadId): docs/delivery/artifacts/f9461e2995148eb83e5d4b2430b29f47945f7d50b55bf351c1ec63f877338fe8 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand
+   check-close-reasons: pass ff-wp-05-5uf.11 (no plan BeadId): docs/delivery/artifacts/d517629528c4e98d6cf7784844aac2b4d0847b14359a6dfb3dd6fee61ef1648d from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand
+   check-close-reasons: pass ff-wp-05-5uf.12 (no plan BeadId): docs/delivery/artifacts/55d321b97f572aba2fe0a6ce5a3392fc5057c2abdf551f181191a02fa2406d06 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market -p fforest-cli --test stand_cash 
+   check-close-reasons: pass ff-wp-05-5uf.14 (no plan BeadId): docs/delivery/artifacts/b741c1c8150788971f4d00395c450cedca7428e18d72704c8b4010a07b0c653a from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --no
+   check-close-reasons: pass ff-wp-05-5uf.16 (no plan BeadId): docs/delivery/artifacts/8b0d444a8ab8b5000762822d79a6c30e7cb4bc516b7611efca94b323260193fc from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.18 (no plan BeadId): docs/delivery/artifacts/c00cad2f549239e62287d7314f233671702874f7412f380679557d1876a4b576 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.19 (no plan BeadId): docs/delivery/artifacts/edfb83668fcb1be9929e1de9331a3ac033b588e907ab2018c6fe64698b9b1a32 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.2 (no plan BeadId): docs/delivery/artifacts/7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --no-fail-fast -- --noc
+   check-close-reasons: pass ff-wp-05-5uf.20 (no plan BeadId): docs/delivery/artifacts/c4f963fd8cfad553067ebd4d42e7249b5e8221e5f59ff6385f620fafb1c3c72e from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.21 (no plan BeadId): docs/delivery/artifacts/fc97bfe9fc7309e621a4eaffef11bc979df055b696e144688c1902cb4ced6560 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.22 (no plan BeadId): docs/delivery/artifacts/2f105e8f6af3f87486083f495e2df9aba479cbe4311e8c15b48a8e2ecc5b4e2d from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --te
+   check-close-reasons: pass ff-wp-05-5uf.23 (no plan BeadId): docs/delivery/artifacts/717ee45db2168dd604772d34926ba248fb8df20d300139a9642c0d3bfc533d7e from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --all-targets --no-fail-fast -- -
+   check-close-reasons: pass ff-wp-05-5uf.24 (no plan BeadId): docs/delivery/artifacts/0437461094c91a8a2f32e2e69a13c64a3b75eb36935826355f50b013ff5f9374 from cargo test -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.i
+   check-close-reasons: pass ff-wp-05-5uf.25 (no plan BeadId): docs/delivery/artifacts/daffa1a84fae9f46e6742b6ba03713dbd9a1b634328441e71993c2dda00fec22 from cargo test -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.i
+   check-close-reasons: pass ff-wp-05-5uf.26 (no plan BeadId): docs/delivery/artifacts/daffa1a84fae9f46e6742b6ba03713dbd9a1b634328441e71993c2dda00fec22 from cargo test -j 2 --locked --config profile.dev.debug=0 --config profile.dev.incremental=false --config profile.test.debug=0 --config profile.test.i
+   check-close-reasons: pass ff-wp-05-5uf.27 (no plan BeadId): docs/delivery/artifacts/3dfe32d70f4479a447043e7e030f320b055556241051bc898d3e4d9adfbe467a from cargo test -j 2 --target-dir /Users/jemanuel/projects/.ff-stand-check.5N3SJJNU/source/target --locked --config profile.dev.debug=0 --config profil
+   check-close-reasons: pass ff-wp-05-5uf.28 (no plan BeadId): docs/delivery/artifacts/876ceb44eb75014bc77a8ff4e0eabf0b990804e3c2225e07bcefa1632022b3a8 from cargo test -j 2 --target-dir /Users/jemanuel/projects/.ff-stand-check.wABCe056/source/target --config build.build-dir='/Users/jemanuel/projects/.f
+   check-close-reasons: pass ff-wp-05-5uf.3 (no plan BeadId): docs/delivery/artifacts/7e918d3cc45d76dc3211fb6195dd5ad7d3a5032f0467a1e11ffa1fb2d4af050f from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --no-fail-fast -- --noc
+   check-close-reasons: pass ff-wp-05-5uf.5 (no plan BeadId): docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --
+   check-close-reasons: pass ff-wp-05-5uf.50 (no plan BeadId): docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.51 (no plan BeadId): docs/delivery/artifacts/177dbe02d614149cdf268ec372d625c8c291904f80bdd2627ef95a212e0410d8 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.52 (no plan BeadId): docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.53 (no plan BeadId): docs/delivery/artifacts/65bc9d5303abd13e42e511275bf5490515fe00a702a3fadddaefa5b39085d36b from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.54 (no plan BeadId): docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.55 (no plan BeadId): docs/delivery/artifacts/e9e27760efa301602a82dcdb474e869957db1ffd4b0231d0790b84431c45ba85 from cargo test -j 2 --locked --no-fail-fast --target x86_64-unknown-linux-gnu --config profile.dev.debug=0 --config profile.dev.incremental=false -p f
+   check-close-reasons: pass ff-wp-05-5uf.6 (no plan BeadId): docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand 
+   check-close-reasons: pass ff-wp-05-5uf.7 (no plan BeadId): docs/delivery/artifacts/f6fb3f6386ca6661d12a9530ae72f3ab018efbf223c26fc3291987ee2be8fa10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --
+   check-close-reasons: pass ff-wp-05-5uf.8 (no plan BeadId): docs/delivery/artifacts/c4e671b38ee81f6168196572bfcd695d041d2041f75300e8586285d2ef974aa2 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-market --lib --tests --no-fail-fast -- --
+   check-close-reasons: pass ff-wp-05-5uf.9 (no plan BeadId): docs/delivery/artifacts/c4e671b38ee81f6168196572bfcd695d041d2041f75300e8586285d2ef974aa2 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --lib --tests --example forest_stand 
+   check-close-reasons: pass ff-wp-07-i05.4 (no plan BeadId): docs/delivery/artifacts/5df06a878ebfdb66af83f345e223bde9d30675450dfe1f2226117207d2af2f4e from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --ex
+   check-close-reasons: pass ff-wp-07-i05.5 (no plan BeadId): docs/delivery/artifacts/339fa61270d6c2c50f17f0ec1777f6e06efd775983629f72c0b36ff8d81efc5a from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --ex
+   check-close-reasons: pass ff-wp-07-i05.6 (no plan BeadId): docs/delivery/artifacts/4fbe8ec8904660ede1b51943bda2ef4a178667a8e899f6f76b340ff6d928a04d from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-gym -p fforest-cli -p fforest-market --ex
+   check-close-reasons: pass ff-wp-07-i05.7 (no plan BeadId): docs/delivery/artifacts/d87d3181a9eaa8ba6b5c8ceabd65741c46471acaec6498e9b51c2793a413e57f from cargo test -j 2 --target-dir /Users/jemanuel/projects/.ff-stand-check.AsFlWdpY/source/target --config build.build-dir='/Users/jemanuel/projects/.ff
+   check-close-reasons: pass ff-wp-08-w8c.10 (no plan BeadId): docs/delivery/artifacts/a61ac5d91aa77efbef5ba5116d206b707cd4927f855b0a5259e866238ccbd557 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no
+   check-close-reasons: pass ff-wp-08-w8c.11 (no plan BeadId): docs/delivery/artifacts/cdee762b5f5cdc253327c39651d05ffdacca6204f8dd9753bc761fecf1681af0 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no
+   check-close-reasons: pass ff-wp-08-w8c.12 (no plan BeadId): docs/delivery/artifacts/304b4e8e73c1e42445bb5346a22e6431df2ab779fccd53678238b9912df081c1 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no
+   check-close-reasons: pass ff-wp-08-w8c.13 (no plan BeadId): docs/delivery/artifacts/def29f7fed4b6ff2fe7093f289b76cc69e691e0d03e0279ab56ef7fe996debba from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no
+   check-close-reasons: pass ff-wp-08-w8c.14 (no plan BeadId): docs/delivery/artifacts/02c0813b4b23d5a0c9b037e6a28b9ca90152a43b7c78fcfcad08903132aa81c1 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no
+   check-close-reasons: pass ff-wp-08-w8c.7 (no plan BeadId): docs/delivery/artifacts/c96cbb48135dff7574566451316c4bd79c00fefac7a2002ffc122cc37bff295c from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast -- --tes
+   check-close-reasons: pass ff-wp-08-w8c.8 (no plan BeadId): docs/delivery/artifacts/a61ac5d91aa77efbef5ba5116d206b707cd4927f855b0a5259e866238ccbd557 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-
+   check-close-reasons: pass ff-wp-08-w8c.9 (no plan BeadId): docs/delivery/artifacts/a61ac5d91aa77efbef5ba5116d206b707cd4927f855b0a5259e866238ccbd557 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-ledger -p fforest-cli --all-targets --no-
+   check-close-reasons: pass ff-wp-09-zki.4 (no plan BeadId): docs/delivery/artifacts/dd74addd324c12abb59b3ea75b3be8fa4bfc13560afd06e141865aabec9e0c10 from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p fforest-cli --all-targets --no-fail-fast
+   check-close-reasons: pass ff-wp-10-o5t.7 (no plan BeadId): docs/delivery/artifacts/f1c73815beb2675d17b918207414e73dfc92b39be8fcbdf10284e497d3995c4b from cargo test -j 2 --locked --config profile.test.debug=0 --config profile.test.incremental=false -p xtask --lib --no-fail-fast
+   check-close-reasons: 980 rows, 334 closed: 334 pass, 0 failures; 646 open rows unchecked
+XTASK_CHECK	check-claims	exit=0
+XTASK_SUMMARY	passed=19/19	failed=[]
+STEP_END: 04_xtask_static_checks rc=0 elapsed=19s
+==========================================
+WAVE16_VERIFY_SUMMARY (host=Linux-x86_64):
+01_unit_and_doc_wave16	rc=0	11s
+02_e2e_wave16	rc=0	5s
+03_clippy_wave16	rc=0	36s
+04_xtask_static_checks	rc=0	19s
+
+  2026-12-25T14:41:46.563437Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 94256ms, confirmation_ms: 40
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+  2026-12-25T14:41:46.601611Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-25T14:41:46.744986Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340 on ts1
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-25T14:41:46.745215Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-25T14:41:46.869147Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 75685941, total_timeout_ms: 103000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-25T14:41:46.869360Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-25T14:41:47.931664Z  INFO rch::transfer: Artifacts retrieved in 1186ms (12 files, 16688485 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-25T14:41:47.932576Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(9)
+
+  2026-12-25T14:41:48.823899Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 12 files, 16688485 bytes in 1186ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[W] Worker: ts1 | Job: j-30168639152379390
+[T] Total: 97.7s (sync 2.2s, build 94.3s, artifacts 1.2s)
+^ Sync: 65.9 MB in 2.2s (29.4 MB/s)
+[C] Compile: 94.3s
+v Artifacts: 15.9 MB in 1.2s (13.4 MB/s)
+[T] Cache: MISS
++------------ [OK] Build Successful -------------+
+| Duration: 1.6m (v 84% faster vs previous 9.9m) |
+| Artifacts: 12 files (15.9 MB)                  |
+| Worker: ts1                                    |
+| Cache: MISS (warming cache)                    |
+| Time: 2026-12-25 14:41:49                      |
++------------------------------------------------+
+[RCH] remote ts1 (103.2s)
+[RCH] clean-overlay receipt: base=4c7ac9782a33428901b83eeb2ee62cf73f5a7e64 overlay-fingerprint=1d014576aaa89239e607adb1aa1b76b3669502ce1f124c7823fabe5abf5e8fe5 tree=1b512240c639a61b74417f88c27a084ef120e6de
+
+=== OVERLAY SHA-256 MANIFEST (29 FILES) ===
+b26427f90688277e11c2cae8161001a1a6fd2b015c81d57ecc94ade24e458bcf  registries/refusals.toml
+24578361e86bac57c8d8a8ae90fcdb50b26e52b6336a1a71f3933652b0f7c8fe  registries/verbs.toml
+d25a6450b09c7d66dbcac9edb683e86e2e1a28b68e8f14ce2deafdb545288424  crates/fforest-core/src/refusal/catalogue.rs
+b571515e78ed883ca628a95df6156fa88ef71d33d4580d3c53a3228b5a4814d7  crates/fforest-core/src/refusal/rows.rs
+5c123d889b9393a2b98a317dce9e2d3cdc09acbcb34b375bf9deac7f957db829  crates/fforest-core/src/refusal/tests.rs
+421b7944344a5f1f484eae7c9a71c889bc14ec3a995f0504b759b22b18165fd9  crates/xtask/CONTRACT.md
+915f7043a1bb7d71c9aafb5fb892c7fd56c7133b6c4e311340ed865475f2e3d1  crates/xtask/src/lib.rs
+50b3872527a85f4d1870a0cee58828fbcf7e8f1088c4d180a13fee6296a1fc96  crates/xtask/src/main.rs
+741e5239e22337b7654691ada56f453774c1fb6b55e2335d316638a2014aedc8  crates/xtask/src/ci.rs
+b1299d11697a1869da000998142315af351d57797b3f33e9eee38263da028568  crates/xtask/src/ci/tests.rs
+297f205890193bf1d628d983090ca708f8dbeb64ed550d8705f9eb3eb30df3a3  crates/xtask/src/gen.rs
+d5f49dfa8f46d86c8401ba184b2411f1aa17eafc7bf7b3b202f02dcd8a4c6c05  crates/xtask/src/check_dry_run.rs
+639d26d7f522a5479cda1d2291ff710c250b0fde7ab6df4517e3deacce703987  crates/fforest-cli/CONTRACT.md
+cce6daed10d0a2b62cc125dcf8c7b663cb2b343eb94ddbeb9e6a19e7614314c7  crates/fforest-cli/src/lib.rs
+87a311aa120548c71bdd075f7f959871c703bb5484eeaf4b83523cf4e4333d72  crates/fforest-cli/src/envelope.rs
+085dfa986222b0ddbd7c92b778ffc3390329444c1d01c7049125ce1da2edfb8b  crates/fforest-cli/src/data.rs
+f7187f62131a0d40df207dbdb131663c6c2bb93455a759818024857fad4003d9  crates/fforest-cli/src/verbs/generated/table.rs
+42cd4c1562b0af30c04e4a4619c15e28f2609423b6e5e0a036dcc46515462038  crates/fforest-cli/src/next_actions.rs
+99909a98b3966f64d4bdac2e413a6fb1b496bb880738239d8033dea5e618448a  crates/fforest-cli/src/untrusted.rs
+7df84fa3609ccf71594c6e111344e2423efee5a24e630b7a349ff6e9124316aa  crates/fforest-cli/src/occurrence.rs
+030d273f3adb57b09ea2a20efae68618e603d568df5b055a94229c7a8bf19ca7  crates/fforest-cli/src/dispatch.rs
+de4d106181d6ef8baf8b0c576a5a6115b5d20cc29a6706659e4cdd8d338c9b5b  crates/fforest-cli/tests/fixtures/occurrences.rs
+202dc80330b4989b98c1306861d3536b980fc97666e8777d2d6d87d6e2fad820  crates/fforest-cli/tests/fixtures/poisoned_import/control_bidi.txt
+7c79f2a26be8d38d51c226356ff8b5a9afcb9d01f30c1e9f9a1e23f83d72a9ed  crates/fforest-cli/tests/fixtures/poisoned_import/embedded_cmd.txt
+60ef92c7b7b4951a455e25b2c4c8928df60fc2da9d55d2d1335c3e616dab9151  crates/fforest-cli/examples/untrusted_probe.rs
+9476f869fe7ae70bdef1d39bb39e297394061d2a230ab9d276abff0045b21906  crates/fforest-cli/examples/dry_run_probe.rs
+132b86bee432430d93a0767ec3732e10a7daa7078dc8d505c03e216147c6350c  ingest/crates/fforest-ingest/src/leaves.rs
+59c78191be304edd7ead4c215692670854a2d30a1c062c656f01395e02c259f2  e2e/untrusted.sh
+0eb920df88fc4a661d57d3d4916c1c4bfa79a4b13675c76f81d508a97a30eaf0  e2e/dry_run.sh

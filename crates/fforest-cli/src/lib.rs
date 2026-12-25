@@ -3,12 +3,16 @@
 //! Leaf payloads use canonical P-8 JSON; the M1 execution envelope is not built.
 
 pub mod data;
+pub mod dispatch;
 pub mod envelope;
 pub mod explain;
 pub mod forest;
 pub mod handlers;
 pub mod jobs;
+pub mod next_actions;
+pub mod occurrence;
 pub mod refusal_render;
+pub mod untrusted;
 pub mod verbs;
 
 use fforest_core::canonical::{self, Canonical, Value};

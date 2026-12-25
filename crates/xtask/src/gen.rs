@@ -229,7 +229,7 @@ pub fn render(root: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
             flags.push("--limit".into());
             flags.push("--cursor".into());
         }
-        if row.dry_run == verbs::DryRun::Available {
+        if matches!(row.dry_run, verbs::DryRun::Available | verbs::DryRun::Required) {
             switches.push("--dry-run".into());
         }
         let mut cmd_aliases = Vec::new();

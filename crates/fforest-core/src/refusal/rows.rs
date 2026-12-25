@@ -7,7 +7,7 @@ pub const OWNED_CODES: &[u16] = &[
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
-    274, 275, 276, 304, 308, 316, 319, 322, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
+    274, 275, 276, 304, 308, 314, 316, 319, 322, 323, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
     532, 533, 537, 538, 539, 553, 613, 618, 620, 621, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708,
     709, 710, 711, 712, 714, 715, 717, 718,
 ];
@@ -143,9 +143,11 @@ pub const REF_275: RefusalCode = RefusalCode(275);
 pub const REF_276: RefusalCode = RefusalCode(276);
 pub const REF_304: RefusalCode = RefusalCode(304);
 pub const REF_308: RefusalCode = RefusalCode(308);
+pub const REF_314: RefusalCode = RefusalCode(314);
 pub const REF_316: RefusalCode = RefusalCode(316);
 pub const REF_319: RefusalCode = RefusalCode(319);
 pub const REF_322: RefusalCode = RefusalCode(322);
+pub const REF_323: RefusalCode = RefusalCode(323);
 pub const REF_325: RefusalCode = RefusalCode(325);
 pub const REF_329: RefusalCode = RefusalCode(329);
 pub const REF_330: RefusalCode = RefusalCode(330);
@@ -1819,6 +1821,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retired_by: vec![],
         },
         RefusalRow {
+            code: RefusalCode(314),
+            name: "Same occurrence id, changed intent".into(),
+            exit: ExitCode(6),
+            retryable: false,
+            retry_after_s: None,
+            owner: "28.14".into(),
+            fix_cmd: Some("fforest effect show <digest>".into()),
+            docs: DocAnchor("robot-docs#FFOREST-REF-314".into()),
+            what: "Same occurrence id, changed intent".into(),
+            fix_hint: "Inspect the existing occurrence with fforest effect show <digest>; amend only while Prepared, or issue a new occurrence id after Reserved.".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
             code: RefusalCode(316),
             name: "Receipt kind carries no release authority".into(),
             exit: ExitCode(7),
@@ -1859,6 +1876,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-322".into()),
             what: "Locked verb: name above the milestone ceiling".into(),
             fix_hint: "This verb is locked above the active milestone ceiling and absent from discovery; use only verbs available at the active milestone (see fforest --help).".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(323),
+            name: "Untrusted text in a command position".into(),
+            exit: ExitCode(7),
+            retryable: false,
+            retry_after_s: None,
+            owner: "28.14".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-323".into()),
+            what: "Untrusted text in a command position".into(),
+            fix_hint: "Imported text is confined under x-fforest-untrusted and may not appear in command position; pass it as data instead.".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

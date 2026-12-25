@@ -3,9 +3,10 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, api_listing, artifacts, caps, cards, ci, claims, close_reasons, contracts, crossings,
-    deny, det, drift, features, formats, gates, r#gen, layers, licences, lifts, names, partners,
-    pins, planted, programs, refusals, registries, runtime_ids, schedule, seal, stack, verbs,
+    allowlist, api_listing, artifacts, caps, cards, check_dry_run, ci, claims, close_reasons,
+    contracts, crossings, deny, det, drift, features, formats, gates, r#gen, layers, licences,
+    lifts, names, partners, pins, planted, programs, refusals, registries, runtime_ids, schedule,
+    seal, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -34,6 +35,7 @@ commands:
   check-features  [--root <dir>] [--json]
   check-lifts     [--root <dir>] [--origin <clone>] [--offline] [--json] [--lift <id>]...
   check-verbs     --static [--root <dir>] [--registry <path>] [--drift-record <path> --drift-probe <path>]
+  check-dry-run   [--root <dir>] [--registry <path>] [--skip-generated]
   check-claims    [--root <dir>]
   check-partners  [--root <dir>] [--registry <path>] [--beads <path>] [--capabilities <path>]
   check-programs  [--root <dir>]
@@ -76,6 +78,7 @@ fn main() -> ExitCode {
         Some("check-features") => features::check_command(&args[1..]),
         Some("check-lifts") => lifts::check_command(&args[1..]),
         Some("check-verbs") => verbs::check_command(&args[1..]),
+        Some("check-dry-run") => check_dry_run::check_command(&args[1..]),
         Some("check-claims") => claims::check_command(&args[1..]),
         Some("check-partners") => partners::check_command(&args[1..]),
         Some("check-programs") => programs::check_command(&args[1..]),

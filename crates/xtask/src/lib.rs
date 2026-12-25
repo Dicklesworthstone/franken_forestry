@@ -41,6 +41,7 @@ mod blake3_b3sum;
 pub mod capabilities;
 pub mod caps;
 pub mod cards;
+pub mod check_dry_run;
 pub mod ci;
 pub mod claims;
 pub mod close_reasons;

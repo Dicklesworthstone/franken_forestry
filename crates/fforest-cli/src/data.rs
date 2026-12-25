@@ -476,15 +476,16 @@ pub fn quarantine(args: &Invocation) -> Result<Value, Failure> {
 pub fn corpus_build(args: &Invocation) -> Result<Value, Failure> {
     let tier = args.required("--tier")?;
     let out = args.required("--out")?;
-    invoke_ingest_leaf(
-        "corpus-build",
-        vec![
-            "--tier".to_owned(),
-            tier.to_owned(),
-            "--out".to_owned(),
-            out.to_owned(),
-        ],
-    )
+    let mut leaf_args = vec![
+        "--tier".to_owned(),
+        tier.to_owned(),
+        "--out".to_owned(),
+        out.to_owned(),
+    ];
+    if args.flags.contains_key("--dry-run") {
+        leaf_args.push("--dry-run".to_owned());
+    }
+    invoke_ingest_leaf("corpus-build", leaf_args)
 }
 
 /// `fforest data corpus audit` — audits an `FMT-CORPUS-1` manifest.

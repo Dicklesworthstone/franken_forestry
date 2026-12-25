@@ -3,6 +3,7 @@
 //! Leaf payloads use canonical P-8 JSON; the M1 execution envelope is not built.
 
 pub mod brief;
+pub mod ceiling;
 pub mod claim_why;
 pub mod data;
 pub mod dispatch;

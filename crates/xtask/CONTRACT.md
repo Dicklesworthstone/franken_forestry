@@ -59,6 +59,14 @@ on staleness. `xtask check-verbs --static` additionally verifies non-empty `exam
 on every `registries/verbs.toml` row and resolves every `robot-docs#<anchor>` reference across
 `registries/refusals.toml` and `registries/verbs.toml` (`FFOREST-REF-218`, exit 8).
 
+### Claim-ceiling registry generator (`BD-315`, `§40.1`, `§40.7`)
+
+`xtask gen claim-ceiling` and `xtask check-generated` (including `--claim-ceiling-only`) hash each
+of the 18 rows in `planning/plan_parts/P7_lead.md` §40.7 with SHA-256, translate every
+`(row_sha256, milestone)` cell through the reviewed map (refusing unmapped row edits with
+`FFOREST-REF-218`), and emit deterministic sorted §30.6 TOML at `registries/claim_ceiling.toml`
+(excluding the six constant-false no-claim flags row; `FFOREST-REF-528` exit 8 on drift).
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

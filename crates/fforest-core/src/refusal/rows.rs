@@ -1992,7 +1992,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retryable: false,
             retry_after_s: None,
             owner: "11.5".into(),
-            fix_cmd: None,
+            fix_cmd: Some("fforest robot-docs ceiling".into()),
             docs: DocAnchor("robot-docs#FFOREST-REF-492".into()),
             what: "ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)".into(),
             fix_hint: "Inspect the active claim ceiling and the milestone required to lift it.".into(),

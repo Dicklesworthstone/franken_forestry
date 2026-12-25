@@ -696,6 +696,19 @@ via `placement.toml` / `LOCKED_ABOVE_CEILING` and projected as MCP resources und
 Exercised via `robot_docs::tests`, `robot_docs_probe`, `xtask::gen::schema_fences::tests`, and
 `e2e/robot_docs.sh`.
 
+### Claim-ceiling registry loader and `G-CEIL-1` render guard (`BD-315`)
+
+Layer-U `ceiling` decodes the generated `registries/claim_ceiling.toml` (§40.1 / §40.7) via the
+§30.6 closed TOML subset (`FFOREST-REF-527` outside subset, `FFOREST-REF-218` exit 8 on duplicate
+keys, invalid milestones, or invalid `requires` invariants), lists `Requires` rows by `GateId`
+for closure projection, loads imported `CELL-EVID` `GateMeasurementRecord`s strictly at or below
+the report anchor's `CELL-EVID` sequence via `fforest-ledger` (zero dependency on `fforest-verify`),
+and enforces `G-CEIL-1` (`FFOREST-REF-492`, exit 3, `fix_cmd = robot-docs ceiling`) on missing
+rows, `Denied`, missing/non-`Pass`/future-milestone gate records, wrong scope (exact match only),
+and `fs1-value-nipf` presented as `robust-class-headroom` even after `GATE-VALUE-01` Pass, feeding
+`ceiling_allows` into `EpistemicFold`. Exercised via `ceiling::tests`, `claim_ceiling_probe`,
+`xtask::gen::claim_ceiling::tests`, and `e2e/claim_ceiling.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

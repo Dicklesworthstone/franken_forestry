@@ -2269,6 +2269,7 @@ name = "ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)"
 exit = 3
 retryable = false
 owner = "11.5"
+fix_cmd = "fforest robot-docs ceiling"
 docs = "robot-docs#FFOREST-REF-492"
 what = "ClaimAboveCeiling: above the milestone ceiling (P7 G-CEIL-1)"
 fix_hint = "Inspect the active claim ceiling and the milestone required to lift it."

@@ -277,6 +277,7 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         308 => Some("fforest world show"),
         314 => Some("fforest effect show <digest>"),
         329 => Some("fforest effect status <digest>"),
+        492 => Some("fforest robot-docs ceiling"),
         553 => Some("fforest doctor --json"),
         _ => None,
     };

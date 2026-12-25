@@ -525,6 +525,24 @@ and a zip of the source.
       answer still fails the figure. A new smoke check cuts the engine off
       and fails on that version in Chrome; the fixed one passes it in all
       three browsers.
+    - [x] Send the site packed as tightly as brotli packs. The edge packs on
+      the fly: the engine went to Chrome at 495 KB as zstd, and brotli at
+      its best makes it 387. The build now writes NAME.br beside every
+      text file (257 of them, a few seconds), and worker.js sends that copy
+      with the file's own type, its own validators and Vary. Live, the
+      engine goes out at 387 KB, the largest script at 108 KB (136), the
+      basket at 44 KB (53), the county data at 168 KB, whatever the
+      browser lists; a gzip-only client still gets gzip, and every body
+      decodes to the build's bytes (packcheck: 48 of 49, the one miss
+      below). Over 1.6 Mbit/s and 150 ms, paired: the hero live at 6.15 to
+      6.54 s against 7.02 to 7.35, the first paint at 1.22 to 1.29 s
+      against 1.44 to 1.47 (three pairs).
+    - [ ] Pages still go out as the edge packs them: it unpacks text/html
+      from the Worker, drops its validator, and packs it again (home page
+      143 KB as zstd, 134 as brotli, against 100). Not email obfuscation,
+      server-side excludes or HTTPS rewrites: all three off for ten
+      minutes changed nothing, and they are back on. A page has no
+      validator, so it is fetched whole on each visit, as before.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

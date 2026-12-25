@@ -2,6 +2,8 @@ import { blurbs } from "./blurbs";
 import { calculator } from "./calculator";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
 import { bytes as engineBytes, kilobytes } from "./engine/bake";
 import { headline, home, homeNav } from "./home";
 import { questions } from "./questions";
@@ -205,3 +207,18 @@ console.log(
   `Built plan ${version}: ${entries.length} reader entries, ${definitions.size} linked identifiers, ${bytes.length} Markdown bytes, a ${kilobytes} KB engine.`,
 );
 if (process.argv.includes("--index")) await Bun.$`${join(root, "node_modules/.bin/pagefind")} --site ${out} --quiet`;
+
+/* Each text file also goes out packed as tightly as brotli packs, beside it, and worker.js sends that copy to a browser
+   that takes brotli. The edge packs on the fly, and less tightly: the engine goes out at 492 KB that packs to 387, the
+   home page at 134 KB that packs to 100. The names must stay in step with PACKED in worker.js. */
+const PACKED = /\.(html|js|css|wasm|json|svg|txt|xml|md)$/;
+const pack = promisify(brotliCompress);
+await Promise.all(
+  [...new Bun.Glob("**/*").scanSync({ cwd: out })]
+    .filter((path) => PACKED.test(path))
+    .map(async (path) => {
+      const raw = readFileSync(join(out, path));
+      const params = { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length };
+      writeFileSync(join(out, `${path}.br`), await pack(raw, { params }));
+    }),
+);

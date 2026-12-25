@@ -50,6 +50,10 @@ name = "kill_cal1_drill"
 required-features = ["t-layer"]
 
 [[example]]
+name = "kill_grow_cost_probe"
+required-features = ["t-layer"]
+
+[[example]]
 name = "oracle_gate_probe"
 required-features = ["t-layer"]
 

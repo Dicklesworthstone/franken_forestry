@@ -6,6 +6,7 @@
 //! covariates into each intercept. This does not estimate or authenticate a fit.
 
 mod contract;
+pub mod ff_fallback;
 pub use contract::{
     AxisMember, AxisSelection, CoherenceBundle, CoherenceMode, DataLineage, DdsChain, DdsIn2,
     FamilyError, FluxAxis, FormLineage, GrowthFamily, GrowthKernelRow, GrowthModel, K_BA,

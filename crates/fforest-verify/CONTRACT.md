@@ -596,6 +596,14 @@ central coverage, interval penalties, missing-slot extrema and the distinct auct
 `cargo run -p fforest-verify --example scores_probe` demonstrates driver-projected scoring.
 Registered forecast verbs, FMT-FCST-2 admission and gate evidence remain pending. Canonical `GATE-DATA-01..03`, `GATE-WEDGE-01` records, `docs/adr/BET-5.md`, M1 unarmed `KILL-DATA-03` export, and `docs/delivery/wp03_m0_closure.json` remain pending live captures (`BD-114`, `BD-179`), owner inputs (`OPEN-DATA-1` LA thresholds, `custody/dictionary.toml`), `BD-149`, and `BD-189`.
 
+### `KILL-GROW-COST` M1 evaluation and unarmed kill export (`BD-886`)
+
+Layer-T `gates::kill_grow_cost` evaluates `W_request` in exact `i128` rationals with `[U]`
+bucking-rate accounting, `BD-157` stem-set & host matching, `B3D-WP-06b-107` outcome classification,
+and §36.1 decision-entry + unarmed `KillAssessment` export. Exercised via
+`fforest-verify --features t-layer --lib gates::kill_grow_cost::tests`, `kill_grow_cost_probe`, and
+`e2e/kill_grow_cost_m1.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

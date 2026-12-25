@@ -812,6 +812,15 @@ selection, partial and zero-density cohorts, explicit retention, small residuals
 openings, packing effects, stale context rejection, untouched neighboring stands and atomic
 late-record failures. These tests use supplied synthetic terms and prescriptions.
 
+### Contingent `KILL-FF-GROWTH` empirical yield-table fallback (`BD-847`)
+
+`families::ff_fallback` fits pure K1 interval-bounded empirical FIA yield-table members across the
+four untreated axes (`DiameterGrowth`, `HeightGrowth`, `BackgroundMortality`, `Ingrowth`) on frozen
+training cuts only, enforcing `check_holdout_lineage` (`FFOREST-REF-717`) and `Color::Estimated` /
+`EvidenceClass::ModelledCalibrated` bounds; `ff_growth_fallback_select` switches only when
+`KILL-FF-GROWTH` has fired. Exercised via `fforest-growth --lib families::ff_fallback::tests` and
+`e2e/ff_growth_fallback.sh`.
+
 
 ## Split or retirement
 

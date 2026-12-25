@@ -587,6 +587,13 @@ deterministic output and refusal to advertise unsupported protocols. Run cargo t
 cargo test -j 2 -p xtask gen::tests, and cargo run -p xtask -- check-generated.
 These checks do not claim closure of every BD-070/301 acceptance criterion or GATE-PARITY-01.
 
+### Typed-ID explain engine (`BD-811`)
+
+Layer-U `explain` resolves refusal codes (`FFOREST-REF-nnn` / `nnn`), typed IDs loaded dynamically
+from `registries/ids.toml` with `>= 12`-hex abbreviation expansion, `CertRef` plan-cert-only guard,
+milestone ceiling masking (`322`), and `DecodedId` replies for prefixed IDs without an explain verb.
+Exercised via `fforest-cli --lib explain::tests`, `explain_probe`, and `e2e/explain.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

@@ -621,6 +621,14 @@ codecs/frames (BD-865), `peer`, `millkey`, `arena::{layout,probe,protocol,seal,t
 `bounded_comparison_probe`, and `episode_cash`. `GATE-SEAL-01` (`registries/attacks.toml`,
 `xtask check-seal`) and `GATE-GYM-*` rows of `registries/gates.toml` measure it.
 
+### `GATE-CAL` sealed challenge conditions (`BD-882`)
+
+Pure K4 `r#gen::cal_challenges` applies frozen `FMT-CALPLAN-1` legs (`Mortality`, `HaulShock`,
+`MillClosure`) from period 13 through 24, computes exact `MortalityVolume` and `Stumpage` targets
+with `cal_two_mill_kat.json`, and seals realized targets behind `FFOREST-REF-601` (exit 7).
+Exercised via `fforest-gym --lib cal_challenges::tests`, `cal_challenges_probe`, and
+`e2e/cal_challenges.sh`.
+
 ## Split or retirement
 
 At M2 the arena boundary splits (§31.4); its contract moves with the parts.

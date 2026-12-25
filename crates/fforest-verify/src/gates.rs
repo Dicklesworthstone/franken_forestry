@@ -14,6 +14,7 @@ pub mod data03;
 pub mod fcst02;
 pub mod kill_cal1;
 pub mod kill_data;
+pub mod kill_grow_cost;
 pub mod live01;
 pub mod wedge01;
 pub mod wedge_fixture;

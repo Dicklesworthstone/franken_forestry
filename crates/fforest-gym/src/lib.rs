@@ -3,6 +3,7 @@
 pub mod arena;
 pub mod baselines;
 pub mod env;
+pub mod r#gen;
 pub mod millkey;
 pub mod peer;
 pub mod policy;

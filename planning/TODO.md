@@ -225,9 +225,15 @@ and a zip of the source.
             only one started on the tips (-0.82); it rose into the bowl
             (-0.51) within 0.7 s as the jaws closed to 0.77. The prediction
             holds: the lock is what kept logs on the tips.
-          - [ ] The full judge, 36 pairs against build 49 with the bars in
-            the note, is running. Even if it passes, F stays off the page
-            until a source supports a grip that low at a bitten tip.
+          - [x] The full judge (2026-12-25), 36 pairs against build 49:
+            F is within every bar. Steep swings 134 against 186 (bar 186),
+            empty grabs 615 against 567 (bar 623), time 32,004 against
+            33,162 s (bar 36,478), dropped 128 against 132 (bar 132), none
+            unfilled. Fewer steep swings and drops, 8% more empty grabs.
+            F still stays off the page: the code's own reason for the tips'
+            grip is that a tip sinks into the wood and would have to tear it
+            to slip, and F keeps that reason while giving the tip the grip
+            of a face that slides.
           - [ ] Find a source for a tip's hold on bark. A search (2026-12-25)
             found none for bark on steel. The abstracts found give sawn pine
             on steel from 0.1 (slash pine, smooth steel, static) to 0.263
@@ -235,7 +241,17 @@ and a zip of the source.
             spruce logs with bark holding more than peeled ones only in their
             first week. A tine that has bitten in holds by its bite as well,
             which none of them measures, so neither 0.807 nor 0.45 has a
-            source yet.
+            source yet. A second search (2026-12-25) found two measurements
+            of round wood. On ship decks (Andersson and Sökjer-Petersen,
+            Practical Tests with Timber Deck Cargoes, MariTerm for TIMRA,
+            2008), logs on a wet painted steel sheet slid at 21 degrees
+            (0.38), on plywood at 32 (0.62) and on other logs at 38 (0.78),
+            one tilt each, as the report itself warns. Heppelmann, Labelle
+            and Wittkopf (Forests 10(7) 568, 2019) pulled spruce logs over
+            other logs: with bark 10.52 N/kg static, 7.99 sliding (about
+            1.07 and 0.81), peeled 8.31 and 5.60. Neither is a tip that has
+            bitten in. A source for the bite still has to come from tests of
+            grapples or of a blunt edge pressed into green wood.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it
@@ -578,8 +594,11 @@ and a zip of the source.
       the first, the browser asked again for site.css and site.js (and on
       the home page home.css and the still) before it painted. Live
       before, at phone size on the slow network: a second plan page
-      painted at 0.63-0.67 s after three 304s; a return to the home page
-      at 0.62-0.68 s, its still at up to 1.60 s.
+      painted at 0.63-0.67 s after a 304 for each of its files; a return
+      to the home page at 0.62-0.68 s, its still at up to 1.60 s. Live
+      after (29a207c8, three rounds): 0.46 s, and 0.51-0.53 s with the
+      still at 1.44-1.46 s, every file from the cache (0 bytes). A first
+      visit to the home page is unchanged.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

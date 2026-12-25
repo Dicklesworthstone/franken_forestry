@@ -635,6 +635,17 @@ from `Reserved` onward (`INV-SURF-6`). `data corpus build` exposes derived `--dr
 Exercised via `next_actions::tests`, `untrusted::tests`, `occurrence::tests`, `dispatch::tests`,
 `untrusted_probe`, `dry_run_probe`, `e2e/untrusted.sh`, and `e2e/dry_run.sh`.
 
+### Provenance why and trace walker (`BD-311`)
+
+Layer-U `claim_why` implements the shared lazy provenance DAG walker backing `claim why` and
+`claim trace`: typed `C-<hex>` prefix resolution refusing wrong-kind IDs and absent IDs with
+`FFOREST-REF-110` (exit 2, `brief stand` discovery fix on absent IDs), root world (`114`) and
+clearance (`216`) guards, confidentiality-redacted ancestor truncation (`redacted: true`, parents
+unwalked), wide >64-input `cas_edges` expansion, NL-2 weakest-input analysis ignoring `Audit`
+edges, cheapest-move `next_actions` selection rendered strictly through `BD-305`, and budgeted
+cursor pagination (`Data::Why`, `Data::Trace`). Exercised via `claim_why::tests`,
+`claim_why_probe`, and `e2e/claim_why.sh`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

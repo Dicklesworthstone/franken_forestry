@@ -567,6 +567,17 @@ async function binaryType() {
   await page.close();
 }
 
+/** An engine that never arrives fails the hero with its note, and leaves no error the page did not catch. */
+async function engineLost() {
+  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
+  await page.route("**/assets/engine-*.wasm", (route) => route.abort("failed"));
+  await page.goto("/");
+  await page.locator("#fig-hero[data-failed] .noscript").waitFor();
+  // A promise turned away with nothing yet waiting on it is reported a moment later.
+  await page.waitForTimeout(500);
+  await page.close();
+}
+
 /** A failed scene download must leave a working map and keyboard controls. */
 async function flatDispatch() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 393, height: 800 }, reducedMotion: "reduce" }));
@@ -660,6 +671,7 @@ try {
   await firstCutBookmark();
   await savedCuts();
   await binaryType();
+  await engineLost();
   await noWebGL();
   assert.deepEqual(errors, []);
   console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL.`);

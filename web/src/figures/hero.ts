@@ -48,10 +48,11 @@ interface Tree {
   turn: number;
   seed: number;
 }
-/** Planted rows with a clear lane down the middle, where the light comes through. */
-function plant(g: Growth): Tree[] {
+/** Planted rows with a clear lane down the middle, where the light comes through. Where they stand depends only on how
+ *  many trees an acre the plot opens with, so the scene can be built while the engine works; `copies` then gives each
+ *  spot the tree it copies, from the engine's answer. */
+function plant(opening: number) {
   const u = rng(11);
-  const opening = g.years[0]!.trees;
   const row = 3.7;
   const step = 4046.856 / opening / row;
   const spots: Omit<Tree, "row" | "share">[] = [];
@@ -64,20 +65,23 @@ function plant(g: Growth): Tree[] {
         seed: u(),
       });
   const used = spots.slice(0, POOL);
-  // Each measured tree stands for a number of trees an acre, and gets that share of the spots.
-  const rows: { row: number; share: number }[] = [];
-  let owed = 0;
-  for (let r = 0; r < g.count; r++) {
-    const want = (g.each[r * 4 + 2]! / opening) * used.length + owed;
-    const n = Math.round(want);
-    owed = want - n;
-    for (let k = 0; k < n; k++) rows.push({ row: r, share: (k + 0.5) / n });
-  }
-  for (let i = rows.length - 1; i > 0; i--) {
-    const j = Math.floor(u() * (i + 1));
-    [rows[i], rows[j]] = [rows[j]!, rows[i]!];
-  }
-  return used.map((t, i) => ({ ...t, ...(rows[i] ?? rows[0]!) }));
+  const copies = (g: Growth): Tree[] => {
+    // Each measured tree stands for a number of trees an acre, and gets that share of the spots.
+    const rows: { row: number; share: number }[] = [];
+    let owed = 0;
+    for (let r = 0; r < g.count; r++) {
+      const want = (g.each[r * 4 + 2]! / g.years[0]!.trees) * used.length + owed;
+      const n = Math.round(want);
+      owed = want - n;
+      for (let k = 0; k < n; k++) rows.push({ row: r, share: (k + 0.5) / n });
+    }
+    for (let i = rows.length - 1; i > 0; i--) {
+      const j = Math.floor(u() * (i + 1));
+      [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+    }
+    return used.map((t, i) => ({ ...t, ...(rows[i] ?? rows[0]!) }));
+  };
+  return { used, copies };
 }
 /** One of the plot's trees at one January, from the engine's answer. */
 const cellOf = (g: Growth, year: number, row: number, k: number) => g.each[(clamp(year, 0, g.years.length - 1) * g.count + row) * 4 + k]!;
@@ -114,7 +118,7 @@ function breezeOver(across: number, deep: number) {
   };
 }
 
-async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
+async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: Growth }>) {
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const small = innerWidth < 1000;
   const renderer = rendererFor(canvas, false, false);
@@ -129,8 +133,9 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   scene.add(studio.sky());
   studio.aim(new Vector3(0, 9, -14), 52, 95);
 
+  // The build grew the same acre with the same engine, and says how many trees an acre it opens with.
+  const planted = plant(Number(root.dataset.opening));
   /* A belt of uncut pines behind and beside the stand. It stays when the stand is cut. */
-  const trees = plant(first);
   const edge = rng(41);
   const belt = Array.from({ length: EDGE }, (_, i) => {
     const back = i < EDGE * 0.62;
@@ -140,10 +145,10 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
     const young = i % 5 > 1;
     return { x, z: young && back ? FAR - 3 - 18 * edge() : z, h: young ? 2.5 + 5.5 * edge() : 19 + 7 * edge(), seed: edge() };
   });
-  const spots = [...trees, ...Array.from({ length: POOL - trees.length }, () => ({ x: 0, z: 0 })), ...belt];
+  const spots = [...planted.used, ...Array.from({ length: POOL - planted.used.length }, () => ({ x: 0, z: 0 })), ...belt];
   const away = (i: number) => Math.hypot(spots[i]!.x - STAND.x, spots[i]!.z - STAND.z);
   const ids = Array.from({ length: ALL }, (_, i) => i)
-    .filter((i) => i < trees.length || i >= POOL)
+    .filter((i) => i < planted.used.length || i >= POOL)
     .sort((a, b) => away(a) - away(b));
   const [close, middle] = small ? [15, 30] : [18, 44];
   const young = (i: number) => i >= POOL && belt[i - POOL]!.h < 10;
@@ -190,7 +195,9 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
 
   /** When each drawn tree dies or is cut, when it comes down, and whether a crew took it. */
   let ends: { at: number; fall: number; cut: boolean }[] = [];
-  let g = first;
+  let first: Growth;
+  let g: Growth;
+  let trees: Tree[] = [];
   /** Reads a new answer from the engine: which copies die, which are cut, and when. */
   const take = (next: Growth) => {
     g = next;
@@ -214,7 +221,6 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
       return { at: last, fall: last, cut: true };
     });
   };
-  take(first);
 
   let air: Wind | undefined;
   /** Seconds since each tree started to fall, or -1 while it stands. */
@@ -428,8 +434,12 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
   if (matchMedia("(hover: hover)").matches && !reduced)
     root.addEventListener("pointermove", (event) => pointer.set(event.clientX / innerWidth - 0.5, 0.5 - event.clientY / innerHeight), { passive: true });
 
-  pose(true);
   await studio.warm(scene, camera, forest.casters);
+  // Only now does the scene wait for the engine, which has been working all this while in its worker.
+  first = (await answer).value;
+  trees = planted.copies(first);
+  take(first);
+  pose(true);
   fit(
     canvas,
     (w, h, r) => {
@@ -480,9 +490,12 @@ async function drawStand(root: HTMLElement, s: Stand, first: Growth) {
 export default async function (root: HTMLElement) {
   const s: Stand = { clock: START, thin: true, leave: 80, still: reduced };
   let playing = !reduced;
-  const first = await run(ask(s));
-  let g = first.value;
-  const stand = await drawStand(root, s, g);
+  const first = run(ask(s));
+  // The scene waits on the answer only once it is built. Until then a download cut off, as when the reader leaves,
+  // would be reported as an error nothing caught; a failed answer still fails the figure when the scene comes to it.
+  first.catch(() => {});
+  const stand = await drawStand(root, s, first);
+  let g = (await first).value;
   if (!stand) root.dataset.flat = "";
 
   /* ---------- The console ---------- */

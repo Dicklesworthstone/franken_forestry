@@ -506,6 +506,25 @@ and a zip of the source.
       against 2.19 to 2.50). Not shipped. The hero waits on the engine's
       first answer and then 0.8 s of building its scene; that wait is what
       is left.
+    - [x] Build the hero's scene while the engine works. Timed in a marked
+      build: 0.75 to 1.1 s from the hero's script to the engine's first
+      answer, then 0.45 to 0.7 s building the scene, one after the other.
+      Only the rows each tree copies need the answer; where the trees stand
+      needs only the plot's opening trees an acre, which the build reads
+      from the same engine's answer to the same choice and puts on the
+      section. Now the sky, forest, floor and shader warm-up are built
+      while the engine loads, and the trees are posed from its answer.
+      Paired against the live build over 9 Mbit/s and 60 ms: live at 1.46
+      to 1.92 s against 2.05 to 2.11 (four pairs); with the processor
+      slowed four times, 3.36 to 3.41 against 4.19 to 4.29 (three pairs).
+      Every still frame, phone and desktop, first and three later years, is
+      pixel for pixel the same, and so are the labels. The first version
+      failed the WebKit and Firefox smoke: an engine download cut off while
+      the scene was still building was reported as an error nothing caught.
+      The answer is now marked handled when it is asked for, and a failed
+      answer still fails the figure. A new smoke check cuts the engine off
+      and fails on that version in Chrome; the fixed one passes it in all
+      three browsers.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

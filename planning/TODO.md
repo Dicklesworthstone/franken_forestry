@@ -461,6 +461,23 @@ and a zip of the source.
       Chrome none of the 31 fetches one late now (30 faces did), no preload
       goes unused, and §42 lays out in 160 to 163 ms of CPU instead of 281
       to 290. The other 31 pages are unchanged.
+    - [x] Over a slow phone network (150 ms, 1.6 Mbit/s, empty cache),
+      filmed at 390 px, the home page first paints at 1.6 s with an empty
+      dark box where the hero's still goes, and the still pops in all at
+      once at 2.7 to 3.3 s. A copy of the still under half a kilobyte (40
+      and 64 px wide, inline) is now blurred in its place from the first
+      paint, and the still fades in over it once it has loaded. Once the
+      still is in, the copy goes, so the live stand fades in over the still
+      as before; the settled hero is the same to the pixel at 390 and 1440
+      px. `stills.ts` makes the copies with the stills. Without scripts the
+      still shows as it loads.
+    - [x] Looked at the same film for the fonts: Inter arrives at 2.2 to
+      2.5 s and the hero's lede wraps one word differently. A fallback
+      scaled to Inter cannot fix it. Inter's width against Arial goes from
+      105% at 16 px to 97% at 48 px (its optical sizes), so one scaled Arial
+      would widen the headings by 8% before the swap. The system font the
+      page falls back to is already within 1 to 3.6% at every size and
+      weight, and a page cannot scale it. Left as it is.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

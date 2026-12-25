@@ -46,7 +46,7 @@ const browser = await chromium.launch({
 });
 
 /* ---------- The stand, photographed ---------- */
-const HIDE = `header.top,.dock,.hero-copy,.console-wrap,.lineup::after,.hero::after,.hero::before,.skip,.hud-card,.lineup img,.label3d{display:none!important}html{scroll-behavior:auto!important}body::before,body::after{display:none!important}.lineup canvas{opacity:1!important;transition:none!important}`;
+const HIDE = `header.top,.dock,.hero-copy,.console-wrap,.lineup::before,.lineup::after,.hero::after,.hero::before,.skip,.hud-card,.lineup img,.label3d{display:none!important}html{scroll-behavior:auto!important}body::before,body::after{display:none!important}.lineup canvas{opacity:1!important;transition:none!important}`;
 const FULL = (h: number) =>
   `.hero{min-height:${h}px!important;height:${h}px;padding:0!important}.lineup{position:absolute!important;inset:0!important;margin:0!important;aspect-ratio:auto!important}`;
 async function open(w: number, h: number, scale: number) {
@@ -83,17 +83,61 @@ const webp = async (page: Page, png: Buffer, path: string, quality: number) => {
   );
   writeFileSync(path, Buffer.from(data, "base64"));
 };
-for (const [name, w, h, scale] of [
-  ["lineup", 1920, 1056, 1],
-  ["lineup-tall", 540, 590, 2],
+/** A copy of a still `width` pixels wide, which the home page blurs where the still will be until it has loaded. */
+const tiny = async (poster: string, path: string, width: number) => {
+  const page = await browser.newPage();
+  const data = await page.evaluate(
+    async ([src, w]) => {
+      const img = new Image();
+      img.src = `data:image/webp;base64,${src}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = Math.round((w * img.height) / img.width);
+      const g = c.getContext("2d")!;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL("image/webp", 0.7).split(",")[1]!;
+    },
+    [readFileSync(poster).toString("base64"), width] as const,
+  );
+  // Chrome writes the canvas's sRGB profile into the file, half of it at this size, and a picture without a profile is
+  // read as sRGB. Only the picture itself is kept.
+  const file = Buffer.from(data, "base64");
+  for (let i = 12; i < file.length; ) {
+    const n = file.readUInt32LE(i + 4);
+    const end = i + 8 + n + (n & 1);
+    if (file.toString("latin1", i, i + 4) === "VP8 ") {
+      const plain = Buffer.alloc(12 + end - i);
+      plain.write("RIFFxxxxWEBP", "latin1");
+      plain.writeUInt32LE(plain.length - 8, 4);
+      file.copy(plain, 12, i, end);
+      writeFileSync(path, plain);
+      break;
+    }
+    i = end;
+  }
+  if (!existsSync(path)) throw new Error(`No picture in the copy of ${poster}`);
+  await page.close();
+};
+for (const [name, w, h, scale, small] of [
+  ["lineup", 1920, 1056, 1, 64],
+  ["lineup-tall", 540, 590, 2, 40],
 ] as const) {
   const path = join(media, `${name}.webp`);
-  if (!all && existsSync(path)) continue;
-  const page = await open(w, h, scale);
-  await at(page, 2024.5);
-  await webp(page, await page.screenshot({ type: "png" }), path, 0.78);
-  await page.close();
-  console.log("poster", name, `${(statSync(path).size / 1024).toFixed(0)} KB`);
+  const blur = join(media, `${name}-tiny.webp`);
+  const made = all || !existsSync(path);
+  if (made) {
+    const page = await open(w, h, scale);
+    await at(page, 2024.5);
+    await webp(page, await page.screenshot({ type: "png" }), path, 0.78);
+    await page.close();
+    console.log("poster", name, `${(statSync(path).size / 1024).toFixed(0)} KB`);
+  }
+  if (made || !existsSync(blur)) {
+    await tiny(path, blur, small);
+    console.log("poster", `${name}-tiny`, `${statSync(blur).size} bytes`);
+  }
 }
 
 /** The two scenes the cards use: the stand at dawn, and the wood basket with its best plan under way. */

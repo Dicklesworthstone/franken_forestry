@@ -38,6 +38,26 @@
   object-fit: cover;
   transition: opacity 0.9s;
 }
+/* On a slow connection the still comes a second or more after the first paint. Until then a copy of it under a kilobyte,
+   blurred, holds its place, and the still fades in over it once it has loaded. Without scripts it shows as it loads. */
+.lineup {
+  overflow: clip;
+}
+.lineup::before {
+  content: "";
+  position: absolute;
+  inset: -2rem;
+  background: var(--tiny) center / cover;
+  filter: blur(1.1rem);
+}
+.js .lineup img:not([data-loaded]) {
+  opacity: 0;
+}
+/* Gone once the still is in, so that the stand fades in over the still alone, as before. */
+.lineup:has(img[data-loaded])::before {
+  visibility: hidden;
+  transition: visibility 0s 0.9s;
+}
 .lineup canvas {
   opacity: 0;
   touch-action: pan-y;
@@ -58,6 +78,10 @@
     inset: 0;
     margin: 0;
     aspect-ratio: auto;
+  }
+  .lineup::before {
+    background-image: var(--tiny-wide);
+    filter: blur(1.6rem);
   }
 }
 [data-live] .lineup canvas {

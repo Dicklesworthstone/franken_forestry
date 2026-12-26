@@ -1,7 +1,7 @@
 /** Three bids on one tract: the seller's cash day by day, and what each bid leaves. */
 import { dollars } from "../model/money";
 import { bids, cashPaths, compare, finance, firstLump, type Bids, type Path } from "../model/sale";
-import { $, onWidth, range, toggle } from "./lib";
+import { $, onWidth, range, room, toggle } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -106,7 +106,7 @@ export function view(s: State) {
   return `<p class="bid-head"><span class="micro">What you keep</span><span>Light stand to heavy stand. The dot is the average.</span></p><ul class="bidlist">${rows.join("")}</ul>`;
 }
 
-export function said(s: State) {
+function words(s: State) {
   const { all, list, open, win } = offers(s);
   const next = open[1];
   const rivals = open.filter((o) => o.bid !== "Oak").map((o) => (o.credit ? o.credit.weighted : o.weighted));
@@ -120,6 +120,13 @@ export function said(s: State) {
   if (needed !== null) out.push(win.bid === "Oak" ? `Oak stays ahead down to an offer of ${dollars(needed)}.` : `Oak would have to offer ${dollars(needed)} to win.`);
   return out.join(" ");
 }
+/** The answer, in one span so that its card can hold it in the middle of the room it keeps. */
+export const said = (s: State) => `<span>${words(s)}</span>`;
+/** The answer at every cash, offer and loan the controls give. */
+export const answers = () =>
+  [false, true].flatMap((loan) =>
+    Array.from({ length: 61 }, (_, c) => Array.from({ length: 31 }, (_, o) => said({ cash: (100 + c) * 100_000, offer: (100 + o) * 100_000, loan }))).flat(),
+  );
 
 export default function (root: HTMLElement) {
   const chart = $(root, "[data-days]");
@@ -132,6 +139,8 @@ export default function (root: HTMLElement) {
     patch(host, view(s));
     patch(answer, said(s));
   };
+  // The answer keeps the room of the tallest it can give, so that moving the cash or the offer does not move the page.
+  room(answer, answers());
   range(root, "cash", (v) => dollars(v * 100, 0), (v) => {
     s.cash = v * 100;
     draw();

@@ -347,20 +347,25 @@ export function room(el: HTMLElement, texts: string[], keep: (px: number) => voi
 export function grown(el: HTMLElement, when: () => boolean = () => true) {
   let width = -1;
   let most = 0;
+  const hold = (h: number) => {
+    most = h;
+    el.style.minHeight = `${h}px`;
+  };
   new ResizeObserver(() => {
-    const w = el.getBoundingClientRect().width;
-    const on = when();
-    if (!on || Math.abs(w - width) >= 0.5) {
-      width = w;
-      most = 0;
+    const { width: w, height: h } = el.getBoundingClientRect();
+    if (when() && Math.abs(w - width) < 0.5) {
+      // Kept at once at the height it has, to the fraction: nothing the observer could see changes.
+      if (h > most + 0.5) hold(h);
+      return;
+    }
+    // A new width, or none to keep: let go a frame later, outside the observer's turn, so that the observer is not
+    // left with a change it cannot deliver, and keep the height it then takes.
+    width = w;
+    requestAnimationFrame(() => {
       el.style.minHeight = "";
-      if (!on) return;
-    }
-    const h = el.getBoundingClientRect().height;
-    if (h > most + 0.5) {
-      most = h;
-      el.style.minHeight = `${Math.ceil(h)}px`;
-    }
+      most = 0;
+      if (when()) hold(el.getBoundingClientRect().height);
+    });
   }).observe(el);
 }
 

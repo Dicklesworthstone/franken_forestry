@@ -47,11 +47,13 @@ export function view(b: Bucking, s: Stem, width?: number) {
   const scale = (w - x0 - 8 - gap * most) / feet;
   const thick = (small ? 3.1 : 4.4) * (15 / Math.max(15, s.dbh));
   const half = (ft: number) => (b.widths[clamp(Math.round(ft * 2), 0, b.widths.length - 1)]! / 2) * thick;
-  const tallest = half(0);
-  const row = tallest * 2 + (small ? 90 : 100);
-  const y1 = tallest + 80;
+  // A trunk under 15 in is drawn thinner in the room a 15 in one takes, so the drawing keeps its height as the trunk
+  // slider moves, and the slider stays under the finger.
+  const room = half(0) * Math.max(1, 15 / s.dbh);
+  const row = room * 2 + (small ? 90 : 100);
+  const y1 = room + 80;
   const y2 = y1 + row;
-  const h = y2 + tallest + (small ? 8 : 18);
+  const h = y2 + room + (small ? 8 : 18);
   const u = rng(7);
   const lay = (logs: Log[], mid: number, id: string) => {
     let shift = x0;
@@ -85,7 +87,7 @@ export function view(b: Bucking, s: Stem, width?: number) {
   const wood: [string, string, string][] = [["#f0b868", "#b87a35", "#4d2f14"], ["#cfd873", "#8a9a3e", "#38411a"], ["#8fc4dc", "#4e7f98", "#1f3541"], ["#7d776c", "#4c4740", "#211f1c"]];
   const paint = wood.map(([a, m, z], i) => `<linearGradient id="st${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".34" stop-color="${m}"/><stop offset="1" stop-color="${z}"/></linearGradient>`).join("");
   const head = (y: number, name: string, dollars: number, kind: string) =>
-    `<text class="ts ${kind}" x="5" y="${n(y - tallest - 57)}">${name}</text><text class="price ${kind}" x="100%" dx="-5" y="${n(y - tallest - 52)}" text-anchor="end">${usd(dollars)}</text>`;
+    `<text class="ts ${kind}" x="5" y="${n(y - room - 57)}">${name}</text><text class="price ${kind}" x="100%" dx="-5" y="${n(y - room - 52)}" text-anchor="end">${usd(dollars)}</text>`;
   return `<svg class="chart buckmap${width === undefined ? " saved" : ""}" style="height:${n(h)}px" role="img" aria-label="The stem cut the best way is worth ${usd(b.best.dollars)}. Cut dearest log first it is worth ${usd(b.greedy.dollars)}.">
 <defs>${paint}</defs>${head(y1, "The engine’s cuts", b.best.dollars, "won")}${head(y2, "Dearest log first", b.greedy.dollars, "lost")}
 <svg viewBox="0 0 ${w} ${n(h)}" width="100%" height="100%" preserveAspectRatio="none">${lay(b.best.logs, y1, "st")}${lay(b.greedy.logs, y2, "st")}</svg>

@@ -16,7 +16,7 @@ import {
   type Race,
   type Tree,
 } from "../engine/jobs";
-import { $, clamp, fit, fmt, loop, range, reduced, room, seen, spent } from "./lib";
+import { $, clamp, fit, fmt, loop, onWidth, range, reduced, room, seen, spent } from "./lib";
 import { patch } from "./patch";
 
 const plot = growth.plots[0]!;
@@ -89,7 +89,7 @@ const at = (x: number, y: number) => (y * 4 + Math.floor(x / 16)) * 16 + (x % 16
 
 /* ---------- The words and the winner ---------- */
 /** The winner's sales in order, with the tons of each product. */
-export function sales(r: Race, prices: Prices, w: number) {
+export function sales(r: Pick<Race, "sales">, prices: Prices, w: number) {
   const h = 212;
   const l = 4;
   const most = Math.max(...r.sales.map((s) => sum(s.tons)));
@@ -110,7 +110,7 @@ export function sales(r: Race, prices: Prices, w: number) {
   return `<svg class="chart salesmap" viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="${r.sales.map((s) => `${fmt(sum(s.tons))} tons an acre in ${when(s.at)}`).join(", ")}"><path class="axis" d="M${l} ${base}H${w - 4}"/>${bars.join("")}</svg>`;
 }
 /** How much of the winner's lead was luck: its gain in the race against its gain on futures it had never met. */
-export function retest(r: Race) {
+export function retest(r: Pick<Race, "raceGain" | "freshGain">) {
   const most = Math.max(r.raceGain, r.freshGain, 1);
   const row = (name: string, v: number, kind: string) =>
     `<p class="${kind}"><span>${name}</span><i style="width:${Math.max(1, (Math.max(0, v) / most) * 100).toFixed(1)}%"></i><b>${v < 0 ? "−" : "+"}${usd(v)}</b></p>`;
@@ -133,7 +133,12 @@ export function field(r: Race) {
     })
     .join("")}</ol>`;
 }
-export function winner(r: Race, prices: Prices, w = 380) {
+/** What the winner's card draws. */
+type Brief = Pick<Race, "finalists" | "sales" | "raceGain" | "freshGain">;
+/** The card's race, for the page to carry beside the card drawn at build time. */
+export const brief = (r: Race) =>
+  JSON.stringify({ finalists: r.finalists.slice(0, 1), sales: r.sales, raceGain: r.raceGain, freshGain: r.freshGain } satisfies Brief);
+export function winner(r: Brief, prices: Prices, w = 380) {
   const best = r.finalists[0]!;
   return `<p class="micro">The winner</p><p class="race-plan">${words(best)}</p>${sales(r, prices, w)}<ul class="swatches products"><li class="p0">Pulpwood</li><li class="p1">Chip-n-saw</li><li class="p2">Sawtimber</li></ul><p class="micro race-vs">Gain an acre over the usual plan</p>${retest(r)}`;
 }
@@ -176,6 +181,10 @@ export default async function (root: HTMLElement) {
   const counter = $(root, "[data-count]");
   const took = $(root, "[data-took]");
   const tip = $(root, "[data-tip]");
+  // The card comes drawn 380 px wide at build time, scaled to fit. Drawn again at the width it has, now and whenever
+  // that changes, its chart keeps its height when the first race comes in (on a phone it grew by 58 px).
+  let drawn = { r: JSON.parse(card.dataset.brief!) as Brief, prices: { ...start } };
+  onWidth(card, (w) => patch(card, winner(drawn.r, drawn.prices, w - 2)));
   // The winner, the finalists and the answer each keep the room of the tallest they can show, so that a new race does
   // not move the page under them.
   const longs = rooms();
@@ -345,7 +354,8 @@ export default async function (root: HTMLElement) {
       clock = quick && reduced ? 9 : 0;
       stage = -1;
       if (reduced) patch(steps, rounds(4));
-      patch(card, winner(value, o.prices, card.clientWidth - 2 || 380));
+      drawn = { r: value, prices: o.prices };
+      patch(card, winner(value, o.prices, Math.max(280, Math.round(card.clientWidth)) - 2));
       patch(answer, said(value));
       patch(rest, field(value));
       took.textContent = `${fmt(value.draws)} prices worked out in ${spent(ms)}`;

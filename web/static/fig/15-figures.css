@@ -226,10 +226,13 @@
 }
 
 /* ---------- Cut or hold ---------- */
-/* The answer keeps the height of the longest it can give (hold.ts, cruise.ts, race.ts), its words in the middle. */
+/* The answer keeps the height of the tallest it can give (`room` in figures/lib.ts), its words in the middle of it. */
 #fig-hold .answer,
 #fig-cruise .answer,
-#fig-race .answer {
+#fig-race .answer,
+#fig-bids .answer,
+#fig-rotation .answer,
+#fig-scale .answer {
   display: flex;
   flex-direction: column;
   justify-content: center;

@@ -717,6 +717,20 @@ and a zip of the source.
       in dry months and goes in wet ones; the answer now stands above it,
       and beside the map the side column keeps the height it has had at
       that width (`grown`), so the map no longer resizes with the month.
+    - [x] The bids, scale and rotation answers took a line more or less as
+      their sliders moved (on a phone 174 px against 127 for bids), and
+      now keep room the same way: in Chrome at eight widths, none of the
+      3,782 bids answers, the 6,601 scale answers or the 50 rotation
+      captions is taller than the room kept. The stem drawing above the
+      trunk slider grew by 46 px as the trunk went from 9 to 15 in, and
+      moved the slider under the finger. A trunk under 15 in is now drawn
+      in the room a 15 in one takes, so the drawing holds within 3 px.
+      The race's winner card comes drawn 380 px wide at build time and
+      scaled to fit, so on a phone its chart was 156 px tall with small
+      labels until the first race drew it at its real width, 214 px. The
+      page now carries the card's race beside it, and the card is drawn
+      again at its width when the figure starts, 1,800 px before it can
+      be seen, and whenever its width changes.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

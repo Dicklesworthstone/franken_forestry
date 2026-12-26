@@ -1,7 +1,7 @@
 /** Harvest now or hold: the price and the second payment day, on one map of the answer. */
 import { discounted, factor } from "../model/hold";
 import { change, dollars } from "../model/money";
-import { $, clamp, onWidth, range, room } from "./lib";
+import { $, clamp, onWidth, range, room, stored } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -100,7 +100,7 @@ export default function (root: HTMLElement) {
     patch(text, said(s));
   };
   // The answer keeps the room of the tallest it can give, so that dragging a slider across a band does not move the map.
-  room(text, answers());
+  room(text, stored(text));
   const price = range(root, "price", (v) => `${dollars(v)} a tonne`, (v) => {
     s.price = v;
     draw();

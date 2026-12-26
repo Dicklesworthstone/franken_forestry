@@ -4,7 +4,7 @@
  */
 import { run } from "../engine/client";
 import { watchOpen, watchSee } from "../engine/jobs";
-import { $, clamp, fmt, loop, onWidth, range, reduced, rng, room, seen, spent } from "./lib";
+import { $, clamp, fmt, loop, onWidth, range, reduced, rng, room, seen, spent, stored } from "./lib";
 import { patch } from "./patch";
 
 /** Tons on a truck, dollars a ton, and how far two honest scales differ from load to load. */
@@ -84,7 +84,7 @@ export default async function (root: HTMLElement) {
   const figures = $(root, "[data-reads]");
   const took = $(root, "[data-took]");
   // The answer keeps the room of the tallest it can give, so that a new season does not move the page under it.
-  room(answer, answers());
+  room(answer, stored(answer));
   const o = { ...start };
   let w = 0;
   let now: Watched | undefined;

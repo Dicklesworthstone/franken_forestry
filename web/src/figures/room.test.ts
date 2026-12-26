@@ -3,6 +3,7 @@ import { answers, said, start } from "./hold";
 import { grouped } from "../model/money";
 import { PLANS } from "../engine/jobs";
 import * as race from "./race";
+import { shapes } from "./lib";
 
 const shown = (t: string) => t.replace(/<[^>]*>/g, "").length;
 
@@ -20,6 +21,15 @@ test("cut or hold keeps the room of an answer at least as long as any it gives, 
   expect(longestGiven).toBeLessThanOrEqual(most);
   expect(longestGiven).toBeGreaterThan(shown(said(start)));
 }, 60_000);
+
+test("shapes write every digit as a 4 and keep one of each", () => {
+  expect(shapes(["<b>$1,234.50</b> more", "<b>$9,876.10</b> more", "<b>$4,444.44</b> more", "none"])).toEqual([
+    "<b>$4,444.44</b> more",
+    "none",
+  ]);
+  // The 4,096 plans come to three shapes: no thinning, one thinning and two.
+  expect(shapes(race.rooms().plans)).toHaveLength(3);
+});
 
 test("grouped gives what toLocaleString gives", () => {
   const values = [0, -0, 0.005, 0.015, 1.005, -2.5, 999.995, 1234.5678, -98765.4321, 1e7 + 0.125, 333.53];

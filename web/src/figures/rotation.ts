@@ -1,6 +1,6 @@
 /** A synthetic acre from forest_stand --rotations. Replay saved Rust balances under two prescriptions. */
 import saved from "../model/rotation.json";
-import { $, $$, clamp, loop, range, reduced, rng, room } from "./lib";
+import { $, $$, clamp, loop, range, reduced, rng, room, stored } from "./lib";
 import { patch } from "./patch";
 
 export const START = 2026;
@@ -115,6 +115,8 @@ export function acres(year: number) {
 export const caption = (year: number) => `${year} · ${describe(year)}`;
 /** The caption, in one span so that its card can hold it in the middle of the room it keeps. */
 export const said = (year: number) => `<span>${caption(year)}</span>`;
+/** The caption of every year. */
+export const answers = () => Array.from({ length: END - START + 1 }, (_, i) => said(START + i));
 function describe(year: number) {
   const i = year - START;
   const a = runs.thinned[i]!;
@@ -138,7 +140,7 @@ export default function (root: HTMLElement) {
   const left = $<SVGCircleElement>(graph, ".spot.left");
   const thin = $<SVGCircleElement>(graph, ".spot.thin");
   // The caption keeps the room of the tallest it gives, so that the years going by do not move the page under it.
-  room($(root, "[data-said]"), Array.from({ length: END - START + 1 }, (_, i) => said(START + i)));
+  room($(root, "[data-said]"), stored($(root, "[data-said]")));
   let elapsed = 0;
   const draw = (year: number) => {
     graph.setAttribute("aria-label", chartTitle(year));

@@ -27,6 +27,8 @@ import * as rules from "./figures/rules";
 import * as same from "./figures/same";
 import * as scale from "./figures/scale";
 import * as stem from "./figures/stem";
+import { shapes } from "./figures/lib";
+import { escape } from "./html";
 import { current } from "./model/dispatch";
 import { dollars } from "./model/money";
 import sabine from "./model/sabine.json";
@@ -145,7 +147,10 @@ export const chapters: Chapter[] = [
 ];
 
 const host = (html: string, className = "") => `<div class="host ${className}" data-host>${html}</div>`;
-const answer = (html: string) => `<p class="answer" data-said>${html}</p>`;
+/** The texts a part can show, as the shapes `room` keeps the room of (figures/lib.ts). */
+const rooms = (name: string, texts: string[]) => ` data-${name}="${escape(JSON.stringify(shapes(texts)))}"`;
+/** An answer, and when `texts` are given, every answer its controls can give. */
+const answer = (html: string, texts?: string[]) => `<p class="answer" data-said${texts ? rooms("room", texts) : ""}>${html}</p>`;
 const took = (html = "") => `<p class="took" data-took>${html}</p>`;
 const reads = (list: [label: string, value: string][]) => `<div class="reads" data-reads>${list.map(([k, v]) => `<div class="read"><small>${k}</small><b>${v}</b></div>`).join("")}</div>`;
 const SALE = "tools/timber_sale/";
@@ -212,7 +217,7 @@ const sections: Record<string, (ref: Refs) => string> = {
         files: [K.race, K.grow],
         ref,
         note: `Plot 55 as the crew left it in 2025: ${race.stand.trees.length} measured trees, 16 years old. Prices open at the Texas averages for late 2025, in dollars a ton standing. Each future moves prices and growth together for every plan, so plans are compared on the same luck. We set the spread of growth outcomes from ${bake.held.length} comparisons on the ${bake.heldPlots} plots held out of the fit.`,
-        body: `<div class="race"><div class="race-grow"><p class="micro">256 schedules, square feet of trunk an acre</p><div class="race-lines"><canvas data-lines role="img" aria-label="Basal area of the 256 thinning schedules, year by year. The winner is the bright line."></canvas></div><div class="controls">${range("saw", "Sawtimber", 15, 50, 1, race.start.saw, `$${race.start.saw}`)}${range("chip", "Chip-n-saw", 8, 35, 1, race.start.chip, `$${race.start.chip}`)}${range("pulp", "Pulpwood", 2, 20, 1, race.start.pulp, `$${race.start.pulp}`)}${range("rate", "Interest rate", 1, 10, 0.5, race.start.rate * 100, `${race.start.rate * 100}%`)}</div><p class="took" data-count></p></div><div class="race-mid"><div class="race-grid" style="--grid:url(${bake.grid})"><canvas data-grid tabindex="0" role="img" aria-label="A grid of 4,096 plans. Brighter cells earn more. Use the arrow keys to read a plan."></canvas><div class="tip" data-tip hidden></div></div><ol class="rounds" data-rounds>${race.rounds(4)}</ol>${took()}</div><div class="race-win"><div data-winner data-brief='${race.brief(bake.race)}'>${race.winner(bake.race, race.start)}</div></div></div><p class="micro race-vs">The eight finalists, winner first. Gain an acre on 64 futures drawn after it was named</p><div data-field>${race.field(bake.race)}</div><div class="race-foot">${answer(race.said(bake.race))}<button type="button" class="btn sm" data-again>${icon("redo")}Race on new futures</button></div>`,
+        body: `<div class="race"><div class="race-grow"><p class="micro">256 schedules, square feet of trunk an acre</p><div class="race-lines"><canvas data-lines role="img" aria-label="Basal area of the 256 thinning schedules, year by year. The winner is the bright line."></canvas></div><div class="controls">${range("saw", "Sawtimber", 15, 50, 1, race.start.saw, `$${race.start.saw}`)}${range("chip", "Chip-n-saw", 8, 35, 1, race.start.chip, `$${race.start.chip}`)}${range("pulp", "Pulpwood", 2, 20, 1, race.start.pulp, `$${race.start.pulp}`)}${range("rate", "Interest rate", 1, 10, 0.5, race.start.rate * 100, `${race.start.rate * 100}%`)}</div><p class="took" data-count></p></div><div class="race-mid"><div class="race-grid" style="--grid:url(${bake.grid})"><canvas data-grid tabindex="0" role="img" aria-label="A grid of 4,096 plans. Brighter cells earn more. Use the arrow keys to read a plan."></canvas><div class="tip" data-tip hidden></div></div><ol class="rounds" data-rounds>${race.rounds(4)}</ol>${took()}</div><div class="race-win"><div data-winner data-brief='${race.brief(bake.race)}'${rooms("plans", race.rooms().plans)}>${race.winner(bake.race, race.start)}</div></div></div><p class="micro race-vs">The eight finalists, winner first. Gain an acre on 64 futures drawn after it was named</p><div data-field${rooms("shorts", race.rooms().shorts)}>${race.field(bake.race)}</div><div class="race-foot">${answer(race.said(bake.race), race.rooms().said)}<button type="button" class="btn sm" data-again>${icon("redo")}Race on new futures</button></div>`,
       }),
     }),
   rotation: (ref) =>
@@ -233,7 +238,7 @@ const sections: Record<string, (ref: Refs) => string> = {
         note: `A synthetic loblolly stand with assumed rates. Circles show tree counts and relative diameters at illustrative locations. The model flags 12 of 50 dates in each run as outside its range. [Reproduce the comparison](${readme("Follow the stand through two final harvests")}) or [compare payments](${readme("What if the earlier harvest earns cash sooner?")}).`,
         body: `<div class="timebar"><button type="button" class="playbtn" data-play aria-pressed="false" aria-label="Play the years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>${range("year", "Year", rotation.START, rotation.END, 1, rotation.OPEN, String(rotation.OPEN))}</div>
 <div class="year-picks" role="group" aria-label="Jump to a harvest, planting or first birthday">${[[2026, "Thin"], [2041, "Cut"], [2042, "Plant"], [2043, "Age 1"], [2073, "Cut"], [2074, "Plant"], [2075, "Age 1"]].map(([year, event]) => `<button type="button" data-year="${year}" aria-pressed="false">${year}<span>${event}</span></button>`).join("")}</div>
-<div class="acres" data-acres>${rotation.acres(rotation.OPEN)}</div>${answer(rotation.said(rotation.OPEN))}
+<div class="acres" data-acres>${rotation.acres(rotation.OPEN)}</div>${answer(rotation.said(rotation.OPEN), rotation.answers())}
 ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--k:#ee9f5f">Thinned in 2026</li><li style="--k:#6fd6a0">No thinning</li></ul>`,
       }),
     }),
@@ -253,7 +258,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         files: [["episode_value.rs", "crates/fforest-cli/examples/episode_value.rs"]],
         ref,
         note: `Money is discounted at 10% a year. In the pale band the two choices are too close to call, and the tool says so. [Run it yourself](${readme("What if the buyer pays later?")}).`,
-        body: `<div class="duo"><div class="duo-side"><div class="controls">${range("price", "Price", 220, 400, 1, hold.start.price, "$3.00 a tonne")}${range("first", "First lot paid", 1, 730, 1, hold.start.first, "day 61")}${range("second", "Second lot paid", 1, 730, 1, hold.start.second, "day 61")}</div><div class="host" data-gauge>${hold.gauge(hold.start, 320)}</div>${answer(hold.said(hold.start))}</div>${host(hold.map(hold.start, 860), "drag")}</div>`,
+        body: `<div class="duo"><div class="duo-side"><div class="controls">${range("price", "Price", 220, 400, 1, hold.start.price, "$3.00 a tonne")}${range("first", "First lot paid", 1, 730, 1, hold.start.first, "day 61")}${range("second", "Second lot paid", 1, 730, 1, hold.start.second, "day 61")}</div><div class="host" data-gauge>${hold.gauge(hold.start, 320)}</div>${answer(hold.said(hold.start), hold.answers())}</div>${host(hold.map(hold.start, 860), "drag")}</div>`,
       }),
     }),
   bids: (ref) =>
@@ -271,7 +276,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         files: [["bids.csv", `${SALE}example/bids.csv`], ["sale.py", `${SALE}sale.py`]],
         ref,
         note: `The line is the middle case and the band runs from a light stand to a heavy one. [Run this example](${readme("Which timber bid leaves the most cash?")}) or [add your own loan terms](${readme("Does it pay to finance the cut?")}).`,
-        body: `<div class="duo"><div class="duo-side"><div class="controls">${range("cash", "Cash you have", 100_000, 160_000, 1_000, bids.start.cash / 100, "$150,000")}${range("offer", "Oak’s lump sum", 100_000, 130_000, 1_000, bids.start.offer / 100, "$110,000")}<div class="toggles">${toggle("loan", "Allow a loan")}</div></div>${answer(bids.said(bids.start))}</div><div class="host" data-days>${bids.days(bids.start, 860)}</div></div>${host(bids.view(bids.start))}`,
+        body: `<div class="duo"><div class="duo-side"><div class="controls">${range("cash", "Cash you have", 100_000, 160_000, 1_000, bids.start.cash / 100, "$150,000")}${range("offer", "Oak’s lump sum", 100_000, 130_000, 1_000, bids.start.offer / 100, "$110,000")}<div class="toggles">${toggle("loan", "Allow a loan")}</div></div>${answer(bids.said(bids.start), bids.answers())}</div><div class="host" data-days>${bids.days(bids.start, 860)}</div></div>${host(bids.view(bids.start))}`,
       }),
     }),
   cruise: (ref) =>
@@ -289,7 +294,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         files: [["volumes.csv", `${SALE}example/volumes.csv`]],
         ref,
         note: `Same three bids, $150,000 in cash, and a check that is always right. [A check that can be wrong](${readme("What is a volume check worth before harvest?")}) and [a second check](${readme("When should I buy a second volume check?")}) have their own examples.`,
-        body: `<div class="duo flip"><div>${host(cruise.tree(cruise.start, 820))}</div><div class="duo-side"><div class="controls">${range("fee", "Fee for the volume check", 0, 9_000, 50, cruise.start / 100, "$1,250")}</div><div class="host" data-gains>${cruise.gains(cruise.start, 340)}</div>${answer(cruise.said(cruise.start))}</div></div>`,
+        body: `<div class="duo flip"><div>${host(cruise.tree(cruise.start, 820))}</div><div class="duo-side"><div class="controls">${range("fee", "Fee for the volume check", 0, 9_000, 50, cruise.start / 100, "$1,250")}</div><div class="host" data-gains>${cruise.gains(cruise.start, 340)}</div>${answer(cruise.said(cruise.start), cruise.answers())}</div></div>`,
       }),
     }),
   stem: (ref) =>
@@ -456,7 +461,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
         files: [K.watch],
         ref,
         note: `Each dot is the mill’s weight for a load against your own. Loads are ${scale.TONS} tons at $${scale.PRICE} a ton, and the tickets are drawn in your browser.`,
-        body: `<div class="duo flip"><div>${host(scale.chart(bake.watched, 860))}</div><div class="duo-side"><div class="controls">${range("light", "The mill’s scale", 0, 4, 0.1, scale.start.light, `${scale.start.light}% light`)}<div class="toggles"><button type="button" class="btn sm" data-again>${icon("redo")}Another season</button></div></div><div class="reads" data-reads>${scale.reads(bake.watched)}</div>${answer(scale.said(bake.watched))}${took()}</div></div>`,
+        body: `<div class="duo flip"><div>${host(scale.chart(bake.watched, 860))}</div><div class="duo-side"><div class="controls">${range("light", "The mill’s scale", 0, 4, 0.1, scale.start.light, `${scale.start.light}% light`)}<div class="toggles"><button type="button" class="btn sm" data-again>${icon("redo")}Another season</button></div></div><div class="reads" data-reads>${scale.reads(bake.watched)}</div>${answer(scale.said(bake.watched), scale.answers())}${took()}</div></div>`,
       }),
     }),
   lidar: (ref) =>

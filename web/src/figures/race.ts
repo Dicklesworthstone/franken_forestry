@@ -16,7 +16,7 @@ import {
   type Race,
   type Tree,
 } from "../engine/jobs";
-import { $, clamp, fit, fmt, loop, onWidth, range, reduced, room, seen, spent } from "./lib";
+import { $, clamp, fit, fmt, loop, onWidth, range, reduced, room, seen, spent, stored } from "./lib";
 import { patch } from "./patch";
 
 const plot = growth.plots[0]!;
@@ -187,10 +187,9 @@ export default async function (root: HTMLElement) {
   onWidth(card, (w) => patch(card, winner(drawn.r, drawn.prices, w - 2)));
   // The winner, the finalists and the answer each keep the room of the tallest they can show, so that a new race does
   // not move the page under them.
-  const longs = rooms();
-  room($(card, ".race-plan"), longs.plans, (px) => card.style.setProperty("--plan", `${px}px`));
-  room($(rest, "li span"), longs.shorts, (px) => rest.style.setProperty("--short", `${px}px`));
-  room(answer, longs.said);
+  room($(card, ".race-plan"), stored(card, "plans"), (px) => card.style.setProperty("--plan", `${px}px`));
+  room($(rest, "li span"), stored(rest, "shorts"), (px) => rest.style.setProperty("--short", `${px}px`));
+  room(answer, stored(answer));
   const prices: Prices = { ...start };
   let seed = 1;
   let shown: Race | undefined;

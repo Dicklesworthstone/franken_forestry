@@ -731,6 +731,21 @@ and a zip of the source.
       page now carries the card's race beside it, and the card is drawn
       again at its width when the figure starts, 1,800 px before it can
       be seen, and whenever its width changes.
+    - [x] Keeping that room cost too much on a phone. Each figure built
+      every answer its controls can give when it started (bids ran its
+      sale model 3,782 times) and ranked them by width, then laid out 24
+      one at a time: in Chrome at phone size with the processor slowed
+      four times, 94 to 321 ms a figure, and 40 ms more in Bun for bids
+      alone. The build now stores each part's shapes in the page: every
+      digit written as a 4, the widest in Inter (JetBrains Mono's are all
+      as wide), so 4,096 plans come to 3 shapes and the bids answers to
+      33, and a shape is never narrower than a text it stands for. The
+      page lays them out together in one layout, as it shows text (with
+      `keep`'s no-break spaces, which the copies had left out), and again
+      when the fonts come only if they have not: 6 to 16 ms a part, same
+      conditions. The room kept is the same as from the full lists at
+      every width checked, and laid out in Chrome no real answer is
+      taller. The page is 17 KB longer, 1.4 KB gzipped.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

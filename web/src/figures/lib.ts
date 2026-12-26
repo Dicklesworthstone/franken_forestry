@@ -1,5 +1,6 @@
 /** Small shared pieces for the figures: a frame loop that sleeps off screen, canvases that fit, and controls. */
 import type { PerspectiveCamera } from "three";
+import { keep } from "../html";
 import { grouped } from "../model/money";
 
 // The figures are also imported by tests and by the stills script, where there is no window.
@@ -289,55 +290,49 @@ export function onWidth(el: Element, draw: (w: number) => void) {
   apply();
 }
 
-/** How many of a long list of texts `room` lays out: the widest, measured on one line. */
-export const LAID = 24;
-/** The `n` widest of `texts` on one line in `el`'s font, markup left out: those most likely to need another line. */
-export function widest(el: HTMLElement, texts: string[], n = LAID) {
-  const list = [...new Set(texts)];
-  const g = list.length > n ? document.createElement("canvas").getContext("2d") : null;
-  if (!g) return list;
-  const s = getComputedStyle(el);
-  g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-  const wide = new Map(list.map((t) => [t, g.measureText(t.replace(/<[^>]*>/g, "")).width]));
-  return list.sort((a, b) => wide.get(b)! - wide.get(a)!).slice(0, n);
-}
+/**
+ * The shapes of `texts`: each with every digit a 4, the widest digit in the page's type (in its monospace they are all
+ * as wide), so a shape is at least as wide as any text it stands for. Thousands of answers come to a few dozen shapes,
+ * which the build stores in the page for `room`.
+ */
+export const shapes = (texts: string[]) => [...new Set(texts.map((t) => t.replace(/\d/g, "4")))];
+/** The texts the build stored on `el` for `room`. */
+export const stored = (el: HTMLElement, name = "room") => JSON.parse(el.dataset[name] ?? "[]") as string[];
 
 /**
  * Keeps the room the tallest of `texts` would take in `el`, so that new text in it does not move what lies under it.
- * At every new width, and again once the page's fonts have come, it lays them out on a hidden, silent copy of `el`
- * beside it and hands the tallest to `keep`: by default `el`'s own least height. Of a long list only the widest are
- * laid out (`widest`).
+ * At every new width, and again when the page's fonts come if they have not, it lays them out together on hidden, silent copies
+ * of `el` beside it, as the page shows text (`keep` in html.ts), and hands the tallest to `hold`: by default `el`'s
+ * own least height. One layout measures them all, so a long list should come as its shapes.
  */
-export function room(el: HTMLElement, texts: string[], keep: (px: number) => void = (px) => {
+export function room(el: HTMLElement, texts: string[], hold: (px: number) => void = (px) => {
   el.style.minHeight = `${px}px`;
 }) {
   let last = -1;
-  let some: string[] | undefined;
   const measure = () => {
     const { width } = el.getBoundingClientRect();
     if (!width || Math.abs(width - last) < 0.5) return;
     last = width;
-    some ??= widest(el, texts);
-    const copy = el.cloneNode(false) as HTMLElement;
-    copy.removeAttribute("id");
-    copy.removeAttribute("aria-live");
-    copy.setAttribute("aria-hidden", "true");
-    copy.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;min-height:0;width:${width}px`;
-    el.after(copy);
-    let most = 0;
-    for (const t of some) {
-      copy.innerHTML = t;
-      most = Math.max(most, copy.getBoundingClientRect().height);
-    }
-    copy.remove();
-    keep(Math.ceil(most));
+    const copies = texts.map((t) => {
+      const copy = el.cloneNode(false) as HTMLElement;
+      for (const name of ["id", "aria-live", "data-room"]) copy.removeAttribute(name);
+      copy.setAttribute("aria-hidden", "true");
+      copy.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;min-height:0;width:${width}px`;
+      copy.innerHTML = keep(t);
+      return copy;
+    });
+    el.after(...copies);
+    const most = Math.max(0, ...copies.map((c) => c.getBoundingClientRect().height));
+    for (const c of copies) c.remove();
+    hold(Math.ceil(most));
   };
   new ResizeObserver(() => requestAnimationFrame(measure)).observe(el);
   measure();
-  void document.fonts?.ready.then(() => {
-    [last, some] = [-1, undefined];
-    measure();
-  });
+  if (document.fonts && document.fonts.status !== "loaded")
+    void document.fonts.ready.then(() => {
+      last = -1;
+      measure();
+    });
 }
 
 /**

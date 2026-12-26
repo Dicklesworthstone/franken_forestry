@@ -2,7 +2,7 @@
 import { change, dollars } from "../model/money";
 import { bids, information } from "../model/sale";
 import { COLOUR } from "./bids";
-import { $, clamp, onWidth, range, room } from "./lib";
+import { $, clamp, onWidth, range, room, stored } from "./lib";
 import { patch } from "./patch";
 
 const CASH = 15_000_000;
@@ -76,7 +76,7 @@ export default function (root: HTMLElement) {
     patch(answer, said(s.fee));
   };
   // The answer keeps the room of the tallest it can give, so that moving the fee does not move the page under it.
-  room(answer, answers());
+  room(answer, stored(answer));
   range(root, "fee", (v) => dollars(v * 100, 0), (v) => {
     s.fee = v * 100;
     draw();

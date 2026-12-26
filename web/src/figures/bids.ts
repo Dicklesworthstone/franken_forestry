@@ -1,7 +1,7 @@
 /** Three bids on one tract: the seller's cash day by day, and what each bid leaves. */
 import { dollars } from "../model/money";
 import { bids, cashPaths, compare, finance, firstLump, type Bids, type Path } from "../model/sale";
-import { $, onWidth, range, room, toggle } from "./lib";
+import { $, onWidth, range, room, stored, toggle } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -140,7 +140,7 @@ export default function (root: HTMLElement) {
     patch(answer, said(s));
   };
   // The answer keeps the room of the tallest it can give, so that moving the cash or the offer does not move the page.
-  room(answer, answers());
+  room(answer, stored(answer));
   range(root, "cash", (v) => dollars(v * 100, 0), (v) => {
     s.cash = v * 100;
     draw();

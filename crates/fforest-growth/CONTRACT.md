@@ -821,6 +821,19 @@ training cuts only, enforcing `check_holdout_lineage` (`FFOREST-REF-717`) and `C
 `KILL-FF-GROWTH` has fired. Exercised via `fforest-growth --lib families::ff_fallback::tests` and
 `e2e/ff_growth_fallback.sh`.
 
+### Clean-room 3-PG-lite climate modifier and stationary member (`BD-170`)
+
+`families::three_pg_lite` implements the §14.4 clean-room Landsberg–Waring temperature (`f_T`) and
+soil-water (`f_θ`) DDS multiplier (`m = (f_T·f_θ)/(f_T·f_θ)_fit`, `BitwisePortable` via
+`lift::det::pow` only; no `r3PG` code read or copied, see `PROVENANCE.md`), `ClimateResolver`
+slice resolution with `FFOREST-REF-218` digest checks, `ThreePgLiteAssumedCard` (`WorldKind::Sim`
+only, `FFOREST-REF-700` on invalid parameters or zero/non-finite fit denominator), and FS-1
+registration for both `3PG-LITE/Climate` (`MemberId` slug `"3pg-lite-climate"`, `FormLineage::ProcessPhysiology`,
+`DataLineage::None`, `EvidenceClass::Assumed`) and `Climate/stationary` (`MemberId` slug `"climate-stationary"`,
+`FormLineage::FvsLift { SN }`,
+`DataLineage::None`, `m ≡ 1`). Exercised via `fforest-growth --lib families::three_pg_lite::tests`,
+`cargo test -p fforest-growth --test bd170_climate`, and `bash e2e/wp05_climate.sh`.
+
 
 ## Split or retirement
 

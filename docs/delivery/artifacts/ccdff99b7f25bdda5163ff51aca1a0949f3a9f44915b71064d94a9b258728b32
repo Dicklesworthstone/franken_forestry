@@ -1,0 +1,188 @@
+=== RCH JSON RECEIPT (vmi1156319 build_id=30169610620986125 BD-170 final verification pass 3) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_bd170.sh\"' -p xtask --bin xtask","outcome":"completed","location":"remote","worker_id":"vmi1156319","remote_exit_code":0,"duration_ms":1075475,"timing":{"classify":0,"select":6,"pre_sync":11186,"sync_up":34041,"pre_exec":139,"exec":662513,"confirm":414,"sync_down":4285,"cleanup":56,"total":1075475},"transfer":{"upload_bytes":253025664,"upload_files":12,"download_bytes":2816917,"download_files":9},"remote_attempts":1,"admission_ms":339523,"pipeline_ms":731061,"classification_us":26,"selection_us":6561,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-3a3599ee-8044-47d6-9883-e27c4aa49419","remote_build_id":"30169610620986125","worker_id":"vmi1156319","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-3a3599ee-8044-47d6-9883-e27c4aa49419.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:50b5b9d3470c6fd057ea81f027bb74a12b8d5c8e80a90aebe6f8809bccddce9b"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+  2026-12-26T05:48:53.937201Z  INFO rch::hook: Selected worker: vmi1156319 at root@<redacted-ip> (1 slots remaining after reservation, speed 54.8), local_wrapper_id: rchw-3a3599ee-8044-47d6-9883-e27c4aa49419, build_id: 30169610620986125, pipeline_attempt: 1, admission_ms: 339523, selection_us: Some(6561)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30169610620986125 submitted to vmi1156319 (1 slots remaining, speed 54.8)
+  2026-12-26T05:48:58.016259Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-c8d841f1b1e22bc7fffd1eb029de0eee)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T05:48:58.016318Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T05:49:05.124367Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1156319..., pre_sync_ms: 11186
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T05:49:05.124603Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T05:49:05.125172Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-c8d841f1b1e22bc7fffd1eb029de0eee"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T05:49:37.598883Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 181063680, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T05:49:38.164369Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee on vmi1156319 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T05:49:49.582880Z  INFO rch::hook::transfer_orchestration: Sync complete: 12 files, 253025664 bytes in 34041ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T05:49:49.633073Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_bd170.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380"' --config 'env.RCH_BUILD_SOURCE.value="1a53584be5c35eb355ded062d004aae54e123983-overlay-385da94b4e36f97a23592895f09088d8c683812a25a10fcc49a037689308df03"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T05:49:49.701407Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+   Compiling xtask v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 2m 48s
+     Running `bash .scratch/verify_xtask/run_bd170.sh /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/xtask`
+=== [1] Compute 1,000-point BitwisePortable grid digest via climate_probe ===
+GRID_DIGEST_V1=280208a55abb6e4dff2a79203410021c5ed676a703fd2e73bbb2c5a4537d271c
+COMMITTED_GOLDEN=280208a55abb6e4dff2a79203410021c5ed676a703fd2e73bbb2c5a4537d271c
+=== [2] fforest-growth three_pg_lite unit tests ===
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+
+running 14 tests
+test families::three_pg_lite::tests::bitwise_portable ... ok
+test families::three_pg_lite::tests::monotone_water_stress_response ... ok
+test families::three_pg_lite::tests::owned_axes_only ... ok
+test families::three_pg_lite::tests::climate_flip_hook ... ok
+test families::three_pg_lite::tests::registered_as_fs1_climate_member ... ok
+test families::three_pg_lite::tests::f_t_zero_outside_range ... ok
+test families::three_pg_lite::tests::provenance_header_line ... ok
+test families::three_pg_lite::tests::climate_year_slice_resolution ... ok
+test families::three_pg_lite::tests::climate_out_of_box_g_vbox ... ok
+test families::three_pg_lite::tests::stationary_member_registered ... ok
+test families::three_pg_lite::tests::invalid_fit_denominator_refused_700 ... ok
+test families::three_pg_lite::tests::no_r3pg_provenance ... ok
+test families::three_pg_lite::tests::unset_params_m_one ... ok
+test families::three_pg_lite::tests::stationary_climate_identity ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 360 filtered out; finished in 0.03s
+
+=== [3] bd170_climate & bd151_families integration tests ===
+    Finished `test` profile [unoptimized] target(s) in 2m 35s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3c3851af586fe08e/out/fforest_growth-3c3851af586fe08e)
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+
+running 2 tests
+test g_lineage_data_overlap_is_unknown_unrecorded_for_climate_members ... ok
+test accretion_flip_bisection_scales_climate_modified_dds_once ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+    Finished `test` profile [unoptimized] target(s) in 1m 49s
+
+     Running tests/bd170_climate.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3e9456eab5f7073f/out/bd170_climate-3e9456eab5f7073f)
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+
+running 14 tests
+test axis_selection_sorted_and_rejects_duplicate_axis ... ok
+test check_draw_unregistered_mix_requires_adversarial_tag_and_sealed_opaque ... ok
+test paired_excluded_mass_against_original_roster ... ok
+test staged_recruits_match_rebuild_on_closed_boundary ... ok
+test flux_axis_all_is_14_in_canonical_order ... ok
+test stand_age_from_planted_or_natural_cohorts_and_reineke_sdi ... ok
+test step_selection_composition_order_and_climate_refusal_propagates ... ok
+test member_reading_unknown_input_refused_700 ... ok
+test staged_recruits_cannot_commit_malformed_records ... ok
+test ceiling_release_limit_flooring_and_all_outside_refused ... ok
+test kernel_rows_growth_well_formed_and_g_det_220 ... ok
+test outside_box_step_residual_zero_flow_and_partial_cycle_refusals ... ok
+test staged_recruits_cannot_escape_growth_box ... ok
+    Finished `test` profile [unoptimized] target(s) in 6.91s
+     Running tests/bd151_families.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/bc7c09f9c957dabe/out/bd151_families-bc7c09f9c957dabe)
+test step_override_default_identity_512_cases_and_skips_unowned_axes ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+=== [4] e2e/wp05_climate.sh ===
+e2e/wp05_climate.sh PASS (log: /tmp/wp05_climate_verify.ndjson)
+{"ts":"2026-12-26T05:59:24Z","bead":"BD-170","step":"stationary-identity","input_sha256":"cf21f69d681c17ddfb06f5795191658bd7c827a58c1e0956bce01bf271201407","expected":"rc=0:1","observed":"1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T05:59:24Z","bead":"BD-170","step":"assumed-at-fit","input_sha256":"8d7e96de383c9740a42a9c9f8ffc6f83db9b8ecf8ee3af73598663666c37752a","expected":"rc=0:1","observed":"1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T05:59:25Z","bead":"BD-170","step":"neutralize-climate","input_sha256":"8d7e96de383c9740a42a9c9f8ffc6f83db9b8ecf8ee3af73598663666c37752a","expected":"rc=0:1","observed":"1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T05:59:25Z","bead":"BD-170","step":"sweep-r-monotone","input_sha256":"8d7e96de383c9740a42a9c9f8ffc6f83db9b8ecf8ee3af73598663666c37752a","expected":"rc=0:monotone=true","observed":"monotone=true","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T05:59:25Z","bead":"BD-170","step":"bad-fit-refused-700","input_sha256":"88c4ac17eb17d8dc05466e3d2e656594c8f2e09947b9082e4e590e2d37aae32e","expected":"rc=3:FFOREST-REF-700","observed":"FFOREST-REF-700 NoClaimInDomain","verdict":"pass","exit_code":3}
+{"ts":"2026-12-26T05:59:25Z","bead":"BD-170","step":"grid-digest-golden","input_sha256":"8d7e96de383c9740a42a9c9f8ffc6f83db9b8ecf8ee3af73598663666c37752a","expected":"rc=0:280208a55abb6e4dff2a79203410021c5ed676a703fd2e73bbb2c5a4537d271c","observed":"280208a55abb6e4dff2a79203410021c5ed676a703fd2e73bbb2c5a4537d271c","verdict":"pass","exit_code":0}
+=== [5] clippy -p fforest-growth --all-targets -- -D warnings ===
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-landbase)
+    Checking fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+=== [6] All 26 offline xtask checks + api-listing --check ===
+CHECK_RESULT	check-allowlist	rc=0
+CHECK_RESULT	check-artifacts	rc=0
+    Finished `dev` profile [unoptimized] target(s) in 48.68s
+CHECK_RESULT	check-caps	rc=0
+CHECK_RESULT	check-claims	rc=0
+CHECK_RESULT	check-close-reasons	rc=0
+CHECK_RESULT	check-contracts	rc=0
+CHECK_RESULT	check-crossings	rc=0
+CHECK_RESULT	check-deny	rc=0
+CHECK_RESULT	check-dry-run	rc=0
+CHECK_RESULT	check-features	rc=0
+CHECK_RESULT	check-formats	rc=0
+CHECK_RESULT	check-generated	rc=0
+CHECK_RESULT	check-layers	rc=0
+CHECK_RESULT	check-licences	rc=0
+CHECK_RESULT	check-mcp-clusters	rc=0
+CHECK_RESULT	check-mcp-clusters --all-milestones	rc=0
+CHECK_RESULT	check-partners	rc=0
+CHECK_RESULT	check-programs	rc=0
+CHECK_RESULT	check-refusals	rc=0
+CHECK_RESULT	check-registries	rc=0
+CHECK_RESULT	check-runtime-ids	rc=0
+CHECK_RESULT	check-stack	rc=0
+CHECK_RESULT	check-verbs --static	rc=0
+CHECK_RESULT	gate check	rc=0
+CHECK_RESULT	check-names	rc=0
+api-listing fforest-core sha256:7fe282f3816b5d08e8a030dec74233a3d44d6170f9dc8a75ab1fe452f4e2de03
+api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e
+CHECK_RESULT	api-listing --check	rc=0
+BD170_VERIFY_ALL_PASS
+
+  2026-12-26T06:00:52.632879Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 662513ms, confirmation_ms: 414
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+  2026-12-26T06:00:52.729434Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:00:54.831883Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380 on vmi1156319
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-26T06:00:54.832197Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:00:55.852101Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 9962317, total_timeout_ms: 40000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-26T06:00:55.855501Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:00:59.117889Z  INFO rch::transfer: Artifacts retrieved in 4285ms (9 files, 2816917 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-26T06:00:59.120210Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(10)
+
+  2026-12-26T06:01:00.138809Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 9 files, 2816917 bytes in 4285ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[W] Worker: vmi1156319 | Job: j-30169610620986125
+[T] Total: 700.8s (sync 34.0s, build 662.5s, artifacts 4.3s)
+^ Sync: 241.3 MB in 34.0s (7.1 MB/s)
+[C] Compile: 662.5s
+v Artifacts: 2.7 MB in 4.3s (642.0 KB/s)
+[T] Cache: MISS
++--------------- * Build Successful ---------------+
+| New personal best! 11.0m (previous: 50.0m)       |
+| Duration: 11.0m (v 78% faster vs previous 50.0m) |
+| Artifacts: 9 files (2.7 MB)                      |
+| Worker: vmi1156319                               |
+| Cache: MISS (warming cache)                      |
+| Time: 2026-12-26 06:01:04                        |
++--------------------------------------------------+
+[RCH] remote vmi1156319 (731.1s)
+[RCH] clean-overlay receipt: base=1a53584be5c35eb355ded062d004aae54e123983 overlay-fingerprint=385da94b4e36f97a23592895f09088d8c683812a25a10fcc49a037689308df03 tree=275b858aefef1e1fdb93ca87c9949301a60c73d0

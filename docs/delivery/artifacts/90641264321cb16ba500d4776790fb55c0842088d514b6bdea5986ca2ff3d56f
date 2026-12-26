@@ -1,0 +1,1289 @@
+=== RCH JSON RECEIPT (ts1 build_id=30169610620985825 Product Audit Batch A2 at 0c0aacf0) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_audit_a2.sh\"' -p xtask --bin xtask","outcome":"completed","location":"remote","worker_id":"ts1","remote_exit_code":0,"duration_ms":4745974,"timing":{"classify":0,"select":1,"pre_sync":4516,"sync_up":47427,"pre_exec":72,"exec":3002593,"confirm":86,"sync_down":2040,"cleanup":139,"total":4745974},"transfer":{"upload_bytes":181065663,"upload_files":1,"download_bytes":18510795,"download_files":16},"remote_attempts":3,"admission_ms":1078925,"pipeline_ms":3087595,"classification_us":42,"selection_us":1108,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-d33b9858-30b3-4b10-b081-b8af418feec9","remote_build_id":"30169610620985825","worker_id":"ts1","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-d33b9858-30b3-4b10-b081-b8af418feec9.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:ca4b987dd3210be6b548edac9004888cbdd479366e94c933a36b076f0a778490"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+  2026-12-26T04:24:44.677114Z  INFO rch::hook: Selected worker: ovh-b at ubuntu@<redacted-ip> (0 slots remaining after reservation, speed 60.3), local_wrapper_id: rchw-d33b9858-30b3-4b10-b081-b8af418feec9, build_id: 30169610620985705, pipeline_attempt: 1, admission_ms: 283862, selection_us: Some(1586)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30169610620985705 submitted to ovh-b (0 slots remaining, speed 60.3)
+  2026-12-26T04:24:49.948321Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-522e923c1a4eb635a378d2e2e217b6c1)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T04:24:49.948421Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T04:25:02.814067Z  WARN rch::hook: Prelaunch RCH-E330 disk refusal before build start; excluding worker and retrying another eligible candidate, worker_id: ovh-b, reason: admission, detail: free space cannot cover active build reservations and protected floor, started: false, growth_bytes: 0, free_bytes: 32144105472, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true, tried_workers: 1
+    at rch/src/hook.rs:8257 on ThreadId(1)
+
+  2026-12-26T04:28:09.311906Z  WARN rch::hook: Remote build disk admission refused: admission on ovh-b; retrying on eligible worker trj (attempt 2/5), failed_worker: ovh-b, next_worker: trj, attempt: 2, max_attempts: 5, free_bytes: 32144105472, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true
+    at rch/src/hook.rs:8379 on ThreadId(1)
+
+[RCH] retry on eligible worker trj (attempt 2/5) after disk admission refused: admission on ovh-b
+  2026-12-26T04:28:09.324032Z  INFO rch::hook: Selected worker: trj at ubuntu@<redacted-ip> (0 slots remaining after reservation, speed 48.7) [remote retry 2/5], local_wrapper_id: rchw-d33b9858-30b3-4b10-b081-b8af418feec9, build_id: 30169610620985717, pipeline_attempt: 2, admission_ms: 186497, selection_us: Some(1339)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30169610620985717 submitted to trj (0 slots remaining, speed 48.7)
+  2026-12-26T04:28:16.687197Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-f290a7bbdd1053f2e61bda3e1796d1d6)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T04:28:16.687281Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T04:28:22.476146Z  INFO rch::hook::transfer_orchestration: Syncing project to worker trj..., pre_sync_ms: 13150
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T04:28:22.476951Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T04:28:22.481700Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-f290a7bbdd1053f2e61bda3e1796d1d6"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T04:29:28.224042Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Published, selected_archive_bytes: 181063680, upload_attempted: true
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T04:29:29.553490Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-f290a7bbdd1053f2e61bda3e1796d1d6 on trj (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T04:29:32.587895Z  INFO rch::hook::transfer_orchestration: Sync complete: 1 files, 181065663 bytes in 44606ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T04:29:32.621714Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_audit_a2.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-trj-pool-64959c1446f3dd0c5d81810aafb6a850"' --config 'env.RCH_BUILD_SOURCE.value="d7fab17ce7c9a4469ca550d70c854586a3f1b68c-overlay-c24e339922e1e963a44d9b594c0d76daf4d02fc68fd596dff95846a063d7d434"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T04:29:32.649991Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-trj-pool-64959c1446f3dd0c5d81810aafb6a850
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+
+RCH_EXTERNAL_DEADLINE:0f30d51a-605e-47de-bc71-bf2596c1360b_DISK_BUDGET:{"reason":"admission","free_bytes":28401664,"growth_bytes":0,"max_growth_bytes":5368709120,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":370421760}
+RCH_EXTERNAL_DEADLINE:0f30d51a-605e-47de-bc71-bf2596c1360b_DISK_BUDGET:{"reason":"admission","free_bytes":28401664,"growth_bytes":0,"max_growth_bytes":5368709120,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":370421760}
+  2026-12-26T04:29:38.913669Z  WARN rch::hook: Prelaunch RCH-E330 disk refusal before build start; excluding worker and retrying another eligible candidate, worker_id: trj, reason: admission, detail: free space cannot cover active build reservations and protected floor, started: false, growth_bytes: 0, free_bytes: 28401664, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true, tried_workers: 2
+    at rch/src/hook.rs:8257 on ThreadId(1)
+
+  2026-12-26T04:47:37.839165Z  WARN rch::hook: Remote build disk admission refused: admission on trj; retrying on eligible worker ts1 (attempt 3/5), failed_worker: trj, next_worker: ts1, attempt: 3, max_attempts: 5, free_bytes: 28401664, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true
+    at rch/src/hook.rs:8379 on ThreadId(1)
+
+[RCH] retry on eligible worker ts1 (attempt 3/5) after disk admission refused: admission on trj
+  2026-12-26T04:47:37.881797Z  INFO rch::hook: Selected worker: ts1 at ubuntu@<redacted-ip> (1 slots remaining after reservation, speed 61.2) [remote retry 3/5], local_wrapper_id: rchw-d33b9858-30b3-4b10-b081-b8af418feec9, build_id: 30169610620985825, pipeline_attempt: 3, admission_ms: 1078925, selection_us: Some(1108)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30169610620985825 submitted to ts1 (1 slots remaining, speed 61.2)
+  2026-12-26T04:47:40.487911Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-d1c9e1e571d1ece6aa8965e49d4a4694)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T04:47:40.487969Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T04:47:42.399195Z  INFO rch::hook::transfer_orchestration: Syncing project to worker ts1..., pre_sync_ms: 4516
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T04:47:42.399402Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T04:47:42.401308Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-d1c9e1e571d1ece6aa8965e49d4a4694"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T04:48:47.648157Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Published, selected_archive_bytes: 181063680, upload_attempted: true
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T04:48:50.337621Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694 on ts1 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T04:48:53.188582Z  INFO rch::hook::transfer_orchestration: Sync complete: 1 files, 181065663 bytes in 47427ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T04:48:53.221944Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_audit_a2.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340"' --config 'env.RCH_BUILD_SOURCE.value="d7fab17ce7c9a4469ca550d70c854586a3f1b68c-overlay-c24e339922e1e963a44d9b594c0d76daf4d02fc68fd596dff95846a063d7d434"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T04:48:53.246985Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+   Compiling xtask v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 1m 27s
+     Running `bash .scratch/verify_xtask/run_audit_a2.sh /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/xtask`
+==========================================
+STEP_START: 01_docs_runtime_ledger_fast
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling syn v2.0.119
+   Compiling getrandom v0.4.3
+   Compiling hybrid-array v0.4.15
+   Compiling rand_core v0.10.1
+   Compiling zeroize_derive v1.5.0
+   Compiling zeroize v1.9.2
+   Compiling crypto-common v0.2.2
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling syn v3.0.10
+   Compiling cmov v0.5.4
+   Compiling ctutils v0.4.8
+   Compiling block-buffer v0.12.1
+   Compiling serde_core v1.0.229
+   Compiling cpufeatures v0.3.1
+   Compiling autocfg v1.5.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling inout v0.2.6
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling zerocopy v0.8.66
+   Compiling semver v1.0.28
+   Compiling base64ct v1.8.3
+   Compiling pem-rfc7468 v0.7.0
+   Compiling rustc_version v0.4.1
+   Compiling cipher v0.5.2
+   Compiling universal-hash v0.6.1
+   Compiling getrandom v0.2.17
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+   Compiling rustix v1.1.6
+   Compiling bitflags v2.13.2
+   Compiling zmij v1.0.23
+   Compiling const-oid v0.9.6
+   Compiling der v0.7.10
+   Compiling rand_core v0.6.4
+   Compiling curve25519-dalek v4.1.3
+   Compiling signature v2.2.0
+   Compiling num-traits v0.2.19
+   Compiling const-oid v0.10.3
+   Compiling cpufeatures v0.2.17
+   Compiling anyhow v1.0.105
+   Compiling serde_json v1.0.154
+   Compiling linux-raw-sys v0.12.1
+   Compiling rustversion v1.0.23
+   Compiling memchr v2.8.3
+   Compiling cpubits v0.1.1
+   Compiling digest v0.11.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling spki v0.7.3
+   Compiling memoffset v0.9.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling cfg_aliases v0.2.2
+   Compiling subtle v2.6.1
+   Compiling parking_lot_core v0.9.12
+   Compiling itoa v1.0.19
+   Compiling either v1.19.0
+   Compiling itertools v0.15.0
+   Compiling nix v0.31.4
+   Compiling pkcs8 v0.10.2
+   Compiling rand_chacha v0.3.1
+   Compiling polyval v0.7.3
+   Compiling sha2 v0.10.9
+   Compiling ed25519 v2.2.3
+   Compiling fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-claim)
+   Compiling aead v0.6.1
+   Compiling errno v0.3.15
+   Compiling signal-hook v0.4.6
+   Compiling portable-atomic v1.15.0
+   Compiling fastrand v2.5.0
+   Compiling smallvec v1.16.6
+   Compiling crc32fast v1.5.6
+   Compiling scopeguard v1.2.0
+   Compiling thiserror v2.0.21
+   Compiling virtue-next v0.1.3
+   Compiling bincode-next v3.2.0
+   Compiling bincode_derive-next v3.2.0
+   Compiling lock_api v0.4.14
+   Compiling signal-hook-registry v1.4.8
+   Compiling ed25519-dalek v2.2.0
+   Compiling ghash v0.6.0
+   Compiling rapidhash v4.5.1
+   Compiling prost-derive v0.14.6
+   Compiling rmp v0.8.15
+   Compiling rand v0.8.8
+   Compiling signatory v0.27.1
+   Compiling franken-evidence v0.7.0
+   Compiling aes v0.9.4
+   Compiling poly1305 v0.9.1
+   Compiling chacha20 v0.10.2
+   Compiling ctr v0.10.1
+   Compiling franken-kernel v0.7.0
+   Compiling pin-project-internal v1.2.0
+   Compiling thiserror-impl v2.0.21
+   Compiling log v0.4.35
+   Compiling bytes v1.12.2
+   Compiling data-encoding v2.11.1
+   Compiling allocator-api2 v0.2.22
+   Compiling tinyvec v1.13.3
+   Compiling futures-core v0.3.34
+   Compiling pin-project-lite v0.2.18
+   Compiling parking v2.2.1
+   Compiling futures-io v0.3.34
+   Compiling foldhash v0.2.0
+   Compiling unty-next v0.1.2
+   Compiling equivalent v1.0.3
+   Compiling asupersync v0.7.0
+   Compiling pastey v0.2.3
+   Compiling once_cell v1.21.4
+   Compiling tempfile v3.27.0
+   Compiling hashbrown v0.17.2
+   Compiling futures-lite v2.6.1
+   Compiling unicode-normalization v0.1.26
+   Compiling nkeys v0.4.5
+   Compiling prost v0.14.6
+   Compiling pin-project v1.2.0
+   Compiling franken-decision v0.7.0
+   Compiling aes-gcm v0.11.1
+   Compiling chacha20poly1305 v0.11.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling rmp-serde v1.3.1
+   Compiling parking_lot v0.12.5
+   Compiling fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-landbase)
+   Compiling sha2 v0.11.3
+   Compiling sha1 v0.11.0
+   Compiling hmac v0.13.0
+   Compiling xattr v1.7.0
+   Compiling polling v3.11.0
+   Compiling sysinfo v0.40.5
+   Compiling socket2 v0.6.5
+   Compiling base64 v0.23.1
+   Compiling slab v0.4.12
+   Compiling hex v0.4.3
+   Compiling fforest-runtime v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-runtime)
+   Compiling fforest-verify v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-verify)
+   Compiling fforest-ledger v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-ledger)
+    Finished `test` profile [unoptimized] target(s) in 6m 29s
+   Doc-tests fforest_claim
+
+running 41 tests
+test crates/fforest-claim/src/claim/support.rs - claim::support::FuzzedPoint (line 87) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::VerifiedHumanAct (line 195) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::ClaimAssessment (line 288) - compile fail ... ok
+test crates/fforest-claim/src/uu.rs - uu (line 20) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::StateFacts (line 249) - compile fail ... ok
+test crates/fforest-claim/src/claim/card.rs - claim::card::ClaimCard (line 31) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::CalibrationEvidence (line 91) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::ClaimAssessment (line 319) - compile fail ... ok
+test crates/fforest-claim/src/claim.rs - claim::TransformCap (line 75) - compile fail ... ok
+test crates/fforest-claim/src/claim.rs - claim::Claim (line 186) - compile fail ... ok
+test crates/fforest-claim/src/robust.rs - robust (line 29) - compile fail ... ok
+test crates/fforest-claim/src/derive.rs - derive::derive (line 398) - compile fail ... ok
+test crates/fforest-claim/src/robust.rs - robust (line 19) - compile fail ... ok
+test crates/fforest-claim/src/envelope_summary.rs - envelope_summary (line 16) - compile fail ... ok
+test crates/fforest-claim/src/claim.rs - claim::Claim (line 195) - compile fail ... ok
+test crates/fforest-claim/src/measurand.rs - measurand::MeasurandFamily (line 24) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::StateFacts (line 242) - compile fail ... ok
+test crates/fforest-claim/src/claim/support.rs - claim::support::CoarseSupport (line 66) - compile fail ... ok
+test crates/fforest-claim/src/claim/representation.rs - claim::representation::CodeClass (line 137) - compile fail ... ok
+test crates/fforest-claim/src/claim/representation.rs - claim::representation::CodeClass (line 141) - compile fail ... ok
+test crates/fforest-claim/src/envelope_summary.rs - envelope_summary (line 11) - compile fail ... ok
+test crates/fforest-claim/src/claim/codec.rs - claim::codec::DescriptiveInterval (line 88) - compile fail ... ok
+test crates/fforest-claim/src/claim/representation.rs - claim::representation::CodeClass (line 133) - compile fail ... ok
+test crates/fforest-claim/src/claim.rs - claim::Claim (line 202) - compile fail ... ok
+test crates/fforest-claim/src/claim/card.rs - claim::card::ClaimCard (line 24) - compile fail ... ok
+test crates/fforest-claim/src/robust.rs - robust (line 24) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::ClaimAssessment (line 298) - compile fail ... ok
+test crates/fforest-claim/src/claim/card.rs - claim::card::ClaimCard (line 38) - compile fail ... ok
+test crates/fforest-claim/src/claim/interval.rs - claim::interval::ClaimInterval (line 78) - compile fail ... ok
+test crates/fforest-claim/src/claim.rs - claim::Claim (line 211) - compile fail ... ok
+test crates/fforest-claim/src/derive.rs - derive::AssessmentContext (line 202) - compile fail ... ok
+test crates/fforest-claim/src/claim/assess.rs - claim::assess::ClaimAssessment (line 328) - compile fail ... ok
+test crates/fforest-claim/src/robust.rs - robust (line 34) - compile fail ... ok
+test crates/fforest-claim/src/claim/representation.rs - claim::representation::Representation (line 218) - compile fail ... ok
+test crates/fforest-claim/src/derive.rs - derive::derive (line 380) - compile fail ... ok
+test crates/fforest-claim/src/claim/representation.rs - claim::representation::CodeClass (line 145) - compile fail ... ok
+test crates/fforest-claim/src/measurand/causal.rs - measurand::causal::CausalAdmission (line 187) - compile fail ... ok
+test crates/fforest-claim/src/claim/state.rs - claim::state::StateAssessment (line 158) - compile fail ... ok
+test crates/fforest-claim/src/envelope_summary.rs - envelope_summary (line 30) - compile fail ... ok
+test crates/fforest-claim/src/uu.rs - uu (line 13) - compile fail ... ok
+test crates/fforest-claim/src/envelope_summary.rs - envelope_summary (line 22) - compile fail ... ok
+
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+   Doc-tests fforest_core
+
+running 2 tests
+test crates/fforest-core/src/refusal.rs - refusal::code (line 73) ... ok
+test crates/fforest-core/src/claim/track.rs - claim::track (line 21) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 26 tests
+test crates/fforest-core/src/refusal.rs - refusal::code (line 88) - compile fail ... ok
+test crates/fforest-core/src/units/boardfeet.rs - units::boardfeet::LogScaleBoardFeet (line 92) - compile fail ... ok
+test crates/fforest-core/src/money/fx.rs - money::fx (line 7) - compile fail ... ok
+test crates/fforest-core/src/claim/track.rs - claim::track (line 14) - compile fail ... ok
+test crates/fforest-core/src/refusal.rs - refusal::code (line 82) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::LogRule (line 58) - compile fail ... ok
+test crates/fforest-core/src/refusal.rs - refusal::code (line 85) - compile fail ... ok
+test crates/fforest-core/src/ids.rs - ids (line 14) - compile fail ... ok
+test crates/fforest-core/src/refusal.rs - refusal::code (line 91) - compile fail ... ok
+test crates/fforest-core/src/refusal.rs - refusal::code (line 79) - compile fail ... ok
+test crates/fforest-core/src/data_contract/lane.rs - data_contract::lane::encode (line 55) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::Repr (line 43) - compile fail ... ok
+test crates/fforest-core/src/data_contract.rs - data_contract::EcoUnitCode (line 551) - compile fail ... ok
+test crates/fforest-core/src/units/boardfeet.rs - units::boardfeet::LogScaleBoardFeet (line 98) - compile fail ... ok
+test crates/fforest-core/src/claim/track.rs - claim::track (line 7) - compile fail ... ok
+test crates/fforest-core/src/data_contract/lane.rs - data_contract::lane::encode (line 49) - compile fail ... ok
+test crates/fforest-core/src/ids.rs - ids (line 8) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::Qty (line 207) - compile fail ... ok
+test crates/fforest-core/src/authz/ratify.rs - authz::ratify (line 11) - compile fail ... ok
+test crates/fforest-core/src/units/evidence.rs - units::evidence::NotStated (line 354) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::Qty (line 216) - compile fail ... ok
+test crates/fforest-core/src/authz/ratify.rs - authz::ratify (line 30) - compile fail ... ok
+test crates/fforest-core/src/authz/ratify.rs - authz::ratify (line 26) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::Qty (line 203) - compile fail ... ok
+test crates/fforest-core/src/units/qty.rs - units::qty::Qty (line 211) - compile fail ... ok
+test crates/fforest-core/src/money/discount.rs - money::discount (line 10) - compile fail ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+all doctests ran in 0.54s; merged doctests compilation took 0.40s
+   Doc-tests fforest_landbase
+
+running 18 tests
+test crates/fforest-landbase/src/lib.rs - (line 55) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 75) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 46) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 11) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 89) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 98) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 37) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 49) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 70) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 14) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 17) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 23) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 61) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 64) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 113) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 116) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 52) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 84) - compile fail ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+   Doc-tests fforest_ledger
+
+running 12 tests
+test crates/fforest-ledger/src/forecast_registry/resolve.rs - forecast_registry::resolve (line 8) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/honesty.rs - forecast_registry::honesty::ComputedGateEligibility (line 130) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 121) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/segments.rs - forecast_registry::segments::Registered (line 45) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::RegistrationBatch (line 90) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 12) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/eligibility.rs - forecast_registry::eligibility (line 7) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 35) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 10) - compile fail ... ok
+test crates/fforest-ledger/src/ledger/worlds.rs - ledger::worlds (line 50) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/honesty.rs - forecast_registry::honesty::ComputedGateEligibility (line 123) - compile fail ... ok
+test crates/fforest-ledger/src/forecast_registry/mod.rs - forecast_registry::ForecastView (line 128) - compile fail ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+   Compiling fforest-ledger v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-ledger)
+    Finished `test` profile [unoptimized] target(s) in 3.13s
+     Running tests/prop_guard.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ledger/4554a79bd967f2eb/out/prop_guard-4554a79bd967f2eb)
+
+running 2 tests
+test prop::resolution_monotone_in_anchor ... ok
+test prop::guard_refusals_leave_state_unchanged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.86s
+
+     Running tests/prop_principal.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ledger/718e2134eb361514/out/prop_principal-718e2134eb361514)
+
+running 3 tests
+test prop::segment_key_injective_on_fields ... ok
+test prop::any_legacy_member_refuses ... ok
+test prop::index_partition ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.57s
+
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-growth)
+   Compiling fforest-runtime v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-runtime)
+    Finished `test` profile [unoptimized] target(s) in 1m 25s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/6f3f943ffe99281d/out/fforest_runtime-6f3f943ffe99281d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conformance.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/3e94484c66bce5ce/out/conformance-3e94484c66bce5ce)
+
+running 7 tests
+test conformance::kernel_sees_only_kernelctl ... ok
+test planted::kernel_asupersync_import_516 ... ok
+test planted::aliased_never_named_522 ... ok
+test planted::never_named_path_522 ... ok
+test conformance::franken_kernel_transitive_only ... ok
+test conformance::zero_never_named_refs ... ok
+test conformance::zero_fsqlite_cx_all_workspaces ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.82s
+
+     Running tests/fixed_order.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/b3e3ad8b55b3495f/out/fixed_order-b3e3ad8b55b3495f)
+
+running 4 tests
+test bench_record::schema ... ok
+test fixed_order::no_hashmap_iteration ... ok
+test fixed_order::reduction_in_replicate_order ... ok
+test fixed_order::digest_equal_1_2_4_8 ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/labruntime_protocol.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/4e0c960ce820647d/out/labruntime_protocol-4e0c960ce820647d)
+
+running 5 tests
+test labruntime::classes_independent ... ok
+test labruntime::detects_partial_publish ... ok
+test labruntime::detects_replay_mismatch ... ok
+test labruntime::detects_leaked_scope ... ok
+test labruntime::protocol_seeds_0_999 ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.76s
+
+     Running tests/replicates.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/119571a29bd8a3c7/out/replicates-119571a29bd8a3c7)
+
+running 18 tests
+test replicate_keys_match_independent_goldens_and_exact_twenty_byte_layout ... ok
+test zero_worker_configuration_is_explicitly_rejected ... ok
+test final_probe_suppresses_a_cancellation_blind_kernels_late_value ... ok
+test finished_ids_are_returned_without_retaining_completed_outputs_on_error ... ok
+test backend_task_panic_is_distinct_and_every_sibling_retires_before_return ... ok
+test one_task_per_replicate_preserves_seed_logical_time_class_and_budget ... ok
+test completed_batch_does_not_wait_for_an_independent_running_batch ... ok
+test root_cancellation_closes_children_and_rejects_later_admission ... ok
+test invalid_plans_refuse_110_before_opening_any_region_or_submitting_a_task ... ok
+test published_order_does_not_follow_completion_order ... ok
+test pre_cancelled_batch_runs_no_kernel_and_single_use_handle_cannot_be_reused ... ok
+test work_is_charged_before_step_and_budget_stop_has_no_output ... ok
+test ten_thousand_streams_are_distinct_and_all_root_fields_affect_derivation ... ok
+test results_are_identical_across_worker_counts_and_larger_plans ... ok
+test lowest_failing_kernel_keeps_its_original_refusal_and_exit ... ok
+test child_cancellation_drains_and_restart_matches_uninterrupted_values ... ok
+test cancellation_during_admission_stays_exit_four_and_drains_submitted_tasks ... ok
+test last_batch_returns_only_after_native_epilogue_is_quiescent ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/sealer.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-runtime/f40de28a221591b3/out/sealer-f40de28a221591b3)
+
+running 7 tests
+test entropy_fills_buffer ... ok
+test wall_clock_matches_host ... ok
+test no_catch_unwind_over_asupersync ... ok
+test listener_peer_uid ... ok
+test child_parent_cancel_accounted ... ok
+test child_cancel_parent_live ... ok
+test connect_stream_stays_blocking_after_peer_uid ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+   Doc-tests fforest_runtime
+
+running 3 tests
+test crates/fforest-runtime/src/lib.rs - (line 21) - compile fail ... ok
+test crates/fforest-runtime/src/lib.rs - (line 38) - compile fail ... ok
+test crates/fforest-runtime/src/lib.rs - (line 29) - compile fail ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+STEP_END: 01_docs_runtime_ledger_fast rc=0 elapsed=507s
+==========================================
+STEP_START: 02_ingest_workspace
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+   Compiling fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-claim)
+   Compiling fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-landbase)
+   Compiling fforest-ingest v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/ingest/crates/fforest-ingest)
+   Compiling fforest-geo v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/ingest/crates/fforest-geo)
+    Finished `test` profile [unoptimized] target(s) in 1m 05s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-geo/3f8652d45b7adb44/out/fforest_geo-3f8652d45b7adb44)
+
+running 19 tests
+test vector::expansion::tests::coordinate_difference_rejects_non_finite_operands - should panic ... ok
+test vector::expansion::tests::prod_diff_catches_catastrophic_cancellation ... ok
+test vector::expansion::tests::empty_expansion_is_exact_zero ... ok
+test vector::expansion::tests::coordinate_difference_rejects_overflowing_finite_operands - should panic ... ok
+test vector::golden::l05_eft_resolves_to_lift ... ok
+test vector::predicates::tests::exact_degeneracies_are_zero ... ok
+test vector::predicates::tests::kettner_class_breakdown_naive_float_disagrees_somewhere ... ok
+test vector::expansion::tests::sum_scale_product_satisfy_exact_residual_laws ... ok
+test vector::expansion::tests::scaled_expansion_rejects_overflow_instead_of_emitting_nan - should panic ... ok
+test vector::expansion::tests::sign_rejects_nan_instead_of_misclassifying_it_as_zero - should panic ... ok
+test vector::predicates::tests::one_ulp_perturbations_resolve_with_known_truth ... ok
+test vector::predicates::tests::sos_is_total_antisymmetric_and_consistent ... ok
+test vector::predicates::tests::filter_rates_general_position_resolves_fast ... ok
+test vector::predicates::tests::lattice_battery_3d_matches_i128_oracle ... ok
+test vector::predicates::tests::lattice_battery_matches_i128_oracle ... ok
+test vector::predicates::tests::orient3d_sos_full_em_ladder_antisymmetric_total_consistent ... ok
+test vector::golden::l05_orient2d_antisymmetric ... ok
+test vector::golden::l05_translation_invariance_on_lattice ... ok
+test vector::golden::l05_predicates_match_origin ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/8883ca25086efb96/out/fforest_ingest-8883ca25086efb96)
+
+running 464 tests
+test compile::corpus::tests::heldout_unreadable_by_agent ... ignored, requires a second OS user account without sealer custody access
+test clock::tests::only_clock_reads_wall_time ... ok
+test compile::daymet::tests::county_area_weighted ... ok
+test compile::daymet::tests::outside_mirror_unknown ... ok
+test compile::daymet::tests::leap_dec31_omitted ... ok
+test compile::fiapair::tests::domains_and_length_prefixes_separate_the_synthetic_identifiers ... ok
+test compile::daymet::tests::ra_kat_31n_d196 ... ok
+test compile::daymet::tests::pet_kat_31n_d196 ... ok
+test compile::mill_events::tests::committed_mill_events_parses ... ok
+test compile::mill_events::tests::sorted_by_effective_then_facility ... ok
+test compile::mill_events::tests::utc_date_rule ... ok
+test compile::daymet::tests::missing_days_and_cells_never_renormalize ... ok
+test compile::mills::tests::largest_remainder_ties_by_private_key ... ok
+test compile::mills::tests::naics_map ... ok
+test compile::mills::tests::millkey_decode_golden ... ok
+test compile::mills::tests::allocated_share_passes_tpo ... ok
+test compile::mills::tests::millkey_scope_independent_of_manifest ... ok
+test compile::mills::tests::future_opening_no_node ... ok
+test compile::mills::tests::multiclass_split ... ok
+test compile::daymet::tests::clock_and_cell_permutations_preserve_bits ... ok
+test compile::mills::tests::equal_weights_assumed ... ok
+test compile::mills::tests::no_private_fields_cross ... ok
+test compile::tests::gedi_north_of_51_6 ... ok
+test compile::mills::tests::split_band_draws ... ok
+test compile::tests::ids_unflown_not_observable ... ok
+test compile::tests::ldaf_star_stays_redacted ... ok
+test compile::tests::mask_edge_half_open ... ok
+test compile::tests::mask_hole_excluded ... ok
+test compile::mills::tests::pulp_pellet_replacement ... ok
+test compile::tests::ssurgo_forprod_sparse ... ok
+test compile::mills::tests::receipt_projection_contract ... ok
+test confidentiality::tests::dictionary_normalize_whole_token ... ok
+test compile::mills::tests::receipts_not_capacity ... ok
+test compile::mills::tests::prop_seed_replay ... ok
+test confidentiality::tests::markers_copied_from_record ... ok
+test confidentiality::tests::pii_columns_dropped ... ok
+test compile::mills::tests::prop_input_order_invariant ... ok
+test confidentiality::tests::sovereign_tokened_reference_only ... ok
+test confidentiality::tests::tpo_allocated_share_passes ... ok
+test confidentiality::tests::uncertain_match_holds_staging ... ok
+test compile::mills::tests::golden_fixtures_deterministic_and_verified ... ok
+test bin_dispatch::tests::staging_dir_layout ... ok
+test confidentiality::tests::tpo_redacted_backfill_252 ... ok
+test confidentiality::tests::synthetic_real_name_266 ... ok
+test compile::daymet::tests::water_years_prev_plus_one ... ok
+test confidentiality::tests::dictionary_format ... ok
+test dialects::tests::missing_dialect_row_260 ... ok
+test compile::mill_events::tests::evidence_is_cas_root ... ok
+test confidentiality::tests::address_field_residue_265 ... ok
+test confidentiality::tests::defuzz_naip_252 ... ok
+test compile::mill_events::tests::same_date_conflict_272 ... ok
+test compile::mills::tests::keyed_step_mirror_only_330 ... ok
+test confidentiality::tests::restricted_raw_never_staged ... ok
+test compile::mill_events::tests::missing_receipt_sha_272 ... ok
+test confidentiality::tests::scan_leaf_mirror_only_330 ... ok
+test confidentiality::tests::treemap_internal_only ... ok
+test confidentiality::tests::defuzz_lidar_252 ... ok
+test compile::mill_events::tests::supersedes_required_272 ... ok
+test compile::mill_events::tests::shifts_zero_272 ... ok
+test compile::mill_events::tests::unknown_key_272 ... ok
+test compile::mills::tests::mill_universe_fringe ... ok
+test confidentiality::tests::sovereign_untokened_410 ... ok
+test confidentiality::tests::tpo_inversion_252 ... ok
+test compile::mill_events::tests::bad_dates_272 ... ok
+test compile::daymet::tests::bad_rows_and_duplicate_keys_refuse_without_partial_install ... ok
+test compile::tests::covmask_goldens_drive_masks ... ok
+test compile::tests::zero_coercion_254 ... ok
+test dialects::tests::conservation_identity ... ok
+test bin_dispatch::tests::dispatcher_writes_leaf_line ... ok
+test confidentiality::tests::markers_by_family ... ok
+test confidentiality::tests::parcel_residue_265 ... ok
+test compile::mills::tests::mill_universe_2county ... ok
+test compile::mills::tests::identity_scan_before_staging ... ok
+test confidentiality::tests::defuzz_parcel_252 ... ok
+test confidentiality::tests::scan_leaf_results ... ok
+test dialects::tests::log_scale_label_rows ... ok
+test compile::tests::method_per_product_only ... ok
+test dialects::tests::real_bits_roundtrip ... ok
+test dialects::tests::rfc4180_quoting ... ok
+test fallback::tests::fsql02_known_answer ... ok
+test dialects::tests::sqlite_literal_grammar ... ok
+test fallback::tests::prop_bit_exactness_non_nan ... ok
+test fallback::tests::prop_order_independence ... ok
+test dialects::tests::registry_round_trip ... ok
+test dialects::tests::schema_violations_218 ... ok
+test fallback::tests::blob_outside_bytes_261 ... ok
+test compile::mills::tests::tpo_inversion_252 ... ok
+test fia_roster::tests::roster_ambiguous_pending ... ok
+test fia_roster::tests::slot_derive_key_kat ... ok
+test fia_roster::tests::slot_key_differs_from_pair_keys ... ok
+test fia_roster::tests::slot_keyed_stable ... ok
+test fallback::tests::real_outside_qty_261 ... ok
+test fia_roster::tests::state_qualifies_at_300 ... ok
+test fallback::tests::truncated_export_553 ... ok
+test leaves::tests::license_check_requires_complete_request_groups_before_io ... ok
+test leaves::tests::mirror_helpers_redirect_rate_redaction ... ok
+test compile::mills::tests::prop_conservation ... ok
+test licence::notice::tests::change_note_required ... ok
+test licence::notice::tests::no_logo_no_pii ... ok
+test fallback::tests::timeout_553 ... ok
+test licence::notice::tests::notice_byte_identical ... ok
+test fallback::tests::wrong_binary_526 ... ok
+test fia_roster::tests::rotation_pin_missing_pending ... ok
+test licence::notice::tests::notice_missing_terms ... ok
+test fia_roster::tests::roster_wrong_state_rejected ... ok
+test licence::notice::tests::notice_sort_dedup ... ok
+test licence::notice::tests::notice_digest_is_json_sha ... ok
+test licence::notice::tests::notice_mixed_t2_t3 ... ok
+test licence::notice::tests::notice_positive ... ok
+test fia_roster::tests::roster_unpinned_frame_258 ... ok
+test fia_roster::tests::roster_wrong_rotation_rejected ... ok
+test fia_roster::tests::roster_empty_pending ... ok
+test licence::notice::tests::notice_layout_golden ... ok
+test licence::oralic::tests::bad_sha_rejected ... ok
+test licence::oralic::tests::committed_open_sub_rider_parses ... ok
+test licence::oralic::tests::decision_block_roundtrip ... ok
+test licence::notice::tests::notice_stale_txt ... ok
+test licence::notice::tests::notice_stale_terms ... ok
+test licence::oralic::tests::outside_subset_527 ... ok
+test licence::oralic::tests::held_until_cleared ... ok
+test licence::oralic::tests::never_emits_269 ... ok
+test leaves::tests::ingest_bin_registers_ten_and_emits_one_line ... ok
+test licence::oralic::tests::unknown_key_rejected ... ok
+test licence::tests::entitlement_boundaries ... ok
+test licence::oralic::tests::pending_applies_defaults ... ok
+test fallback::tests::prop_round_trip ... ok
+test licence::tests::join_conflict_276 ... ok
+test licence::tests::source_rows_e1 ... ok
+test licence::tests::overlay_bytes_in_public_build ... ok
+test licence::tests::synthetic_or ... ok
+test licence::oralic::tests::stub_receipt_pin_match_ok ... ok
+test licence::oralic::tests::raw_t3_export_264 ... ok
+test licence::tests::entitlement_states ... ok
+test licence::oralic::tests::prop_row_order_invariant ... ok
+test licence::oralic::tests::sbom_carveout_rows_held ... ok
+test licence::tests::t3_raw_export ... ok
+test licence::oralic::tests::scoped_metadata_eligible ... ok
+test licence::oralic::tests::semantic_errors_218 ... ok
+test compile::mills::tests::prop_split_band_mean ... ok
+test licence::tests::t2_t3_needs_notice ... ok
+test licence::tests::licence_join_t2_t3x2 ... ok
+test licence::tests::verbatim_over_cap ... ok
+test licence::oralic::tests::stub_is_build_row_join ... ok
+test licence::tests::t4_public_core_table ... ok
+test mirror::identity::tests::duplicate_publisher_rejected ... ok
+test mirror::pdf::tests::installed_converter_requires_exact_pin_and_rechecks_before_layout ... ignored, requires an explicit Poppler fixture pin
+test mirror::identity::tests::unknown_key_rejected ... ok
+test mirror::identity::tests::outside_subset_527_and_sec_cap ... ok
+test mirror::identity::tests::committed_mirror_identity_parses ... ok
+test licence::oralic::tests::stub_receipt_pin_mismatch_526 ... ok
+test leaves::tests::leaves_enforce_kill_data_03_tombstone_275_and_evalid_pin_258 ... ok
+test licence::oralic::tests::prop_any_unmatched_rev_526 ... ok
+test compile::tests::adjacent_tiles_partition_prop_10k ... ok
+test compile::corpus::tests::missing_member_267 ... ok
+test compile::corpus::tests::zero_t4 ... ok
+test compile::corpus::tests::planted_lidar_manifest_218 ... ok
+test compile::corpus::tests::rows_dropped_nonzero_refused ... ok
+test compile::corpus::tests::tampered_member_218 ... ok
+test fallback::tests::hash_equals_gate_side ... ok
+test fallback::tests::scope_matches_gate ... ok
+test fia_roster::tests::roster_snapshot_fields ... ok
+test fia_roster::tests::roster_agent_330 ... ok
+test fallback::tests::null_via_absence ... ok
+test fia_roster::tests::roster_distinct_cn ... ok
+test fia_roster::tests::secret_never_staged ... ok
+test leaves::tests::snapshot_dedup_restatement_and_bounds ... ok
+test mirror::pdf::tests::duplex_limits_exit_and_timeout_are_enforced ... ok
+test fallback::tests::real_cell_bits ... ok
+test fia_roster::tests::slot_no_cn_leak ... ok
+test fallback::tests::blob_cell_bytes ... ok
+test fia_roster::tests::roster_sorted ... ok
+test fia_roster::tests::roster_selects_status1_predecessor ... ok
+test fallback::tests::reads_bd100_bd101_rows ... ok
+test mirror::tests::committed_week1_manifest_parses ... ok
+test fallback::tests::transferred_true_licence_t1 ... ok
+test fallback::tests::rss_over_2x_553_indeterminate ... ok
+test fallback::tests::budget_per_file ... ok
+test mirror::cas::tests::frames_through_s0 ... ok
+test mirror::cas::tests::rejects_malformed ... ok
+test mirror::tests::missing_contact_pending_268 ... ok
+test leaves::tests::license_check_directory_covers_every_member ... ok
+test mirror::tests::http_404_pending_268 ... ok
+test mirror::cas::tests::matches_bd061 ... ok
+test compile::corpus::tests::mvc0_binds_promoted_roots ... ok
+test compile::corpus::tests::later_build_lists_promoted_landbase ... ok
+test compile::corpus::tests::synthetic_at_real_gate_259 ... ok
+test compile::corpus::tests::empty_roots_allowed_m0 ... ok
+test compile::corpus::tests::heldout_not_in_staging ... ok
+test fia_roster::tests::outcome_snapshot_fields ... ok
+test mirror::perturb::tests::flip_byte_218 ... ok
+test mirror::perturb::tests::no_live_substitute ... ok
+test mirror::tests::tool_pin_mismatch_526 ... ok
+test mirror::perturb::tests::failed_fetch_268 ... ok
+test mirror::perturb::tests::hide_member_267 ... ok
+test parity::tests::budget_rss_and_wall_per_file ... ok
+test parity::tests::duplicates_counted ... ok
+test parity::tests::fixture_manifest_json ... ok
+test parity::tests::fsqlite_truncation_is_mismatch ... ok
+test parity::tests::gpkg_metadata_in_scope ... ok
+test parity::tests::gpkg_through_sources_reader ... ok
+test parity::tests::missing_ieee754_builtin_is_526 ... ok
+test parity::tests::over_budget_within_2x_fails_without_kill ... ok
+test mirror::cas::tests::golden_roots ... ok
+test parity::tests::prop_order_independence ... ok
+test parity::tests::prop_round_trip_all_storage_classes ... ok
+test parity::tests::quote_forms ... ok
+test parity::tests::real_bits_exact ... ok
+test parity::tests::register_run_slot ... ok
+test parity::tests::row_id_ff_ora_sqlite3 ... ok
+test parity::tests::scope_excludes_sqlite_and_rtree ... ok
+test parity::tests::prop_sensitivity ... ok
+test parity::tests::sqlite3_over_2x_is_553_not_kill ... ok
+test parity::tests::tags_disjoint ... ok
+test parity::tests::sqlite3_timeout_is_553_indeterminate ... ok
+test parity::tests::twice_over_budget_fires_kill ... ok
+test parity::tests::wrong_binary_is_526 ... ok
+test quarantine::tests::basis_mix_105_106 ... ok
+test quarantine::tests::cell_reader_hook ... ok
+test mirror::tests::timeout_pending_268 ... ok
+test quarantine::tests::dry_run_writes_nothing ... ok
+test quarantine::tests::malformed_keeps_position_261 ... ok
+test quarantine::tests::no_dialect_260 ... ok
+test mirror::tests::truncated_body_pending_268 ... ok
+test compile::corpus::tests::corpus_id_label_rule ... ok
+test compile::corpus::tests::absent_notice_253 ... ok
+test compile::corpus::tests::synthetic_bit_or ... ok
+test compile::corpus::tests::notice_digest_is_bundle_json ... ok
+test compile::corpus::tests::audit_lists_roots_and_identity ... ok
+test quarantine::tests::shared_token_260 ... ok
+test leaves::tests::license_check_leaf_blocks_raw_t3_264_and_checks_oralic_526 ... ok
+test quarantine::tests::unlisted_version_260 ... ok
+test quarantine::wedge::tests::visit_types_identity_and_roster_precede_counting ... ok
+test quarantine::tests::caps_bound ... ok
+test quarantine::tests::planted_loss_261 ... ok
+test quarantine::tests::quarantine_clean ... ok
+test quarantine::tests::quarantine_one_each ... ok
+test quarantine::tests::real_bytes_transferred_round_trip ... ok
+test quarantine::tests::text_is_untrusted ... ok
+test compile::corpus::tests::manifest_identity_stable ... ok
+test compile::corpus::tests::zero_chm_lidar ... ok
+test compile::corpus::tests::no_selection_input ... ok
+test revoke::tests::blocked_source_read_refuses_275 ... ok
+test mirror::tests::argv_redacted ... ok
+test mirror::tests::no_witness_written ... ok
+test mirror::tests::distinct_digests ... ok
+test mirror::tests::headers_in_custody ... ok
+test mirror::tests::duplicate_dedupes ... ok
+test mirror::tests::member_hashes_match ... ok
+test mirror::tests::prop_capture_idempotent ... ok
+test revoke::tests::m2_replica_digest_identical ... ok
+test revoke::tests::datatomb_line_format ... ok
+test revoke::tests::excluded_terms_evidence_sha256 ... ok
+test revoke::tests::kd03_outcome_confirmed_harmful ... ok
+test revoke::tests::journal_mirror_role_only ... ok
+test revoke::tests::guard_source_form_excluded_terms ... ok
+test mirror::tests::record_time_bounds ... ok
+test compile::corpus::tests::coverage_mask_roots_bound ... ok
+test quarantine::tests::sha_digest_separate ... ok
+test compile::corpus::tests::tier_membership_le ... ok
+test mirror::tests::role_by_euid ... ok
+test revoke::tests::rebuild_has_no_protected_payload ... ok
+test compile::corpus::tests::prop_source_order_invariant ... ok
+test revoke::tests::reverse_closure_exact ... ok
+test revoke::tests::reverse_closure_union ... ok
+test revoke::tests::prop_closure_monotonic ... ok
+test revoke::tests::prop_m2_closure_exactness ... ok
+test sources::auctions_drivers::tests::bcts_bulk_csv_pending ... ok
+test sources::auctions_drivers::tests::bps_pinned_at_publisher ... ok
+test sources::auctions_drivers::tests::bt23_model_based ... ok
+test sources::auctions_drivers::tests::census_vs_fred_separate ... ok
+test sources::auctions_drivers::tests::custody_only ... ok
+test sources::auctions_drivers::tests::declared_drivers_42 ... ok
+test sources::auctions_drivers::tests::iam_cam_separate ... ok
+test sources::auctions_drivers::tests::installed_converter_to_presale_manifests ... ignored, requires an explicit Poppler fixture pin
+test sources::auctions_drivers::tests::native_auction_units ... ok
+test sources::auctions_drivers::tests::ogl_bc_notice_253 ... ok
+test sources::auctions_drivers::tests::presale_ambiguous_review ... ok
+test sources::auctions_drivers::tests::presale_classified ... ok
+test mirror::tests::protected_to_custody ... ok
+test sources::auctions_drivers::tests::presale_extraction_errors_preserve_authority ... ok
+test revoke::tests::protected_linkage_entry_form ... ok
+test sources::auctions_drivers::tests::presale_qualifies ... ok
+test sources::auctions_drivers::tests::presale_manifest_golden ... ok
+test sources::auctions_drivers::tests::presale_unparsable_reason ... ok
+test sources::auctions_drivers::tests::presale_snapshot ... ok
+test sources::auctions_drivers::tests::presale_wa_dnr_from_bd115 ... ok
+test sources::auctions_drivers::tests::prism_is_t3 ... ok
+test sources::auctions_drivers::tests::prop_admission_idempotent_order_independent_partition_and_comparison_isolation ... ok
+test sources::auctions_drivers::tests::unnamed_row_not_captured ... ok
+test sources::auctions_drivers::tests::source_rows_added ... ok
+test sources::auctions_drivers::tests::volumes_distinct ... ok
+test sources::auctions_drivers::tests::unstated_method_no_row ... ok
+test sources::auctions_drivers::tests::wa_no_bid_kept ... ok
+test sources::auctions_drivers::tests::wpu0811_discontinued_pending ... ok
+test sources::auctions_drivers::tests::unit_rows_added ... ok
+test mirror::tests::terms_changed_pending ... ok
+test revoke::tests::m2_outcome_confirmed_harmful ... ok
+test revoke::tests::m2_closure_depth3 ... ok
+test sources::federal_at_risk::tests::ids_mask_gdal_unpinned_526 ... ok
+test revoke::tests::m2_blocked_read_275 ... ok
+test revoke::tests::m2_live_untouched ... ok
+test revoke::tests::m2_tombstones_append_only ... ok
+test revoke::tests::m2_receipts_retained_restricted ... ok
+test revoke::tests::m2_rebuild_without_source ... ok
+test revoke::tests::m2_terms_evidence_sha ... ok
+test mirror::tests::week1_admission ... ok
+test revoke::tests::prop_idempotent_revocation ... ok
+test mirror::tests::redirect_allowlist ... ok
+test revoke::tests::restricted_receipts_retained ... ok
+test revoke::tests::m2_unrelated_untouched ... ok
+test revoke::tests::withdrawn_digest_open_275 ... ok
+test revoke::tests::m2_withdraw_source_form ... ok
+test sources::federal_at_risk::tests::ids_covmask_round_trip ... ok
+test sources::fiadb::tests::audit_evalid_lists_pins ... ok
+test mirror::subexit::tests::empty_manifest_cannot_complete_the_partition ... ok
+test sources::fiadb::tests::committed_dialects_toml_loads_all_nine_fiadb_rows ... ok
+test mirror::subexit::tests::edition_standin_fails ... ok
+test revoke::tests::m2_withdraw_via_exchange_verb ... ok
+test sources::fiadb::tests::missing_pin_258 ... ok
+test sources::fiadb::tests::mixed_nsvb_editions_113 ... ok
+test sources::fiadb::tests::dialect_rows_both_paths ... ok
+test sources::fiadb::tests::missing_evalid_257 ... ok
+test revoke::tests::m2_withdrawn_not_readable ... ok
+test sources::fiadb::tests::modified_date_mismatch_258 ... ok
+test sources::fiadb::tests::mixed_evalid_257 ... ok
+test sources::fiadb::tests::no_latest_substitution_267 ... ok
+test revoke::tests::tombstone_per_member_append_only ... ok
+test sources::fiadb::tests::pin_from_vintage_tag_and_dialect_method ... ok
+test sources::fiadb::tests::one_evalid_ok ... ok
+test sources::fiadb::tests::popeval_csv_matches_member ... ok
+test revoke::tests::m2_zero_public_protected ... ok
+test revoke::tests::prop_m2_idempotence ... ok
+test sources::fiadb::tests::products_split_by_method ... ok
+test mirror::subexit::tests::flipped_byte_218 ... ok
+test mirror::subexit::tests::custody_rehash_mirror_role ... ok
+test sources::fiadb::tests::query_log_binds_inputs ... ok
+test sources::fiadb::tests::query_log_states_predicate ... ok
+test sources::fiadb::tests::query_single_evalid ... ok
+test mirror::subexit::tests::identity_holds ... ok
+test confidentiality::tests::envelope_hygiene_prop_10k ... ok
+test sources::fiadb::tests::revision_recorded_270 ... ok
+test mirror::subexit::tests::equal_bytes_do_not_excuse_a_different_vintage ... ok
+test sources::fiadb::tests::tampered_member_218 ... ok
+test sources::fiadb::tests::prop_revision_never_rewrites ... ok
+test sources::federal_at_risk::tests::tamper_218 ... ok
+test sources::fiadb_week1::test_impl::provisional_counts_require_one_matching_population ... ok
+test revoke::tests::m2_matches_continuous_guard ... ok
+test sources::fsql02::tests::framing_golden ... ok
+test sources::fsql02::tests::length_is_u64le ... ok
+test mirror::subexit::tests::ldaf_key_and_vintage ... ok
+test sources::fsql02::tests::quote_forms_and_roundtrip ... ok
+test mirror::subexit::tests::offline ... ok
+test sources::fsql02::tests::real_bits_known_answers ... ok
+test mirror::subexit::tests::rehash_zero_mismatch ... ok
+test sources::fsql02::tests::sqlite3_expr_escapes_identifiers ... ok
+test sources::hazard::tests::refuses_reencoded_holdout_usdm_as_hurricane_future_release_and_changed_terms ... ok
+test sources::hazard::tests::separates_pre_1984_prior_preserves_many_to_many_and_holds_unapproved_usdm ... ok
+test sources::fiadb::tests::prop_permutation_invariant ... ok
+test mirror::subexit::tests::no_protected_payload ... ok
+test sources::rasters_soils::tests::gpkg_dialect_rows ... ok
+test sources::fiadb_week1::test_impl::provisional_visits_refuse_contradictions_in_both_orders ... ok
+test sources::rasters_soils::tests::mask_gdal_unpinned_526 ... ok
+test compile::corpus::tests::prop_licence_join_monotone ... ok
+test mirror::subexit::tests::missing_object_267 ... ok
+test mirror::tests::restated_270_preserves_first ... ok
+test mirror::subexit::tests::requires_gate_data_01 ... ok
+test mirror::subexit::tests::prop_move_captured_to_pending_preserves_identity ... ok
+test mirror::subexit::tests::snapshots_per_stream_source ... ok
+test mirror::subexit::tests::pending_stream_cannot_retain_a_snapshot ... ok
+test mirror::subexit::tests::snapshot_sha_is_receipt_content ... ok
+test mirror::subexit::tests::unlisted_release_cannot_supply_an_extra_snapshot ... ok
+test sources::rasters_soils::tests::treemap_aggregate_only ... ok
+test mirror::subexit::tests::prop_deterministic_bytes ... ok
+test mirror::subexit::tests::sections_separate ... ok
+test sources::southern_prices::tests::a_price_capture_cannot_substitute_another_url ... ok
+test sources::southern_prices::tests::changed_terms_hold_a_successful_download ... ok
+test sources::southern_prices::tests::conflicting_publications_are_not_last_writer_wins ... ok
+test sources::southern_prices::tests::conversion_digest_kept ... ok
+test sources::southern_prices::tests::custody_only ... ok
+test sources::southern_prices::tests::dialect_binds_before_parse ... ok
+test mirror::subexit::tests::synthetic_standin_fails ... ok
+test sources::fiadb_week1::test_impl::both_floors_count_the_same_visits ... ok
+test sources::southern_prices::tests::issue_checks::installed_converter_to_ttpt_counts ... ignored, requires an explicit Poppler fixture pin
+test mirror::subexit::tests::terms_mismatch_218 ... ok
+test sources::southern_prices::tests::issue_checks::selected_capture_is_unique_protected_and_pinned ... ok
+test mirror::subexit::tests::witness_null ... ok
+test sources::southern_prices::tests::ldaf_key ... ok
+test sources::southern_prices::tests::issue_checks::empty_and_changed_terms_never_reach_extractor ... ok
+test sources::southern_prices::tests::ldaf_star_is_redacted ... ok
+test sources::southern_prices::tests::pdftotext_pin_526 ... ok
+test sources::southern_prices::tests::native_units ... ok
+test sources::southern_prices::tests::price_headers_cannot_lose_or_double_count_a_column ... ok
+test sources::southern_prices::tests::issue_checks::exact_roster_and_conversion_are_required_even_when_the_count_matches ... ok
+test sources::southern_prices::tests::restated_270 ... ok
+test sources::southern_prices::tests::source_rows_added ... ok
+test sources::southern_prices::tests::rows_dropped_zero ... ok
+test sources::southern_prices::tests::tokens_bound_to_pdf_digest ... ok
+test sources::southern_prices::tests::issue_checks::tokens_method_and_headers_come_from_the_same_issue ... ok
+test sources::southern_prices::tests::two_ttpt_issues_or_pending ... ok
+test sources::southern_prices::tests::unlisted_issue_not_captured ... ok
+test sources::southern_prices::tests::stumpage_only ... ok
+test sources::southern_prices::tests::prop_conservation_and_unit_invariance_and_suppression_monotonicity ... ok
+test sources::southern_prices::tests::unit_rows_added ... ok
+test sources::southern_prices::tests::unstated_method_no_row ... ok
+test revoke::tests::m2_tombstones_datatomb ... ok
+test sources::federal_at_risk::tests::ids_mask_via_pinned_gdal ... ok
+test sources::southern_prices::tests::issue_checks::suppression_uses_all_four_prices_independently_of_row_precedence ... ok
+test sources::federal_at_risk::tests::ids_rejects_2025 ... ok
+test sources::rasters_soils::tests::covmask_round_trip ... ok
+test mirror::subexit::tests::prop_single_bit_flip_218 ... ok
+test quarantine::tests::quarantine_not_in_main_crates ... ok
+test revoke::tests::prop_m2_rebuild_determinism ... ok
+test sources::rasters_soils::tests::mask_via_pinned_gdal ... ok
+test sources::fiadb::tests::prop_single_evalid_closure ... ok
+test mirror::cas::tests::publish_order_atomic ... ok
+test sources::rasters_soils::tests::pending_release_268_holds ... ok
+test licence::notice::tests::notice_determinism_prop_10k ... ok
+test sources::rasters_soils::tests::tamper_218 ... ok
+test sources::federal_at_risk::tests::url_unverified_pending ... ok
+test sources::federal_at_risk::tests::ids_requires_extent ... ok
+test sources::federal_at_risk::tests::pending_holds_dependents ... ok
+test sources::federal_at_risk::tests::rda_requires_two_trials ... ok
+test sources::federal_at_risk::tests::unnamed_row_not_captured ... ok
+test sources::federal_at_risk::tests::admits_five_families ... ok
+test sources::federal_at_risk::tests::prop_admission_idempotent ... ok
+test sources::federal_at_risk::tests::source_rows_added ... ok
+test sources::federal_at_risk::tests::tpo_confidential_marker ... ok
+test sources::rasters_soils::tests::landfire_products_are_priors ... ok
+test sources::federal_at_risk::tests::fpl_review_is_t3 ... ok
+test mirror::subexit::tests::replay_week1_record_on_disk ... ok
+test sources::federal_at_risk::tests::tpo_marker_and_custody ... ok
+test sources::rasters_soils::tests::ssurgo_requires_mask ... ok
+test sources::rasters_soils::tests::ecomap_pinned_2007 ... ok
+test sources::rasters_soils::tests::exact_release_label ... ok
+test sources::rasters_soils::tests::unnamed_row_not_captured ... ok
+test sources::rasters_soils::tests::protected_in_custody ... ok
+test sources::rasters_soils::tests::admits_four_releases ... ok
+test sources::rasters_soils::tests::prop_admission_idempotent ... ok
+test sources::rasters_soils::tests::source_rows_added ... ok
+test sources::rasters_soils::tests::unverified_terms_are_t3 ... ok
+test sources::federal_at_risk::tests::ids_dmsm_split ... ok
+test sources::fiadb::tests::tamper_218 ... ok
+test licence::tests::licence_semilattice_prop_10k ... ok
+test sources::fiadb::tests::pending_state_268 ... ok
+test sources::fiadb::tests::url_unverified_pending ... ok
+test sources::fiadb::tests::same_table_note_from_rationale ... ok
+test mirror::tests::rate_cap ... ok
+test sources::fiadb::tests::admits_seven_states ... ok
+test sources::fiadb::tests::no_refetch_of_captured ... ok
+test sources::fiadb::tests::mvc_tier_by_state ... ok
+test sources::fiadb::tests::protected_in_custody ... ok
+test sources::fiadb::tests::prop_week1_admission_idempotent ... ok
+test sources::fiadb::tests::source_rows_added ... ok
+test sources::rasters_soils::tests::gpkg_named_for_fsql02 ... ok
+test sources::federal_at_risk::tests::prop_every_row_partitioned ... ok
+test mirror::pdf::tests::role_before_io_and_exact_identity ... ok
+test sources::rasters_soils::tests::prop_every_row_partitioned ... ok
+test mirror::cas::tests::prop_roundtrip_splitting_and_bitflip ... ok
+test quarantine::tests::conservation_single_class_precedence_prop_10k ... ok
+test compile::corpus::tests::prop_synthetic_absorbing ... ok
+test mirror::week1_handoff::python_to_staged_week1 ... ok
+test sources::federal_at_risk::tests::prop_order_independent ... ok
+test sources::rasters_soils::tests::prop_order_independent ... ok
+test sources::fiadb::tests::prop_week1_counts_order_invariant ... ok
+
+test result: ok. 460 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 15.79s
+
+     Running unittests src/main.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/a920d01185a2ddc1/out/fforest_ingest-a920d01185a2ddc1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fiapair.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/3f0125d33be9216c/out/fiapair-3f0125d33be9216c)
+
+running 21 tests
+test prior_population_preserves_training_deaths_after_a_type_change ... ok
+test no_zero_filling_and_no_spatial_join ... ok
+test exclusions_reconcile_and_do_not_include_an_out_of_mirror_holdout ... ok
+test prior_population_harvest_cannot_restore_held_ancestors_to_training ... ok
+test publication_cut_tie_lag_and_late_release ... ok
+test exposure_status_and_predecessor_linkage ... ok
+test duplicate_pairs_collapse_but_disagreements_and_cycles_refuse ... ok
+test prior_population_a_new_plantation_is_not_a_previous_plantation ... ok
+test missing_mixed_and_foreign_evaluations_refuse ... ok
+test unpinned_or_mixed_snapshot_and_missing_protection_refuse ... ok
+test prior_population_requires_origin_and_forest_type_on_the_same_condition ... ok
+test holdout_uses_every_ancestor_and_contains_no_outcome ... ok
+test key_separation_and_source_identifiers_do_not_cross ... ok
+test bad_stem_links_units_samples_and_exposures_refuse ... ok
+test mixed_condition_ba_and_previous_features ... ok
+test shared_lineage_and_site_tree_order_survive_intervening_visits ... ok
+test a_control_number_copied_into_crossing_metadata_refuses_without_echoing_it ... ok
+test protocol_and_tpa_are_never_rescaled ... ok
+test golden_files_round_trip_and_bind_the_same_split ... ok
+test the_four_state_roster_preserves_leading_zeroes_and_separate_cuts ... ok
+test compile_deterministic_under_row_order ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/hazard_source_intake.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/90b000f193e852ce/out/hazard_source_intake-90b000f193e852ce)
+
+running 2 tests
+test publication_cut_preserves_withdrawn_correction_and_single_county_revision ... ok
+test usdm_pre_2000_backcast_refuses_while_approved_2000_plus_preserves_missing_weeks ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/mfia.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/626d2ae5f8cd81dd/out/mfia-626d2ae5f8cd81dd)
+
+running 5 tests
+test prior_features_survive_reclassification_and_stem_remapping ... ok
+test previous_identifier_residue_refuses_without_echo ... ok
+test three_wire_files_are_unmodified_and_baselines_are_training_only ... ok
+test mixed_plot_bases_follow_links_including_an_unmatched_tree ... ok
+test split_descendants_retain_the_original_exposure ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/oracle_lane.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ingest/5c0a489c257400a0/out/oracle_lane-5c0a489c257400a0)
+
+running 25 tests
+test convert_vertical_mismatch_refused ... ok
+test convert_invalid_ring_refused ... ok
+test convert_lidar_input_refused ... ok
+test convert_nonconserving_cell_refused ... ok
+test tool_pin_mismatch_refused_526 ... ok
+test recipe_failure_refused_553 ... ok
+test convert_exact_areas_from_quantized_rings ... ok
+test convert_inputs_are_admitted_only ... ok
+test convert_unregistered_crs_refused ... ok
+test leaf_geo_over_oracle_base_110 ... ok
+test lbsrc_parse_golden_and_refusals ... ok
+test run_receipt_complete ... ok
+test compute_slope_err_permille_exact_integer_and_over_metric_tile ... ok
+test oracle_overlap_kat_key_order_conservation_disjoint_knownness_receipts_transforms ... ok
+test staging_refuses_inconsistent_conversion_before_publish ... ok
+test oracle_lane_is_transferred_and_not_certifiable ... ok
+test sealed_oracle_routes_bind_every_input_and_every_output ... ok
+test staging_leaves_another_attempt_untouched ... ok
+test staging_cli_keeps_first_capture_and_refuses_partial_retry ... ok
+test staging_rechecks_every_file_without_replacing_evidence ... ok
+test staging_atomic ... ok
+test landbase_leaf_result_line ... ok
+test landbase_amendment_checks_base_and_forwards_verified_ops ... ok
+test process_recipe_uses_caller_paths_and_preserves_large_binary_stderr ... ok
+test oracle_convert_deterministic ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+
+   Doc-tests fforest_geo
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests fforest_ingest
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+STEP_END: 02_ingest_workspace rc=0 elapsed=85s
+==========================================
+STEP_START: 03_clippy_foundation_and_ingest
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-claim)
+    Checking libc v0.2.191
+    Checking cfg-if v1.0.5
+    Checking typenum v1.20.1
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-landbase)
+    Checking hybrid-array v0.4.15
+    Checking rand_core v0.10.1
+    Checking getrandom v0.4.3
+    Checking zeroize v1.9.2
+    Checking crypto-common v0.2.2
+    Checking cmov v0.5.4
+    Checking ctutils v0.4.8
+    Checking generic-array v0.14.7
+    Checking block-buffer v0.12.1
+    Checking cpufeatures v0.3.1
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+    Checking digest v0.10.7
+    Checking serde_core v1.0.229
+    Checking inout v0.2.6
+    Checking base64ct v1.8.3
+    Checking pem-rfc7468 v0.7.0
+    Checking serde v1.0.229
+    Checking cipher v0.5.2
+    Checking universal-hash v0.6.1
+    Checking getrandom v0.2.17
+    Checking const-oid v0.9.6
+    Checking bitflags v2.13.2
+    Checking der v0.7.10
+    Checking rand_core v0.6.4
+    Checking zerocopy v0.8.66
+    Checking signature v2.2.0
+    Checking cpufeatures v0.2.17
+    Checking memchr v2.8.3
+    Checking const-oid v0.10.3
+    Checking cpubits v0.1.1
+    Checking linux-raw-sys v0.12.1
+    Checking rustix v1.1.6
+    Checking digest v0.11.3
+    Checking ppv-lite86 v0.2.21
+    Checking zmij v1.0.23
+    Checking spki v0.7.3
+    Checking itoa v1.0.19
+    Checking subtle v2.6.1
+    Checking curve25519-dalek v4.1.3
+    Checking serde_json v1.0.154
+    Checking pkcs8 v0.10.2
+    Checking rand_chacha v0.3.1
+    Checking num-traits v0.2.19
+    Checking polyval v0.7.3
+    Checking sha2 v0.10.9
+    Checking ed25519 v2.2.3
+    Checking aead v0.6.1
+    Checking errno v0.3.15
+    Checking scopeguard v1.2.0
+    Checking fastrand v2.5.0
+    Checking smallvec v1.16.6
+    Checking parking_lot_core v0.9.12
+    Checking lock_api v0.4.14
+    Checking signal-hook-registry v1.4.8
+    Checking ed25519-dalek v2.2.0
+    Checking ghash v0.6.0
+    Checking rapidhash v4.5.1
+    Checking rmp v0.8.15
+    Checking rand v0.8.8
+    Checking signatory v0.27.1
+    Checking memoffset v0.9.1
+    Checking crossbeam-utils v0.8.23
+    Checking franken-evidence v0.7.0
+    Checking aes v0.9.4
+    Checking poly1305 v0.9.1
+    Checking ctr v0.10.1
+    Checking chacha20 v0.10.2
+    Checking franken-kernel v0.7.0
+    Checking foldhash v0.2.0
+    Checking once_cell v1.21.4
+    Checking log v0.4.35
+    Checking unty-next v0.1.2
+    Checking data-encoding v2.11.1
+    Checking pin-project-lite v0.2.18
+    Checking futures-io v0.3.34
+    Checking equivalent v1.0.3
+    Checking tinyvec v1.13.3
+    Checking allocator-api2 v0.2.22
+    Checking bytes v1.12.2
+    Checking futures-core v0.3.34
+    Checking parking v2.2.1
+    Checking futures-lite v2.6.1
+    Checking prost v0.14.6
+    Checking hashbrown v0.17.2
+    Checking unicode-normalization v0.1.26
+    Checking nkeys v0.4.5
+    Checking bincode-next v3.2.0
+    Checking tempfile v3.27.0
+    Checking thiserror v2.0.21
+    Checking pin-project v1.2.0
+    Checking franken-decision v0.7.0
+    Checking chacha20poly1305 v0.11.0
+    Checking aes-gcm v0.11.1
+    Checking nix v0.31.4
+    Checking crossbeam-queue v0.3.14
+    Checking rmp-serde v1.3.1
+    Checking signal-hook v0.4.6
+    Checking parking_lot v0.12.5
+    Checking portable-atomic v1.15.0
+    Checking crc32fast v1.5.6
+    Checking sha2 v0.11.3
+    Checking sha1 v0.11.0
+    Checking hmac v0.13.0
+    Checking xattr v1.7.0
+    Checking polling v3.11.0
+    Checking sysinfo v0.40.5
+    Checking socket2 v0.6.5
+    Checking base64 v0.23.1
+    Checking hex v0.4.3
+    Checking slab v0.4.12
+    Checking asupersync v0.7.0
+    Checking fforest-runtime v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-runtime)
+    Checking fforest-verify v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-verify)
+    Checking fforest-ledger v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-ledger)
+    Checking fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-growth)
+    Finished `dev` profile [unoptimized] target(s) in 3m 42s
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-landbase)
+    Checking fforest-ingest v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/ingest/crates/fforest-ingest)
+    Checking fforest-geo v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/ingest/crates/fforest-geo)
+    Finished `dev` profile [unoptimized] target(s) in 17.51s
+STEP_END: 03_clippy_foundation_and_ingest rc=0 elapsed=240s
+==========================================
+STEP_START: 04_labruntime_protocol
+   Compiling fforest-ledger v0.0.0 (/data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694/crates/fforest-ledger)
+    Finished `test` profile [unoptimized] target(s) in 2.35s
+     Running tests/labruntime_protocol.rs (/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340/x86_64-unknown-linux-gnu/debug/build/fforest-ledger/5ea4d6d7decd9b2b/out/labruntime_protocol-5ea4d6d7decd9b2b)
+
+running 10 tests
+test labruntime::summary_p8 ... ok
+test labruntime::detects_lost_checkpoint ... ok
+test labruntime::checkpoint_record_body ... ok
+test labruntime::detects_leaked_scope ... ok
+test labruntime::detects_partial_publish ... ok
+test labruntime::detects_replay_mismatch ... ok
+test labruntime::detects_persisted_output ... ok
+test labruntime::classes_independent ... ok
+test labruntime::interrupt_each_crash_point ... ok
+test labruntime::protocol_seeds_0_999 has been running for over 60 seconds
+test labruntime::protocol_seeds_0_999 ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2077.28s
+
+STEP_END: 04_labruntime_protocol rc=0 elapsed=2080s
+==========================================
+AUDIT_A2_SUMMARY (host=Linux-x86_64):
+01_docs_runtime_ledger_fast	rc=0	507s
+02_ingest_workspace	rc=0	85s
+03_clippy_foundation_and_ingest	rc=0	240s
+04_labruntime_protocol	rc=0	2080s
+
+  2026-12-26T05:38:55.936839Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 3002593ms, confirmation_ms: 86
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+  2026-12-26T05:38:56.023928Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T05:38:56.438685Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340 on ts1
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-26T05:38:56.439897Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T05:38:56.744517Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 88986755, total_timeout_ms: 115000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-26T05:38:56.744801Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T05:38:58.480290Z  INFO rch::transfer: Artifacts retrieved in 2040ms (16 files, 18510795 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-26T05:38:58.484735Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(23)
+
+  2026-12-26T05:39:04.242069Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 16 files, 18510795 bytes in 2040ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[W] Worker: ts1 | Job: j-30169610620985825
+[T] Total: 3052.1s (sync 47.4s, build 3002.6s, artifacts 2.0s)
+^ Sync: 172.7 MB in 47.4s (3.6 MB/s)
+[C] Compile: 3002.6s
+v Artifacts: 17.7 MB in 2.0s (8.7 MB/s)
+[T] Cache: MISS
++---- [OK] Build Successful ----+
+| Duration: 50.0m               |
+| Artifacts: 16 files (17.7 MB) |
+| Worker: ts1                   |
+| Cache: MISS (warming cache)   |
+| Time: 2026-12-26 05:39:05     |
++-------------------------------+
+[RCH] remote ts1 (3087.6s)
+[RCH] clean-overlay receipt: base=d7fab17ce7c9a4469ca550d70c854586a3f1b68c overlay-fingerprint=c24e339922e1e963a44d9b594c0d76daf4d02fc68fd596dff95846a063d7d434 tree=027c8b8a9bb833a4bb83a2f3e2fa218068d29ce5

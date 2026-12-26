@@ -375,7 +375,7 @@ function grappleBody(p: Piece) {
 }
 
 /** The swing drive: a motor, two planetary stages and the pinion that walks round inside the ring. */
-function swingDrive(shop: Shop, cut: Cutter, turning: Object3D) {
+async function swingDrive(shop: Shop, cut: Cutter, turning: Object3D, rest: () => Promise<void>) {
   const drive = shop.group(turning, -APART * Math.sin(DRIVE), 0, APART * Math.cos(DRIVE));
   const axis = (y: number) => {
     const g = shop.group(drive, 0, y, 0);
@@ -387,6 +387,7 @@ function swingDrive(shop: Shop, cut: Cutter, turning: Object3D) {
   const pinion = shop.group(pinionHome);
   wheel(pinion, new Piece().add(gear(cut(SLEW.pinion, SLEW.module, SLEW.shift), SLEW.pinion, -0.05, 0.055, 0.001), GROUND).add(turned([[0.055, 0], [0.055, 0.058], [0.56, 0.058], [0.56, 0]], 32), STEEL));
   // The housing, cut open on the side that faces the platform.
+  await rest();
   const [from, to] = [1.285 * Math.PI, 2.445 * Math.PI];
   const shell: Point[][] = [
     [[0.18, 0.062], [0.18, 0.17], [0.215, 0.17], [0.215, 0.12], [0.56, 0.12], [0.56, 0.062]],
@@ -396,11 +397,13 @@ function swingDrive(shop: Shop, cut: Cutter, turning: Object3D) {
   const housing = new Piece();
   for (const o of shell) housing.add(turned(o, 48, from, to), CAST).add(cutFaces(o, from, to), { colour: "#b23a24", rough: 0.55, metal: 0 });
   wheel(axis(2.03), housing);
+  await rest();
   const motor = new Piece().add(turned([[0.9, 0], [0.9, 0.085], [0.93, 0.085], [0.94, 0.075], [1.08, 0.075], [1.1, 0.06], [1.12, 0]], 36), DARK);
   motor.put(box(0.05, 0.1, 0.1, 0.01), CAST, 1.13, 0, 0);
   for (const s of [1, -1]) motor.add(pipe([V(1.0, -0.05, s * 0.045), V(1.01, -0.15, s * 0.05), V(0.94, -0.25, s * 0.055), V(0.66, -0.29, s * 0.06)], 0.019, 10), HOSE);
   wheel(axis(2.03), motor, 1);
-  const stages = STAGES.map((s) => {
+  await rest();
+  const stage = (s: (typeof STAGES)[number]) => {
     const home = axis(s.y);
     const half = s.wide / 2;
     const tooth = (n: number, internal = false) => cut(n, s.module, 0, { internal });
@@ -419,7 +422,12 @@ function swingDrive(shop: Shop, cut: Cutter, turning: Object3D) {
     });
     wheel(carrier, arms);
     return { ...s, sunGroup: sun, carrier, planets };
-  });
+  };
+  const stages: ReturnType<typeof stage>[] = [];
+  for (const s of STAGES) {
+    stages.push(stage(s));
+    await rest();
+  }
   return {
     drive,
     /** Everything follows from where the pinion must be for its teeth to sit in the ring's gaps. */
@@ -495,6 +503,8 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   race.add(turned([[1.985, 0.56], [1.985, 0.6], [2.1, 0.6], [2.1, 0.56]], 72), STEEL, upright(0, 0, 0));
   for (let i = 0; i < 40; i++) race.add(bolt(0.01), STEEL, place(0.562 * Math.cos((i / 40) * TAU), 2.075, 0.562 * Math.sin((i / 40) * TAU), 0, 0, UP));
   shop.add(lower, race, { open: 0.7 });
+  // The race and the upper works together took about 180 ms at phone size with the processor slowed four times.
+  await rest();
 
   const turning = shop.group(root);
   const [solid, body, glass] = [new Piece(), new Piece(), new Piece()];
@@ -506,7 +516,7 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   shop.add(turning, glass, { coat: "glass", order: 23 });
   await rest();
 
-  const swing = inside ? swingDrive(shop, cut, turning) : null;
+  const swing = inside ? await swingDrive(shop, cut, turning, rest) : null;
   await rest();
 
   /* Boom, stick and their cylinders. */

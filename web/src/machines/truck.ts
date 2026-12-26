@@ -541,7 +541,14 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     shop.add(g, p);
     return g;
   });
-  const [slick, lugged, smeared] = [tire(false), tire(true), tire(true, true)];
+  // Each tire, and each pair of wheel shapes, in a turn of its own: the lugged one alone is 184 tread blocks.
+  await rest?.();
+  const slick = tire(false);
+  await rest?.();
+  const lugged = tire(true);
+  await rest?.();
+  const smeared = tire(true, true);
+  await rest?.();
   const single = (swept: boolean) => {
     const p = new Piece();
     wheel(p, 0, 0.055, 0.14, swept);
@@ -555,7 +562,10 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     drum(dual, -0.24, -0.0);
     return dual.build();
   };
-  const [frontShape, dualShape] = [[single(false), single(true)], [pair(false), pair(true)]] as const;
+  const frontShape = [single(false), single(true)] as const;
+  await rest?.();
+  const dualShape = [pair(false), pair(true)] as const;
+  await rest?.();
   interface Wheel {
     spin: Group;
     name: string;
@@ -586,8 +596,11 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     wheels.push({ spin, name, way: s, axle, hub, tires, sharp, swept });
   };
   knuckles.forEach((g, i) => mount(shop.group(g, 0, 0, (i ? -1 : 1) * 0.17), i ? -1 : 1, `front${i ? 0 : 1}`, 0, frontShape, [slick, slick], [0]));
-  axles.homes.forEach((h, a) => [1, -1].forEach((s) => mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `drive${s > 0 ? 1 : 0}`, a + 1, dualShape, [lugged, smeared], [0.165, -0.165])));
   await rest?.();
+  for (const [a, h] of axles.homes.entries()) {
+    for (const s of [1, -1]) mount(shop.group(h, 0, 0, s * HALF_TRACK), s, `drive${s > 0 ? 1 : 0}`, a + 1, dualShape, [lugged, smeared], [0.165, -0.165]);
+    await rest?.();
+  }
 
   /* Springs. The leaves bend between the frame and the axle, and the air bags squash. */
   const leaf = (long: number, y: number, thick = 0.018, w = 0.09) => {

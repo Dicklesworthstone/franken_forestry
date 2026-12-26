@@ -867,6 +867,31 @@ and a zip of the source.
       within a run at one share, so these runs cannot say what pixels cost
       here, and a real phone, whose graphics may be what is slow, has not
       been tried.
+    - [x] Building the truck's wheels, the loader's slewing ring and swing
+      drive, and the haul's tractor and mill machinery made the longest
+      tasks left between the roads and the truck: 160 to 235 ms each at
+      phone size with the processor slowed four times. Each tire, each pair
+      of wheel shapes and each axle's wheels now get a turn of their own, as
+      do the loader's bearing race, the swing drive's pinion, housing, motor
+      and each of its two stages, the haul's tractor (made, taken in and
+      merged) and each mill's moving parts. Kit.take reads a part's colours,
+      looks and normals straight from the bytes Piece.build makes rather
+      than through getX; a test holds it to what getX reads on a whole
+      tractor, which main's take passes too and a copy reading the wrong
+      byte fails. In three paired runs the longest task from the roads to
+      the truck went from 230, 235 and 173 ms to 179, 145 and 101, and the
+      tasks of 100 ms or more there from 15, 13 and 6 to 11, 5 and 1. The
+      tire, swing drive, bearing and tractor tasks no longer appear, and the
+      mill's drum shell takes 99 to 141 ms where it took 159 to 201. The
+      truck's engine (110 to 135 ms), its gearbox (about 100) and the
+      loader's stand (about 95) are the longest left there. The loader's 100
+      scenes and the truck's 67 hash the same as main's, mesh by mesh; the
+      haul's main scene matches one of two runs of main, which differ from
+      each other in the crew loader's hoses. Screenshots with reduced motion
+      at 1440 px and at phone size have the same pixels as main's for the
+      loader, the truck and the lidar, and for the hero at phone size; the
+      haul and a corner of the hero differ from main's by less than two runs
+      of one build differ from each other.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

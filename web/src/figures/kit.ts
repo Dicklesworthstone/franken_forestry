@@ -160,12 +160,27 @@ export class Kit {
     const [tone, look0, nor] = [from.getAttribute("tone"), from.getAttribute("look"), from.getAttribute("normal")];
     const [col, look, normal] = [new Float32Array(n * 3), new Float32Array(n * 4), new Float32Array(n * 3)];
     const livery = new Color(LIVERY);
-    for (let i = 0; i < n; i++) {
-      const [r, g, b] = [tone.getX(i) ** 2, tone.getY(i) ** 2, tone.getZ(i) ** 2];
+    // Straight from the arrays Piece.build makes, read as getX reads them: tone and look in bytes over 255, normals in
+    // signed bytes over 127. Through getX, with a few small arrays made for each point, this was most of the time a
+    // close-up part took.
+    const [t, l0, n0] = [tone.array, look0.array, nor.array];
+    if (!(t instanceof Uint8Array && l0 instanceof Uint8Array && n0 instanceof Int8Array && tone.normalized && look0.normalized && nor.normalized))
+      throw Error("A piece's tone, look and normals are not in the bytes Piece.build makes");
+    for (let i = 0, j = 0, q = 0; i < n; i++, j += 3, q += 4) {
+      const r = (t[j]! / 255) ** 2;
+      const g = (t[j + 1]! / 255) ** 2;
+      const b = (t[j + 2]! / 255) ** 2;
       const own = Math.abs(r - livery.r) + Math.abs(g - livery.g) + Math.abs(b - livery.b) < 0.01;
-      col.set(own ? [1, 1, 1] : [r, g, b], i * 3);
-      look.set([look0.getW(i), look0.getX(i), own ? 9 : look0.getY(i) > 0.5 ? 6 : 0, this.zone], i * 4);
-      normal.set([nor.getX(i), nor.getY(i), nor.getZ(i)], i * 3);
+      col[j] = own ? 1 : r;
+      col[j + 1] = own ? 1 : g;
+      col[j + 2] = own ? 1 : b;
+      look[q] = l0[q + 3]! / 255;
+      look[q + 1] = l0[q]! / 255;
+      look[q + 2] = own ? 9 : l0[q + 1]! / 255 > 0.5 ? 6 : 0;
+      look[q + 3] = this.zone;
+      normal[j] = Math.max(n0[j]! / 127, -1);
+      normal[j + 1] = Math.max(n0[j + 1]! / 127, -1);
+      normal[j + 2] = Math.max(n0[j + 2]! / 127, -1);
     }
     const g = new BufferGeometry();
     g.setAttribute("position", from.getAttribute("position"));

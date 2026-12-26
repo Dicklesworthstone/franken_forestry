@@ -884,7 +884,9 @@ vec3 shine;
     // A mill, its moving parts and its yard together held a phone's page for about 180 ms.
     await breathe();
     const base = k.base.clone();
-    const meshes = works.movers.map((w) => {
+    // One moving part at a time: a debarking drum alone is 112 slots and a gear.
+    const meshes: InstancedMesh[] = [];
+    for (const w of works.movers) {
       const own = new Kit();
       own.zone = i + 1;
       w.build(own);
@@ -894,8 +896,9 @@ vec3 shine;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       scene.add(mesh);
-      return mesh;
-    });
+      meshes.push(mesh);
+      await breathe();
+    }
     running.push({ works, base, meshes, clock: 40 });
     await breathe();
     // Posts beyond the far lane and at the gate, each with a lamp, all clear of a turning trailer.
@@ -1433,7 +1436,13 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
     fill(k);
     return k.build();
   };
-  const tractors = many(shapeOf((k) => k.take(tractor())), fleet.length, fleet.map((r) => (r === guest ? "#ddd6c4" : ENAMEL[r.kind])));
+  // The tractor, the largest of these, took up to 250 ms in one go at phone size with the processor slowed four times.
+  const tractorKit = new Kit();
+  const tractorParts = tractor();
+  await breathe();
+  tractorKit.take(tractorParts);
+  await breathe();
+  const tractors = many(tractorKit.build(), fleet.length, fleet.map((r) => (r === guest ? "#ddd6c4" : ENAMEL[r.kind])));
   await breathe();
   const trailers = many(shapeOf((k) => k.take(trailer())), fleet.length);
   await breathe();

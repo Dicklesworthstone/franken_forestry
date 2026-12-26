@@ -3,8 +3,9 @@
  * to three delivery points, for each month of the year. Shut a road and it finds the next way round.
  */
 import { latest, run } from "../engine/client";
+import { Refused } from "../engine/core";
 import { roadsOpen, route, type Edge, type Route } from "../engine/jobs";
-import { $, $$, clamp, fit, fmt, grown, loop, range, reduced, spent, toggle } from "./lib";
+import { $, $$, clamp, fit, fmt, grown, loop, range, reduced, room, spent, stored, toggle } from "./lib";
 import { patch } from "./patch";
 
 export interface County {
@@ -77,7 +78,7 @@ export function way(c: County, r: Route, shut: ReadonlySet<number>) {
   const rows = list.filter((l) => big.includes(l));
   return `${rows.length ? `<ol class="legs">${rows.map((l) => `<li><span>${l.name}</span><b>${l.miles.toFixed(1)} mi</b><button type="button" data-shut="${l.edge}">Shut<span class="sr"> ${l.name}</span></button></li>`).join("")}</ol>` : ""}${shut.size ? `<button type="button" class="btn sm" data-open>Reopen ${shut.size === 1 ? "the road" : `all ${shut.size} roads`}</button>` : ""}`;
 }
-export function said(routes: Route[], month: number, pick: number) {
+function words(routes: Route[], month: number, pick: number) {
   const r = routes[pick]!;
   const now = r.metres[month]!;
   const dry = Math.min(...r.metres.filter((v) => v >= 0), Infinity);
@@ -87,6 +88,35 @@ export function said(routes: Route[], month: number, pick: number) {
   if (shut) return `<b>${miles(now).toFixed(1)} miles to ${MILLS[pick]}, ${12 - shut} months of the year.</b> For the other ${shut}, every way out crosses a road that is shut. Haul the wood before they close.`;
   if (extra > 0.05) return `<b>${extra.toFixed(1)} miles longer in ${LONG[month]} than in summer.</b> The woods roads are shut for the wet months, so the truck goes round. That is ${(extra * 2).toFixed(1)} miles on every round trip.`;
   return `<b>${miles(now).toFixed(1)} miles to ${MILLS[pick]}, all year round.</b> Tap somewhere deeper in the woods, or shut a road on the route.`;
+}
+export const said = (routes: Route[], month: number, pick: number) => `<span>${words(routes, month, pick)}</span>`;
+/** Where `answers` leaves the name of a mill or a month: the page writes in the widest, as its type sets them. */
+export const [MILL, MONTH] = ["{mill}", "{month}"];
+/**
+ * Every answer the map can give, with numbers as wide as real ones: routes in the county run to about 33 miles and the
+ * wet months add a few, so one or two figures before the point, and a mill can be cut off for 1 to 11 months. The
+ * names are left out (`MILL`, `MONTH`). The page keeps the room of the tallest (`room`).
+ */
+export function answers() {
+  const out: string[] = [];
+  const at = (mi: number) => mi * MILE;
+  const [month, pick] = [0, 0];
+  const say = (metres: (k: number) => number) =>
+    out.push(
+      said(MILLS.map(() => ({ metres: Array.from({ length: 12 }, (_, k) => metres(k)), roads: [] })), month, pick)
+        .replace(MILLS[pick]!, MILL)
+        .replace(LONG[month]!, MONTH),
+    );
+  say((k) => (k === month ? -1 : at(5)));
+  for (const mi of [5, 50]) {
+    say(() => at(mi));
+    for (const shut of [1, 5, 11]) {
+      const off = [...Array(12).keys()].filter((k) => k !== month).slice(0, shut);
+      say((k) => (off.includes(k) ? -1 : at(mi)));
+    }
+    for (const extra of [2, 7, 20]) say((k) => at(k === month ? mi + extra : mi));
+  }
+  return out;
 }
 
 const LOOK = [
@@ -167,6 +197,19 @@ export default async function (root: HTMLElement) {
   // would otherwise grow and shrink with it.
   const wide = matchMedia("(min-width: 1000px)");
   grown($(root, ".roadside"), () => wide.matches);
+  // So does the list of roads, so that the line under it stays where it is.
+  grown(list, () => wide.matches);
+  // The answer keeps the room of the tallest it can give, so that the list and the line under it stay put. Its names
+  // go in as the widest, measured in the answer's own bold type each time, since the fonts may not have come yet.
+  const pen = document.createElement("canvas").getContext("2d")!;
+  const widest = (names: string[]) => names.reduce((a, n) => (pen.measureText(n).width > pen.measureText(a).width ? n : a));
+  const shapes = stored(answer);
+  room(answer, () => {
+    const b = getComputedStyle($(answer, "b"));
+    pen.font = `${b.fontStyle} ${b.fontWeight} ${b.fontSize} ${b.fontFamily}`;
+    const [mill, month] = [widest(MILLS), widest(LONG)];
+    return shapes.map((t) => t.replace(MILL, mill).replace(MONTH, month));
+  });
   const c = (await (await fetch("/data/sabine-roads.json")).json()) as County;
   const to = mills(c);
   const s = { tract: nearest(c, start.x, start.y), month: start.month, wet: start.wet, pick: 1, shut: new Set<number>() };
@@ -287,9 +330,22 @@ export default async function (root: HTMLElement) {
     root.dataset.miles = routes.map((r) => (r.metres[s.month]! < 0 ? "none" : miles(r.metres[s.month]!).toFixed(2))).join(" ");
     anim.poke();
   };
+  // The tract and shut roads the engine last answered for. It refuses a search that would hold more paths than it
+  // allows, as from parts of the far south of the county; the tract then goes back to the last one answered, unless
+  // the reader has already moved on, so the mark never stands away from the roads drawn from it.
+  let answered = { tract: s.tract, shut: [] as number[] };
   const go = latest(
-    (o: { tract: number; month: number; wet: boolean; shut: number[] }) => run(route(o.tract, o.month + 1, o.wet, to, o.shut)),
+    (o: { tract: number; month: number; wet: boolean; shut: number[] }) =>
+      run(route(o.tract, o.month + 1, o.wet, to, o.shut)).catch((error: unknown) => {
+        if (error instanceof Refused && s.tract === o.tract) {
+          s.tract = answered.tract;
+          s.shut = new Set(answered.shut);
+          tell();
+        }
+        throw error;
+      }),
     ({ value, took: ms }, o) => {
+      answered = { tract: o.tract, shut: o.shut };
       routes = value;
       threads = value.map((r) => thread(c, o.tract, r.roads));
       lengths = threads.map((p) => p.reduce((a, _, i) => (i > 1 && i % 2 === 0 ? a + Math.hypot(p[i]! - p[i - 2]!, p[i + 1]! - p[i - 1]!) : a), 0));

@@ -232,6 +232,7 @@
 #fig-race .answer,
 #fig-bids .answer,
 #fig-rotation .answer,
+#fig-roads .answer,
 #fig-scale .answer {
   display: flex;
   flex-direction: column;

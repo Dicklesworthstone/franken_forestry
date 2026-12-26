@@ -303,9 +303,10 @@ export const stored = (el: HTMLElement, name = "room") => JSON.parse(el.dataset[
  * Keeps the room the tallest of `texts` would take in `el`, so that new text in it does not move what lies under it.
  * At every new width, and again when the page's fonts come if they have not, it lays them out together on hidden, silent copies
  * of `el` beside it, as the page shows text (`keep` in html.ts), and hands the tallest to `hold`: by default `el`'s
- * own least height. One layout measures them all, so a long list should come as its shapes.
+ * own least height. One layout measures them all, so a long list should come as its shapes. `texts` can be a function,
+ * asked again each time, for texts that depend on how the page's type sets them.
  */
-export function room(el: HTMLElement, texts: string[], hold: (px: number) => void = (px) => {
+export function room(el: HTMLElement, texts: string[] | (() => string[]), hold: (px: number) => void = (px) => {
   el.style.minHeight = `${px}px`;
 }) {
   let last = -1;
@@ -313,7 +314,7 @@ export function room(el: HTMLElement, texts: string[], hold: (px: number) => voi
     const { width } = el.getBoundingClientRect();
     if (!width || Math.abs(width - last) < 0.5) return;
     last = width;
-    const copies = texts.map((t) => {
+    const copies = (typeof texts === "function" ? texts() : texts).map((t) => {
       const copy = el.cloneNode(false) as HTMLElement;
       for (const name of ["id", "aria-live", "data-room"]) copy.removeAttribute(name);
       copy.setAttribute("aria-hidden", "true");

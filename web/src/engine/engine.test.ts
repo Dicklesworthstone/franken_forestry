@@ -2,6 +2,8 @@
 import { expect, test } from "bun:test";
 import growth from "../../wasm/data/growth.json";
 import { chart, misses, plotCount, score, told } from "../figures/proof";
+import { shapes } from "../figures/lib";
+import * as roads from "../figures/roads";
 import { nearest, type County } from "../figures/roads";
 import { ask, start, usual } from "../figures/race";
 import { LOADS, tickets } from "../figures/scale";
@@ -168,6 +170,24 @@ test("routes are the shortest, wet months and shut roads included", () => {
   }
   // Twelve searches of the whole road network take longer than the usual 5 s on a busy machine.
 }, 60_000);
+
+// The page keeps the room of the tallest of these shapes; an answer of another shape could take another line.
+test("the roads answer's shapes cover what real routes give, for every mill and month", () => {
+  const kept = shapes(roads.answers());
+  for (const [x, y] of [[11_900, 25_300], [30_000, 12_000], [22_000, 47_000], [roads.start.x, roads.start.y]] as const) {
+    const tract = nearest(bake.sabine, x, y);
+    const [first] = bake.answer(route(tract, 2, true, bake.mills));
+    for (const closed of [[], first!.roads.slice(0, 1)])
+      for (const wet of [true, false]) {
+        const got = bake.answer(route(tract, 2, wet, bake.mills, closed));
+        for (let month = 0; month < 12; month++)
+          for (let pick = 0; pick < 3; pick++) {
+            const said = roads.said(got, month, pick);
+            expect(kept).toContain(said.replace(roads.MILLS[pick]!, roads.MILL).replace(roads.LONG[month]!, roads.MONTH).replace(/\d/g, "4"));
+          }
+      }
+  }
+}, 120_000);
 
 test("the scale watch: the alarm is the first load past 20 to 1, and honest scales rarely trip it", () => {
   const { evidence, alarm } = bake.watched;

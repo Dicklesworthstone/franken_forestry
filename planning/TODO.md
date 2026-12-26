@@ -757,6 +757,26 @@ and a zip of the source.
       of every animated figure at 390 and 1440 px finds no layout forced
       each frame now, only one-offs when a canvas resizes or a tag is first
       measured. The dead `tallest` helper is gone from figures/lib.
+    - [x] The roads answer changed height with the month, and moved the list
+      of roads and the line under it. It now keeps the room of the tallest
+      it can give, like the others: 12 shapes with the mill's and month's
+      names left out and the widest written in, measured in the answer's
+      own bold type (96 shapes with every name took 36 ms to lay out at
+      phone size, processor slowed four times; these take 15). Numbers are
+      as wide as real ones: every 10th junction in the county, wet and
+      dry, gives routes up to 33.2 miles and wet detours up to 2.6. Laid
+      out in Chrome, WebKit and Firefox from 360 to 1920 px, none of the
+      488 real answers from those junctions, nor any shape with any mill
+      and month, is taller than the room kept. Beside the map the list of
+      roads keeps its height too, so the line under it stays put.
+    - [x] A tap the engine refuses left the tract's mark away from its
+      roads. From 22 of 239 junctions sampled, in the far south-west and
+      south-east, the route search holds more paths than fforest-landbase
+      allows (ResourceLimit, 131,072 retained path indices) and refuses.
+      The map moved the mark anyway and kept the old routes, answer and
+      table. The mark now goes back to the last tract answered unless the
+      reader has moved on. Lifting the limit is engine work, with a rebuild
+      of the browser engine: ff-wk6h.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

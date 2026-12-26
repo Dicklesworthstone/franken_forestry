@@ -4,7 +4,7 @@
  */
 import { latest, run } from "../engine/client";
 import { roadsOpen, route, type Edge, type Route } from "../engine/jobs";
-import { $, $$, clamp, fit, fmt, loop, range, reduced, spent, toggle } from "./lib";
+import { $, $$, clamp, fit, fmt, grown, loop, range, reduced, spent, toggle } from "./lib";
 import { patch } from "./patch";
 
 export interface County {
@@ -163,6 +163,10 @@ export default async function (root: HTMLElement) {
   const list = $(root, "[data-way]");
   const answer = $(root, "[data-said]");
   const took = $(root, "[data-took]");
+  // Beside the map, the side keeps the height it has had: the list of roads comes and goes with the month, and the map
+  // would otherwise grow and shrink with it.
+  const wide = matchMedia("(min-width: 1000px)");
+  grown($(root, ".roadside"), () => wide.matches);
   const c = (await (await fetch("/data/sabine-roads.json")).json()) as County;
   const to = mills(c);
   const s = { tract: nearest(c, start.x, start.y), month: start.month, wet: start.wet, pick: 1, shut: new Set<number>() };

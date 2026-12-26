@@ -16,7 +16,7 @@ import {
   type Race,
   type Tree,
 } from "../engine/jobs";
-import { $, clamp, fit, fmt, loop, range, reduced, seen, spent } from "./lib";
+import { $, clamp, fit, fmt, loop, range, reduced, room, seen, spent } from "./lib";
 import { patch } from "./patch";
 
 const plot = growth.plots[0]!;
@@ -116,15 +116,16 @@ export function retest(r: Race) {
     `<p class="${kind}"><span>${name}</span><i style="width:${Math.max(1, (Math.max(0, v) / most) * 100).toFixed(1)}%"></i><b>${v < 0 ? "−" : "+"}${usd(v)}</b></p>`;
   return `<div class="retest">${row("In the race", r.raceGain, "raced")}${row("On 64 new futures", r.freshGain, "fresh")}</div>`;
 }
+/** A finalist's plan, in short. */
+export function short(index: number) {
+  const p = planOf(index);
+  const thin = p.first ? [`thin ${when(p.first.at)} to ${p.first.leave} ft²`] : [];
+  if (p.second) thin.push(`${p.first ? "again" : "thin"} ${when(p.second.at)}`);
+  return [...thin, `cut ${when(p.harvest)}`].join(", ");
+}
 /** The eight finalists in the order the race left them, each with its gain on futures none of them had met. */
 export function field(r: Race) {
   const most = Math.max(...r.finalistGains, 1);
-  const short = (index: number) => {
-    const p = planOf(index);
-    const thin = p.first ? [`thin ${when(p.first.at)} to ${p.first.leave} ft²`] : [];
-    if (p.second) thin.push(`${p.first ? "again" : "thin"} ${when(p.second.at)}`);
-    return [...thin, `cut ${when(p.harvest)}`].join(", ");
-  };
   return `<ol class="field">${r.finalists
     .map((i, k) => {
       const v = r.finalistGains[k]!;
@@ -136,7 +137,10 @@ export function winner(r: Race, prices: Prices, w = 380) {
   const best = r.finalists[0]!;
   return `<p class="micro">The winner</p><p class="race-plan">${words(best)}</p>${sales(r, prices, w)}<ul class="swatches products"><li class="p0">Pulpwood</li><li class="p1">Chip-n-saw</li><li class="p2">Sawtimber</li></ul><p class="micro race-vs">Gain an acre over the usual plan</p>${retest(r)}`;
 }
-export const said = (r: Race) => {
+type Verdict = Pick<Race, "freshGain" | "raceGain" | "tied">;
+/** The answer, in one span so that its card can hold it in the middle of the room it keeps. */
+export const said = (r: Verdict) => `<span>${verdict(r)}</span>`;
+const verdict = (r: Verdict) => {
   const lost = 1 - r.freshGain / r.raceGain;
   const ties = r.tied.filter(Boolean).length;
   const luck =
@@ -145,6 +149,18 @@ export const said = (r: Race) => {
       : "Its lead held on futures it had never met.";
   return `<b>${usd(r.freshGain)} an acre ${r.freshGain < 0 ? "less" : "more"} than the usual plan, in today’s money.</b> ${luck}${ties > 1 ? ` ${ties} finalists are too close to call, so you can pick the one that suits your cash.` : ""}`;
 };
+/**
+ * Texts as long as any each part can show, for the room it keeps: every plan, in full and in short, and answers with
+ * four-figure gains either way, a lead that was all luck or none of it, and every finalist tied or none.
+ */
+export function rooms() {
+  const all = (f: (i: number) => string) => Array.from({ length: PLANS }, (_, i) => f(i));
+  const tied = (n: number) => Array.from({ length: 8 }, (_, k) => k < n);
+  const answers = [9_999, -9_999].flatMap((freshGain) =>
+    [9_999, freshGain].flatMap((raceGain) => [0, 8].map((n) => said({ freshGain, raceGain, tied: tied(n) }))),
+  );
+  return { plans: all(words), shorts: all(short), said: answers };
+}
 export const rounds = (on: number) =>
   ROUNDS.map(([plans, futures, text], i) => `<li class="${i === on ? "on" : i < on ? "past" : ""}"><b>${fmt(plans)}</b><span>${futures} ${text}</span></li>`).join("") +
   `<li class="last${on > 3 ? " on" : ""}"><b>1</b><span>winner</span></li>`;
@@ -160,6 +176,12 @@ export default async function (root: HTMLElement) {
   const counter = $(root, "[data-count]");
   const took = $(root, "[data-took]");
   const tip = $(root, "[data-tip]");
+  // The winner, the finalists and the answer each keep the room of the tallest they can show, so that a new race does
+  // not move the page under them.
+  const longs = rooms();
+  room($(card, ".race-plan"), longs.plans, (px) => card.style.setProperty("--plan", `${px}px`));
+  room($(rest, "li span"), longs.shorts, (px) => rest.style.setProperty("--short", `${px}px`));
+  room(answer, longs.said);
   const prices: Prices = { ...start };
   let seed = 1;
   let shown: Race | undefined;

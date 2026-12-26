@@ -1,7 +1,7 @@
 /** Harvest now or hold: the price and the second payment day, on one map of the answer. */
 import { discounted, factor } from "../model/hold";
 import { change, dollars } from "../model/money";
-import { $, clamp, longest, onWidth, range, room } from "./lib";
+import { $, clamp, onWidth, range, room } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -78,12 +78,11 @@ function words(s: State) {
 }
 /** The answer, in one span so that its card can hold it in the middle of the room it keeps. */
 export const said = (s: State) => `<span>${words(s)}</span>`;
-/** The longest answers of each kind, from prices $0.05 apart and payment days at once, in a year and in two. */
+/** The answers at prices $0.05 apart, with payment days at once, in a year and in two. */
 export function answers() {
   const days = [1, 365, 730];
   const prices = Array.from({ length: (HIGH - LOW) / 5 + 1 }, (_, i) => LOW + i * 5);
-  const all = prices.flatMap((price) => days.flatMap((first) => days.map((second) => said({ price, first, second }))));
-  return longest(all, 3, (t) => t.match(/<b>(\w+)/)?.[1] ?? "");
+  return prices.flatMap((price) => days.flatMap((first) => days.map((second) => said({ price, first, second }))));
 }
 /** The prices that settle it when both lots are paid on day 61. */
 export const flips = { cut: Math.ceil(edge(FAR, 61, 61)), hold: Math.floor(edge(NEAR, 61, 61)) };
@@ -100,7 +99,7 @@ export default function (root: HTMLElement) {
     patch(dial, gauge(s, side));
     patch(text, said(s));
   };
-  // The answer keeps the room of the longest it can give, so that dragging a slider across a band does not move the map.
+  // The answer keeps the room of the tallest it can give, so that dragging a slider across a band does not move the map.
   room(text, answers());
   const price = range(root, "price", (v) => `${dollars(v)} a tonne`, (v) => {
     s.price = v;

@@ -289,27 +289,35 @@ export function onWidth(el: Element, draw: (w: number) => void) {
   apply();
 }
 
-/** The `n` longest of `texts`, by the characters they show, a few for each kind when `kind` sorts them. */
-export function longest(texts: string[], n = 3, kind: (t: string) => string = () => "") {
-  const shown = (t: string) => t.replace(/<[^>]*>/g, "").length;
-  const kinds = new Map<string, string[]>();
-  for (const t of new Set(texts)) kinds.set(kind(t), [...(kinds.get(kind(t)) ?? []), t]);
-  return [...kinds.values()].flatMap((list) => list.sort((a, b) => shown(b) - shown(a)).slice(0, n));
+/** How many of a long list of texts `room` lays out: the widest, measured on one line. */
+export const LAID = 24;
+/** The `n` widest of `texts` on one line in `el`'s font, markup left out: those most likely to need another line. */
+export function widest(el: HTMLElement, texts: string[], n = LAID) {
+  const list = [...new Set(texts)];
+  const g = list.length > n ? document.createElement("canvas").getContext("2d") : null;
+  if (!g) return list;
+  const s = getComputedStyle(el);
+  g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+  const wide = new Map(list.map((t) => [t, g.measureText(t.replace(/<[^>]*>/g, "")).width]));
+  return list.sort((a, b) => wide.get(b)! - wide.get(a)!).slice(0, n);
 }
 
 /**
  * Keeps the room the tallest of `texts` would take in `el`, so that new text in it does not move what lies under it.
- * At every new width it measures each on a hidden, silent copy of `el` beside it, and hands the tallest to `keep`: by
- * default `el`'s own least height.
+ * At every new width, and again once the page's fonts have come, it lays them out on a hidden, silent copy of `el`
+ * beside it and hands the tallest to `keep`: by default `el`'s own least height. Of a long list only the widest are
+ * laid out (`widest`).
  */
 export function room(el: HTMLElement, texts: string[], keep: (px: number) => void = (px) => {
   el.style.minHeight = `${px}px`;
 }) {
   let last = -1;
+  let some: string[] | undefined;
   const measure = () => {
     const { width } = el.getBoundingClientRect();
     if (!width || Math.abs(width - last) < 0.5) return;
     last = width;
+    some ??= widest(el, texts);
     const copy = el.cloneNode(false) as HTMLElement;
     copy.removeAttribute("id");
     copy.removeAttribute("aria-live");
@@ -317,7 +325,7 @@ export function room(el: HTMLElement, texts: string[], keep: (px: number) => voi
     copy.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;min-height:0;width:${width}px`;
     el.after(copy);
     let most = 0;
-    for (const t of texts) {
+    for (const t of some) {
       copy.innerHTML = t;
       most = Math.max(most, copy.getBoundingClientRect().height);
     }
@@ -326,6 +334,34 @@ export function room(el: HTMLElement, texts: string[], keep: (px: number) => voi
   };
   new ResizeObserver(() => requestAnimationFrame(measure)).observe(el);
   measure();
+  void document.fonts?.ready.then(() => {
+    [last, some] = [-1, undefined];
+    measure();
+  });
+}
+
+/**
+ * Keeps `el` at the tallest it has been since its width last changed, while `when` holds: a part that comes and goes
+ * with a control then does not move or resize what stands beside or under it each time.
+ */
+export function grown(el: HTMLElement, when: () => boolean = () => true) {
+  let width = -1;
+  let most = 0;
+  new ResizeObserver(() => {
+    const w = el.getBoundingClientRect().width;
+    const on = when();
+    if (!on || Math.abs(w - width) >= 0.5) {
+      width = w;
+      most = 0;
+      el.style.minHeight = "";
+      if (!on) return;
+    }
+    const h = el.getBoundingClientRect().height;
+    if (h > most + 0.5) {
+      most = h;
+      el.style.minHeight = `${Math.ceil(h)}px`;
+    }
+  }).observe(el);
 }
 
 export interface Slider {

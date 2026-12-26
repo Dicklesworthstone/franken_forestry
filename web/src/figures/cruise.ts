@@ -2,7 +2,7 @@
 import { change, dollars } from "../model/money";
 import { bids, information } from "../model/sale";
 import { COLOUR } from "./bids";
-import { $, clamp, onWidth, range } from "./lib";
+import { $, clamp, onWidth, range, room } from "./lib";
 import { patch } from "./patch";
 
 const CASH = 15_000_000;
@@ -52,7 +52,7 @@ export function gains(fee: number, w: number) {
   return `<svg class="chart gainmap" viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="The gain from a check falls as its fee rises, and reaches zero at ${dollars(ceiling)}"><path class="up" d="M${l} ${n(y(0))}V${n(y(free))}L${n(x(ceiling))} ${n(y(0))}Z"/><path class="downs" d="M${n(x(ceiling))} ${n(y(0))}H${n(w - l)}V${n(y(edge))}Z"/><path class="axis" d="M${l} ${n(y(0))}H${n(w - l)}"/><path class="slope" d="M${l} ${n(y(free))}L${n(w - l)} ${n(y(edge))}"/><text class="t" x="${n(x(ceiling) - 8)}" y="${n(y(0) + 18)}" text-anchor="end">break-even</text><text class="tw" x="${n(x(ceiling) - 8)}" y="${n(y(0) + 34)}" text-anchor="end">${dollars(ceiling)}</text><text class="t" x="${l}" y="${h - 4}">free</text><text class="t" x="${n(w - l)}" y="${h - 4}" text-anchor="end">fee ${dollars(TOP, 0)}</text><path class="cross" d="M${n(x(fee))} ${n(y(0))}V${n(y(gain))}"/><circle class="here" cx="${n(x(fee))}" cy="${n(y(gain))}" r="7"/><text class="ts" x="${n(clamp(x(fee) + 12, 0, w - 92))}" y="${n(y(gain) - 10)}">${change(gain)}</text></svg>`;
 }
 
-export function said(fee: number) {
+function words(fee: number) {
   const i = know(fee);
   const gain = i.gain!;
   if (gain > 0)
@@ -60,6 +60,10 @@ export function said(fee: number) {
   if (gain < 0) return `<b>At this fee you lose ${dollars(-gain)}.</b> The check can earn back ${dollars(i.ceiling)} at most, so sign with ${i.without.bid} today.`;
   return `<b>At this fee you break even.</b>`;
 }
+/** The answer, in one span so that its card can hold it in the middle of the room it keeps. */
+export const said = (fee: number) => `<span>${words(fee)}</span>`;
+/** The answer at every fee the slider gives. */
+export const answers = () => Array.from({ length: 181 }, (_, i) => said(i * 5_000));
 
 export default function (root: HTMLElement) {
   const host = $(root, "[data-host]");
@@ -71,6 +75,8 @@ export default function (root: HTMLElement) {
     patch(line, gains(s.fee, s.g));
     patch(answer, said(s.fee));
   };
+  // The answer keeps the room of the tallest it can give, so that moving the fee does not move the page under it.
+  room(answer, answers());
   range(root, "fee", (v) => dollars(v * 100, 0), (v) => {
     s.fee = v * 100;
     draw();

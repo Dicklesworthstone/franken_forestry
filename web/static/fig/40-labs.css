@@ -598,7 +598,9 @@
   border-radius: 1.15rem;
   background: linear-gradient(180deg, color-mix(in srgb, var(--chapter) 10%, transparent), transparent 55%), rgb(0 0 0 / 0.25);
 }
+/* The room of the longest plan, and below of the longest finalist (race.ts): a new race moves nothing under them. */
 .race-plan {
+  min-height: var(--plan, 0);
   margin: 0.4rem 0 1.1rem;
   font-size: 1.12rem;
   font-weight: 650;
@@ -663,6 +665,10 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   color: #fff;
+}
+.field span {
+  display: block;
+  min-height: var(--short, 0);
 }
 @media (min-width: 1200px) {
   .race .race-lines {

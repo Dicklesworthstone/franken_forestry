@@ -699,6 +699,24 @@ and a zip of the source.
       the grapple view, 4, 8 and 12 s into a job, the 2 s after a new job
       had 0.6 to 1 s of frames changing by 10 to 38% of the picture, and
       now have one frame of 29 to 35% and then none.
+    - [x] Three more figures moved the page as a slider moved. A sweep of
+      every slider at 25 values in Chrome found them. The cruise answer
+      took a line more at some fees (127 px against 103), and now keeps
+      room like the cut-or-hold answer. The race changed height with each
+      new race at every width: its winner's plan, its finalists' plans
+      and its answer each took a line more or less (on a phone the
+      figure went between 2,470 and 2,610 px). Each now keeps the room of
+      the tallest it can show. Choosing candidates by their characters
+      missed the tallest plan at 390 and 768 px, so `room` lays out the
+      24 widest of a long list, measured on one line in the element's
+      font, and measures again once the fonts have come. Laid out in
+      Chrome at eight widths from 360 to 1,920 px, none of the 4,096
+      plans, in full or short, none of 73,484 cut-or-hold answers on a
+      grid finer than the one measured, and none of the 181 cruise
+      answers is taller than the room kept. The roads list of legs comes
+      in dry months and goes in wet ones; the answer now stands above it,
+      and beside the map the side column keeps the height it has had at
+      that width (`grown`), so the map no longer resizes with the month.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

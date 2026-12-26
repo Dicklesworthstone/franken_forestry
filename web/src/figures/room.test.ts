@@ -1,21 +1,13 @@
 import { expect, test } from "bun:test";
 import { answers, said, start } from "./hold";
 import { grouped } from "../model/money";
-import { longest } from "./lib";
+import { PLANS } from "../engine/jobs";
+import * as race from "./race";
 
 const shown = (t: string) => t.replace(/<[^>]*>/g, "").length;
 
-test("longest keeps the longest few of each kind, by the characters they show", () => {
-  const texts = ["<b>A</b> xx", "<b>A</b> xxxx", "<b>A</b> x", "<b>B</b> y", "<b>B</b> yyyyyy", "<b>A</b> xxxx"];
-  const kind = (t: string) => t.slice(3, 4);
-  expect(longest(texts, 1, kind)).toEqual(["<b>A</b> xxxx", "<b>B</b> yyyyyy"]);
-  expect(longest(texts, 2, kind)).toEqual(["<b>A</b> xxxx", "<b>A</b> xx", "<b>B</b> yyyyyy", "<b>B</b> y"]);
-  // Markup does not count: a long tag around one letter is shorter than four letters.
-  expect(longest(['<b class="a long class name">a</b>', "abcd"], 1)).toEqual(["abcd"]);
-});
-
-// The answer is measured at each width from these few; a longer one could take another line and move the map again.
-// Characters stand in for width here, so this does not prove the lines; the browser runs measure those.
+// The answer keeps the room of the tallest of these at each width; a longer one could take another line and move the
+// map again. Characters stand in for width here, so this does not prove the lines; the browser runs measure those.
 test("cut or hold keeps the room of an answer at least as long as any it gives, of each kind", () => {
   const kept = answers();
   const kinds = new Set(kept.map((t) => t.match(/<b>(\w+)/)![1]));
@@ -38,4 +30,14 @@ test("grouped gives what toLocaleString gives", () => {
     }
   expect(grouped(1234.5, 2)).toBe("1,234.50");
   expect(grouped(1234.5, 3, 0)).toBe("1,234.5");
+});
+
+test("the race keeps the room of every plan, in full and in short, and of its longest answers", () => {
+  const { plans, shorts, said } = race.rooms();
+  expect(new Set(plans).size).toBe(PLANS);
+  expect(shorts).toHaveLength(PLANS);
+  // Shorter answers than those it keeps room for: no ties, a lead that held, a three-figure gain.
+  const kept = Math.max(...said.map(shown));
+  expect(shown(race.said({ freshGain: 812, raceGain: 812, tied: [true] }))).toBeLessThan(kept);
+  expect(shown(race.said({ freshGain: 640, raceGain: 900, tied: Array(8).fill(true) }))).toBeLessThanOrEqual(kept);
 });

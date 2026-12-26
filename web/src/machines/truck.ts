@@ -764,6 +764,8 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   const press = new Vector4();
   const at = new Vector3();
   let shown = -1;
+  /** Whether the wheels were last posed sharp, or swept round by the shutter. */
+  let sharp: boolean | undefined;
   return {
     root,
     logs: () => ({ count, full: logs.length }),
@@ -826,10 +828,11 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
 
       root.updateMatrixWorld(true);
       const sweep = (Math.abs(read("speed")) / ROLLS) * shutter;
+      const now = sweep < 0.06;
       for (const w of wheels) {
         w.spin.rotation.x = -w.way * read(w.name);
-        for (const s of w.sharp) s.visible = sweep < 0.06;
-        for (const s of w.swept) s.mesh.visible = sweep >= 0.06;
+        for (const s of w.sharp) s.visible = now;
+        for (const s of w.swept) s.mesh.visible = !now;
         for (const s of [...w.swept, ...w.tires.map((t) => t.made)]) s.uniforms.sweep.value = sweep;
         for (const { made, out } of w.tires) {
           // The road under this tire, and how far the tire is pressed into it.
@@ -839,6 +842,12 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
           press.set(under - slope * at.x, slope, at.z, Math.max(0.001, 0.552 - (at.y - under)));
           made.uniforms.press.value.copy(press);
         }
+      }
+      // The sun sees only the wheels on show. Left to `fade`, which comes before this in a picture, it saw the other
+      // wheels in the first picture after a change: the only picture of a still with motion turned off.
+      if (now !== sharp) {
+        sharp = now;
+        shop.fade(shop.ghost.value);
       }
     },
     dispose() {

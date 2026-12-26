@@ -314,7 +314,8 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
   let chosen: Record<string, number> = {};
   const settle = () => {
     const at = new Vector3();
-    camera.updateMatrixWorld();
+    // From where the picture is taken: when the figure opens, this runs before the first `render` has put the camera there.
+    stance();
     const pick = (n: string, up: (row: number) => number) => {
       const [x, y] = ROOM[n]!;
       let best = 0;
@@ -379,13 +380,17 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
   const pointer = new Vector2();
   /* Shadows cost as much as the picture, and a swaying shadow at 30 a second looks the same as one at 60. */
   let castEvery = small ? 3 : 2;
-  const render = () => {
+  /** Where the camera stands and looks, drifting and following the pointer. */
+  const stance = () => {
     const wide = width >= 1000;
     const drift = s.still ? 0 : time;
     const x = 0.9 * Math.sin(drift * 0.07) + aim * 1.5;
     camera.position.set(x, STAND.y + 0.14 * Math.sin(drift * 0.11) + nod * 0.4, STAND.z);
     camera.lookAt(x * 0.35 + 1.5, wide ? 7.4 : 8.4, -20);
     camera.updateMatrixWorld();
+  };
+  const render = () => {
+    stance();
     // A camera stops down as a stand opens up, and the sun burns the mist off.
     const open = 1 - Math.exp(-9 * eye);
     studio.expose(mix(1.5, 0.36, open), mix(DAY.mist, DAY.mist * 0.28, open));

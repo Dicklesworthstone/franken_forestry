@@ -4,6 +4,8 @@
  * are the shadow map itself, added up along each line of sight. Nothing is painted on.
  */
 import {
+  BackSide,
+  BoxGeometry,
   DepthTexture,
   FloatType,
   GLSL3,
@@ -11,10 +13,13 @@ import {
   LinearFilter,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   NearestFilter,
   NoBlending,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
+  PMREMGenerator,
   RawShaderMaterial,
   RGBAFormat,
   Scene,
@@ -22,11 +27,12 @@ import {
   Vector3,
   WebGLRenderTarget,
   type BatchedMesh,
+  type BufferGeometry,
   type Camera,
   type InstancedMesh,
   type Material,
   type Object3D,
-  type PerspectiveCamera,
+  type Texture,
   type WebGLRenderer,
 } from "three";
 import { breathe } from "../figures/lib";
@@ -280,6 +286,43 @@ async function build(renderer: WebGLRenderer, objects: Object3D[], camera: Camer
     await rest();
   }
 }
+/** What `PMREMGenerator` keeps for `fromScene`, under its own names. */
+export interface Generator {
+  _setSize(size: number): void;
+  _allocateTargets(): WebGLRenderTarget;
+  _blurMaterial: Material | null;
+  _lodPlanes: BufferGeometry[];
+}
+
+/**
+ * `PMREMGenerator.fromScene`, for reflections of `room`, with the programs it draws with built first while the page goes
+ * on. Left to the call, building them took 27 to 107 ms of its task at phone size with the processor slowed four times;
+ * the drawing itself takes 60 to 80.
+ */
+export async function reflections(renderer: WebGLRenderer, room: Scene, sigma: number): Promise<Texture> {
+  const pmrem = new PMREMGenerator(renderer);
+  const own = pmrem as unknown as Partial<Generator>;
+  // The call draws the room, and a box of the clear colour behind it, into the faces of a cube, then blurs them. The
+  // blur's material comes with the targets made here, and the call keeps it. The call's box gets a new material each
+  // time, with the same program as this one.
+  const box = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ side: BackSide, depthWrite: false, depthTest: false }));
+  if (own._setSize && own._allocateTargets) {
+    own._setSize(256);
+    own._allocateTargets().dispose();
+    const [eye, into] = [new PerspectiveCamera(90, 1, 0.1, 100), new WebGLRenderTarget(1, 1)];
+    const more = new Scene().add(box);
+    if (own._blurMaterial && own._lodPlanes?.[0]) more.add(new Mesh(own._lodPlanes[0], own._blurMaterial));
+    await build(renderer, [room], eye, room, into);
+    await build(renderer, [more], eye, more, into);
+    into.dispose();
+  }
+  const texture = pmrem.fromScene(room, sigma).texture;
+  pmrem.dispose();
+  box.geometry.dispose();
+  box.material.dispose();
+  return texture;
+}
+
 /** The same for materials not yet in any scene. Only for those whose program does not depend on what they are drawn
  *  into or with, such as `RawShaderMaterial`. */
 export async function prepare(renderer: WebGLRenderer, camera: Camera, materials: RawShaderMaterial[]) {

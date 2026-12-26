@@ -116,8 +116,9 @@ async function loblolly(seed: number, tall: number, dbh: number, live: number, r
   shape.leaf.dispose();
   return { tall: tall * 1.02, wide, wood: wood.done(), leaf: leaf.done(), needles: true };
 }
-function broadleaf(habit: Habit, seed: number): Model {
-  const { wood, twigs } = grow(habit, seed);
+async function broadleaf(habit: Habit, seed: number): Promise<Model> {
+  // One broadleaf, made at once, took 110 to 120 ms at phone size with the processor slowed four times.
+  const { wood, twigs } = await pace(grow(habit, seed));
   const u = rng(seed + 77);
   const [w, l] = [new Mill(), new Mill()];
   let [wide, tall] = [0, habit.tall];
@@ -137,6 +138,7 @@ function broadleaf(habit: Habit, seed: number): Model {
         w.i.push(e - sides - 2, e - 1, e - sides - 1, e - sides - 1, e - 1, e);
       }
   }
+  await breathe();
   const cell = LEAVES.indexOf(habit.leaf);
   for (const t of twigs) {
     const f = frame(t.dir);
@@ -232,7 +234,7 @@ export interface Standing {
 }
 
 export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, shared: Record<string, { value: unknown }>, light: { sun: Color; sky: Color; earth: Color }) {
-  const plans: [kind: number, make: () => Model | Promise<Model>][] = [
+  const plans: [kind: number, make: () => Promise<Model>][] = [
     [KIND.mature, () => loblolly(11, 17.5, 0.3, 0.44, 2.9)],
     [KIND.mature, () => loblolly(12, 16.5, 0.27, 0.4, 2.5)],
     [KIND.mature, () => loblolly(13, 18, 0.34, 0.5, 3.3)],

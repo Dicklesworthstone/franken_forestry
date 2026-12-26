@@ -281,6 +281,7 @@ export function fit(
   // ratio is not a whole number this rounds and the renderer floors, so the two never agree.
   own = false,
 ) {
+  let last = "";
   const apply = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
@@ -291,6 +292,11 @@ export function fit(
       canvas.width = pw;
       canvas.height = ph;
     }
+    // An observer reports the size its canvas already has when it starts to watch. Drawing a whole figure again for it
+    // took up to 127 ms at phone size with the processor slowed four times, for a picture the same as the one on show.
+    const size = [w, h, ratio].join();
+    if (size === last) return;
+    last = size;
     onSize(w, h, ratio);
   };
   new ResizeObserver(apply).observe(canvas);

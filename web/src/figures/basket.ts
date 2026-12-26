@@ -9,13 +9,13 @@ import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color,
   CylinderGeometry, DataTexture, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight,
   LineBasicMaterial, LineSegments, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, LinearFilter, Matrix4, Mesh,
-  MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Ray,
+  MeshLambertMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, Ray,
   RGBAFormat, Scene, ShaderChunk, ShaderMaterial, SphereGeometry, Vector2, Vector3, Vector4,
   type Material,
 } from "three";
 import type { Plan } from "../model/dispatch";
 import { BAY, DEEP, landing, LANE, mainRoad, tractRoad, trucks, yards, type Kind, type Yard } from "./haul";
-import { compileEach, compileShadows } from "../nature/light";
+import { compileEach, compileShadows, reflections } from "../nature/light";
 import { cutter, machines } from "../nature/machines";
 import { Kit, UP, V } from "./kit";
 import { logLoader, OUT, skidder, trail } from "./crew";
@@ -472,10 +472,8 @@ vCloud = mix(0.42, 1.0, smoothstep(0.26, 0.5, vnoise(cAt) * 0.7 + vnoise(cAt * 2
     );
     const room = new Scene();
     room.add(dome);
-    const pmrem = new PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(room, 0.02).texture;
+    scene.environment = await reflections(renderer, room, 0.02);
     scene.environmentIntensity = 0.4;
-    pmrem.dispose();
   }
   await breathe();
 

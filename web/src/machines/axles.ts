@@ -107,7 +107,11 @@ async function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType
   case_.frame();
   const gone = add(case_, carrier);
   void gone;
-  const spiders = [0, 1, 2, 3].map((k) => {
+  // The case with its ring gear, the spiders and the rest took 91 to 118 ms together at phone size with the processor
+  // slowed four times.
+  await rest?.();
+  const spiders: ReturnType<typeof add>[] = [];
+  for (const k of [0, 1, 2, 3]) {
     const g = new Group();
     const out = new Vector3(0, Math.sin((k * Math.PI) / 2), Math.cos((k * Math.PI) / 2));
     const z = new Vector3(1, 0, 0);
@@ -117,8 +121,9 @@ async function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType
     const p = new Piece();
     p.put(kit.spider(), STEEL, DIFF * Math.cos(SPIDER_CONE), 0, 0);
     p.add(ring(DIFF * Math.cos(SPIDER_CONE) + 0.008, DIFF * Math.cos(SPIDER_CONE) + 0.0095, 0.024, 0.012, 24, 0.0002), BRASS);
-    return add(p, g);
-  });
+    spiders.push(add(p, g));
+  }
+  await rest?.();
   const sideAt = DIFF * Math.sin(SPIDER_CONE);
   const sides = [1, -1].map((s) => {
     const p = new Piece();

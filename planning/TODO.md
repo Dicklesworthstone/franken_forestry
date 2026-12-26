@@ -921,6 +921,50 @@ and a zip of the source.
       hero. The haul differs from main's by less than two runs of main
       differ from each other, and the desktop hero only in its live timing
       ("grown in 9.4 ms" against "12 ms").
+    - [x] The longest tasks left at phone size with the processor slowed
+      four times were then a broadleaf in the tree baker (114 ms), the
+      truck's differential case and spiders (91 to 118 ms), the map's first
+      task (159 to 572 ms) and the haul's reflections (116 to 208 ms, most
+      of it waiting for three shader programs). The broadleaves now grow in
+      turns (`grow` yields each round, as `growPine` does), the axles rest
+      after the case and after the spiders, and the map makes its county
+      outlines in turns. `fit` no longer calls back for the size a canvas
+      already has: the map drew its 2,748 counties three times as it opened
+      and now draws them once, and the loader and the truck each drew a
+      picture (about 85 ms for the truck) that was drawn again at once. The
+      map's search list is filled when its field is first used, and
+      `reflections` has the driver build what `PMREMGenerator.fromScene`
+      draws with while the page goes on. Two faults the repeat pictures had
+      hidden are fixed: the hero picked the trees for its labels from where
+      its camera stood before the first frame, so two labels overlapped at
+      phone size, and the truck's shadow followed its wheels a picture late,
+      so a still with motion turned off had the shadow of the other tires.
+      Tests: `fit` with a stubbed observer (main's fails both), broadleaves
+      grown turn about against ones grown at once, and the three.js
+      internals `reflections` relies on (main's three passes it; it guards
+      an upgrade). In three paired runs against main, before the reflections
+      and the shadow, the long tasks went from 93, 56 and 83 to 82, 54 and
+      75, and from 7,053, 4,200 and 6,404 ms in all to 6,470, 3,699 and
+      5,587; the map's drawing made 6 tasks of 100 ms or more in each of two
+      sets of runs and now none, and the map's first task stayed under 100
+      ms where main's took 148 to 177. In three paired runs the haul's
+      reflections took 67, 79 and 85 ms where they took 88, 118 and 142:
+      building programs had taken 27 to 41 ms of that task (107 in an
+      earlier run) and now takes 0 to 9; the rest is the drawing. A run in
+      each build had a WebGL context take 429 to 707 ms to make
+      (`getContext`), the browser's own work. Screenshots with reduced
+      motion at 1440 px and at phone size have main's pixels for the loader,
+      the truck, the lidar, the map and the phone hero; the desktop hero
+      differs in its live timing; the haul's moving parts (the crew loader,
+      the conveyors, the smoke) stand a frame earlier, since it draws one
+      picture fewer as it opens; the roads and the race differ from main's
+      no more than two runs of main differ from each other. Before those
+      two, the loader's 100 scenes and the truck's 67 hashed the same as
+      main's, in order; neither touches a shape. The interaction audit found
+      no flashes in eleven runs, and the smoke passed in Chrome, WebKit and
+      Firefox. Next: the loader's stabilizer and upper works (about 90 to
+      120 ms), and the hero's pixel steps, one of which resized its buffers
+      in a 226 ms task.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

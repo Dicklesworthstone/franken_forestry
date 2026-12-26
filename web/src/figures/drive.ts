@@ -392,7 +392,10 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
       camera.aspect = aspect;
       if (!hand.used) goal.yaw = facing(VIEWS[name]);
       size();
-      still();
+      // Until `settle` the camera is not where the still was taken, and the picture drawn here when the figure opened
+      // (about 85 ms at phone size with the processor slowed four times) was drawn again straight after it, before the
+      // canvas is shown.
+      if (start) still();
     },
     small ? 1.75 : 1.5,
     true,

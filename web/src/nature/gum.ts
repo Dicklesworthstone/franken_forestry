@@ -37,7 +37,8 @@ export interface Grown {
 /** da Vinci's rule with the exponent measured on real trees (Eloy, 2011, puts it between 1.8 and 2.3). */
 const RULE = 2.2;
 
-export function grow(h: Habit, seed: number): Grown {
+/** In steps, one for each round of growth toward the light, so a caller can let the page draw. */
+export function* grow(h: Habit, seed: number): Generator<void, Grown> {
   const u = rng(seed);
   const at: Vector3[] = [];
   const from: number[] = [];
@@ -80,6 +81,7 @@ export function grow(h: Habit, seed: number): Grown {
   look(0);
   const kill = h.near ** 2;
   for (let round = 0; round < 160 && light.length; round++) {
+    if (round) yield;
     const pull = new Map<number, Vector3>();
     for (const l of light) {
       const way = l.p.clone().sub(at[l.near]!).normalize();

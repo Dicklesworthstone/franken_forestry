@@ -803,6 +803,21 @@ and a zip of the source.
       as the simulation runs a frame more before the picture is taken.
       Scrolling is never held: no listener blocks it and every canvas
       lets the page pan.
+    - [x] After that, the longest task from the roads to the truck was the
+      first drive axle, cutting the shared gears as it went (359 and 384 ms
+      in two runs, at phone size with the processor slowed four times),
+      and after it one task held the logs, the clearing and the truck's
+      bark, each baking textures (269 and 234 ms). Each gear is now cut in
+      a turn of its own, each axle is put together in four or five, and
+      the logs, the clearing and the bark bake each start a turn: the
+      longest task in that stretch is 167 and 195 ms, and the tasks of
+      100 ms or more there come to 1,189 and 1,315 ms in all, against
+      2,043 and 2,132. The truck figure further down, which builds the
+      same axles, had axle tasks of 227 and 232 ms and now has none over
+      108. Every scene the truck figure makes has the same shapes as
+      before; in the haul, all 92 meshes of the main scene match in one
+      run, and in the other only the far loader's three hoses differ; that
+      scene came out different between two runs of the old build too.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

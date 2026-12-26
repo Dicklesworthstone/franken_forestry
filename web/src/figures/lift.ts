@@ -195,6 +195,8 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     // The load presses the springs down as far as Rust says it does.
     return standing[i]! + (n === "lift" ? read("sink") : 0);
   };
+  // The logs and the clearing each bake textures, so each starts in a turn of its own.
+  await breathe();
   const logs = new Logs(garage, scene, renderer, small ? 512 : 1024, small ? 14 : 24);
   const laid = await settled;
   take(laid);
@@ -214,6 +216,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
 
   /* The land. */
   const heap: [number, number, number] = [PILE[1] * Math.cos(PILE[0]), -PILE[1] * Math.sin(PILE[0]), PILE[2]];
+  await breathe();
   const land = clearing(renderer, studio, scene, small ? 1500 : 5200, small ? 512 : 1024, want.out, heap);
   await breathe();
   const u = rng(23);

@@ -64,7 +64,7 @@ const DROP = 38;
 const RISE = 0.19;
 const JOINS = [V(0.5, RISE, 0), V(-0.3, RISE, 0), V(0.4, 0, 0)] as const;
 
-function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeof bevels>, forward: boolean) {
+async function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeof bevels>, forward: boolean, rest?: () => Promise<void>) {
   const tilt = shop.group(home);
   tilt.rotation.z = TILT[forward ? 0 : 1]!;
   const inside = shop.group(tilt);
@@ -84,6 +84,7 @@ function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeo
   if (forward) pinion.add(gear(cut(DROP, 0.005, 0), DROP, 0.297, 0.337, 0.029), STEEL).add(ring(0.337, 0.35, 0.045, 0.029, 6), STEEL);
   else tapered(pinion, 0.33, 0.0295, -1);
   const pinionMesh = add(pinion);
+  await rest?.();
 
   /* Everything that turns with the ring gear. Seen from here the axle runs along x. */
   const across = shop.group(inside);
@@ -131,6 +132,7 @@ function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeo
     for (let i = 0; i < 18; i++) p.put(bar(x + 0.002, x + 0.024, 0.0085, 8, 0.001), GROUND, 0, 0.066 * Math.sin((i / 18) * TAU), 0.066 * Math.cos((i / 18) * TAU));
     add(p, across);
   }
+  await rest?.();
 
   /* The high shaft on the front axle: yoke, the differential that shares the drive, drop gear, and out at the back. */
   const high = forward ? shop.group(inside, 0, RISE, 0) : undefined;
@@ -154,6 +156,7 @@ function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeo
     }
     for (const x of [at - 0.037, at + 0.031]) p.add(ring(x, x + 0.007, 0.07, 0.028, 36), CAST);
     highMesh = add(p, high);
+    await rest?.();
   }
 
   /* The housing: a banjo with a nose, open to view when the bodywork fades. */
@@ -166,6 +169,7 @@ function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeo
   bowl.add(turned([[0.15, 0.05], [0.15, 0.17], [0.24, 0.13], [front - 0.02, 0.082], [front, 0.075], [front, 0.05]], 36), CAST);
   if (forward) bowl.frame(place(0, RISE, 0)).add(turned([[-0.24, 0.04], [-0.24, 0.062], [0.1, 0.07], [0.27, 0.118], [0.345, 0.118], [0.36, 0.09], [0.43, 0.088], [0.445, 0.065], [0.445, 0.04]], 36), CAST).frame();
   shop.add(tilt, bowl, { coat: "ghost" });
+  await rest?.();
 
   /* Tubes, spindles, brakes and the suspension's seats, which are always solid. */
   const beam = new Piece();
@@ -275,10 +279,16 @@ export function shafts(shop: Workshop, root: Object3D) {
 /** Both drive axles, for a parent whose origin is on the ground between them. */
 export async function drives(shop: Workshop, root: Object3D, cut: Cutter, rest?: () => Promise<void>) {
   const homes = [0.66, -0.66].map((x) => shop.group(root, x, TIRE, 0));
-  const both: ReturnType<typeof axle>[] = [];
+  const both: Awaited<ReturnType<typeof axle>>[] = [];
   const kit = bevels(cut);
+  // Each gear is cut in a turn of its own, and each axle is put together in a few: the first axle, cutting the gears
+  // as it went, took over 330 ms in one go at phone size with the processor slowed four times.
+  for (const first of [kit.pinion, kit.ring, () => kit.side(1), () => kit.side(-1), kit.spider]) {
+    first().dispose();
+    await rest?.();
+  }
   for (const [i, h] of homes.entries()) {
-    both.push(axle(shop, h, cut, kit, i === 0));
+    both.push(await axle(shop, h, cut, kit, i === 0, rest));
     await rest?.();
   }
   const join = shafts(shop, root);

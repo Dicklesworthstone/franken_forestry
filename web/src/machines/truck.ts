@@ -686,7 +686,10 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   const logs = await pace(stack(full, dice), 12);
   const sides = fine > 512 ? 26 : 14;
   const { g: logShape, size } = logMesh(logs, sides, 10);
+  // Baking the bark builds two programs and draws with them: a turn of its own.
+  await rest?.();
   const skins = bakeBark(renderer, fine);
+  await rest?.();
   const logLook = { ...shop.shared, barkColour: { value: skins.colour }, barkFacing: { value: skins.facing }, open: { value: 0.75 } };
   const logMaterial = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: LOG_V, fragmentShader: LOG_F, uniforms: logLook, blending: NoBlending });
   const load = new Mesh(logShape, logMaterial);

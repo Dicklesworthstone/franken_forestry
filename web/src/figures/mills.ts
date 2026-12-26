@@ -27,7 +27,9 @@ export interface Works {
   /** Moves on whatever has a memory. */
   tick?(dt: number): void;
 }
-export type Mill = (k: Kit, y0: number, cut: Cutter | null) => Works;
+/** `pause` lets the page draw between the parts of a mill: each took about 200 ms in one go at phone size with the
+ *  processor slowed four times. */
+export type Mill = (k: Kit, y0: number, cut: Cutter | null, pause: () => Promise<void>) => Promise<Works>;
 
 const YELLOW = paint("#d99a12");
 const GREY = paint("#6f7775");
@@ -328,7 +330,7 @@ function deck(k: Kit, head: number, tail: number, z: number, y: number, long: nu
 }
 
 /* ---------- The sawmill ---------- */
-const sawmill: Mill = (k, y0) => {
+const sawmill: Mill = async (k, y0, _cut, pause) => {
   const z = -y0 - 15;
   shed(k, 1, z, 34, 7.4, 13, { wall: "#8a7a64", roof: "#7c2f20", rise: 3.5, doors: [[-5, 6.4, 5]], windows: [[8, 10.5, 2.2, 1.7], [-13.4, 5, 2.2, 1.7]] });
   // The monitor along the ridge.
@@ -336,6 +338,7 @@ const sawmill: Mill = (k, y0) => {
   k.box(1, 10.3, z + 1.82, 20, 1.2, 0.06, "#d8c9a4", { pattern: 2, glow: 0.6, rough: 0.2 });
   k.gable(1, 12, z, 21, 1.2, 3.6, "#7c2f20", "#8a7a64", { rough: 0.4 });
   shed(k, -21.6, z + 1, 11, 5, 9.4, { wall: "#8a7a64", roof: "#7c2f20", rise: 2, doors: [[0, 4.4, 3.8]] });
+  await pause();
   // Logs go in at the right-hand end, under a hood.
   k.box(18.9, 0.8, z, 1.4, 5.2, 7, "#6b6152", { pattern: 1 }).box(19.65, 1.5, z, 0.06, 2.6, 6.2, "#0d0b09").box(19.9, 4.6, z, 1.6, 0.16, 7.4, "#7c2f20", { rough: 0.4 });
   const movers = deck(k, 18.8, 30.4, z, 2.1, 5.2, 0.32, 71);
@@ -349,6 +352,7 @@ const sawmill: Mill = (k, y0) => {
     for (const d of [-3.6, -1.2, 1.2, 3.6]) for (const s of [-1, 1]) k.box(x + s * 1.7, 5.65, z - 13 + d, 1, 0.55, 1, "#8b918e").box(x + s * 1.7, 6.3, z - 13 + d, 1.3, 0.08, 1.3, "#6c706d");
     for (const s of [-0.7, 0.7]) k.box(x + s, 0.02, z - 6, 0.08, 0.1, 5, "#8d9398", { rough: 0.3 });
   }
+  await pause();
   // Boards from the sorter ride out on rolls, and the packs stand on bolsters with room for a forklift between them.
   const u = rng(4);
   for (let i = 0; i < 4; i++)
@@ -367,7 +371,7 @@ const sawmill: Mill = (k, y0) => {
 };
 
 /* ---------- The chip-n-saw mill and its log crane ---------- */
-const chipnsaw: Mill = (k, y0) => {
+const chipnsaw: Mill = async (k, y0, _cut, pause) => {
   const z = -y0 - 13;
   for (const [x, w, doors, windows] of [
     [-10, 22, [[-5, 5.4, 5]], [[4, 9, 2.4, 1.7]]],
@@ -383,6 +387,7 @@ const chipnsaw: Mill = (k, y0) => {
   for (const [a, b] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]] as const) k.tube(V(20.5 + a, 0, z - 13 + b), V(20.5 + a, 9, z - 13 + b), 0.2, "#5d6462", { seg: 8 });
   cyclone(k, -14, 9.4, z - 10, 1.3);
 
+  await pause();
   /* The crane stands over two stacks. Its trolley runs along the girders with the load hanging from it. */
   const cx = -36;
   const mid = -y0 + 14;
@@ -408,7 +413,9 @@ const chipnsaw: Mill = (k, y0) => {
     { z: mid - 7.4, top: 4.35 },
     { z: mid + 6.6, top: 3.45 },
   ];
+  await pause();
   k.pile(cx, 0, A.z, 9.4, 9.6, A.top, "saw", 61);
+  await pause();
   k.pile(cx, 0, B.z, 9.4, 10.4, B.top, "chip", 62);
 
   const rest = 3.2;
@@ -559,7 +566,7 @@ const chipnsaw: Mill = (k, y0) => {
 /* ---------- The pulp mill ---------- */
 /** Where Valley's stack stands in its own frame, and how high. */
 export const STACK = V(-31, 38, 5);
-const pulp: Mill = (k, y0, cut) => {
+const pulp: Mill = async (k, y0, cut, pause) => {
   const z = -y0 - 14;
   // The recovery boiler: a tall house on a steel frame, with floors showing, louvres, a duct and a crane rail on top.
   k.box(-9, 0, z, 13, 22, 13, "#a3a9a2", { pattern: 1, rough: 0.5 }).box(-9, 0, z, 13.3, 1, 13.3, "#8f8b80", { rough: 0.95 });
@@ -592,6 +599,7 @@ const pulp: Mill = (k, y0, cut) => {
     for (const s of [-1, 1]) k.box(STACK.x + s * 2.4, h + 1.1, -y0 + STACK.z, 0.26, 0.3, 0.26, "#ff4a2a", { glow: 0.9 });
   }
   ladder(k, STACK.x + 0.6, -y0 + STACK.z + 2.05, 1, STACK.y - 1.4, 0.3);
+  await pause();
   // Digesters, where chips cook into pulp, with the pipes that join them.
   const tops = [0, 1, 2, 3].map((i) => ({ x: 4 + i * 6.4, h: [21, 16, 16, 18][i]! }));
   for (const [i, t] of tops.entries()) vessel(k, t.x, z - 12, i ? 2.3 : 2.7, t.h);
@@ -601,6 +609,7 @@ const pulp: Mill = (k, y0, cut) => {
   k.take(new Piece().add(turned([[0, 6.1], [1.7, 6.1], [1.7, 5.8], [1.25, 5.8], [1.25, 5.55], [1.55, 5.55], [1.55, 5.45], [0, 5.45]], 56), { colour: "#a9ada4", rough: 0.9, metal: 0, grain: 0.6 }, place(32, 0, -y0 + 3, 0, 0, Math.PI / 2)));
   k.drum(32, 0.4, -y0 + 3, 5.5, 1.05, "#2f4a45", { seg: 48, rough: 0.12 }).drum(32, 0, -y0 + 3, 0.7, 2.3, "#a9ada4", { seg: 16 });
 
+  await pause();
   /* The woodyard: logs ride a chain deck into the drum, chips ride a belt to the pile. */
   const [dx, dz] = [-37.5, -y0 - 15];
   const [R, y, half] = [1.75, 3.1, 6.2];

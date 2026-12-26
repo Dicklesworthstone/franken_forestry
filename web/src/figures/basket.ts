@@ -880,7 +880,7 @@ vec3 shine;
     const k = new Kit();
     k.zone = i + 1;
     k.base.makeRotationY(p.angle).setPosition(p.gate[0], p.level, p.gate[1]);
-    const works = MILLS[i]!(k, p.deep, cut);
+    const works = await MILLS[i]!(k, p.deep, cut, breathe);
     // A mill, its moving parts and its yard together held a phone's page for about 180 ms.
     await breathe();
     const base = k.base.clone();
@@ -923,8 +923,12 @@ vec3 shine;
     const k = new Kit();
     const [lx, lz] = landing;
     const at = (x: number, z: number) => deck(x, z) - 0.1;
+    // Each deck of logs is a turn of its own: the three together took about 190 ms at phone size with the processor
+    // slowed four times.
     k.pile(lx - 20, at(lx - 20, lz + 7), lz + 7, 13, 9, 4.6, "saw", 11, { turn: 0.45 });
+    await breathe();
     k.pile(lx + 1, at(lx + 1, lz + 19), lz + 19, 12, 8, 3.8, "chip", 12, { turn: 0.3 });
+    await breathe();
     k.pile(lx + 27, at(lx + 27, lz + 1), lz + 1, 11, 7.5, 3, "pulp", 13, { turn: -0.3 });
     const poles: P[] = [];
     for (let i = 8, run = 0; i < main.length - 8; i++) {

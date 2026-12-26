@@ -818,6 +818,20 @@ and a zip of the source.
       before; in the haul, all 92 meshes of the main scene match in one
       run, and in the other only the far loader's three hoses differ; that
       scene came out different between two runs of the old build too.
+    - [x] Further down, the haul built each of its three mills in one go
+      (137 to 200 ms each in two runs, at phone size with the processor
+      slowed four times and the machine heavily loaded), and the
+      landing's three decks of logs in another (176 and 195 ms). Each mill
+      now lets the page draw two or three times while it is built, and
+      each deck is a turn of its own. No mill or deck task comes to 100 ms
+      now: the haul's tasks of 100 ms or more went from 7 and 9 (1,163 and
+      1,520 ms in all) to 1 and 5 (116 and 885 ms). The longest left there
+      are single steps: the tractors' shape, and the first picture after
+      the board is sized. The mills' scene has the same 92 meshes as
+      before. So do all 100 scenes the loader figure makes, compared on
+      the builds before the last change, after it and after this one; the
+      last change was mostly there, and its checks had looked at the truck
+      and the haul.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

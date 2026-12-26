@@ -1,0 +1,552 @@
+=== RCH JSON RECEIPT (ff-wk6h persistent shared-prefix Dijkstra + load.rs FFOREST-REF-158 fix (fforest-landbase full suite + network_oracle + e2e/landbase_routes.sh + clippy + 26 xtask checks; x86_64-unknown-linux-gnu)) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_wk6h.sh\"' -p xtask --bin xtask","outcome":"completed","location":"remote","worker_id":"ovh-b","remote_exit_code":0,"duration_ms":2225598,"timing":{"classify":0,"select":1,"pre_sync":5953,"sync_up":43313,"pre_exec":115,"exec":207738,"confirm":303,"sync_down":5244,"cleanup":37,"total":2225598},"transfer":{"upload_bytes":254171424,"upload_files":6,"download_bytes":14484882,"download_files":20},"remote_attempts":3,"admission_ms":635346,"pipeline_ms":287472,"classification_us":24,"selection_us":1037,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-64afed3a-5012-420a-ae15-8febd1e99aab","remote_build_id":"30170088586845289","worker_id":"ovh-b","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-64afed3a-5012-420a-ae15-8febd1e99aab.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:38fe71f386c3ce273b3788ef01fb133fde3997e52f9e1efb40138fd9ab5232e7"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+  2026-12-26T16:58:50.592954Z  INFO rch::hook: Selected worker: ts1 at ubuntu@<redacted-ip> (0 slots remaining after reservation, speed 60.3), local_wrapper_id: rchw-64afed3a-5012-420a-ae15-8febd1e99aab, build_id: 30170088586845046, pipeline_attempt: 1, admission_ms: 258080, selection_us: Some(172461)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30170088586845046 submitted to ts1 (0 slots remaining, speed 60.3)
+  2026-12-26T16:58:56.442196Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-d1c9e1e571d1ece6aa8965e49d4a4694)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T16:58:56.442252Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T16:59:00.530545Z  INFO rch::hook::transfer_orchestration: Syncing project to worker ts1..., pre_sync_ms: 9937
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T16:59:00.530755Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T16:59:00.531766Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-d1c9e1e571d1ece6aa8965e49d4a4694"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T16:59:42.072372Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Published, selected_archive_bytes: 181985280, upload_attempted: true
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T16:59:42.386956Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-d1c9e1e571d1ece6aa8965e49d4a4694 on ts1 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T16:59:46.917535Z  INFO rch::hook::transfer_orchestration: Sync complete: 6 files, 254171424 bytes in 35194ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T16:59:46.946426Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_wk6h.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340"' --config 'env.RCH_BUILD_SOURCE.value="f513a905ba2446b13c6c7661d951b169c22ab018-overlay-7eb08937fb547676422cb68bdc95484ae9f0715c5108e3d7b5d53f3f8ee34905"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T16:59:46.963867Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-ts1-pool-622831164ac22d65a929c1667dc84340
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+
+RCH_EXTERNAL_DEADLINE:52ad8bda-80a7-4d0b-91c4-df0f0f1e550c_DISK_BUDGET:{"reason":"admission","free_bytes":15914852352,"growth_bytes":0,"max_growth_bytes":5368709120,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":450772992}
+RCH_EXTERNAL_DEADLINE:52ad8bda-80a7-4d0b-91c4-df0f0f1e550c_DISK_BUDGET:{"reason":"admission","free_bytes":15914852352,"growth_bytes":0,"max_growth_bytes":5368709120,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":450772992}
+  2026-12-26T16:59:50.625591Z  WARN rch::hook: Prelaunch RCH-E330 disk refusal before build start; excluding worker and retrying another eligible candidate, worker_id: ts1, reason: admission, detail: free space cannot cover active build reservations and protected floor, started: false, growth_bytes: 0, free_bytes: 15914852352, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true, tried_workers: 1
+    at rch/src/hook.rs:8257 on ThreadId(1)
+
+  2026-12-26T17:15:54.984342Z  WARN rch::hook: Remote build disk admission refused: admission on ts1; retrying on eligible worker vmi1264463 (attempt 2/5), failed_worker: ts1, next_worker: vmi1264463, attempt: 2, max_attempts: 5, free_bytes: 15914852352, budget_bytes: 5368709120, min_free_bytes: 10737418240, admission_contention: true
+    at rch/src/hook.rs:8379 on ThreadId(1)
+
+[RCH] retry on eligible worker vmi1264463 (attempt 2/5) after disk admission refused: admission on ts1
+  2026-12-26T17:15:54.992309Z  INFO rch::hook: Selected worker: vmi1264463 at root@<redacted-ip> (0 slots remaining after reservation, speed 54.3) [remote retry 2/5], local_wrapper_id: rchw-64afed3a-5012-420a-ae15-8febd1e99aab, build_id: 30170088586845145, pipeline_attempt: 2, admission_ms: 964350, selection_us: Some(691)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30170088586845145 submitted to vmi1264463 (0 slots remaining, speed 54.3)
+  2026-12-26T17:16:00.087641Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-012cfed741e66a7d52bc5b39d6d836f9)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T17:16:00.087691Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T17:16:10.186662Z  WARN rch::hook: Remote execution failed on vmi1264463: RCH_SOURCE_NAMESPACE_PRE_ADMISSION_FAILED worker=vmi1264463 build=30170088586845145 stage=NamespaceInitialization: no source or execution grant was issued: worker registry metadata lock on vmi1264463 remained busy; no source grant was admitted: worker source namespace initialization refused on vmi1264463 (status Some(76)): RCH_TOPOLOGY_PATHS_PRESENT\nRCH_SOURCE_NAMESPACE_METADATA_LOCK_BUSY elapsed_ms=9000 lock=/var/tmp/rch-source-authority-locks/claims-v1/metadata.lock; will retry on another worker if available
+    at rch/src/hook.rs:8307 on ThreadId(1)
+
+  2026-12-26T17:26:45.534729Z  WARN rch::hook: Remote build remote execution failed on vmi1264463; retrying on worker ovh-b (attempt 3/5)
+    at rch/src/hook.rs:8399 on ThreadId(1)
+
+[RCH] retry on worker ovh-b (attempt 3/5) after remote execution failed on vmi1264463
+  2026-12-26T17:26:45.547062Z  INFO rch::hook: Selected worker: ovh-b at ubuntu@<redacted-ip> (0 slots remaining after reservation, speed 60.3) [remote retry 3/5], local_wrapper_id: rchw-64afed3a-5012-420a-ae15-8febd1e99aab, build_id: 30170088586845289, pipeline_attempt: 3, admission_ms: 635346, selection_us: Some(1037)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30170088586845289 submitted to ovh-b (0 slots remaining, speed 60.3)
+  2026-12-26T17:26:48.248136Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-522e923c1a4eb635a378d2e2e217b6c1)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T17:26:48.248189Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T17:26:51.501346Z  INFO rch::hook::transfer_orchestration: Syncing project to worker ovh-b..., pre_sync_ms: 5953
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T17:26:51.501577Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T17:26:51.502254Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-522e923c1a4eb635a378d2e2e217b6c1"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T17:27:26.584759Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 181985280, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T17:27:27.383943Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1 on ovh-b (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T17:27:48.653598Z  INFO rch::hook::transfer_orchestration: Sync complete: 6 files, 254171424 bytes in 43313ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T17:27:48.699377Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_wk6h.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72"' --config 'env.RCH_BUILD_SOURCE.value="f513a905ba2446b13c6c7661d951b169c22ab018-overlay-7eb08937fb547676422cb68bdc95484ae9f0715c5108e3d7b5d53f3f8ee34905"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T17:27:48.751274Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+    Finished `dev` profile [unoptimized] target(s) in 0.28s
+     Running `bash .scratch/verify_xtask/run_wk6h.sh /data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/xtask`
+=== [1] fforest-landbase full test suite (incl. 2,000-graph brute-force network_oracle + 4,095-edge chain + deep tie tests) ===
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-core)
+   Compiling fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-claim)
+   Compiling fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-landbase)
+
+running 29 tests
+test network::tests::exact_u64_lengths_reject_real_overflow_but_ignore_useless_return_cycles ... ok
+test network::tests::graph_validation_rejects_invalid_values_even_on_closed_edges ... ok
+test network::tests::edge_id_byte_order_numeric ... ok
+test network::tests::compiler_rejects_ambiguous_rosters_and_incomplete_node_cells ... ok
+test network::tests::market_attach_in_haul_cell ... ok
+test network::tests::market_attach_in_haul_cell_and_missing_access_preserve_full_rosters ... ok
+test network::tests::mixed_distance_basis_gives_gap ... ok
+test network::tests::mixed_distance_basis_gives_gap_without_selecting_a_longer_alternative ... ok
+test network::tests::input_order_does_not_change_graph_or_compiled_diagnostics ... ok
+test network::tests::class_mix_excludes_closed_and_sums ... ok
+test network::tests::non_positive_length_refused ... ok
+test network::tests::monthly_alternatives_merge_identical_sequences_and_preserve_closure_gaps ... ok
+test network::tests::oneway_edge_respected_and_no_path_is_not_a_closure ... ok
+test network::tests::no_travel_time_anywhere ... ok
+test network::tests::open_lb5_off_property_transferred ... ok
+test network::tests::oneway_edge_respected ... ok
+test network::tests::open_lb5_off_property_transferred_and_oracle_always_transferred ... ok
+test network::tests::route_claim_matches_13_4_fields ... ok
+test network::tests::route_claim_matches_13_4_fields_and_class_mix_sums ... ok
+test network::tests::route_equal_distance_foil_disagrees_on_n1_and_n2 ... ok
+test network::tests::route_dijkstra_hand_network ... ok
+test network::tests::provenance_binds_graph_and_attachment_inputs_even_when_edge_sequence_matches ... ok
+test network::tests::route_equal_distance_full_sequence_tie ... ok
+test network::tests::no_travel_time_fields_in_route_records ... ok
+test network::tests::unavailable_unknown_scope_and_zero_edge_basis_remain_distinct ... ok
+test network::refusal_adapter_tests::every_route_error_variant_maps_to_owned_refusal ... ok
+test terrain::trig_tests::trig_table_matches_f64_within_half_ulp_and_preserves_symmetry ... ok
+test network::tests::bounded_path_storage_refuses_when_limit_exhausted_without_partial_results ... ok
+    Finished `test` profile [unoptimized] target(s) in 1m 50s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/2b0b4597943588c5/out/fforest_landbase-2b0b4597943588c5)
+     Running tests/amend.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/e25a96b27f135a34/out/amend-e25a96b27f135a34)
+test network::tests::long_chains_and_deep_ties_succeed_with_shared_prefix_labels ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+
+running 23 tests
+test claims_superseded_not_rewritten ... ok
+test amended_keeps_producer_and_class ... ok
+test diff_lists_changes ... ok
+test amend_yields_new_id ... ok
+test faceids_stable_outside_refined_faces ... ok
+test lbamend_toml_kinds ... ok
+test lbamend_refusals ... ok
+test amend_on_stale_base_refused ... ok
+test amend_result_outside_preimage ... ok
+test amend_op_golden_order ... ok
+test amend_compose ... ok
+test refine_children_conserve ... ok
+test splice_foreign_tables_119 ... ok
+test splice_missing_tile_tables_267 ... ok
+test merge_writes_formation_row ... ok
+test real_boundary_amendment_quarantined ... ok
+test refineface_equals_fresh_after_renumber ... ok
+test refine_when_slack_over_1pct ... ok
+test reclassify_inferred_needs_owner_evidence ... ok
+test split_stand_footprint_rows ... ok
+test per_tile_splice_equals_full_recompile ... ok
+test vintage_change_is_replace_source ... ok
+     Running tests/coverage.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/0186c9b83bb1b30a/out/coverage-0186c9b83bb1b30a)
+     Running tests/fmt_lb1.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/d4156d96ef3b9896/out/fmt_lb1-d4156d96ef3b9896)
+test amend_deterministic ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+
+running 12 tests
+test area_weighted_terrain_quantiles_and_resolution ... ok
+test fmt_lb1_same_layer_overlap_retained ... ok
+test invalid_dictionary_and_slot_refused ... ok
+test fmt_lb1_faceid_packing ... ok
+test conservation_sparsity_and_canonical_order ... ok
+test terrain_decision_checks_error_on_both_sides_of_each_boundary ... ok
+test harvest_unit_terrain_counts_faces_once_at_exact_rank ... ok
+test fmt_lb1_atom_fixed_width ... ok
+test cable_guard_checks_each_covered_tile_and_distinguishes_above_ceiling ... ok
+test tile_sum_exceeds_u32_and_unit_without_faces_is_unknown ... ok
+test verify_independent_cell_and_unit_area_records ... ok
+test reconcile_small_cells_against_pixel_membership_oracle ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 33 tests
+test fmt_lb1_atom_fixed_width ... ok
+test fmt_lb1_construction_order_invariant ... ok
+test fmt_lb1_footprint_digests ... ok
+test fmt_lb1_golden_roundtrip ... ok
+test fmt_lb1_disjoint_same_tuple_faces_kept ... ok
+test fmt_lb1_manifest_tolerances_four ... ok
+test fmt_lb1_missealed_table_refused ... ok
+test fmt_lb1_missealed_root_refused ... ok
+test fmt_lb1_face_incidence_fixed_width ... ok
+test fmt_lb1_area_class_tag ... ok
+test fmt_lb1_dictionary_lexicographic ... ok
+test fmt_lb1_faceid_packing ... ok
+test fmt_lb1_footprint_granularity_roundtrip ... ok
+test fmt_lb1_known_tag_order ... ok
+test fmt_lb1_reserved_nonzero_refused ... ok
+test fmt_lb1_offsets_terminal_entry ... ok
+test fmt_lb1_root_covers_every_table ... ok
+test fmt_lb1_same_layer_overlap_retained ... ok
+test fmt_lb1_root_covers_manifest ... ok
+test fmt_lb1_short_arm_and_empty_table ... ok
+test fmt_lb1_root_preimage_exact ... ok
+test fmt_lb1_side_tables_roundtrip ... ok
+test fmt_lb1_table_key_list ... ok
+test fmt_lb1_slot_order_and_sparsity ... ok
+test fmt_lb1_trailing_zero_nonzero_refused ... ok
+test fmt_lb1_tile_sum_u64 ... ok
+test fmt_lb1_root_excludes_amendment_result ... ok
+test fmt_lb1_stand_footprints ... ok
+test fmt_lb1_unordered_rows_refused ... ok
+test fmt_lb1_unordered_table_keys_refused ... ok
+test fmt_lb1_truncated_refused ... ok
+test fmt_lb1_roundtrip_random ... ok
+test fmt_lb1_mutation_corpus_never_panics ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s
+
+
+running 14 tests
+test non_fuzzed_support_not_guarded ... ok
+test landbase_id_in_seed_cut_certificate ... ok
+test fuzzed_point_to_own_coarse_support_passes ... ok
+test plot_refusal_carries_no_protected_token ... ok
+test atoms_refused_resolution_is_unknown_no_evidence ... ok
+test plot_recovery_never_120 ... ok
+test landbase_id_covers_every_input_field ... ok
+test fuzzed_point_below_radius_refused ... ok
+test sub_fuzz_never_252 ... ok
+test plot_to_imagery_or_parcel_match_refused ... ok
+test refusal_fix_texts ... ok
+test no_geometry_reader_in_public_api ... ok
+test vintage_change_supersedes ... ok
+test fuzz_guard_total ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 35 tests
+test consumer_woodflow_read_path ... ok
+test consumer_hazard_read_path ... ok
+test consumer_regime_read_path ... ok
+test consumer_growth_read_path ... ok
+test consumer_scheduler_read_path ... ok
+test area_gis_claim_per_world ... ok
+test known_empty_adjacency_readable ... ok
+test mvc0_landbase_view_conformance ... ignored, needs promoted MVC-0 Landbase
+test landbase_row_typed_values ... ok
+test harvest_unit_class_reads_union ... ok
+test opening_time_knownness_survives_projection ... ok
+test opening_footprint_survives_projection ... ok
+test landbase_summary_typed_only ... ok
+test stand_footprint_resolves_atoms ... ok
+test route_gap_known_unavailable ... ok
+test support_atoms_matches_coverage ... ok
+test fuzzed_point_resolution_refused_120 ... ok
+test resolve_support_unknown_atoms_102 ... ok
+test view_adjacency ... ok
+test view_face_incidence ... ok
+test view_no_coordinates ... ok
+test amendment_proof_conformance ... ok
+test view_fvs_sn_eco_unit ... ok
+test unknown_topology_refuses_136 ... ok
+test view_harvest_unit ... ok
+test view_openings ... ok
+test view_routes ... ok
+test view_knownness ... ok
+test view_producer_blind ... ok
+test view_treemap_prior_coverage ... ok
+test view_stand_site ... ok
+test view_terrain_class_indeterminate ... ok
+test view_terrain ... ok
+test view_never_defaults ... ok
+test view_stand_areas ... ok
+
+test result: ok. 34 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 29 tests
+test inv_lb1_overlap_counted_once ... ok
+test inv_lb1_no_data_atom_counts_toward_cell ... ok
+test inv_lb1_planted_leak_refused ... ok
+test inv_lb1_coverage_row_mismatch_refused ... ok
+test area_legal_assertion_or_elicited ... ok
+test area_gis_derived_with_bound ... ok
+test inv_lb1_missing_coverage_row_refused ... ok
+test inv_lb1_tile_sum_mismatch_refused ... ok
+test inv_lb1_unit_total_mismatch_refused ... ok
+test inv_lb1_zero_coverage_row_refused ... ok
+test load_check_order_digest_before_inv_lb1 ... ok
+test load_check_order_encoding_before_inv_lb1 ... ok
+test load_fills_footprint_landbase ... ok
+test load_check_order_key_before_inv_lb1 ... ok
+test area_gis_legal_never_merged ... ok
+test load_knownness_absent_unit_unknown ... ok
+test load_fills_area_aoa ... ok
+test load_order_invariant ... ok
+test load_rejects_bad_root ... ok
+test load_trailer_result_mismatch_refused ... ok
+test nonzero_pad_refuses_130 ... ok
+test manifest_tolerances_four_parse ... ok
+test refusal_render_below_m1 ... ok
+test refusal_rows_present ... ok
+test missing_table_key_refuses_130 ... ok
+test oracle_area_gis_transferred ... ok
+     Running tests/fuzz_boundary.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/fe55ee8364c4af55/out/fuzz_boundary-fe55ee8364c4af55)
+     Running tests/landbase_view_conformance.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/5b314aed2c5f437c/out/landbase_view_conformance-5b314aed2c5f437c)
+     Running tests/load.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/1c7d32ff7da7ab56/out/load-1c7d32ff7da7ab56)
+test inv_lb1_random_artifacts ... ok
+test load_never_panics_on_mutations ... ok
+     Running tests/route_search.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/65f8fe3cbae8bccb/out/route_search-65f8fe3cbae8bccb)
+test inv_lb1_u64_tile_sum ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.27s
+
+
+running 7 tests
+test large_edges_do_not_overflow_on_irrelevant_return_cycles ... ok
+test equal_distance_paths_use_differing_middle_edges_not_the_last_predecessor ... ok
+test route_fixtures_are_canonical_p8 ... ok
+test route_read_gap_vs_unknown ... ok
+test season_merge_partition ... ok
+test public_search_matches_all_simple_paths_on_two_thousand_small_graphs ... ok
+test route_search_matches_brute_force ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.26s
+
+
+running 22 tests
+test ecocrosswalk_registry_committed_unadmitted ... ignored, needs pinned FVS sn/dgf.f@5315d09e to generate registries/ecounit_crosswalk.toml without fabrication
+test harvest_unit_union_not_max ... ok
+test flat_stand_aspect_none ... ok
+test opposed_slopes_aspect_none ... ok
+test stand_site_aspect_wraps_north ... ok
+test stand_site_eco_unit_is_largest_subsection ... ok
+test scalar_mean_aspect_foil_fails ... ok
+test stand_site_aspect_vector_terms ... ok
+test stand_site_uniform_slope_exact ... ok
+test unit_terrain_inclusive_bounds ... ok
+test fvs_sn_eco_unit_unknown_without_crosswalk ... ok
+test unit_terrain_class_from_bd123 ... ok
+test same_derivation_both_producers ... ok
+test stand_site_slope_out_of_range_refused ... ok
+test unit_terrain_rows_for_stand_and_smz ... ok
+test unit_terrain_p50_p90 ... ok
+test unit_terrain_source_rule ... ok
+test eco_unit_sim_default_is_assumed ... ok
+test ecocrosswalk_parse_spellings ... ok
+test unit_terrain_missing_cell_terrain_none ... ok
+     Running tests/site.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/e8a83887702c6226/out/site-e8a83887702c6226)
+     Running tests/topology.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/b675993309b48cfa/out/topology-b675993309b48cfa)
+test stand_site_metamorphic ... ok
+test unit_terrain_monotone ... ok
+
+test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+
+running 19 tests
+test adjacency_corner_contact_and_gap_band ... ok
+test external_opening_has_no_owner_field ... ok
+test knownness_tags_from_topology_rules ... ok
+test face_incidence_active_connectivity ... ok
+test opened_at_end_of_period ... ok
+test footprint_lists_distinct_faces ... ok
+test fragmented_unit_flag ... ok
+test adjacency_true_north_bearing ... ok
+test inferred_opening_never_promoted ... ok
+test opening_kind_typed ... ok
+test stand_footprints_rows_per_stand ... ok
+test units_are_stand_unions ... ok
+test refine_face_map_conserves_area ... ok
+test opened_at_known_on_both_dtos ... ok
+test wedge_edition_values ... ok
+test opening_record_has_evidence ... ok
+test inferred_opening_blocks_under_harvest_only_edition ... ok
+test units_partition ... ok
+     Running tests/types.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/a48ee05e1cad5dd0/out/types-a48ee05e1cad5dd0)
+     Running tests/unknown.rs (/data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72/x86_64-unknown-linux-gnu/debug/build/fforest-landbase/bc24d1d61b0f9f13/out/unknown-bc24d1d61b0f9f13)
+test components_metamorphic ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+
+running 15 tests
+test exact_qty_fields ... ok
+test no_default_for_semantic_zero ... ok
+test all_section_13_4_types_compile ... ok
+test module_map_paths ... ok
+test amend_op_order_preserved ... ok
+test manifest_is_only_crs_holder ... ok
+test bearing_option ... ok
+test source_input_sha256_is_sha256 ... ok
+test cell_terrain_flat_has_no_aspect ... ok
+test road_class_exactly_five ... ok
+test opening_dtos_carry_footprint_and_known_time ... ok
+test unit_ref_never_unit_id ... ok
+test road_class_parse_total ... ok
+test s0_handles_are_core_types ... ok
+test transferred_not_certifiable ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 20 tests
+test known_empty_adjacency_returns_empty ... ok
+test flat_known_terrain_is_not_unknown ... ok
+test terrain_class_above_maximum_blocked ... ok
+test opened_at_unknown_refused ... ok
+test refusal_next_actions_match_13_6 ... ok
+test terrain_class_indeterminate_straddle ... ok
+test openings_known_empty_is_never_cut ... ok
+test terrain_class_sim_thresholds ... ok
+test inferred_opening_indeterminate_blocks_136 ... ok
+test opening_history_before_window_refused ... ok
+test terrain_unknown_refused ... ok
+test cable_subgrid_edition_refuses_138 ... ok
+test exact_bound_err0_indeterminate ... ok
+test terrain_class_outside_sim_unapproved_unknown ... ok
+test topology_unknown_refused ... ok
+test unknown_adjacency_refuses_136 ... ok
+test unknown_counts_per_layer ... ok
+test terrain_subgrid_missing_refused ... ok
+test unknown_is_monotone ... ok
+test unknown_never_defaults ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+
+   Doc-tests fforest_landbase
+
+running 18 tests
+test crates/fforest-landbase/src/lib.rs - (line 46) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 113) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 17) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 14) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 11) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 116) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 37) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 23) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 75) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 52) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 49) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 89) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 55) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 98) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 84) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 61) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 64) - compile fail ... ok
+test crates/fforest-landbase/src/lib.rs - (line 70) - compile fail ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+=== [2] e2e/landbase_routes.sh ===
+    Finished `dev` profile [unoptimized] target(s) in 0.09s
+{"ts":"2026-12-26T17:30:21Z","bead":"BD-128","step":"route:n1.json:path","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"\"e-02,e-08,e-05\" exit 0","observed":"\"e-02,e-08,e-05\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:21Z","bead":"BD-128","step":"route:n1.json:distance_mm","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"6000 exit 0","observed":"6000 exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:21Z","bead":"BD-128","step":"closure:n1_closed.json:path","input_sha256":"516fb783ad8973129492d97bead1c3d2632f35787d9c16287563c4832771f516","expected":"\"e-09,e-01,e-05\" exit 0","observed":"\"e-09,e-01,e-05\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:21Z","bead":"BD-128","step":"season:n1_season.json:seasons","input_sha256":"4d41d1fb4655c813bc6a95dbc131dab74bdceb5ea4d7932e58991e7020fc69be","expected":"\"003F:e-09,e-01,e-05;0FC0:e-99\" exit 0","observed":"\"003F:e-09,e-01,e-05;0FC0:e-99\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:21Z","bead":"BD-128","step":"tie1:n1.json:foil_differs","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"true exit 0","observed":"true exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"tie2:n2.json:path","input_sha256":"208c2b456af0d04ff27a1b018250faf316a6e5757f17787b6d301703e7dadbd3","expected":"\"e-03,e-04,e-11,e-05\" exit 0","observed":"\"e-03,e-04,e-11,e-05\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"tie2:n2.json:foil_differs","input_sha256":"208c2b456af0d04ff27a1b018250faf316a6e5757f17787b6d301703e7dadbd3","expected":"true exit 0","observed":"true exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"attach:n1_wrong_cell.json:gap","input_sha256":"0c09433ea17e0c3720ade293cf5fe88689977d84c3f18fcca6e3c18181ed2db8","expected":"\"Unattached\" exit 0","observed":"\"Unattached\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"offprop:n1.json:evidence","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"\"Transferred\" exit 0","observed":"\"Transferred\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"offprop:n1.json:off_property_mm","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"5000 exit 0","observed":"5000 exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"basis:n1_mixed.json:gap","input_sha256":"e531bc32a672abd4afd94956e62c808df61d182063d37d78cc5e5499c7bb983e","expected":"\"MixedBasis\" exit 0","observed":"\"MixedBasis\" exit 0","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T17:30:22Z","bead":"BD-128","step":"bogus:n1.json:exit","input_sha256":"1a5b5d10dda108993b5b762e62d76f115e0f00c5deb248ad20f2f4341792be8f","expected":"3 exit 3","observed":"3 exit 3","verdict":"pass","exit_code":3}
+=== [3] clippy on fforest-landbase --all-targets ===
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-522e923c1a4eb635a378d2e2e217b6c1/crates/fforest-landbase)
+    Finished `dev` profile [unoptimized] target(s) in 23.42s
+=== [4] All 26 offline xtask checks + api-listing --check ===
+CHECK_RESULT	check-allowlist	rc=0
+CHECK_RESULT	check-artifacts	rc=0
+CHECK_RESULT	check-caps	rc=0
+CHECK_RESULT	check-claims	rc=0
+CHECK_RESULT	check-close-reasons	rc=0
+CHECK_RESULT	check-contracts	rc=0
+CHECK_RESULT	check-crossings	rc=0
+CHECK_RESULT	check-deny	rc=0
+CHECK_RESULT	check-dry-run	rc=0
+CHECK_RESULT	check-features	rc=0
+CHECK_RESULT	check-formats	rc=0
+CHECK_RESULT	check-generated	rc=0
+CHECK_RESULT	check-layers	rc=0
+CHECK_RESULT	check-licences	rc=0
+CHECK_RESULT	check-mcp-clusters	rc=0
+CHECK_RESULT	check-mcp-clusters --all-milestones	rc=0
+CHECK_RESULT	check-partners	rc=0
+CHECK_RESULT	check-programs	rc=0
+CHECK_RESULT	check-refusals	rc=0
+CHECK_RESULT	check-registries	rc=0
+CHECK_RESULT	check-runtime-ids	rc=0
+CHECK_RESULT	check-stack	rc=0
+CHECK_RESULT	check-verbs --static	rc=0
+CHECK_RESULT	gate check	rc=0
+CHECK_RESULT	check-names	rc=0
+api-listing fforest-core sha256:a7b0a6a55744ec1491b5b5250bec7810f11473276bd9336347b3f3dbe73292cb
+api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e
+CHECK_RESULT	api-listing --check	rc=0
+WK6H_VERIFY_ALL_PASS
+
+  2026-12-26T17:31:16.795892Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 207738ms, confirmation_ms: 303
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+  2026-12-26T17:31:16.889440Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T17:31:18.354639Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-ovh-b-pool-3b1ba3fa838cd319cb4bc1b72b11df72 on ovh-b
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-26T17:31:18.355467Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T17:31:19.476182Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 76353611, total_timeout_ms: 103000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-26T17:31:19.476372Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T17:31:23.600279Z  INFO rch::transfer: Artifacts retrieved in 5244ms (20 files, 14484882 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-26T17:31:23.602156Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(19)
+
+  2026-12-26T17:31:31.313785Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 20 files, 14484882 bytes in 5244ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[W] Worker: ovh-b | Job: j-30170088586845289
+[T] Total: 256.3s (sync 43.3s, build 207.7s, artifacts 5.2s)
+^ Sync: 242.4 MB in 43.3s (5.6 MB/s)
+[C] Compile: 207.7s
+v Artifacts: 13.8 MB in 5.2s (2.6 MB/s)
+[T] Cache: MISS
++------------- [OK] Build Successful -------------+
+| Duration: 3.5m (v 87% faster vs previous 27.0m) |
+| Artifacts: 20 files (13.8 MB)                   |
+| Worker: ovh-b                                   |
+| Cache: MISS (warming cache)                     |
+| Time: 2026-12-26 17:31:32                       |
++-------------------------------------------------+
+[RCH] remote ovh-b (287.5s)
+[RCH] clean-overlay receipt: base=f513a905ba2446b13c6c7661d951b169c22ab018 overlay-fingerprint=7eb08937fb547676422cb68bdc95484ae9f0715c5108e3d7b5d53f3f8ee34905 tree=372361541e88885853bd5872f7ae6ada337549be

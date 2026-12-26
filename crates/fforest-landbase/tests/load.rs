@@ -581,10 +581,14 @@ fn refusal_rows_present() {
             verb: VerbId("data mirror".into()),
         }]
     );
-    // 158 and 159 are not owned/completed by BD-122; retired 133 and 137 have no live row.
+    // 158 was completed in BD-134 (UnsupportedSourceEncoding, exit 3); 159 stays unowned;
+    // retired 133 and 137 have no live row.
     assert!(refusal_row(RefusalCode(133)).is_none());
     assert!(refusal_row(RefusalCode(137)).is_none());
-    assert!(refusal_row(RefusalCode(158)).is_none());
+    let r158 = refusal_row(RefusalCode(158)).expect("BD-134 completed FFOREST-REF-158");
+    assert_eq!(r158.exit, ExitCode(3));
+    assert!(!r158.retryable);
+    assert_eq!(r158.docs.0, "robot-docs#FFOREST-REF-158");
     assert!(refusal_row(RefusalCode(159)).is_none());
 }
 

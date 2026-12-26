@@ -168,11 +168,11 @@ S0 handles (`CellId`, `TileId`, `UnitId`, `LandbaseId`, `FootprintRef`, `Footpri
 ## Invariants and guards
 
 Every edge has a positive u64 millimetre length and a valid 12-bit season mask. A zero season mask means
-never eligible. M0 eligibility is exactly RoadClass != Closed and the requested month's bit set. Dijkstra
-minimizes (total millimetres, complete edge-ID sequence in travel order), with UTF-8 byte ordering and proper
-prefix ordering. It stores indices into the sorted EdgeId roster, preserving the full tie rule without
-repeated String copies. Checked u64 addition refuses genuine overflow; already settled return cycles do not
-cause spurious overflow. Grades are retained source scalars and never change this distance objective.
+never eligible. M0 eligibility is exactly RoadClass != Closed and the requested month's bit set. Dijkstra minimizes (total millimetres, complete edge-ID sequence in travel order), with UTF-8 byte ordering and
+proper prefix ordering. It stores persistent shared-prefix parent-pointer nodes (one sorted EdgeId index per
+improving relaxation, comparing full sequences only on equal-distance ties), preserving the exact tie rule without
+repeated String or whole-path copies. Checked u64 addition refuses genuine overflow; already settled return cycles
+do not cause spurious overflow. Grades are retained source scalars and never change this distance objective.
 
 For each month the compiler chooses the shortest eligible path, then verifies its distance basis. A winning
 path mixing bases produces MixedBasis; it does not silently substitute a longer homogeneous path or average
@@ -190,8 +190,9 @@ arithmetic has the plan's Derived class. Any off-property distance, or the oracl
 with that supplied AOA. The kernel neither derives an AOA from an unsealed artifact nor verifies its scope.
 
 Resource limits are implementation bounds, not road policies: 16,384 edges, 4,096 nodes, 256 bytes per ID,
-1,024 unit/market pairs, 131,072 retained path indices and 1,048,576 arc visits per search or complete compilation.
-An exhausted bound returns ResourceLimit with no partial result.
+1,024 unit/market pairs, 131,072 retained shared-prefix path nodes per search (1 node per improving relaxation,
+strictly above the 2 × 16,384 = 32,768 maximum relaxations of any admitted graph), and 1,048,576 arc visits per
+search or complete compilation. An exhausted bound returns ResourceLimit with no partial result.
 
 ## Refusals
 

@@ -539,7 +539,63 @@ fn exact_u64_lengths_reject_real_overflow_but_ignore_useless_return_cycles() {
 }
 
 #[test]
-fn bounded_path_storage_refuses_long_chains_without_partial_results() {
+fn long_chains_and_deep_ties_succeed_with_shared_prefix_labels() {
+    // 600-edge chain (previously exhausted MAX_PATH_ITEMS = 131,072 under whole-sequence labels)
+    // and maximum 4,095-edge chain (MAX_NETWORK_NODES = 4,096) both succeed deterministically.
+    for chain_len in [600_usize, MAX_NETWORK_NODES - 1] {
+        let edges: Vec<_> = (0..chain_len)
+            .map(|i| {
+                edge(
+                    &format!("E{i:06}"),
+                    &format!("N{i}"),
+                    &format!("N{}", i + 1),
+                    1,
+                    RoadClass::Paved,
+                )
+            })
+            .collect();
+        let found = route_search(&edges, &n("N0"), &n(&format!("N{chain_len}")), 1)
+            .expect("long chain succeeds")
+            .expect("path exists");
+        assert_eq!(found.length_mm, chain_len as u64);
+        assert_eq!(found.edges.len(), chain_len);
+        assert_eq!(found.edges.first().unwrap(), &e("E000000"));
+        assert_eq!(
+            found.edges.last().unwrap(),
+            &e(&format!("E{:06}", chain_len - 1))
+        );
+    }
+
+    // Equal-distance 600-edge shared-prefix tie: two routes share 598 edges then diverge
+    // onto a 2-hop vs 1-hop equal-distance suffix where the earlier edge ID decides.
+    let mut tie_edges: Vec<_> = (0..598_usize)
+        .map(|i| {
+            edge(
+                &format!("E{i:06}"),
+                &format!("N{i}"),
+                &format!("N{}", i + 1),
+                10,
+                RoadClass::Paved,
+            )
+        })
+        .collect();
+    // 2-hop branch: E999001 (5 mm) + E999999 (5 mm) = 10 mm; lexicographically smaller first edge.
+    tie_edges.push(edge("E999001", "N598", "MID", 5, RoadClass::Paved));
+    tie_edges.push(edge("E999999", "MID", "END", 5, RoadClass::Paved));
+    // 1-hop branch: E999002 (10 mm) = 10 mm; lexicographically larger first edge.
+    tie_edges.push(edge("E999002", "N598", "END", 10, RoadClass::Paved));
+
+    let tied = route_search(&tie_edges, &n("N0"), &n("END"), 1)
+        .expect("deep tie search succeeds")
+        .expect("path exists");
+    assert_eq!(tied.length_mm, 598 * 10 + 10);
+    assert_eq!(tied.edges.len(), 600);
+    assert_eq!(tied.edges[598], e("E999001"));
+    assert_eq!(tied.edges[599], e("E999999"));
+}
+
+#[test]
+fn bounded_path_storage_refuses_when_limit_exhausted_without_partial_results() {
     let edges: Vec<_> = (0..600)
         .map(|i| {
             edge(
@@ -551,13 +607,21 @@ fn bounded_path_storage_refuses_long_chains_without_partial_results() {
             )
         })
         .collect();
+    let net = RoadNetwork::new(&edges, &[], &[]).expect("valid 600-edge chain");
+    // Exact boundary: 600-edge chain requires exactly 600 stored shared-prefix path nodes.
     assert!(matches!(
-        route_search(&edges, &n("N0"), &n("N600"), 1),
+        net.search_with_path_limit(&n("N0"), &n("N600"), 1, &mut search::SearchWork::new(), 599),
         Err(RouteError::ResourceLimit {
             resource: "stored path indices",
-            ..
+            limit: 599,
         })
     ));
+    let ok = net
+        .search_with_path_limit(&n("N0"), &n("N600"), 1, &mut search::SearchWork::new(), 600)
+        .expect("600 nodes fit within limit 600")
+        .expect("path found");
+    assert_eq!(ok.edges.len(), 600);
+
     let mut bad = n1();
     bad[0].id = EdgeId("e".repeat(MAX_IDENTIFIER_BYTES + 1));
     assert!(matches!(

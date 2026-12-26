@@ -4,9 +4,163 @@ use super::{
 };
 use fforest_core::ids::{Digest32, EdgeId, NodeId};
 use std::{
-    cmp::Reverse,
-    collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque},
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet, VecDeque},
 };
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PathNode {
+    parent: Option<usize>,
+    edge: usize,
+    depth: u32,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct HeapLabel {
+    length: u64,
+    path: Option<usize>,
+    node: NodeId,
+}
+
+fn path_depth(path: Option<usize>, nodes: &[PathNode]) -> u32 {
+    path.map_or(0, |idx| nodes[idx].depth)
+}
+
+fn ancestor_at(mut path: Option<usize>, mut steps: u32, nodes: &[PathNode]) -> Option<usize> {
+    while steps > 0 {
+        path = nodes[path.expect("ancestor depth within path")].parent;
+        steps -= 1;
+    }
+    path
+}
+
+/// Exact lexicographical comparison of two edge-index sequences in travel order,
+/// matching `Vec<usize>::cmp` (UTF-8 byte order via sorted `EdgeId` indices,
+/// proper prefix < longer sequence) with zero heap allocations.
+fn compare_paths(a: Option<usize>, b: Option<usize>, nodes: &[PathNode]) -> Ordering {
+    if a == b {
+        return Ordering::Equal;
+    }
+    let da = path_depth(a, nodes);
+    let db = path_depth(b, nodes);
+    let common = da.min(db);
+    let mut pa = ancestor_at(a, da - common, nodes);
+    let mut pb = ancestor_at(b, db - common, nodes);
+    let mut earliest_diff: Option<(usize, usize)> = None;
+    while pa != pb {
+        let na = nodes[pa.expect("common depth a")];
+        let nb = nodes[pb.expect("common depth b")];
+        if na.edge != nb.edge {
+            earliest_diff = Some((na.edge, nb.edge));
+        }
+        pa = na.parent;
+        pb = nb.parent;
+    }
+    match earliest_diff {
+        Some((ea, eb)) => ea.cmp(&eb),
+        None => da.cmp(&db),
+    }
+}
+
+/// Exact comparison of `(parent + [edge])` against `other` without allocating a `PathNode`.
+fn compare_extended_with(
+    parent: Option<usize>,
+    edge: usize,
+    other: Option<usize>,
+    nodes: &[PathNode],
+) -> Ordering {
+    let da = path_depth(parent, nodes) + 1;
+    let db = path_depth(other, nodes);
+    if db == 0 {
+        return Ordering::Greater;
+    }
+    let mut earliest_diff: Option<(usize, usize)> = None;
+    let (mut pa, mut pb) = if da <= db {
+        let b_at_da = ancestor_at(other, db - da, nodes);
+        let nb = nodes[b_at_da.expect("db >= da >= 1")];
+        if edge != nb.edge {
+            earliest_diff = Some((edge, nb.edge));
+        }
+        (parent, nb.parent)
+    } else {
+        let a_at_db = ancestor_at(parent, (da - 1) - db, nodes);
+        (a_at_db, other)
+    };
+    while pa != pb {
+        let na = nodes[pa.expect("common depth a")];
+        let nb = nodes[pb.expect("common depth b")];
+        if na.edge != nb.edge {
+            earliest_diff = Some((na.edge, nb.edge));
+        }
+        pa = na.parent;
+        pb = nb.parent;
+    }
+    match earliest_diff {
+        Some((ea, eb)) => ea.cmp(&eb),
+        None => da.cmp(&db),
+    }
+}
+
+fn cmp_heap_labels(a: &HeapLabel, b: &HeapLabel, nodes: &[PathNode]) -> Ordering {
+    a.length
+        .cmp(&b.length)
+        .then_with(|| compare_paths(a.path, b.path, nodes))
+        .then_with(|| a.node.cmp(&b.node))
+}
+
+struct LabelHeap {
+    data: Vec<HeapLabel>,
+}
+
+impl LabelHeap {
+    fn new() -> Self {
+        Self { data: Vec::new() }
+    }
+
+    fn push(&mut self, item: HeapLabel, nodes: &[PathNode]) {
+        let mut idx = self.data.len();
+        self.data.push(item);
+        while idx > 0 {
+            let parent = (idx - 1) / 2;
+            if cmp_heap_labels(&self.data[idx], &self.data[parent], nodes) == Ordering::Less {
+                self.data.swap(idx, parent);
+                idx = parent;
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn pop(&mut self, nodes: &[PathNode]) -> Option<HeapLabel> {
+        if self.data.is_empty() {
+            return None;
+        }
+        let top = self.data.swap_remove(0);
+        let len = self.data.len();
+        let mut idx = 0;
+        loop {
+            let left = 2 * idx + 1;
+            if left >= len {
+                break;
+            }
+            let right = left + 1;
+            let smallest = if right < len
+                && cmp_heap_labels(&self.data[right], &self.data[left], nodes) == Ordering::Less
+            {
+                right
+            } else {
+                left
+            };
+            if cmp_heap_labels(&self.data[smallest], &self.data[idx], nodes) == Ordering::Less {
+                self.data.swap(idx, smallest);
+                idx = smallest;
+            } else {
+                break;
+            }
+        }
+        Some(top)
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Arc {
@@ -131,6 +285,17 @@ impl RoadNetwork {
         month: u8,
         work: &mut SearchWork,
     ) -> Result<Option<RoutePath>, RouteError> {
+        self.search_with_path_limit(origin, target, month, work, MAX_PATH_ITEMS)
+    }
+
+    pub(super) fn search_with_path_limit(
+        &self,
+        origin: &NodeId,
+        target: &NodeId,
+        month: u8,
+        work: &mut SearchWork,
+        max_path_items: usize,
+    ) -> Result<Option<RoutePath>, RouteError> {
         month_check(month)?;
         identifier("NodeId", origin.as_str())?;
         identifier("NodeId", target.as_str())?;
@@ -143,24 +308,37 @@ impl RoadNetwork {
                 length_mm: 0,
             }));
         }
-        // Indices follow EdgeId byte order, preserving full-sequence ordering
-        // while avoiding a deep String clone at every path relaxation.
-        let mut best = BTreeMap::from([(origin.clone(), (0_u64, Vec::<usize>::new()))]);
-        let mut heap = BinaryHeap::from([Reverse((0_u64, Vec::<usize>::new(), origin.clone()))]);
+        // Persistent shared-prefix parent-pointer arena: indices follow EdgeId
+        // byte order, retaining one stored index per improving relaxation while
+        // preserving exact (length_mm, complete edge sequence) ordering.
+        let mut nodes: Vec<PathNode> = Vec::new();
+        let mut best: BTreeMap<NodeId, (u64, Option<usize>)> =
+            BTreeMap::from([(origin.clone(), (0_u64, None))]);
+        let mut heap = LabelHeap::new();
+        heap.push(
+            HeapLabel {
+                length: 0,
+                path: None,
+                node: origin.clone(),
+            },
+            &nodes,
+        );
         let mut settled = BTreeSet::new();
-        let mut path_items = 0_usize;
-        while let Some(Reverse((length, sequence, node))) = heap.pop() {
-            path_items -= sequence.len();
-            if best
-                .get(&node)
-                .is_none_or(|(n, path)| *n != length || path != &sequence)
-                || !settled.insert(node.clone())
-            {
+        while let Some(HeapLabel { length, path, node }) = heap.pop(&nodes) {
+            if best.get(&node) != Some(&(length, path)) || !settled.insert(node.clone()) {
                 continue;
             }
             if &node == target {
+                let mut indices = Vec::with_capacity(path_depth(path, &nodes) as usize);
+                let mut cursor = path;
+                while let Some(idx) = cursor {
+                    let entry = nodes[idx];
+                    indices.push(entry.edge);
+                    cursor = entry.parent;
+                }
+                indices.reverse();
                 return Ok(Some(RoutePath {
-                    edges: sequence
+                    edges: indices
                         .into_iter()
                         .map(|index| self.edge_ids[index].clone())
                         .collect(),
@@ -181,15 +359,34 @@ impl RoadNetwork {
                 let candidate_length = length
                     .checked_add(edge.length_mm)
                     .ok_or(RouteError::LengthOverflow)?;
-                let mut candidate_sequence = sequence.clone();
-                candidate_sequence.push(arc.edge);
-                let candidate = (candidate_length, candidate_sequence);
-                if best.get(&arc.next).is_none_or(|old| &candidate < old) {
-                    let old_len = best.get(&arc.next).map_or(0, |(_, path)| path.len());
-                    path_items = path_items - old_len + 2 * candidate.1.len();
-                    limit("stored path indices", path_items, MAX_PATH_ITEMS)?;
-                    best.insert(arc.next.clone(), candidate.clone());
-                    heap.push(Reverse((candidate.0, candidate.1, arc.next.clone())));
+                let improves = match best.get(&arc.next) {
+                    None => true,
+                    Some(&(old_len, old_path)) => match candidate_length.cmp(&old_len) {
+                        Ordering::Less => true,
+                        Ordering::Greater => false,
+                        Ordering::Equal => {
+                            compare_extended_with(path, arc.edge, old_path, &nodes)
+                                == Ordering::Less
+                        }
+                    },
+                };
+                if improves {
+                    limit("stored path indices", nodes.len() + 1, max_path_items)?;
+                    let node_idx = nodes.len();
+                    nodes.push(PathNode {
+                        parent: path,
+                        edge: arc.edge,
+                        depth: path_depth(path, &nodes) + 1,
+                    });
+                    best.insert(arc.next.clone(), (candidate_length, Some(node_idx)));
+                    heap.push(
+                        HeapLabel {
+                            length: candidate_length,
+                            path: Some(node_idx),
+                            node: arc.next.clone(),
+                        },
+                        &nodes,
+                    );
                 }
             }
         }

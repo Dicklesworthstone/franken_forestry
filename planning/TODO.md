@@ -777,6 +777,17 @@ and a zip of the source.
       table. The mark now goes back to the last tract answered unless the
       reader has moved on. Lifting the limit is engine work, with a rebuild
       of the browser engine: ff-wk6h.
+    - [x] The race grid drew all 4,096 plans again every frame for as long
+      as it was on screen, so that the winner's ring could pulse: at phone
+      size with the processor slowed four times, 23.6 to 25.2 ms a frame,
+      32 to 34 frames a second with the main thread always busy. Once the
+      cells stop changing (3.35 s into a race, 0.4 s after a slider) it
+      keeps a copy of them and each frame draws only the rings over it:
+      0.4 to 0.5 ms a frame, 60 frames a second, the main thread busy 23%
+      (two paired runs). Read back in Chrome, WebKit and Firefox after the
+      first race, a hovered cell, a new race from a slider and a narrower
+      window, the grid's pixels are the same as before. A race still draws
+      every cell while it plays.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

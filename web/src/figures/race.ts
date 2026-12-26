@@ -252,31 +252,50 @@ export default async function (root: HTMLElement) {
   /** Room around the cells for the rings, in pixels. The still picture behind has the same. */
   const edge = 10;
   const order = Float32Array.from({ length: PLANS }, (_, i) => ((i * 2654435761) >>> 0) / 4294967296);
+  // Once the cells stop changing, a copy of them is kept and each frame draws only the rings over it. Drawing all 4,096
+  // again took 18 ms a frame on a phone for as long as the winner's ring pulsed.
+  const still = document.createElement("canvas");
+  let kept = false;
   const draw = () => {
     if (!shown || !box.side) return;
     const g = grid.getContext("2d")!;
     const { r } = box;
     const side = box.side - 2 * edge;
     const c = side / 64;
-    g.setTransform(r, 0, 0, r, edge * r, edge * r);
-    g.clearRect(-edge, -edge, box.side, box.side);
     const t = quick ? 9 : clock;
     const blend = quick ? clamp(clock / 0.4, 0, 1) : 1;
-    // The moment the plans of each round go out.
-    const out = [0, 1.15, 1.95, 2.7];
-    for (let i = 0; i < PLANS; i++) {
-      const born = clamp((t - order[i]! * 0.7) / 0.18, 0, 1);
-      if (!born) continue;
-      const reached = shown.rounds[i]!;
-      const gone = reached > 3 ? 0 : clamp((t - out[reached]! - order[i]! * 0.35) / 0.3, 0, 1);
-      const [x, y] = cell(i);
-      const [cr, cg, cb] = tint(past[i]! + (place[i]! - past[i]!) * blend);
-      const s = c * (0.86 - 0.3 * gone * (reached === 1 ? 1 : 0.45)) * born;
-      g.fillStyle = `rgba(${cr},${cg},${cb},${1 - gone * (reached === 1 ? 0.62 : reached === 2 ? 0.34 : 0.12)})`;
-      g.fillRect((x + 0.5) * c - s / 2, (y + 0.5) * c - s / 2, s, s);
+    // By then every cell has come in and every plan that goes out has gone, the last of them 0.65 s after round 3.
+    const settled = quick ? blend === 1 : t >= 3.35;
+    if (settled && kept) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, grid.width, grid.height);
+      g.drawImage(still, 0, 0);
+      g.setTransform(r, 0, 0, r, edge * r, edge * r);
+    } else {
+      g.setTransform(r, 0, 0, r, edge * r, edge * r);
+      g.clearRect(-edge, -edge, box.side, box.side);
+      // The moment the plans of each round go out.
+      const out = [0, 1.15, 1.95, 2.7];
+      for (let i = 0; i < PLANS; i++) {
+        const born = clamp((t - order[i]! * 0.7) / 0.18, 0, 1);
+        if (!born) continue;
+        const reached = shown.rounds[i]!;
+        const gone = reached > 3 ? 0 : clamp((t - out[reached]! - order[i]! * 0.35) / 0.3, 0, 1);
+        const [x, y] = cell(i);
+        const [cr, cg, cb] = tint(past[i]! + (place[i]! - past[i]!) * blend);
+        const s = c * (0.86 - 0.3 * gone * (reached === 1 ? 1 : 0.45)) * born;
+        g.fillStyle = `rgba(${cr},${cg},${cb},${1 - gone * (reached === 1 ? 0.62 : reached === 2 ? 0.34 : 0.12)})`;
+        g.fillRect((x + 0.5) * c - s / 2, (y + 0.5) * c - s / 2, s, s);
+      }
+      g.fillStyle = "rgba(6,9,7,.95)";
+      for (const k of [1, 2, 3]) g.fillRect(k * 16 * c - 1, 0, 2, side);
+      if (settled) {
+        // Setting the size clears the copy.
+        [still.width, still.height] = [grid.width, grid.height];
+        still.getContext("2d")!.drawImage(grid, 0, 0);
+        kept = true;
+      }
     }
-    g.fillStyle = "rgba(6,9,7,.95)";
-    for (const k of [1, 2, 3]) g.fillRect(k * 16 * c - 1, 0, 2, side);
     const ring = (i: number, radius: number, colour: string, width: number) => {
       const [x, y] = cell(i);
       g.strokeStyle = colour;
@@ -296,6 +315,7 @@ export default async function (root: HTMLElement) {
   };
   fit(grid, (w, _, r) => {
     box = { side: w, r };
+    kept = false;
     draw();
   });
   let stage = -1;
@@ -349,6 +369,7 @@ export default async function (root: HTMLElement) {
       past = shown ? place : new Float32Array(PLANS);
       place = places(value);
       shown = value;
+      kept = false;
       quick = !o.replay || reduced;
       clock = quick && reduced ? 9 : 0;
       stage = -1;

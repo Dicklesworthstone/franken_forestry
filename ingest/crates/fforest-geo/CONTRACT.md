@@ -1,6 +1,6 @@
 # fforest-geo contract
 
-Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`), owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134`), owned std-only planar vector codecs, ESRI Shapefile reader/writer, OGC SF 1.2.1 exact polygon validation, rational `.prj`/GPKG CRS checks, and stage-2/3 receipts (`vector`, `shp`, partial `BD-135` pending `gpkg` via `fsqlite` and live ECOMAP/GPKG fixtures), and owned std-only `FMT-CRS-1` CRS registry loader, registered transforms (Albers 9822, LCC 2SP 9802, Krüger 6th-order TM 9807, EPSG:1188), deterministic L-02 transcendentals, horizontal/vertical admission (`132`/`157`), half-to-even mm quantization, `TransformReceipt` / stage-4 receipts, and `RasterTransformMap` (`crs`, partial `BD-136` pending M1 `registries/crs.toml` unlock, `fforest-ingest::compile::stage4`, and live `FF-ORA-PROJ` captures). Version: none yet. Determinism: straight-line IEEE arithmetic on exact L-05 predicates, `i128` quantized geometry, and L-02 deterministic transcendentals (zero `mul_add`, zero platform libm); exact byte/sample decoding and rational `Ratio` weights/parameters.
+Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`), owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134`), owned std-only planar vector codecs, ESRI Shapefile reader/writer, OGC SF 1.2.1 exact polygon validation, rational `.prj`/GPKG CRS checks, and stage-2/3 receipts (`vector`, `shp`, partial `BD-135` pending `gpkg` via `fsqlite` and live ECOMAP/GPKG fixtures), owned std-only `FMT-CRS-1` CRS registry loader, registered transforms (Albers 9822, LCC 2SP 9802, Krüger 6th-order TM 9807, EPSG:1188), deterministic L-02 transcendentals, horizontal/vertical admission (`132`/`157`), half-to-even mm quantization, `TransformReceipt` / stage-4 receipts, and `RasterTransformMap` (`crs`, partial `BD-136` pending M1 `registries/crs.toml` unlock, `fforest-ingest::compile::stage4`, and live `FF-ORA-PROJ` captures), and owned zero-float exact arbitrary-precision rational stage-5 polygon∩grid overlay, DCEL face extraction, Hamilton largest-remainder rounding, 8-connected opening patch extraction, and `FaceId` packing (`vector::overlay`, partial `BD-137` pending `fforest-ingest::compile` assembly/seal, leaf CLI producer wiring, `--base/--ops` recompile, and `e2e/geo_coverage_seal.sh`). Version: none yet. Determinism: straight-line IEEE arithmetic on exact L-05 predicates, `i128` quantized geometry, L-02 deterministic transcendentals (zero `mul_add`, zero platform libm), and zero-float arbitrary-precision rationals (`BigRat`) for stage-5 overlay; exact byte/sample decoding and rational `Ratio` weights/parameters.
 
 ## Purpose, layer, closure and unlock
 
@@ -46,6 +46,17 @@ quantization, sealed `TransformReceipt` (`FMT-LB-1/transform`), stage-4 (`projec
 dependency). Repo-root `registries/crs.toml` (M1 allowlist), owner §33 EPSG mirror admission,
 `fforest-ingest::compile::stage4`, and live `FF-ORA-PROJ` captures remain pending.
 
+### vector::overlay (partial BD-137, ADR-LB-01, INV-LB-1, B3D-WP-04-12/-22/-23/-61/-66/-68/-75)
+
+`vector::overlay` owns the zero-float, std-only arbitrary-precision integer/rational arithmetic (`BigUint`,
+`BigInt`, `BigRat`) and stage-5 exact polygon∩grid planar subdivision: Liang–Barsky clipping, pairwise exact
+segment splitting, CCW DCEL face extraction, nested-hole attachment, exact slab-scanline interior witness
+classification, Hamilton largest-remainder rounding to exact cell area (`9,000,000 cm²` at 30 m), canonical
+in-cell face ordering, 64-bit `FaceId` packing/unpacking, 8-connected ≥5-pixel opening patch extraction
+(`BET-LB-1`), and stage-5 receipt rows. Neutral types only (zero `fforest-landbase` dependency).
+`fforest-ingest::compile` assembly/seal, leaf CLI producer wiring, `--base/--ops` recompile, and
+`e2e/geo_coverage_seal.sh` remain pending.
+
 ## Public types and formats
 
 ### vector::predicates and vector::expansion (BD-444)
@@ -84,6 +95,13 @@ The origin names, signatures and bytes are kept.
   `admit_vertical`, `project_layer`, `quantize_mm`, `quantize_mm_direct`, `stage4_receipt_row`,
   `parse_decimal_ratio`, `parse_dms_exact_ratio`, `parse_param_ratio`, `is_valid_epsg_string`, `det_math::*`, and
   `methods::{Ellipsoid, Albers9822, Lcc2Sp9802, TransverseMercator9807, geocentric_translate}`.
+
+### vector::overlay (partial BD-137)
+
+- `vector::overlay`: `BigUint`, `BigInt`, `BigRat` (in `vector::overlay::bigint`), `RatPoint`, `GridSpec`,
+  `OverlayPolygon`, `OpeningRing`, `CellCoord`, `OverlayFace`, `OverlayCell`, `OverlayResult`, `pack_face_id`,
+  `unpack_face_id`, `largest_remainder_round`, `overlay_grid`, `extract_opening_patches`, and
+  `stage5_receipt_row`.
 
 ## Invariants and guards
 
@@ -136,8 +154,21 @@ The origin names, signatures and bytes are kept.
   with IEEE half-to-even rounding (`B3D-WP-04-75`). `EPSG:1188` published accuracy (`4000` mm) is sealed strictly as
   receipt metadata and never used as a geometry tolerance.
 
+### Stage-5 exact rational overlay (BD-137)
+
+- Zero floating-point types or operations (`f32`/`f64`/`atan2`/`mul_add`) exist anywhere in `vector::overlay`.
+- Every quantized input polygon and opening ring is re-validated via `validate_quantized` (`FFOREST-REF-131`)
+  before overlay (`B3D-WP-04-66`).
+- Every stored cell's face areas sum to **exact** `cell_area_cm2` (`9,000,000 cm²` for 30 m cells); every atom
+  is within `< 1 cm²` of its exact rational area; largest-remainder ties break strictly to the lower canonical
+  `idx`; disjoint faces with identical unit tuples stay distinct; 0 cm² faces are retained and counted; opening
+  rings split faces without filling any of the 6 coverage slots (`B3D-WP-04-22/-23/-68`).
+
 ## Refusals
 
+- `FFOREST-REF-130` (`GeometryContractViolation`, exit 8): invalid grid specification, tile index or cell
+  coordinate/face-index overflow (`>= 1024` or `>= 4096`), invalid layer slot or empty unit/opening key, or
+  invariant breach in `vector::overlay` (`B3D-WP-04-23`).
 - `FFOREST-REF-131` (`InvalidGeometry`, exit 3): OGC SF 1.2.1 polygon validity failure in `vector::validate` /
   `vector::validate_quantized` or uncontained shapefile hole in `shp::read` (`B3D-WP-04-28`, `B3D-WP-04-66`); never
   auto-fixed, carries zero coordinates.
@@ -175,6 +206,12 @@ or manifest-CRS geometry is produced outside `crs` (`BD-136`).
 No claim of live `FF-ORA-PROJ` oracle parity, §33-admitted EPSG Geodetic Parameter Dataset provenance on
 `registries/crs.toml` (M1 unlock), `aarch64-darwin` bit-identity confirmation, or `fforest-ingest::compile::stage4`
 integration until those M1 artifacts and cross-ISA captures land.
+
+### Stage-5 overlay (BD-137)
+
+No claim of full `FMT-LB-1` tile sealing (`fforest-ingest::compile`), leaf CLI `--producer fforest-geo`
+integration, `--base/--ops` incremental recompile, `e2e/geo_coverage_seal.sh`, or `aarch64-darwin` cross-host
+`compile_cross_host_identical` confirmation until those downstream integration stages land.
 
 ## Stack, lifts and analogues
 
@@ -226,6 +263,15 @@ Snyder/IOGP GN 7-2 9822/9802/9807 worked examples, EPSG:1188 shift < 0.11 mm, `u
 vertical 157 family, sealed receipts, half-to-even quantization, `RasterTransformMap`, and the 22 × 10,000-point
 Philox `prop_round_trip_area_of_use` ≤ 1 µm suite). `bash e2e/geo_crs.sh` drives `examples/geo_crs_probe.rs` across
 all 13 NDJSON steps.
+
+### Stage-5 exact rational overlay tests (partial BD-137)
+
+`cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` runs all named `vector::overlay::tests::*` tests
+(analytic rectangle, rational triangle, holed polygon, 3-4-5 diagonal SMZ strip, largest-remainder exact sum &
+tie-breaking to lower `idx`, disjoint same-tuple preservation, 0 cm² sliver retention/counting, 10/10/15 cm²
+overlap KAT, canonical face order, `FaceId` packing & overflow `130`, 5-pixel/4-pixel opening split & stage-5
+receipt, `131` bowtie refusal, zero-float source scan `predicates_from_l05_only`, and the 1,000-scene Philox
+`coverage_sums_to_cell_area` property test).
 
 ## Split or retirement
 

@@ -18,6 +18,7 @@ pub mod expansion;
 pub mod codec;
 pub mod crs;
 pub mod model;
+pub mod overlay;
 pub mod receipts;
 pub mod validate;
 
@@ -29,6 +30,11 @@ pub use crs::{CrsCheck, CrsDef, CrsRows, check_declared_crs, parse_exact_decimal
 pub use model::{
     CrsEvidence, Feature, FeatureRef, Geometry, GeometryMm, Layer, Polygon, PolygonMm, ReadOptions,
     Ring, RingMm, Value,
+};
+pub use overlay::{
+    CellCoord, GridSpec, OpeningRing, OverlayCell, OverlayFace, OverlayPolygon, OverlayResult,
+    RatPoint, extract_opening_patches, largest_remainder_round, overlay_grid, pack_face_id,
+    stage5_receipt_row, unpack_face_id,
 };
 pub use receipts::{StageReceiptRow, VectorStageCounts};
 pub use validate::{validate, validate_quantized};

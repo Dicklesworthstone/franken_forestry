@@ -15,5 +15,25 @@ pub mod predicates;
 #[path = "predicates/expansion.rs"]
 pub mod expansion;
 
+pub mod codec;
+pub mod crs;
+pub mod model;
+pub mod receipts;
+pub mod validate;
+
+pub use codec::{
+    from_gpkg_blob, from_gpkg_blob_with_options, from_wkb, from_wkb_with_options, from_wkt,
+    from_wkt_with_options, to_gpkg_blob, to_wkb, to_wkt,
+};
+pub use crs::{CrsCheck, CrsDef, CrsRows, check_declared_crs, parse_exact_decimal_ratio};
+pub use model::{
+    CrsEvidence, Feature, FeatureRef, Geometry, GeometryMm, Layer, Polygon, PolygonMm, ReadOptions,
+    Ring, RingMm, Value,
+};
+pub use receipts::{StageReceiptRow, VectorStageCounts};
+pub use validate::{validate, validate_quantized};
+
 #[cfg(test)]
 mod golden;
+#[cfg(test)]
+mod tests;

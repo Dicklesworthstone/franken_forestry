@@ -3,4 +3,5 @@
 
 pub mod cog;
 pub mod raster;
+pub mod shp;
 pub mod vector;

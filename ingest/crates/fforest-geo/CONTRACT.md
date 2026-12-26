@@ -1,6 +1,6 @@
 # fforest-geo contract
 
-Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`) and owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134` pending live `FF-ORA-GDAL` captures and owner `OPEN-GEO-TIFF` decision record). Version: none yet. Determinism: straight-line IEEE arithmetic on exact predicates; exact byte/sample decoding and rational `Ratio` resampling weights.
+Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`), owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134`), and owned std-only planar vector codecs, ESRI Shapefile reader/writer, OGC SF 1.2.1 exact polygon validation, rational `.prj`/GPKG CRS checks, and stage-2/3 receipts (`vector`, `shp`, partial `BD-135` pending `gpkg` via `fsqlite` and live ECOMAP/GPKG fixtures). Version: none yet. Determinism: straight-line IEEE arithmetic on exact L-05 predicates and `i128` quantized geometry; exact byte/sample decoding and rational `Ratio` weights/parameters.
 
 ## Purpose, layer, closure and unlock
 
@@ -23,6 +23,16 @@ validation, overview selection, and optional ghost-header inspection. No GeoTIFF
 `fforest-geo` performs no filesystem, network, process, or clock I/O. Live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap
 oracle captures and the owner's `OPEN-GEO-TIFF` decision-log entry remain open.
 
+### vector and shp (partial BD-135, ADR-LB-02, B3D-WP-04-61/-63/-66/-67)
+
+`vector` owns the exact 2D planar feature model (`Ring`, `Polygon`, `Geometry`, `Value`, `Feature`, `CrsEvidence`,
+`Layer`, `ReadOptions`, `GeometryMm`, `FeatureRef`), ISO 2D WKB/WKT and GeoPackage binary geometry blob codecs,
+OGC Simple Features 1.2.1 exact polygon validation (`validate` using ONLY L-05 `vector::predicates` / `expansion`,
+plus `validate_quantized` using exact `i128` cross products), exact-rational `.prj`/GPKG CRS evidence checks
+(`CrsRows`, `check_declared_crs`), and deterministic stage-2 (`parse`) and stage-3 (`validate`) receipt rows.
+`shp` owns the pure-Rust bytes-in ESRI Shapefile (`.shp`, `.shx`, `.dbf`, `.prj`, `.cpg`) reader and round-trip
+writer. `fforest-geo::gpkg` via `fsqlite = 0.5.1` (FF-SQL-00) and live ECOMAP/GPKG fixtures remain pending.
+
 ## Public types and formats
 
 ### vector::predicates and vector::expansion (BD-444)
@@ -44,6 +54,14 @@ The origin names, signatures and bytes are kept.
   `LayerKind { Continuous, Categorical }`, `TargetGrid`, `ToSourcePixel`, `Resampled`, `resample`,
   `resampling_for(role)`, `check_declared_crs` (132), and `check_declared_vertical` (157).
 - `cog`: `CogLayout`, `levels`, `select_overview`, and `inspect_layout`.
+
+### vector and shp (partial BD-135)
+
+- `vector`: `Ring`, `Polygon`, `Geometry`, `Value`, `Feature`, `CrsEvidence`, `Layer`, `ReadOptions`, `RingMm`,
+  `PolygonMm`, `GeometryMm`, `FeatureRef`, `from_wkb`/`to_wkb`, `from_wkt`/`to_wkt`,
+  `from_gpkg_blob`/`to_gpkg_blob`, `validate`, `validate_quantized`, `CrsDef`, `CrsRows`, `CrsCheck`,
+  `check_declared_crs`, `parse_exact_decimal_ratio`, `VectorStageCounts`, and `StageReceiptRow`.
+- `shp`: `ShapefileBytes`, `read`, `read_with_options`, and `write`.
 
 ## Invariants and guards
 
@@ -68,10 +86,28 @@ The origin names, signatures and bytes are kept.
   Continuous)` and every categorical role selects `(Nearest, Categorical)` (`B3D-WP-04-70`). Categorical
   area-weighted output returns exact `Ratio` class fractions summing to `1` over present overlap.
 
+### Vector parsing, validation & CRS evidence (BD-135)
+
+- Never auto-fix: `validate` and `validate_quantized` take immutable references and refuse `FFOREST-REF-131` (exit 3,
+  carrying source, feature, part/ring, edge indices, stage, and ZERO coordinates) on any OGC SF 1.2.1 violation;
+  consecutive duplicate vertices are tolerated and never silently removed (`B3D-WP-04-66`).
+- Every source-coordinate orientation and area test uses ONLY L-05 `vector::predicates` / `vector::expansion` (zero
+  float determinants); `validate_quantized` uses exact `i128` cross products for `|coord| < 2^62` mm.
+- Curves, MultiPatch, `GeometryCollection`, EWKB flags, extended GPKG blob types, undeclared Z/M (when
+  `drop_zm == false`), undeclared non-ASCII DBF text, and `.shp`/`.shx`/`.dbf` disagreements refuse `FFOREST-REF-158`
+  with zero partial layer (`B3D-WP-04-67`). Deleted DBF records (`0x2A`) are counted in `dropped_deleted`; DBF `N`
+  numerics keep exact decimal text.
+- `.prj` (ESRI WKT1) checks compare ellipsoid `a`, `1/f`, prime meridian, projection method, and every parameter by
+  exact `Ratio` equality with zero float tolerance (`B3D-WP-04-63`).
+
 ## Refusals
 
+- `FFOREST-REF-131` (`InvalidGeometry`, exit 3): OGC SF 1.2.1 polygon validity failure in `vector::validate` /
+  `vector::validate_quantized` or uncontained shapefile hole in `shp::read` (`B3D-WP-04-28`, `B3D-WP-04-66`); never
+  auto-fixed, carries zero coordinates.
 - `FFOREST-REF-132` (`UnregisteredCrs`, exit 3): missing/undeclared CRS, GeoKey mismatch against declared EPSG, or
-  user-defined GeoKey `32767` (`check_declared_crs`, `B3D-WP-04-63`).
+  user-defined GeoKey `32767` (`raster::check_declared_crs`), or `.prj`/GPKG CRS evidence mismatch or unparseable
+  `.prj` (`vector::check_declared_crs`, `B3D-WP-04-63`).
 - `FFOREST-REF-157` (`VerticalReferenceMismatch`, exit 3): present `VerticalCSTypeGeoKey` (4096) or
   `VerticalUnitsGeoKey` (4099) disagreeing with declared vertical reference (`check_declared_vertical`,
   `B3D-WP-04-65`).
@@ -89,6 +125,12 @@ no-claim, inherited). No claim of throughput beyond the origin's filter-rate tes
 
 No claim of live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap parity until pinned oracle captures and the owner's
 `OPEN-GEO-TIFF` decision-log entry land. The reader returns native pixels and makes no single-pixel TreeMap claim.
+
+### Vector & Shapefile parsers (BD-135)
+
+No claim of GeoPackage SQLite (`fforest-geo::gpkg` via `fsqlite = 0.5.1`) parity or live ECOMAP/GPKG fixture
+verification until `fsqlite` enters `ingest/crates/fforest-geo/Cargo.toml` and mirrored fixtures land. No projection
+or manifest-CRS geometry is produced outside `crs` (`BD-136`).
 
 ## Stack, lifts and analogues
 
@@ -124,6 +166,13 @@ L-05 is GATE-LIFT-01's M1 row (§31.10). Its record is made once M1 is the activ
 `cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` runs all 23 named `raster::tests::*` tests (including
 the 10,000-raster Philox round-trip property suite across all 10 `SampleKind`s) and
 `cog::tests::overview_levels_decrease_and_select`. `examples/geo_cog_probe.rs` exposes the pure bytes-in probe.
+
+### Vector/Shapefile unit, property, integration, and E2E tests (partial BD-135)
+
+`cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` runs all 9 `shp::tests::*` tests, all 30+ named
+`vector::tests::*` tests (including the full `invalid_geometry_*` family, L-05 source scan, and 1,000-case Philox
+round-trip & bowtie property tests), and `tests/vector_round_trip.rs`. `bash e2e/geo_vector.sh` drives
+`examples/geo_vector_probe.rs` across all 12 NDJSON steps.
 
 ## Split or retirement
 

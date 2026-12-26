@@ -395,7 +395,8 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     place();
   };
   const size = () => {
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    // Size and pixel ratio in one step: setting the ratio first made a buffer at the old size, thrown away at once.
+    renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, full * share);
     studio.resize(canvas.width, canvas.height);
   };
   /** On a wide screen the copy takes the left, so the lane between the rows runs right of the middle. Until the canvas
@@ -412,7 +413,6 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     if (less === share) castEvery = Math.min(6, castEvery + 1);
     else {
       share = less;
-      renderer.setPixelRatio(full * share);
       size();
     }
   });
@@ -457,7 +457,6 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     (w, h, r) => {
       width = innerWidth;
       full = r;
-      renderer.setPixelRatio(r * share);
       size();
       // A box of another shape than the one the camera started in drops the still's lens.
       if (!start) start = fromStill(canvas.parentElement!, w / h, (a) => a, 0.9);
@@ -471,6 +470,7 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
       render();
     },
     small ? 1.6 : 1.5,
+    true,
   );
   root.dataset.live = "";
   // The trees stand still until the wind has loaded.

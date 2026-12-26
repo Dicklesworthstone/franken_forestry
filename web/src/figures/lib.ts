@@ -258,6 +258,9 @@ export function fit(
   canvas: HTMLCanvasElement,
   onSize: (w: number, h: number, ratio: number) => void,
   maxRatio = 2,
+  // When a WebGL renderer sizes the canvas in `onSize`, sizing it here first made each new buffer twice: where the
+  // ratio is not a whole number this rounds and the renderer floors, so the two never agree.
+  own = false,
 ) {
   const apply = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -265,7 +268,7 @@ export function fit(
     const ratio = Math.min(maxRatio, devicePixelRatio || 1);
     const pw = Math.round(w * ratio);
     const ph = Math.round(h * ratio);
-    if (canvas.width !== pw || canvas.height !== ph) {
+    if (!own && (canvas.width !== pw || canvas.height !== ph)) {
       canvas.width = pw;
       canvas.height = ph;
     }

@@ -2137,8 +2137,8 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
     (w, h, ratio) => {
       width = w;
       height = h;
-      renderer.setPixelRatio(ratio);
-      renderer.setSize(w, h, false);
+      // Size and pixel ratio in one step: setting the ratio first made a buffer at the old size, thrown away at once.
+      renderer.setDrawingBufferSize(w, h, ratio);
       camera.aspect = w / h;
       // Far enough back to hold all three mills, however narrow the frame.
       const half = Math.tan((camera.fov * Math.PI) / 360);
@@ -2158,6 +2158,7 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
       ticker.poke();
     },
     small ? 2 : 1.5,
+    true,
   );
   settled = true;
   ticker.running = !reduced;

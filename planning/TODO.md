@@ -832,6 +832,23 @@ and a zip of the source.
       the builds before the last change, after it and after this one; the
       last change was mostly there, and its checks had looked at the truck
       and the haul.
+    - [x] Each 3D figure made its drawing buffer three times when it was
+      first sized: the page sized the canvas, setting the renderer's pixel
+      ratio then made a buffer at the renderer's old size, and setting its
+      size made the right one again. The loader and the truck, at a ratio
+      of 1.75 that gives half pixels, had the page round each size and the
+      renderer floor it, so the browser's first look at the canvas made
+      two more. The renderer now takes size and ratio in one step, and the
+      page leaves a WebGL canvas for it to size: one buffer each, at the
+      same size as before, checked at phone size for all five. On a bare
+      WebGL canvas the haul's size, at phone size with the processor
+      slowed four times, sizing and a draw took 36 ms the old way and
+      16.5 ms the new (medians of 15). The scroll-through runs do not tell
+      the two builds apart beyond their noise. Screenshots of the five
+      figures with reduced motion, at 1440 px and at phone size, are the
+      same pixels before and after wherever two runs of one build agree;
+      the haul's moving trucks and a corner of the hero differ between two
+      runs of either build, and by as much as between the builds.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

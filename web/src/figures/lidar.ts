@@ -181,8 +181,8 @@ export default async function (root: HTMLElement) {
   fit(
     canvas,
     (w, h, r) => {
-      renderer?.setPixelRatio(r);
-      renderer?.setSize(w, h, false);
+      // Size and pixel ratio in one step: setting the ratio first made a buffer at the old size, thrown away at once.
+      renderer?.setDrawingBufferSize(w, h, r);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       shared.dpr.value = r;
@@ -192,6 +192,7 @@ export default async function (root: HTMLElement) {
       ticker.poke();
     },
     renderer ? 2 : 1.5,
+    !!renderer,
   );
   const set = (v: number) => {
     shared.wipe.value = (v / 100 - 0.5) * SIDE;

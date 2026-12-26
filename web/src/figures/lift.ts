@@ -391,8 +391,8 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
   /* Fewer pixels, never fewer parts, on a machine that cannot keep up. */
   let [full, share] = [1, 1];
   const size = () => {
-    renderer.setPixelRatio(full * share);
-    renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    // Size and pixel ratio in one step: setting the ratio first made a buffer at the old size, thrown away at once.
+    renderer.setDrawingBufferSize(canvas.clientWidth, canvas.clientHeight, full * share);
     studio.resize(canvas.width, canvas.height);
   };
   const keepUp = pixels(
@@ -519,6 +519,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
       still();
     },
     small ? 1.75 : 1.5,
+    true,
   );
   // With motion turned off, the picture is of a job half done.
   if (reduced) {

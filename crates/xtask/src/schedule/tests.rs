@@ -984,7 +984,7 @@ fn day0_is_root_commit_utc_date() {
     );
     assert_eq!(date_days("1970-01-02"), Some(1));
     assert_eq!(civil(date_days("2028-02-29").expect("leap")), "2028-02-29");
-    // Not a repository: exit 5, naming the root commit.
+    // Not a repository (even if nested inside another repository such as RCH's .rch-tmp): exit 5.
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
@@ -992,6 +992,10 @@ fn day0_is_root_commit_utc_date() {
     fs::create_dir_all(&bare).expect("dir");
     let e = day0(&bare).expect_err("no git");
     assert!(e.exit == 5 && e.lines[0].contains("root commit"), "{e:?}");
+    let nested = root.join("nested-nogit");
+    fs::create_dir_all(&nested).expect("nested dir");
+    let e2 = day0(&nested).expect_err("nested subdir must not inherit parent git");
+    assert!(e2.exit == 5 && e2.lines[0].contains("root commit"), "{e2:?}");
 }
 
 #[test]

@@ -1372,7 +1372,8 @@ mod treemap_assimilation {
         for r in (0..64).map(RealizationIdx) {
             let key = identity_key(spec, r, "growth.treemap", "tm", "S-TM", 31).unwrap();
             for particle in 0..8 {
-                let target = u128::from(rand::draw_u64(&key, u64::from(particle))) * total;
+                let target =
+                    u128::from(fforest_core::rand::draw_u64(&key, u64::from(particle))) * total;
                 let mut area = 0u128;
                 let &(expected, _) = p
                     .mix

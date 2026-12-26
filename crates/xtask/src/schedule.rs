@@ -406,11 +406,15 @@ pub fn unix_seconds(s: &str) -> Option<f64> {
 /// Day 0: the UTC date (days since the epoch) of the default branch's root commit (`main`, else `HEAD`); the
 /// earliest when there are several roots.
 pub fn day0(root: &Path) -> Result<i64, Refusal> {
+    let root_canon = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let ceiling = root_canon.parent().map(Path::to_path_buf);
     let git = |args: &[&str]| {
-        pins::Git::default()
-            .cmd()
-            .arg("-C")
-            .arg(root)
+        let mut cmd = pins::Git::default().cmd();
+        if let Some(ref c) = ceiling {
+            cmd.env("GIT_CEILING_DIRECTORIES", c);
+        }
+        cmd.arg("-C")
+            .arg(&root_canon)
             .args(args)
             .output()
             .map_err(|e| format!("git {args:?}: {e}"))

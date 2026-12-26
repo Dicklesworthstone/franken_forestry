@@ -295,15 +295,22 @@ pub fn copied(path: &str) -> bool {
     let beads_archive = path
         .strip_prefix("planning/beads/")
         .is_some_and(|rest| rest.contains('/'));
-    !beads_archive && !NOT_COPIED.iter().any(|p| path.starts_with(p))
+    !beads_archive
+        && !path.starts_with(".rch-tmp/")
+        && !NOT_COPIED.iter().any(|p| path.starts_with(p))
 }
 
 /// The clean tree's files: tracked plus untracked-unignored (what `git add -A` would commit), or, without a
 /// repository, every file outside `target/` and hidden directories other than `.beads` and `.github`.
 pub fn tree_files(root: &Path) -> Vec<String> {
-    let listed = Command::new("git")
+    let root_canon = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let mut cmd = Command::new("git");
+    if let Some(parent) = root_canon.parent() {
+        cmd.env("GIT_CEILING_DIRECTORIES", parent);
+    }
+    let listed = cmd
         .arg("-C")
-        .arg(root)
+        .arg(&root_canon)
         .args([
             "ls-files",
             "-z",

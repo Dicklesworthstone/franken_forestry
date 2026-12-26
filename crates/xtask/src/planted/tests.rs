@@ -1261,6 +1261,7 @@ fn scratch_copy_is_the_clean_tree_less_archives() {
         "tests/planted/a/expect.toml",
         ".mor/run/x",
         "e2e/logs/a",
+        ".rch-tmp/fforest-xtask-pins/bundle-1/HEAD",
     ] {
         assert!(!copied(p), "{p}");
     }
@@ -1319,5 +1320,44 @@ fn origin_ids_are_deterministic() {
     assert_eq!(
         git(&o, &["rev-parse", "main"]).expect("main"),
         get("origin_commit")
+    );
+}
+
+#[test]
+fn tree_files_ignores_parent_git_when_nested_in_ignored_dir() {
+    let parent = temp("tree-files-parent-git");
+    fs::create_dir_all(parent.join(".rch-tmp/fixture/crates")).expect("dirs");
+    fs::write(parent.join(".gitignore"), ".rch-tmp/\n").expect("gitignore");
+    fs::write(parent.join("tracked.txt"), "ok\n").expect("tracked");
+    fs::write(parent.join(".rch-tmp/fixture/crates/a.rs"), "pub fn f() {}\n").expect("nested");
+    assert!(git(&parent, &["init", "-q", "-b", "main"]).is_ok());
+    assert!(git(&parent, &["add", ".gitignore", "tracked.txt"]).is_ok());
+    assert!(
+        git(
+            &parent,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.invalid",
+                "commit",
+                "-q",
+                "-m",
+                "init",
+            ],
+        )
+        .is_ok()
+    );
+    let parent_files = tree_files(&parent);
+    assert!(parent_files.iter().any(|f| f == "tracked.txt"));
+    assert!(
+        !parent_files.iter().any(|f| f.starts_with(".rch-tmp/")),
+        "parent tree_files must exclude .rch-tmp/: {parent_files:?}"
+    );
+    let nested_files = tree_files(&parent.join(".rch-tmp/fixture"));
+    assert_eq!(
+        nested_files,
+        vec!["crates/a.rs".to_owned()],
+        "nested non-git fixture must not inherit parent .git / .gitignore"
     );
 }

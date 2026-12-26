@@ -32,11 +32,11 @@ remains `None` and no authority or key material is introduced.
 
 ### Frozen M0 public API slice (BD-059)
 
-The 109 authorization items below are part of the M0 public API emitted by
+The 122 authorization items below are part of the M0 public API emitted by
 `xtask api-listing fforest-core`. Use `xtask api-listing --check` to verify both digests and the listing.
 
-- `api-listing fforest-core sha256:43a033da296a8dc83ffce09a52057260f0582d706259389b57c5dc15b3bcbb58`
-- `api-listing fforest-core::authz sha256:2e830231ebad7b9123d422ca07a20e5785acb225d021f439107a9b08ce977d5f`
+- `api-listing fforest-core sha256:7fe282f3816b5d08e8a030dec74233a3d44d6170f9dc8a75ab1fe452f4e2de03`
+- `api-listing fforest-core::authz sha256:8080f519fbdfe3de7e31732f0c811d8bdcf00dd92277b01272a5fee349bbb23d`
 
 ```api-listing
 const fforest_core::authz::AllowedUse::ALL const: [Self; 5]
@@ -46,6 +46,8 @@ const fforest_core::authz::FMT_REALELIG_DOMAIN const: &str
 const fforest_core::authz::FMT_REALELIG_SCOPE_DOMAIN const: &str
 const fforest_core::authz::eligibility::FMT_REALELIG_DOMAIN const: &str
 const fforest_core::authz::eligibility::FMT_REALELIG_SCOPE_DOMAIN const: &str
+const fforest_core::authz::m1_subset::FMT_EFFECT_OCCURRENCE_DOMAIN const: &str
+const fforest_core::authz::m1_subset::FMT_MANDATE_ID_DOMAIN const: &str
 const fforest_core::authz::ratify::FMT_RATIFY_DOMAIN const: &str
 const fforest_core::authz::ratify::FMT_RATIFY_PLAN_LINE_DOMAIN const: &str
 enum fforest_core::authz::AllowedUse enum { Ingest, Fit, Derive, PublicRelease, RawRedistribute }
@@ -65,6 +67,8 @@ enum fforest_core::authz::WorldKind enum { Sim { world: fforest_core::ids::World
 enum fforest_core::authz::eligibility::EligibilitySubject enum { Snapshot(fforest_core::ids::Digest32), Claim(fforest_core::ids::ClaimId), TrialIntent(fforest_core::ids::Digest32) }
 enum fforest_core::authz::eligibility::EligibilityVerdict enum { Eligible, Denied(fforest_core::refusal::RefusalCode) }
 enum fforest_core::authz::eligibility::RealEligibility enum { RealSourceData, RealOutcomeClaim, RealAction }
+enum fforest_core::authz::m1_subset::EffectState enum { Prepared, Reserved, Released, Committed, DispatchClaimed, Acknowledged, Unknown, Reconciled(fforest_core::authz::m1_subset::SendOutcome), Revoked }
+enum fforest_core::authz::m1_subset::SendOutcome enum { ConfirmedSent, ConfirmedNotSent }
 fn fforest_core::authz::ClassCommitment::digest fn(&self) -> fforest_core::ids::Digest32
 fn fforest_core::authz::ClassCommitment::id fn(&self) -> &str
 fn fforest_core::authz::ClassCommitment::new fn(id: impl core::convert::Into<alloc::string::String>, digest: fforest_core::ids::Digest32) -> Self
@@ -105,6 +109,11 @@ fn fforest_core::authz::eligibility::EligibilityScope::digest fn(&self) -> core:
 fn fforest_core::authz::eligibility::RealEligibility::as_str const fn(self) -> &'static str
 fn fforest_core::authz::eligibility::check_eligibility fn(d: &fforest_core::authz::eligibility::EligibilityDecision, u: &fforest_core::authz::eligibility::EligibilityUse<'_>) -> fforest_core::authz::eligibility::EligibilityVerdict
 fn fforest_core::authz::eligibility::check_eligibility_traced fn(d: &fforest_core::authz::eligibility::EligibilityDecision, u: &fforest_core::authz::eligibility::EligibilityUse<'_>) -> (fforest_core::authz::eligibility::EligibilityVerdict, alloc::vec::Vec<fforest_core::refusal::RefusalCode>)
+fn fforest_core::authz::m1_subset::EffectState::as_unit_snake_str const fn(self) -> core::option::Option<&'static str>
+fn fforest_core::authz::m1_subset::SendOutcome::as_snake_str const fn(self) -> &'static str
+fn fforest_core::authz::m1_subset::SendOutcome::from_snake_str fn(s: &str) -> core::option::Option<Self>
+fn fforest_core::authz::m1_subset::derive_mandate_id fn(mandate_without_id_p8: &[u8]) -> fforest_core::ids::MandateId
+fn fforest_core::authz::m1_subset::derive_occurrence_id fn(world_p8: &fforest_core::canonical::Value, key: &str) -> core::result::Result<fforest_core::ids::OccurrenceId, fforest_core::canonical::Error>
 fn fforest_core::authz::ratify::HumanRoot::at fn(&self) -> fforest_core::authz::ratify::AnchoredTime
 fn fforest_core::authz::ratify::HumanRoot::key fn(&self) -> fforest_core::ids::KeyId
 fn fforest_core::authz::ratify::HumanRoot::sig fn(&self) -> &fforest_core::authz::ratify::Signature
@@ -120,6 +129,7 @@ fn fforest_core::authz::ratify::Ratification::digest fn(&self) -> core::result::
 fn fforest_core::authz::ratify::Signature::to_hex fn(&self) -> alloc::string::String
 mod fforest_core::authz mod authz
 mod fforest_core::authz::eligibility mod eligibility
+mod fforest_core::authz::m1_subset mod m1_subset
 mod fforest_core::authz::ratify mod ratify
 struct fforest_core::authz::AnchoredTime struct { pub at: fforest_core::time::ForestTime, pub witness: core::option::Option<fforest_core::ids::Digest32> }
 struct fforest_core::authz::ClassCommitment struct { .. }
@@ -142,6 +152,9 @@ struct fforest_core::authz::Untrusted struct<T>(pub T);
 struct fforest_core::authz::eligibility::EligibilityDecision struct { pub kind: fforest_core::authz::eligibility::RealEligibility, pub scope: fforest_core::ids::Digest32, pub world: fforest_core::ids::context::WorldKind, pub basis: fforest_core::ids::Digest32, pub approved_by: fforest_core::ids::Principal, pub expires_at: fforest_core::authz::ratify::AnchoredTime, pub verdict: fforest_core::authz::eligibility::EligibilityVerdict }
 struct fforest_core::authz::eligibility::EligibilityScope struct { pub tenant: fforest_core::ids::TenantId, pub purpose: alloc::string::String, pub subject: fforest_core::authz::eligibility::EligibilitySubject }
 struct fforest_core::authz::eligibility::EligibilityUse struct<'a> { pub kind: fforest_core::authz::eligibility::RealEligibility, pub scope: fforest_core::ids::Digest32, pub world: &'a fforest_core::ids::context::WorldKind, pub implicit_real: bool, pub effect: bool, pub now: fforest_core::authz::ratify::AnchoredTime, pub rights_current: bool, pub revoked: bool, pub deployment_open: bool, pub decision_grade: bool, pub within_tolerance: core::option::Option<bool>, pub evidence_synthetic: bool, pub signer_verified: core::option::Option<bool>, pub approver_authorized: core::option::Option<bool> }
+struct fforest_core::authz::m1_subset::EffectStateView struct { pub occurrence: fforest_core::ids::OccurrenceId, pub state: fforest_core::authz::m1_subset::EffectState, pub attested_by: fforest_core::ids::ServiceId }
+struct fforest_core::authz::m1_subset::MandateView struct { pub id: fforest_core::ids::MandateId, pub remaining_budget: fforest_core::ids::ClaimRef, pub pending_exposure: fforest_core::ids::ClaimRef, pub expires: fforest_core::authz::ratify::AnchoredTime }
+struct fforest_core::authz::m1_subset::PlanInvalidated struct { pub changed: alloc::vec::Vec<fforest_core::refusal::StaleRef>, pub fresh_plan: core::option::Option<fforest_core::ids::PlanDigest> }
 struct fforest_core::authz::ratify::AnchoredTime struct { pub at: fforest_core::time::ForestTime, pub witness: core::option::Option<fforest_core::ids::Digest32> }
 struct fforest_core::authz::ratify::HumanRoot struct { .. }
 struct fforest_core::authz::ratify::PlanDigest struct(pub fforest_core::ids::Digest32);

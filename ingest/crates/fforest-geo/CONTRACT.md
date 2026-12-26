@@ -1,6 +1,6 @@
 # fforest-geo contract
 
-Status: planned (§0.4). Version: none yet. Determinism: stated by the owner bead.
+Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`) and owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134` pending live `FF-ORA-GDAL` captures and owner `OPEN-GEO-TIFF` decision record). Version: none yet. Determinism: straight-line IEEE arithmetic on exact predicates; exact byte/sample decoding and rational `Ratio` resampling weights.
 
 ## Purpose, layer, closure and unlock
 
@@ -8,17 +8,22 @@ Owns (§31.4 atlas): CRS subset and formats; modules crs, vector, raster, cog, g
 
 ## Ownership and exclusions
 
-Planned: the owner bead fills this section when it builds the code.
-
 ### vector::predicates (BD-444)
 
 `vector` owns the exact geometric predicates every vector check uses: BD-135's validity checks and BD-137's overlay
 call only these, never a float orientation test (B3D-WP-04-12). The predicates are FrankenSim's, lifted (L-05); this
 crate adds no predicate of its own.
 
-## Public types and formats
+### raster and cog (partial BD-134, ADR-LB-06)
 
-Planned: the owner bead fills this section when it builds the code.
+`raster` owns the std-only Classic GeoTIFF/COG container parser, strip/tile decoders (None, TIFF 6.0 LZW, zlib
+DEFLATE with Adler-32, PackBits), predictors 1/2/3, GeoKey extraction and declared CRS/vertical checks, strict
+nodata decoding (`None`, never `0`), and `Nearest` / `AreaWeighted` resampling. `cog` owns IFD overview chain
+validation, overview selection, and optional ghost-header inspection. No GeoTIFF writer exists in production code;
+`fforest-geo` performs no filesystem, network, process, or clock I/O. Live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap
+oracle captures and the owner's `OPEN-GEO-TIFF` decision-log entry remain open.
+
+## Public types and formats
 
 ### vector::predicates and vector::expansion (BD-444)
 
@@ -32,9 +37,15 @@ Planned: the owner bead fills this section when it builds the code.
 
 The origin names, signatures and bytes are kept.
 
-## Invariants and guards
+### raster and cog (partial BD-134)
 
-Planned: the owner bead fills this section when it builds the code.
+- `raster`: `Tiff<'a>`, `open(&[u8]) -> Result<Tiff<'_>, Refusal>`, `SampleKind`, `Layout`, `NoData`,
+  `RasterType`, `KeyValue`, `GeoKeys`, `LevelInfo`, `Band`, `Resample { Nearest, AreaWeighted }`,
+  `LayerKind { Continuous, Categorical }`, `TargetGrid`, `ToSourcePixel`, `Resampled`, `resample`,
+  `resampling_for(role)`, `check_declared_crs` (132), and `check_declared_vertical` (157).
+- `cog`: `CogLayout`, `levels`, `select_overview`, and `inspect_layout`.
+
+## Invariants and guards
 
 ### Exact predicates (BD-444)
 
@@ -46,22 +57,40 @@ Planned: the owner bead fills this section when it builds the code.
   and resolve identical ties identically.
 - Straight-line IEEE arithmetic: the same bits on every conforming target.
 
+### GeoTIFF/COG subset & resampling (BD-134)
+
+- Every entry point borrows `&[u8]` (no filesystem paths). Classic TIFF only (`II`/`MM`, magic 42); IFD chain loops,
+  truncated chunks, non-decreasing overview sizes, BigTIFF, unsupported compressions/predictors/sample formats,
+  `PlanarConfiguration != 1`, palette images, mask IFDs, and rotated/sheared `ModelTransformation` matrices refuse
+  `FFOREST-REF-158` with no partial output.
+- Absent pixels (`GDAL_NODATA` or `NaN`) decode strictly as `None` and are never coerced to `0` (`INV-LB-7`).
+- `Resample` exposes exactly `Nearest` and `AreaWeighted`; `resampling_for("dem")` selects `(AreaWeighted,
+  Continuous)` and every categorical role selects `(Nearest, Categorical)` (`B3D-WP-04-70`). Categorical
+  area-weighted output returns exact `Ratio` class fractions summing to `1` over present overlap.
+
 ## Refusals
 
-Planned: the owner bead fills this section when it builds the code.
+- `FFOREST-REF-132` (`UnregisteredCrs`, exit 3): missing/undeclared CRS, GeoKey mismatch against declared EPSG, or
+  user-defined GeoKey `32767` (`check_declared_crs`, `B3D-WP-04-63`).
+- `FFOREST-REF-157` (`VerticalReferenceMismatch`, exit 3): present `VerticalCSTypeGeoKey` (4096) or
+  `VerticalUnitsGeoKey` (4099) disagreeing with declared vertical reference (`check_declared_vertical`,
+  `B3D-WP-04-65`).
+- `FFOREST-REF-158` (`UnsupportedSourceEncoding`, exit 3): TIFF/GeoTIFF encoding outside the admitted subset or
+  structurally malformed bytes (`B3D-WP-04-67`).
 
 ## No claims
-
-Planned: the owner bead fills this section when it builds the code.
 
 ### Exact predicates (BD-444)
 
 No claim below the normal range: a computation that underflows to subnormals is outside the certificate (the origin's
 no-claim, inherited). No claim of throughput beyond the origin's filter-rate tests.
 
-## Stack, lifts and analogues
+### GeoTIFF/COG reader (BD-134)
 
-Planned: the owner bead fills this section when it builds the code.
+No claim of live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap parity until pinned oracle captures and the owner's
+`OPEN-GEO-TIFF` decision-log entry land. The reader returns native pixels and makes no single-pixel TreeMap claim.
+
+## Stack, lifts and analogues
 
 ### L-05 (BD-444)
 
@@ -79,13 +108,22 @@ fixtures and of 6 × 10⁴ drawn cases (lattice, ulp-perturbed degeneracies, flo
 The only dependency is `fforest-core` by path (S0, asupersync-free, §30.5). No runtime and no FrankenSim crate enter
 the ingest closure.
 
-## Verbs and gates
+### Owned GeoTIFF/COG decoder (BD-134)
 
-Planned: the owner bead fills this section when it builds the code.
+Pure Rust `std`-only implementation with `fforest-core` only; zero external compression or GIS crates added to
+`ingest/Cargo.lock`.
+
+## Verbs and gates
 
 ### GATE-LIFT-01 (BD-444)
 
 L-05 is GATE-LIFT-01's M1 row (§31.10). Its record is made once M1 is the active milestone.
+
+### Raster/COG unit, property, and probe tests (partial BD-134)
+
+`cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` runs all 23 named `raster::tests::*` tests (including
+the 10,000-raster Philox round-trip property suite across all 10 `SampleKind`s) and
+`cog::tests::overview_levels_decrease_and_select`. `examples/geo_cog_probe.rs` exposes the pure bytes-in probe.
 
 ## Split or retirement
 

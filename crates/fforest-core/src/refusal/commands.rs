@@ -457,7 +457,7 @@ pub(super) fn resolve_row(
         // Static B3D-WP-04-28 input requirements for §13.6 rows whose fix_cmd is null below M1
         // (B3D-WP-04-93).
         match row.code.0 {
-            131 => out.requires_input.push(InputNeed::Role {
+            131 | 158 => out.requires_input.push(InputNeed::Role {
                 role: RoleId("fforest-mirror".into()),
                 verb: VerbId("data mirror".into()),
             }),

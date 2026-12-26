@@ -704,7 +704,12 @@ retired_by = []
 code = "FFOREST-REF-158"
 name = "UnsupportedSourceEncoding"
 exit = 3
+retryable = false
 owner = "13.6"
+docs = "robot-docs#FFOREST-REF-158"
+what = "UnsupportedSourceEncoding"
+fix_hint = "compile with --producer oracle (Transferred), or re-admit the source in a supported encoding"
+alternatives = []
 alt_exits = []
 retired_by = []
 [[refusal]]

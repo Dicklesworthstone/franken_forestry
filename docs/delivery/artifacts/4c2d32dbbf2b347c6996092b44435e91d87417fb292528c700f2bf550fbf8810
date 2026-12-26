@@ -1,0 +1,2066 @@
+=== RCH JSON RECEIPT (vmi1156319 build_id=30169610620986290 Product Audit Batch B1 (fforest-growth + fforest-market) at 0867373e) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_audit_b1.sh\"' -p xtask --bin xtask","outcome":"completed","location":"remote","worker_id":"vmi1156319","remote_exit_code":0,"duration_ms":1392681,"timing":{"classify":0,"select":0,"pre_sync":9524,"sync_up":42382,"pre_exec":99,"exec":1016091,"confirm":586,"sync_down":8952,"cleanup":39,"total":1392681},"transfer":{"upload_bytes":181280383,"upload_files":1,"download_bytes":34401405,"download_files":45},"remote_attempts":1,"admission_ms":280285,"pipeline_ms":1106802,"classification_us":29,"selection_us":988,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-8cee2f91-8abb-4750-90db-0a6c54341139","remote_build_id":"30169610620986290","worker_id":"vmi1156319","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-8cee2f91-8abb-4750-90db-0a6c54341139.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:ac95c8b2b2b7ac1de55eaa0b0d58378bd50f9ec15b0f735f911cce1ca9969fae"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+  2026-12-26T06:08:26.622045Z  INFO rch::hook: Selected worker: vmi1156319 at root@<redacted-ip> (0 slots remaining after reservation, speed 54.8), local_wrapper_id: rchw-8cee2f91-8abb-4750-90db-0a6c54341139, build_id: 30169610620986290, pipeline_attempt: 1, admission_ms: 280285, selection_us: Some(988)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[*] Job j-30169610620986290 submitted to vmi1156319 (0 slots remaining, speed 54.8)
+  2026-12-26T06:08:31.086371Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-c8d841f1b1e22bc7fffd1eb029de0eee)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+  2026-12-26T06:08:31.092179Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+  2026-12-26T06:08:36.147007Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1156319..., pre_sync_ms: 9524
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T06:08:36.147243Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:08:36.148608Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-c8d841f1b1e22bc7fffd1eb029de0eee"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+  2026-12-26T06:09:29.348437Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 181278720, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+  2026-12-26T06:09:29.468213Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee on vmi1156319 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T06:09:34.874977Z  INFO rch::hook::transfer_orchestration: Sync complete: 1 files, 181280383 bytes in 42382ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+  2026-12-26T06:09:34.921934Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_audit_b1.sh"' -p xtask --bin xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380"' --config 'env.RCH_BUILD_SOURCE.value="0867373e0f9c65695a6b159264363b64d153ce0b-overlay-bbede1e3b7abeeec5f1173f3cce373d906df809e7d944f753915884f2263bbd5"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+  2026-12-26T06:09:34.954161Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+    Finished `dev` profile [unoptimized] target(s) in 0.17s
+     Running `bash .scratch/verify_xtask/run_audit_b1.sh /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/xtask`
+==========================================
+STEP_START: 01_growth_tests
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-core)
+   Compiling fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-claim)
+   Compiling fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-landbase)
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+    Finished `test` profile [unoptimized] target(s) in 8m 19s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3c3851af586fe08e/out/fforest_growth-3c3851af586fe08e)
+
+running 374 tests
+test cards::asks::tests::ask_list_frankensim_rows_and_other_repo_filter ... ok
+test cards::asks::tests::ask_list_roundtrip_fmt_ask_1_golden ... ok
+test cards::asks::tests::ask_list_malformed_row_refuses_218_and_inline_table_527 ... ok
+test cards::growth::tests::growth_validity_flat_dto ... ok
+test cards::growth::tests::response_card_dose_other_unit_109 ... ok
+test cards::growth::tests::stand_level_metric_matches_form ... ok
+test cards::law::tests::app_i_532_fields_complete ... ok
+test cards::reader::tests::absolute_half_width_in_value_dimension ... ok
+test cards::reader::tests::app_i_531_fields_complete ... ok
+test cards::law::tests::white_ash_and_explicit_identity_and_convention_removed_531 ... ok
+test cards::law::tests::hickory_and_gtr190_spellings_do_not_count_and_required_sets_exact ... ok
+test cards::reader::tests::crlf_and_lf_equal ... ok
+test cards::reader::tests::axis_set_is_exactly_8 ... ok
+test cards::law::tests::loblolly_eq4_9_known_answer_and_eq5_3_532 ... ok
+test cards::reader::tests::cv_sd_selector_and_twin_of_rules ... ok
+test cards::law::tests::sitka_eq5_3_12_18_24_full_precision_and_display ... ok
+test cards::law::tests::emc_eq4_5_known_answer_and_guards ... ok
+test cards::reader::tests::card_unit_rows_appended_and_decided_mappings ... ok
+test cards::reader::tests::half_width_other_dimension_refuses_539 ... ok
+test cards::reader::tests::janka_is_force_not_pressure ... ok
+test cards::reader::tests::gtr282_sg_is_at_moisture_3_25_and_loblolly_sg_051 ... ok
+test cards::reader::tests::missing_basis_refuses_531_and_moisture_dry_mass_explicit ... ok
+test cards::reader::tests::every_property_maps_to_one_of_ten_dimensions ... ok
+test cards::reader::tests::reader_verifies_pin_before_parse_and_cardpin_golden ... ok
+test cards::reader::tests::parses_all_36_bundles_zero_errors ... ok
+test cards::reader::tests::relative_and_confidence_in_open_unit_interval ... ok
+test cards::reader::tests::curve_points_and_linear_flag ... ok
+test cards::reader::tests::sitka_convention_round_trips_and_noncanonical_refuses_218 ... ok
+test cards::reader::tests::unit_rescale_invariance_and_parse_print_parse ... ok
+test cards::law::tests::properties_monotone_linear_partition_and_bitwise_determinism ... ok
+test cards::reader::tests::gtr190_basic_preserves_055 ... ok
+test cards::reader::tests::property_set_is_exactly_57 ... ok
+test cards::tests::agent_elicited_card_refused ... ok
+test cards::reader::tests::upstream_source_path_rev_line ... ok
+test cards::tests::assumed_card_sim_only ... ok
+test cards::tests::bet_reg_1_record ... ok
+test cards::tests::dose_unit_mismatch_refuses_109 ... ok
+test cards::tests::elicitation_below_min_experts_refused ... ok
+test cards::tests::elicitation_duplicate_person_refused ... ok
+test cards::tests::elicitation_protocols_registry_roundtrip ... ok
+test cards::tests::elicitation_record_digest ... ok
+test cards::reader::tests::validity_box_one_bound_per_axis ... ok
+test cards::tests::elicitation_unregistered_protocol_refused ... ok
+test cards::tests::elicitor_is_expert_refused ... ok
+test cards::tests::fvs_output_as_card_source_refused_709 ... ok
+test cards::tests::planting_dose_group_sum ... ok
+test cards::tests::human_elicitation_upgrades_to_elicited ... ok
+test cards::tests::planting_dose_none_never_grouped ... ok
+test cards::tests::planting_dose_ungrouped_total ... ok
+test cards::tests::response_card_age_from_cohorts ... ok
+test cards::tests::response_card_factorial_holdout ... ok
+test cards::tests::response_card_genetics ... ok
+test cards::tests::response_card_fertilize_np ... ok
+test cards::tests::response_card_interaction_never_multiplies ... ok
+test cards::tests::response_card_herbicide ... ok
+test cards::tests::response_card_neutral_is_identity ... ok
+test cards::tests::response_card_planting_density ... ok
+test cards::tests::response_card_repeated_dose_saturation ... ok
+test cards::tests::response_card_site_prep ... ok
+test cards::tests::response_card_thin_prune_release_band ... ok
+test cards::tests::response_card_thinning_foil_no_double_count ... ok
+test cards::tests::response_path_interpolation ... ok
+test cards::tests::sourced_and_elicited_are_distinct ... ok
+test cards::tests::response_card_water_stressed_fertilization ... ok
+test cards::tests::stand_level_metric_pairing ... ok
+test cards::twins::tests::app_i_537_fields_complete ... ok
+test cards::tests::stand_type_class_key_coverage ... ok
+test cards::reader::tests::unstated_uncertainty_maps_to_unstated ... ok
+test cards::twins::tests::twin_bark_sg_without_basis_refuses_531_and_spatial_refuses_538 ... ok
+test cards::reader::tests::v1_and_v3_manifests_both_parse ... ok
+test cards::reader::tests::unit_scaling_exact ... ok
+test cards::law::tests::parameter_guards_refuse_532 ... ok
+test cards::twins::tests::loblolly_twin_of_rows_per_ask ... ok
+test cards::twins::tests::p1_basis_is_gravity_basic_and_p3a_axis_is_moisture_dry_mass ... ok
+test cards::twins::tests::twins_parse_zero_errors_and_layout ... ok
+test cards::reader::tests::reader_corpus_digest_golden ... ok
+test cards::verbs::tests::card_show_sitka_moe_and_basis_and_twin_status ... ok
+test cards::twins::tests::upstream_unlanded_refuses_537_and_never_substitutes_twin ... ok
+test cards::verbs::tests::card_explain_loblolly_joins_every_twin_of_row_exit_0 ... ok
+test cards::twins::tests::twin_values_match_published_capture_and_planted_digit_fails ... ok
+test families::ff_fallback::tests::ff_fallback_holdout_pair_refuses_717 ... ok
+test families::ff_fallback::tests::ff_fallback_bounds_recorded ... ok
+test families::ff_fallback::tests::ff_fallback_unfired_keeps_family ... ok
+test families::ff_fallback::tests::ff_fallback_no_member_certified ... ok
+test families::three_pg_lite::tests::bitwise_portable ... ok
+test cards::verbs::tests::card_show_refusals_537_and_531 ... ok
+test families::three_pg_lite::tests::climate_out_of_box_g_vbox ... ok
+test families::ff_fallback::tests::ff_fallback_lineage_tags ... ok
+test families::three_pg_lite::tests::f_t_zero_outside_range ... ok
+test families::three_pg_lite::tests::climate_year_slice_resolution ... ok
+test families::three_pg_lite::tests::monotone_water_stress_response ... ok
+test families::three_pg_lite::tests::climate_flip_hook ... ok
+test families::three_pg_lite::tests::owned_axes_only ... ok
+test cards::verbs::tests::card_show_roundtrip_every_consumed_claim ... ok
+test families::three_pg_lite::tests::no_r3pg_provenance ... ok
+test families::three_pg_lite::tests::provenance_header_line ... ok
+test families::three_pg_lite::tests::registered_as_fs1_climate_member ... ok
+test families::three_pg_lite::tests::stationary_member_registered ... ok
+test families::ff_fallback::tests::ff_fallback_golden_round_trip ... ok
+test families::three_pg_lite::tests::unset_params_m_one ... ok
+test families::three_pg_lite::tests::invalid_fit_denominator_refused_700 ... ok
+test fit::cluster::tests::cr1_kat ... ok
+test fit::candidate::tests::candidate_null_is_distinct_from_zero_and_bad_inflation_refuses ... ok
+test fit::contract::tests::cr1_refuses_edited_receipts_and_envelopes ... ok
+test fit::contract::tests::fit_receipt_fmt_fitrec_1 ... ok
+test fit::contract::tests::card_binds_growth_fit_contract ... ok
+test fit::contract::tests::fitted_card_growthcard_format ... ok
+test fit::contract::tests::wrong_inch_unit_refuses_218 ... ok
+test fit::contract::tests::survivor_conditional_not_cohort ... ok
+test fit::design::tests::frozen_holdout_rejects_another_cut_or_capture ... ok
+test fit::design::tests::frozen_holdout_rejects_duplicate_and_relabelled_epochs ... ok
+test fit::design::tests::frozen_holdout_requires_snapshot_evidence ... ok
+test fit::design::tests::frozen_holdout_substitution_refused_by_both_designs ... ok
+test families::ff_fallback::tests::prop_ff_fallback_order_independent_and_bounded ... ok
+test fit::design::tests::heldout_lineage_refuses_717 ... ok
+test families::three_pg_lite::tests::stationary_climate_identity ... ok
+test fit::design::tests::mixed_volume_edition_refuses_258 ... ok
+test fit::design::tests::unmapped_height_protocol_without_taper_refuses_113 ... ok
+test fit::design::tests::remper_nonpositive_refused ... ok
+test cards::verbs::tests::card_verify_no_record_recorded_digest_tampered_and_abbrev ... ok
+test fit::eiv::tests::endpoint_score_interval_kat ... ok
+test cards::twins::tests::p3a_eq5_3_matches_tool_capture_1e12_and_downstream_provenance ... ok
+test fit::eiv::tests::analytic_score_and_hessian_match_fd ... ok
+test fit::contract::tests::positive_only_foil_testpit_only ... ok
+test fit::eiv::tests::endpoint_law_pluggable ... ok
+test fit::eiv::tests::newton_stops_1e9_or_100 ... ok
+test fit::eiv::tests::nonpositive_increments_kept ... ok
+test fit::eiv::tests::quadrature_nodes_fixed ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_after_backtracking ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_hurdle ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_latent ... ok
+test fit::math::tests::cody_erfc_matches_det_erfc ... ok
+test fit::math::tests::normal_inv_roundtrips_cdf ... ok
+test fit::mfia::calibration::mfia_calibration_support_counts_are_checked_u32 ... ok
+test fit::mfia::diameter::newton::tests::mfia_ascent_rejects_saddle_despite_positive_directional_derivative ... ok
+test fit::mfia::diameter::tests::mfia_diameter_single_term_fold_scores ... ignored, release test of all 60 single-term models and the 690-stem saddle
+test fit::mfia::diameter::tests::mfia_eiv_inputs_declared ... ok
+test fit::mfia::diameter::tests::mfia_fit_law_adr_grow_07 ... ok
+test fit::mfia::diameter::tests::mfia_marginal_score_and_curvature_match_finite_differences ... ok
+test fit::mfia::diameter::tests::mfia_same_endpoint_likelihood_as_four_coefficient_solver ... ignored, release comparison against the existing 48 x 32 estimator
+test fit::mfia::diameter::tests::mfia_solver_limits_and_singular_inputs ... ok
+test fit::mfia::tests::calibration::mfia_calibration_checks_design_identity_including_unselected_variables ... ok
+test fit::mfia::tests::form::mfia_form_depends_on_axis_order_terms_and_training_coding ... ok
+test fit::mfia::tests::form::mfia_form_distinct_from_fvs ... ok
+test fit::mfia::tests::form::mfia_form_refuses_ambiguous_or_invalid_columns ... ok
+test fit::mfia::tests::joint::mfia_joint_control_stops_before_fitting_or_between_axes ... ok
+test fit::mfia::tests::joint::mfia_joint_covariance_uses_shared_counties_and_original_units ... ok
+test fit::mfia::tests::joint::mfia_joint_requires_consistent_scores_and_supported_scales ... ok
+test fit::mfia::tests::mfia_cv_se_paired_county ... ok
+test fit::mfia::tests::mfia_eco_unit_pooling ... ok
+test fit::mfia::tests::mfia_fits_refuse_invalid_support_and_singular_columns ... ok
+test fit::mfia::tests::mfia_fold_rule_fips_hash ... ok
+test fit::mfia::tests::mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint ... ok
+test fit::mfia::tests::mfia_height_site_tree_design ... ok
+test fit::mfia::tests::mfia_ingrowth_condition_terms ... ok
+test fit::mfia::tests::mfia_limits_apply_to_the_whole_path ... ok
+test fit::mfia::tests::mfia_selection_per_submodel ... ignored, release experiment with five county folds, 79 models per fold per axis
+test fit::mfia::tests::mfia_selection_uses_paired_county_means_and_per_row_loss ... ok
+test fit::mfia::tests::predictions::fitted_predictions_in_recorded_units ... ignored, release comparison against the four retained M-FIA documents
+test fit::mfia::tests::project::mfia_opening_invalid_predictors_are_not_imputed ... ok
+test fit::mfia::tests::project::mfia_opening_top_40_ties_other_species_and_zero_weight ... ok
+test fit::mfia::tests::selection::mfia_mortality_selection_stress ... ignored, 300 five-fold selection paths on paired synthetic panels
+test fit::mfia::tests::selection::mfia_selection_design_has_new_counties_paired_inputs_and_distinct_risks ... ok
+test fit::mfia::tests::survival::mfia_independent_censoring_declared ... ok
+test fit::mfia::tests::survival::mfia_mortality_budget_and_cancel ... ok
+test fit::mfia::tests::survival::mfia_mortality_requires_survival_and_event_support ... ok
+test fit::mortality::tests::censoring_contributions_by_variant ... ok
+test fit::design::tests::design_independent_of_pair_order ... ok
+test fit::mortality::tests::exposure_1y_vs_5y_timed ... ok
+test fit::mortality::tests::limits::annual_probability_below_half_an_ulp_can_accumulate ... ok
+test fit::mortality::tests::limits::cumulative_hazard_avoids_infinity_times_zero_and_midpoint_overflow ... ok
+test fit::mortality::tests::limits::curvature_retains_the_leading_term_as_the_hazard_vanishes ... ok
+test fit::mortality::tests::limits::edited_mortality_design_cannot_bypass_exposure_or_roster_checks ... ok
+test fit::mortality::tests::limits::excluded_status_count_cannot_wrap ... ok
+test fit::mortality::tests::limits::observation_must_fit_inside_the_supplied_window ... ok
+test fit::mortality::tests::limits::one_trillionth_year_window_uses_its_exact_rational_width ... ok
+test fit::mortality::tests::limits::rare_deaths_are_not_rounded_out_of_the_risk_set ... ok
+test fit::mortality::tests::mortality_estimand_declared ... ok
+test fit::mortality::tests::survival_remper_7_1_kat ... ok
+test fit::mortality::tests::terminal_fit_at_iteration_limit_cloglog ... ok
+test fit::mortality::tests::untimed_removal_contribution ... ok
+test fit::population::tests::condition_ba_mixed_condition_kat ... ok
+test fit::population::tests::exact_zero_total ... ok
+test fit::population::tests::poststratified_roster_kat ... ok
+test fit::population::tests::stratum_below_two_not_estimable ... ok
+test fit::population::tests::zero_contribution_outside_domain ... ok
+test fit::recovery::tests::covariates_fixed_across_replicates ... ok
+test fit::recovery::tests::evidence::complete_means_five_ordered_arms_with_the_declared_denominator ... ok
+test fit::recovery::tests::evidence::each_replicate_needs_its_controls_receipts_and_joint_statistic ... ok
+test fit::recovery::tests::evidence::full_threshold_cannot_be_shrunk_or_applied_to_ninety_perfect_rows ... ok
+test fit::recovery::tests::evidence::nonconvergence_is_a_measured_miss_and_coefficient_counts_can_be_replayed ... ok
+test fit::recovery::tests::evidence::published_totals_must_be_derived_from_their_actual_rows ... ok
+test fit::recovery::tests::evidence::stale_pass_cannot_be_paired_with_a_different_experiment ... ok
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test fit::eiv::tests::hurdle_zero_mass_recovers ... ok
+test fit::design::tests::fs05_taper_card_normalization ... ok
+test fit::recovery::tests::mortality_diagnostic_agrees_with_the_replayed_row ... ok
+test fit::recovery::tests::nonconverged_not_recovered ... ok
+test fit::recovery::tests::pass_rule_counts ... ok
+test fit::recovery::tests::probe_suffix_streams_distinct ... ok
+test fit::recovery::tests::reference_stem_pinned_kats ... ok
+test fit::recovery::tests::seed_root_derived_bytes ... ok
+test fit::tests::fit_contract_types_construct ... ok
+test inventory::contrast_flip::tests::contrast_flip_accretion_kat ... ok
+test inventory::contrast_flip::tests::contrast_flip_mortality_kat ... ok
+test inventory::contrast_flip::tests::contrast_flip_none ... ok
+test inventory::contrast_flip::tests::flip_accretion_applied_once ... ok
+test inventory::contrast_flip::tests::flip_ceiling_exact_scale14 ... ok
+test inventory::contrast_flip::tests::flip_grid_shapes ... ok
+test inventory::contrast_flip::tests::flip_hooks_owned_axes_only ... ok
+test inventory::contrast_flip::tests::flip_lambda_tie_takes_lower_edge ... ok
+test inventory::contrast_flip::tests::flip_margin_scale14_toward_zero ... ok
+test inventory::contrast_flip::tests::flip_negation_metamorphic ... ok
+test inventory::contrast_flip::tests::flip_one_hook_moved_others_default ... ok
+test inventory::contrast_flip::tests::flip_refusals_703_708_700_242_evaluated_cubic_and_canonical_roundtrip ... ok
+test inventory::contrast_flip::tests::flip_restep_through_contrast_arm ... ok
+test inventory::fia_pair::tests::fia_pair_common_support ... ok
+test inventory::fia_pair::tests::fia_pair_eco_crosswalk_unknown_700 ... ok
+test inventory::fia_pair::tests::fia_pair_fills_fvs_sn_eco_unit ... ok
+test inventory::fia_pair::tests::fia_pair_holdout_lineage_excluded ... ok
+test inventory::fia_pair::tests::fia_pair_holdout_lineage_refused_717 ... ok
+test inventory::fia_pair::tests::fia_pair_mixture_interval ... ok
+test inventory::fia_pair::tests::fia_pair_nonpositive_increment_kept ... ok
+test inventory::fia_pair::tests::fia_pair_removed_condition_excluded ... ok
+test inventory::fia_pair::tests::fia_pair_untreated_axes_listed ... ok
+test inventory::fia_pair::tests::fia_pair_weights_logsumexp ... ok
+test inventory::fia_pair::tests::prop_constant_shift_invariant_weights ... ok
+test inventory::fia_pair::tests::prop_mixture_interval_ordered_in_bracket ... ok
+test inventory::fia_pair::tests::prop_permutation_invariant_weights ... ok
+test inventory::obs::mnar_unit_tests::mnar_point_marginal_pmf_conserves_probability ... ok
+test inventory::obs::mnar_unit_tests::mnar_zero_slope_matches_negbin_and_logistic ... ok
+test inventory::reconcile::tests::chain_link_mill_unknown ... ok
+test inventory::reconcile::tests::exact_rank_rejects_near_singular_collinear_rational_design ... ok
+test inventory::reconcile::tests::joint_bias_with_recruise ... ok
+test inventory::reconcile::tests::mixed_lot_uses_caller_stand_list ... ok
+test inventory::reconcile::tests::no_wp06_import ... ok
+test inventory::reconcile::tests::nonidentifiable_added_sample_restores_rank ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_conversion ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_growth_bias ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_tickets_only ... ok
+test inventory::reconcile::tests::reconcile_parses_real_measurements_toml_canonical_order_and_controls ... ok
+test inventory::reconcile::tests::scale_tickets_do_not_move_conversion ... ok
+test inventory::reconcile::tests::staged_matches_joint_full_rank ... ok
+test inventory::refusal_adapter_tests::every_inventory_error_variant_maps_to_owned_refusal ... ok
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::rollforward::gate::tests::gate_roll_control_701_not_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_evaluators_consume_frozen_fixtures ... ok
+test fit::recovery::tests::joint_report_requires_both_fits ... ok
+test fit::eiv::tests::latent_endpoint_recovers_main_dgp ... ok
+test fit::mortality::tests::cloglog_offset_recovers_main_dgp ... ok
+test fit::cluster::tests::cr1_matches_main_dgp_spread ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_unbooked_harvest_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_double_booked_removal_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_unbooked_mortality_reclass_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_plants_touch_bookings_only ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_never_701 ... ok
+test inventory::rollforward::gate::tests::gate_roll_superseding_booking_not_double ... ok
+test inventory::rollforward::gate::tests::gate_roll_results_json_canonical ... ok
+test inventory::rollforward::tests::acres_unit_mismatch_refused_711 ... ok
+test inventory::rollforward::tests::age_class_from_cohort_year ... ok
+test inventory::rollforward::tests::age_class_transition_booked ... ok
+test inventory::rollforward::tests::area_change_not_reclass ... ok
+test inventory::rollforward::tests::conservation_all_zero_exact_zero ... ok
+test inventory::rollforward::tests::conservation_nonfinite_refused ... ok
+test inventory::rollforward::tests::conservation_residual_701_before_commit ... ok
+test inventory::rollforward::tests::damage_self_reclass_and_negative_refused_711 ... ok
+test inventory::rollforward::tests::drain_by_age_product ... ok
+test inventory::rollforward::tests::duplicate_booking_refuses_711 ... ok
+test inventory::rollforward::tests::extensive_cells_from_acres ... ok
+test inventory::rollforward::tests::harvest_is_realized_cut_only ... ok
+test inventory::rollforward::tests::harvest_supersedes_graph_validation ... ok
+test inventory::rollforward::tests::model_flows_close_by_largest_remainder ... ok
+test inventory::rollforward::tests::multi_period_single_call_chaining ... ok
+test inventory::rollforward::tests::negative_flow_refused ... ok
+test inventory::rollforward::tests::opening_discontinuity_refuses_711_without_corrupting_growth ... ok
+test inventory::rollforward::tests::per_acre_mixed_exact_scales ... ok
+test inventory::rollforward::tests::per_draw_rows ... ok
+test inventory::rollforward::tests::quantize_half_even_scale6_logged ... ok
+test inventory::rollforward::tests::reclass_in_out_carried ... ok
+test inventory::rollforward::tests::refusal_701_distinct_from_711 ... ok
+test inventory::rollforward::tests::refusal_replaces_101 ... ok
+test inventory::rollforward::tests::remeasure_from_cut_change ... ok
+test inventory::rollforward::gate::tests::gate_roll_generator_ranges ... ok
+test inventory::rollforward::tests::unbalanced_stand_reclass_refuses_711 ... ok
+test inventory::rollforward::tests::uneven_aged_two_cohorts_no_false_class_move ... ok
+test inventory::rollforward::tests::unexplained_residual_refused ... ok
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test inventory::sbc::tests::sbc_bad_law_digest_refuses_218 ... ok
+test inventory::sbc::tests::sbc_bins_13_of_5 ... ok
+test inventory::sbc::tests::sbc_chi2_df12_critical ... ok
+test inventory::sbc::tests::sbc_fixture_digest_stable ... ok
+test inventory::sbc::tests::sbc_mismatch_rows_have_law_change ... ok
+test inventory::sbc::tests::sbc_population_in_box ... ok
+test inventory::sbc::tests::sbc_rank_has_65_values ... ok
+test inventory::sbc::tests::sbc_resample_systematic_keyed ... ok
+test inventory::sbc::tests::sbc_seed_domain ... ok
+test inventory::sbc::tests::sbc_single_stand_belief_spec ... ok
+test inventory::sbc::tests::sbc_skewed_ranks_reject ... ok
+test inventory::sbc::tests::sbc_stands_independent ... ok
+test inventory::sbc::tests::sbc_tie_rank_randomized ... ok
+test inventory::sbc::tests::sbc_unexposed_fixture_fails_gate ... ok
+test inventory::sbc::tests::sbc_unfilled_row_refuses_714 ... ok
+test inventory::sbc::tests::sbc_uniform_ranks_pass ... ok
+test inventory::rollforward::gate::tests::gate_roll_worlds_deterministic ... ok
+test inventory::score::tests::crps_app_d7_parity_bytes ... ok
+test inventory::score::tests::crps_mixture_closed_form_kat ... ok
+test inventory::score::tests::crps_normal_closed_form_kat ... ok
+test inventory::score::tests::mae_uses_predictive_mean ... ok
+test inventory::skill::tests::candidate_id_reformed_with_k_m_lineage_set_and_717_refusal ... ok
+test inventory::skill::tests::ess_two_member_floor ... ok
+test inventory::skill::tests::inflation_excludes_holdout_lineage ... ok
+test inventory::skill::tests::inflation_k_hits_80pct_training ... ok
+test inventory::skill::tests::no_k4_import ... ok
+test inventory::skill::tests::null_cells_age_site_origin ... ok
+test inventory::skill::tests::null_fallback_counted ... ok
+test inventory::skill::tests::null_k_hits_80pct_training ... ok
+test inventory::skill::tests::null_same_training_cut ... ok
+test inventory::skill::tests::pilot_sigma_relative_reduction ... ok
+test inventory::skill::tests::preferred_needs_both_bounds_and_preferred_family_unsupported_refused ... ok
+test inventory::skill::tests::single_member_lowest_training_score ... ok
+test inventory::skill::tests::skill_bounds_holm_two_candidates_one_passes_and_order_independent ... ok
+test inventory::skill::tests::stdage_unknown_excluded_not_imputed_and_leaves_both_bounds ... ok
+test inventory::skill::tests::student_t_closed_form_kat ... ok
+test inventory::tests::audit_order_is_canonical_and_complete_context_and_sources_are_bound ... ok
+test inventory::tests::context_and_period_discontinuities_are_explicit_errors ... ok
+test inventory::tests::count_and_arithmetic_resource_limits_fail_closed ... ok
+test inventory::tests::different_decimal_scales_are_numeric_equals_but_a_small_residual_is_not_zero ... ok
+test inventory::tests::duplicate_ids_are_errors_and_distinct_double_bookings_are_counted ... ok
+test inventory::tests::duplicate_missing_and_unknown_cells_fail_without_mutating_the_opening ... ok
+test inventory::tests::even_inactive_and_outside_period_bookings_are_validated ... ok
+test inventory::tests::exact_fractional_quantities_reconcile_without_decimal_rounding ... ok
+test inventory::tests::explicit_calendar_instants_preserve_leap_year_and_next_period_continuity ... ok
+test inventory::tests::extensive_inventory_requires_a_positive_physical_unit_definition ... ok
+test inventory::tests::harvest_interval_is_half_open_and_resolution_precedes_date_filtering ... ok
+test inventory::tests::independently_derived_multicell_rollforward_and_drain_by_age_product ... ok
+test inventory::tests::integer_valued_binary64_inputs_require_explicit_logged_quantization ... ok
+test inventory::tests::intermediate_balances_may_exceed_i128_and_cancel_exactly ... ok
+test inventory::tests::long_correction_chain_is_iterative_and_order_independent ... ok
+test inventory::tests::missing_predecessors_forks_self_links_and_cycles_refuse ... ok
+test inventory::tests::negative_stocks_growth_mortality_and_harvest_are_rejected ... ok
+test inventory::tests::negbin_kat_mean2_shape4_var3 ... ok
+test inventory::tests::one_source_may_allocate_distinct_bookings_to_multiple_cells ... ok
+test inventory::tests::only_extensive_physical_dimensions_enter_inventory ... ok
+test inventory::tests::reclassification_is_paired_within_a_stand_and_has_unique_identity ... ok
+test inventory::tests::registry_reuse_of_the_same_unit_id_cannot_change_its_definition ... ok
+test inventory::tests::reverse_and_intermediate_opening_crossings_refuse_but_future_moves_are_valid ... ok
+test inventory::rollforward::gate::tests::gate_roll_worlds_carry_reclass ... ok
+test inventory::tests::signed_remeasurement_is_explicit_dated_and_never_an_automatic_plug ... ok
+test inventory::tests::supersession_crossing_opening_requires_rebuild_and_never_double_depletes ... ok
+test inventory::tests::supersession_uses_only_the_live_leaf_and_zero_replacement_cancels ... ok
+test inventory::tests::unbooked_harvest_mortality_and_reclassification_refuse ... ok
+test inventory::tests::units_bases_and_method_editions_are_not_implicitly_converted ... ok
+test inventory::voi::tests::voi_types_match_s14_7 ... ok
+test state::slab::batch_tests::a_late_invalid_replacement_cannot_commit_an_earlier_list ... ok
+test state::slab::batch_tests::commit_preserves_rosters_and_unaffected_lists_and_hashes_canonical_values ... ok
+test state::slab::batch_tests::dropping_a_fully_validated_batch_leaves_every_record_unchanged ... ok
+test state::slab::batch_tests::duplicate_or_absent_replacement_lists_leave_the_world_intact ... ok
+test state::tests::all_zero_and_negative_zero_have_exact_zero_residual ... ok
+test state::tests::denominator_is_largest_stock_or_flow_not_a_net_sum ... ok
+test state::tests::every_product_and_every_field_must_be_finite ... ok
+test state::tests::every_step_error_variant_maps_to_owned_refusal ... ok
+test state::tests::exact_inclusive_relative_threshold_and_one_unit_above ... ok
+test state::tests::huge_canceling_flows_and_subnormal_terms_do_not_overflow_or_disappear ... ok
+test state::tests::negative_flows_and_exhausted_arithmetic_budget_fail ... ok
+test state::tests::reclassification_requires_exactly_paired_products_within_the_stand ... ok
+test state::tests::zero_flow_requires_exact_identity_even_for_large_nonzero_stocks ... ok
+test fit::eiv::tests::hurdle_and_latent_agree_when_pi_one has been running for over 60 seconds
+test fit::eiv::tests::low_growth_probe_recovers has been running for over 60 seconds
+test inventory::rollforward::gate::tests::gate_roll_small_run_exact ... ok
+test inventory::tests::rollforward_identity_exact_on_ten_thousand_independent_integer_worlds ... ok
+test inventory::sbc::tests::sbc_zero_effect_no_phantom_gain ... ok
+test fit::eiv::tests::hurdle_and_latent_agree_when_pi_one ... ok
+test fit::recovery::tests::gate_recover_01_smoke has been running for over 60 seconds
+test inventory::rollforward::tests::rollforward_identity_exact ... ok
+test fit::eiv::tests::low_growth_probe_recovers ... ok
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+
+test result: ok. 365 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 246.79s
+
+     Running tests/bd150_state_fit.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/aa65ff322f1213fb/out/bd150_state_fit-aa65ff322f1213fb)
+
+running 16 tests
+test rec_id_rule_known_answers ... ok
+test list_offsets_len_is_lists_plus_one_and_monotone_from_zero ... ok
+test from_lists_rejects_noncanonical_order ... ok
+test from_lists_rejects_nonfinite ... ok
+test rebuild_after_planting_and_ingrowth_canonical_order ... ok
+test slab_record_is_27_bytes ... ok
+test digest_ignores_history_and_slack_256_cases ... ok
+test site_draw_unknown_eco_unit_and_site_index_change_digest ... ok
+test stand_view_is_zero_copy_and_fixed_length_within_step ... ok
+test stand_belief_ref_uses_core_ids_and_period_stem_ref ... ok
+test vacant_slots_follow_live_records ... ok
+test regen_digest_bitwise_deterministic_64x4x50 ... ok
+test treatment_history_planting_roundtrip_and_refusals ... ok
+test packed_origin_roundtrip ... ok
+test step_witness_residuals_and_zero_flows_exact ... ok
+test slab_codec_v1_roundtrip_and_refusals_218 ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/bd151_families.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/bc7c09f9c957dabe/out/bd151_families-bc7c09f9c957dabe)
+
+running 14 tests
+test flux_axis_all_is_14_in_canonical_order ... ok
+test paired_excluded_mass_against_original_roster ... ok
+test axis_selection_sorted_and_rejects_duplicate_axis ... ok
+test staged_recruits_match_rebuild_on_closed_boundary ... ok
+test check_draw_unregistered_mix_requires_adversarial_tag_and_sealed_opaque ... ok
+test stand_age_from_planted_or_natural_cohorts_and_reineke_sdi ... ok
+test kernel_rows_growth_well_formed_and_g_det_220 ... ok
+test outside_box_step_residual_zero_flow_and_partial_cycle_refusals ... ok
+test staged_recruits_cannot_commit_malformed_records ... ok
+test step_selection_composition_order_and_climate_refusal_propagates ... ok
+test ceiling_release_limit_flooring_and_all_outside_refused ... ok
+test staged_recruits_cannot_escape_growth_box ... ok
+test member_reading_unknown_input_refused_700 ... ok
+test step_override_default_identity_512_cases_and_skips_unowned_axes ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/bd159_inventory.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/e40d2f1b8f9ab313/out/bd159_inventory-e40d2f1b8f9ab313)
+
+running 13 tests
+test evidence_log_push_supersede_only_and_contract_custom_record ... ok
+test evidence_cut_order_independent_and_known_answer ... ok
+test landbase_id_in_seed_cut_certificate ... ok
+test qmc_split_in_spec_hash ... ok
+test fmt_belief_roundtrip_all_7_records ... ok
+test spec_hash_covers_scope_and_coherence ... ok
+test qmc_axes_over_10_rejected ... ok
+test fmt_belief_unit_checks_218_and_projection_706 ... ok
+test r_stand_8_single_stand_only ... ok
+test fmt_belief_noncanonical_trailing_truncated_and_nonfinite_218 ... ok
+test belief_scale_legal_set ... ok
+test realization_set_roster_frozen_prefix_and_id_rule ... ok
+test fmt_belief_roundtrip_512_cases ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/bd160_draws.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/a98f7d53cf234422/out/bd160_draws-a98f7d53cf234422)
+
+running 18 tests
+test boundary_convergence_fixture ... ok
+test fs09_common_mode_share_kat ... ok
+test member_choice_exact_rational ... ok
+test draws_identity_keyed ... ok
+test qmc_points_from_lift ... ok
+test qmc_dimension_map_and_owen_seed_is_identity_key_seed ... ok
+test site_index_draw_keyed ... ok
+test refusal_715_cites_ua_fsim_13 ... ok
+test draw_plan_sizes_from_scope ... ok
+test spec_hash_covers_split_and_mode ... ok
+test split_assigns_every_axis_once ... ok
+test param_and_bias_keys ... ok
+test ownership_total_joins_on_r_and_refuses_703 ... ok
+test qmc_axes_over_10_refused_715 ... ok
+test draws_carry_spec_coherence_218 ... ok
+test world_draws_shared_and_regenerate_bitwise_across_threads ... ok
+test spatial_residual_law ... ok
+test fs09_fixture_empirical_share ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+     Running tests/bd161_assim.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/cf20cf3b68d0206d/out/bd161_assim-cf20cf3b68d0206d)
+
+running 31 tests
+test m0_rows_six ... ok
+test obs_law_spec_digest_mismatch_refused ... ok
+test measurements_registry_roundtrip ... ok
+test r1_regenerates_from_tally ... ok
+test assimilate_unregistered_evidence_refused ... ok
+test negbin_kat_mean2_shape4_var3_and_mc ... ok
+test scale_ticket_mean_from_removals ... ok
+test scale_ticket_without_separating_measurement_704 ... ok
+test stand_level_card_admitted_before_use ... ok
+test stand_meta_site_reads_stand_site_and_eco_unit_unknown_refused_or_skipped ... ok
+test ka_obs_law_no_effect_toy ... ok
+test stems_lot_likelihood ... ok
+test one_operator_two_uses_inv_grow_7 ... ok
+test tally_and_stem_schemas ... ok
+test treatment_record_appends_none ... ok
+test treatment_without_card_refused_143 ... ok
+test stress_rows_seven_modes ... ok
+test treemap_assimilation::exact_cumulative_weights_match_a_linear_scan ... ok
+test treemap_assimilation::digest_valid_prior_for_another_stand_refuses ... ok
+test treemap_assimilation::missing_coverage_cannot_produce_an_empty_inventory ... ok
+test treemap_assimilation::positive_area_lists_checked_before_any_random_draw_or_imputation ... ok
+test treemap_assimilation::unrelated_measurement_design_refuses ... ok
+test cruise_heights_median_unbiased ... ok
+test treemap_prior_transferred_never_measured ... ok
+test treemap_prior_mixture ... ok
+test treemap_assimilation::valid_prior_replays_and_explicit_zero_stays_distinct ... ok
+test r8_reweight_resample ... ok
+test simulate_loglik_consistent_cruise_and_scale ... ok
+test successive_cruises_preserve_support_and_accumulate_likelihoods ... ok
+test cruise_mean_prism_ba_over_baf ... ok
+test mini_sbc_matched_cruiser_bias_rank_uniformity ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+     Running tests/bd163_contrast.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/7e9b25286da9c704/out/bd163_contrast-7e9b25286da9c704)
+
+running 18 tests
+test flux_largest_remainder_threshold_zero_and_response_short_circuit ... ok
+test cert_rule1_sign_mass_below_four_fifths_indeterminate ... ok
+test by_r_preimage_and_contrast_ref_covers_fields ... ok
+test detectors_all_six_validity_edge_mortality_capture_and_partial_cycle ... ok
+test hcal_calibration_flags_and_oob_half_even_scale6 ... ok
+test cert_rule2_and_rule3_selected_members_and_variant_level_form ... ok
+test lineage_jaccard_unknown_not_zero_and_shared_source_full_value ... ok
+test fs09_ownership_common_mode ... ok
+test phantom_gain_not_certified ... ok
+test budget_exhaustion_and_cancellation_refuse_242 ... ok
+test opaque_evaluator_hash_sign_flux_cubic_and_refusal_propagation ... ok
+test refusals_703_708_700_and_excluded_mass ... ok
+test scalar_per_currency_and_registered_conversion_card ... ok
+test cert_rule4_kats_grid_counts_vacuous_and_oob ... ok
+test adversarial_incoherent_and_boundary_convergence ... ok
+test stand_conversion_applies_nonlinear_card_at_each_harvest ... ok
+test sign_mass_zero_sum_roster_denominator_and_weighted_resample ... ok
+test metamorphic_256_cases_and_s0_regime_id ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/bd170_climate.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3e9456eab5f7073f/out/bd170_climate-3e9456eab5f7073f)
+
+running 2 tests
+test g_lineage_data_overlap_is_unknown_unrecorded_for_climate_members ... ok
+test accretion_flip_bisection_scales_climate_modified_dds_once ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/bd171_response_cards.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3843fe1242be0e8e/out/bd171_response_cards-3843fe1242be0e8e)
+
+running 4 tests
+test response_card_wood_quality_economic_loss ... ok
+test k1_lineage_bridge_preserves_distinct_trial_and_elicited ... ok
+test response_card_envelope_round_trip_and_tamper_218 ... ok
+test checked_in_bd171_fixtures_match_e2e_contract ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/boundary_harvest.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/89e478291cc537a8/out/boundary_harvest-89e478291cc537a8)
+
+running 11 tests
+test proportional_cut_and_final_retention_preserve_their_declarations ... ok
+test from_below_selects_diameter_then_id_and_debits_a_partial_cohort ... ok
+test malformed_inputs_and_resource_limits_leave_the_slab_unchanged ... ok
+test list_work_and_commit_are_independent_of_other_stands ... ok
+test basal_area_target_removes_smaller_and_zero_diameter_cohorts ... ok
+test packing_reports_actual_removals_without_a_second_f32_rounding ... ok
+test stale_preparation_and_foreign_context_cannot_commit ... ok
+test targets_at_or_above_opening_are_no_ops_including_empty_stands ... ok
+test tiny_residual_survives_an_extreme_opening_and_tiny_cut_is_not_invented ... ok
+test full_harvest_keeps_zero_tpa_records_and_repeat_cut_emits_nothing ... ok
+test thin_then_grow_then_final_harvest_never_recovers_removed_trees ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/cards_refusals.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/3a5348473289efe8/out/cards_refusals-3a5348473289efe8)
+
+running 9 tests
+test app_i_538_539_fields_complete ... ok
+test refuses_encoding_and_header_fixtures_1_to_7_539 ... ok
+test refuses_manifest_singletons_and_sources_8_to_17_539 ... ok
+test refuses_uncertainty_bounds_curves_and_row_forms_35_to_41_49_50_539 ... ok
+test near_miss_keys_parse_cleanly ... ok
+test refuses_ids_numbers_units_refs_18_to_34_539 ... ok
+test detail_names_pack_path_line_field_for_every_committed_fixture ... ok
+test refuses_all_22_spatial_keys_and_all_key_fields_and_normalisation_538 ... ok
+test refuses_caps_42_to_48_539 ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+
+     Running tests/cr1_boundaries.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/2506d7b9400abbe4/out/cr1_boundaries-2506d7b9400abbe4)
+
+running 8 tests
+test cr1_valid_joint_covariance_round_trip ... ok
+test cr1_incomplete_bread_before_multiplication ... ok
+test cr1_wald_checks_cluster_count_and_all_entries ... ok
+test cr1_incomplete_covariance_has_no_standard_error ... ok
+test cr1_invalid_tail_cannot_be_hidden_by_submatrix ... ok
+test cr1_overflowing_native_dimension_refuses ... ok
+test cr1_overflowing_wire_dimension_refuses ... ok
+test cr1_negative_variance_and_asymmetry_refuse ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cycle.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/4d2b0dc335d170ef/out/cycle-4d2b0dc335d170ef)
+
+running 20 tests
+test cycle_duplicate_unknown_and_mismatched_contexts_are_rejected_atomically ... ok
+test cycle_clock_constructor_requires_complete_consistent_canonical_roster ... ok
+test cycle_closing_requires_next_civil_year_and_forward_instant ... ok
+test cycle_determinism_is_truthful_and_empty_batch_remains_cancellable ... ok
+test cycle_complete_realization_particle_stand_key_selects_independent_lists ... ok
+test cycle_each_planting_world_cap_applies_to_aggregate_additions ... ok
+test cycle_late_packing_overflow_does_not_publish_any_stand ... ok
+test cycle_late_missing_survival_row_leaves_no_insertions_and_retry_succeeds ... ok
+test cycle_cancellation_at_every_poll_preserves_slab_and_clock ... ok
+test cycle_every_callback_sees_same_complete_post_cut_snapshot_in_canonical_order ... ok
+test cycle_later_evaluation_failure_rolls_back_all_cuts_and_clocks ... ok
+test cycle_global_limits_refuse_before_callbacks ... ok
+test cycle_no_change_and_empty_stands_advance_clock_and_refuse_old_boundary_replay ... ok
+test cycle_request_permutation_preserves_world_clock_and_reports ... ok
+test cycle_one_shared_stand_year_budget_covers_whole_batch ... ok
+test cycle_later_projection_failure_rolls_back_earlier_growth ... ok
+test cycle_terms_bound_before_cut_are_not_reinterpreted_for_residual_trees ... ok
+test cycle_subset_clocks_allow_unrelated_stands_at_different_boundaries ... ok
+test cycle_outside_mutation_requires_explicit_clock_resynchronization ... ok
+test cycle_retained_growth_precedes_age_one_establishment_and_next_year_rebinds ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/fia_pair_crossing.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/550de96239ca6fa9/out/fia_pair_crossing-550de96239ca6fa9)
+
+running 12 tests
+test every_epoch_in_the_frozen_file_maps_to_the_held_out_panel ... ok
+test five_initially_live_stems_enter_the_likelihood_and_one_status_is_missing ... ok
+test tied_removed_and_interval_detected_stems_keep_the_same_order ... ok
+test both_nonpositive_increments_and_baseline_basal_area_reach_growth ... ok
+test ties_on_observed_diameters_do_not_hide_the_height_protocol ... ok
+test valid_multiple_conditions_select_by_id_in_either_order ... ok
+test a_held_lineage_or_swapped_manifest_never_enters_training ... ok
+test an_exposure_past_remper_must_fail_even_when_the_floats_match ... ok
+test a_death_window_must_survive_conversion_to_the_likelihood_kernel ... ok
+test every_stem_must_resolve_one_condition_even_if_censored ... ok
+test invalid_epoch_order_cannot_enter_a_fit ... ok
+test missing_removed_and_dead_stems_cannot_trade_censoring_or_bounds ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/growth_posterior.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/10e6269b49925f56/out/growth_posterior-10e6269b49925f56)
+
+running 24 tests
+test cutting_and_removed_stems_exclude_whole_conditions ... ok
+test complete_common_support_excludes_a_row_for_every_member ... ok
+test full_member_rosters_and_exact_prior_normalization_are_required ... ok
+test common_large_log_offsets_neither_underflow_nor_erase_priors ... ok
+test duplicate_pair_ids_lineages_and_county_metadata_cannot_double_count ... ok
+test genuine_zero_likelihood_is_not_a_missing_score ... ok
+test holdout_lineage_cannot_hide_in_cut_or_unsupported_conditions ... ok
+test invalid_scores_refuse_even_when_their_condition_is_excluded ... ok
+test likelihood_contract_and_exact_model_identity_cannot_mix ... ok
+test equal_member_forecasts_reduce_to_one_inflated_normal ... ok
+test predictive_scales_are_admitted_before_any_zero_weight_shortcut ... ok
+test prior_only_has_no_invented_predictive_support ... ok
+test evidence_is_capped_and_every_selection_source_can_weaken_it ... ok
+test schema_limits_and_numerical_determinism_are_explicit ... ok
+test plan_logsumexp_known_answer_preserves_all_three_components ... ok
+test predictive_sources_roster_support_time_and_coordinate_are_frozen ... ok
+test source_availability_and_dependency_chronology_are_checked_before_filtering ... ok
+test canonical_receipts_are_order_independent_and_source_sensitive ... ok
+test plan_analytic_mixture_interval_known_answer ... ok
+test cancellation_at_admission_work_and_final_publication_returns_no_record ... ok
+test zero_prior_remains_zero_and_does_not_choose_the_logsumexp_shift ... ok
+test logical_budgets_are_not_restarted_for_substeps ... ok
+test separated_mixture_quantiles_are_not_averaged_component_quantiles ... ok
+test subnormal_prediction_scales_keep_quantile_points_inside_their_brackets ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/harvest_use.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/eb5dbc6304355c07/out/harvest_use-eb5dbc6304355c07)
+
+running 13 tests
+test exact_density_difference_keeps_more_than_a_single_f32_mantissa ... ok
+test canonical_record_order_is_independent_of_input_order ... ok
+test area_method_opening_and_closing_are_part_of_the_proof_identity ... ok
+test area_requires_positive_exact_acres_even_when_the_cut_is_empty ... ok
+test budget_exhaustion_is_atomic_and_success_exposes_the_shared_remainder ... ok
+test partial_cohorts_scale_by_exact_area_and_match_the_committed_cut ... ok
+test changing_the_acre_definition_cannot_rescale_physical_tree_counts ... ok
+test preview_is_not_execution_and_a_stale_preparation_cannot_commit ... ok
+test complete_context_and_source_are_bound_even_when_quantities_match ... ok
+test no_op_and_packed_away_requests_consume_no_physical_resources ... ok
+test an_extreme_opening_does_not_hide_its_one_tree_residual ... ok
+test sequential_cuts_use_only_remaining_stock_and_charge_each_treated_operation ... ok
+test the_smallest_subnormal_removal_does_not_underflow ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/mfia_training.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/50ee183f0bb33fef/out/mfia_training-50ee183f0bb33fef)
+
+running 19 tests
+test lineage::mfia_candidate_id_none_inflation ... ok
+test lineage::mfia_lineage_set_digest ... ok
+test mfia_companion_must_have_previous_year_and_one_slot_per_stem ... ok
+test lineage::mfia_fit_candidate_checks_the_decoded_split_before_spending_solver_budget ... ok
+test lineage::mfia_lineage_tags ... ok
+test lineage::mfia_selected_form_binds_receipt_width_and_identity ... ok
+test lineage::mfia_candidate_id_blocks_shared_lineage ... ok
+test lineage::mfia_rejects_stale_and_unusable_receipts ... ok
+test mfia_nonpositive_increments_kept ... ok
+test mfia_no_holdout_pair_in_training ... ok
+test mfia_population_filter ... ok
+test mfia_split_uses_prior_area_once_and_excludes_new_conditions ... ok
+test mfia_training_cut_as_of ... ok
+test mfia_bad_links_and_sampling_denominators_are_not_zeros ... ok
+test mfia_unknowns_stay_out_of_their_own_selection_rosters ... ok
+test mfia_unmapped_dbh_protocol_refuses_before_competition ... ok
+test mfia_previous_inputs_are_bound_to_row_and_order ... ok
+test mfia_term_definitions ... ok
+test mfia_models_from_p8_replay_after_pair_and_stem_permutations ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/partial_cycle.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/d49238fe9e2172dc/out/partial_cycle-d49238fe9e2172dc)
+
+running 11 tests
+test endpoint_probabilities_empty_populations_and_tiny_mortality ... ok
+test empty_stand_and_sub_resolution_flow_totals ... ok
+test increment_basis_and_constant_covariate_survival_compound ... ok
+test foreign_world_stale_opening_and_wrong_time_are_rejected ... ok
+test advance_exposes_packing_separately_from_biological_mortality ... ok
+test advance_commits_its_own_projection_and_preserves_metadata ... ok
+test advance_refusal_is_atomic_even_when_a_later_record_overflows ... ok
+test invalid_allometry_and_unrepresentable_projection_refuse ... ok
+test partial_law_and_roster_are_explicit ... ok
+test stand_basal_area_balances_response_before_mortality ... ok
+test subnormal_probability_can_still_produce_a_representable_stand_loss ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/projection_batch.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/028dea380075047a/out/projection_batch-028dea380075047a)
+
+running 19 tests
+test advancement_does_not_commit_edited_reports_or_claim_portable_math ... ok
+test advancement_late_stale_opening_and_context_mismatch_are_atomic ... ok
+test advancement_cancels_at_every_boundary_including_after_all_staging ... ok
+test advancement_late_projection_overflow_keeps_all_openings ... ok
+test atomic_advance_matches_individual_steps_and_preserves_other_stands ... ok
+test advancement_preflight_checks_endpoints_duplicates_and_logical_time ... ok
+test advancement_rebinds_from_returned_closing_context_and_digest ... ok
+test advancement_uses_one_budget_and_can_retry_from_unchanged_opening ... ok
+test budget_is_shared_across_stands_and_a_fresh_retry_is_complete ... ok
+test cancellation_before_work_between_stands_and_at_publication_returns_no_batch ... ok
+test charge_precedes_projection_and_original_projection_errors_are_retained ... ok
+test logical_time_must_equal_every_supplied_opening_instant ... ok
+test native_math_is_never_admitted_as_exact_or_bitwise_portable ... ok
+test stale_later_stand_discards_prior_success_without_mutating_slab ... ok
+test duplicate_lists_are_refused_but_distinct_realizations_and_particles_are_not ... ok
+test invalid_years_and_undeclared_partial_cycles_preserve_projection_refusals ... ok
+test complete_batch_matches_stand_kernel_and_has_canonical_order ... ok
+test empty_advancement_batches_and_empty_list_steps_have_explicit_costs ... ok
+test empty_batch_spends_nothing_and_still_checks_cancellation ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/regen.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/0c7a6b0071f964d2/out/regen-0c7a6b0071f964d2)
+
+running 12 tests
+test prepared_planting_rejects_changed_opening_and_context_atomically ... ok
+test record_namespace_limits_and_duplicate_actions_are_checked ... ok
+test final_harvest_replant_and_growth_never_resurrects_old_trees_or_reapplies_survival ... ok
+test regen_planting_cohort_staged_not_visible_and_rebuild_canonical ... ok
+test packing_is_separate_from_establishment_mortality_including_underflow ... ok
+test dates_require_an_elapsed_first_year_without_guessing_365_days ... ok
+test identity_is_order_independent_and_binds_all_supplied_evidence ... ok
+test regen_planting_cohort_survival_card_and_stock_override ... ok
+test repeat_batch_refused_even_when_establishment_survival_is_zero ... ok
+test regen_planting_no_group_row_refused_and_no_partial_commit ... ok
+test resource_bounds_cover_prepare_and_the_complete_rebuild_at_commit ... ok
+test survival_table_rejects_ambiguity_and_every_malformed_row ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/site_growth.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/608a315244e21490/out/site_growth-608a315244e21490)
+
+running 5 tests
+test thinning_rebinds_the_model_to_the_actual_residual_competition ... ok
+test unsupported_species_missing_selected_predictor_and_support_limits_fail_closed ... ok
+test diameter_wykoff_and_exposure_mortality_follow_the_same_endpoint ... ok
+test cross_species_competition_counts_fractional_cohorts_and_tied_dominants ... ok
+test high_annual_hazard_preserves_survivors_when_five_year_probability_is_one ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/tree_slab.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-growth/bfe60e06cbb8eab5/out/tree_slab-bfe60e06cbb8eab5)
+
+running 4 tests
+test logical_identity_binds_empty_stands_and_tree_fields ... ok
+test staged_planting_and_ingrowth_match_direct_build ... ok
+test density_uses_diameter_and_expansion_and_excludes_ties ... ok
+test rejected_multi_stand_batch_preserves_old_state ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests fforest_growth
+
+running 12 tests
+test crates/fforest-growth/src/families/contract.rs - families::contract::StepOverride (line 1011) - compile fail ... ok
+test crates/fforest-growth/src/families/contract.rs - families::contract::StepOverride (line 1017) - compile fail ... ok
+test crates/fforest-growth/src/harvest.rs - harvest::CommittedHarvest (line 137) - compile fail ... ok
+test crates/fforest-growth/src/harvest/quantify.rs - harvest::quantify::ExactHarvestUse (line 35) - compile fail ... ok
+test crates/fforest-growth/src/fit/mfia/models.rs - fit::mfia::models::Wykoff::height_ft (line 26) - compile fail ... ok
+test crates/fforest-growth/src/fit/mfia/models.rs - fit::mfia::models::PoissonIngrowth::predict (line 76) - compile fail ... ok
+test crates/fforest-growth/src/families/contract.rs - families::contract::GrowthFamily (line 760) - compile fail ... ok
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 842) - compile fail ... ok
+test crates/fforest-growth/src/inventory/rollforward/mod.rs - inventory::rollforward::DrainTable (line 328) - compile fail ... ok
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 850) - compile fail ... ok
+test crates/fforest-growth/src/inventory/rollforward/mod.rs - inventory::rollforward::DrainTable (line 319) - compile fail ... ok
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 858) - compile fail ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+STEP_END: 01_growth_tests rc=0 elapsed=754s
+==========================================
+STEP_START: 02_market_tests
+   Compiling fforest-market v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-market)
+    Finished `test` profile [unoptimized] target(s) in 2m 00s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/17c1b6625dfc3cdc/out/fforest_market-17c1b6625dfc3cdc)
+
+running 178 tests
+test market::kpis::tests::aggregate_growth_to_drain_rejected ... ok
+test market::kpis::tests::duplicate_ids_rejected ... ok
+test market::kpis::tests::civil_end_month_quarter_year ... ok
+test market::kpis::tests::excludes_ascending_in_1_9 ... ok
+test market::kpis::tests::kind_mismatch_512 ... ok
+test market::kpis::tests::missing_rules_version_512 ... ok
+test market::kpis::tests::metric_ref_nonempty_unique ... ok
+test market::kpis::tests::formula_subtable_kinds ... ok
+test market::kpis::tests::missing_basis_512 ... ok
+test market::kpis::tests::m1_fixture_rows ... ok
+test market::kpis::tests::fits_inclusive_bounds ... ok
+test market::kpis::tests::prop_civil_end_is_last_day ... ok
+test market::kpis::tests::rules_version_optional_at_load ... ok
+test market::kpis::tests::start_after_end_rejected ... ok
+test market::kpis::tests::unknown_kind_rejected ... ok
+test market::kpis::tests::outside_subset_527 ... ok
+test market::kpis::tests::prop_fits_monotone_in_window ... ok
+test market::kpis::tests::per_and_basis_subtables ... ok
+test market::process::tests::generated_prices_do_not_infer_opening_provenance_from_equal_bits ... ok
+test market::process::tests::exact_opening_money_survives_identity_transitions_and_resumed_paths ... ok
+test market::kpis::tests::roundtrip_rows_and_digest ... ok
+test market::process::tests::normal_transform_endpoints_and_center_remain_finite_and_monotone ... ok
+test market::process::tests::philox_uses_one_block_with_the_declared_word_layout ... ok
+test market::process::tests::ou_anchor_mean_and_median_match_the_plan_and_export_once ... ok
+test market::process::tests::regime_switch_uses_out1_and_the_level_normal_uses_only_out0 ... ok
+test market::process::tests::nonrepresentable_draws_and_counter_exhaustion_do_not_clip_or_mutate ... ok
+test market::process::tests::invalid_parameters_refuse_before_a_state_or_price_is_created ... ok
+test market::process::tests::late_releases_never_leak_through_effective_time_or_path_order ... ok
+test market::process::tests::context_source_clock_and_key_are_bound_and_budgets_are_enforced ... ok
+test market::process::tests::timing_control_is_explicit_and_returns_the_registered_code_and_role ... ok
+test market::process::tests::zero_volatility_keeps_walk_constant_and_ou_reverts_deterministically ... ok
+test market::products_toml::tests::m1_fixture_rows_assumed ... ok
+test market::products_toml::tests::one_log_qualifies_multiple_products ... ok
+test market::products_toml::tests::oversize_diameter_nonmonotone_value ... ok
+test market::products_toml::tests::prop_qualifies_monotone_in_bounds ... ok
+test market::products_toml::tests::outside_subset_527 ... ok
+test market::products_toml::tests::no_double_sell_165 ... ok
+test market::products_toml::tests::duplicate_id_rejected ... ok
+test market::products_toml::tests::retention_penetration_acceptance_qualify ... ok
+test market::products_toml::tests::standard_revision_supersedes_cards_214 ... ok
+test market::products_toml::tests::toml_keys_and_subtables ... ok
+test market::products_toml::tests::treatment_use_category_mismatch_161 ... ok
+test market::products_toml::tests::roundtrip_rows_and_digest ... ok
+test market::products_toml::tests::unresolved_edition_rejected ... ok
+test market::products_toml::tests::unresolved_substitution_rejected ... ok
+test market::stress_library::tests::all_seven_m2_scenarios_resolve_and_pass_sign_patterns ... ok
+test market::supply_filters::tests::canonical_order_enforced_and_raw_fia_refused ... ok
+test market::supply_filters::tests::pinned_known_answer_reproduces_508725_pre_capacity_and_450000_deliverable ... ok
+test regime::compare::tests::comparison_contrast_is_regime_contrast_ref ... ok
+test regime::compare::tests::comparison_inherits_certification ... ok
+test market::supply_filters::tests::evidence_propagation_degrades_on_single_uncalibrated_or_assumed_filter ... ok
+test market::stress_library::tests::four_pinned_structural_known_answers_hold ... ok
+test market::stress_library::tests::unknown_mechanism_reference_and_non_u_context_are_refused ... ok
+test regime::compare::tests::flip_age_gross_ka1a_2274_18 ... ok
+test regime::compare::tests::evaluated_currency_passes_evaluator_through ... ok
+test regime::compare::tests::flip_age_gross_ka1b_2279_34 ... ok
+test regime::compare::tests::flip_margin_copies_k1_exactqty_unchanged ... ok
+test regime::compare::tests::flip_mortality_k_never_rebisected ... ok
+test regime::compare::tests::flip_response_band_copies_k1 ... ok
+test regime::compare::tests::fs14a_foil_refused_sign_certification ... ok
+test regime::compare::tests::indeterminate_carries_margins ... ok
+test regime::compare::tests::flip_age_gross_reprices_when_cash_lines_change ... ok
+test regime::compare::tests::flip_mortality_k_copies_k1 ... ok
+test regime::compile::tests::assumed_card_sim_only ... ok
+test regime::compile::tests::empty_release_support_refuses_thin_143_open_grow_17 ... ok
+test regime::compare::tests::compiled_regime_arm_matches_compile ... ok
+test regime::compile::tests::latest_observation_within_vintage_or_defer ... ok
+test regime::compare::tests::indeterminate_verdict_never_upgraded_property ... ok
+test regime::compile::tests::metamorphic_removing_treatment_changes_only_fired_stand ... ok
+test regime::compile::tests::no_card_refused ... ok
+test regime::compile::tests::no_card_covers_class_key_refused ... ok
+test regime::compile::tests::obligations_emitted_as_constraints ... ok
+test regime::compile::tests::observation_noise_shared_across_policies ... ok
+test regime::compile::tests::observed_thin_respects_age_window_and_negative_yield_claim_refused ... ok
+test regime::compile::tests::opening_without_footprint ... ok
+test regime::compile::tests::retain_action_sets_final_harvest_retention_permille ... ok
+test regime::compile::tests::columns_regenerate_bitwise ... ok
+test regime::compile::tests::graduation_transfers_survivors_without_fabricating_deaths ... ok
+test regime::compile::tests::successor_requires_the_actual_cut_and_timely_stock ... ok
+test regime::compile::tests::terminal_state_is_slice_plus_standmeta_digest ... ok
+test regime::compile::tests::successor_does_not_inherit_the_cut_age_or_release ... ok
+test regime::compile::tests::thin_release_residual_over_reference_no_double_count ... ok
+test regime::compile::tests::thin_path_decays_across_years_and_saturated_repeat_thin_neutral ... ok
+test regime::compile::tests::successor_respects_calendar_days_and_explicit_stock ... ok
+test regime::compile::tests::undebited_yield_refused ... ok
+test regime::compile::tests::two_species_plant_stages_two_records ... ok
+test regime::gate_legal::gate_reg_legal_01 ... ignored
+test regime::compile::tests::whole_stand_opening_footprint_from_landbase ... ok
+test regime::gate_legal::tests::legal01_bound_kat ... ok
+test regime::gate_legal::tests::legal01_each_family_present ... ok
+test regime::gate_legal::tests::legal01_dispositions_independent_of_compiler ... ok
+test regime::gate_legal::tests::legal01_kill_assessment_order_invariant_multi_spec ... ok
+test regime::compile::tests::successor_grows_and_is_harvested_once ... ok
+test regime::gate_legal::tests::legal01_killed_family_blocks_cross_family_manifest_spec ... ok
+test regime::gate_legal::tests::legal01_illegal_family_code_exit3 ... ok
+test market::process::tests::price_martingale_correction_prevents_log_martingale_drift ... ok
+test regime::gate_legal::tests::legal01_mandatory_action_only_cases ... ok
+test regime::gate_legal::tests::legal01_legal_accepted ... ok
+test regime::gate_legal::tests::legal01_misdisposition_logs_kill_per_family ... ok
+test regime::gate_legal::tests::legal01_missing_age_not_fabricated_on_observed_trigger ... ok
+test regime::gate_legal::tests::legal01_missing_card_class_key_coverage ... ok
+test market::process::tests::ou_monte_carlo_moment_matches_its_declared_anchor ... ok
+test regime::gate_legal::tests::legal01_killed_family_runs_only_manifest_specs ... ok
+test regime::gate_legal::tests::legal01_sixty_specs_thirty_thirty ... ok
+test regime::gate_legal::tests::legal01_specs_cite_synthetic_editions ... ok
+test regime::legality::tests::fmt_regime_1_round_trip ... ok
+test regime::legality::tests::illegal_sequence_refused ... ok
+test regime::legality::tests::fixed_precedence_independent_of_check_order ... ok
+test regime::legality::tests::legality_receipt_precedes_cash ... ok
+test regime::legality::tests::mandatory_action_satisfies_144_where_hold_illegal ... ok
+test regime::legality::tests::missing_lawful_exit_or_waste_refused ... ok
+test regime::legality::tests::observed_at_threshold_in_quantity_unit ... ok
+test regime::legality::tests::observed_quantity_vocabulary_closed ... ok
+test regime::legality::tests::plant_names_one_species ... ok
+test regime::legality::tests::regeneration_omitted_refused ... ok
+test regime::gate_legal::tests::legal01_plant_steps_name_species ... ok
+test regime::legality::tests::regime_id_excludes_id_field ... ok
+test regime::legality::tests::rule_id_imported_not_defined ... ok
+test regime::legality::tests::trigger_on_truth_refused ... ok
+test regime::search::tests::det_normal_quantile_is_symmetric_and_inverts_erfc ... ok
+test regime::search::tests::grammar_p8_roundtrip_and_4097_refuses_139 ... ok
+test regime::search::tests::no_legal_candidates_retains_incumbent_and_counts ... ok
+test regime::search::tests::student_t_two_sided_p_matches_known_critical_values ... ok
+test regime::slate::tests::illegal_hold_barred_from_executable_slate ... ok
+test regime::slate::tests::lawful_outside_option_or_mandatory_action_present ... ok
+test regime::slate::tests::slate_admit_candidate_rejects_existing_comparator ... ok
+test regime::slate::tests::slate_enums_match_16_4 ... ok
+test regime::legality::tests::synthetic_edition_sim_only ... ok
+test regime::slate::tests::slate_rejects_tampered_spec_and_cross_edition_candidate ... ok
+test regime::legality::tests::synthetic_edition_table_digest_checked ... ok
+test regime::legality::tests::unknown_rule_edition_refused ... ok
+test value::cards::tests::headline_rule_ka_and_dominance_ka ... ok
+test value::cards::tests::fmt_deccard_golden_voi_cases ... ok
+test value::cards::tests::fmt_deccard_card_golden_roundtrip ... ok
+test value::cards::tests::card_requires_charter_fields ... ok
+test value::cards::tests::headline_tie_breaks_and_indeterminate_above_ceiling ... ok
+test value::cards::tests::risk_preference_is_s0 ... ok
+test value::cards::tests::objective_unit_mix_refuses_105_117_and_card_refusals_162_192_193_194_195_108 ... ok
+test value::cards::tests::summary_blockers_first_and_4096_cap_and_decoy_and_dominance_properties ... ok
+test value::company::tests::wp16_3_and_4_monthly_close_and_lender_date_breach ... ok
+test value::company::tests::wp16_5_6_7_8_15_alternatives_cvar_tie_identity_reit_and_buyer_limit ... ok
+test value::company_review::tests::wp16_14_window_coverage_catches_joined_omission_and_multi_subject_clean ... ok
+test value::company_review::tests::wp16_16_collection_choice_exact_cent_boundaries_479999_480000_480001 ... ok
+test value::cards::tests::weighted_ssd_3_4_1_4_and_tail_var95_0_cvar95_800k ... ok
+test value::company_review::tests::wp16_9_10_11_12_13_pinned_known_answers ... ok
+test value::reconcile::tests::shared_mill_slot_forbids_using_independent_best_twice ... ok
+test value::cards::tests::whatif_confirmation_denial_615 ... ok
+test value::refusal_adapter_tests::valuation_error_maps_to_owned_refusal ... ok
+test value::company::tests::wp16_1_and_2_opening_cash_and_exact_once_obligations ... ok
+test value::reconcile::tests::handoff_enforces_refusals_147_185_190_and_liability_deduction ... ok
+test value::reconcile::tests::thin_153k_ties_one_cent_neighbors_and_missing_endpoints ... ok
+test value::stand_cash::reserve::tests::cash_reserve_joint_risk_preserves_weights_and_sub_ppm_shortfalls ... ok
+test value::stand_cash::volume_check::plan::tests::a_check_can_enable_action_without_a_funded_baseline ... ok
+test value::stand_cash::volume_check::plan::tests::a_rare_possible_stand_limits_cash_even_when_its_displayed_probability_is_zero ... ok
+test value::stand_cash::volume_check::plan::tests::paid_fees_cannot_wrap_or_be_charged_twice ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_does_not_buy_a_redundant_measurement ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_matches_joint_and_adaptive_known_answers_with_hard_budget ... ok
+test value::stand_cash::volume_check::plan::tests::volume_plan_preserves_tiny_gains_ties_and_impossible_branches ... ok
+test value::stand_cash::volume_check::plan::tests::confirmation_limit_matches_every_quote_in_small_cash_and_loss_examples ... ok
+test value::stand_cash::volume_check::tests::a_perfect_threshold_can_still_miss_the_winning_action ... ok
+test value::stand_cash::volume_check::tests::decisions_precede_rounding_even_at_zero_displayed_mass_or_net ... ok
+test value::stand_cash::volume_check::tests::switch_on_the_observed_bit_and_charge_once ... ok
+test woodflow::allocation::record::tests::borrowed_repetitions_cannot_multiply_the_canonical_budget ... ok
+test woodflow::allocation_custody::tests::world_copy_bytes_refuse_overflow_and_enforce_exact_boundary ... ok
+test woodflow::custody::tests::additional_evidence_keeps_original_source_and_dated_snapshot ... ok
+test woodflow::mill_lot::tests::missing_card_and_swapped_debtor_proceeds_caught_even_with_equal_total ... ok
+test woodflow::mill_lot::tests::residue_distinct_services_allowed_and_repeated_service_refuses_172 ... ok
+test woodflow::mill_lot::tests::split_rounding_residual_and_permutation_conservation ... ok
+test woodflow::mill_lot::tests::twelve_green_tonnes_at_25pct_wet_equals_9_dry_and_one_third_dry_basis ... ok
+test woodflow::sort_compliance::tests::compliance_domain_and_scheme_boundaries_refuse ... ok
+test woodflow::refusal_adapter_tests::haul_error_maps_to_owned_refusal ... ok
+test woodflow::sort_compliance::tests::keyed_draws_are_deterministic_and_conserve_every_pair ... ok
+test woodflow::sort_compliance::tests::pinned_known_answer_reproduces_to_the_exact_cent ... ok
+test value::stand_cash::posterior::tests::unreduced_posterior_mass_matches_core_half_even ... ok
+test regime::gate_legal::tests::legal01_order_invariance_property ... ok
+test market::process::tests::regimes_and_seasons_use_mean_corrected_levels_not_annual_diffusion ... ok
+test regime::compile::tests::thinning_support_preserves_strict_diameter_ties_and_release_bins ... ok
+test market::process::tests::four_variants_replay_and_resume_without_rounding_or_key_reuse ... ok
+
+test result: ok. 177 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+     Running tests/allocation.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/2e13d956e6abff46/out/allocation-2e13d956e6abff46)
+
+running 20 tests
+test absent_routes_leave_cut_stranded_without_fabricated_distance ... ok
+test coarse_cut_input_keeps_fractional_fill_and_stranded_exact ... ok
+test closed_outlet_preserves_cut_and_refuses_double_capacity_buckets ... ok
+test deferred_standing_never_becomes_stranded_and_repeated_cut_rows_count_once_each ... ok
+test distinct_realized_landings_cannot_reuse_one_unit_route_origin ... ok
+test exact_normalized_netback_breaks_cent_ties_and_equal_values_use_node_order ... ok
+test headroom_rounds_once_and_keeps_exact_raw_value_and_record ... ok
+test exactly_zero_netback_fills_but_rounded_radius_tiny_negative_never_fills ... ok
+test overlapping_known_curtailments_and_input_or_work_exhaustion_fail_without_result ... ok
+test raw_binary64_cut_and_headroom_require_explicit_prior_quantization ... ok
+test negative_zero_capacity_and_all_gap_routes_still_validate_money_context ... ok
+test scope_dates_product_pairing_and_temporal_stock_inconsistency_refuse ... ok
+test road_closure_and_current_month_are_respected ... ok
+test skipped_routes_still_validate_physical_method ... ok
+test two_eighty_cuts_share_one_hundred_globally_in_unit_order ... ok
+test unit_order_precedes_global_profit_optimization ... ok
+test known_assumptions_taint_each_fill_not_only_the_report ... ok
+test closure_availability_precedes_effective_day_filtering ... ok
+test plan_thousand_equals_five_hundred_plus_one_hundred_plus_four_hundred_stranded ... ok
+test input_permutations_preserve_record_identity_and_duplicate_routes_refuse ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/allocation_custody.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/b7744a6760bdde40/out/allocation_custody-b7744a6760bdde40)
+
+running 14 tests
+test deferred_only_and_empty_scenarios_create_no_cut_lots ... ok
+test merged_stranded_lot_retains_each_units_cut_age_and_independent_value_outcome ... ok
+test oversized_world_field_is_refused_before_canonical_materialization ... ok
+test allocation_assumptions_survive_unsplit_assigned_and_stranded_lots ... ok
+test mismatched_stock_is_refused_without_mutating_the_allocation ... ok
+test oldest_cut_policy_selects_the_actual_source_cohort_without_resetting_clocks ... ok
+test full_world_identity_changes_custody_and_source_identities ... ok
+test world_copy_budget_uses_encoded_bytes_including_control_escapes ... ok
+test fractional_fills_conserve_exact_source_quantity_without_rounding ... ok
+test numerically_equal_binary64_replacements_cannot_bypass_admission ... ok
+test allocation_assignments_and_stranded_stock_all_remain_at_the_landing ... ok
+test repeated_source_rows_count_separately_and_input_permutations_preserve_identity ... ok
+test zero_work_returns_no_partial_custody_state ... ok
+test repeated_world_identity_is_bounded_before_source_lots_are_cloned ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/basket.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/d7d3d5ee3ba9c1e3/out/basket-d7d3d5ee3ba9c1e3)
+
+running 27 tests
+test explicit_zero_receipt_mass_does_not_change_hhi_with_unknown_route ... ok
+test exact_work_budget_does_not_return_partial_concentration ... ok
+test common_mass_scaling_leaves_concentration_unchanged ... ok
+test full_quantity_definition_product_and_receipt_window_are_required ... ok
+test closure_shock_has_fixed_prices_and_does_not_mutate_baseline ... ok
+test partial_curtailment_keeps_receipts_and_zero_removes_outlet ... ok
+test known_revision_replaces_date_without_future_revision_leakage ... ok
+test event_forks_cycles_unknown_targets_and_ambiguous_order_refuse ... ok
+test receipt_window_cannot_follow_the_operational_instant ... ok
+test conflicting_facility_openings_and_preopening_operations_refuse ... ok
+test missing_unavailable_and_zero_receipts_are_different ... ok
+test residue_loss_is_separate_from_primary_operations_and_reopening ... ok
+test route_and_economics_pair_cannot_be_relabelled ... ok
+test route_economics_availability_and_unknown_nodes_control_reachability ... ok
+test facility_closure_applies_to_every_alias_for_events_and_shocks ... ok
+test structural_failures_are_not_hidden_by_unavailable_rows ... ok
+test seasonal_network_gaps_remain_explicit ... ok
+test same_time_corroborating_facility_events_preserve_both_sources ... ok
+test permutations_keep_canonical_receipts_and_shocks_identical ... ok
+test unavailable_closure_is_filtered_before_effective_date ... ok
+test unknown_reachability_cannot_manufacture_monopoly_concentration ... ok
+test unattached_outlet_and_outside_roster_are_unknown_not_closed ... ok
+test shared_facilities_are_grouped_before_squaring ... ok
+test unseen_outlet_cannot_be_targeted_by_counterfactual_shock ... ok
+test unknown_alias_mapping_cannot_apply_an_event_to_a_known_facility ... ok
+test unknown_fringe_is_not_zero_even_if_retained_outlets_are_closed ... ok
+test plan_five_retained_plus_capped_fringe_keeps_mass_and_exact_bounds ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/bucking.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/c941bb8a95b1f4c1/out/bucking-c941bb8a95b1f4c1)
+
+running 29 tests
+test all_selection_evidence_is_retained_and_influences_pattern_identity ... ok
+test ample_capacity_certifies_the_optimum_without_enumerating_usage_subsets ... ok
+test full_path_ties_and_destinations_products_and_arc_ids_are_canonical ... ok
+test binary64_origin_negative_quantity_and_invalid_arcs_refuse_at_admission ... ok
+test exact_sum_can_exceed_minor_unit_storage_until_the_explicit_export ... ok
+test greedy_uses_complete_paths_and_never_fabricates_a_dead_end_completion ... ok
+test alternative_draws_stay_separate_and_duplicate_stem_draw_refuses_160 ... ok
+test identical_draw_numbers_in_distinct_world_conditions_have_distinct_identity ... ok
+test malformed_cap_graph_and_exhausted_work_are_distinct_from_infeasibility ... ok
+test immutable_unit_and_accounting_definitions_are_rechecked_at_use_and_export ... ok
+test mass_without_a_positive_physical_definition_is_not_admitted ... ok
+test imported_log_rule_definitions_are_retained_and_never_silently_reinterpreted ... ok
+test negative_complete_paths_are_not_replaced_by_an_implicit_zero_sink ... ok
+test one_saw_quota_is_shared_across_stems_and_resets_between_draws ... ok
+test plan_toy_pays_29_while_complete_greedy_pays_23 ... ok
+test quantity_and_value_weights_are_exact_and_round_only_on_explicit_export ... ok
+test positive_value_scaling_preserves_pattern_and_new_destination_cannot_reduce_it ... ok
+test quota_fallback_can_reach_the_bound_via_a_different_equal_value_path ... ok
+test replay_bytes_are_permutation_stable_and_include_full_inputs ... ok
+test twelve_explicit_dags_match_independent_exhaustive_values_and_paths ... ok
+test unused_arc_quantity_basis_and_method_are_not_ignored ... ok
+test long_admissions_remain_supported_below_the_repeated_output_bound ... ok
+test unused_negative_or_disconnected_arcs_still_require_full_money_context ... ok
+test quota_dp_matches_joint_exhaustion_with_fractional_weights_and_alt_cut_stations ... ok
+test canonical_byte_budget_counts_every_repeated_arc_before_expansion ... ok
+test graph_quota_output_preflight_bounds_both_fast_path_and_sparse_fallback ... ok
+test resources_duplicate_arcs_bounds_and_nonpositive_weight_refuse_atomically ... ok
+test compact_quota_outputs_still_support_the_full_draw_roster ... ok
+test generated_dags_match_path_enumeration_and_dp_never_loses_to_greedy ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/bucking_quota.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/c04bca0bff0d28dc/out/bucking_quota-c04bca0bff0d28dc)
+
+running 25 tests
+test canonical_ties_and_replay_are_invariant_to_every_input_permutation ... ok
+test all_losing_paths_are_checked_for_unknown_partial_repeated_and_reversed_arcs ... ok
+test every_losing_path_requires_a_finite_destination_quota ... ok
+test exact_weights_fractions_and_export_are_applied_once ... ok
+test full_path_canonical_tie_is_not_first_input_or_only_first_arc ... ok
+test explicit_waste_with_no_quotas_keeps_negative_complete_values ... ok
+test capacity_adds_repeated_destinations_inside_a_complete_pattern ... ok
+test full_outlet_product_identity_separates_buckets_and_duplicates_refuse ... ok
+test evidence_from_competing_stems_slates_and_unused_quotas_limits_selected_rows ... ok
+test complete_direct_slates_agree_with_the_all_graph_quota_solver ... ok
+test restricted_slates_and_required_caps_keep_their_distinct_documented_semantics ... ok
+test search_budget_is_shared_by_independent_draws ... ok
+test search_exhaustion_after_an_incumbent_returns_no_result ... ok
+test source_changes_world_conditions_and_slate_restrictions_change_selection_identity ... ok
+test high_value_graph_path_outside_the_slate_is_not_generated ... ok
+test later_draw_invalidity_refuses_before_any_search_result ... ok
+test infeasible_complete_slates_do_not_drop_stems_or_invent_waste ... ok
+test plan_two_stems_compete_for_one_sawlog_unit_and_pay_52 ... ok
+test resource_rosters_repeat_references_and_duplicate_stem_draw_are_bounded ... ok
+test unused_graph_arcs_cannot_smuggle_different_money_or_quantity_contexts ... ok
+test two_bucket_greedy_trap_is_solved_jointly ... ok
+test independent_draws_each_receive_the_full_capacity ... ok
+test unused_zero_quota_still_requires_exact_origin_and_full_measurement_context ... ok
+test thirty_two_independent_exhaustive_slate_fixtures_match_values_and_ties ... ok
+test repeated_quota_admissions_are_bounded_before_replay_expansion ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.53s
+
+     Running tests/cash_merge.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/f9cf89ab7f653e80/out/cash_merge-f9cf89ab7f653e80)
+
+running 16 tests
+test explicit_carry_costs_survive_merge_and_require_the_existing_dcf_carry_choice ... ok
+test bounded_merge_is_all_or_none_and_its_exact_admission_budget_replays ... ok
+test even_empty_scenarios_cannot_mix_draws_or_accept_an_unrelated_terminal_draw ... ok
+test owner_receipts_and_expenses_reach_one_partial_value_with_all_sources_retained ... ok
+test cumulative_contract_snapshots_conflict_even_with_different_replay_ids_or_no_receipts ... ok
+test duplicate_parent_and_any_nested_leaf_overlap_refuse_instead_of_adding_cash ... ok
+test frozen_scale_survives_both_empty_and_nested_merges ... ok
+test one_actual_receipt_cannot_be_relabelled_under_two_contracts ... ok
+test original_leaf_provenance_and_bytes_do_not_depend_on_order_or_union_grouping ... ok
+test revised_aggregate_sources_cannot_reintroduce_the_same_cost_contribution ... ok
+test supplied_expense_admission_refuses_income_realized_tags_duplicate_sources_and_future_evidence ... ok
+test total_support_world_truth_unit_and_economic_basis_are_never_implicitly_converted ... ok
+test unchecked_supplied_cash_and_empty_parent_rosters_cannot_acquire_checked_lineage ... ok
+test zero_cut_hold_has_real_provenance_and_remains_incomplete_inventory_value ... ok
+test projected_sale_and_actual_contract_receipts_cannot_double_count_across_lanes ... ok
+test same_physical_wood_cannot_be_added_twice_under_alternative_owner_prices ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/clearing.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/b2375d354769ffba/out/clearing-b2375d354769ffba)
+
+running 17 tests
+test external_limit_clips_the_domain_without_moving_knots ... ok
+test half_even_signed_ties_and_zero_quantity_do_not_round_early ... ok
+test first_crossing_and_least_overlap_do_not_require_monotone_prices ... ok
+test changing_a_numeric_unit_definition_is_refused_at_solve_and_export ... ok
+test every_later_knot_is_checked_before_an_early_no_trade_or_crossing ... ok
+test accounting_scale_is_pinned_across_input_admission_solve_and_export ... ok
+test full_log_rule_and_merchandising_admissions_survive_solving_and_export ... ok
+test external_limit_validates_before_no_trade_and_respects_nonmonotone_curves ... ok
+test currencies_versions_and_economic_bases_do_not_mix ... ok
+test plan_rounding_retains_exact_inputs_and_one_record_per_output ... ok
+test malformed_domains_and_unbounded_input_counts_are_refused ... ok
+test no_trade_and_shorter_capacity_keep_price_bands_without_fabricated_trade ... ok
+test work_limits_cover_admission_clearing_and_rounding ... ok
+test independent_pairwise_segment_oracle_matches_every_disposition ... ok
+test plan_baselines_and_shifted_prices_are_exactly_distinct ... ok
+test redundant_knots_and_equivalent_decimal_scales_preserve_the_result ... ok
+test support_denominator_mass_basis_and_method_edition_must_match ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/contract_cash_extension.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/913d3dd13df5899c/out/contract_cash_extension-913d3dd13df5899c)
+
+running 20 tests
+test a_late_payment_uses_actual_settlement_after_the_contract_operational_window ... ok
+test an_empty_extension_retains_later_knowledge_and_weakest_replay_evidence ... ok
+test cumulative_through_and_knowledge_times_must_both_be_monotone ... ok
+test changed_currency_scales_are_refused_at_construction_merge_and_dcf ... ok
+test changed_old_evidence_or_same_time_event_order_also_breaks_the_exact_prefix ... ok
+test even_unused_product_registry_declarations_cannot_change_across_the_prefix ... ok
+test a_replayed_currency_change_cannot_extend_the_original_report ... ok
+test a_new_replay_cannot_replace_original_terms_or_contract_identity ... ok
+test a_duplicate_source_occurrence_never_becomes_a_checked_later_report ... ok
+test identical_replay_extension_has_zero_rows_and_retains_its_explicit_ancestry ... ok
+test genuine_future_installments_enter_once_with_original_occurrence_ids_and_dates ... ok
+test changed_or_omitted_old_events_are_not_a_replay_extension ... ok
+test extension_admission_budget_accounts_for_input_and_proof_bytes_exactly ... ok
+test ordinary_unextended_replays_and_merges_retain_their_original_record_shape ... ok
+test original_full_replay_and_any_same_contract_extension_remain_exclusive ... ok
+test distinct_receipts_can_share_documentary_evidence_and_equal_amounts ... ok
+test newly_introduced_backdated_or_exact_cutoff_receipts_cannot_be_tail_revenue ... ok
+test original_handoff_payment_is_excluded_while_later_actual_payment_is_retained ... ok
+test extension_provenance_survives_nested_flattening_and_direct_dcf ... ok
+test partial_principal_and_holdback_releases_conserve_every_receipt ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/contract_continuation_extension.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/50b83c88684b9739/out/contract_continuation_extension-50b83c88684b9739)
+
+running 8 tests
+test exact_work_budget_is_enforced_before_history_decoding ... ok
+test post_horizon_invoices_recognition_and_actual_payment_extend_one_contract ... ok
+test backward_report_boundaries_still_refuse ... ok
+test unchanged_history_may_advance_through_time_without_creating_cash ... ok
+test original_boundary_events_are_retained_and_later_payment_is_admitted_once ... ok
+test changed_old_invoice_and_receipt_history_cannot_be_replaced_by_matching_totals ... ok
+test noncash_recognition_cannot_be_backfilled_across_the_closed_horizon ... ok
+test new_invoice_at_or_before_closed_horizon_is_not_a_continuation ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/contracts.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/30c4b14d4c92d157/out/contracts-30c4b14d4c92d157)
+
+running 21 tests
+test accepted_and_invoiced_quantity_does_not_invent_recognition_or_cash ... ok
+test gross_is_rounded_once_and_holdback_uses_the_invoiced_gross ... ok
+test complete_input_evidence_and_event_order_are_bound_into_reproducible_receipts ... ok
+test equal_time_events_follow_supplied_order_without_digest_sorting ... ok
+test future_evidence_late_events_and_backwards_time_fail_atomically ... ok
+test overpayment_excess_holdback_and_negative_cash_are_refused ... ok
+test one_shared_advance_is_applied_once_across_invoices_with_partial_cash_and_holdback ... ok
+test advance_credit_cannot_be_reused_or_applied_to_a_holdback ... ok
+test event_source_and_invoice_ids_each_block_duplicate_application ... ok
+test a_valid_source_can_be_billed_later_but_source_dates_cannot_escape_the_contract ... ok
+test lump_sum_needs_no_fabricated_product_and_cannot_be_invoiced_per_load_or_twice ... ok
+test sale_forms_require_their_actual_supplied_billing_basis ... ok
+test supplied_recognition_is_source_joined_and_still_not_cash ... ok
+test zero_and_unapplied_money_still_require_full_economic_context ... ok
+test recognition_is_bounded_and_requires_an_existing_invoice ... ok
+test price_denominator_is_an_exact_quantity_not_an_assumed_single_unit ... ok
+test unapplied_advance_is_cash_and_credit_not_extra_invoiced_revenue ... ok
+test plan_net_zero_and_net_sixty_have_equal_accrual_but_actual_date_cash_pv_differs ... ok
+test net_day_overflow_is_refused_instead_of_inventing_a_due_date ... ok
+test zero_quantity_cannot_bypass_unit_method_or_product_matching ... ok
+test resource_limits_and_late_overflow_produce_no_partial_cash_report ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/custody.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/24df4e38fa25b348/out/custody-24df4e38fa25b348)
+
+running 24 tests
+test current_snapshot_validity_binds_movement_time_without_restarting_cut_clock ... ok
+test complete_world_identity_is_checked_including_sim_commitment ... ok
+test exact_fractional_splits_and_merges_need_no_rounding ... ok
+test chronological_order_availability_and_as_of_regressions_refuse ... ok
+test binary64_origin_is_rejected_before_fraction_reconstruction ... ok
+test accepted_delivery_and_dated_disposal_account_for_every_exit ... ok
+test failure_after_a_valid_event_is_atomic ... ok
+test evidence_and_original_sources_survive_replay_and_change_record_identity ... ok
+test duplicate_ids_events_and_replayed_events_refuse ... ok
+test declared_physical_method_and_unit_admissions_are_never_silently_changed ... ok
+test expiry_or_elapsed_time_never_erases_physical_stock ... ok
+test merge_preserves_unequal_original_cut_clocks_and_original_sources ... ok
+test physical_creation_and_original_source_availability_are_checked ... ok
+test merge_rejects_location_stage_product_and_duplicate_input_conflicts ... ok
+test route_endpoints_must_match_current_stock_location ... ok
+test stage_moves_preserve_quantity_source_and_causal_start ... ok
+test scale_and_rejection_add_history_without_changing_stock ... ok
+test retired_ids_cannot_be_used_or_resurrected_and_unknown_ids_are_distinct ... ok
+test mixed_cohort_split_requires_explicit_conserving_attribution ... ok
+test input_and_work_bounds_refuse_without_partial_state ... ok
+test unexplained_closing_decreases_refuse_167_and_surpluses_refuse_165 ... ok
+test twelve_planted_split_residuals_refuse_owner_code_and_never_mutate_opening ... ok
+test independent_input_order_preserves_canonical_identity_but_event_order_is_bound ... ok
+test twelve_distinct_split_merge_chains_conserve_sources_and_physical_stock ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/custody_extension.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/884f706a4ea16548/out/custody_extension-884f706a4ea16548)
+
+running 6 tests
+test unchanged_inventory_and_accepted_exits_survive_time_advance_with_exact_budget ... ok
+test world_coordinate_and_snapshot_boundaries_cannot_be_replaced ... ok
+test replacement_openings_cannot_erase_sources_resurrect_stock_or_seed_new_quantity ... ok
+test new_events_at_or_before_the_closed_boundary_are_not_a_continuation ... ok
+test equivalent_current_inventory_does_not_allow_rewriting_or_reordering_old_events ... ok
+test inherited_stock_can_split_move_deliver_and_dispose_without_losing_ancestry ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/dated_dcf.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/cf3b5ad5b69f195c/out/dated_dcf-cf3b5ad5b69f195c)
+
+running 21 tests
+test canonical_order_preserves_scenario_duplicates_and_large_signed_cancellation ... ok
+test absent_continuation_is_partial_and_cannot_be_requested_as_total ... ok
+test evidence_cannot_improve_and_changed_source_changes_identity ... ok
+test imported_contract_totals_cannot_be_relabelled_as_cash_per_acre ... ok
+test disjoint_terminal_scopes_cover_only_the_declared_roster ... ok
+test dates_availability_and_terminal_carry_are_enforced_before_discounting ... ok
+test included_carry_is_explicit_dated_cash_and_never_added_automatically ... ok
+test alternative_scenario_cash_is_not_additive_but_repeated_rows_on_one_draw_are ... ok
+test contract_reports_without_receipts_still_require_replay_availability ... ok
+test a_realized_occurrence_cannot_be_duplicated_or_known_before_settlement ... ok
+test integer_year_known_answer_with_separate_terminal_and_exact_proof ... ok
+test realized_cash_can_be_combined_with_one_explicit_future_scenario ... ok
+test recorded_discount_input_and_proof_are_reproducible ... ok
+test receiptless_contract_evidence_cannot_be_upgraded_by_zero_cash_or_a_terminal_mark ... ok
+test contract_replay_values_settlement_dates_not_invoices_recognition_or_due_dates ... ok
+test request_money_context_and_work_budget_cannot_be_bypassed ... ok
+test sale_extinguishes_scope_and_overlapping_terminal_value_is_refused ... ok
+test total_rounds_original_cash_once_instead_of_summing_rounded_components ... ok
+test terminal_only_portfolios_cannot_combine_alternative_scenarios ... ok
+test terminal_scenarios_join_the_cash_draw_and_deterministic_marks_remain_explicit ... ok
+test rate_availability_is_checked_at_the_boundary_and_retained_in_identity ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/decision_cards.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/cefb087ec26cb446/out/decision_cards-cefb087ec26cb446)
+
+running 1 test
+test decision_cards_end_to_end_six_steps_and_ka_controls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/degrade.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/7d1a8a47c2ef69c1/out/degrade-7d1a8a47c2ef69c1)
+
+running 18 tests
+test method_and_unit_mismatch_are_out_of_domain_without_implicit_conversion ... ok
+test audit_binds_unused_rules_sources_and_full_context_but_not_roster_order ... ok
+test cohort_results_keep_assumptions_from_the_containing_lots_history ... ok
+test causal_month_selects_season_even_after_calendar_and_year_changes ... ok
+test no_field_rule_never_invents_fresh_value_and_fixture_rules_stay_sim_only ... ok
+test missing_lower_product_is_indeterminate_until_expiry_not_original_price ... ok
+test factor_is_monotone_on_the_original_product_interval ... ok
+test stage_move_and_mixed_clock_merge_preserve_original_cohorts ... ok
+test warm_and_cool_plan_answers_preserve_every_physical_unit ... ok
+test split_then_merge_does_not_make_a_newer_cohort ... ok
+test ambiguous_rules_are_errors_even_when_identical_or_after_first_valid_cohort ... ok
+test fractional_days_and_every_transition_boundary_are_exact ... ok
+test stale_unit_in_unused_rule_is_refused_before_projection ... ok
+test returning_to_a_location_does_not_restore_its_old_snapshot_boundary ... ok
+test world_bound_rule_requires_full_world_identity ... ok
+test curves_are_checked_and_clamp_exactly_at_zero ... ok
+test work_roster_and_record_bounds_return_errors_without_partial_output ... ok
+test yard_snapshot_cannot_apply_its_rule_before_arrival ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/delivery_invoicing.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/4e1f0bae74485a6c/out/delivery_invoicing-4e1f0bae74485a6c)
+
+running 21 tests
+test original_source_and_snapshot_availability_are_enforced ... ok
+test later_invoice_failure_returns_no_partial_result_and_preserves_custody ... ok
+test existing_invoices_and_payments_reconcile_without_regenerating_their_events ... ok
+test duplicate_sources_remain_duplicates_after_a_snapshot_or_invoice_identity_changes ... ok
+test advance_only_history_binds_empty_custody_without_inventing_an_invoice_or_delivery ... ok
+test reconciliation_keeps_world_price_form_snapshot_and_context_guards_without_invoices ... ok
+test accepted_custody_drives_exact_invoice_with_no_retyped_quantity_or_cash ... ok
+test prior_verified_invoice_and_distinct_delivery_replay_without_double_counting ... ok
+test rebind_to_a_later_custody_snapshot_adds_no_cash_or_financial_events ... ok
+test active_rejected_and_disposed_wood_cannot_generate_delivery_invoices ... ok
+test reconciled_advance_remains_one_cash_receipt_when_later_consumed_by_an_invoice ... ok
+test actual_measurement_method_and_complete_money_coordinate_are_preserved ... ok
+test reconciliation_refuses_new_invoice_instructions_and_exhausted_work_atomically ... ok
+test source_declarations_and_weak_physical_evidence_remain_bound ... ok
+test supplied_advance_offsets_and_holdbacks_flow_through_existing_cash_replay ... ok
+test resource_limits_precede_history_copies_and_budget_is_shared ... ok
+test reconciliation_preserves_financial_prefix_or_refuses_overstated_delivery_evidence ... ok
+test renamed_ancestor_aggregate_and_changed_prior_invoice_sources_are_refused ... ok
+test reconciliation_rechecks_every_prior_invoice_against_exact_retained_delivery ... ok
+test wrong_world_destination_product_or_sale_form_is_refused ... ok
+test two_deliveries_reconcile_cash_and_reject_rebilling ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/fleet_allocation.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/972282e31c335028/out/fleet_allocation-972282e31c335028)
+
+running 18 tests
+test complete_method_and_unit_identity_are_checked_even_for_zero_capacity ... ok
+test every_trafficable_day_must_be_mapped_within_the_exact_period ... ok
+test duplicate_fleet_day_refuses_within_and_between_rows ... ok
+test actual_dates_must_belong_to_the_supplied_operating_season ... ok
+test future_fleet_evidence_is_refused_even_when_the_fleet_is_empty ... ok
+test capacity_quantization_floors_once_and_preserves_the_exact_remainder ... ok
+test empty_fleet_is_zero_but_absent_fleet_preserves_the_original_scenario ... ok
+test roster_and_arithmetic_limits_refuse_without_a_partial_allocation ... ok
+test one_fleet_bucket_is_shared_across_all_outlets ... ok
+test incomplete_trips_never_become_available_capacity ... ok
+test constrained_allocation_still_materializes_all_cut_stock_in_custody ... ok
+test period_cap_explicitly_omits_daily_outlet_overlap_and_physical_feasibility ... ok
+test changing_dates_or_mapping_evidence_changes_bound_identity ... ok
+test the_same_fleet_can_supply_disjoint_explicit_dates ... ok
+test queue_shock_changes_whole_trip_capacity_and_stranded_stock ... ok
+test unused_fleet_capacity_remains_after_outlet_buckets_fill ... ok
+test row_order_and_date_order_do_not_change_identity ... ok
+test shared_fleet_is_not_reset_for_the_next_unit ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/fs3_company.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/33f469450ef6e2e8/out/fs3_company-33f469450ef6e2e8)
+
+running 4 tests
+test cvar_allows_negative_zeta_choice_identity_handles_reversed_ids_and_buyer_refuses_cross_offset ... ok
+test lender_calendar_fails_unavailable_ratios_and_alternatives_enforce_185_191_198 ... ok
+test obligations_retains_unknown_exposure_and_close_refuses_unapproved_workpaper ... ok
+test opening_cash_blocks_stale_superseded_and_non_balance_certs_while_allowing_historical_replay ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/funded_search.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/75270e2ea8b5fd02/out/funded_search-75270e2ea8b5fd02)
+
+running 18 tests
+test funded_capacity_sweep_preserves_floor_and_product_rows ... ok
+test committed_offer_keeps_harvest_gap_through_settlement_repricing ... ok
+test harvest_gap_includes_both_endpoints_and_later_unpriced_cuts_on_either_arm ... ok
+test moving_a_receipt_removes_funding_but_keeps_total_value ... ok
+test capacity_winner_affordable_alternative_idle_and_binding_minimum ... ok
+test offer_can_enable_a_required_cut_and_repricing_can_make_it_unaffordable ... ok
+test harvest_gap_refuses_bad_pairs_and_changed_limits_and_preserves_infeasibility ... ok
+test required_prescriptions_keep_their_costs_and_never_invent_an_idle_alternative ... ok
+test opening_cash_sweep_skips_whole_intervals_and_shares_the_node_limit ... ok
+test rounded_pv_tie_still_changes_the_opening_assignment ... ok
+test unavoidable_costs_early_surpluses_and_checked_limits ... ok
+test priced_capacity_preserves_exact_order_and_the_base_search_limit ... ok
+test paid_capacity_cannot_be_refunded_when_costs_rise ... ok
+test offer_opening_ranges_include_the_fee_and_share_all_nodes ... ok
+test upfront_fee_can_select_a_schedule_absent_from_the_capacity_sweep ... ok
+test compare_every_assignment_with_fixed_treatments_and_overlapping_harvest_restrictions ... ok
+test compare_every_assignment_on_small_signed_schedules ... ok
+test compare_every_assignment_with_two_overlapping_harvest_restrictions ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.16s
+
+     Running tests/gate_reg_ka_01.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/9624077c7f9f971a/out/gate_reg_ka_01-9624077c7f9f971a)
+
+running 17 tests
+test gate_reg_ka_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_ka_01
+test ka01_flip_unthinned_2274_18 ... ok
+test ka01_lev_ka1a_pm ... ok
+test ka01_flip_thinned_2279_34 ... ok
+test ka01_lev_ka1b_pm ... ok
+test ka01_carry_unstated_147_exit2 ... ok
+test ka01_thin_breakeven_2451_70 ... ok
+test ka01_fs14a_foil_indeterminate ... ok
+test ka01_cash_from_value_layer ... ok
+test ka01_replant_plant_names_species ... ok
+test ka01_exact_rationals_no_float ... ok
+test ka01_alt_table_thinned_27_by_0_07 ... ok
+test ka01_tstar_unthinned_28_by_1_66 ... ok
+test ka01_undebited_yield_145 ... ok
+test ka01_carry_leaves_tstar ... ok
+test ka01_tstar_thinned_28_by_2_86 ... ok
+test ka01_metamorphic_positive_cash_scaling ... ok
+
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.78s
+
+     Running tests/gate_reg_search_01.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/a3aec4b06f25aa1c/out/gate_reg_search_01-a3aec4b06f25aa1c)
+
+running 12 tests
+test gate_reg_search_01 ... ignored, gate runner invoked explicitly via --ignored gate_reg_search_01
+test search01_grammar_plant_actions_name_species ... ok
+test search01_seed_root_from_domain ... ok
+test search01_4097_specs_139_exit2 ... ok
+test search01_uncarded_143_per_spec ... ok
+test search01_spec_draw_count_98816 ... ok
+test search01_holdout_plant_changes_estimate_not_winner ... ok
+test search01_holdout_independence_property ... ok
+test search01_exact_tstar_28_by_1_66 ... ok
+test search01_race_bias_logged ... ok
+test search01_all_eight_retained_ge_180_of_200 ... ok
+test search01_null_holdout_mean_within_2_576se ... ok
+
+test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 8.82s
+
+     Running tests/harvest_bucking.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/886358a034e1ad58/out/harvest_bucking-886358a034e1ad58)
+
+running 18 tests
+test even_all_measured_input_declarations_produce_at_most_derived_evidence ... ok
+test committed_cut_survives_profile_failure_and_remains_retryable ... ok
+test exact_area_admission_and_registered_imperial_factors_are_required ... ok
+test budgets_and_ratio_overflow_never_partially_debit_a_stand ... ok
+test partial_cut_expansion_uses_exact_packed_endpoints_not_requested_share ... ok
+test profile_geometry_and_candidate_endpoints_must_match ... ok
+test missing_top_waste_and_incompatible_money_fail_before_any_removal ... ok
+test growth_tree_removals_reach_dp_with_exact_expansion_and_actual_debit ... ok
+test committed_cut_and_atomic_cut_share_exact_bucking_identity ... ok
+test committed_cut_keeps_original_removal_after_later_stand_changes ... ok
+test cross_world_date_opening_and_tree_geometry_bindings_are_checked ... ok
+test profile_roster_must_be_unique_complete_and_only_removed_records ... ok
+test stale_or_wrong_context_cut_cannot_mint_a_committed_receipt ... ok
+test unsupported_damage_and_defects_refuse_the_entire_harvest ... ok
+test stale_prepared_cut_cannot_create_another_buck_or_change_the_new_stand ... ok
+test pure_hold_creates_no_saleable_stems ... ok
+test thinning_growth_mortality_and_final_buck_never_reintroduce_removed_stems ... ok
+test input_order_is_canonical_and_source_changes_are_bound ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/harvest_custody.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/66d18ba989717514/out/harvest_custody-66d18ba989717514)
+
+running 17 tests
+test allocation_stocks_use_only_this_products_new_commercial_lots ... ok
+test bounded_work_never_returns_partial_ingress ... ok
+test chronology_and_unavailable_cut_sources_refuse_without_a_next_state ... ok
+test deterministic_receipts_retain_exact_selected_product_and_source ... ok
+test annual_cycle_cut_enters_custody_without_cutting_grown_survivors ... ok
+test custody_extension_retains_exact_harvest_ingress_even_after_all_lots_exit ... ok
+test custody_extension_checks_harvest_time_even_when_no_sale_lot_exists ... ok
+test alternative_profiles_and_prices_do_not_create_another_physical_harvest ... ok
+test conflicting_prescriptions_from_same_opening_cannot_add_stock_twice ... ok
+test full_world_and_measurement_coordinate_must_match ... ok
+test one_history_rejects_reentry_with_edited_landing_and_availability ... ok
+test weighted_selected_outputs_enter_once_and_waste_remains_separate ... ok
+test split_delivery_preserves_ingress_fence_and_original_cut_clock ... ok
+test waste_only_output_never_creates_sale_lots_and_always_keeps_source_fence ... ok
+test selected_lot_drives_acceptance_invoice_actual_cash_and_dated_value ... ok
+test fence_and_residue_survive_when_every_sale_lot_has_been_delivered ... ok
+test later_harvest_retains_prior_delivery_history_and_source_clocks ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/harvest_path.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/d56917c0c7bf2370/out/harvest_path-d56917c0c7bf2370)
+
+running 12 tests
+test executes_once_and_separates_realized_from_expected_gain ... ok
+test immediate_cut_keeps_included_carry_explicit_without_charging_a_year ... ok
+test exact_lev_survives_replay_and_export_reports_its_quantization ... ok
+test exhaustive_path_weighting_reproduces_bellman_and_fixed_values ... ok
+test annual_dates_follow_the_declared_day_count_across_leap_years ... ok
+test ties_are_explicit_and_terminal_cut_overrides_hold_tie ... ok
+test explicit_resource_limits_refuse_without_partial_output ... ok
+test canonical_replay_retains_sources_and_is_stable_under_law_permutations ... ok
+test validates_full_path_even_after_both_policies_stop ... ok
+test end_of_year_carry_and_bare_mark_reconcile_to_dated_dcf ... ok
+test cannot_backdate_the_complete_replay_proof_or_learn_the_policy_late ... ok
+test policy_never_uses_future_realizations_and_can_lose_on_a_path ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/harvest_price.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/a0bf612b360f7dfd/out/harvest_price-a0bf612b360f7dfd)
+
+running 7 tests
+test only_a_strict_gain_can_displace_retention_even_when_both_round_to_zero ... ok
+test retention_reoptimizes_other_products_and_detects_forced_sales ... ok
+test displayed_value_can_meet_the_target_one_cent_before_the_exact_value ... ok
+test the_price_can_fund_a_later_cut_but_never_a_same_day_cost ... ok
+test round_product_settlements_before_comparing_exact_property_value ... ok
+test invalid_original_terms_and_exhausted_search_never_produce_a_price ... ok
+test every_price_offer_and_assignment_against_direct_integer_cash_and_value ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+
+     Running tests/harvest_regret.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/c05f81edd0adc7a6/out/harvest_regret-c05f81edd0adc7a6)
+
+running 6 tests
+test the_two_feasible_scenarios_can_require_different_purchases ... ok
+test a_fraction_of_a_cent_can_change_the_best_compromise ... ok
+test a_second_required_job_makes_waiting_to_assign_the_crew_essential ... ok
+test the_best_commitment_wins_neither_scenario ... ok
+test paid_options_replay_each_cash_schedule_and_refuse_bad_menus ... ok
+test every_schedule_and_purchase_against_two_integer_cash_ledgers ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.09s
+
+     Running tests/harvest_rows.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/d4c02cb7dcc2c322/out/harvest_rows-d4c02cb7dcc2c322)
+
+running 9 tests
+test complete_menus_find_the_best_later_prescription_with_required_actions ... ok
+test menu_floors_keep_lower_value_options_and_exact_fractional_ties ... ok
+test exact_ties_and_signed_fractional_objectives_are_preserved ... ok
+test menu_work_and_recursion_limits_never_masquerade_as_infeasibility ... ok
+test paired_entry_point_and_general_menus_return_the_same_decision ... ok
+test menu_validation_and_plan_replay_refuse_missing_or_foreign_choices ... ok
+test row_replay_rejects_incomplete_and_foreign_plans_and_checks_both_sides ... ok
+test row_search_agrees_with_independent_exhaustive_integer_oracle ... ok
+test variable_menus_match_exhaustive_values_rows_and_tie_priority ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/harvest_stock.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/187c4f0aa98b83c3/out/harvest_stock-187c4f0aa98b83c3)
+
+running 20 tests
+test cross_world_and_undeclared_coordinate_changes_refuse_before_any_stock ... ok
+test chronology_and_source_availability_cannot_regress_or_anticipate_evidence ... ok
+test cross_adapter::either_adapter_blocks_duplicate_repricing_and_alternative_physical_openings ... ok
+test conserving_splits_and_merges_keep_harvest_lineage_and_consumed_cut ... ok
+test alternative_cuts_cannot_spend_the_same_forest_opening_twice ... ok
+test every_source_retains_record_pattern_profile_evidence_and_original_cut_clock ... ok
+test cross_adapter::mixed_adapters_continue_one_residual_chain_and_preserve_both_waste_modes ... ok
+test custody_extension_requires_post_boundary_cut_on_the_stock_admission_path ... ok
+test missing_positive_waste_identity_refuses_the_whole_admission_and_retry_is_clean ... ok
+test canonical_upstream_reordering_keeps_stock_lineage_lot_ids_and_receipt_identical ... ok
+test exact_partial_cohort_stock_preserves_the_actual_packed_removal ... ok
+test resource_failures_leave_the_complete_opening_and_duplicate_guard_unchanged ... ok
+test duplicate_guard_survives_delivery_and_disposal_of_all_original_lots ... ok
+test selected_optimal_arcs_become_exact_landing_stock_once_without_reweighting ... ok
+test repricing_different_profiles_area_and_landing_cannot_mint_the_same_cut_again ... ok
+test zero_quantity_waste_keeps_a_line_without_inventing_stock_or_disposal ... ok
+test v1_snapshots_stay_v1_and_new_admissions_use_explicit_retained_v2_records ... ok
+test later_distinct_cut_appends_without_resetting_history_exits_or_source_clocks ... ok
+test sequential_cuts_from_the_committed_residual_are_admitted_once_each ... ok
+test cross_adapter::both_adapter_fences_survive_delivery_and_disposal_of_every_active_lot ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/haul.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/97b5258923c17cab/out/haul-97b5258923c17cab)
+
+running 21 tests
+test input_order_has_one_canonical_result_and_no_fabricated_transit_time ... ok
+test evidence_is_capped_and_hashes_bind_sources_and_all_route_inputs ... ok
+test distance_units_convert_by_exact_definitions_and_methods_remain_distinct ... ok
+test each_product_and_season_uses_its_own_inputs ... ok
+test known_gaps_are_preserved_and_absent_rosters_are_not_zero_distance ... ok
+test actual_route_distance_overrides_a_supplied_applicability_point ... ok
+test machine_cost::system_uses_each_throughput_and_rounds_only_after_summing ... ok
+test changed_immutable_unit_definition_is_not_reinterpreted ... ok
+test machine_cost::machine_rate_ka_enters_netback_with_band_and_provenance ... ok
+test machine_cost::booked_crew_unavailable_not_cheaper ... ok
+test machine_cost::outside_region_unavailable_throughput_and_incompatible_zero_cost_refuse ... ok
+test leg_units_not_names_control_the_equation_and_duplicates_remain ... ok
+test monetary_and_quantity_context_checks_include_every_zero_rate ... ok
+test millimetre_halfeven_boundary_preserves_the_exact_negative_margin ... ok
+test wide_cancellation_and_work_exhaustion_do_not_round_or_panic ... ok
+test independent_python_fraction_oracles_match_radius_freight_and_margin ... ok
+test seasonal_gap_is_partial_and_missing_domain_axes_refuse ... ok
+test no_positive_numerator_or_distance_rate_never_creates_an_economic_route ... ok
+test price_and_freight_monotonicity_and_explicit_zero_margin ... ok
+test six_legs_exact_netback_and_actual_seasonal_routes ... ok
+test quantity_denominators_normalize_explicitly_without_rounding ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/lev.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/0d5ab2742c289f06/out/lev-0d5ab2742c289f06)
+
+running 18 tests
+test currency_version_and_economic_basis_checks_include_zero_cash_and_carry ... ok
+test evidence_never_strengthens_and_all_provenance_is_bound ... ok
+test establishment_is_sunk_at_age_zero_and_repeats_only_at_harvest ... ok
+test denominator_constructor_checks_positivity_kind_basis_and_raw_method_identity ... ok
+test carry_subtracts_c_over_r_and_leaves_flip_thresholds_unchanged ... ok
+test comparison_rejects_rate_support_and_total_per_area_mixes ... ok
+test cash_density_denominators_retain_amount_unit_and_full_admitted_definition ... ok
+test hand_derived_two_year_cash_identity_and_end_year_carry ... ok
+test final_rounding_retains_exact_input_and_rejects_scale_redefinition ... ok
+test same_unit_id_with_a_different_definition_cannot_relabel_a_cash_density ... ok
+test invalid_domains_and_work_limits_refuse_without_partial_amounts ... ok
+test permutations_have_one_identity_but_duplicate_cash_is_not_removed ... ok
+test wide_same_date_cancellation_and_exact_vs_display_ties ... ok
+test terminal_proceeds_flip_thresholds_and_increment_semantics ... ok
+test positive_cash_scaling_preserves_values_and_rank ... ok
+test faustmann_optima_margins_and_explicit_carry ... ok
+test hundred_plan_answers_match_independent_present_value_oracle_exactly ... ok
+test age_state_dcf_reproduces_fs1_pay_as_cut ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/merchandising.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/209ae9d753bde2ab/out/merchandising-209ae9d753bde2ab)
+
+running 12 tests
+test canonical_receipt_retains_geometry_source_components_and_unselected_alternatives ... ok
+test binary_origin_log_quantity_is_not_reinterpreted_as_exact ... ok
+test qualified_stems_feed_shared_quota_solver_and_produce_52 ... ok
+test one_physical_log_can_qualify_twice_but_optimizer_selects_one_arc ... ok
+test duplicate_stems_prices_missing_candidates_and_work_exhaustion_fail_atomically ... ok
+test unqualified_sawlog_is_retained_as_a_rejection_while_pulp_remains_available ... ok
+test method_and_currency_mismatches_refuse_even_on_losing_alternatives ... ok
+test malformed_unused_candidates_and_rejected_prices_are_not_skipped ... ok
+test trim_kerf_are_consumed_but_do_not_count_toward_usable_product_length ... ok
+test weight_and_draws_are_preserved_without_expanding_tree_records ... ok
+test qualified_priced_segments_reproduce_plan_dp_29_versus_greedy_23 ... ok
+test oversize_stems_need_explicit_waste_instead_of_implicitly_disappearing ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/mill_lot_replay.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/91d2326632b96356/out/mill_lot_replay-91d2326632b96356)
+
+running 2 tests
+test undeclared_board_foot_basis_and_shared_limit_breach_refuse ... ok
+test whole_and_split_deliveries_reload_and_reconcile_against_hand_oracle ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/own_impact.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/82b68b46ef24302a/out/own_impact-82b68b46ef24302a)
+
+running 11 tests
+test baseline_is_subtracted_once_and_lower_flow_can_raise_scenario_prices ... ok
+test caller_roster_order_and_duplicates_are_retained_without_a_central_member ... ok
+test exact_decimal_flows_and_common_scale_changes_preserve_delta_share ... ok
+test monetary_half_even_happens_only_at_the_explicit_export ... ok
+test supplied_plan_grid_prices_every_member_at_six_percent_extra_share ... ok
+test zero_prices_still_require_valid_money_and_quantity_admissions ... ok
+test invalid_or_excessive_assumed_rosters_are_rejected ... ok
+test invalid_flow_domains_and_cross_unit_inputs_never_produce_prices ... ok
+test exact_impact_survives_when_only_the_requested_money_export_overflows ... ok
+test changed_physical_definitions_and_accounting_scales_are_refused ... ok
+test bounded_work_is_shared_across_all_members_and_never_returns_a_prefix ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/owner_capture.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/9d8db929bd3d2abc/out/owner_capture-9d8db929bd3d2abc)
+
+running 13 tests
+test actual_owner_capture_uses_receipts_not_invoices_and_can_lag_allocation ... ok
+test allocation_permutations_are_canonical_but_source_changes_are_bound ... ok
+test haul_saving_reaches_owner_only_through_the_declared_contract ... ok
+test matched_deliveries_sum_actual_cash_once_and_ignore_roster_order ... ok
+test a_pure_transfer_never_becomes_new_surplus ... ok
+test physical_and_capture_evidence_stay_separate_and_never_strengthen ... ok
+test out_of_range_shares_negative_quantities_and_zero_denominators_refuse ... ok
+test matched_deliveries_validate_history_cutoffs_and_empty_supply ... ok
+test physical_denominator_and_aggregate_rounding_precede_one_residual_allocation ... ok
+test aggregate_physical_and_contract_cash_cannot_acquire_a_per_acre_label ... ok
+test zero_cost_basis_rounding_and_budget_are_not_bypassed ... ok
+test empty_contract_reports_keep_their_availability_context_and_evidence ... ok
+test matched_deliveries_require_identical_sources_and_unique_payments ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/physical_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/7137150449597b65/out/physical_cash-7137150449597b65)
+
+running 16 tests
+test downstream_dcf_cannot_reinterpret_the_projection_currency_scale ... ok
+test explicit_action_prepayment_is_dated_when_paid_and_changes_value ... ok
+test canonical_result_ignores_roster_order_but_binds_sources_dates_and_draw ... ok
+test all_waste_is_still_a_matched_physical_cut_with_explicit_zero_cash ... ok
+test explicit_zero_activity_preserves_provenance_and_still_checks_area ... ok
+test a_debited_rotation_reaches_explicit_owner_cash_and_complete_dated_value ... ok
+test every_cut_uses_one_positive_immutable_acre_coordinate ... ok
+test totals_cannot_be_relabelled_per_acre ... ok
+test owner_revenue_is_aggregated_before_currency_rounding ... ok
+test every_cut_is_matched_once_and_full_context_is_bound ... ok
+test owner_price_coverage_sign_and_denominators_are_checked ... ok
+test costs_and_every_carry_interval_require_explicit_coverage ... ok
+test physical_and_economic_sources_cannot_be_backdated ... ok
+test work_limit_returns_no_partial_cash_projection ... ok
+test schedules_require_unique_admissible_dates_and_exact_positive_shares ... ok
+test tiny_split_payments_conserve_three_cents_without_negative_residuals ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/physical_regime.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/abd232ac5bcecd47/out/physical_regime-abd232ac5bcecd47)
+
+running 19 tests
+test floating_growth_does_not_claim_exact_or_portable_determinism ... ok
+test bounded_work_and_cancellation_stop_the_whole_run_without_changing_the_world ... ok
+test a_late_invalid_growth_response_returns_no_partial_trajectory_or_input_mutation ... ok
+test planting_requires_a_complete_age_one_horizon_and_applicable_survival ... ok
+test dates_order_and_event_identity_are_checked_before_growth ... ok
+test every_growth_query_sees_actual_residual_records_and_the_intervention_history ... ok
+test retained_trees_grow_during_establishment_but_seedlings_do_not_receive_survival_twice ... ok
+test declared_plant_by_constraints_cannot_be_replaced_with_costs_or_zero_dose ... ok
+test repeated_cuts_at_one_boundary_never_restore_previously_removed_stock ... ok
+test new_cohorts_require_fresh_member_terms_and_a_declared_partial_cycle_law ... ok
+test simultaneous_species_and_stock_actions_are_one_batch_with_distinct_cohorts ... ok
+test sources_obey_knowledge_time_and_never_improve_evidence ... ok
+test site_regime_preserves_annual_hazard_after_five_year_probability_saturates ... ok
+test thin_final_harvest_establishment_and_growth_form_one_debited_trajectory ... ok
+test compilation_repeats_exactly_and_ignores_other_stand_storage ... ok
+test terminal_state_can_start_another_compile_without_replaying_planting ... ok
+test site_draw_is_order_independent_and_binds_unused_species_and_availability ... ok
+test site_model_rebinds_after_thinning_and_seedling_establishment ... ok
+test compiled_thinning_merchandises_after_replanting_without_another_stand_debit ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/pooled_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/68f01df302f57c8c/out/pooled_cash-68f01df302f57c8c)
+
+running 3 tests
+test opening_floor_even_for_idle_and_subcent_costs ... ok
+test successive_deficits_share_cash_but_same_day_receipts_must_wait ... ok
+test reject_unbound_choices_mixed_cuts_and_overflow ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/posterior_inventory.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/8276c020a2be87fb/out/posterior_inventory-8276c020a2be87fb)
+
+running 6 tests
+test cruise_weights_drive_stock_quantiles_and_the_sawlog_split ... ok
+test opening_and_measurement_share_one_budget_and_stop_before_publication ... ok
+test stock_requires_the_original_draws_and_a_visible_cut ... ok
+test opening_settlement_precedes_weighting_and_ties_round_to_even ... ok
+test posterior_mark_uses_conditional_mass_and_whole_lists ... ok
+test posterior_value_refuses_invalid_weight_volume_world_and_roster ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/posterior_regime.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/bcac3077c147d2c8/out/posterior_regime-bcac3077c147d2c8)
+
+running 12 tests
+test future_observation_and_stronger_determinism_are_refused ... ok
+test pricing::posterior_range_and_fixed_comparison_reject_stale_column_evidence ... ok
+test growth_uses_each_real_opening_and_harvest_is_counted_once_on_every_path ... ok
+test supplied_context_requires_complete_original_identity_and_physical_scope ... ok
+test pricing::posterior_range_respects_a_subnormal_atom_even_when_every_display_rounds_to_a_tie ... ok
+test unchanged_paths_preserve_all_worlds_particles_weights_and_marginal_inventory ... ok
+test budget_and_cancellation_withhold_the_entire_projection_without_mutating_posterior ... ok
+test pricing::refuse_incomplete_or_divergent_pairs_without_reweighting_the_survivors ... ok
+test pricing::an_opening_check_matches_before_treatment_and_reverses_with_the_arms ... ok
+test pricing::compare_matched_paths_before_reducing_the_signed_difference ... ok
+test pricing::posterior_range_refuses_missing_quotes_mismatched_paths_and_unresolved_ties ... ok
+test pricing::posterior_range_matches_each_settled_quote_and_reversed_order ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.96s
+
+     Running tests/price_replay.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/811ae6c427623ab2/out/price_replay-811ae6c427623ab2)
+
+running 19 tests
+test delayed_quote_drives_action_but_hidden_current_price_settles_sale ... ok
+test availability_date_and_step_mismatches_refuse_before_outcomes ... ok
+test exact_opening_price_times_fractional_yield_rounds_only_the_true_half_cent ... ok
+test absent_quote_holds_until_a_declared_terminal_cut ... ok
+test evidence_and_release_source_mutations_change_canonical_inputs ... ok
+test exact_opening_money_threshold_ties_cut_in_both_directions ... ok
+test a_second_policy_cannot_steal_or_advance_the_first_policys_draws ... ok
+test future_prices_and_release_clock_changes_cannot_change_past_actions ... ok
+test included_carry_cannot_skip_the_origin_to_first_harvest_interval ... ok
+test cancellation_and_shared_budgets_never_return_partial_policy_results ... ok
+test world_rights_carry_and_money_contexts_remain_bound ... ok
+test newest_effective_visible_quote_wins_over_late_arriving_older_price ... ok
+test exact_timing_threshold_is_executed_without_rounding_the_crossing ... ok
+test hidden_regime_cannot_change_controls_before_its_price_release ... ok
+test fixed_age_replay_prices_once_and_matches_independent_dated_cash_identity ... ok
+test settlement_lag_is_discounted_and_never_adds_an_implicit_holding_cost ... ok
+test identity_composition_matches_core_and_policy_order_does_not_change_draws ... ok
+test unit_price_is_not_rounded_before_multiplying_harvest_quantity ... ok
+test zero_volatility_continuations_preserve_monetary_threshold_ties ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/product_qualification.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/bffd8e54ea92fd87/out/product_qualification-bffd8e54ea92fd87)
+
+running 15 tests
+test offer_time_treatment_mismatch_is_161 ... ok
+test effective_product_evidence_inherits_required_use_and_certification_standards ... ok
+test grades_treatment_retention_penetration_acceptance_and_certification_all_apply ... ok
+test all_quality_facts_are_validated_even_when_the_product_does_not_require_them ... ok
+test every_physical_requirement_and_missing_fact_is_checked ... ok
+test malformed_unresolved_duplicate_and_cyclic_registrations_are_refused ... ok
+test one_log_qualifies_multiple_products_without_promoting_modelled_evidence ... ok
+test fact_order_cannot_hide_duplicate_certificates_and_binary_retention_is_not_laundered ... ok
+test old_quality_labels_do_not_silently_qualify_under_a_new_standard_edition ... ok
+test diameter_acceptance_is_nonmonotone_with_oversize_sed_and_butt_limits ... ok
+test qualification_receipt_binds_full_facts_sources_and_authority_snapshot ... ok
+test registration_reordering_is_canonical_and_source_changes_are_visible ... ok
+test superseded_edition_refuses_at_use_and_current_edition_qualifies ... ok
+test product_and_registry_identities_retain_actual_standard_source_definitions ... ok
+test superseded_required_certification_stales_an_otherwise_current_product ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/sort_compliance.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/551f3b650d677554/out/sort_compliance-551f3b650d677554)
+
+running 2 tests
+test gemini_known_answer_and_bonus_breakeven_boundary ... ok
+test multi_pair_pole_and_cns_keyed_draws_conserve_exact_mass_and_audit_ratios ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/stand_cash.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/29f0bf29d6c24654/out/stand_cash-29f0bf29d6c24654)
+
+running 23 tests
+test discount_carry_on_each_anniversary_and_keep_residual_with_its_column ... ok
+test exact_removals_require_finite_nonnegative_cubic_feet_per_acre ... ok
+test cash_reserve_excludes_marks_and_tests_same_day_order_to_one_cent ... ok
+test mapped_comparison_rejects_columns_reused_on_another_stand ... ok
+test closing_stock_needs_valid_quantities_and_one_quote_per_positive_product ... ok
+test mapped_comparison_compares_price_schedules_by_product_and_marks_by_column ... ok
+test opening_prices_settle_each_product_once ... ok
+test ownership_rounding_is_invariant_to_subdivision ... ok
+test closing_stock_rounds_each_product_once_and_never_generates_cash ... ok
+test price_bands_cannot_mask_an_invalid_base_settlement ... ok
+test mapped_comparison_weights_unrounded_dcf_and_rejects_mixed_support ... ok
+test refuse_wrong_units_changed_debits_or_unsupported_costs ... ok
+test feedback_revalues_the_prior_selection_and_checks_its_identity_and_limits ... ok
+test reject_unpaired_paths_missing_prices_and_incomplete_coverage ... ok
+test removal_settlement_preserves_both_sides_of_a_half_cent ... ok
+test removal_settlement_refuses_an_overflowed_group_even_if_the_witness_matches ... ok
+test split_stems_settle_together_and_round_ties_once ... ok
+test price_bands_preserve_repeated_ties_and_hidden_changes ... ok
+test mapped_price_bands_use_whole_cents_and_preserve_repeated_ties ... ok
+test terminal_quote_bands_keep_rounding_ties_and_leave_removal_prices_alone ... ok
+test shared_prices_keep_the_two_settlements_and_their_dates ... ok
+test mapped_schedule_respects_exact_areas_timing_and_product_floors ... ok
+test price_bands_refuse_incomplete_coverage_and_support_singletons ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/stress_library.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/59964f2fab118807/out/stress_library-59964f2fab118807)
+
+running 2 tests
+test pulp_closure_distinguishes_only_outlet_vs_surviving_local_outlet ... ok
+test seven_scenarios_produce_deterministic_incidence_and_pass_sign_patterns ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/supply_filters.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/11a68172f1c07314/out/supply_filters-11a68172f1c07314)
+
+running 1 test
+test gemini_known_answer_range_and_non_binding_capacity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/timber_sale_parity.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/62c4b77ccfc36192/out/timber_sale_parity-62c4b77ccfc36192)
+
+running 2 tests
+test half_to_even_fractional_ton_and_commission_ties_match_python_rounded ... ok
+test pine40_bids_cases_and_tickets_match_tools_timber_sale_to_the_cent ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/timing.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/efc5d2c1d3cfd249/out/timing-efc5d2c1d3cfd249)
+
+running 13 tests
+test a_martingale_can_have_option_value_from_fixed_continuation ... ok
+test canonical_records_ignore_input_permutations_and_preserve_evidence ... ok
+test carry_shift_preserves_exact_one_step_gain ... ok
+test bounded_price_martingale_has_no_invented_timing_gain ... ok
+test one_step_plan_known_answers_and_exact_break_even ... ok
+test zero_slope_and_negative_algebraic_crossings_are_not_fake_thresholds ... ok
+test every_transition_row_is_admitted_without_renormalizing_or_dropping_bad_rows ... ok
+test exact_lev_continuation_is_used_once_without_display_rounding ... ok
+test finite_law_reproduces_the_plan_one_step_values_without_peeking ... ok
+test finite_policy_and_fixed_comparator_share_the_end_year_carry_shift ... ok
+test contingent_policy_beats_best_fixed_age_only_after_observing_the_current_state ... ok
+test dynamic_policy_matches_all_policies_and_paths_on_24_independent_worlds ... ok
+test mismatched_units_money_origins_and_years_refuse_before_solving ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/truck_capacity.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380/x86_64-unknown-linux-gnu/debug/build/fforest-market/cbf0ac31407ae280/out/truck_capacity-cbf0ac31407ae280)
+
+running 10 tests
+test plan_truck_fermi_preserves_whole_trips_and_payload_basis ... ok
+test exact_fractional_cycle_boundary_takes_complete_last_trip ... ok
+test incomplete_trips_cannot_pool_across_days_or_trucks ... ok
+test queue_shock_reduces_capacity_without_changing_driving_or_loading ... ok
+test capacity_retains_the_weaker_operating_assumptions_and_their_identity ... ok
+test more_queue_time_never_increases_throughput ... ok
+test requested_season_must_be_fully_covered_by_explicit_rule ... ok
+test physical_payload_and_price_denominators_require_positive_unit_definitions ... ok
+test payload_basis_and_immutable_definition_cannot_change ... ok
+test zero_capacity_still_validates_all_inputs_and_work_limits_refuse ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests fforest_market
+
+running 2 tests
+test crates/fforest-market/src/regime/types.rs - regime::types::LegalityReceipt (line 1206) - compile fail ... ok
+test crates/fforest-market/src/regime/types.rs - regime::types::AdmittedRegimeCashLine (line 1272) - compile fail ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+STEP_END: 02_market_tests rc=0 elapsed=160s
+==========================================
+STEP_START: 03_clippy_growth_market
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-landbase)
+    Checking fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-growth)
+    Checking fforest-market v0.0.0 (/data/tmp/rch/franken_forestry/paired-c8d841f1b1e22bc7fffd1eb029de0eee/crates/fforest-market)
+    Finished `dev` profile [unoptimized] target(s) in 1m 37s
+STEP_END: 03_clippy_growth_market rc=0 elapsed=98s
+==========================================
+AUDIT_B1_SUMMARY (host=Linux-x86_64):
+01_growth_tests	rc=0	754s
+02_market_tests	rc=0	160s
+03_clippy_growth_market	rc=0	98s
+
+  2026-12-26T06:26:31.638054Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 1016091ms, confirmation_ms: 586
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+  2026-12-26T06:26:31.717365Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:26:35.466523Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-vmi1156319-pool-73b938111555880309f9089b0f948380 on vmi1156319
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-26T06:26:35.466838Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:26:38.044064Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 166863402, total_timeout_ms: 190000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-26T06:26:38.044383Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T06:26:44.419290Z  INFO rch::transfer: Artifacts retrieved in 8952ms (45 files, 34401405 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-26T06:26:44.421362Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(10)
+
+  2026-12-26T06:26:49.085826Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 45 files, 34401405 bytes in 8952ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[W] Worker: vmi1156319 | Job: j-30169610620986290
+[T] Total: 1067.4s (sync 42.4s, build 1016.1s, artifacts 9.0s)
+^ Sync: 172.9 MB in 42.4s (4.1 MB/s)
+[C] Compile: 1016.1s
+v Artifacts: 32.8 MB in 9.0s (3.7 MB/s)
+[T] Cache: MISS
++------------- [OK] Build Successful --------------+
+| Duration: 16.9m (^ 53% slower vs previous 11.0m) |
+| Artifacts: 45 files (32.8 MB)                    |
+| Worker: vmi1156319                               |
+| Cache: MISS (warming cache)                      |
+| Time: 2026-12-26 06:26:53                        |
++--------------------------------------------------+
+[RCH] remote vmi1156319 (1106.8s)
+[RCH] clean-overlay receipt: base=0867373e0f9c65695a6b159264363b64d153ce0b overlay-fingerprint=bbede1e3b7abeeec5f1173f3cce373d906df809e7d944f753915884f2263bbd5 tree=f99a2d0d902d4b9b023519359677cef82c25d2cc

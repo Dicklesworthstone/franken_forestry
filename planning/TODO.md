@@ -685,6 +685,20 @@ and a zip of the source.
       and answer are shorter; the control pressed stays put. The hero's
       185 ms task after a role click was its scene starting: with 8 s to
       start, no click there or in the basket makes a long task.
+    - [x] Money and counts in the figures are formatted with one
+      Intl.NumberFormat kept for each set of places (`grouped` in
+      model/money.ts). toLocaleString builds a formatter on every call:
+      11 µs a number in Chrome and 84 with the processor slowed four
+      times, against 0.5 and 1.6, for the same strings (tested).
+    - [x] One desktop run caught a frame of the loader's boom filling the
+      picture after the truck was moved. Moving the truck, changing the
+      logs or the next truck starts a new job, and the machine is put back
+      at the start at once; a camera that follows the grapple or the upper
+      works then glided after it for about a second, through whatever
+      stood between. It now goes there with the machine, in one cut. In
+      the grapple view, 4, 8 and 12 s into a job, the 2 s after a new job
+      had 0.6 to 1 s of frames changing by 10 to 38% of the picture, and
+      now have one frame of 29 to 35% and then none.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

@@ -324,13 +324,17 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
     return camera.position.distanceTo(at);
   };
   let start: ReturnType<typeof settle> | undefined;
+  /** Set when a new job has put the machine somewhere else at once: the camera goes there with it. */
+  let jumped = false;
   const place = (dt: number) => {
     const v = VIEWS[name];
     const k = dt < 0 ? 1 : 1 - Math.exp(-dt * 3.4);
     const turn = dt < 0 ? 1 : 1 - Math.exp(-dt * 9);
-    // Something that moves is followed closely once the camera has reached it.
+    // Something that moves is followed closely once the camera has reached it. Gliding after a machine that has just
+    // been put back at the start would take the camera through its boom on the way.
     find(v);
-    const close = v.on === "ground" || at.distanceTo(mark) > 1.5 ? k : dt < 0 ? 1 : 1 - Math.exp(-dt * 7);
+    const close = jumped ? 1 : v.on === "ground" || at.distanceTo(mark) > 1.5 ? k : dt < 0 ? 1 : 1 - Math.exp(-dt * 7);
+    jumped = false;
     at.lerp(mark, close);
     eye.yaw = mix(eye.yaw, goal.yaw, turn);
     eye.pitch = mix(eye.pitch, goal.pitch, turn);
@@ -405,6 +409,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
       lay(r, out);
       land.uniforms.tracks.value = [out, 0, 0, 0];
       [owed, rested] = [0, 0];
+      jumped = true;
       laying--;
       if (!ticker.running) still();
     });

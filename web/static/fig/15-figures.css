@@ -226,6 +226,12 @@
 }
 
 /* ---------- Cut or hold ---------- */
+/* The answer keeps the height of the longest it can give (hold.ts), its words in the middle of it. */
+#fig-hold .answer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 .holdmap .cutstep {
   fill: rgb(238 159 95 / 0.13);
 }

@@ -1,5 +1,6 @@
 /** Small shared pieces for the figures: a frame loop that sleeps off screen, canvases that fit, and controls. */
 import type { PerspectiveCamera } from "three";
+import { grouped } from "../model/money";
 
 // The figures are also imported by tests and by the stills script, where there is no window.
 export const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,10 +20,7 @@ export const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 /** Minus signs and grouping the way the text around the figures sets them. */
-export const fmt = (v: number, digits = 0) =>
-  v
-    .toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })
-    .replace("-", "−");
+export const fmt = (v: number, digits = 0) => grouped(v, digits).replace("-", "−");
 
 /** A length of time from milliseconds, in the unit that suits it. */
 export const spent = (ms: number) =>
@@ -289,6 +287,45 @@ export function onWidth(el: Element, draw: (w: number) => void) {
   // observer has finished delivering the current set of measurements.
   new ResizeObserver(() => requestAnimationFrame(apply)).observe(el);
   apply();
+}
+
+/** The `n` longest of `texts`, by the characters they show, a few for each kind when `kind` sorts them. */
+export function longest(texts: string[], n = 3, kind: (t: string) => string = () => "") {
+  const shown = (t: string) => t.replace(/<[^>]*>/g, "").length;
+  const kinds = new Map<string, string[]>();
+  for (const t of new Set(texts)) kinds.set(kind(t), [...(kinds.get(kind(t)) ?? []), t]);
+  return [...kinds.values()].flatMap((list) => list.sort((a, b) => shown(b) - shown(a)).slice(0, n));
+}
+
+/**
+ * Keeps the room the tallest of `texts` would take in `el`, so that new text in it does not move what lies under it.
+ * At every new width it measures each on a hidden, silent copy of `el` beside it, and hands the tallest to `keep`: by
+ * default `el`'s own least height.
+ */
+export function room(el: HTMLElement, texts: string[], keep: (px: number) => void = (px) => {
+  el.style.minHeight = `${px}px`;
+}) {
+  let last = -1;
+  const measure = () => {
+    const { width } = el.getBoundingClientRect();
+    if (!width || Math.abs(width - last) < 0.5) return;
+    last = width;
+    const copy = el.cloneNode(false) as HTMLElement;
+    copy.removeAttribute("id");
+    copy.removeAttribute("aria-live");
+    copy.setAttribute("aria-hidden", "true");
+    copy.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;min-height:0;width:${width}px`;
+    el.after(copy);
+    let most = 0;
+    for (const t of texts) {
+      copy.innerHTML = t;
+      most = Math.max(most, copy.getBoundingClientRect().height);
+    }
+    copy.remove();
+    keep(Math.ceil(most));
+  };
+  new ResizeObserver(() => requestAnimationFrame(measure)).observe(el);
+  measure();
 }
 
 export interface Slider {

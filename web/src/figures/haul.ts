@@ -7,7 +7,7 @@
 import { blocked, current, loads, mills, net, optimize, worth, type Plan } from "../model/dispatch";
 import { change, dollars, tons } from "../model/money";
 import type { Basket, Shown } from "./basket";
-import { $, reduced } from "./lib";
+import { $, reduced, room } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -322,6 +322,11 @@ export default function (root: HTMLElement) {
   });
 
   draw();
+  // Under 900 px the answer stands over the board, so it keeps the room of the longest thing it can say: otherwise
+  // closing a mill or showing the best plan moves the board, and the button just pressed, under one's finger.
+  const states = [start(), ...mills.map((m) => ({ ...start(), shut: m.name })), { ...start(), plan: { ...best.plan } }];
+  const strip = (t: string) => `<p class="answer">${t}</p>`;
+  room($(panels, ".wb-said"), states.map((v) => strip(said(v))), (px) => panels.style.setProperty("--said", `${px}px`));
   void (async () => {
     try {
       const { basket } = await import("./basket");

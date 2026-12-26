@@ -11,15 +11,27 @@ export function rounded(n: number, d: number) {
 /** Thousandths of a ton at cents a ton, in cents. */
 export const extension = (quantity: number, price: number) => rounded(quantity * price, 1000);
 
+const formats = new Map<string, Intl.NumberFormat>();
+/**
+ * `v` with en-US grouping and between `least` and `most` places: what `toLocaleString` gives, from one formatter kept
+ * for each set of places. Making the formatter is most of what `toLocaleString` costs: 11 µs a number in Chrome, and 84
+ * with its processor slowed four times, against 0.5 and 1.6.
+ */
+export function grouped(v: number, most: number, least = most) {
+  const key = `${least} ${most}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat("en-US", { minimumFractionDigits: least, maximumFractionDigits: most })));
+  return f.format(v);
+}
+
 export function dollars(cents: number, places = 2) {
   const n = places ? Math.abs(cents) / 100 : Math.round(Math.abs(cents) / 100);
-  const text = n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places });
+  const text = grouped(n, places);
   return `${cents < 0 && Number(n.toFixed(places)) !== 0 ? "−" : ""}$${text}`;
 }
 /** A change, with its sign always shown. */
 export const change = (cents: number, places = 2) => (cents > 0 ? "+" : "") + dollars(cents, places);
-export const tons = (thousandths: number) =>
-  (thousandths / 1000).toLocaleString("en-US", { maximumFractionDigits: 3 });
+export const tons = (thousandths: number) => grouped(thousandths / 1000, 3, 0);
 
 /** A decimal string with up to `places` places, scaled to an integer. */
 export function scaled(text: string, places = 2) {

@@ -667,6 +667,24 @@ and a zip of the source.
       stand where they did before to 0.1 px at 390, 1000, 1440 and 2560
       px, and the canvas differs no more than the build before does from
       itself.
+    - [x] Moving a control moved the page under it in three figures. The
+      bare-land value put its words beside a short amount and under a
+      long one, so dragging the rate moved everything below the box by
+      29 px (a layout shift of 0.086 at 1440 px); the words now always
+      take their own line, as they did for most values. The cut-or-hold
+      answer gained or lost a line as the price crossed the close band,
+      which moved the map under it on a phone, and the wood basket's
+      answer moved the board, and the button just pressed, when a mill
+      closed. Both answers now keep the height of the longest they can
+      give at that width, measured on a hidden copy (`room` in
+      figures/lib.ts), with the words in the middle of it. Layout shift
+      after input in Chrome: 0 for all three at 1440 px; on a phone,
+      0.0016 or less for cut or hold (0.0067), 0.008 for closing Fork
+      (0.043) and 0.001 for the best plan (0.013). The audit's corrected
+      statement still shortens its figure on a phone, because its chart
+      and answer are shorter; the control pressed stays put. The hero's
+      185 ms task after a role click was its scene starting: with 8 s to
+      start, no click there or in the basket makes a long task.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

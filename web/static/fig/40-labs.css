@@ -488,6 +488,11 @@
   margin-top: 0.9rem;
   color: var(--soft);
 }
+/* The words take a line of their own whatever the amount. Beside a short amount they would fit and beside a long one
+   wrap, so moving a slider would move everything under the box. */
+.bareland span {
+  flex-basis: 100%;
+}
 .bareland b {
   font-size: clamp(2.1rem, 4vw, 3rem);
   font-weight: 800;

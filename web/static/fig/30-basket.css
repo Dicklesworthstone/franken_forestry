@@ -573,6 +573,14 @@
     border-left: 0;
     background: color-mix(in srgb, var(--chapter) 6%, transparent);
   }
+  /* The room of the longest answer at this width (haul.ts), so that a new answer does not move the board under it;
+     the words stand in the middle of it. */
+  .basket .wb-said {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--said, 0);
+  }
   .basket .wb-live {
     display: flex;
     flex-direction: column;

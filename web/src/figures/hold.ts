@@ -1,7 +1,7 @@
 /** Harvest now or hold: the price and the second payment day, on one map of the answer. */
 import { discounted, factor } from "../model/hold";
 import { change, dollars } from "../model/money";
-import { $, clamp, onWidth, range } from "./lib";
+import { $, clamp, longest, onWidth, range, room } from "./lib";
 import { patch } from "./patch";
 
 export interface State {
@@ -67,7 +67,7 @@ export function gauge(s: State, w: number) {
   return `<svg class="chart gaugemap" viewBox="0 0 ${w} 72" height="72" role="img" aria-label="Cutting against holding: ${change(low)} to ${change(high)}"><text class="tm hold" x="0" y="13">holding wins</text><text class="tm cut" x="${w}" y="13" text-anchor="end">cutting wins</text><path class="axis" d="M4 37H${w - 4}"/>${ticks.join("")}<rect class="span ${outcome}" x="${n(x(low))}" y="29" width="${n(Math.max(6, x(high) - x(low)))}" height="16" rx="6"/></svg>`;
 }
 
-export function said(s: State) {
+function words(s: State) {
   const at = discounted(s.price, s.first, s.second);
   const cut = Math.ceil(edge(FAR, s.first, s.second));
   const hold = Math.floor(edge(NEAR, s.first, s.second));
@@ -75,6 +75,15 @@ export function said(s: State) {
   if (at.outcome === "harvest") return `<b>Cut and replant.</b> It beats holding by ${dollars(at.low)} to ${dollars(at.high)}. ${flip}`;
   if (at.outcome === "hold") return `<b>Hold.</b> Cutting would leave you ${dollars(-at.high)} to ${dollars(-at.low)} worse off. ${flip}`;
   return `<b>Too close to call.</b> Cutting comes out anywhere from ${change(at.low)} to ${change(at.high)} against holding, so the tool names no winner. ${flip}`;
+}
+/** The answer, in one span so that its card can hold it in the middle of the room it keeps. */
+export const said = (s: State) => `<span>${words(s)}</span>`;
+/** The longest answers of each kind, from prices $0.05 apart and payment days at once, in a year and in two. */
+export function answers() {
+  const days = [1, 365, 730];
+  const prices = Array.from({ length: (HIGH - LOW) / 5 + 1 }, (_, i) => LOW + i * 5);
+  const all = prices.flatMap((price) => days.flatMap((first) => days.map((second) => said({ price, first, second }))));
+  return longest(all, 3, (t) => t.match(/<b>(\w+)/)?.[1] ?? "");
 }
 /** The prices that settle it when both lots are paid on day 61. */
 export const flips = { cut: Math.ceil(edge(FAR, 61, 61)), hold: Math.floor(edge(NEAR, 61, 61)) };
@@ -91,6 +100,8 @@ export default function (root: HTMLElement) {
     patch(dial, gauge(s, side));
     patch(text, said(s));
   };
+  // The answer keeps the room of the longest it can give, so that dragging a slider across a band does not move the map.
+  room(text, answers());
   const price = range(root, "price", (v) => `${dollars(v)} a tonne`, (v) => {
     s.price = v;
     draw();

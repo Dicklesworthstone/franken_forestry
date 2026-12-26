@@ -96,6 +96,7 @@ export async function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift
     crank.put(bar(4.585, 4.462, 0.007, 8, 0.001), STEEL, 0, 0.187 * Math.sin(a + 0.3), 0.187 * Math.cos(a + 0.3));
   }
   const crankMesh = add(crank).mesh;
+  await rest?.();
 
   const pressure = new Piece();
   pressure.add(ring(4.513, 4.527, 0.197, 0.105, 48), CAST);
@@ -107,6 +108,7 @@ export async function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift
   const release = new Piece();
   release.add(ring(4.44, 4.475, 0.06, 0.034, 32), GROUND).add(ring(4.425, 4.445, 0.048, 0.034, 32), CAST);
   const releaseMesh = add(release).mesh;
+  await rest?.();
 
   /* The half of the clutch that turns with the gearbox. */
   const discs = new Piece();

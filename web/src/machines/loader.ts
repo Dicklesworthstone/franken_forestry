@@ -185,12 +185,14 @@ function ram(shop: Shop, parent: Object3D, { bore, rod, closed, stroke, eye }: S
 
 /* ---------- The stand ---------- */
 
-function stand(p: Piece) {
+async function stand(p: Piece, rest: () => Promise<void>) {
   // Two deep rails and a deck.
   for (const s of [1, -1]) p.put(box(4.1, 0.42, 0.14, 0.015), DARK, 0, 1.66, s * 0.62);
   p.put(box(3.9, 0.02, 1.3, 0.004), DARK, 0, 1.88, 0).put(box(3.9, 0.016, 1.3, 0.004), DARK, 0, 1.47, 0);
   for (let i = 0; i < 30; i++) for (const s of [1, -1]) p.put(box(0.05, 0.006, 0.02, 0.001), STEEL, -1.86 + i * 0.128, 1.893, s * 0.5);
   p.add(turned([[1.86, 0.5], [1.86, 0.66], [1.98, 0.64], [2.0, 0.63], [2.0, 0.5]], 64), DARK, upright(0, 0, 0));
+  // The deck and each end took about 95 ms together at phone size with the processor slowed four times.
+  await rest();
   for (const s of [1, -1]) {
     // A box across each end carries two legs.
     for (const t of [1, -1]) p.add(plate([[-0.98, 1.98], [0.98, 1.98], [1.12, 1.86], [1.12, 1.2], [0.98, 1.08], [0.72, 1.12], [0.6, 1.42], [-0.6, 1.42], [-0.72, 1.12], [-0.98, 1.08], [-1.12, 1.2], [-1.12, 1.86]], s * 2.02 + t * 0.15 - 0.012, s * 2.02 + t * 0.15 + 0.012), DARK);
@@ -202,6 +204,7 @@ function stand(p: Piece) {
     for (const z of [-0.2, 0.2]) p.add(pipe([V(s * 2.2, 1.9, z), V(s * 2.36, 1.8, z), V(s * 2.52, 0.86, z)], 0.02, 10), DARK);
     for (const [i, y] of [1.62, 1.32, 1.02].entries()) p.put(box(0.06, 0.03, 0.4, 0.006), DARK, s * (2.392 + i * 0.05), y, 0);
     p.add(pipe([V(s * 2.17, 1.98, -0.32), V(s * 2.17, 2.16, -0.32), V(s * 2.17, 2.18, -0.28), V(s * 2.17, 2.18, 0.28), V(s * 2.17, 2.16, 0.32), V(s * 2.17, 1.98, 0.32)], 0.012, 8), DARK);
+    await rest();
   }
 }
 /** One stabilizer: a leg that swings down from the end box, its foot, and the cylinder that holds it there. */
@@ -485,7 +488,7 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   seenFrom(far);
   const root = shop.group(scene);
   const base = new Piece();
-  stand(base);
+  await stand(base, rest);
   shop.add(root, base, { coat: "ghost" });
   await rest();
   // Each leg and its ram get a turn of their own: the four in one go took over 250 ms at phone size with the

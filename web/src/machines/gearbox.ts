@@ -80,17 +80,20 @@ export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shi
   hollow(main, AT.back, LOW[0][0], LOW[0][1], -1);
   bearing(main, WALL, 0.0225);
   const mainMesh = add(main);
+  await rest?.();
 
   /* First to fourth ride loose on the main shaft until a collar takes one. */
-  const loose = SPEEDS.map(([teeth, mate], i) => {
+  const loose: ReturnType<typeof add>[] = [];
+  for (const [i, [teeth, mate]] of SPEEDS.entries()) {
     const p = new Piece();
     const [c, way] = [[2, -1], [1, 1], [1, -1], [0, 1]][i] as [number, number];
     void c;
     // A collar that slides back comes from in front of the gear.
     hollow(p, AT.speeds[i]!, teeth, mate, way);
     p.add(ring(AT.speeds[i]! - HALF, AT.speeds[i]! + HALF, 0.0262, 0.0228, 28, 0.0002), BRASS);
-    return add(p);
-  });
+    loose.push(add(p));
+    if (i === 1) await rest?.();
+  }
 
   await rest?.();
   /* Back half: two more countershafts, the low gear, and the output shaft. */

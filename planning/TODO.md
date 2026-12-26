@@ -892,6 +892,22 @@ and a zip of the source.
       loader, the truck and the lidar, and for the hero at phone size; the
       haul and a corner of the hero differ from main's by less than two runs
       of one build differ from each other.
+    - [x] The truck's engine (97 to 114 ms) and gearbox (105 to 123 ms) were
+      then the longest tasks there, at phone size with the processor slowed
+      four times, and the loader's stand took 56 to 75 ms of tasks over 100.
+      The crankshaft, the clutch's pressure plate and release, and its discs
+      now each get a turn; the gearbox rests after its main shaft and after
+      the second loose gear; the stand rests after its deck and after each
+      end. In three paired runs the tasks of 100 ms or more from the roads
+      to the truck went from 5, 6 and 8 to 4, 3 and 4 (571, 723 and 1,084 ms
+      in all to 458, 345 and 465), none of them in the engine, the gearbox
+      or the loader's stand. The truck's 67 scenes hash the same as main's;
+      so do the loader's 100, in the same order, with three of the tree
+      baker's one-quad scenes caught among them because the timing moved.
+      Screenshots with reduced motion at 1440 px and at phone size have
+      main's pixels for the loader, the truck and the lidar, and for the
+      hero at phone size. Next: the tree baker in `nature/stand.ts` builds
+      each loblolly in one turn, 100 to 131 ms (about 72 of it in `pine`).
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

@@ -137,6 +137,9 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
   if (!renderer) return;
   renderer.autoClear = false;
   const m = await machines();
+  // Making the graphics context took over 130 ms at phone size with the processor slowed four times, so the scene
+  // and its machines start in another turn.
+  await breathe();
   const scene = new Scene();
   const camera = new PerspectiveCamera(34, 1, 0.1, 420);
   const map = small ? 2048 : 4096;

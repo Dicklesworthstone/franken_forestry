@@ -497,6 +497,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   const [right, left, both] = [new Piece(), new Piece(), new Piece()];
   frameRails(right, left, both);
   outfit(both);
+  await rest?.();
   const body = new Piece();
   const [glass, trim] = [new Piece(), new Piece()];
   cab(body, glass, trim, colour);

@@ -479,8 +479,14 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   const base = new Piece();
   stand(base);
   shop.add(root, base, { coat: "ghost" });
-  for (const x of [2.02, -2.02]) for (const s of [1, -1]) stabilizer(shop, root, x, s, !inside);
   await rest();
+  // Each leg and its ram get a turn of their own: the four in one go took over 250 ms at phone size with the
+  // processor slowed four times.
+  for (const x of [2.02, -2.02])
+    for (const s of [1, -1]) {
+      stabilizer(shop, root, x, s, !inside);
+      await rest();
+    }
 
   /* The bearing: the ring with teeth stays with the stand, and the outer race turns. */
   const lower = shop.group(root, 0, 0, 0);
@@ -515,6 +521,7 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   await rest();
   const hoist = ram(shop, turning, { bore: 0.165, rod: 0.09, closed: 1.57, stroke: 1.15, eye: 0.07 }, DARK, true, !inside);
   const crowd = ram(shop, arm, { bore: 0.14, rod: 0.08, closed: 1.75, stroke: 1.2, eye: 0.06 }, DARK, true, !inside);
+  await rest();
 
   /* The grapple. */
   const hanger = shop.group(reach, STICK, 0, 0);

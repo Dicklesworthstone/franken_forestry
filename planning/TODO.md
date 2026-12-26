@@ -788,6 +788,21 @@ and a zip of the source.
       first race, a hovered cell, a new race from a slider and a narrower
       window, the grid's pixels are the same as before. A race still draws
       every cell while it plays.
+    - [x] Scrolled through at phone size with the processor slowed four
+      times, the page's longest task came where the loader is built: the
+      graphics context, the loader's stand, its four legs and their rams
+      in one go (610 and 467 ms in two runs, the machine heavily loaded).
+      The context is now made in a turn of its own, and the stand, each
+      leg, the boom's two rams and the grapple each get one, as do the
+      truck's frame and its cab: the same work comes in pieces of at most
+      188 and 143 ms. The two drive axles share one set of cut gears, each
+      differential's alike spiders and side gears too, copied rather than
+      cut again: the same 478,392 vertices, a little less work. The loader
+      and truck scenes have the same shapes, mesh for mesh; in the haul
+      only the far loader's three hoses differ, posed a step further on
+      as the simulation runs a frame more before the picture is taken.
+      Scrolling is never held: no listener blocks it and every canvas
+      lets the page pan.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

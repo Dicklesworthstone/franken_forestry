@@ -4,7 +4,7 @@
  * spiral bevel teeth, cut as the involute gears their back cones unroll to (Tredgold). The universal joints are solved
  * from their crosses, so each shaft speeds up and slows down twice a turn as a real one does.
  */
-import { Group, Matrix4, Vector3, type Object3D } from "three";
+import { Group, Matrix4, Vector3, type BufferGeometry, type Object3D } from "three";
 import { follow, type Read } from "./engine";
 import type { Made, Workshop } from "./metal";
 import { ALLOY, BLACK, BRASS, CAST, FRAME, GROUND, Piece, STEEL, bar, bevel, bolt, box, gear, pipe, place, ring, turned, V, type Cutter, type Point } from "./parts";
@@ -35,10 +35,19 @@ const onCone = (tooth: Point[], teeth: number, module: number, flat: number): Po
   });
 };
 function bevels(cut: Cutter) {
+  // The two axles have the same gears, and each differential has its spiders and side gears in alike pairs: each gear
+  // is cut once and copied, since a piece moves the shape it is given.
+  const made = new Map<string, BufferGeometry>();
   const make = (count: number, cone: number, module: number, outer: number, face: number, bore: number, shift: number, spiral: number, way: number, layers: number, steps: number) => {
-    const flat = outer * Math.tan(cone);
-    const near = Math.round(count / Math.cos(cone));
-    return bevel(onCone(cut(near, module, shift, { steps }), near, module, flat), count, cone, module, outer, face, bore, spiral, way, layers);
+    const key = [count, cone, module, outer, face, bore, shift, spiral, way, layers, steps].join();
+    let g = made.get(key);
+    if (!g) {
+      const flat = outer * Math.tan(cone);
+      const near = Math.round(count / Math.cos(cone));
+      g = bevel(onCone(cut(near, module, shift, { steps }), near, module, flat), count, cone, module, outer, face, bore, spiral, way, layers);
+      made.set(key, g);
+    }
+    return g.clone();
   };
   return {
     pinion: () => make(P, PINION_CONE, M, CONE, FACE, 0.02, 0.35, SPIRAL, -1, 10, 6),
@@ -55,8 +64,7 @@ const DROP = 38;
 const RISE = 0.19;
 const JOINS = [V(0.5, RISE, 0), V(-0.3, RISE, 0), V(0.4, 0, 0)] as const;
 
-function axle(shop: Workshop, home: Object3D, cut: Cutter, forward: boolean) {
-  const kit = bevels(cut);
+function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType<typeof bevels>, forward: boolean) {
   const tilt = shop.group(home);
   tilt.rotation.z = TILT[forward ? 0 : 1]!;
   const inside = shop.group(tilt);
@@ -268,8 +276,9 @@ export function shafts(shop: Workshop, root: Object3D) {
 export async function drives(shop: Workshop, root: Object3D, cut: Cutter, rest?: () => Promise<void>) {
   const homes = [0.66, -0.66].map((x) => shop.group(root, x, TIRE, 0));
   const both: ReturnType<typeof axle>[] = [];
+  const kit = bevels(cut);
   for (const [i, h] of homes.entries()) {
-    both.push(axle(shop, h, cut, i === 0));
+    both.push(axle(shop, h, cut, kit, i === 0));
     await rest?.();
   }
   const join = shafts(shop, root);

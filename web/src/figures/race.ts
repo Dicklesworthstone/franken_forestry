@@ -253,7 +253,7 @@ export default async function (root: HTMLElement) {
   const edge = 10;
   const order = Float32Array.from({ length: PLANS }, (_, i) => ((i * 2654435761) >>> 0) / 4294967296);
   // Once the cells stop changing, a copy of them is kept and each frame draws only the rings over it. Drawing all 4,096
-  // again took 18 ms a frame on a phone for as long as the winner's ring pulsed.
+  // again took 18 ms a frame at phone size with the processor slowed four times, as long as the winner's ring pulsed.
   const still = document.createElement("canvas");
   let kept = false;
   const draw = () => {

@@ -356,9 +356,9 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     say("trunk", () => 1.5, "This trunk", (row) => `${cellOf(g, at, row, 0).toFixed(1)} in`);
     say("floor", () => 0.1, y.over ? "Harvested" : "Trees an acre", () => (y.over ? String(END) : fmt(y.trees)));
   };
+  // The canvas's size comes from `fit`: reading it here, after the slider has moved, would lay the page out each frame.
   const place = () => {
-    const w = canvas.clientWidth;
-    const tall = canvas.clientHeight;
+    const [w, tall] = [vw, vh];
     for (const p of Object.values(pins)) {
       spotted.copy(p.at).project(camera);
       const x = (spotted.x * 0.5 + 0.5) * w;

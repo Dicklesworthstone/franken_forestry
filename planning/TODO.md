@@ -746,6 +746,17 @@ and a zip of the source.
       conditions. The room kept is the same as from the full lists at
       every width checked, and laid out in Chrome no real answer is
       taller. The page is 17 KB longer, 1.4 KB gzipped.
+    - [x] The hero laid the whole page out every frame. Its labels read the
+      canvas's size after the year slider had written its readout, and the
+      slider wrote the same words again each frame. The labels now take
+      the size `fit` already holds, and the slider writes its readout and
+      `aria-valuetext` only when they change. In Chrome at phone size with
+      the processor slowed four times, the labels' own time went from 5.1
+      to 0.15 ms a frame, and the main thread's work from 24.3, 25.0 and
+      24.6 ms a frame to 21.3, 22.9 and 21.8 (three paired runs). A trace
+      of every animated figure at 390 and 1440 px finds no layout forced
+      each frame now, only one-offs when a canvas resizes or a tag is first
+      measured. The dead `tallest` helper is gone from figures/lib.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

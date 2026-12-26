@@ -384,8 +384,9 @@ export function range(
     const v = Number(input.value);
     input.style.setProperty("--p", `${((v - lo) / (hi - lo)) * 100}%`);
     const text = shown(slider.value);
-    output.textContent = text;
-    input.setAttribute("aria-valuetext", text);
+    // A slider the years move is painted every frame; the same words written again would lay the page out again.
+    if (output.textContent !== text) output.textContent = text;
+    if (input.getAttribute("aria-valuetext") !== text) input.setAttribute("aria-valuetext", text);
   };
   const slider: Slider = {
     value: Number(input.value),
@@ -471,32 +472,3 @@ export class Q {
   }
 }
 export const q = (n: number | bigint, d: number | bigint = 1) => new Q(n, d);
-
-/**
- * Holds each element at the tallest height the figure's states give it, so stepping through them never moves what
- * lies below. Safari keeps no scroll anchor: anything above the reader that changes height moves what they are
- * reading. `keep` notes the current state and returns a function that draws it again; `draw(i)` draws state i of `n`.
- * All of it runs in one task, so no state but the current one is ever painted. Measured again when the width changes;
- * while `when` does not match, the elements size to their content.
- */
-export function tallest(els: HTMLElement[], n: number, keep: () => () => void, draw: (i: number) => void, when?: MediaQueryList) {
-  let width = -1;
-  const fit = () => {
-    width = els[0]!.clientWidth;
-    for (const el of els) el.style.minHeight = "";
-    if (when && !when.matches) return;
-    const back = keep();
-    const max = els.map(() => 0);
-    for (let i = 0; i < n; i++) {
-      draw(i);
-      els.forEach((el, k) => (max[k] = Math.max(max[k]!, el.offsetHeight)));
-    }
-    back();
-    els.forEach((el, k) => (el.style.minHeight = `${max[k]}px`));
-  };
-  fit();
-  new ResizeObserver(() => {
-    if (els[0]!.clientWidth !== width) fit();
-  }).observe(els[0]!);
-  when?.addEventListener("change", fit);
-}

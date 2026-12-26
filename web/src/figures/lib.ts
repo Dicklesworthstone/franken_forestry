@@ -172,23 +172,42 @@ const busy = () => Number(document.documentElement.dataset.building ?? 0) > 0;
  * Says when a scene should draw fewer pixels: never fewer parts. It looks at stretches of `window` frames and lowers the
  * share by `step` when the middle frame of a stretch took longer than `slow` seconds. A stretch that overlaps a figure
  * being built, or the first frames, which compile shaders, counts for nothing, and the middle frame ignores the odd frame
- * held up by other work. Calls `slower` with the new share, or with the same share once the floor is reached.
+ * held up by other work. Each step is tried: when the next stretch is not fast enough, and its frames are not a tenth
+ * faster on average, it is the processor that cannot keep up, and fewer pixels would only blur the picture, so the share
+ * goes back to where it was and stays. (On average, since a frame takes a whole number of screen refreshes: a step can
+ * make some slow frames fast without moving the middle one. Frames come capped at 50 ms, so a stall weighs little.)
+ * Calls `slower` with the new share, or with the same share once the floor is reached or a step was taken back.
  */
 export function pixels(slower: (share: number) => void, { window = 45, slow = 0.026, step = 0.78, floor = 0.5 } = {}) {
   let share = 1;
   let skip = 20;
   let spoiled = false;
+  // The average frame before the last step, and the share it was taken from, until a stretch says whether it helped.
+  let before = 0;
+  let was = 1;
+  let held = false;
   const took: number[] = [];
   return (dt: number) => {
     if (skip > 0) return void skip--;
     if (busy()) spoiled = true;
     took.push(dt);
     if (took.length < window) return;
+    const mean = took.reduce((a, b) => a + b, 0) / took.length;
     took.sort((a, b) => a - b);
     const middle = took[took.length >> 1]!;
     took.length = 0;
     if (spoiled) return void (spoiled = false);
+    if (before && middle > slow && mean > 0.9 * before) {
+      before = 0;
+      held = true;
+      share = was;
+      return void slower(share);
+    }
+    before = 0;
     if (middle <= slow) return;
+    if (held || share === floor) return void slower(share);
+    before = mean;
+    was = share;
     share = Math.max(floor, share * step);
     slower(share);
   };

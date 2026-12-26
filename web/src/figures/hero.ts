@@ -408,7 +408,7 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
   /* A phone or an old laptop that cannot keep up gets fewer pixels, never fewer trees. */
   let full = 1;
   let share = 1;
-  // Once it is down to half the pixels, the shadows are cast less often instead.
+  // Once it is down to half the pixels, or fewer pixels did not help, the shadows are cast less often instead.
   const keepUp = pixels((less) => {
     if (less === share) castEvery = Math.min(6, castEvery + 1);
     else {

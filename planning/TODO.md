@@ -849,6 +849,24 @@ and a zip of the source.
       same pixels before and after wherever two runs of one build agree;
       the haul's moving trucks and a corner of the hero differ between two
       runs of either build, and by as much as between the builds.
+    - [x] The hero, loader and truck drew fewer pixels whenever their frames
+      were slow, whatever held them up. Where the processor is what is slow,
+      as at phone size with it slowed four times, fewer pixels only blur the
+      picture: in one of two runs main's build took the loader down to 0.35
+      of its full width (an eighth of the pixels) and the truck to 0.45, and
+      in the other the truck to 0.56. Each step to fewer pixels is now
+      tried: when the next stretch is not fast enough, and its frames are
+      not a tenth faster on average, the share goes back to where it was and
+      stays. On average, since a frame takes a whole number of screen
+      refreshes and a step can make some slow frames fast without moving the
+      middle one. In two runs each, the loader and the truck now take one
+      step and come straight back. Five tests model frames held up by the
+      processor or by the pixels; main's version fails the processor's, and
+      a version judged on the middle frame fails the refresh one. Under this
+      machine's load the hero's frame rate swung from 21 to 60 a second
+      within a run at one share, so these runs cannot say what pixels cost
+      here, and a real phone, whose graphics may be what is slow, has not
+      been tried.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

@@ -1,6 +1,6 @@
 # fforest-geo contract
 
-Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`), owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134`), and owned std-only planar vector codecs, ESRI Shapefile reader/writer, OGC SF 1.2.1 exact polygon validation, rational `.prj`/GPKG CRS checks, and stage-2/3 receipts (`vector`, `shp`, partial `BD-135` pending `gpkg` via `fsqlite` and live ECOMAP/GPKG fixtures). Version: none yet. Determinism: straight-line IEEE arithmetic on exact L-05 predicates and `i128` quantized geometry; exact byte/sample decoding and rational `Ratio` weights/parameters.
+Status: partial implementation (§0.4): L-05 exact geometric predicates (`vector::predicates`, `vector::expansion`), owned std-only Classic GeoTIFF/COG reader (`raster`, `cog`, partial `BD-134`), owned std-only planar vector codecs, ESRI Shapefile reader/writer, OGC SF 1.2.1 exact polygon validation, rational `.prj`/GPKG CRS checks, and stage-2/3 receipts (`vector`, `shp`, partial `BD-135` pending `gpkg` via `fsqlite` and live ECOMAP/GPKG fixtures), and owned std-only `FMT-CRS-1` CRS registry loader, registered transforms (Albers 9822, LCC 2SP 9802, Krüger 6th-order TM 9807, EPSG:1188), deterministic L-02 transcendentals, horizontal/vertical admission (`132`/`157`), half-to-even mm quantization, `TransformReceipt` / stage-4 receipts, and `RasterTransformMap` (`crs`, partial `BD-136` pending M1 `registries/crs.toml` unlock, `fforest-ingest::compile::stage4`, and live `FF-ORA-PROJ` captures). Version: none yet. Determinism: straight-line IEEE arithmetic on exact L-05 predicates, `i128` quantized geometry, and L-02 deterministic transcendentals (zero `mul_add`, zero platform libm); exact byte/sample decoding and rational `Ratio` weights/parameters.
 
 ## Purpose, layer, closure and unlock
 
@@ -33,6 +33,19 @@ plus `validate_quantized` using exact `i128` cross products), exact-rational `.p
 `shp` owns the pure-Rust bytes-in ESRI Shapefile (`.shp`, `.shx`, `.dbf`, `.prj`, `.cpg`) reader and round-trip
 writer. `fforest-geo::gpkg` via `fsqlite = 0.5.1` (FF-SQL-00) and live ECOMAP/GPKG fixtures remain pending.
 
+### crs (partial BD-136, ADR-LB-02, FS-03, OPEN-LB-1, B3D-WP-04-61/-62/-63/-64/-65/-75/-94/-98)
+
+`crs` owns the `FMT-CRS-1` §30.6 TOML registry loader (`Registry`, `INITIAL_CRS_TOML`, exact rational decimal/DMS
+parameters, `FMT-CRS-1` & `FMT-CRS-1/def` digests, `impl vector::CrsRows`, fixed ESRI→EPSG method table), forward
+and inverse methods `EPSG:9822` (Albers Equal Area), `EPSG:9802` (Lambert Conic Conformal 2SP), `EPSG:9807`
+(Krüger–Karney 6th-order Transverse Mercator), and `EPSG:1188` (NAD83↔WGS 84 zero-translation geocentric shift),
+deterministic transcendentals built solely on `fforest_core::lift::det` (L-02) and IEEE `+`/`-`/`*`/`/`/`sqrt`,
+independent horizontal (`132`) and vertical (`157`) admission, vertex-only projection with half-to-even mm
+quantization, sealed `TransformReceipt` (`FMT-LB-1/transform`), stage-4 (`project`) receipt builder, and
+`RasterTransformMap` implementing `raster::ToSourcePixel`. Neutral types only (zero `fforest-landbase`
+dependency). Repo-root `registries/crs.toml` (M1 allowlist), owner §33 EPSG mirror admission,
+`fforest-ingest::compile::stage4`, and live `FF-ORA-PROJ` captures remain pending.
+
 ## Public types and formats
 
 ### vector::predicates and vector::expansion (BD-444)
@@ -62,6 +75,15 @@ The origin names, signatures and bytes are kept.
   `from_gpkg_blob`/`to_gpkg_blob`, `validate`, `validate_quantized`, `CrsDef`, `CrsRows`, `CrsCheck`,
   `check_declared_crs`, `parse_exact_decimal_ratio`, `VectorStageCounts`, and `StageReceiptRow`.
 - `shp`: `ShapefileBytes`, `read`, `read_with_options`, and `write`.
+
+### crs (partial BD-136)
+
+- `crs`: `EpsgCode`, `VerticalSpec`, `Direction`, `CrsKind`, `AxisOrder`, `ParamRow`, `CrsRow`, `OperationRow`,
+  `Registry`, `INITIAL_CRS_TOML`, `TransformReceipt`, `Stage4Counts`, `FeatureMm`, `LayerMm`, `CompiledTransform`,
+  `RasterTransformMap`, `admit_horizontal`, `admit_horizontal_vector`, `admit_horizontal_raster`,
+  `admit_vertical`, `project_layer`, `quantize_mm`, `quantize_mm_direct`, `stage4_receipt_row`,
+  `parse_decimal_ratio`, `parse_dms_exact_ratio`, `parse_param_ratio`, `is_valid_epsg_string`, `det_math::*`, and
+  `methods::{Ellipsoid, Albers9822, Lcc2Sp9802, TransverseMercator9807, geocentric_translate}`.
 
 ## Invariants and guards
 
@@ -100,6 +122,20 @@ The origin names, signatures and bytes are kept.
 - `.prj` (ESRI WKT1) checks compare ellipsoid `a`, `1/f`, prime meridian, projection method, and every parameter by
   exact `Ratio` equality with zero float tolerance (`B3D-WP-04-63`).
 
+### CRS registry, transforms & quantization (BD-136)
+
+- Every EPSG identifier in `FMT-CRS-1` obeys strict `"EPSG:<n>"` syntax; unknown keys or semantic errors refuse
+  `FFOREST-REF-218` naming file, row, and key (`B3D-WP-04-62`, `B3D-WP-04-98`). Missing CRS codes, PROJ strings,
+  NAD27/NADCON, and unregistered cross-datum transitions refuse `FFOREST-REF-132`.
+- Horizontal (`132`) and vertical (`157`) admission are strictly independent (`FS-03`, `B3D-WP-04-65`): `NAVD88`
+  requires `units = "m"` and `epoch = None`; `CGVD2013` requires `units = "m"` and the row's declared epoch; any
+  unregistered vertical datum, case misspelling, unit mismatch, epoch error, or source ≠ manifest vertical spec
+  refuses `FFOREST-REF-157`.
+- All projection math uses ONLY L-02 `fforest_core::lift::det` + IEEE `+`/`-`/`*`/`/`/`sqrt` (zero `mul_add`, zero
+  platform libm); projection is strictly vertex-only (no edge densification) and quantizes to integer millimetres
+  with IEEE half-to-even rounding (`B3D-WP-04-75`). `EPSG:1188` published accuracy (`4000` mm) is sealed strictly as
+  receipt metadata and never used as a geometry tolerance.
+
 ## Refusals
 
 - `FFOREST-REF-131` (`InvalidGeometry`, exit 3): OGC SF 1.2.1 polygon validity failure in `vector::validate` /
@@ -113,6 +149,8 @@ The origin names, signatures and bytes are kept.
   `B3D-WP-04-65`).
 - `FFOREST-REF-158` (`UnsupportedSourceEncoding`, exit 3): TIFF/GeoTIFF encoding outside the admitted subset or
   structurally malformed bytes (`B3D-WP-04-67`).
+- `FFOREST-REF-218` (`DigestMismatch`, exit 8): malformed `FMT-CRS-1` registry TOML, unknown key, or semantic
+  violation naming file, row, and key (`B3D-WP-04-62`).
 
 ## No claims
 
@@ -131,6 +169,12 @@ No claim of live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap parity until pinned oracle 
 No claim of GeoPackage SQLite (`fforest-geo::gpkg` via `fsqlite = 0.5.1`) parity or live ECOMAP/GPKG fixture
 verification until `fsqlite` enters `ingest/crates/fforest-geo/Cargo.toml` and mirrored fixtures land. No projection
 or manifest-CRS geometry is produced outside `crs` (`BD-136`).
+
+### CRS registry & transforms (BD-136)
+
+No claim of live `FF-ORA-PROJ` oracle parity, §33-admitted EPSG Geodetic Parameter Dataset provenance on
+`registries/crs.toml` (M1 unlock), `aarch64-darwin` bit-identity confirmation, or `fforest-ingest::compile::stage4`
+integration until those M1 artifacts and cross-ISA captures land.
 
 ## Stack, lifts and analogues
 
@@ -173,6 +217,15 @@ the 10,000-raster Philox round-trip property suite across all 10 `SampleKind`s) 
 `vector::tests::*` tests (including the full `invalid_geometry_*` family, L-05 source scan, and 1,000-case Philox
 round-trip & bowtie property tests), and `tests/vector_round_trip.rs`. `bash e2e/geo_vector.sh` drives
 `examples/geo_vector_probe.rs` across all 12 NDJSON steps.
+
+### CRS registry, transforms & E2E probe (partial BD-136)
+
+`cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` runs all named `crs::tests::*` tests (registry load &
+digests, DMS exact rationals, ESRI→EPSG method table, L-02 transcendental reference & no-`mul_add`/libm source scan,
+Snyder/IOGP GN 7-2 9822/9802/9807 worked examples, EPSG:1188 shift < 0.11 mm, `unregistered_crs_*` 132 family,
+vertical 157 family, sealed receipts, half-to-even quantization, `RasterTransformMap`, and the 22 × 10,000-point
+Philox `prop_round_trip_area_of_use` ≤ 1 µm suite). `bash e2e/geo_crs.sh` drives `examples/geo_crs_probe.rs` across
+all 13 NDJSON steps.
 
 ## Split or retirement
 

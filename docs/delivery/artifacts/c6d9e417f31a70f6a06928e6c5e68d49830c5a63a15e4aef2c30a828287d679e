@@ -1,0 +1,373 @@
+=== RCH JSON RECEIPT (BD-136 pass 6) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner=\"bash .scratch/verify_xtask/run_bd136.sh\"' -p xtask","outcome":"completed","location":"remote","worker_id":"vmi1152480","remote_exit_code":0,"duration_ms":522694,"timing":{"classify":0,"select":1,"pre_sync":8167,"sync_up":44798,"pre_exec":191,"exec":345451,"confirm":344,"sync_down":3285,"cleanup":43,"total":522694},"transfer":{"upload_bytes":254349297,"upload_files":11,"download_bytes":5925499,"download_files":12},"remote_attempts":1,"admission_ms":95667,"pipeline_ms":423076,"classification_us":20,"selection_us":1496,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-cf6af0b5-98b0-4dbd-bbf3-1ba18a29ddc2","remote_build_id":"30170088586846113","worker_id":"vmi1152480","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-cf6af0b5-98b0-4dbd-bbf3-1ba18a29ddc2.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:fd6c158d63a27f7bd6e55626474f0732841a791a87f1ae56729c0be7e841fbb0"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+[RCH] Cargo target sync active; forcing worker CARGO_TARGET_DIR to an isolated remote target and syncing back to /Users/jemanuel/projects/franken_forestry/target
+  2026-12-26T20:51:39.102377Z  INFO rch::hook: Selected worker: vmi1152480 at root@<redacted-ip> (0 slots remaining after reservation, speed 56.8), local_wrapper_id: rchw-cf6af0b5-98b0-4dbd-bbf3-1ba18a29ddc2, build_id: 30170088586846113, pipeline_attempt: 1, admission_ms: 95667, selection_us: Some(1496)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[RCH] project path normalized: received_input=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: verified_absolute_input=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: canonical_root_resolved=/Users/jemanuel/projects
+[RCH] project path normalized: canonical_input_resolved=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: verified_within_root=/Users/jemanuel/projects/franken_forestry root=/Users/jemanuel/projects
+[*] Job j-30170088586846113 submitted to vmi1152480 (0 slots remaining, speed 56.8)
+  2026-12-26T20:51:42.322275Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-80c4631a18d394954fd7e482b9fd01c3)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+[RCH] dependency sync roots planned: 1
+[RCH] dependency sync root 1/1: /Users/jemanuel/projects/franken_forestry
+[RCH] dependency sync manifest: {"schema_version":"rch.sync_closure_manifest.v2","generated_at_unix_ms":1798318301787,"project_root":"/Users/jemanuel/projects/franken_forestry","entries":[{"order":1,"local_root":"/Users/jemanuel/projects/franken_forestry","remote_root":"/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3","project_id":"franken_forestry","root_hash":"paired-80c4631a18d394954fd7e482b9fd01c3","is_primary":true,"mode":"full"}]}
+  2026-12-26T20:51:42.322726Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+[RCH] sync start (project franken_forestry on vmi1152480)
+[RCH] remote target-dir reuse active; pooled dir .rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6
+[RCH] pooled target store placed outside the project mirror: /data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6
+[RCH] waiting for the owned source/target pair; same-pool jobs serialize through retrieval and source retirement
+[RCH] waiting for 2 remote source-authority lock(s) on vmi1152480
+[RCH] acquired remote source-authority locks on vmi1152480
+[RCH] topology preflight ok on vmi1152480 (/data/tmp/rch -> /data/tmp/rch enforced)
+[RCH] vmi1152480 holds this build's disk space and CPU slots during the upload
+[RCH] isolated sources selected; canonical repository convergence skipped
+  2026-12-26T20:51:47.270208Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1152480..., pre_sync_ms: 8167
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-26T20:51:47.270412Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T20:51:47.271093Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-80c4631a18d394954fd7e482b9fd01c3"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+[RCH] clean-overlay transfer estimator bypassed for immutable base 87715b6156a461fa0382ba43ad617d020c96649f
+[RCH] syncing dependency root /Users/jemanuel/projects/franken_forestry to remote /data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3
+  2026-12-26T20:51:57.383117Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:51:59.343027Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:51:59.917789Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:52:31.138892Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 182118400, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+[RCH] clean-overlay base transfer attempt 1/3 succeeded before remote Cargo execution: clean_overlay_base_sync completed; Git archive cache BypassUnavailable; selected archive 182118400 bytes; upload attempted: true; check on worker vmi1152480 with rch-wkr git-archive-cache inspect-root /data/tmp/rch
+  2026-12-26T20:52:31.421316Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:52:31.421566Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3 on vmi1152480 (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-26T20:52:31.424703Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:52:31.424785Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:52:46.937826Z  INFO rch::hook::transfer_orchestration: Sync complete: 11 files, 254349297 bytes in 44798ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+[RCH] sync done: 11 files, 254349297 bytes in 44798ms
+  2026-12-26T20:52:47.039116Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_bd136.sh"' -p xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6"' --config 'env.RCH_BUILD_SOURCE.value="87715b6156a461fa0382ba43ad617d020c96649f-overlay-8e4cb3c37acc01c38190b06430cae61d98f89758496cc9a2be4e92b0c01da94f"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+[RCH] exec start: cargo run -j 1 --locked --offline --target x86_64-unknown-linux-gnu --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.x86_64-unknown-linux-gnu.runner="bash .scratch/verify_xtask/run_bd136.sh"' -p xtask --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6"' --config 'env.RCH_BUILD_SOURCE.value="87715b6156a461fa0382ba43ad617d020c96649f-overlay-8e4cb3c37acc01c38190b06430cae61d98f89758496cc9a2be4e92b0c01da94f"' --config 'env.RCH_BUILD_SOURCE.force=true'
+  2026-12-26T20:52:47.079276Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+   Compiling xtask v0.0.0 (/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3/crates/xtask)
+    Finished `dev` profile [unoptimized] target(s) in 3m 55s
+     Running `bash .scratch/verify_xtask/run_bd136.sh /data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6/x86_64-unknown-linux-gnu/debug/xtask`
+=== [1] fforest-geo full test suite (L-05 + raster + cog + vector + shp + crs + 220k Philox prop test) ===
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3/crates/fforest-core)
+   Compiling fforest-geo v0.0.0 (/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3/ingest/crates/fforest-geo)
+    Finished `test` profile [unoptimized] target(s) in 38.06s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6/x86_64-unknown-linux-gnu/debug/build/fforest-geo/1c446973642cb4c5/out/fforest_geo-1c446973642cb4c5)
+
+running 131 tests
+test crs::tests::albers_9822_worked_example ... ok
+test crs::tests::dms_params_exact_rational ... ok
+test crs::tests::det_transcendentals_reference ... ok
+test crs::tests::forward_inverse_epsg4269 ... ok
+test crs::tests::esri_method_table ... ok
+test crs::tests::forward_inverse_epsg4326 ... ok
+test crs::tests::lcc2sp_9802_worked_example ... ok
+test crs::tests::epsg1188_accuracy_metadata_only ... ok
+test crs::tests::epsg1188_zero_translation_shift_below_0_11mm ... ok
+test cog::tests::overview_levels_decrease_and_select ... ok
+test crs::tests::code_without_row_132 ... ok
+test crs::tests::epsg4269_axis_swap_sealed ... ok
+test crs::tests::quantize_rounding_rule ... ok
+test crs::tests::raster_transform_map_integration ... ok
+test crs::tests::forward_inverse_epsg5070 ... ok
+test crs::tests::receipt_seals_definitions_axis_direction_registry ... ok
+test crs::tests::receipt_empty_steps_in_manifest_crs ... ok
+test crs::tests::forward_inverse_utm_wgs84 ... ok
+test crs::tests::row_def_digest ... ok
+test crs::tests::tm_9807_worked_example ... ok
+test crs::tests::forward_inverse_epsg3005 ... ok
+test crs::tests::registry_loads_and_digest_is_stable ... ok
+test crs::tests::stage4_receipt_row_canonical ... ok
+test crs::tests::receipt_order_is_input_order ... ok
+test crs::tests::forward_inverse_utm_nad83 ... ok
+test crs::tests::registry_initial_rows ... ok
+test crs::tests::unregistered_crs_user_defined_geokeys ... ok
+test crs::tests::unregistered_crs_nad27 ... ok
+test crs::tests::vertex_only_projection_preserves_vertex_count ... ok
+test crs::tests::unregistered_crs_unknown_code ... ok
+test crs::tests::registry_unknown_key_218 ... ok
+test crs::tests::unregistered_crs_unregistered_transform ... ok
+test crs::tests::unregistered_crs_nadcon ... ok
+test crs::tests::unregistered_crs_prj_mismatch ... ok
+test crs::tests::unregistered_crs_proj_string ... ok
+test crs::tests::vertical_cgvd2013_wrong_epoch ... ok
+test crs::tests::vertical_navd88_admitted ... ok
+test crs::tests::vertical_cgvd2013_missing_epoch ... ok
+test crs::tests::vertical_and_horizontal_refusals_distinct ... ok
+test raster::tests::declared_crs_matches_geokey ... ok
+test crs::tests::vertical_datum_spelling ... ok
+test raster::tests::declared_vertical_matches_geokey ... ok
+test raster::tests::deflate_block_types ... ok
+test crs::tests::vertical_missing_units ... ok
+test crs::tests::vertical_source_differs_from_manifest ... ok
+test crs::tests::vertical_unregistered_datum ... ok
+test raster::tests::geokeys_projected_geographic_vertical ... ok
+test crs::tests::vertical_unregistered_transform ... ok
+test crs::tests::vertical_navd88_with_epoch ... ok
+test raster::tests::header_both_byte_orders ... ok
+test raster::tests::ifd_loop_refused ... ok
+test crs::tests::vertical_unit_mismatch ... ok
+test raster::tests::packbits_runs_and_literals ... ok
+test raster::tests::nodata_is_absent_never_zero ... ok
+test raster::tests::outside_subset_refused ... ok
+test crs::tests::vertical_cgvd2013_admitted ... ok
+test raster::tests::malformed_refused_158 ... ok
+test raster::tests::pixel_is_point_shift ... ok
+test raster::tests::predictor2_wrapping ... ok
+test raster::tests::predictor3_float_rows ... ok
+test raster::tests::resample_categorical_fractions_sum_to_one ... ok
+test raster::tests::resample_has_two_methods_only ... ok
+test raster::tests::resample_nearest_keeps_classes ... ok
+test raster::tests::strips_short_last_strip ... ok
+test raster::tests::tiles_padded_edges ... ok
+test raster::tests::refusal_158_row_fields ... ok
+test raster::tests::resample_area_weighted_continuous_exact ... ok
+test raster::tests::role_resampling_table ... ok
+test shp::tests::cpg_utf8_and_undeclared_non_ascii_refused ... ok
+test shp::tests::dbf_decimal_text_exact ... ok
+test shp::tests::header_and_records ... ok
+test shp::tests::drop_zm_reads_2d_and_counts ... ok
+test raster::tests::lzw_known_vectors ... ok
+test shp::tests::zm_and_multipatch_refused ... ok
+test vector::expansion::tests::coordinate_difference_rejects_non_finite_operands - should panic ... ok
+test shp::tests::rings_classified_by_orientation ... ok
+test shp::tests::dbf_deleted_record_counted ... ok
+test shp::tests::shp_dbf_count_mismatch_158 ... ok
+test vector::expansion::tests::sign_rejects_nan_instead_of_misclassifying_it_as_zero - should panic ... ok
+test shp::tests::shx_mismatch_refused ... ok
+test vector::expansion::tests::scaled_expansion_rejects_overflow_instead_of_emitting_nan - should panic ... ok
+test vector::expansion::tests::prod_diff_catches_catastrophic_cancellation ... ok
+test vector::golden::l05_eft_resolves_to_lift ... ok
+test vector::expansion::tests::empty_expansion_is_exact_zero ... ok
+test vector::expansion::tests::coordinate_difference_rejects_overflowing_finite_operands - should panic ... ok
+test vector::expansion::tests::sum_scale_product_satisfy_exact_residual_laws ... ok
+test vector::predicates::tests::exact_degeneracies_are_zero ... ok
+test vector::predicates::tests::one_ulp_perturbations_resolve_with_known_truth ... ok
+test vector::predicates::tests::lattice_battery_3d_matches_i128_oracle ... ok
+test vector::predicates::tests::filter_rates_general_position_resolves_fast ... ok
+test vector::predicates::tests::sos_is_total_antisymmetric_and_consistent ... ok
+test vector::tests::axis_order_as_stored ... ok
+test vector::predicates::tests::kettner_class_breakdown_naive_float_disagrees_somewhere ... ok
+test vector::tests::crs_declared_only_counted ... ok
+test vector::tests::crs_prj_exact_parameters ... ok
+test vector::predicates::tests::orient3d_sos_full_em_ladder_antisymmetric_total_consistent ... ok
+test vector::tests::curve_and_collection_158 ... ok
+test vector::tests::crs_gpkg_org_and_id ... ok
+test vector::tests::gpkg_blob_envelopes_0_to_4 ... ok
+test vector::golden::l05_orient2d_antisymmetric ... ok
+test vector::predicates::tests::lattice_battery_matches_i128_oracle ... ok
+test vector::tests::invalid_geometry_bad_hole_outside_shell ... ok
+test vector::tests::invalid_geometry_disconnected_interior ... ok
+test vector::tests::invalid_geometry_bad_hole_crossing_shell ... ok
+test vector::tests::gpkg_extended_type_refused ... ok
+test vector::tests::invalid_geometry_empty_in_polygon_layer ... ok
+test vector::tests::invalid_geometry_overlapping_parts ... ok
+test vector::tests::invalid_geometry_parts_touch_along_edge ... ok
+test vector::tests::invalid_geometry_quantization_collapse ... ok
+test vector::tests::invalid_geometry_never_auto_fixed ... ok
+test vector::tests::invalid_geometry_self_intersection ... ok
+test vector::tests::invalid_geometry_overlapping_holes ... ok
+test vector::tests::invalid_geometry_too_few_positions ... ok
+test vector::tests::invalid_geometry_spike ... ok
+test vector::tests::invalid_geometry_unclosed_ring ... ok
+test vector::tests::invalid_geometry_zero_area_ring ... ok
+test vector::tests::invalid_geometry_self_touching_ring ... ok
+test vector::golden::l05_translation_invariance_on_lattice ... ok
+test vector::tests::receipt_rows_stage_2_3 ... ok
+test vector::tests::refusal_131_requires_input ... ok
+test vector::tests::valid_duplicate_consecutive_positions_kept ... ok
+test vector::tests::wkb_both_byte_orders ... ok
+test vector::tests::valid_hole_touching_shell_at_point ... ok
+test vector::tests::predicates_only_from_l05 ... ok
+test vector::tests::valid_polygon_with_holes_passes ... ok
+test vector::tests::wkt_shortest_round_trip ... ok
+test vector::tests::prop_bowties_always_refused ... ok
+test vector::tests::prop_valid_polygons_round_trip_all_formats ... ok
+test raster::tests::prop_decode_inverts_reference_encoder ... ok
+test vector::golden::l05_predicates_match_origin ... ok
+test crs::tests::prop_round_trip_area_of_use ... ok
+
+test result: ok. 131 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s
+
+
+running 5 tests
+test gpkg_blob_round_trip ... ok
+test wkb_round_trip ... ok
+test shapefile_round_trip ... ok
+test vector_layers_carry_crs_evidence ... ok
+test wkt_round_trip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/vector_round_trip.rs (/data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6/x86_64-unknown-linux-gnu/debug/build/fforest-geo/f255a79d31e8600f/out/vector_round_trip-f255a79d31e8600f)
+   Doc-tests fforest_geo
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== [2] e2e/geo_crs.sh ===
+{"ts":"2026-12-26T20:57:39Z","bead":"BD-136","step":"registry_digest","input_sha256":"f44372d10c45f5c0ce416c125df4fdff514a0ad9f4923e8594b428361bd79968","expected":"registry_digest=","observed":"registry_digest=e157817ece8c99ca0459e6b4ecf6c9071142298cb2acb37d88fd682057ae43da","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"forward_5070","input_sha256":"2d3d0e5bb5a0c71c365ad58c959d174111780389ae6fbcb9a2a3b7b551b8a527","expected":"round_trip_ok","observed":"e=-1900817.856322 n=2719917.909481 rt_lon=-120.500000000 rt_lat=45.250000000","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"forward_3005","input_sha256":"40c8836f63d9c1aeead5a5ece8e2f7d1a649fa8a9f070a8e9892a877a16f694e","expected":"round_trip_ok","observed":"e=1000000.000000 n=999610.609467 rt_lon=-126.000000000 rt_lat=54.000000000","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"forward_utm","input_sha256":"1da877a5db8883f11e36b7c1f3a5f93958d52c04c1c69df8f039459ae3e2b1ef","expected":"round_trip_ok","observed":"e=546876.066714 n=5038671.569604 rt_lon=-122.400000000 rt_lat=45.500000000","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"epsg1188","input_sha256":"a6d75f8442febbe4e2781644631d1080ff7044b78abcac8e21eba2841d2d43f5","expected":"acc_mm=Some(4000)","observed":"lon=-96.000000000 lat=39.999999999 acc_mm=Some(4000)","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"unregistered_nad27","input_sha256":"5a734cad10cb036731056f4f9c83aa27f721173b1da18014a8962348a9ce7d0f","expected":"FFOREST-REF-132","observed":"FFOREST-REF-132 geo.crs.registry.code_not_found","verdict":"pass","exit_code":3}
+{"ts":"2026-12-26T20:57:40Z","bead":"BD-136","step":"unregistered_proj_string","input_sha256":"25e348f1ed271c0605e4611be05e60e8cbb415e51fa4975c0bbbc4437be83924","expected":"FFOREST-REF-132","observed":"FFOREST-REF-132 geo.crs.horizontal.proj_or_nadcon","verdict":"pass","exit_code":3}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"vertical_navd88","input_sha256":"dd2f3e65d0232b2a0d6cdc0bb97ffd6c3a896c0454b0cab99ec74080b4f455ba","expected":"EPSG:5703","observed":"vertical_code=EPSG:5703","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"vertical_ngvd29","input_sha256":"a00c45bf7c6b54e225ed9acad6d0ea91adaa2b82f7f4b384832561c774825b89","expected":"FFOREST-REF-157","observed":"FFOREST-REF-157 geo.crs.vertical.source_unregistered_datum","verdict":"pass","exit_code":3}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"vertical_cgvd2013_no_epoch","input_sha256":"faf300aa3615692323291af27926aa01640109b7e84ea12ba95341c7c19c2750","expected":"FFOREST-REF-157","observed":"FFOREST-REF-157 geo.crs.vertical.source_missing_epoch","verdict":"pass","exit_code":3}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"registry_bad_key","input_sha256":"5b8d40d26a0831605f87fc154931c9f5988728235495cf61ef16cf0195a4967f","expected":"FFOREST-REF-218","observed":"FFOREST-REF-218 geo.crs.crs.toml.crs[0].bogus","verdict":"pass","exit_code":8}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"receipt_sealed","input_sha256":"8c4bceee5f6153d9fdef7c5c89aee50215279ca7b62f7fcfe47a8ce2b4dff0e4","expected":"axis_swap=true","observed":"axis_swap=true steps=2 digest=f4a72ca5268585aa0bd5cda9d13a53ae17413ff0951b5315563741ecc0545ddc","verdict":"pass","exit_code":0}
+{"ts":"2026-12-26T20:57:41Z","bead":"BD-136","step":"transforms_row_digest","input_sha256":"5c25be567c57e6f45970e6bdfb873bb4a5f89dbf3a78dc2fb51395492f770d3a","expected":"transforms_row_digest","observed":"transforms_row_digest=28b30f5c2850d3a23514b389f5f799dd6473bc78231f19f5b0e85fcc67355b6b","verdict":"pass","exit_code":0}
+=== [3] clippy on fforest-geo --all-targets ===
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3/crates/fforest-core)
+    Checking fforest-geo v0.0.0 (/data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3/ingest/crates/fforest-geo)
+=== [4] All 26 offline xtask checks + api-listing --check ===
+CHECK_RESULT	check-allowlist	rc=0
+    Finished `dev` profile [unoptimized] target(s) in 14.66s
+CHECK_RESULT	check-artifacts	rc=0
+CHECK_RESULT	check-caps	rc=0
+CHECK_RESULT	check-claims	rc=0
+CHECK_RESULT	check-close-reasons	rc=0
+CHECK_RESULT	check-contracts	rc=0
+CHECK_RESULT	check-crossings	rc=0
+CHECK_RESULT	check-deny	rc=0
+CHECK_RESULT	check-dry-run	rc=0
+CHECK_RESULT	check-features	rc=0
+CHECK_RESULT	check-formats	rc=0
+CHECK_RESULT	check-generated	rc=0
+CHECK_RESULT	check-layers	rc=0
+CHECK_RESULT	check-licences	rc=0
+CHECK_RESULT	check-mcp-clusters	rc=0
+CHECK_RESULT	check-mcp-clusters --all-milestones	rc=0
+CHECK_RESULT	check-partners	rc=0
+CHECK_RESULT	check-programs	rc=0
+CHECK_RESULT	check-refusals	rc=0
+CHECK_RESULT	check-registries	rc=0
+CHECK_RESULT	check-runtime-ids	rc=0
+CHECK_RESULT	check-stack	rc=0
+CHECK_RESULT	check-verbs --static	rc=0
+CHECK_RESULT	gate check	rc=0
+CHECK_RESULT	check-names	rc=0
+api-listing fforest-core sha256:a7b0a6a55744ec1491b5b5250bec7810f11473276bd9336347b3f3dbe73292cb
+api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e
+CHECK_RESULT	api-listing --check	rc=0
+BD136_VERIFY_ALL_PASS
+
+  2026-12-26T20:58:32.878744Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 345451ms, confirmation_ms: 344
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+[RCH] exec done: exit=0 in 345451ms
+  2026-12-26T20:58:32.951210Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:32.951300Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:32.951328Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:32.951547Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T20:58:32.952035Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:34.601359Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6 on vmi1152480
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-26T20:58:34.601420Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:34.601467Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:34.601512Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:34.601530Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:34.601698Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T20:58:34.601933Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:35.653618Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 34225050, total_timeout_ms: 63000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-26T20:58:35.653710Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:35.653757Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:35.653773Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:35.653945Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-26T20:58:35.654359Z  WARN rch::transfer: rsync resolution failed (/opt/homebrew/bin/rsync --version failed: timed out after 5s); falling back to PATH rsync with the rsync 3.x argv — run `rch doctor` for the remedy
+    at rch/src/transfer.rs:5421 on ThreadId(1)
+
+  2026-12-26T20:58:37.886576Z  INFO rch::transfer: Artifacts retrieved in 3285ms (12 files, 5925499 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-26T20:58:37.888300Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(10)
+
+  2026-12-26T20:58:40.204028Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 12 files, 5925499 bytes in 3285ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[RCH] custom target dir sync done: /data/tmp/rch/franken_forestry/.rch-target-vmi1152480-pool-424f07ff9ee925155bbed6741dc71ff6 -> /Users/jemanuel/projects/franken_forestry/target (12 files, 5925499 bytes in 3285ms)
+[RCH] clean-overlay remote root /data/tmp/rch/franken_forestry/paired-80c4631a18d394954fd7e482b9fd01c3 reaped
+[W] Worker: vmi1152480 | Job: j-30170088586846113
+[T] Total: 393.5s (sync 44.8s, build 345.5s, artifacts 3.3s)
+^ Sync: 242.6 MB in 44.8s (5.4 MB/s)
+[C] Compile: 345.5s
+v Artifacts: 5.7 MB in 3.3s (1.7 MB/s)
+[T] Cache: MISS
++--- [OK] Build Successful ----+
+| Duration: 5.8m               |
+| Artifacts: 12 files (5.7 MB) |
+| Worker: vmi1152480           |
+| Cache: MISS (warming cache)  |
+| Time: 2026-12-26 20:58:42    |
++------------------------------+
+[RCH] remote vmi1152480 (423.1s)
+[RCH] clean-overlay receipt: base=87715b6156a461fa0382ba43ad617d020c96649f overlay-fingerprint=8e4cb3c37acc01c38190b06430cae61d98f89758496cc9a2be4e92b0c01da94f tree=a9cf3f22fc21432871d1f9c050c3f95ddcfbbca3

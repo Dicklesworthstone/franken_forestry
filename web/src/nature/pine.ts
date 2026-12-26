@@ -6,7 +6,7 @@
  * while needles and bark keep their true size.
  */
 import { BufferGeometry, Float32BufferAttribute, Quaternion, Uint16BufferAttribute, Uint32BufferAttribute, Vector3 } from "three";
-import { rng } from "../figures/lib";
+import { finish, rng } from "../figures/lib";
 import { COLS, frame, ROWS, SHOOT, SPRAY } from "./needles";
 
 /** The crown's outline, the same curve the sway model uses: widest a third of the way up. */
@@ -186,6 +186,11 @@ export function sapling(seed: number, sides: number): Shape {
 }
 
 export function pine(seed: number, grade: Grade): Shape {
+  return finish(growPine(seed, grade));
+}
+/** `pine` in steps, one for each ring of live branches: the finest tree took about 70 ms at phone size with the
+ *  processor slowed four times. */
+export function* growPine(seed: number, grade: Grade): Generator<void, Shape> {
   const fine = grade === 2;
   const u = rng(seed);
   const wood = new Parts();
@@ -205,6 +210,7 @@ export function pine(seed: number, grade: Grade): Shape {
   for (let t = 0.0; t < 0.985; t += (0.043 + 0.026 * u()) * (1 - 0.45 * t)) rings.push({ t, n: 3 + Math.floor(u() * 2.4) });
   let turn = u() * 6;
   for (const ring of rings) {
+    if (ring !== rings[0]) yield;
     turn += 0.9 + u();
     for (let k = 0; k < ring.n; k++) {
       if (u() < 0.06) continue;

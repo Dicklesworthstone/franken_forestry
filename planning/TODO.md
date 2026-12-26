@@ -908,6 +908,19 @@ and a zip of the source.
       main's pixels for the loader, the truck and the lidar, and for the
       hero at phone size. Next: the tree baker in `nature/stand.ts` builds
       each loblolly in one turn, 100 to 131 ms (about 72 of it in `pine`).
+    - [x] `pine` is now a generator, `growPine`, that yields after each ring
+      of live branches; `pine` runs it to the end for the forests. The tree
+      baker paces it and rests again before the needles' crown. The new pine
+      is the same as main's, byte for byte, for 47 seeds at each of the
+      three grades, and a test grows two trees turn about and finds each the
+      same as one grown at once (it fails if the trees share their branch
+      count). In three paired runs under heavy load (213 to 344), main had 4
+      or 5 loblolly tasks of 100 ms or more in each run and this has none;
+      one broadleaf task (114 ms) is left. Screenshots with reduced motion
+      have main's pixels for the loader, the truck, the lidar and the phone
+      hero. The haul differs from main's by less than two runs of main
+      differ from each other, and the desktop hero only in its live timing
+      ("grown in 9.4 ms" against "12 ms").
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

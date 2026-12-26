@@ -9,11 +9,11 @@ import {
   NoBlending, OrthographicCamera, PlaneGeometry, RawShaderMaterial, Scene, ShaderMaterial, Uint32BufferAttribute, UniformsLib, UniformsUtils, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
-import { breathe, rng } from "../figures/lib";
+import { breathe, pace, rng } from "../figures/lib";
 import { frame, grow, LEAVES, leafPicture, myrtle, oak, sweetgum, type Habit } from "./gum";
 import { prepare } from "./light";
 import { bakeNeedles } from "./needles";
-import { pine } from "./pine";
+import { growPine } from "./pine";
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -57,8 +57,9 @@ const taper = (z: number) => {
   return Math.sqrt(Math.max(-3.0257 * (z - 1) + 1.4586 * (z * z - 1) - 1.4464 * a * a + 39.1081 * b * b, 0));
 };
 /** A loblolly of this height, trunk width, share of live crown and crown radius. */
-function loblolly(seed: number, tall: number, dbh: number, live: number, radius: number): Model {
-  const shape = pine(seed, 2);
+async function loblolly(seed: number, tall: number, dbh: number, live: number, radius: number): Promise<Model> {
+  // One tree, made at once, took 100 to 131 ms at phone size with the processor slowed four times.
+  const shape = await pace(growPine(seed, 2));
   const base = tall * (1 - live);
   const u = rng(seed + 900);
   const [c0, c1] = [u() * 6, u() * 6];
@@ -109,6 +110,7 @@ function loblolly(seed: number, tall: number, dbh: number, live: number, radius:
       wood.i.push(e - sides - 2, e - 1, e - sides - 1, e - sides - 1, e - 1, e);
     }
   }
+  await breathe();
   const leaf = crown(shape.leaf, false);
   shape.wood.dispose();
   shape.leaf.dispose();
@@ -230,7 +232,7 @@ export interface Standing {
 }
 
 export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, shared: Record<string, { value: unknown }>, light: { sun: Color; sky: Color; earth: Color }) {
-  const plans: [kind: number, make: () => Model][] = [
+  const plans: [kind: number, make: () => Model | Promise<Model>][] = [
     [KIND.mature, () => loblolly(11, 17.5, 0.3, 0.44, 2.9)],
     [KIND.mature, () => loblolly(12, 16.5, 0.27, 0.4, 2.5)],
     [KIND.mature, () => loblolly(13, 18, 0.34, 0.5, 3.3)],
@@ -277,7 +279,7 @@ export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, sh
   /** Each shape's half width and height, for the drawing. */
   const sizes: Vector4[] = [];
   for (const [row, [kind, build]] of use.entries()) {
-    const m = build();
+    const m = await build();
     await breathe();
     const scene = new Scene();
     const parts = [new Mesh(m.wood, looks.wood), new Mesh(m.leaf, m.needles ? looks.needle : looks.leaf)];

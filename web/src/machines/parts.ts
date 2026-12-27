@@ -3,6 +3,8 @@
  * A machine's x axis points forward, y up and z to its right. Lengths are metres.
  */
 import { BufferAttribute, BufferGeometry, Color, Matrix4, ShapeUtils, Vector2, Vector3 } from "three";
+// Moves shapes' points on their arrays, for everything built from parts and kits.
+import "../figures/fast";
 
 export type Point = [number, number];
 /** How a surface looks. `grain` roughens it like a casting, `glow` is light it gives off. */

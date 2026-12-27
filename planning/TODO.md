@@ -1075,6 +1075,41 @@ and a zip of the source.
       wait for that gives out under this load), the ground maps (`plan`, 34
       to 49 ms), and the sections laid out while the page is idle, 50 to 125
       ms each under this load.
+    - [x] three.js moves a shape's points one at a time through accessors
+      meant for every kind of attribute; `figures/fast.ts` (loaded by
+      `machines/parts.ts`) does BufferAttribute's `applyMatrix4` and
+      `applyNormalMatrix` on the array for the plain three-number 32-bit
+      attributes nearly every shape has, with Vector3's sums in Vector3's
+      order, so every number is the same to the bit, and leaves any other
+      attribute to three.js. `fast.test.ts` checks it bit for bit over six
+      matrices and points with zeros, minus zero, tiny, huge and NaN; a copy
+      that leaves out w differs in 11,629 of 12,000 numbers. In the browser
+      the truck's 1,021 meshes and the loader's 1,127 hash as before, and
+      reduced-motion screenshots of the truck, the loader, the lidar, the
+      map and the haul at 1440 px are cw40's to the pixel. In paired runs at
+      phone size (processor slowed four times, load 88 to 106), the long
+      tasks while loading and scrolling went from 57 and 50 (3,956 and 3,478
+      ms) to 37 and 20 (2,492 and 1,321 ms), and point moves were in 2 tasks
+      of 50 ms or more instead of 29 (105 ms against 1,713). With reduced
+      motion the haul's redraws (a hover, a new plan, the camera) no longer
+      move its time on: each had moved the trees, the smoke and the crew on
+      by the time since the last, so 24 hovers over the truck chips changed
+      855,814 of the canvas's 1,007,842 pixels by up to 203; now by at most
+      6, mostly 1 or 2 levels and zero on average, as a frame's dither
+      changes. That was also why three crew-loader hoses hashed differently
+      from load to load; two loads now hash the same, all 1,127 meshes. The
+      hero, the other figure redrawn on demand under reduced motion, was
+      already still (the same year reached with 2 key presses and with 10
+      gives the same pixels). Scroll audit of cw41a at 1440 px and at phone
+      size: layout shift 0.0005 and 0, no console errors, and no flashes but
+      the truck's passing trees and the cards' fade-in; at phone size no
+      long task while scrolling. Smoke passed in Chrome, WebKit and Firefox.
+      Left: the figures' mounts, most of each their first layout (taking it
+      a frame later would show a figure half drawn when it mounts in view);
+      the trees' rows solved in the physics wasm, a row a task (finer turns
+      need the crate rebuilt); and the page held at 1,100 px a section until
+      each is laid out, which under heavy load leaves it 13% long at 1440 px
+      while it is read.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

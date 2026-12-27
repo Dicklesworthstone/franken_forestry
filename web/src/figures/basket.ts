@@ -2116,6 +2116,9 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
   /* ---------- Frames ---------- */
   let clock = 0;
   const draw = (dt: number) => {
+    // With reduced motion the scene is a still. A redraw (a hover, a new plan, the camera) changes what it shows, not
+    // when: before, each moved the trees, the smoke and the crew on by the time since the last, a twitch per hover.
+    if (reduced) dt = 0;
     clock += dt;
     shared.uTime.value = clock;
     if (settled) {

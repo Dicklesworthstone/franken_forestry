@@ -13,7 +13,6 @@
  *   atmospheric lighting via `Studio` (real shadow maps, volumetric mist shafts, ACES filmic curve).
  */
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   DataTexture,
@@ -36,8 +35,9 @@ import {
   Vector3,
   type WebGLRenderer,
 } from "three";
-import { breathe, clamp, pace, rng } from "../figures/lib";
+import { breathe, clamp, pace, rng, soon } from "../figures/lib";
 import { BARK, bakingBark } from "./bark";
+import { TILE, strawReady, straws } from "./ground";
 import { grow as growBroadleaf, leafPicture, oak, sweetgum } from "./gum";
 import { LIGHT, Studio } from "./light";
 import { bakingNeedles } from "./needles";
@@ -166,8 +166,19 @@ export function terrainHeight(x: number, z: number, slopeRatio: number, aspectDe
   return plane + cove + micro;
 }
 
+/** How far the camera stops down, and how much thinner the mist is than in the other scenes. This camera looks at an
+ *  open, sunlit stand from outside, as the hero's does once its stand opens (there 0.36) and the lift's over its
+ *  clearing (0.62). At a shaded understory's exposure, and with an understory's mist lit by the sun along the whole
+ *  way, the crowns and the ground came out washed pale. */
+const STOP = 0.55;
+const THIN = 0.55;
 const STATE_ROWS = 6;
 const MAX_TREES = 48;
+/** Metres across the ground and the floodwater. The stand fills the middle 60 or so; the rest fades into the haze. */
+const LAND = 240;
+/** How far a point of ground or water has faded into the haze: none out to just past the camera's orbit (42 m), all of
+ *  it just short of the land's edge. */
+const FADE = `smoothstep(52.0, ${(LAND / 2 - 8).toFixed(1)}, length(vw.xz))`;
 
 const BIO_COMMON = `precision highp float;
 uniform mat4 projectionMatrix, viewMatrix;
@@ -432,19 +443,34 @@ void main() {
   colour = vec4(tame(light), a >= 0.985 ? 1.0 : a * 1.32 + (sieve(gl_FragCoord.xy, vseed * 64.0) - 0.5) * 0.28);
 }`;
 
-const CAST_SOLID = `precision highp float; void main() {}`;
+// The sun's target has a colour buffer, and a draw whose shader leaves it unwritten is refused outright (ANGLE: "active
+// draw buffers with missing fragment shader outputs"), which left the stand casting no shadow at all.
+const CAST_SOLID = `precision highp float; layout(location = 0) out vec4 colour; void main() { colour = vec4(1.0); }`;
 const CAST_LEAF = `precision highp float;
 in vec2 vb; in float vseed, vlive;
+layout(location = 0) out vec4 colour;
 uniform sampler2D needles;
-void main() { if (texture(needles, vb).a < 0.32 || vseed > vlive * 1.85 + 0.08) discard; }`;
+void main() { if (texture(needles, vb).a < 0.32 || vseed > vlive * 1.85 + 0.08) discard; colour = vec4(1.0); }`;
 
+// The ground's shape is worked out here, from the scenario's slope, aspect and wetness, so that a flat mesh goes to the
+// graphics card once. Over 240 m it was 17,700 heights and normals on the main thread at each change of region.
 const TERRAIN_V = `precision highp float;
 uniform mat4 projectionMatrix, viewMatrix;
-in vec3 position, normal;
+uniform vec3 uLand; // slope ratio, aspect in radians, topographic wetness index
+in vec3 position;
 out vec3 vw, vn;
+/* terrainHeight() above, term for term: the trees stand where it says. */
+float land(vec2 p) {
+  float plane = -uLand.x * dot(p, vec2(sin(uLand.y), -cos(uLand.y)));
+  float cove = -(uLand.z - 8.5) * 0.38 * exp(-dot(p, p) / 900.0 * 1.4);
+  float micro = 0.28 * sin(p.x * 0.11 + 0.7) * cos(p.y * 0.09 - 0.4) + 0.14 * sin((p.x + p.y) * 0.19);
+  return plane + cove + micro;
+}
 void main() {
-  vw = position;
-  vn = normalize(normal);
+  vec2 p = position.xz;
+  vw = vec3(p.x, land(p), p.y);
+  const float e = 0.5;
+  vn = normalize(vec3(land(p - vec2(e, 0.0)) - land(p + vec2(e, 0.0)), 2.0 * e, land(p - vec2(0.0, e)) - land(p + vec2(0.0, e))));
   gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
 }`;
 
@@ -452,6 +478,7 @@ const TERRAIN_F = `precision highp float;
 in vec3 vw, vn;
 layout(location = 0) out vec4 colour;
 uniform float uSoilWet, uDrought, uFireInt, uFrost, uIceMm;
+uniform sampler2D straw, strawFacing;
 ${LIGHT}
 float fbm(vec2 p) {
   float v = 0.0, a = 0.5;
@@ -473,28 +500,41 @@ void main() {
   vec3 lush = mix(vec3(0.062, 0.095, 0.036), vec3(0.115, 0.082, 0.044), n1);
   vec3 dry = mix(vec3(0.155, 0.112, 0.062), vec3(0.195, 0.140, 0.075), n2);
   vec3 base = mix(lush, dry, clamp(uDrought * 1.15, 0.0, 1.0));
+  // The litter itself is the hero's baked needle tile, laid twice at different angles so the eye finds no pattern and
+  // coloured as this stand's duff. Darker soil shows where the drifts thin.
+  vec2 p = vw.xz;
+  vec2 ta = p / ${TILE.toFixed(2)}, tb = mat2(0.809, 0.588, -0.588, 0.809) * p / ${(TILE * 1.37).toFixed(3)} + 0.37;
+  float blend = smoothstep(0.35, 0.65, n2);
+  vec4 c = mix(texture(straw, ta), texture(straw, tb), blend), f = mix(texture(strawFacing, ta), texture(strawFacing, tb), blend);
+  float cover = max(c.a, 0.02);
+  vec3 needle = c.rgb / cover; needle *= needle;
+  float thick = smoothstep(0.25, 0.6, n1 * 0.7 + n2 * 0.3 + 0.1);
+  base = mix(base * 0.42, needle * base / vec3(0.175, 0.126, 0.068), c.a * mix(0.4, 1.0, thick));
   // Wet soil darkening & rain sheen.
   base *= mix(1.0, 0.56, clamp(uSoilWet, 0.0, 1.0));
   // Wildfire ash bed + glowing surface coal cracks!
   float burned = clamp(uFireInt / 900.0, 0.0, 1.0);
   base = mix(base, vec3(0.024, 0.022, 0.020) * (0.6 + 0.8 * n2), burned * 0.88);
   // Polar vortex snow / hoarfrost dusting!
-  float snow = clamp(uFrost * 0.72 + (uIceMm / 35.0) * 0.35, 0.0, 0.85);
+  // A frame is a whole year. In a fire year the ash, not the winter, lies on the ground.
+  float snow = clamp(uFrost * 0.72 + (uIceMm / 35.0) * 0.35, 0.0, 0.85) * (1.0 - burned);
   base = mix(base, vec3(0.62, 0.69, 0.78), snow * smoothstep(0.32, 0.72, n1));
 
-  vec3 n = normalize(vn);
+  vec3 m = f.xyz / cover * 2.0 - 1.0;
+  vec3 n = normalize(normalize(vn) + vec3(m.x, 0.0, -m.y) * 0.55 * c.a);
   float on = lit(vw, 0.08);
   float front = max(dot(n, sun), 0.0);
   vec3 v = normalize(eye - vw);
   vec3 h = normalize(v + sun);
   float wetnessSpec = pow(max(dot(n, h), 0.0), 28.0) * clamp(uSoilWet * 0.25 + uIceMm * 0.02, 0.0, 0.45);
-  vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, 0.88));
+  vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, 0.88 * mix(0.6, 1.0, f.a / cover)));
   light += vec3(0.85, 0.92, 1.0) * wetnessSpec * sunlight * on;
   if (uFireInt > 180.0) {
     float coals = smoothstep(0.66, 0.86, n2) * clamp(uFireInt / 1600.0, 0.0, 1.0);
     light += vec3(2.2, 0.52, 0.06) * coals;
   }
-  colour = vec4(tame(light), 1.0);
+  // Past the stand the ground runs on into the haze, as land does, so it shows no edge against the sky.
+  colour = vec4(tame(mix(light, air(normalize(vw - eye)), ${FADE})), 1.0);
 }`;
 
 const FLOOD_V = `precision highp float;
@@ -528,7 +568,7 @@ void main() {
   vec3 h = normalize(v + sun);
   float glint = pow(max(dot(n, h), 0.0), 64.0) * lit(vw, 0.1) * 0.65;
   vec3 light = mix(murky * ambient(n, 1.0), refl, clamp(0.28 + 0.65 * fresnel, 0.0, 0.94)) + sunlight * glint;
-  colour = vec4(tame(light), clamp(uFloodAlpha * (0.68 + 0.25 * fresnel), 0.0, 0.92));
+  colour = vec4(tame(light), clamp(uFloodAlpha * (0.68 + 0.25 * fresnel), 0.0, 0.92) * (1.0 - ${FADE}));
 }`;
 
 const BROADLEAF_V = `${BIO_COMMON}
@@ -593,6 +633,7 @@ void main() {
 const PARTICLES_V = `precision highp float;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform float uTime, uMode, uWindAz, uGust;
+uniform vec3 uPlane;
 in vec3 position;
 in float seed;
 out float vAlpha;
@@ -615,6 +656,8 @@ void main() {
     p.xz += wd * ((1.0 - cycle) * clamp(uGust * 0.35, 0.5, 12.0));
     vAlpha = 0.75 * sin(cycle * 3.14159);
   }
+  // Heights are above the stand's sloping ground, not the world's level.
+  p.y += uPlane.z - dot(p.xz, uPlane.xy);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   gl_PointSize = (uMode < 1.5) ? 5.5 : (uMode < 2.5 ? 3.0 : 4.2);
 }`;
@@ -627,11 +670,12 @@ void main() {
   vec2 d = gl_PointCoord - 0.5;
   if (dot(d, d) > 0.25) discard;
   vec3 col = (uMode < 1.5)
-    ? vec3(1.0, 0.42, 0.08)  // Glowing fire embers
+    ? vec3(2.6, 0.95, 0.16)  // Glowing fire embers
     : (uMode < 2.5)
-    ? vec3(0.68, 0.78, 0.88) // Rain drops
-    : vec3(0.88, 0.93, 1.0); // Snow / ice pellets
-  colour = vec4(col, vAlpha * 0.85);
+    ? vec3(0.34, 0.40, 0.46) // Rain drops
+    : vec3(0.95, 1.0, 1.08); // Snow / ice pellets
+  // The main picture holds light squeezed by tame(), which finish() undoes. Raw light near 1 came out as white.
+  colour = vec4(col / (1.0 + max(col.r, max(col.g, col.b))), vAlpha * 0.85);
 }`;
 
 /** Build a merged broadleaf geometry (wood + leaf cards) from `gum.ts` space colonization. */
@@ -723,7 +767,7 @@ export class BiophysicalForestScene {
         sunlight: new Vector3(16.5, 13.0, 9.2),
         skylight: new Vector3(0.45, 0.56, 0.68),
         earthlight: new Vector3(0.24, 0.18, 0.11),
-        mist: 0.0055,
+        mist: 0.0055 * THIN,
         mistHigh: 16,
         exposure: 1.05,
         hilly: 0,
@@ -737,7 +781,14 @@ export class BiophysicalForestScene {
     await breathe();
     const broadleafGeo = await buildBroadleafGeometry(23);
     const leafTex = leafPicture();
-    return new BiophysicalForestScene(studio, needles, bark, pineShape, broadleafGeo, leafTex);
+    await pace(strawReady(), 12, soon);
+    const straw = straws(renderer, 512);
+    await breathe();
+    const forest = new BiophysicalForestScene(studio, needles, bark, pineShape, broadleafGeo, leafTex, straw);
+    // As the other scenes do: the driver builds every program in the background and the shapes go to the graphics card
+    // a few at a time. The first picture did all of it at once, a quarter of a second on a slowed phone.
+    await studio.warm(forest.scene, forest.camera, forest.casters);
+    return forest;
   }
 
   private constructor(
@@ -747,6 +798,7 @@ export class BiophysicalForestScene {
     pineShape: { wood: BufferGeometry; leaf: BufferGeometry },
     broadleafGeo: BufferGeometry,
     leafTex: { dispose(): void },
+    straw: ReturnType<typeof straws>,
   ) {
     this.studio = studio;
     this.camera = new PerspectiveCamera(46, 16 / 9, 0.3, 260);
@@ -776,8 +828,12 @@ export class BiophysicalForestScene {
       uWaterY: { value: -20 },
       uFloodAlpha: { value: 0 },
       uMode: { value: 0 },
+      uPlane: { value: new Vector3() },
+      uLand: { value: new Vector3() },
+      straw: { value: straw.textures[0] },
+      strawFacing: { value: straw.textures[1] },
     };
-    this.gone.push(studio, this.stateTex, needles, bark, pineShape.wood, pineShape.leaf, broadleafGeo, leafTex);
+    this.gone.push(studio, this.stateTex, needles, bark, pineShape.wood, pineShape.leaf, broadleafGeo, leafTex, straw);
 
     const makeMat = (vs: string, fs: string, side: typeof FrontSide | typeof DoubleSide = FrontSide, alpha = false) => {
       const m = new RawShaderMaterial({
@@ -794,8 +850,8 @@ export class BiophysicalForestScene {
       return m;
     };
 
-    // 1. Sloped USGS-3DEP-style terrain mesh (84 m × 84 m, 56×56 grid).
-    const terrainGeo = new PlaneGeometry(84, 84, 56, 56).rotateX(-Math.PI / 2);
+    // 1. Sloped USGS-3DEP-style terrain mesh (LAND metres square, a vertex every 1.8 m).
+    const terrainGeo = new PlaneGeometry(LAND, LAND, 132, 132).rotateX(-Math.PI / 2);
     this.gone.push(terrainGeo);
     this.terrainMesh = new Mesh(terrainGeo, makeMat(TERRAIN_V, TERRAIN_F, FrontSide));
     this.terrainMesh.frustumCulled = false;
@@ -803,7 +859,7 @@ export class BiophysicalForestScene {
     this.scene.add(this.terrainMesh);
 
     // 2. Animated reflective bottomland floodwater plane.
-    const floodGeo = new PlaneGeometry(82, 82, 32, 32).rotateX(-Math.PI / 2);
+    const floodGeo = new PlaneGeometry(LAND, LAND, 48, 48).rotateX(-Math.PI / 2);
     this.gone.push(floodGeo);
     this.floodMesh = new Mesh(floodGeo, makeMat(FLOOD_V, FLOOD_F, DoubleSide, true));
     this.floodMesh.frustumCulled = false;
@@ -884,7 +940,7 @@ export class BiophysicalForestScene {
       fragmentShader: PARTICLES_F,
       transparent: true,
       depthWrite: false,
-      blending: AdditiveBlending,
+      blending: NormalBlending,
     });
     this.gone.push(pMat);
     const pts = new Points(pGeo, pMat);
@@ -899,16 +955,9 @@ export class BiophysicalForestScene {
     this.currentScenario = scenario;
     this.currentFrame = frame;
 
-    // 1. Update 3D USGS-3DEP terrain mesh elevations & vertex normals when scenario changes.
+    // 1. The 3DEP-style ground takes the scenario's slope, aspect and wetness; TERRAIN_V shapes it.
     if (scenarioChanged) {
-      const pos = this.terrainMesh.geometry.getAttribute("position") as BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        pos.setY(i, terrainHeight(x, z, scenario.slope_ratio, scenario.aspect_deg, scenario.twi));
-      }
-      pos.needsUpdate = true;
-      this.terrainMesh.geometry.computeVertexNormals();
+      (this.sharedUniforms.uLand!.value as Vector3).set(scenario.slope_ratio, (scenario.aspect_deg * Math.PI) / 180, scenario.twi);
     }
 
     // 2. Pack every tree's exact core Rust geometry, 3D phototropism, and hazard state into `bioState`.
@@ -972,21 +1021,21 @@ export class BiophysicalForestScene {
     if (isFire) {
       sunlight.set(17.5, 9.2, 4.4);
       skylight.set(0.58, 0.36, 0.24);
-      this.studio.expose(0.95, 0.011);
+      this.studio.expose(0.95 * STOP, 0.011 * THIN);
     } else if (isCold || frame.ice_mm > 5) {
       sunlight.set(14.0, 14.5, 16.0);
       skylight.set(0.50, 0.64, 0.84);
-      this.studio.expose(1.06, 0.005);
+      this.studio.expose(1.06 * STOP, 0.005 * THIN);
     } else if (isStorm || isFlood) {
       sunlight.set(10.5, 10.8, 11.2);
       skylight.set(0.42, 0.50, 0.58);
-      this.studio.expose(0.98, 0.0095);
+      this.studio.expose(0.98 * STOP, 0.0095 * THIN);
     } else {
       // Warm humid Gulf Stream vs crisp northern sky!
       const gsWarm = clamp(frame.gs_sst_c * 0.25, -0.2, 0.4);
       sunlight.set(16.8 + gsWarm * 2.5, 13.4 + gsWarm, 9.2 - gsWarm);
       skylight.set(0.44, 0.56, 0.68);
-      this.studio.expose(1.04, 0.0052 + Math.max(0, gsWarm) * 0.004);
+      this.studio.expose(1.04 * STOP, (0.0052 + Math.max(0, gsWarm) * 0.004) * THIN);
     }
 
     this.sharedUniforms.uGust!.value = frame.gust_m_s;
@@ -1002,7 +1051,10 @@ export class BiophysicalForestScene {
     this.sharedUniforms.uMode!.value = isFire ? 1 : isStorm || isFlood ? 2 : isCold || frame.ice_mm > 5 ? 3 : 0;
 
     // Aim shadow map over the sloped stand box.
-    const centerY = terrainHeight(0, 0, scenario.slope_ratio, scenario.aspect_deg, scenario.twi) + 10;
+    const rad = (scenario.aspect_deg * Math.PI) / 180;
+    const ground = terrainHeight(0, 0, scenario.slope_ratio, scenario.aspect_deg, scenario.twi);
+    (this.sharedUniforms.uPlane!.value as Vector3).set(scenario.slope_ratio * Math.sin(rad), -scenario.slope_ratio * Math.cos(rad), ground);
+    const centerY = ground + 10;
     this.studio.aim(new Vector3(0, centerY, 0), 38, 65);
     void sun;
     this.studio.cast(this.casters);

@@ -26,6 +26,9 @@ const watch = (page: Page) => {
   const cutOff = (said: string) => said.includes(new URL(base).host) && said.endsWith("due to access control checks.");
   page.on("console", (m) => {
     if (m.type() === "error" && cutOff(m.text())) cut = Date.now();
+    // A draw the driver refuses leaves its part of the picture empty and throws nothing; only ANGLE says so. So it was
+    // that the biophysical stand drew no shadows at all.
+    if (/GL_INVALID_[A-Z_]+/.test(m.text())) errors.push(`${page.url()}: ${m.text()}`);
   });
   page.on("pageerror", (e) => {
     // WebKit says this of the site's own files when a download starts just as the page is left, even if the page caught it.
@@ -221,7 +224,7 @@ async function figures() {
   /* Every figure mounts when it comes on screen. */
   const ids = await page.locator("figure[data-fig]").evaluateAll((all) => all.map((e) => e.id));
   const required = [
-    "race", "proof", "rotation", "hold", "bids", "cruise", "stem", "rules", "roads",
+    "race", "proof", "rotation", "biophysical", "hold", "bids", "cruise", "stem", "rules", "roads",
     "haul", "loader", "truck", "audit", "scale", "lidar", "map", "attempts", "gym", "chain", "same",
   ];
   assert.deepEqual([...ids].sort(), required.map((id) => `fig-${id}`).sort());

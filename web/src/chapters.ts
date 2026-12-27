@@ -247,14 +247,14 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
     section({
       ref,
       id: "biophysical",
-      eyebrow: "Phototropism, topography & coupled hazards",
+      eyebrow: "Ground, light and weather",
       title: "Grow twenty-one species *across real ground and weather*.",
-      kicker: "The core biophysical engine pairs USGS 3DEP terrain geometry, NRCS SSURGO soils, 3D Beer–Lambert canopy light and phototropic stem lean with Gulf Stream, NAO, ENSO and PDO teleconnections, rainfall, floods, hurricanes, ice storms, slope-amplified wildfire, and Southern Pine Beetle (−16 °C winter-kill gate).",
+      kicker: "Each tree grows on its own slope and soil and leans toward the light its neighbors leave it. Ocean cycles such as the Gulf Stream and El Niño set each year's odds of hurricane, flood, ice storm, wildfire and bark beetle.",
       more: ["How the plan accounts for growth", "14"],
       body: figure({
         name: "biophysical",
-        finding: "Six US timberland regimes, *rendered directly from core Rust frames*.",
-        todo: "Switch region, scrub years, change camera angle, or drag to orbit.",
+        finding: "Six US forest regions, *drawn tree by tree from the engine's yearly output*.",
+        todo: "Pick a region, scrub the years, or drag to turn the stand.",
         kind: "engine",
         className: "scene",
         files: [
@@ -263,7 +263,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
           ["biophysical.rs (ingest)", "ingest/crates/fforest-ingest/src/compile/biophysical.rs"],
         ],
         ref,
-        note: "Assumed process-physiology priors (`EvidenceClass::Assumed`) calibrated to published USFS FIA species traits, Raupach/ForestGALES wind mechanics, Van Wagner/Ryan–Reinhardt fire scorch, and USFS FHP beetle winter thresholds; public US government survey compilers in `fforest-ingest` ingest USGS 3DEP, NRCS SSURGO, ORNL Daymet, NOAA HURDAT2, NOAA CPC/PSL ocean indices, and USFS IDS.",
+        note: "The six regions are worked examples at representative sites. For your own land, `fforest-ingest` compiles the federal surveys they are modeled on: USGS 3DEP terrain, NRCS SSURGO soils, ORNL Daymet weather, NOAA HURDAT2 hurricane tracks, NOAA ocean indices and USFS pest surveys. Species traits follow USFS FIA; wind, fire and beetle responses follow ForestGALES, Van Wagner and USFS winter-kill thresholds.",
         body: biophysical.shell(),
       }),
     }),

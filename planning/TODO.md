@@ -1274,6 +1274,32 @@ and a zip of the source.
   totalling 0.0005 and 0.0002, both the hero's meter settling at load; the
   hero's main thread busy 3.7 ms a frame unslowed (32 ms slowed fourfold, most
   of it the Rust physics).
+- [x] Bring the new biophysical scene (chapter one, `b7530eac`) up to the
+  others before it goes live. Its stand cast no shadow at all: the casters'
+  shaders wrote nothing to the sun target's colour buffer, so ANGLE refused
+  every draw ("active draw buffers with missing fragment shader outputs") and
+  each tree and the ground were lit as in the open, washed pale. They write it
+  now, as forest.ts's do, and the smoke fails on any `GL_INVALID_` console
+  message (with only that bug put back, it fails). The camera stops down to
+  0.55 and the mist is 0.55 as thick, for an open stand seen from outside;
+  the ground is the hero's straw tile in each stand's duff colours and runs
+  240 m into the haze where it ended in an edge against the sky, shaped on
+  the graphics card (else 17,700 heights on the main thread at each change of
+  region); a fire year shows ash, not snow over it; embers, rain and snow give
+  light the picture can hold (they came out white) and follow the slope. It
+  builds its programs in the background as the other scenes do: in four
+  paired runs at phone size slowed fourfold its longest task went from a
+  median 209 to 150 ms, though its long tasks add up to more (708 against
+  570 ms) and it is live later (1.5 s against 0.8). On phones the stage no
+  longer runs 28 px past the column (through the aspect ratio its least
+  height set its width; tablet columns under 626 px did the same), the six
+  regions swipe in one row, and the region's story sits under the stand, not
+  over a third of it. The kicker and note say plainly what it shows: worked
+  examples at representative sites, and the federal surveys `fforest-ingest`
+  compiles for a reader's own land. Its context holds 49 MB at 390x844 at 3x
+  (all six, 546 MB); no WebGL warnings. Smoke passed in Chrome, WebKit and
+  Firefox; a context lost and given back by hand restored it in both Chrome
+  and WebKit.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

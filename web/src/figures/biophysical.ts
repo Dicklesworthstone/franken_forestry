@@ -186,6 +186,7 @@ export function shell(): string {
   <div class="bio-hud-tr" data-bio-status>${escape(dominantDisturbance(frame))}</div>
   <div class="bio-hud-bl" data-bio-species>${speciesLegendHtml(frame)}</div>
 </div>
+<p class="bio-story" data-bio-story>${escape(scenario.subtitle)}</p>
 <div class="bio-bar">
   <button type="button" class="playbtn" data-bio-play aria-pressed="false" aria-label="Play simulation years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>
   ${rangeMarkup("bioyear", "Simulation year", firstYear, lastYear, 1, frame.year, String(frame.year))}
@@ -307,6 +308,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   const stage = $(root, ".bio-stage");
   const titleEl = $(root, "[data-bio-title]");
   const subEl = $(root, "[data-bio-sub]");
+  const storyEl = $(root, "[data-bio-story]");
   const statusEl = $(root, "[data-bio-status]");
   const speciesEl = $(root, "[data-bio-species]");
   const telemetryEl = $(root, "[data-bio-telemetry]");
@@ -339,7 +341,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   const syncDom = () => {
     const frame = currentFrame();
     titleEl.textContent = currentScenario.title;
-    subEl.textContent = currentScenario.subtitle;
+    subEl.textContent = storyEl.textContent = currentScenario.subtitle;
     statusEl.textContent = dominantDisturbance(frame);
     speciesEl.innerHTML = speciesLegendHtml(frame);
     telemetryEl.innerHTML = telemetryHtml(currentScenario, frame);

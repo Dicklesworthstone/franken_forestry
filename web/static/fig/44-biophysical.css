@@ -45,6 +45,9 @@
   background: radial-gradient(circle at 50% 25%, #16241b 0%, #0b110d 72%, #070a08 100%);
   aspect-ratio: 16 / 9;
   min-height: 22rem;
+  /* Through the aspect ratio its least height set its width as well: 384 px in a phone's 356 px column, and 626 px in
+     any column narrower than that on a tablet. The column now has the last word on width, the least height on height. */
+  max-width: 100%;
 }
 #fig-biophysical .bio-stage canvas {
   display: block;
@@ -113,6 +116,14 @@
   border-radius: 50%;
   background: var(--k);
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+#fig-biophysical .bio-story {
+  display: none;
+  margin: -0.35rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--soft);
 }
 
 #fig-biophysical .bio-bar {
@@ -189,6 +200,28 @@
 @media (max-width: 600px) {
   #fig-biophysical .bio-scenarios {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* One row to swipe, as the questions are, so that the stand comes into view with them. */
+  .js #fig-biophysical .bio-scenarios {
+    display: flex;
+    gap: 0.5rem;
+    margin-inline: calc(var(--inset) * -1);
+    padding: 0 var(--inset) 0.2rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--inset);
+    scrollbar-width: none;
+  }
+  .js #fig-biophysical .bio-scenarios button {
+    flex: 0 0 15rem;
+    scroll-snap-align: start;
+  }
+  /* On the stand its story would cover a third of it, so it goes under. */
+  #fig-biophysical .bio-hud-tl p {
+    display: none;
+  }
+  #fig-biophysical .bio-story {
+    display: block;
   }
   #fig-biophysical .bio-stage {
     aspect-ratio: 4 / 3;

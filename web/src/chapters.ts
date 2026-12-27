@@ -8,6 +8,7 @@ import { crew, facts, ranked, short } from "./facts";
 import * as attempts from "./figures/attempts";
 import * as audit from "./figures/audit";
 import * as bids from "./figures/bids";
+import * as biophysical from "./figures/biophysical";
 import * as chain from "./figures/chain";
 import * as cruise from "./figures/cruise";
 import * as cut from "./figures/cut";
@@ -240,6 +241,30 @@ const sections: Record<string, (ref: Refs) => string> = {
 <div class="year-picks" role="group" aria-label="Jump to a harvest, planting or first birthday">${[[2026, "Thin"], [2041, "Cut"], [2042, "Plant"], [2043, "Age 1"], [2073, "Cut"], [2074, "Plant"], [2075, "Age 1"]].map(([year, event]) => `<button type="button" data-year="${year}" aria-pressed="false">${year}<span>${event}</span></button>`).join("")}</div>
 <div class="acres" data-acres>${rotation.acres(rotation.OPEN)}</div>${answer(rotation.said(rotation.OPEN), rotation.answers())}
 ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--k:#ee9f5f">Thinned in 2026</li><li style="--k:#6fd6a0">No thinning</li></ul>`,
+      }),
+    }),
+  biophysical: (ref) =>
+    section({
+      ref,
+      id: "biophysical",
+      eyebrow: "Phototropism, topography & coupled hazards",
+      title: "Grow twenty-one species *across real ground and weather*.",
+      kicker: "The core biophysical engine pairs USGS 3DEP terrain geometry, NRCS SSURGO soils, 3D Beer–Lambert canopy light and phototropic stem lean with Gulf Stream, NAO, ENSO and PDO teleconnections, rainfall, floods, hurricanes, ice storms, slope-amplified wildfire, and Southern Pine Beetle (−16 °C winter-kill gate).",
+      more: ["How the plan accounts for growth", "14"],
+      body: figure({
+        name: "biophysical",
+        finding: "Six US timberland regimes, *rendered directly from core Rust frames*.",
+        todo: "Switch region, scrub years, change camera angle, or drag to orbit.",
+        kind: "engine",
+        className: "scene",
+        files: [
+          ["biophysical/", "crates/fforest-growth/src/biophysical/mod.rs"],
+          ["biophysical_showcase.rs", "crates/fforest-growth/examples/biophysical_showcase.rs"],
+          ["biophysical.rs (ingest)", "ingest/crates/fforest-ingest/src/compile/biophysical.rs"],
+        ],
+        ref,
+        note: "Assumed process-physiology priors (`EvidenceClass::Assumed`) calibrated to published USFS FIA species traits, Raupach/ForestGALES wind mechanics, Van Wagner/Ryan–Reinhardt fire scorch, and USFS FHP beetle winter thresholds; public US government survey compilers in `fforest-ingest` ingest USGS 3DEP, NRCS SSURGO, ORNL Daymet, NOAA HURDAT2, NOAA CPC/PSL ocean indices, and USFS IDS.",
+        body: biophysical.shell(),
       }),
     }),
   hold: (ref) =>
@@ -646,7 +671,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
     }),
 };
 const ORDER: Record<string, string[]> = {
-  grow: ["race", "proof", "rotation", "hold"],
+  grow: ["race", "proof", "rotation", "biophysical", "hold"],
   sell: ["bids", "cruise", "stem"],
   haul: ["roads", "loader", "truck", "dispatch", "audit", "scale"],
   measure: ["lidar", "map"],

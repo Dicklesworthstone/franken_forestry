@@ -6,6 +6,7 @@ const figures: Record<string, () => Promise<Figure>> = {
   bids: () => import("../figures/bids"),
   race: () => import("../figures/race"),
   rotation: () => import("../figures/rotation"),
+  biophysical: () => import("../figures/biophysical"),
   proof: () => import("../figures/proof"),
   stem: () => import("../figures/stem"),
   rules: () => import("../figures/rules"),
@@ -32,7 +33,7 @@ const busy = (by: number) => {
   html.dataset.building = String(Number(html.dataset.building ?? 0) + by);
 };
 /** The figures drawn with WebGL. */
-const drawnWithWebGL = new Set(["hero", "loader", "truck", "haul", "lidar"]);
+const drawnWithWebGL = new Set(["hero", "loader", "truck", "haul", "lidar", "biophysical"]);
 /** A phone can take a page's WebGL contexts away, as when its tab sits in the background, and give them back empty:
  *  the scene's pictures and baked textures go with them. Meanwhile a lost canvas showed white, and once given back
  *  black or washed out. So when a context goes, the canvas makes way for the still under it; when it comes back, the
@@ -202,7 +203,7 @@ const next = () => {
     next();
   });
 };
-const big = (el: HTMLElement) => ["truck", "loader", "haul", "lidar"].includes(el.dataset.fig!);
+const big = (el: HTMLElement) => ["truck", "loader", "haul", "lidar", "biophysical"].includes(el.dataset.fig!);
 const [near, far] = [
   within("900px", (el) => void mount(el)),
   within("1800px", (el) => {

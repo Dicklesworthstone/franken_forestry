@@ -1,0 +1,1049 @@
+/**
+ * Photorealistic 3D biophysical forest renderer driven directly by core Rust `fforest-growth::biophysical`
+ * simulation frames (`BiophysicalRenderFrame`).
+ *
+ * Renders:
+ * - Real sloped USGS-3DEP-style terrain elevation, aspect, and TWI cove/ridge curvature
+ * - Multi-species conifers (shoot-by-shoot `pine.ts`) and broadleaves (space-colonized `gum.ts`)
+ * - Curved 3D phototropic stem lean (`stem_lean_rad`, `stem_lean_azimuth_rad`) and anisotropic
+ *   4-sector crown foraging (`sector_n/e/s/w`, `crown_offset_x/y`)
+ * - Live multi-hazard visual physics: Southern/Mountain Pine Beetle red-top crown fade,
+ *   Van Wagner basal trunk char & scorch + embers/smoke, hurricane gust sway & uprooted/snapped stems,
+ *   freezing-rain specular ice glaze, animated bottomland floodwater plane, and Gulf Stream / NAO
+ *   atmospheric lighting via `Studio` (real shadow maps, volumetric mist shafts, ACES filmic curve).
+ */
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  DoubleSide,
+  FloatType,
+  FrontSide,
+  GLSL3,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  NormalBlending,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Points,
+  RawShaderMaterial,
+  RGBAFormat,
+  Scene,
+  Vector3,
+  type WebGLRenderer,
+} from "three";
+import { breathe, clamp, pace, rng } from "../figures/lib";
+import { BARK, bakingBark } from "./bark";
+import { grow as growBroadleaf, leafPicture, oak, sweetgum } from "./gum";
+import { LIGHT, Studio } from "./light";
+import { bakingNeedles } from "./needles";
+import { growPine, trunk } from "./pine";
+
+/**
+ * Compact per-tree tuple emitted by `crates/fforest-growth/examples/biophysical_showcase.rs`:
+ * [rec_id, spcd, x_m, y_m, dbh_m, ht_m, cr_frac, crown_r_m, lean_rad, lean_az_rad, off_x, off_y,
+ *  foliage_health, damage_hazard, damage_sev, crown_par, sector_n, sector_e, sector_s, sector_w]
+ */
+export type BioTreeTuple = readonly [
+  rec_id: number,
+  spcd: number,
+  x_m: number,
+  y_m: number,
+  dbh_m: number,
+  ht_m: number,
+  cr_frac: number,
+  crown_r_m: number,
+  lean_rad: number,
+  lean_az_rad: number,
+  off_x: number,
+  off_y: number,
+  foliage_health: number,
+  damage_hazard: number,
+  damage_sev: number,
+  crown_par: number,
+  sector_n: number,
+  sector_e: number,
+  sector_s: number,
+  sector_w: number,
+];
+
+export interface BioFrame {
+  year: number;
+  ba_ft2_ac: number;
+  lai: number;
+  lean_deg: number;
+  soil_water: number;
+  drought: number;
+  flood_days: number;
+  gust_m_s: number;
+  wind_az_deg: number;
+  ice_mm: number;
+  fire_kw_m: number;
+  scorch_m: number;
+  spb_hazard: number;
+  spb_winter_surv: number;
+  tmin_c: number;
+  tmax_c: number;
+  gs_sst_c: number;
+  nao: number;
+  enso_oni_c: number;
+  digest: string;
+  trees: BioTreeTuple[];
+}
+
+export interface BioScenario {
+  id: string;
+  title: string;
+  subtitle: string;
+  survey_anchor: string;
+  region: string;
+  latitude_deg: number;
+  elevation_m: number;
+  slope_ratio: number;
+  aspect_deg: number;
+  twi: number;
+  frames: BioFrame[];
+}
+
+export interface BioDataset {
+  version: number;
+  evidence: string;
+  generator: string;
+  scenarios: BioScenario[];
+}
+
+/** USFS FIA SPCD metadata for photorealistic species pigments, conifer/broadleaf class, and HUD labels. */
+export const SPECIES_META: Record<
+  number,
+  { name: string; broadleaf: boolean; tint: [number, number, number]; barkTint: [number, number, number] }
+> = {
+  131: { name: "Loblolly pine", broadleaf: false, tint: [0.92, 1.04, 0.86], barkTint: [0.95, 0.88, 0.80] },
+  111: { name: "Slash pine", broadleaf: false, tint: [0.88, 1.02, 0.84], barkTint: [0.90, 0.82, 0.76] },
+  121: { name: "Longleaf pine", broadleaf: false, tint: [0.80, 0.98, 0.76], barkTint: [0.98, 0.84, 0.72] },
+  110: { name: "Shortleaf pine", broadleaf: false, tint: [0.90, 1.00, 0.85], barkTint: [0.92, 0.84, 0.76] },
+  202: { name: "Douglas-fir", broadleaf: false, tint: [0.68, 0.92, 0.74], barkTint: [0.76, 0.62, 0.54] },
+  263: { name: "Western hemlock", broadleaf: false, tint: [0.62, 0.88, 0.70], barkTint: [0.68, 0.60, 0.56] },
+  98: { name: "Sitka spruce", broadleaf: false, tint: [0.66, 0.96, 0.88], barkTint: [0.72, 0.66, 0.64] },
+  242: { name: "Western redcedar", broadleaf: false, tint: [0.74, 0.94, 0.68], barkTint: [0.84, 0.60, 0.48] },
+  122: { name: "Ponderosa pine", broadleaf: false, tint: [0.86, 0.98, 0.72], barkTint: [1.14, 0.82, 0.56] },
+  108: { name: "Lodgepole pine", broadleaf: false, tint: [0.78, 0.94, 0.74], barkTint: [0.74, 0.70, 0.68] },
+  125: { name: "Red pine", broadleaf: false, tint: [0.76, 0.95, 0.78], barkTint: [1.06, 0.72, 0.58] },
+  129: { name: "Eastern white pine", broadleaf: false, tint: [0.72, 0.98, 0.84], barkTint: [0.72, 0.72, 0.70] },
+  97: { name: "Red spruce", broadleaf: false, tint: [0.64, 0.90, 0.76], barkTint: [0.78, 0.66, 0.60] },
+  12: { name: "Balsam fir", broadleaf: false, tint: [0.58, 0.86, 0.76], barkTint: [0.70, 0.72, 0.74] },
+  221: { name: "Baldcypress", broadleaf: false, tint: [0.98, 1.12, 0.72], barkTint: [0.76, 0.72, 0.68] },
+  611: { name: "Sweetgum", broadleaf: true, tint: [0.86, 1.06, 0.66], barkTint: [0.78, 0.76, 0.74] },
+  621: { name: "Yellow-poplar", broadleaf: true, tint: [0.96, 1.14, 0.64], barkTint: [0.76, 0.74, 0.70] },
+  802: { name: "White oak", broadleaf: true, tint: [0.78, 0.96, 0.62], barkTint: [0.88, 0.86, 0.84] },
+  833: { name: "Northern red oak", broadleaf: true, tint: [0.84, 0.94, 0.58], barkTint: [0.72, 0.70, 0.70] },
+  318: { name: "Sugar maple", broadleaf: true, tint: [0.92, 1.04, 0.58], barkTint: [0.74, 0.72, 0.70] },
+  746: { name: "Quaking aspen", broadleaf: true, tint: [1.10, 1.18, 0.62], barkTint: [1.18, 1.16, 1.10] },
+};
+
+const BROADLEAF_DEFAULT = { name: "Hardwood", broadleaf: true, tint: [0.85, 1.0, 0.65] as [number, number, number], barkTint: [0.8, 0.78, 0.76] as [number, number, number] };
+const CONIFER_DEFAULT = { name: "Conifer", broadleaf: false, tint: [0.84, 0.98, 0.80] as [number, number, number], barkTint: [0.88, 0.82, 0.76] as [number, number, number] };
+export const speciesMeta = (spcd: number) => SPECIES_META[spcd] ?? (spcd >= 300 ? BROADLEAF_DEFAULT : CONIFER_DEFAULT);
+
+/** Exact terrain elevation function (metres) shared by JS tree placement and GLSL3 terrain/flood shaders!
+ *  World coordinates: +x = East, -z = North (standard Three.js right-handed), so aspect clockwise from North
+ *  points downhill along (+sin(aspect), -cos(aspect)). */
+export function terrainHeight(x: number, z: number, slopeRatio: number, aspectDeg: number, twi: number): number {
+  const rad = (aspectDeg * Math.PI) / 180;
+  // Downhill direction in (x, z): east = sin(aspect), north = cos(aspect) -> -z is north so z_down = -cos(aspect)?
+  // Wait: +y_north maps to -z in Three.js. Downhill unit vector in (x, z) is (sin(rad), -cos(rad))?
+  // Check: aspect = 180° (South-facing slope): downhill is South (+z)! -cos(180°) = +1 -> elevation DECREASES as +z increases!
+  const downX = Math.sin(rad);
+  const downZ = -Math.cos(rad);
+  const plane = -slopeRatio * (x * downX + z * downZ);
+  // Concave cove (twi > 9) forms a moist drainage hollow in the center; convex ridge (twi < 7) crowns up!
+  const r2 = (x * x + z * z) / (30 * 30);
+  const cove = (twi - 8.5) * 0.38 * Math.exp(-r2 * 1.4) * -1.0;
+  const micro = 0.28 * Math.sin(x * 0.11 + 0.7) * Math.cos(z * 0.09 - 0.4) + 0.14 * Math.sin((x + z) * 0.19);
+  return plane + cove + micro;
+}
+
+const STATE_ROWS = 6;
+const MAX_TREES = 48;
+
+const BIO_COMMON = `precision highp float;
+uniform mat4 projectionMatrix, viewMatrix;
+uniform highp sampler2D bioState;
+uniform float uTime, uGust, uWindAz, uScorchH, uFireInt, uIceMm, uFrost, uSoilWet;
+in float tree;
+vec4 brow(int r) { return texelFetch(bioState, ivec2(int(tree), r), 0); }
+
+float pineTaper(float z) {
+  float a = max(0.7431 - z, 0.0), b = max(0.1125 - z, 0.0);
+  return sqrt(max(-3.0257 * (z - 1.0) + 1.4586 * (z * z - 1.0) - 1.4464 * a * a + 39.1081 * b * b, 0.0));
+}
+
+/* Smooth curved phototropic stem sweep + dynamic hurricane wind sway along wind azimuth. */
+vec3 bioDeform(vec3 p, float s, float tall, vec4 photo, float seed, float fallAngle, float fallDir) {
+  // 1. Curved phototropic lean toward (sin(az) East, -cos(az) North->Three.js Z).
+  float lean = photo.x;
+  vec2 leanDir = vec2(sin(photo.y), -cos(photo.y));
+  float curve = pow(clamp(s, 0.0, 1.0), 1.55);
+  p.xz += leanDir * (tall * sin(lean) * curve);
+  p.y *= cos(lean * 0.55 * curve);
+
+  // 2. Natural subtle organic trunk crook.
+  p.x += (sin(seed * 48.0 + s * 4.7) - sin(seed * 48.0)) * 0.008 * tall * s;
+  p.z += (cos(seed * 37.0 + s * 4.1) - cos(seed * 37.0)) * 0.008 * tall * s;
+
+  // 3. Dynamic gust wind sway along wind-to direction (wind blows FROM uWindAz, pushing crowns toward uWindAz + PI).
+  float windTo = uWindAz + 3.14159265;
+  vec2 wDir = vec2(sin(windTo), -cos(windTo));
+  vec2 wPerp = vec2(-wDir.y, wDir.x);
+  float gustForce = clamp((uGust - 6.0) / 36.0, 0.0, 1.45);
+  float freq = 1.15 + 0.65 * gustForce;
+  float osc = sin(uTime * freq + seed * 19.0) * 0.55 + sin(uTime * (freq * 1.9) + seed * 31.0) * 0.30;
+  float meanPush = 0.65 * gustForce * gustForce;
+  float swayAmt = (meanPush + 0.38 * gustForce * osc) * tall * 0.065 * (s * s);
+  float crossAmt = 0.16 * gustForce * cos(uTime * (freq * 1.3) + seed * 23.0) * tall * 0.05 * (s * s);
+  p.xz += wDir * swayAmt + wPerp * crossAmt;
+
+  // 4. Windthrow uprooting / stem snap topple onto the terrain slope.
+  if (fallAngle > 0.005) {
+    float c = cos(fallAngle), sn = sin(fallAngle);
+    vec2 fd = vec2(sin(fallDir), -cos(fallDir));
+    float along = dot(p.xz, fd);
+    vec2 side = p.xz - fd * along;
+    p = vec3(side.x, 0.0, side.y)
+      + vec3(fd.x, 0.0, fd.y) * (along * c + p.y * sn)
+      + vec3(0.0, p.y * c - along * sn, 0.0);
+  }
+  return p;
+}
+
+/* Anisotropic 4-sector phototropic crown extension multiplier around local compass direction. */
+float sectorScale(vec2 xz, vec4 sec) {
+  float r = length(xz);
+  if (r < 1e-4) return 1.0;
+  vec2 u = xz / r;
+  // u.x = East (+x), -u.y = North (-z)
+  float nW = max(-u.y, 0.0);
+  float sW = max(u.y, 0.0);
+  float eW = max(u.x, 0.0);
+  float wW = max(-u.x, 0.0);
+  float sum = nW + sW + eW + wW + 1e-5;
+  return (nW * sec.x + eW * sec.y + sW * sec.z + wW * sec.w) / sum;
+}
+`;
+
+const BIO_TRUNK_V = `${BIO_COMMON}
+in vec3 position;
+out vec3 vw, vn, vt, vBarkTint;
+out vec2 vb;
+out float vs, vHeightM, vHazard, vSev;
+void main() {
+  vec4 place = brow(0), size = brow(1), photo = brow(2), health = brow(4), pigment = brow(5);
+  float tall = place.w, s = position.y, seed = size.w;
+  if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float dbh = size.x;
+  float r = 0.5 * dbh * pineTaper(s) / pineTaper(min(1.37 / max(tall, 1.5), 0.5));
+  float foot = exp(-s * tall * 2.8);
+  r *= 1.0 + foot * (0.34 + 0.22 * sin(position.x * 5.0 + seed * 36.0));
+  r = max(r, 0.005);
+  vec3 n = vec3(cos(position.x), 0.0, sin(position.x));
+  vec3 local = vec3(0.0, s * tall * 0.985, 0.0) + n * r;
+  vec3 moved = bioDeform(local, s, tall, photo, seed, health.w, uWindAz + 3.14159);
+  vw = place.xyz + moved;
+  vn = normalize(n);
+  vt = normalize(vec3(-n.z, 0.0, n.x));
+  float wraps = max(1.0, floor(3.14159 * dbh / (${BARK.around.toFixed(4)})));
+  vb = vec2((position.x / 6.283185) * wraps, (s * tall) / (${BARK.up.toFixed(4)}));
+  vs = s;
+  vHeightM = s * tall;
+  vHazard = health.y;
+  vSev = health.z;
+  vBarkTint = vec3(pigment.a, pigment.a * 0.92, pigment.a * 0.85);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const BIO_TRUNK_F = `precision highp float;
+in vec3 vw, vn, vt, vBarkTint;
+in vec2 vb;
+in float vs, vHeightM, vHazard, vSev;
+layout(location = 0) out vec4 colour;
+uniform sampler2D barkColour, barkFacing;
+uniform float uScorchH, uFireInt, uIceMm, uSoilWet;
+${LIGHT}
+void main() {
+  vec3 raw = texture(barkColour, vb).rgb;
+  vec3 base = raw * raw * vBarkTint * mix(vec3(0.85, 0.88, 0.92), vec3(1.06, 0.92, 0.78), smoothstep(0.35, 0.75, vs));
+  // Darken wet root collar during floods / heavy moisture.
+  base *= mix(1.0, 0.52, clamp(uSoilWet, 0.0, 1.0) * (1.0 - smoothstep(0.0, 2.2, vHeightM)));
+  // Wildfire basal char up to Van Wagner scorch height!
+  float charMask = (uFireInt > 10.0) ? (1.0 - smoothstep(max(uScorchH * 0.30, 0.5), max(uScorchH * 0.82, 1.8), vHeightM)) : 0.0;
+  float fireDirect = (abs(vHazard - 20.0) < 0.5) ? clamp(vSev * 1.15, 0.0, 1.0) : 0.65;
+  float charred = clamp(charMask * fireDirect, 0.0, 0.96);
+  base = mix(base, vec3(0.016, 0.014, 0.014), charred);
+
+  vec3 f = texture(barkFacing, vb).xyz * 2.0 - 1.0;
+  vec3 b = cross(vn, vt);
+  vec3 n = normalize(vt * f.x + b * f.y + vn * f.z);
+  vec3 v = normalize(eye - vw);
+  float on = lit(vw, 0.8);
+  float front = max(dot(n, sun), 0.0);
+  // Freezing-rain ice glaze specular glint on bark!
+  float ice = clamp((uIceMm - 2.0) / 20.0, 0.0, 1.0);
+  vec3 h = normalize(v + sun);
+  float spec = pow(max(dot(n, h), 0.0), 42.0) * ice * 0.45;
+  vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, 0.65)) + vec3(0.75, 0.88, 1.0) * spec * sunlight * on;
+  // Warm ember glow near charred trunk base during active fire.
+  if (uFireInt > 200.0 && vHeightM < 1.6) {
+    float ember = (1.0 - vHeightM / 1.6) * clamp(uFireInt / 2500.0, 0.0, 1.0);
+    light += vec3(1.8, 0.48, 0.08) * ember * 0.35;
+  }
+  colour = vec4(tame(light), 1.0);
+}`;
+
+const BIO_WOOD_V = `${BIO_COMMON}
+in vec3 position, place, normal;
+in vec4 about;
+out vec3 vw, vn;
+out float vo, vHeightM;
+void main() {
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4);
+  float tall = tr.w, seed = size.w;
+  if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float live = size.y, rad = size.z, base = tall * (1.0 - live);
+  float h = base + about.x * tall * live;
+  float s = clamp(h / max(tall, 1.0), 0.0, 1.0);
+  float aniso = sectorScale(place.xz, sec);
+  vec3 p = vec3(place.x * rad * aniso + photo.z * about.x + position.x, h + place.y * rad + position.y, place.z * rad * aniso - photo.w * about.x + position.z);
+  vw = tr.xyz + bioDeform(p, s, tall, photo, seed, health.w, uWindAz + 3.14159);
+  vn = normalize(normal);
+  vo = about.w;
+  vHeightM = h;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const BIO_WOOD_F = `precision highp float;
+in vec3 vw, vn;
+in float vo, vHeightM;
+layout(location = 0) out vec4 colour;
+uniform float uIceMm, uScorchH, uFireInt;
+${LIGHT}
+void main() {
+  vec3 base = vec3(0.11, 0.072, 0.048);
+  if (uFireInt > 10.0 && vHeightM < uScorchH * 0.7) base = mix(base, vec3(0.02, 0.018, 0.018), 0.75);
+  vec3 n = normalize(vn);
+  float on = lit(vw, 1.0);
+  float ice = clamp((uIceMm - 2.0) / 20.0, 0.0, 1.0);
+  vec3 light = base * (sunlight * on * max(dot(n, sun), 0.0) * 0.34 + ambient(n, vo));
+  light += vec3(0.65, 0.82, 1.0) * ice * 0.14 * ambient(n, 1.0);
+  colour = vec4(tame(light), 1.0);
+}`;
+
+const BIO_LEAF_V = `${BIO_COMMON}
+in vec3 position, place, normal;
+in vec4 about;
+in vec2 uv;
+out vec3 vw, vn, vTint;
+out vec2 vb;
+out float vo, vseed, vlive, vHazard, vSev, vHeightM;
+void main() {
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5);
+  float tall = tr.w, seed = size.w;
+  if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float live = size.y, rad = size.z, base = tall * (1.0 - live);
+  float h = base + about.x * tall * live;
+  float s = clamp(h / max(tall, 1.0), 0.0, 1.0);
+  float aniso = sectorScale(place.xz, sec);
+  vec3 p = vec3(
+    place.x * rad * aniso + photo.z * about.x + position.x,
+    h + place.y * rad + position.y,
+    place.z * rad * aniso - photo.w * about.x + position.z
+  );
+  // Subtle shoot flutter in wind gusts.
+  float flutter = clamp((uGust - 4.0) / 30.0, 0.0, 1.2) * about.y * 0.14;
+  p.x += sin(uTime * 3.8 + seed * 31.0 + about.z) * flutter;
+  p.y += cos(uTime * 3.1 + seed * 27.0 + about.z) * flutter * 0.5;
+  vw = tr.xyz + bioDeform(p, s, tall, photo, seed, health.w, uWindAz + 3.14159);
+  vn = normalize(normal);
+  vb = uv;
+  vo = about.w;
+  vseed = fract(seed * 73.1 + about.z * 0.37);
+  vlive = health.x;
+  vHazard = health.y;
+  vSev = health.z;
+  vHeightM = h;
+  vTint = pigment.rgb;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const BIO_LEAF_F = `precision highp float;
+in vec3 vw, vn, vTint;
+in vec2 vb;
+in float vo, vseed, vlive, vHazard, vSev, vHeightM;
+layout(location = 0) out vec4 colour;
+uniform sampler2D needles, needleFacing;
+uniform float uIceMm, uFrost, uScorchH, uFireInt;
+${LIGHT}
+float sieve(vec2 p, float card) { return fract(52.9829 * fract(dot(p + card * vec2(47.0, 17.0), vec2(0.06711, 0.00584)))); }
+void main() {
+  vec4 c = texture(needles, vb);
+  float a = c.a;
+  if (a < 0.03 || vseed > vlive * 1.85 + 0.08) discard;
+  vec3 base = c.rgb / max(c.a, 0.02);
+  base = base * base * vTint;
+
+  // Authentic biological foliage discoloration by exact core Rust damage agent!
+  // 31 = Southern Pine Beetle, 32 = Mountain Pine Beetle -> brick-red beetle "red-top" fade!
+  bool isBeetle = abs(vHazard - 31.0) < 0.5 || abs(vHazard - 32.0) < 0.5;
+  bool isFire = abs(vHazard - 20.0) < 0.5;
+  bool isFlood = abs(vHazard - 41.0) < 0.5;
+  float fade = smoothstep(0.95, 0.32, vlive + 0.10 * vseed);
+  vec3 stressCol = isBeetle
+    ? vec3(0.28, 0.085, 0.032) // SPB/MPB red-top brick-rust crown!
+    : isFire
+    ? vec3(0.24, 0.11, 0.030)  // Fire-scorched amber-brown needles!
+    : isFlood
+    ? vec3(0.22, 0.19, 0.065)  // Anoxic root flood chlorosis yellowing!
+    : vec3(0.18, 0.12, 0.048); // Drought / budworm fade
+  base = mix(base, stressCol * (0.72 + 0.56 * vseed), clamp(fade + (isBeetle ? vSev * 0.55 : 0.0), 0.0, 1.0));
+
+  // Direct Van Wagner crown scorch height coloring on lower live branches!
+  if (uFireInt > 50.0 && vHeightM < uScorchH) {
+    float sc = clamp(1.0 - vHeightM / max(uScorchH, 1.0), 0.0, 1.0);
+    base = mix(base, vec3(0.20, 0.085, 0.025), sc * 0.85);
+  }
+  // Sub-zero hoarfrost / freezing-rain ice glaze dusting!
+  float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
+  base = mix(base, vec3(0.58, 0.68, 0.78), clamp(uFrost * 0.32 + ice * 0.36, 0.0, 0.55));
+
+  vec4 f = texture(needleFacing, vb) / max(c.a, 0.02);
+  vec3 n = normalize(vn + (clamp(f.xyz, 0.0, 1.0) * 2.0 - 1.0) * 0.45);
+  vec3 v = normalize(eye - vw);
+  float on = lit(vw, 1.4);
+  float shade = clamp(f.a, 0.0, 1.0);
+  float front = max(dot(n, sun), 0.0);
+  float through = pow(max(dot(-v, sun), 0.0), 3.0) * 0.70 + 0.25 * max(dot(-n, sun), 0.0);
+  vec3 h = normalize(v + sun);
+  float shine = pow(max(dot(n, h), 0.0), 22.0) * (0.03 + 0.28 * ice);
+  vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, vo) * (0.38 + 0.62 * shade));
+  light += base * vec3(1.32, 1.12, 0.48) * sunlight * on * through * 0.28 * shade;
+  light += shine * mix(vec3(1.0), vec3(0.75, 0.90, 1.0), ice) * sunlight * on;
+  colour = vec4(tame(light), a >= 0.985 ? 1.0 : a * 1.32 + (sieve(gl_FragCoord.xy, vseed * 64.0) - 0.5) * 0.28);
+}`;
+
+const CAST_SOLID = `precision highp float; void main() {}`;
+const CAST_LEAF = `precision highp float;
+in vec2 vb; in float vseed, vlive;
+uniform sampler2D needles;
+void main() { if (texture(needles, vb).a < 0.32 || vseed > vlive * 1.85 + 0.08) discard; }`;
+
+const TERRAIN_V = `precision highp float;
+uniform mat4 projectionMatrix, viewMatrix;
+in vec3 position, normal;
+out vec3 vw, vn;
+void main() {
+  vw = position;
+  vn = normalize(normal);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const TERRAIN_F = `precision highp float;
+in vec3 vw, vn;
+layout(location = 0) out vec4 colour;
+uniform float uSoilWet, uDrought, uFireInt, uFrost, uIceMm;
+${LIGHT}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    vec2 fl = floor(p), fr = fract(p);
+    fr = fr * fr * (3.0 - 2.0 * fr);
+    float n00 = hash(fl), n10 = hash(fl + vec2(1.0, 0.0));
+    float n01 = hash(fl + vec2(0.0, 1.0)), n11 = hash(fl + vec2(1.0, 1.0));
+    v += a * mix(mix(n00, n10, fr.x), mix(n01, n11, fr.x), fr.y);
+    p = p * 2.07 + vec2(13.1, 7.7);
+    a *= 0.5;
+  }
+  return v;
+}
+void main() {
+  float n1 = fbm(vw.xz * 0.22);
+  float n2 = fbm(vw.xz * 1.15);
+  // Blend lush mossy forest duff with dry pine straw according to soil moisture & drought!
+  vec3 lush = mix(vec3(0.062, 0.095, 0.036), vec3(0.115, 0.082, 0.044), n1);
+  vec3 dry = mix(vec3(0.155, 0.112, 0.062), vec3(0.195, 0.140, 0.075), n2);
+  vec3 base = mix(lush, dry, clamp(uDrought * 1.15, 0.0, 1.0));
+  // Wet soil darkening & rain sheen.
+  base *= mix(1.0, 0.56, clamp(uSoilWet, 0.0, 1.0));
+  // Wildfire ash bed + glowing surface coal cracks!
+  float burned = clamp(uFireInt / 900.0, 0.0, 1.0);
+  base = mix(base, vec3(0.024, 0.022, 0.020) * (0.6 + 0.8 * n2), burned * 0.88);
+  // Polar vortex snow / hoarfrost dusting!
+  float snow = clamp(uFrost * 0.72 + (uIceMm / 35.0) * 0.35, 0.0, 0.85);
+  base = mix(base, vec3(0.62, 0.69, 0.78), snow * smoothstep(0.32, 0.72, n1));
+
+  vec3 n = normalize(vn);
+  float on = lit(vw, 0.08);
+  float front = max(dot(n, sun), 0.0);
+  vec3 v = normalize(eye - vw);
+  vec3 h = normalize(v + sun);
+  float wetnessSpec = pow(max(dot(n, h), 0.0), 28.0) * clamp(uSoilWet * 0.25 + uIceMm * 0.02, 0.0, 0.45);
+  vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, 0.88));
+  light += vec3(0.85, 0.92, 1.0) * wetnessSpec * sunlight * on;
+  if (uFireInt > 180.0) {
+    float coals = smoothstep(0.66, 0.86, n2) * clamp(uFireInt / 1600.0, 0.0, 1.0);
+    light += vec3(2.2, 0.52, 0.06) * coals;
+  }
+  colour = vec4(tame(light), 1.0);
+}`;
+
+const FLOOD_V = `precision highp float;
+uniform mat4 projectionMatrix, viewMatrix;
+uniform float uWaterY, uTime, uGust;
+in vec3 position;
+out vec3 vw;
+void main() {
+  float wave = (0.015 + 0.025 * clamp(uGust / 35.0, 0.0, 1.0))
+    * (sin(position.x * 0.65 + uTime * 2.2) + cos(position.z * 0.75 - uTime * 1.9));
+  vw = vec3(position.x, uWaterY + wave, position.z);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const FLOOD_F = `precision highp float;
+in vec3 vw;
+layout(location = 0) out vec4 colour;
+uniform float uTime, uFloodAlpha;
+${LIGHT}
+void main() {
+  if (uFloodAlpha < 0.01) discard;
+  vec3 n = normalize(vec3(
+    0.04 * cos(vw.x * 1.4 + uTime * 2.5),
+    1.0,
+    0.04 * sin(vw.z * 1.5 - uTime * 2.1)
+  ));
+  vec3 v = normalize(eye - vw);
+  float fresnel = pow(1.0 - max(dot(n, v), 0.0), 3.2);
+  vec3 refl = air(reflect(-v, n)) * 0.55;
+  vec3 murky = vec3(0.042, 0.058, 0.048);
+  vec3 h = normalize(v + sun);
+  float glint = pow(max(dot(n, h), 0.0), 64.0) * lit(vw, 0.1) * 0.65;
+  vec3 light = mix(murky * ambient(n, 1.0), refl, clamp(0.28 + 0.65 * fresnel, 0.0, 0.94)) + sunlight * glint;
+  colour = vec4(tame(light), clamp(uFloodAlpha * (0.68 + 0.25 * fresnel), 0.0, 0.92));
+}`;
+
+const BROADLEAF_V = `${BIO_COMMON}
+in vec3 position, normal;
+in vec4 tint;
+in vec2 uv;
+out vec3 vw, vn, vCol;
+out vec2 vb;
+out float vo, vlive, vHazard, vSev, vIsLeaf;
+void main() {
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5);
+  float tall = tr.w, seed = size.w;
+  if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float scaleY = tall / 16.0;
+  float scaleXZ = (size.z / 3.4) * sectorScale(position.xz, sec);
+  float s = clamp(position.y / 16.0, 0.0, 1.0);
+  vec3 p = vec3(
+    position.x * scaleXZ + photo.z * s,
+    position.y * scaleY,
+    position.z * scaleXZ - photo.w * s
+  );
+  vw = tr.xyz + bioDeform(p, s, tall, photo, seed, health.w, uWindAz + 3.14159);
+  vn = normalize(normal);
+  vb = uv;
+  vCol = tint.rgb * pigment.rgb;
+  vo = tint.a;
+  vlive = health.x;
+  vHazard = health.y;
+  vSev = health.z;
+  vIsLeaf = uv.x + uv.y;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
+}`;
+
+const BROADLEAF_F = `precision highp float;
+in vec3 vw, vn, vCol;
+in vec2 vb;
+in float vo, vlive, vHazard, vSev, vIsLeaf;
+layout(location = 0) out vec4 colour;
+uniform sampler2D leafTex;
+uniform float uIceMm, uFrost;
+${LIGHT}
+void main() {
+  vec3 base = vCol;
+  float a = 1.0;
+  if (vIsLeaf > 0.001) {
+    vec4 tex = texture(leafTex, vb);
+    if (tex.a < 0.35) discard;
+    a = tex.a;
+    bool isFlood = abs(vHazard - 41.0) < 0.5;
+    float fade = smoothstep(0.92, 0.28, vlive);
+    vec3 stress = isFlood ? vec3(0.26, 0.22, 0.06) : vec3(0.24, 0.14, 0.045);
+    base = mix(base, stress, fade);
+    float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
+    base = mix(base, vec3(0.62, 0.72, 0.82), clamp(uFrost * 0.28 + ice * 0.32, 0.0, 0.50));
+  }
+  vec3 n = normalize(vn);
+  float on = lit(vw, 1.1);
+  vec3 light = base * (sunlight * on * max(dot(n, sun), 0.0) * 0.34 + ambient(n, vo));
+  colour = vec4(tame(light), a);
+}`;
+
+const PARTICLES_V = `precision highp float;
+uniform mat4 projectionMatrix, viewMatrix;
+uniform float uTime, uMode, uWindAz, uGust;
+in vec3 position;
+in float seed;
+out float vAlpha;
+void main() {
+  if (uMode < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 p = position;
+  float windTo = uWindAz + 3.14159;
+  vec2 wd = vec2(sin(windTo), -cos(windTo));
+  if (uMode < 1.5) {
+    // Rising wildfire embers & ash sparks!
+    float cycle = fract(seed + uTime * 0.16);
+    p.y = cycle * 24.0;
+    p.xz += wd * (cycle * (4.0 + uGust * 0.25)) + vec2(sin(uTime * 2.4 + seed * 31.0), cos(uTime * 2.1 + seed * 19.0)) * 1.4;
+    vAlpha = sin(cycle * 3.14159);
+  } else {
+    // Falling rain streaks or snow flurries!
+    float speed = (uMode < 2.5) ? 0.85 : 0.22;
+    float cycle = fract(seed - uTime * speed);
+    p.y = cycle * 34.0;
+    p.xz += wd * ((1.0 - cycle) * clamp(uGust * 0.35, 0.5, 12.0));
+    vAlpha = 0.75 * sin(cycle * 3.14159);
+  }
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  gl_PointSize = (uMode < 1.5) ? 5.5 : (uMode < 2.5 ? 3.0 : 4.2);
+}`;
+
+const PARTICLES_F = `precision highp float;
+uniform float uMode;
+in float vAlpha;
+layout(location = 0) out vec4 colour;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  if (dot(d, d) > 0.25) discard;
+  vec3 col = (uMode < 1.5)
+    ? vec3(1.0, 0.42, 0.08)  // Glowing fire embers
+    : (uMode < 2.5)
+    ? vec3(0.68, 0.78, 0.88) // Rain drops
+    : vec3(0.88, 0.93, 1.0); // Snow / ice pellets
+  colour = vec4(col, vAlpha * 0.85);
+}`;
+
+/** Build a merged broadleaf geometry (wood + leaf cards) from `gum.ts` space colonization. */
+async function buildBroadleafGeometry(seed: number): Promise<BufferGeometry> {
+  const grown = await pace(growBroadleaf(seed % 2 === 0 ? oak : sweetgum(false), seed));
+  const p: number[] = [];
+  const n: number[] = [];
+  const c: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const pushV = (v: Vector3, nor: Vector3, tint: [number, number, number], light: number, u0: number, v0: number) => {
+    p.push(v.x, v.y, v.z);
+    n.push(nor.x, nor.y, nor.z);
+    c.push(tint[0], tint[1], tint[2], light);
+    uv.push(u0, v0);
+    return p.length / 3 - 1;
+  };
+  const barkCol: [number, number, number] = [0.16, 0.13, 0.10];
+  for (const w of grown.wood) {
+    const dir = w.b.clone().sub(w.a);
+    const len = dir.length();
+    if (len < 1e-4) continue;
+    dir.divideScalar(len);
+    const up = Math.abs(dir.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+    const ax = new Vector3().crossVectors(dir, up).normalize();
+    const az = new Vector3().crossVectors(dir, ax).normalize();
+    const sides = 5;
+    const base = p.length / 3;
+    for (let k = 0; k < sides; k++) {
+      const ang = (k / sides) * Math.PI * 2;
+      const nr = ax.clone().multiplyScalar(Math.cos(ang)).addScaledVector(az, Math.sin(ang));
+      pushV(w.a.clone().addScaledVector(nr, w.ra), nr, barkCol, w.light, 0, 0);
+      pushV(w.b.clone().addScaledVector(nr, w.rb), nr, barkCol, w.light, 0, 0);
+    }
+    for (let k = 0; k < sides; k++) {
+      const k2 = (k + 1) % sides;
+      const a0 = base + k * 2, b0 = base + k * 2 + 1;
+      const a1 = base + k2 * 2, b1 = base + k2 * 2 + 1;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  for (const tw of grown.twigs) {
+    const dir = tw.dir.clone().normalize();
+    const up = Math.abs(dir.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0);
+    const x = new Vector3().crossVectors(dir, up).normalize();
+    const face = new Vector3().crossVectors(x, dir).normalize();
+    const half = tw.size * 0.55;
+    // Sample cell 1 ("oak") of the 3-cell horizontal leaf sprite sheet emitted by `gum.ts:leafPicture()`.
+    const u0 = 1 / 3 + 0.015;
+    const u1 = 2 / 3 - 0.015;
+    const i0 = pushV(tw.at.clone().addScaledVector(x, -half), face, tw.tint, tw.light, u0, 0.04);
+    const i1 = pushV(tw.at.clone().addScaledVector(x, half), face, tw.tint, tw.light, u1, 0.04);
+    const i2 = pushV(tw.at.clone().addScaledVector(x, half).addScaledVector(dir, tw.size), face, tw.tint, tw.light, u1, 0.96);
+    const i3 = pushV(tw.at.clone().addScaledVector(x, -half).addScaledVector(dir, tw.size), face, tw.tint, tw.light, u0, 0.96);
+    idx.push(i0, i1, i2, i0, i2, i3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
+  g.setAttribute("normal", new BufferAttribute(new Float32Array(n), 3));
+  g.setAttribute("tint", new BufferAttribute(new Float32Array(c), 4));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+  g.setIndex(idx);
+  return g;
+}
+
+export class BiophysicalForestScene {
+  readonly scene = new Scene();
+  readonly casters = new Scene();
+  readonly studio: Studio;
+  readonly camera: PerspectiveCamera;
+  private readonly stateData = new Float32Array(MAX_TREES * STATE_ROWS * 4);
+  private readonly stateTex: DataTexture;
+  private readonly sharedUniforms: Record<string, { value: unknown }>;
+  private readonly terrainMesh: Mesh;
+  private readonly floodMesh: Mesh;
+  private readonly coniferIndices: InstancedBufferAttribute[] = [];
+  private readonly coniferMeshes: Mesh[] = [];
+  private readonly broadleafAttr: InstancedBufferAttribute;
+  private readonly broadleafMeshes: Mesh[] = [];
+  private readonly gone: { dispose(): void }[] = [];
+  private currentScenario: BioScenario | null = null;
+  private currentFrame: BioFrame | null = null;
+
+  static async create(renderer: WebGLRenderer): Promise<BiophysicalForestScene> {
+    const studio = new Studio(
+      renderer,
+      {
+        sun: new Vector3(0.35, 0.72, 0.6),
+        sunlight: new Vector3(16.5, 13.0, 9.2),
+        skylight: new Vector3(0.45, 0.56, 0.68),
+        earthlight: new Vector3(0.24, 0.18, 0.11),
+        mist: 0.0055,
+        mistHigh: 16,
+        exposure: 1.05,
+        hilly: 0,
+      },
+      { shade: 1024, steps: 20, share: 0.5 },
+    );
+    const needles = await pace(bakingNeedles(renderer, 192));
+    const bark = await pace(bakingBark(renderer, 192));
+    await breathe();
+    const pineShape = await pace(growPine(17, 1));
+    await breathe();
+    const broadleafGeo = await buildBroadleafGeometry(23);
+    const leafTex = leafPicture();
+    return new BiophysicalForestScene(studio, needles, bark, pineShape, broadleafGeo, leafTex);
+  }
+
+  private constructor(
+    studio: Studio,
+    needles: { colour: unknown; facing: unknown; dispose(): void },
+    bark: { colour: unknown; facing: unknown; dispose(): void },
+    pineShape: { wood: BufferGeometry; leaf: BufferGeometry },
+    broadleafGeo: BufferGeometry,
+    leafTex: { dispose(): void },
+  ) {
+    this.studio = studio;
+    this.camera = new PerspectiveCamera(46, 16 / 9, 0.3, 260);
+    this.scene.add(studio.sky());
+
+    this.stateTex = new DataTexture(this.stateData, MAX_TREES, STATE_ROWS, RGBAFormat, FloatType);
+    this.stateTex.minFilter = this.stateTex.magFilter = NearestFilter;
+    this.stateTex.needsUpdate = true;
+
+    this.sharedUniforms = {
+      ...studio.uniforms,
+      bioState: { value: this.stateTex },
+      needles: { value: needles.colour },
+      needleFacing: { value: needles.facing },
+      barkColour: { value: bark.colour },
+      barkFacing: { value: bark.facing },
+      leafTex: { value: leafTex },
+      uTime: { value: 0 },
+      uGust: { value: 12 },
+      uWindAz: { value: 3.14 },
+      uScorchH: { value: 0 },
+      uFireInt: { value: 0 },
+      uIceMm: { value: 0 },
+      uFrost: { value: 0 },
+      uSoilWet: { value: 0.4 },
+      uDrought: { value: 0.2 },
+      uWaterY: { value: -20 },
+      uFloodAlpha: { value: 0 },
+      uMode: { value: 0 },
+    };
+    this.gone.push(studio, this.stateTex, needles, bark, pineShape.wood, pineShape.leaf, broadleafGeo, leafTex);
+
+    const makeMat = (vs: string, fs: string, side: typeof FrontSide | typeof DoubleSide = FrontSide, alpha = false) => {
+      const m = new RawShaderMaterial({
+        glslVersion: GLSL3,
+        uniforms: this.sharedUniforms,
+        vertexShader: vs,
+        fragmentShader: fs,
+        side,
+        blending: alpha ? NormalBlending : NoBlending,
+        transparent: alpha,
+        depthWrite: !alpha,
+      });
+      this.gone.push(m);
+      return m;
+    };
+
+    // 1. Sloped USGS-3DEP-style terrain mesh (84 m × 84 m, 56×56 grid).
+    const terrainGeo = new PlaneGeometry(84, 84, 56, 56).rotateX(-Math.PI / 2);
+    this.gone.push(terrainGeo);
+    this.terrainMesh = new Mesh(terrainGeo, makeMat(TERRAIN_V, TERRAIN_F, FrontSide));
+    this.terrainMesh.frustumCulled = false;
+    this.terrainMesh.renderOrder = 1;
+    this.scene.add(this.terrainMesh);
+
+    // 2. Animated reflective bottomland floodwater plane.
+    const floodGeo = new PlaneGeometry(82, 82, 32, 32).rotateX(-Math.PI / 2);
+    this.gone.push(floodGeo);
+    this.floodMesh = new Mesh(floodGeo, makeMat(FLOOD_V, FLOOD_F, DoubleSide, true));
+    this.floodMesh.frustumCulled = false;
+    this.floodMesh.renderOrder = 6;
+    this.scene.add(this.floodMesh);
+
+    // 3. Instanced photorealistic conifer trunks, branches, and needle shoots.
+    const trunkGeo = trunk(10, 18);
+    this.gone.push(trunkGeo);
+    const trunkMat = makeMat(BIO_TRUNK_V, BIO_TRUNK_F);
+    const trunkCast = makeMat(BIO_TRUNK_V, CAST_SOLID);
+    const woodMat = makeMat(BIO_WOOD_V, BIO_WOOD_F);
+    const woodCast = makeMat(BIO_WOOD_V, CAST_SOLID);
+    const leafMat = makeMat(BIO_LEAF_V, BIO_LEAF_F, DoubleSide);
+    leafMat.alphaToCoverage = true;
+    const leafCast = makeMat(BIO_LEAF_V, CAST_LEAF, DoubleSide);
+
+    for (const [src, vis, cast, order] of [
+      [trunkGeo, trunkMat, trunkCast, 2],
+      [pineShape.wood, woodMat, woodCast, 3],
+      [pineShape.leaf, leafMat, leafCast, 4],
+    ] as const) {
+      const ig = new InstancedBufferGeometry();
+      ig.index = src.index;
+      for (const [k, attr] of Object.entries(src.attributes)) ig.setAttribute(k, attr);
+      const treeAttr = new InstancedBufferAttribute(new Float32Array(MAX_TREES), 1);
+      ig.setAttribute("tree", treeAttr);
+      ig.instanceCount = 0;
+      this.coniferIndices.push(treeAttr);
+      this.gone.push(ig);
+      for (const [target, mat] of [[this.scene, vis], [this.casters, cast]] as const) {
+        const mesh = new Mesh(ig, mat);
+        mesh.frustumCulled = false;
+        mesh.renderOrder = order;
+        target.add(mesh);
+        this.coniferMeshes.push(mesh);
+      }
+    }
+
+    // 4. Instanced space-colonized broadleaf crowns.
+    const bg = new InstancedBufferGeometry();
+    bg.index = broadleafGeo.index;
+    for (const [k, attr] of Object.entries(broadleafGeo.attributes)) bg.setAttribute(k, attr);
+    this.broadleafAttr = new InstancedBufferAttribute(new Float32Array(MAX_TREES), 1);
+    bg.setAttribute("tree", this.broadleafAttr);
+    bg.instanceCount = 0;
+    this.gone.push(bg);
+    const bVis = makeMat(BROADLEAF_V, BROADLEAF_F, DoubleSide);
+    bVis.alphaToCoverage = true;
+    const bCast = makeMat(BROADLEAF_V, CAST_SOLID, DoubleSide);
+    for (const [target, mat] of [[this.scene, bVis], [this.casters, bCast]] as const) {
+      const mesh = new Mesh(bg, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 3;
+      target.add(mesh);
+      this.broadleafMeshes.push(mesh);
+    }
+
+    // 5. Atmospheric hazard particles (wildfire embers, hurricane rain, or polar vortex snow).
+    const pCount = 420;
+    const u = rng(901);
+    const pPos = new Float32Array(pCount * 3);
+    const pSeed = new Float32Array(pCount);
+    for (let i = 0; i < pCount; i++) {
+      pPos[i * 3] = (u() - 0.5) * 56;
+      pPos[i * 3 + 1] = u() * 28;
+      pPos[i * 3 + 2] = (u() - 0.5) * 56;
+      pSeed[i] = u();
+    }
+    const pGeo = new BufferGeometry();
+    pGeo.setAttribute("position", new BufferAttribute(pPos, 3));
+    pGeo.setAttribute("seed", new BufferAttribute(pSeed, 1));
+    this.gone.push(pGeo);
+    const pMat = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      uniforms: this.sharedUniforms,
+      vertexShader: PARTICLES_V,
+      fragmentShader: PARTICLES_F,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    this.gone.push(pMat);
+    const pts = new Points(pGeo, pMat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 7;
+    this.scene.add(pts);
+  }
+
+  /** Upload a core Rust scenario + frame into the terrain geometry, tree DataTexture, atmosphere, and shadow map. */
+  applyFrame(scenario: BioScenario, frame: BioFrame) {
+    const scenarioChanged = this.currentScenario?.id !== scenario.id;
+    this.currentScenario = scenario;
+    this.currentFrame = frame;
+
+    // 1. Update 3D USGS-3DEP terrain mesh elevations & vertex normals when scenario changes.
+    if (scenarioChanged) {
+      const pos = this.terrainMesh.geometry.getAttribute("position") as BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        pos.setY(i, terrainHeight(x, z, scenario.slope_ratio, scenario.aspect_deg, scenario.twi));
+      }
+      pos.needsUpdate = true;
+      this.terrainMesh.geometry.computeVertexNormals();
+    }
+
+    // 2. Pack every tree's exact core Rust geometry, 3D phototropism, and hazard state into `bioState`.
+    const conifers: number[] = [];
+    const broadleaves: number[] = [];
+    const write = (idx: number, row: number, x: number, y: number, z: number, w: number) => {
+      const at = (row * MAX_TREES + idx) * 4;
+      this.stateData[at] = x;
+      this.stateData[at + 1] = y;
+      this.stateData[at + 2] = z;
+      this.stateData[at + 3] = w;
+    };
+
+    const count = Math.min(frame.trees.length, MAX_TREES);
+    let minGround = Infinity;
+    for (let i = 0; i < count; i++) {
+      const t = frame.trees[i]!;
+      const [recId, spcd, x, yNorth, dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY, health, hazard, sev, , sN, sE, sS, sW] = t;
+      const z = -yNorth; // +North -> -Z in Three.js
+      const gy = terrainHeight(x, z, scenario.slope_ratio, scenario.aspect_deg, scenario.twi);
+      if (gy < minGround) minGround = gy;
+      const meta = speciesMeta(spcd);
+      const seed = ((recId * 2654435761) >>> 0) / 0xffffffff;
+      const sevF = sev / 255;
+      // Wind-uprooted (10) or snapped (11) trees visibly topple onto the forest floor!
+      const fallAngle = (hazard === 10 || hazard === 11) && sevF > 0.42 ? clamp((sevF - 0.35) * 2.1, 0.25, 1.38) : 0;
+
+      write(i, 0, x, gy - 0.12, z, ht);
+      write(i, 1, dbh, crFrac, crownR, seed);
+      write(i, 2, leanRad, leanAz, offX, offY);
+      write(i, 3, sN, sE, sS, sW);
+      write(i, 4, health, hazard, sevF, fallAngle);
+      write(i, 5, meta.tint[0], meta.tint[1], meta.tint[2], (meta.barkTint[0] + meta.barkTint[1] + meta.barkTint[2]) / 3);
+
+      if (meta.broadleaf) broadleaves.push(i);
+      else conifers.push(i);
+    }
+    this.stateTex.needsUpdate = true;
+
+    for (const attr of this.coniferIndices) {
+      for (let i = 0; i < conifers.length; i++) attr.setX(i, conifers[i]!);
+      attr.needsUpdate = true;
+    }
+    for (const m of this.coniferMeshes) (m.geometry as InstancedBufferGeometry).instanceCount = conifers.length;
+
+    for (let i = 0; i < broadleaves.length; i++) this.broadleafAttr.setX(i, broadleaves[i]!);
+    this.broadleafAttr.needsUpdate = true;
+    for (const m of this.broadleafMeshes) (m.geometry as InstancedBufferGeometry).instanceCount = broadleaves.length;
+
+    // 3. Drive atmospheric lighting, solar altitude (from real latitude!), floodwater, fire, ice, and particles!
+    const latRad = (scenario.latitude_deg * Math.PI) / 180;
+    const sunElev = clamp(Math.PI / 2 - latRad + 0.18, 0.32, 1.12);
+    const sun = (this.studio.uniforms.sun!.value as Vector3).set(0.32 * Math.cos(sunElev), Math.sin(sunElev), 0.94 * Math.cos(sunElev)).normalize();
+    const sunlight = this.studio.uniforms.sunlight!.value as Vector3;
+    const skylight = this.studio.uniforms.skylight!.value as Vector3;
+
+    const isFire = frame.fire_kw_m > 100;
+    const isCold = frame.tmin_c <= -14;
+    const isStorm = frame.gust_m_s >= 28;
+    const isFlood = frame.flood_days >= 18;
+    if (isFire) {
+      sunlight.set(17.5, 9.2, 4.4);
+      skylight.set(0.58, 0.36, 0.24);
+      this.studio.expose(0.95, 0.011);
+    } else if (isCold || frame.ice_mm > 5) {
+      sunlight.set(14.0, 14.5, 16.0);
+      skylight.set(0.50, 0.64, 0.84);
+      this.studio.expose(1.06, 0.005);
+    } else if (isStorm || isFlood) {
+      sunlight.set(10.5, 10.8, 11.2);
+      skylight.set(0.42, 0.50, 0.58);
+      this.studio.expose(0.98, 0.0095);
+    } else {
+      // Warm humid Gulf Stream vs crisp northern sky!
+      const gsWarm = clamp(frame.gs_sst_c * 0.25, -0.2, 0.4);
+      sunlight.set(16.8 + gsWarm * 2.5, 13.4 + gsWarm, 9.2 - gsWarm);
+      skylight.set(0.44, 0.56, 0.68);
+      this.studio.expose(1.04, 0.0052 + Math.max(0, gsWarm) * 0.004);
+    }
+
+    this.sharedUniforms.uGust!.value = frame.gust_m_s;
+    this.sharedUniforms.uWindAz!.value = (frame.wind_az_deg * Math.PI) / 180;
+    this.sharedUniforms.uScorchH!.value = frame.scorch_m;
+    this.sharedUniforms.uFireInt!.value = frame.fire_kw_m;
+    this.sharedUniforms.uIceMm!.value = frame.ice_mm;
+    this.sharedUniforms.uFrost!.value = clamp((-10 - frame.tmin_c) / 12, 0, 1);
+    this.sharedUniforms.uSoilWet!.value = clamp((frame.soil_water - 0.55) * 2.2 + (isFlood ? 0.55 : 0), 0, 1);
+    this.sharedUniforms.uDrought!.value = frame.drought;
+    this.sharedUniforms.uWaterY!.value = isFlood ? (Number.isFinite(minGround) ? minGround + 0.65 + clamp((frame.flood_days - 18) / 80, 0, 0.9) : -1) : -40;
+    this.sharedUniforms.uFloodAlpha!.value = isFlood ? clamp((frame.flood_days - 14) / 35, 0, 1) : 0;
+    this.sharedUniforms.uMode!.value = isFire ? 1 : isStorm || isFlood ? 2 : isCold || frame.ice_mm > 5 ? 3 : 0;
+
+    // Aim shadow map over the sloped stand box.
+    const centerY = terrainHeight(0, 0, scenario.slope_ratio, scenario.aspect_deg, scenario.twi) + 10;
+    this.studio.aim(new Vector3(0, centerY, 0), 38, 65);
+    void sun;
+    this.studio.cast(this.casters);
+  }
+
+  resize(widthPx: number, heightPx: number) {
+    this.camera.aspect = Math.max(widthPx, 1) / Math.max(heightPx, 1);
+    this.camera.updateProjectionMatrix();
+    this.studio.resize(widthPx, heightPx);
+  }
+
+  render(dtSeconds: number, viewPreset: "orbit" | "phototropism" | "floor", orbitYaw: number) {
+    this.sharedUniforms.uTime!.value = (this.sharedUniforms.uTime!.value as number) + dtSeconds;
+    const sc = this.currentScenario;
+    const cy = sc ? terrainHeight(0, 0, sc.slope_ratio, sc.aspect_deg, sc.twi) : 0;
+
+    if (viewPreset === "floor") {
+      const gx = Math.sin(orbitYaw) * 14;
+      const gz = Math.cos(orbitYaw) * 16 + 10;
+      const gy = sc ? terrainHeight(gx, gz, sc.slope_ratio, sc.aspect_deg, sc.twi) : 0;
+      this.camera.position.set(gx, gy + 2.6, gz);
+      this.camera.lookAt(0, cy + 9.5, -2);
+    } else if (viewPreset === "phototropism") {
+      // Side elevation angle showcasing curved phototropic lean toward the southern canopy gap & sloped terrain!
+      const gx = 32 * Math.cos(orbitYaw * 0.35);
+      const gz = 14 + 12 * Math.sin(orbitYaw * 0.35);
+      const gy = sc ? terrainHeight(gx, gz, sc.slope_ratio, sc.aspect_deg, sc.twi) : 0;
+      this.camera.position.set(gx, Math.max(gy + 11, cy + 12), gz);
+      this.camera.lookAt(0, cy + 11, 2);
+    } else {
+      const dist = 42;
+      const gx = Math.sin(orbitYaw) * dist;
+      const gz = Math.cos(orbitYaw) * dist;
+      this.camera.position.set(gx, cy + 21, gz);
+      this.camera.lookAt(0, cy + 8.5, 0);
+    }
+    this.camera.updateMatrixWorld();
+    this.studio.render(this.scene, this.camera);
+  }
+
+  dispose() {
+    for (const g of this.gone) g.dispose();
+  }
+}

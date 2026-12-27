@@ -1,0 +1,466 @@
+/**
+ * Interactive photorealistic 3D biophysical forest lab.
+ *
+ * Consumes canonical `BiophysicalRenderFrame` output exported directly from the core Rust
+ * `fforest-growth::biophysical` engine (`web/src/model/biophysical.json`) and renders it live
+ * with `BiophysicalForestScene` (Three.js + GLSL3), with a deterministic 2D canvas projection
+ * fallback when WebGL2 is unavailable.
+ */
+import rawData from "../model/biophysical.json";
+import { escape } from "../html";
+import { icon, range as rangeMarkup, seg as segMarkup } from "../parts";
+import {
+  BiophysicalForestScene,
+  speciesMeta,
+  terrainHeight,
+  type BioDataset,
+  type BioFrame,
+  type BioScenario,
+} from "../nature/biophysical_forest";
+import { $, $$, breathe, clamp, fit, loop, range, reduced, seg } from "./lib";
+import { rendererFor } from "./renderer";
+
+export const DATASET = rawData as unknown as BioDataset;
+export const SCENARIOS: readonly BioScenario[] = DATASET.scenarios;
+export const DEFAULT_SCENARIO = SCENARIOS[0]!;
+export const DEFAULT_YEAR_INDEX = Math.min(5, Math.max(0, DEFAULT_SCENARIO.frames.length - 1));
+
+export type ViewPreset = "orbit" | "phototropism" | "floor";
+
+const HAZARD_LABELS: Record<number, string> = {
+  0: "Healthy",
+  10: "Wind uprooted",
+  11: "Wind snapped",
+  12: "Ice crown break",
+  20: "Wildfire scorch",
+  31: "Southern pine beetle",
+  32: "Mountain pine beetle",
+  33: "Spruce budworm",
+  34: "Spongy moth",
+  40: "Drought embolism",
+  41: "Flood anoxia",
+  42: "Freeze kill",
+  43: "Heat scorch",
+};
+
+export function hazardName(code: number): string {
+  return HAZARD_LABELS[code] ?? `Hazard ${code}`;
+}
+
+export function scenarioById(id: string): BioScenario {
+  return SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
+}
+
+export function speciesCounts(frame: BioFrame): Array<{ spcd: number; name: string; count: number; color: string }> {
+  const counts = new Map<number, number>();
+  for (const t of frame.trees) counts.set(t[1], (counts.get(t[1]) ?? 0) + 1);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([spcd, count]) => {
+      const meta = speciesMeta(spcd);
+      const r = Math.round(clamp(meta.tint[0] * 108, 36, 220));
+      const g = Math.round(clamp(meta.tint[1] * 145, 52, 235));
+      const b = Math.round(clamp(meta.tint[2] * 92, 32, 210));
+      return { spcd, name: meta.name, count, color: `rgb(${r} ${g} ${b})` };
+    });
+}
+
+export function dominantDisturbance(frame: BioFrame): string {
+  if (frame.fire_kw_m >= 100) return `Wildfire · ${Math.round(frame.fire_kw_m)} kW/m (scorch ${frame.scorch_m.toFixed(1)} m)`;
+  if (frame.gust_m_s >= 28) return `Windstorm · ${frame.gust_m_s.toFixed(0)} m/s gusts (${Math.round(frame.wind_az_deg)}°)`;
+  if (frame.ice_mm >= 5) return `Ice storm · ${frame.ice_mm.toFixed(0)} mm radial glaze`;
+  if (frame.flood_days >= 18) return `Bottomland flood · ${Math.round(frame.flood_days)} growing-season days`;
+  if (frame.spb_hazard >= 0.08) return `SPB outbreak · ${(frame.spb_hazard * 100).toFixed(1)}%/yr host hazard`;
+  if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C (SPB surv ${(frame.spb_winter_surv * 100).toFixed(0)}%)`;
+  if (frame.drought >= 0.45) return `Drought stress · ${(frame.drought * 100).toFixed(0)}% deficit`;
+  return "Endemic baseline · phototropic canopy competition";
+}
+
+export function summaryOf(scenario: BioScenario, frame: BioFrame): string {
+  const damaged = frame.trees.filter((t) => t[13] !== 0 && t[14] > 0).length;
+  const maxLeanDeg = Math.max(0, ...frame.trees.map((t) => (t[8] * 180) / Math.PI));
+  const avgAsym =
+    frame.trees.reduce((acc, t) => {
+      const sectors = [t[16], t[17], t[18], t[19]];
+      return acc + (Math.max(...sectors) - Math.min(...sectors));
+    }, 0) / Math.max(frame.trees.length, 1);
+  return (
+    `${scenario.title} (${frame.year}): ${dominantDisturbance(frame)}. ` +
+    `Stand BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac, LAI ${frame.lai.toFixed(2)}, ` +
+    `mean phototropic lean ${frame.lean_deg.toFixed(1)}° (peak ${maxLeanDeg.toFixed(1)}°, crown asymmetry ±${(avgAsym * 50).toFixed(0)}%), ` +
+    `${damaged} of ${frame.trees.length} stems carrying active disturbance tags.`
+  );
+}
+
+function compassLabel(deg: number): string {
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return `${dirs[idx]} (${Math.round(deg)}°)`;
+}
+
+function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
+  const slopePct = Math.round(scenario.slope_ratio * 100);
+  const stormAlert = frame.gust_m_s >= 28 || frame.fire_kw_m >= 100 || frame.flood_days >= 18 || frame.spb_hazard >= 0.08;
+  const coldAlert = frame.tmin_c <= -14 || frame.ice_mm >= 5;
+  const cards: Array<{ label: string; value: string; note: string; cls?: string }> = [
+    {
+      label: "USGS 3DEP Topography",
+      value: `${slopePct}% · ${compassLabel(scenario.aspect_deg)}`,
+      note: `Elev ${Math.round(scenario.elevation_m)} m · TWI ${scenario.twi.toFixed(1)} · ${scenario.latitude_deg.toFixed(1)}°N`,
+    },
+    {
+      label: "3D Phototropism & Canopy",
+      value: `${frame.lean_deg.toFixed(1)}° lean · LAI ${frame.lai.toFixed(2)}`,
+      note: `Stand BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac across ${frame.trees.length} stems`,
+    },
+    {
+      label: "Gulf Stream · NAO · ENSO",
+      value: `GS ${frame.gs_sst_c >= 0 ? "+" : ""}${frame.gs_sst_c.toFixed(1)}°C`,
+      note: `NAO ${frame.nao >= 0 ? "+" : ""}${frame.nao.toFixed(1)} · ONI ${frame.enso_oni_c >= 0 ? "+" : ""}${frame.enso_oni_c.toFixed(1)}°C`,
+    },
+    {
+      label: "Hydrology & Extremes",
+      value: `${Math.round(frame.soil_water * 100)}% soil · ${Math.round(frame.flood_days)}d flood`,
+      note: `Drought ${(frame.drought * 100).toFixed(0)}% · Tmin ${frame.tmin_c.toFixed(1)}°C · Tmax ${frame.tmax_c.toFixed(1)}°C`,
+      cls: coldAlert ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
+    },
+    {
+      label: "SPB & Winter Survival",
+      value: `${(frame.spb_hazard * 100).toFixed(1)}%/yr`,
+      note: `Overwinter survival ${(frame.spb_winter_surv * 100).toFixed(0)}% (LT50 −16°C)`,
+      cls: frame.spb_hazard >= 0.08 ? "alert" : frame.spb_winter_surv < 0.25 ? "cold" : undefined,
+    },
+    {
+      label: "Wind & Ice Glaze",
+      value: `${frame.gust_m_s.toFixed(0)} m/s · ${frame.ice_mm.toFixed(0)} mm`,
+      note: `Wind from ${compassLabel(frame.wind_az_deg)}`,
+      cls: frame.gust_m_s >= 28 ? "alert" : frame.ice_mm >= 5 ? "cold" : undefined,
+    },
+    {
+      label: "Wildfire & Scorch",
+      value: frame.fire_kw_m > 0 ? `${Math.round(frame.fire_kw_m)} kW/m` : "0 kW/m",
+      note: frame.fire_kw_m > 0 ? `Van Wagner scorch ${frame.scorch_m.toFixed(1)} m` : "No active burn this year",
+      cls: frame.fire_kw_m >= 100 ? "alert" : undefined,
+    },
+    {
+      label: "Dominant Regime",
+      value: frame.year.toString(),
+      note: dominantDisturbance(frame),
+      cls: stormAlert ? "alert" : coldAlert ? "cold" : undefined,
+    },
+  ];
+  return cards
+    .map(
+      (c) =>
+        `<div class="bio-card${c.cls ? ` ${c.cls}` : ""}"><small>${escape(c.label)}</small><b>${escape(c.value)}</b><span>${escape(c.note)}</span></div>`,
+    )
+    .join("");
+}
+
+function speciesLegendHtml(frame: BioFrame): string {
+  return speciesCounts(frame)
+    .map(
+      (s) =>
+        `<span class="bio-badge" style="--k:${s.color}"><i></i>${escape(s.name)} (${s.count})</span>`,
+    )
+    .join("");
+}
+
+/** Server-rendered HTML shell so the figure paints cleanly before JS / WebGL2 boots. */
+export function shell(): string {
+  const scenario = DEFAULT_SCENARIO;
+  const frame = scenario.frames[DEFAULT_YEAR_INDEX] ?? scenario.frames[0]!;
+  const firstYear = scenario.frames[0]!.year;
+  const lastYear = scenario.frames[scenario.frames.length - 1]!.year;
+
+  const scenarioBtns = SCENARIOS.map(
+    (s) =>
+      `<button type="button" data-bio-scenario="${escape(s.id)}" aria-pressed="${s.id === scenario.id}"><strong>${escape(s.title)}</strong><span>${Math.round(s.slope_ratio * 100)}% slope · ${Math.round(s.elevation_m)} m · TWI ${s.twi.toFixed(1)}</span></button>`,
+  ).join("");
+
+  return `<div class="bio-shell">
+<div class="bio-scenarios" role="group" aria-label="US timberland biophysical scenario">${scenarioBtns}</div>
+<div class="bio-stage">
+  <canvas tabindex="0" role="img" aria-label="Photorealistic 3D biophysical forest driven by core Rust simulation frames showing sloped topography, phototropic stem lean, multi-species crowns, and active weather, fire, flood, and beetle hazards."></canvas>
+  <div class="bio-hud-tl"><strong data-bio-title>${escape(scenario.title)}</strong><p data-bio-sub>${escape(scenario.subtitle)}</p></div>
+  <div class="bio-hud-tr" data-bio-status>${escape(dominantDisturbance(frame))}</div>
+  <div class="bio-hud-bl" data-bio-species>${speciesLegendHtml(frame)}</div>
+</div>
+<div class="bio-bar">
+  <button type="button" class="playbtn" data-bio-play aria-pressed="false" aria-label="Play simulation years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>
+  ${rangeMarkup("bioyear", "Simulation year", firstYear, lastYear, 1, frame.year, String(frame.year))}
+  ${segMarkup(
+    "bioview",
+    "Camera angle",
+    [
+      ["orbit", "Terrain orbit"],
+      ["phototropism", "Phototropism side"],
+      ["floor", "Forest floor"],
+    ],
+    "orbit",
+  )}
+</div>
+<div class="bio-telemetry" data-bio-telemetry>${telemetryHtml(scenario, frame)}</div>
+<p class="answer" data-bio-said>${escape(summaryOf(scenario, frame))}</p>
+<div class="bio-meta">
+  <span data-bio-anchor>US federal survey anchor: ${escape(scenario.survey_anchor)}</span>
+  <span>Core Rust BLAKE3 frame: <code data-bio-digest>${escape(frame.digest.slice(0, 16))}…</code></span>
+</div>
+</div>`;
+}
+
+/** Deterministic 2D isometric fallback if WebGL2 is unavailable (e.g., software/headless browser). */
+function softwareFallback(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw Error("No 2D or WebGL2 drawing context for biophysical forest");
+  return (scenario: BioScenario, frame: BioFrame, yaw: number) => {
+    const { width: w, height: h } = canvas;
+    ctx.clearRect(0, 0, w, h);
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    if (frame.fire_kw_m >= 100) {
+      sky.addColorStop(0, "#3a1e16");
+      sky.addColorStop(1, "#120c0a");
+    } else if (frame.tmin_c <= -14 || frame.ice_mm >= 5) {
+      sky.addColorStop(0, "#1c2c3d");
+      sky.addColorStop(1, "#0d141c");
+    } else {
+      sky.addColorStop(0, "#192d22");
+      sky.addColorStop(1, "#0b110d");
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const scale = Math.min(w, h) / 62;
+    const project = (x: number, y: number, z: number) => {
+      const rx = x * cosY - z * sinY;
+      const rz = x * sinY + z * cosY;
+      return {
+        sx: w * 0.5 + rx * scale,
+        sy: h * 0.68 - y * scale * 0.92 + rz * scale * 0.42,
+        depth: rz,
+      };
+    };
+
+    // Draw sloped terrain grid lines.
+    ctx.strokeStyle = frame.flood_days >= 18 ? "rgba(86,158,196,0.38)" : "rgba(111,214,160,0.20)";
+    ctx.lineWidth = Math.max(1, w / 900);
+    for (let g = -22; g <= 22; g += 4.4) {
+      ctx.beginPath();
+      for (let t = -22; t <= 22; t += 4.4) {
+        const p = project(g, terrainHeight(g, t, scenario.slope_ratio, scenario.aspect_deg, scenario.twi), t);
+        if (t === -22) ctx.moveTo(p.sx, p.sy);
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.stroke();
+    }
+
+    // Painter's-algorithm sorted stems with curved phototropic lean + hazard coloring.
+    const sorted = frame.trees
+      .map((tree) => {
+        const x = tree[2];
+        const z = -tree[3];
+        const gy = terrainHeight(x, z, scenario.slope_ratio, scenario.aspect_deg, scenario.twi);
+        return { tree, x, z, gy, depth: x * sinY + z * cosY };
+      })
+      .sort((a, b) => a.depth - b.depth);
+
+    for (const item of sorted) {
+      const [, spcd, , , dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY, health, hazard] = item.tree;
+      const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad);
+      const leanDz = -Math.cos(leanAz) * ht * Math.sin(leanRad);
+      const base = project(item.x, item.gy, item.z);
+      const mid = project(item.x + leanDx * 0.35, item.gy + ht * 0.5, item.z + leanDz * 0.35);
+      const top = project(item.x + leanDx, item.gy + ht * Math.cos(leanRad * 0.5), item.z + leanDz);
+
+      ctx.strokeStyle = frame.fire_kw_m >= 100 ? "#241914" : "#6b4e37";
+      ctx.lineWidth = Math.max(1.5, dbh * scale * 1.4);
+      ctx.beginPath();
+      ctx.moveTo(base.sx, base.sy);
+      ctx.quadraticCurveTo(mid.sx, mid.sy, top.sx, top.sy);
+      ctx.stroke();
+
+      const meta = speciesMeta(spcd);
+      const crownCenter = project(
+        item.x + leanDx * 0.8 + offX,
+        item.gy + ht * (1 - crFrac * 0.48),
+        item.z + leanDz * 0.8 - offY,
+      );
+      const rPx = Math.max(4, crownR * scale * 0.95);
+      if (hazard === 31 || hazard === 32) ctx.fillStyle = "rgba(182, 68, 36, 0.82)";
+      else if (hazard === 20) ctx.fillStyle = "rgba(166, 86, 32, 0.80)";
+      else if (hazard === 41) ctx.fillStyle = "rgba(164, 148, 52, 0.78)";
+      else {
+        const g = Math.round(clamp(meta.tint[1] * 140 * (0.45 + 0.55 * health), 42, 220));
+        ctx.fillStyle = `rgba(${Math.round(meta.tint[0] * 78)}, ${g}, ${Math.round(meta.tint[2] * 72)}, 0.84)`;
+      }
+      ctx.beginPath();
+      ctx.ellipse(crownCenter.sx, crownCenter.sy, rPx, rPx * 1.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+}
+
+export default async function mountBiophysical(root: HTMLElement) {
+  const canvas = $<HTMLCanvasElement>(root, ".bio-stage canvas");
+  const stage = $(root, ".bio-stage");
+  const titleEl = $(root, "[data-bio-title]");
+  const subEl = $(root, "[data-bio-sub]");
+  const statusEl = $(root, "[data-bio-status]");
+  const speciesEl = $(root, "[data-bio-species]");
+  const telemetryEl = $(root, "[data-bio-telemetry]");
+  const saidEl = $(root, "[data-bio-said]");
+  const anchorEl = $(root, "[data-bio-anchor]");
+  const digestEl = $(root, "[data-bio-digest]");
+  const playBtn = $<HTMLButtonElement>(root, "[data-bio-play]");
+  const scenarioButtons = $$<HTMLButtonElement>(root, "[data-bio-scenario]");
+
+  const renderer = await rendererFor(canvas, false, true);
+  let forest: BiophysicalForestScene | null = null;
+  if (renderer) {
+    await breathe();
+    forest = await BiophysicalForestScene.create(renderer);
+  }
+  const drawFallback = forest ? null : softwareFallback(canvas);
+
+  let currentScenario = DEFAULT_SCENARIO;
+  let yearIndex = DEFAULT_YEAR_INDEX;
+  let preset: ViewPreset = "orbit";
+  let yaw = 0.42;
+  let playing = false;
+  let playAccum = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartYaw = 0;
+
+  const currentFrame = () => currentScenario.frames[clamp(yearIndex, 0, currentScenario.frames.length - 1)]!;
+
+  const syncDom = () => {
+    const frame = currentFrame();
+    titleEl.textContent = currentScenario.title;
+    subEl.textContent = currentScenario.subtitle;
+    statusEl.textContent = dominantDisturbance(frame);
+    speciesEl.innerHTML = speciesLegendHtml(frame);
+    telemetryEl.innerHTML = telemetryHtml(currentScenario, frame);
+    saidEl.textContent = summaryOf(currentScenario, frame);
+    anchorEl.textContent = `US federal survey anchor: ${currentScenario.survey_anchor}`;
+    digestEl.textContent = `${frame.digest.slice(0, 16)}…`;
+    for (const b of scenarioButtons) {
+      b.setAttribute("aria-pressed", String(b.dataset.bioScenario === currentScenario.id));
+    }
+    forest?.applyFrame(currentScenario, frame);
+  };
+
+  const ticker = loop(
+    stage,
+    (dt) => {
+      if (playing && !reduced) {
+        playAccum += dt;
+        if (playAccum >= 1.35) {
+          playAccum = 0;
+          yearIndex = (yearIndex + 1) % currentScenario.frames.length;
+          yearSlider.set(currentFrame().year);
+          syncDom();
+        }
+      }
+      if (!dragging && !reduced && preset === "orbit") {
+        yaw += dt * 0.14;
+      }
+      if (forest) {
+        forest.render(dt, preset, yaw);
+      } else if (drawFallback) {
+        drawFallback(currentScenario, currentFrame(), yaw);
+      }
+    },
+    !!forest && !reduced,
+  );
+
+  const yearSlider = range(
+    root,
+    "bioyear",
+    (v) => String(Math.round(v)),
+    (v) => {
+      const idx = currentScenario.frames.findIndex((f) => f.year === Math.round(v));
+      if (idx >= 0) {
+        yearIndex = idx;
+        syncDom();
+        ticker.poke();
+      }
+    },
+  );
+
+  seg(root, "bioview", (v) => {
+    preset = v === "phototropism" || v === "floor" ? v : "orbit";
+    ticker.poke();
+  });
+
+  for (const btn of scenarioButtons) {
+    btn.addEventListener("click", () => {
+      currentScenario = scenarioById(btn.dataset.bioScenario ?? "");
+      yearIndex = Math.min(yearIndex, currentScenario.frames.length - 1);
+      yearSlider.set(currentFrame().year);
+      syncDom();
+      ticker.poke();
+    });
+  }
+
+  playBtn.addEventListener("click", () => {
+    playing = !playing;
+    playAccum = 0;
+    playBtn.setAttribute("aria-pressed", String(playing));
+    ticker.running = (!!forest && !reduced) || playing;
+    ticker.poke();
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartYaw = yaw;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    yaw = dragStartYaw + (e.clientX - dragStartX) * 0.008;
+    ticker.poke();
+  });
+  const endDrag = () => {
+    dragging = false;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      yaw -= 0.16;
+      ticker.poke();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      yaw += 0.16;
+      ticker.poke();
+    }
+  });
+
+  fit(
+    canvas,
+    (w, h, ratio) => {
+      if (renderer && forest) {
+        renderer.setDrawingBufferSize(w, h, ratio);
+        forest.resize(Math.round(w * ratio), Math.round(h * ratio));
+      }
+      if (forest) {
+        forest.render(0, preset, yaw);
+      } else if (drawFallback) {
+        drawFallback(currentScenario, currentFrame(), yaw);
+      }
+      ticker.poke();
+    },
+    renderer ? 2 : 1.5,
+    !!renderer,
+  );
+
+  syncDom();
+  ticker.poke();
+  if (!renderer) root.dataset.flat = "";
+  root.dataset.live = "";
+}

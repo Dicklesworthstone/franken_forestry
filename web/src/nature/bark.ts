@@ -19,6 +19,7 @@ import {
   WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
+import { finish } from "../figures/lib";
 
 export const BARK = { around: 0.6, up: 1.2, deep: 0.022 };
 
@@ -103,7 +104,12 @@ void main() {
 }`;
 const FULL = `precision highp float; in vec3 position; out vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-export function bakeBark(renderer: WebGLRenderer, size: number) {
+export const bakeBark = (renderer: WebGLRenderer, size: number) => finish(bakingBark(renderer, size));
+
+/** The same in two steps, for `pace`: the height, then the colour and the facing. Each pass builds its program as it
+ *  draws, so the two at once took over 50 ms at phone size with the processor slowed four times. The renderer's target
+ *  is left as it was found between steps. */
+export function* bakingBark(renderer: WebGLRenderer, size: number) {
   const make = (count: number, mips: boolean) => {
     const t = new WebGLRenderTarget(size, size * 2, {
       count,
@@ -133,8 +139,11 @@ export function bakeBark(renderer: WebGLRenderer, size: number) {
     renderer.render(scene, camera);
     material.dispose();
   };
-  const before = renderer.getRenderTarget();
+  let before = renderer.getRenderTarget();
   pass(HEIGHT, {}, height);
+  renderer.setRenderTarget(before);
+  yield;
+  before = renderer.getRenderTarget();
   pass(FINISH, { shape: { value: height.texture }, texel: { value: [1 / size, 0.5 / size] }, size: { value: [BARK.around, BARK.up, BARK.deep] } }, out);
   renderer.setRenderTarget(before);
   plane.dispose();

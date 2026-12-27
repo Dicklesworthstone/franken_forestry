@@ -21,7 +21,7 @@ import {
   type BufferGeometry,
   type WebGLRenderer,
 } from "three";
-import { BARK, bakeBark } from "./bark";
+import { BARK, bakingBark, type bakeBark } from "./bark";
 import { LIGHT, type Studio } from "./light";
 import { bakingNeedles, type bakeNeedles } from "./needles";
 import { pine, sapling, trunk, type Grade, type Shape } from "./pine";
@@ -274,7 +274,7 @@ export class Forest {
   /** Builds a forest a step at a time, for `pace`: the needles a column at a time, then the bark, then each shape. */
   static *grow(renderer: WebGLRenderer, studio: Studio, scene: Scene, count: number, levels: Level[], detail: { needles: number; bark: number }) {
     const needles = yield* bakingNeedles(renderer, detail.needles);
-    const bark = bakeBark(renderer, detail.bark);
+    const bark = yield* bakingBark(renderer, detail.bark);
     yield;
     let seed = 1;
     const shapes: Shape[][] = [];

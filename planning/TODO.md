@@ -1142,6 +1142,24 @@ and a zip of the source.
       23.5 s lost to slow frames each (leaving out one 6.8 s stall of the
       whole machine). 98 tests pass; smoke passed in Chrome, WebKit and
       Firefox.
+    - [x] The haul's aerial forest baked its needle cells in one task (up to
+      59 ms at phone size with the processor slowed four times) and
+      photographed each kind of tree, sun's picture and every row of views,
+      in another (up to 116 ms); the bark bake for the truck and for the
+      hero's, the lift's and the drive's forests drew its two passes in one
+      (over 50 ms). The needles now bake a column a step under `pace`, the
+      stand takes a turn after the sun's picture and after each row of
+      views, and the bark a turn for each pass (`bakingBark`). The truck,
+      the loader and the haul hash as before; reduced-motion screenshots of
+      the truck, the loader and the lidar are cw43's to the pixel, the
+      haul's main's (at 1440 px the other of its two still pictures), and
+      the hero's differ only in its timing readout. In paired runs at phone
+      size (load 280 to 350), tasks of 50 ms or more holding the needle bake
+      went from 2 (143 ms) to 1 (108 ms), and the stand's own time in them
+      from 53 ms to none. Frame gaps while scrolling, eight pairs in ABBA
+      order at load 215 to 420, could not tell the builds apart (worse in
+      three pairs, better or the same in five). 98 tests pass; smoke passed
+      in Chrome, WebKit and Firefox.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

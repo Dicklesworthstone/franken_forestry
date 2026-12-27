@@ -12,7 +12,7 @@ import {
 import { breathe, pace, rng } from "../figures/lib";
 import { frame, grow, LEAVES, leafPicture, myrtle, oak, sweetgum, type Habit } from "./gum";
 import { prepare } from "./light";
-import { bakeNeedles } from "./needles";
+import { bakingNeedles } from "./needles";
 import { growPine } from "./pine";
 
 const TAU = Math.PI * 2;
@@ -256,7 +256,9 @@ export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, sh
   const S = 1024;
   const dark = new WebGLRenderTarget(S, S, { minFilter: NearestFilter, magFilter: NearestFilter });
   dark.depthTexture = new DepthTexture(S, S, FloatType);
-  const needles = bakeNeedles(renderer, d.all ? 256 : 128);
+  // A column of needles a step: the whole bake at once took up to 59 ms at phone size with the processor slowed four
+  // times.
+  const needles = await pace(bakingNeedles(renderer, d.all ? 256 : 128), 12);
   const picture = leafPicture();
   await breathe();
 
@@ -308,6 +310,9 @@ export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, sh
     renderer.render(scene, camera);
     [parts[0]!.material, parts[1]!.material] = [looks.wood, m.needles ? looks.needle : looks.leaf];
     uniforms.middle.value.copy(middle);
+    // The sun's picture, which first sends the tree's shape to the graphics card, and each row of pictures take a turn
+    // of their own: all of a tree's at once took up to 116 ms at phone size with the processor slowed four times.
+    await breathe();
     for (let view = 0; view < views; view++) {
       const last = view === views - 1;
       const pitch = last ? Math.asin(sun.y) : PITCH[Math.floor(view / d.yaws)]! * DEG;
@@ -328,6 +333,7 @@ export async function stand(renderer: WebGLRenderer, sun: Vector3, d: Detail, sh
       renderer.autoClear = false;
       renderer.render(pane, camera);
       renderer.autoClear = true;
+      if (!last && view % d.yaws === d.yaws - 1) await breathe();
     }
     m.wood.dispose();
     m.leaf.dispose();

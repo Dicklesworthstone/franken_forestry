@@ -8,7 +8,7 @@
  */
 import { BufferAttribute, BufferGeometry, Euler, GLSL3, Matrix4, Mesh, NoBlending, RawShaderMaterial, Vector3, Vector4, type Group, type Object3D, type WebGLRenderer } from "three";
 import { pace } from "../figures/lib";
-import { BARK, bakeBark } from "../nature/bark";
+import { BARK, bakeBark, bakingBark } from "../nature/bark";
 import { LIGHT } from "../nature/light";
 import { drives, HALF_TRACK, TIRE } from "./axles";
 import { CRANK_Y, engine, type Lift, type Read } from "./engine";
@@ -719,9 +719,9 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
   const logs = await pace(stack(full, dice), 12);
   const sides = fine > 512 ? 26 : 14;
   const { g: logShape, size } = logMesh(logs, sides, 10);
-  // Baking the bark builds two programs and draws with them: a turn of its own.
+  // Baking the bark builds two programs and draws with them: a turn for each.
   await rest?.();
-  const skins = bakeBark(renderer, fine);
+  const skins = rest ? await pace(bakingBark(renderer, fine), 0, rest) : bakeBark(renderer, fine);
   await rest?.();
   const logLook = { ...shop.shared, barkColour: { value: skins.colour }, barkFacing: { value: skins.facing }, open: { value: 0.75 } };
   const logMaterial = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: LOG_V, fragmentShader: LOG_F, uniforms: logLook, blending: NoBlending });

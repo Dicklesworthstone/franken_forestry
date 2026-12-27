@@ -112,7 +112,11 @@ export class Kit {
     this.add(tri, wall, m, { rough: 0.8 });
   }
   /** A pile of logs along x, standing on y, its sides stepping in as it rises. `one` is a single log, `round` a bundle held in a grapple. */
-  pile(x: number, y: number, z: number, len: number, wide: number, high: number, kind: Kind, seed: number, o: { turn?: number; one?: boolean; round?: boolean } = {}) {
+  pile(...a: Parameters<Kit["piling"]>) {
+    for (const _ of this.piling(...a));
+  }
+  /** `pile` half a pile at a time: it yields after the logs whose thick ends lie one way. */
+  *piling(x: number, y: number, z: number, len: number, wide: number, high: number, kind: Kind, seed: number, o: { turn?: number; one?: boolean; round?: boolean } = {}) {
     const u = rng(seed);
     const [thin, spread] = SIZES[kind];
     const R = thin + spread * 0.55;
@@ -130,6 +134,7 @@ export class Kit {
     for (const way of [0, 1]) {
       const half = logs.filter((_, i) => i % 2 === way);
       if (!half.length) continue;
+      if (way) yield;
       this.logs(logMesh(half, kind === "pulp" ? 6 : 8, 2).g, m.clone().multiply(new Matrix4().makeRotationY(way * Math.PI)).multiply(new Matrix4().makeScale(len / 12.8, 1, 1)));
     }
   }

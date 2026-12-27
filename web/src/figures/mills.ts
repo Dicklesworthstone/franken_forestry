@@ -413,10 +413,11 @@ const chipnsaw: Mill = async (k, y0, _cut, pause) => {
     { z: mid - 7.4, top: 4.35 },
     { z: mid + 6.6, top: 3.45 },
   ];
+  // Half a stack a turn: a stack took 100 to 107 ms in one at phone size with the processor slowed four times.
   await pause();
-  k.pile(cx, 0, A.z, 9.4, 9.6, A.top, "saw", 61);
+  for (const _ of k.piling(cx, 0, A.z, 9.4, 9.6, A.top, "saw", 61)) await pause();
   await pause();
-  k.pile(cx, 0, B.z, 9.4, 10.4, B.top, "chip", 62);
+  for (const _ of k.piling(cx, 0, B.z, 9.4, 10.4, B.top, "chip", 62)) await pause();
 
   const rest = 3.2;
   /** The trolley along the girder, how much rope is out, the swing in radians and how fast, how far the grapple is open. */

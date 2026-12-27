@@ -86,6 +86,20 @@ export const cell = (index: number): [x: number, y: number] => {
   return [(schedule % 4) * 16 + harvest, Math.floor(schedule / 4)];
 };
 const at = (x: number, y: number) => (y * 4 + Math.floor(x / 16)) * 16 + (x % 16);
+/**
+ * Each cell's colour once the grid shows a race's own colours, as the start of the string a frame sets for it (the
+ * fade and a bracket finish it), the whole string for a cell at full strength, and the cell's place in the grid.
+ */
+export function fills(past: Float32Array, place: Float32Array) {
+  const head: string[] = [];
+  const xy = new Uint8Array(PLANS * 2);
+  for (let i = 0; i < PLANS; i++) {
+    const [cr, cg, cb] = tint(past[i]! + (place[i]! - past[i]!) * 1);
+    head.push(`rgba(${cr},${cg},${cb},`);
+    [xy[i * 2], xy[i * 2 + 1]] = cell(i);
+  }
+  return { past, place, head, whole: head.map((h) => `${h}${1})`), xy };
+}
 
 /* ---------- The words and the winner ---------- */
 /** The winner's sales in order, with the tons of each product. */
@@ -256,6 +270,10 @@ export default async function (root: HTMLElement) {
   // again took 18 ms a frame at phone size with the processor slowed four times, as long as the winner's ring pulsed.
   const still = document.createElement("canvas");
   let kept = false;
+  // Worked out once a race for the frames that show the race's own colours: working them out again took about a third
+  // of each frame of a race's first three seconds.
+  let made: ReturnType<typeof fills> | undefined;
+  const colours = () => (made?.place === place && made.past === past ? made : (made = fills(past, place)));
   const draw = () => {
     if (!shown || !box.side) return;
     const g = grid.getContext("2d")!;
@@ -276,15 +294,22 @@ export default async function (root: HTMLElement) {
       g.clearRect(-edge, -edge, box.side, box.side);
       // The moment the plans of each round go out.
       const out = [0, 1.15, 1.95, 2.7];
+      const fixed = blend === 1 ? colours() : undefined;
       for (let i = 0; i < PLANS; i++) {
         const born = clamp((t - order[i]! * 0.7) / 0.18, 0, 1);
         if (!born) continue;
         const reached = shown.rounds[i]!;
         const gone = reached > 3 ? 0 : clamp((t - out[reached]! - order[i]! * 0.35) / 0.3, 0, 1);
+        const s = c * (0.86 - 0.3 * gone * (reached === 1 ? 1 : 0.45)) * born;
+        const fade = 1 - gone * (reached === 1 ? 0.62 : reached === 2 ? 0.34 : 0.12);
+        if (fixed) {
+          g.fillStyle = gone ? `${fixed.head[i]}${fade})` : fixed.whole[i]!;
+          g.fillRect((fixed.xy[i * 2]! + 0.5) * c - s / 2, (fixed.xy[i * 2 + 1]! + 0.5) * c - s / 2, s, s);
+          continue;
+        }
         const [x, y] = cell(i);
         const [cr, cg, cb] = tint(past[i]! + (place[i]! - past[i]!) * blend);
-        const s = c * (0.86 - 0.3 * gone * (reached === 1 ? 1 : 0.45)) * born;
-        g.fillStyle = `rgba(${cr},${cg},${cb},${1 - gone * (reached === 1 ? 0.62 : reached === 2 ? 0.34 : 0.12)})`;
+        g.fillStyle = `rgba(${cr},${cg},${cb},${fade})`;
         g.fillRect((x + 0.5) * c - s / 2, (y + 0.5) * c - s / 2, s, s);
       }
       g.fillStyle = "rgba(6,9,7,.95)";

@@ -273,13 +273,24 @@ const toCreek = (x: number, z: number) => {
 
 /* ---------- What grows and stands where, as a picture from above ---------- */
 const MAP = { x: -260, z: -340, w: 520, d: 480, k: 1.25 };
-type Paint = (g: CanvasRenderingContext2D) => void;
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+type Paint = (g: Pen) => void;
+/**
+ * A canvas the processor draws on, off the page where the browser has one: the first drawing on a canvas element of
+ * this kind took 60 to 75 ms more than the same drawing on an OffscreenCanvas, which comes to the same pixels.
+ */
+function pen(width: number, height: number): Pen {
+  const off = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true }) : null;
+  if (off) return off;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas.getContext("2d", { willReadFrequently: true })!;
+}
 /** Paints with metres for units and reads the picture back. */
 function plan(paint: Paint) {
-  const canvas = document.createElement("canvas");
-  canvas.width = MAP.w * MAP.k;
-  canvas.height = MAP.d * MAP.k;
-  const g = canvas.getContext("2d", { willReadFrequently: true })!;
+  const g = pen(MAP.w * MAP.k, MAP.d * MAP.k);
+  const { canvas } = g;
   g.fillStyle = "#000";
   g.fillRect(0, 0, canvas.width, canvas.height);
   g.scale(MAP.k, MAP.k);
@@ -300,7 +311,7 @@ function plan(paint: Paint) {
     },
   };
 }
-const trace = (g: CanvasRenderingContext2D, l: P[], width: number, colour: string) => {
+const trace = (g: Pen, l: P[], width: number, colour: string) => {
   g.beginPath();
   l.forEach((p, i) => (i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)));
   g.lineWidth = width;
@@ -313,7 +324,7 @@ const aprons: Record<string, [x: number, v: number, w: number, d: number][]> = {
   Fork: [[-35, 41, 9, 20]],
   Valley: [[-32, 75, 13, 24], [32, 61, 8, 8]],
 };
-const block = (g: CanvasRenderingContext2D, p: Plot, u: number, v0: number, v1: number, colour: string, mid = 0) => {
+const block = (g: Pen, p: Plot, u: number, v0: number, v1: number, colour: string, mid = 0) => {
   g.beginPath();
   for (const [a, b] of [[mid - u, v0], [mid + u, v0], [mid + u, v1], [mid - u, v1]] as const) {
     const q = p.at(a, b);
@@ -924,13 +935,13 @@ vec3 shine;
     const k = new Kit();
     const [lx, lz] = landing;
     const at = (x: number, z: number) => deck(x, z) - 0.1;
-    // Each deck of logs is a turn of its own: the three together took about 190 ms at phone size with the processor
-    // slowed four times.
-    k.pile(lx - 20, at(lx - 20, lz + 7), lz + 7, 13, 9, 4.6, "saw", 11, { turn: 0.45 });
+    // Each half of a deck of logs is a turn of its own: the three together took about 190 ms at phone size with the
+    // processor slowed four times, and a deck alone 63 to 66.
+    for (const _ of k.piling(lx - 20, at(lx - 20, lz + 7), lz + 7, 13, 9, 4.6, "saw", 11, { turn: 0.45 })) await breathe();
     await breathe();
-    k.pile(lx + 1, at(lx + 1, lz + 19), lz + 19, 12, 8, 3.8, "chip", 12, { turn: 0.3 });
+    for (const _ of k.piling(lx + 1, at(lx + 1, lz + 19), lz + 19, 12, 8, 3.8, "chip", 12, { turn: 0.3 })) await breathe();
     await breathe();
-    k.pile(lx + 27, at(lx + 27, lz + 1), lz + 1, 11, 7.5, 3, "pulp", 13, { turn: -0.3 });
+    for (const _ of k.piling(lx + 27, at(lx + 27, lz + 1), lz + 1, 11, 7.5, 3, "pulp", 13, { turn: -0.3 })) await breathe();
     const poles: P[] = [];
     for (let i = 8, run = 0; i < main.length - 8; i++) {
       run += Math.hypot(main[i]!.x - main[i - 1]!.x, main[i]!.z - main[i - 1]!.z);

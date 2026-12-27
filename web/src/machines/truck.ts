@@ -402,6 +402,10 @@ export function hood(solid: Piece, trim: Piece, colour: Finish) {
   trim.put(box(0.006, 0.15, 0.3, 0.002), matte("#dfe3e4", 0.4), 6.482, 0.65, 0);
 }
 export function outfit(p: Piece, slots = true) {
+  for (const _ of outfitting(p, slots));
+}
+/** `outfit` a part at a time: it yields after each side's tank, stack, rack and guards. */
+export function* outfitting(p: Piece, slots = true) {
   for (const s of [1, -1]) {
     // Fuel tank with its straps and steps.
     p.add(turned([[2.32, 0], [2.32, 0.27], [2.345, 0.3], [3.755, 0.3], [3.78, 0.27], [3.78, 0]], 48), POLISHED, place(0, 0.73, s * 0.83));
@@ -422,6 +426,7 @@ export function outfit(p: Piece, slots = true) {
     for (const x of [1.42]) p.add(plate(band(arc(0.63, 0.5, 1.45, 10, -0.66 + 0.02, 0.52).map(([z, y]): Point => [z, y]), 0.006), -0.29, 0.29).applyMatrix4(sideways(x - 0.08, 0, s * HALF_TRACK)), POLISHED);
     p.put(box(0.014, 0.62, 0.6, 0.004), RUBBER, -1.72, 0.66, s * HALF_TRACK).add(pipe([V(-1.5, 0.99, s * 0.4), V(-1.71, 0.99, s * 0.45), V(-1.71, 0.99, s * 1.2)], 0.018, 10), CHROME);
     p.add(turned([[0, 0], [0, 0.052], [0.03, 0.05], [0.034, 0]], 24), lampOf("#d01810", 0.5), place(-1.566, 0.9, s * 0.62, 0, Math.PI));
+    yield;
   }
   p.put(box(0.05, 0.05, 1.96, 0.008), ALLOY, 2.9, 2.95, 0).put(box(0.05, 0.05, 1.96, 0.008), ALLOY, 2.9, 1.1, 0);
   p.add(plate([[-0.95, 1.1], [0.95, 1.1], [0.95, 2.92], [-0.95, 2.92]], 2.895, 2.903, [[[-0.5, 1.9], [0.5, 1.9], [0.5, 2.55], [-0.5, 2.55]]]), ALLOY);
@@ -436,6 +441,10 @@ export function outfit(p: Piece, slots = true) {
   p.put(bar(-0.36, 0.36, 0.03, 16), STEEL, HITCH, 1.14, 0, 0, UP);
 }
 export function trailerBody(p: Piece) {
+  for (const _ of trailering(p));
+}
+/** `trailerBody` a part at a time: it yields after each side, after the cross members and after the third bunk. */
+export function* trailering(p: Piece) {
   const paintwork = paint("#2a3036");
   for (const s of [1, -1]) {
     const z = s * 0.47;
@@ -450,13 +459,16 @@ export function trailerBody(p: Piece) {
     p.put(box(0.014, 0.55, 0.6, 0.004), RUBBER, -12.25, 0.62, s * HALF_TRACK);
     for (const [i, dz] of [0.62, 0.78, 0.94].entries()) p.add(turned([[0, 0], [0, 0.052], [0.03, 0.05], [0.034, 0]], 24), lampOf(i === 1 ? "#ff7a12" : "#d01810", 0.5), place(-12.13, 1.02, s * dz, 0, Math.PI));
     for (const x of [0.8, -6]) p.put(box(0.06, 0.04, 0.02, 0.004), lampOf("#ff9a24", 0.3), x, 1.44, z + s * 0.012);
+    yield;
   }
   p.put(box(0.1, 0.16, 2.44, 0.01), paintwork, -12.07, 1.02, 0).put(box(0.1, 0.1, 2.2, 0.01), paintwork, -12.12, 0.56, 0);
   for (const z of [-0.6, 0.6]) p.put(box(0.06, 0.4, 0.06, 0.005), paintwork, -12.1, 0.78, z);
   p.put(box(1.7, 0.02, 0.96, 0.004), { ...BLACK, rough: 0.4 }, -0.05, 1.262, 0).add(turned([[-0.09, 0], [-0.09, 0.044], [-0.06, 0.044], [-0.055, 0.0355], [-0.03, 0.0355], [-0.025, 0.025], [0, 0.025], [0, 0]], 24).applyMatrix4(place(0, 1.25, 0, 0, 0, UP)), GROUND);
   for (let i = 0; i < 9; i++) p.put(bar(-0.47, 0.47, 0.045, 14), paintwork, -2.7 - i * 1.13, 1.3, 0, 0, UP);
+  yield;
   // Bunks: a beam across, a standard at each end, and the gussets that hold it upright.
-  for (const x of [0.4, -2.6, -4.9, -7.2, -9.5, -11.6]) {
+  for (const [n, x] of [0.4, -2.6, -4.9, -7.2, -9.5, -11.6].entries()) {
+    if (n === 3) yield;
     p.put(box(0.15, 0.15, 2.52, 0.008), paintwork, x, 1.583, 0);
     for (let i = 0; i < 12; i++) p.add(turned([[-0.06, 0], [-0.06, 0.012], [0.06, 0.012], [0.06, 0]], 3), STEEL, place(x, 1.656, -1.05 + i * 0.19));
     for (const s of [1, -1]) {
@@ -496,7 +508,10 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
 
   const [right, left, both] = [new Piece(), new Piece(), new Piece()];
   frameRails(right, left, both);
-  outfit(both);
+  // The frame and its fittings made a task of up to 152 ms, 93 of it the fittings, at phone size with the processor
+  // slowed four times.
+  await rest?.();
+  for (const _ of outfitting(both)) await rest?.();
   await rest?.();
   const body = new Piece();
   const [glass, trim] = [new Piece(), new Piece()];
@@ -629,6 +644,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     return shop.add(steerHome, p);
   });
   void clamps;
+  await rest?.();
   const bagShape = new Piece()
     .frame(place(0, 0, 0, 0, 0, UP))
     .add(turned([[0, 0.02], [0, 0.085], [0.06, 0.1], [0.2, 0.128], [0.4, 0.135], [0.5, 0.118], [0.6, 0.135], [0.8, 0.13], [0.95, 0.1], [1, 0.09], [1, 0.02]], 32), RUBBER)
@@ -649,6 +665,7 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     }),
   );
   shop.add(chassis.inner, hangers);
+  await rest?.();
   const shocks = [
     ...[1, -1].map((s) => ({ top: V(STEER_X - 0.12, 0.98, s * 0.52), foot: V(STEER_X - 0.1, 0.48, s * 0.56), axle: 0 })),
     ...[0.66, -0.66].flatMap((x, a) => [1, -1].map((s) => ({ top: V(x + 0.16, 0.95, s * 0.53), foot: V(x + 0.12, 0.47, s * 0.55), axle: a + 1 }))),
@@ -658,13 +675,16 @@ export async function truck({ shop, scene, renderer, cut, lift, shifts, dice, re
     new Piece().frame(place(0, 0, 0, 0, 0, UP)).add(turned([[0, 0], [0, 0.03], [0.24, 0.03], [0.25, 0.01], [0.42, 0.01], [0.42, 0]], 20), CHROME).build(),
   ];
   const damper = shocks.map((k) => ({ ...k, can: shop.add(chassis.inner, can, { open: 0.6 }).mesh, stem: shop.add(chassis.inner, stem, { open: 0.6 }).mesh }));
+  await rest?.();
 
   /* The trailer turns about its kingpin. Its axles follow the road, and its body rides on them. */
   const pin = shop.group(root, HITCH, 0, 0);
   const hinge = shop.group(pin, 0, PLATE, 0);
   const tilting = shop.group(hinge, 0, -PLATE, 0);
   const steel = new Piece();
-  trailerBody(steel);
+  // The body took 85 ms of a 128 ms task at phone size with the processor slowed four times.
+  for (const _ of trailering(steel)) await rest?.();
+  await rest?.();
   shop.add(tilting, steel);
   await rest?.();
   const trailerHomes = TRAILER.map((x, a) => {

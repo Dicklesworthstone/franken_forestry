@@ -996,6 +996,46 @@ and a zip of the source.
       drawing them when they are read back) and log piles (about 100 ms
       each), and the race grid, which draws all 4,096 cells in each frame of
       a race's first 3.35 seconds (38 to 102 ms a frame in these runs).
+    - [x] The haul's ground maps are drawn on an OffscreenCanvas where the
+      browser has one: it reads back the same pixels as the canvas element
+      did (hashed in Chrome, WebKit and Firefox) without the 60 to 75 ms
+      that a canvas element's first drawing cost. The race grid works out
+      each cell's colour and place once a race, not in each frame of its
+      first 3.35 seconds. The truck's fittings and trailer body are made a
+      part at a time (`outfitting`, `trailering`), with rests between the
+      frame, the springs, the air bags and the dampers, and the landing's
+      and the chip-n-saw's log piles half a pile at a time. Every part is
+      added in the same order, and tests check that what is made in turns is
+      what was made at once. In three paired runs under heavy load (161 to
+      194), tasks of 50 ms or more that drew the race grid went from 35
+      (2,281 ms in all, the longest 135) to 16 (1,011, the longest 105), and
+      those that worked out its colours from 28 to 3; tasks in the truck's
+      builders went from 36 (2,675 ms) to 27 (1,812), with the fittings in 3
+      instead of 9, the trailer body in 3 instead of 8 and the frame in none
+      instead of 6; and the ground maps in 3 (the longest 87 ms) instead of
+      6 (104). The landing's and the chip-n-saw's piles no longer lead a
+      long task; the piles left are inside the sawmill's and the pulp mill's
+      turns. The truck's 67 scenes hash the same as main's, in order (the
+      haul's do not hash the same from one run of main to the next).
+      Screenshots with reduced motion at 1440 px and at phone size have
+      main's pixels for the loader, the truck and the lidar, and for the
+      haul and the map at 1440 px those of main's second run; the rest
+      differ from main by less than main's two runs differ. The interaction
+      audit of the truck, the haul and the race found no flashes and no
+      errors, and the smoke passed in Chrome, WebKit and Firefox. Used once
+      the haul's 3D view is built, "Show the best plan" had 0, 0 and 1 long
+      tasks (54 ms) against main's 1 (85), 0 and 1 (56), and the view was
+      built 1,456 to 1,871 ms after it was scrolled to against main's 1,533
+      to 3,312; used earlier, the audit counts the build's own turns. In
+      WebKit the live smoke of the cw38 deploy failed in 4 runs of 14 on
+      "Importing a module script failed.", with no stack. WebKit raises that
+      when a module worker starts just as its page is left and the worker's
+      file is cut off, which it reports on the console first as not loaded
+      "due to access control checks" (raised as a page error, those words
+      were already let pass). The smoke now lets the error pass only within
+      a second after that report on the same page; six live runs passed with
+      it, two of them through it. Firefox's live run timed out loading a
+      page (30 s) under the same load.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

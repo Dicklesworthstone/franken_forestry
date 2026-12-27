@@ -21,9 +21,17 @@ const browser = name === "chrome"
   : await (name === "firefox" ? firefox : webkit).launch({ headless: true });
 const errors: string[] = [];
 const watch = (page: Page) => {
+  /** When WebKit last said it could not load one of the site's own files. */
+  let cut = -Infinity;
+  const cutOff = (said: string) => said.includes(new URL(base).host) && said.endsWith("due to access control checks.");
+  page.on("console", (m) => {
+    if (m.type() === "error" && cutOff(m.text())) cut = Date.now();
+  });
   page.on("pageerror", (e) => {
     // WebKit says this of the site's own files when a download starts just as the page is left, even if the page caught it.
-    if (e.message.includes(new URL(base).host) && e.message.endsWith("due to access control checks.")) return;
+    if (cutOff(e.message)) return;
+    // A worker that starts then, one of whose files is cut off that way, fails to start, and WebKit says so as well.
+    if (e.message === "Importing a module script failed." && Date.now() - cut < 1000) return;
     errors.push(`${page.url()}: ${e.message}`);
   });
   page.on("response", (r) => {

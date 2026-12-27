@@ -1251,6 +1251,29 @@ and a zip of the source.
   hero's timing readout; no WebGL warnings. A test checks that the copy keeps
   the bake's size, format, filtering, wrapping, anisotropy and mipmaps
   (dropping the wrap fails it).
+- [x] Keep the scripts a page opened before a deploy still needs. A deploy
+  serves only the files of the new build, and nearly every script's hashed
+  name changes with each build, so a page opened before one found the scripts
+  of the figures it had not yet shown gone (404) and said "This didn't load".
+  `bun run carry` (web/src/carry.ts, now in `bun run deploy` before the
+  upload) reads the live site's pages, follows the files they load, and copies
+  into out/ each hashed file the new build lacks, with its packed copy when
+  that is the same file. Tried against the live site with another build as the
+  new one: it carried all 43 such files (each with its .br), byte for byte;
+  the old home page then started all 21 figures, with no failed request and no
+  console error, where without it none started. A page two deploys old is not
+  covered.
+- [x] Measured, no change: the far sections' first layout. At phone size with
+  the processor slowed fourfold, the 33 sections the page lays out while idle
+  cost 20 to 100 ms each, 1.6 s in all: building the layout tree, shaping
+  their text (`text-wrap: pretty` and `balance`, which set the line breaks)
+  and laying them out; selector matching is about a tenth. A section is a
+  heading and one figure, so there is no smaller part to lay out at a time.
+  Also measured: scrolling the whole page in Chrome, no flashes in the
+  screencast (1,214 frames at 1440 px, 3,005 at phone size) and layout shifts
+  totalling 0.0005 and 0.0002, both the hero's meter settling at load; the
+  hero's main thread busy 3.7 ms a frame unslowed (32 ms slowed fourfold, most
+  of it the Rust physics).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

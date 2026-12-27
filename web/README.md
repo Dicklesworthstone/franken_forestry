@@ -77,6 +77,13 @@ download byte for byte, every internal link and the search index. Share images a
 the opening stills live in `media/`. To regenerate them with Chrome, build once,
 run `bun run stills --all`, then build again to update their content hashes.
 
+## Deploy
+
+`bun run deploy` builds, tests, and runs `wrangler deploy`. Between the tests and the upload,
+`bun run carry` ([src/carry.ts](src/carry.ts)) copies into `out/` every hashed file the live site's pages
+use that the new build lacks. Most script names change with each build, so without this a page opened
+before a deploy could not load the figures it had not yet shown. A page two deploys old is not covered.
+
 ## Reproduce the field figures
 
 The four checked-in assets let the site build without access to survey databases.

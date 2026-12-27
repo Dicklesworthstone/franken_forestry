@@ -80,7 +80,7 @@ const MEANT: Record<string, number> = { flow: 12, along: 12, power: 1, load0: 3,
 
 export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first: Asked, tell: Tell): Promise<Drive | undefined> {
   const small = innerWidth < 1000;
-  const renderer = rendererFor(canvas, false, false);
+  const renderer = await rendererFor(canvas, false, false);
   if (!renderer) return;
   renderer.autoClear = false;
   const m = await machines();

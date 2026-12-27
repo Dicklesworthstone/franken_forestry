@@ -426,14 +426,18 @@ async function swingDrive(shop: Shop, cut: Cutter, turning: Object3D, rest: () =
   for (const s of [1, -1]) motor.add(pipe([V(1.0, -0.05, s * 0.045), V(1.01, -0.15, s * 0.05), V(0.94, -0.25, s * 0.055), V(0.66, -0.29, s * 0.06)], 0.019, 10), HOSE);
   wheel(axis(2.03), motor, 1);
   await rest();
-  const stage = (s: (typeof STAGES)[number]) => {
+  // A stage in one turn took about 50 ms at phone size with the processor slowed four times, so its ring, its sun and
+  // its carrier each get a turn.
+  const stage = async (s: (typeof STAGES)[number]) => {
     const home = axis(s.y);
     const half = s.wide / 2;
     const tooth = (n: number, internal = false) => cut(n, s.module, 0, { internal });
     const outer = (s.module * s.ring) / 2 + 0.016;
     wheel(home, new Piece().add(toothed(tooth(s.ring, true), s.ring, -half, half, Math.min(0.158, outer)), STEEL), 0.6);
+    await rest();
     const [sun, carrier] = [shop.group(home), shop.group(home)];
     wheel(sun, new Piece().add(gear(tooth(s.sun), s.sun, -half, half, 0.0005), GROUND).add(bar(half, half + 0.05, s.module * s.sun * 0.38, 24), STEEL));
+    await rest();
     const far = (s.module * (s.sun + s.planet)) / 2;
     const arms = new Piece().add(plate(circle(far + 0.024, 48), -half - 0.022, -half - 0.006), ALLOY).add(bar(-half - 0.05, -half - 0.01, 0.034, 24), STEEL);
     const planets = [0, 1, 2].map((i) => {
@@ -446,9 +450,9 @@ async function swingDrive(shop: Shop, cut: Cutter, turning: Object3D, rest: () =
     wheel(carrier, arms);
     return { ...s, sunGroup: sun, carrier, planets };
   };
-  const stages: ReturnType<typeof stage>[] = [];
+  const stages: Awaited<ReturnType<typeof stage>>[] = [];
   for (const s of STAGES) {
-    stages.push(stage(s));
+    stages.push(await stage(s));
     await rest();
   }
   return {
@@ -522,7 +526,11 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   /* The bearing: the ring with teeth stays with the stand, and the outer race turns. */
   const lower = shop.group(root, 0, 0, 0);
   const race = new Piece();
-  if (inside) race.add(toothed(cut(SLEW.ring, SLEW.module, SLEW.shift, { internal: true }), SLEW.ring, 1.99, 2.075, 0.585), GROUND, upright(0, 0, 0));
+  if (inside) {
+    race.add(toothed(cut(SLEW.ring, SLEW.module, SLEW.shift, { internal: true }), SLEW.ring, 1.99, 2.075, 0.585), GROUND, upright(0, 0, 0));
+    // Cutting the ring's teeth out of its plate takes over 30 ms at phone size with the processor slowed four times.
+    await rest();
+  }
   race.add(turned([[1.985, 0.56], [1.985, 0.6], [2.1, 0.6], [2.1, 0.56]], 72), STEEL, upright(0, 0, 0));
   for (let i = 0; i < 40; i++) race.add(bolt(0.01), STEEL, place(0.562 * Math.cos((i / 40) * TAU), 2.075, 0.562 * Math.sin((i / 40) * TAU), 0, 0, UP));
   shop.add(lower, race, { open: 0.7 });

@@ -4,7 +4,7 @@
  * sample too, so a phone draws the first 24,000 of each and a larger screen draws 60,000.
  */
 import { BufferAttribute, BufferGeometry, Color, Group, Line, LineBasicMaterial, Matrix4, PerspectiveCamera, Points, Scene, ShaderMaterial, Vector3 } from "three";
-import { $, clamp, fit, loop, range, reduced, smooth } from "./lib";
+import { $, breathe, clamp, fit, loop, range, reduced, smooth } from "./lib";
 import { rendererFor } from "./renderer";
 
 const FIRST = 24_000;
@@ -137,7 +137,9 @@ export default async function (root: HTMLElement) {
   const view = $(root, ".scene-view");
   const near = await load("sabine-near", FIRST);
 
-  const renderer = rendererFor(canvas, true);
+  const renderer = await rendererFor(canvas, true);
+  // The first picture takes a turn of its own after three.js starts.
+  if (renderer) await breathe();
   const scene = new Scene();
   const camera = new PerspectiveCamera(34, 1, 1, 900);
   const turn = new Group();

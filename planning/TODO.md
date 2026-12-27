@@ -1122,6 +1122,26 @@ and a zip of the source.
       ms or more holding the clearing or the road went from 5 (97 to 128 ms,
       570 ms in all) to none, and none of their turns reached 30 ms. 98
       tests pass; smoke passed in Chrome, WebKit and Firefox.
+    - [x] Opening a canvas's WebGL context and setting three.js up on it
+      each took over 20 ms at phone size with the processor slowed four
+      times, and each 3D figure did both in one task: `rendererFor()` now
+      waits a turn between them (the hero with `soon`, since it starts
+      before anything moves), and the lidar draws its first picture a turn
+      after three.js starts. The loader's swing-drive stages build their
+      ring, sun and carrier a turn each, and its slewing ring's teeth get a
+      turn of their own. The truck, the loader and the haul hash as before,
+      all 1,021, 1,127 and 1,127 meshes; reduced-motion screenshots of the
+      truck, the loader and the lidar are cw42's to the pixel, and the
+      haul's 1440 px one is the other of the two pictures its redraws
+      already alternate between (main's after a hover, to the pixel). In
+      paired runs at phone size (load 450 to 890), tasks of 50 ms or more
+      setting three.js up went from 8 (857 ms) to none and those holding a
+      swing-drive stage from 3 to none. Frame gaps while scrolling, four
+      pairs in ABBA order at load 440 to 980, could not tell the two apart:
+      6,467 against 6,636 frames, 840 against 800 gaps over 50 ms, and about
+      23.5 s lost to slow frames each (leaving out one 6.8 s stall of the
+      whole machine). 98 tests pass; smoke passed in Chrome, WebKit and
+      Firefox.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

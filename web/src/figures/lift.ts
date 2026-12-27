@@ -133,7 +133,7 @@ function hire(m: Machines): Ask {
 
 export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: Asked, tell: Tell): Promise<Yard | undefined> {
   const small = innerWidth < 1000;
-  const renderer = rendererFor(canvas, false, false);
+  const renderer = await rendererFor(canvas, false, false);
   if (!renderer) return;
   renderer.autoClear = false;
   const m = await machines();

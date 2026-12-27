@@ -394,7 +394,7 @@ export async function basket(view: HTMLElement, first: Shown, hooks: Hooks): Pro
   const small = innerWidth < 800;
   // Opening the graphics context takes the browser a while, so it gets a turn of its own.
   await breathe();
-  const renderer = rendererFor(canvas);
+  const renderer = await rendererFor(canvas);
   if (!renderer) return null;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;

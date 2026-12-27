@@ -121,7 +121,7 @@ function breezeOver(across: number, deep: number) {
 async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: Growth }>) {
   const canvas = $<HTMLCanvasElement>(root, "canvas");
   const small = innerWidth < 1000;
-  const renderer = rendererFor(canvas, false, false);
+  const renderer = await rendererFor(canvas, false, false, soon);
   if (!renderer) {
     canvas.hidden = true;
     return;

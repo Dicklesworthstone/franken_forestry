@@ -150,6 +150,42 @@ impl SoilProfile {
         }
     }
 
+    /// Representative Northern California Coastal Redwood deep alluvial/marine-terrace fog loam.
+    pub const fn coastal_redwood_fog_loam() -> Self {
+        Self {
+            awc_mm: 260.0,
+            depth_m: 2.6,
+            ksat_mm_per_hr: 38.0,
+            drainage: SoilDrainageClass::WellDrained,
+            hydric: false,
+            fertility_rating: 0.88,
+        }
+    }
+
+    /// Representative Southern Appalachian rich colluvial cove loam (high fertility, deep roots).
+    pub const fn appalachian_cove_loam() -> Self {
+        Self {
+            awc_mm: 195.0,
+            depth_m: 1.9,
+            ksat_mm_per_hr: 32.0,
+            drainage: SoilDrainageClass::WellDrained,
+            hydric: false,
+            fertility_rating: 0.84,
+        }
+    }
+
+    /// Representative Sierra Nevada decomposed granitic montane forest loam.
+    pub const fn sierra_granitic_loam() -> Self {
+        Self {
+            awc_mm: 135.0,
+            depth_m: 1.4,
+            ksat_mm_per_hr: 48.0,
+            drainage: SoilDrainageClass::SomewhatExcessivelyDrained,
+            hydric: false,
+            fertility_rating: 0.58,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), Refusal> {
         let bad = |loc: &str| Refusal::at(REF_218, loc).expect("registered REF_218");
         if !self.awc_mm.is_finite() || self.awc_mm < 10.0 || self.awc_mm > 600.0 {
@@ -407,6 +443,8 @@ pub struct TopographicMicroclimate {
     pub wind_exposure_multiplier: f64,
     /// Rothermel/Byram topographic slope fire-intensity amplification factor (`>= 1.0`).
     pub fire_slope_factor: f64,
+    /// Coastal marine-layer summer fog-drip potential `[0, 1]` (highest in Coastal Redwood & PNW coast).
+    pub coastal_fog_factor: f64,
 }
 
 /// Compute exact `BitwisePortable` terrain solar insolation, 8-sector sky PAR distribution,
@@ -557,6 +595,19 @@ pub fn compute_topographic_microclimate(site: &TopographicSite) -> TopographicMi
     // Rothermel slope factor for upslope fire intensity: phi_s ≈ 1 + 2.6 * slope_ratio^1.6 (capped).
     let fire_slope_factor = (1.0 + 2.6 * det::pow(site.slope_ratio, 1.6)).clamp(1.0, 4.5);
 
+    // Coastal summer marine-layer fog-drip potential (Dawson 1998: peaks below 700 m in coastal redwood & PNW maritime belt).
+    let coastal_fog_factor = match site.region {
+        TimberlandRegion::CoastalRedwood => {
+            let elev_atten = (1.0 - (site.elevation_m - 120.0).max(0.0) / 850.0).clamp(0.15, 1.0);
+            (0.92 * elev_atten).clamp(0.15, 1.0)
+        }
+        TimberlandRegion::PacificNorthwest => {
+            let elev_atten = (1.0 - (site.elevation_m - 200.0).max(0.0) / 1100.0).clamp(0.05, 0.70);
+            (0.55 * elev_atten).clamp(0.05, 0.70)
+        }
+        _ => 0.0,
+    };
+
     TopographicMicroclimate {
         monthly_insolation_ratio: monthly_ratio,
         monthly_surface_par_mj_m2_day: monthly_par,
@@ -568,5 +619,286 @@ pub fn compute_topographic_microclimate(site: &TopographicSite) -> TopographicMi
         twi_moisture_multiplier,
         wind_exposure_multiplier,
         fire_slope_factor,
+        coastal_fog_factor,
     }
+}
+
+/// Named US national forest / experimental forest timberland benchmark anchored to public
+/// USGS 3DEP, USDA NRCS SSURGO/gNATSGO, USFS ECOMAP07, and USFS FIA survey coordinates.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsTimberlandBenchmark {
+    pub slug: &'static str,
+    pub name: &'static str,
+    pub state: &'static str,
+    pub survey_citations: &'static str,
+    pub site: TopographicSite,
+    /// Representative FIA `SPCD` species codes native to this benchmark timberland.
+    pub characteristic_species: &'static [u16],
+}
+
+/// Return the 10-site public-survey US Timberland Benchmark Atlas spanning every major US
+/// commercial timberland region (`EvidenceClass::Assumed` survey-anchored reference configurations).
+pub fn us_timberland_atlas() -> Vec<UsTimberlandBenchmark> {
+    vec![
+        UsTimberlandBenchmark {
+            slug: "sabine-east-texas",
+            name: "Sabine / Angelina National Forest (East Texas Pineywoods)",
+            state: "TX",
+            survey_citations: "USGS 3DEP 10 m · NRCS SSURGO · USFS ECOMAP07 232Fa · ORNL Daymet · NOAA HURDAT2",
+            site: TopographicSite {
+                region: TimberlandRegion::UsSouthCoastal,
+                latitude_deg: 31.25,
+                longitude_deg: -93.85,
+                elevation_m: 72.0,
+                climate_ref_elevation_m: 72.0,
+                slope_ratio: 0.08,
+                aspect_deg: Some(175.0),
+                horizon_deg: [3.0, 2.0, 2.0, 1.0, 1.0, 2.0, 3.0, 4.0],
+                twi: 8.6,
+                tpi_m: 4.0,
+                topex_shelter_deg: 2.2,
+                windward_edge_dist_m: Some(14.0),
+                windward_edge_azimuth_deg: Some(160.0),
+                edge_acclimation_years: 1.5,
+                floodplain_exposure: 0.15,
+                soil: SoilProfile::coastal_flatwoods(),
+                eco_unit: Known::Is(EcoUnitCode("232Fa".to_owned())),
+            },
+            characteristic_species: &[131, 121, 110, 802, 611],
+        },
+        UsTimberlandBenchmark {
+            slug: "francis-marion-sc",
+            name: "Francis Marion National Forest (Atlantic Coastal Flatwoods)",
+            state: "SC",
+            survey_citations: "USGS 3DEP LiDAR · NRCS SSURGO · USFS ECOMAP07 232Cb · NOAA OISST Gulf Stream & HURDAT2",
+            site: TopographicSite {
+                region: TimberlandRegion::UsSouthCoastal,
+                latitude_deg: 33.15,
+                longitude_deg: -79.75,
+                elevation_m: 11.0,
+                climate_ref_elevation_m: 11.0,
+                slope_ratio: 0.02,
+                aspect_deg: Some(135.0),
+                horizon_deg: [1.0; 8],
+                twi: 11.4,
+                tpi_m: -1.0,
+                topex_shelter_deg: 1.5,
+                windward_edge_dist_m: Some(16.0),
+                windward_edge_azimuth_deg: Some(140.0),
+                edge_acclimation_years: 2.0,
+                floodplain_exposure: 0.32,
+                soil: SoilProfile::coastal_flatwoods(),
+                eco_unit: Known::Is(EcoUnitCode("232Cb".to_owned())),
+            },
+            characteristic_species: &[121, 131, 111, 221, 611],
+        },
+        UsTimberlandBenchmark {
+            slug: "atchafalaya-louisiana",
+            name: "Atchafalaya / Tensas Alluvial Bottomland",
+            state: "LA",
+            survey_citations: "USGS 3DEP · FEMA NFHL · USGS NWIS · NRCS SSURGO Hydric · USFS ECOMAP07 234Ae",
+            site: TopographicSite {
+                region: TimberlandRegion::UsSouthCoastal,
+                latitude_deg: 30.85,
+                longitude_deg: -91.40,
+                elevation_m: 18.0,
+                climate_ref_elevation_m: 18.0,
+                slope_ratio: 0.04,
+                aspect_deg: Some(150.0),
+                horizon_deg: [5.0; 8],
+                twi: 13.8,
+                tpi_m: -14.0,
+                topex_shelter_deg: 5.0,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.92,
+                soil: SoilProfile::alluvial_floodplain(),
+                eco_unit: Known::Is(EcoUnitCode("234Ae".to_owned())),
+            },
+            characteristic_species: &[221, 611, 131, 621],
+        },
+        UsTimberlandBenchmark {
+            slug: "pisgah-appalachian-cove",
+            name: "Pisgah / Bent Creek Experimental Forest (Blue Ridge Cove)",
+            state: "NC",
+            survey_citations: "USGS 3DEP 10 m · NRCS SSURGO · USFS ECOMAP07 M221Dc · USFS IDS HWA · NOAA Gulf Stream/NAO",
+            site: TopographicSite {
+                region: TimberlandRegion::AppalachianCove,
+                latitude_deg: 35.50,
+                longitude_deg: -82.63,
+                elevation_m: 840.0,
+                climate_ref_elevation_m: 680.0,
+                slope_ratio: 0.34,
+                aspect_deg: Some(40.0),
+                horizon_deg: [22.0, 20.0, 14.0, 12.0, 10.0, 16.0, 24.0, 26.0],
+                twi: 10.6,
+                tpi_m: -26.0,
+                topex_shelter_deg: 18.5,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.05,
+                soil: SoilProfile::appalachian_cove_loam(),
+                eco_unit: Known::Is(EcoUnitCode("M221Dc".to_owned())),
+            },
+            characteristic_species: &[261, 621, 762, 832, 833],
+        },
+        UsTimberlandBenchmark {
+            slug: "tillamook-oregon-coast",
+            name: "Tillamook / Siuslaw Coast Range (Pacific Northwest)",
+            state: "OR",
+            survey_citations: "USGS 3DEP 10 m · NRCS SSURGO Volcanic Loam · USFS ECOMAP07 M242Aa · PRISM · NOAA PDO",
+            site: TopographicSite {
+                region: TimberlandRegion::PacificNorthwest,
+                latitude_deg: 45.40,
+                longitude_deg: -123.55,
+                elevation_m: 410.0,
+                climate_ref_elevation_m: 320.0,
+                slope_ratio: 0.38,
+                aspect_deg: Some(195.0),
+                horizon_deg: [24.0, 18.0, 14.0, 8.0, 4.0, 9.0, 16.0, 22.0],
+                twi: 9.2,
+                tpi_m: 12.0,
+                topex_shelter_deg: 14.0,
+                windward_edge_dist_m: Some(12.0),
+                windward_edge_azimuth_deg: Some(210.0),
+                edge_acclimation_years: 1.0,
+                floodplain_exposure: 0.02,
+                soil: SoilProfile::pnw_deep_loam(),
+                eco_unit: Known::Is(EcoUnitCode("M242Aa".to_owned())),
+            },
+            characteristic_species: &[202, 98, 263, 242],
+        },
+        UsTimberlandBenchmark {
+            slug: "humboldt-redwood-creek",
+            name: "Humboldt / Redwood Creek Coastal Fog Belt",
+            state: "CA",
+            survey_citations: "USGS 3DEP LiDAR · NRCS SSURGO · USFS ECOMAP07 263Ab · PRISM Fog Belt · NOAA PDO",
+            site: TopographicSite {
+                region: TimberlandRegion::CoastalRedwood,
+                latitude_deg: 41.22,
+                longitude_deg: -124.02,
+                elevation_m: 190.0,
+                climate_ref_elevation_m: 150.0,
+                slope_ratio: 0.28,
+                aspect_deg: Some(265.0),
+                horizon_deg: [18.0, 20.0, 22.0, 14.0, 8.0, 6.0, 5.0, 12.0],
+                twi: 10.4,
+                tpi_m: -18.0,
+                topex_shelter_deg: 13.0,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.06,
+                soil: SoilProfile::coastal_redwood_fog_loam(),
+                eco_unit: Known::Is(EcoUnitCode("263Ab".to_owned())),
+            },
+            characteristic_species: &[211, 202, 98, 263],
+        },
+        UsTimberlandBenchmark {
+            slug: "tahoe-sierra-mixed-conifer",
+            name: "Tahoe / Stanislaus Sierra Nevada Mixed Conifer",
+            state: "CA",
+            survey_citations: "USGS 3DEP 10 m · NRCS SSURGO Granitic · LANDFIRE FBFM40 · MTBS · USFS ECOMAP07 M261Ef",
+            site: TopographicSite {
+                region: TimberlandRegion::SierraMixedConifer,
+                latitude_deg: 39.05,
+                longitude_deg: -120.42,
+                elevation_m: 1620.0,
+                climate_ref_elevation_m: 1450.0,
+                slope_ratio: 0.32,
+                aspect_deg: Some(220.0),
+                horizon_deg: [16.0, 14.0, 12.0, 6.0, 4.0, 6.0, 10.0, 14.0],
+                twi: 6.4,
+                tpi_m: 22.0,
+                topex_shelter_deg: 8.5,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.0,
+                soil: SoilProfile::sierra_granitic_loam(),
+                eco_unit: Known::Is(EcoUnitCode("M261Ef".to_owned())),
+            },
+            characteristic_species: &[122, 15, 81, 202],
+        },
+        UsTimberlandBenchmark {
+            slug: "lolo-bitterroot-montana",
+            name: "Lolo / Bitterroot National Forest (Northern Rockies)",
+            state: "MT",
+            survey_citations: "USGS 3DEP 10 m · NRCS SSURGO · LANDFIRE · MTBS · USFS IDS MPB · USFS ECOMAP07 M332Aa",
+            site: TopographicSite {
+                region: TimberlandRegion::InlandWest,
+                latitude_deg: 46.60,
+                longitude_deg: -114.15,
+                elevation_m: 1480.0,
+                climate_ref_elevation_m: 1200.0,
+                slope_ratio: 0.42,
+                aspect_deg: Some(215.0),
+                horizon_deg: [18.0, 12.0, 8.0, 4.0, 2.0, 5.0, 10.0, 16.0],
+                twi: 5.4,
+                tpi_m: 38.0,
+                topex_shelter_deg: 9.0,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.0,
+                soil: SoilProfile::rocky_ridge(),
+                eco_unit: Known::Is(EcoUnitCode("M332Aa".to_owned())),
+            },
+            characteristic_species: &[122, 108, 73, 93, 746],
+        },
+        UsTimberlandBenchmark {
+            slug: "nicolet-lake-states",
+            name: "Chequamegon-Nicolet National Forest (Lake States)",
+            state: "WI",
+            survey_citations: "USGS 3DEP · NRCS SSURGO Outwash · ORNL Daymet Snowpack · USFS ECOMAP07 212Xc",
+            site: TopographicSite {
+                region: TimberlandRegion::LakeStates,
+                latitude_deg: 45.85,
+                longitude_deg: -88.90,
+                elevation_m: 485.0,
+                climate_ref_elevation_m: 470.0,
+                slope_ratio: 0.09,
+                aspect_deg: Some(170.0),
+                horizon_deg: [5.0; 8],
+                twi: 7.8,
+                tpi_m: 8.0,
+                topex_shelter_deg: 4.5,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.02,
+                soil: SoilProfile::upland_loam(),
+                eco_unit: Known::Is(EcoUnitCode("212Xc".to_owned())),
+            },
+            characteristic_species: &[125, 105, 129, 318, 746],
+        },
+        UsTimberlandBenchmark {
+            slug: "penobscot-acadian-maine",
+            name: "Penobscot Experimental Forest (Northeast Acadian)",
+            state: "ME",
+            survey_citations: "USGS 3DEP · NRCS SSURGO · USFS FIA & IDS Budworm · NOAA Gulf Stream/NAO · NCEI Ice",
+            site: TopographicSite {
+                region: TimberlandRegion::NortheastAcadian,
+                latitude_deg: 45.20,
+                longitude_deg: -69.10,
+                elevation_m: 340.0,
+                climate_ref_elevation_m: 260.0,
+                slope_ratio: 0.18,
+                aspect_deg: Some(165.0),
+                horizon_deg: [10.0, 8.0, 6.0, 5.0, 4.0, 6.0, 9.0, 11.0],
+                twi: 8.8,
+                tpi_m: 6.0,
+                topex_shelter_deg: 7.4,
+                windward_edge_dist_m: None,
+                windward_edge_azimuth_deg: None,
+                edge_acclimation_years: 10.0,
+                floodplain_exposure: 0.04,
+                soil: SoilProfile::upland_loam(),
+                eco_unit: Known::Is(EcoUnitCode("M211Aa".to_owned())),
+            },
+            characteristic_species: &[12, 97, 129, 318, 261],
+        },
+    ]
 }

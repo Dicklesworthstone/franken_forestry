@@ -127,6 +127,20 @@ impl AnnualClimateForcing {
                 gdd_5c: 4150.0,
                 heatwave_days: 14.0,
             },
+            TimberlandRegion::AppalachianCove => Self {
+                precip_mm: [132.0, 126.0, 148.0, 125.0, 138.0, 142.0, 150.0, 138.0, 122.0, 105.0, 122.0, 136.0],
+                tmin_c: [-3.2, -1.8, 2.2, 6.6, 11.4, 15.6, 17.5, 17.0, 13.4, 7.2, 1.8, -1.8],
+                tmax_c: [7.6, 9.8, 14.6, 19.8, 23.8, 27.2, 28.8, 28.2, 24.8, 19.4, 13.6, 8.8],
+                vpd_kpa: [0.34, 0.42, 0.60, 0.82, 0.90, 0.96, 1.00, 0.94, 0.80, 0.66, 0.48, 0.36],
+                srad_mj_m2_day: [9.0, 11.8, 15.4, 18.8, 20.6, 21.4, 20.6, 18.8, 15.8, 12.8, 9.6, 8.2],
+                river_flood_days: [0.0; 12],
+                annual_abs_tmin_c: -17.0,
+                annual_abs_tmax_c: 33.5,
+                late_spring_tmin_c: -1.2,
+                winter_chill_days: 132.0,
+                gdd_5c: 2950.0,
+                heatwave_days: 3.0,
+            },
             TimberlandRegion::PacificNorthwest => Self {
                 precip_mm: [285.0, 225.0, 210.0, 145.0, 95.0, 62.0, 24.0, 32.0, 72.0, 175.0, 290.0, 310.0],
                 tmin_c: [1.5, 2.0, 3.2, 4.8, 7.5, 10.2, 12.2, 12.4, 10.0, 6.8, 3.8, 1.8],
@@ -140,6 +154,34 @@ impl AnnualClimateForcing {
                 winter_chill_days: 115.0,
                 gdd_5c: 2150.0,
                 heatwave_days: 2.0,
+            },
+            TimberlandRegion::CoastalRedwood => Self {
+                precip_mm: [315.0, 265.0, 245.0, 130.0, 62.0, 22.0, 6.0, 10.0, 28.0, 115.0, 275.0, 340.0],
+                tmin_c: [4.6, 5.2, 5.8, 6.8, 8.8, 10.6, 11.8, 12.2, 10.8, 8.6, 6.2, 4.8],
+                tmax_c: [12.4, 13.4, 14.2, 15.6, 17.4, 19.4, 20.8, 21.2, 20.6, 18.2, 14.6, 12.2],
+                vpd_kpa: [0.24, 0.28, 0.34, 0.42, 0.48, 0.54, 0.60, 0.62, 0.58, 0.46, 0.30, 0.24],
+                srad_mj_m2_day: [5.8, 8.4, 12.4, 16.4, 18.8, 19.8, 19.2, 17.2, 14.8, 10.4, 6.6, 5.2],
+                river_flood_days: [1.5, 1.5, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 2.0],
+                annual_abs_tmin_c: -3.0,
+                annual_abs_tmax_c: 30.5,
+                late_spring_tmin_c: 2.5,
+                winter_chill_days: 55.0,
+                gdd_5c: 2450.0,
+                heatwave_days: 0.5,
+            },
+            TimberlandRegion::SierraMixedConifer => Self {
+                precip_mm: [215.0, 195.0, 175.0, 95.0, 48.0, 18.0, 5.0, 8.0, 22.0, 68.0, 145.0, 210.0],
+                tmin_c: [-5.5, -4.8, -2.6, 0.4, 4.4, 8.5, 12.0, 11.4, 8.0, 3.2, -1.8, -5.0],
+                tmax_c: [4.8, 6.2, 9.4, 13.5, 18.8, 24.2, 29.0, 28.6, 24.4, 17.6, 10.0, 5.2],
+                vpd_kpa: [0.26, 0.32, 0.48, 0.72, 1.05, 1.48, 1.98, 1.95, 1.52, 0.92, 0.44, 0.26],
+                srad_mj_m2_day: [8.4, 11.4, 16.0, 20.6, 24.4, 27.2, 27.8, 24.8, 20.2, 14.4, 9.6, 7.6],
+                river_flood_days: [0.0; 12],
+                annual_abs_tmin_c: -19.5,
+                annual_abs_tmax_c: 36.0,
+                late_spring_tmin_c: -2.2,
+                winter_chill_days: 165.0,
+                gdd_5c: 2050.0,
+                heatwave_days: 8.0,
             },
             TimberlandRegion::InlandWest => Self {
                 precip_mm: [78.0, 64.0, 62.0, 52.0, 58.0, 48.0, 22.0, 24.0, 34.0, 50.0, 74.0, 82.0],
@@ -198,6 +240,18 @@ pub struct StandHydrologySummary {
     pub monthly_vpd_kpa: [f64; 12],
     /// Monthly waterlogged / anoxic days (combining soil saturation overflow + river floodplain days).
     pub monthly_waterlogged_days: [f64; 12],
+    /// Monthly end-of-month Snow Water Equivalent stored in the snowpack (mm SWE).
+    pub monthly_snowpack_swe_mm: [f64; 12],
+    /// Annual peak snowpack SWE (mm; drives alpine/boreal spring melt & 3D snow cover!).
+    pub peak_snowpack_swe_mm: f64,
+    /// Ending snowpack SWE (mm) carried into the next hydrological year.
+    pub closing_snowpack_swe_mm: f64,
+    /// Total Rain-on-Snow (ROS) meltwater surge (mm; winter flood / wet-soil windthrow trigger!).
+    pub rain_on_snow_melt_mm: f64,
+    /// Total summer coastal fog-drip water intercepted by canopy foliage (mm/yr; Dawson 1998).
+    pub annual_fog_drip_mm: f64,
+    /// Most negative growing-season root-zone soil water potential (`psi_soil`, MPa `<= 0`).
+    pub min_growing_soil_water_potential_mpa: f64,
     /// Effective annual absolute minimum temperature at the stand (°C; includes lapse + cold-air drainage + NAO/Gulf Stream shift!).
     pub effective_abs_tmin_c: f64,
     /// Effective annual absolute maximum temperature at the stand (°C).
@@ -246,11 +300,23 @@ pub struct SpeciesPhysiologyResponse {
     pub freeze_mortality_hazard: f64,
     /// Direct abiotic annual mortality hazard rate (`yr⁻¹`) from acute summer heatwave thermal injury.
     pub heat_mortality_hazard: f64,
+    /// Estimated seasonal minimum stem xylem water potential (`psi_xylem`, MPa `<= 0`).
+    pub peak_xylem_psi_mpa: f64,
+    /// Annual xylem hydraulic embolism severity (`PLC ∈ [0, 1]`) from species `p50_mpa` vulnerability curve.
+    pub hydraulic_plc_increment: f64,
 }
 
-/// Solve the 12-month coupled topographic water balance, VPD, drought, flooding, heatwave, and
-/// cold-spell state for a stand given its [`TopographicSite`], [`TopographicMicroclimate`],
-/// [`AnnualClimateForcing`], [`TeleconnectionModifiers`], stand `LAI`, and opening soil water (mm).
+/// Carried stand hydrological state entering a growth year (soil water, snowpack SWE, and
+/// canopy fog-drip capture efficiency).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HydrologyOpeningState {
+    pub soil_water_mm: f64,
+    pub snowpack_swe_mm: f64,
+    pub stand_fog_capture: f64,
+}
+
+/// Solve the 12-month coupled topographic water balance, snowpack SWE, aspect-modulated snowmelt,
+/// coastal fog drip, VPD, drought, flooding, heatwave, and cold-spell state for a stand.
 pub fn solve_stand_hydrology(
     site: &TopographicSite,
     topo: &TopographicMicroclimate,
@@ -259,18 +325,44 @@ pub fn solve_stand_hydrology(
     stand_lai: f64,
     opening_soil_water_mm: f64,
 ) -> Result<StandHydrologySummary, Refusal> {
+    solve_stand_hydrology_with_state(
+        site,
+        topo,
+        climate,
+        tele,
+        stand_lai,
+        HydrologyOpeningState {
+            soil_water_mm: opening_soil_water_mm,
+            snowpack_swe_mm: 0.0,
+            stand_fog_capture: 0.0,
+        },
+    )
+}
+
+/// Extended hydrology solver carrying multi-year snowpack SWE and canopy fog-drip capture efficiency.
+pub fn solve_stand_hydrology_with_state(
+    site: &TopographicSite,
+    topo: &TopographicMicroclimate,
+    climate: &AnnualClimateForcing,
+    tele: &TeleconnectionModifiers,
+    stand_lai: f64,
+    opening: HydrologyOpeningState,
+) -> Result<StandHydrologySummary, Refusal> {
     site.validate()?;
     climate.validate()?;
 
     let awc = site.soil.awc_mm;
-    let mut storage_mm = opening_soil_water_mm.clamp(0.0, awc);
+    let mut storage_mm = opening.soil_water_mm.clamp(0.0, awc);
+    let mut snowpack_swe = opening.snowpack_swe_mm.max(0.0);
     let mut monthly_rel_sw = [0.0_f64; 12];
     let mut monthly_tmean = [0.0_f64; 12];
     let mut monthly_vpd = [0.0_f64; 12];
     let mut monthly_waterlogged = [0.0_f64; 12];
+    let mut monthly_snowpack = [0.0_f64; 12];
 
     // Canopy interception fraction (up to ~24% of light rains intercepted & evaporated off dense crowns).
     let intercept_frac = (0.24 * (1.0 - det::exp(-0.45 * stand_lai.max(0.0)))).clamp(0.0, 0.24);
+    let fog_eff = opening.stand_fog_capture.clamp(0.0, 1.0);
     // Low-ksat soils pond longer when rainfall exceeds storage on flat/poorly-drained terrain.
     let ksat_pond = (10.0 / (site.soil.ksat_mm_per_hr + 10.0)).clamp(0.10, 0.95);
     // Gravity drains excess water rapidly off sloped hillsides (Darcy lateral flow ∝ slope).
@@ -305,6 +397,11 @@ pub fn solve_stand_hydrology(
     let mut max_saturation = 0.0_f64;
     let mut peak_fuel_dryness = 0.0_f64;
     let mut gdd_accum = 0.0_f64;
+    let mut peak_snowpack_swe = snowpack_swe;
+    let mut rain_on_snow_melt = 0.0_f64;
+    let mut annual_fog_drip = 0.0_f64;
+    let mut min_growing_rel_sw = 1.0_f64;
+    let mut peak_growing_vpd = 0.0_f64;
 
     for m in 0..12 {
         let days = DAYS_IN_MONTH[m];
@@ -335,8 +432,16 @@ pub fn solve_stand_hydrology(
             gdd_accum += (tmean - 5.0) * days;
         }
 
-        // Aspect, slope, and teleconnections modulate VPD and potential evapotranspiration.
-        let vpd = (climate.vpd_kpa[m] * topo.aspect_vpd_multiplier * tele.vpd_multiplier)
+        // Aspect, slope, teleconnections, and coastal marine-layer fog modulate VPD.
+        let fog_vpd_relief = if is_summer && topo.coastal_fog_factor > 0.0 {
+            1.0 - 0.18 * topo.coastal_fog_factor * fog_eff
+        } else {
+            1.0
+        };
+        let vpd = (climate.vpd_kpa[m]
+            * topo.aspect_vpd_multiplier
+            * tele.vpd_multiplier
+            * fog_vpd_relief)
             .clamp(0.02, 8.0);
         monthly_vpd[m] = vpd;
 
@@ -344,10 +449,48 @@ pub fn solve_stand_hydrology(
         let par_day = (0.47 * climate.srad_mj_m2_day[m] * topo.monthly_insolation_ratio[m]).max(0.0);
         annual_par_mj += par_day * days;
 
-        // Effective precipitation entering the soil after canopy interception + TWI lateral subsidy/runoff.
+        // Partition precipitation into snow vs rain, accumulate SWE, and solve aspect-modulated
+        // degree-day snowmelt + Rain-on-Snow (ROS) meltwater surges!
         let raw_precip = climate.precip_mm[m] * tele.precip_multiplier;
         let throughfall = raw_precip * (1.0 - intercept_frac);
-        let lateral_inflow = throughfall * topo.twi_moisture_multiplier;
+        let snow_frac = ((2.0 - tmean) / 4.0).clamp(0.0, 1.0);
+        let snow_in = throughfall * snow_frac;
+        let rain_in = throughfall * (1.0 - snow_frac);
+        snowpack_swe += snow_in;
+
+        let melt_temp = tmean.max(0.0);
+        // Sunlit south slopes melt significantly earlier than shaded north slopes (Hock 2003),
+        // and denser forest canopies shade the snowpack and slow spring melt.
+        let canopy_shade_melt = (1.0 - 0.10 * stand_lai.clamp(0.0, 4.5)).clamp(0.55, 1.0);
+        let rad_melt_factor = (0.45 + 0.70 * topo.monthly_insolation_ratio[m]).clamp(0.45, 1.75);
+        let ros_boost = if rain_in > 25.0 && snowpack_swe > 15.0 {
+            1.0 + (rain_in / 140.0).min(0.85)
+        } else {
+            1.0
+        };
+        let potential_melt =
+            days * 2.1 * canopy_shade_melt * melt_temp * rad_melt_factor * ros_boost;
+        let melt_mm = potential_melt.min(snowpack_swe);
+        snowpack_swe = (snowpack_swe - melt_mm).max(0.0);
+        monthly_snowpack[m] = snowpack_swe;
+        if snowpack_swe > peak_snowpack_swe {
+            peak_snowpack_swe = snowpack_swe;
+        }
+        if rain_in > 30.0 && melt_mm > 20.0 {
+            rain_on_snow_melt += melt_mm + 0.35 * rain_in;
+        }
+
+        // Coastal summer marine-layer fog drip (Dawson 1998): redwoods & coastal Sitka spruce
+        // harvest substantial liquid water directly from summer advection fog during rainless months.
+        let fog_drip_mm = if is_summer && topo.coastal_fog_factor > 0.0 && fog_eff > 0.0 {
+            let crown_capture = (1.0 - det::exp(-0.45 * stand_lai.max(0.4))).clamp(0.15, 1.0);
+            42.0 * topo.coastal_fog_factor * fog_eff * crown_capture
+        } else {
+            0.0
+        };
+        annual_fog_drip += fog_drip_mm;
+
+        let lateral_inflow = (rain_in + melt_mm + fog_drip_mm) * topo.twi_moisture_multiplier;
 
         // Priestley–Taylor / Penman–Monteith proxy PET (mm/month) driven by terrain radiation, temp, and VPD.
         let temp_evap = ((tmean + 4.0).max(0.0) / 24.0).clamp(0.05, 1.85);
@@ -386,6 +529,12 @@ pub fn solve_stand_hydrology(
         if is_growing {
             growing_flood_days += waterlogged;
             drought_accum += (1.0 - rel_sw).max(0.0) * (1.0 - rel_sw).max(0.0);
+            if rel_sw < min_growing_rel_sw {
+                min_growing_rel_sw = rel_sw;
+            }
+            if vpd > peak_growing_vpd {
+                peak_growing_vpd = vpd;
+            }
         } else {
             dormant_flood_days += waterlogged;
         }
@@ -396,8 +545,8 @@ pub fn solve_stand_hydrology(
             max_saturation = month_sat;
         }
 
-        // Fuel dryness index peaks during warm, high-VPD, low-soil-water months.
-        if tmean > 6.0 {
+        // Fuel dryness index peaks during warm, snow-free, high-VPD, low-soil-water months.
+        if tmean > 6.0 && snowpack_swe < 5.0 {
             let dry_soil = (1.0 - rel_sw).clamp(0.0, 1.0);
             let vpd_dry = (vpd / 2.2).clamp(0.0, 1.2);
             let dryness = (0.55 * dry_soil + 0.45 * vpd_dry) * tele.fire_weather_multiplier;
@@ -409,6 +558,10 @@ pub fn solve_stand_hydrology(
 
     // Drought severity normalized over the 7 growing-season months.
     let drought_severity = (det::sqrt(drought_accum / 7.0)).clamp(0.0, 1.0);
+    // Campbell-style soil-root water potential (MPa <= 0) at peak growing-season dryness.
+    let dry_def = (1.0 - min_growing_rel_sw).clamp(0.0, 1.0);
+    let min_growing_soil_water_potential_mpa =
+        (-0.08 - 3.65 * det::pow(dry_def, 2.3) - 0.32 * peak_growing_vpd).clamp(-6.5, -0.05);
 
     // Wet-soil root anchorage factor (1.0 = dry/firm, drops toward soil's saturated floor when wet/flooded).
     let sat_floor = site.soil.drainage.saturated_anchorage_floor();
@@ -451,6 +604,12 @@ pub fn solve_stand_hydrology(
         monthly_tmean_c: monthly_tmean,
         monthly_vpd_kpa: monthly_vpd,
         monthly_waterlogged_days: monthly_waterlogged,
+        monthly_snowpack_swe_mm: monthly_snowpack,
+        peak_snowpack_swe_mm: peak_snowpack_swe,
+        closing_snowpack_swe_mm: snowpack_swe,
+        rain_on_snow_melt_mm: rain_on_snow_melt,
+        annual_fog_drip_mm: annual_fog_drip,
+        min_growing_soil_water_potential_mpa,
         effective_abs_tmin_c,
         effective_abs_tmax_c,
         effective_late_spring_tmin_c,
@@ -557,13 +716,23 @@ pub fn evaluate_species_physiology(
 
     // --- Direct acute abiotic mortality hazards (annual hazard rate yr⁻¹) ---
 
-    // 1. Drought hydraulic cavitation mortality: kicks in when drought severity + VPD exceed species tolerance.
+    // 1. Drought hydraulic cavitation mortality: combine soil drought deficit with Weibull xylem PLC!
+    let peak_xylem_psi_mpa = (hydro.min_growing_soil_water_potential_mpa
+        - 0.25 * (species.max_height_m / 40.0).min(1.5))
+        .clamp(-7.5, -0.05);
+    let hydraulic_plc_increment = species.xylem_plc_from_psi(peak_xylem_psi_mpa);
     let drought_thresh = 0.42 + 0.30 * species.c_theta;
     let drought_excess = (hydro.drought_severity - drought_thresh).max(0.0);
     let heat_vpd_amp = 1.0 + 0.025 * climate.heatwave_days.min(60.0);
-    let drought_mortality_hazard = if drought_excess > 0.0 {
-        (0.55 * det::pow(drought_excess / (1.0 - drought_thresh).max(0.15), 2.1) * heat_vpd_amp)
-            .clamp(0.0, 0.85)
+    let plc_excess = (hydraulic_plc_increment - 0.55).max(0.0) / 0.45;
+    let plc_hazard = 0.48 * det::pow(plc_excess, 2.2);
+    let drought_mortality_hazard = if drought_excess > 0.0 || plc_hazard > 0.0 {
+        let base_dr = if drought_excess > 0.0 {
+            0.55 * det::pow(drought_excess / (1.0 - drought_thresh).max(0.15), 2.1) * heat_vpd_amp
+        } else {
+            0.0
+        };
+        (base_dr + plc_hazard).clamp(0.0, 0.90)
     } else {
         0.0
     };
@@ -607,5 +776,7 @@ pub fn evaluate_species_physiology(
         flood_mortality_hazard,
         freeze_mortality_hazard,
         heat_mortality_hazard,
+        peak_xylem_psi_mpa,
+        hydraulic_plc_increment,
     }
 }

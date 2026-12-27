@@ -191,6 +191,16 @@ pub fn evaluate_teleconnections(
             let fire_log = -0.13 * oni + 0.07 * amo;
             (precip_log, winter_dt, summer_dt, storm_log, flood_log, fire_log)
         }
+        TimberlandRegion::AppalachianCove => {
+            // Gulf Stream warmth & NAO modulate Appalachian winter cold extremes (key gate for Hemlock Woolly Adelgid!).
+            let precip_log = 0.055 * oni + 0.035 * gs_signal + 0.05 * amo;
+            let winter_dt = 0.90 * gs_signal + 1.55 * nao - 0.35 * oni + 0.65 * amo;
+            let summer_dt = 0.30 * gs_signal + 0.50 * amo - 0.25 * oni;
+            let storm_log = 0.040 * gs_signal + 0.08 * amo - 0.03 * oni;
+            let flood_log = 0.12 * oni + 0.08 * gs_signal + 0.09 * amo;
+            let fire_log = -0.12 * oni + 0.08 * amo;
+            (precip_log, winter_dt, summer_dt, storm_log, flood_log, fire_log)
+        }
         TimberlandRegion::PacificNorthwest => {
             // Governed primarily by PDO & ENSO (La Niña / -PDO = wet & cool; El Niño / +PDO = warm & dry).
             let precip_log = -0.085 * oni - 0.070 * pdo;
@@ -199,6 +209,26 @@ pub fn evaluate_teleconnections(
             let storm_log = -0.055 * oni - 0.045 * pdo;
             let flood_log = -0.14 * oni - 0.10 * pdo;
             let fire_log = 0.16 * oni + 0.14 * pdo;
+            (precip_log, winter_dt, summer_dt, storm_log, flood_log, fire_log)
+        }
+        TimberlandRegion::CoastalRedwood => {
+            // North Coast California fog belt: PDO & ENSO strongly govern coastal upwelling/fog vs warm wet El Niño.
+            let precip_log = 0.055 * oni - 0.055 * pdo;
+            let winter_dt = 0.65 * oni + 0.55 * pdo;
+            let summer_dt = 0.35 * oni + 0.50 * pdo;
+            let storm_log = 0.065 * oni - 0.030 * pdo;
+            let flood_log = 0.12 * oni - 0.05 * pdo;
+            let fire_log = -0.06 * oni + 0.14 * pdo;
+            (precip_log, winter_dt, summer_dt, storm_log, flood_log, fire_log)
+        }
+        TimberlandRegion::SierraMixedConifer => {
+            // Central Sierra Nevada: strong ENSO wet/dry snowpack swing + positive PDO warm summer drought & fire.
+            let precip_log = 0.085 * oni - 0.065 * pdo;
+            let winter_dt = 0.80 * oni + 0.75 * pdo + 0.25 * amo;
+            let summer_dt = 0.45 * oni + 0.60 * pdo + 0.55 * amo;
+            let storm_log = 0.055 * oni;
+            let flood_log = 0.14 * oni + 0.06 * pdo;
+            let fire_log = -0.08 * oni + 0.16 * pdo + 0.14 * amo;
             (precip_log, winter_dt, summer_dt, storm_log, flood_log, fire_log)
         }
         TimberlandRegion::InlandWest => {

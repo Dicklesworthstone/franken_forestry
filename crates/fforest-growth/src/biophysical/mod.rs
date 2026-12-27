@@ -1,10 +1,10 @@
 //! Mechanistic, `BitwisePortable` biophysical tree growth and coupled disturbance subsystem.
 //!
-//! Models individual-tree & stand forest dynamics across all six major US commercial timberland
+//! Models individual-tree & stand forest dynamics across nine major US commercial timberland
 //! regions using published ecological/physical equations (`FormLineage::ProcessPhysiology`,
 //! `EvidenceClass::Assumed` until calibrated on pinned FIA/MTBS/IDS corpora):
 //!
-//! - [`species`]: 21 US commercial tree species (`SpeciesBiology`, official USFS FIA `SPCD`)
+//! - [`species`]: 30 US commercial tree species (`SpeciesBiology`, official USFS FIA `SPCD`)
 //!   with species-specific growth vigor, shade tolerance, light extinction, phototropic
 //!   plasticity, bark thickness, green MOR, root anchorage, drought/VPD/flood/freeze/heat
 //!   thresholds, fire regeneration strategy, and pest host vulnerability.
@@ -41,8 +41,8 @@ pub use disturbances::{
     DisturbanceForcing, DisturbanceSummary, FireForcing, HAZARD_DROUGHT, HAZARD_FLOOD_ANOXIA,
     HAZARD_FREEZE_EMBOLISM, HAZARD_HEATWAVE, HAZARD_ICE_STORM, HAZARD_NONE, HAZARD_WILDFIRE,
     HAZARD_WIND_SNAP, HAZARD_WIND_UPROOT, PestForcing, StormForcing, TreeDisturbanceInput,
-    TreeDisturbanceOutcome, evaluate_disturbances, mpb_winter_survival_fraction,
-    spb_winter_survival_fraction,
+    TreeDisturbanceOutcome, evaluate_disturbances, hwa_winter_survival_fraction,
+    mpb_winter_survival_fraction, spb_winter_survival_fraction,
 };
 pub use engine::{
     BIOPHYSICAL_CLIMATE_MEMBER_ID, BIOPHYSICAL_RENDER_FRAME_DOMAIN, BiophysicalClimateMember,
@@ -54,17 +54,18 @@ pub use phototropism::{
     deterministic_plot_positions, solve_canopy_phototropism,
 };
 pub use species::{
-    FireRegenStrategy, LeafHabit, PestGuild, PestSusceptibility, SpeciesBiology, TimberlandRegion,
-    US_TIMBERLAND_SPECIES, lookup_species, species_in_region,
+    CrownForm, FireRegenStrategy, LeafHabit, PestGuild, PestSusceptibility, SpeciesBiology,
+    TimberlandRegion, US_TIMBERLAND_SPECIES, lookup_species, species_in_region,
 };
 pub use teleconnections::{
     OceanAtmosphereState, TeleconnectionModifiers, evaluate_teleconnections,
 };
 pub use topography::{
     DAYS_IN_MONTH, MONTH_MID_DOY, SECTOR_AZIMUTH_DEG, SoilDrainageClass, SoilProfile,
-    TopographicMicroclimate, TopographicSite, compute_topographic_microclimate,
+    TopographicMicroclimate, TopographicSite, UsTimberlandBenchmark,
+    compute_topographic_microclimate, us_timberland_atlas,
 };
 pub use weather_hydrology::{
-    AnnualClimateForcing, SpeciesPhysiologyResponse, StandHydrologySummary,
-    evaluate_species_physiology, solve_stand_hydrology,
+    AnnualClimateForcing, HydrologyOpeningState, SpeciesPhysiologyResponse, StandHydrologySummary,
+    evaluate_species_physiology, solve_stand_hydrology, solve_stand_hydrology_with_state,
 };

@@ -144,6 +144,8 @@ pub struct PestForcing {
     pub spruce_budworm_pressure: f64,
     /// Regional Spongy Moth outbreak defoliation pressure (`0..=2.0`).
     pub spongy_moth_pressure: f64,
+    /// Regional Hemlock Woolly Adelgid infestation pressure (`0..=2.0`; Appalachian/Northeast hemlock).
+    pub hwa_regional_pressure: f64,
 }
 
 impl PestForcing {
@@ -153,6 +155,7 @@ impl PestForcing {
         mpb_regional_pressure: 0.05,
         spruce_budworm_pressure: 0.05,
         spongy_moth_pressure: 0.05,
+        hwa_regional_pressure: 0.0,
     };
 
     pub fn validate(&self) -> Result<(), Refusal> {
@@ -163,6 +166,7 @@ impl PestForcing {
             self.mpb_regional_pressure,
             self.spruce_budworm_pressure,
             self.spongy_moth_pressure,
+            self.hwa_regional_pressure,
         ];
         if vals.iter().any(|&v| !v.is_finite() || !(0.0..=5.0).contains(&v)) {
             return Err(bad("growth.biophysical.disturbance.pest_pressure"));
@@ -227,6 +231,8 @@ pub struct TreeDisturbanceOutcome {
     pub mpb_kill_prob: f64,
     /// Annual mortality probability from cumulative defoliation (budworm / spongy moth, `[0, 1]`).
     pub defoliator_kill_prob: f64,
+    /// Annual mortality probability from Hemlock Woolly Adelgid sap feeding (`[0, 1]`).
+    pub hwa_kill_prob: f64,
     /// Combined competing-risk disturbance mortality probability (`[0, 1]`).
     pub combined_mortality_prob: f64,
     /// Crown ratio loss percentage points caused by wind/ice breakage, fire scorch, or defoliation.
@@ -259,10 +265,20 @@ pub struct DisturbanceSummary {
     pub spb_stand_hazard: f64,
     /// Mountain Pine Beetle winter thermal survival fraction (`[0, 1]`; plunges below `-35°C`).
     pub mpb_winter_survival: f64,
+    /// Hemlock Woolly Adelgid winter thermal survival fraction (`[0, 1]`; `LT50 ≈ -22°C`, Skinner et al. 2003).
+    pub hwa_winter_survival: f64,
     /// Triggered post-fire regeneration signal for serotinous conifers (`[0, 1]`).
     pub post_fire_serotiny_pulse: f64,
     /// Triggered post-fire regeneration signal for basal/clonal resprouters (`[0, 1]`).
     pub post_fire_resprout_pulse: f64,
+    /// Newly generated standing dead snag fuel biomass (t/ha dry wood) from beetle/pest/fire mortality.
+    pub added_standing_dead_fuel_t_ha: f64,
+    /// Newly generated downed woody slash fuel biomass (t/ha dry wood) from windthrow & ice breakage.
+    pub added_downed_woody_fuel_t_ha: f64,
+    /// Fresh windthrown host pine phloem pulse (`[0, 1.5]`) amplifying next-year bark-beetle waves.
+    pub windthrow_beetle_breeding_pulse: f64,
+    /// Scorched surviving pine attractant (`[0, 1.2]`) raising next-year bark-beetle susceptibility.
+    pub fire_scorch_beetle_attractant: f64,
     /// Per-tree disturbance outcomes in input record order.
     pub trees: Vec<TreeDisturbanceOutcome>,
 }
@@ -279,6 +295,13 @@ pub fn spb_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
 /// (`LT50 ≈ -35°C` for cold-hardened mid-winter larvae).
 pub fn mpb_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
     let z = (abs_tmin_c + 35.0) / 2.2;
+    (1.0 / (1.0 + det::exp(-z))).clamp(0.002, 1.0)
+}
+
+/// Compute Hemlock Woolly Adelgid (*Adelges tsugae*) overwinter survival fraction (`LT50 ≈ -22°C`,
+/// Skinner et al. 2003 / Paradis et al. 2008: severe Arctic outbreaks halt northern expansion).
+pub fn hwa_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
+    let z = (abs_tmin_c + 22.0) / 1.35;
     (1.0 / (1.0 + det::exp(-z))).clamp(0.002, 1.0)
 }
 
@@ -308,8 +331,13 @@ pub fn evaluate_disturbances(
             spb_winter_survival: spb_winter_survival_fraction(hydro.effective_abs_tmin_c),
             spb_stand_hazard: 0.0,
             mpb_winter_survival: mpb_winter_survival_fraction(hydro.effective_abs_tmin_c),
+            hwa_winter_survival: hwa_winter_survival_fraction(hydro.effective_abs_tmin_c),
             post_fire_serotiny_pulse: 0.0,
             post_fire_resprout_pulse: 0.0,
+            added_standing_dead_fuel_t_ha: 0.0,
+            added_downed_woody_fuel_t_ha: 0.0,
+            windthrow_beetle_breeding_pulse: 0.0,
+            fire_scorch_beetle_attractant: 0.0,
             trees: Vec::new(),
         });
     }
@@ -443,6 +471,7 @@ pub fn evaluate_disturbances(
     // -------------------------------------------------------------------------
     let spb_winter_survival = spb_winter_survival_fraction(hydro.effective_abs_tmin_c);
     let mpb_winter_survival = mpb_winter_survival_fraction(hydro.effective_abs_tmin_c);
+    let hwa_winter_survival = hwa_winter_survival_fraction(hydro.effective_abs_tmin_c);
 
     // SPB voltinism scales with growing-season degree days (4200 GDD_5C ≈ warm Gulf South).
     let spb_voltinism = (hydro.effective_gdd_5c / 4200.0).clamp(0.10, 1.55);
@@ -478,6 +507,10 @@ pub fn evaluate_disturbances(
     let mut outcomes = Vec::with_capacity(n);
     let mut serotiny_accum = 0.0_f64;
     let mut resprout_accum = 0.0_f64;
+    let mut added_standing_dead_fuel_t_ha = 0.0_f64;
+    let mut added_downed_woody_fuel_t_ha = 0.0_f64;
+    let mut windthrow_beetle_breeding_pulse = 0.0_f64;
+    let mut fire_scorch_beetle_attractant = 0.0_f64;
 
     for t in trees {
         if t.tpa <= 0.0 {
@@ -490,6 +523,7 @@ pub fn evaluate_disturbances(
                 spb_kill_prob: 0.0,
                 mpb_kill_prob: 0.0,
                 defoliator_kill_prob: 0.0,
+                hwa_kill_prob: 0.0,
                 combined_mortality_prob: 0.0,
                 crown_loss_pct: 0,
                 next_predisposition: t.prior_predisposition * 0.5,
@@ -535,10 +569,19 @@ pub fn evaluate_disturbances(
             .max(250.0);
 
         // Stem snapping critical resistance M_snap = defect_factor * MOR_Pa * pi * DBH^3 / 32 (N·m).
+        // Thigmomorphogenesis wind-taper acclimation strengthens stem flexure resistance on ridges/edges.
         let mor_pa = t.species.green_mor_mpa * 1_000_000.0;
         let defect_factor = (1.0 - 0.25 * t.prior_predisposition).clamp(0.65, 1.0);
-        let m_snap_crit_nm =
-            (defect_factor * mor_pa * PI * stem_dbh_m * stem_dbh_m * stem_dbh_m / 32.0).max(200.0);
+        let thigmo_strength = 1.0 + 0.14 * t.phototropism.wind_taper_acclimation;
+        let m_snap_crit_nm = (defect_factor
+            * thigmo_strength
+            * mor_pa
+            * PI
+            * stem_dbh_m
+            * stem_dbh_m
+            * stem_dbh_m
+            / 32.0)
+            .max(200.0);
 
         // Smooth Weibull/logistic failure probability around the critical load ratio (handles
         // within-cohort gust variability & micro-defect dispersion cleanly!).
@@ -679,17 +722,68 @@ pub fn evaluate_disturbances(
             0.0
         };
 
-        // --- E. Competing-risk survival combination & PackedDamage classification ---
+        // Hemlock Woolly Adelgid (*Adelges tsugae*): sap-feeder limited by winter cold (< -22°C)
+        // that causes progressive needle loss and multi-year decline in Eastern hemlock.
+        let (hwa_kill_prob, hwa_crown_loss) = if t.species.pests.hwa_host > 0.0
+            && forcing.pests.hwa_regional_pressure > 0.0
+        {
+            let p = forcing.pests.hwa_regional_pressure;
+            let hwa_intensity = hwa_winter_survival
+                * t.species.pests.hwa_host
+                * (p / (0.65 + p))
+                * (0.85 + 0.55 * hydro.drought_severity);
+            let hwa_c_loss = (34.0 * hwa_intensity).clamp(0.0, 44.0);
+            let mult = 0.62 + 0.85 * t.prior_predisposition + 0.50 * hydro.drought_severity;
+            let p_kill = (1.0 - det::exp(-0.95 * hwa_intensity * mult)).clamp(0.0, 0.88);
+            (p_kill, hwa_c_loss)
+        } else {
+            (0.0, 0.0)
+        };
+
+        // --- E. Competing-risk survival combination, fuel cascades, & PackedDamage classification ---
         let surv = (1.0 - wind_uproot_prob)
             * (1.0 - wind_snap_prob)
             * (1.0 - ice_kill_prob)
             * (1.0 - fire_kill_prob)
             * (1.0 - spb_kill_prob)
             * (1.0 - mpb_kill_prob)
-            * (1.0 - defoliator_kill_prob);
+            * (1.0 - defoliator_kill_prob)
+            * (1.0 - hwa_kill_prob);
         let combined_mortality_prob = (1.0 - surv).clamp(0.0, 0.998);
 
-        let crown_loss_pct = (wind_crown_loss + ice_crown_loss + fire_crown_loss + defol_crown_loss)
+        // Compounding disturbance feedbacks: convert dead wood into t/ha standing/downed fuels
+        // and bark-beetle breeding / scorch-attractant pulses for subsequent years!
+        // Dry stem biomass per hectare ≈ (sw_kg / 1.65) * tpa * (10000 / 4046.856) / 1000.
+        let dry_t_ha = (sw_kg / 1.65) * t.tpa * (10.0 / SQ_M_PER_ACRE);
+        let pest_fire_kill = (1.0
+            - (1.0 - spb_kill_prob)
+                * (1.0 - mpb_kill_prob)
+                * (1.0 - hwa_kill_prob)
+                * (1.0 - defoliator_kill_prob)
+                * (1.0 - 0.65 * fire_kill_prob))
+            .clamp(0.0, 1.0);
+        let wind_ice_kill = (1.0
+            - (1.0 - wind_uproot_prob) * (1.0 - wind_snap_prob) * (1.0 - ice_kill_prob))
+            .clamp(0.0, 1.0);
+        added_standing_dead_fuel_t_ha += dry_t_ha * pest_fire_kill;
+        added_downed_woody_fuel_t_ha += dry_t_ha * wind_ice_kill;
+
+        let is_pine_host = t.species.pests.spb_host.max(t.species.pests.mpb_host);
+        if is_pine_host > 0.25 {
+            windthrow_beetle_breeding_pulse +=
+                is_pine_host * wind_ice_kill * (t.tpa / total_tpa.max(1.0)) * 2.2;
+            if fire_crown_loss >= 12.0 {
+                let surv_scorched = (1.0 - fire_kill_prob) * (fire_crown_loss / 60.0).min(1.0);
+                fire_scorch_beetle_attractant +=
+                    is_pine_host * surv_scorched * (t.tpa / total_tpa.max(1.0)) * 1.8;
+            }
+        }
+
+        let crown_loss_pct = (wind_crown_loss
+            + ice_crown_loss
+            + fire_crown_loss
+            + defol_crown_loss
+            + hwa_crown_loss)
             .round()
             .clamp(0.0, 80.0) as u8;
 
@@ -697,12 +791,13 @@ pub fn evaluate_disturbances(
         let new_shock = (0.65 * fire_kill_prob
             + 0.45 * wind_uproot_prob.max(wind_snap_prob)
             + 0.55 * total_defol
+            + 0.55 * hwa_kill_prob
             + 0.35 * ice_kill_prob)
             .clamp(0.0, 1.0);
         let next_predisposition = (0.52 * t.prior_predisposition + new_shock).clamp(0.0, 1.0);
 
         // Pack the dominant active hazard & severity (0..=255) into `PackedDamage`.
-        let candidates: [(u8, f64); 8] = [
+        let candidates: [(u8, f64); 9] = [
             (HAZARD_WIND_UPROOT, wind_uproot_prob),
             (HAZARD_WIND_SNAP, wind_snap_prob),
             (HAZARD_ICE_STORM, ice_kill_prob.max(ice_crown_loss / 60.0)),
@@ -711,6 +806,7 @@ pub fn evaluate_disturbances(
             (PestGuild::MountainPineBeetle.packed_hazard_code(), mpb_kill_prob),
             (PestGuild::SpruceBudworm.packed_hazard_code(), sbw_defol * 0.85),
             (PestGuild::SpongyMoth.packed_hazard_code(), sm_defol * 0.85),
+            (PestGuild::HemlockWoollyAdelgid.packed_hazard_code(), hwa_kill_prob.max(hwa_crown_loss / 55.0)),
         ];
         let mut dom_code = HAZARD_NONE;
         let mut dom_sev = 0.0_f64;
@@ -737,6 +833,7 @@ pub fn evaluate_disturbances(
             spb_kill_prob,
             mpb_kill_prob,
             defoliator_kill_prob,
+            hwa_kill_prob,
             combined_mortality_prob,
             crown_loss_pct,
             next_predisposition,
@@ -754,8 +851,13 @@ pub fn evaluate_disturbances(
         spb_winter_survival,
         spb_stand_hazard,
         mpb_winter_survival,
+        hwa_winter_survival,
         post_fire_serotiny_pulse: serotiny_accum.clamp(0.0, 1.0),
         post_fire_resprout_pulse: resprout_accum.clamp(0.0, 1.0),
+        added_standing_dead_fuel_t_ha,
+        added_downed_woody_fuel_t_ha,
+        windthrow_beetle_breeding_pulse: windthrow_beetle_breeding_pulse.clamp(0.0, 1.5),
+        fire_scorch_beetle_attractant: fire_scorch_beetle_attractant.clamp(0.0, 1.2),
         trees: outcomes,
     })
 }

@@ -55,6 +55,12 @@ pub struct TreePhototropism {
     /// Cumulative phototropic light-gradient memory (smooths multi-year directional wood growth).
     pub light_grad_x: f64,
     pub light_grad_y: f64,
+    /// Cumulative reaction-wood fraction (`[0, 0.85]`): compression wood (conifers) / tension wood
+    /// (hardwoods) formed during asymmetric phototropic bending, driving log sweep defect & stiffness.
+    pub compression_wood_frac: f64,
+    /// Thigmomorphogenesis mechanical wind-sway acclimation (`[0, 1]`): shifts allocation toward
+    /// root-flare radial buttressing and lower H/D slenderness on exposed ridges and forest edges.
+    pub wind_taper_acclimation: f64,
 }
 
 impl TreePhototropism {
@@ -70,6 +76,8 @@ impl TreePhototropism {
             sector_reach_ratio: [1.0; 8],
             light_grad_x: 0.0,
             light_grad_y: 0.0,
+            compression_wood_frac: 0.0,
+            wind_taper_acclimation: 0.0,
         }
     }
 
@@ -84,12 +92,19 @@ impl TreePhototropism {
             self.crown_offset_y_m,
             self.light_grad_x,
             self.light_grad_y,
+            self.compression_wood_frac,
+            self.wind_taper_acclimation,
         ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(bad("growth.biophysical.phototropism.nonfinite"));
         }
         if !(0.0..=0.55).contains(&self.stem_lean_rad) {
             return Err(bad("growth.biophysical.phototropism.lean_range"));
+        }
+        if !(0.0..=1.0).contains(&self.compression_wood_frac)
+            || !(0.0..=1.0).contains(&self.wind_taper_acclimation)
+        {
+            return Err(bad("growth.biophysical.phototropism.reaction_wood_range"));
         }
         if self
             .sector_reach_ratio
@@ -153,6 +168,9 @@ pub struct TreeLightOutcome {
     pub foraging_light_gain: f64,
     /// Updated live crown ratio (`5..=95`, %) after lower-crown self-pruning / gap retention.
     pub updated_cr_pct: u8,
+    /// Thigmomorphogenesis radial allocation factor (`1.0..=1.18`): wind-exposed stems thicken
+    /// radially and grow shorter/stockier for mechanical stability.
+    pub thigmomorphogenesis_radial_boost: f64,
     /// Updated 3D phototropic stem/crown architectural state.
     pub phototropism: TreePhototropism,
 }
@@ -270,6 +288,7 @@ pub fn solve_canopy_phototropism(
                 light_gradient_en: (0.0, 0.0),
                 foraging_light_gain: 0.0,
                 updated_cr_pct: t.cr_pct,
+                thigmomorphogenesis_radial_boost: 1.0,
                 phototropism: st,
             })
             .collect();
@@ -362,6 +381,7 @@ pub fn solve_canopy_phototropism(
                 light_gradient_en: (0.0, 0.0),
                 foraging_light_gain: 0.0,
                 updated_cr_pct: t.cr_pct,
+                thigmomorphogenesis_radial_boost: 1.0,
                 phototropism: prev,
             });
             continue;
@@ -571,6 +591,28 @@ pub fn solve_canopy_phototropism(
             (raw_off_x, raw_off_y)
         };
 
+        // Accumulate reaction wood (compression/tension wood) proportional to sustained stem lean,
+        // and thigmomorphogenesis taper acclimation proportional to ridge/edge wind exposure.
+        let reaction_target = (2.6 * next_lean_rad).clamp(0.0, 0.85);
+        let reaction_rate = (0.18 * dt_years).clamp(0.02, 0.50);
+        let next_compression_wood = (prev.compression_wood_frac * (1.0 - reaction_rate)
+            + reaction_target * reaction_rate)
+            .clamp(0.0, 0.85);
+
+        let gap_wind = gap.map_or(0.0, |g| {
+            g.edge_openness * det::exp(-g.distance_m.max(0.0) / (2.0 * top_height_m.max(6.0)))
+        });
+        let rel_canopy_h = (z_top / top_height_m.max(1.0)).clamp(0.15, 1.0);
+        let wind_exp_target = (((topo.wind_exposure_multiplier - 0.72) / 0.55)
+            * rel_canopy_h
+            + 0.45 * gap_wind)
+            .clamp(0.0, 1.0);
+        let thigmo_rate = (0.20 * dt_years).clamp(0.02, 0.55);
+        let next_wind_taper = (prev.wind_taper_acclimation * (1.0 - thigmo_rate)
+            + wind_exp_target * thigmo_rate)
+            .clamp(0.0, 1.0);
+        let thigmomorphogenesis_radial_boost = (1.0 + 0.16 * next_wind_taper).clamp(1.0, 1.18);
+
         let next_photo = TreePhototropism {
             x_m: prev.x_m,
             y_m: prev.y_m,
@@ -581,6 +623,8 @@ pub fn solve_canopy_phototropism(
             sector_reach_ratio: next_sector_reach,
             light_grad_x: next_grad_x,
             light_grad_y: next_grad_y,
+            compression_wood_frac: next_compression_wood,
+            wind_taper_acclimation: next_wind_taper,
         };
 
         // Dynamic live-crown ratio update:
@@ -627,6 +671,7 @@ pub fn solve_canopy_phototropism(
             light_gradient_en: (grad_e, grad_n),
             foraging_light_gain,
             updated_cr_pct,
+            thigmomorphogenesis_radial_boost,
             phototropism: next_photo,
         });
     }

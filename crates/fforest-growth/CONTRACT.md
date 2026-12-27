@@ -840,32 +840,48 @@ registration for both `3PG-LITE/Climate` (`MemberId` slug `"3pg-lite-climate"`, 
 `biophysical` (Layer K1, pure std-only, `#![forbid(unsafe_code)]`, `BitwisePortable` exclusively
 via `fforest_core::lift::det`, `FormLineage::ProcessPhysiology`, `DataLineage::None`,
 `EvidenceClass::Assumed`) extends `fforest-growth` with a mechanistic individual-tree and stand
-growth subsystem spanning all six major US commercial timberland regions:
+growth subsystem spanning nine major US commercial timberland regions:
 
-- `biophysical::species`: 21 US commercial species (`SpeciesBiology`, official USFS FIA `SPCD`)
-  carrying literature-prior growth vigor, shade tolerance, light extinction, phototropic
-  plasticity, bark thickness, green MOR, root anchorage, VPD/drought/flood/freeze/heat thresholds,
-  fire regeneration strategy, and pest susceptibility.
-- `biophysical::topography`: USGS 3DEP-derived slope/aspect/8-sector horizon shading/TWI/TPI/TOPEX
-  and USDA NRCS SSURGO soil profiles (`TopographicSite`, `from_stand_site`, `from_site_draw`),
-  exact inclined-plane solar geometry, 8-sector sky PAR, adiabatic lapse rate, and cold-air drainage.
+- `biophysical::species`: 30 US commercial species (`SpeciesBiology`, official USFS FIA `SPCD`,
+  `CrownForm`) across 9 `TimberlandRegion`s (adding `AppalachianCove`, `CoastalRedwood`, and
+  `SierraMixedConifer`) carrying literature-prior growth vigor, shade tolerance, light extinction,
+  phototropic plasticity, bark thickness, green MOR, root anchorage, xylem cavitation `p50_mpa`
+  (`xylem_plc_from_psi`), coastal fog-drip capture efficiency, VPD/drought/flood/freeze/heat
+  thresholds, fire regeneration strategy, and five-guild pest susceptibility.
+- `biophysical::topography`: USGS 3DEP-derived slope/aspect/8-sector horizon shading/TWI/TPI/TOPEX,
+  USDA NRCS SSURGO soil profiles (`TopographicSite`, `from_stand_site`, `from_site_draw`), a
+  10-site US Public-Survey Timberland Atlas (`us_timberland_atlas`), exact inclined-plane solar
+  geometry, 8-sector sky PAR, coastal marine fog advection, adiabatic lapse rate, and cold-air
+  drainage.
 - `biophysical::phototropism`: 20-layer vertical Beer–Lambert PAR attenuation + 8-sector neighbor
   and edge shadow cones, persistent stem lean (`stem_lean_rad`, `stem_lean_azimuth_rad`), asymmetric
-  8-sector branch reach (`sector_reach_ratio`), crown centroid foraging, and dynamic crown recession.
+  8-sector branch reach (`sector_reach_ratio`), crown centroid foraging, dynamic crown recession,
+  reaction wood (`compression_wood_frac`), and wind-driven thigmomorphogenesis taper acclimation.
 - `biophysical::teleconnections`: Gulf Stream North Wall / SST anomaly, AMO, ENSO ONI, NAO, and PDO
-  regional climate and multi-hazard coupling (`OceanAtmosphereState`, `TeleconnectionModifiers`).
-- `biophysical::weather_hydrology`: 12-month coupled topographic soil-water bucket, canopy
-  interception, drought cavitation, growing-season flood root hypoxia, VPD stomatal closure,
-  heatwaves, chilling/GDD phenology, late-spring frost, and winter freeze embolism.
+  regional climate and multi-hazard coupling across all 9 timberland regions
+  (`OceanAtmosphereState`, `TeleconnectionModifiers`).
+- `biophysical::weather_hydrology`: 12-month coupled topographic soil-water bucket with carry-over
+  `HydrologyOpeningState`, monthly snowpack SWE accumulation and aspect-modulated Hock (2003)
+  snowmelt, Rain-on-Snow (ROS) flood surges, Dawson (1998) summer coastal redwood fog drip, Campbell
+  root-zone soil water potential and Weibull xylem cavitation PLC, canopy interception,
+  growing-season flood root hypoxia, VPD stomatal closure, heatwaves, chilling/GDD phenology,
+  late-spring frost, and winter freeze embolism.
 - `biophysical::disturbances`: Raupach (1994) / ForestGALES uncapped roughness (`d`, `z0`) windthrow
-  and snapping with wet-soil anchorage collapse & phototropic lean leverage, freezing-rain ice glaze,
-  slope-amplified Byram/Van Wagner/Ryan–Reinhardt wildfire, and Southern Pine Beetle (with `-16°C`
-  winter thermal mortality gate), Mountain Pine Beetle, Eastern Spruce Budworm, and Spongy Moth.
-- `biophysical::engine`: `BiophysicalStandModel`, `BiophysicalClimateMember` (`GrowthModel`
-  `FluxAxis::Climate` adapter honoring `StepOverride::neutralize`), `BoundFiveYearTerms` and
-  `StandViewMut` (`StepWitness` `INV-GROW-2`) bindings, and canonical `BiophysicalRenderFrame`
-  exports (`FFOREST-BIOPHYSICAL-RENDER-FRAME-1`) for 3D visualization. Exercised via
-  `cargo test -p fforest-growth --test biophysical_model` and `examples/biophysical_showcase.rs`.
+  and snapping with wet-soil anchorage collapse, phototropic lean leverage, and thigmomorphogenesis
+  reinforcement; freezing-rain ice glaze; slope- and dead-fuel-amplified Byram/Van Wagner/Ryan–Reinhardt
+  wildfire; and five insect guilds — Southern Pine Beetle (`LT50 = -16°C`), Mountain Pine Beetle,
+  Eastern Spruce Budworm, Spongy Moth, and Hemlock Woolly Adelgid (`LT50 = -22°C`) — plus
+  compounding multi-year cascades (beetle snags & windthrow slash → standing/downed dead fuels;
+  windthrow phloem & fire-scorched pines → next-year beetle wave carryover).
+- `biophysical::engine`: `BiophysicalStandModel` tracking persistent per-tree `nsc_reserve`
+  (carbon starvation buffering) and `hydraulic_plc` (xylem embolism & gradual repair), persistent
+  stand snowpack SWE, standing/downed dead fuel loads, beetle wave carryover, deterministic
+  post-disturbance and canopy-gap natural regeneration (`spawn_regeneration_cohorts`),
+  `BiophysicalClimateMember` (`GrowthModel` `FluxAxis::Climate` adapter honoring
+  `StepOverride::neutralize`), `BoundFiveYearTerms` and `StandViewMut` (`StepWitness` `INV-GROW-2`)
+  bindings, and canonical `BiophysicalRenderFrame` exports (`FFOREST-BIOPHYSICAL-RENDER-FRAME-1`)
+  for 3D visualization. Exercised via `cargo test -p fforest-growth --test biophysical_model` (13
+  integration tests) and `examples/biophysical_showcase.rs` (8 US timberland scenarios × 10 years).
 
 ## Split or retirement
 

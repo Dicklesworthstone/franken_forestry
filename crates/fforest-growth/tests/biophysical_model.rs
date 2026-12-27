@@ -23,9 +23,10 @@ use fforest_growth::biophysical::{
     SoilProfile, StormForcing, TeleconnectionModifiers, TimberlandRegion,
     TopographicSite, TreeDisturbanceInput, TreeLightInput, TreePhototropism,
     US_TIMBERLAND_SPECIES, compute_topographic_microclimate, evaluate_disturbances,
-    evaluate_species_physiology, evaluate_teleconnections, lookup_species,
-    solve_canopy_phototropism, solve_stand_hydrology, spb_winter_survival_fraction,
-    species_in_region,
+    evaluate_species_physiology, evaluate_teleconnections, hwa_winter_survival_fraction,
+    lookup_species, solve_canopy_phototropism, solve_stand_hydrology,
+    solve_stand_hydrology_with_state, spb_winter_survival_fraction, species_in_region,
+    us_timberland_atlas, HydrologyOpeningState,
 };
 use fforest_growth::families::{
     AxisSelection, CoherenceMode, DdsChain, DdsIn2, FluxAxis, GrowthModel, PartialCycleLaw,
@@ -80,7 +81,7 @@ fn tree_rec(rec_id: u32, spcd: u16, dbh_in: f32, ht_ft: f32, tpa: f32, cr_pct: u
 
 #[test]
 fn species_library_validates_all_regions_and_shade_growth_order() {
-    assert_eq!(US_TIMBERLAND_SPECIES.len(), 21);
+    assert_eq!(US_TIMBERLAND_SPECIES.len(), 30);
     for sp in &US_TIMBERLAND_SPECIES {
         sp.validate().expect("built-in species must validate");
     }
@@ -808,4 +809,351 @@ fn integrates_with_world_tree_slab_step_witness_climate_axis_and_render_frame() 
             .code(),
         REF_700
     );
+}
+
+#[test]
+fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
+    let atlas = us_timberland_atlas();
+    assert_eq!(atlas.len(), 10);
+    for b in &atlas {
+        b.site.validate().expect("atlas benchmark site must validate");
+        for &spcd in b.characteristic_species {
+            assert!(
+                lookup_species(SpeciesCode(spcd)).is_some(),
+                "atlas benchmark {} species {} missing",
+                b.slug,
+                spcd
+            );
+        }
+    }
+
+    // Compare steep North vs South Montana Rockies subalpine slopes across a full water year
+    // (Year 1 builds Nov-Dec snowpack carried into Year 2 spring melt):
+    // South slope receives higher spring insolation and melts snowpack earlier than shaded North slope!
+    let mut north_mt = atlas
+        .iter()
+        .find(|b| b.slug == "lolo-bitterroot-montana")
+        .unwrap()
+        .site
+        .clone();
+    north_mt.aspect_deg = Some(0.0);
+    north_mt.elevation_m = 1950.0;
+    let mut south_mt = north_mt.clone();
+    south_mt.aspect_deg = Some(180.0);
+
+    let clim_mt = AnnualClimateForcing::regional_baseline(TimberlandRegion::InlandWest);
+    let north_topo = compute_topographic_microclimate(&north_mt);
+    let south_topo = compute_topographic_microclimate(&south_mt);
+    let h_north_y1 = solve_stand_hydrology_with_state(
+        &north_mt,
+        &north_topo,
+        &clim_mt,
+        &TeleconnectionModifiers::NEUTRAL,
+        3.2,
+        HydrologyOpeningState {
+            soil_water_mm: 70.0,
+            snowpack_swe_mm: 0.0,
+            stand_fog_capture: 0.0,
+        },
+    )
+    .unwrap();
+    let h_south_y1 = solve_stand_hydrology_with_state(
+        &south_mt,
+        &south_topo,
+        &clim_mt,
+        &TeleconnectionModifiers::NEUTRAL,
+        3.2,
+        HydrologyOpeningState {
+            soil_water_mm: 70.0,
+            snowpack_swe_mm: 0.0,
+            stand_fog_capture: 0.0,
+        },
+    )
+    .unwrap();
+    let h_north = solve_stand_hydrology_with_state(
+        &north_mt,
+        &north_topo,
+        &clim_mt,
+        &TeleconnectionModifiers::NEUTRAL,
+        3.2,
+        HydrologyOpeningState {
+            soil_water_mm: h_north_y1.closing_soil_water_mm,
+            snowpack_swe_mm: h_north_y1.closing_snowpack_swe_mm,
+            stand_fog_capture: 0.0,
+        },
+    )
+    .unwrap();
+    let h_south = solve_stand_hydrology_with_state(
+        &south_mt,
+        &south_topo,
+        &clim_mt,
+        &TeleconnectionModifiers::NEUTRAL,
+        3.2,
+        HydrologyOpeningState {
+            soil_water_mm: h_south_y1.closing_soil_water_mm,
+            snowpack_swe_mm: h_south_y1.closing_snowpack_swe_mm,
+            stand_fog_capture: 0.0,
+        },
+    )
+    .unwrap();
+    assert!(h_north.peak_snowpack_swe_mm > 180.0);
+    assert!(h_south.peak_snowpack_swe_mm > 160.0);
+    // Shaded North slope retains substantially more late-spring snowpack (April, idx 3) than sunlit South slope!
+    assert!(
+        h_north.monthly_snowpack_swe_mm[3] > h_south.monthly_snowpack_swe_mm[3] + 15.0,
+        "north Apr SWE {} should exceed south Apr SWE {}",
+        h_north.monthly_snowpack_swe_mm[3],
+        h_south.monthly_snowpack_swe_mm[3]
+    );
+
+    // Coastal Redwood fog drip supplies substantial summer moisture during rainless Jul-Aug!
+    let redwood_site = atlas
+        .iter()
+        .find(|b| b.slug == "humboldt-redwood-creek")
+        .unwrap()
+        .site
+        .clone();
+    let redwood_topo = compute_topographic_microclimate(&redwood_site);
+    let redwood_clim = AnnualClimateForcing::regional_baseline(TimberlandRegion::CoastalRedwood);
+    let h_fog = solve_stand_hydrology_with_state(
+        &redwood_site,
+        &redwood_topo,
+        &redwood_clim,
+        &TeleconnectionModifiers::NEUTRAL,
+        6.0,
+        HydrologyOpeningState {
+            soil_water_mm: 200.0,
+            snowpack_swe_mm: 0.0,
+            stand_fog_capture: 0.95,
+        },
+    )
+    .unwrap();
+    let h_nofog = solve_stand_hydrology_with_state(
+        &redwood_site,
+        &redwood_topo,
+        &redwood_clim,
+        &TeleconnectionModifiers::NEUTRAL,
+        6.0,
+        HydrologyOpeningState {
+            soil_water_mm: 200.0,
+            snowpack_swe_mm: 0.0,
+            stand_fog_capture: 0.0,
+        },
+    )
+    .unwrap();
+    assert!(h_fog.annual_fog_drip_mm > 120.0);
+    assert!(h_fog.monthly_rel_soil_water[7] > h_nofog.monthly_rel_soil_water[7] + 0.15);
+}
+
+#[test]
+fn xylem_hydraulic_plc_nsc_carbon_starvation_and_reaction_wood_thigmomorphogenesis() {
+    // Weibull xylem cavitation hits exact 50% at each species' P50, differentiating drought-hardy
+    // incense-cedar (P50 = -4.4 MPa) from cavitation-vulnerable yellow-poplar (P50 = -1.9 MPa)!
+    let cedar = lookup_species(SpeciesCode(81)).unwrap();
+    let poplar = lookup_species(SpeciesCode(621)).unwrap();
+    assert!((cedar.xylem_plc_from_psi(cedar.p50_mpa) - 0.50).abs() < 1e-6);
+    assert!((poplar.xylem_plc_from_psi(poplar.p50_mpa) - 0.50).abs() < 1e-6);
+    assert!(poplar.xylem_plc_from_psi(-2.6) > cedar.xylem_plc_from_psi(-2.6) + 0.55);
+
+    // Multi-year severe drought + defoliation depletes NSC reserves & elevates cumulative PLC!
+    let site = flat_south_site();
+    let model = BiophysicalStandModel::new(site.clone()).unwrap();
+    let mut records = vec![
+        tree_rec(1, 621, 10.0, 66.0, 80.0, 44), // Yellow-poplar (sensitive xylem)
+        tree_rec(2, 802, 10.0, 58.0, 80.0, 48), // White oak (hardy xylem, spongy moth host)
+    ];
+    let mut drought_clim = AnnualClimateForcing::regional_baseline(TimberlandRegion::UsSouthCoastal);
+    for p in &mut drought_clim.precip_mm {
+        *p *= 0.28;
+    }
+    for v in &mut drought_clim.vpd_kpa {
+        *v *= 1.65;
+    }
+    let drivers = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::neutral(),
+        climate: drought_clim,
+        disturbance: DisturbanceForcing {
+            storm: StormForcing::CALM,
+            fire: FireForcing::NONE,
+            pests: PestForcing {
+                spongy_moth_pressure: 1.6,
+                ..PestForcing::ENDEMIC
+            },
+        },
+        canopy_gap: Some(CanopyGapBoundary {
+            open_azimuth_deg: 180.0,
+            edge_openness: 0.9,
+            distance_m: 6.0,
+        }),
+    };
+    let mut st = BiophysicalStandState::initialize_for_records(&[1, 2], &site, 19);
+    let mut last = None;
+    for _ in 0..4 {
+        let rep = model.evaluate_records(&records, &mut st, &drivers, 1.0).unwrap();
+        for (r, s) in records.iter_mut().zip(&rep.trees) {
+            r.dbh_in = s.closing_dbh_in as f32;
+            r.ht_ft = s.closing_ht_ft as f32;
+            r.tpa = s.closing_tpa as f32;
+            r.cr_pct = s.closing_cr_pct;
+        }
+        last = Some(rep);
+    }
+    let rep = last.unwrap();
+    // Yellow-poplar suffers far higher xylem PLC cavitation than white oak under severe drought!
+    assert!(rep.trees[0].hydraulic_plc > rep.trees[1].hydraulic_plc + 0.30);
+    // Sustained defoliation + drought draws down oak NSC carbon reserves noticeably below initial 0.80.
+    assert!(rep.trees[1].nsc_reserve < 0.65);
+    // Leaning edge trees accumulate non-zero reaction wood & wind-taper acclimation!
+    assert!(rep.trees[0].phototropism.compression_wood_frac > 0.01);
+    assert!(rep.trees[0].phototropism.wind_taper_acclimation > 0.10);
+}
+
+#[test]
+fn hemlock_woolly_adelgid_winter_gate_and_appalachian_cove_response() {
+    assert!(hwa_winter_survival_fraction(-12.0) > 0.99);
+    assert!((hwa_winter_survival_fraction(-22.0) - 0.50).abs() < 1e-6);
+    assert!(hwa_winter_survival_fraction(-27.0) < 0.03);
+
+    let cove = us_timberland_atlas()
+        .into_iter()
+        .find(|b| b.slug == "pisgah-appalachian-cove")
+        .unwrap()
+        .site;
+    let model = BiophysicalStandModel::new(cove.clone()).unwrap();
+    let records = vec![
+        tree_rec(1, 261, 13.0, 74.0, 90.0, 64), // Eastern hemlock (prime HWA host)
+        tree_rec(2, 762, 12.0, 76.0, 60.0, 50), // Black cherry (non-host)
+    ];
+
+    let mut warm_clim = AnnualClimateForcing::regional_baseline(TimberlandRegion::AppalachianCove);
+    warm_clim.annual_abs_tmin_c = -12.0;
+    let mut arctic_clim = warm_clim;
+    arctic_clim.annual_abs_tmin_c = -24.5;
+
+    let d_warm = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::warm_gulf_stream_hurricane_regime(),
+        climate: warm_clim,
+        disturbance: DisturbanceForcing {
+            storm: StormForcing::CALM,
+            fire: FireForcing::NONE,
+            pests: PestForcing {
+                hwa_regional_pressure: 1.5,
+                ..PestForcing::ENDEMIC
+            },
+        },
+        canopy_gap: None,
+    };
+    let d_cold = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::arctic_outbreak_negative_nao(),
+        climate: arctic_clim,
+        ..d_warm.clone()
+    };
+
+    let mut s1 = BiophysicalStandState::initialize_for_records(&[1, 2], &cove, 3);
+    let mut s2 = BiophysicalStandState::initialize_for_records(&[1, 2], &cove, 3);
+    let r_warm = model.evaluate_records(&records, &mut s1, &d_warm, 1.0).unwrap();
+    let r_cold = model.evaluate_records(&records, &mut s2, &d_cold, 1.0).unwrap();
+
+    // Under Gulf Stream winter warmth, HWA severely damages Eastern hemlock while sparing black cherry.
+    assert!(r_warm.trees[0].disturbance.hwa_kill_prob > 0.25);
+    assert_eq!(r_warm.trees[1].disturbance.hwa_kill_prob, 0.0);
+    assert_eq!(
+        r_warm.trees[0].final_damage.hazard(),
+        PestGuild::HemlockWoollyAdelgid.packed_hazard_code()
+    );
+    // Under Arctic negative-NAO plunge (-29°C effective in cove!), HWA survival collapses!
+    assert!(r_cold.disturbances.hwa_winter_survival < 0.02);
+    assert!(r_cold.trees[0].disturbance.hwa_kill_prob < 0.02);
+}
+
+#[test]
+fn compounding_beetle_to_wildfire_fuel_cascade_and_post_fire_regeneration_cohorts() {
+    let site = us_timberland_atlas()
+        .into_iter()
+        .find(|b| b.slug == "lolo-bitterroot-montana")
+        .unwrap()
+        .site;
+    let model = BiophysicalStandModel::new(site.clone()).unwrap();
+    let base_records = vec![
+        tree_rec(1, 122, 16.0, 82.0, 50.0, 48), // Ponderosa pine
+        tree_rec(2, 108, 10.5, 64.0, 140.0, 40), // Lodgepole pine (MPB host + serotinous)
+        tree_rec(3, 746, 8.5, 52.0, 70.0, 46),  // Quaking aspen (clonal resprouter)
+    ];
+
+    let mut dry_clim = AnnualClimateForcing::regional_baseline(TimberlandRegion::InlandWest);
+    for p in &mut dry_clim.precip_mm {
+        *p *= 0.65;
+    }
+
+    // Path A: Stand hit by severe Mountain Pine Beetle wave first -> creates standing dead snag fuels!
+    let mpb_drivers = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::el_nino_positive_pdo(),
+        climate: dry_clim,
+        disturbance: DisturbanceForcing {
+            storm: StormForcing::CALM,
+            fire: FireForcing::NONE,
+            pests: PestForcing {
+                mpb_regional_pressure: 1.8,
+                ..PestForcing::ENDEMIC
+            },
+        },
+        canopy_gap: None,
+    };
+    let fire_drivers = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::el_nino_positive_pdo(),
+        climate: dry_clim,
+        disturbance: DisturbanceForcing {
+            storm: StormForcing::CALM,
+            fire: FireForcing {
+                burned: true,
+                base_fireline_intensity_kw_m: 260.0,
+                fuel_load_multiplier: 1.0,
+                burn_ambient_temp_c: 31.0,
+            },
+            pests: PestForcing::ENDEMIC,
+        },
+        canopy_gap: None,
+    };
+
+    let mut rec_cascade = base_records.clone();
+    let mut st_cascade = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 77);
+    let r_mpb = model
+        .evaluate_records(&rec_cascade, &mut st_cascade, &mpb_drivers, 1.0)
+        .unwrap();
+    assert!(
+        st_cascade.standing_dead_fuel_t_ha > 15.0,
+        "MPB kill must accumulate standing dead snag fuel (got {})",
+        st_cascade.standing_dead_fuel_t_ha
+    );
+    for (r, s) in rec_cascade.iter_mut().zip(&r_mpb.trees) {
+        r.tpa = s.closing_tpa as f32;
+    }
+    let r_fire_after_mpb = model
+        .evaluate_records(&rec_cascade, &mut st_cascade, &fire_drivers, 1.0)
+        .unwrap();
+
+    // Path B: Identical wildfire WITHOUT prior beetle-killed snag fuels.
+    let mut st_clean = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 77);
+    let r_fire_clean = model
+        .evaluate_records(&base_records, &mut st_clean, &fire_drivers, 1.0)
+        .unwrap();
+
+    // Dead beetle snags meaningfully amplify subsequent wildfire intensity!
+    assert!(
+        r_fire_after_mpb.disturbances.effective_fireline_intensity_kw_m
+            > r_fire_clean.disturbances.effective_fireline_intensity_kw_m * 1.25,
+        "beetle dead fuels must intensify fire: after_mpb={} clean={}",
+        r_fire_after_mpb.disturbances.effective_fireline_intensity_kw_m,
+        r_fire_clean.disturbances.effective_fireline_intensity_kw_m
+    );
+
+    // Post-fire regeneration spawns deterministic serotinous lodgepole + clonal aspen cohorts!
+    let spawned = model.spawn_regeneration_cohorts(&mut rec_cascade, &mut st_cascade, &r_fire_after_mpb, 12);
+    assert!(
+        spawned.len() >= 2,
+        "expected serotinous & resprout cohorts after fire, got {}",
+        spawned.len()
+    );
+    assert!(spawned.iter().any(|r| r.species == 108)); // Serotinous lodgepole seedlings
+    assert!(spawned.iter().any(|r| r.species == 746)); // Clonal aspen resprouts
 }

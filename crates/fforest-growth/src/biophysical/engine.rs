@@ -7,7 +7,7 @@
 //! 2. **US Government Topography, Solar Geometry & Horizon Shading** ([`crate::biophysical::topography`])
 //! 3. **12-Month Coupled Hydrology, Drought, Floods, Heatwaves & Cold Spells** ([`crate::biophysical::weather_hydrology`])
 //! 4. **3D Vertical Beer–Lambert PAR & 8-Sector Phototropism** ([`crate::biophysical::phototropism`])
-//! 5. **21-Species Physiological NPP, Carbon Partitioning, Shade-Avoidance Height & Crown Recession** ([`crate::biophysical::species`])
+//! 5. **30-Species Physiological NPP, Carbon Partitioning, Shade-Avoidance Height & Crown Recession** ([`crate::biophysical::species`])
 //! 6. **Coupled Storms / Windthrow / Ice / Wildfire / Southern Pine Beetle & Pest Disturbances** ([`crate::biophysical::disturbances`])
 //!
 //! All built-in process parameters carry `EvidenceClass::Assumed` / `FormLineage::ProcessPhysiology`
@@ -22,6 +22,7 @@ use fforest_core::data_contract::{PackedDamage, SpeciesCode};
 use fforest_core::ids::{Digest32, MemberId};
 use fforest_core::kernelctl::KernelCtl;
 use fforest_core::lift::det;
+use fforest_core::lift::philox::philox4x32_10;
 use fforest_core::refusal::{REF_218, REF_700, Refusal};
 use fforest_core::units::EvidenceClass;
 
@@ -34,7 +35,7 @@ use crate::biophysical::phototropism::{
     CanopyGapBoundary, CanopyLightSummary, TreeLightInput, TreePhototropism,
     deterministic_plot_positions, solve_canopy_phototropism,
 };
-use crate::biophysical::species::{SpeciesBiology, lookup_species};
+use crate::biophysical::species::{FireRegenStrategy, SpeciesBiology, lookup_species};
 use crate::biophysical::teleconnections::{
     OceanAtmosphereState, TeleconnectionModifiers, evaluate_teleconnections,
 };
@@ -42,8 +43,8 @@ use crate::biophysical::topography::{
     TopographicMicroclimate, TopographicSite, compute_topographic_microclimate,
 };
 use crate::biophysical::weather_hydrology::{
-    AnnualClimateForcing, SpeciesPhysiologyResponse, StandHydrologySummary,
-    evaluate_species_physiology, solve_stand_hydrology,
+    AnnualClimateForcing, HydrologyOpeningState, SpeciesPhysiologyResponse, StandHydrologySummary,
+    evaluate_species_physiology, solve_stand_hydrology, solve_stand_hydrology_with_state,
 };
 use crate::families::{
     AxisMember, DataLineage, FluxAxis, FormLineage, GrowthModel, K_BA, PartialCycleLaw,
@@ -51,7 +52,10 @@ use crate::families::{
 };
 use crate::cards::GrowthValidity;
 use crate::projection::{BoundFiveYearTerms, FiveYearTerms, ProjectionError, StepContext};
-use crate::state::{EnvPeriod, Period, ProductVec, StandViewMut, StepWitness, TreeRecord, WorldTreeSlab};
+use crate::state::{
+    EnvPeriod, PackedOrigin, Period, ProductVec, StandViewMut, StepWitness, TreeOrigin,
+    TreeRecord, WorldTreeSlab,
+};
 
 const FT_TO_M: f64 = 0.3048;
 const M_TO_FT: f64 = 1.0 / FT_TO_M;
@@ -71,8 +75,24 @@ pub struct BiophysicalStandState {
     pub phototropism: BTreeMap<u32, TreePhototropism>,
     /// Per-tree carried predisposition stress (`[0, 1]`) from prior fire/storm/defoliation, keyed by `rec_id`.
     pub predisposition: BTreeMap<u32, f64>,
+    /// Per-tree Non-Structural Carbohydrate (NSC) carbon reserve fraction (`[0, 1]`), keyed by `rec_id`.
+    /// Buffers bad drought/defoliation years; depletion below `0.20` drives carbon-starvation mortality.
+    pub nsc_reserve: BTreeMap<u32, f64>,
+    /// Per-tree cumulative xylem Percentage Loss of Conductivity (`PLC ∈ [0, 1]`), keyed by `rec_id`.
+    /// Rises during drought/freeze embolism, recovers via new sapwood rings, drives hydraulic failure > 0.78.
+    pub hydraulic_plc: BTreeMap<u32, f64>,
     /// Root-zone soil water storage carried from end of previous hydrological year (mm).
     pub soil_water_mm: f64,
+    /// Snowpack Snow Water Equivalent carried from end of previous hydrological year (mm SWE).
+    pub snowpack_swe_mm: f64,
+    /// Standing dead snag fuel biomass accumulated from beetle/fire/pest mortality (t/ha dry wood).
+    pub standing_dead_fuel_t_ha: f64,
+    /// Downed coarse woody slash fuel biomass accumulated from windthrow & ice breakage (t/ha dry wood).
+    pub downed_woody_fuel_t_ha: f64,
+    /// Multi-year bark-beetle epidemic momentum from prior storm blowdown & scorched hosts (`[0, 2.0]`).
+    pub beetle_wave_carryover: f64,
+    /// Next deterministic `rec_id` available for post-disturbance regeneration cohorts.
+    pub next_rec_id: u32,
     /// Cumulative growing-season years simulated since initialization.
     pub elapsed_years: u32,
 }
@@ -87,20 +107,35 @@ impl BiophysicalStandState {
         let positions = deterministic_plot_positions(rec_ids, seed_word);
         let mut phototropism = BTreeMap::new();
         let mut predisposition = BTreeMap::new();
+        let mut nsc_reserve = BTreeMap::new();
+        let mut hydraulic_plc = BTreeMap::new();
+        let mut max_id = 0u32;
         for (&id, pos) in rec_ids.iter().zip(positions) {
             phototropism.insert(id, pos);
             predisposition.insert(id, 0.0);
+            nsc_reserve.insert(id, 0.80);
+            hydraulic_plc.insert(id, 0.0);
+            if id > max_id {
+                max_id = id;
+            }
         }
         Self {
             phototropism,
             predisposition,
+            nsc_reserve,
+            hydraulic_plc,
             soil_water_mm: 0.75 * site.soil.awc_mm,
+            snowpack_swe_mm: 0.0,
+            standing_dead_fuel_t_ha: 0.0,
+            downed_woody_fuel_t_ha: 0.0,
+            beetle_wave_carryover: 0.0,
+            next_rec_id: max_id.saturating_add(1).max(1),
             elapsed_years: 0,
         }
     }
 
-    /// Ensure every record in `rec_ids` has a phototropism and predisposition entry (initializing
-    /// new ingrowth/planted cohorts deterministically).
+    /// Ensure every record in `rec_ids` has phototropism, predisposition, NSC, and PLC entries
+    /// (initializing new ingrowth/planted cohorts deterministically).
     pub fn ensure_records(&mut self, rec_ids: &[u32], seed_word: u32) {
         let missing: Vec<u32> = rec_ids
             .iter()
@@ -112,6 +147,16 @@ impl BiophysicalStandState {
             for (id, pos) in missing.into_iter().zip(new_pos) {
                 self.phototropism.insert(id, pos);
                 self.predisposition.entry(id).or_insert(0.0);
+                self.nsc_reserve.entry(id).or_insert(0.80);
+                self.hydraulic_plc.entry(id).or_insert(0.0);
+            }
+        }
+        for &id in rec_ids {
+            self.predisposition.entry(id).or_insert(0.0);
+            self.nsc_reserve.entry(id).or_insert(0.80);
+            self.hydraulic_plc.entry(id).or_insert(0.0);
+            if id >= self.next_rec_id {
+                self.next_rec_id = id.saturating_add(1);
             }
         }
     }
@@ -155,6 +200,10 @@ pub struct BiophysicalTreeStep {
     pub annual_mortality_prob: f64,
     /// Net annual stem wood biomass increment per surviving tree (kg dry wood / tree / yr).
     pub stem_biomass_inc_kg: f64,
+    /// Closing Non-Structural Carbohydrate (NSC) carbon reserve fraction (`[0, 1]`).
+    pub nsc_reserve: f64,
+    /// Closing xylem hydraulic Percentage Loss of Conductivity (`PLC ∈ [0, 1]`).
+    pub hydraulic_plc: f64,
     /// Foliage health index `[0, 1]` (`1.0` lush green, `0.5` drought/beetle fade, `0.0` bare/scorched) for 3D rendering!
     pub foliage_health: f64,
     /// Annual absorbed PAR (MJ/tree/yr) and crown PAR fraction.
@@ -188,6 +237,14 @@ pub struct BiophysicalStepReport {
     pub relative_sdi: f64,
     /// Stand-level mean climate growth multiplier (for `FluxAxis::Climate` coupling).
     pub stand_climate_multiplier: f64,
+    /// Closing standing dead snag fuel load (t/ha dry wood) carried into future wildfire steps.
+    pub standing_dead_fuel_t_ha: f64,
+    /// Closing downed coarse woody slash fuel load (t/ha dry wood) from windthrow & ice.
+    pub downed_woody_fuel_t_ha: f64,
+    /// Stand TPA-weighted mean Non-Structural Carbohydrate (NSC) carbon reserve (`[0, 1]`).
+    pub mean_nsc_reserve: f64,
+    /// Stand TPA-weighted mean xylem hydraulic embolism (`PLC ∈ [0, 1]`).
+    pub mean_hydraulic_plc: f64,
     pub trees: Vec<BiophysicalTreeStep>,
 }
 
@@ -280,10 +337,11 @@ impl BiophysicalStandModel {
         // 1. Ocean-atmosphere teleconnections (Gulf Stream, AMO, ENSO, NAO, PDO).
         let tele = evaluate_teleconnections(self.site.region, &drivers.ocean)?;
 
-        // 2. Opening stand metrics (BA, TPA, SDI, opening LAI estimate for interception).
+        // 2. Opening stand metrics (BA, TPA, SDI, opening LAI & canopy fog capture estimate).
         let mut opening_ba = 0.0_f64;
         let mut opening_tpa = 0.0_f64;
         let mut sdi_max_weighted = 0.0_f64;
+        let mut fog_capture_weighted = 0.0_f64;
         let mut approx_lai = 0.0_f64;
         for (rec, sp) in records.iter().zip(profiles.iter().copied()) {
             if rec.tpa <= 0.0 {
@@ -295,6 +353,7 @@ impl BiophysicalStandModel {
             opening_ba += ba_i;
             opening_tpa += tpa;
             sdi_max_weighted += sp.sdi_max * ba_i;
+            fog_capture_weighted += sp.fog_capture_efficiency * ba_i;
             let cr_f = (f64::from(rec.cr_pct) / 100.0).clamp(0.05, 1.0);
             approx_lai += sp.leaf_area_m2(d * IN_TO_CM, cr_f) * tpa / 4_046.856_422_4;
         }
@@ -309,16 +368,25 @@ impl BiophysicalStandModel {
         } else {
             450.0
         };
+        let stand_fog_capture = if opening_ba > 0.0 {
+            (fog_capture_weighted / opening_ba).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let relative_sdi = (stand_sdi / eff_sdi_max).clamp(0.0, 2.0);
 
-        // 3. Coupled 12-month topographic hydrology, soil water, drought, floods, heat, cold spells.
-        let hydro = solve_stand_hydrology(
+        // 3. Coupled 12-month topographic hydrology, snowpack SWE, fog drip, drought, floods, heat, cold spells.
+        let hydro = solve_stand_hydrology_with_state(
             &self.site,
             &self.microclimate,
             &drivers.climate,
             &tele,
             approx_lai,
-            staged_state.soil_water_mm,
+            HydrologyOpeningState {
+                soil_water_mm: staged_state.soil_water_mm,
+                snowpack_swe_mm: staged_state.snowpack_swe_mm,
+                stand_fog_capture,
+            },
         )?;
 
         // 4. 3D vertical Beer–Lambert PAR & 8-sector phototropism solver.
@@ -379,28 +447,38 @@ impl BiophysicalStandModel {
             let h_ft = f64::from(rec.ht_ft).max(1.5);
             let h_m = h_ft * FT_TO_M;
 
-            // NPP from absorbed PAR × species quantum efficiency × climate × light × crowding × aging.
+            // NPP from absorbed PAR × species quantum efficiency × climate × light × hydraulic conductance × crowding × aging.
             let size_ratio = (h_m / sp.max_height_m).clamp(0.0, 0.995);
             let age_hydraulic_mod = (1.0 - 0.68 * det::pow(size_ratio, 2.6)).clamp(0.18, 1.0);
             let pre_stress = staged_state.predisposition.get(&rec.rec_id).copied().unwrap_or(0.0);
+            let prev_plc = staged_state.hydraulic_plc.get(&rec.rec_id).copied().unwrap_or(0.0);
+            let prev_nsc = staged_state.nsc_reserve.get(&rec.rec_id).copied().unwrap_or(0.80);
+            let plc_conductance = (1.0 - 0.72 * prev_plc).clamp(0.15, 1.0);
+            let nsc_buffer = (0.55 + 0.56 * prev_nsc).clamp(0.55, 1.12);
             let stress_carry = (1.0 - 0.35 * pre_stress).clamp(0.45, 1.0);
 
-            // Gross primary production -> net wood carbon (NPP ≈ 0.47 * GPP; stem allocation adjusted by light/shade).
+            // Gross primary production -> net wood carbon (NPP ≈ 0.47 * GPP; stem allocation adjusted by light, drought, & wind).
             let gpp_kg =
                 (light.absorbed_par_mj_tree_yr * sp.quantum_efficiency_g_per_mj * 0.001)
                     * phys.climate_growth_modifier
                     * light.light_growth_modifier
+                    * plc_conductance
+                    * nsc_buffer
                     * crowding_mod
                     * age_hydraulic_mod
                     * stress_carry
                     * sp.growth_rate_index;
             let npp_kg = (0.47 * gpp_kg).max(0.0);
 
-            // Under heavy shading, trees shift relatively more carbon into height (shade avoidance / etiolation)
-            // and less into radial thickening!
+            // Dynamic root:shoot & shade-avoidance partitioning:
+            // - Under drought, trees shift carbon to fine roots (reducing above-ground stem share);
+            // - Under wind exposure (thigmomorphogenesis), trees shift height growth into radial buttress taper!
             let shade_factor = (1.0 - light.crown_par_frac.min(1.0)).clamp(0.0, 1.0);
-            let stem_alloc = (sp.stem_allocation_base * (0.85 + 0.25 * light.crown_par_frac.min(1.0)))
-                .clamp(0.25, 0.68);
+            let drought_root_shift = (1.0 - 0.18 * (hydro.drought_severity - 0.30).max(0.0)).clamp(0.82, 1.0);
+            let stem_alloc = (sp.stem_allocation_base
+                * (0.85 + 0.25 * light.crown_par_frac.min(1.0))
+                * drought_root_shift)
+                .clamp(0.22, 0.68);
             let stem_bio_inc_kg = npp_kg * stem_alloc;
             bio_inc_list.push(stem_bio_inc_kg);
 
@@ -411,11 +489,11 @@ impl BiophysicalStandModel {
             let curr_vol_m3 = (0.44 * (PI / 4.0) * stem_d_m * stem_d_m * h_m).max(0.0005);
 
             // Partition fractional volume gain `dV/V = 2*dD/D + dH/H` between height and diameter:
-            // young or shaded trees allocate a larger share to height (`shade_height_priority`),
-            // approaching asymptotic `max_height_m` smoothly.
+            // young or shaded trees allocate more to height; wind-exposed stems shift into radial taper!
             let ht_headroom = (1.0 - size_ratio).clamp(0.02, 1.0);
-            let ht_share = ((0.22 + 0.30 * ht_headroom)
+            let ht_share = (((0.22 + 0.30 * ht_headroom)
                 * (1.0 + 0.45 * shade_factor * (sp.shade_height_priority - 1.0)))
+                / light.thigmomorphogenesis_radial_boost)
                 .clamp(0.08, 0.65);
             let rel_vol_inc = (vol_inc_m3 / curr_vol_m3).clamp(0.0, 1.6);
 
@@ -447,25 +525,58 @@ impl BiophysicalStandModel {
             clim_mult_weighted += phys.climate_growth_modifier * f64::from(rec.tpa);
         }
 
-        // 6. Coupled multi-hazard disturbances (windthrow/hurricane/ice, fire, SPB/MPB/budworm/spongy moth).
+        // 6. Coupled multi-hazard disturbances with live dead-fuel & beetle-wave cascade feedbacks!
+        // Prior beetle snags & hurricane windthrow slash amplify wildfire intensity; prior windthrown
+        // pine phloem & fire-scorched pines amplify next-year bark beetle waves!
+        let mut effective_dist = drivers.disturbance;
+        let dead_fuel_boost = (staged_state.standing_dead_fuel_t_ha / 55.0).min(1.40)
+            + (staged_state.downed_woody_fuel_t_ha / 45.0).min(1.20);
+        if effective_dist.fire.burned && dead_fuel_boost > 0.0 {
+            effective_dist.fire.fuel_load_multiplier =
+                (effective_dist.fire.fuel_load_multiplier * (1.0 + dead_fuel_boost)).clamp(0.05, 5.0);
+        }
+        if staged_state.beetle_wave_carryover > 0.01 {
+            effective_dist.pests.spb_neighbor_contagion =
+                (effective_dist.pests.spb_neighbor_contagion + 0.65 * staged_state.beetle_wave_carryover)
+                    .clamp(0.0, 5.0);
+            effective_dist.pests.mpb_regional_pressure =
+                (effective_dist.pests.mpb_regional_pressure + 0.55 * staged_state.beetle_wave_carryover)
+                    .clamp(0.0, 5.0);
+        }
+
         let dist_inputs: Vec<TreeDisturbanceInput<'_>> = records
             .iter()
             .zip(profiles.iter().copied())
             .enumerate()
-            .map(|(i, (rec, sp))| TreeDisturbanceInput {
-                rec_id: rec.rec_id,
-                species: sp,
-                dbh_in: f64::from(rec.dbh_in),
-                ht_ft: f64::from(rec.ht_ft),
-                tpa: f64::from(rec.tpa),
-                cr_pct: canopy.trees[i].updated_cr_pct,
-                phototropism: canopy.trees[i].phototropism,
-                growth_vigor: vigors[i],
-                prior_predisposition: staged_state
+            .map(|(i, (rec, sp))| {
+                let base_pre = staged_state
                     .predisposition
                     .get(&rec.rec_id)
                     .copied()
-                    .unwrap_or(0.0),
+                    .unwrap_or(0.0);
+                let plc = staged_state
+                    .hydraulic_plc
+                    .get(&rec.rec_id)
+                    .copied()
+                    .unwrap_or(0.0);
+                let nsc = staged_state
+                    .nsc_reserve
+                    .get(&rec.rec_id)
+                    .copied()
+                    .unwrap_or(0.80);
+                // Xylem embolism and low carbohydrate reserves directly weaken pine resin defenses!
+                let eff_pre = (base_pre + 0.40 * plc + 0.30 * (0.80 - nsc).max(0.0)).clamp(0.0, 1.0);
+                TreeDisturbanceInput {
+                    rec_id: rec.rec_id,
+                    species: sp,
+                    dbh_in: f64::from(rec.dbh_in),
+                    ht_ft: f64::from(rec.ht_ft),
+                    tpa: f64::from(rec.tpa),
+                    cr_pct: canopy.trees[i].updated_cr_pct,
+                    phototropism: canopy.trees[i].phototropism,
+                    growth_vigor: vigors[i],
+                    prior_predisposition: eff_pre,
+                }
             })
             .collect();
         let disturbances = evaluate_disturbances(
@@ -474,13 +585,16 @@ impl BiophysicalStandModel {
             &self.microclimate,
             &hydro,
             &tele,
-            &drivers.disturbance,
+            &effective_dist,
         )?;
 
-        // 7. Combine background, self-thinning, shade-starvation, abiotic stress, and disturbance mortality.
+        // 7. Combine background, self-thinning, shade-starvation, carbon-starvation, hydraulic-failure,
+        // abiotic stress, and disturbance mortality; evolve persistent NSC, PLC, fuel, and pest state.
         let mut tree_steps = Vec::with_capacity(records.len());
         let mut closing_ba = 0.0_f64;
         let mut closing_tpa = 0.0_f64;
+        let mut nsc_weighted_sum = 0.0_f64;
+        let mut plc_weighted_sum = 0.0_f64;
 
         for (i, (rec, sp)) in records.iter().zip(profiles.iter().copied()).enumerate() {
             let light = canopy.trees[i];
@@ -506,6 +620,8 @@ impl BiophysicalStandModel {
                     five_year_ht_inc_ft: 0.0,
                     annual_mortality_prob: 0.0,
                     stem_biomass_inc_kg: 0.0,
+                    nsc_reserve: 0.0,
+                    hydraulic_plc: 1.0,
                     foliage_health: 0.0,
                     crown_par_frac: 0.0,
                     foraging_light_gain: 0.0,
@@ -516,6 +632,36 @@ impl BiophysicalStandModel {
                 });
                 continue;
             }
+
+            // Evolve per-tree xylem hydraulic conductivity loss (PLC) and NSC carbon store!
+            let prev_plc = staged_state.hydraulic_plc.get(&rec.rec_id).copied().unwrap_or(0.0);
+            let prev_nsc = staged_state.nsc_reserve.get(&rec.rec_id).copied().unwrap_or(0.80);
+            let freeze_plc = 0.55 * (1.0 - det::exp(-phys.freeze_mortality_hazard));
+            let acute_plc = phys.hydraulic_plc_increment.max(freeze_plc);
+            // New annual sapwood rings gradually restore hydraulic conductivity in vigorous trees.
+            let xylem_repair = (0.38 * vigors[i] * dt_years).clamp(0.02, 0.72);
+            let next_plc = (prev_plc * (1.0 - xylem_repair)).max(acute_plc).clamp(0.0, 0.99);
+
+            let plc_cond = (1.0 - 0.72 * next_plc).clamp(0.15, 1.0);
+            let c_supply = phys.climate_growth_modifier * light.light_growth_modifier * plc_cond;
+            let c_demand = 0.24
+                + 0.14 * hydro.drought_severity
+                + 0.30 * (f64::from(dist.crown_loss_pct) / 80.0);
+            let next_nsc = (prev_nsc + 0.38 * (c_supply - c_demand) * dt_years).clamp(0.02, 1.0);
+
+            // Hydraulic failure (> 78% xylem cavitation) and carbon starvation (NSC < 20%) hazards!
+            let hydraulic_failure_hazard = if next_plc > 0.78 {
+                let ex = (next_plc - 0.78) / 0.22;
+                0.85 * ex * ex
+            } else {
+                0.0
+            };
+            let carbon_starvation_hazard = if next_nsc < 0.20 {
+                let ex = (0.20 - next_nsc) / 0.20;
+                0.90 * ex * ex
+            } else {
+                0.0
+            };
 
             // Background longevity mortality (`~1.5 / longevity` baseline + senescence above 75% max size).
             let h_ratio = (opening_h * FT_TO_M / sp.max_height_m).clamp(0.0, 1.2);
@@ -539,7 +685,9 @@ impl BiophysicalStandModel {
             let abiotic_hazard = phys.drought_mortality_hazard
                 + phys.flood_mortality_hazard
                 + phys.freeze_mortality_hazard
-                + phys.heat_mortality_hazard;
+                + phys.heat_mortality_hazard
+                + hydraulic_failure_hazard
+                + carbon_starvation_hazard;
             let continuous_hazard = (bg_hazard + comp_hazard + shade_hazard + abiotic_hazard).max(0.0);
             let continuous_surv = det::exp(-continuous_hazard * dt_years);
 
@@ -566,7 +714,7 @@ impl BiophysicalStandModel {
             // Determine dominant damage tag including abiotic stress when disturbance was quiet.
             let mut final_damage = dist.packed_damage;
             let abiotic_peaks: [(u8, f64); 4] = [
-                (HAZARD_DROUGHT, phys.drought_mortality_hazard),
+                (HAZARD_DROUGHT, phys.drought_mortality_hazard + hydraulic_failure_hazard),
                 (HAZARD_FLOOD_ANOXIA, phys.flood_mortality_hazard),
                 (HAZARD_FREEZE_EMBOLISM, phys.freeze_mortality_hazard),
                 (HAZARD_HEATWAVE, phys.heat_mortality_hazard),
@@ -586,22 +734,29 @@ impl BiophysicalStandModel {
             }
 
             // Compute visual foliage health `[0, 1]` for photorealistic rendering:
-            // `1.0` = healthy deep green; drops with SPB/MPB red-top attack, fire scorch,
-            // drought yellowing, flood chlorosis, or severe defoliation!
+            // `1.0` = healthy deep green; drops with SPB/MPB/HWA attack, fire scorch,
+            // drought cavitation, low NSC, flood chlorosis, or severe defoliation!
             let foliage_health = (1.0
                 - 0.85 * dist.spb_kill_prob
                 - 0.85 * dist.mpb_kill_prob
+                - 0.80 * dist.hwa_kill_prob
                 - 0.75 * dist.fire_kill_prob
                 - 0.55 * (f64::from(dist.crown_loss_pct) / 80.0)
-                - 0.45 * (1.0 - phys.drought_modifier)
+                - 0.40 * (1.0 - phys.drought_modifier)
+                - 0.35 * next_plc
+                - 0.25 * (0.50 - next_nsc).max(0.0)
                 - 0.45 * (1.0 - phys.flood_growth_modifier))
                 .clamp(0.05, 1.0);
 
             closing_ba += K_BA * closing_d * closing_d * closing_t;
             closing_tpa += closing_t;
+            nsc_weighted_sum += next_nsc * closing_t;
+            plc_weighted_sum += next_plc * closing_t;
 
             staged_state.phototropism.insert(rec.rec_id, light.phototropism);
             staged_state.predisposition.insert(rec.rec_id, dist.next_predisposition);
+            staged_state.nsc_reserve.insert(rec.rec_id, next_nsc);
+            staged_state.hydraulic_plc.insert(rec.rec_id, next_plc);
 
             tree_steps.push(BiophysicalTreeStep {
                 rec_id: rec.rec_id,
@@ -618,6 +773,8 @@ impl BiophysicalStandModel {
                 five_year_ht_inc_ft: ht5_list[i],
                 annual_mortality_prob,
                 stem_biomass_inc_kg: bio_inc_list[i],
+                nsc_reserve: next_nsc,
+                hydraulic_plc: next_plc,
                 foliage_health,
                 crown_par_frac: light.crown_par_frac,
                 foraging_light_gain: light.foraging_light_gain,
@@ -628,14 +785,52 @@ impl BiophysicalStandModel {
             });
         }
 
+        // Update stand-level multi-year fuel & pest wave memory (wildfire consumes surface/snag fuel!).
+        let burn_consume = if effective_dist.fire.burned { 0.65 } else { 0.0 };
+        let snag_decay = (0.10 * dt_years).clamp(0.0, 0.5);
+        let slash_decay = (0.15 * dt_years).clamp(0.0, 0.6);
+        staged_state.standing_dead_fuel_t_ha = (staged_state.standing_dead_fuel_t_ha
+            * (1.0 - burn_consume)
+            * (1.0 - snag_decay)
+            + disturbances.added_standing_dead_fuel_t_ha)
+            .clamp(0.0, 260.0);
+        staged_state.downed_woody_fuel_t_ha = (staged_state.downed_woody_fuel_t_ha
+            * (1.0 - burn_consume * 0.85)
+            * (1.0 - slash_decay)
+            + disturbances.added_downed_woody_fuel_t_ha)
+            .clamp(0.0, 260.0);
+        // Storm-felled pine phloem & scorched hosts build next-year bark beetle wave momentum
+        // (suppressed if an extreme winter freeze killed the overwintering brood!).
+        let beetle_thermal_gate = disturbances
+            .spb_winter_survival
+            .max(disturbances.mpb_winter_survival);
+        staged_state.beetle_wave_carryover = ((staged_state.beetle_wave_carryover * 0.52
+            + 0.55 * disturbances.windthrow_beetle_breeding_pulse
+            + 0.40 * disturbances.fire_scorch_beetle_attractant)
+            * beetle_thermal_gate)
+            .clamp(0.0, 2.0);
+
         staged_state.soil_water_mm = hydro.closing_soil_water_mm;
+        staged_state.snowpack_swe_mm = hydro.closing_snowpack_swe_mm;
         staged_state.elapsed_years = staged_state.elapsed_years.saturating_add(1);
+        let standing_dead_fuel_t_ha = staged_state.standing_dead_fuel_t_ha;
+        let downed_woody_fuel_t_ha = staged_state.downed_woody_fuel_t_ha;
         *state = staged_state;
 
         let stand_climate_multiplier = if opening_tpa > 0.0 {
             (clim_mult_weighted / opening_tpa).clamp(0.0, 2.0)
         } else {
             1.0
+        };
+        let mean_nsc_reserve = if closing_tpa > 0.0 {
+            (nsc_weighted_sum / closing_tpa).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let mean_hydraulic_plc = if closing_tpa > 0.0 {
+            (plc_weighted_sum / closing_tpa).clamp(0.0, 1.0)
+        } else {
+            0.0
         };
 
         Ok(BiophysicalStepReport {
@@ -652,8 +847,107 @@ impl BiophysicalStandModel {
             closing_tpa,
             relative_sdi,
             stand_climate_multiplier,
+            standing_dead_fuel_t_ha,
+            downed_woody_fuel_t_ha,
+            mean_nsc_reserve,
+            mean_hydraulic_plc,
             trees: tree_steps,
         })
+    }
+
+    /// Deterministically spawn natural post-disturbance & canopy-gap regeneration cohorts
+    /// (serotinous post-fire seedlings, root/stump resprouts, and sunlit gap recruits) into
+    /// `records` and `state`, bounded by `max_cohorts`.
+    pub fn spawn_regeneration_cohorts(
+        &self,
+        records: &mut Vec<TreeRecord>,
+        state: &mut BiophysicalStandState,
+        report: &BiophysicalStepReport,
+        max_cohorts: usize,
+    ) -> Vec<TreeRecord> {
+        let mut spawned = Vec::new();
+        if records.len() >= max_cohorts {
+            return spawned;
+        }
+        let mut candidate_species: Vec<(u16, f32, f32, f32, u8)> = Vec::new();
+
+        // 1. Serotinous post-fire cone rain (lodgepole pine / jack pine)!
+        if report.disturbances.post_fire_serotiny_pulse >= 0.08 {
+            for t in &report.trees {
+                if let Ok(sp) = self.species_profile(t.species)
+                    && sp.fire_regen == FireRegenStrategy::SerotinousConeBank
+                {
+                    let pulse = report.disturbances.post_fire_serotiny_pulse as f32;
+                    candidate_species.push((sp.species.0, 1.4, 9.5, (14.0 * pulse).clamp(4.0, 24.0), 78));
+                    break;
+                }
+            }
+        }
+
+        // 2. Vigorous post-fire / windthrow basal & root-sucker resprouts (aspen, redwood, oaks, sweetgum)!
+        if report.disturbances.post_fire_resprout_pulse >= 0.08 {
+            for t in &report.trees {
+                if let Ok(sp) = self.species_profile(t.species)
+                    && sp.fire_regen == FireRegenStrategy::Resprouter
+                {
+                    let pulse = report.disturbances.post_fire_resprout_pulse as f32;
+                    candidate_species.push((sp.species.0, 1.6, 12.5, (12.0 * pulse).clamp(4.0, 20.0), 74));
+                    break;
+                }
+            }
+        }
+
+        // 3. Sunlit canopy-gap natural recruitment when disturbance opens the stand!
+        if report.canopy.understory_par_frac >= 0.22 && report.closing_ba_ft2_ac < 130.0 {
+            for sp in crate::biophysical::species::species_in_region(self.site.region) {
+                if report.canopy.understory_par_frac >= 0.35 || sp.shade_tolerance >= 0.65 {
+                    let already = candidate_species.iter().any(|c| c.0 == sp.species.0);
+                    if !already {
+                        candidate_species.push((sp.species.0, 1.5, 10.5, 8.0, 72));
+                        if candidate_species.len() >= 3 {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        let year_word = state.elapsed_years;
+        for (k, (spcd, dbh, ht, tpa, cr)) in candidate_species.into_iter().enumerate() {
+            if records.len() >= max_cohorts {
+                break;
+            }
+            let rec_id = state.next_rec_id;
+            state.next_rec_id = state.next_rec_id.saturating_add(1);
+            let blk = philox4x32_10(
+                [rec_id, year_word, k as u32, 0x5245_474E],
+                [0xC0DE, 0x7EED],
+            );
+            let ux = f64::from(blk[0]) / f64::from(u32::MAX);
+            let uy = f64::from(blk[1]) / f64::from(u32::MAX);
+            // Place sapling inside the plot's sunlit gap zone `[-18, +18] m`.
+            let x_m = -18.0 + 36.0 * ux;
+            let y_m = -18.0 + 36.0 * uy;
+
+            let rec = TreeRecord {
+                rec_id,
+                species: spcd,
+                origin: PackedOrigin::new(TreeOrigin::Natural, 0).expect("valid natural origin"),
+                dbh_in: dbh,
+                ht_ft: ht,
+                tpa,
+                cr_pct: cr,
+                defect: 0,
+                damage: 0,
+            };
+            state.phototropism.insert(rec_id, TreePhototropism::upright(x_m, y_m));
+            state.predisposition.insert(rec_id, 0.0);
+            state.nsc_reserve.insert(rec_id, 0.74);
+            state.hydraulic_plc.insert(rec_id, 0.0);
+            records.push(rec);
+            spawned.push(rec);
+        }
+        spawned
     }
 
     /// Bind biophysical step outputs directly into `fforest-growth`'s native [`BoundFiveYearTerms`]
@@ -900,6 +1194,7 @@ impl GrowthModel for BiophysicalClimateMember {
 pub struct TreeRenderSnapshot {
     pub rec_id: u32,
     pub species: u16,
+    pub crown_form: u8,
     pub x_m: f64,
     pub y_m: f64,
     pub dbh_m: f64,
@@ -911,7 +1206,10 @@ pub struct TreeRenderSnapshot {
     pub crown_offset_x_m: f64,
     pub crown_offset_y_m: f64,
     pub sector_reach_ratio: [f64; 8],
+    pub compression_wood_frac: f64,
     pub crown_par_frac: f64,
+    pub nsc_reserve: f64,
+    pub hydraulic_plc: f64,
     pub foliage_health: f64,
     pub damage_hazard: u8,
     pub damage_severity: u8,
@@ -932,20 +1230,28 @@ pub struct BiophysicalRenderFrame {
     pub soil_moisture_mean: f64,
     pub drought_severity: f64,
     pub growing_flood_days: f64,
+    pub peak_snowpack_swe_mm: f64,
+    pub annual_fog_drip_mm: f64,
     pub effective_gust_m_s: f64,
     pub wind_from_azimuth_deg: f64,
     pub ice_radial_mm: f64,
     pub fire_intensity_kw_m: f64,
     pub fire_scorch_height_m: f64,
+    pub standing_dead_fuel_t_ha: f64,
+    pub downed_woody_fuel_t_ha: f64,
     pub spb_stand_hazard: f64,
     pub spb_winter_survival: f64,
+    pub hwa_winter_survival: f64,
     pub effective_abs_tmin_c: f64,
     pub effective_abs_tmax_c: f64,
     pub gulf_stream_sst_anom_c: f64,
     pub nao_index: f64,
     pub enso_oni_c: f64,
     pub stand_lai: f64,
+    pub understory_par_frac: f64,
     pub mean_stem_lean_deg: f64,
+    pub mean_nsc_reserve: f64,
+    pub mean_hydraulic_plc: f64,
     pub closing_ba_ft2_ac: f64,
     pub trees: Vec<TreeRenderSnapshot>,
 }
@@ -970,6 +1276,7 @@ impl BiophysicalRenderFrame {
                 TreeRenderSnapshot {
                     rec_id: t.rec_id,
                     species: t.species.0,
+                    crown_form: sp.crown_form.code(),
                     x_m: t.phototropism.x_m,
                     y_m: t.phototropism.y_m,
                     dbh_m: t.closing_dbh_in * IN_TO_CM * 0.01,
@@ -981,7 +1288,10 @@ impl BiophysicalRenderFrame {
                     crown_offset_x_m: t.phototropism.crown_offset_x_m,
                     crown_offset_y_m: t.phototropism.crown_offset_y_m,
                     sector_reach_ratio: t.phototropism.sector_reach_ratio,
+                    compression_wood_frac: t.phototropism.compression_wood_frac,
                     crown_par_frac: t.crown_par_frac,
+                    nsc_reserve: t.nsc_reserve,
+                    hydraulic_plc: t.hydraulic_plc,
                     foliage_health: t.foliage_health,
                     damage_hazard: t.final_damage.hazard(),
                     damage_severity: t.final_damage.severity(),
@@ -1001,20 +1311,28 @@ impl BiophysicalRenderFrame {
             soil_moisture_mean,
             drought_severity: report.hydrology.drought_severity,
             growing_flood_days: report.hydrology.growing_season_flood_days,
+            peak_snowpack_swe_mm: report.hydrology.peak_snowpack_swe_mm,
+            annual_fog_drip_mm: report.hydrology.annual_fog_drip_mm,
             effective_gust_m_s: report.disturbances.effective_gust_m_s,
             wind_from_azimuth_deg: drivers.disturbance.storm.wind_from_azimuth_deg,
             ice_radial_mm: drivers.disturbance.storm.ice_radial_mm,
             fire_intensity_kw_m: report.disturbances.effective_fireline_intensity_kw_m,
             fire_scorch_height_m: report.disturbances.fire_scorch_height_m,
+            standing_dead_fuel_t_ha: report.standing_dead_fuel_t_ha,
+            downed_woody_fuel_t_ha: report.downed_woody_fuel_t_ha,
             spb_stand_hazard: report.disturbances.spb_stand_hazard,
             spb_winter_survival: report.disturbances.spb_winter_survival,
+            hwa_winter_survival: report.disturbances.hwa_winter_survival,
             effective_abs_tmin_c: report.hydrology.effective_abs_tmin_c,
             effective_abs_tmax_c: report.hydrology.effective_abs_tmax_c,
             gulf_stream_sst_anom_c: drivers.ocean.gulf_stream_sst_anom_c,
             nao_index: drivers.ocean.nao_index,
             enso_oni_c: drivers.ocean.enso_oni_c,
             stand_lai: report.canopy.stand_lai,
+            understory_par_frac: report.canopy.understory_par_frac,
             mean_stem_lean_deg: report.canopy.mean_stem_lean_deg,
+            mean_nsc_reserve: report.mean_nsc_reserve,
+            mean_hydraulic_plc: report.mean_hydraulic_plc,
             closing_ba_ft2_ac: report.closing_ba_ft2_ac,
             trees,
         }
@@ -1027,6 +1345,8 @@ impl BiophysicalRenderFrame {
             .iter()
             .map(|t| {
                 obj([
+                    ("compression_wood_frac", t.compression_wood_frac.to_value()),
+                    ("crown_form", u64::from(t.crown_form).to_value()),
                     ("crown_offset_x_m", t.crown_offset_x_m.to_value()),
                     ("crown_offset_y_m", t.crown_offset_y_m.to_value()),
                     ("crown_par_frac", t.crown_par_frac.to_value()),
@@ -1036,7 +1356,9 @@ impl BiophysicalRenderFrame {
                     ("dbh_m", t.dbh_m.to_value()),
                     ("foliage_health", t.foliage_health.to_value()),
                     ("height_m", t.height_m.to_value()),
+                    ("hydraulic_plc", t.hydraulic_plc.to_value()),
                     ("live_crown_frac", t.live_crown_frac.to_value()),
+                    ("nsc_reserve", t.nsc_reserve.to_value()),
                     ("rec_id", u64::from(t.rec_id).to_value()),
                     (
                         "sector_reach_ratio",
@@ -1053,8 +1375,10 @@ impl BiophysicalRenderFrame {
             .collect();
 
         let root = obj([
+            ("annual_fog_drip_mm", self.annual_fog_drip_mm.to_value()),
             ("aspect_deg", self.aspect_deg.to_value()),
             ("closing_ba_ft2_ac", self.closing_ba_ft2_ac.to_value()),
+            ("downed_woody_fuel_t_ha", self.downed_woody_fuel_t_ha.to_value()),
             ("drought_severity", self.drought_severity.to_value()),
             ("effective_abs_tmax_c", self.effective_abs_tmax_c.to_value()),
             ("effective_abs_tmin_c", self.effective_abs_tmin_c.to_value()),
@@ -1068,18 +1392,27 @@ impl BiophysicalRenderFrame {
                 "gulf_stream_sst_anom_c",
                 self.gulf_stream_sst_anom_c.to_value(),
             ),
+            ("hwa_winter_survival", self.hwa_winter_survival.to_value()),
             ("ice_radial_mm", self.ice_radial_mm.to_value()),
             ("latitude_deg", self.latitude_deg.to_value()),
+            ("mean_hydraulic_plc", self.mean_hydraulic_plc.to_value()),
+            ("mean_nsc_reserve", self.mean_nsc_reserve.to_value()),
             ("mean_stem_lean_deg", self.mean_stem_lean_deg.to_value()),
             ("nao_index", self.nao_index.to_value()),
+            ("peak_snowpack_swe_mm", self.peak_snowpack_swe_mm.to_value()),
             ("region", self.region.to_value()),
             ("slope_ratio", self.slope_ratio.to_value()),
             ("soil_moisture_mean", self.soil_moisture_mean.to_value()),
             ("spb_stand_hazard", self.spb_stand_hazard.to_value()),
             ("spb_winter_survival", self.spb_winter_survival.to_value()),
             ("stand_lai", self.stand_lai.to_value()),
+            (
+                "standing_dead_fuel_t_ha",
+                self.standing_dead_fuel_t_ha.to_value(),
+            ),
             ("trees", Value::Array(tree_vals)),
             ("twi", self.twi.to_value()),
+            ("understory_par_frac", self.understory_par_frac.to_value()),
             (
                 "wind_from_azimuth_deg",
                 self.wind_from_azimuth_deg.to_value(),

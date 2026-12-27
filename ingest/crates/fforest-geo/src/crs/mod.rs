@@ -469,6 +469,14 @@ impl ProjectionImpl {
             Self::Tm(p) => p.inverse(easting, northing),
         }
     }
+
+    fn convergence_deg(&self, lon_deg: f64, lat_deg: f64) -> f64 {
+        match self {
+            Self::Albers(p) => p.convergence_deg(lon_deg, lat_deg),
+            Self::Lcc2Sp(p) => p.convergence_deg(lon_deg, lat_deg),
+            Self::Tm(p) => p.convergence_deg(lon_deg, lat_deg),
+        }
+    }
 }
 
 fn require_param_f64(row: &CrsRow, code: &str) -> Result<f64, Refusal> {
@@ -836,6 +844,25 @@ impl RasterTransformMap {
     pub fn receipt(&self) -> &TransformReceipt {
         self.xform.receipt()
     }
+}
+
+/// Deterministic grid-north → true-north convergence in `10^-4` degree (`true_bearing = grid - c`,
+/// IEEE half-to-even rounding) at `(easting_m, northing_m)` in an admitted CRS (`BD-137` Scope §9).
+pub fn convergence_e4_at(
+    registry: &Registry,
+    crs: &EpsgCode,
+    easting_m: f64,
+    northing_m: f64,
+) -> Result<i32, Refusal> {
+    let row = admit_horizontal(crs, registry)?;
+    if row.kind != CrsKind::Projected {
+        return Ok(0);
+    }
+    let proj = ProjectionImpl::from_row(row)?;
+    let [lon_deg, lat_deg] = proj.inverse(easting_m, northing_m)?;
+    let conv_deg = proj.convergence_deg(lon_deg, lat_deg);
+    let e4_i64 = quantize_mm_direct(conv_deg * 10_000.0)?;
+    i32::try_from(e4_i64).map_err(|_| ref_132("geo.crs.convergence.overflow"))
 }
 
 impl ToSourcePixel for RasterTransformMap {

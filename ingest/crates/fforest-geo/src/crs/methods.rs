@@ -181,6 +181,12 @@ impl Albers9822 {
         };
         Ok([lon * RAD_TO_DEG, phi * RAD_TO_DEG])
     }
+
+    /// Grid-north → true-north convergence in degrees (`true_bearing = grid_bearing - c`).
+    /// For a northern cone (`n > 0`), east of `lon0` meridians tilt west of grid north so `c < 0`.
+    pub fn convergence_deg(&self, lon_deg: f64, _lat_deg: f64) -> f64 {
+        -self.n * wrap_lon_rad(lon_deg * DEG_TO_RAD - self.lon0) * RAD_TO_DEG
+    }
 }
 
 // ----------------------------------------------------------------------------- EPSG:9802 Lambert Conic Conformal 2SP
@@ -290,6 +296,11 @@ impl Lcc2Sp9802 {
             }
         }
         Ok([lon * RAD_TO_DEG, phi * RAD_TO_DEG])
+    }
+
+    /// Grid-north → true-north convergence in degrees (`true_bearing = grid_bearing - c`).
+    pub fn convergence_deg(&self, lon_deg: f64, _lat_deg: f64) -> f64 {
+        -self.n * wrap_lon_rad(lon_deg * DEG_TO_RAD - self.lon0) * RAD_TO_DEG
     }
 }
 
@@ -463,6 +474,14 @@ impl TransverseMercator9807 {
         let phi = det_atan(tau);
         let lon = wrap_lon_rad(self.lon0 + dlon);
         Ok([lon * RAD_TO_DEG, phi * RAD_TO_DEG])
+    }
+
+    /// Grid-north → true-north convergence in degrees (`true_bearing = grid_bearing - c`).
+    /// Uses spherical-exact `atan(tan(dlon) * sin(phi))` via L-02 deterministic transcendentals.
+    pub fn convergence_deg(&self, lon_deg: f64, lat_deg: f64) -> f64 {
+        let dlon = wrap_lon_rad(lon_deg * DEG_TO_RAD - self.lon0);
+        let phi = lat_deg * DEG_TO_RAD;
+        -det_atan(det_tan(dlon) * det_sin(phi)) * RAD_TO_DEG
     }
 }
 

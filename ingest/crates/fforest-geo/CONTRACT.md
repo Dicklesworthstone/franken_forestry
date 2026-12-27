@@ -92,9 +92,10 @@ The origin names, signatures and bytes are kept.
 - `crs`: `EpsgCode`, `VerticalSpec`, `Direction`, `CrsKind`, `AxisOrder`, `ParamRow`, `CrsRow`, `OperationRow`,
   `Registry`, `INITIAL_CRS_TOML`, `TransformReceipt`, `Stage4Counts`, `FeatureMm`, `LayerMm`, `CompiledTransform`,
   `RasterTransformMap`, `admit_horizontal`, `admit_horizontal_vector`, `admit_horizontal_raster`,
-  `admit_vertical`, `project_layer`, `quantize_mm`, `quantize_mm_direct`, `stage4_receipt_row`,
-  `parse_decimal_ratio`, `parse_dms_exact_ratio`, `parse_param_ratio`, `is_valid_epsg_string`, `det_math::*`, and
-  `methods::{Ellipsoid, Albers9822, Lcc2Sp9802, TransverseMercator9807, geocentric_translate}`.
+  `admit_vertical`, `project_layer`, `quantize_mm`, `quantize_mm_direct`, `convergence_e4_at`,
+  `stage4_receipt_row`, `parse_decimal_ratio`, `parse_dms_exact_ratio`, `parse_param_ratio`,
+  `is_valid_epsg_string`, `det_math::*`, and `methods::{Ellipsoid, Albers9822, Lcc2Sp9802,
+  TransverseMercator9807, geocentric_translate}`.
 
 ### vector::overlay (partial BD-137)
 

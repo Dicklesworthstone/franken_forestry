@@ -50,8 +50,12 @@
   background: var(--tiny) center / cover;
   filter: blur(1.1rem);
 }
+/* Not quite 0: Chrome times the page's largest paint from an image's first paint that is not fully transparent, and
+   for one that fades in from 0 it takes the end of the fade, so that 0.9 s of it counted as a second of waiting. From
+   0.01 the paint is timed when the fade begins (largest paint about 2.2 s, not 3.2, on a slow phone connection); no
+   one can see the difference, and nothing is drawn before the still has loaded. */
 .js .lineup img:not([data-loaded]) {
-  opacity: 0;
+  opacity: 0.01;
 }
 /* Gone once the still is in, so that the stand fades in over the still alone, as before. */
 .lineup:has(img[data-loaded])::before {

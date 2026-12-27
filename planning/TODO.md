@@ -1340,6 +1340,17 @@ and a zip of the source.
   change: the whole page scrolled in WebKit at phone size, 2,336 frames of
   video, no flashes (the one flagged was this note, raised by the test's
   mouse left over the page).
+- [x] Time the home page's largest paint from when its still starts to show.
+  Chrome takes an image that fades in from transparent as painted only when
+  its fade ends, so the still's 0.9 s fade counted as waiting: on a phone as
+  Lighthouse models one (CPU slowed 4x, 1.6 Mbps, 150 ms), largest paint
+  3.1 to 3.3 s live, 2.5 to 2.7 with a 0.3 s fade, 2.15 with none. Starting
+  the still at 1% instead of 0 changes no pixel (the old and new heroes
+  match with the still missing, half loaded and loaded, in Chrome and WebKit)
+  and brings it to 2.0 to 2.3 s, inside the 2.5 s Google calls good. Also
+  measured, no change: every slider dragged end to end with the CPU slowed
+  4x answers within 125 ms (the map's redraw is the heaviest, about 15 ms
+  at full speed; drawing it in batches was slower and not the same picture).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

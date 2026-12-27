@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { BufferGeometry } from "three";
+import { tractor, tractoring, trailer, trailing } from "../machines/fleet";
 import { Piece } from "../machines/parts";
 import { outfit, outfitting, trailerBody, trailering } from "../machines/truck";
 import { Kit } from "./kit";
@@ -47,4 +48,12 @@ test("the truck's fittings and trailer body made a part at a time, turn about, a
   same(fit.build(), a.build());
   same(body.build(), b.build());
   same(bare.build(), c.build());
+});
+
+test("the haul's tractor and trailer made a part at a time, turn about, are the ones made at once", () => {
+  const [cab, bed] = [new Piece(), new Piece()];
+  const turns = turnAbout([tractoring(cab), trailing(bed)]);
+  expect(turns).toBeGreaterThan(4);
+  same(cab.build(), tractor().build());
+  same(bed.build(), trailer().build());
 });

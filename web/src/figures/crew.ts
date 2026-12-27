@@ -76,8 +76,12 @@ export async function logLoader({ scene, solid, small, rest }: Site, cut: Cutter
     for (let p: Object3D | null = o; p; p = p.parent) moves ||= p === rig.turning;
     if (o instanceof Mesh && !moves) under.push(o);
   });
+  // The two welds and what came after them took 60 to 90 ms in one turn at phone size with the processor slowed four
+  // times.
   weld(rig.root, under);
+  await rest();
   weld(rig.turning, rig.turning.children.filter((o): o is Mesh => o instanceof Mesh));
+  await rest();
 
   /* One log drawn for all of them. Every log here has the same taper. */
   const kit = new Kit();
@@ -218,22 +222,29 @@ export async function skidder({ scene, solid, small, deck, rest }: Site, line: {
     scene.add(mesh);
     return mesh;
   };
-  const [nose, tail] = [make(shape(front())), make(shape(rear()))];
+  // A part or two a turn: in three turns the skidder took 60 to 97 ms each at phone size with the processor slowed four
+  // times.
+  const nose = make(shape(front()));
+  await rest();
+  const tail = make(shape(rear()));
   await rest();
   const wheels = make(shape(bigWheel(small ? 20 : 30)), 4);
+  await rest();
   const [box, tongs] = [make(shape(grapple())), make(shape(tong()), 2)];
+  await rest();
   const [legs, arms] = [make(shape(arch())), make(shape(boom()))];
+  await rest();
   // Two cylinders under the arch, two under the boom, two that steer, and two across the grapple.
   const rams = [make(shape(barrel(...RAM)), 6), make(shape(rod(...RAM)), 6)] as const;
   const grips = [make(shape(barrel(...GRIP)), 2), make(shape(rod(...GRIP)), 2)] as const;
   await rest();
 
   /* Seven pines with their limbs knocked off, all but the tops. */
-  const stems = (() => {
+  const stems = await (async () => {
     const k = new Kit();
     const u = rng(41);
     const spots = [[0, 0], ...Array.from({ length: 6 }, (_, i) => [0.3 * Math.cos((i / 6) * TAU), 0.3 * Math.sin((i / 6) * TAU)])] as [number, number][];
-    spots.forEach(([z, y], i) => {
+    for (const [n, [z, y]] of spots.entries()) {
       const long = DRAG + 1.5 * (u() - 0.5);
       const [r, spread] = [0.15 + 0.03 * u(), 1.4 + u()];
       const stem = logMesh([{ butt: r, top: 0.035, ends: [[z, y], [z * spread * 1.6, y * 0.4 - 0.05]], mass: 0, seed: u() }], 7, 5).g;
@@ -248,7 +259,9 @@ export async function skidder({ scene, solid, small, deck, rest }: Site, line: {
         k.tube(from, to, 0.014, "#4a3828", { seg: 3 });
         if (j % 3) for (let q = 0; q < 3; q++) k.tube(from.clone().lerp(to, 0.55 + q * 0.15), to.clone().add(V((u() - 0.7) * 0.4, (u() - 0.4) * 0.4, (u() - 0.5) * 0.5)), 0.03, u() < 0.7 ? "#3d5226" : "#5d6630", { seg: 3, rough: 1 });
       }
-    });
+      // Two pines a turn.
+      if (n % 2) await rest();
+    }
     return make(k.build(), 2);
   })();
   await rest();

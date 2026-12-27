@@ -5,7 +5,7 @@
 import { pace } from "../figures/lib";
 import { HALF_TRACK, TIRE } from "./axles";
 import { box, BLACK, CAST, CHROME, circle, paint, Piece, place, plate, RUBBER, turned } from "./parts";
-import { cab, DECK, frameRails, HITCH, hood, LOGS_AT, logMesh, outfit, POLISHED, stack, STEER_X, trailerBody, TRAILER } from "./truck";
+import { cab, DECK, frameRails, HITCH, hood, LOGS_AT, logMesh, outfitting, POLISHED, stack, STEER_X, trailering, TRAILER } from "./truck";
 
 /** Bodywork in this colour takes the colour of its own truck. */
 export const LIVERY = "#ff00ff";
@@ -16,22 +16,34 @@ export { HITCH, STEER_X };
 
 export function tractor() {
   const p = new Piece();
+  for (const _ of tractoring(p));
+  return p;
+}
+/** `tractor` a part at a time: it yields after the frame, each side's fittings and the rest of them, the cab and the hood. */
+export function* tractoring(p: Piece) {
   frameRails(p, p, p, false);
-  outfit(p, false);
+  yield;
+  yield* outfitting(p, false);
+  yield;
   cab(p, p, p, paint(LIVERY));
+  yield;
   hood(p, p, paint(LIVERY));
+  yield;
   // The engine and transmission, as much as shows from below and behind.
   p.put(box(1.5, 0.85, 0.62, 0.08), CAST, 5.35, 1.2, 0).put(box(0.9, 0.5, 0.46, 0.08), CAST, 4.0, 0.92, 0);
   for (const x of [0.66, -0.66]) p.put(box(0.42, 0.42, 0.42, 0.14), CAST, x, TIRE, 0).put(box(0.13, 0.13, 1.5, 0.02), CAST, x, TIRE, 0);
   p.put(box(0.11, 0.09, 1.6, 0.02), CAST, STEER_X, TIRE - 0.06, 0);
-  return p;
 }
 /** Measured from its kingpin. */
 export function trailer() {
   const p = new Piece();
-  trailerBody(p);
-  for (const x of TRAILER) p.put(box(0.13, 0.13, 1.5, 0.02), CAST, x, TIRE, 0);
+  for (const _ of trailing(p));
   return p;
+}
+/** `trailer` a part at a time, as `trailering` makes its body. */
+export function* trailing(p: Piece) {
+  yield* trailering(p);
+  for (const x of TRAILER) p.put(box(0.13, 0.13, 1.5, 0.02), CAST, x, TIRE, 0);
 }
 const tire = (p: Piece, x: number, sides: number) =>
   p.add(turned([[x - 0.105, 0.314], [x - 0.128, 0.345], [x - 0.1405, 0.43], [x - 0.124, 0.51], [x - 0.104, 0.552], [x + 0.104, 0.552], [x + 0.124, 0.51], [x + 0.1405, 0.43], [x + 0.128, 0.345], [x + 0.105, 0.314]], sides), RUBBER);

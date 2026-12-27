@@ -254,7 +254,7 @@ function sprocket(p: Piece, x0: number, x1: number, look: Finish) {
  * Logs lie across several strands of chain and ride toward smaller x. `head` is where they go into the mill and `tail`
  * where they come out from under the heap at the back.
  */
-function deck(k: Kit, head: number, tail: number, z: number, y: number, long: number, speed: number, seed: number): Mover[] {
+async function deck(k: Kit, head: number, tail: number, z: number, y: number, long: number, speed: number, seed: number, pause: () => Promise<void>): Promise<Mover[]> {
   const run = Math.round((tail - head) / PITCH) * PITCH;
   const links = Math.round((2 * run) / PITCH) + TEETH;
   const strands = [-0.36, -0.12, 0.12, 0.36].map((s) => z + s * long);
@@ -270,7 +270,8 @@ function deck(k: Kit, head: number, tail: number, z: number, y: number, long: nu
   k.box(head, 0, strands[3]! + 1.4, 0.6, y - ROUND - 0.4, 0.5, "#54524b");
   for (const s of [-1, 1]) k.box(head + run / 2, y - 0.1, z + s * (long * 0.56), run, 1.0, 0.12, "#c18d24");
   // What has not been taken yet lies over the tail of the chains.
-  k.pile(end + 1.1, y - 0.25, z, long * 1.02, 4.6, 2.6, "saw", seed, { turn: Math.PI / 2 });
+  await pause();
+  for (const _ of k.piling(end + 1.1, y - 0.25, z, long * 1.02, 4.6, 2.6, "saw", seed, { turn: Math.PI / 2 })) await pause();
   k.box(end + 1.1, 0, z, 5.4, y - 0.3, long * 1.06, "#6a675e", { rough: 0.95 });
 
   /** A point `n` links from where the top run starts. */
@@ -341,11 +342,14 @@ const sawmill: Mill = async (k, y0, _cut, pause) => {
   await pause();
   // Logs go in at the right-hand end, under a hood.
   k.box(18.9, 0.8, z, 1.4, 5.2, 7, "#6b6152", { pattern: 1 }).box(19.65, 1.5, z, 0.06, 2.6, 6.2, "#0d0b09").box(19.9, 4.6, z, 1.6, 0.16, 7.4, "#7c2f20", { rough: 0.4 });
-  const movers = deck(k, 18.8, 30.4, z, 2.1, 5.2, 0.32, 71);
+  // The deck, the dust and the kilns took 81 to 96 ms in one turn at phone size with the processor slowed four times.
+  const movers = await deck(k, 18.8, 30.4, z, 2.1, 5.2, 0.32, 71, pause);
+  await pause();
   // Dust from the saws goes up to a cyclone and falls in a heap.
   k.tube(V(9, 10, z - 4), V(9, 13.6, z - 4), 0.36, "#aab0ae", { rough: 0.35, seg: 12 }).tube(V(9, 13.6, z - 4), V(21.4, 14.6, z - 11), 0.36, "#aab0ae", { rough: 0.35, seg: 12 });
   cyclone(k, 22.6, 7.2, z - 12, 1.7);
   heapOf(k, 22.6, z - 12, 5, 4.4, "#d6a45c");
+  await pause();
   // Two kilns with their doors, vents and the track the charges ride in on.
   for (const x of [-22.6, -13.6]) {
     k.box(x, 0, z - 13, 7.6, 5.4, 11, "#a59a86", { pattern: 4 }).box(x, 5.4, z - 13, 7.9, 0.25, 11.3, "#6c706d");
@@ -378,12 +382,15 @@ const chipnsaw: Mill = async (k, y0, _cut, pause) => {
     [13, 20, [[5, 4.6, 4.6]], [[-4, 8.4, 2.4, 1.7]]],
   ] as [number, number, Shed["doors"], Shed["windows"]][])
     shed(k, x, z, w, 7.8, 12, { wall: "#8b9698", roof: "#35566f", rise: 2.7, doors, windows });
+  // The sheds, the bin and the cyclone took 67 to 104 ms in one turn at phone size with the processor slowed four times.
+  await pause();
   // Chips go up to a bin on legs, high enough for a truck to stand under.
   gallery(k, V(4, 7.4, z - 9), V(19, 13.4, z - 13), 1.5, 1.7, "#a9b1af", [0.45]);
   k.drum(20.5, 8.4, z - 13, 3.2, 5.6, "#a9b1af", { rough: 0.36, seg: 26, pattern: 12 }).drum(20.5, 5.6, z - 13, 0.9, 2.8, "#a9b1af", { top: 3.2, rough: 0.36, seg: 26 });
   k.drum(20.5, 14, z - 13, 3.3, 1.2, "#8b918e", { top: 0.6, rough: 0.4, seg: 26 });
   walkway(k, 20.5, 13.9, z - 13, 3.2, 0.8, 14);
   ladder(k, 20.5, z - 9.6, 0, 13.9);
+  await pause();
   for (const [a, b] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]] as const) k.tube(V(20.5 + a, 0, z - 13 + b), V(20.5 + a, 9, z - 13 + b), 0.2, "#5d6462", { seg: 8 });
   cyclone(k, -14, 9.4, z - 10, 1.3);
 
@@ -397,6 +404,7 @@ const chipnsaw: Mill = async (k, y0, _cut, pause) => {
     for (let i = 0; i < 16; i++) k.tube(V(x, i % 2 ? high + 1.75 : high + 0.2, mid - 18 + i * 2.25), V(x, i % 2 ? high + 0.2 : high + 1.75, mid - 15.75 + i * 2.25), 0.085, "#d99a12", { seg: 5 });
   };
   for (const dx of [-1.3, 1.3]) truss(cx + dx);
+  await pause();
   for (const dz of [-18, 18]) k.box(cx, high, mid + dz, 3, 2, 0.3, "#d99a12");
   for (const dz of [-span, span]) {
     for (const dx of [-1, 1]) k.tube(V(cx + dx * 3.4, 1.1, mid + dz), V(cx + dx * 1.3, high, mid + dz), 0.36, "#d99a12", { seg: 10, rough: 0.4 });
@@ -406,6 +414,7 @@ const chipnsaw: Mill = async (k, y0, _cut, pause) => {
     for (const dx of [-3.7, -2.7, 2.7, 3.7]) k.take(new Piece().add(turned([[-0.1, 0], [-0.1, 0.34], [-0.07, 0.34], [-0.07, 0.28], [0.07, 0.28], [0.07, 0.34], [0.1, 0.34], [0.1, 0]], 20), STEEL, place(cx + dx, 0.36, mid + dz, 0, Math.PI / 2)));
     k.box(cx, 0, mid + dz, 21, 0.09, 0.12, "#8d9398", { rough: 0.3 });
   }
+  await pause();
   ladder(k, cx + 2.9, mid + span + 0.4, 1.2, high);
   rail(k, [V(cx + 1.9, high + 1.9, mid - 18), V(cx + 1.9, high + 1.9, mid + 18)]);
   k.box(cx + 1.75, high + 1.85, mid, 0.8, 0.06, 36, "#777d7a");
@@ -584,6 +593,9 @@ const pulp: Mill = async (k, y0, cut, pause) => {
     for (let j = 1; j < 14; j++) k.box(-1.45, 0.2 + (i + j / 14) * 5.4, a + ((b - a) * j) / 14, 0.9, 0.05, 0.3, "#8b918e");
     k.box(-1.5, 5.5 + i * 5.4, b + Math.sign(b - a) * 0.7, 1.6, 0.1, 1.6, "#777d7a");
   }
+  // The boiler house and its stairs, and then the digesters, took 63 to 87 ms in a turn each at phone size with the
+  // processor slowed four times.
+  await pause();
   shed(k, 14, z + 1, 30, 9, 12, { wall: "#98a09a", roof: "#4c5a55", rise: 2, doors: [[10, 5, 5.4]], windows: [[-3.4, 19, 2.6, 2.1]] });
   // Flue gas crosses to the stack through a precipitator.
   k.box(-20.6, 7, -y0 - 6.4, 6.4, 7, 6, "#8d938f", { pattern: 4 }).box(-20.6, 14, -y0 - 6.4, 6.8, 0.3, 6.4, "#59625e");
@@ -603,9 +615,13 @@ const pulp: Mill = async (k, y0, cut, pause) => {
   await pause();
   // Digesters, where chips cook into pulp, with the pipes that join them.
   const tops = [0, 1, 2, 3].map((i) => ({ x: 4 + i * 6.4, h: [21, 16, 16, 18][i]! }));
-  for (const [i, t] of tops.entries()) vessel(k, t.x, z - 12, i ? 2.3 : 2.7, t.h);
+  for (const [i, t] of tops.entries()) {
+    vessel(k, t.x, z - 12, i ? 2.3 : 2.7, t.h);
+    if (i === 1) await pause();
+  }
   k.tube(V(-3, 22.6, z - 12), V(24, 22.6, z - 12), 0.36, "#8b918e", { seg: 10, rough: 0.35 }).tube(V(-3, 22.6, z - 12), V(-3, 14, z - 7), 0.36, "#8b918e", { seg: 10, rough: 0.35 });
-  for (const t of tops) k.tube(V(t.x, t.h + 1.6, z - 12), V(t.x, 22.6, z - 12), 0.24, "#8b918e", { seg: 8, rough: 0.35 });
+  // The tallest digester meets the header with no riser: a tube of no length has no sides, and its normals are NaN.
+  for (const t of tops) if (t.h + 1.6 < 22.6) k.tube(V(t.x, t.h + 1.6, z - 12), V(t.x, 22.6, z - 12), 0.24, "#8b918e", { seg: 8, rough: 0.35 });
   // A clarifier: water rises in a round basin and spills over its rim while a bridge walks the scraper round.
   k.take(new Piece().add(turned([[0, 6.1], [1.7, 6.1], [1.7, 5.8], [1.25, 5.8], [1.25, 5.55], [1.55, 5.55], [1.55, 5.45], [0, 5.45]], 56), { colour: "#a9ada4", rough: 0.9, metal: 0, grain: 0.6 }, place(32, 0, -y0 + 3, 0, 0, Math.PI / 2)));
   k.drum(32, 0.4, -y0 + 3, 5.5, 1.05, "#2f4a45", { seg: 48, rough: 0.12 }).drum(32, 0, -y0 + 3, 0.7, 2.3, "#a9ada4", { seg: 16 });
@@ -637,7 +653,8 @@ const pulp: Mill = async (k, y0, cut, pause) => {
   // The chute in, with logs on it, and the bark that falls out through the slots.
   k.box(dx - half - 2.4, 0, dz, 2.4, 2.1, 3.2, "#54524b").box(dx - half - 1.8, 2.0, dz, 3.6, 0.14, 2.7, "#7e847d");
   for (const s of [-1, 1]) k.box(dx - half - 1.8, 2.1, dz + s * 1.35, 3.6, 1.3, 0.12, "#7e847d");
-  k.pile(dx - half - 1.9, 2.1, dz, 3.4, 2.4, 1.1, "pulp", 91);
+  for (const _ of k.piling(dx - half - 1.9, 2.1, dz, 3.4, 2.4, 1.1, "pulp", 91)) await pause();
+  await pause();
   heapOf(k, dx - 0.6, dz + 2.6, 2.6, 1.1, "#5b3f2a");
   // Peeled logs drop to the chipper, and a gallery takes the chips up over the pile.
   shed(k, dx + half + 4.6, dz, 6, 5.4, 6, { wall: "#98a09a", roof: "#4c5a55", rise: 1.1 });
@@ -646,23 +663,27 @@ const pulp: Mill = async (k, y0, cut, pause) => {
   gallery(k, V(dx + half + 5.6, 3.2, dz - 2.6), tip, 1.4, 1.6, "#a9b1af", [0.52, 0.86]);
   heapOf(k, pile.x, pile.z - 1.2, 9.6, 6.4, "#d9b679");
   heapOf(k, -42, -y0 - 30, 7, 4.6, "#cfa968");
+  await pause();
   gallery(k, V(-24.5, 1, -y0 - 27), V(-3, 19, z - 9.6), 1.4, 1.6, "#a9b1af", [0.35, 0.68]);
 
-  const shell = (p: Kit) => {
-    const t = new Piece();
-    t.add(turned([[-half, R], [half, R], [half, R - 0.05], [-half, R - 0.05]], 48), paint("#77807d"));
-    // Slots let the bark out. Lifters inside keep the logs tumbling.
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TAU;
-      for (let j = 0; j < 7; j++) t.add(box(0.95, 0.012, 0.09, 0.003), BLACK, place(-half + 1.1 + j * 1.67, (R + 0.002) * Math.sin(a), (R + 0.002) * Math.cos(a), Math.PI / 2 - a));
-      if (i % 4 === 0) t.add(box(half * 2 - 0.2, 0.16, 0.1, 0.02), STEEL, place(0, (R - 0.12) * Math.sin(a + 0.2), (R - 0.12) * Math.cos(a + 0.2), Math.PI / 2 - a - 0.2));
-    }
-    for (const x of tires) t.add(turned([[x - 0.17, R], [x - 0.17, WIDE - 0.02], [x - 0.15, WIDE], [x + 0.15, WIDE], [x + 0.17, WIDE - 0.02], [x + 0.17, R]], 72), STEEL);
-    for (const x of [-half + 0.1, half - 0.1]) t.add(ring(x - 0.1, x + 0.1, R + 0.09, R - 0.05, 48), paint("#5d6663"));
-    if (cut) t.add(gear(cut(BIG, TOOTH, 0, { steps: 2 }), BIG, -0.17, 0.17, R), GROUND);
-    else t.add(ring(-0.17, 0.17, (TOOTH * BIG) / 2, R, 72), GROUND);
-    p.take(t);
-  };
+  // The drum is made here, between rests: made with its moving part, it took 69 to 78 ms in one turn at phone size
+  // with the processor slowed four times.
+  await pause();
+  const drumParts = new Piece();
+  drumParts.add(turned([[-half, R], [half, R], [half, R - 0.05], [-half, R - 0.05]], 48), paint("#77807d"));
+  // Slots let the bark out. Lifters inside keep the logs tumbling.
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
+    for (let j = 0; j < 7; j++) drumParts.add(box(0.95, 0.012, 0.09, 0.003), BLACK, place(-half + 1.1 + j * 1.67, (R + 0.002) * Math.sin(a), (R + 0.002) * Math.cos(a), Math.PI / 2 - a));
+    if (i % 4 === 0) drumParts.add(box(half * 2 - 0.2, 0.16, 0.1, 0.02), STEEL, place(0, (R - 0.12) * Math.sin(a + 0.2), (R - 0.12) * Math.cos(a + 0.2), Math.PI / 2 - a - 0.2));
+  }
+  await pause();
+  for (const x of tires) drumParts.add(turned([[x - 0.17, R], [x - 0.17, WIDE - 0.02], [x - 0.15, WIDE], [x + 0.15, WIDE], [x + 0.17, WIDE - 0.02], [x + 0.17, R]], 72), STEEL);
+  for (const x of [-half + 0.1, half - 0.1]) drumParts.add(ring(x - 0.1, x + 0.1, R + 0.09, R - 0.05, 48), paint("#5d6663"));
+  if (cut) drumParts.add(gear(cut(BIG, TOOTH, 0, { steps: 2 }), BIG, -0.17, 0.17, R), GROUND);
+  else drumParts.add(ring(-0.17, 0.17, (TOOTH * BIG) / 2, R, 72), GROUND);
+  await pause();
+  const shell = (p: Kit) => p.take(drumParts);
   // The belt runs at two metres a second, and chips leave its head pulley at that speed and in that direction.
   const belt = tip.clone().sub(V(dx + half + 5.6, 3.2, dz - 2.6)).normalize().multiplyScalar(2);
   const from = tip.clone().add(V(0, 0.2, 0)).addScaledVector(belt, 0.35);

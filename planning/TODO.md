@@ -1036,6 +1036,45 @@ and a zip of the source.
       a second after that report on the same page; six live runs passed with
       it, two of them through it. Firefox's live run timed out loading a
       page (30 s) under the same load.
+    - [x] The haul's skidder is made a part or two a turn and its dragged
+      stems two pines a turn, and the crew loader rests between its two
+      welds. The sawmill, the chip-n-saw and the pulp mill rest between
+      their buildings, cranes and stacks and make the deck's and the pulp
+      mill's log piles half a pile a turn; the pulp mill's debarking drum is
+      made in the mill's own turns, not in one turn with its moving part;
+      and the haul's tractor and trailer are made a part at a time
+      (`tractoring`, `trailing`). Every part is added in the same order:
+      built in Bun, the tractor, the trailer, the sawmill, the chip-n-saw
+      and every moving part of the three mills are byte for byte main's. The
+      pulp mill's tallest digester meets the header pipe, so its riser had
+      no length and the 18 points of its sides had NaN normals; it is left
+      out, and a test checks that no part of a mill, still or moving, nor
+      the tractor or trailer, has a NaN in it. In three paired runs under
+      heavy load (188 to 264), tasks of 50 ms or more in the haul's builders
+      went from 49 (3,591 ms in all) to 28 (2,011): the skidder in 3 instead
+      of 8, the sawmill and its deck in none instead of 3, the pulp mill in
+      1 instead of 6 and its drum in 1 instead of 3, the chip-n-saw in 1
+      instead of 4, the tractor in none instead of 3 and the crew loader in
+      1 instead of 3. All tasks of 30 ms or more came to 3,461, 3,394 and
+      4,890 ms against main's 4,118, 3,900 and 5,408. Hashed a mesh at a
+      time, the haul's shapes are main's but for the pulp mill's, 52 points
+      smaller, and three of the crew loader's hoses, which are bent to its
+      pose at the moment they are hashed (main's two runs hash the same mesh
+      for mesh; only their order varies). Screenshots with reduced motion: a
+      second run of cw40 has main's pixels for the haul, the truck, the
+      loader and the lidar at 1440 px and at phone size, and the rest differ
+      from main by less than runs of the same build differ. The interaction
+      audit of the haul at phone size, used once its 3D view is built, found
+      no flashes, with 1, 3 and 1 long tasks (the longest 87 ms) against
+      main's 0, 1 and 1 (78) under the same load. Chrome's smoke failed
+      once, run alongside WebKit's and Firefox's, reading the haul's sum as
+      771,642 just after a reset where it expected 776,640; four runs after
+      it, two of cw40 and two of main, passed, as did WebKit and Firefox.
+      Left: the haul's first picture (147 to 178 ms, most of it building
+      programs and handing shapes to the graphics card after the 4-second
+      wait for that gives out under this load), the ground maps (`plan`, 34
+      to 49 ms), and the sections laid out while the page is idle, 50 to 125
+      ms each under this load.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

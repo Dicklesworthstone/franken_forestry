@@ -22,7 +22,8 @@ import { logLoader, OUT, skidder, trail } from "./crew";
 import { booth, MILLS, scaleHouse, STACK, type Works } from "./mills";
 import { pickup } from "../machines/skidder";
 import { $, breathe, clamp, fit, loop, mix, pace, reduced, rng, smooth } from "./lib";
-import { FRONT, HITCH, load as loadOf, REAR, STEER_X, TIRE, tractor, trailer, wheel, WHEELS } from "../machines/fleet";
+import { FRONT, HITCH, load as loadOf, REAR, STEER_X, TIRE, tractoring, trailing, wheel, WHEELS } from "../machines/fleet";
+import { Piece } from "../machines/parts";
 import { KIND, stand as standOf } from "../nature/stand";
 import { rendererFor } from "./renderer";
 
@@ -1447,13 +1448,16 @@ void main() { float d = length(q); float n = vnoise(q * 1.8 + h.y * 37.0) * 0.65
   };
   // The tractor, the largest of these, took up to 250 ms in one go at phone size with the processor slowed four times.
   const tractorKit = new Kit();
-  const tractorParts = tractor();
+  const tractorParts = new Piece();
+  for (const _ of tractoring(tractorParts)) await breathe();
   await breathe();
   tractorKit.take(tractorParts);
   await breathe();
   const tractors = many(tractorKit.build(), fleet.length, fleet.map((r) => (r === guest ? "#ddd6c4" : ENAMEL[r.kind])));
   await breathe();
-  const trailers = many(shapeOf((k) => k.take(trailer())), fleet.length);
+  const trailerParts = new Piece();
+  for (const _ of trailing(trailerParts)) await breathe();
+  const trailers = many(shapeOf((k) => k.take(trailerParts)), fleet.length);
   await breathe();
   const loadsOf = {} as Record<Kind, { mesh: InstancedMesh; of: Rig[] }>;
   for (const [i, kind] of (["saw", "chip", "pulp"] as const).entries()) {

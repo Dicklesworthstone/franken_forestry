@@ -553,7 +553,7 @@
   touch-action: manipulation;
 }
 .race-grid .tip {
-  max-width: 15.5rem;
+  max-width: min(15.5rem, 100%);
 }
 .rounds {
   display: grid;

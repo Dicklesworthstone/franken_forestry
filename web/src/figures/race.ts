@@ -364,7 +364,11 @@ export default async function (root: HTMLElement) {
       const fate = index === shown.finalists[0] ? "Winner" : index === shown.usual ? "The usual plan" : reached > 3 ? "Finalist" : `Out in round ${reached}`;
       patch(tip, `<b>${fate}: ${gain < 0 ? "−" : "+"}${usd(gain)} an acre</b><span>${words(index)}</span>`);
       const [x, y] = cell(index);
-      tip.style.left = `${clamp((x / 64) * 100, 0, 58)}%`;
+      // Its left edge at the cell's share of the grid, less that share of its own width, so that it stays inside the grid
+      // wherever the cell is. At most 58% across, it ran up to 120 px off the right edge of a phone's grid, cut mid-word.
+      const share = `${(((x + 0.5) / 64) * 100).toFixed(1)}%`;
+      tip.style.left = share;
+      tip.style.translate = `-${share} 0`;
       tip.style.top = y > 40 ? "auto" : `${((y + 2.5) / 64) * 100}%`;
       tip.style.bottom = y > 40 ? `${((65 - y) / 64) * 100}%` : "auto";
     }

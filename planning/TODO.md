@@ -1330,6 +1330,16 @@ and a zip of the source.
   a frame late; the smoke caught it). Also measured, no change: no figure
   links a shader after it goes live; a region switch in the biophysical
   scene costs at most 10 ms of CPU; no flashes while the phone turns.
+- [x] Keep the race figure's note on a plan inside its grid. Its left edge
+  sat where the cell is across, up to 58%, and it is up to 248 px wide, so on
+  a phone it ran up to 143 px past the grid and 108 px off a 320 px screen,
+  cut through the sum it gives (the same in Chrome, WebKit and Firefox; 48 px
+  past the grid at 1440 px). Now its left edge is the cell's share of the
+  grid less that share of its own width, and it is never wider than the
+  grid: 0 px past it at 320, 390 and 1440 px in all three. Also measured, no
+  change: the whole page scrolled in WebKit at phone size, 2,336 frames of
+  video, no flashes (the one flagged was this note, raised by the test's
+  mouse left over the page).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

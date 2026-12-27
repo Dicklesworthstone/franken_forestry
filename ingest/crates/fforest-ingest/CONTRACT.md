@@ -232,16 +232,20 @@ terrain/openings/topology read `Unknown(NoEvidence)` (`BD-138` adds stages 6–9
 ### Public US government biophysical survey compilers (`compile::biophysical`)
 
 `compile::biophysical` (Layer V, std-only, `#![forbid(unsafe_code)]`, `BitwisePortable` via
-`fforest_core::lift::det`) compiles public-domain US government timberland surveys across all six
+`fforest_core::lift::det`) compiles public-domain US government timberland surveys across nine
 major US regions: USGS 3DEP DEM patches (`compile_3dep_dem_patch`: Horn 3×3 slope/aspect, 8-sector
 ray-marched horizon elevation angles, TPI, D8 TWI, TOPEX), USDA NRCS SSURGO/gNATSGO soil map units
 (`compile_ssurgo_mapunit`, enforcing mandatory `CoverageMask` / `G-DATA-ABS` `254` and preserving
 absent fields as `Known::Unknown`), ORNL Daymet V4 R1 daily weather extremes and FAO-56 VPD
-(`compile_daymet_biophysical_year`), NOAA HURDAT2 tropical cyclone tracks and Holland radial wind
-swaths (`parse_hurdat2_csv`, `compile_hurdat2_wind_exposure`), NOAA CPC/PSL Gulf Stream / AMO /
-ENSO / NAO / PDO teleconnection tables (`parse_noaa_ocean_indices`), and USFS FHP/IDS pest aerial
-surveys (`compile_ids_pest_pressure`, strictly gated by `CoverageMask` `254` so unflown stands stay
-`Unknown`). Exercised via `fforest-ingest --lib compile::biophysical::tests`.
+(`compile_daymet_biophysical_year`), PRISM 800 m 30-year monthly climate normals
+(`parse_prism_monthly_normals_csv`), USGS NWIS daily streamflow gauge flood inundation
+(`compile_usgs_nwis_flood_year`), USGS/USFS MTBS dNBR wildfire severity & Byram fireline intensity
+(`compile_mtbs_fire_forcing`, gated by mandatory `CoverageMask` `254`), NOAA NCEI Storm Events wind
+and freezing-rain ice glaze (`parse_ncei_storm_events_csv`), NOAA HURDAT2 tropical cyclone tracks
+and Holland radial wind swaths (`parse_hurdat2_csv`, `compile_hurdat2_wind_exposure`), NOAA
+CPC/PSL Gulf Stream / AMO / ENSO / NAO / PDO teleconnection tables (`parse_noaa_ocean_indices`),
+and USFS FHP/IDS pest aerial surveys (`compile_ids_pest_pressure`, strictly gated by `CoverageMask`
+`254` so unflown stands stay `Unknown`). Exercised via `fforest-ingest --lib compile::biophysical::tests`.
 
 ## Refusals
 

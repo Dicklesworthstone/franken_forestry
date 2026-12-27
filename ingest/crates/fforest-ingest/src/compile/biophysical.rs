@@ -1022,6 +1022,286 @@ pub fn biophysical_bundle_digest(
     Ok(Digest32::derive(BIOPHYSICAL_FORCING_DOMAIN, &bytes))
 }
 
+// =============================================================================
+// 8. OSU/USDA PRISM 800 m Monthly Normals Compiler
+// =============================================================================
+
+/// Monthly climate normals compiled from public PRISM 800 m / 4 km CSV rows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledPrismNormals {
+    pub precip_mm: [f64; 12],
+    pub tmin_c: [f64; 12],
+    pub tmax_c: [f64; 12],
+    pub vpdmax_kpa: [f64; 12],
+    pub annual_precip_mm: f64,
+    pub mean_annual_temp_c: f64,
+}
+
+/// Parse 12-month PRISM climate normal CSV (`month,ppt_mm,tmin_c,tmax_c,vpdmax_hpa`).
+/// Converts PRISM hectopascals (`hPa`) directly to kilopascals (`kPa = hPa * 0.1`).
+pub fn parse_prism_monthly_normals_csv(csv_text: &str) -> Result<CompiledPrismNormals, Refusal> {
+    let mut precip_mm = [0.0_f64; 12];
+    let mut tmin_c = [0.0_f64; 12];
+    let mut tmax_c = [0.0_f64; 12];
+    let mut vpdmax_kpa = [0.0_f64; 12];
+    let mut seen = [false; 12];
+
+    for line in csv_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("month") {
+            continue;
+        }
+        let cols: Vec<&str> = trimmed.split(',').map(str::trim).collect();
+        if cols.len() < 5 {
+            return Err(ref_218("ingest.biophysical.prism.col_count"));
+        }
+        let m: usize = cols[0]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.prism.month"))?;
+        if !(1..=12).contains(&m) {
+            return Err(ref_218("ingest.biophysical.prism.month_range"));
+        }
+        let ppt: f64 = cols[1]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.prism.ppt"))?;
+        let tmin: f64 = cols[2]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.prism.tmin"))?;
+        let tmax: f64 = cols[3]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.prism.tmax"))?;
+        let vpd_hpa: f64 = cols[4]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.prism.vpdmax"))?;
+        if !ppt.is_finite()
+            || ppt < 0.0
+            || !tmin.is_finite()
+            || !tmax.is_finite()
+            || tmin > tmax
+            || !vpd_hpa.is_finite()
+            || vpd_hpa < 0.0
+        {
+            return Err(ref_218("ingest.biophysical.prism.invalid_value"));
+        }
+        let idx = m - 1;
+        precip_mm[idx] = ppt;
+        tmin_c[idx] = tmin;
+        tmax_c[idx] = tmax;
+        vpdmax_kpa[idx] = (vpd_hpa * 0.1).clamp(0.0, 12.0);
+        seen[idx] = true;
+    }
+    if seen.iter().any(|&ok| !ok) {
+        return Err(ref_218("ingest.biophysical.prism.missing_month"));
+    }
+    let annual_precip_mm: f64 = precip_mm.iter().sum();
+    let mean_annual_temp_c: f64 =
+        (0..12).map(|i| 0.5 * (tmin_c[i] + tmax_c[i])).sum::<f64>() / 12.0;
+    Ok(CompiledPrismNormals {
+        precip_mm,
+        tmin_c,
+        tmax_c,
+        vpdmax_kpa,
+        annual_precip_mm,
+        mean_annual_temp_c,
+    })
+}
+
+// =============================================================================
+// 9. USGS NWIS Daily Streamflow Flood-Inundation Compiler
+// =============================================================================
+
+/// One daily observation from USGS National Water Information System (NWIS) river gauge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NwisDailyGaugeRow {
+    pub date: CivilDate,
+    /// Daily mean river stage (feet above gauge datum) or discharge (`cfs`).
+    pub value: f64,
+}
+
+/// Monthly riverine inundation counts compiled from USGS NWIS daily stream-gauge records
+/// exceeding local NWS/FEMA flood-stage threshold (`flood_threshold`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledNwisFloodYear {
+    pub site_no: String,
+    pub year: i32,
+    pub monthly_flood_days: [f64; 12],
+    pub total_flood_days: f64,
+    pub peak_exceedance_ratio: f64,
+}
+
+/// Compile USGS NWIS daily stream-gauge records for `year` into 12-month `river_flood_days`.
+pub fn compile_usgs_nwis_flood_year(
+    site_no: &str,
+    year: i32,
+    flood_threshold: f64,
+    rows: &[NwisDailyGaugeRow],
+) -> Result<CompiledNwisFloodYear, Refusal> {
+    if site_no.trim().is_empty() || !flood_threshold.is_finite() || flood_threshold <= 0.0 {
+        return Err(ref_218("ingest.biophysical.nwis.invalid_threshold"));
+    }
+    let mut monthly = [0.0_f64; 12];
+    let mut peak_ratio = 0.0_f64;
+    let mut seen_year = 0usize;
+
+    for r in rows {
+        if r.date.year() != year {
+            continue;
+        }
+        if !r.value.is_finite() || r.value < 0.0 {
+            return Err(ref_218("ingest.biophysical.nwis.invalid_value"));
+        }
+        seen_year += 1;
+        let ratio = r.value / flood_threshold;
+        if ratio > peak_ratio {
+            peak_ratio = ratio;
+        }
+        if r.value >= flood_threshold {
+            let m = usize::from(r.date.month()) - 1;
+            monthly[m] = (monthly[m] + 1.0).min(31.0);
+        }
+    }
+    if seen_year == 0 {
+        return Err(ref_254("ingest.biophysical.nwis.no_rows_for_year"));
+    }
+    let total_flood_days = monthly.iter().sum();
+    Ok(CompiledNwisFloodYear {
+        site_no: site_no.to_owned(),
+        year,
+        monthly_flood_days: monthly,
+        total_flood_days,
+        peak_exceedance_ratio: peak_ratio,
+    })
+}
+
+// =============================================================================
+// 10. USGS/USFS MTBS Wildfire Burn-Severity & NOAA NCEI Storm Events Compilers
+// =============================================================================
+
+/// MTBS (Monitoring Trends in Burn Severity) fire record intersecting a timberland stand.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MtbsBurnRecord {
+    pub fire_id: String,
+    /// Thematic MTBS burn severity class (`1` = unburned/low, `2` = low, `3` = moderate, `4` = high).
+    pub severity_class: u8,
+    /// Differenced Normalized Burn Ratio (`dNBR`, typically `-100..=1300`).
+    pub dnbr: f64,
+    /// Pre-fire LANDFIRE FBFM40 surface fuel load multiplier (`0.3..=3.0`).
+    pub fuel_load_multiplier: f64,
+}
+
+/// Compiled fire forcing derived from USGS/USFS MTBS dNBR severity class.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledMtbsFireForcing {
+    pub burned: bool,
+    pub base_fireline_intensity_kw_m: f64,
+    pub fuel_load_multiplier: f64,
+}
+
+/// Compile an MTBS dNBR severity observation into flat-ground Byram fireline intensity (kW/m).
+pub fn compile_mtbs_fire_forcing(
+    record: Option<&MtbsBurnRecord>,
+    stand_lon_lat: (f64, f64),
+    coverage_mask: Option<&CoverageMask>,
+) -> Result<Known<CompiledMtbsFireForcing>, Refusal> {
+    let Some(cm) = coverage_mask else {
+        return Err(ref_254("ingest.biophysical.mtbs.missing_coverage_mask"));
+    };
+    if !mask::inside(cm, stand_lon_lat) {
+        return Ok(Known::Unknown(UnknownWhy::Unrecorded));
+    }
+    let Some(r) = record else {
+        return Ok(Known::Is(CompiledMtbsFireForcing {
+            burned: false,
+            base_fireline_intensity_kw_m: 0.0,
+            fuel_load_multiplier: 1.0,
+        }));
+    };
+    if !r.dnbr.is_finite()
+        || !r.fuel_load_multiplier.is_finite()
+        || !(0.1..=5.0).contains(&r.fuel_load_multiplier)
+    {
+        return Err(ref_218("ingest.biophysical.mtbs.invalid_record"));
+    }
+    // Map MTBS thematic severity class + dNBR to representative Byram flat-ground fireline intensity (kW/m).
+    let dnbr_pos = r.dnbr.clamp(0.0, 1200.0);
+    let intensity = match r.severity_class {
+        0 | 1 => 0.0,
+        2 => 140.0 + 0.45 * dnbr_pos,
+        3 => 360.0 + 0.85 * dnbr_pos,
+        4 => 950.0 + 1.95 * dnbr_pos,
+        _ => return Err(ref_218("ingest.biophysical.mtbs.severity_class")),
+    };
+    Ok(Known::Is(CompiledMtbsFireForcing {
+        burned: intensity > 0.0,
+        base_fireline_intensity_kw_m: intensity,
+        fuel_load_multiplier: r.fuel_load_multiplier,
+    }))
+}
+
+/// Compiled peak wind & freezing-rain glaze forcing from NOAA NCEI Storm Events CSV rows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CompiledNceiStormYear {
+    pub peak_gust_m_s: f64,
+    pub max_ice_radial_mm: f64,
+    pub event_count: usize,
+}
+
+/// Parse simplified NOAA NCEI Storm Events CSV (`year,event_type,magnitude_kts,ice_in`) for `year`.
+/// Supports `"Thunderstorm Wind"`, `"High Wind"`, `"Hurricane"`, `"Ice Storm"`.
+pub fn parse_ncei_storm_events_csv(
+    csv_text: &str,
+    year: i32,
+) -> Result<CompiledNceiStormYear, Refusal> {
+    let mut peak_gust = 12.0_f64;
+    let mut max_ice = 0.0_f64;
+    let mut count = 0usize;
+
+    for line in csv_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with("year") {
+            continue;
+        }
+        let cols: Vec<&str> = trimmed.split(',').map(str::trim).collect();
+        if cols.len() < 4 {
+            return Err(ref_218("ingest.biophysical.ncei.col_count"));
+        }
+        let yr: i32 = cols[0]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.ncei.year"))?;
+        if yr != year {
+            continue;
+        }
+        let kind = cols[1].to_ascii_lowercase();
+        let mag_kts: f64 = cols[2]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.ncei.mag_kts"))?;
+        let ice_in: f64 = cols[3]
+            .parse()
+            .map_err(|_| ref_218("ingest.biophysical.ncei.ice_in"))?;
+        if !mag_kts.is_finite() || mag_kts < 0.0 || !ice_in.is_finite() || ice_in < 0.0 {
+            return Err(ref_218("ingest.biophysical.ncei.invalid_value"));
+        }
+        count += 1;
+        let gust_m_s = mag_kts * KNOT_TO_M_S;
+        if (kind.contains("wind") || kind.contains("hurricane") || kind.contains("derecho"))
+            && gust_m_s > peak_gust
+        {
+            peak_gust = gust_m_s;
+        }
+        if kind.contains("ice") || ice_in > 0.0 {
+            let ice_mm = ice_in * 25.4;
+            if ice_mm > max_ice {
+                max_ice = ice_mm;
+            }
+        }
+    }
+    Ok(CompiledNceiStormYear {
+        peak_gust_m_s: peak_gust,
+        max_ice_radial_mm: max_ice,
+        event_count: count,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1174,5 +1454,76 @@ AL122005, KATRINA, 34,
         );
         assert!(compiled.gdd_5c > 4000.0);
         assert_eq!(US_TIMBERLAND_PUBLIC_SURVEYS.len(), 10);
+    }
+
+    #[test]
+    fn prism_normals_nwis_floods_mtbs_and_ncei_storms_compile_cleanly() {
+        let prism_csv = "\
+month,ppt_mm,tmin_c,tmax_c,vpdmax_hpa
+1,290,1.5,7.8,3.2
+2,230,2.0,9.5,4.1
+3,215,3.2,11.8,5.5
+4,148,4.8,14.5,7.2
+5,95,7.5,18.2,9.8
+6,62,10.2,21.2,12.4
+7,22,12.2,25.0,17.5
+8,30,12.4,25.2,18.0
+9,72,10.0,22.0,13.5
+10,175,6.8,16.0,6.8
+11,288,3.8,10.2,3.8
+12,312,1.8,7.5,2.9
+";
+        let prism = parse_prism_monthly_normals_csv(prism_csv).unwrap();
+        assert!((prism.annual_precip_mm - 1939.0).abs() < 1e-6);
+        assert!((prism.vpdmax_kpa[7] - 1.80).abs() < 1e-6);
+
+        let apr1 = CivilDate::new(2019, 4, 1).unwrap();
+        let mut gauge_rows = Vec::new();
+        for d in 0..30 {
+            gauge_rows.push(NwisDailyGaugeRow {
+                date: apr1.checked_add_days(d).unwrap(),
+                value: if d < 18 { 44.5 } else { 29.0 },
+            });
+        }
+        let nwis = compile_usgs_nwis_flood_year("07374000", 2019, 35.0, &gauge_rows).unwrap();
+        assert_eq!(nwis.monthly_flood_days[3], 18.0);
+        assert!(nwis.peak_exceedance_ratio > 1.25);
+
+        let cm = CoverageMask {
+            source_id: "usgs.mtbs".into(),
+            product_id: None,
+            crs: "EPSG:4326".into(),
+            covered: vec!["POLYGON((-116 45,-112 45,-112 48,-116 48,-116 45))".into()],
+        };
+        assert_eq!(
+            compile_mtbs_fire_forcing(None, (-114.1, 46.6), None)
+                .unwrap_err()
+                .code(),
+            REF_254
+        );
+        let burn = MtbsBurnRecord {
+            fire_id: "MT466001141502021".into(),
+            severity_class: 3,
+            dnbr: 480.0,
+            fuel_load_multiplier: 1.3,
+        };
+        let Known::Is(fire) =
+            compile_mtbs_fire_forcing(Some(&burn), (-114.1, 46.6), Some(&cm)).unwrap()
+        else {
+            panic!("expected covered MTBS fire");
+        };
+        assert!(fire.burned);
+        assert!(fire.base_fireline_intensity_kw_m > 700.0);
+
+        let ncei_csv = "\
+year,event_type,magnitude_kts,ice_in
+1998,Ice Storm,42,0.85
+1998,High Wind,68,0.0
+1999,High Wind,35,0.0
+";
+        let storm = parse_ncei_storm_events_csv(ncei_csv, 1998).unwrap();
+        assert_eq!(storm.event_count, 2);
+        assert!(storm.peak_gust_m_s > 34.0);
+        assert!((storm.max_ice_radial_mm - 21.59).abs() < 1e-3);
     }
 }

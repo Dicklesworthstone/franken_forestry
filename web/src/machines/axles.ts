@@ -131,6 +131,7 @@ async function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType
     p.add(s > 0 ? bar(sideAt, 0.72, 0.026, 24) : bar(-0.72, -sideAt, 0.026, 24), GROUND).add(s > 0 ? ring(sideAt, 0.075, 0.034, 0.02, 28) : ring(-0.075, -sideAt, 0.034, 0.02, 28), STEEL);
     return add(p, carrier);
   });
+  await rest?.();
   for (const x of [-0.128, 0.068]) {
     const p = new Piece();
     p.add(turned([[x, 0.08], [x, 0.09], [x + 0.026, 0.09], [x + 0.026, 0.075]], 40), GROUND);
@@ -151,6 +152,7 @@ async function axle(shop: Workshop, home: Object3D, cut: Cutter, kit: ReturnType
     const small = 0.72;
     const shrink = new Matrix4().makeScale(small, small, small).setPosition(at, 0, 0);
     for (const s of [1, -1]) p.add(kit.side(-s).applyMatrix4(place(s * sideAt, 0, 0)).applyMatrix4(shrink), STEEL);
+    await rest?.();
     for (const k of [0, 1, 2, 3]) {
       const out = new Vector3(0, Math.sin((k * Math.PI) / 2), Math.cos((k * Math.PI) / 2));
       const z = new Vector3(1, 0, 0);
@@ -224,7 +226,7 @@ function yoke(p: Piece, hub: number, f = CAST) {
     p.put(bar(-0.003, 0.003, 0.015, 20), GROUND, 0, 0, s * (EAR + 0.009), 0, Math.PI / 2);
   }
 }
-export function shafts(shop: Workshop, root: Object3D) {
+export async function shafts(shop: Workshop, root: Object3D, rest?: () => Promise<void>) {
   const cross = new Piece();
   cross.put(bar(-EAR - 0.006, EAR + 0.006, 0.0125, 20), GROUND, 0, 0, 0, 0, Math.PI / 2).put(bar(-EAR - 0.006, EAR + 0.006, 0.0125, 20), GROUND, 0, 0, 0, 0, 0, Math.PI / 2);
   cross.put(box(0.034, 0.034, 0.034, 0.006), STEEL, 0, 0, 0);
@@ -250,7 +252,12 @@ export function shafts(shop: Workshop, root: Object3D) {
     return { first: free(shop.add(root, front, { open: 0.75 })), last: free(shop.add(root, rear, { open: 0.75 })), crosses: [0, 1].map(() => free(shop.add(root, crossShape, { open: 0.75, casts: false }))) };
   };
   const seats = [ahead, astern, ahead, astern].map((g) => free(shop.add(root, g, { open: 0.75, casts: false })));
-  const long = [shaft(2.36, 0.057), shaft(0.61, 0.045)];
+  // A turn for the seats and one for each shaft: all of them took 93 ms in one at phone size with the processor slowed
+  // four times.
+  await rest?.();
+  const first = shaft(2.36, 0.057);
+  await rest?.();
+  const long = [first, shaft(0.61, 0.045)];
   const X = [new Vector3(), new Vector3(), new Vector3()];
   const basis = (m: Matrix4, x: Vector3, z: Vector3, at: Vector3) => {
     const y = X[0]!.copy(z).cross(x).normalize();
@@ -296,7 +303,7 @@ export async function drives(shop: Workshop, root: Object3D, cut: Cutter, rest?:
     both.push(await axle(shop, h, cut, kit, i === 0, rest));
     await rest?.();
   }
-  const join = shafts(shop, root);
+  const join = await shafts(shop, root, rest);
   const m = [new Matrix4(), new Matrix4(), new Matrix4()];
   const wrap = (a: number, step: number) => a - step * Math.round(a / step);
   return {

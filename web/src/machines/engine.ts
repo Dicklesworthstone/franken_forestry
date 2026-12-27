@@ -243,7 +243,7 @@ export async function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift
   await rest?.();
   /* Camshafts. A lobe at angle t on the shaft meets its follower when the shaft has brought it round to face down. */
   const start = train(0);
-  const camshaft = (inlet: boolean) => {
+  const camshaft = async (inlet: boolean) => {
     const way = inlet ? 1 : -1;
     const down = Math.atan2(-Math.cos(LEAN), inlet ? -Math.sin(LEAN) : Math.sin(LEAN));
     const zero = inlet ? start.into : start.out;
@@ -252,13 +252,19 @@ export async function engine(shop: Workshop, parent: Object3D, cut: Cutter, lift
     for (let i = 0; i < 6; i++) {
       const outline = lobe((t) => LIFT * lift(inlet, (((2 * way * (down - zero - t) - (FIRES[i]! * TAU) / 3) % (2 * TAU)) + 2 * TAU) % (2 * TAU)));
       for (const dx of [-0.036, 0.036]) p.add(plate(outline, cylinder(i) + dx - 0.0095, cylinder(i) + dx + 0.0095), GROUND);
+      if (i === 2) await rest?.();
     }
     p.add(gear(cut(CAM_T, M, 0), CAM_T, 5.713, 5.737, 0.016), STEEL);
     const mesh = add(p).mesh;
     mesh.position.set(0, CAM_Y, way * CAM_Z);
     return mesh;
   };
-  const [into, out] = [camshaft(true), camshaft(false)];
+  // Half a camshaft a turn: both, with the idlers, took 55 to 176 ms in one at phone size with the processor slowed four
+  // times.
+  const into = await camshaft(true);
+  await rest?.();
+  const out = await camshaft(false);
+  await rest?.();
   const idler = (p: Piece, [z, y]: Point) => {
     const mesh = add(p).mesh;
     mesh.position.set(0, y, z);

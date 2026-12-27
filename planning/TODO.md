@@ -965,6 +965,37 @@ and a zip of the source.
       Firefox. Next: the loader's stabilizer and upper works (about 90 to
       120 ms), and the hero's pixel steps, one of which resized its buffers
       in a 226 ms task.
+    - [x] The truck's camshafts are now made half a camshaft a turn, the
+      gearbox rests after its input shaft, the counter's gears, the output
+      shaft and the case, and the axles rest after the side gears and the
+      high shaft's differential; the drive shafts and their joints take
+      three turns. The loader's cylinders (`ram`), its stabilizers and its
+      upper works are made in turns, and it rests between the boom and the
+      stick, between the hoist and crowd cylinders, and after the grapple's
+      knuckle, its body and the first jaw. Every part is added in the same
+      order as before. In three paired runs under heavy load (299 to 445),
+      the long tasks went from 98, 141 and 135 to 91, 74 and 122, and from
+      7,857, 11,291 and 11,714 ms in all to 7,248, 5,182 and 9,041. Counting
+      the tasks of 50 ms or more by the builder that took most of each: the
+      gearbox's went from 19 (longest 169 ms) to 1 (53), the stabilizers'
+      from 6 (132) to 1 (50), the upper works' from 3 (122) to none, the
+      engine's from 14 (131) to 7 (100), the shafts' from 3 to none, the
+      loader's own from 14 (146) to 4 (111) and the axles' from 17 (114) to
+      9 (89). The loader's 101 scenes and the truck's 67 hash the same as
+      main's, in order. Screenshots with reduced motion at 1440 px and at
+      phone size have main's pixels for the loader, the truck and the lidar;
+      the desktop hero differs in its live timing, and the phone hero by 49
+      pixels at one level from a second run of main (main's two runs differ
+      by 17,866). The haul, whose crew loader is the same `loader`, differs
+      at 1440 px only in its grain: 11,679 pixels by more than three levels,
+      spread evenly, with a mean difference of zero. The interaction audit
+      of the loader, the truck and the haul at phone size found no flashes
+      and no errors, and the smoke passed in Chrome, WebKit and Firefox.
+      Left: the truck's own fittings (`outfit`, 93 ms) and trailer body (85
+      ms), the haul's ground maps (`plan`, 84 to 133 ms each, most of it
+      drawing them when they are read back) and log piles (about 100 ms
+      each), and the race grid, which draws all 4,096 cells in each frame of
+      a race's first 3.35 seconds (38 to 102 ms a frame in these runs).
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

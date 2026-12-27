@@ -56,6 +56,8 @@ export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shi
   hollow(input, AT.head, HEAD[0], HEAD[1], -1);
   bearing(input, 4.196, 0.0235);
   const inputMesh = add(input);
+  // Some of the box's turns took 100 to 185 ms at phone size with the processor slowed four times.
+  await rest?.();
 
   /* A countershaft: every gear on it is fixed, and the second one is the same part turned half way round. */
   const counter = new Piece();
@@ -108,6 +110,7 @@ export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shi
     mesh.position.z = side * APART;
     return mesh;
   });
+  await rest?.();
   const low = new Piece();
   hollow(low, AT.low, LOW[1][0], LOW[1][1], 1);
   const lowMesh = add(low);
@@ -115,6 +118,7 @@ export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shi
   output.add(bar(OUTPUT_X + 0.02, 3.742, 0.0225, 28), GROUND).add(gear(spline, 28, AT.collars[3]! - 0.024, AT.collars[3]! + 0.024, 0.02), GROUND);
   bearing(output, REAR, 0.0225);
   const outputMesh = add(output);
+  await rest?.();
 
   /* Collars, the forks that push them, and the rails the forks ride on. */
   const collar = new Piece();
@@ -144,6 +148,7 @@ export async function gearbox(shop: Workshop, parent: Object3D, cut: Cutter, shi
   for (let i = 0; i < 7; i++) shell.add(plate([[-0.284, 0.05], [-0.296, 0.05], [-0.296, -0.07], [-0.26, -0.155], [-0.25, -0.15], [-0.284, -0.07]], 3.68 + i * 0.075, 3.688 + i * 0.075), ALLOY);
   const shellMesh = add(shell, 0.8);
   void shellMesh;
+  await rest?.();
 
   const closed = new Piece();
   const other = half.map(([z, y]): Point => [-z, y]);

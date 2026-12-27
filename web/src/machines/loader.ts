@@ -6,7 +6,7 @@
  * stabilizers on a 3.8 by 4.65 m base. Rust holds the same pins, so a rod is as long here as the oil has pushed it there.
  * x points along the boom at rest, y up and z to the operator's right, from the ground under the bearing.
  */
-import { type Object3D, type Vector3 } from "three";
+import { type Group, type Object3D, type Vector3 } from "three";
 import type { Read } from "./engine";
 import type { Made, Workshop } from "./metal";
 import {
@@ -94,7 +94,15 @@ interface Size {
   eye: number;
 }
 /** A cylinder and its rod. The barrel can be shown whole, or with a third of it cut away to show the piston and the oil. */
-function ram(shop: Shop, parent: Object3D, { bore, rod, closed, stroke, eye }: Size, coat: Finish, whole = true, far = false) {
+async function ram(
+  shop: Shop,
+  parent: Object3D,
+  { bore, rod, closed, stroke, eye }: Size,
+  coat: Finish,
+  whole = true,
+  far = false,
+  rest?: () => Promise<void>,
+) {
   const [barrel, sliding] = [shop.group(parent), shop.group(parent)];
   const r = bore / 2;
   const wall = r + 0.012 + bore * 0.03;
@@ -119,6 +127,9 @@ function ram(shop: Shop, parent: Object3D, { bore, rod, closed, stroke, eye }: S
   };
   ports(plain);
   const solid = whole ? shop.add(barrel, plain) : undefined;
+  // A turn for the barrel, the rod, the barrel opened and the piston: one cylinder took 55 to 125 ms in one at phone size
+  // with the processor slowed four times.
+  await rest?.();
 
   /* Rod and the far eye. The group's origin is the far pin. */
   const inner = new Piece();
@@ -126,6 +137,7 @@ function ram(shop: Shop, parent: Object3D, { bore, rod, closed, stroke, eye }: S
   inner.add(turned([[back, 0], [back, rod / 2 - 0.004], [back + 0.004, rod / 2], [-head * 0.95, rod / 2], [-head * 0.95, 0]], 36), CHROME);
   eyes(inner, 0, -1);
   shop.add(sliding, inner);
+  await rest?.();
   const stand = (a: Point, b: Point, z = 0) => {
     const way = Math.atan2(b[1] - a[1], b[0] - a[0]);
     barrel.position.set(a[0], a[1], z);
@@ -151,6 +163,7 @@ function ram(shop: Shop, parent: Object3D, { bore, rod, closed, stroke, eye }: S
   };
   const oils = [block([[0, 0], [0, r - 0.001], [1, r - 0.001], [1, 0]]), block([[0, rod / 2 + 0.001], [0, r - 0.001], [1, r - 0.001], [1, rod / 2 + 0.001]])];
   cutaway.visible = !whole;
+  await rest?.();
 
   /* The piston with its seals. */
   const piston = new Piece();
@@ -208,7 +221,7 @@ async function stand(p: Piece, rest: () => Promise<void>) {
   }
 }
 /** One stabilizer: a leg that swings down from the end box, its foot, and the cylinder that holds it there. */
-function stabilizer(shop: Shop, root: Object3D, x: number, s: number, far: boolean) {
+async function stabilizer(shop: Shop, root: Object3D, x: number, s: number, far: boolean, rest: () => Promise<void>) {
   const g = shop.group(root, x, 0, 0);
   if (s < 0) g.rotation.y = Math.PI;
   const p = new Piece();
@@ -225,16 +238,18 @@ function stabilizer(shop: Shop, root: Object3D, x: number, s: number, far: boole
   for (const t of [1, -1]) p.add(plate([[1.8, 0.035], [2.32, 0.035], [2.12, 0.25], [2.0, 0.25]], t * 0.135 - 0.009, t * 0.135 + 0.009), DARK);
   for (const t of [1, -1]) p.add(box(0.585, 0.018, 0.1, 0.005), DARK, place(0, 0.045, 2.06 + t * 0.39, -t * 0.55));
   shop.add(g, p);
+  await rest();
   // The cylinder lies in the same plane, from the end box down to the leg.
   const plane = shop.group(g);
   plane.rotation.y = -UP;
-  ram(shop, plane, { bore: 0.165, rod: 0.09, closed: 0.72, stroke: 0.3, eye: 0.05 }, DARK, true, far).set([0.5, 1.8], [1.24, 1.12], [9e6, 1e6]);
+  const legRam = await ram(shop, plane, { bore: 0.165, rod: 0.09, closed: 0.72, stroke: 0.3, eye: 0.05 }, DARK, true, far, rest);
+  legRam.set([0.5, 1.8], [1.24, 1.12], [9e6, 1e6]);
 }
 
 /* ---------- The upper works ---------- */
 
 const DECK = 2.75;
-function upper(solid: Piece, body: Piece, glass: Piece) {
+async function upper(solid: Piece, body: Piece, glass: Piece, rest: () => Promise<void>) {
   // The turntable, bolted to the bearing.
   solid.add(turned([[2.13, 0.52], [2.13, 0.655], [2.2, 0.655], [2.22, 0.69], [2.25, 0.69], [2.25, 0.52]], 72), BODY, upright(0, 0, 0));
   for (let i = 0; i < 44; i++) solid.add(bolt(0.011), STEEL, place(0.632 * Math.cos((i / 44) * TAU), 2.13, 0.632 * Math.sin((i / 44) * TAU), 0, 0, -UP));
@@ -248,6 +263,8 @@ function upper(solid: Piece, body: Piece, glass: Piece) {
   pin(solid, FOOT[0], FOOT[1], 0.34, 0.055);
   pin(solid, HOIST_LOW[0], HOIST_LOW[1], 0.34, 0.05);
 
+  // A turn for each part of the works: they took 71 to 239 ms in one at phone size with the processor slowed four times.
+  await rest();
   // Frame, counterweight and the front box under the cab.
   body.add(skin([[-2.78, 0.44], [-2.5, 0.5], [0.3, 0.5], [0.34, 0.5]].map(([x, h]) => ({ x: x!, loop: rounded(2.4, h!, 0.03, 0, 2.5) }))), BODY);
   for (const s of [1, -1]) {
@@ -256,6 +273,7 @@ function upper(solid: Piece, body: Piece, glass: Piece) {
   }
   body.add(skin([[-2.86, 0.34], [-2.83, 0.5], [-2.72, 0.54], [-2.68, 0.54]].map(([x, h]) => ({ x: x!, loop: rounded(2.44, h!, 0.05, 0, 2.52) }))), DARK);
   body.add(skin([[0.3, 0.56], [0.98, 0.5], [1.02, 0.44]].map(([x, h]) => ({ x: x!, loop: rounded(0.86, h!, 0.04, 0.77, 2.54) }))), BODY);
+  await rest();
   // Engine house: doors with their hinges and latches, the cooler's grille, a sloped top and the stack.
   body.add(skin([[-2.62, 0.94], [-2.58, 1.0], [-1.28, 1.04], [-1.24, 1.0]].map(([x, h]) => ({ x: x!, loop: rounded(2.28, h!, 0.04, 0, DECK + h! / 2) }))), BODY);
   for (const s of [1, -1]) {
@@ -268,6 +286,7 @@ function upper(solid: Piece, body: Piece, glass: Piece) {
   for (let i = 0; i < 22; i++) body.put(box(0.018, 0.82, 0.012, 0.002), STEEL, -2.638, 3.24, -0.84 + i * 0.08);
   body.add(turned([[3.78, 0], [3.78, 0.1], [3.86, 0.1], [3.86, 0.15], [4.0, 0.155], [4.03, 0.12], [4.04, 0]], 36), BLACK, upright(-1.75, 0, -0.55));
   body.add(turned([[3.78, 0], [3.78, 0.055], [4.12, 0.055], [4.12, 0.047], [3.8, 0.047], [3.8, 0]], 28), STEEL, upright(-2.05, 0, 0.45));
+  await rest();
   // The walk-up platform beside the boom, with its tread, valve cover and rails.
   body.put(box(1.42, 0.03, 0.86, 0.004), DARK, -0.52, DECK + 0.015, -0.75);
   for (let i = 0; i < 11; i++) for (let k = 0; k < 7; k++) body.put(box(0.05, 0.006, 0.016, 0.001), STEEL, -1.14 + i * 0.12 + (k % 2) * 0.05, DECK + 0.033, -1.1 + k * 0.115);
@@ -277,6 +296,7 @@ function upper(solid: Piece, body: Piece, glass: Piece) {
   rail([V(0.74, 3.2, -1.16), V(-1.18, 3.2, -1.16)]);
   rail([V(-0.2, 2.78, -1.16), V(-0.2, 3.68, -1.16)]);
 
+  await rest();
   // The cab: posts, sills and roof with real openings, and glass set in them.
   const [x0, x1, y0, y1, z0, z1] = [-1.16, 0.62, 2.62, 4.46, 0.34, 1.26];
   const wall = (z: number) => {
@@ -495,7 +515,7 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   // processor slowed four times.
   for (const x of [2.02, -2.02])
     for (const s of [1, -1]) {
-      stabilizer(shop, root, x, s, !inside);
+      await stabilizer(shop, root, x, s, !inside, rest);
       await rest();
     }
 
@@ -511,11 +531,13 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
 
   const turning = shop.group(root);
   const [solid, body, glass] = [new Piece(), new Piece(), new Piece()];
-  upper(solid, body, glass);
+  await upper(solid, body, glass, rest);
   solid.add(turned([[2.03, 0.605], [2.03, 0.668], [2.13, 0.668], [2.13, 0.605]], 72), CAST, upright(0, 0, 0));
   await rest();
   shop.add(turning, solid, { coat: "ghost", order: 20 });
+  await rest();
   shop.add(turning, body, { coat: "ghost", order: 21 });
+  await rest();
   shop.add(turning, glass, { coat: "glass", order: 23 });
   await rest();
 
@@ -527,13 +549,15 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   const armPiece = new Piece();
   boom(armPiece);
   shop.add(arm, armPiece);
+  await rest();
   const reach = shop.group(arm, BOOM, 0, 0);
   const reachPiece = new Piece();
   stick(reachPiece);
   shop.add(reach, reachPiece);
   await rest();
-  const hoist = ram(shop, turning, { bore: 0.165, rod: 0.09, closed: 1.57, stroke: 1.15, eye: 0.07 }, DARK, true, !inside);
-  const crowd = ram(shop, arm, { bore: 0.14, rod: 0.08, closed: 1.75, stroke: 1.2, eye: 0.06 }, DARK, true, !inside);
+  const hoist = await ram(shop, turning, { bore: 0.165, rod: 0.09, closed: 1.57, stroke: 1.15, eye: 0.07 }, DARK, true, !inside, rest);
+  await rest();
+  const crowd = await ram(shop, arm, { bore: 0.14, rod: 0.08, closed: 1.75, stroke: 1.2, eye: 0.06 }, DARK, true, !inside, rest);
   await rest();
 
   /* The grapple. */
@@ -550,19 +574,23 @@ export async function loader({ shop, scene, cut, rest: wait, far = 1 }: LoaderKi
   for (const s of [1, -1]) knuckle.add(side([[-0.2, -0.32], [0.22, -0.32], [0.26, -0.24], [0.24, -0.12], [-0.16, -0.12]], s * 0.2 - 0.004, s * 0.2 + 0.004), ALLOY);
   for (let i = 0; i < 20; i++) knuckle.add(bolt(0.009), STEEL, place(0.25 * Math.cos((i / 20) * TAU), -ROTATOR + 0.055, 0.25 * Math.sin((i / 20) * TAU), 0, 0, UP));
   shop.add(head, knuckle);
+  await rest();
   const spin = shop.group(head, 0, -ROTATOR - HINGE, 0);
   const bodyPiece = new Piece();
   grappleBody(bodyPiece);
   shop.add(spin, bodyPiece);
-  const jaws = TINES.map((z, i) => {
+  await rest();
+  const jaws: { mirror: Group; g: Group; ram: Awaited<ReturnType<typeof ram>> }[] = [];
+  for (const [i, z] of TINES.entries()) {
     const mirror = shop.group(spin);
     if (i) mirror.rotation.y = Math.PI;
     const g = shop.group(mirror);
     const p = new Piece();
     jaw(p, z, i ? 0.034 : 0.045);
     shop.add(g, p);
-    return { mirror, g, ram: ram(shop, mirror, { bore: 0.09, rod: 0.05, closed: 0.6, stroke: 0.38, eye: 0.034 }, DARK, true, !inside) };
-  });
+    jaws.push({ mirror, g, ram: await ram(shop, mirror, { bore: 0.09, rod: 0.05, closed: 0.6, stroke: 0.38, eye: 0.034 }, DARK, true, !inside, rest) });
+    if (!i) await rest();
+  }
   await rest();
 
   /* Hoses: across the elbow, and from the stick's nose down to the rotator. */

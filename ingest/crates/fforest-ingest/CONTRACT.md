@@ -229,6 +229,20 @@ per-tile `--base/--ops` recompile support (refusing `110`/exit 2 pre-I/O when mi
 base), and atomic staging under `staging/FMT-LB-1/<root>/`. Coverage-only seals leave `knownness` empty so
 terrain/openings/topology read `Unknown(NoEvidence)` (`BD-138` adds stages 6–9).
 
+### Public US government biophysical survey compilers (`compile::biophysical`)
+
+`compile::biophysical` (Layer V, std-only, `#![forbid(unsafe_code)]`, `BitwisePortable` via
+`fforest_core::lift::det`) compiles public-domain US government timberland surveys across all six
+major US regions: USGS 3DEP DEM patches (`compile_3dep_dem_patch`: Horn 3×3 slope/aspect, 8-sector
+ray-marched horizon elevation angles, TPI, D8 TWI, TOPEX), USDA NRCS SSURGO/gNATSGO soil map units
+(`compile_ssurgo_mapunit`, enforcing mandatory `CoverageMask` / `G-DATA-ABS` `254` and preserving
+absent fields as `Known::Unknown`), ORNL Daymet V4 R1 daily weather extremes and FAO-56 VPD
+(`compile_daymet_biophysical_year`), NOAA HURDAT2 tropical cyclone tracks and Holland radial wind
+swaths (`parse_hurdat2_csv`, `compile_hurdat2_wind_exposure`), NOAA CPC/PSL Gulf Stream / AMO /
+ENSO / NAO / PDO teleconnection tables (`parse_noaa_ocean_indices`), and USFS FHP/IDS pest aerial
+surveys (`compile_ids_pest_pressure`, strictly gated by `CoverageMask` `254` so unflown stands stay
+`Unknown`). Exercised via `fforest-ingest --lib compile::biophysical::tests`.
+
 ## Refusals
 
 Emits catalogue-backed refusals from `registries/refusals.toml`: `105` (`BasisMismatch`), `106` (`LogRuleMix`), `110` (invalid dispatch argv or producer-base mix), `113` (`MeasurandFamilyMix`: mixed NSVB/CRM FIADB volume editions), `130` (`LandbaseNotConserved`), `131` (`InvalidGeometry`), `132` (`UnregisteredCrs`), `157` (`VerticalReferenceMismatch`), `218` (schema/integrity violations), `240` (gate definition/registration or missing passing gate record), `251` (T4 banned in `PublicCore`), `252` (FIA de-fuzz / TPO inversion / NWOS microdata), `253` (missing/stale T2 notice or `terms_sha256`), `254` (coverage-mask violation / absence coerced to zero), `255` (single-pixel imputation as stand truth), `256` (model/imputation/simulation offered as `Measured`), `257` (`FiaEvalidAggregationError`: missing or mixed `EVALID` in FIADB query), `258` (vintage/release mismatch or unpinned FIADB snapshot), `259` (synthetic/transferred input at real gate), `260` (unregistered dialect / shared token / unregistered cell reader), `261` (over-cap, malformed row, or row-conservation loss), `264` (T3 raw or verbatim export), `265` (parcel PII / sensitive field residue), `266` (real-entity name in synthetic world), `267` (missing registered mirror/CAS artifact), `268` (pending/unavailable fetch, unset contact, unlisted redirect, or terms change), `270` (vintage restatement preserving first canonical receipt), `271` (mill universe conservation or CBP count cap failure), `272` (`FMT-MILLEVT-1` malformed row naming line and key), `273` (shared-lineage confirmation overcount), `274` (missing/expired/out-of-scope tenant entitlement), `275` (`SourceRevoked`: tombstoned source or digest under `KILL-DATA-03`, exit 7), `276` (conflicting source obligation join), `330` (mirror-only leaves restricted to `fforest-mirror`), `410` (untokened/custodial OCAP dataset), `526` (unpinned FF-ORA oracle tool), `527` (TOML outside §30.6 subset), and `553` (I/O or converter failure).

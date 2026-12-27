@@ -8,6 +8,7 @@
 //! - `mill_events` (`FMT-MILLEVT-1` validator, `272`), `mills` (`FMT-MILLU-1` 6-step builder,
 //!   `BD-105`), and `corpus` (`FMT-CORPUS-1` MVC-0 public-only compiler/auditor, `BD-107`).
 
+pub mod biophysical;
 pub mod corpus;
 pub mod daymet;
 pub mod fiapair;

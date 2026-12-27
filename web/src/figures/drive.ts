@@ -137,7 +137,8 @@ export async function drive(root: HTMLElement, canvas: HTMLCanvasElement, first:
   lorry.pile(first.logs);
 
   /* The land. */
-  const road = new Road(renderer, studio, scene, small ? 1600 : 5200, small ? 512 : 1024);
+  await breathe();
+  const road = await Road.make(renderer, studio, scene, small ? 1600 : 5200, small ? 512 : 1024, breathe);
   await breathe();
   const u = rng(23);
   const ring = BEHIND + AHEAD - 24;

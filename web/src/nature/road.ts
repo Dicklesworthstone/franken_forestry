@@ -4,7 +4,7 @@
  */
 import {
   BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, FloatType, FrontSide, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NearestFilter, NoBlending,
-  RawShaderMaterial, RGBAFormat, type Scene, type WebGLRenderer,
+  RawShaderMaterial, RGBAFormat, type Scene, type WebGLRenderer, type WebGLRenderTarget,
 } from "three";
 import { rng } from "../figures/lib";
 import { BLADES, blades, straws, TILE, TUFT } from "./ground";
@@ -154,10 +154,19 @@ export class Road {
   private readonly gone: { dispose(): void }[] = [];
   private grade = 0;
 
-  constructor(renderer: WebGLRenderer, studio: Studio, scene: Scene, tufts: number, detail: number) {
+  /** Bakes the straw and the grass each in a turn of `rest`'s, then lays the road: the three at once held the page for
+   *  over 40 ms at phone speed. Nothing is added to the scene until all of it is made. */
+  static async make(renderer: WebGLRenderer, studio: Studio, scene: Scene, tufts: number, detail: number, rest: () => Promise<void>) {
+    const tile = straws(renderer, detail);
+    await rest();
+    const blade = blades(renderer, detail / 2);
+    await rest();
+    return new Road(studio, scene, tufts, tile, blade);
+  }
+
+  private constructor(studio: Studio, scene: Scene, tufts: number, tile: WebGLRenderTarget, blade: WebGLRenderTarget) {
     this.map = new DataTexture(this.line, POINTS, 1, RGBAFormat, FloatType);
     this.map.minFilter = this.map.magFilter = NearestFilter;
-    const [tile, blade] = [straws(renderer, detail), blades(renderer, detail / 2)];
     this.uniforms = {
       ...studio.uniforms,
       way: { value: this.map },

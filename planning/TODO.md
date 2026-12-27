@@ -1110,6 +1110,18 @@ and a zip of the source.
       need the crate rebuilt); and the page held at 1,100 px a section until
       each is laid out, which under heavy load leaves it 13% long at 1440 px
       while it is read.
+    - [x] The loader's clearing and the truck's road each baked the straw
+      and the grass, laid the land and placed the tufts in one go.
+      `clearing()` is now async and `Road.make()` replaces the constructor;
+      each bake, the land and the grass take a turn of `breathe`'s, and
+      nothing goes into the scene until all of it is made. The truck and the
+      loader hash as before, all 1,021 and 1,127 meshes, and their
+      reduced-motion screenshots, like the haul's and the lidar's, are
+      main's to the pixel at 1440 px and at phone size. In paired runs at
+      phone size (processor slowed four times, load about 350), tasks of 50
+      ms or more holding the clearing or the road went from 5 (97 to 128 ms,
+      570 ms in all) to none, and none of their turns reached 30 ms. 98
+      tests pass; smoke passed in Chrome, WebKit and Firefox.
     - [x] One phone-size run had a 54 ms task where the lift's trees solve
       their sway rigs (`grow`). What it costs depends on how far the hero's
       years have run when the lift is built, and the lift and the drive

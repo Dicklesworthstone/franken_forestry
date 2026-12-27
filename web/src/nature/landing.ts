@@ -108,9 +108,23 @@ void main() {
   colour = vec4(tame(light), c.a * 1.3 + (fract(52.9829 * fract(dot(gl_FragCoord.xy + vs * 91.0, vec2(0.06711, 0.00584)))) - 0.5) * 0.5);
 }`;
 
-/** `tracks` is where the truck stands, and `heap` the middle of the pile and the way its logs point, as [x, z, angle about y]. */
-export function clearing(renderer: WebGLRenderer, studio: Studio, scene: Scene, tufts: number, detail: number, tracks: number, heap: [number, number, number]) {
-  const [tile, blade] = [straws(renderer, detail), blades(renderer, detail / 2)];
+/** `tracks` is where the truck stands, and `heap` the middle of the pile and the way its logs point, as [x, z, angle about y].
+ *  The straw and the grass are baked, the land is laid and the tufts are placed each in a turn of `rest`'s, and nothing is
+ *  added to the scene until all of it is made: at once, they held the page for over 50 ms at phone speed. */
+export async function clearing(
+  renderer: WebGLRenderer,
+  studio: Studio,
+  scene: Scene,
+  tufts: number,
+  detail: number,
+  tracks: number,
+  heap: [number, number, number],
+  rest: () => Promise<void>,
+) {
+  const tile = straws(renderer, detail);
+  await rest();
+  const blade = blades(renderer, detail / 2);
+  await rest();
   const uniforms = {
     ...studio.uniforms,
     time: { value: 0 },
@@ -138,6 +152,7 @@ export function clearing(renderer: WebGLRenderer, studio: Studio, scene: Scene, 
   const land = new Mesh(g, make(LAND_V, LAND_F, FrontSide));
   land.frustumCulled = false;
   land.renderOrder = 6;
+  await rest();
 
   const u = rng(71);
   const [where, kind]: [number[], number[]] = [[], []];

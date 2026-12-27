@@ -217,7 +217,7 @@ export async function lift(root: HTMLElement, canvas: HTMLCanvasElement, first: 
   /* The land. */
   const heap: [number, number, number] = [PILE[1] * Math.cos(PILE[0]), -PILE[1] * Math.sin(PILE[0]), PILE[2]];
   await breathe();
-  const land = clearing(renderer, studio, scene, small ? 1500 : 5200, small ? 512 : 1024, want.out, heap);
+  const land = await clearing(renderer, studio, scene, small ? 1500 : 5200, small ? 512 : 1024, want.out, heap, breathe);
   await breathe();
   const u = rng(23);
   const pines: { x: number; z: number; h: number; dbh: number; crown: number; wide: number; near: boolean }[] = [];

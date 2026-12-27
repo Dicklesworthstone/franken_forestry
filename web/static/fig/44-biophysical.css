@@ -223,6 +223,29 @@
   #fig-biophysical .bio-story {
     display: block;
   }
+  /* Smaller labels over a smaller stand, so that they cover a quarter of it, not two fifths. */
+  #fig-biophysical .bio-hud-tl,
+  #fig-biophysical .bio-hud-bl {
+    padding: 0.38rem 0.55rem;
+    border-radius: 0.6rem;
+  }
+  #fig-biophysical .bio-hud-tl {
+    top: 0.5rem;
+    left: 0.5rem;
+    max-width: calc(100% - 1rem);
+  }
+  #fig-biophysical .bio-hud-tl strong {
+    font-size: 0.76rem;
+  }
+  #fig-biophysical .bio-hud-bl {
+    bottom: 0.5rem;
+    left: 0.5rem;
+    max-width: calc(100% - 1rem);
+    gap: 0.2rem 0.55rem;
+  }
+  #fig-biophysical .bio-badge {
+    font-size: 0.64rem;
+  }
   #fig-biophysical .bio-stage {
     aspect-ratio: 4 / 3;
     min-height: 18rem;

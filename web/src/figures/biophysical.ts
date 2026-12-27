@@ -17,7 +17,7 @@ import {
   type BioFrame,
   type BioScenario,
 } from "../nature/biophysical_forest";
-import { $, $$, breathe, clamp, fit, loop, range, reduced, seg } from "./lib";
+import { $, $$, breathe, clamp, fit, loop, pixels, range, reduced, seg } from "./lib";
 import { rendererFor } from "./renderer";
 
 export const DATASET = rawData as unknown as BioDataset;
@@ -338,6 +338,24 @@ export default async function mountBiophysical(root: HTMLElement) {
 
   const currentFrame = () => currentScenario.frames[clamp(yearIndex, 0, currentScenario.frames.length - 1)]!;
 
+  /* Fewer pixels, never fewer parts, on a machine that cannot keep up, as in the other scenes. It drew every device
+     pixel always: 1.8 times the others' at 1440 px on a 2x screen, each with shadows, mist and the film pass. */
+  let [wide, high, full, share] = [0, 0, 1, 1];
+  const size = () => {
+    if (!renderer || !forest || !wide) return;
+    // Size and pixel ratio in one step: setting the ratio first made a buffer at the old size, thrown away at once.
+    renderer.setDrawingBufferSize(wide, high, full * share);
+    forest.resize(canvas.width, canvas.height);
+  };
+  const keepUp = pixels(
+    (less) => {
+      if (less === share || full * less < 0.6) return;
+      share = less;
+      size();
+    },
+    { window: 40, step: 0.8, floor: 0.4 },
+  );
+
   const syncDom = () => {
     const frame = currentFrame();
     titleEl.textContent = currentScenario.title;
@@ -370,6 +388,7 @@ export default async function mountBiophysical(root: HTMLElement) {
         yaw += dt * 0.14;
       }
       if (forest) {
+        keepUp(dt);
         forest.render(dt, preset, yaw);
       } else if (drawFallback) {
         drawFallback(currentScenario, currentFrame(), yaw);
@@ -446,10 +465,8 @@ export default async function mountBiophysical(root: HTMLElement) {
   fit(
     canvas,
     (w, h, ratio) => {
-      if (renderer && forest) {
-        renderer.setDrawingBufferSize(w, h, ratio);
-        forest.resize(Math.round(w * ratio), Math.round(h * ratio));
-      }
+      [wide, high, full] = [w, h, ratio];
+      size();
       if (forest) {
         forest.render(0, preset, yaw);
       } else if (drawFallback) {

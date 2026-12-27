@@ -1299,7 +1299,19 @@ and a zip of the source.
   compiles for a reader's own land. Its context holds 49 MB at 390x844 at 3x
   (all six, 546 MB); no WebGL warnings. Smoke passed in Chrome, WebKit and
   Firefox; a context lost and given back by hand restored it in both Chrome
-  and WebKit.
+  and WebKit. Deployed (`8ec0eab8`) with the first real carry: 44 files of
+  the version before; that version's page, opened on the live site after,
+  started all 21 figures with no failed request.
+- [x] Let the biophysical scene draw fewer pixels on a machine that cannot
+  keep up, as the other scenes do (`pixels`). It drew every device pixel
+  always, 1.8 times the others' at 1440 px on a 2x screen. Here it keeps 60
+  frames a second even slowed sixfold, so it holds full size; with frames
+  held to 33 ms it stepped from 2680 to 2144 px wide, found that no help, and
+  went back, as the hero does (the build before held 2680 throughout). On
+  phones its labels are smaller, so they cover about a quarter of the stand
+  where they covered two fifths. Also measured, no change: the whole page
+  scrolled in Chrome, no flashes at phone size (1,976 frames); at 1440 px the
+  two the screencast flagged were a heading fading in and the truck driving.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

@@ -1236,6 +1236,21 @@ and a zip of the source.
   haul in WebKit, with no errors. The smoke now does the same to the hero,
   checks that its canvas stands aside, and runs the stand's controls again
   after; it passed in Chrome, WebKit and Firefox.
+- [x] Let go of what a bake no longer needs. Adding up each WebGL context's
+  textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
+  scenes held about 750 MB once all were built. The straw, grass and needle
+  bakes each kept their multisampled target for its two textures, with its
+  four-sample colour and depth buffers (52 MB for the straw tile alone),
+  though nothing draws into them again; and each scene's sun shadow kept a
+  2048 px colour texture of four bytes a pixel beside the depth it reads.
+  `shed()` (nature/needles.ts) copies a bake's textures into a plain target
+  and disposes the multisampled one, and the shadow's colour is one byte a
+  pixel: about 480 MB in all now (the hero 175 to 85 MB, the loader 212 to
+  122, the truck 204 to 114). Reduced-motion screenshots of all five scenes
+  are the same to the pixel at both sizes in Chrome and in WebKit, but for the
+  hero's timing readout; no WebGL warnings. A test checks that the copy keeps
+  the bake's size, format, filtering, wrapping, anisotropy and mipmaps
+  (dropping the wrap fails it).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

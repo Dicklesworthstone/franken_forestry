@@ -19,6 +19,7 @@ import {
   UnsignedByteType,
   Vector3,
   WebGLRenderTarget,
+  type PixelFormat,
   type WebGLRenderer,
 } from "three";
 import { finish, rng } from "../figures/lib";
@@ -178,6 +179,36 @@ function sprigs(c: number) {
   return { near: stripGeometry(near), far: stripGeometry(far) };
 }
 
+/**
+ * The textures of a multisampled target drawn once, copied into a plain target of the same size, format and filtering,
+ * and the multisampled one let go. Kept, it held its multisampled colour and depth buffers for good, though nothing
+ * draws into it again: about 50 MB of graphics memory for a 1024 px straw tile, in each of the three scenes that bake
+ * one. The copies are the same to the bit, and their smaller sizes are made again as the bake's were.
+ */
+export function shed(renderer: WebGLRenderer, drawn: WebGLRenderTarget) {
+  const first = drawn.texture;
+  const kept = new WebGLRenderTarget(drawn.width, drawn.height, {
+    count: drawn.textures.length,
+    depthBuffer: false,
+    type: first.type,
+    format: first.format as PixelFormat,
+    internalFormat: first.internalFormat,
+    minFilter: first.minFilter,
+    magFilter: first.magFilter,
+    wrapS: first.wrapS,
+    wrapT: first.wrapT,
+    anisotropy: first.anisotropy,
+    generateMipmaps: first.generateMipmaps,
+  });
+  const was = renderer.getRenderTarget();
+  renderer.initRenderTarget(kept);
+  drawn.textures.forEach((t, i) => renderer.copyTextureToTexture(t, kept.textures[i]!));
+  // The copy binds framebuffers of its own; the renderer's target is bound again as it was.
+  renderer.setRenderTarget(was);
+  drawn.dispose();
+  return kept;
+}
+
 /** Draws every cell once. Colour is stored as its square root, and the empty space around it as nothing at all. */
 export const bakeNeedles = (renderer: WebGLRenderer, cell: number) => finish(bakingNeedles(renderer, cell));
 
@@ -225,5 +256,6 @@ export function* bakingNeedles(renderer: WebGLRenderer, cell: number) {
     yield;
   }
   material.dispose();
-  return { colour: target.textures[0]!, facing: target.textures[1]!, dispose: () => target.dispose() };
+  const kept = shed(renderer, target);
+  return { colour: kept.textures[0]!, facing: kept.textures[1]!, dispose: () => kept.dispose() };
 }

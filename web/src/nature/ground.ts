@@ -25,7 +25,7 @@ import {
 } from "three";
 import { finish, rng } from "../figures/lib";
 import { LIGHT, type Studio } from "./light";
-import { ribbon, stripGeometry, stripMaterial, strips } from "./needles";
+import { ribbon, shed, stripGeometry, stripMaterial, strips } from "./needles";
 
 /** Metres across the straw tile, and across one grass tuft. */
 export const TILE = 1.3;
@@ -114,7 +114,7 @@ function bake(renderer: WebGLRenderer, size: number, across: number, wide: numbe
   material.dispose();
   renderer.setRenderTarget(before.target);
   renderer.autoClear = before.auto;
-  return target;
+  return shed(renderer, target);
 }
 
 /** The straw tile, and a strip of grass tufts to stand on cards. Three scenes bake them, each in its own context, from

@@ -21,6 +21,7 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   RawShaderMaterial,
+  RedFormat,
   RGBAFormat,
   Scene,
   Vector2,
@@ -353,7 +354,9 @@ export class Studio {
     private readonly day: Day,
     private readonly quality: { shade: number; steps: number; share: number },
   ) {
-    this.shade = new WebGLRenderTarget(quality.shade, quality.shade, { minFilter: NearestFilter, magFilter: NearestFilter });
+    // Only its depth is read. Its colour, which the casters draw as they go, was four bytes a pixel: 16 MB of graphics
+    // memory at 2048 px, in each scene.
+    this.shade = new WebGLRenderTarget(quality.shade, quality.shade, { format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.shade.depthTexture = new DepthTexture(quality.shade, quality.shade, FloatType);
     this.soft = new WebGLRenderTarget(1024, 1024, { count: 2, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.uniforms = {

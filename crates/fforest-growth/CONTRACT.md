@@ -835,6 +835,38 @@ registration for both `3PG-LITE/Climate` (`MemberId` slug `"3pg-lite-climate"`, 
 `cargo test -p fforest-growth --test bd170_climate`, and `bash e2e/wp05_climate.sh`.
 
 
+### Biophysical multi-species, phototropism, topography & coupled disturbance engine
+
+`biophysical` (Layer K1, pure std-only, `#![forbid(unsafe_code)]`, `BitwisePortable` exclusively
+via `fforest_core::lift::det`, `FormLineage::ProcessPhysiology`, `DataLineage::None`,
+`EvidenceClass::Assumed`) extends `fforest-growth` with a mechanistic individual-tree and stand
+growth subsystem spanning all six major US commercial timberland regions:
+
+- `biophysical::species`: 21 US commercial species (`SpeciesBiology`, official USFS FIA `SPCD`)
+  carrying literature-prior growth vigor, shade tolerance, light extinction, phototropic
+  plasticity, bark thickness, green MOR, root anchorage, VPD/drought/flood/freeze/heat thresholds,
+  fire regeneration strategy, and pest susceptibility.
+- `biophysical::topography`: USGS 3DEP-derived slope/aspect/8-sector horizon shading/TWI/TPI/TOPEX
+  and USDA NRCS SSURGO soil profiles (`TopographicSite`, `from_stand_site`, `from_site_draw`),
+  exact inclined-plane solar geometry, 8-sector sky PAR, adiabatic lapse rate, and cold-air drainage.
+- `biophysical::phototropism`: 20-layer vertical Beer–Lambert PAR attenuation + 8-sector neighbor
+  and edge shadow cones, persistent stem lean (`stem_lean_rad`, `stem_lean_azimuth_rad`), asymmetric
+  8-sector branch reach (`sector_reach_ratio`), crown centroid foraging, and dynamic crown recession.
+- `biophysical::teleconnections`: Gulf Stream North Wall / SST anomaly, AMO, ENSO ONI, NAO, and PDO
+  regional climate and multi-hazard coupling (`OceanAtmosphereState`, `TeleconnectionModifiers`).
+- `biophysical::weather_hydrology`: 12-month coupled topographic soil-water bucket, canopy
+  interception, drought cavitation, growing-season flood root hypoxia, VPD stomatal closure,
+  heatwaves, chilling/GDD phenology, late-spring frost, and winter freeze embolism.
+- `biophysical::disturbances`: Raupach (1994) / ForestGALES uncapped roughness (`d`, `z0`) windthrow
+  and snapping with wet-soil anchorage collapse & phototropic lean leverage, freezing-rain ice glaze,
+  slope-amplified Byram/Van Wagner/Ryan–Reinhardt wildfire, and Southern Pine Beetle (with `-16°C`
+  winter thermal mortality gate), Mountain Pine Beetle, Eastern Spruce Budworm, and Spongy Moth.
+- `biophysical::engine`: `BiophysicalStandModel`, `BiophysicalClimateMember` (`GrowthModel`
+  `FluxAxis::Climate` adapter honoring `StepOverride::neutralize`), `BoundFiveYearTerms` and
+  `StandViewMut` (`StepWitness` `INV-GROW-2`) bindings, and canonical `BiophysicalRenderFrame`
+  exports (`FFOREST-BIOPHYSICAL-RENDER-FRAME-1`) for 3D visualization. Exercised via
+  `cargo test -p fforest-growth --test biophysical_model` and `examples/biophysical_showcase.rs`.
+
 ## Split or retirement
 
 At M2 inventory moves to fforest-belief and cards to fforest-cards with their contracts (§31.4).

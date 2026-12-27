@@ -1312,6 +1312,24 @@ and a zip of the source.
   where they covered two fifths. Also measured, no change: the whole page
   scrolled in Chrome, no flashes at phone size (1,976 frames); at 1440 px the
   two the screencast flagged were a heading fading in and the truck driving.
+- [x] Keep the reader's place when the page's width changes: a phone turned,
+  a window resized, a tablet's split view. Browsers keep the scroll offset in
+  pixels while everything above reflows (the page 56,500 px tall at 390 px,
+  48,700 at 844), so Chrome, WebKit and Firefox all left the reader two to
+  nine screens from the figure they had been looking at, landscape and back.
+  `client/home.ts` notes the block in the middle of the screen as the reader
+  scrolls and, when the width changes, scrolls the same point of it back to
+  the middle; it holds the place while the charts redraw for the new width
+  (0.6 s at least, until the page is still for 3 frames, 2 s at most), and
+  lets go at once for the reader's touch, click, wheel or key, or for a jump
+  bigger than the page's own change (a script, the find bar). After: every
+  figure probed stays on screen in all three browsers, a narrowed desktop
+  window keeps it, a wheel scroll during the hold stands (a planted build
+  without the let-go undid it), and a script's scroll right after a turn
+  lands (an earlier version undid it in WebKit, which sends the resize event
+  a frame late; the smoke caught it). Also measured, no change: no figure
+  links a shader after it goes live; a region switch in the biophysical
+  scene costs at most 10 ms of CPU; no flashes while the phone turns.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

@@ -267,3 +267,78 @@ const spy = () => {
 };
 addEventListener("scroll", () => (queued ||= requestAnimationFrame(spy)), { passive: true });
 spy();
+
+/* ---------- The reader's place when the width changes ---------- */
+// Turning a phone or resizing a window reflows everything above the reader, the page about 15% shorter or longer, and
+// browsers keep the scroll offset in pixels: Chrome, WebKit and Firefox all left the reader two to nine screens from
+// the figure they had been looking at. The block in the middle of the screen is noted as the reader scrolls, and when
+// the width changes the page scrolls to put the same point of it back in the middle. Where the browser has already
+// kept the place, that scroll is nothing. The page goes on changing after the resize event: figures redraw their
+// charts for the new width a frame or two later (`onWidth`), and in Firefox and WebKit a frame then can take a third of
+// a second, and a figure can settle its height a fifth of a second after that. So the place is held for at least
+// 0.6 s, until the page has kept its height and the point its place for 3 frames (2 s at most), and not a moment after the reader touches, clicks, scrolls a wheel or presses a key, or after anything else
+// takes the page elsewhere: a script, the find bar, a dragged scroll bar. `seen` is the scroll offset as this code
+// last saw it; a page much further from it than a turn moves the scroll was moved by something else.
+const page = document.documentElement;
+const main = document.getElementById("main");
+let wide = page.clientWidth;
+let place: { el: Element; at: number } | null = null;
+let noting = 0;
+let seen = scrollY;
+let turning: { first: number; last: number; tall: number; still: number } | null = null;
+const BLOCK = "p, li, dt, dd, h1, h2, h3, h4, figure, figcaption, canvas, svg, img, table, pre, blockquote, button, label, section, div";
+const note = () => {
+  noting = 0;
+  // Taken at the old width, the note is what the resize below needs; while the place is held, it stands.
+  if (turning || page.clientWidth !== wide) return;
+  const mid = innerHeight / 2;
+  const el = document.elementFromPoint(page.clientWidth / 2, mid)?.closest(BLOCK);
+  // At the very top the reader stays at the top; over the header, the dock or a dialog, the last note stands.
+  seen = scrollY;
+  if (scrollY < 8) place = null;
+  else if (el && main?.contains(el)) {
+    const box = el.getBoundingClientRect();
+    place = { el, at: (mid - box.top) / Math.max(box.height, 1) };
+  }
+};
+/** How far the noted point is below the middle of the screen. */
+const drift = () => {
+  if (!place?.el.isConnected) return 0;
+  const box = place.el.getBoundingClientRect();
+  return box.top + place.at * box.height - innerHeight / 2;
+};
+const end = () => {
+  turning = null;
+  noting ||= requestAnimationFrame(note);
+};
+const keep = () => {
+  const t = turning;
+  if (!t) return;
+  const by = drift();
+  // The browser moves the scroll only to make up for the page changing above what it keeps in place, by about as much as
+  // the page changed (Firefox, 1,140 px as the charts above a figure redrew). A jump half a screen beyond that, with the
+  // point gone from the screen, was something else.
+  const jump = Math.abs(scrollY - seen) - Math.abs(page.scrollHeight - t.tall);
+  if (jump > innerHeight / 2 && Math.abs(by) > innerHeight / 2) return end();
+  if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: "instant" });
+  t.still = Math.abs(by) < 1 && page.scrollHeight === t.tall ? t.still + 1 : 0;
+  [t.tall, seen] = [page.scrollHeight, scrollY];
+  const now = performance.now();
+  if ((t.still >= 3 && now > t.first) || now > t.last) return end();
+  requestAnimationFrame(keep);
+};
+addEventListener("scroll", () => (noting ||= requestAnimationFrame(note)), { passive: true });
+addEventListener("resize", () => {
+  if (page.clientWidth === wide) return;
+  wide = page.clientWidth;
+  const by = drift();
+  // A script that scrolled after the width changed, before this event came (WebKit sends it a frame late), wins.
+  if (Math.abs(scrollY - seen) > innerHeight && Math.abs(by) > innerHeight / 2) return end();
+  if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: "instant" });
+  seen = scrollY;
+  if (!turning) requestAnimationFrame(keep);
+  const now = performance.now();
+  turning = { first: now + 600, last: now + 2000, tall: page.scrollHeight, still: 0 };
+});
+for (const kind of ["wheel", "touchstart", "pointerdown", "keydown"]) addEventListener(kind, () => void (turning &&= null), { capture: true, passive: true });
+note();

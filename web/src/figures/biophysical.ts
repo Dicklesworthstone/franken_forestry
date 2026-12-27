@@ -37,6 +37,7 @@ const HAZARD_LABELS: Record<number, string> = {
   32: "Mountain pine beetle",
   33: "Spruce budworm",
   34: "Spongy moth",
+  35: "Hemlock woolly adelgid",
   40: "Drought embolism",
   41: "Flood anoxia",
   42: "Freeze kill",
@@ -66,13 +67,17 @@ export function speciesCounts(frame: BioFrame): Array<{ spcd: number; name: stri
 }
 
 export function dominantDisturbance(frame: BioFrame): string {
+  const hwaCount = frame.trees.filter((t) => t[13] === 35 && t[14] > 20).length;
   if (frame.fire_kw_m >= 100) return `Wildfire · ${Math.round(frame.fire_kw_m)} kW/m (scorch ${frame.scorch_m.toFixed(1)} m)`;
   if (frame.gust_m_s >= 28) return `Windstorm · ${frame.gust_m_s.toFixed(0)} m/s gusts (${Math.round(frame.wind_az_deg)}°)`;
   if (frame.ice_mm >= 5) return `Ice storm · ${frame.ice_mm.toFixed(0)} mm radial glaze`;
   if (frame.flood_days >= 18) return `Bottomland flood · ${Math.round(frame.flood_days)} growing-season days`;
+  if (hwaCount >= 3) return `Hemlock woolly adelgid · ${hwaCount} infested stems (surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%)`;
   if (frame.spb_hazard >= 0.08) return `SPB outbreak · ${(frame.spb_hazard * 100).toFixed(1)}%/yr host hazard`;
   if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C (SPB surv ${(frame.spb_winter_surv * 100).toFixed(0)}%)`;
+  if ((frame.fog_drip_mm ?? 0) >= 40) return `Marine fog belt · ${Math.round(frame.fog_drip_mm)} mm summer fog drip`;
   if (frame.drought >= 0.45) return `Drought stress · ${(frame.drought * 100).toFixed(0)}% deficit`;
+  if ((frame.snow_swe_mm ?? 0) >= 80) return `Mountain snowpack · ${Math.round(frame.snow_swe_mm)} mm peak SWE`;
   return "Endemic baseline · phototropic canopy competition";
 }
 
@@ -102,6 +107,13 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
   const slopePct = Math.round(scenario.slope_ratio * 100);
   const stormAlert = frame.gust_m_s >= 28 || frame.fire_kw_m >= 100 || frame.flood_days >= 18 || frame.spb_hazard >= 0.08;
   const coldAlert = frame.tmin_c <= -14 || frame.ice_mm >= 5;
+  const snowSwe = frame.snow_swe_mm ?? 0;
+  const fogDrip = frame.fog_drip_mm ?? 0;
+  const deadFuel = frame.dead_fuel_t_ha ?? 0;
+  const meanNsc = frame.mean_nsc ?? 0.8;
+  const meanPlc = frame.mean_plc ?? 0;
+  const underPar = frame.understory_par ?? 0.25;
+  const saplings = frame.trees.filter((t) => t[0] > 36).length;
   const cards: Array<{ label: string; value: string; note: string; cls?: string }> = [
     {
       label: "USGS 3DEP Topography",
@@ -111,7 +123,7 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
     {
       label: "3D Phototropism & Canopy",
       value: `${frame.lean_deg.toFixed(1)}° lean · LAI ${frame.lai.toFixed(2)}`,
-      note: `Stand BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac across ${frame.trees.length} stems`,
+      note: `BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac · floor PAR ${Math.round(underPar * 100)}%${saplings > 0 ? ` · +${saplings} saplings` : ""}`,
     },
     {
       label: "Gulf Stream · NAO · ENSO",
@@ -119,34 +131,38 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
       note: `NAO ${frame.nao >= 0 ? "+" : ""}${frame.nao.toFixed(1)} · ONI ${frame.enso_oni_c >= 0 ? "+" : ""}${frame.enso_oni_c.toFixed(1)}°C`,
     },
     {
-      label: "Hydrology & Extremes",
-      value: `${Math.round(frame.soil_water * 100)}% soil · ${Math.round(frame.flood_days)}d flood`,
+      label: fogDrip >= 20 ? "Coastal Fog & Soil Water" : snowSwe >= 20 ? "Snowpack SWE & Hydrology" : "Hydrology & Extremes",
+      value: fogDrip >= 20
+        ? `${Math.round(fogDrip)} mm fog · ${Math.round(frame.soil_water * 100)}%`
+        : snowSwe >= 20
+        ? `${Math.round(snowSwe)} mm SWE · ${Math.round(frame.soil_water * 100)}%`
+        : `${Math.round(frame.soil_water * 100)}% soil · ${Math.round(frame.flood_days)}d flood`,
       note: `Drought ${(frame.drought * 100).toFixed(0)}% · Tmin ${frame.tmin_c.toFixed(1)}°C · Tmax ${frame.tmax_c.toFixed(1)}°C`,
-      cls: coldAlert ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
+      cls: coldAlert || snowSwe >= 100 ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
     },
     {
-      label: "SPB & Winter Survival",
-      value: `${(frame.spb_hazard * 100).toFixed(1)}%/yr`,
-      note: `Overwinter survival ${(frame.spb_winter_surv * 100).toFixed(0)}% (LT50 −16°C)`,
-      cls: frame.spb_hazard >= 0.08 ? "alert" : frame.spb_winter_surv < 0.25 ? "cold" : undefined,
+      label: "NSC Carbon & Xylem PLC",
+      value: `NSC ${Math.round(meanNsc * 100)}% · PLC ${Math.round(meanPlc * 100)}%`,
+      note: meanPlc > 0.25 ? "Elevated xylem cavitation stress" : "Healthy sapwood hydraulics & reserves",
+      cls: meanPlc > 0.35 || meanNsc < 0.45 ? "alert" : undefined,
     },
     {
-      label: "Wind & Ice Glaze",
-      value: `${frame.gust_m_s.toFixed(0)} m/s · ${frame.ice_mm.toFixed(0)} mm`,
-      note: `Wind from ${compassLabel(frame.wind_az_deg)}`,
-      cls: frame.gust_m_s >= 28 ? "alert" : frame.ice_mm >= 5 ? "cold" : undefined,
+      label: "Pests & Winter Freeze Gate",
+      value: `SPB ${(frame.spb_hazard * 100).toFixed(1)}%/yr`,
+      note: `SPB surv ${Math.round(frame.spb_winter_surv * 100)}% · HWA surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%`,
+      cls: frame.spb_hazard >= 0.08 ? "alert" : frame.spb_winter_surv < 0.25 || (frame.hwa_winter_surv ?? 1) < 0.25 ? "cold" : undefined,
     },
     {
-      label: "Wildfire & Scorch",
+      label: "Wind, Ice & Snag Fuels",
+      value: `${frame.gust_m_s.toFixed(0)} m/s · ${deadFuel.toFixed(0)} t/ha`,
+      note: `Wind ${compassLabel(frame.wind_az_deg)} · Ice ${frame.ice_mm.toFixed(0)} mm`,
+      cls: frame.gust_m_s >= 28 || deadFuel >= 45 ? "alert" : frame.ice_mm >= 5 ? "cold" : undefined,
+    },
+    {
+      label: "Wildfire & Van Wagner Scorch",
       value: frame.fire_kw_m > 0 ? `${Math.round(frame.fire_kw_m)} kW/m` : "0 kW/m",
-      note: frame.fire_kw_m > 0 ? `Van Wagner scorch ${frame.scorch_m.toFixed(1)} m` : "No active burn this year",
-      cls: frame.fire_kw_m >= 100 ? "alert" : undefined,
-    },
-    {
-      label: "Dominant Regime",
-      value: frame.year.toString(),
-      note: dominantDisturbance(frame),
-      cls: stormAlert ? "alert" : coldAlert ? "cold" : undefined,
+      note: frame.fire_kw_m > 0 ? `Scorch ${frame.scorch_m.toFixed(1)} m · dead fuels amplified` : dominantDisturbance(frame),
+      cls: frame.fire_kw_m >= 100 ? "alert" : stormAlert ? "alert" : coldAlert ? "cold" : undefined,
     },
   ];
   return cards
@@ -200,6 +216,7 @@ export function shell(): string {
     ],
     "orbit",
   )}
+  <button type="button" class="bio-vecbtn" data-bio-vectors aria-pressed="false">Light vectors</button>
 </div>
 <div class="bio-telemetry" data-bio-telemetry>${telemetryHtml(scenario, frame)}</div>
 <p class="answer" data-bio-said>${escape(summaryOf(scenario, frame))}</p>
@@ -316,6 +333,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   const anchorEl = $(root, "[data-bio-anchor]");
   const digestEl = $(root, "[data-bio-digest]");
   const playBtn = $<HTMLButtonElement>(root, "[data-bio-play]");
+  const vecBtn = $<HTMLButtonElement>(root, "[data-bio-vectors]");
   const scenarioButtons = $$<HTMLButtonElement>(root, "[data-bio-scenario]");
 
   const renderer = await rendererFor(canvas, false, true);
@@ -331,6 +349,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   let preset: ViewPreset = "orbit";
   let yaw = 0.42;
   let playing = false;
+  let showVectors = false;
   let playAccum = 0;
   let dragging = false;
   let dragStartX = 0;
@@ -431,6 +450,13 @@ export default async function mountBiophysical(root: HTMLElement) {
     playAccum = 0;
     playBtn.setAttribute("aria-pressed", String(playing));
     ticker.running = (!!forest && !reduced) || playing;
+    ticker.poke();
+  });
+
+  vecBtn.addEventListener("click", () => {
+    showVectors = !showVectors;
+    vecBtn.setAttribute("aria-pressed", String(showVectors));
+    forest?.setShowVectors(showVectors);
     ticker.poke();
   });
 

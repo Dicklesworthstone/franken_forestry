@@ -22,6 +22,8 @@ import {
   GLSL3,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   NearestFilter,
   NoBlending,
@@ -44,9 +46,10 @@ import { bakingNeedles } from "./needles";
 import { growPine, trunk } from "./pine";
 
 /**
- * Compact per-tree tuple emitted by `crates/fforest-growth/examples/biophysical_showcase.rs`:
+ * Compact 24-element per-tree tuple emitted by `crates/fforest-growth/examples/biophysical_showcase.rs`:
  * [rec_id, spcd, x_m, y_m, dbh_m, ht_m, cr_frac, crown_r_m, lean_rad, lean_az_rad, off_x, off_y,
- *  foliage_health, damage_hazard, damage_sev, crown_par, sector_n, sector_e, sector_s, sector_w]
+ *  foliage_health, damage_hazard, damage_sev, crown_par, sector_n, sector_e, sector_s, sector_w,
+ *  crown_form, nsc_reserve, hydraulic_plc, compression_wood_frac]
  */
 export type BioTreeTuple = readonly [
   rec_id: number,
@@ -69,16 +72,26 @@ export type BioTreeTuple = readonly [
   sector_e: number,
   sector_s: number,
   sector_w: number,
+  crown_form: number,
+  nsc_reserve: number,
+  hydraulic_plc: number,
+  compression_wood_frac: number,
 ];
 
 export interface BioFrame {
   year: number;
   ba_ft2_ac: number;
   lai: number;
+  understory_par: number;
   lean_deg: number;
+  mean_nsc: number;
+  mean_plc: number;
   soil_water: number;
   drought: number;
   flood_days: number;
+  snow_swe_mm: number;
+  fog_drip_mm: number;
+  dead_fuel_t_ha: number;
   gust_m_s: number;
   wind_az_deg: number;
   ice_mm: number;
@@ -86,6 +99,7 @@ export interface BioFrame {
   scorch_m: number;
   spb_hazard: number;
   spb_winter_surv: number;
+  hwa_winter_surv: number;
   tmin_c: number;
   tmax_c: number;
   gs_sst_c: number;
@@ -141,7 +155,16 @@ export const SPECIES_META: Record<
   802: { name: "White oak", broadleaf: true, tint: [0.78, 0.96, 0.62], barkTint: [0.88, 0.86, 0.84] },
   833: { name: "Northern red oak", broadleaf: true, tint: [0.84, 0.94, 0.58], barkTint: [0.72, 0.70, 0.70] },
   318: { name: "Sugar maple", broadleaf: true, tint: [0.92, 1.04, 0.58], barkTint: [0.74, 0.72, 0.70] },
-  746: { name: "Quaking aspen", broadleaf: true, tint: [1.10, 1.18, 0.62], barkTint: [1.18, 1.16, 1.10] },
+  746: { name: "Quaking aspen", broadleaf: true, tint: [1.10, 1.18, 0.62], barkTint: [1.38, 1.36, 1.30] },
+  211: { name: "Coast redwood", broadleaf: false, tint: [0.58, 0.94, 0.68], barkTint: [1.22, 0.62, 0.44] },
+  261: { name: "Eastern hemlock", broadleaf: false, tint: [0.56, 0.88, 0.72], barkTint: [0.72, 0.62, 0.58] },
+  762: { name: "Black cherry", broadleaf: true, tint: [0.84, 1.02, 0.60], barkTint: [0.58, 0.54, 0.54] },
+  832: { name: "Chestnut oak", broadleaf: true, tint: [0.82, 0.96, 0.56], barkTint: [0.76, 0.72, 0.68] },
+  73: { name: "Western larch", broadleaf: false, tint: [1.06, 1.14, 0.60], barkTint: [1.08, 0.74, 0.52] },
+  93: { name: "Engelmann spruce", broadleaf: false, tint: [0.62, 0.92, 0.84], barkTint: [0.78, 0.68, 0.62] },
+  15: { name: "White fir", broadleaf: false, tint: [0.66, 0.94, 0.84], barkTint: [0.84, 0.82, 0.80] },
+  81: { name: "Incense-cedar", broadleaf: false, tint: [0.80, 1.00, 0.66], barkTint: [1.16, 0.68, 0.46] },
+  105: { name: "Jack pine", broadleaf: false, tint: [0.82, 0.96, 0.74], barkTint: [0.70, 0.64, 0.60] },
 };
 
 const BROADLEAF_DEFAULT = { name: "Hardwood", broadleaf: true, tint: [0.85, 1.0, 0.65] as [number, number, number], barkTint: [0.8, 0.78, 0.76] as [number, number, number] };
@@ -172,8 +195,8 @@ export function terrainHeight(x: number, z: number, slopeRatio: number, aspectDe
  *  way, the crowns and the ground came out washed pale. */
 const STOP = 0.55;
 const THIN = 0.55;
-const STATE_ROWS = 6;
-const MAX_TREES = 48;
+const STATE_ROWS = 7;
+const MAX_TREES = 56;
 /** Metres across the ground and the floodwater. The stand fills the middle 60 or so; the rest fades into the haze. */
 const LAND = 240;
 /** How far a point of ground or water has faded into the haze: none out to just past the camera's orbit (42 m), all of
@@ -183,7 +206,7 @@ const FADE = `smoothstep(52.0, ${(LAND / 2 - 8).toFixed(1)}, length(vw.xz))`;
 const BIO_COMMON = `precision highp float;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform highp sampler2D bioState;
-uniform float uTime, uGust, uWindAz, uScorchH, uFireInt, uIceMm, uFrost, uSoilWet;
+uniform float uTime, uGust, uWindAz, uScorchH, uFireInt, uIceMm, uFrost, uSoilWet, uSnowSwe;
 in float tree;
 vec4 brow(int r) { return texelFetch(bioState, ivec2(int(tree), r), 0); }
 
@@ -319,14 +342,23 @@ in vec4 about;
 out vec3 vw, vn;
 out float vo, vHeightM;
 void main() {
-  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4);
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), phys = brow(6);
   float tall = tr.w, seed = size.w;
   if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float live = size.y, rad = size.z, base = tall * (1.0 - live);
   float h = base + about.x * tall * live;
   float s = clamp(h / max(tall, 1.0), 0.0, 1.0);
   float aniso = sectorScale(place.xz, sec);
-  vec3 p = vec3(place.x * rad * aniso + photo.z * about.x + position.x, h + place.y * rad + position.y, place.z * rad * aniso - photo.w * about.x + position.z);
+  // CrownForm 1 = ConicalSpire (spruce, fir, hemlock, Douglas-fir, redwood, cypress, larch):
+  // strong conical apical taper + snow-shedding lower bough droop vs tufted flat-topped pines!
+  float isSpire = (abs(phys.x - 1.0) < 0.5) ? 1.0 : 0.0;
+  float spireScale = mix(1.0, mix(1.28, 0.14, pow(clamp(about.x, 0.0, 1.0), 0.85)), isSpire);
+  float droop = mix(0.0, -0.16 * rad * (1.0 - about.x), isSpire);
+  vec3 p = vec3(
+    place.x * rad * aniso * spireScale + photo.z * about.x + position.x,
+    h + place.y * rad + droop + position.y,
+    place.z * rad * aniso * spireScale - photo.w * about.x + position.z
+  );
   vw = tr.xyz + bioDeform(p, s, tall, photo, seed, health.w, uWindAz + 3.14159);
   vn = normalize(normal);
   vo = about.w;
@@ -359,17 +391,20 @@ out vec3 vw, vn, vTint;
 out vec2 vb;
 out float vo, vseed, vlive, vHazard, vSev, vHeightM;
 void main() {
-  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5);
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5), phys = brow(6);
   float tall = tr.w, seed = size.w;
   if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float live = size.y, rad = size.z, base = tall * (1.0 - live);
   float h = base + about.x * tall * live;
   float s = clamp(h / max(tall, 1.0), 0.0, 1.0);
   float aniso = sectorScale(place.xz, sec);
+  float isSpire = (abs(phys.x - 1.0) < 0.5) ? 1.0 : 0.0;
+  float spireScale = mix(1.0, mix(1.28, 0.14, pow(clamp(about.x, 0.0, 1.0), 0.85)), isSpire);
+  float droop = mix(0.0, -0.16 * rad * (1.0 - about.x), isSpire);
   vec3 p = vec3(
-    place.x * rad * aniso + photo.z * about.x + position.x,
-    h + place.y * rad + position.y,
-    place.z * rad * aniso - photo.w * about.x + position.z
+    place.x * rad * aniso * spireScale + photo.z * about.x + position.x,
+    h + place.y * rad + droop + position.y,
+    place.z * rad * aniso * spireScale - photo.w * about.x + position.z
   );
   // Subtle shoot flutter in wind gusts.
   float flutter = clamp((uGust - 4.0) / 30.0, 0.0, 1.2) * about.y * 0.14;
@@ -394,7 +429,7 @@ in vec2 vb;
 in float vo, vseed, vlive, vHazard, vSev, vHeightM;
 layout(location = 0) out vec4 colour;
 uniform sampler2D needles, needleFacing;
-uniform float uIceMm, uFrost, uScorchH, uFireInt;
+uniform float uIceMm, uFrost, uScorchH, uFireInt, uSnowSwe;
 ${LIGHT}
 float sieve(vec2 p, float card) { return fract(52.9829 * fract(dot(p + card * vec2(47.0, 17.0), vec2(0.06711, 0.00584)))); }
 void main() {
@@ -405,28 +440,32 @@ void main() {
   base = base * base * vTint;
 
   // Authentic biological foliage discoloration by exact core Rust damage agent!
-  // 31 = Southern Pine Beetle, 32 = Mountain Pine Beetle -> brick-red beetle "red-top" fade!
+  // 31/32 = SPB/MPB red-top fade; 35 = Hemlock Woolly Adelgid silvery-grey fade; 20 = Fire scorch; 41 = Flood chlorosis.
   bool isBeetle = abs(vHazard - 31.0) < 0.5 || abs(vHazard - 32.0) < 0.5;
+  bool isHwa = abs(vHazard - 35.0) < 0.5;
   bool isFire = abs(vHazard - 20.0) < 0.5;
   bool isFlood = abs(vHazard - 41.0) < 0.5;
   float fade = smoothstep(0.95, 0.32, vlive + 0.10 * vseed);
   vec3 stressCol = isBeetle
     ? vec3(0.28, 0.085, 0.032) // SPB/MPB red-top brick-rust crown!
+    : isHwa
+    ? vec3(0.26, 0.29, 0.28)   // HWA silvery-grey woolly hemlock crown!
     : isFire
     ? vec3(0.24, 0.11, 0.030)  // Fire-scorched amber-brown needles!
     : isFlood
     ? vec3(0.22, 0.19, 0.065)  // Anoxic root flood chlorosis yellowing!
     : vec3(0.18, 0.12, 0.048); // Drought / budworm fade
-  base = mix(base, stressCol * (0.72 + 0.56 * vseed), clamp(fade + (isBeetle ? vSev * 0.55 : 0.0), 0.0, 1.0));
+  base = mix(base, stressCol * (0.72 + 0.56 * vseed), clamp(fade + ((isBeetle || isHwa) ? vSev * 0.55 : 0.0), 0.0, 1.0));
 
   // Direct Van Wagner crown scorch height coloring on lower live branches!
   if (uFireInt > 50.0 && vHeightM < uScorchH) {
     float sc = clamp(1.0 - vHeightM / max(uScorchH, 1.0), 0.0, 1.0);
     base = mix(base, vec3(0.20, 0.085, 0.025), sc * 0.85);
   }
-  // Sub-zero hoarfrost / freezing-rain ice glaze dusting!
+  // Sub-zero hoarfrost, freezing-rain ice glaze, & mountain snowpack dusting on upper boughs!
   float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
-  base = mix(base, vec3(0.58, 0.68, 0.78), clamp(uFrost * 0.32 + ice * 0.36, 0.0, 0.55));
+  float snowCap = clamp(uSnowSwe / 220.0, 0.0, 0.55) * smoothstep(0.15, 0.75, normalize(vn).y);
+  base = mix(base, vec3(0.64, 0.74, 0.84), clamp(uFrost * 0.30 + ice * 0.36 + snowCap, 0.0, 0.62));
 
   vec4 f = texture(needleFacing, vb) / max(c.a, 0.02);
   vec3 n = normalize(vn + (clamp(f.xyz, 0.0, 1.0) * 2.0 - 1.0) * 0.45);
@@ -477,7 +516,7 @@ void main() {
 const TERRAIN_F = `precision highp float;
 in vec3 vw, vn;
 layout(location = 0) out vec4 colour;
-uniform float uSoilWet, uDrought, uFireInt, uFrost, uIceMm;
+uniform float uSoilWet, uDrought, uFireInt, uFrost, uIceMm, uSnowSwe;
 uniform sampler2D straw, strawFacing;
 ${LIGHT}
 float fbm(vec2 p) {
@@ -515,18 +554,19 @@ void main() {
   // Wildfire ash bed + glowing surface coal cracks!
   float burned = clamp(uFireInt / 900.0, 0.0, 1.0);
   base = mix(base, vec3(0.024, 0.022, 0.020) * (0.6 + 0.8 * n2), burned * 0.88);
-  // Polar vortex snow / hoarfrost dusting!
-  // A frame is a whole year. In a fire year the ash, not the winter, lies on the ground.
-  float snow = clamp(uFrost * 0.72 + (uIceMm / 35.0) * 0.35, 0.0, 0.85) * (1.0 - burned);
-  base = mix(base, vec3(0.62, 0.69, 0.78), snow * smoothstep(0.32, 0.72, n1));
-
   vec3 m = f.xyz / cover * 2.0 - 1.0;
   vec3 n = normalize(normalize(vn) + vec3(m.x, 0.0, -m.y) * 0.55 * c.a);
-  float on = lit(vw, 0.08);
   float front = max(dot(n, sun), 0.0);
+  // Aspect-modulated mountain snowpack SWE + Polar Vortex frost (melts first on sunlit south slopes; ash wins in fire year).
+  float aspectRetain = clamp(1.18 - 0.55 * front, 0.55, 1.25);
+  float sweCover = clamp((uSnowSwe / 150.0) * aspectRetain, 0.0, 0.92) * (1.0 - burned);
+  float snow = clamp(max(sweCover, (uFrost * 0.68 + (uIceMm / 35.0) * 0.35) * (1.0 - burned)), 0.0, 0.92);
+  base = mix(base, vec3(0.68, 0.75, 0.84), snow * smoothstep(0.24, 0.66, n1 + sweCover * 0.35));
+
+  float on = lit(vw, 0.08);
   vec3 v = normalize(eye - vw);
   vec3 h = normalize(v + sun);
-  float wetnessSpec = pow(max(dot(n, h), 0.0), 28.0) * clamp(uSoilWet * 0.25 + uIceMm * 0.02, 0.0, 0.45);
+  float wetnessSpec = pow(max(dot(n, h), 0.0), 28.0) * clamp(uSoilWet * 0.25 + uIceMm * 0.02 + snow * 0.18, 0.0, 0.50);
   vec3 light = base * (sunlight * on * front * 0.34 + ambient(n, 0.88 * mix(0.6, 1.0, f.a / cover)));
   light += vec3(0.85, 0.92, 1.0) * wetnessSpec * sunlight * on;
   if (uFireInt > 180.0) {
@@ -577,13 +617,15 @@ in vec4 tint;
 in vec2 uv;
 out vec3 vw, vn, vCol;
 out vec2 vb;
-out float vo, vlive, vHazard, vSev, vIsLeaf;
+out float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer;
 void main() {
-  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5);
+  vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5), phys = brow(6);
   float tall = tr.w, seed = size.w;
   if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float scaleY = tall / 16.0;
-  float scaleXZ = (size.z / 3.4) * sectorScale(position.xz, sec);
+  // CrownForm 3 = SlenderPioneer (quaking aspen): narrow upright crown + white lenticel bark!
+  float isPioneer = (abs(phys.x - 3.0) < 0.5) ? 1.0 : 0.0;
+  float scaleY = (tall / 16.0) * mix(1.0, 1.06, isPioneer);
+  float scaleXZ = (size.z / 3.4) * mix(1.0, 0.68, isPioneer) * sectorScale(position.xz, sec);
   float s = clamp(position.y / 16.0, 0.0, 1.0);
   vec3 p = vec3(
     position.x * scaleXZ + photo.z * s,
@@ -599,16 +641,17 @@ void main() {
   vHazard = health.y;
   vSev = health.z;
   vIsLeaf = uv.x + uv.y;
+  vIsPioneer = isPioneer;
   gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
 }`;
 
 const BROADLEAF_F = `precision highp float;
 in vec3 vw, vn, vCol;
 in vec2 vb;
-in float vo, vlive, vHazard, vSev, vIsLeaf;
+in float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer;
 layout(location = 0) out vec4 colour;
 uniform sampler2D leafTex;
-uniform float uIceMm, uFrost;
+uniform float uIceMm, uFrost, uSnowSwe;
 ${LIGHT}
 void main() {
   vec3 base = vCol;
@@ -622,7 +665,11 @@ void main() {
     vec3 stress = isFlood ? vec3(0.26, 0.22, 0.06) : vec3(0.24, 0.14, 0.045);
     base = mix(base, stress, fade);
     float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
-    base = mix(base, vec3(0.62, 0.72, 0.82), clamp(uFrost * 0.28 + ice * 0.32, 0.0, 0.50));
+    float snowCap = clamp(uSnowSwe / 240.0, 0.0, 0.45) * smoothstep(0.2, 0.8, normalize(vn).y);
+    base = mix(base, vec3(0.66, 0.75, 0.85), clamp(uFrost * 0.28 + ice * 0.32 + snowCap, 0.0, 0.55));
+  } else if (vIsPioneer > 0.5) {
+    // Authentic chalk-white quaking aspen bark!
+    base = vec3(0.68, 0.67, 0.63);
   }
   vec3 n = normalize(vn);
   float on = lit(vw, 1.1);
@@ -755,6 +802,9 @@ export class BiophysicalForestScene {
   private readonly coniferMeshes: Mesh[] = [];
   private readonly broadleafAttr: InstancedBufferAttribute;
   private readonly broadleafMeshes: Mesh[] = [];
+  private readonly vectorPos: Float32Array;
+  private readonly vectorGeo: BufferGeometry;
+  private readonly vectorLines: LineSegments;
   private readonly gone: { dispose(): void }[] = [];
   private currentScenario: BioScenario | null = null;
   private currentFrame: BioFrame | null = null;
@@ -823,6 +873,7 @@ export class BiophysicalForestScene {
       uFireInt: { value: 0 },
       uIceMm: { value: 0 },
       uFrost: { value: 0 },
+      uSnowSwe: { value: 0 },
       uSoilWet: { value: 0.4 },
       uDrought: { value: 0.2 },
       uWaterY: { value: -20 },
@@ -947,6 +998,24 @@ export class BiophysicalForestScene {
     pts.frustumCulled = false;
     pts.renderOrder = 7;
     this.scene.add(pts);
+
+    // 6. Toggleable 3D phototropism light-foraging vector overlay (vertical axis -> sunlit crown centroid).
+    this.vectorPos = new Float32Array(MAX_TREES * 6);
+    this.vectorGeo = new BufferGeometry();
+    this.vectorGeo.setAttribute("position", new BufferAttribute(this.vectorPos, 3));
+    this.vectorGeo.setDrawRange(0, 0);
+    const vMat = new LineBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9 });
+    this.vectorLines = new LineSegments(this.vectorGeo, vMat);
+    this.vectorLines.frustumCulled = false;
+    this.vectorLines.visible = false;
+    this.vectorLines.renderOrder = 8;
+    this.scene.add(this.vectorLines);
+    this.gone.push(this.vectorGeo, vMat);
+  }
+
+  /** Show or hide the luminous 3D phototropism crown-foraging vector overlay. */
+  setShowVectors(show: boolean) {
+    this.vectorLines.visible = show;
   }
 
   /** Upload a core Rust scenario + frame into the terrain geometry, tree DataTexture, atmosphere, and shadow map. */
@@ -973,9 +1042,17 @@ export class BiophysicalForestScene {
 
     const count = Math.min(frame.trees.length, MAX_TREES);
     let minGround = Infinity;
+    let vecVerts = 0;
     for (let i = 0; i < count; i++) {
       const t = frame.trees[i]!;
-      const [recId, spcd, x, yNorth, dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY, health, hazard, sev, , sN, sE, sS, sW] = t;
+      const [
+        recId, spcd, x, yNorth, dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY,
+        health, hazard, sev, , sN, sE, sS, sW,
+      ] = t;
+      const crownForm = t[20] ?? (speciesMeta(spcd).broadleaf ? 2 : 0);
+      const nscReserve = t[21] ?? 0.8;
+      const hydraulicPlc = t[22] ?? 0;
+      const compWood = t[23] ?? 0;
       const z = -yNorth; // +North -> -Z in Three.js
       const gy = terrainHeight(x, z, scenario.slope_ratio, scenario.aspect_deg, scenario.twi);
       if (gy < minGround) minGround = gy;
@@ -991,11 +1068,29 @@ export class BiophysicalForestScene {
       write(i, 3, sN, sE, sS, sW);
       write(i, 4, health, hazard, sevF, fallAngle);
       write(i, 5, meta.tint[0], meta.tint[1], meta.tint[2], (meta.barkTint[0] + meta.barkTint[1] + meta.barkTint[2]) / 3);
+      write(i, 6, crownForm, nscReserve, hydraulicPlc, compWood);
+
+      // Build 3D phototropism light-foraging vector from vertical axis to displaced sunlit crown tip.
+      const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad);
+      const leanDz = -Math.cos(leanAz) * ht * Math.sin(leanRad);
+      const disp = Math.hypot(leanDx + offX, leanDz - offY);
+      if (disp > 0.14 && fallAngle < 0.05) {
+        const at = vecVerts * 3;
+        this.vectorPos[at] = x;
+        this.vectorPos[at + 1] = gy + ht * 0.86;
+        this.vectorPos[at + 2] = z;
+        this.vectorPos[at + 3] = x + leanDx + offX * 1.15;
+        this.vectorPos[at + 4] = gy + ht * 0.94;
+        this.vectorPos[at + 5] = z + leanDz - offY * 1.15;
+        vecVerts += 2;
+      }
 
       if (meta.broadleaf) broadleaves.push(i);
       else conifers.push(i);
     }
     this.stateTex.needsUpdate = true;
+    (this.vectorGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
+    this.vectorGeo.setDrawRange(0, vecVerts);
 
     for (const attr of this.coniferIndices) {
       for (let i = 0; i < conifers.length; i++) attr.setX(i, conifers[i]!);
@@ -1018,14 +1113,21 @@ export class BiophysicalForestScene {
     const isCold = frame.tmin_c <= -14;
     const isStorm = frame.gust_m_s >= 28;
     const isFlood = frame.flood_days >= 18;
+    const isFog = (frame.fog_drip_mm ?? 0) >= 40;
+    const snowSwe = frame.snow_swe_mm ?? 0;
     if (isFire) {
       sunlight.set(17.5, 9.2, 4.4);
       skylight.set(0.58, 0.36, 0.24);
       this.studio.expose(0.95 * STOP, 0.011 * THIN);
-    } else if (isCold || frame.ice_mm > 5) {
+    } else if (isCold || frame.ice_mm > 5 || snowSwe > 100) {
       sunlight.set(14.0, 14.5, 16.0);
       skylight.set(0.50, 0.64, 0.84);
       this.studio.expose(1.06 * STOP, 0.005 * THIN);
+    } else if (isFog) {
+      // Coastal marine-layer redwood fog: soft cool shafts rolling through tall redwood boles!
+      sunlight.set(13.2, 13.8, 13.4);
+      skylight.set(0.54, 0.64, 0.68);
+      this.studio.expose(1.02 * STOP, 0.0125 * THIN);
     } else if (isStorm || isFlood) {
       sunlight.set(10.5, 10.8, 11.2);
       skylight.set(0.42, 0.50, 0.58);
@@ -1044,11 +1146,12 @@ export class BiophysicalForestScene {
     this.sharedUniforms.uFireInt!.value = frame.fire_kw_m;
     this.sharedUniforms.uIceMm!.value = frame.ice_mm;
     this.sharedUniforms.uFrost!.value = clamp((-10 - frame.tmin_c) / 12, 0, 1);
+    this.sharedUniforms.uSnowSwe!.value = snowSwe;
     this.sharedUniforms.uSoilWet!.value = clamp((frame.soil_water - 0.55) * 2.2 + (isFlood ? 0.55 : 0), 0, 1);
     this.sharedUniforms.uDrought!.value = frame.drought;
     this.sharedUniforms.uWaterY!.value = isFlood ? (Number.isFinite(minGround) ? minGround + 0.65 + clamp((frame.flood_days - 18) / 80, 0, 0.9) : -1) : -40;
     this.sharedUniforms.uFloodAlpha!.value = isFlood ? clamp((frame.flood_days - 14) / 35, 0, 1) : 0;
-    this.sharedUniforms.uMode!.value = isFire ? 1 : isStorm || isFlood ? 2 : isCold || frame.ice_mm > 5 ? 3 : 0;
+    this.sharedUniforms.uMode!.value = isFire ? 1 : isStorm || isFlood ? 2 : isCold || frame.ice_mm > 5 || snowSwe > 100 ? 3 : 0;
 
     // Aim shadow map over the sloped stand box.
     const rad = (scenario.aspect_deg * Math.PI) / 180;

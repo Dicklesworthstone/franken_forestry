@@ -125,6 +125,7 @@ export function loop(root: Element, draw: (dt: number, now: number) => void, run
   let last = 0;
   let shown = false;
   let once = false;
+  let placed = false;
   const tick = (now: number) => {
     raf = 0;
     once = false;
@@ -134,11 +135,14 @@ export function loop(root: Element, draw: (dt: number, now: number) => void, run
     if (running) wake();
   };
   const wake = () => {
+    // A figure started again on a fresh copy (client/home.ts) leaves this one out of the page, and its loop lets go.
+    if (root.isConnected) placed = true;
+    else if (placed) return void (document.removeEventListener("visibilitychange", wake), watch.disconnect());
     if (raf || document.hidden || !shown || !(running || once)) return;
     if (!last || performance.now() - last > 100) last = performance.now() - 16;
     raf = requestAnimationFrame(tick);
   };
-  new IntersectionObserver(
+  const watch = new IntersectionObserver(
     ([entry]) => {
       shown = entry!.isIntersecting;
       if (!shown && raf) {
@@ -148,7 +152,8 @@ export function loop(root: Element, draw: (dt: number, now: number) => void, run
       wake();
     },
     { rootMargin: "60px" },
-  ).observe(root);
+  );
+  watch.observe(root);
   document.addEventListener("visibilitychange", wake);
   return {
     get running() {

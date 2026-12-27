@@ -586,6 +586,26 @@ async function engineLost() {
   await page.close();
 }
 
+/** A graphics context the browser takes away and gives back, as a phone may for a tab left in the background, starts
+ *  the scene again: the canvas stands aside while it is gone, and after, the stand follows its controls once more. */
+async function contextBack() {
+  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }));
+  await page.goto("/");
+  await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
+  await page.evaluate(() => {
+    const gl = document.querySelector<HTMLCanvasElement>("#fig-hero canvas")!.getContext("webgl2")!;
+    const ext = gl.getExtension("WEBGL_lose_context")!;
+    Object.assign(window, { giveBack: () => ext.restoreContext() });
+    ext.loseContext();
+  });
+  await page.locator("#fig-hero:not([data-live])").waitFor();
+  assert(await page.locator("#fig-hero canvas").isHidden(), "A lost canvas stayed in view");
+  await page.evaluate(() => (window as unknown as { giveBack: () => void }).giveBack());
+  await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
+  await stand(page);
+  await page.close();
+}
+
 /** A failed scene download must leave a working map and keyboard controls. */
 async function flatDispatch() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 393, height: 800 }, reducedMotion: "reduce" }));
@@ -680,6 +700,7 @@ try {
   await savedCuts();
   await binaryType();
   await engineLost();
+  await contextBack();
   await noWebGL();
   assert.deepEqual(errors, []);
   console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL.`);

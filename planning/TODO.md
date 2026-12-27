@@ -1222,6 +1222,20 @@ and a zip of the source.
   card. The haul view on the questions card came out the same (0.06% of its
   pixels changed), so it stays.
 - [x] Say on the bead what is modelled and what is simplified (ff-wp-18-r70.6).
+- [x] Start a 3D figure again when the browser gives its WebGL context back. A
+  phone may take a tab's contexts away while it sits in the background and
+  give them back empty. The canvas then showed white, and once the context
+  came back three.js set itself up again without the baked textures: black or
+  washed out in Chrome; bare trunks, black logs and no grass in WebKit.
+  `client/home.ts` now hides a canvas while its context is gone, so the still
+  or the map under it shows, and when the context comes back puts a fresh copy
+  of what the server drew in the figure's place, to start as it comes near the
+  screen; the old scene's loops let go (`loop`). Lost and given back by hand
+  (`WEBGL_lose_context`) at 1440 px, the hero, the loader, the truck, the haul
+  and the lidar each came back live in Chrome, and the hero, the truck and the
+  haul in WebKit, with no errors. The smoke now does the same to the hero,
+  checks that its canvas stands aside, and runs the stand's controls again
+  after; it passed in Chrome, WebKit and Firefox.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

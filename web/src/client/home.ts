@@ -31,9 +31,38 @@ const busy = (by: number) => {
   const html = document.documentElement;
   html.dataset.building = String(Number(html.dataset.building ?? 0) + by);
 };
+/** The figures drawn with WebGL. */
+const drawnWithWebGL = new Set(["hero", "loader", "truck", "haul", "lidar"]);
+/** A phone can take a page's WebGL contexts away, as when its tab sits in the background, and give them back empty:
+ *  the scene's pictures and baked textures go with them. Meanwhile a lost canvas showed white, and once given back
+ *  black or washed out. So when a context goes, the canvas makes way for the still under it; when it comes back, the
+ *  figure starts again on a fresh copy of what the server drew, once it is near the screen. */
+function recover(el: HTMLElement) {
+  const drawn = el.cloneNode(true) as HTMLElement;
+  el.addEventListener(
+    "webglcontextlost",
+    (event) => {
+      (event.target as HTMLElement).style.visibility = "hidden";
+      for (const x of [el, ...el.querySelectorAll<HTMLElement>("[data-live]")]) delete x.dataset.live;
+    },
+    true,
+  );
+  el.addEventListener(
+    "webglcontextrestored",
+    (event) => {
+      // three.js would set itself up again on the context given back, without the scene's baked textures. The fresh
+      // copy opens a context of its own, so this one is let go.
+      event.stopPropagation();
+      (event.target as HTMLCanvasElement).getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+      restart(el, drawn);
+    },
+    { capture: true, once: true },
+  );
+}
 async function mount(el: HTMLElement) {
   const load = figures[el.dataset.fig!];
   if (!load) return;
+  if (drawnWithWebGL.has(el.dataset.fig!)) recover(el);
   busy(1);
   try {
     await (await load()).default(el);
@@ -173,6 +202,7 @@ const next = () => {
     next();
   });
 };
+const big = (el: HTMLElement) => ["truck", "loader", "haul", "lidar"].includes(el.dataset.fig!);
 const [near, far] = [
   within("900px", (el) => void mount(el)),
   within("1800px", (el) => {
@@ -180,7 +210,18 @@ const [near, far] = [
     queueMicrotask(next);
   }),
 ];
-for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (["truck", "loader", "haul", "lidar"].includes(el.dataset.fig!) ? far : near).observe(el);
+for (const el of document.querySelectorAll<HTMLElement>("[data-fig]")) (big(el) ? far : near).observe(el);
+
+/** Puts a fresh copy of what the server drew in place of a figure whose graphics context was given back empty, to start
+ *  as the first did once it is near the screen. Out of the page, the old scene's loops stop (figures/lib `loop`). */
+function restart(old: HTMLElement, drawn: HTMLElement) {
+  const fresh = drawn.cloneNode(true) as HTMLElement;
+  // Already shown, it does not come in again.
+  if (old.classList.contains("seen")) fresh.classList.add("seen");
+  else shown.observe(fresh);
+  old.replaceWith(fresh);
+  (big(fresh) ? far : near).observe(fresh);
+}
 
 // Sample commands: one at a time.
 for (const tabs of document.querySelectorAll<HTMLElement>("[data-tabs]"))

@@ -29,6 +29,10 @@ use fforest_core::time::{ForestTime, TimeBounds, TimeEvidence, TimeSource, Vinta
 use crate::bin_dispatch::{LeafFn, staging_dir};
 use crate::clock::host_now;
 use crate::compile::corpus::{CorpusAuditFlags, audit_corpus_bytes, corpus_id_for, list_promoted_landbase_roots};
+use crate::compile::geo::{
+    GeoCompileOptions, check_geo_cli_flags, compile_geo_coverage_seal, load_geo_inputs_from_dir,
+    stage_geo_artifact, touched_tiles_for_amendment,
+};
 use crate::compile::lbsrc::parse_lbsrc_toml;
 use crate::compile::oracle::{
     LiveOracleToolProbe, OracleConvertContext, OracleCsvBundle, OracleRecipeRunner,
@@ -974,6 +978,7 @@ struct Recompile {
     producer: fforest_landbase::Producer,
     ops: Vec<u8>,
     digest: Digest32,
+    touched_tiles: BTreeSet<fforest_core::ids::TileId>,
 }
 
 // Validate the selected mode before looking up sources or invoking a tool.
@@ -1036,10 +1041,8 @@ fn recompile_request(
         Err(_) => return Err(missing()),
     };
     let bytes = fs::read(dir.join("artifact.lb1")).map_err(|_| missing())?;
-    let producer = fforest_landbase::load(&bytes, &base)?
-        .manifest()
-        .producer
-        .clone();
+    let loaded_base = fforest_landbase::load(&bytes, &base)?;
+    let producer = loaded_base.manifest().producer.clone();
     check_producer_matches_base(requested, Some(&producer))?;
     let ops = fs::read(ops_path).map_err(|_| ref_at(REF_267, "ingest.landbase.missing_ops"))?;
     let text =
@@ -1058,11 +1061,13 @@ fn recompile_request(
             "ingest.landbase.no_replacement_tiles_requested",
         ));
     }
+    let touched_tiles = touched_tiles_for_amendment(&loaded_base, &body.ops);
     Ok(Some(Recompile {
         base,
         producer,
         ops,
         digest: body.ops_digest(),
+        touched_tiles,
     }))
 }
 
@@ -1085,6 +1090,8 @@ pub fn landbase_compile_with(
                 | "--ops"
                 | "--base-producer"
                 | "--corpus-manifest"
+                | "--source-dir"
+                | "--crs-toml"
                 | "--csv-dir"
                 | "--recipe"
                 | "--tools"
@@ -1104,7 +1111,7 @@ pub fn landbase_compile_with(
     let producer_flag = ProducerFlag::parse(producer_raw)?;
 
     if producer_flag == ProducerFlag::FforestGeo {
-        return Err(ref_at(REF_110, "ingest.landbase.fforest_geo_unlocks_m1"));
+        check_geo_cli_flags(&flags)?;
     }
     let base_ops = recompile_request(&flags, staging, producer_flag)?;
 
@@ -1155,6 +1162,31 @@ pub fn landbase_compile_with(
     let corpus: ValidationCorpusManifest =
         decode(&corpus_bytes).map_err(|_| ref_at(REF_218, "ingest.landbase.bad_corpus"))?;
     check_manifest_not_revoked(staging, &corpus)?;
+
+    if producer_flag == ProducerFlag::FforestGeo {
+        let crs_registry = if let Some(crs_path) = flags.get("--crs-toml") {
+            let bytes = fs::read(crs_path)
+                .map_err(|_| ref_at(REF_267, "ingest.landbase.missing_crs_toml"))?;
+            fforest_geo::crs::Registry::parse_toml(crs_path, &bytes)?
+        } else {
+            fforest_geo::crs::Registry::load_initial()?
+        };
+        let source_dir = flags
+            .get("--source-dir")
+            .map(PathBuf::from)
+            .or_else(|| sources_path.parent().map(Path::to_path_buf))
+            .unwrap_or_else(|| PathBuf::from("."));
+        let geo_inputs = load_geo_inputs_from_dir(&source_dir, &lbsrc)?;
+        let only_tiles = base_ops.as_ref().map(|r| r.touched_tiles.clone());
+        let opts = GeoCompileOptions {
+            crs_registry,
+            only_tiles,
+            ..GeoCompileOptions::default()
+        };
+        let compiled = compile_geo_coverage_seal(&lbsrc, &corpus, &corpus_root, &geo_inputs, &opts)?;
+        let _staged = stage_geo_artifact(staging, &compiled, StageFault::None)?;
+        return Ok(vec![("FMT-LB-1".to_owned(), compiled.sealed.id.0)]);
+    }
 
     let platform = flags
         .get("--platform")

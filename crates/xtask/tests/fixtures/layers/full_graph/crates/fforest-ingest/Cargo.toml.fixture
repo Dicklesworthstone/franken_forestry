@@ -14,6 +14,7 @@ fforest-belief = { path = "../fforest-belief" }
 fforest-cards = { path = "../fforest-cards" }
 fforest-claim = { path = "../fforest-claim" }
 fforest-core = { path = "../fforest-core" }
+fforest-geo = { path = "../fforest-geo" }
 fforest-growth = { path = "../fforest-growth" }
 fforest-hazard = { path = "../fforest-hazard" }
 fforest-landbase = { path = "../fforest-landbase" }

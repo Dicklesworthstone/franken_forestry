@@ -219,6 +219,16 @@ storms (`218`), USDM-as-hurricane cross-consumption (`256`), pre-2000 USDM backc
 synthetic promotion to real event sets (`259`), while holding unapproved T3 USDM
 cleanly so storm-only runs proceed without restricted payload leakage (`264`).
 
+### Owned `Producer::FforestGeo` stages 1–5 and stage-10 seal (`BD-137`)
+
+`compile::geo` runs stages 1 (`admit`), 2 (`parse`), 3 (`validate`), 4 (`project`), 5 (`overlay`), and 10
+(`seal`) strictly in-process via `fforest-geo` (`V -> V` DAG edge in `registries/layers.toml`), emitting
+sealed `FMT-LB-1` artifacts tagged `Producer::FforestGeo { version }` with `EvidenceClass::Derived` (tag `0`)
+on `areas` and `harvest_units`, exact per-Stand `ExactFaces` `footprints`, sorted stage receipts (`1..=5`, `10`),
+per-tile `--base/--ops` recompile support (refusing `110`/exit 2 pre-I/O when mixing with an `ExternalOracle`
+base), and atomic staging under `staging/FMT-LB-1/<root>/`. Coverage-only seals leave `knownness` empty so
+terrain/openings/topology read `Unknown(NoEvidence)` (`BD-138` adds stages 6–9).
+
 ## Refusals
 
 Emits catalogue-backed refusals from `registries/refusals.toml`: `105` (`BasisMismatch`), `106` (`LogRuleMix`), `110` (invalid dispatch argv or producer-base mix), `113` (`MeasurandFamilyMix`: mixed NSVB/CRM FIADB volume editions), `130` (`LandbaseNotConserved`), `131` (`InvalidGeometry`), `132` (`UnregisteredCrs`), `157` (`VerticalReferenceMismatch`), `218` (schema/integrity violations), `240` (gate definition/registration or missing passing gate record), `251` (T4 banned in `PublicCore`), `252` (FIA de-fuzz / TPO inversion / NWOS microdata), `253` (missing/stale T2 notice or `terms_sha256`), `254` (coverage-mask violation / absence coerced to zero), `255` (single-pixel imputation as stand truth), `256` (model/imputation/simulation offered as `Measured`), `257` (`FiaEvalidAggregationError`: missing or mixed `EVALID` in FIADB query), `258` (vintage/release mismatch or unpinned FIADB snapshot), `259` (synthetic/transferred input at real gate), `260` (unregistered dialect / shared token / unregistered cell reader), `261` (over-cap, malformed row, or row-conservation loss), `264` (T3 raw or verbatim export), `265` (parcel PII / sensitive field residue), `266` (real-entity name in synthetic world), `267` (missing registered mirror/CAS artifact), `268` (pending/unavailable fetch, unset contact, unlisted redirect, or terms change), `270` (vintage restatement preserving first canonical receipt), `271` (mill universe conservation or CBP count cap failure), `272` (`FMT-MILLEVT-1` malformed row naming line and key), `273` (shared-lineage confirmation overcount), `274` (missing/expired/out-of-scope tenant entitlement), `275` (`SourceRevoked`: tombstoned source or digest under `KILL-DATA-03`, exit 7), `276` (conflicting source obligation join), `330` (mirror-only leaves restricted to `fforest-mirror`), `410` (untokened/custodial OCAP dataset), `526` (unpinned FF-ORA oracle tool), `527` (TOML outside §30.6 subset), and `553` (I/O or converter failure).
@@ -231,7 +241,7 @@ Emits catalogue-backed refusals from `registries/refusals.toml`: `105` (`BasisMi
 
 ## Stack, lifts and analogues
 
-- Depends solely on `fforest-core` (S0, std-only, `#![forbid(unsafe_code)]`) and `fforest-landbase` (K0, std-only, transitive `fforest-claim`, `#![forbid(unsafe_code)]`) for canonical P-8 JSON, `Sha256`, `Digest32`, `cas::Builder`, `registry` (§30.6 TOML subset), `refusal`, `time`, `authz`, `units`, `data_contract`, `FMT-LB-1` codec, and shared Landbase derivations. No GDAL/PROJ crate or binary is linked.
+- Depends solely on `fforest-core` (S0, std-only, `#![forbid(unsafe_code)]`), `fforest-geo` (V, std-only, same-layer DAG edge `fforest-ingest -> fforest-geo` in `registries/layers.toml`, `#![forbid(unsafe_code)]`), and `fforest-landbase` (K0, std-only, transitive `fforest-claim`, `#![forbid(unsafe_code)]`) for canonical P-8 JSON, `Sha256`, `Digest32`, `cas::Builder`, `registry` (§30.6 TOML subset), `refusal`, `time`, `authz`, `units`, `data_contract`, pure-Rust raster/vector/CRS/exact-overlay kernels, `FMT-LB-1` codec, and shared Landbase derivations. No GDAL/PROJ crate or binary is linked.
 - External crate `fsqlite = "=0.5.1"` (confined to `sources`) remains pending lock admission in `BD-091`.
 
 ## Verbs and gates

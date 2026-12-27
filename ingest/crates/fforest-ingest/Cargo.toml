@@ -10,4 +10,5 @@ path = "src/main.rs"
 
 [dependencies]
 fforest-core = { path = "../../../crates/fforest-core" }
+fforest-geo = { path = "../fforest-geo" }
 fforest-landbase = { path = "../../../crates/fforest-landbase" }

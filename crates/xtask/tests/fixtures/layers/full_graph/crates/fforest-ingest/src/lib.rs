@@ -6,6 +6,7 @@ use fforest_belief::Belief;
 use fforest_cards::Cards;
 use fforest_claim::Claim;
 use fforest_core::Core;
+use fforest_geo::Geo;
 use fforest_growth::Growth;
 use fforest_growth::cards::GrowthCards;
 use fforest_growth::inventory::GrowthInventory;

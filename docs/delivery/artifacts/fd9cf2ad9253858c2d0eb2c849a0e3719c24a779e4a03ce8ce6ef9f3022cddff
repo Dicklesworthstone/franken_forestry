@@ -1,0 +1,370 @@
+=== RCH JSON RECEIPT (BD-137 seal pass 10 aarch64-apple-darwin mac-mini-max) ===
+{"api_version":"1.0","command":"cargo run -j 1 --locked --offline --target aarch64-apple-darwin --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.aarch64-apple-darwin.runner=\"bash .scratch/verify_xtask/run_bd137_final.sh\"' -p xtask","outcome":"completed","location":"remote","worker_id":"mac-mini-max","remote_exit_code":0,"duration_ms":501108,"timing":{"classify":0,"select":0,"pre_sync":12875,"sync_up":170526,"pre_exec":60,"exec":214933,"confirm":690,"sync_down":4217,"cleanup":88,"total":501108},"transfer":{"upload_bytes":255448453,"upload_files":19,"download_bytes":13314452,"download_files":33},"remote_attempts":1,"admission_ms":14543,"pipeline_ms":483159,"classification_us":28,"selection_us":956,"result_dirs":[],"admission":{"local_wrapper_id":"rchw-742f1dd2-a20b-4685-8c2d-884174cb92cd","remote_build_id":"30170088586848052","worker_id":"mac-mini-max","journal_path":"/Users/jemanuel/.local/state/rch/job-leases/rchw-742f1dd2-a20b-4685-8c2d-884174cb92cd.json","terminal_acknowledged":true,"strict_remote":true,"caller_command_fingerprint":"blake3:ebfd4f876996b06be9ffc9cd9f65ff2bbf791572c4686d54f85c4f7f3b410997"}}
+
+=== RCH EXECUTION LOG (sanitized of worker IPv4 addresses) ===
+[RCH] Cargo target sync active; forcing worker CARGO_TARGET_DIR to an isolated remote target and syncing back to /Users/jemanuel/projects/franken_forestry/target
+  2026-12-27T05:12:36.671652Z  INFO rch::hook: Selected worker: mac-mini-max at jemanuel@mac-mini-max (0 slots remaining after reservation, speed 71.5), local_wrapper_id: rchw-742f1dd2-a20b-4685-8c2d-884174cb92cd, build_id: 30170088586848052, pipeline_attempt: 1, admission_ms: 14543, selection_us: Some(956)
+    at rch/src/hook.rs:7177 on ThreadId(1)
+
+[RCH] project path normalized: received_input=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: verified_absolute_input=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: canonical_root_resolved=/Users/jemanuel/projects
+[RCH] project path normalized: canonical_input_resolved=/Users/jemanuel/projects/franken_forestry
+[RCH] project path normalized: verified_within_root=/Users/jemanuel/projects/franken_forestry root=/Users/jemanuel/projects
+[*] Job j-30170088586848052 submitted to mac-mini-max (0 slots remaining, speed 71.5)
+  2026-12-27T05:12:42.217198Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-9c643bdac98e33691dd14c86b21f2f7a)
+    at rch/src/hook/transfer_orchestration.rs:2411 on ThreadId(1)
+
+[RCH] dependency sync roots planned: 1
+[RCH] dependency sync root 1/1: /Users/jemanuel/projects/franken_forestry
+[RCH] dependency sync manifest: {"schema_version":"rch.sync_closure_manifest.v2","generated_at_unix_ms":1798348360777,"project_root":"/Users/jemanuel/projects/franken_forestry","entries":[{"order":1,"local_root":"/Users/jemanuel/projects/franken_forestry","remote_root":"/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a","project_id":"franken_forestry","root_hash":"paired-9c643bdac98e33691dd14c86b21f2f7a","is_primary":true,"mode":"full"}]}
+  2026-12-27T05:12:42.220774Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2433 on ThreadId(1)
+
+[RCH] sync start (project franken_forestry on mac-mini-max)
+[RCH] remote target-dir reuse active; pooled dir .rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f
+[RCH] pooled target store placed outside the project mirror: /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f
+[RCH] waiting for the owned source/target pair; same-pool jobs serialize through retrieval and source retirement
+[RCH] waiting for 2 remote source-authority lock(s) on mac-mini-max
+[RCH] acquired remote source-authority locks on mac-mini-max
+[RCH] topology preflight ok on mac-mini-max (/Volumes/trj-data/tmp/rch-darwin/mini-max -> /Volumes/trj-data/tmp/rch-darwin/mini-max enforced)
+[RCH] mac-mini-max holds this build's disk space and CPU slots during the upload
+[RCH] isolated sources selected; canonical repository convergence skipped
+  2026-12-27T05:12:49.548554Z  INFO rch::hook::transfer_orchestration: Syncing project to worker mac-mini-max..., pre_sync_ms: 12875
+    at rch/src/hook/transfer_orchestration.rs:2934 on ThreadId(1)
+
+  2026-12-27T05:12:49.548763Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-27T05:12:49.549255Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-9c643bdac98e33691dd14c86b21f2f7a"
+    at rch/src/transfer.rs:4301 on ThreadId(1)
+
+[RCH] clean-overlay transfer estimator bypassed for immutable base 792c57ea9a9dba54e472d7fe45b0921371e56851
+[RCH] syncing dependency root /Users/jemanuel/projects/franken_forestry to remote /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a
+  2026-12-27T05:15:53.215942Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 182487040, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /Volumes/trj-data/tmp/rch-darwin/mini-max"
+    at rch/src/transfer.rs:9509 on ThreadId(1)
+
+[RCH] clean-overlay base transfer attempt 1/3 succeeded before remote Cargo execution: clean_overlay_base_sync completed; Git archive cache BypassUnavailable; selected archive 182487040 bytes; upload attempted: true; check on worker mac-mini-max with rch-wkr git-archive-cache inspect-root /Volumes/trj-data/tmp/rch-darwin/mini-max
+  2026-12-27T05:15:54.316718Z  INFO rch::transfer: Syncing /Users/jemanuel/projects/franken_forestry -> /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a on mac-mini-max (streaming)
+    at rch/src/transfer.rs:10211 on ThreadId(1)
+
+  2026-12-27T05:16:20.116918Z  INFO rch::hook::transfer_orchestration: Sync complete: 19 files, 255448453 bytes in 170526ms
+    at rch/src/hook/transfer_orchestration.rs:3929 on ThreadId(1)
+
+[RCH] sync done: 19 files, 255448453 bytes in 170526ms
+  2026-12-27T05:16:20.145565Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 1 --locked --offline --target aarch64-apple-darwin --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.aarch64-apple-darwin.runner="bash .scratch/verify_xtask/run_bd137_final.sh"' -p xtask --config 'build.build-dir="/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f"' --config 'env.RCH_BUILD_SOURCE.value="792c57ea9a9dba54e472d7fe45b0921371e56851-overlay-1d0bfc14421006338af08f6d55d53daf7af3d1a8e915020f3582ae7d9a06df67"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4225 on ThreadId(1)
+
+[RCH] exec start: cargo run -j 1 --locked --offline --target aarch64-apple-darwin --config 'profile.dev.debug=0' --config 'build.incremental=false' --config 'target.aarch64-apple-darwin.runner="bash .scratch/verify_xtask/run_bd137_final.sh"' -p xtask --config 'build.build-dir="/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f"' --config 'env.RCH_BUILD_SOURCE.value="792c57ea9a9dba54e472d7fe45b0921371e56851-overlay-1d0bfc14421006338af08f6d55d53daf7af3d1a8e915020f3582ae7d9a06df67"' --config 'env.RCH_BUILD_SOURCE.force=true'
+  2026-12-27T05:16:20.161761Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): /Users/jemanuel/projects/franken_forestry/target -> /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f
+    at rch/src/transfer.rs:6534 on ThreadId(1)
+
+    Finished `dev` profile [unoptimized] target(s) in 2.60s
+     Running `bash .scratch/verify_xtask/run_bd137_final.sh /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/xtask`
+=== [1] fforest-geo unit + integration tests ===
+    Finished `test` profile [unoptimized] target(s) in 1.02s
+     Running unittests src/lib.rs (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/build/fforest-geo/4d5ae7b66f079c4b/out/fforest_geo-4d5ae7b66f079c4b)
+
+running 146 tests
+test crs::tests::albers_9822_worked_example ... ok
+test crs::tests::dms_params_exact_rational ... ok
+test crs::tests::esri_method_table ... ok
+test crs::tests::forward_inverse_epsg3005 ... ok
+test crs::tests::lcc2sp_9802_worked_example ... ok
+test crs::tests::epsg1188_accuracy_metadata_only ... ok
+test crs::tests::forward_inverse_utm_nad83 ... ok
+test crs::tests::quantize_rounding_rule ... ok
+test crs::tests::epsg1188_zero_translation_shift_below_0_11mm ... ok
+test crs::tests::forward_inverse_epsg5070 ... ok
+test crs::tests::forward_inverse_utm_wgs84 ... ok
+test crs::tests::forward_inverse_epsg4326 ... ok
+test crs::tests::forward_inverse_epsg4269 ... ok
+test crs::tests::raster_transform_map_integration ... ok
+test crs::tests::receipt_empty_steps_in_manifest_crs ... ok
+test crs::tests::receipt_order_is_input_order ... ok
+test crs::tests::det_transcendentals_reference ... ok
+test crs::tests::tm_9807_worked_example ... ok
+test crs::tests::receipt_seals_definitions_axis_direction_registry ... ok
+test crs::tests::epsg4269_axis_swap_sealed ... ok
+test crs::tests::stage4_receipt_row_canonical ... ok
+test crs::tests::row_def_digest ... ok
+test cog::tests::overview_levels_decrease_and_select ... ok
+test crs::tests::unregistered_crs_nadcon ... ok
+test crs::tests::unregistered_crs_proj_string ... ok
+test crs::tests::code_without_row_132 ... ok
+test crs::tests::unregistered_crs_prj_mismatch ... ok
+test crs::tests::registry_initial_rows ... ok
+test crs::tests::unregistered_crs_nad27 ... ok
+test crs::tests::unregistered_crs_unknown_code ... ok
+test crs::tests::unregistered_crs_user_defined_geokeys ... ok
+test crs::tests::registry_loads_and_digest_is_stable ... ok
+test crs::tests::unregistered_crs_unregistered_transform ... ok
+test crs::tests::vertex_only_projection_preserves_vertex_count ... ok
+test crs::tests::vertical_and_horizontal_refusals_distinct ... ok
+test crs::tests::vertical_cgvd2013_admitted ... ok
+test crs::tests::vertical_cgvd2013_wrong_epoch ... ok
+test crs::tests::vertical_missing_units ... ok
+test raster::tests::declared_vertical_matches_geokey ... ok
+test crs::tests::vertical_navd88_admitted ... ok
+test crs::tests::vertical_cgvd2013_missing_epoch ... ok
+test crs::tests::vertical_datum_spelling ... ok
+test raster::tests::declared_crs_matches_geokey ... ok
+test raster::tests::geokeys_projected_geographic_vertical ... ok
+test raster::tests::deflate_block_types ... ok
+test raster::tests::header_both_byte_orders ... ok
+test raster::tests::ifd_loop_refused ... ok
+test raster::tests::malformed_refused_158 ... ok
+test raster::tests::nodata_is_absent_never_zero ... ok
+test raster::tests::outside_subset_refused ... ok
+test raster::tests::packbits_runs_and_literals ... ok
+test raster::tests::pixel_is_point_shift ... ok
+test raster::tests::predictor2_wrapping ... ok
+test crs::tests::vertical_source_differs_from_manifest ... ok
+test raster::tests::predictor3_float_rows ... ok
+test raster::tests::refusal_158_row_fields ... ok
+test crs::tests::registry_unknown_key_218 ... ok
+test raster::tests::resample_area_weighted_continuous_exact ... ok
+test raster::tests::resample_categorical_fractions_sum_to_one ... ok
+test crs::tests::vertical_unit_mismatch ... ok
+test raster::tests::resample_nearest_keeps_classes ... ok
+test raster::tests::resample_has_two_methods_only ... ok
+test raster::tests::role_resampling_table ... ok
+test crs::tests::vertical_navd88_with_epoch ... ok
+test raster::tests::strips_short_last_strip ... ok
+test raster::tests::tiles_padded_edges ... ok
+test shp::tests::dbf_decimal_text_exact ... ok
+test shp::tests::cpg_utf8_and_undeclared_non_ascii_refused ... ok
+test shp::tests::dbf_deleted_record_counted ... ok
+test shp::tests::drop_zm_reads_2d_and_counts ... ok
+test shp::tests::shp_dbf_count_mismatch_158 ... ok
+test shp::tests::shx_mismatch_refused ... ok
+test crs::tests::vertical_unregistered_datum ... ok
+test vector::expansion::tests::prod_diff_catches_catastrophic_cancellation ... ok
+test shp::tests::header_and_records ... ok
+test vector::expansion::tests::empty_expansion_is_exact_zero ... ok
+test shp::tests::zm_and_multipatch_refused ... ok
+test shp::tests::rings_classified_by_orientation ... ok
+test vector::expansion::tests::coordinate_difference_rejects_overflowing_finite_operands - should panic ... ok
+test vector::expansion::tests::scaled_expansion_rejects_overflow_instead_of_emitting_nan - should panic ... ok
+test vector::expansion::tests::coordinate_difference_rejects_non_finite_operands - should panic ... ok
+test vector::expansion::tests::sign_rejects_nan_instead_of_misclassifying_it_as_zero - should panic ... ok
+test vector::golden::l05_eft_resolves_to_lift ... ok
+test crs::tests::vertical_unregistered_transform ... ok
+test vector::overlay::tests::canonical_face_order ... ok
+test vector::overlay::tests::coverage_analytic_polygon_with_hole ... ok
+test vector::expansion::tests::sum_scale_product_satisfy_exact_residual_laws ... ok
+test vector::overlay::tests::disjoint_same_tuple_faces_kept ... ok
+test vector::overlay::tests::faceid_packing_roundtrip ... ok
+test vector::overlay::tests::invalid_quantized_polygon_refused_131_before_overlay ... ok
+test vector::overlay::tests::largest_remainder_cell_sums_exactly ... ok
+test vector::overlay::tests::largest_remainder_ties_lower_idx ... ok
+test raster::tests::lzw_known_vectors ... ok
+test vector::overlay::tests::coverage_analytic_triangle_rational ... ok
+test vector::overlay::tests::opening_rings_split_without_slot ... ok
+test vector::overlay::tests::coverage_analytic_rectangle_exact ... ok
+test vector::golden::l05_translation_invariance_on_lattice ... ok
+test vector::overlay::tests::predicates_from_l05_only ... ok
+test vector::overlay::tests::zero_area_face_kept_and_counted ... ok
+test vector::predicates::tests::exact_degeneracies_are_zero ... ok
+test vector::predicates::tests::kettner_class_breakdown_naive_float_disagrees_somewhere ... ok
+test vector::overlay::tests::same_layer_overlap_kat_10_10_15 ... ok
+test vector::predicates::tests::one_ulp_perturbations_resolve_with_known_truth ... ok
+test vector::predicates::tests::filter_rates_general_position_resolves_fast ... ok
+test vector::predicates::tests::sos_is_total_antisymmetric_and_consistent ... ok
+test vector::tests::axis_order_as_stored ... ok
+test vector::tests::crs_declared_only_counted ... ok
+test vector::tests::crs_gpkg_org_and_id ... ok
+test vector::tests::crs_prj_exact_parameters ... ok
+test vector::golden::l05_orient2d_antisymmetric ... ok
+test vector::tests::gpkg_blob_envelopes_0_to_4 ... ok
+test vector::tests::curve_and_collection_158 ... ok
+test vector::tests::gpkg_extended_type_refused ... ok
+test vector::tests::invalid_geometry_bad_hole_outside_shell ... ok
+test vector::tests::invalid_geometry_bad_hole_crossing_shell ... ok
+test vector::tests::invalid_geometry_disconnected_interior ... ok
+test vector::tests::invalid_geometry_empty_in_polygon_layer ... ok
+test vector::tests::invalid_geometry_never_auto_fixed ... ok
+test vector::tests::invalid_geometry_overlapping_holes ... ok
+test vector::predicates::tests::lattice_battery_matches_i128_oracle ... ok
+test vector::tests::invalid_geometry_parts_touch_along_edge ... ok
+test vector::tests::invalid_geometry_overlapping_parts ... ok
+test vector::tests::invalid_geometry_self_intersection ... ok
+test vector::tests::invalid_geometry_quantization_collapse ... ok
+test vector::tests::invalid_geometry_self_touching_ring ... ok
+test vector::tests::invalid_geometry_spike ... ok
+test vector::tests::invalid_geometry_too_few_positions ... ok
+test vector::tests::invalid_geometry_unclosed_ring ... ok
+test vector::tests::invalid_geometry_zero_area_ring ... ok
+test vector::predicates::tests::lattice_battery_3d_matches_i128_oracle ... ok
+test vector::tests::receipt_rows_stage_2_3 ... ok
+test vector::tests::refusal_131_requires_input ... ok
+test vector::tests::valid_duplicate_consecutive_positions_kept ... ok
+test vector::tests::valid_hole_touching_shell_at_point ... ok
+test vector::tests::valid_polygon_with_holes_passes ... ok
+test vector::tests::wkb_both_byte_orders ... ok
+test vector::tests::wkt_shortest_round_trip ... ok
+test vector::overlay::tests::coverage_analytic_smz_strip_diagonal ... ok
+test vector::predicates::tests::orient3d_sos_full_em_ladder_antisymmetric_total_consistent ... ok
+test vector::tests::predicates_only_from_l05 ... ok
+test vector::tests::prop_bowties_always_refused ... ok
+test vector::tests::prop_valid_polygons_round_trip_all_formats ... ok
+test raster::tests::prop_decode_inverts_reference_encoder ... ok
+test vector::golden::l05_predicates_match_origin ... ok
+test crs::tests::prop_round_trip_area_of_use ... ok
+     Running tests/vector_round_trip.rs (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/build/fforest-geo/792d3d095e7adf6d/out/vector_round_trip-792d3d095e7adf6d)
+   Doc-tests fforest_geo
+test vector::overlay::tests::coverage_sums_to_cell_area ... ok
+
+test result: ok. 146 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.80s
+
+
+running 5 tests
+test wkb_round_trip ... ok
+test gpkg_blob_round_trip ... ok
+test vector_layers_carry_crs_evidence ... ok
+test shapefile_round_trip ... ok
+test wkt_round_trip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== [2] fforest-ingest compile::geo + tests/seal ===
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running unittests src/lib.rs (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/build/fforest-ingest/78949c54c19d2556/out/fforest_ingest-78949c54c19d2556)
+
+running 16 tests
+test compile::geo::tests::lbsrc_errors ... ok
+test compile::geo::tests::faces_over_4096_refused_130 ... ok
+test compile::geo::tests::quantization_collapse_refused_131_before_overlay ... ok
+test compile::geo::tests::tile_cells_over_1024_refused_130 ... ok
+test compile::geo::tests::tile_index_over_32767_refused_130 ... ok
+test compile::geo::tests::layout_root_and_manifest_digest ... ok
+test compile::geo::tests::same_layer_overlap_kat_10_10_15 ... ok
+test compile::geo::tests::slot_order_and_sparse_storage ... ok
+test compile::geo::tests::receipts_stage_5_and_10_and_stage_receipts_written ... ok
+test compile::geo::tests::coverage_only_seal_knownness_unknown ... ok
+test compile::geo::tests::seal_layout_pads_keys_tag0_footprints_and_source_positional_accuracy_read ... ok
+test compile::geo::tests::manifest_producer_and_transforms_in_input_order ... ok
+test compile::geo::tests::areas_table_and_bound ... ok
+test compile::geo::tests::row_key_overflow_bad_membership_and_seal_failure_refused_130 ... ok
+test compile::geo::tests::leaf_result_line_and_131_refusal_stages_nothing ... ok
+test compile::geo::tests::base_ops_recompile_tiles_and_geo_over_oracle_refuses_110 ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 464 filtered out; finished in 0.73s
+
+    Finished `test` profile [unoptimized] target(s) in 0.57s
+     Running tests/seal.rs (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/build/fforest-ingest/7a779b2003492c7e/out/seal-7a779b2003492c7e)
+
+running 1 test
+test sealed_artifact_loads_inv_lb1_every_tile ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+=== [3] xtask layers full_graph test ===
+   Compiling xtask v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/crates/xtask)
+
+running 1 test
+    Finished `test` profile [unoptimized] target(s) in 1m 29s
+     Running unittests src/lib.rs (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f/aarch64-apple-darwin/debug/build/xtask/5e9e8d8918534635/out/xtask-5e9e8d8918534635)
+test layers::tests::full_m0_m4_graph_zero_findings ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1208 filtered out; finished in 24.93s
+
+=== [4] e2e/geo_coverage_seal.sh (all 10 BD-137 NDJSON steps) ===
+{"ts":"2026-12-27T05:18:51Z","bead":"BD-137","step":"overlay_analytic","input_sha256":"20cf453a62ecc5e5a441deff5edc631ba5f997971654d93b2a389e6b7343ce6d","expected":"s1_cm2=33750000","observed":"cells=6 s1_cm2=33750000","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:18:58Z","bead":"BD-137","step":"cell_sums","input_sha256":"b7af6dbf27994a897c33e45d8a715b48de68e46cd2bba15648aeffa8e1ba956d","expected":"all_9000000=true","observed":"cells=6 all_9000000=true","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:18:59Z","bead":"BD-137","step":"overlap_kat","input_sha256":"05de9bfc1a7a84c114be54f96d510add4eb5273082ac89831fd1b6c1b2f9a579","expected":"a=10 b=10 union=15","observed":"a=10 b=10 union=15","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:19:00Z","bead":"BD-137","step":"seal","input_sha256":"f9ac740dae8b598183f8765aaee4a08621c64c36cc67f1dfa2883c820fd401b7","expected":"landbase_id=","observed":"landbase_id=22aa59191aa57a42fe64b9d56e747754b98e88e0df4691d802fd6ff14df98ab4","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:19:01Z","bead":"BD-137","step":"load_inv_lb1","input_sha256":"07dded4b001777177dce346b6ce4090b352952cf0ff85512a5377a5072a239f1","expected":"tiles=1","observed":"loaded=22aa59191aa57a42fe64b9d56e747754b98e88e0df4691d802fd6ff14df98ab4 tiles=1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:19:02Z","bead":"BD-137","step":"planted_leak","input_sha256":"49c5adfb7f6ac7505f24e5b9af82d6b18adabfba483ea51a0efd00e4cf14cba2","expected":"FFOREST-REF-130","observed":"FFOREST-REF-130 landbase.130/C1/tile=0,0/cell=0,0/expected=9000000/found=8999999/producer=FforestGeo:0.0.0","verdict":"pass","exit_code":8}
+{"ts":"2026-12-27T05:19:03Z","bead":"BD-137","step":"planted_overflow","input_sha256":"c2efb268572306356dfe932195d3ccf0c16d3aa31e4d8998092c5dcd9a765148","expected":"FFOREST-REF-130","observed":"FFOREST-REF-130 geo.130/tile=32768,0/tile_index_over_32767/producer=fforest_geo","verdict":"pass","exit_code":8}
+{"ts":"2026-12-27T05:19:03Z","bead":"BD-137","step":"receipts","input_sha256":"38fa91bc0b877df3fcfaab32fabf027307ef9e1acf6705a182e4e1f5f908f905","expected":"seal_outputs=33","observed":"count=6 stages=[1, 2, 3, 4, 5, 10] seal_outputs=33","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:19:04Z","bead":"BD-137","step":"leaf_result","input_sha256":"fb8d00ad7715f5527d88d7f10208b15125a5e16b55515d66a922b2dcc921744d","expected":"staged_root=","observed":"leaf=landbase compile staged_root=7cb3aab64b989eeb0f0c079e0522a18b176298cf99a1a328e7d002097f6e51d6","verdict":"pass","exit_code":0}
+{"ts":"2026-12-27T05:19:06Z","bead":"BD-137","step":"areas","input_sha256":"3eabcd65129566971717ad599960f031a3791d9a60183ea17cfced675f426ac0","expected":"class_derived=true","observed":"areas_rows=1 s1_cm2=33750000 class_derived=true","verdict":"pass","exit_code":0}
+=== [5] clippy on fforest-geo and fforest-ingest --all-targets ===
+    Checking fforest-core v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/crates/fforest-core)
+    Checking fforest-geo v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/ingest/crates/fforest-geo)
+    Checking fforest-claim v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/crates/fforest-landbase)
+    Checking fforest-ingest v0.0.0 (/Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a/ingest/crates/fforest-ingest)
+    Finished `dev` profile [unoptimized] target(s) in 19.19s
+=== [6] All 26 offline xtask checks + check-names + api-listing --check ===
+CHECK_RESULT	check-allowlist	rc=0
+CHECK_RESULT	check-artifacts	rc=0
+CHECK_RESULT	check-caps	rc=0
+CHECK_RESULT	check-claims	rc=0
+CHECK_RESULT	check-close-reasons	rc=0
+CHECK_RESULT	check-contracts	rc=0
+CHECK_RESULT	check-crossings	rc=0
+CHECK_RESULT	check-deny	rc=0
+CHECK_RESULT	check-dry-run	rc=0
+CHECK_RESULT	check-features	rc=0
+CHECK_RESULT	check-formats	rc=0
+CHECK_RESULT	check-generated	rc=0
+CHECK_RESULT	check-layers	rc=0
+CHECK_RESULT	check-licences	rc=0
+CHECK_RESULT	check-mcp-clusters	rc=0
+CHECK_RESULT	check-mcp-clusters --all-milestones	rc=0
+CHECK_RESULT	check-partners	rc=0
+CHECK_RESULT	check-programs	rc=0
+CHECK_RESULT	check-refusals	rc=0
+CHECK_RESULT	check-registries	rc=0
+CHECK_RESULT	check-runtime-ids	rc=0
+CHECK_RESULT	check-stack	rc=0
+CHECK_RESULT	check-verbs --static	rc=0
+CHECK_RESULT	gate check	rc=0
+CHECK_RESULT	check-names	rc=0
+api-listing fforest-core sha256:a7b0a6a55744ec1491b5b5250bec7810f11473276bd9336347b3f3dbe73292cb
+api-listing fforest-claim sha256:904f2a4395cfe21a3c9424d2f18e467e561c46dd7a506bfd876395b2b287f98e
+CHECK_RESULT	api-listing --check	rc=0
+BD137_SEAL_VERIFY_ALL_PASS
+
+  2026-12-27T05:19:55.787445Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 214933ms, confirmation_ms: 690
+    at rch/src/hook/transfer_orchestration.rs:4760 on ThreadId(1)
+
+[RCH] exec done: exit=0 in 214933ms
+  2026-12-27T05:19:56.031707Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-27T05:19:57.810503Z  INFO rch::transfer: Retrieving artifacts from /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f on mac-mini-max
+    at rch/src/transfer.rs:11266 on ThreadId(1)
+
+  2026-12-27T05:19:57.810773Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-27T05:19:59.528414Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 71560405, total_timeout_ms: 99000
+    at rch/src/transfer.rs:5920 on ThreadId(1)
+
+  2026-12-27T05:19:59.529060Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(1)
+
+  2026-12-27T05:20:02.028582Z  INFO rch::transfer: Artifacts retrieved in 4217ms (33 files, 13314452 bytes)
+    at rch/src/transfer.rs:11335 on ThreadId(1)
+
+  2026-12-27T05:20:02.039543Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7350 on ThreadId(10)
+
+  2026-12-27T05:20:14.627134Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 33 files, 13314452 bytes in 4217ms
+    at rch/src/hook/transfer_orchestration.rs:5283 on ThreadId(1)
+
+[RCH] custom target dir sync done: /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/.rch-target-mac-mini-max-pool-695ee50d5b5bd01fa8252b35c404491f -> /Users/jemanuel/projects/franken_forestry/target (33 files, 13314452 bytes in 4217ms)
+[RCH] clean-overlay remote root /Volumes/trj-data/tmp/rch-darwin/mini-max/franken_forestry/paired-9c643bdac98e33691dd14c86b21f2f7a reaped
+[W] Worker: mac-mini-max | Job: j-30170088586848052
+[T] Total: 389.7s (sync 170.5s, build 214.9s, artifacts 4.2s)
+^ Sync: 243.6 MB in 170.5s (1.4 MB/s)
+[C] Compile: 214.9s
+v Artifacts: 12.7 MB in 4.2s (3.0 MB/s)
+[T] Cache: MISS
++---- [OK] Build Successful ----+
+| Duration: 3.6m                |
+| Artifacts: 33 files (12.7 MB) |
+| Worker: mac-mini-max          |
+| Cache: MISS (warming cache)   |
+| Time: 2026-12-27 05:20:39     |
++-------------------------------+
+[RCH] remote mac-mini-max (483.2s)
+[RCH] clean-overlay receipt: base=792c57ea9a9dba54e472d7fe45b0921371e56851 overlay-fingerprint=1d0bfc14421006338af08f6d55d53daf7af3d1a8e915020f3582ae7d9a06df67 tree=eb90bba029b8f8d9b886273a483e531942219ca1

@@ -25,6 +25,7 @@ name = "fforest-ingest"
 version = "0.0.0"
 dependencies = [
  "fforest-core",
+ "fforest-geo",
  "fforest-landbase",
 ]
 

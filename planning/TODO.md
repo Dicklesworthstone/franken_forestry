@@ -1351,6 +1351,13 @@ and a zip of the source.
   measured, no change: every slider dragged end to end with the CPU slowed
   4x answers within 125 ms (the map's redraw is the heaviest, about 15 ms
   at full speed; drawing it in batches was slower and not the same picture).
+- [x] Show the biophysical figure's controls again. An edit in `61e01334`
+  that added the story line's rule before each `.bio-bar` selector also took
+  the no-script rule's selector, leaving `#fig-biophysical .bio-bar
+  { display: none }` for everyone: no play button, year slider, views or
+  light vectors at any width. Restored as the figure's author has it in the
+  working tree, with the light-vectors button on a row of its own below
+  960 px (it had widened the play button's column from 50 to 119 px).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

@@ -115,6 +115,10 @@ const js = `<script>document.documentElement.classList.add("js")</script>`;
 // Not on a reload, a step back or a link to a place in the page: each goes straight to a scroll position, which sections
 // still skipped would put somewhere else.
 const later = `<script>try{var n=performance.getEntriesByType("navigation")[0];if(!location.hash&&n&&n.type==="navigate")document.documentElement.classList.add("later")}catch(e){}</script>`;
+// The same for the text far down a section of the plan (site.css, reader.ts `far`), in Chromium only (userAgentData).
+// Firefox does not scroll to a passage someone was linked to (#:~:text=) while it is skipped, and WebKit lands up to
+// 4,300 px from one in a table not yet laid out; neither tells the page about such a link, so neither skips.
+const laterText = later.replace('n.type==="navigate"', 'n.type==="navigate"&&navigator.userAgentData');
 page({
   path: "/",
   share: share("home", ""),
@@ -148,7 +152,7 @@ for (const entry of entries) {
     description: blurbs[entry.id] ?? (entry.summary || undefined),
     body: reader(entry, html),
     dock: readerDock(entry),
-    head: js,
+    head: js + laterText,
     solid: true,
   });
 }

@@ -19,6 +19,83 @@ const contents = (entry: Entry) =>
     .map((s) => `<a href="#${s.id}"${s.level === 3 ? ' class="h3"' : ""}>${escape(s.title)}</a>`)
     .join("");
 
+/** How tall a block of a section's text is at phone size (390 px), margins included, from its length: characters, or lines
+ *  of code. Fitted to the plan's pages, with a median error of 4-9%. site.css keeps room by the same fit at each width. */
+const TALL: Record<string, (length: number) => number> = {
+  p: (n) => 31 + 0.68 * n,
+  li: (n) => 9 + 0.77 * n,
+  ol: (n) => 60 + 0.77 * n,
+  table: (n) => 313 + 0.3 * n,
+  code: (n) => 33 + 21.7 * n,
+};
+const VOID = new Set(["area", "br", "col", "hr", "img", "input", "source", "wbr"]);
+const textLength = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&#?\w+;/g, "x").length;
+
+type Box = { tag: string; attrs: string; start: number; head: number; end: number; kids: Box[] };
+/** The elements of well-formed markup, as a tree; null where a tag is left open or closed out of turn. */
+function elements(html: string) {
+  const root: Box = { tag: "", attrs: "", start: 0, head: 0, end: html.length, kids: [] };
+  const open = [root];
+  for (const m of html.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g)) {
+    const [whole, close, tag, attrs] = m as unknown as [string, string, string, string];
+    const at = m.index!;
+    if (close) {
+      const el = open.pop();
+      if (el === root || el?.tag !== tag) return null;
+      el.end = at + whole.length;
+      continue;
+    }
+    const el: Box = { tag, attrs, start: at, head: at + 1 + tag.length, end: at + whole.length, kids: [] };
+    open.at(-1)!.kids.push(el);
+    if (!VOID.has(tag) && !attrs.endsWith("/")) open.push(el);
+  }
+  return open.length === 1 ? root.kids : null;
+}
+
+/** Gives each block of a section's text that starts more than 2,400 px down at phone size its length, as --len: each
+ *  paragraph, item of a bulleted list, numbered list, table and listing, and within a long item that starts above, its
+ *  own paragraphs and items. On a plain visit site.css leaves those unlaid, keeping about their room, until site.js
+ *  marks them near; the blocks above are laid out with the page, as ever. Markup this cannot follow is left as it was. */
+export function far(html: string) {
+  const blocks = elements(html);
+  if (!blocks) return html;
+  const text = (el: Box) => textLength(html.slice(el.start, el.end));
+  const marks: [at: number, length: number][] = [];
+  let y = 0;
+  const mark = (el: Box, kind: string, length: number) => {
+    if (y >= 2400 && !el.attrs.includes("style=")) marks.push([el.head, length]);
+    y += TALL[kind]!(length);
+  };
+  const items = (list: Box) => {
+    y += 20;
+    for (const li of list.kids) {
+      if (li.tag !== "li") continue;
+      const length = text(li);
+      const parts = li.kids.filter((k) => k.tag === "p" || k.tag === "ul" || k.tag === "ol");
+      if (y >= 2400 || TALL.li!(length) < 1200 || !parts.length) mark(li, "li", length);
+      else {
+        y += TALL.li!(length - parts.reduce((sum, k) => sum + text(k), 0));
+        for (const k of parts) if (k.tag === "ul") items(k);
+        else mark(k, k.tag, text(k));
+      }
+    }
+  };
+  for (const el of blocks) {
+    if (el.tag === "ul") items(el);
+    else if (el.tag === "p" || el.tag === "ol") mark(el, el.tag, text(el));
+    else if (/\bclass="tablewrap\b/.test(el.attrs)) mark(el, "table", text(el));
+    else if (/\bclass="code\b/.test(el.attrs)) mark(el, "code", (/<pre\b[^>]*>([\s\S]*?)<\/pre>/.exec(html.slice(el.start, el.end))?.[1] ?? "").split("\n").length);
+    else y += el.tag === "h2" ? 131 : 40;
+  }
+  let out = "";
+  let from = 0;
+  for (const [at, length] of marks) {
+    out += `${html.slice(from, at)} style="--len:${length}"`;
+    from = at;
+  }
+  return out + html.slice(from);
+}
+
 export function reader(entry: Entry, html: string) {
   const i = entries.indexOf(entry);
   const before = entries[i - 1];
@@ -46,7 +123,7 @@ export function reader(entry: Entry, html: string) {
     toc
       ? `<details class="inline-toc" id="contents" data-pagefind-ignore><summary>On this page<small>${outline(entry).length}</small></summary><div>${toc}</div></details>`
       : `<span id="contents"></span>`
-  }<div class="prose">${html}</div><nav class="neighbors" aria-label="Previous and next" data-pagefind-ignore>${
+  }<div class="prose">${far(html)}</div><nav class="neighbors" aria-label="Previous and next" data-pagefind-ignore>${
     before ? `<a class="prev" href="${before.url}" rel="prev"><small>Previous · ${escape(before.label)}</small>${escape(before.title)}</a>` : ""
   }${
     after ? `<a class="next" href="${after.url}" rel="next"><small>Next · ${escape(after.label)}</small>${escape(after.title)}</a>` : ""

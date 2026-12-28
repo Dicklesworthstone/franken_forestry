@@ -411,6 +411,89 @@ for (const button of $$(".code .copy")) {
 
 /* ---------- Reader ---------- */
 const article = $(".reading");
+// Text far down a section (site.css, "Text far from the screen"): each block is marked near once it comes within 2400 px
+// of the screen; every one above where a link to a place in the page goes, before it jumps, so that it lands on the true
+// place; and the rest a few at a time while the page is idle, so that the page soon has its true length.
+const skipped = new Set(document.documentElement.classList.contains("later") ? $$(".prose [style*='--len']") : []);
+if (skipped.size) {
+  const main = $("#main");
+  // The reader's place is the block in the middle of the screen. Laid out above them, a block changes the height of
+  // everything above the reader, and browsers keep their place by moving the scroll as much, but not always (the home
+  // page, client/home.ts, has the cases). So where a block starts above the screen, that one is put back where it was,
+  // which is nothing where the browser has kept the place.
+  const BLOCK = "p, li, h2, h3, h4, tr, pre, blockquote, .tablewrap, .code";
+  const middle = (el) => {
+    for (const at of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+      const ref = document.elementFromPoint(document.documentElement.clientWidth / 2, innerHeight * at)?.closest(BLOCK);
+      if (ref && main.contains(ref) && !ref.contains(el) && !el.contains(ref)) return ref;
+    }
+  };
+  const near = (el) => {
+    skipped.delete(el);
+    approach.unobserve(el);
+    el.classList.add("near");
+  };
+  const bring = (el) => {
+    if (!skipped.has(el)) return;
+    const ref = el.getBoundingClientRect().top < 0 ? middle(el) : undefined;
+    const top = ref?.getBoundingClientRect().top;
+    near(el);
+    if (!ref) return;
+    const by = ref.getBoundingClientRect().top - top;
+    if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: "instant" });
+  };
+  const approach = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) bring(e.target);
+    },
+    { rootMargin: "2400px 0px" },
+  );
+  for (const el of skipped) approach.observe(el);
+  // A jump far down (a passage opened from a search result's link, the find bar, a dragged scroll bar) lands among
+  // blocks still skipped. Those near the view are brought at once, in the scroll's own event, for Chrome lays them out
+  // itself in the next frame, before the observer above can keep the place.
+  let at = scrollY;
+  const jumped = () => {
+    if (!skipped.size) return removeEventListener("scroll", jumped);
+    if (Math.abs(scrollY - at) >= innerHeight)
+      for (const el of [...skipped]) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > -2400 && r.top < innerHeight + 2400) bring(el);
+      }
+    at = scrollY;
+  };
+  addEventListener("scroll", jumped, { passive: true });
+  // Before a link to a place in the page jumps, every block above the bottom of the screen and above the screen it lands
+  // on, with a margin, is laid out: so the scroll ends on the true place, a place near the end can be reached, and
+  // nothing above the reader grows while the scroll runs.
+  addEventListener(
+    "click",
+    (event) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
+      if (!link || link.origin !== location.origin || link.pathname !== location.pathname || link.hash.length < 2) return;
+      let target;
+      try {
+        target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+      } catch {}
+      if (!target) return;
+      const lands = Math.max(innerHeight, target.getBoundingClientRect().top + innerHeight + 2400);
+      for (const el of [...skipped].filter((el) => el.getBoundingClientRect().top < lands)) near(el);
+    },
+    true,
+  );
+  // A table can take a tenth of a second on a slow phone, so where the page was busy, one block at a time.
+  const idle = () => requestIdleCallback(rest, { timeout: 1500 });
+  const rest = (deadline) => {
+    while (skipped.size && (deadline.timeRemaining() > 6 || deadline.didTimeout)) {
+      const [el] = skipped;
+      bring(el);
+      void el.offsetHeight;
+      if (deadline.didTimeout) break;
+    }
+    if (skipped.size) idle();
+  };
+  addEventListener("load", () => setTimeout(idle, 1000), { once: true });
+}
 if (article) {
   // Contents: the section being read, kept in view inside its rail.
   const rail = $(".rail.toc");

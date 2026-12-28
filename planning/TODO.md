@@ -1396,6 +1396,27 @@ and a zip of the source.
   far sections at idle (15 ms a section at full speed, each in its own
   idle turn as designed; selector matching is 6% of its style time); the
   biophysical figure after `61e01334` (2.6 against 2.7 ms a frame at 4x).
+- [x] Show a long section of the plan sooner. A reader page laid out all its
+  text before the first paint, and again when the web fonts came: §14 at
+  phone size and a fourfold slower CPU spent 652-821 ms of layout on each
+  (7,567 objects), and showed nothing until 1.6-1.7 s. The build now gives
+  each paragraph, bulleted item, numbered list, table and listing that
+  starts below the first 2,400 px its length (`far`), and in Chromium
+  site.css skips it, keeping room fitted to the plan's pages (median error
+  4-9%), until site.js marks it near (2,400 px off), lays out the rest at
+  idle, and lays out everything above the screen a contents link lands on
+  before it jumps. §14: first paint 1.14-1.29 s (was 1.58-1.71), the two
+  layouts 241-281 and 100-143 ms (670 objects), and the 52 KB listing then
+  laid out at idle (about 200 ms). §42 (the bead tables): first paint
+  1.17-1.28 s (1.41-1.58), longest task 143-186 ms (380-508). Contents
+  links land where they did (208 px, all 18 tried); a dragged scroll bar
+  keeps its place to 1 px; no layout shift when scrolling through; passage
+  links on screen as before (23 of 24). Not in Firefox, which does not
+  scroll to a passage in skipped text, nor WebKit, which landed 280-4,300
+  px from a passage in a skipped table; both lay the page out as before.
+  Bullets are now drawn inside their item, which may be laid out alone
+  (pixel-identical at phone size; at 1440 px under 0.02% of pixels differ,
+  by at most 9 levels in 255).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

@@ -1751,16 +1751,19 @@ a.tag:hover {
 .prose ol {
   padding-left: 1.4rem;
 }
+/* The bullet is drawn inside its item, which may be laid out on its own and so clip what is outside it (site.js). */
 .prose ul {
   list-style: none;
+  padding-left: 0;
 }
 .prose ul > li {
   position: relative;
+  padding-left: 1.4rem;
 }
 .prose ul > li::before {
   content: "";
   position: absolute;
-  left: -1.15rem;
+  left: 0.25rem;
   top: 0.72em;
   width: 0.36rem;
   height: 0.36rem;
@@ -1924,8 +1927,66 @@ a.tag:hover {
 .prose li:target {
   background: rgb(217 245 126 / 0.09);
 }
+.prose ul > li:target {
+  background-clip: content-box;
+}
 .prose :target {
   scroll-margin-top: 7rem;
+}
+
+/* ---------- Text far from the screen ---------- */
+/* Laying out a long section before its first paint is most of the time a phone takes to show it. On a plain visit to
+   the top (`later`, set in the head), the browser skips the blocks the build gave a length (reader.ts, `far`) until
+   site.js marks them near, well before one can be seen, and the rest while the page is idle. Until then each keeps the
+   room fitted to the plan's pages: a character of text takes 235 px over the width of the text in height (--w at each
+   width), one in a list item a seventh more, and tables and listings are as tall at every width. Margins are outside
+   the room kept. */
+.prose {
+  --w: 0.78px;
+}
+@media (min-width: 360px) {
+  .prose {
+    --w: 0.68px;
+  }
+}
+@media (min-width: 400px) {
+  .prose {
+    --w: 0.6px;
+  }
+}
+@media (min-width: 480px) {
+  .prose {
+    --w: 0.45px;
+  }
+}
+@media (min-width: 640px) {
+  .prose {
+    --w: 0.345px;
+  }
+}
+@media (min-width: 820px) {
+  .prose {
+    --w: 0.32px;
+  }
+}
+@media screen {
+  .later .prose [style*="--len"]:not(.near) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(12px + var(--len) * var(--w));
+  }
+  .later .prose li[style*="--len"]:not(.near),
+  .later .prose li > [style*="--len"]:not(.near) {
+    contain-intrinsic-size: auto calc(var(--len) * var(--w) * 1.14);
+  }
+  .later .prose > ol[style*="--len"]:not(.near) {
+    contain-intrinsic-size: auto calc(42px + var(--len) * var(--w) * 1.14);
+  }
+  .later .prose > .tablewrap[style*="--len"]:not(.near) {
+    contain-intrinsic-size: auto calc(287px + var(--len) * 0.3px);
+  }
+  .later .prose > .code[style*="--len"]:not(.near) {
+    contain-intrinsic-size: auto calc(15px + var(--len) * 21.66px);
+  }
 }
 .ev {
   display: inline-block;

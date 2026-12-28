@@ -291,10 +291,13 @@ async function drawStand(root: HTMLElement, s: Stand, answer: Promise<{ value: G
     if (jump) eye = sunny;
     if (air) {
       const bends = air.grow(sizes);
-      for (let i = 0; i < ALL; i++) {
-        forest.cells.set(bends.subarray(i * 8, i * 8 + 4), (ROW.bend1 * ALL + i) * 4);
-        forest.cells.set(bends.subarray(i * 8 + 4, i * 8 + 8), (ROW.bend2 * ALL + i) * 4);
-      }
+      // A number at a time: a view on each tree's eight made 3,280 arrays every frame, a millisecond and more of it.
+      const [one, two, cells] = [ROW.bend1 * ALL * 4, ROW.bend2 * ALL * 4, forest.cells];
+      for (let i = 0; i < ALL; i++)
+        for (let k = 0; k < 4; k++) {
+          cells[one + i * 4 + k] = bends[i * 8 + k]!;
+          cells[two + i * 4 + k] = bends[i * 8 + 4 + k]!;
+        }
     }
     floor.uniforms.green.value = clamp(Math.max(0.16, ((120 - stand.basal) / 120) * 0.75, smooth((t - END) / 0.8)), 0, 1);
     forest.state.needsUpdate = true;

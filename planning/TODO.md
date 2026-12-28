@@ -1424,10 +1424,13 @@ and a zip of the source.
   first byte later. site.js now adds the same snippet (the site's token) on
   franken-forestry.com only, so local builds and tests report nothing, and
   never beside one the edge added. The worker marks the packed copy
-  `no-transform`, which the edge honours (turning automatic setup off alone
-  did not stop it). Live: each page as the build packed it, byte for byte,
-  with one beacon and one report carrying the page's token. For about five
-  minutes on 2026-12-28 pages had two beacons, before the guard went out.
+  `no-transform`, which the edge honours. Live: each page as the build
+  packed it, byte for byte, with one beacon whose report Cloudflare accepts
+  (204). Keep the zone's automatic setup on: turned off (2026-12-28, 01:14
+  to 01:31 EST) it did not stop the edge adding its beacon, but it stopped
+  taking that beacon's reports, which go to the site's own /cdn-cgi/rum, so
+  views from about 01:14 to 01:26 (apart from 01:15 to 01:18) may be
+  missing from the counts.
 - [ ] Rebuild the browser engine with the road search that answers long
   routes (ff-wk6h). Asked from every junction, the shipped engine refuses
   498 of 4,778 routes (dry and wet, month 1), so a tap at about one junction

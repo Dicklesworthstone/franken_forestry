@@ -10,12 +10,13 @@ function el(tag, attributes = {}, ...children) {
   return node;
 }
 /* ---------- Visits ---------- */
-// Cloudflare Web Analytics, as its manual snippet. Left to the zone, Cloudflare put this into every page itself, and to do
-// so unpacked each page and packed it again a fifth to a third larger than the brotli the build ships. Only on the
-// real site, so a local build and its tests report nothing. Never a second one: this runs once the page is read, so a
-// beacon the edge still adds at the end of it is already there.
+// Cloudflare Web Analytics, as the tag the zone puts in: left to the zone, Cloudflare unpacked each page to add it and
+// packed it again a fifth to a third larger than the brotli the build ships, so the worker now asks it not to. With a
+// version, the beacon reports to this site's /cdn-cgi/rum, as the zone's tag did; without one it reports cross-origin,
+// which Firefox and WebKit were refused. Only on the real site, so a local build and its tests report nothing. Never a
+// second one: this runs once the page is read, so a beacon the edge still adds at the end of it is already there.
 if (location.hostname === "franken-forestry.com" && !$("script[data-cf-beacon]"))
-  document.body.append(el("script", { type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js", "data-cf-beacon": '{"token": "1ba94aa2550c4aaaa16f20bbf6c65dfd"}' }));
+  document.body.append(el("script", { type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js", "data-cf-beacon": '{"version":"2024.11.0","token":"1ba94aa2550c4aaaa16f20bbf6c65dfd","r":1,"spa":2}' }));
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';

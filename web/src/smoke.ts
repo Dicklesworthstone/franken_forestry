@@ -214,7 +214,7 @@ async function landing(page: Page) {
   await expectSoon(async () => (await reads())[0] === 0, "Thicker logs did not start a new load");
 }
 
-/** The biophysical forest switches regions, scrubs wildfire/snag years, toggles light vectors and moves the camera. */
+/** The biophysical forest switches regions, uses milestone jump chips, selects a tree, toggles light vectors and moves the camera. */
 async function biophysical(page: Page) {
   const fig = page.locator("#fig-biophysical");
   await fig.scrollIntoViewIfNeeded();
@@ -223,10 +223,12 @@ async function biophysical(page: Page) {
   await fig.locator('[data-bio-scenario="inland-west-wildfire"]').click();
   assert.match(await fig.locator("[data-bio-title]").innerText(), /Inland West/);
   assert.notEqual(await fig.locator("[data-bio-digest]").innerText(), digestBefore);
-  await slide(page, "fig-biophysical", "bioyear", 2031);
+  await fig.locator('[data-bio-jump="2031"]').click();
   assert.match(await fig.locator("[data-bio-status]").innerText(), /Wildfire/);
-  await slide(page, "fig-biophysical", "bioyear", 2032);
+  await fig.locator('[data-bio-jump="2032"]').click();
   assert.match(await fig.locator("[data-bio-said]").innerText(), /snags|saplings/i);
+  await fig.locator("canvas").press("]");
+  assert.match(await fig.locator("[data-bio-inspect]").innerText(), /#\d+/);
   const vecBtn = fig.locator("[data-bio-vectors]");
   await vecBtn.click();
   assert.equal(await vecBtn.getAttribute("aria-pressed"), "true");

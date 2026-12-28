@@ -7,6 +7,7 @@ import {
   cohortBreakdown,
   dominantDisturbance,
   inspectTreeText,
+  milestoneYears,
   scenarioById,
   shell,
   speciesCounts,
@@ -188,5 +189,25 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
     expect(inspectTreeText(synthetic, synthetic.frames[1]!, 1)).toContain("Fallen blowdown log");
     expect(inspectTreeText(synthetic, synthetic.frames[1]!, 2)).toContain("Charred wildfire snag");
     expect(inspectTreeText(synthetic, synthetic.frames[1]!, 4)).toContain("95% live");
+  });
+
+  test("milestoneYears extracts key disturbance and post-disturbance jump years across all 8 scenarios", () => {
+    for (const sc of SCENARIOS) {
+      const jumps = milestoneYears(sc);
+      expect(jumps.length).toBeGreaterThanOrEqual(3);
+      expect(jumps.length).toBeLessThanOrEqual(5);
+      // Strictly ascending years.
+      for (let i = 1; i < jumps.length; i++) {
+        expect(jumps[i]!.year).toBeGreaterThan(jumps[i - 1]!.year);
+      }
+    }
+    const montana = milestoneYears(scenarioById("inland-west-wildfire"));
+    expect(montana.some((m) => m.label.includes("MPB"))).toBe(true);
+    expect(montana.some((m) => m.label.includes("Wildfire"))).toBe(true);
+    expect(montana.some((m) => m.label.includes("Snags"))).toBe(true);
+    const south = milestoneYears(scenarioById("south-spb-hurricane"));
+    expect(south.some((m) => m.label.includes("SPB"))).toBe(true);
+    expect(south.some((m) => m.label.includes("Windstorm"))).toBe(true);
+    expect(south.some((m) => m.label.includes("Blowdown"))).toBe(true);
   });
 });

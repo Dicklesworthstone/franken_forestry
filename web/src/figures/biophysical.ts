@@ -266,6 +266,89 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
     .join("");
 }
 
+export interface BioMilestone {
+  year: number;
+  label: string;
+}
+
+/** Extract 3–5 notable simulation years (baseline, outbreaks, storms/fires/floods, post-disturbance snags/regrowth)
+ *  directly from the scenario's core Rust frames so readers can jump straight to key biophysical events. */
+export function milestoneYears(scenario: BioScenario): BioMilestone[] {
+  const frames = scenario.frames;
+  if (frames.length === 0) return [];
+  const picked = new Map<number, string>();
+  const first = frames[0]!;
+  picked.set(first.year, (first.fog_drip_mm ?? 0) >= 40 ? "Fog belt" : (first.snow_swe_mm ?? 0) >= 80 ? "Snowpack" : "Baseline");
+
+  const firstMatch = (pred: (f: BioFrame) => boolean, label: (f: BioFrame) => string) => {
+    const found = frames.find((f) => !picked.has(f.year) && pred(f));
+    if (found) picked.set(found.year, label(found));
+  };
+
+  firstMatch((f) => f.fire_kw_m >= 100, (f) => `Wildfire · ${Math.round(f.fire_kw_m)} kW/m`);
+  firstMatch((f) => f.gust_m_s >= 28, (f) => `Windstorm · ${Math.round(f.gust_m_s)} m/s`);
+  firstMatch((f) => f.ice_mm >= 5, (f) => `Ice · ${Math.round(f.ice_mm)} mm`);
+  firstMatch((f) => f.flood_days >= 18, (f) => `Flood · ${Math.round(f.flood_days)}d`);
+  firstMatch((f) => f.spb_hazard >= 0.08, () => "SPB outbreak");
+  firstMatch((f) => f.trees.filter((t) => t[13] === 32 && t[14] > 20).length >= 3, () => "MPB outbreak");
+  firstMatch((f) => f.trees.filter((t) => t[13] === 35 && t[14] > 20).length >= 3, () => "HWA outbreak");
+  firstMatch((f) => f.trees.filter((t) => t[13] === 33 && t[14] > 20).length >= 3, () => "Budworm");
+  // Only flag cold-snap freeze events when winter drops materially colder than the site's baseline climate.
+  firstMatch(
+    (f) => (f.hwa_winter_surv ?? 1) < 0.15 && f.tmin_c <= -20 && (f.tmin_c <= first.tmin_c - 4 || (first.hwa_winter_surv ?? 1) >= 0.4),
+    () => "Freeze kill",
+  );
+  firstMatch(
+    (f) => f.spb_winter_surv < 0.20 && f.tmin_c <= -14 && (f.tmin_c <= first.tmin_c - 4 || first.spb_winter_surv >= 0.4),
+    () => "Polar vortex",
+  );
+
+  // Highlight the first post-disturbance recovery year showing persistent snags/blowdown + new saplings (preferring a year with saplings!).
+  const isPostDisturbance = (f: BioFrame) => !picked.has(f.year) && f.fire_kw_m < 100 && f.gust_m_s < 28 && f.flood_days < 18;
+  const regen =
+    frames.find((f) => isPostDisturbance(f) && cohortBreakdown(scenario, f).saplings > 0) ??
+    frames.find((f) => {
+      if (!isPostDisturbance(f)) return false;
+      const c = cohortBreakdown(scenario, f);
+      return c.blowdown >= 3 || c.snags >= 5;
+    });
+  if (regen) {
+    const c = cohortBreakdown(scenario, regen);
+    picked.set(
+      regen.year,
+      c.blowdown >= 3 && c.saplings > 0
+        ? "Blowdown + saplings"
+        : c.snags >= 5 && c.saplings > 0
+        ? "Snags + saplings"
+        : c.blowdown >= 3
+        ? "Fallen blowdown"
+        : c.snags >= 5
+        ? "Dead snags"
+        : `+${c.saplings} saplings`,
+    );
+  }
+
+  const last = frames[frames.length - 1]!;
+  if (picked.size < 4 && !picked.has(last.year)) {
+    const c = cohortBreakdown(scenario, last);
+    picked.set(last.year, c.saplings > 0 ? "Regrowth" : last.lean_deg >= 1.5 ? "Phototropic lean" : "Year 10");
+  }
+
+  return [...picked.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, 5)
+    .map(([year, label]) => ({ year, label }));
+}
+
+function milestonesHtml(scenario: BioScenario, activeYear: number): string {
+  return milestoneYears(scenario)
+    .map(
+      (m) =>
+        `<button type="button" data-bio-jump="${m.year}" aria-pressed="${m.year === activeYear}">${m.year}<span>${escape(m.label)}</span></button>`,
+    )
+    .join("");
+}
+
 function speciesLegendHtml(frame: BioFrame): string {
   return speciesCounts(frame)
     .map(
@@ -312,6 +395,7 @@ export function shell(): string {
   )}
   <button type="button" class="bio-vecbtn" data-bio-vectors aria-pressed="false">Light vectors</button>
 </div>
+<div class="bio-jumps" data-bio-jumps role="group" aria-label="Jump to a key disturbance or recovery year">${milestonesHtml(scenario, frame.year)}</div>
 <div class="bio-telemetry" data-bio-telemetry>${telemetryHtml(scenario, frame)}</div>
 <p class="answer" data-bio-said>${escape(summaryOf(scenario, frame))}</p>
 <div class="bio-meta">
@@ -325,9 +409,11 @@ export function shell(): string {
 function softwareFallback(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("No 2D or WebGL2 drawing context for biophysical forest");
-  return (scenario: BioScenario, frame: BioFrame, yaw: number, showVectors: boolean) => {
+  let lastHits: Array<{ recId: number; sx: number; sy: number; r: number }> = [];
+  const draw = (scenario: BioScenario, frame: BioFrame, yaw: number, showVectors: boolean, selectedId: number | null) => {
     const { width: w, height: h } = canvas;
     ctx.clearRect(0, 0, w, h);
+    lastHits = [];
     const sky = ctx.createLinearGradient(0, 0, 0, h);
     const isSnow = frame.fire_kw_m < 100 && (frame.snow_swe_mm ?? 0) >= 80;
     if (frame.fire_kw_m >= 100) {
@@ -407,6 +493,7 @@ function softwareFallback(canvas: HTMLCanvasElement) {
         ctx.moveTo(base.sx, base.sy);
         ctx.lineTo(tip.sx, tip.sy);
         ctx.stroke();
+        lastHits.push({ recId, sx: (base.sx + tip.sx) * 0.5, sy: (base.sy + tip.sy) * 0.5, r: Math.max(16, Math.hypot(tip.sx - base.sx, tip.sy - base.sy) * 0.4) });
         continue;
       }
 
@@ -420,7 +507,10 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       ctx.quadraticCurveTo(mid.sx, mid.sy, top.sx, top.sy);
       ctx.stroke();
 
-      if (snagMode !== 0) continue;
+      if (snagMode !== 0) {
+        lastHits.push({ recId, sx: mid.sx, sy: mid.sy, r: Math.max(14, scale * 2.5) });
+        continue;
+      }
 
       const meta = speciesMeta(spcd);
       const crownCenter = project(
@@ -429,6 +519,7 @@ function softwareFallback(canvas: HTMLCanvasElement) {
         item.z + leanDz * 0.72 - branchOffY,
       );
       const rPx = Math.max(4, crownR * scale * 0.95);
+      lastHits.push({ recId, sx: crownCenter.sx, sy: crownCenter.sy, r: Math.max(14, rPx * 1.35) });
       if (hazard === 31 || hazard === 32) ctx.fillStyle = "rgba(182, 68, 36, 0.82)";
       else if (hazard === 35) ctx.fillStyle = "rgba(148, 162, 158, 0.80)";
       else if (hazard === 33 || hazard === 34) ctx.fillStyle = "rgba(148, 126, 62, 0.78)";
@@ -455,8 +546,50 @@ function softwareFallback(canvas: HTMLCanvasElement) {
         ctx.lineTo(v1.sx, v1.sy);
         ctx.stroke();
       }
+      if (selectedId !== null && recId === selectedId) {
+        ctx.save();
+        ctx.strokeStyle = "#6fd6a0";
+        ctx.lineWidth = Math.max(2, w / 420);
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(crownCenter.sx, crownCenter.sy, Math.max(10, rPx * 1.45), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (selectedId !== null) {
+      const selHit = lastHits.find((hit) => hit.recId === selectedId);
+      const selTree = frame.trees.find((row) => row[0] === selectedId);
+      const selMort = selTree ? mortality.get(selectedId) : undefined;
+      if (selHit && selMort && (selMort.snagMode !== 0 || selMort.fallAngle > 0.25)) {
+        ctx.save();
+        ctx.strokeStyle = "#6fd6a0";
+        ctx.lineWidth = Math.max(2, w / 420);
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(selHit.sx, selHit.sy, Math.max(12, selHit.r * 0.7), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   };
+  const pick = (relX: number, relY: number, cssW: number, cssH: number): number | null => {
+    if (cssW <= 0 || cssH <= 0) return null;
+    const px = (relX / cssW) * canvas.width;
+    const py = (relY / cssH) * canvas.height;
+    let bestId: number | null = null;
+    let bestD = Infinity;
+    for (let i = lastHits.length - 1; i >= 0; i--) {
+      const hit = lastHits[i]!;
+      const d = Math.hypot(hit.sx - px, hit.sy - py);
+      if (d <= hit.r && d < bestD) {
+        bestD = d;
+        bestId = hit.recId;
+      }
+    }
+    return bestId;
+  };
+  return { draw, pick };
 }
 
 export default async function mountBiophysical(root: HTMLElement) {
@@ -468,6 +601,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   const statusEl = $(root, "[data-bio-status]");
   const speciesEl = $(root, "[data-bio-species]");
   const inspectEl = $(root, "[data-bio-inspect]");
+  const jumpsEl = $(root, "[data-bio-jumps]");
   const telemetryEl = $(root, "[data-bio-telemetry]");
   const saidEl = $(root, "[data-bio-said]");
   const anchorEl = $(root, "[data-bio-anchor]");
@@ -482,7 +616,7 @@ export default async function mountBiophysical(root: HTMLElement) {
     await breathe();
     forest = await BiophysicalForestScene.create(renderer);
   }
-  const drawFallback = forest ? null : softwareFallback(canvas);
+  const fallback = forest ? null : softwareFallback(canvas);
 
   let currentScenario = DEFAULT_SCENARIO;
   let yearIndex = DEFAULT_YEAR_INDEX;
@@ -523,6 +657,7 @@ export default async function mountBiophysical(root: HTMLElement) {
     subEl.textContent = storyEl.textContent = currentScenario.subtitle;
     statusEl.textContent = dominantDisturbance(frame);
     speciesEl.innerHTML = speciesLegendHtml(frame);
+    jumpsEl.innerHTML = milestonesHtml(currentScenario, frame.year);
     inspectEl.textContent = inspectTreeText(currentScenario, frame, selectedTreeId);
     inspectEl.classList.toggle("active", selectedTreeId !== null);
     telemetryEl.innerHTML = telemetryHtml(currentScenario, frame);
@@ -533,6 +668,7 @@ export default async function mountBiophysical(root: HTMLElement) {
       b.setAttribute("aria-pressed", String(b.dataset.bioScenario === currentScenario.id));
     }
     forest?.applyFrame(currentScenario, frame);
+    forest?.setSelectedTree(selectedTreeId);
   };
 
   const ticker = loop(
@@ -553,8 +689,8 @@ export default async function mountBiophysical(root: HTMLElement) {
       if (forest) {
         keepUp(dt);
         forest.render(dt, preset, yaw);
-      } else if (drawFallback) {
-        drawFallback(currentScenario, currentFrame(), yaw, showVectors);
+      } else if (fallback) {
+        fallback.draw(currentScenario, currentFrame(), yaw, showVectors, selectedTreeId);
       }
     },
     !!forest && !reduced,
@@ -598,6 +734,19 @@ export default async function mountBiophysical(root: HTMLElement) {
     ticker.poke();
   });
 
+  jumpsEl.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>("[data-bio-jump]");
+    if (!btn) return;
+    const yr = Number(btn.dataset.bioJump);
+    const idx = currentScenario.frames.findIndex((f) => f.year === yr);
+    if (idx >= 0) {
+      yearIndex = idx;
+      yearSlider.set(yr);
+      syncDom();
+      ticker.poke();
+    }
+  });
+
   vecBtn.addEventListener("click", () => {
     showVectors = !showVectors;
     vecBtn.setAttribute("aria-pressed", String(showVectors));
@@ -620,14 +769,20 @@ export default async function mountBiophysical(root: HTMLElement) {
   const endDrag = (e?: PointerEvent) => {
     const moved = e ? Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) : Infinity;
     dragging = false;
-    if (e && moved < 6 && forest) {
+    if (e && moved < 6) {
       const rect = canvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        const ndcY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-        selectedTreeId = forest.pickTree(ndcX, ndcY);
+        if (forest) {
+          const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          const ndcY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+          selectedTreeId = forest.pickTree(ndcX, ndcY);
+        } else if (fallback) {
+          selectedTreeId = fallback.pick(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+        }
         inspectEl.textContent = inspectTreeText(currentScenario, currentFrame(), selectedTreeId);
         inspectEl.classList.toggle("active", selectedTreeId !== null);
+        forest?.setSelectedTree(selectedTreeId);
+        ticker.poke();
       }
     }
   };
@@ -642,6 +797,27 @@ export default async function mountBiophysical(root: HTMLElement) {
       e.preventDefault();
       yaw += 0.16;
       ticker.poke();
+    } else if (e.key === "[" || e.key === "]") {
+      e.preventDefault();
+      const trees = currentFrame().trees;
+      if (trees.length > 0) {
+        const curIdx = selectedTreeId === null ? -1 : trees.findIndex((t) => t[0] === selectedTreeId);
+        const nextIdx =
+          e.key === "]"
+            ? (curIdx + 1) % trees.length
+            : (curIdx <= 0 ? trees.length - 1 : curIdx - 1);
+        selectedTreeId = trees[nextIdx]![0];
+        inspectEl.textContent = inspectTreeText(currentScenario, currentFrame(), selectedTreeId);
+        inspectEl.classList.toggle("active", true);
+        forest?.setSelectedTree(selectedTreeId);
+        ticker.poke();
+      }
+    } else if (e.key === "Escape" && selectedTreeId !== null) {
+      selectedTreeId = null;
+      inspectEl.textContent = inspectTreeText(currentScenario, currentFrame(), null);
+      inspectEl.classList.toggle("active", false);
+      forest?.setSelectedTree(null);
+      ticker.poke();
     }
   });
 
@@ -652,8 +828,8 @@ export default async function mountBiophysical(root: HTMLElement) {
       size();
       if (forest) {
         forest.render(0, preset, yaw);
-      } else if (drawFallback) {
-        drawFallback(currentScenario, currentFrame(), yaw, showVectors);
+      } else if (fallback) {
+        fallback.draw(currentScenario, currentFrame(), yaw, showVectors, selectedTreeId);
       }
       ticker.poke();
     },

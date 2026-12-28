@@ -161,6 +161,35 @@
   background: rgb(255 209 102 / 0.16);
   color: #ffe7a3;
 }
+#fig-biophysical .bio-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+#fig-biophysical .bio-jumps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.34rem 0.68rem;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--raise);
+  color: #fff;
+  font: 600 0.72rem/1.2 var(--mono);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+#fig-biophysical .bio-jumps button span {
+  font-weight: 500;
+  color: var(--muted);
+}
+#fig-biophysical .bio-jumps button[aria-pressed="true"],
+#fig-biophysical .bio-jumps button:hover {
+  border-color: var(--chapter);
+  background: color-mix(in srgb, var(--chapter) 14%, var(--raise));
+}
+#fig-biophysical .bio-jumps button[aria-pressed="true"] span {
+  color: color-mix(in srgb, var(--chapter) 82%, #fff);
+}
 #fig-biophysical .bio-telemetry {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -213,6 +242,10 @@
 }
 
 @media (max-width: 960px) {
+  #fig-biophysical .bio-hud-bl,
+  #fig-biophysical .bio-hud-br {
+    max-width: calc(48% - 1rem);
+  }
   #fig-biophysical .bio-scenarios {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -288,6 +321,7 @@
     display: none;
   }
 }
-html:not(.js) #fig-biophysical .bio-bar {
+html:not(.js) #fig-biophysical .bio-bar,
+html:not(.js) #fig-biophysical .bio-jumps {
   display: none;
 }

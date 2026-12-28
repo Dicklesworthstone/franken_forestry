@@ -879,6 +879,14 @@ void main() {
   colour = vec4(col / (1.0 + max(col.r, max(col.g, col.b))), 0.92);
 }`;
 
+const HALO_F = `precision highp float;
+layout(location = 0) out vec4 colour;
+void main() {
+  // Tame HDR emerald-gold selection beacon into Studio's finish() pipeline.
+  vec3 col = vec3(0.55, 2.35, 1.45);
+  colour = vec4(col / (1.0 + max(col.r, max(col.g, col.b))), 0.94);
+}`;
+
 const PARTICLES_V = `precision highp float;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform float uTime, uMode, uWindAz, uGust;
@@ -1007,9 +1015,14 @@ export class BiophysicalForestScene {
   private readonly vectorPos: Float32Array;
   private readonly vectorGeo: BufferGeometry;
   private readonly vectorMesh: Mesh;
+  private readonly haloPos: Float32Array;
+  private readonly haloGeo: BufferGeometry;
+  private readonly haloMesh: Mesh;
   private readonly gone: { dispose(): void }[] = [];
   private currentScenario: BioScenario | null = null;
   private currentFrame: BioFrame | null = null;
+  private lastMortality = new Map<number, TreeMortalityVisual>();
+  private selectedTreeId: number | null = null;
   private standTall = 20;
 
   static async create(renderer: WebGLRenderer): Promise<BiophysicalForestScene> {
@@ -1223,6 +1236,27 @@ export class BiophysicalForestScene {
     this.vectorMesh.renderOrder = 8;
     this.scene.add(this.vectorMesh);
     this.gone.push(this.vectorGeo, vMat);
+
+    // 7. 3D glowing selection beacon (24-segment slope-hugging ground ring + apex diamond = 52 triangles = 156 verts).
+    this.haloPos = new Float32Array(156 * 3);
+    this.haloGeo = new BufferGeometry();
+    this.haloGeo.setAttribute("position", new BufferAttribute(this.haloPos, 3));
+    this.haloGeo.setDrawRange(0, 0);
+    const hMat = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: VEC_V,
+      fragmentShader: HALO_F,
+      side: DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      blending: NormalBlending,
+    });
+    this.haloMesh = new Mesh(this.haloGeo, hMat);
+    this.haloMesh.frustumCulled = false;
+    this.haloMesh.visible = false;
+    this.haloMesh.renderOrder = 9;
+    this.scene.add(this.haloMesh);
+    this.gone.push(this.haloGeo, hMat);
   }
 
   /** Show or hide the luminous 3D phototropism crown-foraging vector overlay. */
@@ -1230,7 +1264,90 @@ export class BiophysicalForestScene {
     this.vectorMesh.visible = show;
   }
 
-  /** Pick the nearest tree to normalized screen coordinates `ndcX, ndcY` in `[-1, 1]` using the active camera. */
+  /** Highlight one inspected tree (standing, leaning, snag, or fallen log) with a 3D terrain ring + apex marker. */
+  setSelectedTree(recId: number | null) {
+    this.selectedTreeId = recId;
+    this.updateHalo();
+  }
+
+  private updateHalo() {
+    const sc = this.currentScenario;
+    const fr = this.currentFrame;
+    const id = this.selectedTreeId;
+    if (!sc || !fr || id === null) {
+      this.haloMesh.visible = false;
+      this.haloGeo.setDrawRange(0, 0);
+      return;
+    }
+    const t = fr.trees.find((row) => row[0] === id);
+    if (!t) {
+      this.haloMesh.visible = false;
+      this.haloGeo.setDrawRange(0, 0);
+      return;
+    }
+    const [, , x, yNorth, , ht, , crownR, leanRad, leanAz] = t;
+    const z = -yNorth;
+    const mort = this.lastMortality.get(id);
+    const fallAngle = mort?.fallAngle ?? 0;
+    const fallDir = mort?.fallDirRad ?? ((fr.wind_az_deg * Math.PI) / 180 + Math.PI);
+    const rInner = clamp(crownR * 0.55, 1.1, 2.8);
+    const rOuter = rInner + 0.34;
+    let verts = 0;
+    const pushTri = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number) => {
+      const at = verts * 3;
+      this.haloPos[at] = ax;
+      this.haloPos[at + 1] = ay;
+      this.haloPos[at + 2] = az;
+      this.haloPos[at + 3] = bx;
+      this.haloPos[at + 4] = by;
+      this.haloPos[at + 5] = bz;
+      this.haloPos[at + 6] = cx;
+      this.haloPos[at + 7] = cy;
+      this.haloPos[at + 8] = cz;
+      verts += 3;
+    };
+    // Slope-hugging ground ring centered on the tree's root collar.
+    const segs = 24;
+    for (let k = 0; k < segs; k++) {
+      const a0 = (k / segs) * Math.PI * 2;
+      const a1 = ((k + 1) / segs) * Math.PI * 2;
+      const ix0 = x + Math.cos(a0) * rInner, iz0 = z + Math.sin(a0) * rInner;
+      const ox0 = x + Math.cos(a0) * rOuter, oz0 = z + Math.sin(a0) * rOuter;
+      const ix1 = x + Math.cos(a1) * rInner, iz1 = z + Math.sin(a1) * rInner;
+      const ox1 = x + Math.cos(a1) * rOuter, oz1 = z + Math.sin(a1) * rOuter;
+      const iy0 = terrainHeight(ix0, iz0, sc.slope_ratio, sc.aspect_deg, sc.twi) + 0.16;
+      const oy0 = terrainHeight(ox0, oz0, sc.slope_ratio, sc.aspect_deg, sc.twi) + 0.16;
+      const iy1 = terrainHeight(ix1, iz1, sc.slope_ratio, sc.aspect_deg, sc.twi) + 0.16;
+      const oy1 = terrainHeight(ox1, oz1, sc.slope_ratio, sc.aspect_deg, sc.twi) + 0.16;
+      pushTri(ix0, iy0, iz0, ox0, oy0, oz0, ox1, oy1, oz1);
+      pushTri(ix0, iy0, iz0, ox1, oy1, oz1, ix1, iy1, iz1);
+    }
+    // Crossed floating diamond beacon above the crown apex (or midpoint of a fallen blowdown log).
+    let bx = x;
+    let by = terrainHeight(x, z, sc.slope_ratio, sc.aspect_deg, sc.twi) + ht + 1.5;
+    let bz = z;
+    if (fallAngle > 0.25) {
+      bx = x + Math.sin(fallDir) * Math.sin(fallAngle) * ht * 0.5;
+      bz = z - Math.cos(fallDir) * Math.sin(fallAngle) * ht * 0.5;
+      by = terrainHeight(bx, bz, sc.slope_ratio, sc.aspect_deg, sc.twi) + 2.2;
+    } else {
+      bx = x + Math.sin(leanAz) * ht * Math.sin(leanRad);
+      bz = z - Math.cos(leanAz) * ht * Math.sin(leanRad);
+    }
+    const w = 0.68;
+    const h = 1.15;
+    // Two crossed vertical diamond planes so the marker reads crisply from every azimuth.
+    pushTri(bx - w, by, bz, bx + w, by, bz, bx, by + h, bz);
+    pushTri(bx - w, by, bz, bx + w, by, bz, bx, by - h, bz);
+    pushTri(bx, by, bz - w, bx, by, bz + w, bx, by + h, bz);
+    pushTri(bx, by, bz - w, bx, by, bz + w, bx, by - h, bz);
+
+    (this.haloGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
+    this.haloGeo.setDrawRange(0, verts);
+    this.haloMesh.visible = true;
+  }
+
+  /** Pick the nearest tree (standing, leaning, snag, or fallen blowdown log) to NDC coordinates `[-1, 1]`. */
   pickTree(ndcX: number, ndcY: number): number | null {
     const sc = this.currentScenario;
     const fr = this.currentFrame;
@@ -1243,15 +1360,33 @@ export class BiophysicalForestScene {
       const [recId, , x, yNorth, , ht, , , leanRad, leanAz] = t;
       const z = -yNorth;
       const gy = terrainHeight(x, z, sc.slope_ratio, sc.aspect_deg, sc.twi);
-      const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad) * 0.6;
-      const leanDz = -Math.cos(leanAz) * ht * Math.sin(leanRad) * 0.6;
-      for (const frac of [0.25, 0.55, 0.85]) {
-        p.set(x + leanDx * frac, gy + ht * frac, z + leanDz * frac).project(this.camera);
-        if (p.z < -1 || p.z > 1) continue;
-        const d2 = (p.x - ndcX) ** 2 + (p.y - ndcY) ** 2;
-        if (d2 < 0.012 && d2 + p.z * 0.0005 < bestScore) {
-          bestScore = d2 + p.z * 0.0005;
-          bestId = recId;
+      const mort = this.lastMortality.get(recId);
+      const fallAngle = mort?.fallAngle ?? 0;
+      const fallDir = mort?.fallDirRad ?? ((fr.wind_az_deg * Math.PI) / 180 + Math.PI);
+      if (fallAngle > 0.25) {
+        const fx = Math.sin(fallDir) * Math.sin(fallAngle) * ht;
+        const fz = -Math.cos(fallDir) * Math.sin(fallAngle) * ht;
+        const fy = Math.cos(fallAngle) * ht;
+        for (const frac of [0.2, 0.5, 0.8]) {
+          p.set(x + fx * frac, gy + fy * frac, z + fz * frac).project(this.camera);
+          if (p.z < -1 || p.z > 1) continue;
+          const d2 = (p.x - ndcX) ** 2 + (p.y - ndcY) ** 2;
+          if (d2 < 0.015 && d2 + p.z * 0.0005 < bestScore) {
+            bestScore = d2 + p.z * 0.0005;
+            bestId = recId;
+          }
+        }
+      } else {
+        const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad) * 0.6;
+        const leanDz = -Math.cos(leanAz) * ht * Math.sin(leanRad) * 0.6;
+        for (const frac of [0.25, 0.55, 0.85]) {
+          p.set(x + leanDx * frac, gy + ht * frac, z + leanDz * frac).project(this.camera);
+          if (p.z < -1 || p.z > 1) continue;
+          const d2 = (p.x - ndcX) ** 2 + (p.y - ndcY) ** 2;
+          if (d2 < 0.015 && d2 + p.z * 0.0005 < bestScore) {
+            bestScore = d2 + p.z * 0.0005;
+            bestId = recId;
+          }
         }
       }
     }
@@ -1282,6 +1417,7 @@ export class BiophysicalForestScene {
 
     const count = Math.min(frame.trees.length, MAX_TREES);
     const mortality = resolveMortalityVisuals(scenario, frame);
+    this.lastMortality = mortality;
     let minGround = Infinity;
     let maxHeight = 18;
     let vecVerts = 0;
@@ -1455,6 +1591,7 @@ export class BiophysicalForestScene {
     this.studio.aim(new Vector3(0, centerY, 0), Math.max(40, this.standTall * 1.05), Math.max(70, this.standTall * 1.85));
     void sun;
     this.studio.cast(this.casters);
+    this.updateHalo();
   }
 
   resize(widthPx: number, heightPx: number) {

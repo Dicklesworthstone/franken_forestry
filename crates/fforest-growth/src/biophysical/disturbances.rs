@@ -351,6 +351,7 @@ pub fn evaluate_disturbances(
     let mut mpb_host_ba = 0.0_f64;
     let mut sbw_host_ba = 0.0_f64;
     let mut frontal_area_sum = 0.0_f64;
+    let mut cw_weighted_sum = 0.0_f64;
     let mut mean_height_weighted = 0.0_f64;
 
     let mut order: Vec<usize> = (0..n).collect();
@@ -385,6 +386,7 @@ pub fn evaluate_disturbances(
         mpb_host_ba += ba_i * t.species.pests.mpb_host;
         sbw_host_ba += ba_i * t.species.pests.spruce_budworm_host;
         frontal_area_sum += t.tpa * 0.5 * cw * cd;
+        cw_weighted_sum += cw * t.tpa;
         mean_height_weighted += h_m * t.tpa;
     }
 
@@ -395,10 +397,17 @@ pub fn evaluate_disturbances(
     } else {
         1.0
     };
-    let spacing_d_m = if total_tpa > 0.0 {
-        det::sqrt(SQ_M_PER_ACRE / total_tpa).clamp(1.2, 25.0)
+    let mean_cw_m = if total_tpa > 0.0 {
+        (cw_weighted_sum / total_tpa).clamp(1.8, 12.0)
     } else {
-        15.0
+        4.0
+    };
+    // Bound effective aerodynamic catchment spacing to ~1.55x mean crown width so sparse
+    // post-disturbance or open-grown trees do not absorb wind momentum across empty clearings.
+    let spacing_d_m = if total_tpa > 0.0 {
+        det::sqrt(SQ_M_PER_ACRE / total_tpa).clamp(1.2, 1.55 * mean_cw_m)
+    } else {
+        6.0
     };
 
     // Raupach (1994) roughness area index λ = Σ(tpa * 0.5 * cw * cd) / 4046.86 (uncapped d & z0!).
@@ -435,11 +444,12 @@ pub fn evaluate_disturbances(
         * tele.storm_gust_multiplier)
         .clamp(0.0, 110.0);
 
-    // Friction velocity at 10 m above canopy displacement plane d (von Karman κ = 0.4).
+    // Friction velocity at meteorological reference height 10 m above canopy top (`z_ref = h + 10`,
+    // so `z_ref - d = 10 + (h - d)`, Gardiner et al. 2000 ForestGALES / Raupach 1994; von Karman κ = 0.4).
     // Convert 3-second peak gust to 10-minute mean wind speed using the WMO forested-terrain
-    // gust ratio (G_{3s,10m} = 1.66; Harper et al. 2010 / Gardiner et al. 2000 ForestGALES) so
-    // `gust_factor` does not double-count peak gust turbulence.
-    let log_term = det::ln((10.0 / z0_m).max(1.25));
+    // gust ratio (G_{3s,10m} = 1.66; Harper et al. 2010) so `gust_factor` does not double-count gusts.
+    let z_minus_d = (10.0 + (h_dom_m - canopy_disp_m).max(0.0)).max(1.25 * z0_m);
+    let log_term = det::ln((z_minus_d / z0_m).max(1.25));
     let u_mean_m_s = effective_gust_m_s / 1.66;
     let u_star = 0.4 * u_mean_m_s / log_term;
     let gust_factor = (2.2 + 3.2 * (spacing_d_m / h_dom_m.max(4.0)).min(0.8)).clamp(2.2, 4.8);
@@ -478,21 +488,27 @@ pub fn evaluate_disturbances(
     // SPB hazard explodes when susceptible pine BA exceeds ~90–120 ft²/ac!
     let spb_ba_factor = (1.0 / (1.0 + det::exp(-(spb_host_ba - 95.0) / 22.0))).clamp(0.0, 1.0);
     let spb_drought_amp = 0.65 + 1.65 * hydro.drought_severity;
+    // Hill / Allee mass-attack threshold (`p^2 / (K^2 + p^2)`): endemic background beetles
+    // (`p ≈ 0.10`) rarely overcome healthy pine resin defenses, whereas epidemic mass-attack
+    // pheromone waves (`p >= 1.0`) saturate rapidly (Billings 2011; Friedenberg et al. 2008).
     let spb_pressure_total =
         (forcing.pests.spb_regional_pressure + 1.35 * forcing.pests.spb_neighbor_contagion).min(4.0);
+    let spb_allee = (spb_pressure_total * spb_pressure_total)
+        / (0.65 * 0.65 + spb_pressure_total * spb_pressure_total);
     let spb_stand_hazard = (spb_winter_survival
         * spb_voltinism
         * spb_ba_factor
         * spb_drought_amp
-        * (spb_pressure_total / (0.65 + spb_pressure_total)))
+        * spb_allee)
         .clamp(0.0, 1.0);
 
     let mpb_ba_factor = (1.0 / (1.0 + det::exp(-(mpb_host_ba - 85.0) / 20.0))).clamp(0.0, 1.0);
     let mpb_pressure = forcing.pests.mpb_regional_pressure;
+    let mpb_allee = (mpb_pressure * mpb_pressure) / (0.60 * 0.60 + mpb_pressure * mpb_pressure);
     let mpb_stand_hazard = (mpb_winter_survival
         * mpb_ba_factor
         * (0.65 + 1.50 * hydro.drought_severity)
-        * (mpb_pressure / (0.60 + mpb_pressure)))
+        * mpb_allee)
         .clamp(0.0, 1.0);
 
     let sbw_host_share = if total_ba > 0.0 {
@@ -583,20 +599,22 @@ pub fn evaluate_disturbances(
             / 32.0)
             .max(200.0);
 
-        // Smooth Weibull/logistic failure probability around the critical load ratio (handles
-        // within-cohort gust variability & micro-defect dispersion cleanly!).
+        // Zero-anchored smooth logistic failure probability around the critical load ratio:
+        // vanishes continuously below ratio <= 0.20 (no spurious windthrow in mild breezes on ridges)
+        // and rises smoothly through ~50% failure at ratio == 1.0.
         let uproot_ratio = wind_moment_nm / m_uproot_crit_nm;
         let snap_ratio = wind_moment_nm / m_snap_crit_nm;
-        let wind_uproot_prob = if effective_gust_m_s < 16.0 {
-            0.0
-        } else {
-            (1.0 / (1.0 + det::exp(-4.6 * (uproot_ratio - 1.0)))).clamp(0.0, 0.98)
+        let wind_failure = |ratio: f64, k: f64| -> f64 {
+            if effective_gust_m_s < 16.0 || ratio <= 0.20 {
+                0.0
+            } else {
+                let base = 1.0 / (1.0 + det::exp(k * 0.80));
+                let raw = 1.0 / (1.0 + det::exp(-k * (ratio - 1.0)));
+                ((raw - base) / (1.0 - base)).clamp(0.0, 0.98)
+            }
         };
-        let wind_snap_prob = if effective_gust_m_s < 16.0 {
-            0.0
-        } else {
-            (1.0 / (1.0 + det::exp(-4.8 * (snap_ratio - 1.0)))).clamp(0.0, 0.98)
-        };
+        let wind_uproot_prob = wind_failure(uproot_ratio, 4.6);
+        let wind_snap_prob = wind_failure(snap_ratio, 4.8);
         let wind_crown_loss = if uproot_ratio > 0.55 || snap_ratio > 0.55 {
             (18.0 * (uproot_ratio.max(snap_ratio) - 0.50).clamp(0.0, 1.2)).min(28.0)
         } else {

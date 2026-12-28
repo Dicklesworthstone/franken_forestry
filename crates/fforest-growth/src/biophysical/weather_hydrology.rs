@@ -492,9 +492,13 @@ pub fn solve_stand_hydrology_with_state(
 
         let lateral_inflow = (rain_in + melt_mm + fog_drip_mm) * topo.twi_moisture_multiplier;
 
-        // Priestley–Taylor / Penman–Monteith proxy PET (mm/month) driven by terrain radiation, temp, and VPD.
-        let temp_evap = ((tmean + 4.0).max(0.0) / 24.0).clamp(0.05, 1.85);
-        let pet_mm = (days * (0.14 * par_day * temp_evap + 2.35 * vpd * temp_evap)).clamp(4.0, 320.0);
+        // Penman–Monteith / Priestley–Taylor forested-watershed PET (mm/month): combines net
+        // radiation energy with stomatal-conductance-damped VPD (`vpd / (1 + 0.45 * vpd)`) so
+        // semi-arid high-VPD summers reflect realistic stomatal regulation instead of runaway ET.
+        let temp_evap = ((tmean + 4.0).max(0.0) / 24.0).clamp(0.05, 1.65);
+        let vpd_eff = vpd / (1.0 + 0.45 * vpd);
+        let pet_mm =
+            (days * (0.14 * par_day * temp_evap + 1.35 * vpd_eff * temp_evap)).clamp(4.0, 260.0);
 
         // Actual transpiration scales with canopy LAI and current relative soil moisture.
         let pre_rel = (storage_mm / awc).clamp(0.0, 1.0);
@@ -558,10 +562,13 @@ pub fn solve_stand_hydrology_with_state(
 
     // Drought severity normalized over the 7 growing-season months.
     let drought_severity = (det::sqrt(drought_accum / 7.0)).clamp(0.0, 1.0);
-    // Campbell-style soil-root water potential (MPa <= 0) at peak growing-season dryness.
+    // Campbell-style seasonal soil-root water potential (MPa <= 0), blending persistent seasonal
+    // drought severity with peak dry-month depletion and atmospheric VPD demand above 1.2 kPa.
     let dry_def = (1.0 - min_growing_rel_sw).clamp(0.0, 1.0);
+    let eff_dry = (0.55 * drought_severity + 0.45 * dry_def).clamp(0.0, 1.0);
+    let vpd_excess = (peak_growing_vpd - 1.2).max(0.0);
     let min_growing_soil_water_potential_mpa =
-        (-0.08 - 3.65 * det::pow(dry_def, 2.3) - 0.32 * peak_growing_vpd).clamp(-6.5, -0.05);
+        (-0.10 - 3.35 * det::pow(eff_dry, 2.5) - 0.22 * vpd_excess).clamp(-6.5, -0.05);
 
     // Wet-soil root anchorage factor (1.0 = dry/firm, drops toward soil's saturated floor when wet/flooded).
     let sat_floor = site.soil.drainage.saturated_anchorage_floor();

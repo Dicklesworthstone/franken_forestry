@@ -385,13 +385,16 @@ impl SpeciesBiology {
         base * cr_scale
     }
 
-    /// Approximate whole-tree projected foliage area (m²) from DBH (cm) and crown ratio fraction.
+    /// Approximate whole-tree projected foliage area (m²) from DBH (cm) and crown ratio fraction
+    /// via the Shinozaki pipe model (stem cross-sectional area × active sapwood fraction ×
+    /// species leaf-area-to-sapwood ratio, centered on a 45% live crown ratio).
     pub fn leaf_area_m2(&self, dbh_cm: f64, cr_frac: f64) -> f64 {
         let d = dbh_cm.max(0.5);
-        // Sapwood area scales roughly as ~0.45 of stem cross-sectional area at small DBH, saturating
-        // toward outer active rings in large mature stems (`d^1.72` pipe-model scaling).
-        let sapwood_cm2 = 0.42 * det::pow(d, 1.72);
-        let cr_scale = det::pow(cr_frac.clamp(0.05, 1.0), 0.85);
+        let ba_cm2 = (std::f64::consts::PI * 0.25) * d * d;
+        // Young stems are ~75% active sapwood; mature 25 cm trees ~51%; 60 cm giants ~31%.
+        let sapwood_frac = (0.85 / (1.0 + det::pow(d / 36.0, 1.1))).clamp(0.18, 0.85);
+        let sapwood_cm2 = ba_cm2 * sapwood_frac;
+        let cr_scale = det::pow((cr_frac.clamp(0.05, 1.0) / 0.45).clamp(0.15, 2.0), 0.70);
         sapwood_cm2 * self.leaf_to_sapwood_m2_per_cm2 * cr_scale
     }
 

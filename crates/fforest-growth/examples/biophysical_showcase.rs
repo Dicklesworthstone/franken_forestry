@@ -600,10 +600,10 @@ fn main() {
                 distance_m: 14.0,
             }),
             species_mix: &[
-                (122, 15.8, 80.0, 6.0, 48), // Ponderosa pine (thick bark)
-                (73, 14.2, 82.0, 5.5, 44),  // Western larch (deciduous fire-armored conifer)
-                (108, 9.2, 58.0, 9.5, 40),  // Lodgepole pine (thin bark, MPB host, serotinous)
-                (746, 8.4, 52.0, 7.5, 46),  // Quaking aspen (clonal resprouter)
+                (122, 15.8, 80.0, 4.8, 48), // Ponderosa pine (thick bark)
+                (73, 14.2, 82.0, 4.5, 44),  // Western larch (deciduous fire-armored conifer)
+                (108, 9.2, 58.0, 7.5, 40),  // Lodgepole pine (thin bark, MPB host, serotinous)
+                (746, 8.4, 52.0, 6.0, 46),  // Quaking aspen (clonal resprouter)
             ],
             years: 10,
             driver_fn: inland_west_slope_wildfire,

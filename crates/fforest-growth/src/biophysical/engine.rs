@@ -458,10 +458,15 @@ impl BiophysicalStandModel {
             let stress_carry = (1.0 - 0.35 * pre_stress).clamp(0.45, 1.0);
 
             // Gross primary production -> net wood carbon (NPP ≈ 0.47 * GPP; stem allocation adjusted by light, drought, & wind).
+            // Use species Michaelis–Menten + LCP light response (`light_growth_modifier`) without
+            // double-multiplying linear `crown_par_frac`, and convert quantum efficiency from g C/MJ
+            // to g dry biomass/MJ (`2.0 g DM / g C`, Landsberg & Waring 1997 3-PG).
+            let eff_par_mj =
+                (light.absorbed_par_mj_tree_yr / light.crown_par_frac.max(0.01))
+                    * light.light_growth_modifier;
             let gpp_kg =
-                (light.absorbed_par_mj_tree_yr * sp.quantum_efficiency_g_per_mj * 0.001)
+                (eff_par_mj * (2.0 * sp.quantum_efficiency_g_per_mj) * 0.001)
                     * phys.climate_growth_modifier
-                    * light.light_growth_modifier
                     * plc_conductance
                     * nsc_buffer
                     * crowding_mod

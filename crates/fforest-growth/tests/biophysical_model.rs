@@ -1157,3 +1157,76 @@ fn compounding_beetle_to_wildfire_fuel_cascade_and_post_fire_regeneration_cohort
     assert!(spawned.iter().any(|r| r.species == 108)); // Serotinous lodgepole seedlings
     assert!(spawned.iter().any(|r| r.species == 746)); // Clonal aspen resprouts
 }
+
+#[test]
+fn healthy_stands_exhibit_realistic_pipe_model_lai_positive_net_ba_growth_and_calm_montana_hydraulics() {
+    // 1. Closed East Texas loblolly stand (BA ~120 ft²/ac) must yield realistic Shinozaki pipe-model
+    // LAI (2.5..=5.5) and strictly positive net basal-area growth in a normal undisturbed year!
+    let south_site = flat_south_site();
+    let south_model = BiophysicalStandModel::new(south_site.clone()).unwrap();
+    let south_records = vec![
+        tree_rec(1, 131, 10.0, 62.0, 140.0, 44),
+        tree_rec(2, 121, 10.5, 60.0, 50.0, 46),
+        tree_rec(3, 802, 11.0, 58.0, 25.0, 54),
+    ];
+    let south_drivers = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::neutral(),
+        climate: AnnualClimateForcing::regional_baseline(TimberlandRegion::UsSouthCoastal),
+        disturbance: DisturbanceForcing::QUIET,
+        canopy_gap: None,
+    };
+    let mut south_state = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &south_site, 55);
+    let south_rep = south_model
+        .evaluate_records(&south_records, &mut south_state, &south_drivers, 1.0)
+        .unwrap();
+    assert!(
+        (2.5..=5.5).contains(&south_rep.canopy.stand_lai),
+        "expected realistic closed-canopy loblolly LAI in [2.5, 5.5], got {}",
+        south_rep.canopy.stand_lai
+    );
+    assert!(
+        south_rep.closing_ba_ft2_ac > south_rep.opening_ba_ft2_ac + 1.5,
+        "healthy undisturbed loblolly stand must grow in net BA: open={} close={}",
+        south_rep.opening_ba_ft2_ac,
+        south_rep.closing_ba_ft2_ac
+    );
+
+    // 2. Normal baseline summer on Lolo/Bitterroot Montana Rockies must NOT trigger acute xylem
+    // cavitation mortality (`mean_plc < 0.35`, positive net BA growth, zero calm-breeze windthrow!).
+    let mt_site = us_timberland_atlas()
+        .into_iter()
+        .find(|b| b.slug == "lolo-bitterroot-montana")
+        .unwrap()
+        .site;
+    let mt_model = BiophysicalStandModel::new(mt_site.clone()).unwrap();
+    let mt_records = vec![
+        tree_rec(1, 122, 15.8, 80.0, 35.0, 48),
+        tree_rec(2, 73, 14.2, 82.0, 30.0, 44),
+        tree_rec(3, 108, 9.2, 58.0, 60.0, 40),
+    ];
+    let mt_drivers = BiophysicalYearDrivers {
+        ocean: OceanAtmosphereState::neutral(),
+        climate: AnnualClimateForcing::regional_baseline(TimberlandRegion::InlandWest),
+        disturbance: DisturbanceForcing::QUIET,
+        canopy_gap: None,
+    };
+    let mut mt_state = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &mt_site, 66);
+    let mt_rep = mt_model
+        .evaluate_records(&mt_records, &mut mt_state, &mt_drivers, 1.0)
+        .unwrap();
+    assert!(
+        mt_rep.mean_hydraulic_plc < 0.35,
+        "normal baseline Montana summer must not trigger massive xylem cavitation: plc={}",
+        mt_rep.mean_hydraulic_plc
+    );
+    assert!(
+        mt_rep.closing_ba_ft2_ac > mt_rep.opening_ba_ft2_ac,
+        "normal baseline Montana stand must grow in net BA: open={} close={}",
+        mt_rep.opening_ba_ft2_ac,
+        mt_rep.closing_ba_ft2_ac
+    );
+    for t in &mt_rep.trees {
+        assert_eq!(t.disturbance.wind_uproot_prob, 0.0);
+        assert_eq!(t.disturbance.wind_snap_prob, 0.0);
+    }
+}

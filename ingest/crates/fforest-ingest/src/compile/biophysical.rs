@@ -1,9 +1,9 @@
 //! Public US government survey & multi-hazard biophysical data compilers (Layer V, `fforest-ingest`).
 //!
-//! Compiles real public-domain / open federal datasets spanning all six major US commercial
+//! Compiles real public-domain / open federal datasets spanning all nine major US commercial
 //! timberland regions into canonical, deterministic, `BitwisePortable` terrain, soil, daily
-//! weather-extreme, hurricane-track, pest-survey, and Gulf Stream / ocean-atmosphere index
-//! products:
+//! weather-extreme, climate-normal, river-flood, burn-severity, hurricane-track, storm-event,
+//! pest-survey, and Gulf Stream / ocean-atmosphere index products:
 //!
 //! - **USGS 3DEP DEM** (`compile_3dep_dem_patch`): Horn 3×3 slope/aspect, 8-sector ray-marched
 //!   topographic horizon elevation angles, Topographic Position Index (`TPI`), D8 contributing-area
@@ -154,7 +154,7 @@ pub const US_TIMBERLAND_PUBLIC_SURVEYS: [PublicSurveySource; 10] = [
         canonical_url: "https://www.fs.usda.gov/science-technology/data-tools-products/fhp-mapping-reporting",
         licence_tier: LicenceTier::T1PublicDomain,
         requires_coverage_mask: true,
-        geophysical_variables: "SPB, MPB, spruce budworm, spongy moth polygons + mandatory flight mask",
+        geophysical_variables: "SPB, MPB, spruce budworm, spongy moth, HWA polygons + mandatory flight mask",
         timberland_coverage: "All US timberlands (unflown cells strictly NotObservable, REF-254)",
     },
     PublicSurveySource {
@@ -175,7 +175,7 @@ pub const US_TIMBERLAND_PUBLIC_SURVEYS: [PublicSurveySource; 10] = [
         licence_tier: LicenceTier::T1PublicDomain,
         requires_coverage_mask: false,
         geophysical_variables: "Gulf Stream North Wall z, coastal SST anomaly, AMO, ENSO ONI, NAO, PDO",
-        timberland_coverage: "All 6 US timberland regions (synoptic & oceanographic forcing)",
+        timberland_coverage: "All 9 US timberland regions (synoptic & oceanographic forcing)",
     },
 ];
 
@@ -655,7 +655,7 @@ pub fn compile_daymet_biophysical_year(
         if d.tmax_c >= 35.0 {
             heatwave_days += 1.0;
         }
-        // Track late-spring minimum temperature once cumulative spring GDD exceeds 180 or ordinal >= 105 (mid-April).
+        // Track late-spring minimum temperature across the post-budburst spring frost window (ordinal 105..=165, mid-April to mid-June).
         if (105..=165).contains(&ord) && d.tmin_c < late_spring_tmin {
             late_spring_tmin = d.tmin_c;
         }
@@ -774,7 +774,13 @@ pub fn parse_hurdat2_csv(text: &str) -> Result<Vec<Hurdat2Fix>, Refusal> {
         let day: u8 = date_str[6..8]
             .parse()
             .map_err(|_| ref_218("ingest.biophysical.hurdat2.day"))?;
+        if CivilDate::new(i32::from(year), month, day).is_err() {
+            return Err(ref_218("ingest.biophysical.hurdat2.invalid_date"));
+        }
         let lat_deg = parse_hemisphere_deg(cols[4], 'N', 'S')?;
+        if lat_deg.abs() > 90.0 {
+            return Err(ref_218("ingest.biophysical.hurdat2.lat_range"));
+        }
         let lon_deg = parse_hemisphere_deg(cols[5], 'E', 'W')?;
         let wind_kt: f64 = cols[6]
             .parse()
@@ -1084,6 +1090,9 @@ pub fn parse_prism_monthly_normals_csv(csv_text: &str) -> Result<CompiledPrismNo
             return Err(ref_218("ingest.biophysical.prism.invalid_value"));
         }
         let idx = m - 1;
+        if seen[idx] {
+            return Err(ref_218("ingest.biophysical.prism.duplicate_month"));
+        }
         precip_mm[idx] = ppt;
         tmin_c[idx] = tmin;
         tmax_c[idx] = tmax;
@@ -1141,7 +1150,7 @@ pub fn compile_usgs_nwis_flood_year(
     }
     let mut monthly = [0.0_f64; 12];
     let mut peak_ratio = 0.0_f64;
-    let mut seen_year = 0usize;
+    let mut seen_dates = std::collections::BTreeSet::new();
 
     for r in rows {
         if r.date.year() != year {
@@ -1150,7 +1159,9 @@ pub fn compile_usgs_nwis_flood_year(
         if !r.value.is_finite() || r.value < 0.0 {
             return Err(ref_218("ingest.biophysical.nwis.invalid_value"));
         }
-        seen_year += 1;
+        if !seen_dates.insert(r.date) {
+            return Err(ref_218("ingest.biophysical.nwis.duplicate_date"));
+        }
         let ratio = r.value / flood_threshold;
         if ratio > peak_ratio {
             peak_ratio = ratio;
@@ -1160,7 +1171,7 @@ pub fn compile_usgs_nwis_flood_year(
             monthly[m] = (monthly[m] + 1.0).min(31.0);
         }
     }
-    if seen_year == 0 {
+    if seen_dates.is_empty() {
         return Err(ref_254("ingest.biophysical.nwis.no_rows_for_year"));
     }
     let total_flood_days = monthly.iter().sum();
@@ -1278,7 +1289,11 @@ pub fn parse_ncei_storm_events_csv(
         let ice_in: f64 = cols[3]
             .parse()
             .map_err(|_| ref_218("ingest.biophysical.ncei.ice_in"))?;
-        if !mag_kts.is_finite() || mag_kts < 0.0 || !ice_in.is_finite() || ice_in < 0.0 {
+        if !mag_kts.is_finite()
+            || !(0.0..=300.0).contains(&mag_kts)
+            || !ice_in.is_finite()
+            || !(0.0..=10.0).contains(&ice_in)
+        {
             return Err(ref_218("ingest.biophysical.ncei.invalid_value"));
         }
         count += 1;
@@ -1525,5 +1540,28 @@ year,event_type,magnitude_kts,ice_in
         assert_eq!(storm.event_count, 2);
         assert!(storm.peak_gust_m_s > 34.0);
         assert!((storm.max_ice_radial_mm - 21.59).abs() < 1e-3);
+
+        // Strict duplicate & bounds validation across PRISM, NWIS, HURDAT2, and NCEI.
+        let dup_prism = format!("{prism_csv}1,290,1.5,7.8,3.2\n");
+        assert_eq!(
+            parse_prism_monthly_normals_csv(&dup_prism).unwrap_err().code(),
+            REF_218
+        );
+        let dup_nwis = vec![gauge_rows[0], gauge_rows[0]];
+        assert_eq!(
+            compile_usgs_nwis_flood_year("07374000", 2019, 35.0, &dup_nwis)
+                .unwrap_err()
+                .code(),
+            REF_218
+        );
+        let bad_hurdat_lat = "20050829, 1200, , HU, 95.0N, 89.6W, 110, 920\n";
+        assert_eq!(parse_hurdat2_csv(bad_hurdat_lat).unwrap_err().code(), REF_218);
+        let bad_hurdat_date = "20050230, 1200, , HU, 29.5N, 89.6W, 110, 920\n";
+        assert_eq!(parse_hurdat2_csv(bad_hurdat_date).unwrap_err().code(), REF_218);
+        let bad_ncei = "1998,Ice Storm,42,25.0\n";
+        assert_eq!(
+            parse_ncei_storm_events_csv(bad_ncei, 1998).unwrap_err().code(),
+            REF_218
+        );
     }
 }

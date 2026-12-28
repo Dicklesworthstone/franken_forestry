@@ -40,8 +40,8 @@ const HAZARD_LABELS: Record<number, string> = {
   33: "Spruce budworm",
   34: "Spongy moth",
   35: "Hemlock woolly adelgid",
-  40: "Drought embolism",
-  41: "Flood anoxia",
+  40: "Drought, sap cut off",
+  41: "Roots drowned",
   42: "Freeze kill",
   43: "Heat scorch",
 };
@@ -72,19 +72,19 @@ export function dominantDisturbance(frame: BioFrame): string {
   const hwaCount = frame.trees.filter((t) => t[13] === 35 && t[14] > 20).length;
   const mpbCount = frame.trees.filter((t) => t[13] === 32 && t[14] > 20).length;
   const sbwCount = frame.trees.filter((t) => t[13] === 33 && t[14] > 20).length;
-  if (frame.fire_kw_m >= 100) return `Wildfire · ${Math.round(frame.fire_kw_m)} kW/m (scorch ${frame.scorch_m.toFixed(1)} m)`;
+  if (frame.fire_kw_m >= 100) return `Wildfire · ${Math.round(frame.fire_kw_m)} kW/m · scorches ${frame.scorch_m.toFixed(1)} m up`;
   if (frame.gust_m_s >= 28) return `Windstorm · ${frame.gust_m_s.toFixed(0)} m/s gusts (${Math.round(frame.wind_az_deg)}°)`;
-  if (frame.ice_mm >= 5) return `Ice storm · ${frame.ice_mm.toFixed(0)} mm radial glaze`;
-  if (frame.flood_days >= 18) return `Bottomland flood · ${Math.round(frame.flood_days)} growing-season days`;
-  if (hwaCount >= 3) return `Hemlock woolly adelgid · ${hwaCount} infested stems (surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%)`;
-  if (frame.spb_hazard >= 0.08) return `SPB outbreak · ${(frame.spb_hazard * 100).toFixed(1)}%/yr host hazard`;
-  if (mpbCount >= 3) return `Mountain pine beetle · ${mpbCount} infested pine stems`;
-  if (sbwCount >= 3) return `Spruce budworm · ${sbwCount} defoliated fir/spruce stems`;
-  if ((frame.snow_swe_mm ?? 0) >= 80) return `Mountain snowpack · ${Math.round(frame.snow_swe_mm)} mm peak SWE`;
-  if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C (SPB surv ${(frame.spb_winter_surv * 100).toFixed(0)}%)`;
-  if ((frame.fog_drip_mm ?? 0) >= 40) return `Marine fog belt · ${Math.round(frame.fog_drip_mm)} mm summer fog drip`;
-  if (frame.drought >= 0.45) return `Drought stress · ${(frame.drought * 100).toFixed(0)}% deficit`;
-  return "Endemic baseline · phototropic canopy competition";
+  if (frame.ice_mm >= 5) return `Ice storm · ${frame.ice_mm.toFixed(0)} mm of ice on the branches`;
+  if (frame.flood_days >= 18) return `Bottomland flood · ${Math.round(frame.flood_days)} days in the growing season`;
+  if (hwaCount >= 3) return `Hemlock woolly adelgid · ${hwaCount} hemlocks infested`;
+  if (frame.spb_hazard >= 0.08) return `Southern pine beetle · ${(frame.spb_hazard * 100).toFixed(1)}% yearly risk to pines`;
+  if (mpbCount >= 3) return `Mountain pine beetle · ${mpbCount} pines infested`;
+  if (sbwCount >= 3) return `Spruce budworm · ${sbwCount} firs and spruces stripped`;
+  if ((frame.snow_swe_mm ?? 0) >= 80) return `Mountain snowpack · ${Math.round(frame.snow_swe_mm)} mm of water at its peak`;
+  if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C · ${(frame.spb_winter_surv * 100).toFixed(0)}% of pine beetles survive`;
+  if ((frame.fog_drip_mm ?? 0) >= 40) return `Coastal fog · ${Math.round(frame.fog_drip_mm)} mm of summer fog drip`;
+  if (frame.drought >= 0.45) return `Drought · ${(frame.drought * 100).toFixed(0)}% short of water`;
+  return "A quiet year · the trees compete for light";
 }
 
 export interface CohortBreakdown {
@@ -125,9 +125,9 @@ export function cohortBreakdown(scenario: BioScenario, frame: BioFrame): CohortB
 }
 
 export function inspectTreeText(scenario: BioScenario, frame: BioFrame, recId: number | null): string {
-  if (recId === null) return "Click any tree to inspect";
+  if (recId === null) return "Pick a tree to read it";
   const t = frame.trees.find((row) => row[0] === recId);
-  if (!t) return "Click any tree to inspect";
+  if (!t) return "Pick a tree to read it";
   const mortality = resolveMortalityVisuals(scenario, frame);
   const mort = mortality.get(recId);
   const meta = speciesMeta(t[1]);
@@ -135,20 +135,19 @@ export function inspectTreeText(scenario: BioScenario, frame: BioFrame, recId: n
   const htM = t[5].toFixed(1);
   const survPct = Math.round((mort?.survivalFrac ?? t[24] ?? 1) * 100);
   if (mort && mort.snagMode === 2) {
-    return `${meta.name} #${recId} · Fallen blowdown log · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+    return `${meta.name} #${recId} · Fallen blowdown log · ${dbhCm} cm across · ${htM} m tall · ${survPct}% of its cohort alive`;
   }
   if (mort && mort.snagMode === 3) {
-    return `${meta.name} #${recId} · Charred wildfire snag · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+    return `${meta.name} #${recId} · Charred wildfire snag · ${dbhCm} cm across · ${htM} m tall · ${survPct}% of its cohort alive`;
   }
   if (mort && mort.snagMode === 1) {
-    return `${meta.name} #${recId} · Standing dead snag · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+    return `${meta.name} #${recId} · Standing dead snag · ${dbhCm} cm across · ${htM} m tall · ${survPct}% of its cohort alive`;
   }
   const leanDeg = ((t[8] * 180) / Math.PI).toFixed(1);
-  const reactPct = Math.round((t[23] ?? 0) * 100);
   const nscPct = Math.round((t[21] ?? 0.8) * 100);
   const plcPct = Math.round((t[22] ?? 0) * 100);
   const tag = t[13] !== 0 && t[14] > 15 ? ` · ${hazardName(t[13])}` : "";
-  return `${meta.name} #${recId} · DBH ${dbhCm} cm · Ht ${htM} m · Lean ${leanDeg}° (${reactPct}% react) · NSC ${nscPct}% · PLC ${plcPct}% · ${survPct}% live${tag}`;
+  return `${meta.name} #${recId} · ${dbhCm} cm across · ${htM} m tall · leans ${leanDeg}° · sugar reserves ${nscPct}% · sap flow lost ${plcPct}% · ${survPct}% live${tag}`;
 }
 
 export function summaryOf(scenario: BioScenario, frame: BioFrame): string {
@@ -162,14 +161,14 @@ export function summaryOf(scenario: BioScenario, frame: BioFrame): string {
   const cohort = cohortBreakdown(scenario, frame);
   const deadParts: string[] = [];
   if (cohort.snags > 0) deadParts.push(`${cohort.snags} standing ${cohort.snags === 1 ? "snag" : "snags"}`);
-  if (cohort.blowdown > 0) deadParts.push(`${cohort.blowdown} fallen blowdown`);
-  if (cohort.saplings > 0) deadParts.push(`${cohort.saplings} post-disturbance ${cohort.saplings === 1 ? "sapling" : "saplings"}`);
+  if (cohort.blowdown > 0) deadParts.push(`${cohort.blowdown} blown down`);
+  if (cohort.saplings > 0) deadParts.push(`${cohort.saplings} new ${cohort.saplings === 1 ? "sapling" : "saplings"}`);
   const cohortTail = deadParts.length > 0 ? ` (${deadParts.join(", ")})` : "";
   return (
     `${scenario.title} (${frame.year}): ${dominantDisturbance(frame)}. ` +
-    `Stand BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac, LAI ${frame.lai.toFixed(2)}, ` +
-    `mean phototropic lean ${frame.lean_deg.toFixed(1)}° (peak ${maxLeanDeg.toFixed(1)}°, crown asymmetry ±${(avgAsym * 50).toFixed(0)}%), ` +
-    `${damaged} of ${frame.trees.length} stems carrying active disturbance tags${cohortTail}.`
+    `${frame.ba_ft2_ac.toFixed(1)} ft² of trunk an acre, leaf area index ${frame.lai.toFixed(2)}. ` +
+    `The trees lean ${frame.lean_deg.toFixed(1)}° toward the light on average, ${maxLeanDeg.toFixed(1)}° at most, their crowns lopsided ±${(avgAsym * 50).toFixed(0)}%. ` +
+    `${damaged} of ${frame.trees.length} trees carry damage${cohortTail}.`
   );
 }
 
@@ -195,66 +194,66 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
   const sbwCount = frame.trees.filter((t) => t[13] === 33 && t[14] > 20).length;
   const pestValue =
     hwaCount >= 3
-      ? `HWA · ${hwaCount} hosts`
+      ? `Adelgid · ${hwaCount} hemlocks`
       : mpbCount >= 3
-      ? `MPB · ${mpbCount} pines`
+      ? `Beetles · ${mpbCount} pines`
       : sbwCount >= 3
-      ? `Budworm · ${sbwCount} stems`
-      : `SPB ${(frame.spb_hazard * 100).toFixed(1)}%/yr`;
+      ? `Budworm · ${sbwCount} firs`
+      : `Pine beetle ${(frame.spb_hazard * 100).toFixed(1)}%/yr`;
   const pestActive = frame.spb_hazard >= 0.08 || hwaCount >= 3 || mpbCount >= 3 || sbwCount >= 3;
-  const cohortBits = [`BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac`, `${cohort.live} live`];
+  const cohortBits = [`${frame.ba_ft2_ac.toFixed(1)} ft² of trunk`, `${cohort.live} live`];
   if (cohort.snags > 0) cohortBits.push(`${cohort.snags} ${cohort.snags === 1 ? "snag" : "snags"}`);
   if (cohort.blowdown > 0) cohortBits.push(`${cohort.blowdown} blowdown`);
   if (cohort.saplings > 0) cohortBits.push(`+${cohort.saplings} ${cohort.saplings === 1 ? "sapling" : "saplings"}`);
-  if (cohort.meanReactionPct >= 1) cohortBits.push(`${cohort.meanReactionPct.toFixed(0)}% react wood`);
+  if (cohort.meanReactionPct >= 1) cohortBits.push(`${cohort.meanReactionPct.toFixed(0)}% reaction wood`);
   const cards: Array<{ label: string; value: string; note: string; cls?: string }> = [
     {
-      label: "USGS 3DEP Topography",
+      label: "Ground (USGS)",
       value: `${slopePct}% · ${compassLabel(scenario.aspect_deg)}`,
-      note: `Elev ${Math.round(scenario.elevation_m)} m · TWI ${scenario.twi.toFixed(1)} · ${scenario.latitude_deg.toFixed(1)}°N`,
+      note: `${Math.round(scenario.elevation_m)} m up · wetness index ${scenario.twi.toFixed(1)} · ${scenario.latitude_deg.toFixed(1)}°N`,
     },
     {
-      label: "3D Phototropism & Canopy",
+      label: "Light and canopy",
       value: `${frame.lean_deg.toFixed(1)}° lean · LAI ${frame.lai.toFixed(2)}`,
       note: cohortBits.join(" · "),
     },
     {
-      label: "Gulf Stream · NAO · ENSO",
-      value: `GS ${frame.gs_sst_c >= 0 ? "+" : ""}${frame.gs_sst_c.toFixed(1)}°C`,
-      note: `NAO ${frame.nao >= 0 ? "+" : ""}${frame.nao.toFixed(1)} · ONI ${frame.enso_oni_c >= 0 ? "+" : ""}${frame.enso_oni_c.toFixed(1)}°C`,
+      label: "Ocean cycles",
+      value: `Gulf Stream ${frame.gs_sst_c >= 0 ? "+" : ""}${frame.gs_sst_c.toFixed(1)}°C`,
+      note: `North Atlantic ${frame.nao >= 0 ? "+" : ""}${frame.nao.toFixed(1)} · ${frame.enso_oni_c <= -0.5 ? "La Niña" : frame.enso_oni_c >= 0.5 ? "El Niño" : "Pacific"} ${frame.enso_oni_c >= 0 ? "+" : ""}${frame.enso_oni_c.toFixed(1)}°C`,
     },
     {
-      label: fogDrip >= 20 ? "Coastal Fog & Soil Water" : snowSwe >= 20 ? "Winter Snowpack & Soil" : "Hydrology & Extremes",
+      label: fogDrip >= 20 ? "Coastal fog and soil water" : snowSwe >= 20 ? "Snowpack and soil water" : "Water and floods",
       value: fogDrip >= 20
         ? `${Math.round(fogDrip)} mm fog · ${Math.round(frame.soil_water * 100)}%`
         : snowSwe >= 20
-        ? `${Math.round(snowSwe)} mm peak SWE · ${Math.round(frame.soil_water * 100)}%`
+        ? `${Math.round(snowSwe)} mm snow water · ${Math.round(frame.soil_water * 100)}%`
         : `${Math.round(frame.soil_water * 100)}% soil · ${Math.round(frame.flood_days)}d flood`,
-      note: `Drought ${(frame.drought * 100).toFixed(0)}% · Tmin ${frame.tmin_c.toFixed(1)}°C · Tmax ${frame.tmax_c.toFixed(1)}°C`,
+      note: `Drought ${(frame.drought * 100).toFixed(0)}% · low ${frame.tmin_c.toFixed(1)}°C · high ${frame.tmax_c.toFixed(1)}°C`,
       cls: coldAlert || (snowSwe >= 100 && frame.fire_kw_m < 100) ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
     },
     {
-      label: "NSC Carbon & Xylem PLC",
-      value: `NSC ${Math.round(meanNsc * 100)}% · PLC ${Math.round(meanPlc * 100)}%`,
-      note: `${meanPlc > 0.25 ? "Elevated xylem cavitation" : "Healthy sapwood hydraulics"} · floor PAR ${Math.round(underPar * 100)}%`,
+      label: "Sugar and sap",
+      value: `${Math.round(meanNsc * 100)}% stored · ${Math.round(meanPlc * 100)}% lost`,
+      note: `${meanPlc > 0.25 ? "Drought is emptying the sapwood" : "Sapwood healthy"} · ${Math.round(underPar * 100)}% of the light reaches the floor`,
       cls: meanPlc > 0.35 || meanNsc < 0.45 ? "alert" : undefined,
     },
     {
-      label: "Pests & Winter Freeze Gate",
+      label: "Pests and winter kill",
       value: pestValue,
-      note: `SPB surv ${Math.round(frame.spb_winter_surv * 100)}% · HWA surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%`,
+      note: `Winter spares ${Math.round(frame.spb_winter_surv * 100)}% of pine beetles, ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}% of adelgids`,
       cls: pestActive ? "alert" : frame.spb_winter_surv < 0.25 || (frame.hwa_winter_surv ?? 1) < 0.25 ? "cold" : undefined,
     },
     {
-      label: "Wind, Ice & Snag Fuels",
+      label: "Wind, ice and dead wood",
       value: `${frame.gust_m_s.toFixed(0)} m/s · ${deadFuel.toFixed(0)} t/ha`,
       note: `Wind ${compassLabel(frame.wind_az_deg)} · Ice ${frame.ice_mm.toFixed(0)} mm`,
       cls: frame.gust_m_s >= 28 || deadFuel >= 45 ? "alert" : frame.ice_mm >= 5 ? "cold" : undefined,
     },
     {
-      label: "Wildfire & Van Wagner Scorch",
-      value: frame.fire_kw_m > 0 ? `${Math.round(frame.fire_kw_m)} kW/m` : "0 kW/m",
-      note: frame.fire_kw_m > 0 ? `Scorch ${frame.scorch_m.toFixed(1)} m · dead fuels amplified` : dominantDisturbance(frame),
+      label: "Fire",
+      value: frame.fire_kw_m > 0 ? `${Math.round(frame.fire_kw_m)} kW/m` : "None",
+      note: frame.fire_kw_m > 0 ? `Scorches ${frame.scorch_m.toFixed(1)} m up · dead wood feeds it` : dominantDisturbance(frame),
       cls: frame.fire_kw_m >= 100 ? "alert" : stormAlert ? "alert" : coldAlert ? "cold" : undefined,
     },
   ];
@@ -289,9 +288,9 @@ export function milestoneYears(scenario: BioScenario): BioMilestone[] {
   firstMatch((f) => f.gust_m_s >= 28, (f) => `Windstorm · ${Math.round(f.gust_m_s)} m/s`);
   firstMatch((f) => f.ice_mm >= 5, (f) => `Ice · ${Math.round(f.ice_mm)} mm`);
   firstMatch((f) => f.flood_days >= 18, (f) => `Flood · ${Math.round(f.flood_days)}d`);
-  firstMatch((f) => f.spb_hazard >= 0.08, () => "SPB outbreak");
-  firstMatch((f) => f.trees.filter((t) => t[13] === 32 && t[14] > 20).length >= 3, () => "MPB outbreak");
-  firstMatch((f) => f.trees.filter((t) => t[13] === 35 && t[14] > 20).length >= 3, () => "HWA outbreak");
+  firstMatch((f) => f.spb_hazard >= 0.08, () => "Southern pine beetle");
+  firstMatch((f) => f.trees.filter((t) => t[13] === 32 && t[14] > 20).length >= 3, () => "Mountain pine beetle");
+  firstMatch((f) => f.trees.filter((t) => t[13] === 35 && t[14] > 20).length >= 3, () => "Hemlock adelgid");
   firstMatch((f) => f.trees.filter((t) => t[13] === 33 && t[14] > 20).length >= 3, () => "Budworm");
   // Only flag cold-snap freeze events when winter drops materially colder than the site's baseline climate.
   firstMatch(
@@ -367,40 +366,40 @@ export function shell(): string {
 
   const scenarioBtns = SCENARIOS.map(
     (s) =>
-      `<button type="button" data-bio-scenario="${escape(s.id)}" aria-pressed="${s.id === scenario.id}"><strong>${escape(s.title)}</strong><span>${Math.round(s.slope_ratio * 100)}% slope · ${Math.round(s.elevation_m)} m · TWI ${s.twi.toFixed(1)}</span></button>`,
+      `<button type="button" data-bio-scenario="${escape(s.id)}" aria-pressed="${s.id === scenario.id}"><strong>${escape(s.title)}</strong><span>${Math.round(s.slope_ratio * 100)}% slope · ${Math.round(s.elevation_m)} m up</span></button>`,
   ).join("");
 
   return `<div class="bio-shell">
 <div class="bio-scenarios" role="group" aria-label="US timberland biophysical scenario">${scenarioBtns}</div>
 <div class="bio-stage">
-  <canvas tabindex="0" role="img" aria-label="Photorealistic 3D biophysical forest driven by core Rust simulation frames showing sloped topography, phototropic stem lean, multi-species crowns, and active weather, fire, flood, and beetle hazards."></canvas>
+  <canvas tabindex="0" role="img" aria-label="The stand in 3D, drawn from the engine's yearly output: trees of several species on sloped ground, leaning toward the light, through weather, fire, floods and beetles."></canvas>
   <div class="bio-hud-tl"><strong data-bio-title>${escape(scenario.title)}</strong><p data-bio-sub>${escape(scenario.subtitle)}</p></div>
   <div class="bio-hud-tr" data-bio-status>${escape(dominantDisturbance(frame))}</div>
   <div class="bio-hud-bl" data-bio-species>${speciesLegendHtml(frame)}</div>
-  <div class="bio-hud-br" data-bio-inspect>Click any tree to inspect</div>
+  <div class="bio-hud-br" data-bio-inspect>Pick a tree to read it</div>
 </div>
 <p class="bio-story" data-bio-story>${escape(scenario.subtitle)}</p>
 <div class="bio-bar">
   <button type="button" class="playbtn" data-bio-play aria-pressed="false" aria-label="Play simulation years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>
-  ${rangeMarkup("bioyear", "Simulation year", firstYear, lastYear, 1, frame.year, String(frame.year))}
+  ${rangeMarkup("bioyear", "Year", firstYear, lastYear, 1, frame.year, String(frame.year))}
   ${segMarkup(
     "bioview",
     "Camera angle",
     [
-      ["orbit", "Terrain orbit"],
-      ["phototropism", "Phototropism side"],
+      ["orbit", "Overview"],
+      ["phototropism", "Side view"],
       ["floor", "Forest floor"],
     ],
     "orbit",
   )}
-  <button type="button" class="bio-vecbtn" data-bio-vectors aria-pressed="false">Light vectors</button>
+  <button type="button" class="bio-vecbtn" data-bio-vectors aria-pressed="false">Light arrows</button>
 </div>
 <div class="bio-jumps" data-bio-jumps role="group" aria-label="Jump to a key disturbance or recovery year">${milestonesHtml(scenario, frame.year)}</div>
 <div class="bio-telemetry" data-bio-telemetry>${telemetryHtml(scenario, frame)}</div>
 <p class="answer" data-bio-said>${escape(summaryOf(scenario, frame))}</p>
 <div class="bio-meta">
-  <span data-bio-anchor>US federal survey anchor: ${escape(scenario.survey_anchor)}</span>
-  <span>Core Rust BLAKE3 frame: <code data-bio-digest>${escape(frame.digest.slice(0, 16))}…</code></span>
+  <span data-bio-anchor>Modeled on ${escape(scenario.survey_anchor)}</span>
+  <span>This year's fingerprint <code data-bio-digest>${escape(frame.digest.slice(0, 16))}…</code></span>
 </div>
 </div>`;
 }
@@ -662,7 +661,7 @@ export default async function mountBiophysical(root: HTMLElement) {
     inspectEl.classList.toggle("active", selectedTreeId !== null);
     telemetryEl.innerHTML = telemetryHtml(currentScenario, frame);
     saidEl.textContent = summaryOf(currentScenario, frame);
-    anchorEl.textContent = `US federal survey anchor: ${currentScenario.survey_anchor}`;
+    anchorEl.textContent = `Modeled on ${currentScenario.survey_anchor}`;
     digestEl.textContent = `${frame.digest.slice(0, 16)}…`;
     for (const b of scenarioButtons) {
       b.setAttribute("aria-pressed", String(b.dataset.bioScenario === currentScenario.id));

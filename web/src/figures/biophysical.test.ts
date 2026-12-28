@@ -125,7 +125,7 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
     expect(speciesMeta(802).broadleaf).toBe(true);
     expect(speciesCounts(DEFAULT_SCENARIO.frames[0]!).length).toBeGreaterThanOrEqual(3);
     expect(dominantDisturbance(scenarioById("inland-west-wildfire").frames[5]!)).toContain("Wildfire");
-    expect(summaryOf(DEFAULT_SCENARIO, DEFAULT_SCENARIO.frames[5]!)).toContain("Stand BA");
+    expect(summaryOf(DEFAULT_SCENARIO, DEFAULT_SCENARIO.frames[5]!)).toContain("ft² of trunk an acre");
 
     // Verify healthy baseline growth, realistic closed-canopy LAI, and mild baseline Montana hydraulics.
     const south = scenarioById("south-spb-hurricane");
@@ -202,11 +202,11 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
       }
     }
     const montana = milestoneYears(scenarioById("inland-west-wildfire"));
-    expect(montana.some((m) => m.label.includes("MPB"))).toBe(true);
+    expect(montana.some((m) => m.label.includes("Mountain pine beetle"))).toBe(true);
     expect(montana.some((m) => m.label.includes("Wildfire"))).toBe(true);
     expect(montana.some((m) => m.label.includes("Snags"))).toBe(true);
     const south = milestoneYears(scenarioById("south-spb-hurricane"));
-    expect(south.some((m) => m.label.includes("SPB"))).toBe(true);
+    expect(south.some((m) => m.label.includes("Southern pine beetle"))).toBe(true);
     expect(south.some((m) => m.label.includes("Windstorm"))).toBe(true);
     expect(south.some((m) => m.label.includes("Blowdown"))).toBe(true);
   });

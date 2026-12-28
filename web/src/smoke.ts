@@ -239,7 +239,7 @@ async function biophysical(page: Page) {
   const vecBtn = fig.locator("[data-bio-vectors]");
   await vecBtn.click();
   assert.equal(await vecBtn.getAttribute("aria-pressed"), "true");
-  await fig.locator('[data-seg="bioview"] button', { hasText: "Phototropism side" }).click();
+  await fig.locator('[data-seg="bioview"] button', { hasText: "Side view" }).click();
   await fig.locator('[data-seg="bioview"] button', { hasText: "Forest floor" }).click();
 }
 

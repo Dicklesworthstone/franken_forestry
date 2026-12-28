@@ -1417,6 +1417,25 @@ and a zip of the source.
   Bullets are now drawn inside their item, which may be laid out alone
   (pixel-identical at phone size; at 1440 px under 0.02% of pixels differ,
   by at most 9 levels in 255).
+- [x] Send every page as the brotli the build packed. Cloudflare's analytics
+  was set to put its beacon into each page itself, so a browser asking for a
+  page got it unpacked, changed and packed again: the home page 114-119 KB
+  instead of 93, §14 60-62 instead of 49, §42 230 instead of 177, and its
+  first byte later. site.js now adds the same snippet (the site's token) on
+  franken-forestry.com only, so local builds and tests report nothing, and
+  the zone no longer adds it. Checked in Chrome under the real host name: one
+  beacon, one report with the page's token; none on 127.0.0.1.
+- [ ] Rebuild the browser engine with the road search that answers long
+  routes (ff-wk6h). 22 of 239 junctions tried (every tenth) are refused in
+  both seasons, so a tap there does nothing. Only `fforest-landbase` changes
+  (from `7728ec05`); the other five libraries stay at `64c66e95`. The control
+  rebuild and the new one wait on RCH; then compare every junction's routes.
+- [x] Name scripts by what they hold. Bun's own hash also takes in the folder
+  the build runs in, so a build of the same commit elsewhere renamed every
+  script and returning visitors fetched them all again. Each name now comes
+  from the script's bytes and those of every script it reaches (names.ts):
+  two folders built from the same source give identical output, all 770
+  files.
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

@@ -11,6 +11,7 @@ import { keep } from "./html";
 import { origin, shell, type Shell } from "./layout";
 import { bytes, definitions, entries, ref, render, version, words } from "./plan";
 import { pictures } from "./pictures";
+import { byContent, rename } from "./names";
 import { library, missing, reader, readerDock, search } from "./reader";
 
 const root = resolve(import.meta.dir, "..");
@@ -70,14 +71,20 @@ if (!bundle.success) throw new AggregateError(bundle.logs, "The figures did not 
 let client = "";
 let worker = "";
 let stepper = "";
-for (const file of bundle.outputs) {
-  const path = `/assets/${file.path.replace(/^\.?\//, "").split("/").at(-1)}`;
+const outputs = await Promise.all(
+  bundle.outputs.map(async (file) => ({ file, name: file.path.replace(/^\.?\//, "").split("/").at(-1)!, text: await file.text() })),
+);
+if (outputs.some((o) => !o.name.endsWith(".js"))) throw Error("The bundle wrote something other than scripts");
+// Named by content (names.ts): Bun's own names change with the folder the build runs in.
+const renamed = byContent(outputs, hash);
+for (const { file, name, text } of outputs) {
+  const path = `/assets/${renamed.get(name)}`;
   if (file.kind === "entry-point") {
     if (path.startsWith("/assets/home-")) client = path;
     else if (path.startsWith("/assets/stepper-")) stepper = path;
     else worker = path;
   }
-  emit(path, new Uint8Array(await file.arrayBuffer()));
+  emit(path, rename(text, renamed));
 }
 if (!client || !worker || !stepper) throw Error("Missing the home bundle, the engine's worker or the loader's");
 /** The compiled Rust, under a name that changes with its contents. */

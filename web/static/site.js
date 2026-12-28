@@ -9,6 +9,13 @@ function el(tag, attributes = {}, ...children) {
   node.append(...children.filter((c) => c !== undefined));
   return node;
 }
+/* ---------- Visits ---------- */
+// Cloudflare Web Analytics, as its manual snippet. Left to the zone, Cloudflare put this into every page itself, and to do
+// so unpacked each page and packed it again a fifth to a third larger than the brotli the build ships. Only on the
+// real site, so a local build and its tests report nothing.
+if (location.hostname === "franken-forestry.com")
+  document.body.append(el("script", { type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js", "data-cf-beacon": '{"token": "1ba94aa2550c4aaaa16f20bbf6c65dfd"}' }));
+
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
 

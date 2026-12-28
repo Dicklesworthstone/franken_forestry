@@ -1,7 +1,7 @@
 /**
  * bun src/carry.ts [SITE] : run after the build and before `wrangler deploy`. A deploy serves exactly the files in out/,
- * and nearly every script's name changes with each build (a name carries a hash of the file, and so of the names of the
- * files it imports). A page opened before a deploy then finds the scripts of the figures it has not yet shown gone:
+ * and a script's name changes whenever it or anything it imports changes (names.ts), which in a build of the figures is
+ * most of them. A page opened before a deploy then finds the scripts of the figures it has not yet shown gone:
  * each such figure said "This didn't load" when scrolled to. This copies into out/ every file the live site's pages
  * use, directly or through the scripts they load, that has a hashed name this build lacks, with its packed copy, so a
  * page opened before the deploy keeps working after it. Carried files are used only by the version before, so the next

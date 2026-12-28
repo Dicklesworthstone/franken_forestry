@@ -20,7 +20,14 @@ const browser = name === "chrome"
     })
   : await (name === "firefox" ? firefox : webkit).launch({ headless: true });
 const errors: string[] = [];
-const watch = (page: Page) => {
+let beacons = 0;
+const watch = async (page: Page) => {
+  // On the real site every page asks for Cloudflare's analytics beacon (site.js). Answered here with nothing, so a check
+  // of a deployment, about a hundred pages over the three browsers, counts no visits.
+  await page.route("https://static.cloudflareinsights.com/**", (route) => {
+    beacons++;
+    return route.fulfill({ status: 200, contentType: "text/javascript", body: "" });
+  });
   /** When WebKit last said it could not load one of the site's own files. */
   let cut = -Infinity;
   const cutOff = (said: string) => said.includes(new URL(base).host) && said.endsWith("due to access control checks.");
@@ -237,7 +244,7 @@ async function biophysical(page: Page) {
 }
 
 async function figures() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
+  const page = await watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   await page.goto("/");
   await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
   await stand(page);
@@ -324,7 +331,7 @@ async function figures() {
 }
 
 async function pages() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
+  const page = await watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   /* Questions filter as you type. */
   await page.goto("/questions/");
   assert.equal(await page.locator(".card.ask").count(), 120);
@@ -429,7 +436,7 @@ async function narrowPrices(page: Page) {
 /** Phones: no sideways scrolling anywhere, the menu opens, and the reader has its dock. */
 async function phones() {
   // Firefox supports a narrow touch viewport but has no mobile device emulation.
-  const phone = watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: name !== "firefox", hasTouch: true }));
+  const phone = await watch(await browser.newPage({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: name !== "firefox", hasTouch: true }));
   for (const path of ["/", "/questions/", "/plan/", "/plan/14/", "/plan/17/", "/plan/20/", "/plan/appendix-i/", "/search/"]) {
     await phone.goto(path);
     await phone.evaluate(() => document.fonts.ready);
@@ -525,7 +532,7 @@ async function plain() {
 
 /** Opening #cut on a phone must keep it below the fixed header while the preceding chart loads. */
 async function firstCutBookmark() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
+  const page = await watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
   const held = Promise.withResolvers<void>();
   await page.route("**/assets/engine-*.wasm", async (route) => {
     await held.promise;
@@ -562,7 +569,7 @@ async function firstCutBookmark() {
 
 /** A missing engine leaves the saved prices intact, with working first cuts below them. */
 async function savedCuts() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
+  const page = await watch(await browser.newPage({ baseURL: base, viewport: { width: 320, height: 920 }, reducedMotion: "reduce" }));
   let requests = 0;
   await page.route("**/assets/engine-*.wasm", async (route) => {
     requests++;
@@ -585,7 +592,7 @@ async function savedCuts() {
 
 /** Static hosts can send a generic content type. Keep the actual engine bytes. */
 async function binaryType() {
-  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
+  const page = await watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
   let downloads = 0;
   await page.route("**/assets/engine-*.wasm", async (route) => {
     downloads++;
@@ -603,7 +610,7 @@ async function binaryType() {
 
 /** An engine that never arrives fails the hero with its note, and leaves no error the page did not catch. */
 async function engineLost() {
-  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
+  const page = await watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce" }));
   await page.route("**/assets/engine-*.wasm", (route) => route.abort("failed"));
   await page.goto("/");
   await page.locator("#fig-hero[data-failed] .noscript").waitFor();
@@ -615,7 +622,7 @@ async function engineLost() {
 /** A graphics context the browser takes away and gives back, as a phone may for a tab left in the background, starts
  *  the scene again: the canvas stands aside while it is gone, and after, the stand follows its controls once more. */
 async function contextBack() {
-  const page = watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }));
+  const page = await watch(await browser.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1280, height: 800 } }));
   await page.goto("/");
   await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
   await page.evaluate(() => {
@@ -634,7 +641,7 @@ async function contextBack() {
 
 /** A failed scene download must leave a working map and keyboard controls. */
 async function flatDispatch() {
-  const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 393, height: 800 }, reducedMotion: "reduce" }));
+  const page = await watch(await browser.newPage({ baseURL: base, viewport: { width: 393, height: 800 }, reducedMotion: "reduce" }));
   await page.route("**/assets/basket-*.js", (route) => route.abort("failed"));
   await page.goto("/");
   await mounted(page, "fig-haul");
@@ -662,7 +669,7 @@ async function flatDispatch() {
 async function noWebGL() {
   const software = await chromium.launch({ channel: "chrome", headless: true, args: ["--disable-webgl"] });
   try {
-    const page = watch(await software.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1240, height: 860 } }));
+    const page = await watch(await software.newPage({ baseURL: base, reducedMotion: "reduce", viewport: { width: 1240, height: 860 } }));
     await page.goto("/");
     assert.equal(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")), false);
     await page.locator("#fig-hero[data-flat][data-ready]").waitFor();
@@ -713,7 +720,7 @@ async function noWebGL() {
 /** Visitors who ask for less motion get a still stand that the slider moves. */
 async function calm() {
   const context = await browser.newContext({ reducedMotion: "reduce", baseURL: base, viewport: { width: 1280, height: 800 } });
-  const page = watch(await context.newPage());
+  const page = await watch(await context.newPage());
   await page.goto("/");
   await page.locator("#fig-hero[data-live]").waitFor({ timeout: 20_000 });
   const before = await page.locator("#fig-hero [data-range=clock] output").innerText();
@@ -731,7 +738,7 @@ try {
   await contextBack();
   await noWebGL();
   assert.deepEqual(errors, []);
-  console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL.`);
+  console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL. Beacons answered here: ${beacons}.`);
 } finally {
   await browser.close();
 }

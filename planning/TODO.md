@@ -1431,6 +1431,19 @@ and a zip of the source.
   taking that beacon's reports, which go to the site's own /cdn-cgi/rum, so
   views from about 01:14 to 01:26 (apart from 01:15 to 01:18) may be
   missing from the counts.
+  - [x] The not-found page too: the binding answers a missing page with
+    the 404 page unpacked, so it went out changed by the edge (and the
+    smoke's stand-in beacon failed the injected tag's integrity check in
+    WebKit). The worker now sends 404.html.br, still a 404. Live: 1,341
+    bytes, the build's own.
+  - [x] Browsers that do not take brotli: the edge tells the worker every
+    browser takes "br, gzip", so they got brotli unpacked at the edge and,
+    marked as packed, the whole home page (441 KB). The worker now reads
+    what the browser said (cf.clientAcceptEncoding); they get the edge's
+    gzip (123 KB) as before.
+  - [x] The smoke answers the beacon itself, so a check of the live site
+    counts no visits (it opens about 35 pages a browser). Live checks before
+    2026-12-28 02:30 EST were counted.
 - [ ] Rebuild the browser engine with the road search that answers long
   routes (ff-wk6h). Asked from every junction, the shipped engine refuses
   498 of 4,778 routes (dry and wet, month 1), so a tap at about one junction

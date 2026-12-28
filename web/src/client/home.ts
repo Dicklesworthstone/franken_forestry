@@ -93,17 +93,18 @@ const page = document.documentElement;
 const main = document.getElementById("main");
 /** What the reader's place is taken from: the block in the middle of the screen. */
 const BLOCK = "p, li, dt, dd, h1, h2, h3, h4, figure, figcaption, canvas, svg, img, table, pre, blockquote, button, label, section, div";
-// A section laid out wholly above the screen changes the height of everything above the reader: the race's by 1,770 px
-// at phone size. Browsers keep the reader's place by moving the scroll as much (scroll anchoring), and at once, but not
-// always: Chrome lets it go while a block on screen is still sliding into place, and Firefox missed it too. A passage
-// opened from a search result's link (#:~:text=) left the screen a second later, as the sections above it were laid
-// out: 6 of 8 in Chrome, 8 of 8 in Firefox. So the block in the middle of the screen is put back where it was, which is
-// nothing where the browser has kept the place.
+// A section laid out above the reader changes the height of everything above them: the race's by 1,770 px at phone
+// size. Browsers keep the reader's place by moving the scroll as much (scroll anchoring), and at once, but not always:
+// Chrome lets it go while a block on screen is still sliding into place, and Firefox missed it too; and one that
+// straddles the top of the screen is the browser's own anchor while skipped, so that what it grows by below its top is
+// never made up. A passage opened from a search result's link (#:~:text=) left the screen a second later, as the
+// sections above it were laid out: 6 of 8 in Chrome, 8 of 8 in Firefox. So where a section starts above the screen, the
+// block in the middle of the screen is put back where it was, which is nothing where the browser has kept the place.
 const bring = (el: HTMLElement) => {
   if (!skipped.delete(el)) return;
   approach.unobserve(el);
-  const ref = el.getBoundingClientRect().bottom <= 0 ? document.elementFromPoint(page.clientWidth / 2, innerHeight / 2)?.closest(BLOCK) : null;
-  const top = ref && main?.contains(ref) && !ref.contains(el) ? ref.getBoundingClientRect().top : null;
+  const ref = el.getBoundingClientRect().top < 0 ? document.elementFromPoint(page.clientWidth / 2, innerHeight / 2)?.closest(BLOCK) : null;
+  const top = ref && main?.contains(ref) && !ref.contains(el) && !el.contains(ref) ? ref.getBoundingClientRect().top : null;
   el.classList.add("near");
   if (top === null) return;
   const by = ref!.getBoundingClientRect().top - top;
@@ -126,6 +127,22 @@ const named = (hash: string) => {
   }
 };
 for (const el of skipped) approach.observe(el);
+// A jump far down the page (a passage opened from a search result's link, the find bar, a dragged scroll bar) lands
+// among sections still skipped. Chrome lays out those within a screen or so of the view itself, in the next frame, and
+// the approach above is a task that came after it in 2 of 3 tries, so that the straddling section's growth went
+// uncorrected and the passage fell 746 px, off the screen. So on a jump the sections near the view are brought at once,
+// in the scroll's own event.
+let at = scrollY;
+const jumped = () => {
+  if (!skipped.size) return removeEventListener("scroll", jumped);
+  if (Math.abs(scrollY - at) >= innerHeight)
+    for (const el of [...skipped]) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > -2400 && r.top < innerHeight + 2400) bring(el);
+    }
+  at = scrollY;
+};
+addEventListener("scroll", jumped, { passive: true });
 
 /* ---------- Jumps ---------- */
 // A link to another place in the page scrolls the reader past figures that would start as they came near. They wait

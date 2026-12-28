@@ -1371,6 +1371,21 @@ and a zip of the source.
   After, Chrome: 0 of 29 moved on a phone, 0 of 29 on a desktop (1 was a
   phrase that occurs twice); Firefox 4 of 8 kept (the rest it lands wrong
   before any of the page's code runs); WebKit kept them before and after.
+- [x] And on the live site, where the network and a slower page change
+  the timing, a passage still fell 746 px off the screen just after
+  landing: 2 of 3 tries of one passage. Chrome lays out the skipped
+  sections within a screen or so of the view itself, the frame after a
+  jump; the page's approach observer is a task that can come after that
+  frame, and a section straddling the top of the screen is Chrome's own
+  anchor while skipped, so its growth went uncorrected. Now a scroll of a
+  screen or more brings the sections near the view in the scroll's own
+  event, and `bring` corrects for any section that starts above the
+  screen, not only one wholly above it. One passage, Chrome at phone
+  size, the three builds in turn: the place lost in 3 of 29 runs before,
+  5 of 30 with the `bring` change alone, 0 of 30 with both (20 at full
+  speed, 10 at a fourfold slower CPU). Firefox and WebKit land as they
+  did; Firefox does not scroll at all to a passage in a skipped section,
+  and the page cannot see the link there to help.
 - [x] The hero's frame copied each tree's bend through two `subarray`
   views: 3,280 arrays a frame, 0.65 ms of a 20 ms frame at 4x CPU in V8.
   Copied a number at a time (0.05 ms), the same numbers. Too small for a

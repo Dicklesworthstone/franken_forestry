@@ -683,6 +683,16 @@ and a zip of the source.
       stand where they did before to 0.1 px at 390, 1000, 1440 and 2560
       px, and the canvas differs no more than the build before does from
       itself.
+    - [x] c040b9d2 swapped the studio's film curve for AgX, with contact
+      shadows and a triangular dither. The AgX curve greyed every scene
+      (the hero's canopy olive, the loader's paint dull orange; loader
+      luminance 142 to 135) and pulled the first live frames off their
+      stills (loader 17.5 to 22.2 of 255, truck 7.6 to 10.6, at 1440 px).
+      The ACES curve is back; the contact shadows and the dither stay.
+      With them alone the stills are as close as before: 18.0 and 8.1 at
+      1440 px, 22.6 and 10.3 at 390 (live: 17.5 and 7.6, 22.4 and 10.2).
+      Not measured: the shadows' GPU cost on a phone. Timer queries on
+      this machine ranged 4 to 287 ms for the same build, under load.
     - [x] Moving a control moved the page under it in three figures. The
       bare-land value put its words beside a short amount and under a
       long one, so dragging the rate moved everything below the box by

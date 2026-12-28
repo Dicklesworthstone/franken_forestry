@@ -162,36 +162,8 @@ vec4 contact(vec2 uv, float rawZ, float z) {
   float ao = 1.0 - clamp(aoSum * 0.125, 0.0, 1.0) * 0.38;
   return vec4(bounce * 0.125, ao);
 }
-/* AgX filmic tone map with medium-high contrast look (Rec.2020 inset/outset, franken_threed). */
-vec3 film(vec3 x) {
-  const mat3 toRec2020 = mat3(
-    vec3(0.6274, 0.0691, 0.0164),
-    vec3(0.3293, 0.9195, 0.0880),
-    vec3(0.0433, 0.0113, 0.8956));
-  const mat3 fromRec2020 = mat3(
-    vec3(1.6605, -0.1246, -0.0182),
-    vec3(-0.5876, 1.1329, -0.1006),
-    vec3(-0.0728, -0.0083, 1.1187));
-  const mat3 inset = mat3(
-    vec3(0.85662715, 0.13731897, 0.11189821),
-    vec3(0.09512124, 0.76124199, 0.07679942),
-    vec3(0.04825161, 0.10143904, 0.81130237));
-  const mat3 outset = mat3(
-    vec3(1.12710058, -0.14132976, -0.14132976),
-    vec3(-0.11060664, 1.15782370, -0.11060664),
-    vec3(-0.01649394, -0.01649394, 1.25193641));
-  vec3 c = inset * (toRec2020 * max(x * 1.38, vec3(0.0)));
-  c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / (4.026069 + 12.47393), 0.0, 1.0);
-  vec3 x2 = c * c; vec3 x4 = x2 * x2;
-  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
-  c = clamp(outset * c, 0.0, 1.0);
-  // Subtle medium-high CDL look in AgX display space (preserves highlights while keeping deep natural greens/blacks).
-  vec3 graded = pow(c, vec3(1.08));
-  float luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
-  c = clamp(vec3(luma) + (graded - vec3(luma)) * 1.08, 0.0, 1.0);
-  c = pow(c, vec3(2.2));
-  return clamp(fromRec2020 * c, 0.0, 1.0);
-}
+/* Narkowicz's fit to the ACES film curve. */
+vec3 film(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 /* Jimenez/Vlachos/Gjøl zero-mean triangular IGN dither eliminating 8-bit sky and mist banding. */
 vec3 dither(vec3 c, vec2 xy) {
   float n0 = ign(xy), n1 = ign(xy + vec2(1.0, 0.0));

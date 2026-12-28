@@ -214,6 +214,26 @@ async function landing(page: Page) {
   await expectSoon(async () => (await reads())[0] === 0, "Thicker logs did not start a new load");
 }
 
+/** The biophysical forest switches regions, scrubs wildfire/snag years, toggles light vectors and moves the camera. */
+async function biophysical(page: Page) {
+  const fig = page.locator("#fig-biophysical");
+  await fig.scrollIntoViewIfNeeded();
+  await page.locator("#fig-biophysical[data-live]").waitFor({ timeout: 25_000 });
+  const digestBefore = await fig.locator("[data-bio-digest]").innerText();
+  await fig.locator('[data-bio-scenario="inland-west-wildfire"]').click();
+  assert.match(await fig.locator("[data-bio-title]").innerText(), /Inland West/);
+  assert.notEqual(await fig.locator("[data-bio-digest]").innerText(), digestBefore);
+  await slide(page, "fig-biophysical", "bioyear", 2031);
+  assert.match(await fig.locator("[data-bio-status]").innerText(), /Wildfire/);
+  await slide(page, "fig-biophysical", "bioyear", 2032);
+  assert.match(await fig.locator("[data-bio-said]").innerText(), /snags|saplings/i);
+  const vecBtn = fig.locator("[data-bio-vectors]");
+  await vecBtn.click();
+  assert.equal(await vecBtn.getAttribute("aria-pressed"), "true");
+  await fig.locator('[data-seg="bioview"] button', { hasText: "Phototropism side" }).click();
+  await fig.locator('[data-seg="bioview"] button', { hasText: "Forest floor" }).click();
+}
+
 async function figures() {
   const page = watch(await browser.newPage({ baseURL: base, viewport: { width: 1440, height: 900 } }));
   await page.goto("/");
@@ -230,6 +250,7 @@ async function figures() {
   assert.deepEqual([...ids].sort(), required.map((id) => `fig-${id}`).sort());
   for (const id of ids) await mounted(page, id);
   assert.equal(new URL(page.url()).pathname, "/");
+  await biophysical(page);
   await landing(page);
   await haulage(page);
 
@@ -644,6 +665,8 @@ async function noWebGL() {
     assert.equal(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")), false);
     await page.locator("#fig-hero[data-flat][data-ready]").waitFor();
     await stand(page);
+    await mounted(page, "fig-biophysical");
+    await page.locator("#fig-biophysical[data-flat][data-ready]").waitFor();
     await mounted(page, "fig-haul");
     await page.locator("#fig-haul[data-flat] [data-sketch] svg").waitFor();
     await dispatch(page);

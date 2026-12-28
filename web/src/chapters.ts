@@ -57,7 +57,7 @@ export const chapters: Chapter[] = [
     icon: "tree",
     colour: "#6fd6a0",
     title: "Grow the stand *before you plant it*.",
-    thesis: "The engine grows each tree on its own: how fast it thickens, how tall it gets, and when its neighbors crowd it out. Then it races thousands of thinning and harvest plans against each other and tells you which one pays.",
+    thesis: "The engine grows each tree on its own: empirically fitted to remeasured plots for harvest timing, and mechanistically across thirty species, sloped ground, 3D phototropism, ocean cycles, and coupled storms, fire, floods, and pests. Then it races thousands of thinning and harvest plans against each other and tells you which one pays.",
     tiles: [
       ["Tested on real plots", `Within ${bake.within}`, `on half of ${bake.held.length} forecasts for ${bake.heldPlots} plots, about five years out`, "#proof"],
       ["Best of 4,096 plans", `+$${ft(bake.race.freshGain)}`, "an acre over the usual plan, on futures it had never met", "#race"],
@@ -249,12 +249,12 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
       id: "biophysical",
       eyebrow: "Ground, light and weather",
       title: "Grow thirty species *across real ground and weather*.",
-      kicker: "Each tree grows on its own slope and soil, intercepts mountain snowpack or coastal redwood fog, and leans toward the light its neighbors leave it. Ocean cycles such as the Gulf Stream and El Niño set each year's odds of hurricane, flood, ice storm, wildfire, bark beetle and woolly adelgid.",
+      kicker: "Each tree stands on its own USGS slope and soil, intercepts mountain snowpack or coastal redwood fog, and bends toward the light its neighbors leave it with reaction wood. Pipe-model foliage, stomatal water stress, xylem cavitation, and non-structural carbon reserves couple directly to ocean cycles, hurricanes, floods, ice storms, slope-amplified wildfire, bark beetles, hemlock woolly adelgid, and post-disturbance saplings.",
       more: ["How the plan accounts for growth", "14"],
       body: figure({
         name: "biophysical",
         finding: "Eight US forest regions, *drawn tree by tree from the engine's yearly output*.",
-        todo: "Pick a region, scrub the years, toggle light vectors, or drag to turn the stand.",
+        todo: "Pick a region, scrub the years, click any tree to inspect it, toggle light vectors, or drag to turn the stand.",
         kind: "engine",
         className: "scene",
         files: [
@@ -263,7 +263,7 @@ ${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--
           ["biophysical.rs (ingest)", "ingest/crates/fforest-ingest/src/compile/biophysical.rs"],
         ],
         ref,
-        note: "The eight regions are worked examples anchored to public federal survey benchmarks. For your own land, `fforest-ingest` compiles the federal surveys they are modeled on: USGS 3DEP terrain, NRCS SSURGO soils, ORNL Daymet and PRISM climate, USGS NWIS streamflow floods, MTBS burn severity, NOAA HURDAT2 and NCEI storms, NOAA ocean indices and USFS pest surveys. Species traits follow USFS FIA; wind, fire, hydraulics and pest responses follow ForestGALES, Van Wagner, Weibull cavitation and USFS winter-kill thresholds.",
+        note: "The eight regions are worked examples anchored to ten public federal survey benchmarks across nine US timberland regions. Killed cohorts persist as standing dead snags or slope-flush fallen blowdown logs while serotinous seedlings and resprouts fill sunlit gaps. For your own land, `fforest-ingest` compiles the federal surveys they are modeled on: USGS 3DEP terrain, NRCS SSURGO soils, ORNL Daymet and PRISM climate, USGS NWIS streamflow floods, MTBS burn severity, NOAA HURDAT2 and NCEI storms, NOAA ocean indices and USFS pest surveys. Species traits follow USFS FIA; canopy area, wind, fire, hydraulics and pest responses follow Shinozaki pipe-model LAI, 3-PG biomass assimilation, ForestGALES, Van Wagner, Weibull cavitation and USFS winter-kill thresholds.",
         body: biophysical.shell(),
       }),
     }),

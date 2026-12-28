@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { speciesMeta, terrainHeight } from "../nature/biophysical_forest";
-import { DATASET, DEFAULT_SCENARIO, SCENARIOS, dominantDisturbance, scenarioById, shell, speciesCounts, summaryOf } from "./biophysical";
+import { branchOnlyOffset, resolveMortalityVisuals, speciesMeta, terrainHeight } from "../nature/biophysical_forest";
+import {
+  DATASET,
+  DEFAULT_SCENARIO,
+  SCENARIOS,
+  cohortBreakdown,
+  dominantDisturbance,
+  inspectTreeText,
+  scenarioById,
+  shell,
+  speciesCounts,
+  summaryOf,
+} from "./biophysical";
 
 describe("biophysical forest showcase (core Rust output + 3D terrain physics)", () => {
   test("contains all 8 US timberland scenarios with real BLAKE3 digests, 10 years, and 36-44 trees per frame", () => {
@@ -127,5 +138,55 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
 
     const maine = scenarioById("northeast-budworm-ice");
     expect(dominantDisturbance(maine.frames[3]!)).toContain("Spruce budworm");
+  });
+
+  test("branchOnlyOffset strips stem-lean shift so leaning crowns never detach from trunks", () => {
+    const ht = 24;
+    const crFrac = 0.45;
+    const crownR = 3.2;
+    const leanRad = 0.22;
+    const leanAz = Math.PI * 0.75; // SE
+    const zMid = ht * (1 - 0.5 * crFrac);
+    const stemX = zMid * Math.sin(leanRad) * Math.sin(leanAz);
+    const stemY = zMid * Math.sin(leanRad) * Math.cos(leanAz);
+    // Pure stem lean (zero extra branch asymmetry) must produce exact zero branch-only offset!
+    const [bx, by] = branchOnlyOffset(ht, crFrac, crownR, leanRad, leanAz, stemX, stemY);
+    expect(Math.abs(bx)).toBeLessThan(1e-9);
+    expect(Math.abs(by)).toBeLessThan(1e-9);
+    // Adding +0.45 m East branch reach preserves exactly +0.45 m branch shift without doubling stem lean.
+    const [bx2, by2] = branchOnlyOffset(ht, crFrac, crownR, leanRad, leanAz, stemX + 0.45, stemY - 0.30);
+    expect(bx2).toBeCloseTo(0.45, 6);
+    expect(by2).toBeCloseTo(-0.30, 6);
+  });
+
+  test("resolveMortalityVisuals keeps killed cohorts as persistent snags/blowdown instead of resurrecting green", () => {
+    // Synthetic two-frame scenario proving hurricane blowdown + wildfire snags persist across years!
+    const makeTree = (recId: number, hazard: number, sev: number, surv: number) =>
+      [recId, 131, 0, 0, 0.25, 20, 0.45, 2.5, 0.05, 3.14, 0.2, -0.2, 0.9, hazard, sev, 0.8, 1, 1, 1, 1, 0, 0.8, 0.05, 0.1, surv] as const;
+    const baseFrame = { ...DEFAULT_SCENARIO.frames[0]!, year: 2030, wind_az_deg: 180 };
+    const synthetic = {
+      ...DEFAULT_SCENARIO,
+      slope_ratio: 0.35,
+      aspect_deg: 180,
+      frames: [
+        { ...baseFrame, year: 2030, trees: [makeTree(1, 10, 220, 0.10), makeTree(2, 20, 210, 0.12), makeTree(3, 31, 200, 0.15), makeTree(4, 0, 0, 0.95)] },
+        // Year 2031: hazards clear back to 0 and foliage_health is 0.9, yet survival_frac stays low!
+        { ...baseFrame, year: 2031, trees: [makeTree(1, 0, 0, 0.10), makeTree(2, 0, 0, 0.12), makeTree(3, 0, 0, 0.15), makeTree(4, 0, 0, 0.95)] },
+      ],
+    };
+    const vis = resolveMortalityVisuals(synthetic, synthetic.frames[1]!);
+    expect(vis.get(1)!.snagMode).toBe(2); // Fallen blowdown log!
+    expect(vis.get(1)!.fallAngle).toBeGreaterThan(1.0);
+    expect(vis.get(2)!.snagMode).toBe(3); // Charred wildfire snag!
+    expect(vis.get(3)!.snagMode).toBe(1); // Weathered SPB dead snag!
+    expect(vis.get(4)!.snagMode).toBe(0); // Live healthy survivor!
+
+    const breakdown = cohortBreakdown(synthetic, synthetic.frames[1]!);
+    expect(breakdown.blowdown).toBe(1);
+    expect(breakdown.snags).toBe(2);
+    expect(breakdown.live).toBe(1);
+    expect(inspectTreeText(synthetic, synthetic.frames[1]!, 1)).toContain("Fallen blowdown log");
+    expect(inspectTreeText(synthetic, synthetic.frames[1]!, 2)).toContain("Charred wildfire snag");
+    expect(inspectTreeText(synthetic, synthetic.frames[1]!, 4)).toContain("95% live");
   });
 });

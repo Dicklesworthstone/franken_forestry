@@ -62,7 +62,8 @@
 
 #fig-biophysical .bio-hud-tl,
 #fig-biophysical .bio-hud-tr,
-#fig-biophysical .bio-hud-bl {
+#fig-biophysical .bio-hud-bl,
+#fig-biophysical .bio-hud-br {
   position: absolute;
   pointer-events: none;
   padding: 0.55rem 0.75rem;
@@ -91,7 +92,19 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 0.7rem;
-  max-width: calc(100% - 1.5rem);
+  max-width: min(34rem, calc(100% - 1.5rem));
+}
+#fig-biophysical .bio-hud-br {
+  bottom: 0.75rem;
+  right: 0.75rem;
+  max-width: min(28rem, calc(100% - 1.5rem));
+  text-align: right;
+  font: 500 0.71rem/1.3 var(--mono);
+  color: rgb(220 236 226 / 0.78);
+}
+#fig-biophysical .bio-hud-br.active {
+  border-color: color-mix(in srgb, var(--chapter) 65%, rgb(255 255 255 / 0.2));
+  color: #fff;
 }
 #fig-biophysical .bio-hud-tl strong {
   display: block;
@@ -270,7 +283,8 @@
     aspect-ratio: 4 / 3;
     min-height: 18rem;
   }
-  #fig-biophysical .bio-hud-tr {
+  #fig-biophysical .bio-hud-tr,
+  #fig-biophysical .bio-hud-br {
     display: none;
   }
 }

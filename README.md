@@ -106,6 +106,16 @@ This runs two policies on the same synthetic 20 acres and prices the result at $
 leads by $360 in cash. Holding leads by $1,422 to $2,070 once the trees still standing are counted.
 [See how the comparison works](docs/guide/policies-and-episodes.md#compare-harvesting-with-holding).
 
+To run the 30-species biophysical growth and multi-hazard simulation (`crates/fforest-growth/src/biophysical/`,
+anchored to ten US federal survey benchmarks across nine timberland regions with 3D phototropism, snowpack SWE,
+coastal fog drip, ocean teleconnections, windthrow, wildfire, floods, ice, bark beetles, and hemlock woolly adelgid):
+
+```bash
+cargo run -j 2 --locked -q -p fforest-growth --example biophysical_showcase
+```
+
+Its canonical BLAKE3-hashed frames drive the live 3D forest at [franken-forestry.com/#biophysical](https://franken-forestry.com/#biophysical).
+
 ## Where it stands
 
 M0, the foundation milestone, is in progress. The sale calculator, the stand and property examples and the

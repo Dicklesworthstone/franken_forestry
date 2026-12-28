@@ -46,10 +46,10 @@ export const LIGHT = `
 uniform vec3 sun, sunlight, skylight, earthlight, eye;
 uniform mat4 shadeFrom;
 uniform sampler2D shadeLow, shadeHigh;
-uniform float hilly, slope, mist, mistHigh, canopy, HIGH[8];
+uniform float hilly, slope, slopeZ, groundBase, mist, mistHigh, canopy, HIGH[8];
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /* The lie of the land. */
-float ground(vec2 p) { return slope * p.x + hilly * (0.32 * sin(p.x * 0.07 + 1.1) + 0.28 * sin(p.y * 0.09 + p.x * 0.03)); }
+float ground(vec2 p) { return groundBase + slope * p.x + slopeZ * p.y + hilly * (0.32 * sin(p.x * 0.07 + 1.1) + 0.28 * sin(p.y * 0.09 + p.x * 0.03)); }
 /* How much of the sun gets to a point: 0 in shadow, 1 in the open. Two textures hold the share of sunlight that gets
    down to eight heights above the ground, blurred by as much as the sun's own width blurs a shadow. Something solid asks
    a little higher up, so that it does not stand in its own shadow. */
@@ -92,7 +92,7 @@ void main() {
   for (int i = 0; i < steps; i++) {
     float s = (float(i) + start) / float(steps), t = reach * s * s, dt = t - before; before = t;
     vec3 w = eye + to * t;
-    float thick = mist * exp(-max(w.y, 0.0) / mistHigh);
+    float thick = mist * exp(-max(w.y - (groundBase + slope * w.x + slopeZ * w.z), 0.0) / mistHigh);
     float on = lit(w, 0.0);
     float took = 1.0 - exp(-thick * dt);
     // Under the crowns most of the sky is hidden from the mist too.
@@ -370,6 +370,8 @@ export class Studio {
       shadeHigh: { value: this.soft.textures[1] },
       hilly: { value: day.hilly },
       slope: { value: 0 },
+      slopeZ: { value: 0 },
+      groundBase: { value: 0 },
       canopy: { value: day.canopy ?? 0 },
       HIGH: { value: day.heights ?? TALL },
       mist: { value: day.mist },

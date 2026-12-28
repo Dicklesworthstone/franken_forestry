@@ -43,6 +43,7 @@ const hero = (asset: (file: string) => string) => `
 /* ---------- What changes ---------- */
 const VERSUS: [job: string, usual: string, ours: string, to: string][] = [
   ["Pick the harvest year", "A yield table and a rule of thumb", "4,096 plans raced through the same futures, and the winner tested again", "#race"],
+  ["Stress-test site hazards", "Flat yield curves and static weather", "30 species on sloped terrain with phototropism, ocean cycles, storms, fire, floods and pests", "#biophysical"],
   ["Compare bids", "Price per ton", "Cash you keep at three volumes, and the cash you need up front", "#bids"],
   ["Cut a stem", "By eye, the dearest log first", "Every way to cut it priced, and the best one proved", "#stem"],
   ["Route the trucks", "Last week’s list", "The best use of today’s slots, and what a closed mill would cost", "#dispatch"],
@@ -50,7 +51,7 @@ const VERSUS: [job: string, usual: string, ours: string, to: string][] = [
   ["Trust the number", "Ask whoever built the spreadsheet", "Run it again and get the same bits, or a written reason why not", "#same"],
 ];
 const versus = () => `
-<section class="versus" aria-labelledby="versus-title"><div class="wrap"><div class="bento-head reveal"><h2 class="d2" id="versus-title">${title("Six decisions, *worked out*.")}</h2><p>Each of these is a live figure above. Pick one to go back and try it.</p></div><div class="versus-table reveal" role="table" aria-label="How six decisions are usually made and how FrankenForestry makes them"><div role="row" class="versus-head"><span role="columnheader">The job</span><span role="columnheader">The usual way</span><span role="columnheader">With FrankenForestry</span></div>${VERSUS.map(([job, usual, ours, to]) => `<div role="row"><b role="rowheader"><a href="${to}">${job}</a></b><span role="cell">${usual}</span><span role="cell" class="ours">${icon("check")}${ours}</span></div>`).join("")}</div></div></section>`;
+<section class="versus" aria-labelledby="versus-title"><div class="wrap"><div class="bento-head reveal"><h2 class="d2" id="versus-title">${title("Seven decisions, *worked out*.")}</h2><p>Each of these is a live figure above. Pick one to go back and try it.</p></div><div class="versus-table reveal" role="table" aria-label="How seven decisions are usually made and how FrankenForestry makes them"><div role="row" class="versus-head"><span role="columnheader">The job</span><span role="columnheader">The usual way</span><span role="columnheader">With FrankenForestry</span></div>${VERSUS.map(([job, usual, ours, to]) => `<div role="row"><b role="rowheader"><a href="${to}">${job}</a></b><span role="cell">${usual}</span><span role="cell" class="ours">${icon("check")}${ours}</span></div>`).join("")}</div></div></section>`;
 
 /* ---------- Running it ---------- */
 const saved = (name: string) => readFileSync(join(import.meta.dir, "model/output", `${name}.txt`), "utf8").trimEnd();

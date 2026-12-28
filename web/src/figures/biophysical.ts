@@ -11,6 +11,8 @@ import { escape } from "../html";
 import { icon, range as rangeMarkup, seg as segMarkup } from "../parts";
 import {
   BiophysicalForestScene,
+  branchOnlyOffset,
+  resolveMortalityVisuals,
   speciesMeta,
   terrainHeight,
   type BioDataset,
@@ -85,6 +87,70 @@ export function dominantDisturbance(frame: BioFrame): string {
   return "Endemic baseline · phototropic canopy competition";
 }
 
+export interface CohortBreakdown {
+  live: number;
+  snags: number;
+  blowdown: number;
+  saplings: number;
+  meanReactionPct: number;
+}
+
+export function cohortBreakdown(scenario: BioScenario, frame: BioFrame): CohortBreakdown {
+  const mortality = resolveMortalityVisuals(scenario, frame);
+  let live = 0;
+  let snags = 0;
+  let blowdown = 0;
+  let saplings = 0;
+  let reactionSum = 0;
+  for (const t of frame.trees) {
+    const recId = t[0];
+    if (recId > 36) saplings++;
+    const mort = mortality.get(recId);
+    if (!mort || mort.snagMode === 0) {
+      live++;
+      reactionSum += (t[23] ?? 0) * 100;
+    } else if (mort.snagMode === 2) {
+      blowdown++;
+    } else {
+      snags++;
+    }
+  }
+  return {
+    live,
+    snags,
+    blowdown,
+    saplings,
+    meanReactionPct: live > 0 ? reactionSum / live : 0,
+  };
+}
+
+export function inspectTreeText(scenario: BioScenario, frame: BioFrame, recId: number | null): string {
+  if (recId === null) return "Click any tree to inspect";
+  const t = frame.trees.find((row) => row[0] === recId);
+  if (!t) return "Click any tree to inspect";
+  const mortality = resolveMortalityVisuals(scenario, frame);
+  const mort = mortality.get(recId);
+  const meta = speciesMeta(t[1]);
+  const dbhCm = Math.round(t[4] * 100);
+  const htM = t[5].toFixed(1);
+  const survPct = Math.round((mort?.survivalFrac ?? t[24] ?? 1) * 100);
+  if (mort && mort.snagMode === 2) {
+    return `${meta.name} #${recId} · Fallen blowdown log · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+  }
+  if (mort && mort.snagMode === 3) {
+    return `${meta.name} #${recId} · Charred wildfire snag · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+  }
+  if (mort && mort.snagMode === 1) {
+    return `${meta.name} #${recId} · Standing dead snag · DBH ${dbhCm} cm · Ht ${htM} m · ${survPct}% cohort live`;
+  }
+  const leanDeg = ((t[8] * 180) / Math.PI).toFixed(1);
+  const reactPct = Math.round((t[23] ?? 0) * 100);
+  const nscPct = Math.round((t[21] ?? 0.8) * 100);
+  const plcPct = Math.round((t[22] ?? 0) * 100);
+  const tag = t[13] !== 0 && t[14] > 15 ? ` · ${hazardName(t[13])}` : "";
+  return `${meta.name} #${recId} · DBH ${dbhCm} cm · Ht ${htM} m · Lean ${leanDeg}° (${reactPct}% react) · NSC ${nscPct}% · PLC ${plcPct}% · ${survPct}% live${tag}`;
+}
+
 export function summaryOf(scenario: BioScenario, frame: BioFrame): string {
   const damaged = frame.trees.filter((t) => t[13] !== 0 && t[14] > 0).length;
   const maxLeanDeg = Math.max(0, ...frame.trees.map((t) => (t[8] * 180) / Math.PI));
@@ -93,11 +159,17 @@ export function summaryOf(scenario: BioScenario, frame: BioFrame): string {
       const sectors = [t[16], t[17], t[18], t[19]];
       return acc + (Math.max(...sectors) - Math.min(...sectors));
     }, 0) / Math.max(frame.trees.length, 1);
+  const cohort = cohortBreakdown(scenario, frame);
+  const deadParts: string[] = [];
+  if (cohort.snags > 0) deadParts.push(`${cohort.snags} standing ${cohort.snags === 1 ? "snag" : "snags"}`);
+  if (cohort.blowdown > 0) deadParts.push(`${cohort.blowdown} fallen blowdown`);
+  if (cohort.saplings > 0) deadParts.push(`${cohort.saplings} post-disturbance ${cohort.saplings === 1 ? "sapling" : "saplings"}`);
+  const cohortTail = deadParts.length > 0 ? ` (${deadParts.join(", ")})` : "";
   return (
     `${scenario.title} (${frame.year}): ${dominantDisturbance(frame)}. ` +
     `Stand BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac, LAI ${frame.lai.toFixed(2)}, ` +
     `mean phototropic lean ${frame.lean_deg.toFixed(1)}° (peak ${maxLeanDeg.toFixed(1)}°, crown asymmetry ±${(avgAsym * 50).toFixed(0)}%), ` +
-    `${damaged} of ${frame.trees.length} stems carrying active disturbance tags.`
+    `${damaged} of ${frame.trees.length} stems carrying active disturbance tags${cohortTail}.`
   );
 }
 
@@ -117,7 +189,7 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
   const meanNsc = frame.mean_nsc ?? 0.8;
   const meanPlc = frame.mean_plc ?? 0;
   const underPar = frame.understory_par ?? 0.25;
-  const saplings = frame.trees.filter((t) => t[0] > 36).length;
+  const cohort = cohortBreakdown(scenario, frame);
   const hwaCount = frame.trees.filter((t) => t[13] === 35 && t[14] > 20).length;
   const mpbCount = frame.trees.filter((t) => t[13] === 32 && t[14] > 20).length;
   const sbwCount = frame.trees.filter((t) => t[13] === 33 && t[14] > 20).length;
@@ -130,6 +202,11 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
       ? `Budworm · ${sbwCount} stems`
       : `SPB ${(frame.spb_hazard * 100).toFixed(1)}%/yr`;
   const pestActive = frame.spb_hazard >= 0.08 || hwaCount >= 3 || mpbCount >= 3 || sbwCount >= 3;
+  const cohortBits = [`BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac`, `${cohort.live} live`];
+  if (cohort.snags > 0) cohortBits.push(`${cohort.snags} ${cohort.snags === 1 ? "snag" : "snags"}`);
+  if (cohort.blowdown > 0) cohortBits.push(`${cohort.blowdown} blowdown`);
+  if (cohort.saplings > 0) cohortBits.push(`+${cohort.saplings} ${cohort.saplings === 1 ? "sapling" : "saplings"}`);
+  if (cohort.meanReactionPct >= 1) cohortBits.push(`${cohort.meanReactionPct.toFixed(0)}% react wood`);
   const cards: Array<{ label: string; value: string; note: string; cls?: string }> = [
     {
       label: "USGS 3DEP Topography",
@@ -139,7 +216,7 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
     {
       label: "3D Phototropism & Canopy",
       value: `${frame.lean_deg.toFixed(1)}° lean · LAI ${frame.lai.toFixed(2)}`,
-      note: `BA ${frame.ba_ft2_ac.toFixed(1)} ft²/ac · floor PAR ${Math.round(underPar * 100)}%${saplings > 0 ? ` · +${saplings} saplings` : ""}`,
+      note: cohortBits.join(" · "),
     },
     {
       label: "Gulf Stream · NAO · ENSO",
@@ -147,19 +224,19 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
       note: `NAO ${frame.nao >= 0 ? "+" : ""}${frame.nao.toFixed(1)} · ONI ${frame.enso_oni_c >= 0 ? "+" : ""}${frame.enso_oni_c.toFixed(1)}°C`,
     },
     {
-      label: fogDrip >= 20 ? "Coastal Fog & Soil Water" : snowSwe >= 20 ? "Snowpack SWE & Hydrology" : "Hydrology & Extremes",
+      label: fogDrip >= 20 ? "Coastal Fog & Soil Water" : snowSwe >= 20 ? "Winter Snowpack & Soil" : "Hydrology & Extremes",
       value: fogDrip >= 20
         ? `${Math.round(fogDrip)} mm fog · ${Math.round(frame.soil_water * 100)}%`
         : snowSwe >= 20
-        ? `${Math.round(snowSwe)} mm SWE · ${Math.round(frame.soil_water * 100)}%`
+        ? `${Math.round(snowSwe)} mm peak SWE · ${Math.round(frame.soil_water * 100)}%`
         : `${Math.round(frame.soil_water * 100)}% soil · ${Math.round(frame.flood_days)}d flood`,
       note: `Drought ${(frame.drought * 100).toFixed(0)}% · Tmin ${frame.tmin_c.toFixed(1)}°C · Tmax ${frame.tmax_c.toFixed(1)}°C`,
-      cls: coldAlert || snowSwe >= 100 ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
+      cls: coldAlert || (snowSwe >= 100 && frame.fire_kw_m < 100) ? "cold" : frame.flood_days >= 18 ? "alert" : undefined,
     },
     {
       label: "NSC Carbon & Xylem PLC",
       value: `NSC ${Math.round(meanNsc * 100)}% · PLC ${Math.round(meanPlc * 100)}%`,
-      note: meanPlc > 0.25 ? "Elevated xylem cavitation stress" : "Healthy sapwood hydraulics & reserves",
+      note: `${meanPlc > 0.25 ? "Elevated xylem cavitation" : "Healthy sapwood hydraulics"} · floor PAR ${Math.round(underPar * 100)}%`,
       cls: meanPlc > 0.35 || meanNsc < 0.45 ? "alert" : undefined,
     },
     {
@@ -217,6 +294,7 @@ export function shell(): string {
   <div class="bio-hud-tl"><strong data-bio-title>${escape(scenario.title)}</strong><p data-bio-sub>${escape(scenario.subtitle)}</p></div>
   <div class="bio-hud-tr" data-bio-status>${escape(dominantDisturbance(frame))}</div>
   <div class="bio-hud-bl" data-bio-species>${speciesLegendHtml(frame)}</div>
+  <div class="bio-hud-br" data-bio-inspect>Click any tree to inspect</div>
 </div>
 <p class="bio-story" data-bio-story>${escape(scenario.subtitle)}</p>
 <div class="bio-bar">
@@ -296,7 +374,8 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       ctx.stroke();
     }
 
-    // Painter's-algorithm sorted stems with curved phototropic lean + hazard coloring.
+    // Painter's-algorithm sorted stems with curved phototropic lean, persistent snags/blowdown & hazard coloring.
+    const mortality = resolveMortalityVisuals(scenario, frame);
     const sorted = frame.trees
       .map((tree) => {
         const x = tree[2];
@@ -307,25 +386,47 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       .sort((a, b) => a.depth - b.depth);
 
     for (const item of sorted) {
-      const [, spcd, , , dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY, health, hazard] = item.tree;
+      const [recId, spcd, , , dbh, ht, crFrac, crownR, leanRad, leanAz, offX, offY, health, hazard] = item.tree;
+      const mort = mortality.get(recId);
+      const snagMode = mort?.snagMode ?? 0;
+      const fallAngle = mort?.fallAngle ?? 0;
+      const fallDir = mort?.fallDirRad ?? ((frame.wind_az_deg * Math.PI) / 180 + Math.PI);
+      const [branchOffX, branchOffY] = branchOnlyOffset(ht, crFrac, crownR, leanRad, leanAz, offX, offY);
       const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad);
       const leanDz = -Math.cos(leanAz) * ht * Math.sin(leanRad);
       const base = project(item.x, item.gy, item.z);
+
+      if (fallAngle > 0.25) {
+        const fx = Math.sin(fallDir) * Math.sin(fallAngle) * ht;
+        const fz = -Math.cos(fallDir) * Math.sin(fallAngle) * ht;
+        const fy = Math.cos(fallAngle) * ht;
+        const tip = project(item.x + fx, item.gy + fy, item.z + fz);
+        ctx.strokeStyle = snagMode === 3 ? "#1e1a18" : "#8b867d";
+        ctx.lineWidth = Math.max(1.5, dbh * scale * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(base.sx, base.sy);
+        ctx.lineTo(tip.sx, tip.sy);
+        ctx.stroke();
+        continue;
+      }
+
       const mid = project(item.x + leanDx * 0.35, item.gy + ht * 0.5, item.z + leanDz * 0.35);
       const top = project(item.x + leanDx, item.gy + ht * Math.cos(leanRad * 0.5), item.z + leanDz);
 
-      ctx.strokeStyle = frame.fire_kw_m >= 100 ? "#241914" : "#6b4e37";
+      ctx.strokeStyle = snagMode === 3 || frame.fire_kw_m >= 100 ? "#241914" : snagMode === 1 ? "#8b8882" : "#6b4e37";
       ctx.lineWidth = Math.max(1.5, dbh * scale * 1.4);
       ctx.beginPath();
       ctx.moveTo(base.sx, base.sy);
       ctx.quadraticCurveTo(mid.sx, mid.sy, top.sx, top.sy);
       ctx.stroke();
 
+      if (snagMode !== 0) continue;
+
       const meta = speciesMeta(spcd);
       const crownCenter = project(
-        item.x + leanDx * 0.8 + offX,
+        item.x + leanDx * 0.72 + branchOffX,
         item.gy + ht * (1 - crFrac * 0.48),
-        item.z + leanDz * 0.8 - offY,
+        item.z + leanDz * 0.72 - branchOffY,
       );
       const rPx = Math.max(4, crownR * scale * 0.95);
       if (hazard === 31 || hazard === 32) ctx.fillStyle = "rgba(182, 68, 36, 0.82)";
@@ -341,9 +442,12 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       ctx.ellipse(crownCenter.sx, crownCenter.sy, rPx, rPx * 1.25, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (showVectors && Math.hypot(leanDx + offX, leanDz - offY) > 0.14) {
+      const curveTop = Math.pow(0.9, 1.55);
+      const tipX = item.x + leanDx * curveTop + branchOffX;
+      const tipZ = item.z + leanDz * curveTop - branchOffY;
+      if (showVectors && Math.hypot(tipX - item.x, tipZ - item.z) > 0.14) {
         const v0 = project(item.x, item.gy + ht * 0.86, item.z);
-        const v1 = project(item.x + leanDx + offX * 1.15, item.gy + ht * 0.94, item.z + leanDz - offY * 1.15);
+        const v1 = project(tipX, item.gy + ht * 0.92, tipZ);
         ctx.strokeStyle = "#ffd166";
         ctx.lineWidth = Math.max(1.5, w / 640);
         ctx.beginPath();
@@ -363,6 +467,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   const storyEl = $(root, "[data-bio-story]");
   const statusEl = $(root, "[data-bio-status]");
   const speciesEl = $(root, "[data-bio-species]");
+  const inspectEl = $(root, "[data-bio-inspect]");
   const telemetryEl = $(root, "[data-bio-telemetry]");
   const saidEl = $(root, "[data-bio-said]");
   const anchorEl = $(root, "[data-bio-anchor]");
@@ -388,7 +493,9 @@ export default async function mountBiophysical(root: HTMLElement) {
   let playAccum = 0;
   let dragging = false;
   let dragStartX = 0;
+  let dragStartY = 0;
   let dragStartYaw = 0;
+  let selectedTreeId: number | null = null;
 
   const currentFrame = () => currentScenario.frames[clamp(yearIndex, 0, currentScenario.frames.length - 1)]!;
 
@@ -416,6 +523,8 @@ export default async function mountBiophysical(root: HTMLElement) {
     subEl.textContent = storyEl.textContent = currentScenario.subtitle;
     statusEl.textContent = dominantDisturbance(frame);
     speciesEl.innerHTML = speciesLegendHtml(frame);
+    inspectEl.textContent = inspectTreeText(currentScenario, frame, selectedTreeId);
+    inspectEl.classList.toggle("active", selectedTreeId !== null);
     telemetryEl.innerHTML = telemetryHtml(currentScenario, frame);
     saidEl.textContent = summaryOf(currentScenario, frame);
     anchorEl.textContent = `US federal survey anchor: ${currentScenario.survey_anchor}`;
@@ -473,6 +582,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   for (const btn of scenarioButtons) {
     btn.addEventListener("click", () => {
       currentScenario = scenarioById(btn.dataset.bioScenario ?? "");
+      selectedTreeId = null;
       yearIndex = Math.min(yearIndex, currentScenario.frames.length - 1);
       yearSlider.set(currentFrame().year);
       syncDom();
@@ -498,6 +608,7 @@ export default async function mountBiophysical(root: HTMLElement) {
   canvas.addEventListener("pointerdown", (e) => {
     dragging = true;
     dragStartX = e.clientX;
+    dragStartY = e.clientY;
     dragStartYaw = yaw;
     canvas.setPointerCapture(e.pointerId);
   });
@@ -506,11 +617,22 @@ export default async function mountBiophysical(root: HTMLElement) {
     yaw = dragStartYaw + (e.clientX - dragStartX) * 0.008;
     ticker.poke();
   });
-  const endDrag = () => {
+  const endDrag = (e?: PointerEvent) => {
+    const moved = e ? Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) : Infinity;
     dragging = false;
+    if (e && moved < 6 && forest) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+        selectedTreeId = forest.pickTree(ndcX, ndcY);
+        inspectEl.textContent = inspectTreeText(currentScenario, currentFrame(), selectedTreeId);
+        inspectEl.classList.toggle("active", selectedTreeId !== null);
+      }
+    }
   };
   canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointercancel", () => endDrag());
   canvas.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") {
       e.preventDefault();

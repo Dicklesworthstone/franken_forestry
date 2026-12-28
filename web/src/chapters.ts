@@ -16,6 +16,7 @@ import * as gym from "./figures/gym";
 import * as haul from "./figures/haul";
 import * as lifter from "./figures/loader";
 import * as lorry from "./figures/truck";
+import { AGE, THIN, trees } from "./model/acre";
 import { pulpwood, sawlogs } from "./model/lift";
 import { flat, hill } from "./model/rig";
 import * as hold from "./figures/hold";
@@ -225,22 +226,22 @@ const sections: Record<string, (ref: Refs) => string> = {
     section({
       ref,
       id: "rotation",
-      eyebrow: "One simulated acre over two rotations",
+      eyebrow: "One measured acre, grown two ways",
       title: "What does an early thinning *leave for later*?",
-      kicker: `The first plan takes ${ft(rotation.runs.thinned[0]!.removed)} ft³ in 2026. Both plans clear the stand in 2041 and 2073, then replant. By 2075, wood cut plus wood still standing totals ${ft(rotation.total(rotation.runs.thinned))} ft³ with the thinning and ${ft(rotation.total(rotation.runs.left))} ft³ without it.`,
+      kicker: `Thinning plot 55 to ${rotation.LEAVE} ft² in ${THIN} takes ${ft(rotation.year(bake.rotations.thinned, THIN).cut)} tons, the smallest trees first. Cut at ${AGE + rotation.CUT - rotation.START}, the thinned acre gives ${ft(rotation.yielded(bake.rotations.thinned))} tons in all, ${ft(rotation.sawn(bake.rotations.thinned))} of them sawtimber. Left alone, it gives ${ft(rotation.yielded(bake.rotations.left))}, ${ft(rotation.sawn(bake.rotations.left))} of them sawtimber.`,
       more: ["How the plan accounts for growth", "14"],
       body: figure({
         name: "rotation",
         finding: "Watch the same pines *with and without thinning*.",
         todo: "Play the years, choose a date or drag on the graph.",
-        kind: "engine",
-        files: [["forest_stand", "crates/fforest-cli/examples/forest_stand/main.rs"], ["Export script", "web/tools/rotation.py"], ["Annual records", "web/src/model/rotation.json"]],
+        kind: "wasm",
+        files: [K.grow],
         ref,
-        note: `A synthetic loblolly stand with assumed rates. Circles show tree counts and relative diameters at illustrative locations. The model flags 12 of 50 dates in each run as outside its range. [Reproduce the comparison](${readme("Follow the stand through two final harvests")}) or [compare payments](${readme("What if the earlier harvest earns cash sooner?")}).`,
+        note: `Forest Service plot 55 in Sabine County, Texas: ${trees.length} pines measured in 2020, ${AGE} years old. The engine grows each tree on both acres, and both are cut in ${rotation.CUT}. Each circle is a tree, drawn to its trunk’s width. [Race every schedule](#race) to find the best one for your prices.`,
         body: `<div class="timebar"><button type="button" class="playbtn" data-play aria-pressed="false" aria-label="Play the years"><span class="on">${icon("play")}</span><span class="off">${icon("pause")}</span></button>${range("year", "Year", rotation.START, rotation.END, 1, rotation.OPEN, String(rotation.OPEN))}</div>
-<div class="year-picks" role="group" aria-label="Jump to a harvest, planting or first birthday">${[[2026, "Thin"], [2041, "Cut"], [2042, "Plant"], [2043, "Age 1"], [2073, "Cut"], [2074, "Plant"], [2075, "Age 1"]].map(([year, event]) => `<button type="button" data-year="${year}" aria-pressed="false">${year}<span>${event}</span></button>`).join("")}</div>
-<div class="acres" data-acres>${rotation.acres(rotation.OPEN)}</div>${answer(rotation.said(rotation.OPEN), rotation.answers())}
-${host(rotation.chart(rotation.OPEN), "drag")}<ul class="swatches"><li style="--k:#ee9f5f">Thinned in 2026</li><li style="--k:#6fd6a0">No thinning</li></ul>`,
+<div class="year-picks" role="group" aria-label="Jump to the first visit, the thinning, a later year or the harvest">${rotation.PICKS.map(([year, event]) => `<button type="button" data-year="${year}" aria-pressed="false">${year}<span>${event}</span></button>`).join("")}</div>
+<div class="acres" data-acres>${rotation.acres(bake.rotations, rotation.OPEN)}</div>${answer(rotation.said(bake.rotations, rotation.OPEN), rotation.answers(bake.rotations))}
+${host(rotation.chart(bake.rotations, rotation.OPEN), "drag")}<ul class="swatches"><li style="--k:#ee9f5f">Thinned in ${THIN}</li><li style="--k:#6fd6a0">Left alone</li></ul>`,
       }),
     }),
   biophysical: (ref) =>

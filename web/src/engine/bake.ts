@@ -10,6 +10,7 @@ import * as attempts from "../figures/attempts";
 import * as proof from "../figures/proof";
 import * as racing from "../figures/race";
 import * as roads from "../figures/roads";
+import * as rotation from "../figures/rotation";
 import * as same from "../figures/same";
 import * as scale from "../figures/scale";
 import * as stem from "../figures/stem";
@@ -31,6 +32,9 @@ export const { plots: fitIntervals, trees: growthObservations } = growth.fit;
 export const thinned = answer(acre({ thin: true, leave: 80 }));
 export const grown = answer(grow(2020, 30, trees));
 export const digest = answer(same.acre).digest;
+
+/* ---------- The same acre, thinned and left alone, to the harvest ---------- */
+export const rotations: rotation.Runs = { thinned: answer(rotation.ask("thinned")), left: answer(rotation.ask("left")) };
 
 /* ---------- The plots held back from the fit ---------- */
 export const held = (plots as unknown as proof.Plot[]).map((p) => proof.row(p, answer(proof.ask(p))));

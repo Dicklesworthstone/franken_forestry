@@ -1,4 +1,4 @@
-/* Paired views of the forest_stand example. */
+/* Plot 55 thinned and left alone, side by side. */
 .acres {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -201,7 +201,7 @@
     display: inline;
   }
 }
-/* Following the first harvest both curves coincide. Keep both visible. */
+/* Until the thinning the two lines are one. The dashes keep both in sight. */
 #fig-rotation .line-thin {
   stroke-dasharray: 7 4;
 }

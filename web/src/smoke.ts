@@ -263,18 +263,19 @@ async function figures() {
   await landing(page);
   await haulage(page);
 
-  /* A harvest, a planting and an established stand are three distinct dates. */
+  /* The first visit, the thinning and the harvest, grown again by the engine in the page. */
   const paired = page.locator("#fig-rotation");
   await slide(page, "fig-rotation", "year", 2041);
   assert.equal(await paired.locator(".stump").count(), 2);
   assert.equal(await paired.locator(".crown").count(), 0);
-  await paired.locator("[data-year='2042']").click();
-  assert.match(await paired.locator("[data-said]").innerText(), /500 seedlings/);
-  await paired.locator("[data-year='2043']").click();
-  assert.match(await paired.locator("[data-said]").innerText(), /450 of the 500/);
-  await paired.locator("[data-year='2075']").click();
-  assert.match(await paired.locator("[data-said]").innerText(), /540 of the 600/);
-  assert.equal(await paired.locator(".plot-name span", { hasText: "1.56 ft³" }).count(), 2);
+  assert.match(await paired.locator("[data-said]").innerText(), /Harvest at 31/);
+  await paired.locator("[data-year='2026']").click();
+  assert.match(await paired.locator("[data-said]").innerText(), /smallest first/);
+  assert.equal(await paired.locator(".plot.thinned .stump").count(), 1);
+  assert.equal(await paired.locator(".plot.left .stump").count(), 0);
+  await paired.locator("[data-year='2020']").click();
+  assert.match(await paired.locator("[data-said]").innerText(), /first visit/);
+  assert.equal(await paired.locator(".plot-name span", { hasText: "54 t standing" }).count(), 2);
 
   /* The answers the README prints, and what changes them. */
   const said = (id: string) => page.locator(`#${id} .answer`).innerText();

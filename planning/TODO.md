@@ -1616,7 +1616,7 @@ and a zip of the source.
   reduced motion, static pages, search, internal links and the full plan.
   The local Worker passed 525 HTTP checks. Chrome mounted 17 figures and
   passed 315 page and width checks. See the ff-4q1n receipt `1f803e43c73108e5`.
-- [ ] The rotation figure shows the thinned and unthinned acres with the same
+- [x] The rotation figure shows the thinned and unthinned acres with the same
   trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
   `forest_stand` example is one cohort of 220 identical trees: a thinning
   from below has no smaller trees to take, so the mean stays at 10.0 in. The
@@ -1626,6 +1626,20 @@ and a zip of the source.
   alone. Give the example stand a spread of diameters, or export the figure
   from plot 55. The fixture is shared with the ff-wp-05-5uf.5x tests, so this
   needs their owner.
+  - [x] The figure is plot 55 now, grown by the engine the page downloads
+    (`fw_grow`): the build draws its first year and the page grows both
+    acres again in the worker. Thinned in 2026 to 80 ft² and left alone,
+    both cut in 2041 at 31. The thinning takes 288 of 422 pines and 46 tons,
+    the smallest first, and the trunks left average 10.4 in against 8.4; in
+    2036 they are 13.8 in against 11.0, all sawtimber against 76 of 159
+    tons. Cut in 2041 the thinned acre has given 196 tons, 151 of them
+    sawtimber, and the other 180, 131 of them sawtimber. Each dot is a tree
+    at its own trunk's width, with a stump for each tree cut. The engine
+    refuses planted seedlings (outside its fit), so the figure follows one
+    rotation, not two. The shared `forest_stand` fixture is untouched; the
+    figure's old export (`web/tools/rotation.py`, `model/rotation.json`) is
+    gone. Four planted faults (chart past the harvest, no thinning stumps,
+    no clamp on a tree's spots, a cut that leaves trees) each fail a test.
 
 ## Compare national layer support and sampling error (ff-wp-03-bmd.47)
 

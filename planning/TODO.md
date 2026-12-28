@@ -1358,6 +1358,29 @@ and a zip of the source.
   light vectors at any width. Restored as the figure's author has it in the
   working tree, with the light-vectors button on a row of its own below
   960 px (it had widened the play button's column from 50 to 119 px).
+- [x] Keep a passage reached from a search result on screen. A link with a
+  text fragment (`#:~:text=`, as Google's results give) opens the home page
+  with the far sections still skipped, and as the ones above the passage
+  were laid out a second later it left the screen: on a phone in Chrome 24
+  of 29 passages moved more than 100 px, most by 1,800 px (the race section
+  is 1,184 px skipped and 2,950 laid out), and in Firefox all 8 tried.
+  Chrome's scroll anchoring lets go while a block on screen is still
+  sliding in. `bring` now puts the block in the middle of the screen back
+  where it was when it lays out a section wholly above the screen; all
+  three browsers anchor at once or not at all, so this never doubles up.
+  After, Chrome: 0 of 29 moved on a phone, 0 of 29 on a desktop (1 was a
+  phrase that occurs twice); Firefox 4 of 8 kept (the rest it lands wrong
+  before any of the page's code runs); WebKit kept them before and after.
+- [x] The hero's frame copied each tree's bend through two `subarray`
+  views: 3,280 arrays a frame, 0.65 ms of a 20 ms frame at 4x CPU in V8.
+  Copied a number at a time (0.05 ms), the same numbers. Too small for a
+  paired frame-time test to see (20.3 against 21.0 ms, noise).
+- [x] Looked at and left: Inter and JetBrains Mono preloads (both are on
+  the first screen, and dropping unused features saves 2%); the two county
+  maps inline in the page (integer relative paths already); laying out the
+  far sections at idle (15 ms a section at full speed, each in its own
+  idle turn as designed; selector matching is 6% of its style time); the
+  biophysical figure after `61e01334` (2.6 against 2.7 ms a frame at 4x).
 
 ## Let a landowner use the timber sale calculator (ff-wp-18-r70.1 to .4)
 

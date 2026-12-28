@@ -89,10 +89,25 @@ async function mount(el: HTMLElement) {
 const skipped = new Set<HTMLElement>(
   document.documentElement.classList.contains("later") ? document.querySelectorAll<HTMLElement>(".chapter > section, #main > .versus, #main > .libcta") : [],
 );
+const page = document.documentElement;
+const main = document.getElementById("main");
+/** What the reader's place is taken from: the block in the middle of the screen. */
+const BLOCK = "p, li, dt, dd, h1, h2, h3, h4, figure, figcaption, canvas, svg, img, table, pre, blockquote, button, label, section, div";
+// A section laid out wholly above the screen changes the height of everything above the reader: the race's by 1,770 px
+// at phone size. Browsers keep the reader's place by moving the scroll as much (scroll anchoring), and at once, but not
+// always: Chrome lets it go while a block on screen is still sliding into place, and Firefox missed it too. A passage
+// opened from a search result's link (#:~:text=) left the screen a second later, as the sections above it were laid
+// out: 6 of 8 in Chrome, 8 of 8 in Firefox. So the block in the middle of the screen is put back where it was, which is
+// nothing where the browser has kept the place.
 const bring = (el: HTMLElement) => {
   if (!skipped.delete(el)) return;
   approach.unobserve(el);
+  const ref = el.getBoundingClientRect().bottom <= 0 ? document.elementFromPoint(page.clientWidth / 2, innerHeight / 2)?.closest(BLOCK) : null;
+  const top = ref && main?.contains(ref) && !ref.contains(el) ? ref.getBoundingClientRect().top : null;
   el.classList.add("near");
+  if (top === null) return;
+  const by = ref!.getBoundingClientRect().top - top;
+  if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: "instant" });
 };
 const approach = new IntersectionObserver(
   (entries) => {
@@ -279,14 +294,11 @@ spy();
 // 0.6 s, until the page has kept its height and the point its place for 3 frames (2 s at most), and not a moment after the reader touches, clicks, scrolls a wheel or presses a key, or after anything else
 // takes the page elsewhere: a script, the find bar, a dragged scroll bar. `seen` is the scroll offset as this code
 // last saw it; a page much further from it than a turn moves the scroll was moved by something else.
-const page = document.documentElement;
-const main = document.getElementById("main");
 let wide = page.clientWidth;
 let place: { el: Element; at: number } | null = null;
 let noting = 0;
 let seen = scrollY;
 let turning: { first: number; last: number; tall: number; still: number } | null = null;
-const BLOCK = "p, li, dt, dd, h1, h2, h3, h4, figure, figcaption, canvas, svg, img, table, pre, blockquote, button, label, section, div";
 const note = () => {
   noting = 0;
   // Taken at the old width, the note is what the resize below needs; while the place is held, it stands.

@@ -686,11 +686,22 @@ and a zip of the source.
     - [x] c040b9d2 swapped the studio's film curve for AgX, with contact
       shadows and a triangular dither. The AgX curve greyed every scene
       (the hero's canopy olive, the loader's paint dull orange; loader
-      luminance 142 to 135) and pulled the first live frames off their
-      stills (loader 17.5 to 22.2 of 255, truck 7.6 to 10.6, at 1440 px).
+      luminance 142 to 135) and pulled the live scenes off their stills
+      (loader 17.5 to 22.2 of 255, truck 7.6 to 10.6, at 1440 px).
       The ACES curve is back; the contact shadows and the dither stay.
       With them alone the stills are as close as before: 18.0 and 8.1 at
       1440 px, 22.6 and 10.3 at 390 (live: 17.5 and 7.6, 22.4 and 10.2).
+      Those numbers (`stillpop`) take the scene 2.5 s after it starts,
+      with reduced motion, which jumps the loader to a later moment of
+      its work; they compare builds, not the fade. Against the first
+      frame, the one the 0.8 s fade crosses (`stillfirst`, frames held
+      as `stills.ts` holds them): hero 2.2, truck 9.5, loader 8.8 at
+      1440 px; 5.5, 10.8 and 8.8 at 390; 4.8, 8.7 and 7.6 at 820. Most
+      of that is needles and branches resampled from the 1.5x photograph:
+      blurred by 2 px, the truck and loader differ by 4.5 and 4.1.
+      Photographed again from this build they differ by 3.7 and 3.4, a
+      change seen only at edges with the difference amplified eight times,
+      so the stills of 12-25 stay.
       Not measured: the shadows' GPU cost on a phone. Timer queries on
       this machine ranged 4 to 287 ms for the same build, under load.
     - [x] Moving a control moved the page under it in three figures. The

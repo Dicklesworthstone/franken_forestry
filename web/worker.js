@@ -48,6 +48,9 @@ export default {
         sent.set("content-type", packed.type);
         sent.set("content-encoding", "br");
         sent.append("vary", "Accept-Encoding");
+        // As packed, untouched: the edge would otherwise unpack a page to add its analytics beacon (site.js adds that)
+        // and pack it again, a fifth to a third larger.
+        sent.set("cache-control", [copy.headers.get("cache-control"), "no-transform"].filter(Boolean).join(", "));
         return new Response(copy.body, { status: copy.status, headers: sent, encodeBody: "manual" });
       }
     }

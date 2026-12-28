@@ -12,8 +12,9 @@ function el(tag, attributes = {}, ...children) {
 /* ---------- Visits ---------- */
 // Cloudflare Web Analytics, as its manual snippet. Left to the zone, Cloudflare put this into every page itself, and to do
 // so unpacked each page and packed it again a fifth to a third larger than the brotli the build ships. Only on the
-// real site, so a local build and its tests report nothing.
-if (location.hostname === "franken-forestry.com")
+// real site, so a local build and its tests report nothing. Never a second one: this runs once the page is read, so a
+// beacon the edge still adds at the end of it is already there.
+if (location.hostname === "franken-forestry.com" && !$("script[data-cf-beacon]"))
   document.body.append(el("script", { type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js", "data-cf-beacon": '{"token": "1ba94aa2550c4aaaa16f20bbf6c65dfd"}' }));
 
 const SEARCH_ICON =

@@ -1423,11 +1423,15 @@ and a zip of the source.
   instead of 93, §14 60-62 instead of 49, §42 230 instead of 177, and its
   first byte later. site.js now adds the same snippet (the site's token) on
   franken-forestry.com only, so local builds and tests report nothing, and
-  the zone no longer adds it. Checked in Chrome under the real host name: one
-  beacon, one report with the page's token; none on 127.0.0.1.
+  never beside one the edge added. The worker marks the packed copy
+  `no-transform`, which the edge honours (turning automatic setup off alone
+  did not stop it). Live: each page as the build packed it, byte for byte,
+  with one beacon and one report carrying the page's token. For about five
+  minutes on 2026-12-28 pages had two beacons, before the guard went out.
 - [ ] Rebuild the browser engine with the road search that answers long
-  routes (ff-wk6h). 22 of 239 junctions tried (every tenth) are refused in
-  both seasons, so a tap there does nothing. Only `fforest-landbase` changes
+  routes (ff-wk6h). Asked from every junction, the shipped engine refuses
+  498 of 4,778 routes (dry and wet, month 1), so a tap at about one junction
+  in ten does nothing. Only `fforest-landbase` changes
   (from `7728ec05`); the other five libraries stay at `64c66e95`. The control
   rebuild and the new one wait on RCH; then compare every junction's routes.
 - [x] Name scripts by what they hold. Bun's own hash also takes in the folder

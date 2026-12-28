@@ -32,6 +32,7 @@
 pub mod disturbances;
 pub mod engine;
 pub mod phototropism;
+pub mod quantities;
 pub mod species;
 pub mod teleconnections;
 pub mod topography;
@@ -52,6 +53,10 @@ pub use engine::{
 pub use phototropism::{
     CanopyGapBoundary, CanopyLightSummary, TreeLightInput, TreeLightOutcome, TreePhototropism,
     deterministic_plot_positions, solve_canopy_phototropism,
+};
+pub use quantities::{
+    ElevationM, Lai, LatitudeDeg, LightFraction, LongitudeDeg, ParMjM2Yr, PlotM, SoilFertility,
+    SoilWaterMm, StepYears, TempC, XylemPsiMpa,
 };
 pub use species::{
     CrownForm, FireRegenStrategy, LeafHabit, PestGuild, PestSusceptibility, SpeciesBiology,

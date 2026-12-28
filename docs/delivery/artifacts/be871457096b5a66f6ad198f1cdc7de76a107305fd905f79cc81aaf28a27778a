@@ -1,0 +1,2408 @@
+ff-wp-05-5uf.80: INV-UNIT-1 restored after the biophysical module's bare floats (typed in quantities.rs).
+Candidate tree 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 (parent f99d5adb4ab0c52a70ece16bd3a361424cad3f97). Its crates, lock files and registries are the same in the landed commit,
+which differs from it only under web/, planning/, .beads/ and docs/delivery/artifacts/.
+Runs by scratchpad verify580c.sh through RCH (--require-remote --clean-overlay --no-overlay), each retried only
+while RCH refused it at worker selection with a queue timeout. Each section below is the run's final attempt,
+verbatim except that worker login addresses and the local home directory are replaced by <worker login>, <address>
+and <home>. Earlier attempts were refusals before start (queue_timeout) and are omitted.
+
+--- xtask: rch exec --require-remote --base 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 --clean-overlay --no-overlay -- cargo test -j 2 --locked -p xtask --lib (attempt 11 of 11) ---
+attempt 11 03:39:30
+[RCH] still waiting for a worker, for up to 5 more min; blocked by: disk_headroom_reserved (ovh-b, vmi1227854, hz4, vmi1152480, vmi1293453), disk_headroom_insufficient (hz2, hz1, vmi1167313, vmi1264463), pressure.critical (vmi1149989, ts1, hz3, vmi1156319), worker.status_not_assignable (omarchy, vmi1153651), os.declared_mismatch (mac-mini-max), slots.insufficient (trj); `rch queue` shows all waiting builds
+  2026-12-28T08:41:41.058265Z  INFO rch::hook: Selected worker: hz4 at <worker login> (2 slots remaining after reservation, speed 54.9), local_wrapper_id: rchw-70b24a62-013e-485b-a042-4142ffb4c066, build_id: 30171826812924273, pipeline_attempt: 1, admission_ms: 130321, selection_us: Some(794)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T08:41:41.234898Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-00bc4324e23aa37cda39f2905ed52af8)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T08:41:41.234941Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T08:41:50.119309Z  INFO rch::hook::transfer_orchestration: Syncing project to worker hz4..., pre_sync_ms: 9060
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T08:41:50.119457Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T08:41:50.119861Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-00bc4324e23aa37cda39f2905ed52af8"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T08:42:11.326073Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Published, selected_archive_bytes: 183900160, upload_attempted: true
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T08:42:13.035695Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183900160 bytes in 20192ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T08:42:13.054904Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo test -j 2 --locked -p xtask --lib --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8"' --config 'env.RCH_BUILD_SOURCE.value="6fe14e0b4565a64882d92c5d278aac3d03bb8ff6"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T08:42:13.079401Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+   Compiling xtask v0.0.0 (/data/tmp/rch/franken_forestry/paired-00bc4324e23aa37cda39f2905ed52af8/crates/xtask)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 16s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8/debug/build/xtask/e7f7f4a624738050/out/xtask-e7f7f4a624738050)
+
+running 1209 tests
+test allowlist::tests::active_row_approval_digest_mismatch_refused ... ok
+test allowlist::tests::active_row_approval_missing_refused ... ok
+test allowlist::tests::active_row_approval_ok_passes ... ok
+test allowlist::tests::active_without_row_refused ... ok
+test allowlist::tests::allowlist_golden_round_trips ... ok
+test allowlist::tests::closure_keys_are_variant_names ... ok
+test allowlist::tests::check_allowlist_prints_main_crates ... ok
+test allowlist::tests::committed_tree_passes ... ok
+test allowlist::tests::early_authd_bin_refused ... ok
+test allowlist::tests::experimental_counts_apart ... ok
+test allowlist::tests::early_carbon_crate_refused ... ok
+test allowlist::tests::gate_measure_clean_m0_counts ... ok
+test allowlist::tests::gate_measure_control_wrong_code_lowers_verdict ... ok
+test allowlist::tests::gate_measure_doc_is_p8_canonical ... ok
+test allowlist::tests::gate_measure_uses_active_row ... ok
+test allowlist::tests::github_workflow_refused ... ok
+test allowlist::tests::implemented_name_not_on_active_row_refused ... ok
+test allowlist::tests::inv_lb5_main_crate_with_geo_dep_refuses_523 ... ok
+test allowlist::tests::inv_lb5_main_crate_with_tiff_refuses_523 ... ok
+test allowlist::tests::m0_bins_allowed ... ok
+test allowlist::tests::m0_row_boundaries_are_the_seven ... ok
+test allowlist::tests::m1_signed_slot12_passes ... ok
+test allowlist::tests::m1_slot13_refused ... ok
+test allowlist::tests::m1_unsigned_slot12_refused ... ok
+test allowlist::tests::m2_bins_refused_at_m0 ... ok
+test allowlist::tests::m3_verb_in_dispatch_refused ... ok
+test allowlist::tests::m3_verb_names_only_passes ... ok
+test allowlist::tests::no_gate_record_field ... ok
+test allowlist::tests::placement_absent_before_verbs_dir_passes ... ok
+test allowlist::tests::placement_at_ceiling_without_adapter_locked_passes ... ok
+test allowlist::tests::placement_below_ceiling_locked_refused ... ok
+test allowlist::tests::placement_extra_row_refused ... ok
+test allowlist::tests::placement_missing_row_refused ... ok
+test allowlist::tests::placement_other_built_set_refused ... ok
+test allowlist::tests::placement_reads_only_name_and_milestone ... ok
+test allowlist::tests::placement_required_once_verbs_dir_exists ... ok
+test allowlist::tests::placement_stale_milestone_refused ... ok
+test allowlist::tests::product_in_experimental_refused ... ok
+test allowlist::tests::property_unlisted_name_flips_and_restores ... ok
+test allowlist::tests::registries_paths_by_first_creating_bead ... ok
+test allowlist::tests::scope_status_reports_the_active_row ... ok
+test allowlist::tests::slice_bin_rows_m1_to_m4 ... ok
+test allowlist::tests::slot12_amendment_digest_mismatch_refused ... ok
+test allowlist::tests::two_rows_one_milestone_refused ... ok
+test allowlist::tests::unlisted_crate_directory_refused ... ok
+test allowlist::tests::unlisted_package_refused ... ok
+test allowlist::tests::wip_experimental_not_counted ... ok
+test allowlist::tests::wip_implemented_crate_not_counted ... ok
+test allowlist::tests::wip_ninth_active_warns_exit0 ... ok
+test allowlist::tests::wip_window_from_commit_time ... ok
+test allowlist::tests::wrong_kind_for_closure_refused ... ok
+test allowlist::tests::xtask_has_no_forestry_dependency ... ok
+test api_listing::tests::api_listing_check_detects_mismatch ... ok
+test api_listing::tests::api_listing_deterministic_and_reorder_invariant ... ok
+test api_listing::tests::api_listing_line_format ... ok
+test api_listing::tests::api_listing_private_items_absent ... ok
+test api_listing::tests::api_listing_sha256_fips ... ok
+test api_listing::tests::api_listing_sorted_lf ... ok
+test api_listing::tests::authz_freeze_checks_parent_slice_and_exact_module_paths ... ok
+test artifacts::tests::ancestry_uses_blocks_only ... ok
+test artifacts::tests::artifacts_none_counts_as_declared ... ok
+test artifacts::tests::check_table_declarations_count_for_registering_bead ... ok
+test artifacts::tests::check_table_ordered_by_bead ... ok
+test artifacts::tests::closed_undeclared_bead_exits_8 ... ok
+test artifacts::tests::consumed_without_producer_exits_8 ... ok
+test artifacts::tests::edge_kinds_read_from_metadata ... ok
+test artifacts::tests::gate_recorder_consumes_downstream_codec ... ok
+test artifacts::tests::label_forms_parsed ... ok
+test artifacts::tests::open_undeclared_bead_listed_exit_unchanged ... ok
+test artifacts::tests::parse_checks_reads_the_fixture_form ... ok
+test artifacts::tests::producer_not_ancestor_exits_8 ... ok
+test artifacts::tests::property_blocks_edge_turns_failure_into_pass ... ok
+test artifacts::tests::real_catalogue_from_the_plan ... ok
+test artifacts::tests::self_consumption_passes ... ok
+test artifacts::tests::sequencing_edges_listed_separately ... ok
+test artifacts::tests::several_producers_none_ancestor_exits_8 ... ok
+test artifacts::tests::several_producers_one_ancestor_passes ... ok
+test artifacts::tests::standalone_export_and_intake_passes ... ok
+test artifacts::tests::transitive_ancestor_passes ... ok
+test artifacts::tests::unknown_fmt_id_or_reg_stem_exits_8 ... ok
+test artifacts::tests::wp00_declarations_clean ... ok
+test artifacts::tests::wp00_followups_need_declarations_and_cannot_replace_plan_members ... ok
+test blake3::tests::abc_matches_oracle ... ok
+test blake3::tests::derive_key_domain_matches_official_vectors ... ok
+test blake3::tests::domain_separation_binds_the_tag_unambiguously ... ok
+test blake3::tests::empty_input_matches_spec ... ok
+test blake3::tests::g0_content_hash_display_and_debug_are_exact_lowercase_hex ... ok
+test blake3::tests::g0_formatted_domain_stream_matches_legacy_preimage_and_chunking ... ok
+test blake3::tests::hex_round_trip_and_rejection ... ok
+test blake3::tests::streaming_domain_hasher_matches_one_shot_for_every_split ... ok
+test blake3::tests::streaming_equals_one_shot_across_block_and_chunk_edges ... ok
+test blake3_b3sum::blake3_derive_key_vectors ... ok
+test blake3_b3sum::blake3_identity_removed ... ok
+test blake3_b3sum::blake3_lift_bytes_equal_origin ... ok
+test blake3_b3sum::blake3_official_vectors ... ok
+test blake3_b3sum::blake3_provenance_header ... ok
+test blake3_b3sum::blake3_vs_b3sum_10k ... ok
+test blake3_b3sum::golden_l08 ... ok
+test capabilities::tests::absent_capabilities_file_is_zero_rows ... ok
+test capabilities::tests::reader_reads_only_id_and_beads ... ok
+test caps::tests::admitted_provider_passes ... ok
+test caps::tests::asupersync_alias_refused ... ok
+test caps::tests::asupersync_cx_in_market_refused ... ok
+test caps::tests::build_rs_in_core_refused ... ok
+test caps::tests::build_rs_in_ingest_passes ... ok
+test caps::tests::calibration_evidence_verified_in_growth_refused ... ok
+test caps::tests::calibration_evidence_verified_in_ledger_passes ... ok
+test caps::tests::calibration_evidence_verified_in_verify_passes ... ok
+test caps::tests::cfg_test_absolute_path_refused ... ok
+test caps::tests::cfg_test_computed_path_refused ... ok
+test caps::tests::cfg_test_dotdot_path_refused ... ok
+test caps::tests::cfg_test_env_read_passes ... ok
+test caps::tests::cfg_test_fixture_file_passes ... ok
+test caps::tests::cfg_test_manifest_dir_fixture_passes ... ok
+test caps::tests::cfg_test_relative_literal_passes ... ok
+test caps::tests::command_in_growth_refused ... ok
+test caps::tests::command_via_reexport_refused ... ok
+test caps::tests::confined_to_read_from_every_row ... ok
+test caps::tests::custom_build_target_in_claim_refused ... ok
+test caps::tests::ed25519_in_gym_arena_passes ... ok
+test caps::tests::ed25519_in_ledger_humanact_passes ... ok
+test caps::tests::ed25519_in_ledger_store_refused ... ok
+test caps::tests::ed25519_in_ledger_witness_passes ... ok
+test caps::tests::ed25519_in_recovery_drill_passes ... ok
+test caps::tests::env_read_outside_cfg_test_refused ... ok
+test caps::tests::env_var_in_growth_families_refused ... ok
+test caps::tests::fastrand_alias_refused ... ok
+test caps::tests::ff_as_00_lock_set_provider_passes ... ok
+test caps::tests::fit_no_io_aliased_fs_refused ... ok
+test caps::tests::fit_no_io_cfg_test_fixture_read_ok ... ok
+test caps::tests::fit_no_io_ingest_import_refused ... ok
+test caps::tests::fit_no_io_path_in_pub_sig_refused ... ok
+test caps::tests::fit_no_io_pathbuf_in_pub_sig_refused ... ok
+test caps::tests::fit_no_io_std_env_refused ... ok
+test caps::tests::fit_no_io_std_fs_refused ... ok
+test caps::tests::fit_no_io_std_io_refused ... ok
+test caps::tests::fit_no_io_std_net_refused ... ok
+test caps::tests::fit_no_io_std_process_refused ... ok
+test caps::tests::fit_no_io_test_target_refused ... ok
+test caps::tests::fnx_algorithms_in_market_contracts_refused ... ok
+test caps::tests::fnx_in_market_clearing_passes ... ok
+test caps::tests::fnx_in_woodflow_passes ... ok
+test caps::tests::fs_read_in_claim_refused ... ok
+test caps::tests::fsci_outside_named_modules_refused ... ok
+test caps::tests::fsqlite_in_geo_gpkg_passes ... ok
+test caps::tests::fsqlite_in_ingest_mirror_refused ... ok
+test caps::tests::fsqlite_in_ingest_sources_passes ... ok
+test caps::tests::getrandom_dependent_refused ... ok
+test caps::tests::getrandom_refused ... ok
+test caps::tests::glob_through_super_and_bare_calls_resolve ... ok
+test caps::tests::include_bytes_in_k1_passes ... ok
+test caps::tests::ingest_clock_now_passes ... ok
+test caps::tests::ingest_mirror_command_passes ... ok
+test caps::tests::instant_now_alias_refused ... ok
+test caps::tests::local_fixture_arg_forms ... ok
+test caps::tests::local_items_and_comments_do_not_resolve_to_std ... ok
+test caps::tests::lock_deps_and_providers ... ok
+test caps::tests::net_in_landbase_refused ... ok
+test caps::tests::nix_in_gym_arena_refused ... ok
+test caps::tests::nix_in_gym_peer_passes ... ok
+test caps::tests::open_child_region_outside_runtime_refused ... ok
+test caps::tests::out_of_line_cfg_test_module_and_test_target_are_test_scope ... ok
+test caps::tests::production_fixture_io_refused ... ok
+test caps::tests::property_alias_and_reexport_chains_keep_reported_paths ... ok
+test caps::tests::pub_cfg_test_item_refused ... ok
+test caps::tests::rand_core_osrng_refused ... ok
+test caps::tests::rand_in_growth_refused ... ok
+test caps::tests::random_state_in_growth_refused ... ok
+test caps::tests::report_names_path_and_layer ... ok
+test caps::tests::runtime_uses_asupersync_and_spawn_passes ... ok
+test caps::tests::s1_ledger_fs_passes ... ok
+test caps::tests::systemtime_now_in_ingest_sources_refused ... ok
+test caps::tests::test_only_network_refused ... ok
+test caps::tests::testpit_clock_passes ... ok
+test caps::tests::thread_builder_alias_refused ... ok
+test caps::tests::thread_builder_spawn_refused ... ok
+test caps::tests::thread_builder_type_refused ... ok
+test caps::tests::thread_scope_in_runtime_passes ... ok
+test caps::tests::thread_scope_refused ... ok
+test caps::tests::thread_spawn_in_growth_refused ... ok
+test caps::tests::transform_cap_assertion_anywhere_passes ... ok
+test caps::tests::transform_cap_leaf_in_ingest_passes ... ok
+test caps::tests::transform_cap_leaf_in_landbase_coverage_passes ... ok
+test caps::tests::transform_cap_leaf_in_landbase_view_refused ... ok
+test caps::tests::transform_cap_leaf_in_ledger_passes ... ok
+test caps::tests::transform_cap_leaf_via_reexport_refused ... ok
+test caps::tests::verified_called_in_claim_non_test_refused ... ok
+test caps::tests::verified_human_act_in_cli_refused ... ok
+test caps::tests::verified_human_act_in_ledger_humanact_passes ... ok
+test caps::tests::verified_human_act_in_ledger_witness_refused ... ok
+test caps::tests::verified_human_act_in_verify_refused ... ok
+test caps::tests::xtask_command_and_clock_passes ... ok
+test cards::tests::committed_real_pin_verifies_cleanly ... ok
+test cards::tests::sync_refuses_abbreviated_tag_wrong_count_traversal_absolute_undeclared_symlink ... ok
+test cards::tests::sync_selects_33_plus_2_plus_emc_and_verifies_cleanly ... ok
+test cards::tests::verify_wrong_blob_and_runs_before_parse ... ok
+test check_dry_run::tests::clean_registry_passes ... ok
+test check_dry_run::tests::commit_without_confirm_passes ... ok
+test check_dry_run::tests::dry_run_listed_as_arg_fails ... ok
+test check_dry_run::tests::execute_confirm_arg_missing_fails ... ok
+test check_dry_run::tests::execute_without_confirm_fails ... ok
+test check_dry_run::tests::prepare_with_available_passes ... ok
+test check_dry_run::tests::prepare_with_required_passes ... ok
+test check_dry_run::tests::prepare_without_dry_run_fails ... ok
+test ci::tests::canonical_build_args_drop_debug_info_and_incremental_state ... ok
+test ci::tests::check_artifacts_is_a_step ... ok
+test ci::tests::clean_commit_change_cannot_certify_the_original_candidate ... ok
+test ci::tests::clean_fixture_exits_0 ... ok
+test ci::tests::clean_status_cannot_hide_changed_files_or_a_replaced_xtask ... ok
+test ci::tests::closure_timing_rfc3339_utc_z ... ok
+test ci::tests::consecutive_runs_identical_but_host_and_timings ... ok
+test ci::tests::dirty_receipt_rejected_240 ... ok
+test ci::tests::dirty_tree_refuses_240 ... ok
+test ci::tests::every_step_runs_after_failure ... ok
+test ci::tests::exit_is_first_failing_steps_exit ... ok
+test ci::tests::exit_never_1 ... ok
+test ci::tests::github_workflows_planted_fails_523 ... ok
+test ci::tests::host_arch_mismatch_refuses_240 ... ok
+test ci::tests::host_os_mismatch_refuses_240 ... ok
+test ci::tests::malformed_notes_refuse_to_decode ... ok
+test ci::tests::missing_fforest_host_env_refuses_240 ... ok
+test ci::tests::next_step_never_runs_on_a_different_commit ... ok
+test ci::tests::only_main_tests_put_both_cargo_directories_on_the_checkout ... ok
+test ci::tests::receipt_p8_ndjson_lines ... ok
+test ci::tests::receipt_written_as_git_note_refs_notes_fforest_ci ... ok
+test allowlist::tests::gate_measure_controls_in_order ... ok
+test ci::tests::registered_later_step_takes_bead_position ... ok
+test ci::tests::repository_has_no_github_workflows ... ok
+test ci::tests::schedule_is_not_a_step ... ok
+test ci::tests::step_order_matches_31_10 ... ok
+test ci::tests::step_that_dirties_the_checkout_leaves_no_receipt ... ok
+test ci::tests::union_merged_notes_decode ... ok
+test ci::tests::unregistered_host_refuses_240 ... ok
+test ci::tests::receipts_agree_except_host_and_timings ... ok
+test ci::tests::verify_receipt_accepts_passing_chain ... ok
+test ci::tests::verify_receipt_checks_first_parent_only ... ok
+test ci::tests::verify_receipt_failing_receipt_with_other_xtask_refuses_240 ... ok
+test ci::tests::verify_receipt_failing_receipt_refuses_240 ... ok
+test ci::tests::verify_receipt_missing_note_refuses_240 ... ok
+test ci::tests::verify_receipt_other_platform_is_not_rederived ... ok
+test ci::tests::verify_receipt_other_toolchain_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuild_failure_is_not_counted ... ok
+test ci::tests::verify_receipt_rebuilds_once_per_commit ... ok
+test ci::tests::verify_receipt_requires_a_run_with_distinct_steps_and_matching_timings ... ok
+test ci::tests::verify_receipt_wrong_tree_refuses_240 ... ok
+test ci::tests::verify_receipt_unregistered_host_refuses_240 ... ok
+test ci::tests::verify_receipt_xtask_digest_mismatch_refuses_240 ... ok
+test claims::tests::allowlisted_param_passes ... ok
+test claims::tests::clean_tree_passes ... ok
+test claims::tests::container_and_f32_flagged ... ok
+test claims::tests::out_of_scope_crate_ignored ... ok
+test claims::tests::planted_bare_f64_mass_fails ... ok
+test claims::tests::planted_slice_f64_mass_fails ... ok
+test claims::tests::stale_row_fails ... ok
+test close_reasons::tests::argv_empty_exits_8 ... ok
+test close_reasons::tests::argv_non_string_exits_8 ... ok
+test close_reasons::tests::argv_not_json_exits_8 ... ok
+test close_reasons::tests::duplicate_after_normalisation_exits_8 ... ok
+test close_reasons::tests::free_text_after_token_allowed ... ok
+test close_reasons::tests::gate_reason_fail_verdict_refuses_240 ... ok
+test ci::tests::xtask_digest_is_running_binary ... ok
+test close_reasons::tests::gate_reason_nonexistent_exits_8 ... ok
+test close_reasons::tests::gate_reason_forged_record_exits_8 ... ok
+test close_reasons::tests::gate_reason_other_bead_exits_8 ... ok
+test close_reasons::tests::gate_reason_resolves ... ok
+test close_reasons::tests::gate_reason_unregistered_scope_refuses_240 ... ok
+test close_reasons::tests::missing_evidence_exits_8 ... ok
+test close_reasons::tests::gate_reason_uses_external_ref ... ok
+test close_reasons::tests::non_gate_failures_have_no_code ... ok
+test close_reasons::tests::output_digest_nonhex_exits_8 ... ok
+test close_reasons::tests::output_digest_too_long_exits_8 ... ok
+test close_reasons::tests::output_digest_too_short_exits_8 ... ok
+test close_reasons::tests::open_rows_unchecked ... ok
+test close_reasons::tests::output_file_bytes_mismatch_exits_8 ... ok
+test close_reasons::tests::output_prefix_ambiguous_exits_8 ... ok
+test close_reasons::tests::output_prefix_no_file_exits_8 ... ok
+test close_reasons::tests::parse_rows_reads_the_four_fields ... ok
+test close_reasons::tests::output_reason_ok ... ok
+test close_reasons::tests::uppercase_hex_malformed_exits_8 ... ok
+test close_reasons::tests::property_distinct_pass_duplicate_names_exactly_two ... ok
+test contracts::tests::citation_sources_registered ... ok
+test contracts::tests::boundary_from_row_missing_refuses_525 ... ok
+test contracts::tests::clean_inventory_exits_0 ... ok
+test contracts::tests::dangling_refusal_citation_refuses_525 ... ok
+test contracts::tests::duplicate_heading_refuses_525 ... ok
+test contracts::tests::extra_level2_heading_refuses_525 ... ok
+test contracts::tests::gate_measure_clean_counts ... ok
+test contracts::tests::gate_measure_control_wrong_code_fails_record ... ok
+test contracts::tests::gate_measure_doc_is_p8_canonical ... ok
+test contracts::tests::gate_measure_inventory_from_active_row ... ok
+test contracts::tests::inventory_is_active_row ... ok
+test contracts::tests::known_lift_and_analogue_citations_pass ... ok
+test contracts::tests::known_refusal_citation_passes ... ok
+test contracts::tests::level3_headings_ignored ... ok
+test contracts::tests::missing_boundary_file_refuses_525 ... ok
+test contracts::tests::missing_heading_refuses_525 ... ok
+test contracts::tests::parse_reads_sections_and_citations ... ok
+test contracts::tests::property_any_non_identity_permutation_refuses ... ok
+test contracts::tests::reordered_heading_refuses_525 ... ok
+test contracts::tests::report_prints_what_check_command_printed ... ok
+test contracts::tests::template_has_nine_headings ... ok
+test crossings::tests::aliased_never_named_refuses_522 ... ok
+test crossings::tests::banned_crate_outside_main_is_not_522 ... ok
+test crossings::tests::banned_name_in_ff_as_00_set_passes ... ok
+test crossings::tests::clean_closures_pass ... ok
+test crossings::tests::crossings_has_sixteen_rows ... ok
+test crossings::tests::crossings_toml_round_trips ... ok
+test crossings::tests::data_leaf_result_row_listed ... ok
+test crossings::tests::duplicate_crossing_row_refuses_522 ... ok
+test crossings::tests::edge_checked_at_every_configured_target ... ok
+test crossings::tests::fa_crate_link_refuses_563 ... ok
+test crossings::tests::fa_repo_package_in_ingest_lock_refuses_563 ... ok
+test crossings::tests::fa_row_names_ff_fa_00 ... ok
+test crossings::tests::fastmcp_in_main_refuses_522 ... ok
+test crossings::tests::fs_crate_in_main_refuses_522 ... ok
+test crossings::tests::fsqlite_in_main_refuses_522 ... ok
+test crossings::tests::geo_ffi_in_main_refuses_522 ... ok
+test crossings::tests::ingest_path_dep_on_core_claim_landbase_passes ... ok
+test crossings::tests::ingest_path_dep_on_ledger_refuses_522 ... ok
+test crossings::tests::inv_lb5_plant_also_refuses_522 ... ok
+test crossings::tests::main_build_dep_on_mcp_refuses_522 ... ok
+test crossings::tests::main_depends_on_ingest_refuses_522 ... ok
+test crossings::tests::main_dev_dep_on_worker_refuses_522 ... ok
+test crossings::tests::main_path_into_sealed_root_refuses_522_without_a_member_name ... ok
+test crossings::tests::mcp_path_dep_on_runtime_refuses_522 ... ok
+test crossings::tests::millkey_row_main_to_ingest_listed ... ok
+test crossings::tests::never_named_franken_kernel_cx_refuses_522 ... ok
+test crossings::tests::never_named_skips_comments_literals_and_other_cx ... ok
+test crossings::tests::presale_row_ingest_to_main_listed ... ok
+test crossings::tests::property_deterministic_and_clean_after_removal ... ok
+test crossings::tests::registry_outside_subset_refuses_522_once ... ok
+test crossings::tests::registry_shape_refuses_522 ... ok
+test crossings::tests::temp_workspaces_load_through_cargo_metadata ... ok
+test crossings::tests::unknown_closure_id_refuses_522 ... ok
+test crossings::tests::unregistered_format_id_refuses_522 ... ok
+test crossings::tests::worker_path_dep_into_ingest_refuses_522 ... ok
+test deny::tests::archive_missing_or_drifted_fails_closed ... ok
+test deny::tests::asupersync_lock_lineage_fixture ... ok
+test deny::tests::clean_pin_exits_0 ... ok
+test deny::tests::deny_policy_must_deny_multiple_versions ... ok
+test deny::tests::duplicate_package_archive_row_refuses_518 ... ok
+test deny::tests::non_rider_crate_needs_no_row ... ok
+test deny::tests::property_required_skips_equal_duplicate_names ... ok
+test deny::tests::real_lock_skips_and_rider_rows_align ... ok
+test deny::tests::rider_admission_by_name_both_ways ... ok
+test deny::tests::rider_crate_without_row_refuses_518 ... ok
+test deny::tests::rider_identified_by_licence_bytes_not_manifest ... ok
+test deny::tests::rider_row_wrong_archive_sha256_refuses_518 ... ok
+test deny::tests::same_version_from_two_sources_refuses_518 ... ok
+test deny::tests::skip_ids_must_match_the_lock ... ok
+test deny::tests::skip_missing_paths_refuses_518 ... ok
+test deny::tests::skip_missing_retirement_rule_refuses_518 ... ok
+test deny::tests::skip_naming_one_id_refuses_518 ... ok
+test deny::tests::skip_path_hop_not_in_resolve_graph_refuses_518 ... ok
+test deny::tests::skip_path_not_from_member_refuses_518 ... ok
+test deny::tests::skip_proved_against_metadata_locked ... ok
+test deny::tests::skip_table_round_trips ... ok
+test deny::tests::surplus_skip_refuses_518 ... ok
+test deny::tests::unproved_skip_wrong_path_refuses_518 ... ok
+test deny::tests::unskipped_duplicate_refuses_518 ... ok
+test deny::tests::zero_skips_lock_skips_loaders ... ok
+test det::tests::check_det::banned_set_covered ... ok
+test det::tests::check_det::clean_tree_exits_0 ... ok
+test det::tests::check_det::each_banned_method_246 ... ok
+test det::tests::check_det::lift_det_allowed ... ok
+test det::tests::check_det::planted_f64_sin_246 ... ok
+test det::tests::check_det::planted_powf_via_alias_246 ... ok
+test det::tests::check_det::scope_bitwise_portable_only ... ok
+test det::tests::check_det::shipped_planted_fixtures_refuse_246 ... ok
+test det::tests::check_det::undeclared_crate_edge_246 ... ok
+test det::tests::check_det::undeclared_dependency_246 ... ok
+test det::tests::check_det::undeclared_kernel_call_246 ... ok
+test drift::tests::at_and_quarter_checked ... ok
+test drift::tests::malformed_records_refused ... ok
+test drift::tests::probe_tests::at_is_rfc3339_utc_seconds_z ... ok
+test drift::tests::probe_tests::card_blob_changed_emits_cardblob ... ok
+test drift::tests::probe_tests::card_blob_unchanged_no_move ... ok
+test drift::tests::probe_tests::cardpin_read_at_active_pin ... ok
+test drift::tests::probe_tests::corrupt_store_record_refuses_218 ... ok
+test contracts::tests::gate_measure_controls_in_order ... ok
+test drift::tests::probe_tests::dry_run_writes_nothing ... ok
+test drift::tests::probe_tests::empty_lift_and_cardpin_registries_no_moves ... ok
+test drift::tests::probe_tests::every_move_has_decision_and_reason ... ok
+test drift::tests::probe_tests::exact_rerun_returns_prior_record ... ok
+test drift::tests::probe_tests::drift_record_p8_round_trips ... ok
+test drift::tests::probe_tests::gate_measure_binds_quarter_and_probe ... ok
+test drift::tests::probe_tests::gate_measure_repin_without_gates_unmet ... ok
+test drift::tests::probe_tests::gate_measure_undecided_move_unmet ... ok
+test drift::tests::probe_tests::licence_change_emitted ... ok
+test drift::tests::probe_tests::lift_blob_changed_emits_liftblob ... ok
+test drift::tests::probe_tests::moved_tag_emits_retargetedtag_with_full_ids ... ok
+test drift::tests::probe_tests::moves_sorted_by_row_kind_from_to_anchor ... ok
+test drift::tests::probe_tests::new_tag_emits_newtag ... ok
+test drift::tests::probe_tests::probe_digest_changes_with_host_or_pin ... ok
+test drift::tests::probe_tests::probe_json_shape_golden ... ok
+test drift::tests::probe_tests::probe_digest_rederives_at_same_revisions ... ok
+test drift::tests::probe_tests::quarter_from_root_commit_date ... ok
+test drift::tests::probe_tests::read_mode_writes_nothing ... ok
+test drift::tests::probe_tests::record_append_only ... ok
+test drift::tests::probe_tests::release_tags_parse ... ok
+test drift::tests::probe_tests::property_row_order_and_unrelated_tags_keep_the_digest ... ok
+test drift::tests::probe_tests::repin_gates_hold_three_verified_records ... ok
+test drift::tests::probe_tests::retargeted_tag_from_prior_record ... ok
+test drift::tests::probe_tests::runtime_id_change_emitted ... ok
+test drift::tests::probe_tests::since_selects_the_baseline_before_the_date ... ok
+test drift::tests::probe_tests::store_path_quarter_and_probe_hex ... ok
+test drift::tests::probe_tests::toolchain_change_emitted ... ok
+test drift::tests::probe_tests::unreachable_pin_emits_pinunreachable ... ok
+test drift::tests::probe_tests::repin_without_admitted_gates_becomes_noop_with_reason ... ok
+test drift::tests::record_and_probe_round_trip_to_their_bytes ... ok
+test drift::tests::repin_decision_round_trips ... ok
+test features::tests::cfg_attr_feature_refuses_517 ... ok
+test drift::tests::probe_tests::worker_edge_change_emitted ... ok
+test features::tests::feature_in_comment_ignored ... ok
+test features::tests::feature_in_growth_refuses_517 ... ok
+test features::tests::feature_in_string_ignored ... ok
+test features::tests::feature_in_xtask_refuses_517 ... ok
+test features::tests::fixtures_targets_and_nested_packages_are_not_crate_code ... ok
+test features::tests::outer_attributes_and_cfg_predicates_do_not_count ... ok
+test formats::tests::clean_s0_format_passes ... ok
+test formats::tests::deterministic_output ... ok
+test formats::tests::doc_attribute_and_split_docs_count ... ok
+test formats::tests::fmt_id_pattern ... ok
+test formats::tests::format_field_asupersync_type_refuses_520 ... ok
+test formats::tests::format_field_fastmcp_and_fa_types_refuse_520 ... ok
+test formats::tests::format_field_fs_crate_type_refuses_520 ... ok
+test formats::tests::format_field_fsqlite_type_refuses_520 ... ok
+test formats::tests::glob_import_from_sibling_refuses_520 ... ok
+test formats::tests::nested_generic_sibling_type_refuses_520 ... ok
+test formats::tests::reached_across_crates_520 ... ok
+test formats::tests::reached_type_without_doc_comment_still_checked_520 ... ok
+test features::tests::clean_tree_passes ... ok
+test formats::tests::s1_store_format_sibling_type_refuses_520 ... ok
+test formats::tests::supplied_domain_ratchet_allows_frozen_legacy_and_shrinking ... ok
+test formats::tests::supplied_domain_ratchet_refuses_new_unregistered_domain ... ok
+test formats::tests::type_without_fmt_doc_comment_not_a_format ... ok
+test gates::tests::alias_has_no_independent_run ... ok
+test formats::tests::repo_supplied_domains_match_ratchet ... ok
+test gates::tests::bead_records_plan_id ... ok
+test gates::tests::blob_names_derive_key_and_plain ... ok
+test gates::tests::closure_fail_without_kill_refuses_240 ... ok
+test gates::tests::closure_lists_registered_runs ... ok
+test gates::tests::closure_na_without_predeclared_refuses_240 ... ok
+test gates::tests::closure_pending_keeps_open ... ok
+test gates::tests::blobs_under_gate_dir ... ok
+test gates::tests::definition_digest_golden ... ok
+test gates::tests::dirty_tree_refuses_240 ... ok
+test gates::tests::closure_reads_a_real_repository ... ok
+test gates::tests::duplicate_gate_key_refused ... ok
+test gates::tests::duplicate_run_slot_refused ... ok
+test gates::tests::discipline_record_round_trips ... ok
+test gates::tests::export_is_append_only ... ok
+test gates::tests::forged_outputs_refuses_240 ... ok
+test gates::tests::gatedef_argv_refused ... ok
+test gates::tests::gates_sorted_by_id_and_runs ... ok
+test gates::tests::gates_toml_round_trips ... ok
+test gates::tests::host_arch_mismatch_refuses_240 ... ok
+test gates::tests::equal_record_not_rewritten ... ok
+test gates::tests::host_missing_row_refuses_240 ... ok
+test gates::tests::host_from_env ... ok
+test gates::tests::hosts_toml_validates ... ok
+test gates::tests::host_os_mismatch_refuses_240 ... ok
+test gates::tests::inputs_blobbed_plain_blake3 ... ok
+test gates::tests::measure_dirs_unique_for_one_clock_value ... ok
+test gates::tests::measure_doc_missing_refuses_240 ... ok
+test gates::tests::legal01_row_frozen ... ok
+test gates::tests::missing_blob_refuses_240 ... ok
+test gates::tests::measure_doc_noncanonical_refuses_240 ... ok
+test gates::tests::new_drift_record_is_not_dirty_but_edits_are ... ok
+test gates::tests::multiple_runs_need_explicit_scope ... ok
+test gates::tests::no_forestry_dependency ... ok
+test gates::tests::property_byte_flips_refuse_240 ... ok
+test gates::tests::ratio_must_be_reduced ... ok
+test gates::tests::notapplicable_needs_predeclared ... ok
+test gates::tests::record_binds_commit_tree_lock_xtask ... ok
+test gates::tests::record_binds_execution ... ok
+test gates::tests::record_decoder_is_exact ... ok
+test gates::tests::record_id_golden ... ok
+test gates::tests::record_binds_measurements ... ok
+test gates::tests::recover01_row_frozen ... ok
+test gates::tests::register_duplicate_refused_240 ... ok
+test gates::tests::register_field_change_after_record_refused ... ok
+test gates::tests::register_id_mismatch_refused ... ok
+test gates::tests::register_insert_after_first_run_refused_240 ... ok
+test gates::tests::register_inserts_sorted ... ok
+test gates::tests::register_legal01_run_slot ... ok
+test gates::tests::register_malformed_refused_240 ... ok
+test gates::tests::register_roll01_run_slot ... ok
+test gates::tests::register_run_slot ... ok
+test gates::tests::register_sbc01_run_slot ... ok
+test gates::tests::register_slot_change_after_record_refused ... ok
+test gates::tests::register_appends_slot ... ok
+test gates::tests::roll01_row_frozen ... ok
+test gates::tests::register_then_record_needs_commit ... ok
+test gates::tests::sbc01_row_frozen ... ok
+test gates::tests::security_scope_mismatch_refuses_240 ... ok
+test gates::tests::security_scope_tuple_frozen ... ok
+test gates::tests::seed_data04_discipline ... ok
+test gates::tests::seed_excludes_unstated ... ok
+test gates::tests::seed_fields_from_register ... ok
+test gates::tests::seed_geo02_parity ... ok
+test gates::tests::seed_item2_forty_three ... ok
+test gates::tests::seed_lift_sub01 ... ok
+test gates::tests::seed_set_is_plan_stated ... ok
+test gates::tests::seed_slice01 ... ok
+test gates::tests::seed_wp00_five ... ok
+test gates::tests::seed_wp03_four ... ok
+test gates::tests::seed_wp06_three ... ok
+test gates::tests::seed_wp06b_six ... ok
+test gates::tests::seed_wp08_six ... ok
+test gates::tests::seed_wp09_two ... ok
+test gates::tests::seed_wp11b_nine ... ok
+test gates::tests::seed_wp12_eight ... ok
+test gates::tests::seed_wp14_four ... ok
+test gates::tests::seed_wp16_nine ... ok
+test gates::tests::synthetic_reconciliation_refuses_259 ... ok
+test gates::tests::tree_mismatch_refuses_240 ... ok
+test gates::tests::verdict_fail_on_control_mismatch ... ok
+test gates::tests::run_numbering_increments ... ok
+test gates::tests::verdict_lower_only ... ok
+test gates::tests::verifier_accepts_a_valid_record ... ok
+test gates::tests::verdict_pass_rule ... ok
+test gates::tests::wrong_definition_refuses_240 ... ok
+test gates::tests::wrong_scope_refuses_240 ... ok
+test inflate::tests::corrupt_or_truncated_members_refuse ... ok
+test inflate::tests::crc32_check_value ... ok
+test inflate::tests::fixed_huffman_member_decodes ... ok
+test inflate::tests::malformed_deflate_refuses ... ok
+test inflate::tests::property_stored_round_trip ... ok
+test inflate::tests::tar_reads_gnu_pax_and_ustar_long_names ... ok
+test inflate::tests::zlib_stored_dynamic_and_header_flags_decode_alike ... ok
+test layers::tests::alias_reexport_back_edge_refused ... ok
+test gates::tests::verify_definition_at_record_commit ... ok
+test layers::tests::belief_imports_growth_edge_row_allowed ... ok
+test layers::tests::contracts_imports_woodflow_refused ... ok
+test layers::tests::edge_rows_state_same_layer_orders_only ... ok
+test layers::tests::every_layer_exercised ... ok
+test layers::tests::full_graph_flag_checks_the_fixture ... ok
+test layers::tests::full_m0_m4_graph_zero_findings ... ok
+test layers::tests::clean_graph_zero_violations ... ok
+test layers::tests::gate_measure_binds_layer_graph_digest ... ok
+test layers::tests::graph_edges_sorted_and_tagged ... ok
+test layers::tests::graph_golden_digest ... ok
+test layers::tests::graph_ingest_workspace_included ... ok
+test layers::tests::graph_is_p8_canonical ... ok
+test layers::tests::graph_records_524_edge ... ok
+test layers::tests::graph_targets_all_kinds_both_features ... ok
+test layers::tests::growth_m2_split_and_no_price_back_edges_refused_524 ... ok
+test layers::tests::k4_gym_module_imports_s1_refused ... ok
+test layers::tests::layer_graph_edge_verdict_524_on_back_edge ... ok
+test layers::tests::layer_graph_sorted_and_p8_canonical ... ok
+test layers::tests::layers_toml_sorted ... ok
+test layers::tests::lexer_skips_comments_and_literals_and_parses_use_trees ... ok
+test layers::tests::module_tree_follows_mod_declarations ... ok
+test layers::tests::no_lev_algebra_in_regime ... ok
+test layers::tests::property_layer_pairs_11x11 ... ok
+test layers::tests::qualified_back_edge_refused ... ok
+test layers::tests::regime_schedule_value_order_allowed ... ok
+test layers::tests::s0_cargo_cycle_refused ... ok
+test layers::tests::schedule_imports_value_refused ... ok
+test layers::tests::sealer_bin_e_imports_s1_allowed ... ok
+test layers::tests::unknown_layer_refused ... ok
+test layers::tests::unknown_path_refused ... ok
+test layers::tests::verify_build_edge_to_s1_refused ... ok
+test layers::tests::verify_lib_imports_ledger_refused ... ok
+test layers::tests::verify_normal_edge_to_s1_refused ... ok
+test layers::tests::verify_tests_target_is_t ... ok
+test layers::tests::woodflow_capital_order_allowed ... ok
+test layers::tests::woodflow_imports_capital_refused ... ok
+test layers::tests::woodflow_imports_market_allowed ... ok
+test licences::tests::altered_rider_refuses_269 ... ok
+test licences::tests::any_held_row_blocks_every_release_269 ... ok
+test licences::tests::approval_bytes_mismatch_refuses_269 ... ok
+test licences::tests::approval_file_missing_refuses_269 ... ok
+test licences::tests::archive_disposition_without_member_refuses_518 ... ok
+test licences::tests::archive_sha256_mismatch_refuses_518 ... ok
+test licences::tests::artifact_sha256_mismatch_refuses_269 ... ok
+test licences::tests::clean_rows_exit_0 ... ok
+test licences::tests::crate_read_from_cargo_home_cache ... ok
+test licences::tests::crate_sha256_is_lock_checksum ... ok
+test licences::tests::crlf_rider_refuses_269 ... ok
+test licences::tests::deny_fixture_crates_clean_with_their_rows ... ok
+test licences::tests::duplicate_target_refused ... ok
+test licences::tests::empty_m0_allowlist_refuses_269 ... ok
+test licences::tests::gzip_without_tar_refuses_269 ... ok
+test licences::tests::held_archive_refuses_269 ... ok
+test licences::tests::invalid_registry_refuses_269 ... ok
+test licences::tests::licence_at_root_passes ... ok
+test licences::tests::licence_under_single_top_dir_passes ... ok
+test licences::tests::license_file_member_read ... ok
+test licences::tests::listed_target_matching_bytes_exit_0 ... ok
+test licences::tests::m0_registry_is_version_1_no_rows ... ok
+test licences::tests::manifest_mit_over_rider_still_checked ... ok
+test licences::tests::member_sha256_mismatch_refuses_518 ... ok
+test licences::tests::missing_archive_row_refuses_518 ... ok
+test licences::tests::missing_crate_exits_5_no_code ... ok
+test licences::tests::missing_rider_refuses_269 ... ok
+test licences::tests::nested_licence_is_not_the_root_one ... ok
+test licences::tests::normalise_member_names ... ok
+test licences::tests::path_traversal_member_refused ... ok
+test licences::tests::property_slice_only ... ok
+test licences::tests::registry_row_round_trips ... ok
+test licences::tests::registry_shape_refused ... ok
+test licences::tests::repo_licence_sha256_is_not_refetched ... ok
+test licences::tests::restricted_party_refuses_269 ... ok
+test licences::tests::rider_constants_pinned ... ok
+test licences::tests::seven_zip_refuses_269 ... ok
+test licences::tests::tar_bz2_refuses_269 ... ok
+test licences::tests::tar_gz_passes ... ok
+test licences::tests::tar_pax_passes ... ok
+test licences::tests::tar_xz_refuses_269 ... ok
+test licences::tests::tar_zst_refuses_269 ... ok
+test licences::tests::two_licence_candidates_refuses_269 ... ok
+test licences::tests::two_top_dirs_no_root_licence_refuses_269 ... ok
+test licences::tests::unlisted_target_refuses_269 ... ok
+test licences::tests::uppercase_hex_refused ... ok
+test licences::tests::version_not_1_refused ... ok
+test licences::tests::zip_deflate_passes ... ok
+test licences::tests::zip_stored_passes ... ok
+test licences::tests::zip_with_other_compression_refuses_269 ... ok
+test lifts::tests::abbreviated_rev_and_blob_refused_529 ... ok
+test lifts::tests::analogue_not_yet_unlocked_needs_no_citation ... ok
+test lifts::tests::analogue_uncited_at_active_unlock_refuses_525 ... ok
+test lifts::tests::analogue_unlock_none_accepted ... ok
+test lifts::tests::bad_unlock_and_origin_refused ... ok
+test lifts::tests::bundle_retrieval_fills_mirror ... ok
+test lifts::tests::cargo_failed_classifies_exits ... ok
+test lifts::tests::changed_origin_byte_refuses_519 ... ok
+test lifts::tests::changed_target_byte_refuses_519 ... ok
+test lifts::tests::citation_tokens_need_word_boundaries ... ok
+test lifts::tests::clean_replay_passes ... ok
+test lifts::tests::control_altered_blob_observes_519 ... ok
+test lifts::tests::control_excluded_line_observes_519 ... ok
+test lifts::tests::control_failed_golden_makes_fail ... ok
+test lifts::tests::control_fixtures_observe_519_and_hold ... ok
+test lifts::tests::denominators_are_section_31_7 ... ok
+test lifts::tests::drift_fixture_l01_changes_one_target_byte ... ok
+test lifts::tests::drift_fixture_l02_changes_one_target_byte ... ok
+test lifts::tests::drift_fixture_l03_changes_one_target_byte ... ok
+test lifts::tests::drift_fixture_l04_changes_one_target_byte ... ok
+test lifts::tests::drift_fixture_l06_changes_one_target_byte ... ok
+test lifts::tests::drift_fixture_l08_changes_one_target_byte ... ok
+test lifts::tests::duplicate_lift_id_refused ... ok
+test lifts::tests::edits_applied_in_order ... ok
+test lifts::tests::example_golden_uses_crates_paths ... ok
+test lifts::tests::excluded_line_fixture_keeps_origin_line_506 ... ok
+test lifts::tests::excluded_line_survives_refuses_519 ... ok
+test lifts::tests::excluded_range_applied ... ok
+test lifts::tests::excluded_range_overlap_refused ... ok
+test lifts::tests::five_analogue_rows_seeded ... ok
+test lifts::tests::gate_controls_are_real_fixtures ... ok
+test lifts::tests::generator_digest_mismatch_unmet_519 ... ok
+test lifts::tests::generator_missing_unmet_519 ... ok
+test lifts::tests::generator_not_canonical_or_wrong_keys_unmet_519 ... ok
+test lifts::tests::generator_row_met_when_digest_is_origin_json ... ok
+test lifts::tests::generator_rows_in_json_report ... ok
+test lifts::tests::golden_build_limits_optimization_overrides_to_the_test_and_its_dependencies ... ok
+test lifts::tests::golden_build_runner_refusal_is_unchecked_not_drift ... ok
+test lifts::tests::golden_cargo_build_error_still_refuses_519 ... ok
+test lifts::tests::golden_cases_at_another_denominator_unmet ... ok
+test lifts::tests::golden_failure_refuses_519 ... ok
+test lifts::tests::golden_pass_reported ... ok
+test lifts::tests::golden_two_tests_ran_refuses_519 ... ok
+test lifts::tests::golden_unreachable_is_unchecked_not_pass ... ok
+test lifts::tests::golden_zero_tests_ran_refuses_519 ... ok
+test lifts::tests::header_mismatch_refuses_519_on_each_line ... ok
+test lifts::tests::header_rebuilt_from_row ... ok
+test lifts::tests::hunk_context_differs_refuses_519 ... ok
+test lifts::tests::init_mirror_creates_reuses_and_repairs ... ok
+test lifts::tests::l01_generator_json_matches_origin ... ok
+test lifts::tests::l01_golden_files_p8_canonical ... ok
+test lifts::tests::l01_vector_file_sha256_pinned ... ok
+test lifts::tests::l02_generator_json_matches_origin ... ok
+test lifts::tests::l02_generator_mismatch_unmet_519 ... ok
+test lifts::tests::l02_golden_files_p8_canonical ... ok
+test lifts::tests::l02_patches_prefix_only ... ok
+test lifts::tests::l02_replays_to_the_real_targets ... ok
+test lifts::tests::l02_row_registered ... ok
+test lifts::tests::l02_sum_result_is_dd_left_to_right ... ok
+test lifts::tests::l03_generator_json_matches_origin ... ok
+test lifts::tests::l03_golden_files_p8_canonical ... ok
+test lifts::tests::l04_excluded_absent ... ok
+test lifts::tests::l04_generator_json_matches_origin ... ok
+test lifts::tests::l04_generator_mismatch_unmet_519 ... ok
+test lifts::tests::l04_golden_files_p8_canonical ... ok
+test lifts::tests::l04_hardening_use_crate_becomes_super ... ok
+test lifts::tests::l04_patches_declared_transforms_only ... ok
+test lifts::tests::l04_replays_to_the_real_targets ... ok
+test lifts::tests::l04_row_registered ... ok
+test lifts::tests::l05_drift_fixtures_change_one_byte_each ... ok
+test lifts::tests::l05_generator_json_matches_origin ... ok
+test lifts::tests::l05_golden_files_p8_canonical ... ok
+test lifts::tests::l05_golden_requires_six_predicates_and_nine_fixtures ... ok
+test lifts::tests::l05_missing_due_row_cannot_measure_a_subset ... ok
+test lifts::tests::l05_origin_path_unresolved_refuses_519 ... ok
+test lifts::tests::l05_patches_change_one_prefix_each ... ok
+test lifts::tests::l05_row_registered ... ok
+test lifts::tests::l05_targets_replay_from_origin_blobs ... ok
+test lifts::tests::l05_unverified_pin_records_fail_529 ... ok
+test lifts::tests::l06_excluded_ranges_complement_kept ... ok
+test lifts::tests::l06_generator_json_matches_origin ... ok
+test lifts::tests::l06_generator_mismatch_unmet_519 ... ok
+test lifts::tests::l06_golden_files_p8_canonical ... ok
+test lifts::tests::l06_patches_declared_transforms_only ... ok
+test lifts::tests::l06_replays_to_the_real_target ... ok
+test lifts::tests::l06_row_registered ... ok
+test lifts::tests::l08_replays_to_the_real_target ... ok
+test lifts::tests::l08_row_registered ... ok
+test lifts::tests::lift_file_path_unresolved_refuses_519 ... ok
+test lifts::tests::lift_flag_checks_only_named_rows ... ok
+test lifts::tests::lifts_toml_round_trips ... ok
+test lifts::tests::m0_analogue_citations_written ... ok
+test lifts::tests::measure_blob_read_by_full_path ... ok
+test lifts::tests::measure_doc_absent_without_env ... ok
+test lifts::tests::measure_doc_is_canonical_p8 ... ok
+test lifts::tests::measure_doc_written_when_env_set ... ok
+test lifts::tests::measure_generator_results_row ... ok
+test lifts::tests::measure_inputs_list_every_patch_and_target ... ok
+test lifts::tests::measure_inputs_list_golden_files ... ok
+test lifts::tests::measure_n_equals_sum_of_denominators ... ok
+test lifts::tests::measure_results_one_row_per_check_per_lift ... ok
+test lifts::tests::multi_file_lift_one_file_row_each ... ok
+test lifts::tests::no_corpus_no_generator_row ... ok
+test lifts::tests::owen_own_seed_stable_two_runs_two_thread_counts ... ok
+test lifts::tests::partial_mirror_offline_requires_both_source_and_licence_and_preserves_drift ... ok
+test lifts::tests::patch_name_hash_mismatch_refuses_519 ... ok
+test lifts::tests::patches_name_different_targets_refused_519 ... ok
+test lifts::tests::planted_xtask_blake3_byte_change_refuses_519 ... ok
+test lifts::tests::property_replay_is_deterministic_and_every_flip_is_found ... ok
+test lifts::tests::real_lock_pins_every_lift_at_the_frankensim_remote_ref ... ok
+test lifts::tests::real_registry_offline_is_unchecked_and_never_passes ... ok
+test lifts::tests::register_m0_slot_before_first_record ... ok
+test lifts::tests::rev_off_the_pin_refuses_519_and_no_row_is_candidate ... ok
+test lifts::tests::unchecked_lift_writes_no_document ... ok
+test lifts::tests::unverified_origin_reports_candidate ... ok
+test lifts::tests::unverified_pin_records_fail_529 ... ok
+test lifts::tests::unverified_with_origin_flag_is_candidate ... ok
+test lifts::tests::verdict_fail_on_control_miss ... ok
+test lifts::tests::verdict_fail_on_unmet_result ... ok
+test layers::tests::gate_measure_controls_in_order has been running for over 60 seconds
+test lifts::tests::verdict_pass_when_all_met ... ok
+test mcp_clusters::tests::admin_excluded_first ... ok
+test mcp_clusters::tests::cluster_cap_violation_fails ... ok
+test mcp_clusters::tests::declared_cluster_must_equal_computed ... ok
+test mcp_clusters::tests::exclusion_required_set ... ok
+test mcp_clusters::tests::forest_fixture_7_7_7 ... ok
+test mcp_clusters::tests::grant_args_never_projected ... ok
+test mcp_clusters::tests::gym_qualify_lands_in_gym_act ... ok
+test mcp_clusters::tests::kind_split_read_act ... ok
+test mcp_clusters::tests::meta_tools_count_toward_40 ... ok
+test mcp_clusters::tests::mirror_and_campaign_rows_must_be_excluded ... ok
+test mcp_clusters::tests::numbered_blocks_of_seven ... ok
+test mcp_clusters::tests::one_profile_per_row ... ok
+test mcp_clusters::tests::profile_cap_violation_fails ... ok
+test mcp_clusters::tests::profile_table_mismatch_fails ... ok
+test mcp_clusters::tests::projection_deterministic ... ok
+test mcp_clusters::tests::prop_metamorphic_excluded_and_rename_invariance ... ok
+test mcp_clusters::tests::prop_random_registries_caps_and_no_tool_lost ... ok
+test mcp_clusters::tests::robot_docs_are_resources ... ok
+test mcp_clusters::tests::root_rows_own_cluster ... ok
+test mcp_clusters::tests::small_subnouns_pack_into_parent ... ok
+test mcp_clusters::tests::substrate_rows_pack ... ok
+test names::tests::adr_quotes_rejected_name ... ok
+test names::tests::fforestd_reserved_fails ... ok
+test names::tests::m0_ingest_bin_passes ... ok
+test names::tests::m0_packages_pass ... ok
+test names::tests::m2_worker_bin_passes_at_m2_only ... ok
+test names::tests::own_source_passes_scan ... ok
+test names::tests::planted_ffor_crate_fails ... ok
+test names::tests::planted_ffor_ref_fails ... ok
+test names::tests::product_without_prefix_fails ... ok
+test names::tests::property_name_shape ... ok
+test names::tests::scan_set_is_tracked_shipped_files ... ok
+test names::tests::string_arm_refuses_523 ... ok
+test names::tests::tooling_other_than_xtask_fails ... ok
+test names::tests::unlisted_bin_fails ... ok
+test names::tests::xtask_tooling_passes ... ok
+test p8::tests::es2015_midpoint_uses_even_decimal_significand ... ok
+test p8::tests::es2015_number_forms ... ok
+test p8::tests::lenient_parse_reads_tool_json ... ok
+test p8::tests::p8_float_engine_matches_core_bytes_and_v8_oracle ... ok
+test p8::tests::p8_golden_137_bytes ... ok
+test p8::tests::p8_i128_quoted ... ok
+test p8::tests::p8_minus_zero ... ok
+test p8::tests::p8_rejects_noncanonical_218 ... ok
+test p8::tests::round_trip_property ... ok
+test partners::tests::committed_m0_partners_toml_is_empty_and_clean ... ok
+test partners::tests::enforces_dependents_lead_time_grants_and_ratification_rules ... ok
+test pins::tests::abbreviated_tag_only_and_missing_tree_refuse_529 ... ok
+test pins::tests::asupersync_unpinned_518 ... ok
+test pins::tests::bundle_file_missing_refuses_529 ... ok
+test pins::tests::bundle_sha256_checked_before_verify ... ok
+test pins::tests::bundle_tree_mismatch_refuses_529 ... ok
+test pins::tests::crates_family_marks_suite_package ... ok
+test pins::tests::ed25519_unpinned_518 ... ok
+test pins::tests::exact_pin_from_row_passes ... ok
+test pins::tests::export_ignore_and_export_subst_revs_refuse_518 ... ok
+test pins::tests::git_package_matching_no_row_refuses_518 ... ok
+test pins::tests::git_rev_row_without_fallback_refuses_518 ... ok
+test pins::tests::manifest_lines_are_found ... ok
+test pins::tests::nix_and_ed25519_dependency_without_row_refuses_518 ... ok
+test pins::tests::nix_unpinned_518_and_row_pin_read_passes ... ok
+test pins::tests::offline_remote_ref_exits_5 ... ok
+test pins::tests::owner_pins_accept_push_or_bundle ... ok
+test pins::tests::path_to_sibling_working_tree_refuses_518 ... ok
+test pins::tests::property_retrievable_iff_reachable_and_tree_matches ... ok
+test pins::tests::pushed_branch_commit_passes ... ok
+test pins::tests::real_tree_offline_ff_sim_00_unchecked_and_passes_p1 ... ok
+test pins::tests::remote_tree_mismatch_refuses_529 ... ok
+test pins::tests::sha256_object_format_repo_passes ... ok
+test pins::tests::suite_path_outside_worker_fsim_refuses_518 ... ok
+test pins::tests::unpinned_suite_version_refuses_518 ... ok
+test pins::tests::unreachable_commit_no_bundle_refuses_529 ... ok
+test pins::tests::unregistered_git_rev_refuses_518 ... ok
+test pins::tests::unverified_row_reported_candidate_and_never_admitted ... ok
+test pins::tests::vendor_file_edited_or_mode_changed_refuses_518 ... ok
+test pins::tests::vendor_tree_id_matches_passes ... ok
+test pins::tests::verified_bundle_passes_from_the_delivery_dir ... ok
+test pins::tests::worker_path_into_unlisted_vendor_dir_refuses_518 ... ok
+test planted::tests::a_changed_build_environment_bypasses_registry_copies ... ok
+test planted::tests::an_incomplete_registry_copy_is_discarded_before_cargo_runs ... ok
+test planted::tests::both_515_arms_planted ... ok
+test planted::tests::codes_in_order_of_first_appearance ... ok
+test planted::tests::edit_grammar ... ok
+test planted::tests::every_fixture_applies_to_the_clean_tree ... ok
+test planted::tests::every_listed_negative_has_a_fixture ... ok
+test planted::tests::expect_toml_parses ... ok
+test planted::tests::fixture_build_isolates_verifier_dependencies_and_both_cargo_directories ... ok
+test planted::tests::forbidden_feature_fixture_enables_nightly_outcome_try ... ok
+test planted::tests::lift_cache_excludes_both_workspaces_and_embedded_golden_inputs ... ok
+test planted::tests::nonzero_exit_is_first_failing_step ... ok
+test planted::tests::origin_ids_are_deterministic ... ok
+test planted::tests::owning_code_asserted ... ok
+test planted::tests::pending_never_counts_as_pass ... ok
+test planted::tests::pending_with_closed_owner_fails_exit_8 ... ok
+test planted::tests::pending_with_open_owner_reports_pending ... ok
+test planted::tests::plants_decode_as_intended ... ok
+test planted::tests::positive_controls_need_every_step_zero ... ok
+test planted::tests::registry_copies_are_private_and_never_supply_a_workspace_package ... ok
+test planted::tests::results_ndjson_line_per_fixture ... ok
+test planted::tests::runs_ci_steps_1_2_and_owning_workspace_tests ... ok
+test planted::tests::scratch_copy_is_the_clean_tree_less_archives ... ok
+test planted::tests::scratch_files_are_replaced_never_written_through ... ok
+test planted::tests::tree_files_ignores_parent_git_when_nested_in_ignored_dir ... ok
+test programs::tests::committed_programs_toml_passes_and_matches_plan_table ... ok
+test programs::tests::rejects_unknown_key_bad_outcome_bad_target_and_unadmitted_qualified ... ok
+test r#gen::claim_ceiling::tests::cell_rules ... ok
+test r#gen::claim_ceiling::tests::derived_from_is_row_sha256 ... ok
+test r#gen::claim_ceiling::tests::deterministic_output ... ok
+test r#gen::claim_ceiling::tests::hand_edit_claim_ceiling_fails ... ok
+test r#gen::claim_ceiling::tests::noclaim_flags_row_yields_none ... ok
+test r#gen::claim_ceiling::tests::untranslatable_cell_refuses ... ok
+test r#gen::schema_fences::tests::missing_example_fails ... ok
+test r#gen::schema_fences::tests::missing_mistake_fails ... ok
+test r#gen::schema_fences::tests::schema_fences_extracted ... ok
+test r#gen::schema_fences::tests::stale_schema_fences_528 ... ok
+test r#gen::schema_fences::tests::unresolved_anchor_fails_218 ... ok
+test r#gen::tests::committed_surface_matches_registry_and_adapters ... ok
+test r#gen::tests::generation_has_no_host_path_or_clock_inputs ... ok
+test r#gen::tests::generator_does_not_advertise_unimplemented_protocols ... ok
+test refusals::tests::alt_exits_only_507_571 ... ok
+test refusals::tests::appendix_fixture_records_its_source ... ok
+test refusals::tests::appendix_parsing ... ok
+test refusals::tests::block_157_in_p3a ... ok
+test refusals::tests::blocks_seeded ... ok
+test refusals::tests::codes_are_strings ... ok
+test refusals::tests::data_lane_matches_app_i ... ok
+test refusals::tests::data_lane_rows_round_trip ... ok
+test refusals::tests::decided_rows_seeded ... ok
+test refusals::tests::fix_cmd_templates_exact ... ok
+test refusals::tests::import_reseeds_the_committed_registry ... ok
+test refusals::tests::named_rows_present ... ok
+test refusals::tests::no_rows_550_555_559 ... ok
+test refusals::tests::owner_fields_single_writer ... ok
+test refusals::tests::planted_alt_exit_1_exits_8 ... ok
+test refusals::tests::planted_code_in_no_spine_block_exits_8 ... ok
+test refusals::tests::planted_code_in_reserved_block_exits_8 ... ok
+test refusals::tests::planted_data_lane_negatives_exit_8 ... ok
+test refusals::tests::planted_duplicate_exits_8 ... ok
+test refusals::tests::planted_exit_10_exits_8 ... ok
+test refusals::tests::planted_exit_1_exits_8 ... ok
+test refusals::tests::planted_live_552_exits_8 ... ok
+test refusals::tests::planted_live_555_exits_8 ... ok
+test refusals::tests::planted_live_row_named_retired_exits_8 ... ok
+test refusals::tests::planted_live_tombstone_collision_exits_8 ... ok
+test refusals::tests::planted_retired_by_missing_target_exits_8 ... ok
+test refusals::tests::planted_retired_by_retired_target_exits_8 ... ok
+test refusals::tests::planted_wrong_owner_block_exits_8 ... ok
+test refusals::tests::prop_owner_mutation_flips_block_check ... ok
+test refusals::tests::registry_is_clean ... ok
+test refusals::tests::registry_matches_appendix_i ... ok
+test refusals::tests::registry_order_independence ... ok
+test refusals::tests::retired_rows_have_pointers ... ok
+test refusals::tests::retry_fields ... ok
+test refusals::tests::retryable_defaults ... ok
+test refusals::tests::row_410_completed ... ok
+test refusals::tests::row_full_round_trips ... ok
+test refusals::tests::row_retired_and_alt_exits_fixtures_round_trip ... ok
+test refusals::tests::rows_275_276 ... ok
+test refusals::tests::text_fields_filled ... ok
+test refusals::tests::tombstone_retired_by ... ok
+test registries::asks::tests::asks_all_drafted_initially ... ok
+test registries::asks::tests::asks_bad_needed_refused_218 ... ok
+test registries::asks::tests::asks_bad_status_refused_218 ... ok
+test registries::asks::tests::asks_cell_mismatch_fails ... ok
+test registries::asks::tests::asks_cells_match_plan ... ok
+test registries::asks::tests::asks_decided_cells_written ... ok
+test registries::asks::tests::asks_duplicate_id_refused_218 ... ok
+test registries::asks::tests::asks_expansion_roundtrip ... ok
+test registries::asks::tests::asks_extra_id_refused_528 ... ok
+test registries::asks::tests::asks_inline_table_refused_527 ... ok
+test registries::asks::tests::asks_landed_requires_full_rev_218 ... ok
+test registries::asks::tests::asks_missing_fsim10_refused_528 ... ok
+test registries::asks::tests::asks_patch_sha256_shape_218 ... ok
+test registries::asks::tests::asks_real_register_clean ... ok
+test registries::asks::tests::asks_sent_requires_time_218 ... ok
+test registries::asks::tests::asks_split_rule_needed_values ... ok
+test registries::asks::tests::asks_split_rule_positional ... ok
+test registries::asks::tests::asks_table_expands_to_34_ids ... ok
+test registries::asks::tests::twin_of_names_fmt_ask_1_row_and_unknown_refuses_539 ... ok
+test registries::tests::active_m0_due_path_absent_passes ... ok
+test registries::tests::active_m1_m0_path_absent_exits_528 ... ok
+test registries::tests::bead_tables_not_checked ... ok
+test registries::tests::clean_tree_exits_0 ... ok
+test registries::tests::crs_toml_row_needs_13_4_citation ... ok
+test registries::tests::dash_milestone_gate_stays_pending ... ok
+test registries::tests::due_registry_missing_after_milestone_528 ... ok
+test registries::tests::existing_unlisted_file_needs_h1_row ... ok
+test registries::tests::fa_tables_not_flagged ... ok
+test registries::tests::gate_measure_clean_counts ... ok
+test layers::tests::gate_measure_controls_in_order ... ok
+test registries::tests::gate_measure_control_wrong_code_fails_record has been running for over 60 seconds
+test registries::tests::gate_measure_controls_in_order has been running for over 60 seconds
+test registries::tests::gate_measure_control_wrong_code_fails_record ... ok
+test registries::tests::gate_measure_doc_is_p8_canonical ... ok
+test registries::tests::gate_row_without_section_36_gate_fails_528 ... ok
+test registries::tests::gate_without_row_528_after_exit ... ok
+test registries::tests::gate_without_row_pending_while_active ... ok
+test registries::tests::gates_row_not_in_register_exits_528 ... ok
+test registries::tests::gen_table_stale_exits_528 ... ok
+test registries::tests::h1_row_without_owner_citation_exits_8 ... ok
+test registries::tests::index_pairs_expand_ranges_and_skip_prose ... ok
+test registries::tests::one_case_per_gen_table ... ok
+test registries::tests::owner_cell_parsing ... ok
+test registries::tests::part_register_line_missing_from_root_exits_528 ... ok
+test registries::tests::plan_row_without_registry_row_exits_8 ... ok
+test registries::tests::property_every_h1_row_needs_its_owner_citation ... ok
+test registries::tests::register_helpers_match_assemble_plan ... ok
+test registries::tests::registry_row_without_catalogue_row_exits_8 ... ok
+test registries::tests::report_prints_what_check_command_printed ... ok
+test registries::tests::seeded_commit1_rows_compare_clean ... ok
+test registries::tests::tally_counts_each_comparison ... ok
+test registries::tests::uncatalogued_literal_path_exits_8 ... ok
+test registries::tests::uncited_registry_file_exits_8 ... ok
+test registries::tests::unregistered_gate_fails_528_after_milestone ... ok
+test registries::tests::unregistered_gate_pending_at_or_before_milestone ... ok
+test registries::tests::whole_section_reference_covers_subsections ... ok
+test runtime_ids::tests::absent_workspaces_skipped ... ok
+test runtime_ids::tests::admitted_ff_as_00_one_id_passes ... ok
+test runtime_ids::tests::admitted_ff_as_00_two_ids_refuses_515 ... ok
+test runtime_ids::tests::admitted_ff_as_00_zero_ids_refuses_515 ... ok
+test runtime_ids::tests::candidate_ff_as_00_zero_ids_passes ... ok
+test runtime_ids::tests::candidate_two_ids_still_refuses_515 ... ok
+test runtime_ids::tests::clean_main_and_ingest_pass ... ok
+test runtime_ids::tests::fa02_slot_registered_before_run ... ok
+test runtime_ids::tests::fa_normalised_name_refuses_563 ... ok
+test runtime_ids::tests::fa_package_refuses_563 ... ok
+test runtime_ids::tests::fa_repo_source_refuses_563 ... ok
+test runtime_ids::tests::feature_mismatch_refuses_518 ... ok
+test runtime_ids::tests::fsqlite_in_main_refuses_515 ... ok
+test runtime_ids::tests::gate_fa_02_clean_tree_zero_fa_packages ... ok
+test runtime_ids::tests::gate_fa_02_fa_dash_in_market_refuses_563 ... ok
+test runtime_ids::tests::gate_fa_02_fa_exact_name_refuses_563 ... ok
+test runtime_ids::tests::gate_fa_02_fa_in_ingest_lock_refuses_563 ... ok
+test runtime_ids::tests::gate_fa_02_fa_repo_source_refuses_563 ... ok
+test runtime_ids::tests::gate_fa_02_fa_transitive_refuses_563 ... ok
+test runtime_ids::tests::gate_fa_02_lookalike_names_pass ... ok
+test runtime_ids::tests::gate_fa_02_measure_document_canonical has been running for over 60 seconds
+test registries::tests::gate_measure_controls_in_order ... ok
+test runtime_ids::tests::ingest_two_runtimes_refuses_515 ... ok
+test runtime_ids::tests::json_report_is_p8 ... ok
+test runtime_ids::tests::normalised_fa_names_refuse_563 ... ok
+test runtime_ids::tests::origin_mismatch_refuses_518 ... ok
+test runtime_ids::tests::parse_metadata_round_trips_the_fixture_shape ... ok
+test runtime_ids::tests::prop_fa_match_is_name_or_source ... ok
+test runtime_ids::tests::property_id_count_and_unrelated_package_metamorphic ... ok
+test runtime_ids::tests::report_names_paths ... ok
+test runtime_ids::tests::second_runtime_in_main_refuses_515 ... ok
+test runtime_ids::tests::version_mismatch_refuses_518 ... ok
+test schedule::agreements::props::due_and_late_consistent ... ok
+test schedule::agreements::tests::agreement_not_inside_coding_bead ... ok
+test schedule::agreements::tests::as_of_printed_and_passed_to_model ... ok
+test schedule::agreements::tests::capability_dependent_expanded ... ok
+test schedule::agreements::tests::due_date_is_requested_plus_p90 ... ok
+test schedule::agreements::tests::every_row_listed_not_only_late ... ok
+test schedule::agreements::tests::late_flag_strictly_past_due ... ok
+test schedule::agreements::tests::late_row_lists_dependent_p90_shift ... ok
+test schedule::agreements::tests::ratified_row_shift_is_zero ... ok
+test schedule::agreements::tests::report_dates_marked_forecast ... ok
+test schedule::agreements::tests::sought_row_on_clock ... ok
+test schedule::agreements::tests::zero_rows_is_valid_reported_state ... ok
+test schedule::tests::bottleneck_is_largest_queue_wait_on_critical_path ... ok
+test schedule::tests::bottleneck_shares_sum_to_one ... ok
+test schedule::tests::capability_dependent_expands_to_beads ... ok
+test schedule::tests::caps_limit_concurrency ... ok
+test schedule::tests::closed_beads_with_blockers_are_not_rescheduled ... ok
+test schedule::tests::conditional_draw_exceeds_elapsed ... ok
+test schedule::tests::constant_durations_give_three_times_the_longest_chain ... ok
+test schedule::tests::dates_labelled_forecasts ... ok
+test schedule::tests::day0_is_root_commit_utc_date ... ok
+test schedule::tests::edge_kind_from_metadata ... ok
+test schedule::tests::edge_without_kind_counts_technical ... ok
+test schedule::tests::labels_p50_p90_res_read ... ok
+test schedule::tests::legal_node_past_p90_moves_dependents ... ok
+test schedule::tests::lognormal_median_and_p90_match ... ok
+test schedule::tests::milestone_date_is_closer_finish ... ok
+test schedule::tests::missing_labels_use_defaults_and_listed_unestimated ... ok
+test schedule::tests::missing_res_counts_as_agent ... ok
+test schedule::tests::missing_schedule_key_exits_8_naming_it ... ok
+test schedule::tests::now_is_the_latest_tracker_timestamp_and_beads_start_no_earlier ... ok
+test schedule::tests::partner_and_calendar_uncapped ... ok
+test schedule::tests::partner_node_uses_no_agent_capacity ... ok
+test schedule::tests::ratified_row_adds_no_delay ... ok
+test schedule::tests::refit_needs_ten_closed_beads ... ok
+test schedule::tests::refit_never_edits_labels ... ok
+test schedule::tests::refit_observed_from_later_of_created_and_last_blocker_close ... ok
+test schedule::tests::refit_scales_p50_and_sets_p90 ... ok
+test schedule::tests::report_has_p10_p50_p90_per_milestone ... ok
+test schedule::tests::report_records_seed_and_schedule_sha256 ... ok
+test schedule::tests::rework_only_on_technical_edges ... ok
+test schedule::tests::rework_q_above_one_refuses_218 ... ok
+test schedule::tests::rework_q_not_reduced_refuses_218 ... ok
+test schedule::tests::rework_q_reduced_ok ... ok
+test schedule::tests::seed_reproduces_report ... ok
+test schedule::tests::splitmix64_known_answer ... ok
+test schedule::tests::ties_broken_by_plan_id ... ok
+test seal::tests::attacks_toml::duplicate_id_218 ... ok
+test seal::tests::attacks_toml::duplicate_toml_key_rejected ... ok
+test seal::tests::attacks_toml::fixture_sha_mismatch_218 ... ok
+test seal::tests::attacks_toml::missing_row_528 ... ok
+test seal::tests::attacks_toml::non_relative_fixture_218 ... ok
+test seal::tests::attacks_toml::outside_subset_527 ... ok
+test seal::tests::attacks_toml::parses_twenty_toy_rows ... ok
+test seal::tests::attacks_toml::row_digest_derive_key ... ok
+test seal::tests::attacks_toml::rows_sorted_by_id ... ok
+test seal::tests::attacks_toml::unknown_predicate_218 ... ok
+test seal::tests::attacks_toml::unsorted_ids_218 ... ok
+test seal::tests::check_seal::deterministic ... ok
+test seal::tests::check_seal::runs_as_unprivileged_account ... ok
+test seal::tests::check_seal::t12_wrong_caller ... ok
+test seal::tests::check_seal::t13_t16_canary_scan ... ok
+test seal::tests::check_seal::t19_planted_secret_slot_fails ... ok
+test seal::tests::check_seal::wrong_account_330 ... ok
+test seal::tests::session::codec_roundtrip ... ok
+test seal::tests::session::digest_derive_key ... ok
+test sha1::tests::fips_vectors ... ok
+test sha1::tests::git_blob_id ... ok
+test sha256::tests::padding_boundaries_match_hashlib ... ok
+test sha256::tests::sha256_fips_vectors ... ok
+test sha256::tests::sha256_vs_shasum_10k ... ok
+test stack::tests::abbreviated_git_id_refused_529 ... ok
+test stack::tests::absent_host_tool_reported_absent ... ok
+test stack::tests::admitted_binary_missing_digest_refuses_518 ... ok
+test stack::tests::archive_disposition_requires_member_fields ... ok
+test stack::tests::archive_licence_schema_round_trips ... ok
+test stack::tests::candidate_binary_omits_digests ... ok
+test stack::tests::candidate_consume_without_lock_line_passes ... ok
+test stack::tests::candidate_tool_omits_sum ... ok
+test stack::tests::crates_round_trip ... ok
+test stack::tests::digest_domains_golden ... ok
+test stack::tests::duplicate_row_refused ... ok
+test stack::tests::enum_spelling_golden ... ok
+test stack::tests::exit_condition_by_closure ... ok
+test stack::tests::ff_fa_00_binds_source_binary_exit_table ... ok
+test stack::tests::ff_fa_00_unverified_candidate ... ok
+test stack::tests::ff_nix_00_absent_until_owner_pin ... ok
+test stack::tests::ff_sim_00_unverified_candidate ... ok
+test stack::tests::ff_sql_00_confined_two_modules ... ok
+test stack::tests::git_rows_full_commit_and_tree ... ok
+test stack::tests::golden_consume_round_trips ... ok
+test stack::tests::golden_data_round_trips ... ok
+test stack::tests::golden_ff_ed25519_00_round_trips ... ok
+test stack::tests::golden_ff_nix_00_round_trips ... ok
+test stack::tests::golden_lift_round_trips ... ok
+test stack::tests::golden_oracle_round_trips ... ok
+test stack::tests::golden_pattern_round_trips ... ok
+test stack::tests::golden_worker_round_trips ... ok
+test stack::tests::inline_table_refused_527 ... ok
+test stack::tests::licence_ruling_null ... ok
+test stack::tests::metadata_only_admission_refuses_518 ... ok
+test stack::tests::missing_consume_lock_line_refuses_518 ... ok
+test stack::tests::no_fabricated_cas_evidence ... ok
+test stack::tests::oracle_binds_version_and_digest ... ok
+test stack::tests::oracle_run_without_sum_refuses_526 ... ok
+test stack::tests::pin_group_mismatch_refused ... ok
+test stack::tests::prop_round_trip_and_digit_flip ... ok
+test stack::tests::real_lock_is_clean ... ok
+test stack::tests::row_set_matches_decision ... ok
+test stack::tests::tool_version_checked_when_sum_absent ... ok
+test stack::tests::unknown_fields_listed ... ok
+test stack::tests::unverified_with_admitted_refused ... ok
+test stack::tests::uppercase_git_id_refused ... ok
+test stack::tests::wrong_tool_digest_refuses_526 ... ok
+test toml::canonical_number_tests::float_ties_follow_p8_round_to_even ... ok
+test toml::prop::corpus_shortest_decimal_tie_uses_even_significand ... ok
+test toml::prop::prop_canonical_idempotent ... ok
+test toml::prop::prop_metamorphic_excluded_construct_refuses_at_inserted_line ... ok
+test toml::prop::prop_round_trip ... ok
+test toml::prop::prop_two_reader_agreement_digest ... ok
+test toml::tests::array_subtable_binds_last_element ... ok
+test toml::tests::array_table_collision_refused ... ok
+test toml::tests::binary_integer_refused ... ok
+test toml::tests::canonical_arrays_one_line ... ok
+test toml::tests::canonical_escapes_p8_set_only ... ok
+test toml::tests::canonical_float_p8_vectors ... ok
+test toml::tests::canonical_integral_float_gets_dot_zero ... ok
+test toml::tests::canonical_keeps_dotted_key_spelling ... ok
+test toml::tests::canonical_keeps_file_order ... ok
+test toml::tests::canonical_lf_single_final_newline ... ok
+test toml::tests::canonical_literal_string_becomes_basic ... ok
+test toml::tests::canonical_no_comments_or_blank_lines ... ok
+test toml::tests::corpus_is_complete ... ok
+test toml::tests::digit_separator_refused ... ok
+test toml::tests::dotted_and_header_conflicts_refused ... ok
+test toml::tests::duplicate_key_refused ... ok
+test toml::tests::duplicate_table_refused ... ok
+test toml::tests::golden_canonical_idempotent ... ok
+test toml::tests::golden_parse_canonical_equals_parse ... ok
+test toml::tests::hex_integer_refused ... ok
+test toml::tests::inf_refused ... ok
+test toml::tests::inline_table_refused ... ok
+test toml::tests::invalid_utf8_refused ... ok
+test toml::tests::leading_plus_float_refused ... ok
+test toml::tests::leading_plus_integer_refused ... ok
+test toml::tests::minus_inf_refused ... ok
+test toml::tests::multiline_array_trailing_comma_and_comments_ok ... ok
+test toml::tests::multiline_basic_refused ... ok
+test toml::tests::multiline_literal_refused ... ok
+test toml::tests::nan_refused ... ok
+test toml::tests::no_silent_repair ... ok
+test toml::tests::number_edges ... ok
+test toml::tests::octal_integer_refused ... ok
+test toml::tests::plus_inf_refused ... ok
+test toml::tests::quoted_date_is_string ... ok
+test toml::tests::quoted_key_refused ... ok
+test toml::tests::reader_copies_identical ... ok
+test toml::tests::registry_minimal_round_trips ... ok
+test toml::tests::registry_reader_is_std_only ... ok
+test toml::tests::string_and_line_edges ... ok
+test toml::tests::unquoted_date_refused ... ok
+test toml::tests::unquoted_datetime_refused ... ok
+test toml::tests::unquoted_time_refused ... ok
+test toml::tests::violation_names_file_line_and_construct ... ok
+test toml::tests::xtask_has_no_forestry_dependency ... ok
+test toml::tests::xtask_toml_same_527_cases ... ok
+test toml::tests::xtask_toml_same_canonical_bytes ... ok
+test verbs::tests::act_rows_exact ... ok
+test verbs::tests::alias_citation_resolves ... ok
+test verbs::tests::anchor_is_admin_and_mcp_excluded ... ok
+test verbs::tests::anchor_runs_as_ledger_operator ... ok
+test verbs::tests::arg_id_kind_optional_parses ... ok
+test verbs::tests::bundle_arg_is_path ... ok
+test verbs::tests::citation_words_stop_at_flag_or_placeholder ... ok
+test verbs::tests::cluster_not_listed_refused ... ok
+test verbs::tests::cluster_set_is_31_values ... ok
+test verbs::tests::dangling_verb_citation_refuses_525 ... ok
+test verbs::tests::decided_fields ... ok
+test verbs::tests::drift_output_probe_digest_matches ... ok
+test verbs::tests::drift_output_sorted_sibling_moves ... ok
+test verbs::tests::drift_record_mcp_excluded ... ok
+test verbs::tests::drift_record_output_schema_is_fmt_drift_1 ... ok
+test verbs::tests::dry_run_enum_rejects_unknown ... ok
+test verbs::tests::exit_1_refused ... ok
+test verbs::tests::id_discovery_for_required_ids ... ok
+test verbs::tests::inline_table_refused_527 ... ok
+test verbs::tests::invalid_milestone_m5_refused ... ok
+test verbs::tests::kind_enum_rejects_unknown ... ok
+test verbs::tests::latency_class_enum_rejects_unknown ... ok
+test verbs::tests::ledger_rows_present ... ok
+test verbs::tests::ledger_rows_schema_valid ... ok
+test verbs::tests::lift_list_output_schema_is_fmt_lift_1 ... ok
+test verbs::tests::locked_name_citation_resolves ... ok
+test verbs::tests::mcp_cluster_recomputed_from_packing ... ok
+test verbs::tests::mcp_read_clusters ... ok
+test verbs::tests::name_not_cluster_prefixed_refused ... ok
+test verbs::tests::omission_missing_field_refused ... ok
+test verbs::tests::omission_missing_row_refused ... ok
+test verbs::tests::placement_m3_row_built_dispatch_refuses_523 ... ok
+test verbs::tests::placement_m3_row_locked_name_passes ... ok
+test verbs::tests::positional_arg_name_parses ... ok
+test verbs::tests::probe_check_allowlist_523 ... ok
+test verbs::tests::probe_crate_contract_525 ... ok
+test verbs::tests::probe_lift_never_claims_an_existing_directory ... ok
+test verbs::tests::probe_lift_verify_519 ... ok
+test verbs::tests::probe_skipped_when_its_row_is_absent ... ok
+test verbs::tests::property_row_permutations_parse_and_encode_identically ... ok
+test verbs::tests::real_tree_static_passes_with_three_probes ... ok
+test verbs::tests::refusals_exist_in_registry ... ok
+test verbs::tests::replay_campaign_arg ... ok
+test verbs::tests::root_word_cluster_accepted ... ok
+test verbs::tests::runs_as_optional_parses ... ok
+test verbs::tests::schema_golden_round_trips ... ok
+test verbs::tests::seven_staged_rows_present_and_valid ... ok
+test verbs::tests::staged_rows_match_decided_values ... ok
+test verbs::tests::substrate_profile_refused ... ok
+test verbs::tests::substrate_reads_profile_core ... ok
+test verbs::tests::subtable_mappings_parse ... ok
+test verbs::tests::unknown_refusal_code_refused ... ok
+test verbs::tests::verb_args_verb_specific_grant_false ... ok
+test verbs::tests::verbs_rows_four_m0_card_ask_and_b3d_14_10 ... ok
+test verbs::tests::verbs_rows_units ... ok
+test verbs::tests::worlds_enum_rejects_unknown ... ok
+test runtime_ids::tests::gate_fa_02_measure_document_canonical ... ok
+
+test result: ok. 1209 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1045.17s
+
+
+  2026-12-28T09:02:06.259678Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 1191807ms, confirmation_ms: 1368
+    at rch/src/hook/transfer_orchestration.rs:4768 on ThreadId(1)
+
+  2026-12-28T09:02:06.307462Z  INFO rch::hook::transfer_orchestration: Retrieving build artifacts...
+    at rch/src/hook/transfer_orchestration.rs:5034 on ThreadId(1)
+
+  2026-12-28T09:02:06.307523Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/paired-00bc4324e23aa37cda39f2905ed52af8 on hz4
+    at rch/src/transfer.rs:11339 on ThreadId(1)
+
+  2026-12-28T09:02:06.307651Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:02:07.219718Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 0, total_timeout_ms: 30000
+    at rch/src/transfer.rs:5993 on ThreadId(1)
+
+  2026-12-28T09:02:07.219764Z  INFO rch::transfer: Artifact selection is verified empty; skipping payload connection
+    at rch/src/transfer.rs:11352 on ThreadId(1)
+
+  2026-12-28T09:02:07.221153Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(11)
+
+  2026-12-28T09:02:07.254659Z  INFO rch::hook::transfer_orchestration: Artifacts retrieved: 0 files, 43 bytes in 912ms
+    at rch/src/hook/transfer_orchestration.rs:5101 on ThreadId(1)
+
+  2026-12-28T09:02:07.258834Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8 on hz4
+    at rch/src/transfer.rs:11339 on ThreadId(1)
+
+  2026-12-28T09:02:07.259026Z  INFO rch::transfer: Loaded 56 retrieval exclude pattern(s) from project policy (total: 66)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:02:08.117432Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 0, total_timeout_ms: 30000
+    at rch/src/transfer.rs:5993 on ThreadId(1)
+
+  2026-12-28T09:02:08.117480Z  INFO rch::transfer: Artifact selection is verified empty; skipping payload connection
+    at rch/src/transfer.rs:11352 on ThreadId(1)
+
+  2026-12-28T09:02:08.118682Z  INFO rch::transfer: Loaded 56 retrieval exclude pattern(s) from project policy (total: 66)
+    at rch/src/transfer.rs:7423 on ThreadId(12)
+
+  2026-12-28T09:02:08.145018Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 0 files, 43 bytes in 858ms
+    at rch/src/hook/transfer_orchestration.rs:5291 on ThreadId(1)
+
+[RCH] remote hz4 (1292.0s)
+[RCH] clean-overlay receipt: base=6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=7d927325da7a3d8cffd6cf29f9e1e0d3fc5d6100
+exit 0
+
+--- growth: rch exec --require-remote --base 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 --clean-overlay --no-overlay -- cargo test -j 2 --locked -p fforest-growth (attempt 2 of 2) ---
+attempt 2 02:18:51
+  2026-12-28T07:18:52.916987Z  INFO rch::hook: Selected worker: hz4 at <worker login> (4 slots remaining after reservation, speed 54.9), local_wrapper_id: rchw-5b58efb3-a2c8-4e91-8ad4-cc1022c35c96, build_id: 30171826812924091, pipeline_attempt: 1, admission_ms: 324, selection_us: Some(256233)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T07:18:53.209256Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-00bc4324e23aa37cda39f2905ed52af8)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T07:18:53.209331Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T07:18:58.023331Z  INFO rch::hook::transfer_orchestration: Syncing project to worker hz4..., pre_sync_ms: 5106
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T07:18:58.023612Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T07:18:58.024151Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-00bc4324e23aa37cda39f2905ed52af8"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T07:19:29.574989Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: Published, selected_archive_bytes: 183900160, upload_attempted: true
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T07:19:34.869608Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183900160 bytes in 26097ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T07:19:35.332124Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo test -j 2 --locked -p fforest-growth --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8"' --config 'env.RCH_BUILD_SOURCE.value="6fe14e0b4565a64882d92c5d278aac3d03bb8ff6"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T07:19:35.382868Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-hz4-pool-9f34f97e4c6a52627b3fd9ae72ed5fb8
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+
+RCH_EXTERNAL_DEADLINE:4efa50da-befe-4b98-aa50-c2d75186edcb_DISK_BUDGET:{"reason":"admission","free_bytes":85107802112,"growth_bytes":0,"max_growth_bytes":10737418240,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":1253527552}
+RCH_EXTERNAL_DEADLINE:4efa50da-befe-4b98-aa50-c2d75186edcb_DISK_BUDGET:{"reason":"admission","free_bytes":85107802112,"growth_bytes":0,"max_growth_bytes":10737418240,"min_free_bytes":10737418240,"started":false,"detail":"free space cannot cover active build reservations and protected floor","peak_output_bytes":1253527552}
+  2026-12-28T07:19:43.615921Z  WARN rch::hook: Prelaunch RCH-E330 disk refusal before build start; excluding worker and retrying another eligible candidate, worker_id: hz4, reason: admission, detail: free space cannot cover active build reservations and protected floor, started: false, growth_bytes: 0, free_bytes: 85107802112, budget_bytes: 10737418240, min_free_bytes: 10737418240, admission_contention: true, tried_workers: 1
+    at rch/src/hook.rs:8391 on ThreadId(1)
+
+[RCH] disk admission refused: admission on hz4; no other worker can take this build now, so it waits in the queue (see `rch queue`) for trj, hz3, vmi1227854, vmi1152480, vmi1149989, vmi1156319, vmi1293453, ovh-b, vmi1264463, mminiold, mac-mini-max, wsurf, omarchy, hz2, hz1, ovh-a, ts1, vmi1167313, vmi1153651
+[RCH] still waiting for a worker, for up to 5 more min; blocked by: disk_headroom_reserved (ovh-b, vmi1149989, vmi1227854, hz3, vmi1152480, vmi1293453, vmi1156319), disk_headroom_insufficient (hz2, hz1, vmi1167313), worker.status_not_assignable (omarchy, vmi1153651), os.declared_mismatch (mac-mini-max), pressure.critical (ts1), slots.insufficient (trj), slots.request_exceeds_capacity (vmi1264463); `rch queue` shows all waiting builds
+  2026-12-28T07:21:35.325726Z  WARN rch::hook: Remote build disk admission refused: admission on hz4; retrying on eligible worker hz3 (attempt 2/3), failed_worker: hz4, next_worker: hz3, attempt: 2, max_attempts: 3, free_bytes: 85107802112, budget_bytes: 10737418240, min_free_bytes: 10737418240, admission_contention: true
+    at rch/src/hook.rs:8520 on ThreadId(1)
+
+[RCH] retry on eligible worker hz3 (attempt 2/3) after disk admission refused: admission on hz4
+  2026-12-28T07:21:35.336703Z  INFO rch::hook: Selected worker: hz3 at <worker login> (2 slots remaining after reservation, speed 50.9) [remote retry 2/3], local_wrapper_id: rchw-5b58efb3-a2c8-4e91-8ad4-cc1022c35c96, build_id: 30171826812924101, pipeline_attempt: 2, admission_ms: 111709, selection_us: Some(1424)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T07:21:36.795782Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-6a1200e9ec6c970325cb71a139f12ff8)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T07:21:36.795840Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T07:21:56.636658Z  INFO rch::hook::transfer_orchestration: Syncing project to worker hz3..., pre_sync_ms: 21299
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T07:21:56.636876Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T07:21:56.637319Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-6a1200e9ec6c970325cb71a139f12ff8"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T07:22:36.436418Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 183900160, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T07:22:50.820547Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183900160 bytes in 30421ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T07:22:50.866641Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo test -j 2 --locked -p fforest-growth --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa"' --config 'env.RCH_BUILD_SOURCE.value="6fe14e0b4565a64882d92c5d278aac3d03bb8ff6"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T07:22:50.913218Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+    Blocking waiting for file lock on package cache
+   Compiling fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-6a1200e9ec6c970325cb71a139f12ff8/crates/fforest-core)
+   Compiling fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-6a1200e9ec6c970325cb71a139f12ff8/crates/fforest-claim)
+   Compiling fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-6a1200e9ec6c970325cb71a139f12ff8/crates/fforest-landbase)
+   Compiling fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-6a1200e9ec6c970325cb71a139f12ff8/crates/fforest-growth)
+
+running 374 tests
+test cards::asks::tests::ask_list_frankensim_rows_and_other_repo_filter ... ok
+test cards::asks::tests::ask_list_roundtrip_fmt_ask_1_golden ... ok
+test cards::growth::tests::growth_validity_flat_dto ... ok
+test cards::asks::tests::ask_list_malformed_row_refuses_218_and_inline_table_527 ... ok
+test cards::growth::tests::response_card_dose_other_unit_109 ... ok
+test cards::growth::tests::stand_level_metric_matches_form ... ok
+test cards::law::tests::app_i_532_fields_complete ... ok
+test cards::law::tests::hickory_and_gtr190_spellings_do_not_count_and_required_sets_exact ... ok
+test cards::law::tests::emc_eq4_5_known_answer_and_guards ... ok
+test cards::law::tests::loblolly_eq4_9_known_answer_and_eq5_3_532 ... ok
+test cards::law::tests::properties_monotone_linear_partition_and_bitwise_determinism ... ok
+test cards::law::tests::sitka_eq5_3_12_18_24_full_precision_and_display ... ok
+test cards::law::tests::parameter_guards_refuse_532 ... ok
+test cards::reader::tests::absolute_half_width_in_value_dimension ... ok
+test cards::reader::tests::app_i_531_fields_complete ... ok
+test cards::law::tests::white_ash_and_explicit_identity_and_convention_removed_531 ... ok
+test cards::reader::tests::axis_set_is_exactly_8 ... ok
+test cards::reader::tests::crlf_and_lf_equal ... ok
+test cards::reader::tests::card_unit_rows_appended_and_decided_mappings ... ok
+test cards::reader::tests::cv_sd_selector_and_twin_of_rules ... ok
+test cards::reader::tests::curve_points_and_linear_flag ... ok
+test cards::reader::tests::every_property_maps_to_one_of_ten_dimensions ... ok
+test cards::reader::tests::gtr190_basic_preserves_055 ... ok
+test cards::reader::tests::gtr282_sg_is_at_moisture_3_25_and_loblolly_sg_051 ... ok
+test cards::reader::tests::half_width_other_dimension_refuses_539 ... ok
+test cards::reader::tests::missing_basis_refuses_531_and_moisture_dry_mass_explicit ... ok
+test cards::reader::tests::janka_is_force_not_pressure ... ok
+test cards::reader::tests::parses_all_36_bundles_zero_errors ... ok
+test cards::reader::tests::property_set_is_exactly_57 ... ok
+test cards::reader::tests::reader_verifies_pin_before_parse_and_cardpin_golden ... ok
+test cards::reader::tests::relative_and_confidence_in_open_unit_interval ... ok
+test cards::reader::tests::sitka_convention_round_trips_and_noncanonical_refuses_218 ... ok
+test cards::reader::tests::unit_rescale_invariance_and_parse_print_parse ... ok
+test cards::reader::tests::unit_scaling_exact ... ok
+test cards::reader::tests::unstated_uncertainty_maps_to_unstated ... ok
+test cards::reader::tests::reader_corpus_digest_golden ... ok
+test cards::reader::tests::upstream_source_path_rev_line ... ok
+test cards::reader::tests::v1_and_v3_manifests_both_parse ... ok
+test cards::tests::agent_elicited_card_refused ... ok
+test cards::tests::assumed_card_sim_only ... ok
+test cards::tests::bet_reg_1_record ... ok
+test cards::tests::dose_unit_mismatch_refuses_109 ... ok
+test cards::tests::elicitation_below_min_experts_refused ... ok
+test cards::tests::elicitation_duplicate_person_refused ... ok
+test cards::tests::elicitation_protocols_registry_roundtrip ... ok
+test cards::tests::elicitation_record_digest ... ok
+test cards::tests::elicitation_unregistered_protocol_refused ... ok
+test cards::tests::elicitor_is_expert_refused ... ok
+test cards::tests::fvs_output_as_card_source_refused_709 ... ok
+test cards::reader::tests::validity_box_one_bound_per_axis ... ok
+test cards::tests::human_elicitation_upgrades_to_elicited ... ok
+test cards::tests::planting_dose_none_never_grouped ... ok
+test cards::tests::planting_dose_group_sum ... ok
+test cards::tests::planting_dose_ungrouped_total ... ok
+test cards::tests::response_card_factorial_holdout ... ok
+test cards::tests::response_card_age_from_cohorts ... ok
+test cards::tests::response_card_fertilize_np ... ok
+test cards::tests::response_card_genetics ... ok
+test cards::tests::response_card_interaction_never_multiplies ... ok
+test cards::tests::response_card_herbicide ... ok
+test cards::tests::response_card_neutral_is_identity ... ok
+test cards::tests::response_card_planting_density ... ok
+test cards::tests::response_card_repeated_dose_saturation ... ok
+test cards::tests::response_card_site_prep ... ok
+test cards::tests::response_card_thin_prune_release_band ... ok
+test cards::tests::response_card_thinning_foil_no_double_count ... ok
+test cards::tests::response_path_interpolation ... ok
+test cards::tests::response_card_water_stressed_fertilization ... ok
+test cards::tests::sourced_and_elicited_are_distinct ... ok
+test cards::tests::stand_type_class_key_coverage ... ok
+test cards::twins::tests::app_i_537_fields_complete ... ok
+test cards::tests::stand_level_metric_pairing ... ok
+test cards::twins::tests::loblolly_twin_of_rows_per_ask ... ok
+test cards::twins::tests::p1_basis_is_gravity_basic_and_p3a_axis_is_moisture_dry_mass ... ok
+test cards::twins::tests::twin_bark_sg_without_basis_refuses_531_and_spatial_refuses_538 ... ok
+test cards::twins::tests::twin_values_match_published_capture_and_planted_digit_fails ... ok
+test cards::twins::tests::p3a_eq5_3_matches_tool_capture_1e12_and_downstream_provenance ... ok
+test cards::twins::tests::upstream_unlanded_refuses_537_and_never_substitutes_twin ... ok
+test cards::twins::tests::twins_parse_zero_errors_and_layout ... ok
+test cards::verbs::tests::card_explain_loblolly_joins_every_twin_of_row_exit_0 ... ok
+test cards::verbs::tests::card_show_refusals_537_and_531 ... ok
+test cards::verbs::tests::card_show_sitka_moe_and_basis_and_twin_status ... ok
+test cards::verbs::tests::card_show_roundtrip_every_consumed_claim ... ok
+test families::ff_fallback::tests::ff_fallback_bounds_recorded ... ok
+test families::ff_fallback::tests::ff_fallback_golden_round_trip ... ok
+test families::ff_fallback::tests::ff_fallback_holdout_pair_refuses_717 ... ok
+test families::ff_fallback::tests::ff_fallback_lineage_tags ... ok
+test cards::verbs::tests::card_verify_no_record_recorded_digest_tampered_and_abbrev ... ok
+test families::ff_fallback::tests::ff_fallback_unfired_keeps_family ... ok
+test families::ff_fallback::tests::ff_fallback_no_member_certified ... ok
+test families::three_pg_lite::tests::bitwise_portable ... ok
+test families::three_pg_lite::tests::climate_flip_hook ... ok
+test families::three_pg_lite::tests::climate_out_of_box_g_vbox ... ok
+test families::three_pg_lite::tests::climate_year_slice_resolution ... ok
+test families::three_pg_lite::tests::f_t_zero_outside_range ... ok
+test families::three_pg_lite::tests::invalid_fit_denominator_refused_700 ... ok
+test families::three_pg_lite::tests::monotone_water_stress_response ... ok
+test families::three_pg_lite::tests::no_r3pg_provenance ... ok
+test families::three_pg_lite::tests::owned_axes_only ... ok
+test families::three_pg_lite::tests::provenance_header_line ... ok
+test families::three_pg_lite::tests::registered_as_fs1_climate_member ... ok
+test families::ff_fallback::tests::prop_ff_fallback_order_independent_and_bounded ... ok
+test families::three_pg_lite::tests::stationary_climate_identity ... ok
+test families::three_pg_lite::tests::unset_params_m_one ... ok
+test fit::candidate::tests::candidate_null_is_distinct_from_zero_and_bad_inflation_refuses ... ok
+test families::three_pg_lite::tests::stationary_member_registered ... ok
+test fit::cluster::tests::cr1_kat ... ok
+test fit::contract::tests::card_binds_growth_fit_contract ... ok
+test fit::contract::tests::cr1_refuses_edited_receipts_and_envelopes ... ok
+test fit::contract::tests::fit_receipt_fmt_fitrec_1 ... ok
+test fit::contract::tests::fitted_card_growthcard_format ... ok
+test fit::contract::tests::positive_only_foil_testpit_only ... ok
+test fit::contract::tests::survivor_conditional_not_cohort ... ok
+test fit::contract::tests::wrong_inch_unit_refuses_218 ... ok
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11m 02s
+     Running unittests src/lib.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/a304565afd978d78/out/fforest_growth-a304565afd978d78)
+test fit::design::tests::design_independent_of_pair_order ... ok
+test fit::design::tests::frozen_holdout_rejects_another_cut_or_capture ... ok
+test fit::design::tests::frozen_holdout_rejects_duplicate_and_relabelled_epochs ... ok
+test fit::design::tests::frozen_holdout_requires_snapshot_evidence ... ok
+test fit::design::tests::frozen_holdout_substitution_refused_by_both_designs ... ok
+test fit::cluster::tests::cr1_matches_main_dgp_spread ... ok
+test fit::design::tests::heldout_lineage_refuses_717 ... ok
+test fit::design::tests::mixed_volume_edition_refuses_258 ... ok
+test fit::design::tests::remper_nonpositive_refused ... ok
+test fit::design::tests::unmapped_height_protocol_without_taper_refuses_113 ... ok
+test fit::eiv::tests::analytic_score_and_hessian_match_fd ... ok
+test fit::eiv::tests::endpoint_law_pluggable ... ok
+test fit::eiv::tests::endpoint_score_interval_kat ... ok
+test fit::design::tests::fs05_taper_card_normalization ... ok
+test fit::eiv::tests::hurdle_and_latent_agree_when_pi_one ... ok
+test fit::eiv::tests::latent_endpoint_recovers_main_dgp ... ok
+test fit::eiv::tests::hurdle_zero_mass_recovers ... ok
+test fit::eiv::tests::newton_stops_1e9_or_100 ... ok
+test fit::eiv::tests::nonpositive_increments_kept ... ok
+test fit::eiv::tests::quadrature_nodes_fixed ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_after_backtracking ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_hurdle ... ok
+test fit::eiv::tests::terminal_fit_at_iteration_limit_latent ... ok
+test fit::math::tests::cody_erfc_matches_det_erfc ... ok
+test fit::math::tests::normal_inv_roundtrips_cdf ... ok
+test fit::mfia::calibration::mfia_calibration_support_counts_are_checked_u32 ... ok
+test fit::mfia::diameter::newton::tests::mfia_ascent_rejects_saddle_despite_positive_directional_derivative ... ok
+test fit::mfia::diameter::tests::mfia_diameter_single_term_fold_scores ... ignored, release test of all 60 single-term models and the 690-stem saddle
+test fit::mfia::diameter::tests::mfia_eiv_inputs_declared ... ok
+test fit::mfia::diameter::tests::mfia_fit_law_adr_grow_07 ... ok
+test fit::mfia::diameter::tests::mfia_marginal_score_and_curvature_match_finite_differences ... ok
+test fit::mfia::diameter::tests::mfia_same_endpoint_likelihood_as_four_coefficient_solver ... ignored, release comparison against the existing 48 x 32 estimator
+test fit::mfia::diameter::tests::mfia_solver_limits_and_singular_inputs ... ok
+test fit::mfia::tests::calibration::mfia_calibration_checks_design_identity_including_unselected_variables ... ok
+test fit::mfia::tests::form::mfia_form_depends_on_axis_order_terms_and_training_coding ... ok
+test fit::mfia::tests::form::mfia_form_distinct_from_fvs ... ok
+test fit::mfia::tests::form::mfia_form_refuses_ambiguous_or_invalid_columns ... ok
+test fit::mfia::tests::joint::mfia_joint_control_stops_before_fitting_or_between_axes ... ok
+test fit::mfia::tests::joint::mfia_joint_covariance_uses_shared_counties_and_original_units ... ok
+test fit::mfia::tests::joint::mfia_joint_requires_consistent_scores_and_supported_scales ... ok
+test fit::mfia::tests::mfia_cv_se_paired_county ... ok
+test fit::mfia::tests::mfia_eco_unit_pooling ... ok
+test fit::mfia::tests::mfia_fits_refuse_invalid_support_and_singular_columns ... ok
+test fit::mfia::tests::mfia_fold_rule_fips_hash ... ok
+test fit::mfia::tests::mfia_forward_ties_keep_list_order_and_held_counties_are_disjoint ... ok
+test fit::mfia::tests::mfia_height_site_tree_design ... ok
+test fit::mfia::tests::mfia_ingrowth_condition_terms ... ok
+test fit::mfia::tests::mfia_limits_apply_to_the_whole_path ... ok
+test fit::mfia::tests::mfia_selection_per_submodel ... ignored, release experiment with five county folds, 79 models per fold per axis
+test fit::mfia::tests::mfia_selection_uses_paired_county_means_and_per_row_loss ... ok
+test fit::mfia::tests::predictions::fitted_predictions_in_recorded_units ... ignored, release comparison against the four retained M-FIA documents
+test fit::mfia::tests::project::mfia_opening_invalid_predictors_are_not_imputed ... ok
+test fit::mfia::tests::project::mfia_opening_top_40_ties_other_species_and_zero_weight ... ok
+test fit::mfia::tests::selection::mfia_mortality_selection_stress ... ignored, 300 five-fold selection paths on paired synthetic panels
+test fit::mfia::tests::selection::mfia_selection_design_has_new_counties_paired_inputs_and_distinct_risks ... ok
+test fit::mfia::tests::survival::mfia_independent_censoring_declared ... ok
+test fit::mfia::tests::survival::mfia_mortality_budget_and_cancel ... ok
+test fit::mfia::tests::survival::mfia_mortality_requires_survival_and_event_support ... ok
+test fit::mortality::tests::censoring_contributions_by_variant ... ok
+test fit::mortality::tests::cloglog_offset_recovers_main_dgp ... ok
+test fit::mortality::tests::exposure_1y_vs_5y_timed ... ok
+test fit::mortality::tests::limits::annual_probability_below_half_an_ulp_can_accumulate ... ok
+test fit::mortality::tests::limits::cumulative_hazard_avoids_infinity_times_zero_and_midpoint_overflow ... ok
+test fit::mortality::tests::limits::curvature_retains_the_leading_term_as_the_hazard_vanishes ... ok
+test fit::mortality::tests::limits::edited_mortality_design_cannot_bypass_exposure_or_roster_checks ... ok
+test fit::mortality::tests::limits::excluded_status_count_cannot_wrap ... ok
+test fit::mortality::tests::limits::observation_must_fit_inside_the_supplied_window ... ok
+test fit::mortality::tests::limits::one_trillionth_year_window_uses_its_exact_rational_width ... ok
+test fit::mortality::tests::limits::rare_deaths_are_not_rounded_out_of_the_risk_set ... ok
+test fit::mortality::tests::mortality_estimand_declared ... ok
+test fit::mortality::tests::survival_remper_7_1_kat ... ok
+test fit::mortality::tests::terminal_fit_at_iteration_limit_cloglog ... ok
+test fit::mortality::tests::untimed_removal_contribution ... ok
+test fit::population::tests::condition_ba_mixed_condition_kat ... ok
+test fit::population::tests::exact_zero_total ... ok
+test fit::population::tests::poststratified_roster_kat ... ok
+test fit::population::tests::stratum_below_two_not_estimable ... ok
+test fit::population::tests::zero_contribution_outside_domain ... ok
+test fit::recovery::tests::covariates_fixed_across_replicates ... ok
+test fit::recovery::tests::evidence::complete_means_five_ordered_arms_with_the_declared_denominator ... ok
+test fit::recovery::tests::evidence::each_replicate_needs_its_controls_receipts_and_joint_statistic ... ok
+test fit::recovery::tests::evidence::full_threshold_cannot_be_shrunk_or_applied_to_ninety_perfect_rows ... ok
+test fit::recovery::tests::evidence::nonconvergence_is_a_measured_miss_and_coefficient_counts_can_be_replayed ... ok
+test fit::recovery::tests::evidence::published_totals_must_be_derived_from_their_actual_rows ... ok
+test fit::recovery::tests::evidence::stale_pass_cannot_be_paired_with_a_different_experiment ... ok
+test fit::recovery::tests::gate_grow_recover_01 ... ignored
+test fit::eiv::tests::low_growth_probe_recovers has been running for over 60 seconds
+test fit::recovery::tests::gate_recover_01_smoke has been running for over 60 seconds
+test fit::eiv::tests::low_growth_probe_recovers ... ok
+test fit::recovery::tests::joint_report_requires_both_fits ... ok
+test fit::recovery::tests::mortality_diagnostic_agrees_with_the_replayed_row ... ok
+test fit::recovery::tests::nonconverged_not_recovered ... ok
+test fit::recovery::tests::pass_rule_counts ... ok
+test fit::recovery::tests::probe_suffix_streams_distinct ... ok
+test fit::recovery::tests::reference_stem_pinned_kats ... ok
+test fit::recovery::tests::seed_root_derived_bytes ... ok
+test fit::tests::fit_contract_types_construct ... ok
+test inventory::contrast_flip::tests::contrast_flip_accretion_kat ... ok
+test inventory::contrast_flip::tests::contrast_flip_mortality_kat ... ok
+test inventory::contrast_flip::tests::contrast_flip_none ... ok
+test inventory::contrast_flip::tests::flip_accretion_applied_once ... ok
+test inventory::contrast_flip::tests::flip_ceiling_exact_scale14 ... ok
+test inventory::contrast_flip::tests::flip_grid_shapes ... ok
+test inventory::contrast_flip::tests::flip_hooks_owned_axes_only ... ok
+test inventory::contrast_flip::tests::flip_lambda_tie_takes_lower_edge ... ok
+test inventory::contrast_flip::tests::flip_margin_scale14_toward_zero ... ok
+test inventory::contrast_flip::tests::flip_negation_metamorphic ... ok
+test inventory::contrast_flip::tests::flip_one_hook_moved_others_default ... ok
+test inventory::contrast_flip::tests::flip_refusals_703_708_700_242_evaluated_cubic_and_canonical_roundtrip ... ok
+test inventory::contrast_flip::tests::flip_restep_through_contrast_arm ... ok
+test inventory::fia_pair::tests::fia_pair_common_support ... ok
+test inventory::fia_pair::tests::fia_pair_eco_crosswalk_unknown_700 ... ok
+test inventory::fia_pair::tests::fia_pair_fills_fvs_sn_eco_unit ... ok
+test inventory::fia_pair::tests::fia_pair_holdout_lineage_excluded ... ok
+test inventory::fia_pair::tests::fia_pair_holdout_lineage_refused_717 ... ok
+test inventory::fia_pair::tests::fia_pair_mixture_interval ... ok
+test inventory::fia_pair::tests::fia_pair_nonpositive_increment_kept ... ok
+test inventory::fia_pair::tests::fia_pair_removed_condition_excluded ... ok
+test inventory::fia_pair::tests::fia_pair_untreated_axes_listed ... ok
+test inventory::fia_pair::tests::fia_pair_weights_logsumexp ... ok
+test inventory::fia_pair::tests::prop_constant_shift_invariant_weights ... ok
+test inventory::fia_pair::tests::prop_mixture_interval_ordered_in_bracket ... ok
+test inventory::fia_pair::tests::prop_permutation_invariant_weights ... ok
+test inventory::obs::mnar_unit_tests::mnar_point_marginal_pmf_conserves_probability ... ok
+test inventory::obs::mnar_unit_tests::mnar_zero_slope_matches_negbin_and_logistic ... ok
+test inventory::reconcile::tests::chain_link_mill_unknown ... ok
+test inventory::reconcile::tests::exact_rank_rejects_near_singular_collinear_rational_design ... ok
+test inventory::reconcile::tests::joint_bias_with_recruise ... ok
+test inventory::reconcile::tests::mixed_lot_uses_caller_stand_list ... ok
+test inventory::reconcile::tests::no_wp06_import ... ok
+test inventory::reconcile::tests::nonidentifiable_added_sample_restores_rank ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_conversion ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_growth_bias ... ok
+test inventory::reconcile::tests::nonidentifiable_names_measurement_tickets_only ... ok
+test inventory::reconcile::tests::reconcile_parses_real_measurements_toml_canonical_order_and_controls ... ok
+test inventory::reconcile::tests::scale_tickets_do_not_move_conversion ... ok
+test inventory::reconcile::tests::staged_matches_joint_full_rank ... ok
+test inventory::refusal_adapter_tests::every_inventory_error_variant_maps_to_owned_refusal ... ok
+test inventory::rollforward::gate::gate_grow_roll_01 ... ignored
+test inventory::rollforward::gate::tests::gate_roll_control_701_not_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_evaluators_consume_frozen_fixtures ... ok
+test inventory::rollforward::gate::tests::gate_roll_generator_ranges ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_double_booked_removal_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_never_701 ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_unbooked_harvest_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_planted_unbooked_mortality_reclass_711 ... ok
+test inventory::rollforward::gate::tests::gate_roll_plants_touch_bookings_only ... ok
+test inventory::rollforward::gate::tests::gate_roll_results_json_canonical ... ok
+test inventory::rollforward::gate::tests::gate_roll_small_run_exact ... ok
+test inventory::rollforward::gate::tests::gate_roll_superseding_booking_not_double ... ok
+test inventory::rollforward::gate::tests::gate_roll_worlds_carry_reclass ... ok
+test inventory::rollforward::gate::tests::gate_roll_worlds_deterministic ... ok
+test inventory::rollforward::tests::acres_unit_mismatch_refused_711 ... ok
+test inventory::rollforward::tests::age_class_from_cohort_year ... ok
+test inventory::rollforward::tests::age_class_transition_booked ... ok
+test inventory::rollforward::tests::area_change_not_reclass ... ok
+test inventory::rollforward::tests::conservation_all_zero_exact_zero ... ok
+test inventory::rollforward::tests::conservation_nonfinite_refused ... ok
+test inventory::rollforward::tests::conservation_residual_701_before_commit ... ok
+test inventory::rollforward::tests::damage_self_reclass_and_negative_refused_711 ... ok
+test inventory::rollforward::tests::drain_by_age_product ... ok
+test inventory::rollforward::tests::duplicate_booking_refuses_711 ... ok
+test inventory::rollforward::tests::extensive_cells_from_acres ... ok
+test inventory::rollforward::tests::harvest_is_realized_cut_only ... ok
+test inventory::rollforward::tests::harvest_supersedes_graph_validation ... ok
+test inventory::rollforward::tests::model_flows_close_by_largest_remainder ... ok
+test inventory::rollforward::tests::multi_period_single_call_chaining ... ok
+test inventory::rollforward::tests::negative_flow_refused ... ok
+test inventory::rollforward::tests::opening_discontinuity_refuses_711_without_corrupting_growth ... ok
+test inventory::rollforward::tests::per_acre_mixed_exact_scales ... ok
+test inventory::rollforward::tests::per_draw_rows ... ok
+test inventory::rollforward::tests::quantize_half_even_scale6_logged ... ok
+test inventory::rollforward::tests::reclass_in_out_carried ... ok
+test inventory::rollforward::tests::refusal_701_distinct_from_711 ... ok
+test inventory::rollforward::tests::refusal_replaces_101 ... ok
+test inventory::rollforward::tests::remeasure_from_cut_change ... ok
+test fit::recovery::tests::gate_recover_01_smoke ... ok
+test inventory::rollforward::tests::unbalanced_stand_reclass_refuses_711 ... ok
+test inventory::rollforward::tests::uneven_aged_two_cohorts_no_false_class_move ... ok
+test inventory::rollforward::tests::unexplained_residual_refused ... ok
+test inventory::sbc::tests::gate_grow_sbc_01 ... ignored
+test inventory::sbc::tests::gate_grow_sbc_01_assumed_fixture ... ignored
+test inventory::sbc::tests::sbc_bad_law_digest_refuses_218 ... ok
+test inventory::sbc::tests::sbc_bins_13_of_5 ... ok
+test inventory::sbc::tests::sbc_chi2_df12_critical ... ok
+test inventory::sbc::tests::sbc_fixture_digest_stable ... ok
+test inventory::sbc::tests::sbc_mismatch_rows_have_law_change ... ok
+test inventory::sbc::tests::sbc_population_in_box ... ok
+test inventory::sbc::tests::sbc_rank_has_65_values ... ok
+test inventory::sbc::tests::sbc_resample_systematic_keyed ... ok
+test inventory::sbc::tests::sbc_seed_domain ... ok
+test inventory::sbc::tests::sbc_single_stand_belief_spec ... ok
+test inventory::sbc::tests::sbc_skewed_ranks_reject ... ok
+test inventory::sbc::tests::sbc_stands_independent ... ok
+test inventory::sbc::tests::sbc_tie_rank_randomized ... ok
+test inventory::sbc::tests::sbc_unexposed_fixture_fails_gate ... ok
+test inventory::sbc::tests::sbc_unfilled_row_refuses_714 ... ok
+test inventory::sbc::tests::sbc_uniform_ranks_pass ... ok
+test inventory::sbc::tests::sbc_zero_effect_no_phantom_gain ... ok
+test inventory::score::tests::crps_app_d7_parity_bytes ... ok
+test inventory::score::tests::crps_mixture_closed_form_kat ... ok
+test inventory::score::tests::crps_normal_closed_form_kat ... ok
+test inventory::score::tests::mae_uses_predictive_mean ... ok
+test inventory::skill::tests::candidate_id_reformed_with_k_m_lineage_set_and_717_refusal ... ok
+test inventory::skill::tests::ess_two_member_floor ... ok
+test inventory::skill::tests::inflation_excludes_holdout_lineage ... ok
+test inventory::skill::tests::inflation_k_hits_80pct_training ... ok
+test inventory::skill::tests::no_k4_import ... ok
+test inventory::skill::tests::null_cells_age_site_origin ... ok
+test inventory::skill::tests::null_fallback_counted ... ok
+test inventory::skill::tests::null_k_hits_80pct_training ... ok
+test inventory::skill::tests::null_same_training_cut ... ok
+test inventory::skill::tests::pilot_sigma_relative_reduction ... ok
+test inventory::skill::tests::preferred_needs_both_bounds_and_preferred_family_unsupported_refused ... ok
+test inventory::skill::tests::single_member_lowest_training_score ... ok
+test inventory::skill::tests::skill_bounds_holm_two_candidates_one_passes_and_order_independent ... ok
+test inventory::skill::tests::stdage_unknown_excluded_not_imputed_and_leaves_both_bounds ... ok
+test inventory::skill::tests::student_t_closed_form_kat ... ok
+test inventory::tests::audit_order_is_canonical_and_complete_context_and_sources_are_bound ... ok
+test inventory::tests::context_and_period_discontinuities_are_explicit_errors ... ok
+test inventory::tests::count_and_arithmetic_resource_limits_fail_closed ... ok
+test inventory::tests::different_decimal_scales_are_numeric_equals_but_a_small_residual_is_not_zero ... ok
+test inventory::tests::duplicate_ids_are_errors_and_distinct_double_bookings_are_counted ... ok
+test inventory::tests::duplicate_missing_and_unknown_cells_fail_without_mutating_the_opening ... ok
+test inventory::tests::even_inactive_and_outside_period_bookings_are_validated ... ok
+test inventory::tests::exact_fractional_quantities_reconcile_without_decimal_rounding ... ok
+test inventory::tests::explicit_calendar_instants_preserve_leap_year_and_next_period_continuity ... ok
+test inventory::tests::extensive_inventory_requires_a_positive_physical_unit_definition ... ok
+test inventory::tests::harvest_interval_is_half_open_and_resolution_precedes_date_filtering ... ok
+test inventory::tests::independently_derived_multicell_rollforward_and_drain_by_age_product ... ok
+test inventory::tests::integer_valued_binary64_inputs_require_explicit_logged_quantization ... ok
+test inventory::tests::intermediate_balances_may_exceed_i128_and_cancel_exactly ... ok
+test inventory::tests::long_correction_chain_is_iterative_and_order_independent ... ok
+test inventory::tests::missing_predecessors_forks_self_links_and_cycles_refuse ... ok
+test inventory::tests::negative_stocks_growth_mortality_and_harvest_are_rejected ... ok
+test inventory::tests::negbin_kat_mean2_shape4_var3 ... ok
+test inventory::tests::one_source_may_allocate_distinct_bookings_to_multiple_cells ... ok
+test inventory::tests::only_extensive_physical_dimensions_enter_inventory ... ok
+test inventory::tests::reclassification_is_paired_within_a_stand_and_has_unique_identity ... ok
+test inventory::tests::registry_reuse_of_the_same_unit_id_cannot_change_its_definition ... ok
+test inventory::tests::reverse_and_intermediate_opening_crossings_refuse_but_future_moves_are_valid ... ok
+test inventory::rollforward::tests::rollforward_identity_exact ... ok
+test inventory::tests::signed_remeasurement_is_explicit_dated_and_never_an_automatic_plug ... ok
+test inventory::tests::supersession_crossing_opening_requires_rebuild_and_never_double_depletes ... ok
+test inventory::tests::supersession_uses_only_the_live_leaf_and_zero_replacement_cancels ... ok
+test inventory::tests::unbooked_harvest_mortality_and_reclassification_refuse ... ok
+test inventory::tests::units_bases_and_method_editions_are_not_implicitly_converted ... ok
+test inventory::voi::tests::voi_types_match_s14_7 ... ok
+test state::slab::batch_tests::a_late_invalid_replacement_cannot_commit_an_earlier_list ... ok
+test state::slab::batch_tests::commit_preserves_rosters_and_unaffected_lists_and_hashes_canonical_values ... ok
+test state::slab::batch_tests::dropping_a_fully_validated_batch_leaves_every_record_unchanged ... ok
+test state::slab::batch_tests::duplicate_or_absent_replacement_lists_leave_the_world_intact ... ok
+test state::tests::all_zero_and_negative_zero_have_exact_zero_residual ... ok
+test state::tests::denominator_is_largest_stock_or_flow_not_a_net_sum ... ok
+test state::tests::every_product_and_every_field_must_be_finite ... ok
+test state::tests::every_step_error_variant_maps_to_owned_refusal ... ok
+test state::tests::exact_inclusive_relative_threshold_and_one_unit_above ... ok
+test state::tests::huge_canceling_flows_and_subnormal_terms_do_not_overflow_or_disappear ... ok
+test state::tests::negative_flows_and_exhausted_arithmetic_budget_fail ... ok
+test state::tests::reclassification_requires_exactly_paired_products_within_the_stand ... ok
+test state::tests::zero_flow_requires_exact_identity_even_for_large_nonzero_stocks ... ok
+     Running tests/bd150_state_fit.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/f7dac21d87196df4/out/bd150_state_fit-f7dac21d87196df4)
+     Running tests/bd151_families.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/337f3b22ef462c83/out/bd151_families-337f3b22ef462c83)
+test inventory::tests::rollforward_identity_exact_on_ten_thousand_independent_integer_worlds ... ok
+
+test result: ok. 365 passed; 0 failed; 9 ignored; 0 measured; 0 filtered out; finished in 252.50s
+
+
+running 16 tests
+test from_lists_rejects_noncanonical_order ... ok
+test from_lists_rejects_nonfinite ... ok
+test list_offsets_len_is_lists_plus_one_and_monotone_from_zero ... ok
+test digest_ignores_history_and_slack_256_cases ... ok
+test rebuild_after_planting_and_ingrowth_canonical_order ... ok
+test rec_id_rule_known_answers ... ok
+test packed_origin_roundtrip ... ok
+test site_draw_unknown_eco_unit_and_site_index_change_digest ... ok
+test slab_codec_v1_roundtrip_and_refusals_218 ... ok
+test slab_record_is_27_bytes ... ok
+test stand_belief_ref_uses_core_ids_and_period_stem_ref ... ok
+test stand_view_is_zero_copy_and_fixed_length_within_step ... ok
+test step_witness_residuals_and_zero_flows_exact ... ok
+test treatment_history_planting_roundtrip_and_refusals ... ok
+test vacant_slots_follow_live_records ... ok
+test regen_digest_bitwise_deterministic_64x4x50 ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 14 tests
+test axis_selection_sorted_and_rejects_duplicate_axis ... ok
+test check_draw_unregistered_mix_requires_adversarial_tag_and_sealed_opaque ... ok
+test flux_axis_all_is_14_in_canonical_order ... ok
+test kernel_rows_growth_well_formed_and_g_det_220 ... ok
+test ceiling_release_limit_flooring_and_all_outside_refused ... ok
+test member_reading_unknown_input_refused_700 ... ok
+test paired_excluded_mass_against_original_roster ... ok
+test outside_box_step_residual_zero_flow_and_partial_cycle_refusals ... ok
+test staged_recruits_cannot_commit_malformed_records ... ok
+test staged_recruits_cannot_escape_growth_box ... ok
+test stand_age_from_planted_or_natural_cohorts_and_reineke_sdi ... ok
+test staged_recruits_match_rebuild_on_closed_boundary ... ok
+test step_selection_composition_order_and_climate_refusal_propagates ... ok
+     Running tests/bd159_inventory.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/20e701d7cf7d7b64/out/bd159_inventory-20e701d7cf7d7b64)
+     Running tests/bd160_draws.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/49dccfadf9c81512/out/bd160_draws-49dccfadf9c81512)
+     Running tests/bd161_assim.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/735a35ed0b79ec57/out/bd161_assim-735a35ed0b79ec57)
+test step_override_default_identity_512_cases_and_skips_unowned_axes ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+
+running 13 tests
+test evidence_cut_order_independent_and_known_answer ... ok
+test evidence_log_push_supersede_only_and_contract_custom_record ... ok
+test fmt_belief_noncanonical_trailing_truncated_and_nonfinite_218 ... ok
+test belief_scale_legal_set ... ok
+test fmt_belief_roundtrip_all_7_records ... ok
+test fmt_belief_unit_checks_218_and_projection_706 ... ok
+test landbase_id_in_seed_cut_certificate ... ok
+test qmc_axes_over_10_rejected ... ok
+test qmc_split_in_spec_hash ... ok
+test r_stand_8_single_stand_only ... ok
+test realization_set_roster_frozen_prefix_and_id_rule ... ok
+test spec_hash_covers_scope_and_coherence ... ok
+test fmt_belief_roundtrip_512_cases ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 18 tests
+test boundary_convergence_fixture ... ok
+test draws_carry_spec_coherence_218 ... ok
+test draws_identity_keyed ... ok
+test fs09_common_mode_share_kat ... ok
+test draw_plan_sizes_from_scope ... ok
+test member_choice_exact_rational ... ok
+test ownership_total_joins_on_r_and_refuses_703 ... ok
+test param_and_bias_keys ... ok
+test qmc_axes_over_10_refused_715 ... ok
+test qmc_dimension_map_and_owen_seed_is_identity_key_seed ... ok
+test qmc_points_from_lift ... ok
+test refusal_715_cites_ua_fsim_13 ... ok
+test site_index_draw_keyed ... ok
+test spatial_residual_law ... ok
+test spec_hash_covers_split_and_mode ... ok
+test split_assigns_every_axis_once ... ok
+test world_draws_shared_and_regenerate_bitwise_across_threads ... ok
+test fs09_fixture_empirical_share ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.26s
+
+
+running 31 tests
+test assimilate_unregistered_evidence_refused ... ok
+test cruise_heights_median_unbiased ... ok
+test ka_obs_law_no_effect_toy ... ok
+test m0_rows_six ... ok
+test measurements_registry_roundtrip ... ok
+test cruise_mean_prism_ba_over_baf ... ok
+test negbin_kat_mean2_shape4_var3_and_mc ... ok
+test obs_law_spec_digest_mismatch_refused ... ok
+test one_operator_two_uses_inv_grow_7 ... ok
+test r1_regenerates_from_tally ... ok
+test r8_reweight_resample ... ok
+test scale_ticket_mean_from_removals ... ok
+test scale_ticket_without_separating_measurement_704 ... ok
+test simulate_loglik_consistent_cruise_and_scale ... ok
+test stand_level_card_admitted_before_use ... ok
+test stand_meta_site_reads_stand_site_and_eco_unit_unknown_refused_or_skipped ... ok
+     Running tests/bd163_contrast.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/94eefcc0f25fe74a/out/bd163_contrast-94eefcc0f25fe74a)
+test stems_lot_likelihood ... ok
+test stress_rows_seven_modes ... ok
+test successive_cruises_preserve_support_and_accumulate_likelihoods ... ok
+test tally_and_stem_schemas ... ok
+test treatment_record_appends_none ... ok
+test treatment_without_card_refused_143 ... ok
+test treemap_assimilation::digest_valid_prior_for_another_stand_refuses ... ok
+test treemap_assimilation::exact_cumulative_weights_match_a_linear_scan ... ok
+test treemap_assimilation::missing_coverage_cannot_produce_an_empty_inventory ... ok
+test treemap_assimilation::positive_area_lists_checked_before_any_random_draw_or_imputation ... ok
+test treemap_assimilation::unrelated_measurement_design_refuses ... ok
+test treemap_assimilation::valid_prior_replays_and_explicit_zero_stays_distinct ... ok
+test treemap_prior_mixture ... ok
+test treemap_prior_transferred_never_measured ... ok
+test mini_sbc_matched_cruiser_bias_rank_uniformity ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+
+running 18 tests
+test budget_exhaustion_and_cancellation_refuse_242 ... ok
+test by_r_preimage_and_contrast_ref_covers_fields ... ok
+test cert_rule1_sign_mass_below_four_fifths_indeterminate ... ok
+test cert_rule2_and_rule3_selected_members_and_variant_level_form ... ok
+test cert_rule4_kats_grid_counts_vacuous_and_oob ... ok
+test detectors_all_six_validity_edge_mortality_capture_and_partial_cycle ... ok
+test flux_largest_remainder_threshold_zero_and_response_short_circuit ... ok
+test adversarial_incoherent_and_boundary_convergence ... ok
+test hcal_calibration_flags_and_oob_half_even_scale6 ... ok
+test fs09_ownership_common_mode ... ok
+test lineage_jaccard_unknown_not_zero_and_shared_source_full_value ... ok
+test opaque_evaluator_hash_sign_flux_cubic_and_refusal_propagation ... ok
+test phantom_gain_not_certified ... ok
+test refusals_703_708_700_and_excluded_mass ... ok
+test scalar_per_currency_and_registered_conversion_card ... ok
+test sign_mass_zero_sum_roster_denominator_and_weighted_resample ... ok
+test stand_conversion_applies_nonlinear_card_at_each_harvest ... ok
+test metamorphic_256_cases_and_s0_regime_id ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+
+running 2 tests
+test g_lineage_data_overlap_is_unknown_unrecorded_for_climate_members ... ok
+test accretion_flip_bisection_scales_climate_modified_dds_once ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 4 tests
+test k1_lineage_bridge_preserves_distinct_trial_and_elicited ... ok
+test response_card_envelope_round_trip_and_tamper_218 ... ok
+test checked_in_bd171_fixtures_match_e2e_contract ... ok
+test response_card_wood_quality_economic_loss ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 14 tests
+test compounding_beetle_to_wildfire_fuel_cascade_and_post_fire_regeneration_cohorts ... ok
+test fire_slope_amplification_bark_survival_and_serotiny_work_realistically ... ok
+test floodplain_inundation_heatwaves_and_cold_spells_differentiate_species ... ok
+test gulf_stream_and_teleconnections_modulate_regional_climate_and_spb_winter_gate ... ok
+test hemlock_woolly_adelgid_winter_gate_and_appalachian_cove_response ... ok
+test healthy_stands_exhibit_realistic_pipe_model_lai_positive_net_ba_growth_and_calm_montana_hydraulics ... ok
+test hurricane_wet_soil_windthrow_and_ice_storm_breakage_couple_physically ... ok
+test phototropism_bends_stem_and_elongates_branches_toward_canopy_gap_and_sun ... ok
+test southern_pine_beetle_spares_hardwoods_and_crashes_under_arctic_cold_snap ... ok
+test species_library_validates_all_regions_and_shade_growth_order ... ok
+test topography_slope_aspect_horizon_and_lapse_rate_diverge_physically ... ok
+test us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip ... ok
+test xylem_hydraulic_plc_nsc_carbon_starvation_and_reaction_wood_thigmomorphogenesis ... ok
+test integrates_with_world_tree_slab_step_witness_climate_axis_and_render_frame ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 11 tests
+test basal_area_target_removes_smaller_and_zero_diameter_cohorts ... ok
+test from_below_selects_diameter_then_id_and_debits_a_partial_cohort ... ok
+test full_harvest_keeps_zero_tpa_records_and_repeat_cut_emits_nothing ... ok
+test list_work_and_commit_are_independent_of_other_stands ... ok
+test malformed_inputs_and_resource_limits_leave_the_slab_unchanged ... ok
+test packing_reports_actual_removals_without_a_second_f32_rounding ... ok
+test proportional_cut_and_final_retention_preserve_their_declarations ... ok
+test stale_preparation_and_foreign_context_cannot_commit ... ok
+test targets_at_or_above_opening_are_no_ops_including_empty_stands ... ok
+test thin_then_grow_then_final_harvest_never_recovers_removed_trees ... ok
+test tiny_residual_survives_an_extreme_opening_and_tiny_cut_is_not_invented ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 9 tests
+test app_i_538_539_fields_complete ... ok
+test near_miss_keys_parse_cleanly ... ok
+test detail_names_pack_path_line_field_for_every_committed_fixture ... ok
+test refuses_all_22_spatial_keys_and_all_key_fields_and_normalisation_538 ... ok
+test refuses_encoding_and_header_fixtures_1_to_7_539 ... ok
+test refuses_ids_numbers_units_refs_18_to_34_539 ... ok
+test refuses_manifest_singletons_and_sources_8_to_17_539 ... ok
+test refuses_uncertainty_bounds_curves_and_row_forms_35_to_41_49_50_539 ... ok
+     Running tests/bd170_climate.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/a3e9f6d7ce96935b/out/bd170_climate-a3e9f6d7ce96935b)
+     Running tests/bd171_response_cards.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/ffa6a4aa11754ff6/out/bd171_response_cards-ffa6a4aa11754ff6)
+     Running tests/biophysical_model.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/0a60bc39757707cd/out/biophysical_model-0a60bc39757707cd)
+     Running tests/boundary_harvest.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/d7ec43565928f676/out/boundary_harvest-d7ec43565928f676)
+     Running tests/cards_refusals.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/17fb46da8b42a2cd/out/cards_refusals-17fb46da8b42a2cd)
+test refuses_caps_42_to_48_539 ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+
+
+running 8 tests
+test cr1_incomplete_bread_before_multiplication ... ok
+test cr1_incomplete_covariance_has_no_standard_error ... ok
+test cr1_invalid_tail_cannot_be_hidden_by_submatrix ... ok
+test cr1_overflowing_native_dimension_refuses ... ok
+test cr1_negative_variance_and_asymmetry_refuse ... ok
+test cr1_overflowing_wire_dimension_refuses ... ok
+test cr1_valid_joint_covariance_round_trip ... ok
+test cr1_wald_checks_cluster_count_and_all_entries ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 20 tests
+     Running tests/cr1_boundaries.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/70184d90d5306911/out/cr1_boundaries-70184d90d5306911)
+     Running tests/cycle.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/e309c3ba06335d50/out/cycle-e309c3ba06335d50)
+test cycle_clock_constructor_requires_complete_consistent_canonical_roster ... ok
+test cycle_cancellation_at_every_poll_preserves_slab_and_clock ... ok
+test cycle_closing_requires_next_civil_year_and_forward_instant ... ok
+test cycle_complete_realization_particle_stand_key_selects_independent_lists ... ok
+test cycle_determinism_is_truthful_and_empty_batch_remains_cancellable ... ok
+test cycle_duplicate_unknown_and_mismatched_contexts_are_rejected_atomically ... ok
+test cycle_each_planting_world_cap_applies_to_aggregate_additions ... ok
+test cycle_every_callback_sees_same_complete_post_cut_snapshot_in_canonical_order ... ok
+test cycle_global_limits_refuse_before_callbacks ... ok
+test cycle_late_packing_overflow_does_not_publish_any_stand ... ok
+test cycle_later_evaluation_failure_rolls_back_all_cuts_and_clocks ... ok
+test cycle_late_missing_survival_row_leaves_no_insertions_and_retry_succeeds ... ok
+test cycle_later_projection_failure_rolls_back_earlier_growth ... ok
+test cycle_one_shared_stand_year_budget_covers_whole_batch ... ok
+test cycle_no_change_and_empty_stands_advance_clock_and_refuse_old_boundary_replay ... ok
+test cycle_outside_mutation_requires_explicit_clock_resynchronization ... ok
+test cycle_retained_growth_precedes_age_one_establishment_and_next_year_rebinds ... ok
+test cycle_request_permutation_preserves_world_clock_and_reports ... ok
+test cycle_terms_bound_before_cut_are_not_reinterpreted_for_residual_trees ... ok
+test cycle_subset_clocks_allow_unrelated_stands_at_different_boundaries ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+
+running 12 tests
+     Running tests/fia_pair_crossing.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/72029c2ed81157c2/out/fia_pair_crossing-72029c2ed81157c2)
+     Running tests/growth_posterior.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/2f7e22442d12578c/out/growth_posterior-2f7e22442d12578c)
+test a_death_window_must_survive_conversion_to_the_likelihood_kernel ... ok
+test a_held_lineage_or_swapped_manifest_never_enters_training ... ok
+test both_nonpositive_increments_and_baseline_basal_area_reach_growth ... ok
+     Running tests/harvest_use.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/cec312200915413e/out/harvest_use-cec312200915413e)
+test an_exposure_past_remper_must_fail_even_when_the_floats_match ... ok
+test every_epoch_in_the_frozen_file_maps_to_the_held_out_panel ... ok
+test five_initially_live_stems_enter_the_likelihood_and_one_status_is_missing ... ok
+     Running tests/mfia_training.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/ffcf1604c879b0f5/out/mfia_training-ffcf1604c879b0f5)
+test every_stem_must_resolve_one_condition_even_if_censored ... ok
+test invalid_epoch_order_cannot_enter_a_fit ... ok
+test tied_removed_and_interval_detected_stems_keep_the_same_order ... ok
+test ties_on_observed_diameters_do_not_hide_the_height_protocol ... ok
+test valid_multiple_conditions_select_by_id_in_either_order ... ok
+test missing_removed_and_dead_stems_cannot_trade_censoring_or_bounds ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/partial_cycle.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/157abb4f21745040/out/partial_cycle-157abb4f21745040)
+
+     Running tests/projection_batch.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/d307155b003f397b/out/projection_batch-d307155b003f397b)
+running 24 tests
+test cancellation_at_admission_work_and_final_publication_returns_no_record ... ok
+test common_large_log_offsets_neither_underflow_nor_erase_priors ... ok
+test complete_common_support_excludes_a_row_for_every_member ... ok
+     Running tests/regen.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/2ec1ac873428e9cd/out/regen-2ec1ac873428e9cd)
+test cutting_and_removed_stems_exclude_whole_conditions ... ok
+test duplicate_pair_ids_lineages_and_county_metadata_cannot_double_count ... ok
+     Running tests/site_growth.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/1f617421a3164c1b/out/site_growth-1f617421a3164c1b)
+test canonical_receipts_are_order_independent_and_source_sensitive ... ok
+test equal_member_forecasts_reduce_to_one_inflated_normal ... ok
+test full_member_rosters_and_exact_prior_normalization_are_required ... ok
+     Running tests/tree_slab.rs (/data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa/debug/build/fforest-growth/ce9e953110a3602d/out/tree_slab-ce9e953110a3602d)
+test genuine_zero_likelihood_is_not_a_missing_score ... ok
+test holdout_lineage_cannot_hide_in_cut_or_unsupported_conditions ... ok
+test invalid_scores_refuse_even_when_their_condition_is_excluded ... ok
+test likelihood_contract_and_exact_model_identity_cannot_mix ... ok
+test evidence_is_capped_and_every_selection_source_can_weaken_it ... ok
+test plan_analytic_mixture_interval_known_answer ... ok
+test plan_logsumexp_known_answer_preserves_all_three_components ... ok
+test predictive_scales_are_admitted_before_any_zero_weight_shortcut ... ok
+   Doc-tests fforest_growth
+test predictive_sources_roster_support_time_and_coordinate_are_frozen ... ok
+test prior_only_has_no_invented_predictive_support ... ok
+test schema_limits_and_numerical_determinism_are_explicit ... ok
+test separated_mixture_quantiles_are_not_averaged_component_quantiles ... ok
+test source_availability_and_dependency_chronology_are_checked_before_filtering ... ok
+test logical_budgets_are_not_restarted_for_substeps ... ok
+test zero_prior_remains_zero_and_does_not_choose_the_logsumexp_shift ... ok
+test subnormal_prediction_scales_keep_quantile_points_inside_their_brackets ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+
+running 13 tests
+test an_extreme_opening_does_not_hide_its_one_tree_residual ... ok
+test area_requires_positive_exact_acres_even_when_the_cut_is_empty ... ok
+test area_method_opening_and_closing_are_part_of_the_proof_identity ... ok
+test canonical_record_order_is_independent_of_input_order ... ok
+test budget_exhaustion_is_atomic_and_success_exposes_the_shared_remainder ... ok
+test changing_the_acre_definition_cannot_rescale_physical_tree_counts ... ok
+test exact_density_difference_keeps_more_than_a_single_f32_mantissa ... ok
+test complete_context_and_source_are_bound_even_when_quantities_match ... ok
+test no_op_and_packed_away_requests_consume_no_physical_resources ... ok
+test preview_is_not_execution_and_a_stale_preparation_cannot_commit ... ok
+test partial_cohorts_scale_by_exact_area_and_match_the_committed_cut ... ok
+test the_smallest_subnormal_removal_does_not_underflow ... ok
+test sequential_cuts_use_only_remaining_stock_and_charge_each_treated_operation ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 19 tests
+test lineage::mfia_candidate_id_none_inflation ... ok
+test lineage::mfia_fit_candidate_checks_the_decoded_split_before_spending_solver_budget ... ok
+test lineage::mfia_candidate_id_blocks_shared_lineage ... ok
+test lineage::mfia_lineage_set_digest ... ok
+test lineage::mfia_lineage_tags ... ok
+test lineage::mfia_rejects_stale_and_unusable_receipts ... ok
+test lineage::mfia_selected_form_binds_receipt_width_and_identity ... ok
+test mfia_companion_must_have_previous_year_and_one_slot_per_stem ... ok
+test mfia_bad_links_and_sampling_denominators_are_not_zeros ... ok
+test mfia_no_holdout_pair_in_training ... ok
+test mfia_nonpositive_increments_kept ... ok
+test mfia_population_filter ... ok
+test mfia_previous_inputs_are_bound_to_row_and_order ... ok
+test mfia_split_uses_prior_area_once_and_excludes_new_conditions ... ok
+test mfia_term_definitions ... ok
+test mfia_training_cut_as_of ... ok
+test mfia_unknowns_stay_out_of_their_own_selection_rosters ... ok
+test mfia_unmapped_dbh_protocol_refuses_before_competition ... ok
+test mfia_models_from_p8_replay_after_pair_and_stem_permutations ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+
+running 11 tests
+test advance_commits_its_own_projection_and_preserves_metadata ... ok
+test advance_exposes_packing_separately_from_biological_mortality ... ok
+test advance_refusal_is_atomic_even_when_a_later_record_overflows ... ok
+test empty_stand_and_sub_resolution_flow_totals ... ok
+test foreign_world_stale_opening_and_wrong_time_are_rejected ... ok
+test endpoint_probabilities_empty_populations_and_tiny_mortality ... ok
+test increment_basis_and_constant_covariate_survival_compound ... ok
+test invalid_allometry_and_unrepresentable_projection_refuse ... ok
+test partial_law_and_roster_are_explicit ... ok
+test stand_basal_area_balances_response_before_mortality ... ok
+test subnormal_probability_can_still_produce_a_representable_stand_loss ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 19 tests
+test advancement_cancels_at_every_boundary_including_after_all_staging ... ok
+test advancement_does_not_commit_edited_reports_or_claim_portable_math ... ok
+test advancement_late_projection_overflow_keeps_all_openings ... ok
+test advancement_late_stale_opening_and_context_mismatch_are_atomic ... ok
+test advancement_preflight_checks_endpoints_duplicates_and_logical_time ... ok
+test advancement_uses_one_budget_and_can_retry_from_unchanged_opening ... ok
+test advancement_rebinds_from_returned_closing_context_and_digest ... ok
+test atomic_advance_matches_individual_steps_and_preserves_other_stands ... ok
+test budget_is_shared_across_stands_and_a_fresh_retry_is_complete ... ok
+test cancellation_before_work_between_stands_and_at_publication_returns_no_batch ... ok
+test charge_precedes_projection_and_original_projection_errors_are_retained ... ok
+test complete_batch_matches_stand_kernel_and_has_canonical_order ... ok
+test duplicate_lists_are_refused_but_distinct_realizations_and_particles_are_not ... ok
+test empty_advancement_batches_and_empty_list_steps_have_explicit_costs ... ok
+test empty_batch_spends_nothing_and_still_checks_cancellation ... ok
+test invalid_years_and_undeclared_partial_cycles_preserve_projection_refusals ... ok
+test logical_time_must_equal_every_supplied_opening_instant ... ok
+test native_math_is_never_admitted_as_exact_or_bitwise_portable ... ok
+test stale_later_stand_discards_prior_success_without_mutating_slab ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 12 tests
+test dates_require_an_elapsed_first_year_without_guessing_365_days ... ok
+test final_harvest_replant_and_growth_never_resurrects_old_trees_or_reapplies_survival ... ok
+test packing_is_separate_from_establishment_mortality_including_underflow ... ok
+test identity_is_order_independent_and_binds_all_supplied_evidence ... ok
+test prepared_planting_rejects_changed_opening_and_context_atomically ... ok
+test record_namespace_limits_and_duplicate_actions_are_checked ... ok
+test regen_planting_cohort_staged_not_visible_and_rebuild_canonical ... ok
+test regen_planting_cohort_survival_card_and_stock_override ... ok
+test regen_planting_no_group_row_refused_and_no_partial_commit ... ok
+test repeat_batch_refused_even_when_establishment_survival_is_zero ... ok
+test resource_bounds_cover_prepare_and_the_complete_rebuild_at_commit ... ok
+test survival_table_rejects_ambiguity_and_every_malformed_row ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+test cross_species_competition_counts_fractional_cohorts_and_tied_dominants ... ok
+test diameter_wykoff_and_exposure_mortality_follow_the_same_endpoint ... ok
+test high_annual_hazard_preserves_survivors_when_five_year_probability_is_one ... ok
+test thinning_rebinds_the_model_to_the_actual_residual_competition ... ok
+test unsupported_species_missing_selected_predictor_and_support_limits_fail_closed ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 4 tests
+test density_uses_diameter_and_expansion_and_excludes_ties ... ok
+test logical_identity_binds_empty_stands_and_tree_fields ... ok
+test rejected_multi_stand_batch_preserves_old_state ... ok
+test staged_planting_and_ingrowth_match_direct_build ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 12 tests
+test crates/fforest-growth/src/families/contract.rs - families::contract::StepOverride (line 1011) - compile fail ... ok
+test crates/fforest-growth/src/families/contract.rs - families::contract::StepOverride (line 1017) - compile fail ... ok
+test crates/fforest-growth/src/fit/mfia/models.rs - fit::mfia::models::PoissonIngrowth::predict (line 76) - compile fail ... ok
+test crates/fforest-growth/src/fit/mfia/models.rs - fit::mfia::models::Wykoff::height_ft (line 26) - compile fail ... ok
+test crates/fforest-growth/src/harvest.rs - harvest::CommittedHarvest (line 137) - compile fail ... ok
+test crates/fforest-growth/src/harvest/quantify.rs - harvest::quantify::ExactHarvestUse (line 35) - compile fail ... ok
+test crates/fforest-growth/src/families/contract.rs - families::contract::GrowthFamily (line 760) - compile fail ... ok
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 842) - compile fail ... ok
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 850) - compile fail ... ok
+test crates/fforest-growth/src/inventory/rollforward/mod.rs - inventory::rollforward::DrainTable (line 319) - compile fail ... ok
+test crates/fforest-growth/src/inventory/rollforward/mod.rs - inventory::rollforward::DrainTable (line 328) - compile fail ... ok
+
+test crates/fforest-growth/src/inventory/belief.rs - inventory::belief::EvidenceLog (line 858) - compile fail ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.72s
+
+  2026-12-28T07:38:34.060361Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 940825ms, confirmation_ms: 2316
+    at rch/src/hook/transfer_orchestration.rs:4768 on ThreadId(1)
+
+  2026-12-28T07:38:34.915417Z  INFO rch::hook::transfer_orchestration: Retrieving build artifacts...
+    at rch/src/hook/transfer_orchestration.rs:5034 on ThreadId(1)
+
+  2026-12-28T07:38:34.915525Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/paired-6a1200e9ec6c970325cb71a139f12ff8 on hz3
+    at rch/src/transfer.rs:11339 on ThreadId(1)
+
+  2026-12-28T07:38:34.915809Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T07:38:35.332889Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 0, total_timeout_ms: 30000
+    at rch/src/transfer.rs:5993 on ThreadId(1)
+
+  2026-12-28T07:38:35.332946Z  INFO rch::transfer: Artifact selection is verified empty; skipping payload connection
+    at rch/src/transfer.rs:11352 on ThreadId(1)
+
+  2026-12-28T07:38:35.337808Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(19)
+
+  2026-12-28T07:38:35.628962Z  INFO rch::hook::transfer_orchestration: Artifacts retrieved: 0 files, 44 bytes in 417ms
+    at rch/src/hook/transfer_orchestration.rs:5101 on ThreadId(1)
+
+  2026-12-28T07:38:35.679558Z  INFO rch::transfer: Retrieving artifacts from /data/tmp/rch/franken_forestry/.rch-target-hz3-pool-dc11e52dd0bf70ae78dff4ba7310bdaa on hz3
+    at rch/src/transfer.rs:11339 on ThreadId(1)
+
+  2026-12-28T07:38:35.679803Z  INFO rch::transfer: Loaded 56 retrieval exclude pattern(s) from project policy (total: 66)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T07:38:35.964962Z  INFO rch::transfer: Artifact retrieval budget from selected remote files, selected_bytes: 0, total_timeout_ms: 30000
+    at rch/src/transfer.rs:5993 on ThreadId(1)
+
+  2026-12-28T07:38:35.965048Z  INFO rch::transfer: Artifact selection is verified empty; skipping payload connection
+    at rch/src/transfer.rs:11352 on ThreadId(1)
+
+  2026-12-28T07:38:35.986902Z  INFO rch::transfer: Loaded 56 retrieval exclude pattern(s) from project policy (total: 66)
+    at rch/src/transfer.rs:7423 on ThreadId(20)
+
+  2026-12-28T07:38:36.345558Z  INFO rch::hook::transfer_orchestration: Custom CARGO_TARGET_DIR artifacts retrieved: 0 files, 56 bytes in 285ms
+    at rch/src/hook/transfer_orchestration.rs:5291 on ThreadId(1)
+
+[RCH] remote hz3 (1033.1s)
+[RCH] clean-overlay receipt: base=6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=7d927325da7a3d8cffd6cf29f9e1e0d3fc5d6100
+exit 0
+
+--- clippy: rch exec --require-remote --base 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 --clean-overlay --no-overlay -- cargo clippy -j 2 --locked -p fforest-growth --no-deps --all-targets -- -D warnings (attempt 1 of 1) ---
+attempt 1 04:21:04
+  2026-12-28T09:21:05.965044Z  INFO rch::hook: Selected worker: vmi1149989 at <worker login> (0 slots remaining after reservation, speed 55.5), local_wrapper_id: rchw-5d5acefa-fdd1-4648-b726-1955a74218c1, build_id: 30171826812924380, pipeline_attempt: 1, admission_ms: 1002, selection_us: Some(972595)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T09:21:06.095138Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-df4fa8ea57b6bca887288693438700d0)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T09:21:06.095193Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T09:21:10.256948Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1149989..., pre_sync_ms: 4291
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T09:21:10.257075Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:21:10.257311Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-df4fa8ea57b6bca887288693438700d0"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T09:21:16.853115Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 183900160, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T09:21:18.520105Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183900160 bytes in 5551ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T09:21:18.539548Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo clippy -j 2 --locked -p fforest-growth --no-deps --all-targets --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243"' --config 'env.RCH_BUILD_SOURCE.value="6fe14e0b4565a64882d92c5d278aac3d03bb8ff6"' --config 'env.RCH_BUILD_SOURCE.force=true' -- -D warnings
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T09:21:18.547269Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+    Checking fforest-core v0.0.0 (/data/tmp/rch/franken_forestry/paired-df4fa8ea57b6bca887288693438700d0/crates/fforest-core)
+    Checking fforest-claim v0.0.0 (/data/tmp/rch/franken_forestry/paired-df4fa8ea57b6bca887288693438700d0/crates/fforest-claim)
+    Checking fforest-landbase v0.0.0 (/data/tmp/rch/franken_forestry/paired-df4fa8ea57b6bca887288693438700d0/crates/fforest-landbase)
+    Checking fforest-growth v0.0.0 (/data/tmp/rch/franken_forestry/paired-df4fa8ea57b6bca887288693438700d0/crates/fforest-growth)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 41.59s
+
+  2026-12-28T09:22:02.690543Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 43903ms, confirmation_ms: 238
+    at rch/src/hook/transfer_orchestration.rs:4768 on ThreadId(1)
+
+[RCH] remote vmi1149989 (58.3s)
+[RCH] clean-overlay receipt: base=6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=7d927325da7a3d8cffd6cf29f9e1e0d3fc5d6100
+exit 0
+
+--- example-cand: rch exec --require-remote --base 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 --clean-overlay --no-overlay -- cargo run -j 2 --locked -q -p fforest-growth --example biophysical_showcase at 6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 (attempt 1) ---
+attempt 1 04:20:27
+  2026-12-28T09:20:28.634335Z  INFO rch::hook: Selected worker: vmi1149989 at <worker login> (0 slots remaining after reservation, speed 55.5), local_wrapper_id: rchw-dc877347-dcde-4c09-bdb7-eb558c46608b, build_id: 30171826812924379, pipeline_attempt: 1, admission_ms: 593, selection_us: Some(565354)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T09:20:28.748343Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-df4fa8ea57b6bca887288693438700d0)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T09:20:28.748389Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T09:20:32.846384Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1149989..., pre_sync_ms: 4211
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T09:20:32.846505Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:20:32.846717Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-df4fa8ea57b6bca887288693438700d0"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T09:20:39.754947Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 183900160, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T09:20:41.506621Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183900160 bytes in 5630ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T09:20:41.526973Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 2 --locked -q -p fforest-growth --example biophysical_showcase --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243"' --config 'env.RCH_BUILD_SOURCE.value="6fe14e0b4565a64882d92c5d278aac3d03bb8ff6"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T09:20:41.543766Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+
+  2026-12-28T09:21:01.919865Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 20112ms, confirmation_ms: 262
+    at rch/src/hook/transfer_orchestration.rs:4768 on ThreadId(1)
+
+  2026-12-28T09:21:01.972660Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:21:03.349990Z  WARN rch::hook::transfer_orchestration: Failed to sync custom CARGO_TARGET_DIR artifacts: RCH-E327: artifact debug/examples/biophysical_showcase is incompatible with aarch64-apple-darwin; rejected before downloading build artifacts; local outputs were not replaced. Pin --target or set RCH_ALLOW_FOREIGN_ARTIFACTS=1 for intentional foreign artifacts
+    at rch/src/hook/transfer_orchestration.rs:5329 on ThreadId(1)
+
+[RCH] cargo run finished on vmi1149989; its executable was built for the worker's platform, not aarch64-apple-darwin, so it stays on the worker and the local target directory was not updated (RCH-E327).
+[RCH] remote vmi1149989 (36.0s)
+[RCH] clean-overlay receipt: base=6fe14e0b4565a64882d92c5d278aac3d03bb8ff6 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=7d927325da7a3d8cffd6cf29f9e1e0d3fc5d6100
+exit 0
+stdout blake3 e7c7d006bc231ab948878dc368b0264049e03db4c5ec5cb6132d77fc2ae316a3
+
+--- example-main: rch exec --require-remote --base f99d5adb4ab0c52a70ece16bd3a361424cad3f97 --clean-overlay --no-overlay -- cargo run -j 2 --locked -q -p fforest-growth --example biophysical_showcase at f99d5adb4ab0c52a70ece16bd3a361424cad3f97 (attempt 21) ---
+attempt 21 04:13:49
+[RCH] still waiting for a worker, for up to 5 more min; blocked by: disk_headroom_reserved (ovh-b, vmi1149989, vmi1227854, hz4, hz3, vmi1152480, vmi1293453, vmi1156319), disk_headroom_insufficient (hz2, hz1, vmi1167313, vmi1264463), worker.status_not_assignable (omarchy, vmi1153651), os.declared_mismatch (mac-mini-max), pressure.critical (ts1), slots.insufficient (trj); `rch queue` shows all waiting builds
+  2026-12-28T09:18:36.126379Z  INFO rch::hook: Selected worker: vmi1149989 at <worker login> (1 slots remaining after reservation, speed 55.5), local_wrapper_id: rchw-17d0db23-dc73-438a-8958-353dcd33eb07, build_id: 30171826812924374, pipeline_attempt: 1, admission_ms: 286674, selection_us: Some(517)
+    at rch/src/hook.rs:7300 on ThreadId(1)
+
+  2026-12-28T09:18:36.325546Z  INFO rch::hook::transfer_orchestration: Starting remote compilation pipeline for franken_forestry (hash: paired-df4fa8ea57b6bca887288693438700d0)
+    at rch/src/hook/transfer_orchestration.rs:2410 on ThreadId(1)
+
+  2026-12-28T09:18:36.325601Z  INFO rch::hook::transfer_orchestration: Prepared dependency sync manifest for 1 roots
+    at rch/src/hook/transfer_orchestration.rs:2432 on ThreadId(1)
+
+  2026-12-28T09:18:39.593626Z  INFO rch::hook::transfer_orchestration: Syncing project to worker vmi1149989..., pre_sync_ms: 3466
+    at rch/src/hook/transfer_orchestration.rs:2933 on ThreadId(1)
+
+  2026-12-28T09:18:39.593751Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:18:39.594071Z  WARN rch::transfer: Project hash contains non-hex characters, sanitizing: "paired-df4fa8ea57b6bca887288693438700d0"
+    at rch/src/transfer.rs:4323 on ThreadId(1)
+
+  2026-12-28T09:18:45.829351Z  INFO rch::transfer: Clean-overlay Git archive materialized, status: BypassUnavailable, selected_archive_bytes: 183889920, upload_attempted: true, worker_layout_check: "rch-wkr git-archive-cache inspect-root /data/tmp/rch"
+    at rch/src/transfer.rs:9582 on ThreadId(1)
+
+  2026-12-28T09:18:47.011335Z  INFO rch::hook::transfer_orchestration: Sync complete: 0 files, 183889920 bytes in 4752ms
+    at rch/src/hook/transfer_orchestration.rs:3937 on ThreadId(1)
+
+  2026-12-28T09:18:47.053939Z  INFO rch::hook::transfer_orchestration: Executing command remotely: cargo run -j 2 --locked -q -p fforest-growth --example biophysical_showcase --config 'build.build-dir="/data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243"' --config 'env.RCH_BUILD_SOURCE.value="f99d5adb4ab0c52a70ece16bd3a361424cad3f97"' --config 'env.RCH_BUILD_SOURCE.force=true'
+    at rch/src/hook/transfer_orchestration.rs:4233 on ThreadId(1)
+
+  2026-12-28T09:18:47.077126Z  INFO rch::transfer: Rewriting CARGO_TARGET_DIR for remote execution (worker-scoped path): <home>/projects/franken_forestry/target -> /data/tmp/rch/franken_forestry/.rch-target-vmi1149989-pool-0de15637dd1935aebfe8b626d7a29243
+    at rch/src/transfer.rs:6607 on ThreadId(1)
+
+
+  2026-12-28T09:20:24.762207Z  INFO rch::hook::transfer_orchestration: Remote command finished: exit=0 in 97427ms, confirmation_ms: 256
+    at rch/src/hook/transfer_orchestration.rs:4768 on ThreadId(1)
+
+  2026-12-28T09:20:24.811310Z  INFO rch::transfer: Loaded 58 retrieval exclude pattern(s) from project policy (total: 68)
+    at rch/src/transfer.rs:7423 on ThreadId(1)
+
+  2026-12-28T09:20:26.098236Z  WARN rch::hook::transfer_orchestration: Failed to sync custom CARGO_TARGET_DIR artifacts: RCH-E327: artifact debug/examples/biophysical_showcase is incompatible with aarch64-apple-darwin; rejected before downloading build artifacts; local outputs were not replaced. Pin --target or set RCH_ALLOW_FOREIGN_ARTIFACTS=1 for intentional foreign artifacts
+    at rch/src/hook/transfer_orchestration.rs:5329 on ThreadId(1)
+
+[RCH] cargo run finished on vmi1149989; its executable was built for the worker's platform, not aarch64-apple-darwin, so it stays on the worker and the local target directory was not updated (RCH-E327).
+[RCH] remote vmi1149989 (111.6s)
+[RCH] clean-overlay receipt: base=f99d5adb4ab0c52a70ece16bd3a361424cad3f97 overlay-fingerprint=fe0d5151031be8fda7951fe7fe1f42f7ce344018fdb3ed21e6ada866b230b195 tree=c2697b9c28ceb0a13939a81157e61a17660d8058
+exit 0
+stdout blake3 e7c7d006bc231ab948878dc368b0264049e03db4c5ec5cb6132d77fc2ae316a3
+
+web/src/model/biophysical.json at f99d5adb4ab0c52a70ece16bd3a361424cad3f97: blake3 e7c7d006bc231ab948878dc368b0264049e03db4c5ec5cb6132d77fc2ae316a3

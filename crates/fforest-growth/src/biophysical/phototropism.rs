@@ -22,6 +22,7 @@ use fforest_core::lift::det;
 use fforest_core::lift::philox::philox4x32_10;
 use fforest_core::refusal::{REF_218, Refusal};
 
+use crate::biophysical::quantities::{LightFraction, ParMjM2Yr, PlotM, StepYears};
 use crate::biophysical::species::SpeciesBiology;
 use crate::biophysical::topography::{SECTOR_AZIMUTH_DEG, TopographicMicroclimate};
 
@@ -65,10 +66,10 @@ pub struct TreePhototropism {
 
 impl TreePhototropism {
     /// Upright symmetric stem at `(x_m, y_m)` before phototropic foraging develops.
-    pub const fn upright(x_m: f64, y_m: f64) -> Self {
+    pub const fn upright(x_m: PlotM, y_m: PlotM) -> Self {
         Self {
-            x_m,
-            y_m,
+            x_m: x_m.0,
+            y_m: y_m.0,
             stem_lean_rad: 0.0,
             stem_lean_azimuth_rad: PI, // Neutral south default when lean is zero
             crown_offset_x_m: 0.0,
@@ -118,7 +119,7 @@ impl TreePhototropism {
 
     /// Mechanical leverage multiplier `(>= 1.0)` imposed by asymmetric crown lean on overturning wind
     /// torque (eccentric crown mass + reaction-wood offset increases static + dynamic base moment).
-    pub fn wind_moment_leverage(&self, height_m: f64) -> f64 {
+    pub(crate) fn wind_moment_leverage(&self, height_m: f64) -> f64 {
         let offset = det::hypot(self.crown_offset_x_m, self.crown_offset_y_m);
         let rel_offset = offset / height_m.max(2.0);
         (1.0 + 1.15 * det::sin(self.stem_lean_rad) + 0.65 * rel_offset).clamp(1.0, 1.65)
@@ -210,7 +211,7 @@ pub fn deterministic_plot_positions(rec_ids: &[u32], seed_word: u32) -> Vec<Tree
             let row = idx / cols;
             let x = ((col as f64 + jx) * cell).clamp(0.5, PLOT_SIDE_M - 0.5);
             let y = ((row as f64 + jy) * cell).clamp(0.5, PLOT_SIDE_M - 0.5);
-            TreePhototropism::upright(x, y)
+            TreePhototropism::upright(PlotM(x), PlotM(y))
         })
         .collect()
 }
@@ -222,10 +223,12 @@ pub fn solve_canopy_phototropism(
     trees: &[TreeLightInput<'_>],
     prev_state: &[TreePhototropism],
     topo: &TopographicMicroclimate,
-    annual_incident_par_mj_m2_yr: f64,
+    annual_incident_par_mj_m2_yr: ParMjM2Yr,
     gap: Option<CanopyGapBoundary>,
-    dt_years: f64,
+    dt_years: StepYears,
 ) -> Result<CanopyLightSummary, Refusal> {
+    let annual_incident_par_mj_m2_yr = annual_incident_par_mj_m2_yr.0;
+    let dt_years = dt_years.0;
     let bad = |loc: &str| Refusal::at(REF_218, loc).expect("registered REF_218");
     if trees.len() != prev_state.len() {
         return Err(bad("growth.biophysical.phototropism.state_len_mismatch"));
@@ -650,7 +653,7 @@ pub fn solve_canopy_phototropism(
 
         // Effective crown PAR & photosynthetic light-growth response.
         let crown_par_frac = foraging_par.clamp(0.01, 1.50);
-        let light_growth_modifier = t.species.light_response(crown_par_frac);
+        let light_growth_modifier = t.species.light_response(LightFraction(crown_par_frac));
         // Absorbed PAR per tree (MJ/tree/yr) using Beer–Lambert absorption by own foliage.
         let crown_proj_area = PI * r_i * r_i;
         let own_lai_local = (leaf_areas_m2[i] / crown_proj_area.max(0.5)).min(10.0);

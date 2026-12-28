@@ -882,6 +882,12 @@ growth subsystem spanning nine major US commercial timberland regions:
   bindings, and canonical `BiophysicalRenderFrame` exports (`FFOREST-BIOPHYSICAL-RENDER-FRAME-1`)
   for 3D visualization. Exercised via `cargo test -p fforest-growth --test biophysical_model` (13
   integration tests) and `examples/biophysical_showcase.rs` (8 US timberland scenarios × 10 years).
+- `biophysical::quantities`: the units of the public inputs (`INV-UNIT-1`). The winter-survival
+  gates take `TempC`; the hydrology solvers `Lai` and `SoilWaterMm`; species physiology
+  `SoilFertility`; light response `LightFraction`; xylem embolism `XylemPsiMpa`; the canopy solver
+  `ParMjM2Yr` and `StepYears`; the stand step `StepYears`; the upright stem `PlotM`; and the site
+  constructors `LatitudeDeg`, `LongitudeDeg` and `ElevationM`. The size, climate-modifier, horizon
+  and wind-leverage helpers used only inside the subsystem are crate-private and keep plain `f64`.
 
 ## Split or retirement
 

@@ -398,6 +398,19 @@ and a zip of the source.
       in the wood basket 42 ms, the lift's clearing 39 ms (straw tile),
       a pile 37 ms, the forests in the drive and the lift 32 ms each
       (needles). A phone takes about four times as long.
+    - [x] Again on afd00586 (2026-12-28, unslowed, Chrome on the GPU): no
+      task over 50 ms of CPU in the whole scroll, the longest 16 ms at
+      1440x900 and 7 ms at 390x844. Twelve tasks passed 50 ms of wall time,
+      35 ms of CPU among them: the rest was waiting, mostly on the GPU.
+    - [ ] On a phone's first visit (4x CPU, 1.6 Mbit/s) the page blocks for
+      700 to 960 ms in the first 10 s, and between 2.5 and 7 s nearly all of
+      it is the idle pass laying out skipped sections (`rest` in
+      client/home.ts): one section a task, 15 to 103 ms each at 4x, not the
+      15 ms its comment says. Each step dirties only its own section (100 to
+      400 objects, one layout root), so it is the section's own first layout
+      of text and SVG, not the page relaid. Shorter steps would mean laying a
+      section out in parts, inside the reader-place code above; not tried.
+      First paint 1.55 s, largest paint 1.9 s, no layout shift.
     - [x] The straw tile, the grass tufts and the needle cells are the same
       seeded shapes in every scene that bakes them: made once and kept now.
       The clearing went from 39 to 14 ms, the forests from 32 to 17 and 16;
@@ -553,7 +566,7 @@ and a zip of the source.
       below). Over 1.6 Mbit/s and 150 ms, paired: the hero live at 6.15 to
       6.54 s against 7.02 to 7.35, the first paint at 1.22 to 1.29 s
       against 1.44 to 1.47 (three pairs).
-    - [ ] Pages still go out as the edge packs them: it unpacks text/html
+    - [x] Pages still go out as the edge packs them: it unpacks text/html
       from the Worker, drops its validator, and packs it again (home page
       143 KB as zstd, 134 as brotli, against 100). Not email obfuscation,
       server-side excludes or HTTPS rewrites: all three off for ten
@@ -566,7 +579,7 @@ and a zip of the source.
         page at 89,738 bytes against 109,738, with its length and its own
         ETag, and a second visit gets a 304. All 62 pages go out as brotli
         and decode to the build's bytes.
-      - [ ] The other is the host's visit counter (Web Analytics), which the
+      - [x] The other is the host's visit counter (Web Analytics), which the
         edge writes into every page for a browser's user agent only: Chrome
         gets the home page as zstd, 114,659 bytes, with the counter's script
         tag added. Tried: site.js adding the same counter once the page had
@@ -577,6 +590,9 @@ and a zip of the source.
         again, and site.js is as it was. Whether to keep the counter is the
         owner's choice: while the edge writes it in, a browser gets every
         page about 28% larger than the build packs it and with no validator.
+        Fixed 2026-12-28 (7fa84aee to afd00586, "Send every page as the
+        brotli the build packed" below): the Worker marks its packed copy
+        `no-transform` and site.js adds the counter, so pages go out as built.
     - [x] Since the pages go out as the edge packs them, make the home page
       itself smaller. Two maps drawn into it were 46% of it packed: the
       county under the roads figure (39 KB) and the close-up on the wall
@@ -2352,15 +2368,22 @@ and a zip of the source.
   - [x] [Retain the three failures](../docs/delivery/artifacts/dd9d7dc66e9e36abd84862eb2534e7b2f8b3c6b5b97f46e30a758c3ccfd16ebd)
     and the integrated results. At `721bc3c7` all 611 active tests passed,
     eight were ignored and Clippy passed on all growth targets.
-- [ ] Carry units through M-FIA prediction (ff-wp-05-5uf.80).
+- [x] Carry units through M-FIA prediction (ff-wp-05-5uf.80).
   - [x] Trace the real-tree claims failure at `46b78f0d` to 11 parameters.
     Share diameter in inches between inventory and fitting. Distinguish site
     index, elapsed exposure, sampled share and standardized draws. Keep the
     likelihood helpers inside the diameter model and preserve the layer order.
-  - [ ] Check invalid measurements and zero exposure. Reject mixed units
+  - [x] Check invalid measurements and zero exposure. Reject mixed units
     at compile time. Compare the original and revised synthetic predictions.
-  - [ ] Check the growth targets, Clippy, the full xtask library and the
-    static checks without edits to the checker or exemptions.
+    (2026-12-22/23 on the bead: zero differences before and after, both
+    compile-fail doctests among the 12 passing.)
+  - [x] Check the growth targets, Clippy, the full xtask library and the
+    static checks without edits to the checker or exemptions. Passed
+    2026-12-23, then broken on main by the biophysical module's 31 bare
+    floats (2026-12-27). Those now take unit types
+    (`biophysical/quantities.rs`); on that tree the xtask library passed
+    1,209 of 1,209, growth 674 tests, Clippy clean, the showcase's output
+    unchanged to the byte. Exemptions untouched (86).
 - [x] Record the price evidence behind the Sabine Pine decision (ff-wp-10-o5t.24).
   - [x] Hold the selected publication hashes and verdict fixed and change
     suppression counts, archive status, pending periods and notice identity.

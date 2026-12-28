@@ -35,6 +35,9 @@ use crate::biophysical::phototropism::{
     CanopyGapBoundary, CanopyLightSummary, TreeLightInput, TreePhototropism,
     deterministic_plot_positions, solve_canopy_phototropism,
 };
+use crate::biophysical::quantities::{
+    Lai, ParMjM2Yr, PlotM, SoilFertility, SoilWaterMm, StepYears,
+};
 use crate::biophysical::species::{FireRegenStrategy, SpeciesBiology, lookup_species};
 use crate::biophysical::teleconnections::{
     OceanAtmosphereState, TeleconnectionModifiers, evaluate_teleconnections,
@@ -307,8 +310,9 @@ impl BiophysicalStandModel {
         records: &[TreeRecord],
         state: &mut BiophysicalStandState,
         drivers: &BiophysicalYearDrivers,
-        dt_years: f64,
+        dt_years: StepYears,
     ) -> Result<BiophysicalStepReport, Refusal> {
+        let dt_years = dt_years.0;
         let bad = |loc: &str| Refusal::at(REF_218, loc).expect("registered REF_218");
         if !dt_years.is_finite() || dt_years <= 0.0 || dt_years > 5.0 {
             return Err(bad("growth.biophysical.engine.dt_range"));
@@ -381,7 +385,7 @@ impl BiophysicalStandModel {
             &self.microclimate,
             &drivers.climate,
             &tele,
-            approx_lai,
+            Lai(approx_lai),
             HydrologyOpeningState {
                 soil_water_mm: staged_state.soil_water_mm,
                 snowpack_swe_mm: staged_state.snowpack_swe_mm,
@@ -410,9 +414,9 @@ impl BiophysicalStandModel {
             &light_inputs,
             &prev_photos,
             &self.microclimate,
-            hydro.annual_incident_par_mj_m2_yr,
+            ParMjM2Yr(hydro.annual_incident_par_mj_m2_yr),
             drivers.canopy_gap,
-            dt_years,
+            StepYears(dt_years),
         )?;
 
         // 5. Per-tree physiology, carbon assimilation -> diameter & height growth, vigor.
@@ -431,7 +435,7 @@ impl BiophysicalStandModel {
                 sp,
                 &hydro,
                 &drivers.climate,
-                self.site.soil.fertility_rating,
+                SoilFertility(self.site.soil.fertility_rating),
             );
             phys_list.push(phys);
             if rec.tpa <= 0.0 {
@@ -945,7 +949,9 @@ impl BiophysicalStandModel {
                 defect: 0,
                 damage: 0,
             };
-            state.phototropism.insert(rec_id, TreePhototropism::upright(x_m, y_m));
+            state
+                .phototropism
+                .insert(rec_id, TreePhototropism::upright(PlotM(x_m), PlotM(y_m)));
             state.predisposition.insert(rec_id, 0.0);
             state.nsc_reserve.insert(rec_id, 0.74);
             state.hydraulic_plc.insert(rec_id, 0.0);
@@ -968,7 +974,7 @@ impl BiophysicalStandModel {
             .stand(&context.list)
             .ok_or_else(|| Refusal::at(REF_218, "growth.biophysical.bind.unknown_stand").expect("218"))?;
         let records: Vec<TreeRecord> = stand.records().collect();
-        let report = self.evaluate_records(&records, state, drivers, 1.0)?;
+        let report = self.evaluate_records(&records, state, drivers, StepYears(1.0))?;
 
         let mut rows = Vec::with_capacity(report.trees.len());
         for t in &report.trees {
@@ -1026,7 +1032,8 @@ impl BiophysicalStandModel {
                 damage: view.damage[i].0,
             });
         }
-        let report = self.evaluate_records(&records, state, drivers, f64::from(dt.years))?;
+        let report =
+            self.evaluate_records(&records, state, drivers, StepYears(f64::from(dt.years)))?;
 
         // Track basal-area-proxy product slot 0 conservation exactly (`closing = opening + accretion - mortality`).
         let mut opening_ba = 0.0_f64;
@@ -1093,15 +1100,19 @@ impl BiophysicalClimateMember {
             model.microclimate(),
             &base_climate,
             &TeleconnectionModifiers::NEUTRAL,
-            3.5,
-            0.75 * site.soil.awc_mm,
+            Lai(3.5),
+            SoilWaterMm(0.75 * site.soil.awc_mm),
         )?;
         let ref_sp = crate::biophysical::species::species_in_region(site.region)
             .into_iter()
             .next()
             .unwrap_or(&crate::biophysical::species::US_TIMBERLAND_SPECIES[0]);
-        let ref_phys =
-            evaluate_species_physiology(ref_sp, &base_hydro, &base_climate, site.soil.fertility_rating);
+        let ref_phys = evaluate_species_physiology(
+            ref_sp,
+            &base_hydro,
+            &base_climate,
+            SoilFertility(site.soil.fertility_rating),
+        );
         let reference_multiplier = ref_phys.climate_growth_modifier.max(0.05);
         Ok(Self {
             model,
@@ -1180,7 +1191,7 @@ impl GrowthModel for BiophysicalClimateMember {
         let mut state = BiophysicalStandState::initialize_for_records(s.rec_id, self.model.site(), 1);
         match self
             .model
-            .evaluate_records(&records, &mut state, &self.drivers, f64::from(dt.years))
+            .evaluate_records(&records, &mut state, &self.drivers, StepYears(f64::from(dt.years)))
         {
             Ok(report) => Some(Ok(
                 (report.stand_climate_multiplier / self.reference_multiplier).clamp(0.05, 2.5),

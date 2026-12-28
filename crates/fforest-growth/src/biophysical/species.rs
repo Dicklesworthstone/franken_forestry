@@ -16,6 +16,8 @@ use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::units::EvidenceClass;
 
+use crate::biophysical::quantities::{LightFraction, XylemPsiMpa};
+
 /// Major US commercial timberland regions represented by public US government surveys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum TimberlandRegion {
@@ -372,14 +374,14 @@ impl SpeciesBiology {
     }
 
     /// Estimate single-bark thickness (cm) at breast height from outside-bark DBH (cm).
-    pub fn bark_thickness_cm(&self, dbh_cm: f64) -> f64 {
+    pub(crate) fn bark_thickness_cm(&self, dbh_cm: f64) -> f64 {
         let d = dbh_cm.max(0.0);
         // Slightly sublinear juvenile-to-mature scaling so thick-bark species build armor with age.
         0.5 * self.bark_thickness_per_dbh * d * det::pow((d / 20.0).max(0.15), 0.12)
     }
 
     /// Open-grown crown radius (m) from DBH (cm), scaled by live crown ratio fraction.
-    pub fn crown_radius_m(&self, dbh_cm: f64, cr_frac: f64) -> f64 {
+    pub(crate) fn crown_radius_m(&self, dbh_cm: f64, cr_frac: f64) -> f64 {
         let base = self.crown_radius_a_m + self.crown_radius_b_m_per_cm * dbh_cm.max(0.0);
         let cr_scale = 0.45 + 0.55 * cr_frac.clamp(0.05, 1.0);
         base * cr_scale
@@ -388,7 +390,7 @@ impl SpeciesBiology {
     /// Approximate whole-tree projected foliage area (m²) from DBH (cm) and crown ratio fraction
     /// via the Shinozaki pipe model (stem cross-sectional area × active sapwood fraction ×
     /// species leaf-area-to-sapwood ratio, centered on a 45% live crown ratio).
-    pub fn leaf_area_m2(&self, dbh_cm: f64, cr_frac: f64) -> f64 {
+    pub(crate) fn leaf_area_m2(&self, dbh_cm: f64, cr_frac: f64) -> f64 {
         let d = dbh_cm.max(0.5);
         let ba_cm2 = (std::f64::consts::PI * 0.25) * d * d;
         // Young stems are ~75% active sapwood; mature 25 cm trees ~51%; 60 cm giants ~31%.
@@ -399,7 +401,7 @@ impl SpeciesBiology {
     }
 
     /// Green stem + crown above-ground mass (kg) used in ForestGALES overturning moment calculations.
-    pub fn green_stem_mass_kg(&self, dbh_cm: f64, height_m: f64) -> f64 {
+    pub(crate) fn green_stem_mass_kg(&self, dbh_cm: f64, height_m: f64) -> f64 {
         let r_m = (dbh_cm.max(0.5) * 0.01) * 0.5;
         let cyl_vol_m3 = std::f64::consts::PI * r_m * r_m * height_m.max(1.0);
         // Conical/paraboloid stem form factor (~0.44) + green moisture factor (~1.65x oven-dry).
@@ -408,7 +410,7 @@ impl SpeciesBiology {
     }
 
     /// Landsberg–Waring nonlinear temperature response `f_T(T)` in `[0, 1]`.
-    pub fn temp_modifier(&self, temp_c: f64) -> f64 {
+    pub(crate) fn temp_modifier(&self, temp_c: f64) -> f64 {
         if !temp_c.is_finite() || temp_c <= self.t_min_c || temp_c >= self.t_max_c {
             return 0.0;
         }
@@ -419,7 +421,7 @@ impl SpeciesBiology {
     }
 
     /// Landsberg–Waring soil-water response `f_theta(r)` in `[0, 1]`.
-    pub fn water_modifier(&self, rel_soil_water: f64) -> f64 {
+    pub(crate) fn water_modifier(&self, rel_soil_water: f64) -> f64 {
         let r = rel_soil_water.clamp(0.0, 1.0);
         let deficit = 1.0 - r;
         if deficit == 0.0 {
@@ -429,7 +431,7 @@ impl SpeciesBiology {
     }
 
     /// Stomatal conductance VPD response `f_vpd = exp(-k_vpd * vpd_kpa)` in `(0, 1]`.
-    pub fn vpd_modifier(&self, vpd_kpa: f64) -> f64 {
+    pub(crate) fn vpd_modifier(&self, vpd_kpa: f64) -> f64 {
         let v = vpd_kpa.max(0.0);
         det::exp(-self.k_vpd_per_kpa * v).clamp(0.05, 1.0)
     }
@@ -437,7 +439,8 @@ impl SpeciesBiology {
     /// Weibull xylem hydraulic vulnerability curve: fractional Percentage Loss of Conductivity
     /// (`PLC ∈ [0, 1]`) at stem xylem water potential `psi_mpa <= 0.0` (returns exact `0.50` at
     /// `psi_mpa == self.p50_mpa`; Choat et al. 2012).
-    pub fn xylem_plc_from_psi(&self, psi_mpa: f64) -> f64 {
+    pub fn xylem_plc_from_psi(&self, psi_mpa: XylemPsiMpa) -> f64 {
+        let psi_mpa = psi_mpa.0;
         if !psi_mpa.is_finite() || psi_mpa >= 0.0 {
             return 0.0;
         }
@@ -447,7 +450,8 @@ impl SpeciesBiology {
     }
 
     /// Michaelis–Menten + light-compensation photosynthetic response to fractional incident PAR (`0..=1.5`).
-    pub fn light_response(&self, par_frac: f64) -> f64 {
+    pub fn light_response(&self, par_frac: LightFraction) -> f64 {
+        let par_frac = par_frac.0;
         let l = par_frac.max(0.0);
         // Shade-tolerant species have a much lower light compensation & half-saturation point.
         let lcp = 0.015 + 0.065 * (1.0 - self.shade_tolerance);

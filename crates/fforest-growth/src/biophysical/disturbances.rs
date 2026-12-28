@@ -22,6 +22,7 @@ use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
 
 use crate::biophysical::phototropism::TreePhototropism;
+use crate::biophysical::quantities::TempC;
 use crate::biophysical::species::{FireRegenStrategy, PestGuild, SpeciesBiology};
 use crate::biophysical::teleconnections::TeleconnectionModifiers;
 use crate::biophysical::topography::{TopographicMicroclimate, TopographicSite};
@@ -286,21 +287,24 @@ pub struct DisturbanceSummary {
 /// Compute Southern Pine Beetle (*Dendroctonus frontalis*) overwinter thermal survival fraction
 /// from annual absolute minimum air temperature (`abs_tmin_c`, °C; Ungerer et al. 1999 /
 /// Lombardero et al. 2000: sharp hemolymph supercooling mortality centered on `LT50 ≈ -16°C`).
-pub fn spb_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
+pub fn spb_winter_survival_fraction(abs_tmin_c: TempC) -> f64 {
+    let abs_tmin_c = abs_tmin_c.0;
     let z = (abs_tmin_c + 16.0) / 1.05;
     (1.0 / (1.0 + det::exp(-z))).clamp(0.002, 1.0)
 }
 
 /// Compute Mountain Pine Beetle (*Dendroctonus ponderosae*) overwinter thermal survival fraction
 /// (`LT50 ≈ -35°C` for cold-hardened mid-winter larvae).
-pub fn mpb_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
+pub fn mpb_winter_survival_fraction(abs_tmin_c: TempC) -> f64 {
+    let abs_tmin_c = abs_tmin_c.0;
     let z = (abs_tmin_c + 35.0) / 2.2;
     (1.0 / (1.0 + det::exp(-z))).clamp(0.002, 1.0)
 }
 
 /// Compute Hemlock Woolly Adelgid (*Adelges tsugae*) overwinter survival fraction (`LT50 ≈ -22°C`,
 /// Skinner et al. 2003 / Paradis et al. 2008: severe Arctic outbreaks halt northern expansion).
-pub fn hwa_winter_survival_fraction(abs_tmin_c: f64) -> f64 {
+pub fn hwa_winter_survival_fraction(abs_tmin_c: TempC) -> f64 {
+    let abs_tmin_c = abs_tmin_c.0;
     let z = (abs_tmin_c + 22.0) / 1.35;
     (1.0 / (1.0 + det::exp(-z))).clamp(0.002, 1.0)
 }
@@ -328,10 +332,10 @@ pub fn evaluate_disturbances(
             wind_edge_factor: 1.0,
             effective_fireline_intensity_kw_m: 0.0,
             fire_scorch_height_m: 0.0,
-            spb_winter_survival: spb_winter_survival_fraction(hydro.effective_abs_tmin_c),
+            spb_winter_survival: spb_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c)),
             spb_stand_hazard: 0.0,
-            mpb_winter_survival: mpb_winter_survival_fraction(hydro.effective_abs_tmin_c),
-            hwa_winter_survival: hwa_winter_survival_fraction(hydro.effective_abs_tmin_c),
+            mpb_winter_survival: mpb_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c)),
+            hwa_winter_survival: hwa_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c)),
             post_fire_serotiny_pulse: 0.0,
             post_fire_resprout_pulse: 0.0,
             added_standing_dead_fuel_t_ha: 0.0,
@@ -479,9 +483,9 @@ pub fn evaluate_disturbances(
     // -------------------------------------------------------------------------
     // 3. Bark beetle & defoliator stand outbreak hazard
     // -------------------------------------------------------------------------
-    let spb_winter_survival = spb_winter_survival_fraction(hydro.effective_abs_tmin_c);
-    let mpb_winter_survival = mpb_winter_survival_fraction(hydro.effective_abs_tmin_c);
-    let hwa_winter_survival = hwa_winter_survival_fraction(hydro.effective_abs_tmin_c);
+    let spb_winter_survival = spb_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c));
+    let mpb_winter_survival = mpb_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c));
+    let hwa_winter_survival = hwa_winter_survival_fraction(TempC(hydro.effective_abs_tmin_c));
 
     // SPB voltinism scales with growing-season degree days (4200 GDD_5C ≈ warm Gulf South).
     let spb_voltinism = (hydro.effective_gdd_5c / 4200.0).clamp(0.10, 1.55);

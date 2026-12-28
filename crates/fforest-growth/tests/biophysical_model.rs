@@ -19,14 +19,15 @@ use fforest_growth::biophysical::{
     AnnualClimateForcing, BIOPHYSICAL_CLIMATE_MEMBER_ID, BiophysicalClimateMember,
     BiophysicalRenderFrame, BiophysicalStandModel, BiophysicalStandState, BiophysicalYearDrivers,
     CanopyGapBoundary, DisturbanceForcing, FireForcing, HAZARD_FLOOD_ANOXIA, HAZARD_ICE_STORM,
-    HAZARD_WILDFIRE, HAZARD_WIND_UPROOT, OceanAtmosphereState, PestForcing, PestGuild,
-    SoilProfile, StormForcing, TeleconnectionModifiers, TimberlandRegion,
-    TopographicSite, TreeDisturbanceInput, TreeLightInput, TreePhototropism,
-    US_TIMBERLAND_SPECIES, compute_topographic_microclimate, evaluate_disturbances,
+    HAZARD_WILDFIRE, HAZARD_WIND_UPROOT, HydrologyOpeningState, Lai, LightFraction,
+    OceanAtmosphereState, ParMjM2Yr, PestForcing, PestGuild, PlotM, SoilFertility, SoilProfile,
+    SoilWaterMm, StepYears, StormForcing, TeleconnectionModifiers, TempC, TimberlandRegion,
+    TopographicSite, TreeDisturbanceInput, TreeLightInput, TreePhototropism, US_TIMBERLAND_SPECIES,
+    XylemPsiMpa, compute_topographic_microclimate, evaluate_disturbances,
     evaluate_species_physiology, evaluate_teleconnections, hwa_winter_survival_fraction,
     lookup_species, solve_canopy_phototropism, solve_stand_hydrology,
     solve_stand_hydrology_with_state, spb_winter_survival_fraction, species_in_region,
-    us_timberland_atlas, HydrologyOpeningState,
+    us_timberland_atlas,
 };
 use fforest_growth::families::{
     AxisSelection, CoherenceMode, DdsChain, DdsIn2, FluxAxis, GrowthModel, PartialCycleLaw,
@@ -99,9 +100,10 @@ fn species_library_validates_all_regions_and_shade_growth_order() {
 
     // Under deep understory shade (10% PAR), shade-tolerant western hemlock thrives while
     // shade-intolerant loblolly and quaking aspen are severely light-limited.
-    assert!(hemlock.light_response(0.10) > 0.35);
-    assert!(hemlock.light_response(0.10) > 3.0 * loblolly.light_response(0.10));
-    assert!(hemlock.light_response(0.10) > 4.0 * aspen.light_response(0.10));
+    let shade = LightFraction(0.10);
+    assert!(hemlock.light_response(shade) > 0.35);
+    assert!(hemlock.light_response(shade) > 3.0 * loblolly.light_response(shade));
+    assert!(hemlock.light_response(shade) > 4.0 * aspen.light_response(shade));
 
     // Fast timber pines outgrow slow-growing white oak in growth vigor index.
     assert!(loblolly.growth_rate_index > white_oak.growth_rate_index);
@@ -181,8 +183,9 @@ fn phototropism_bends_stem_and_elongates_branches_toward_canopy_gap_and_sun() {
         },
     ];
     let mut states = [
-        TreePhototropism::upright(20.0, 23.0), // Tall blocker directly North (+y)
-        TreePhototropism::upright(20.0, 20.0), // Target tree shaded on North, open to South (-y)
+        TreePhototropism::upright(PlotM(20.0), PlotM(23.0)), // Tall blocker directly North (+y)
+        // Target tree shaded on North, open to South (-y)
+        TreePhototropism::upright(PlotM(20.0), PlotM(20.0)),
     ];
     let south_gap = Some(CanopyGapBoundary {
         open_azimuth_deg: 180.0,
@@ -192,7 +195,14 @@ fn phototropism_bends_stem_and_elongates_branches_toward_canopy_gap_and_sun() {
 
     let mut last_summary = None;
     for _year in 0..8 {
-        let sum = solve_canopy_phototropism(&inputs, &states, &topo, 2600.0, south_gap, 1.0).unwrap();
+        let sum = solve_canopy_phototropism(
+            &inputs,
+            &states,
+            &topo,
+            ParMjM2Yr(2600.0),
+            south_gap,
+            StepYears(1.0),
+        ).unwrap();
         states[0] = sum.trees[0].phototropism;
         states[1] = sum.trees[1].phototropism;
         last_summary = Some(sum);
@@ -260,9 +270,9 @@ fn gulf_stream_and_teleconnections_modulate_regional_climate_and_spb_winter_gate
     assert!(se_en.precip_multiplier > 1.10);
 
     // Verify SPB winter thermal gate (-16°C LT50).
-    assert!(spb_winter_survival_fraction(-6.0) > 0.99);
-    assert!((spb_winter_survival_fraction(-16.0) - 0.50).abs() < 1e-6);
-    assert!(spb_winter_survival_fraction(-21.0) < 0.04);
+    assert!(spb_winter_survival_fraction(TempC(-6.0)) > 0.99);
+    assert!((spb_winter_survival_fraction(TempC(-16.0)) - 0.50).abs() < 1e-6);
+    assert!(spb_winter_survival_fraction(TempC(-21.0)) < 0.04);
 }
 
 #[test]
@@ -304,7 +314,7 @@ fn southern_pine_beetle_spares_hardwoods_and_crashes_under_arctic_cold_snap() {
 
     let mut st_warm = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 42);
     let rep_warm = model
-        .evaluate_records(&records, &mut st_warm, &spb_drivers_warm, 1.0)
+        .evaluate_records(&records, &mut st_warm, &spb_drivers_warm, StepYears(1.0))
         .unwrap();
 
     // Same drought + outbreak, EXCEPT hit by a deep -17°C base / negative-NAO Arctic Polar Vortex (effective < -20°C)!
@@ -317,7 +327,7 @@ fn southern_pine_beetle_spares_hardwoods_and_crashes_under_arctic_cold_snap() {
     };
     let mut st_cold = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 42);
     let rep_cold = model
-        .evaluate_records(&records, &mut st_cold, &spb_drivers_cold, 1.0)
+        .evaluate_records(&records, &mut st_cold, &spb_drivers_cold, StepYears(1.0))
         .unwrap();
 
     let lob_warm = rep_warm.trees[0];
@@ -368,8 +378,8 @@ fn hurricane_wet_soil_windthrow_and_ice_storm_breakage_couple_physically() {
         &topo_dry,
         &dry_clim,
         &TeleconnectionModifiers::NEUTRAL,
-        3.5,
-        80.0,
+        Lai(3.5),
+        SoilWaterMm(80.0),
     )
     .unwrap();
     let hydro_wet = solve_stand_hydrology(
@@ -377,8 +387,8 @@ fn hurricane_wet_soil_windthrow_and_ice_storm_breakage_couple_physically() {
         &topo_wet,
         &wet_clim,
         &TeleconnectionModifiers::NEUTRAL,
-        3.5,
-        200.0,
+        Lai(3.5),
+        SoilWaterMm(200.0),
     )
     .unwrap();
     assert!(hydro_wet.wet_root_anchorage < hydro_dry.wet_root_anchorage - 0.25);
@@ -391,7 +401,7 @@ fn hurricane_wet_soil_windthrow_and_ice_storm_breakage_couple_physically() {
         ht_ft: 78.0,
         tpa: 180.0,
         cr_pct: 40,
-        phototropism: TreePhototropism::upright(10.0, 10.0),
+        phototropism: TreePhototropism::upright(PlotM(10.0), PlotM(10.0)),
         growth_vigor: 0.9,
         prior_predisposition: 0.0,
     }];
@@ -509,8 +519,12 @@ fn fire_slope_amplification_bark_survival_and_serotiny_work_realistically() {
 
     let mut s_flat = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &flat_west, 7);
     let mut s_steep = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &steep_west, 7);
-    let r_flat = m_flat.evaluate_records(&records, &mut s_flat, &drivers, 1.0).unwrap();
-    let r_steep = m_steep.evaluate_records(&records, &mut s_steep, &drivers, 1.0).unwrap();
+    let r_flat = m_flat
+        .evaluate_records(&records, &mut s_flat, &drivers, StepYears(1.0))
+        .unwrap();
+    let r_steep = m_steep
+        .evaluate_records(&records, &mut s_steep, &drivers, StepYears(1.0))
+        .unwrap();
 
     // Upslope steep terrain intensifies fireline intensity & Van Wagner scorch height dramatically!
     assert!(r_steep.disturbances.effective_fireline_intensity_kw_m > 1.8 * r_flat.disturbances.effective_fireline_intensity_kw_m);
@@ -548,7 +562,9 @@ fn floodplain_inundation_heatwaves_and_cold_spells_differentiate_species() {
         canopy_gap: None,
     };
     let mut st = BiophysicalStandState::initialize_for_records(&[1, 2], &flood_site, 99);
-    let rep = model.evaluate_records(&records, &mut st, &drivers, 1.0).unwrap();
+    let rep = model
+        .evaluate_records(&records, &mut st, &drivers, StepYears(1.0))
+        .unwrap();
 
     // Yellow-poplar suffers severe root anoxia mortality & HAZARD_FLOOD_ANOXIA while baldcypress survives!
     assert!(rep.hydrology.growing_season_flood_days > 60.0);
@@ -564,14 +580,14 @@ fn floodplain_inundation_heatwaves_and_cold_spells_differentiate_species() {
         model.microclimate(),
         &freeze_clim,
         &TeleconnectionModifiers::NEUTRAL,
-        3.0,
-        100.0,
+        Lai(3.0),
+        SoilWaterMm(100.0),
     )
     .unwrap();
     let slash = lookup_species(SpeciesCode(111)).unwrap();
     let red_pine = lookup_species(SpeciesCode(125)).unwrap();
-    let p_slash = evaluate_species_physiology(slash, &hydro_f, &freeze_clim, 0.6);
-    let p_red = evaluate_species_physiology(red_pine, &hydro_f, &freeze_clim, 0.6);
+    let p_slash = evaluate_species_physiology(slash, &hydro_f, &freeze_clim, SoilFertility(0.6));
+    let p_red = evaluate_species_physiology(red_pine, &hydro_f, &freeze_clim, SoilFertility(0.6));
     assert!(p_slash.freeze_mortality_hazard > 0.50);
     assert_eq!(p_red.freeze_mortality_hazard, 0.0);
 }
@@ -804,7 +820,7 @@ fn integrates_with_world_tree_slab_step_witness_climate_axis_and_render_frame() 
     let mut st_bad = BiophysicalStandState::initialize_for_records(&[99], &site, 1);
     assert_eq!(
         model
-            .evaluate_records(&unknown_sp, &mut st_bad, &drivers, 1.0)
+            .evaluate_records(&unknown_sp, &mut st_bad, &drivers, StepYears(1.0))
             .unwrap_err()
             .code(),
         REF_700
@@ -849,7 +865,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &north_topo,
         &clim_mt,
         &TeleconnectionModifiers::NEUTRAL,
-        3.2,
+        Lai(3.2),
         HydrologyOpeningState {
             soil_water_mm: 70.0,
             snowpack_swe_mm: 0.0,
@@ -862,7 +878,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &south_topo,
         &clim_mt,
         &TeleconnectionModifiers::NEUTRAL,
-        3.2,
+        Lai(3.2),
         HydrologyOpeningState {
             soil_water_mm: 70.0,
             snowpack_swe_mm: 0.0,
@@ -875,7 +891,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &north_topo,
         &clim_mt,
         &TeleconnectionModifiers::NEUTRAL,
-        3.2,
+        Lai(3.2),
         HydrologyOpeningState {
             soil_water_mm: h_north_y1.closing_soil_water_mm,
             snowpack_swe_mm: h_north_y1.closing_snowpack_swe_mm,
@@ -888,7 +904,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &south_topo,
         &clim_mt,
         &TeleconnectionModifiers::NEUTRAL,
-        3.2,
+        Lai(3.2),
         HydrologyOpeningState {
             soil_water_mm: h_south_y1.closing_soil_water_mm,
             snowpack_swe_mm: h_south_y1.closing_snowpack_swe_mm,
@@ -920,7 +936,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &redwood_topo,
         &redwood_clim,
         &TeleconnectionModifiers::NEUTRAL,
-        6.0,
+        Lai(6.0),
         HydrologyOpeningState {
             soil_water_mm: 200.0,
             snowpack_swe_mm: 0.0,
@@ -933,7 +949,7 @@ fn us_timberland_atlas_snowpack_north_vs_south_melt_and_redwood_fog_drip() {
         &redwood_topo,
         &redwood_clim,
         &TeleconnectionModifiers::NEUTRAL,
-        6.0,
+        Lai(6.0),
         HydrologyOpeningState {
             soil_water_mm: 200.0,
             snowpack_swe_mm: 0.0,
@@ -951,9 +967,10 @@ fn xylem_hydraulic_plc_nsc_carbon_starvation_and_reaction_wood_thigmomorphogenes
     // incense-cedar (P50 = -4.4 MPa) from cavitation-vulnerable yellow-poplar (P50 = -1.9 MPa)!
     let cedar = lookup_species(SpeciesCode(81)).unwrap();
     let poplar = lookup_species(SpeciesCode(621)).unwrap();
-    assert!((cedar.xylem_plc_from_psi(cedar.p50_mpa) - 0.50).abs() < 1e-6);
-    assert!((poplar.xylem_plc_from_psi(poplar.p50_mpa) - 0.50).abs() < 1e-6);
-    assert!(poplar.xylem_plc_from_psi(-2.6) > cedar.xylem_plc_from_psi(-2.6) + 0.55);
+    assert!((cedar.xylem_plc_from_psi(XylemPsiMpa(cedar.p50_mpa)) - 0.50).abs() < 1e-6);
+    assert!((poplar.xylem_plc_from_psi(XylemPsiMpa(poplar.p50_mpa)) - 0.50).abs() < 1e-6);
+    let dry = XylemPsiMpa(-2.6);
+    assert!(poplar.xylem_plc_from_psi(dry) > cedar.xylem_plc_from_psi(dry) + 0.55);
 
     // Multi-year severe drought + defoliation depletes NSC reserves & elevates cumulative PLC!
     let site = flat_south_site();
@@ -989,7 +1006,9 @@ fn xylem_hydraulic_plc_nsc_carbon_starvation_and_reaction_wood_thigmomorphogenes
     let mut st = BiophysicalStandState::initialize_for_records(&[1, 2], &site, 19);
     let mut last = None;
     for _ in 0..4 {
-        let rep = model.evaluate_records(&records, &mut st, &drivers, 1.0).unwrap();
+        let rep = model
+            .evaluate_records(&records, &mut st, &drivers, StepYears(1.0))
+            .unwrap();
         for (r, s) in records.iter_mut().zip(&rep.trees) {
             r.dbh_in = s.closing_dbh_in as f32;
             r.ht_ft = s.closing_ht_ft as f32;
@@ -1010,9 +1029,9 @@ fn xylem_hydraulic_plc_nsc_carbon_starvation_and_reaction_wood_thigmomorphogenes
 
 #[test]
 fn hemlock_woolly_adelgid_winter_gate_and_appalachian_cove_response() {
-    assert!(hwa_winter_survival_fraction(-12.0) > 0.99);
-    assert!((hwa_winter_survival_fraction(-22.0) - 0.50).abs() < 1e-6);
-    assert!(hwa_winter_survival_fraction(-27.0) < 0.03);
+    assert!(hwa_winter_survival_fraction(TempC(-12.0)) > 0.99);
+    assert!((hwa_winter_survival_fraction(TempC(-22.0)) - 0.50).abs() < 1e-6);
+    assert!(hwa_winter_survival_fraction(TempC(-27.0)) < 0.03);
 
     let cove = us_timberland_atlas()
         .into_iter()
@@ -1051,8 +1070,12 @@ fn hemlock_woolly_adelgid_winter_gate_and_appalachian_cove_response() {
 
     let mut s1 = BiophysicalStandState::initialize_for_records(&[1, 2], &cove, 3);
     let mut s2 = BiophysicalStandState::initialize_for_records(&[1, 2], &cove, 3);
-    let r_warm = model.evaluate_records(&records, &mut s1, &d_warm, 1.0).unwrap();
-    let r_cold = model.evaluate_records(&records, &mut s2, &d_cold, 1.0).unwrap();
+    let r_warm = model
+        .evaluate_records(&records, &mut s1, &d_warm, StepYears(1.0))
+        .unwrap();
+    let r_cold = model
+        .evaluate_records(&records, &mut s2, &d_cold, StepYears(1.0))
+        .unwrap();
 
     // Under Gulf Stream winter warmth, HWA severely damages Eastern hemlock while sparing black cherry.
     assert!(r_warm.trees[0].disturbance.hwa_kill_prob > 0.25);
@@ -1118,7 +1141,7 @@ fn compounding_beetle_to_wildfire_fuel_cascade_and_post_fire_regeneration_cohort
     let mut rec_cascade = base_records.clone();
     let mut st_cascade = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 77);
     let r_mpb = model
-        .evaluate_records(&rec_cascade, &mut st_cascade, &mpb_drivers, 1.0)
+        .evaluate_records(&rec_cascade, &mut st_cascade, &mpb_drivers, StepYears(1.0))
         .unwrap();
     assert!(
         st_cascade.standing_dead_fuel_t_ha > 15.0,
@@ -1129,13 +1152,13 @@ fn compounding_beetle_to_wildfire_fuel_cascade_and_post_fire_regeneration_cohort
         r.tpa = s.closing_tpa as f32;
     }
     let r_fire_after_mpb = model
-        .evaluate_records(&rec_cascade, &mut st_cascade, &fire_drivers, 1.0)
+        .evaluate_records(&rec_cascade, &mut st_cascade, &fire_drivers, StepYears(1.0))
         .unwrap();
 
     // Path B: Identical wildfire WITHOUT prior beetle-killed snag fuels.
     let mut st_clean = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &site, 77);
     let r_fire_clean = model
-        .evaluate_records(&base_records, &mut st_clean, &fire_drivers, 1.0)
+        .evaluate_records(&base_records, &mut st_clean, &fire_drivers, StepYears(1.0))
         .unwrap();
 
     // Dead beetle snags meaningfully amplify subsequent wildfire intensity!
@@ -1177,7 +1200,12 @@ fn healthy_stands_exhibit_realistic_pipe_model_lai_positive_net_ba_growth_and_ca
     };
     let mut south_state = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &south_site, 55);
     let south_rep = south_model
-        .evaluate_records(&south_records, &mut south_state, &south_drivers, 1.0)
+        .evaluate_records(
+            &south_records,
+            &mut south_state,
+            &south_drivers,
+            StepYears(1.0),
+        )
         .unwrap();
     assert!(
         (2.5..=5.5).contains(&south_rep.canopy.stand_lai),
@@ -1212,7 +1240,7 @@ fn healthy_stands_exhibit_realistic_pipe_model_lai_positive_net_ba_growth_and_ca
     };
     let mut mt_state = BiophysicalStandState::initialize_for_records(&[1, 2, 3], &mt_site, 66);
     let mt_rep = mt_model
-        .evaluate_records(&mt_records, &mut mt_state, &mt_drivers, 1.0)
+        .evaluate_records(&mt_records, &mut mt_state, &mt_drivers, StepYears(1.0))
         .unwrap();
     assert!(
         mt_rep.mean_hydraulic_plc < 0.35,

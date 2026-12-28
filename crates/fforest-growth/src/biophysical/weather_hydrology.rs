@@ -12,6 +12,7 @@
 use fforest_core::lift::det;
 use fforest_core::refusal::{REF_218, Refusal};
 
+use crate::biophysical::quantities::{Lai, SoilFertility, SoilWaterMm, XylemPsiMpa};
 use crate::biophysical::species::{LeafHabit, SpeciesBiology, TimberlandRegion};
 use crate::biophysical::teleconnections::TeleconnectionModifiers;
 use crate::biophysical::topography::{
@@ -322,8 +323,8 @@ pub fn solve_stand_hydrology(
     topo: &TopographicMicroclimate,
     climate: &AnnualClimateForcing,
     tele: &TeleconnectionModifiers,
-    stand_lai: f64,
-    opening_soil_water_mm: f64,
+    stand_lai: Lai,
+    opening_soil_water_mm: SoilWaterMm,
 ) -> Result<StandHydrologySummary, Refusal> {
     solve_stand_hydrology_with_state(
         site,
@@ -332,7 +333,7 @@ pub fn solve_stand_hydrology(
         tele,
         stand_lai,
         HydrologyOpeningState {
-            soil_water_mm: opening_soil_water_mm,
+            soil_water_mm: opening_soil_water_mm.0,
             snowpack_swe_mm: 0.0,
             stand_fog_capture: 0.0,
         },
@@ -345,9 +346,10 @@ pub fn solve_stand_hydrology_with_state(
     topo: &TopographicMicroclimate,
     climate: &AnnualClimateForcing,
     tele: &TeleconnectionModifiers,
-    stand_lai: f64,
+    stand_lai: Lai,
     opening: HydrologyOpeningState,
 ) -> Result<StandHydrologySummary, Refusal> {
+    let stand_lai = stand_lai.0;
     site.validate()?;
     climate.validate()?;
 
@@ -638,8 +640,9 @@ pub fn evaluate_species_physiology(
     species: &SpeciesBiology,
     hydro: &StandHydrologySummary,
     climate: &AnnualClimateForcing,
-    fertility_rating: f64,
+    fertility_rating: SoilFertility,
 ) -> SpeciesPhysiologyResponse {
+    let fertility_rating = fertility_rating.0;
     // Integrate monthly physiological modifier over the active leaf-on / photosynthetically active months.
     let mut weighted_mod = 0.0_f64;
     let mut t_sum = 0.0_f64;
@@ -727,7 +730,7 @@ pub fn evaluate_species_physiology(
     let peak_xylem_psi_mpa = (hydro.min_growing_soil_water_potential_mpa
         - 0.25 * (species.max_height_m / 40.0).min(1.5))
         .clamp(-7.5, -0.05);
-    let hydraulic_plc_increment = species.xylem_plc_from_psi(peak_xylem_psi_mpa);
+    let hydraulic_plc_increment = species.xylem_plc_from_psi(XylemPsiMpa(peak_xylem_psi_mpa));
     let drought_thresh = 0.42 + 0.30 * species.c_theta;
     let drought_excess = (hydro.drought_severity - drought_thresh).max(0.0);
     let heat_vpd_amp = 1.0 + 0.025 * climate.heatwave_days.min(60.0);

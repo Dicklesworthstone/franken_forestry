@@ -11,8 +11,8 @@ use fforest_core::lift::philox::philox4x32_10;
 use fforest_growth::biophysical::{
     AnnualClimateForcing, BiophysicalRenderFrame, BiophysicalStandModel, BiophysicalStandState,
     BiophysicalYearDrivers, CanopyGapBoundary, DisturbanceForcing, FireForcing,
-    OceanAtmosphereState, PestForcing, StormForcing, TimberlandRegion, TopographicSite,
-    TreePhototropism, us_timberland_atlas,
+    OceanAtmosphereState, PestForcing, PlotM, StepYears, StormForcing, TimberlandRegion,
+    TopographicSite, TreePhototropism, us_timberland_atlas,
 };
 use fforest_growth::state::{PackedOrigin, TreeOrigin, TreeRecord};
 
@@ -84,7 +84,9 @@ fn build_stand(
             defect: 0,
             damage: 0,
         });
-        state.phototropism.insert(rec_id, TreePhototropism::upright(x, y));
+        state
+            .phototropism
+            .insert(rec_id, TreePhototropism::upright(PlotM(x), PlotM(y)));
         state.predisposition.insert(rec_id, 0.0);
         state.nsc_reserve.insert(rec_id, 0.80);
         state.hydraulic_plc.insert(rec_id, 0.0);
@@ -640,7 +642,7 @@ fn main() {
             let mut drivers = (spec.driver_fn)(yr);
             drivers.canopy_gap = spec.gap;
             let report = model
-                .evaluate_records(&records, &mut state, &drivers, 1.0)
+                .evaluate_records(&records, &mut state, &drivers, StepYears(1.0))
                 .expect("biophysical step");
             let frame = BiophysicalRenderFrame::from_step(yr as u32, &spec.site, &drivers, &report);
             let (_, digest) = frame.to_canonical_json_and_digest().expect("canonical frame");

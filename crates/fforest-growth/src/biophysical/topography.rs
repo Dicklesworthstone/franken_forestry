@@ -13,6 +13,7 @@ use fforest_core::refusal::{REF_218, Refusal};
 use fforest_core::units::Known;
 use fforest_landbase::StandSite;
 
+use crate::biophysical::quantities::{ElevationM, LatitudeDeg, LongitudeDeg};
 use crate::biophysical::species::TimberlandRegion;
 use crate::state::SiteDraw;
 
@@ -250,10 +251,12 @@ impl TopographicSite {
     pub fn from_stand_site(
         site: &StandSite,
         region: TimberlandRegion,
-        latitude_deg: f64,
-        longitude_deg: f64,
+        latitude_deg: LatitudeDeg,
+        longitude_deg: LongitudeDeg,
         soil: SoilProfile,
     ) -> Result<Self, Refusal> {
+        let latitude_deg = latitude_deg.0;
+        let longitude_deg = longitude_deg.0;
         let slope_ratio = f64::from(site.slope_permille) / 1000.0;
         let aspect_deg = site.aspect_ddeg.map(|d| f64::from(d) / 10.0);
         let elevation_m = f64::from(site.elev_dm) / 10.0;
@@ -285,11 +288,14 @@ impl TopographicSite {
     pub fn from_site_draw(
         draw: &SiteDraw,
         region: TimberlandRegion,
-        latitude_deg: f64,
-        longitude_deg: f64,
-        elevation_m: f64,
+        latitude_deg: LatitudeDeg,
+        longitude_deg: LongitudeDeg,
+        elevation_m: ElevationM,
         soil: SoilProfile,
     ) -> Result<Self, Refusal> {
+        let latitude_deg = latitude_deg.0;
+        let longitude_deg = longitude_deg.0;
+        let elevation_m = elevation_m.0;
         let slope_ratio = f64::from(draw.slope_permille) / 1000.0;
         let cx = f64::from(draw.slope_cos_aspect_permille);
         let sy = f64::from(draw.slope_sin_aspect_permille);
@@ -389,7 +395,7 @@ impl TopographicSite {
     }
 
     /// Interpolate terrain horizon elevation angle (degrees) at arbitrary azimuth `az_deg` (`[0, 360)`).
-    pub fn horizon_angle_deg(&self, az_deg: f64) -> f64 {
+    pub(crate) fn horizon_angle_deg(&self, az_deg: f64) -> f64 {
         let wrapped = ((az_deg % 360.0) + 360.0) % 360.0;
         let scaled = wrapped / 45.0;
         let idx0 = (scaled.floor() as usize) % 8;

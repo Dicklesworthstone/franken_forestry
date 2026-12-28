@@ -68,12 +68,16 @@ export function speciesCounts(frame: BioFrame): Array<{ spcd: number; name: stri
 
 export function dominantDisturbance(frame: BioFrame): string {
   const hwaCount = frame.trees.filter((t) => t[13] === 35 && t[14] > 20).length;
+  const mpbCount = frame.trees.filter((t) => t[13] === 32 && t[14] > 20).length;
+  const sbwCount = frame.trees.filter((t) => t[13] === 33 && t[14] > 20).length;
   if (frame.fire_kw_m >= 100) return `Wildfire · ${Math.round(frame.fire_kw_m)} kW/m (scorch ${frame.scorch_m.toFixed(1)} m)`;
   if (frame.gust_m_s >= 28) return `Windstorm · ${frame.gust_m_s.toFixed(0)} m/s gusts (${Math.round(frame.wind_az_deg)}°)`;
   if (frame.ice_mm >= 5) return `Ice storm · ${frame.ice_mm.toFixed(0)} mm radial glaze`;
   if (frame.flood_days >= 18) return `Bottomland flood · ${Math.round(frame.flood_days)} growing-season days`;
   if (hwaCount >= 3) return `Hemlock woolly adelgid · ${hwaCount} infested stems (surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%)`;
   if (frame.spb_hazard >= 0.08) return `SPB outbreak · ${(frame.spb_hazard * 100).toFixed(1)}%/yr host hazard`;
+  if (mpbCount >= 3) return `Mountain pine beetle · ${mpbCount} infested pine stems`;
+  if (sbwCount >= 3) return `Spruce budworm · ${sbwCount} defoliated fir/spruce stems`;
   if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C (SPB surv ${(frame.spb_winter_surv * 100).toFixed(0)}%)`;
   if ((frame.fog_drip_mm ?? 0) >= 40) return `Marine fog belt · ${Math.round(frame.fog_drip_mm)} mm summer fog drip`;
   if (frame.drought >= 0.45) return `Drought stress · ${(frame.drought * 100).toFixed(0)}% deficit`;
@@ -114,6 +118,18 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
   const meanPlc = frame.mean_plc ?? 0;
   const underPar = frame.understory_par ?? 0.25;
   const saplings = frame.trees.filter((t) => t[0] > 36).length;
+  const hwaCount = frame.trees.filter((t) => t[13] === 35 && t[14] > 20).length;
+  const mpbCount = frame.trees.filter((t) => t[13] === 32 && t[14] > 20).length;
+  const sbwCount = frame.trees.filter((t) => t[13] === 33 && t[14] > 20).length;
+  const pestValue =
+    hwaCount >= 3
+      ? `HWA · ${hwaCount} hosts`
+      : mpbCount >= 3
+      ? `MPB · ${mpbCount} pines`
+      : sbwCount >= 3
+      ? `Budworm · ${sbwCount} stems`
+      : `SPB ${(frame.spb_hazard * 100).toFixed(1)}%/yr`;
+  const pestActive = frame.spb_hazard >= 0.08 || hwaCount >= 3 || mpbCount >= 3 || sbwCount >= 3;
   const cards: Array<{ label: string; value: string; note: string; cls?: string }> = [
     {
       label: "USGS 3DEP Topography",
@@ -148,9 +164,9 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
     },
     {
       label: "Pests & Winter Freeze Gate",
-      value: `SPB ${(frame.spb_hazard * 100).toFixed(1)}%/yr`,
+      value: pestValue,
       note: `SPB surv ${Math.round(frame.spb_winter_surv * 100)}% · HWA surv ${Math.round((frame.hwa_winter_surv ?? 1) * 100)}%`,
-      cls: frame.spb_hazard >= 0.08 ? "alert" : frame.spb_winter_surv < 0.25 || (frame.hwa_winter_surv ?? 1) < 0.25 ? "cold" : undefined,
+      cls: pestActive ? "alert" : frame.spb_winter_surv < 0.25 || (frame.hwa_winter_surv ?? 1) < 0.25 ? "cold" : undefined,
     },
     {
       label: "Wind, Ice & Snag Fuels",
@@ -231,14 +247,15 @@ export function shell(): string {
 function softwareFallback(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("No 2D or WebGL2 drawing context for biophysical forest");
-  return (scenario: BioScenario, frame: BioFrame, yaw: number) => {
+  return (scenario: BioScenario, frame: BioFrame, yaw: number, showVectors: boolean) => {
     const { width: w, height: h } = canvas;
     ctx.clearRect(0, 0, w, h);
     const sky = ctx.createLinearGradient(0, 0, 0, h);
+    const isSnow = frame.fire_kw_m < 100 && (frame.snow_swe_mm ?? 0) >= 80;
     if (frame.fire_kw_m >= 100) {
       sky.addColorStop(0, "#3a1e16");
       sky.addColorStop(1, "#120c0a");
-    } else if (frame.tmin_c <= -14 || frame.ice_mm >= 5) {
+    } else if (frame.tmin_c <= -14 || frame.ice_mm >= 5 || isSnow) {
       sky.addColorStop(0, "#1c2c3d");
       sky.addColorStop(1, "#0d141c");
     } else {
@@ -262,7 +279,12 @@ function softwareFallback(canvas: HTMLCanvasElement) {
     };
 
     // Draw sloped terrain grid lines.
-    ctx.strokeStyle = frame.flood_days >= 18 ? "rgba(86,158,196,0.38)" : "rgba(111,214,160,0.20)";
+    ctx.strokeStyle =
+      frame.flood_days >= 18
+        ? "rgba(86,158,196,0.38)"
+        : isSnow
+        ? "rgba(182,210,235,0.34)"
+        : "rgba(111,214,160,0.20)";
     ctx.lineWidth = Math.max(1, w / 900);
     for (let g = -22; g <= 22; g += 4.4) {
       ctx.beginPath();
@@ -307,6 +329,8 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       );
       const rPx = Math.max(4, crownR * scale * 0.95);
       if (hazard === 31 || hazard === 32) ctx.fillStyle = "rgba(182, 68, 36, 0.82)";
+      else if (hazard === 35) ctx.fillStyle = "rgba(148, 162, 158, 0.80)";
+      else if (hazard === 33 || hazard === 34) ctx.fillStyle = "rgba(148, 126, 62, 0.78)";
       else if (hazard === 20) ctx.fillStyle = "rgba(166, 86, 32, 0.80)";
       else if (hazard === 41) ctx.fillStyle = "rgba(164, 148, 52, 0.78)";
       else {
@@ -316,6 +340,17 @@ function softwareFallback(canvas: HTMLCanvasElement) {
       ctx.beginPath();
       ctx.ellipse(crownCenter.sx, crownCenter.sy, rPx, rPx * 1.25, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      if (showVectors && Math.hypot(leanDx + offX, leanDz - offY) > 0.14) {
+        const v0 = project(item.x, item.gy + ht * 0.86, item.z);
+        const v1 = project(item.x + leanDx + offX * 1.15, item.gy + ht * 0.94, item.z + leanDz - offY * 1.15);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = Math.max(1.5, w / 640);
+        ctx.beginPath();
+        ctx.moveTo(v0.sx, v0.sy);
+        ctx.lineTo(v1.sx, v1.sy);
+        ctx.stroke();
+      }
     }
   };
 }
@@ -410,7 +445,7 @@ export default async function mountBiophysical(root: HTMLElement) {
         keepUp(dt);
         forest.render(dt, preset, yaw);
       } else if (drawFallback) {
-        drawFallback(currentScenario, currentFrame(), yaw);
+        drawFallback(currentScenario, currentFrame(), yaw, showVectors);
       }
     },
     !!forest && !reduced,
@@ -496,7 +531,7 @@ export default async function mountBiophysical(root: HTMLElement) {
       if (forest) {
         forest.render(0, preset, yaw);
       } else if (drawFallback) {
-        drawFallback(currentScenario, currentFrame(), yaw);
+        drawFallback(currentScenario, currentFrame(), yaw, showVectors);
       }
       ticker.poke();
     },

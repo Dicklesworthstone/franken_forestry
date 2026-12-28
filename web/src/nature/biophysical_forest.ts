@@ -22,7 +22,6 @@ import {
   GLSL3,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
-  LineBasicMaterial,
   LineSegments,
   Mesh,
   NearestFilter,
@@ -195,7 +194,7 @@ export function terrainHeight(x: number, z: number, slopeRatio: number, aspectDe
  *  way, the crowns and the ground came out washed pale. */
 const STOP = 0.55;
 const THIN = 0.55;
-const STATE_ROWS = 7;
+const STATE_ROWS = 8;
 const MAX_TREES = 56;
 /** Metres across the ground and the floodwater. The stand fills the middle 60 or so; the rest fades into the haze. */
 const LAND = 240;
@@ -274,7 +273,7 @@ out vec3 vw, vn, vt, vBarkTint;
 out vec2 vb;
 out float vs, vHeightM, vHazard, vSev;
 void main() {
-  vec4 place = brow(0), size = brow(1), photo = brow(2), health = brow(4), pigment = brow(5);
+  vec4 place = brow(0), size = brow(1), photo = brow(2), health = brow(4), bark = brow(7);
   float tall = place.w, s = position.y, seed = size.w;
   if (tall < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float dbh = size.x;
@@ -294,7 +293,7 @@ void main() {
   vHeightM = s * tall;
   vHazard = health.y;
   vSev = health.z;
-  vBarkTint = vec3(pigment.a, pigment.a * 0.92, pigment.a * 0.85);
+  vBarkTint = bark.rgb;
   gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
 }`;
 
@@ -462,10 +461,12 @@ void main() {
     float sc = clamp(1.0 - vHeightM / max(uScorchH, 1.0), 0.0, 1.0);
     base = mix(base, vec3(0.20, 0.085, 0.025), sc * 0.85);
   }
-  // Sub-zero hoarfrost, freezing-rain ice glaze, & mountain snowpack dusting on upper boughs!
-  float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
-  float snowCap = clamp(uSnowSwe / 220.0, 0.0, 0.55) * smoothstep(0.15, 0.75, normalize(vn).y);
-  base = mix(base, vec3(0.64, 0.74, 0.84), clamp(uFrost * 0.30 + ice * 0.36 + snowCap, 0.0, 0.62));
+  // Sub-zero hoarfrost, freezing-rain ice glaze, & mountain snowpack dusting on upper boughs
+  // (attenuated to zero during active summer wildfire so burning crowns never wear winter snow!).
+  float fireMask = 1.0 - clamp(uFireInt / 200.0, 0.0, 1.0);
+  float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0) * fireMask;
+  float snowCap = clamp(uSnowSwe / 220.0, 0.0, 0.55) * smoothstep(0.15, 0.75, normalize(vn).y) * fireMask;
+  base = mix(base, vec3(0.64, 0.74, 0.84), clamp(uFrost * 0.30 * fireMask + ice * 0.36 + snowCap, 0.0, 0.62));
 
   vec4 f = texture(needleFacing, vb) / max(c.a, 0.02);
   vec3 n = normalize(vn + (clamp(f.xyz, 0.0, 1.0) * 2.0 - 1.0) * 0.45);
@@ -490,6 +491,11 @@ in vec2 vb; in float vseed, vlive;
 layout(location = 0) out vec4 colour;
 uniform sampler2D needles;
 void main() { if (texture(needles, vb).a < 0.32 || vseed > vlive * 1.85 + 0.08) discard; colour = vec4(1.0); }`;
+const CAST_BROADLEAF = `precision highp float;
+in vec2 vb; in float vIsLeaf;
+layout(location = 0) out vec4 colour;
+uniform sampler2D leafTex;
+void main() { if (vIsLeaf > 0.001 && texture(leafTex, vb).a < 0.35) discard; colour = vec4(1.0); }`;
 
 // The ground's shape is worked out here, from the scenario's slope, aspect and wetness, so that a flat mesh goes to the
 // graphics card once. Over 240 m it was 17,700 heights and normals on the main thread at each change of region.
@@ -617,7 +623,7 @@ in vec4 tint;
 in vec2 uv;
 out vec3 vw, vn, vCol;
 out vec2 vb;
-out float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer;
+out float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer, vHeightM;
 void main() {
   vec4 tr = brow(0), size = brow(1), photo = brow(2), sec = brow(3), health = brow(4), pigment = brow(5), phys = brow(6);
   float tall = tr.w, seed = size.w;
@@ -642,39 +648,69 @@ void main() {
   vSev = health.z;
   vIsLeaf = uv.x + uv.y;
   vIsPioneer = isPioneer;
+  vHeightM = position.y * scaleY;
   gl_Position = projectionMatrix * viewMatrix * vec4(vw, 1.0);
 }`;
 
 const BROADLEAF_F = `precision highp float;
 in vec3 vw, vn, vCol;
 in vec2 vb;
-in float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer;
+in float vo, vlive, vHazard, vSev, vIsLeaf, vIsPioneer, vHeightM;
 layout(location = 0) out vec4 colour;
 uniform sampler2D leafTex;
-uniform float uIceMm, uFrost, uSnowSwe;
+uniform float uIceMm, uFrost, uSnowSwe, uScorchH, uFireInt;
 ${LIGHT}
 void main() {
   vec3 base = vCol;
   float a = 1.0;
+  float fireMask = 1.0 - clamp(uFireInt / 200.0, 0.0, 1.0);
   if (vIsLeaf > 0.001) {
     vec4 tex = texture(leafTex, vb);
     if (tex.a < 0.35) discard;
     a = tex.a;
     bool isFlood = abs(vHazard - 41.0) < 0.5;
+    bool isFire = abs(vHazard - 20.0) < 0.5;
     float fade = smoothstep(0.92, 0.28, vlive);
-    vec3 stress = isFlood ? vec3(0.26, 0.22, 0.06) : vec3(0.24, 0.14, 0.045);
+    vec3 stress = isFire
+      ? vec3(0.24, 0.11, 0.032)
+      : isFlood
+      ? vec3(0.26, 0.22, 0.06)
+      : vec3(0.24, 0.14, 0.045);
     base = mix(base, stress, fade);
-    float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0);
-    float snowCap = clamp(uSnowSwe / 240.0, 0.0, 0.45) * smoothstep(0.2, 0.8, normalize(vn).y);
-    base = mix(base, vec3(0.66, 0.75, 0.85), clamp(uFrost * 0.28 + ice * 0.32 + snowCap, 0.0, 0.55));
-  } else if (vIsPioneer > 0.5) {
-    // Authentic chalk-white quaking aspen bark!
-    base = vec3(0.68, 0.67, 0.63);
+    if (uFireInt > 50.0 && vHeightM < uScorchH) {
+      float sc = clamp(1.0 - vHeightM / max(uScorchH, 1.0), 0.0, 1.0);
+      base = mix(base, vec3(0.20, 0.085, 0.025), sc * 0.85);
+    }
+    float ice = clamp((uIceMm - 2.0) / 18.0, 0.0, 1.0) * fireMask;
+    float snowCap = clamp(uSnowSwe / 240.0, 0.0, 0.45) * smoothstep(0.2, 0.8, normalize(vn).y) * fireMask;
+    base = mix(base, vec3(0.66, 0.75, 0.85), clamp(uFrost * 0.28 * fireMask + ice * 0.32 + snowCap, 0.0, 0.55));
+  } else {
+    if (vIsPioneer > 0.5) {
+      // Authentic chalk-white quaking aspen bark!
+      base = vec3(0.68, 0.67, 0.63);
+    }
+    if (uFireInt > 10.0 && vHeightM < uScorchH * 0.75) {
+      float charAmt = 1.0 - smoothstep(max(uScorchH * 0.25, 0.5), max(uScorchH * 0.75, 1.5), vHeightM);
+      base = mix(base, vec3(0.018, 0.016, 0.016), clamp(charAmt * 0.85, 0.0, 0.92));
+    }
   }
   vec3 n = normalize(vn);
   float on = lit(vw, 1.1);
   vec3 light = base * (sunlight * on * max(dot(n, sun), 0.0) * 0.34 + ambient(n, vo));
   colour = vec4(tame(light), a);
+}`;
+
+const VEC_V = `precision highp float;
+uniform mat4 projectionMatrix, viewMatrix;
+in vec3 position;
+void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+
+const VEC_F = `precision highp float;
+layout(location = 0) out vec4 colour;
+void main() {
+  // Tame HDR golden-amber into Studio's finish() pipeline so vectors glow warm gold instead of clipping white.
+  vec3 col = vec3(2.4, 1.55, 0.35);
+  colour = vec4(col / (1.0 + max(col.r, max(col.g, col.b))), 0.92);
 }`;
 
 const PARTICLES_V = `precision highp float;
@@ -960,7 +996,7 @@ export class BiophysicalForestScene {
     this.gone.push(bg);
     const bVis = makeMat(BROADLEAF_V, BROADLEAF_F, DoubleSide);
     bVis.alphaToCoverage = true;
-    const bCast = makeMat(BROADLEAF_V, CAST_SOLID, DoubleSide);
+    const bCast = makeMat(BROADLEAF_V, CAST_BROADLEAF, DoubleSide);
     for (const [target, mat] of [[this.scene, bVis], [this.casters, bCast]] as const) {
       const mesh = new Mesh(bg, mat);
       mesh.frustumCulled = false;
@@ -999,12 +1035,19 @@ export class BiophysicalForestScene {
     pts.renderOrder = 7;
     this.scene.add(pts);
 
-    // 6. Toggleable 3D phototropism light-foraging vector overlay (vertical axis -> sunlit crown centroid).
+    // 6. Toggleable 3D phototropism light-foraging vector overlay (GLSL3 tamed HDR gold!).
     this.vectorPos = new Float32Array(MAX_TREES * 6);
     this.vectorGeo = new BufferGeometry();
     this.vectorGeo.setAttribute("position", new BufferAttribute(this.vectorPos, 3));
     this.vectorGeo.setDrawRange(0, 0);
-    const vMat = new LineBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9 });
+    const vMat = new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: VEC_V,
+      fragmentShader: VEC_F,
+      transparent: true,
+      depthWrite: false,
+      blending: NormalBlending,
+    });
     this.vectorLines = new LineSegments(this.vectorGeo, vMat);
     this.vectorLines.frustumCulled = false;
     this.vectorLines.visible = false;
@@ -1067,8 +1110,9 @@ export class BiophysicalForestScene {
       write(i, 2, leanRad, leanAz, offX, offY);
       write(i, 3, sN, sE, sS, sW);
       write(i, 4, health, hazard, sevF, fallAngle);
-      write(i, 5, meta.tint[0], meta.tint[1], meta.tint[2], (meta.barkTint[0] + meta.barkTint[1] + meta.barkTint[2]) / 3);
+      write(i, 5, meta.tint[0], meta.tint[1], meta.tint[2], 1.0);
       write(i, 6, crownForm, nscReserve, hydraulicPlc, compWood);
+      write(i, 7, meta.barkTint[0], meta.barkTint[1], meta.barkTint[2], 1.0);
 
       // Build 3D phototropism light-foraging vector from vertical axis to displaced sunlit crown tip.
       const leanDx = Math.sin(leanAz) * ht * Math.sin(leanRad);
@@ -1144,9 +1188,9 @@ export class BiophysicalForestScene {
     this.sharedUniforms.uWindAz!.value = (frame.wind_az_deg * Math.PI) / 180;
     this.sharedUniforms.uScorchH!.value = frame.scorch_m;
     this.sharedUniforms.uFireInt!.value = frame.fire_kw_m;
-    this.sharedUniforms.uIceMm!.value = frame.ice_mm;
-    this.sharedUniforms.uFrost!.value = clamp((-10 - frame.tmin_c) / 12, 0, 1);
-    this.sharedUniforms.uSnowSwe!.value = snowSwe;
+    this.sharedUniforms.uIceMm!.value = isFire ? 0 : frame.ice_mm;
+    this.sharedUniforms.uFrost!.value = isFire ? 0 : clamp((-10 - frame.tmin_c) / 12, 0, 1);
+    this.sharedUniforms.uSnowSwe!.value = isFire ? 0 : snowSwe;
     this.sharedUniforms.uSoilWet!.value = clamp((frame.soil_water - 0.55) * 2.2 + (isFlood ? 0.55 : 0), 0, 1);
     this.sharedUniforms.uDrought!.value = frame.drought;
     this.sharedUniforms.uWaterY!.value = isFlood ? (Number.isFinite(minGround) ? minGround + 0.65 + clamp((frame.flood_days - 18) / 80, 0, 0.9) : -1) : -40;

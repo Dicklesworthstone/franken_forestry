@@ -114,5 +114,18 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
     expect(speciesCounts(DEFAULT_SCENARIO.frames[0]!).length).toBeGreaterThanOrEqual(3);
     expect(dominantDisturbance(scenarioById("inland-west-wildfire").frames[5]!)).toContain("Wildfire");
     expect(summaryOf(DEFAULT_SCENARIO, DEFAULT_SCENARIO.frames[5]!)).toContain("Stand BA");
+
+    // Verify healthy baseline growth, realistic closed-canopy LAI, and mild baseline Montana hydraulics.
+    const south = scenarioById("south-spb-hurricane");
+    expect(south.frames[0]!.lai).toBeGreaterThanOrEqual(2.5);
+    expect(south.frames[0]!.lai).toBeLessThanOrEqual(5.5);
+    expect(south.frames[3]!.ba_ft2_ac).toBeGreaterThan(south.frames[0]!.ba_ft2_ac + 5);
+
+    const montana = scenarioById("inland-west-wildfire");
+    expect(montana.frames[0]!.mean_plc).toBeLessThan(0.35);
+    expect(dominantDisturbance(montana.frames[3]!)).toContain("Mountain pine beetle");
+
+    const maine = scenarioById("northeast-budworm-ice");
+    expect(dominantDisturbance(maine.frames[3]!)).toContain("Spruce budworm");
   });
 });

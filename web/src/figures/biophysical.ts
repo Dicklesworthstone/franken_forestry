@@ -80,10 +80,10 @@ export function dominantDisturbance(frame: BioFrame): string {
   if (frame.spb_hazard >= 0.08) return `SPB outbreak · ${(frame.spb_hazard * 100).toFixed(1)}%/yr host hazard`;
   if (mpbCount >= 3) return `Mountain pine beetle · ${mpbCount} infested pine stems`;
   if (sbwCount >= 3) return `Spruce budworm · ${sbwCount} defoliated fir/spruce stems`;
+  if ((frame.snow_swe_mm ?? 0) >= 80) return `Mountain snowpack · ${Math.round(frame.snow_swe_mm)} mm peak SWE`;
   if (frame.tmin_c <= -15) return `Polar vortex · ${frame.tmin_c.toFixed(1)}°C (SPB surv ${(frame.spb_winter_surv * 100).toFixed(0)}%)`;
   if ((frame.fog_drip_mm ?? 0) >= 40) return `Marine fog belt · ${Math.round(frame.fog_drip_mm)} mm summer fog drip`;
   if (frame.drought >= 0.45) return `Drought stress · ${(frame.drought * 100).toFixed(0)}% deficit`;
-  if ((frame.snow_swe_mm ?? 0) >= 80) return `Mountain snowpack · ${Math.round(frame.snow_swe_mm)} mm peak SWE`;
   return "Endemic baseline · phototropic canopy competition";
 }
 

@@ -118,13 +118,89 @@ void main() {
 }`;
 const FINISH = `precision highp float;
 in vec2 at; out vec4 colour;
-uniform sampler2D scene; uniform highp sampler2D depth, thin; uniform sampler2D fog; uniform vec2 small; uniform float exposure, near, far;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+uniform sampler2D scene; uniform highp sampler2D depth; uniform sampler2D fog;
+uniform vec2 small, texel; uniform float exposure, near, far, focal;
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float line(float z) { return near * far / (far - z * (far - near)); }
-/* Narkowicz's fit to the ACES film curve. */
-vec3 film(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 untame(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.002); }
+/* One-sided minimum-magnitude depth slope (keeps slopes flat without crossing silhouettes). */
+float slope1(vec2 uv, vec2 stepUv, float z) {
+  float da = z - line(texture(depth, clamp(uv - stepUv, vec2(0.0), vec2(1.0))).r);
+  float db = line(texture(depth, clamp(uv + stepUv, vec2(0.0), vec2(1.0))).r) - z;
+  return abs(da) < abs(db) ? da : db;
+}
+/* Horizon-aware screen-space contact AO and bounded local color bounce (franken_threed forward-studio). */
+vec4 contact(vec2 uv, float rawZ, float z) {
+  if (rawZ >= 0.99985 || z > far * 0.90) return vec4(0.0, 0.0, 0.0, 1.0);
+  float dzx = slope1(uv, vec2(texel.x, 0.0), z);
+  float dzy = slope1(uv, vec2(0.0, texel.y), z);
+  float pxWorld = 2.0 * z * texel.y / max(focal, 0.25);
+  float radPx = clamp(0.58 / max(pxWorld, 1e-4), 3.5, 20.0);
+  float maxRange = clamp(0.075 * z, 0.42, 2.0);
+  float a0 = 6.2831853 * ign(gl_FragCoord.xy);
+  float aoSum = 0.0; vec3 bounce = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float a = a0 + float(i) * 0.7853982;
+    float r = radPx * ((i & 1) == 0 ? 0.44 : 1.0);
+    vec2 off = vec2(cos(a), sin(a)) * r;
+    vec2 q = clamp(uv + off * texel, vec2(0.0), vec2(1.0));
+    float zq = line(texture(depth, q).r);
+    float rise = (z + dzx * off.x + dzy * off.y) - zq;
+    if (rise <= 0.0) continue;
+    float distW = max(r * pxWorld, 0.02);
+    float hSin = rise / sqrt(rise * rise + distW * distW);
+    float inRange = smoothstep(0.014 + 0.002 * z, 0.055 + 0.006 * z, rise) *
+      (1.0 - smoothstep(maxRange * 0.42, maxRange, rise));
+    float occ = smoothstep(0.20, 0.85, hSin) * inRange;
+    aoSum += occ;
+    if (occ > 0.01) {
+      vec3 d = untame(texture(scene, q).rgb);
+      float peak = max(d.r, max(d.g, d.b));
+      bounce += d / (1.0 + peak) * occ;
+    }
+  }
+  float ao = 1.0 - clamp(aoSum * 0.125, 0.0, 1.0) * 0.38;
+  return vec4(bounce * 0.125, ao);
+}
+/* AgX filmic tone map with medium-high contrast look (Rec.2020 inset/outset, franken_threed). */
+vec3 film(vec3 x) {
+  const mat3 toRec2020 = mat3(
+    vec3(0.6274, 0.0691, 0.0164),
+    vec3(0.3293, 0.9195, 0.0880),
+    vec3(0.0433, 0.0113, 0.8956));
+  const mat3 fromRec2020 = mat3(
+    vec3(1.6605, -0.1246, -0.0182),
+    vec3(-0.5876, 1.1329, -0.1006),
+    vec3(-0.0728, -0.0083, 1.1187));
+  const mat3 inset = mat3(
+    vec3(0.85662715, 0.13731897, 0.11189821),
+    vec3(0.09512124, 0.76124199, 0.07679942),
+    vec3(0.04825161, 0.10143904, 0.81130237));
+  const mat3 outset = mat3(
+    vec3(1.12710058, -0.14132976, -0.14132976),
+    vec3(-0.11060664, 1.15782370, -0.11060664),
+    vec3(-0.01649394, -0.01649394, 1.25193641));
+  vec3 c = inset * (toRec2020 * max(x * 1.38, vec3(0.0)));
+  c = clamp((log2(max(c, vec3(1e-10))) + 12.47393) / (4.026069 + 12.47393), 0.0, 1.0);
+  vec3 x2 = c * c; vec3 x4 = x2 * x2;
+  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
+  c = clamp(outset * c, 0.0, 1.0);
+  // Subtle medium-high CDL look in AgX display space (preserves highlights while keeping deep natural greens/blacks).
+  vec3 graded = pow(c, vec3(1.08));
+  float luma = dot(graded, vec3(0.2126, 0.7152, 0.0722));
+  c = clamp(vec3(luma) + (graded - vec3(luma)) * 1.08, 0.0, 1.0);
+  c = pow(c, vec3(2.2));
+  return clamp(fromRec2020 * c, 0.0, 1.0);
+}
+/* Jimenez/Vlachos/Gjøl zero-mean triangular IGN dither eliminating 8-bit sky and mist banding. */
+vec3 dither(vec3 c, vec2 xy) {
+  float n0 = ign(xy), n1 = ign(xy + vec2(1.0, 0.0));
+  vec3 tri = vec3(n0 - n1, ign(xy + vec2(0.0, 1.0)) - n0, n1 - ign(xy + vec2(1.0, 1.0))) * (0.5 / 255.0);
+  return clamp(c + tri, 0.0, 1.0);
+}
 void main() {
-  float z = line(texture(depth, at).r);
+  float rawZ = texture(depth, at).r;
+  float z = line(rawZ);
   // The mist was worked out on fewer pixels. Take it from neighbours at the same distance, so edges stay sharp.
   vec4 mistSum = vec4(0.0); float weight = 0.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -133,11 +209,14 @@ void main() {
     mistSum += texture(fog, q) * w; weight += w;
   }
   vec4 m = mistSum / weight;
-  vec3 c = texture(scene, at).rgb;
-  c = c / max(1.0 - max(c.r, max(c.g, c.b)), 0.002) * m.a + m.rgb;
+  vec3 c = untame(texture(scene, at).rgb);
+  vec4 ct = contact(at, rawZ, z);
+  float ao = mix(1.0, ct.a, m.a);
+  c = c * ao + ct.rgb * (0.14 * m.a * (1.0 - ct.a));
+  c = c * m.a + m.rgb;
   c = film(c * exposure);
   c = mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  colour = vec4(c + (hash(gl_FragCoord.xy + 0.5) - 0.5) / 255.0, 1.0);
+  colour = vec4(dither(c, gl_FragCoord.xy), 1.0);
 }`;
 
 const SKY_V = `precision highp float; in vec3 position; uniform mat4 projectionMatrix, viewMatrix; out vec3 vd;
@@ -381,7 +460,7 @@ export class Studio {
       new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: FULL, fragmentShader, uniforms, blending: NoBlending, depthTest: false, depthWrite: false });
     this.soften = pass(SOFTEN, { ...this.uniforms, shadeLow: { value: null }, shadeHigh: { value: null }, sharp: { value: this.shade.depthTexture }, shadeBack: { value: new Matrix4() }, gap: { value: new Vector2() } });
     this.march = pass(MARCH, { ...this.uniforms, depth: { value: null }, unview: { value: new Matrix4() }, steps: { value: quality.steps } });
-    this.finish = pass(FINISH, { scene: { value: null }, depth: { value: null }, fog: { value: null }, small: { value: new Vector2() }, exposure: { value: day.exposure }, near: { value: 0.1 }, far: { value: 100 } });
+    this.finish = pass(FINISH, { scene: { value: null }, depth: { value: null }, fog: { value: null }, small: { value: new Vector2() }, texel: { value: new Vector2(1 / 8, 1 / 8) }, exposure: { value: day.exposure }, near: { value: 0.1 }, far: { value: 100 }, focal: { value: 1.5 } });
     this.screen.frustumCulled = false;
     this.pane.add(this.screen);
   }
@@ -408,6 +487,7 @@ export class Studio {
     const s = this.quality.share;
     this.fog = new WebGLRenderTarget(Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s)), { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     (this.finish.uniforms.small!.value as Vector2).set(1 / this.fog.width, 1 / this.fog.height);
+    (this.finish.uniforms.texel!.value as Vector2).set(1 / Math.max(1, w), 1 / Math.max(1, h));
   }
 
   /** Sets how thick the mist is and how long the picture is exposed. */
@@ -495,6 +575,7 @@ export class Studio {
     f.fog!.value = this.fog.texture;
     f.near!.value = camera.near;
     f.far!.value = camera.far;
+    f.focal!.value = camera.projectionMatrix.elements[5] ?? 1.5;
     renderer.setRenderTarget(null);
     renderer.render(this.pane, this.flat);
   }

@@ -46,9 +46,11 @@ pub use disturbances::{
     mpb_winter_survival_fraction, spb_winter_survival_fraction,
 };
 pub use engine::{
-    BIOPHYSICAL_CLIMATE_MEMBER_ID, BIOPHYSICAL_RENDER_FRAME_DOMAIN, BiophysicalClimateMember,
-    BiophysicalRenderFrame, BiophysicalStandModel, BiophysicalStandState, BiophysicalStepReport,
-    BiophysicalTreeStep, BiophysicalYearDrivers, TreeRenderSnapshot,
+    BIOPHYSICAL_CLIMATE_MEMBER_ID, BIOPHYSICAL_FORCING_DOMAIN, BIOPHYSICAL_RENDER_FRAME_DOMAIN,
+    BiophysicalClimateMember, BiophysicalRenderFrame, BiophysicalStandModel,
+    BiophysicalStandState, BiophysicalStepReport, BiophysicalTreeStep, BiophysicalYearDrivers,
+    DecodedBiophysicalForcing, ForcingUnknownPolicy, TreeRenderSnapshot,
+    decode_biophysical_forcing_bundle,
 };
 pub use phototropism::{
     CanopyGapBoundary, CanopyLightSummary, TreeLightInput, TreeLightOutcome, TreePhototropism,

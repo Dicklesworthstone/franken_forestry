@@ -68,6 +68,23 @@ impl TimberlandRegion {
         }
     }
 
+    /// Parse a canonical P-8 timberland region slug (exact lowercase kebab-case).
+    pub fn from_slug(slug: &str) -> Result<Self, Refusal> {
+        match slug {
+            "us-south-coastal" => Ok(Self::UsSouthCoastal),
+            "us-south-piedmont" => Ok(Self::UsSouthPiedmont),
+            "appalachian-cove" => Ok(Self::AppalachianCove),
+            "pacific-northwest" => Ok(Self::PacificNorthwest),
+            "coastal-redwood" => Ok(Self::CoastalRedwood),
+            "sierra-mixed-conifer" => Ok(Self::SierraMixedConifer),
+            "inland-west" => Ok(Self::InlandWest),
+            "lake-states" => Ok(Self::LakeStates),
+            "northeast-acadian" => Ok(Self::NortheastAcadian),
+            _ => Err(Refusal::at(REF_218, "growth.biophysical.region.unknown_slug")
+                .expect("registered REF_218")),
+        }
+    }
+
     /// Reference latitude (degrees north) for region-level defaults when site latitude is omitted.
     pub const fn reference_latitude_deg(self) -> f64 {
         match self {

@@ -29,7 +29,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
-use fforest_core::canonical::{self, Canonical, obj};
+use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::data_contract::{CoverageMask, LicenceTier};
 use fforest_core::ids::Digest32;
 use fforest_core::lift::det;
@@ -1317,6 +1317,285 @@ pub fn parse_ncei_storm_events_csv(
     })
 }
 
+/// Complete compiled multi-survey biophysical forcing bundle emitted by Layer V (`fforest-ingest`)
+/// for deterministic P-8 consumption by Layer K1 (`fforest-growth::biophysical::engine`).
+///
+/// Preserves `G-DATA-ABS` (`FFOREST-REF-254`) uncertainty across the ingest boundary: every
+/// coverage-masked SSURGO, MTBS fire, and USFS IDS pest field stays `Known<T>` and encodes as
+/// JSON `null` when unrecorded rather than being silently coerced to zero.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompiledBiophysicalForcingBundle {
+    pub region_slug: String,
+    pub latitude_deg: f64,
+    pub longitude_deg: f64,
+    pub climate_ref_elevation_m: f64,
+    pub floodplain_exposure: f64,
+    pub fertility_rating: f64,
+    pub terrain: CompiledDemTerrain,
+    pub soil: CompiledSsurgoSoil,
+    pub weather: CompiledDaymetBiophysicalYear,
+    pub ocean: CompiledOceanIndexYear,
+    pub nwis_flood: Option<CompiledNwisFloodYear>,
+    pub hurdat2: Option<CompiledHurricaneExposure>,
+    pub ncei_storm: Option<CompiledNceiStormYear>,
+    pub mtbs_fire: Known<CompiledMtbsFireForcing>,
+    pub ids_spb_pressure: Known<f64>,
+    pub ids_spb_neighbor_contagion: Known<f64>,
+    pub ids_mpb_pressure: Known<f64>,
+    pub ids_budworm_pressure: Known<f64>,
+    pub ids_spongy_moth_pressure: Known<f64>,
+    pub ids_hwa_pressure: Known<f64>,
+}
+
+fn known_f64_to_value(k: &Known<f64>) -> Result<Value, Refusal> {
+    match *k {
+        Known::Is(v) => {
+            if !v.is_finite() {
+                return Err(ref_218("ingest.biophysical.forcing.nonfinite"));
+            }
+            Ok(v.to_value())
+        }
+        Known::Unknown(_) => Ok(Value::Null),
+    }
+}
+
+fn f64_array_to_value(xs: &[f64]) -> Result<Value, Refusal> {
+    let mut out = Vec::with_capacity(xs.len());
+    for &x in xs {
+        if !x.is_finite() {
+            return Err(ref_218("ingest.biophysical.forcing.nonfinite_array"));
+        }
+        out.push(x.to_value());
+    }
+    Ok(Value::Array(out))
+}
+
+/// Encode a complete compiled US government multi-survey forcing bundle into canonical P-8 JSON
+/// bytes and compute its domain-separated BLAKE3 digest (`BIOPHYSICAL_FORCING_DOMAIN`).
+pub fn encode_biophysical_forcing_bundle(
+    bundle: &CompiledBiophysicalForcingBundle,
+) -> Result<(Vec<u8>, Digest32), Refusal> {
+    if bundle.region_slug.trim().is_empty()
+        || !bundle.latitude_deg.is_finite()
+        || !(18.0..=72.0).contains(&bundle.latitude_deg)
+        || !bundle.longitude_deg.is_finite()
+        || !(-170.0..=-65.0).contains(&bundle.longitude_deg)
+        || !bundle.climate_ref_elevation_m.is_finite()
+        || !bundle.floodplain_exposure.is_finite()
+        || !(0.0..=1.0).contains(&bundle.floodplain_exposure)
+        || !bundle.fertility_rating.is_finite()
+        || !(0.0..=1.0).contains(&bundle.fertility_rating)
+    {
+        return Err(ref_218("ingest.biophysical.forcing.site_meta"));
+    }
+    if bundle.weather.year != bundle.ocean.year {
+        return Err(ref_218("ingest.biophysical.forcing.year_mismatch"));
+    }
+    if let Some(ref nwis) = bundle.nwis_flood
+        && nwis.year != i32::from(bundle.weather.year)
+    {
+        return Err(ref_218("ingest.biophysical.forcing.nwis_year_mismatch"));
+    }
+
+    // Merge monthly riverine inundation days from USGS NWIS with Daymet extreme heavy-rain days.
+    let mut river_flood_days = [0.0_f64; 12];
+    for m in 0..12 {
+        let rain_d = bundle.weather.heavy_rain_days[m];
+        let gauge_d = bundle
+            .nwis_flood
+            .as_ref()
+            .map_or(0.0, |n| n.monthly_flood_days[m]);
+        river_flood_days[m] = rain_d.max(gauge_d).clamp(0.0, 31.0);
+    }
+
+    // Combine HURDAT2 tropical-cyclone wind swath and NOAA NCEI convective/ice storm records.
+    let (mut peak_gust_m_s, mut wind_from_azimuth_deg) = (12.0_f64, 225.0_f64);
+    if let Some(h) = bundle.hurdat2
+        && h.peak_gust_m_s > peak_gust_m_s
+    {
+        peak_gust_m_s = h.peak_gust_m_s;
+        wind_from_azimuth_deg = h.wind_from_azimuth_deg;
+    }
+    let mut ice_radial_mm = 0.0_f64;
+    if let Some(s) = bundle.ncei_storm {
+        if s.peak_gust_m_s > peak_gust_m_s {
+            peak_gust_m_s = s.peak_gust_m_s;
+        }
+        ice_radial_mm = s.max_ice_radial_mm;
+    }
+    wind_from_azimuth_deg = wind_from_azimuth_deg.rem_euclid(360.0);
+
+    let fire_val = match &bundle.mtbs_fire {
+        Known::Unknown(_) => Value::Null,
+        Known::Is(f) => {
+            let ambient = bundle.weather.annual_abs_tmax_c.clamp(10.0, 45.0);
+            obj([
+                (
+                    "base_fireline_intensity_kw_m",
+                    f.base_fireline_intensity_kw_m.to_value(),
+                ),
+                ("burn_ambient_temp_c", ambient.to_value()),
+                ("burned", f.burned.to_value()),
+                ("fuel_load_multiplier", f.fuel_load_multiplier.to_value()),
+            ])
+        }
+    };
+
+    let terrain_val = obj([
+        (
+            "aspect_deg",
+            match bundle.terrain.aspect_deg {
+                Some(a) => a.to_value(),
+                None => Value::Null,
+            },
+        ),
+        ("elevation_m", bundle.terrain.elevation_m.to_value()),
+        (
+            "horizon_deg",
+            f64_array_to_value(&bundle.terrain.horizon_deg)?,
+        ),
+        ("slope_ratio", bundle.terrain.slope_ratio.to_value()),
+        (
+            "topex_shelter_deg",
+            bundle.terrain.topex_shelter_deg.to_value(),
+        ),
+        ("tpi_m", bundle.terrain.tpi_m.to_value()),
+        ("twi", bundle.terrain.twi.to_value()),
+    ]);
+
+    let soil_val = obj([
+        ("awc_mm", known_f64_to_value(&bundle.soil.awc_mm)?),
+        ("depth_m", known_f64_to_value(&bundle.soil.depth_m)?),
+        (
+            "dominant_drainage",
+            match &bundle.soil.dominant_drainage {
+                Known::Is(s) => s.to_value(),
+                Known::Unknown(_) => Value::Null,
+            },
+        ),
+        (
+            "forprod_si_ft",
+            known_f64_to_value(&bundle.soil.forprod_si_ft)?,
+        ),
+        (
+            "hydric",
+            match &bundle.soil.hydric {
+                Known::Is(b) => b.to_value(),
+                Known::Unknown(_) => Value::Null,
+            },
+        ),
+        (
+            "ksat_mm_per_hr",
+            known_f64_to_value(&bundle.soil.ksat_mm_per_hr)?,
+        ),
+        ("mukey", bundle.soil.mukey.to_value()),
+    ]);
+
+    let daymet_val = obj([
+        (
+            "annual_abs_tmax_c",
+            bundle.weather.annual_abs_tmax_c.to_value(),
+        ),
+        (
+            "annual_abs_tmin_c",
+            bundle.weather.annual_abs_tmin_c.to_value(),
+        ),
+        ("gdd_5c", bundle.weather.gdd_5c.to_value()),
+        ("heatwave_days", bundle.weather.heatwave_days.to_value()),
+        (
+            "late_spring_tmin_c",
+            bundle.weather.late_spring_tmin_c.to_value(),
+        ),
+        ("precip_mm", f64_array_to_value(&bundle.weather.precip_mm)?),
+        ("river_flood_days", f64_array_to_value(&river_flood_days)?),
+        (
+            "srad_mj_m2_day",
+            f64_array_to_value(&bundle.weather.srad_mj_m2_day)?,
+        ),
+        ("tmax_c", f64_array_to_value(&bundle.weather.tmax_c)?),
+        ("tmin_c", f64_array_to_value(&bundle.weather.tmin_c)?),
+        ("vpd_kpa", f64_array_to_value(&bundle.weather.vpd_kpa)?),
+        (
+            "winter_chill_days",
+            bundle.weather.winter_chill_days.to_value(),
+        ),
+    ]);
+
+    let ocean_val = obj([
+        ("amo_index_c", bundle.ocean.amo_index_c.to_value()),
+        ("enso_oni_c", bundle.ocean.enso_oni_c.to_value()),
+        (
+            "gulf_stream_north_wall_z",
+            bundle.ocean.gulf_stream_north_wall_z.to_value(),
+        ),
+        (
+            "gulf_stream_sst_anom_c",
+            bundle.ocean.gulf_stream_sst_anom_c.to_value(),
+        ),
+        ("nao_index", bundle.ocean.nao_index.to_value()),
+        ("pdo_index", bundle.ocean.pdo_index.to_value()),
+    ]);
+
+    let storm_val = obj([
+        ("ice_radial_mm", ice_radial_mm.to_value()),
+        ("peak_gust_m_s", peak_gust_m_s.to_value()),
+        ("wind_from_azimuth_deg", wind_from_azimuth_deg.to_value()),
+    ]);
+
+    let pests_val = obj([
+        (
+            "hwa_regional_pressure",
+            known_f64_to_value(&bundle.ids_hwa_pressure)?,
+        ),
+        (
+            "mpb_regional_pressure",
+            known_f64_to_value(&bundle.ids_mpb_pressure)?,
+        ),
+        (
+            "spb_neighbor_contagion",
+            known_f64_to_value(&bundle.ids_spb_neighbor_contagion)?,
+        ),
+        (
+            "spb_regional_pressure",
+            known_f64_to_value(&bundle.ids_spb_pressure)?,
+        ),
+        (
+            "spongy_moth_pressure",
+            known_f64_to_value(&bundle.ids_spongy_moth_pressure)?,
+        ),
+        (
+            "spruce_budworm_pressure",
+            known_f64_to_value(&bundle.ids_budworm_pressure)?,
+        ),
+    ]);
+
+    let root = obj([
+        (
+            "climate_ref_elevation_m",
+            bundle.climate_ref_elevation_m.to_value(),
+        ),
+        ("daymet", daymet_val),
+        ("fertility_rating", bundle.fertility_rating.to_value()),
+        ("fire", fire_val),
+        ("floodplain_exposure", bundle.floodplain_exposure.to_value()),
+        ("latitude_deg", bundle.latitude_deg.to_value()),
+        ("longitude_deg", bundle.longitude_deg.to_value()),
+        ("ocean", ocean_val),
+        ("pests", pests_val),
+        ("region", bundle.region_slug.to_value()),
+        ("schema_version", 1u64.to_value()),
+        ("soil", soil_val),
+        ("storm", storm_val),
+        ("terrain", terrain_val),
+        ("year", u64::from(bundle.weather.year).to_value()),
+    ]);
+
+    let bytes = canonical::encode(&root)
+        .map_err(|_| ref_218("ingest.biophysical.forcing.encode"))?;
+    let digest = Digest32::derive(BIOPHYSICAL_FORCING_DOMAIN, &bytes);
+    Ok((bytes, digest))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1562,6 +1841,110 @@ year,event_type,magnitude_kts,ice_in
         assert_eq!(
             parse_ncei_storm_events_csv(bad_ncei, 1998).unwrap_err().code(),
             REF_218
+        );
+    }
+
+    #[test]
+    fn canonical_p8_forcing_bundle_encodes_all_surveys_and_preserves_unknowns() {
+        let mut elev = vec![0.0_f64; 25];
+        for r in 0..5 {
+            for c in 0..5 {
+                elev[r * 5 + c] = 85.0 + (4 - r) as f64 * 2.5 + ((c as isize - 2).abs() as f64) * 1.5;
+            }
+        }
+        let terrain = compile_3dep_dem_patch(
+            &DemPatch3Dep { rows: 5, cols: 5, cell_size_m: 30.0, elev_m: elev },
+            2,
+            2,
+        )
+        .unwrap();
+        let mask = CoverageMask {
+            source_id: "usfs.fhp.ids".into(),
+            product_id: None,
+            crs: "EPSG:4326".into(),
+            covered: vec!["POLYGON((-95 29,-88 29,-88 34,-95 34,-95 29))".into()],
+        };
+        let row = SsurgoComponentRow {
+            mukey: "654321".into(),
+            comppct_r: 100.0,
+            aws0150wta_mm: Some(150.0),
+            depth_m: Some(1.4),
+            ksat_mm_per_hr: Some(20.0),
+            drclassdcd: Some("Well drained".into()),
+            hydric: Some(false),
+            forprod_si_ft: None, // sparse SSURGO field must encode as null, never 0!
+        };
+        let soil = compile_ssurgo_mapunit("654321", &[row], (-90.5, 31.0), Some(&mask)).unwrap();
+
+        let jan1 = CivilDate::new(2024, 1, 1).unwrap();
+        let days: Vec<DaymetBiophysicalDay> = (0..365)
+            .map(|i| DaymetBiophysicalDay {
+                date: jan1.checked_add_days(i).unwrap(),
+                prcp_mm: 3.5,
+                tmin_c: if i == 20 { -4.0 } else { 14.0 },
+                tmax_c: 28.0,
+                vp_pa: 1500.0,
+                srad_w_m2: 390.0,
+                dayl_s: 43_200.0,
+            })
+            .collect();
+        let weather = compile_daymet_biophysical_year(2024, &days).unwrap();
+        let ocean = parse_noaa_ocean_indices("2024, 1.5, 1.4, 0.45, -0.8, 0.5, -0.3\n").unwrap()[0];
+        let hurdat = compile_hurdat2_wind_exposure(
+            &parse_hurdat2_csv("20240829, 1200, , HU, 30.8N, 90.2W, 95, 945\n").unwrap(),
+            31.0,
+            -90.5,
+        )
+        .unwrap();
+        let mtbs = compile_mtbs_fire_forcing(None, (-90.5, 31.0), Some(&mask)).unwrap();
+        let spb = compile_ids_pest_pressure(
+            (-90.5, 31.0),
+            Some(&mask),
+            &[IdsPestPolygon { agent_code: 11006, damaged_acres: 180.0, distance_km_to_stand: 5.0 }],
+            11006,
+        )
+        .unwrap();
+        // Outside flight mask -> Known::Unknown -> MUST serialize as null!
+        let hwa = compile_ids_pest_pressure((-80.0, 35.0), Some(&mask), &[], 15006).unwrap();
+        assert_eq!(hwa, Known::Unknown(UnknownWhy::Unrecorded));
+
+        let bundle = CompiledBiophysicalForcingBundle {
+            region_slug: "us-south-coastal".into(),
+            latitude_deg: 31.0,
+            longitude_deg: -90.5,
+            climate_ref_elevation_m: 80.0,
+            floodplain_exposure: 0.15,
+            fertility_rating: 0.62,
+            terrain,
+            soil,
+            weather,
+            ocean,
+            nwis_flood: None,
+            hurdat2: Some(hurdat),
+            ncei_storm: None,
+            mtbs_fire: mtbs,
+            ids_spb_pressure: spb,
+            ids_spb_neighbor_contagion: Known::Is(0.15),
+            ids_mpb_pressure: Known::Is(0.0),
+            ids_budworm_pressure: Known::Is(0.0),
+            ids_spongy_moth_pressure: Known::Is(0.0),
+            ids_hwa_pressure: hwa,
+        };
+        let (bytes1, d1) = encode_biophysical_forcing_bundle(&bundle).unwrap();
+        let (bytes2, d2) = encode_biophysical_forcing_bundle(&bundle).unwrap();
+        assert_eq!(bytes1, bytes2);
+        assert_eq!(d1, d2);
+
+        let decoded = canonical::decode(&bytes1).unwrap();
+        assert_eq!(decoded.get("schema_version").and_then(Value::as_int), Some(1));
+        assert_eq!(decoded.get("region").and_then(Value::as_str), Some("us-south-coastal"));
+        assert_eq!(
+            decoded.get("soil").and_then(|s| s.get("forprod_si_ft")),
+            Some(&Value::Null)
+        );
+        assert_eq!(
+            decoded.get("pests").and_then(|p| p.get("hwa_regional_pressure")),
+            Some(&Value::Null)
         );
     }
 }

@@ -6,6 +6,8 @@
 //! carbon reserves, xylem PLC cavitation, and post-disturbance natural regeneration) and emits
 //! canonical JSON frames for photorealistic 3D rendering (`web/src/model/biophysical.json`).
 
+use std::collections::BTreeMap;
+
 use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::lift::philox::philox4x32_10;
 use fforest_growth::biophysical::{
@@ -636,9 +638,15 @@ fn main() {
     for (s_idx, spec) in scenarios.iter().enumerate() {
         let model = BiophysicalStandModel::new(spec.site.clone()).expect("valid site");
         let (mut records, mut state) = build_stand(spec, 1000 + s_idx as u32);
+        let mut initial_tpa_by_id: BTreeMap<u32, f64> = BTreeMap::new();
         let mut frame_vals = Vec::with_capacity(spec.years);
 
         for yr in 0..spec.years {
+            for r in &records {
+                initial_tpa_by_id
+                    .entry(r.rec_id)
+                    .or_insert_with(|| f64::from(r.tpa).max(1e-6));
+            }
             let mut drivers = (spec.driver_fn)(yr);
             drivers.canopy_gap = spec.gap;
             let report = model
@@ -665,10 +673,15 @@ fn main() {
                 .trees
                 .iter()
                 .map(|t| {
-                    // Compact 24-element tuple per tree preserving exact V1 indices 0..20 + V2 indices 20..24:
+                    let init_tpa = initial_tpa_by_id
+                        .get(&t.rec_id)
+                        .copied()
+                        .unwrap_or_else(|| t.surviving_tpa.max(1e-6));
+                    let survival_frac = (t.surviving_tpa / init_tpa).clamp(0.0, 1.0);
+                    // Compact 25-element tuple per tree preserving exact V1 indices 0..20 + V2 indices 20..25:
                     // [rec_id, spcd, x, y, dbh_m, ht_m, cr_frac, crown_r_m, lean_rad, lean_az_rad, off_x, off_y,
                     //  foliage_health, damage_hazard, damage_sev, crown_par, sector_n, sector_e, sector_s, sector_w,
-                    //  crown_form, nsc_reserve, hydraulic_plc, compression_wood_frac]
+                    //  crown_form, nsc_reserve, hydraulic_plc, compression_wood_frac, survival_frac]
                     Value::Array(vec![
                         u64::from(t.rec_id).to_value(),
                         u64::from(t.species).to_value(),
@@ -694,6 +707,7 @@ fn main() {
                         round3(t.nsc_reserve).to_value(),
                         round3(t.hydraulic_plc).to_value(),
                         round3(t.compression_wood_frac).to_value(),
+                        round3(survival_frac).to_value(),
                     ])
                 })
                 .collect();

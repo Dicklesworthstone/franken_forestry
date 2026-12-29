@@ -71,6 +71,34 @@ impl SoilDrainageClass {
             Self::VeryPoorlyDrained => 0.38,
         }
     }
+
+    /// Official USDA NRCS SSURGO `drclassdcd` canonical display label.
+    pub const fn ssurgo_label(self) -> &'static str {
+        match self {
+            Self::ExcessivelyDrained => "Excessively drained",
+            Self::SomewhatExcessivelyDrained => "Somewhat excessively drained",
+            Self::WellDrained => "Well drained",
+            Self::ModeratelyWellDrained => "Moderately well drained",
+            Self::SomewhatPoorlyDrained => "Somewhat poorly drained",
+            Self::PoorlyDrained => "Poorly drained",
+            Self::VeryPoorlyDrained => "Very poorly drained",
+        }
+    }
+
+    /// Parse a USDA NRCS SSURGO `drclassdcd` drainage classification label (case-insensitive).
+    pub fn from_ssurgo_label(label: &str) -> Result<Self, Refusal> {
+        match label.trim().to_ascii_lowercase().as_str() {
+            "excessively drained" => Ok(Self::ExcessivelyDrained),
+            "somewhat excessively drained" => Ok(Self::SomewhatExcessivelyDrained),
+            "well drained" => Ok(Self::WellDrained),
+            "moderately well drained" => Ok(Self::ModeratelyWellDrained),
+            "somewhat poorly drained" => Ok(Self::SomewhatPoorlyDrained),
+            "poorly drained" => Ok(Self::PoorlyDrained),
+            "very poorly drained" => Ok(Self::VeryPoorlyDrained),
+            _ => Err(Refusal::at(REF_218, "growth.biophysical.soil.unknown_drainage")
+                .expect("registered REF_218")),
+        }
+    }
 }
 
 /// Soil hydraulic & fertility properties compiled from USDA NRCS SSURGO / gNATSGO map units.
@@ -184,6 +212,21 @@ impl SoilProfile {
             drainage: SoilDrainageClass::SomewhatExcessivelyDrained,
             hydric: false,
             fertility_rating: 0.58,
+        }
+    }
+
+    /// Representative regional soil prior (`EvidenceClass::Assumed`) used ONLY when a caller
+    /// explicitly requests fallback for `G-DATA-ABS` `Known::Unknown` SSURGO fields.
+    pub const fn for_region_prior(region: TimberlandRegion) -> Self {
+        match region {
+            TimberlandRegion::UsSouthCoastal => Self::coastal_flatwoods(),
+            TimberlandRegion::UsSouthPiedmont => Self::upland_loam(),
+            TimberlandRegion::AppalachianCove => Self::appalachian_cove_loam(),
+            TimberlandRegion::PacificNorthwest => Self::pnw_deep_loam(),
+            TimberlandRegion::CoastalRedwood => Self::coastal_redwood_fog_loam(),
+            TimberlandRegion::SierraMixedConifer => Self::sierra_granitic_loam(),
+            TimberlandRegion::InlandWest => Self::rocky_ridge(),
+            TimberlandRegion::LakeStates | TimberlandRegion::NortheastAcadian => Self::upland_loam(),
         }
     }
 

@@ -23,13 +23,13 @@ use fforest_core::ids::{Digest32, MemberId};
 use fforest_core::kernelctl::KernelCtl;
 use fforest_core::lift::det;
 use fforest_core::lift::philox::philox4x32_10;
-use fforest_core::refusal::{REF_218, REF_700, Refusal};
-use fforest_core::units::EvidenceClass;
+use fforest_core::refusal::{REF_218, REF_254, REF_700, Refusal};
+use fforest_core::units::{EvidenceClass, Known, UnknownWhy};
 
 use crate::biophysical::disturbances::{
-    DisturbanceForcing, DisturbanceSummary, HAZARD_DROUGHT, HAZARD_FLOOD_ANOXIA,
-    HAZARD_FREEZE_EMBOLISM, HAZARD_HEATWAVE, HAZARD_NONE, TreeDisturbanceInput,
-    TreeDisturbanceOutcome, evaluate_disturbances,
+    DisturbanceForcing, DisturbanceSummary, FireForcing, HAZARD_DROUGHT, HAZARD_FLOOD_ANOXIA,
+    HAZARD_FREEZE_EMBOLISM, HAZARD_HEATWAVE, HAZARD_NONE, PestForcing, StormForcing,
+    TreeDisturbanceInput, TreeDisturbanceOutcome, evaluate_disturbances,
 };
 use crate::biophysical::phototropism::{
     CanopyGapBoundary, CanopyLightSummary, TreeLightInput, TreePhototropism,
@@ -38,12 +38,15 @@ use crate::biophysical::phototropism::{
 use crate::biophysical::quantities::{
     Lai, ParMjM2Yr, PlotM, SoilFertility, SoilWaterMm, StepYears,
 };
-use crate::biophysical::species::{FireRegenStrategy, SpeciesBiology, lookup_species};
+use crate::biophysical::species::{
+    FireRegenStrategy, SpeciesBiology, TimberlandRegion, lookup_species,
+};
 use crate::biophysical::teleconnections::{
     OceanAtmosphereState, TeleconnectionModifiers, evaluate_teleconnections,
 };
 use crate::biophysical::topography::{
-    TopographicMicroclimate, TopographicSite, compute_topographic_microclimate,
+    SoilDrainageClass, SoilProfile, TopographicMicroclimate, TopographicSite,
+    compute_topographic_microclimate,
 };
 use crate::biophysical::weather_hydrology::{
     AnnualClimateForcing, HydrologyOpeningState, SpeciesPhysiologyResponse, StandHydrologySummary,
@@ -70,6 +73,11 @@ pub const BIOPHYSICAL_CLIMATE_MEMBER_ID: &str = "biophysical-process-climate";
 
 /// BLAKE3 derive-key domain for canonical [`BiophysicalRenderFrame`] exports consumed by 3D visuals.
 pub const BIOPHYSICAL_RENDER_FRAME_DOMAIN: &str = "FFOREST-BIOPHYSICAL-RENDER-FRAME-1";
+
+/// BLAKE3 derive-key domain for canonical P-8 multi-survey forcing bundles crossing
+/// `fforest-ingest` (Layer V) -> `fforest-growth` (Layer K1). Must match
+/// `fforest_ingest::compile::biophysical::BIOPHYSICAL_FORCING_DOMAIN`.
+pub const BIOPHYSICAL_FORCING_DOMAIN: &str = "FFOREST-INGEST-BIOPHYSICAL-1";
 
 /// Persistent biophysical memory carried across annual steps for one stand.
 #[derive(Clone, Debug, PartialEq)]
@@ -1440,5 +1448,628 @@ impl BiophysicalRenderFrame {
             .map_err(|_| Refusal::at(REF_218, "growth.biophysical.render_frame.encode").expect("218"))?;
         let digest = Digest32::derive(BIOPHYSICAL_RENDER_FRAME_DOMAIN, &bytes);
         Ok((bytes, digest))
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Canonical P-8 Ingest -> Core Growth Forcing Bundle Decoder (Layer V -> Layer K1)
+// -----------------------------------------------------------------------------
+
+/// Policy governing `G-DATA-ABS` (`Known::Unknown` / JSON `null`) survey fields inside a P-8
+/// [`BIOPHYSICAL_FORCING_DOMAIN`] bundle emitted by `fforest-ingest`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ForcingUnknownPolicy {
+    /// Strict `G-DATA-ABS`: refuse with `FFOREST-REF-254` whenever any required SSURGO soil,
+    /// MTBS wildfire, or USFS IDS pest field was unrecorded / outside the survey coverage mask.
+    StrictFail254,
+    /// Substitute explicit regional `EvidenceClass::Assumed` priors for unrecorded fields AND
+    /// record every substituted field path inside [`DecodedBiophysicalForcing::unknown_fields`].
+    RegionalAssumedPriorFallback,
+}
+
+/// Decoded, digest-verified multi-survey site + annual drivers crossing from `fforest-ingest`
+/// (Layer V) into `fforest-growth` (Layer K1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DecodedBiophysicalForcing {
+    pub bundle_digest: Digest32,
+    pub year: u16,
+    pub soil_mukey: String,
+    pub forprod_si_ft: Known<f64>,
+    pub site: TopographicSite,
+    pub drivers: BiophysicalYearDrivers,
+    /// Canonical field paths that were `Known::Unknown` (`null`) in the ingest bundle and filled
+    /// from regional `EvidenceClass::Assumed` priors under [`ForcingUnknownPolicy::RegionalAssumedPriorFallback`].
+    pub unknown_fields: Vec<String>,
+}
+
+fn ref_218(loc: &str) -> Refusal {
+    Refusal::at(REF_218, loc).expect("registered REF_218")
+}
+
+fn ref_254(loc: &str) -> Refusal {
+    Refusal::at(REF_254, loc).expect("registered REF_254")
+}
+
+fn req_field<'a>(obj: &'a Value, key: &str, loc: &str) -> Result<&'a Value, Refusal> {
+    obj.get(key).ok_or_else(|| ref_218(loc))
+}
+
+fn req_f64(obj: &Value, key: &str, loc: &str) -> Result<f64, Refusal> {
+    let v = f64::from_value(req_field(obj, key, loc)?).map_err(|_| ref_218(loc))?;
+    if !v.is_finite() {
+        return Err(ref_218(loc));
+    }
+    Ok(v)
+}
+
+fn req_f64_array<const N: usize>(obj: &Value, key: &str, loc: &str) -> Result<[f64; N], Refusal> {
+    let arr = req_field(obj, key, loc)?
+        .as_array()
+        .ok_or_else(|| ref_218(loc))?;
+    if arr.len() != N {
+        return Err(ref_218(loc));
+    }
+    let mut out = [0.0_f64; N];
+    for (slot, item) in out.iter_mut().zip(arr) {
+        let v = f64::from_value(item).map_err(|_| ref_218(loc))?;
+        if !v.is_finite() {
+            return Err(ref_218(loc));
+        }
+        *slot = v;
+    }
+    Ok(out)
+}
+
+fn opt_known_f64(
+    obj: &Value,
+    key: &str,
+    path: &str,
+    fallback: f64,
+    policy: ForcingUnknownPolicy,
+    unknown_fields: &mut Vec<String>,
+) -> Result<f64, Refusal> {
+    let v = req_field(obj, key, path)?;
+    if matches!(v, Value::Null) {
+        return match policy {
+            ForcingUnknownPolicy::StrictFail254 => Err(ref_254(path)),
+            ForcingUnknownPolicy::RegionalAssumedPriorFallback => {
+                unknown_fields.push(path.to_owned());
+                Ok(fallback)
+            }
+        };
+    }
+    let num = f64::from_value(v).map_err(|_| ref_218(path))?;
+    if !num.is_finite() {
+        return Err(ref_218(path));
+    }
+    Ok(num)
+}
+
+/// Decode a canonical P-8 `BiophysicalForcingBundle` produced by
+/// `fforest_ingest::compile::biophysical::encode_biophysical_forcing_bundle`, verify its
+/// `BIOPHYSICAL_FORCING_DOMAIN` BLAKE3 digest (if `expected_digest` is supplied), enforce
+/// `G-DATA-ABS` (`REF_254`) according to `policy`, and construct validated [`TopographicSite`]
+/// and [`BiophysicalYearDrivers`] ready to drive [`BiophysicalStandModel`].
+pub fn decode_biophysical_forcing_bundle(
+    bytes: &[u8],
+    expected_digest: Option<Digest32>,
+    policy: ForcingUnknownPolicy,
+) -> Result<DecodedBiophysicalForcing, Refusal> {
+    let bundle_digest = Digest32::derive(BIOPHYSICAL_FORCING_DOMAIN, bytes);
+    if let Some(exp) = expected_digest
+        && bundle_digest != exp
+    {
+        return Err(ref_218("growth.biophysical.forcing.digest_mismatch"));
+    }
+
+    let root = canonical::decode(bytes)
+        .map_err(|_| ref_218("growth.biophysical.forcing.canonical_decode"))?;
+    let schema = req_field(&root, "schema_version", "growth.biophysical.forcing.schema")?
+        .as_int()
+        .ok_or_else(|| ref_218("growth.biophysical.forcing.schema"))?;
+    if schema != 1 {
+        return Err(ref_218("growth.biophysical.forcing.unsupported_schema"));
+    }
+
+    let year_i = req_field(&root, "year", "growth.biophysical.forcing.year")?
+        .as_int()
+        .ok_or_else(|| ref_218("growth.biophysical.forcing.year"))?;
+    let year = u16::try_from(year_i).map_err(|_| ref_218("growth.biophysical.forcing.year"))?;
+    let region_slug = req_field(&root, "region", "growth.biophysical.forcing.region")?
+        .as_str()
+        .ok_or_else(|| ref_218("growth.biophysical.forcing.region"))?;
+    let region = TimberlandRegion::from_slug(region_slug)?;
+
+    let latitude_deg = req_f64(&root, "latitude_deg", "growth.biophysical.forcing.lat")?;
+    let longitude_deg = req_f64(&root, "longitude_deg", "growth.biophysical.forcing.lon")?;
+    let climate_ref_elevation_m = req_f64(
+        &root,
+        "climate_ref_elevation_m",
+        "growth.biophysical.forcing.climate_ref_elev",
+    )?;
+    let floodplain_exposure = req_f64(
+        &root,
+        "floodplain_exposure",
+        "growth.biophysical.forcing.floodplain",
+    )?;
+    let fertility_rating = req_f64(
+        &root,
+        "fertility_rating",
+        "growth.biophysical.forcing.fertility",
+    )?;
+
+    let terrain_v = req_field(&root, "terrain", "growth.biophysical.forcing.terrain")?;
+    let aspect_deg = match req_field(terrain_v, "aspect_deg", "growth.biophysical.forcing.aspect")? {
+        Value::Null => None,
+        other => {
+            let a = f64::from_value(other)
+                .map_err(|_| ref_218("growth.biophysical.forcing.aspect"))?;
+            if !a.is_finite() {
+                return Err(ref_218("growth.biophysical.forcing.aspect"));
+            }
+            Some(a)
+        }
+    };
+    let elevation_m = req_f64(terrain_v, "elevation_m", "growth.biophysical.forcing.elev")?;
+    let slope_ratio = req_f64(terrain_v, "slope_ratio", "growth.biophysical.forcing.slope")?;
+    let horizon_deg =
+        req_f64_array::<8>(terrain_v, "horizon_deg", "growth.biophysical.forcing.horizon")?;
+    let twi = req_f64(terrain_v, "twi", "growth.biophysical.forcing.twi")?;
+    let tpi_m = req_f64(terrain_v, "tpi_m", "growth.biophysical.forcing.tpi")?;
+    let topex_shelter_deg = req_f64(
+        terrain_v,
+        "topex_shelter_deg",
+        "growth.biophysical.forcing.topex",
+    )?;
+
+    let mut unknown_fields = Vec::new();
+    let soil_prior = SoilProfile::for_region_prior(region);
+    let soil_v = req_field(&root, "soil", "growth.biophysical.forcing.soil")?;
+    let soil_mukey = req_field(soil_v, "mukey", "growth.biophysical.forcing.soil.mukey")?
+        .as_str()
+        .ok_or_else(|| ref_218("growth.biophysical.forcing.soil.mukey"))?
+        .to_owned();
+    let awc_mm = opt_known_f64(
+        soil_v,
+        "awc_mm",
+        "soil.awc_mm",
+        soil_prior.awc_mm,
+        policy,
+        &mut unknown_fields,
+    )?;
+    let depth_m = opt_known_f64(
+        soil_v,
+        "depth_m",
+        "soil.depth_m",
+        soil_prior.depth_m,
+        policy,
+        &mut unknown_fields,
+    )?;
+    let ksat_mm_per_hr = opt_known_f64(
+        soil_v,
+        "ksat_mm_per_hr",
+        "soil.ksat_mm_per_hr",
+        soil_prior.ksat_mm_per_hr,
+        policy,
+        &mut unknown_fields,
+    )?;
+    let drainage = match req_field(soil_v, "dominant_drainage", "soil.dominant_drainage")? {
+        Value::Null => match policy {
+            ForcingUnknownPolicy::StrictFail254 => return Err(ref_254("soil.dominant_drainage")),
+            ForcingUnknownPolicy::RegionalAssumedPriorFallback => {
+                unknown_fields.push("soil.dominant_drainage".to_owned());
+                soil_prior.drainage
+            }
+        },
+        other => {
+            let s = other
+                .as_str()
+                .ok_or_else(|| ref_218("growth.biophysical.forcing.soil.drainage"))?;
+            SoilDrainageClass::from_ssurgo_label(s)?
+        }
+    };
+    let hydric = match req_field(soil_v, "hydric", "soil.hydric")? {
+        Value::Null => match policy {
+            ForcingUnknownPolicy::StrictFail254 => return Err(ref_254("soil.hydric")),
+            ForcingUnknownPolicy::RegionalAssumedPriorFallback => {
+                unknown_fields.push("soil.hydric".to_owned());
+                soil_prior.hydric
+            }
+        },
+        other => other
+            .as_bool()
+            .ok_or_else(|| ref_218("growth.biophysical.forcing.soil.hydric"))?,
+    };
+    let forprod_si_ft = match req_field(soil_v, "forprod_si_ft", "soil.forprod_si_ft")? {
+        Value::Null => Known::Unknown(UnknownWhy::Unrecorded),
+        other => {
+            let v = f64::from_value(other)
+                .map_err(|_| ref_218("growth.biophysical.forcing.soil.forprod"))?;
+            if !v.is_finite() || v <= 0.0 {
+                return Err(ref_218("growth.biophysical.forcing.soil.forprod"));
+            }
+            Known::Is(v)
+        }
+    };
+
+    let site = TopographicSite {
+        region,
+        latitude_deg,
+        longitude_deg,
+        elevation_m,
+        climate_ref_elevation_m,
+        slope_ratio,
+        aspect_deg,
+        horizon_deg,
+        twi,
+        tpi_m,
+        topex_shelter_deg,
+        windward_edge_dist_m: None,
+        windward_edge_azimuth_deg: None,
+        edge_acclimation_years: 10.0,
+        floodplain_exposure,
+        soil: SoilProfile {
+            awc_mm,
+            depth_m,
+            ksat_mm_per_hr,
+            drainage,
+            hydric,
+            fertility_rating,
+        },
+        eco_unit: Known::Unknown(UnknownWhy::Unrecorded),
+    };
+    site.validate()?;
+
+    let daymet_v = req_field(&root, "daymet", "growth.biophysical.forcing.daymet")?;
+    let climate = AnnualClimateForcing {
+        precip_mm: req_f64_array::<12>(daymet_v, "precip_mm", "daymet.precip_mm")?,
+        tmin_c: req_f64_array::<12>(daymet_v, "tmin_c", "daymet.tmin_c")?,
+        tmax_c: req_f64_array::<12>(daymet_v, "tmax_c", "daymet.tmax_c")?,
+        vpd_kpa: req_f64_array::<12>(daymet_v, "vpd_kpa", "daymet.vpd_kpa")?,
+        srad_mj_m2_day: req_f64_array::<12>(daymet_v, "srad_mj_m2_day", "daymet.srad_mj_m2_day")?,
+        river_flood_days: req_f64_array::<12>(
+            daymet_v,
+            "river_flood_days",
+            "daymet.river_flood_days",
+        )?,
+        annual_abs_tmin_c: req_f64(daymet_v, "annual_abs_tmin_c", "daymet.annual_abs_tmin_c")?,
+        annual_abs_tmax_c: req_f64(daymet_v, "annual_abs_tmax_c", "daymet.annual_abs_tmax_c")?,
+        late_spring_tmin_c: req_f64(daymet_v, "late_spring_tmin_c", "daymet.late_spring_tmin_c")?,
+        winter_chill_days: req_f64(daymet_v, "winter_chill_days", "daymet.winter_chill_days")?,
+        gdd_5c: req_f64(daymet_v, "gdd_5c", "daymet.gdd_5c")?,
+        heatwave_days: req_f64(daymet_v, "heatwave_days", "daymet.heatwave_days")?,
+    };
+
+    let ocean_v = req_field(&root, "ocean", "growth.biophysical.forcing.ocean")?;
+    let ocean = OceanAtmosphereState {
+        gulf_stream_north_wall_z: req_f64(
+            ocean_v,
+            "gulf_stream_north_wall_z",
+            "ocean.gulf_stream_north_wall_z",
+        )?,
+        gulf_stream_sst_anom_c: req_f64(
+            ocean_v,
+            "gulf_stream_sst_anom_c",
+            "ocean.gulf_stream_sst_anom_c",
+        )?,
+        amo_index_c: req_f64(ocean_v, "amo_index_c", "ocean.amo_index_c")?,
+        enso_oni_c: req_f64(ocean_v, "enso_oni_c", "ocean.enso_oni_c")?,
+        nao_index: req_f64(ocean_v, "nao_index", "ocean.nao_index")?,
+        pdo_index: req_f64(ocean_v, "pdo_index", "ocean.pdo_index")?,
+    };
+
+    let storm_v = req_field(&root, "storm", "growth.biophysical.forcing.storm")?;
+    let storm = StormForcing {
+        peak_gust_m_s: req_f64(storm_v, "peak_gust_m_s", "storm.peak_gust_m_s")?,
+        wind_from_azimuth_deg: req_f64(
+            storm_v,
+            "wind_from_azimuth_deg",
+            "storm.wind_from_azimuth_deg",
+        )?,
+        ice_radial_mm: req_f64(storm_v, "ice_radial_mm", "storm.ice_radial_mm")?,
+    };
+
+    let fire = match req_field(&root, "fire", "growth.biophysical.forcing.fire")? {
+        Value::Null => match policy {
+            ForcingUnknownPolicy::StrictFail254 => return Err(ref_254("fire")),
+            ForcingUnknownPolicy::RegionalAssumedPriorFallback => {
+                unknown_fields.push("fire".to_owned());
+                FireForcing::NONE
+            }
+        },
+        fire_v => FireForcing {
+            burned: req_field(fire_v, "burned", "fire.burned")?
+                .as_bool()
+                .ok_or_else(|| ref_218("fire.burned"))?,
+            base_fireline_intensity_kw_m: req_f64(
+                fire_v,
+                "base_fireline_intensity_kw_m",
+                "fire.base_fireline_intensity_kw_m",
+            )?,
+            fuel_load_multiplier: req_f64(
+                fire_v,
+                "fuel_load_multiplier",
+                "fire.fuel_load_multiplier",
+            )?,
+            burn_ambient_temp_c: req_f64(
+                fire_v,
+                "burn_ambient_temp_c",
+                "fire.burn_ambient_temp_c",
+            )?,
+        },
+    };
+
+    let pests_v = req_field(&root, "pests", "growth.biophysical.forcing.pests")?;
+    let pests = PestForcing {
+        spb_regional_pressure: opt_known_f64(
+            pests_v,
+            "spb_regional_pressure",
+            "pests.spb_regional_pressure",
+            PestForcing::ENDEMIC.spb_regional_pressure,
+            policy,
+            &mut unknown_fields,
+        )?,
+        spb_neighbor_contagion: opt_known_f64(
+            pests_v,
+            "spb_neighbor_contagion",
+            "pests.spb_neighbor_contagion",
+            PestForcing::ENDEMIC.spb_neighbor_contagion,
+            policy,
+            &mut unknown_fields,
+        )?,
+        mpb_regional_pressure: opt_known_f64(
+            pests_v,
+            "mpb_regional_pressure",
+            "pests.mpb_regional_pressure",
+            PestForcing::ENDEMIC.mpb_regional_pressure,
+            policy,
+            &mut unknown_fields,
+        )?,
+        spruce_budworm_pressure: opt_known_f64(
+            pests_v,
+            "spruce_budworm_pressure",
+            "pests.spruce_budworm_pressure",
+            PestForcing::ENDEMIC.spruce_budworm_pressure,
+            policy,
+            &mut unknown_fields,
+        )?,
+        spongy_moth_pressure: opt_known_f64(
+            pests_v,
+            "spongy_moth_pressure",
+            "pests.spongy_moth_pressure",
+            PestForcing::ENDEMIC.spongy_moth_pressure,
+            policy,
+            &mut unknown_fields,
+        )?,
+        hwa_regional_pressure: opt_known_f64(
+            pests_v,
+            "hwa_regional_pressure",
+            "pests.hwa_regional_pressure",
+            PestForcing::ENDEMIC.hwa_regional_pressure,
+            policy,
+            &mut unknown_fields,
+        )?,
+    };
+
+    let drivers = BiophysicalYearDrivers {
+        ocean,
+        climate,
+        disturbance: DisturbanceForcing { storm, fire, pests },
+        canopy_gap: None,
+    };
+    drivers.validate()?;
+
+    Ok(DecodedBiophysicalForcing {
+        bundle_digest,
+        year,
+        soil_mukey,
+        forprod_si_ft,
+        site,
+        drivers,
+        unknown_fields,
+    })
+}
+
+impl BiophysicalStandModel {
+    /// Construct a validated [`BiophysicalStandModel`] directly from a canonical P-8
+    /// `fforest-ingest` forcing bundle, returning both the model and the decoded site/drivers.
+    pub fn from_forcing_bundle(
+        bytes: &[u8],
+        expected_digest: Option<Digest32>,
+        policy: ForcingUnknownPolicy,
+    ) -> Result<(Self, DecodedBiophysicalForcing), Refusal> {
+        let decoded = decode_biophysical_forcing_bundle(bytes, expected_digest, policy)?;
+        let model = Self::new(decoded.site.clone())?;
+        Ok((model, decoded))
+    }
+}
+
+#[cfg(test)]
+mod forcing_bundle_tests {
+    use super::*;
+
+    fn sample_bundle_bytes(hwa_val: Value) -> (Vec<u8>, Digest32) {
+        let root = obj([
+            ("climate_ref_elevation_m", 80.0_f64.to_value()),
+            (
+                "daymet",
+                obj([
+                    ("annual_abs_tmax_c", 37.5_f64.to_value()),
+                    ("annual_abs_tmin_c", (-4.2_f64).to_value()),
+                    ("gdd_5c", 5100.0_f64.to_value()),
+                    ("heatwave_days", 18.0_f64.to_value()),
+                    ("late_spring_tmin_c", 4.0_f64.to_value()),
+                    (
+                        "precip_mm",
+                        Value::Array([120.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    (
+                        "river_flood_days",
+                        Value::Array([1.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    (
+                        "srad_mj_m2_day",
+                        Value::Array([16.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    (
+                        "tmax_c",
+                        Value::Array([26.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    (
+                        "tmin_c",
+                        Value::Array([14.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    (
+                        "vpd_kpa",
+                        Value::Array([1.0_f64; 12].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    ("winter_chill_days", 32.0_f64.to_value()),
+                ]),
+            ),
+            ("fertility_rating", 0.65_f64.to_value()),
+            (
+                "fire",
+                obj([
+                    ("base_fireline_intensity_kw_m", 0.0_f64.to_value()),
+                    ("burn_ambient_temp_c", 26.0_f64.to_value()),
+                    ("burned", false.to_value()),
+                    ("fuel_load_multiplier", 1.0_f64.to_value()),
+                ]),
+            ),
+            ("floodplain_exposure", 0.10_f64.to_value()),
+            ("latitude_deg", 31.2_f64.to_value()),
+            ("longitude_deg", (-90.4_f64).to_value()),
+            (
+                "ocean",
+                obj([
+                    ("amo_index_c", 0.45_f64.to_value()),
+                    ("enso_oni_c", (-0.8_f64).to_value()),
+                    ("gulf_stream_north_wall_z", 1.5_f64.to_value()),
+                    ("gulf_stream_sst_anom_c", 1.35_f64.to_value()),
+                    ("nao_index", 0.5_f64.to_value()),
+                    ("pdo_index", (-0.3_f64).to_value()),
+                ]),
+            ),
+            (
+                "pests",
+                obj([
+                    ("hwa_regional_pressure", hwa_val),
+                    ("mpb_regional_pressure", 0.0_f64.to_value()),
+                    ("spb_neighbor_contagion", 0.25_f64.to_value()),
+                    ("spb_regional_pressure", 1.1_f64.to_value()),
+                    ("spongy_moth_pressure", 0.0_f64.to_value()),
+                    ("spruce_budworm_pressure", 0.0_f64.to_value()),
+                ]),
+            ),
+            ("region", "us-south-coastal".to_owned().to_value()),
+            ("schema_version", 1u64.to_value()),
+            (
+                "soil",
+                obj([
+                    ("awc_mm", 155.0_f64.to_value()),
+                    ("depth_m", 1.5_f64.to_value()),
+                    ("dominant_drainage", "Well drained".to_owned().to_value()),
+                    ("forprod_si_ft", Value::Null),
+                    ("hydric", false.to_value()),
+                    ("ksat_mm_per_hr", 22.0_f64.to_value()),
+                    ("mukey", "654321".to_owned().to_value()),
+                ]),
+            ),
+            (
+                "storm",
+                obj([
+                    ("ice_radial_mm", 0.0_f64.to_value()),
+                    ("peak_gust_m_s", 42.0_f64.to_value()),
+                    ("wind_from_azimuth_deg", 160.0_f64.to_value()),
+                ]),
+            ),
+            (
+                "terrain",
+                obj([
+                    ("aspect_deg", 180.0_f64.to_value()),
+                    ("elevation_m", 85.0_f64.to_value()),
+                    (
+                        "horizon_deg",
+                        Value::Array([3.0_f64; 8].iter().map(|v| v.to_value()).collect()),
+                    ),
+                    ("slope_ratio", 0.08_f64.to_value()),
+                    ("topex_shelter_deg", 3.0_f64.to_value()),
+                    ("tpi_m", (-1.5_f64).to_value()),
+                    ("twi", 8.2_f64.to_value()),
+                ]),
+            ),
+            ("year", 2024u64.to_value()),
+        ]);
+        let bytes = canonical::encode(&root).unwrap();
+        let digest = Digest32::derive(BIOPHYSICAL_FORCING_DOMAIN, &bytes);
+        (bytes, digest)
+    }
+
+    #[test]
+    fn forcing_bundle_decodes_verifies_digest_enforces_254_and_drives_simulation() {
+        let (bytes, digest) = sample_bundle_bytes(0.0_f64.to_value());
+        // Tampered expected digest refuses REF_218.
+        let wrong = Digest32::derive(BIOPHYSICAL_FORCING_DOMAIN, b"wrong");
+        assert_eq!(
+            BiophysicalStandModel::from_forcing_bundle(
+                &bytes,
+                Some(wrong),
+                ForcingUnknownPolicy::StrictFail254
+            )
+            .unwrap_err()
+            .code(),
+            REF_218
+        );
+
+        // Exact digest succeeds and drives a real biophysical stand step!
+        let (model, decoded) = BiophysicalStandModel::from_forcing_bundle(
+            &bytes,
+            Some(digest),
+            ForcingUnknownPolicy::StrictFail254,
+        )
+        .unwrap();
+        assert_eq!(decoded.bundle_digest, digest);
+        assert_eq!(decoded.year, 2024);
+        assert_eq!(decoded.forprod_si_ft, Known::Unknown(UnknownWhy::Unrecorded));
+        assert!(decoded.unknown_fields.is_empty());
+
+        let records = vec![TreeRecord {
+            rec_id: 1,
+            species: 131, // loblolly pine
+            origin: PackedOrigin::new(TreeOrigin::Planted, 10).unwrap(),
+            dbh_in: 10.5,
+            ht_ft: 68.0,
+            tpa: 180.0,
+            cr_pct: 45,
+            defect: 0,
+            damage: 0,
+        }];
+        let mut state = BiophysicalStandState::initialize_for_records(&[1], model.site(), 7);
+        let report = model
+            .evaluate_records(&records, &mut state, &decoded.drivers, StepYears(1.0))
+            .unwrap();
+        assert!(report.disturbances.effective_gust_m_s > 30.0);
+        assert!(report.disturbances.spb_stand_hazard > 0.05);
+
+        // Unflown IDS pest (null) strictly refuses REF_254 under StrictFail254,
+        // and transparently records the fallback field under RegionalAssumedPriorFallback!
+        let (unk_bytes, unk_digest) = sample_bundle_bytes(Value::Null);
+        assert_eq!(
+            decode_biophysical_forcing_bundle(
+                &unk_bytes,
+                Some(unk_digest),
+                ForcingUnknownPolicy::StrictFail254
+            )
+            .unwrap_err()
+            .code(),
+            REF_254
+        );
+        let fb = decode_biophysical_forcing_bundle(
+            &unk_bytes,
+            Some(unk_digest),
+            ForcingUnknownPolicy::RegionalAssumedPriorFallback,
+        )
+        .unwrap();
+        assert_eq!(fb.unknown_fields, vec!["pests.hwa_regional_pressure"]);
     }
 }

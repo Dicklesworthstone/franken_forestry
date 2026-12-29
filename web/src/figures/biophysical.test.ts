@@ -230,4 +230,25 @@ describe("biophysical forest showcase (core Rust output + 3D terrain physics)", 
     expect(south.some((m) => m.label.includes("Windstorm"))).toBe(true);
     expect(south.some((m) => m.label.includes("Blowdown"))).toBe(true);
   });
+
+  test("emits real 25-element Rust survival_frac trajectories and gives snowpack priority over polar-vortex on Montana winter frames", () => {
+    for (const sc of SCENARIOS) {
+      for (const frame of sc.frames) {
+        for (const t of frame.trees) {
+          expect(t.length).toBe(25);
+          expect(t[24]).toBeGreaterThanOrEqual(0);
+          expect(t[24]).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+    // Real Rust core cohort mortality must drop survival_frac cleanly after hurricane & wildfire.
+    const postHurrMin = Math.min(...scenarioById("south-spb-hurricane").frames[7]!.trees.map((t) => t[24]!));
+    expect(postHurrMin).toBeLessThan(0.15);
+    const postFireMin = Math.min(...scenarioById("inland-west-wildfire").frames[6]!.trees.map((t) => t[24]!));
+    expect(postFireMin).toBeLessThan(0.15);
+
+    // Montana 2032 (post-fire snowy winter) must surface Mountain snowpack rather than Polar vortex.
+    const mt2032 = scenarioById("inland-west-wildfire").frames.find((f) => f.year === 2032)!;
+    expect(dominantDisturbance(mt2032)).toContain("Mountain snowpack");
+  });
 });

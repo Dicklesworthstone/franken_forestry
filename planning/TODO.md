@@ -1549,7 +1549,9 @@ and a zip of the source.
     again 2026-12-24 03:40Z: the clone's volume 57 GiB free (1.6%) and the
     SSD, where the build would write, 86 GiB (2.2%); sbh refuses both. Its
     override flag would pass a shared safety check, so not without the owner.
-    Even a full local run leaves BD-021 open for the dsr host.
+    Even a full local run leaves BD-021 open for the dsr host. Checked
+    again 2026-12-29 05:50Z: 25 GiB free on the clone's volume and 24 GiB
+    on the SSD (both 100%); `sbh check --need 40G` still refuses.
 - [ ] Retain the WP-00 exit log from `bash e2e/wp00_exit.sh` once the
   complete run passes. Keep its dependency on the CI receipt format.
 - [ ] Owner: name a build host for `registries/hosts.toml` and allow a local
@@ -1708,9 +1710,16 @@ and a zip of the source.
   on the server's home page (15, the twelve chips among them) and fails if
   a name leaves out the words shown; it fails on the old names. After
   the fix axe reports nothing on the home page at either size. The 404
-  axe flagged was the local file server's own, not the site's. axe checks
-  only what a rule can find; a screen reader and keyboard pass were not
-  part of it.
+  axe flagged was the local file server's own, not the site's; the live
+  404 and questions pages pass at both sizes. Tabbing through the home
+  page at 1440x900 in Chrome comes back to the first stop after 278, with
+  no trap, and every stop shows an outline or shadow on itself or its
+  parent. Not done: a screen reader.
+- [x] The biophysical scene on 8f38465e's v7 data (each tree's survival
+  from the Rust showcase, deployed as c2d35161): the beetle year red
+  through the pines, the stand down in one direction after the hurricane
+  with two standing, charred snags and embers in the fire year, snow on
+  the survivors in 2034. The scene read survival at index 24 already.
 - [x] `bun test` gets 30 s a test (`--timeout 30000` in the test script),
   not its default 5 s. The tests that start Python ran out of time with the
   machine at load 200 to 280: the calculator's three runs twice, and the

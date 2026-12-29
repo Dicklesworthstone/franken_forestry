@@ -21,4 +21,6 @@ test("the downloaded calculator holds every file of the tool and answers where i
   } finally {
     rmSync(dir, { recursive: true });
   }
-});
+  // Three Python runs: on a busy machine (load 200 on 36 cores) Python takes 0.7 to 1.4 s just to start and the
+  // example 1.5 to 1.8 s, past bun's default 5 s. The limit is for a test that hangs, not for a slow one.
+}, 30_000);

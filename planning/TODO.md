@@ -1627,6 +1627,17 @@ and a zip of the source.
   reduced motion, static pages, search, internal links and the full plan.
   The local Worker passed 525 HTTP checks. Chrome mounted 17 figures and
   passed 315 page and width checks. See the ff-4q1n receipt `1f803e43c73108e5`.
+- [x] The questions page and the plan's index: the sticky filter stops 14 px
+  under the header on a desktop and 24 px on a phone, and the rows scrolling
+  behind it showed in that strip cut in half (a phone pass in WebKit, all 19
+  screens). While it is stuck the filter now fills the strip with the page
+  (`.stuck`, set by an observer in site.js; with the threshold at 1 alone
+  a jump between off screen and stuck reported nothing, so it takes 0 and
+  1). Its stop also adds the safe-area inset the header grows by. Checked
+  by scrolling in steps and in jumps at 390 and 1440 px, Chrome and WebKit.
+  Playwright's WebKit draws no backdrop blur, so text shows faintly through
+  the bar itself there (90% opaque); Chrome blurs it, as Safari should. Not
+  checked on a real iPhone.
 - [x] The rotation figure shows the thinned and unthinned acres with the same
   trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
   `forest_stand` example is one cohort of 220 identical trees: a thinning

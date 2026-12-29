@@ -402,6 +402,14 @@ if (filter) {
     for (const shelf of $$(".shelf")) shelf.hidden = !$(".card:not([hidden])", shelf);
     output.textContent = words.length ? `${shown} of ${cards.length}` : `${cards.length}`;
   });
+  // Stuck under the header, the filter fills the strip between them with the page (.stuck in site.css), or the rows
+  // passing behind it show there cut in half.
+  const line = parseFloat(getComputedStyle(filter).top);
+  // Both thresholds: with 1 alone, a jump between off screen and stuck reports nothing.
+  new IntersectionObserver(([e]) => filter.classList.toggle("stuck", e.intersectionRatio < 1 && e.boundingClientRect.top < line + 2), {
+    rootMargin: `${-Math.ceil(line + 1)}px 0px 0px 0px`,
+    threshold: [0, 1],
+  }).observe(filter);
 }
 
 /* ---------- Copy buttons ---------- */

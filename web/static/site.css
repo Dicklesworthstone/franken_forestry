@@ -1149,7 +1149,8 @@ a.tag:hover {
 }
 .filter {
   position: sticky;
-  top: 5.2rem;
+  /* Below the header, which grows by the same inset. */
+  top: calc(5.2rem + env(safe-area-inset-top));
   z-index: 20;
   display: flex;
   align-items: center;
@@ -1177,6 +1178,21 @@ a.tag:hover {
 }
 .filter:focus-within {
   border-color: var(--life);
+}
+/* Stuck under the header (site.js), the filter fills the strip between them with the page: the header ends 14 px above
+   it on a desktop and 24 px on a phone. */
+.filter.stuck::before {
+  content: "";
+  position: absolute;
+  inset: auto -1px calc(100% + 1px);
+  height: 1.6rem;
+  background: var(--ink);
+  pointer-events: none;
+}
+@media (min-width: 1000px) {
+  .filter.stuck::before {
+    height: 1rem;
+  }
 }
 .filter output {
   font: 500 0.74rem/1 var(--mono);

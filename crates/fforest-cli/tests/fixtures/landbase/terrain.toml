@@ -1,0 +1,6 @@
+# FMT-LBAMEND-1 fixture template for BD-141 sparse 10 m terrain tile addition.
+base = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[[op]]
+kind = "add_terrain_tile"
+tile = [0, 0]

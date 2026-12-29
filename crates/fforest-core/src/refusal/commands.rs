@@ -182,7 +182,8 @@ pub(super) fn validate_verb_name(value: &str) -> Result<(), RefusalError> {
 pub(super) fn placeholder_name_ok(value: &str) -> bool {
     let mut chars = value.bytes();
     chars.next().is_some_and(|b| b.is_ascii_lowercase())
-        && chars.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        && !value.ends_with('-')
+        && chars.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 pub(super) fn arg_name_ok(value: &str) -> bool {
     if let Some(flag) = value.strip_prefix("--") {
@@ -447,14 +448,24 @@ pub(super) fn resolve_row(
         let resolved = resolve_template(template, held, verbs)?;
         out.fix_cmd = resolved.command;
         out.requires_input = resolved.requires_input;
-        if let Some(reason) = resolved.reason
+        // Below M1, §13.6 landbase amend templates render null fix_cmd with the §13.6 hint
+        // verbatim and retain the `--ops` caller-input requirement (`B3D-WP-04-28`, `-93`).
+        if out.fix_cmd.is_none()
+            && matches!(row.code.0, 135 | 136 | 138)
+            && verbs.ceiling < Milestone::M1
+        {
+            out.requires_input.push(InputNeed::Arg {
+                name: ArgName("--ops".into()),
+                kind: None,
+            });
+        } else if let Some(reason) = resolved.reason
             && !out.fix_hint.ends_with(&reason)
         {
             out.fix_hint.push(' ');
             out.fix_hint.push_str(&reason);
         }
     } else {
-        // Static B3D-WP-04-28 input requirements for §13.6 rows whose fix_cmd is null below M1
+        // Static B3D-WP-04-28 input requirements for §13.6 rows whose fix_cmd is null
         // (B3D-WP-04-93).
         match row.code.0 {
             131 | 158 => out.requires_input.push(InputNeed::Role {

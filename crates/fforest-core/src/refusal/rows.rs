@@ -3,7 +3,7 @@ use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 157, 158, 160, 161, 165, 167, 210, 211, 212, 213,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 157, 158, 159, 160, 161, 165, 167, 210, 211, 212, 213,
     214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
     233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
     254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
@@ -75,6 +75,7 @@ pub const REF_146: RefusalCode = RefusalCode(146);
 pub const REF_147: RefusalCode = RefusalCode(147);
 pub const REF_157: RefusalCode = RefusalCode(157);
 pub const REF_158: RefusalCode = RefusalCode(158);
+pub const REF_159: RefusalCode = RefusalCode(159);
 pub const REF_160: RefusalCode = RefusalCode(160);
 pub const REF_161: RefusalCode = RefusalCode(161);
 pub const REF_165: RefusalCode = RefusalCode(165);
@@ -583,7 +584,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retryable: true,
             retry_after_s: None,
             owner: "13.6".into(),
-            fix_cmd: None,
+            fix_cmd: Some("fforest landbase amend <current-id> --ops {ops}".into()),
             docs: DocAnchor("robot-docs#FFOREST-REF-135".into()),
             what: "AmendmentBaseStale".into(),
             fix_hint: "amend against the current id".into(),
@@ -598,7 +599,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retryable: false,
             retry_after_s: None,
             owner: "13.6".into(),
-            fix_cmd: None,
+            fix_cmd: Some("fforest landbase amend <id> --ops {ops}".into()),
             docs: DocAnchor("robot-docs#FFOREST-REF-136".into()),
             what: "TopologyUnknown".into(),
             fix_hint: "supply owner cut records as ops in an FMT-LBAMEND-1 file, or accept the block".into(),
@@ -613,7 +614,7 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             retryable: false,
             retry_after_s: None,
             owner: "13.6".into(),
-            fix_cmd: None,
+            fix_cmd: Some("fforest landbase amend <id> --ops {ops}".into()),
             docs: DocAnchor("robot-docs#FFOREST-REF-138".into()),
             what: "TerrainSubgridMissing".into(),
             fix_hint: "add an AddTerrainTile op for the sparse 10 m tile".into(),
@@ -782,6 +783,21 @@ pub(super) fn generated_rows() -> Vec<RefusalRow> {
             docs: DocAnchor("robot-docs#FFOREST-REF-158".into()),
             what: "UnsupportedSourceEncoding".into(),
             fix_hint: "compile with --producer oracle (Transferred), or re-admit the source in a supported encoding".into(),
+            alternatives: Vec::new(),
+            alt_exits: vec![],
+            retired_by: vec![],
+        },
+        RefusalRow {
+            code: RefusalCode(159),
+            name: "ProducerFrozen".into(),
+            exit: ExitCode(3),
+            retryable: false,
+            retry_after_s: None,
+            owner: "13.6".into(),
+            fix_cmd: None,
+            docs: DocAnchor("robot-docs#FFOREST-REF-159".into()),
+            what: "ProducerFrozen".into(),
+            fix_hint: "compile with `--producer oracle`; re-entry needs fresh passing runs of the failed gates under a fix bead (§37)".into(),
             alternatives: Vec::new(),
             alt_exits: vec![],
             retired_by: vec![],

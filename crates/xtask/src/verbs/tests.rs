@@ -44,6 +44,14 @@ const BUILT_LEDGER: [&str; 10] = [
     "ledger verify",
 ];
 
+const BUILT_LANDBASE: [&str; 5] = [
+    "landbase amend",
+    "landbase compile",
+    "landbase diff",
+    "landbase inspect",
+    "landbase verify",
+];
+
 const BUILT_ROBOT_DOCS: [&str; 8] = [
     "robot-docs autonomy",
     "robot-docs ceiling",
@@ -689,6 +697,14 @@ fn seven_staged_rows_present_and_valid() {
     assert_eq!(
         reg.verbs
             .iter()
+            .filter(|v| v.cluster == "landbase")
+            .map(|v| v.name.as_str())
+            .collect::<Vec<_>>(),
+        BUILT_LANDBASE
+    );
+    assert_eq!(
+        reg.verbs
+            .iter()
             .filter(|v| v.cluster == "robot-docs")
             .map(|v| v.name.as_str())
             .collect::<Vec<_>>(),
@@ -704,6 +720,7 @@ fn seven_staged_rows_present_and_valid() {
             + BUILT_DATA.len()
             + BUILT_FORECAST.len()
             + BUILT_FOREST.len()
+            + BUILT_LANDBASE.len()
             + BUILT_ROBOT_DOCS.len()
     );
     assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
@@ -1262,6 +1279,7 @@ fn real_tree_static_passes_with_three_probes() {
                 + BUILT_DATA.len()
                 + BUILT_FORECAST.len()
                 + BUILT_FOREST.len()
+                + BUILT_LANDBASE.len()
                 + BUILT_ROBOT_DOCS.len(),
             STAGED.len()
         ),
@@ -1277,7 +1295,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 85 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 90 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 

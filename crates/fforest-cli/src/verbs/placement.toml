@@ -196,6 +196,26 @@ name = "forest regime treatments"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "landbase amend"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "landbase compile"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "landbase diff"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "landbase inspect"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
+name = "landbase verify"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
 name = "ledger act commit"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

@@ -487,6 +487,7 @@ const fforest_core::refusal::REF_146 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_147 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_157 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_158 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_159 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_160 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_161 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_165 const: fforest_core::refusal::RefusalCode

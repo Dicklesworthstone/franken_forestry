@@ -259,6 +259,8 @@ pub(super) fn validate_row(row: &RefusalRow) -> Result<(), RefusalError> {
         105 | 106 | 109 => Some("fforest units cards --from <from> --to <to>"),
         119 => Some("fforest landbase diff <a> <b>"),
         123 => Some("fforest risk cvar --world <w>"),
+        135 => Some("fforest landbase amend <current-id> --ops {ops}"),
+        136 | 138 => Some("fforest landbase amend <id> --ops {ops}"),
         221 | 224 => Some(
             "fforest forecast register --question {question} --dist {dist} --rule {rule} --baseline {baseline}",
         ),

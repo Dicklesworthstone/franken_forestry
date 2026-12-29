@@ -163,8 +163,8 @@ pub const BRIEF_ROWS: [BriefRowSpec; 6] = [
         exits: &[0, 2, 3, 7],
         mcp_profile: "core",
         subject_arg: "<stand>",
-        subject_id_kind: None,
-        has_landbase_discovery: false,
+        subject_id_kind: Some("StandId"),
+        has_landbase_discovery: true,
     },
     BriefRowSpec {
         name: "brief tract",
@@ -181,8 +181,8 @@ pub const BRIEF_ROWS: [BriefRowSpec; 6] = [
         exits: &[0, 2, 3, 7],
         mcp_profile: "core",
         subject_arg: "<tract>",
-        subject_id_kind: None,
-        has_landbase_discovery: false,
+        subject_id_kind: Some("TractId"),
+        has_landbase_discovery: true,
     },
     BriefRowSpec {
         name: "brief basket",
@@ -199,8 +199,8 @@ pub const BRIEF_ROWS: [BriefRowSpec; 6] = [
         exits: &[0, 2, 3, 7],
         mcp_profile: "core",
         subject_arg: "<basket>",
-        subject_id_kind: None,
-        has_landbase_discovery: false,
+        subject_id_kind: Some("BasketId"),
+        has_landbase_discovery: true,
     },
     BriefRowSpec {
         name: "brief portfolio",
@@ -2007,8 +2007,24 @@ pub mod tests {
             assert_eq!(row.refusals, &["FFOREST-REF-110", "FFOREST-REF-308", "FFOREST-REF-492"]);
             assert_eq!(row.exits, &[0, 2, 3, 7]);
             assert_eq!(row.mcp_profile, "core");
-            assert_eq!(row.subject_id_kind, None);
-            assert!(!row.has_landbase_discovery);
+            match row.name {
+                "brief stand" => {
+                    assert_eq!(row.subject_id_kind, Some("StandId"));
+                    assert!(row.has_landbase_discovery);
+                }
+                "brief tract" => {
+                    assert_eq!(row.subject_id_kind, Some("TractId"));
+                    assert!(row.has_landbase_discovery);
+                }
+                "brief basket" => {
+                    assert_eq!(row.subject_id_kind, Some("BasketId"));
+                    assert!(row.has_landbase_discovery);
+                }
+                _ => {
+                    assert_eq!(row.subject_id_kind, None);
+                    assert!(!row.has_landbase_discovery);
+                }
+            }
         }
     }
 

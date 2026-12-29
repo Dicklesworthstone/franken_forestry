@@ -1858,6 +1858,193 @@ grant_flag = false
 name = "--store"
 grant_flag = false
 [[verb]]
+name = "landbase amend"
+aliases = []
+cluster = "landbase"
+milestone = "M1"
+kind = "commit"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Applies ordered FMT-LBAMEND-1 operations to a promoted or world-local LandbaseId, yielding a new LandbaseId sealed strictly in the caller's world CAS (never exchange/) with one P-8 LandbaseAmendment record; Real worlds refuse 308 and stale bases refuse 135."]
+input_schema = "landbase.amend.in.v1"
+output_schema = "landbase.amend.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-119", "FFOREST-REF-130", "FFOREST-REF-135", "FFOREST-REF-218", "FFOREST-REF-256", "FFOREST-REF-267", "FFOREST-REF-308", "FFOREST-REF-527"]
+exits = [0, 3, 6, 7, 8]
+idempotency = "world+base+ops"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest landbase amend <id> --ops <ops.toml> --world sim:<w> --dry-run --json", "fforest landbase amend <id> --ops <ops.toml> --world sim:<w> --json"]
+mistakes = ["Amending a superseded base instead of the current world head (135), supplying foreign recompiled tiles (119), or promoting an inferred opening without owner-evidenced receipts (256)."]
+dont = ["Edit sealed FMT-LB-1 artifacts in place or write amended world artifacts into exchange/."]
+next_action = "fforest landbase inspect <id>"
+[verb.id_discovery]
+landbase = "world show; data corpus audit"
+[verb.mcp]
+profile = "steward"
+cluster = "landbase"
+[[verb.arg]]
+name = "<id>"
+grant_flag = false
+[[verb.arg]]
+name = "--ops"
+grant_flag = false
+[[verb]]
+name = "landbase compile"
+aliases = []
+cluster = "landbase"
+milestone = "M1"
+kind = "prepare"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Runs the isolated fforest-ingest landbase compile leaf through fforest-runtime as an async job; stages FMT-LB-1 under staging/ and requires fforest-mirror promotion before verify, inspect, amend, or diff can load it. While KILL-GEO-1 is not ConfirmedUseful, --producer fforest-geo refuses 159."]
+input_schema = "landbase.compile.in.v1"
+output_schema = "landbase.compile.v1"
+latency_class = "async_job"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-130", "FFOREST-REF-131", "FFOREST-REF-132", "FFOREST-REF-157", "FFOREST-REF-158", "FFOREST-REF-159", "FFOREST-REF-218", "FFOREST-REF-258", "FFOREST-REF-267", "FFOREST-REF-308", "FFOREST-REF-526", "FFOREST-REF-527", "FFOREST-REF-553"]
+exits = [0, 3, 5, 6, 7, 8]
+idempotency = "sources+producer"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest landbase compile --sources <lbsrc.toml> --producer oracle --world sim:<w> --dry-run --json", "fforest landbase compile --sources <lbsrc.toml> --producer oracle --world sim:<w> --json"]
+mistakes = ["Selecting --producer fforest-geo while KILL-GEO-1 is active (159) or reading staging/ before fforest-mirror promotion (267)."]
+dont = ["Link geometry parsers into main-closure crates or bypass fforest-mirror exchange promotion."]
+next_action = "fforest data exchange promote FMT-LB-1 <id>"
+[verb.id_discovery]
+landbase = "world show; data corpus audit"
+[verb.mcp]
+profile = "steward"
+cluster = "landbase"
+[[verb.arg]]
+name = "--sources"
+grant_flag = false
+[[verb.arg]]
+name = "--producer"
+grant_flag = false
+[[verb.arg]]
+name = "--terrain-subgrid"
+grant_flag = false
+[[verb.arg]]
+name = "--wait"
+grant_flag = false
+[[verb.arg]]
+name = "--async"
+grant_flag = false
+[[verb]]
+name = "landbase diff"
+aliases = []
+cluster = "landbase"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Read-only deterministic diff between two promoted or caller-world LandbaseIds, reporting changed units, areas, table row deltas, and per-claim Rebase vs ReEstimate dispositions."]
+input_schema = "landbase.diff.in.v1"
+output_schema = "landbase.diff.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-130", "FFOREST-REF-267", "FFOREST-REF-308"]
+exits = [0, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest landbase diff <a> <b> --world sim:<w> --json"]
+mistakes = ["Comparing an unpromoted staging/ digest (267) or running in a Real world (308)."]
+dont = ["Rewrite superseded claims in place instead of rebasing or re-estimating by disposition."]
+next_action = ""
+[verb.id_discovery]
+landbase = "world show; data corpus audit"
+[verb.mcp]
+profile = "steward"
+cluster = "landbase"
+[[verb.arg]]
+name = "<a>"
+grant_flag = false
+[[verb.arg]]
+name = "<b>"
+grant_flag = false
+[[verb]]
+name = "landbase inspect"
+aliases = []
+cluster = "landbase"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Read-only coordinate-free inspection of a promoted or caller-world LandbaseId; omitting --unit returns the summary with unit-level unknown counts, known-empty topology returns empty rows, and unknown topology or missing 10 m terrain subgrid refuses 136 or 138."]
+input_schema = "landbase.inspect.in.v1"
+output_schema = "landbase.inspect.v1"
+latency_class = "fast_sync"
+default_timeout_s = 10
+pagination_supported = true
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-130", "FFOREST-REF-136", "FFOREST-REF-138", "FFOREST-REF-267", "FFOREST-REF-308"]
+exits = [0, 3, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest landbase inspect <id> --world sim:<w> --json", "fforest landbase inspect <id> --unit stand:S1 --layer coverage --world sim:<w> --json"]
+mistakes = ["Treating unknown topology or terrain as zero instead of handling 136/138, or reading unpromoted staging/ artifacts (267)."]
+dont = ["Expose raw coordinates or treat a RouteGap row as an error."]
+next_action = ""
+[verb.id_discovery]
+landbase = "world show; data corpus audit"
+[verb.mcp]
+profile = "steward"
+cluster = "landbase"
+[[verb.arg]]
+name = "<id>"
+grant_flag = false
+[[verb.arg]]
+name = "--unit"
+grant_flag = false
+[[verb.arg]]
+name = "--layer"
+grant_flag = false
+[[verb.arg]]
+name = "--require-subgrid"
+grant_flag = false
+[[verb]]
+name = "landbase verify"
+aliases = []
+cluster = "landbase"
+milestone = "M1"
+kind = "read"
+action_class = ""
+worlds = ["sim", "replay", "shadow"]
+caveats = ["Read-only integrity verification of a promoted exchange/ or caller-world LandbaseId via fforest_landbase::load, checking root digest, INV-LB-1 per-tile integer cm2 conservation (130), and AreaGis class binding (134)."]
+input_schema = "landbase.verify.in.v1"
+output_schema = "landbase.verify.v1"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-130", "FFOREST-REF-134", "FFOREST-REF-267", "FFOREST-REF-308"]
+exits = [0, 3, 7, 8]
+idempotency = ""
+dry_run = "n/a"
+confirm_digest_required = false
+examples = ["fforest landbase verify <id> --world sim:<w> --json"]
+mistakes = ["Verifying a staged-only artifact before fforest-mirror promotion (267) or running in a Real world (308)."]
+dont = ["Read staging/ artifacts or ignore stale supersession warnings."]
+next_action = "fforest landbase inspect <id>"
+[verb.id_discovery]
+landbase = "world show; data corpus audit"
+[verb.mcp]
+profile = "steward"
+cluster = "landbase"
+[[verb.arg]]
+name = "<id>"
+grant_flag = false
+[[verb]]
 name = "ledger act commit"
 aliases = []
 cluster = "ledger"

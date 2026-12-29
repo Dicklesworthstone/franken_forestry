@@ -17,7 +17,8 @@ use fforest_core::ids::{
     TileId, UnitId, WorldKind,
 };
 use fforest_core::refusal::{REF_119, REF_135, REF_218, REF_256, REF_267, Refusal};
-use fforest_core::units::{EvidenceClass, ExactQty};
+use fforest_core::time::ForestTime;
+use fforest_core::units::{EvidenceClass, ExactQty, Known, UnknownWhy};
 
 use crate::coverage::{
     AreaGis, CoverageAtom, FaceId, HarvestUnit, OpeningKind, OpeningRecord, ReclassifyCheck,
@@ -960,6 +961,30 @@ fn apply_add_opening(
     }
     artifact.tables.openings.push(normalized);
     sort_canonical_openings(&mut artifact.tables.openings);
+    // Supplying an admitted opening record resolves `openings` knownness for `rec.unit`
+    // (closing the §13.6/§13.7 `136 -> landbase amend -> inspect` loop without changing
+    // units whose openings were already `Known::Is(())`).
+    if let Some(kn) = artifact
+        .tables
+        .knownness
+        .iter_mut()
+        .find(|k| k.unit == rec.unit)
+    {
+        if matches!(kn.openings, Known::Unknown(_)) {
+            kn.openings = Known::Is(());
+        }
+    } else {
+        artifact.tables.knownness.push(crate::manifest::Knownness {
+            unit: rec.unit.clone(),
+            terrain: Known::Unknown(UnknownWhy::NoEvidence),
+            openings: Known::Is(()),
+            topology: Known::Unknown(UnknownWhy::NoEvidence),
+            openings_known_from: ForestTime::from_micros(
+                crate::manifest::MVC0_OPENINGS_KNOWN_FROM_US,
+            ),
+        });
+        artifact.tables.knownness.sort_by(|a, b| a.unit.cmp(&b.unit));
+    }
     Ok(())
 }
 

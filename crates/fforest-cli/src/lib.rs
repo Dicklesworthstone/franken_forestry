@@ -13,6 +13,7 @@ pub mod explain;
 pub mod forest;
 pub mod handlers;
 pub mod jobs;
+pub mod landbase;
 pub mod next_actions;
 pub mod occurrence;
 pub mod orientation;

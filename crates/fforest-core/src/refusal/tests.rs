@@ -82,10 +82,10 @@ fn generated_rows_equal_the_checked_catalogue() {
     let parsed =
         parse_owned_catalogue(include_str!("../../../../registries/refusals.toml")).unwrap();
     assert_eq!(parsed, catalogue());
-    assert_eq!(parsed.len(), 156);
+    assert_eq!(parsed.len(), 157);
     assert_eq!(
         parsed.iter().filter(|r| r.retired_by.is_empty()).count(),
-        155
+        156
     );
     assert_eq!(
         parsed
@@ -380,12 +380,21 @@ fn envelope_decoder_rejects_tampered_catalogue_fields_and_shapes() {
 }
 #[test]
 fn missing_verbs_and_missing_held_ids_get_specific_teaching_hints() {
-    let missing_verb = Refusal::at(REF_119, "landbase.diff").unwrap();
+    // `risk cvar` (REF_123) is not yet registered in `registries/verbs.toml`.
+    let missing_verb = Refusal::at(REF_123, "risk.cvar").unwrap();
     assert!(missing_verb.fix_cmd().is_none());
     assert!(
         missing_verb
             .fix_hint()
             .contains("Register the catalogue repair verb")
+    );
+    // `landbase diff` (REF_119) is registered at M1 (BD-141), above the M0 embedded ceiling.
+    let m1_verb = Refusal::at(REF_119, "landbase.diff").unwrap();
+    assert!(m1_verb.fix_cmd().is_none());
+    assert!(
+        m1_verb
+            .fix_hint()
+            .contains("exceeds the active milestone")
     );
     // `units cards` is registered in the M0 embedded registry (BD-049), so REF_105
     // without held IDs prompts for `<from>, <to>` rather than missing-verb registration.

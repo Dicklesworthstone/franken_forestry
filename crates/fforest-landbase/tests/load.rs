@@ -540,28 +540,50 @@ fn load_never_panics_on_mutations() {
 #[test]
 fn refusal_rows_present() {
     let expected = [
-        (REF_130, "LandbaseNotConserved", 8u8, false, "recompile the named tile; report the producer"),
-        (REF_131, "InvalidGeometry", 3, false, "fix at source and re-admit; never auto-fixed"),
-        (REF_132, "UnregisteredCrs", 3, false, "supply a registered EPSG code or use the oracle lane"),
-        (REF_134, "AreaClassMerge", 3, false, "keep both; reconcile by an explicit Assertion"),
-        (REF_135, "AmendmentBaseStale", 6, true, "amend against the current id"),
-        (REF_136, "TopologyUnknown", 3, false, "supply owner cut records as ops in an FMT-LBAMEND-1 file, or accept the block"),
-        (REF_138, "TerrainSubgridMissing", 3, false, "add an AddTerrainTile op for the sparse 10 m tile"),
+        (REF_130, "LandbaseNotConserved", 8u8, false, None, "recompile the named tile; report the producer"),
+        (REF_131, "InvalidGeometry", 3, false, None, "fix at source and re-admit; never auto-fixed"),
+        (REF_132, "UnregisteredCrs", 3, false, None, "supply a registered EPSG code or use the oracle lane"),
+        (REF_134, "AreaClassMerge", 3, false, None, "keep both; reconcile by an explicit Assertion"),
+        (
+            REF_135,
+            "AmendmentBaseStale",
+            6,
+            true,
+            Some("fforest landbase amend <current-id> --ops {ops}"),
+            "amend against the current id",
+        ),
+        (
+            REF_136,
+            "TopologyUnknown",
+            3,
+            false,
+            Some("fforest landbase amend <id> --ops {ops}"),
+            "supply owner cut records as ops in an FMT-LBAMEND-1 file, or accept the block",
+        ),
+        (
+            REF_138,
+            "TerrainSubgridMissing",
+            3,
+            false,
+            Some("fforest landbase amend <id> --ops {ops}"),
+            "add an AddTerrainTile op for the sparse 10 m tile",
+        ),
         (
             REF_157,
             "VerticalReferenceMismatch",
             3,
             false,
+            None,
             "supply an admitted VerticalRef (NAVD88/CGVD2013 with units, and the epoch its registries/crs.toml row declares) or compile an explicit registered vertical operation",
         ),
     ];
-    for (code, name, exit, retryable, hint) in expected {
+    for (code, name, exit, retryable, expected_fix_cmd, hint) in expected {
         let r = refusal_row(code).expect("completed §13.6 row");
         assert_eq!(r.name, name);
         assert_eq!(r.exit, ExitCode(exit));
         assert_eq!(r.retryable, retryable);
         assert_eq!(r.retry_after_s, None);
-        assert_eq!(r.fix_cmd, None);
+        assert_eq!(r.fix_cmd.as_deref(), expected_fix_cmd);
         assert_eq!(r.docs.0, format!("robot-docs#{code}"));
         assert_eq!(r.fix_hint, hint);
         assert!(r.alternatives.is_empty());
@@ -581,15 +603,19 @@ fn refusal_rows_present() {
             verb: VerbId("data mirror".into()),
         }]
     );
-    // 158 was completed in BD-134 (UnsupportedSourceEncoding, exit 3); 159 stays unowned;
-    // retired 133 and 137 have no live row.
+    // 158 was completed in BD-134 (UnsupportedSourceEncoding, exit 3); 159 completed in BD-141
+    // (ProducerFrozen, exit 3); retired 133 and 137 have no live row.
     assert!(refusal_row(RefusalCode(133)).is_none());
     assert!(refusal_row(RefusalCode(137)).is_none());
     let r158 = refusal_row(RefusalCode(158)).expect("BD-134 completed FFOREST-REF-158");
     assert_eq!(r158.exit, ExitCode(3));
     assert!(!r158.retryable);
     assert_eq!(r158.docs.0, "robot-docs#FFOREST-REF-158");
-    assert!(refusal_row(RefusalCode(159)).is_none());
+    let r159 = refusal_row(RefusalCode(159)).expect("BD-141 completed FFOREST-REF-159");
+    assert_eq!(r159.exit, ExitCode(3));
+    assert!(!r159.retryable);
+    assert_eq!(r159.docs.0, "robot-docs#FFOREST-REF-159");
+    assert_eq!(r159.fix_cmd, None);
 }
 
 #[test]

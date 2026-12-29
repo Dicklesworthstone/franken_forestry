@@ -1498,13 +1498,32 @@ fn scan_value_for_bare_numbers(
             }
         }
         Value::Object(map) => {
-            // An ExactQty object has exactly mantissa/scale/unit; Claim/ClaimCard has id + class + state.
+            // An ExactQty object has exactly mantissa/scale/unit; Claim/ClaimCard has id + class + state;
+            // CellId has discrete grid indices col/row/tile{x,y} (not physical measurands).
             let has = |k: &str| map.iter().any(|(key, _)| key == k);
             let is_exact_qty = map.len() == 3 && has("mantissa") && has("scale") && has("unit");
             let is_claim_like = has("id") && has("class") && has("state");
-            if is_exact_qty || is_claim_like {
+            let is_tile_id = |v: &Value| {
+                matches!(
+                    v,
+                    Value::Object(tm)
+                        if tm.len() == 2
+                            && tm.iter().any(|(tk, tv)| tk == "x" && matches!(tv, Value::Int(_)))
+                            && tm.iter().any(|(tk, tv)| tk == "y" && matches!(tv, Value::Int(_)))
+                )
+            };
+            let is_cell_id = map.len() == 3
+                && map.iter().any(|(ck, cv)| ck == "col" && matches!(cv, Value::Int(_)))
+                && map.iter().any(|(ck, cv)| ck == "row" && matches!(cv, Value::Int(_)))
+                && map.iter().any(|(ck, cv)| ck == "tile" && is_tile_id(cv));
+            if is_exact_qty || is_claim_like || is_cell_id {
                 return;
             }
+            let is_route_claim = has("distance")
+                && has("to")
+                && map
+                    .iter()
+                    .any(|(rk, rv)| rk == "kind" && rv.as_str() == Some("Claim"));
             for (k, v) in map {
                 if STRUCTURAL_INT_FIELDS.contains(&k.as_str()) {
                     if let Value::Array(arr) = v {
@@ -1514,6 +1533,20 @@ fn scan_value_for_bare_numbers(
                     } else if matches!(v, Value::Int(_) | Value::Null) {
                         continue;
                     }
+                }
+                if k == "from" && is_route_claim && matches!(v, Value::Int(_)) {
+                    continue;
+                }
+                if k == "opened_at"
+                    && matches!(
+                        v,
+                        Value::Object(om)
+                            if om.len() == 1
+                                && om[0].0 == "Is"
+                                && matches!(om[0].1, Value::Int(_))
+                    )
+                {
+                    continue;
                 }
                 if k == "cells"
                     && let Value::Array(arr) = v
@@ -2044,7 +2077,7 @@ fn encode_brief_item(item: &BriefItem) -> Result<String, String> {
 /// Parse strict declaration-order JSON (preserving object key order for `FMT-ENV-1`) while
 /// rejecting duplicate keys, invalid escapes, raw controls, leading zeros, non-finite numbers,
 /// excessive nesting (> 128), and trailing bytes.
-pub(crate) fn parse_envelope_json(text: &str) -> Result<Value, String> {
+pub fn parse_envelope_json(text: &str) -> Result<Value, String> {
     struct EnvJsonParser<'a> {
         bytes: &'a [u8],
         text: &'a str,
@@ -2668,6 +2701,20 @@ mod tests {
             .replace("\"data\":{}", "\"data\":{\"landbase\":{\"area_cm2\":12345}}");
         let errs = validate(bad.as_bytes(), &fixture_verbs()).unwrap_err();
         assert!(errs.iter().any(|e| e.message.contains("INV-ENV-2")));
+
+        // Bare coordinates/Is/from outside exact structural shapes remain rejected.
+        for payload in [
+            "\"data\":{\"landbase\":{\"x\":10}}",
+            "\"data\":{\"landbase\":{\"area\":{\"Is\":42}}}",
+            "\"data\":{\"landbase\":{\"from\":7}}",
+        ] {
+            let injected = env.to_json_line().unwrap().replace("\"data\":{}", payload);
+            let errs = validate(injected.as_bytes(), &fixture_verbs()).unwrap_err();
+            assert!(
+                errs.iter().any(|e| e.message.contains("INV-ENV-2")),
+                "expected INV-ENV-2 rejection for {payload}"
+            );
+        }
     }
 
     #[test]

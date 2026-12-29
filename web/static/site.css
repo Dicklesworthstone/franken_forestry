@@ -1194,6 +1194,15 @@ a.tag:hover {
     height: 1rem;
   }
 }
+/* Solid below 1000 px, as the header is there: no blur to redraw on every scroll frame, and nothing behind it shows
+   through where a browser skips the blur. */
+@media (max-width: 999px) {
+  .filter {
+    background: rgb(11 12 11);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
 .filter output {
   font: 500 0.74rem/1 var(--mono);
   color: var(--faint);

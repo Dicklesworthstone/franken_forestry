@@ -35,8 +35,19 @@ export const groups = GROUPS.map(([, name, text, art, colour], i) => ({
 }));
 export const count = groups.reduce((n, g) => n + g.list.length, 0);
 
-const row = (e: Example) =>
-  `<a class="card ask" href="${e.url}"><strong>${escape(e.title)}</strong>${e.text ? `<p>${escape(e.text.replace("In this synthetic sale, the", "The"))}</p>` : ""}</a>`;
+/** A card whose guide answer opens with "No" leads instead with what Forestry does, from the same answer. */
+export const LEADS: Record<string, string> = {
+  "Does a simulated harvest reach the company books?":
+    "Forestry prices the cash itself, checked against FrankenAccounting's rounding and currency tables, and can follow each simulated delivery into a disposable accounting book. It never opens a live company book.",
+};
+for (const title of Object.keys(LEADS))
+  if (!groups.some((g) => g.list.some((e) => same(e.title, title)))) throw Error(`The questions page has no card “${title}”`);
+
+const lead = (e: Example) => LEADS[e.title] ?? e.text.replace("In this synthetic sale, the", "The");
+const row = (e: Example) => {
+  const text = lead(e);
+  return `<a class="card ask" href="${e.url}"><strong>${escape(e.title)}</strong>${text ? `<p>${escape(text)}</p>` : ""}</a>`;
+};
 
 export function questions() {
   return `<section class="lib-head"><div class="lattice" aria-hidden="true"></div><span class="glow" style="width:40rem;height:40rem;left:-12rem;top:-14rem;background:#3f5a22" aria-hidden="true"></span><div class="wrap lib-grid"><div><p class="kick"><span class="joint on" aria-hidden="true"></span>${count} worked examples</p><h1 class="d2">${title("What do you *need to know*?")}</h1><p class="lede">Each question opens a worked example, with the command to run and the answer it gives. Swap in your own CSV files to work on your own tract.</p><div class="cta"><a class="btn go" href="${repo}">${icon("star")}Get the code</a><a class="btn" href="/#try">How to run it${icon("right")}</a></div></div><nav class="jobs" aria-label="Jobs">${groups

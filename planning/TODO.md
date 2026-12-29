@@ -1638,6 +1638,20 @@ and a zip of the source.
   Playwright's WebKit draws no backdrop blur, so text shows faintly through
   the bar itself there (90% opaque); Chrome blurs it, as Safari should. Not
   checked on a real iPhone.
+  Then, below 1000 px, the bar is solid in the same colour, as the header is
+  there: the rows behind it read through it in a WebKit pass over the plan's
+  index (16 screens). WebKit 27.2 reports `blur(14px)` as supported and
+  computed but draws no blur in headless screenshots, desktop header
+  included, so that may be the harness. Either way the phone no longer
+  redraws a blur on every scroll frame, and a solid bar looks the same.
+  The desktop keeps the glass.
+- [x] The questions page shows each guide answer's first sentences, and one
+  card opened "No. Today, Forestry calculates cash locally." It now leads
+  with what the same answer says Forestry does (`LEADS` in questions.ts,
+  which fails the build if its question leaves the page). questions.test.ts
+  fails on any card that opens with No, Not, Never, Nothing or None: it
+  caught the old lead with the override switched off. The guide itself is
+  unchanged. Of the other 119 cards, none open that way.
 - [x] The rotation figure shows the thinned and unthinned acres with the same
   trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
   `forest_stand` example is one cohort of 220 identical trees: a thinning

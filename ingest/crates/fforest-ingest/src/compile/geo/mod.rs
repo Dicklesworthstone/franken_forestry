@@ -9,8 +9,14 @@
 //! self-verifies via `fforest_landbase::load`, and stages atomically under
 //! `<root>/staging/FMT-LB-1/<root_hex>/`.
 
+pub mod stages_6_9;
 #[cfg(test)]
 mod tests;
+
+pub use stages_6_9::{
+    DemLayerInput, ExternalOpeningInput, FuelGridInput, GeoStage6To9Inputs, OpeningInput,
+    compile_geo_full,
+};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
@@ -36,8 +42,8 @@ use fforest_geo::crs::{
 use fforest_geo::shp::{self, ShapefileBytes};
 use fforest_geo::vector::{
     CrsEvidence, Feature, FeatureRef, GeometryMm, GridSpec, Layer, OpeningRing, OverlayPolygon,
-    PolygonMm, ReadOptions, Value as GeoValue, extract_opening_patches, from_wkb_with_options,
-    from_wkt_with_options, overlay_grid, validate, validate_quantized,
+    OverlayResult, PolygonMm, ReadOptions, Value as GeoValue, extract_opening_patches,
+    from_wkb_with_options, from_wkt_with_options, overlay_grid, validate, validate_quantized,
 };
 use fforest_landbase::{
     AmendOp, AreaGis, AreaRow, Coverage, CoverageAtom, CrsCode, Direction, FootprintRow,
@@ -558,6 +564,30 @@ pub fn validate_table_memberships(
     Ok(())
 }
 
+/// Intermediate state produced by stages 1–5 (`run_stages_1_to_5`) and consumed either directly
+/// by stage-10 seal (`compile_geo_coverage_seal`) or by stages 6–9 (`stages_6_9::compile_geo_full`).
+pub(super) struct Stage1To5State {
+    pub(super) producer_label: String,
+    pub(super) manifest_crs: EpsgCode,
+    pub(super) manifest_vspec: VerticalSpec,
+    pub(super) grid: GridSpec,
+    pub(super) overlay: OverlayResult,
+    pub(super) manifest: LandbaseManifest,
+    pub(super) tables: Tables,
+    pub(super) source_accuracies: Vec<SourceAccuracyEntry>,
+    pub(super) unit_sources: BTreeMap<UnitRef, BTreeSet<String>>,
+    pub(super) touched_tiles: Option<Vec<TileId>>,
+    stage_1_to_4_receipts: Vec<StageReceipt>,
+    project_outputs: Vec<(String, Digest32)>,
+    stored_cells_count: u64,
+    faces_count: u64,
+    opening_patches_dropped: u64,
+    opening_rings_count: u64,
+    stored_tiles_count: u64,
+    zero_area_faces_count: u64,
+    tolerances: [u32; 4],
+}
+
 /// Compile stages 1–5 and stage-10 seal via `fforest-geo` (`Producer::FforestGeo`; `BD-137`).
 pub fn compile_geo_coverage_seal(
     lbsrc: &Lbsrc,
@@ -566,6 +596,19 @@ pub fn compile_geo_coverage_seal(
     inputs: &GeoCompileInputs,
     opts: &GeoCompileOptions,
 ) -> Result<GeoCompiled, Refusal> {
+    let state = run_stages_1_to_5(lbsrc, corpus, corpus_root, inputs, opts)?;
+    seal_geo_artifact(state, Vec::new())
+}
+
+/// Run stages 1–5 (`admit`, `parse`, `validate`, `project`, `overlay`) and assemble the base
+/// manifest and coverage tables ready for stages 6–9 or stage-10 seal.
+pub(super) fn run_stages_1_to_5(
+    lbsrc: &Lbsrc,
+    corpus: &ValidationCorpusManifest,
+    corpus_root: &Digest32,
+    inputs: &GeoCompileInputs,
+    opts: &GeoCompileOptions,
+) -> Result<Stage1To5State, Refusal> {
     let producer_label = format!("fforest_geo_{}", loc_seg(&opts.geo_version));
 
     // Stage 1: admit (`FMT-LBSRC-1` against `FMT-CORPUS-1`, CRS/vertical admission, grid caps).
@@ -884,6 +927,24 @@ pub fn compile_geo_coverage_seal(
         tolerances: lbsrc.tolerances,
     };
 
+    let mut unit_sources: BTreeMap<UnitRef, BTreeSet<String>> = BTreeMap::new();
+    for p in &overlay_polys {
+        let unit_opt = match p.layer {
+            0 => StandId::new(&p.unit_key).ok().map(UnitRef::Stand),
+            1 => ParcelId::new(&p.unit_key).ok().map(UnitRef::Parcel),
+            2 => SmzId::new(&p.unit_key).ok().map(UnitRef::Smz),
+            3 => SoilComponentId::new(&p.unit_key).ok().map(UnitRef::Soil),
+            4 => EdgeId::new(&p.unit_key).ok().map(UnitRef::Road),
+            5 => ExternalOpeningId::new(&p.unit_key)
+                .ok()
+                .map(UnitRef::ExternalOpening),
+            _ => None,
+        };
+        if let Some(u) = unit_opt {
+            unit_sources.entry(u).or_default().insert(p.source_id.clone());
+        }
+    }
+
     // Stage 5: exact rational zero-float overlay (`BD-137` Scope §§1–8).
     let grid = GridSpec {
         cell_m: lbsrc.grid.cell_m,
@@ -892,6 +953,66 @@ pub fn compile_geo_coverage_seal(
     };
     let mut overlay_res = overlay_grid(&grid, &overlay_polys, &opening_rings)?;
     overlay_res.opening_patches_dropped = opening_patches_dropped;
+
+    // Promote off-property opening rings (`LbsrcSource.off_property == true`) onto slot 5
+    // (`UnitRef::ExternalOpening`, `B3D-WP-04-22`, `OPEN-LB-7`) for faces lying outside any
+    // `Stand` or `Parcel`, and enforce `B3D-WP-04-22` sparse storage (store only cells with at
+    // least one non-empty coverage slot).
+    let off_prop_sources: BTreeSet<&str> = lbsrc
+        .sources
+        .iter()
+        .filter(|s| s.off_property && is_opening_role(s.role))
+        .map(|s| s.source_id.as_str())
+        .collect();
+    let mut off_prop_opening_source: BTreeMap<String, String> = BTreeMap::new();
+    for ring in &opening_rings {
+        if off_prop_sources.contains(ring.source_id.as_str()) {
+            off_prop_opening_source
+                .entry(ring.opening_id.clone())
+                .or_insert_with(|| ring.source_id.clone());
+        }
+    }
+    if !overlay_res.cells.is_empty() {
+        for cell in &mut overlay_res.cells {
+            for f in &mut cell.faces {
+                if f.slots[0].is_empty() && f.slots[1].is_empty() && !f.openings.is_empty() {
+                    let promoted: Vec<String> = f
+                        .openings
+                        .iter()
+                        .filter(|oid| off_prop_opening_source.contains_key(oid.as_str()))
+                        .cloned()
+                        .collect();
+                    for oid in promoted {
+                        f.openings.remove(&oid);
+                        f.slots[5].insert(oid.clone());
+                        if let Ok(eoid) = ExternalOpeningId::new(&oid)
+                            && let Some(src_id) = off_prop_opening_source.get(&oid)
+                        {
+                            unit_sources
+                                .entry(UnitRef::ExternalOpening(eoid))
+                                .or_default()
+                                .insert(src_id.clone());
+                        }
+                    }
+                }
+            }
+        }
+        overlay_res
+            .cells
+            .retain(|c| c.faces.iter().any(|f| f.slots.iter().any(|s| !s.is_empty())));
+        let mut tiles_seen: BTreeSet<(i16, i16)> = BTreeSet::new();
+        let mut faces_total = 0u64;
+        let mut zero_area_faces = 0u64;
+        for c in &overlay_res.cells {
+            tiles_seen.insert((c.cell.tile_y, c.cell.tile_x));
+            faces_total += c.faces.len() as u64;
+            zero_area_faces += c.zero_area_faces;
+        }
+        overlay_res.cells_stored = overlay_res.cells.len() as u64;
+        overlay_res.tiles_stored = tiles_seen.len() as u64;
+        overlay_res.faces_total = faces_total;
+        overlay_res.zero_area_faces = zero_area_faces;
+    }
 
     // Filter to `only_tiles` if running a `--base/--ops` per-tile recompile (`B3D-WP-04-50`).
     let touched_tiles_vec = opts
@@ -1259,19 +1380,65 @@ pub fn compile_geo_coverage_seal(
     tables.transforms = transforms;
     tables.unit_formation = unit_formation;
 
+    let stored_cells_count = face_records
+        .iter()
+        .map(|f| f.cell)
+        .collect::<BTreeSet<_>>()
+        .len() as u64;
+    let zero_area_faces_count = face_records.iter().filter(|f| f.area_cm2 == 0).count() as u64;
+
+    Ok(Stage1To5State {
+        producer_label,
+        manifest_crs,
+        manifest_vspec,
+        grid,
+        overlay: overlay_res,
+        manifest,
+        tables,
+        source_accuracies,
+        unit_sources,
+        touched_tiles: touched_tiles_vec,
+        stage_1_to_4_receipts: vec![
+            admit_receipt,
+            parse_receipt,
+            validate_receipt,
+            project_receipt,
+        ],
+        project_outputs,
+        stored_cells_count,
+        faces_count: face_records.len() as u64,
+        opening_patches_dropped,
+        opening_rings_count: opening_rings.len() as u64,
+        stored_tiles_count: stored_tiles.len() as u64,
+        zero_area_faces_count,
+        tolerances: lbsrc.tolerances,
+    })
+}
+
+/// Run stage-10 membership validation, receipt assembly (stages 1–5 + optional 6–9 + 10),
+/// `check_inv_lb1`, `BD-121` encoding, and `fforest_landbase::load` self-verification.
+pub(super) fn seal_geo_artifact(
+    state: Stage1To5State,
+    mut extra_receipts: Vec<StageReceipt>,
+) -> Result<GeoCompiled, Refusal> {
     // Explicit `BD-137` Scope §8 membership / row-key / cell-sum validation before seal.
-    validate_table_memberships(&tables, lbsrc.grid.tile_cells, grid.cell_area_cm2(), &producer_label)?;
+    validate_table_memberships(
+        &state.tables,
+        state.manifest.tile_cells,
+        state.grid.cell_area_cm2(),
+        &state.producer_label,
+    )?;
 
     // Compute table digests so stage 5 (`overlay`) and stage 10 (`seal`) carry exact digests.
     let draft = LandbaseArtifact {
-        manifest: manifest.clone(),
-        tables,
+        manifest: state.manifest,
+        tables: state.tables,
         amendment: None,
     };
     let all_digests = compute_table_digests(&draft)?;
     let digest_map: BTreeMap<&'static str, Digest32> = all_digests.iter().copied().collect();
 
-    let mut overlay_inputs: Vec<Digest32> = project_outputs.iter().map(|(_, d)| *d).collect();
+    let mut overlay_inputs: Vec<Digest32> = state.project_outputs.iter().map(|(_, d)| *d).collect();
     overlay_inputs.sort_by_key(|d| d.0);
     overlay_inputs.dedup();
     let mut overlay_outputs: Vec<(String, Digest32)> = [
@@ -1290,27 +1457,20 @@ pub fn compile_geo_coverage_seal(
     .collect();
     overlay_outputs.sort_by(|a, b| a.0.cmp(&b.0));
 
-    let stored_cells_count = face_records
-        .iter()
-        .map(|f| f.cell)
-        .collect::<BTreeSet<_>>()
-        .len() as u64;
-    let zero_area_faces_count = face_records.iter().filter(|f| f.area_cm2 == 0).count() as u64;
-
     let overlay_receipt = StageReceipt {
         stage: 5,
         name: "overlay".to_owned(),
         inputs: overlay_inputs,
         outputs: overlay_outputs,
         counts: vec![
-            ("cells_stored".to_owned(), stored_cells_count),
-            ("faces".to_owned(), face_records.len() as u64),
-            ("opening_patches_dropped".to_owned(), opening_patches_dropped),
-            ("opening_rings".to_owned(), opening_rings.len() as u64),
-            ("tiles_stored".to_owned(), stored_tiles.len() as u64),
-            ("zero_area_faces".to_owned(), zero_area_faces_count),
+            ("cells_stored".to_owned(), state.stored_cells_count),
+            ("faces".to_owned(), state.faces_count),
+            ("opening_patches_dropped".to_owned(), state.opening_patches_dropped),
+            ("opening_rings".to_owned(), state.opening_rings_count),
+            ("tiles_stored".to_owned(), state.stored_tiles_count),
+            ("zero_area_faces".to_owned(), state.zero_area_faces_count),
         ],
-        tolerances: lbsrc.tolerances,
+        tolerances: state.tolerances,
     };
 
     let mut seal_inputs: Vec<Digest32> = all_digests
@@ -1333,18 +1493,17 @@ pub fn compile_geo_coverage_seal(
         inputs: seal_inputs,
         outputs: seal_outputs,
         counts: vec![("tables".to_owned(), (TABLE_KEYS.len() - 1) as u64)],
-        tolerances: lbsrc.tolerances,
+        tolerances: state.tolerances,
     };
 
+    extra_receipts.sort_by_key(|r| r.stage);
+    let mut receipts = state.stage_1_to_4_receipts;
+    receipts.push(overlay_receipt);
+    receipts.extend(extra_receipts);
+    receipts.push(seal_receipt);
+
     let mut artifact = draft;
-    artifact.tables.receipts = vec![
-        admit_receipt,
-        parse_receipt,
-        validate_receipt,
-        project_receipt,
-        overlay_receipt,
-        seal_receipt,
-    ];
+    artifact.tables.receipts = receipts;
 
     // Stage 10 check, encode, and re-load (`BD-137` Scope §11, `B3D-WP-04-26`).
     check_inv_lb1(&artifact)?;
@@ -1354,8 +1513,8 @@ pub fn compile_geo_coverage_seal(
     Ok(GeoCompiled {
         sealed,
         artifact,
-        source_accuracies,
-        touched_tiles: touched_tiles_vec,
+        source_accuracies: state.source_accuracies,
+        touched_tiles: state.touched_tiles,
     })
 }
 

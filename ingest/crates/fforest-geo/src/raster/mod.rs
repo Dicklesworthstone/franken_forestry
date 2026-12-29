@@ -10,6 +10,7 @@
 mod decode;
 mod geokeys;
 mod resample;
+pub mod terrain;
 #[cfg(test)]
 pub(crate) mod tests;
 

@@ -18,8 +18,10 @@ pub mod expansion;
 pub mod codec;
 pub mod crs;
 pub mod model;
+pub mod network;
 pub mod overlay;
 pub mod receipts;
+pub mod topology;
 pub mod validate;
 
 pub use codec::{

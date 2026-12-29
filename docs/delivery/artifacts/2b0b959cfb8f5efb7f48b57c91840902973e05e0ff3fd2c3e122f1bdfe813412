@@ -1,0 +1,159 @@
+# BD-138 Verification Evidence (ff-bd-138-dza)
+# Target: Linux x86_64 via RCH (worker=trj, job=j-30174437224047312, rc=0)
+# Timestamp: 2026-12-29T10:54:30Z
+# Command: bash .scratch/verify_bd138.sh
+
+=== STEP: fforest-geo_terrain_tests ===
++ cargo test -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-geo --lib raster::terrain
+   Compiling fforest-geo v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-geo)
+    Finished `test` profile [unoptimized] target(s) in 5.40s
+     Running unittests src/lib.rs (.rch-target/debug/build/fforest-geo/09c1c5b01f75f185/out/fforest_geo-09c1c5b01f75f185)
+
+running 12 tests
+test raster::terrain::tests::terrain_cell_aspect_fixed_point ... ok
+test raster::terrain::tests::terrain_cell_rounding_half_away ... ok
+test raster::terrain::tests::terrain_certificates_match_recompute ... ok
+test raster::terrain::tests::terrain_flat_cells_no_aspect ... ok
+test raster::terrain::tests::terrain_fuel_connectivity_rows ... ok
+test raster::terrain::tests::terrain_geographic_dem_local_frame ... ok
+test raster::terrain::tests::terrain_horn_planted_planes ... ok
+test raster::terrain::tests::terrain_prop_random_planes ... ok
+test raster::terrain::tests::terrain_resolution_certificate_fields ... ok
+test raster::terrain::tests::terrain_slope_err_formula ... ok
+test raster::terrain::tests::terrain_subgrid_selection ... ok
+test raster::terrain::tests::terrain_unknown_without_dem ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 165 filtered out; finished in 0.02s
+
+=== STEP_OK: fforest-geo_terrain_tests ===
+=== STEP: fforest-geo_topology_tests ===
++ cargo test -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-geo --lib vector::topology
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+     Running unittests src/lib.rs (.rch-target/debug/build/fforest-geo/09c1c5b01f75f185/out/fforest_geo-09c1c5b01f75f185)
+
+running 8 tests
+test vector::topology::tests::topology_bearing_enclosed_none ... ok
+test vector::topology::tests::topology_bearing_true_north ... ok
+test vector::topology::tests::topology_corner_contact ... ok
+test vector::topology::tests::topology_distinct_faceids_never_merged ... ok
+test vector::topology::tests::topology_gap_band_inside_outside ... ok
+test vector::topology::tests::topology_gap_only_closest_point ... ok
+test vector::topology::tests::topology_unit_shape_perimeter ... ok
+test vector::topology::tests::topology_whole_stand_foil_fails ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 169 filtered out; finished in 0.03s
+
+=== STEP_OK: fforest-geo_topology_tests ===
+=== STEP: fforest-geo_network_tests ===
++ cargo test -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-geo --lib vector::network
+    Finished `test` profile [unoptimized] target(s) in 0.01s
+     Running unittests src/lib.rs (.rch-target/debug/build/fforest-geo/09c1c5b01f75f185/out/fforest_geo-09c1c5b01f75f185)
+
+running 11 tests
+test vector::network::tests::network_crosswalk_unmapped_counted ... ok
+test vector::network::tests::network_grade_half_even ... ok
+test vector::network::tests::network_ids_zero_padded ... ok
+test vector::network::tests::network_overpass_no_node ... ok
+test vector::network::tests::network_snap_beyond_tolerance_separate ... ok
+test vector::network::tests::network_snap_distance_basis_recorded ... ok
+test vector::network::tests::network_snap_grade_from_dem ... ok
+test vector::network::tests::network_snap_positive_length ... ok
+test vector::network::tests::network_snap_stream_crossing ... ok
+test vector::network::tests::network_snap_within_tolerance ... ok
+test vector::network::tests::network_tiger_edw_dedup ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 166 filtered out; finished in 0.00s
+
+=== STEP_OK: fforest-geo_network_tests ===
+=== STEP: fforest-ingest_compile_geo_tests ===
++ cargo test -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --lib compile::geo
+   Compiling fforest-geo v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-geo)
+   Compiling fforest-ingest v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-ingest)
+    Finished `test` profile [unoptimized] target(s) in 19.99s
+     Running unittests src/lib.rs (.rch-target/debug/build/fforest-ingest/cfc7048153247bff/out/fforest_ingest-cfc7048153247bff)
+
+running 26 tests
+test compile::geo::stages_6_9::tests::openings_external_known_time_digests_and_eco_unit ... ok
+test compile::geo::stages_6_9::tests::positional_accuracy_missing_marks_unknown_and_136 ... ok
+test compile::geo::stages_6_9::tests::route_ties_month_merge_gaps_provenance_and_receipts_stage_6_9 ... ok
+test compile::geo::stages_6_9::tests::terrain_metric_bound_unknown ... ok
+test compile::geo::stages_6_9::tests::terrain_never_pre_resampled_and_subgrid_10m_where_requested ... ok
+test compile::geo::stages_6_9::tests::terrain_no_vertical_rmse_unknown ... ok
+test compile::geo::stages_6_9::tests::terrain_north_straddling_stand_zero ... ok
+test compile::geo::stages_6_9::tests::terrain_subgrid_need_138 ... ok
+test compile::geo::stages_6_9::tests::terrain_vertical_ref_mismatch_157 ... ok
+test compile::geo::stages_6_9::tests::topology_wedge_edition_inferred_blocks_and_known_empty_vs_unknown ... ok
+test compile::geo::tests::areas_table_and_bound ... ok
+test compile::geo::tests::base_ops_recompile_tiles_and_geo_over_oracle_refuses_110 ... ok
+test compile::geo::tests::coverage_only_seal_knownness_unknown ... ok
+test compile::geo::tests::faces_over_4096_refused_130 ... ok
+test compile::geo::tests::layout_root_and_manifest_digest ... ok
+test compile::geo::tests::lbsrc_errors ... ok
+test compile::geo::tests::leaf_result_line_and_131_refusal_stages_nothing ... ok
+test compile::geo::tests::manifest_producer_and_transforms_in_input_order ... ok
+test compile::geo::tests::quantization_collapse_refused_131_before_overlay ... ok
+test compile::geo::tests::receipts_stage_5_and_10_and_stage_receipts_written ... ok
+test compile::geo::tests::row_key_overflow_bad_membership_and_seal_failure_refused_130 ... ok
+test compile::geo::tests::same_layer_overlap_kat_10_10_15 ... ok
+test compile::geo::tests::seal_layout_pads_keys_tag0_footprints_and_source_positional_accuracy_read ... ok
+test compile::geo::tests::slot_order_and_sparse_storage ... ok
+test compile::geo::tests::tile_cells_over_1024_refused_130 ... ok
+test compile::geo::tests::tile_index_over_32767_refused_130 ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 470 filtered out; finished in 0.58s
+
+=== STEP_OK: fforest-ingest_compile_geo_tests ===
+=== STEP: fforest-ingest_stages_6_9_integration ===
++ cargo test -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --test stages_6_9
+   Compiling fforest-ingest v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-ingest)
+    Finished `test` profile [unoptimized] target(s) in 12.06s
+     Running tests/stages_6_9.rs (.rch-target/debug/build/fforest-ingest/7d83ddecaba47b44/out/stages_6_9-7d83ddecaba47b44)
+
+running 1 test
+test stages_6_9_emit_and_seal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+=== STEP_OK: fforest-ingest_stages_6_9_integration ===
+=== STEP: e2e_geo_terrain_topology_13_steps ===
++ env E2E_LOG=.scratch/out_bd138/geo_terrain_topology.ndjson CARGO_EXTRA_ARGS=-j 1 --locked bash e2e/geo_terrain_topology.sh
+{"ts":"2026-12-29T10:54:10Z","bead":"BD-138","step":"horn_planes","input_sha256":"3fc1e5c20b37bc0bb372f721caa0ce768998cc5ed07abe03774a6bb332df870e","expected":"slope=350 aspect=Some(900)","observed":"slope=350 aspect=Some(900)","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"anisotropic_100","input_sha256":"37bf1381c6fe0fcdbb6614bf2859e8dfb1f46251566b2132839928cd495e3178","expected":"slope=100","observed":"slope=100","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"flat_no_aspect","input_sha256":"995efc6d486e2f613e71853e6c59b77a4b664f3902da4e191b4adc2d81f52997","expected":"slope=0 aspect=None","observed":"slope=0 aspect=None","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"vertical_157","input_sha256":"8924dbb0d4f113547e8c4a86902298603339ef8ad6044915070434550918fe94","expected":"FFOREST-REF-157","observed":"FFOREST-REF-157 geo.crs.vertical.source_unregistered_datum","verdict":"pass","exit_code":3}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"certificates","input_sha256":"2a51d0a64241e4da51a59c6bf93103c49a80fefe71c74644d29dc42e76eca1a1","expected":"process=terrain.slope","observed":"count=1 process=terrain.slope product=usgs.3dep.30m support_dm=300","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"face_incidence","input_sha256":"8fe48f2e9666f623b6c931db868278f99ca127ddaf053a8c1b0220a3cdceb96a","expected":"face_incidence_rows=1","observed":"face_incidence_rows=1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"known_empty_vs_unknown","input_sha256":"b0566c126b3a139f8444cfe18472cd3abf470ea4bd2278ea740e3c6c2575667a","expected":"FFOREST-REF-136","observed":"empty=true unknown=true refusal=FFOREST-REF-136 exit=3","verdict":"pass","exit_code":3}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"external_opening","input_sha256":"00444c13a7c94604330d3dd269a433ec9969d411c26195cc8c34ae2629bc808a","expected":"area_cm2=1000000","observed":"id=EXT1 area_cm2=1000000 scale=4","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"network_snap","input_sha256":"24a9d85ce2f911fc4ea879d413a16e6752f0aa44cacdcab5c06c5982348bb9d6","expected":"nodes=3 edges=2","observed":"nodes=3 edges=2 basis=LocalTangentGround","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"route_tie","input_sha256":"10e90214a19605760b69e2c61a77448db07855ade502b6dcaa521a0bb5dca9c8","expected":"dist_mm=100000","observed":"dist_mm=100000 basis=LocalTangentGround edges=[\"E0000000000\", \"E0000000002\"]","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"route_gap","input_sha256":"2e59100256fa39ff2e53ec212ecab317c7abcf3788c21ca9423e922f95b51083","expected":"gap_reason=Unattached","observed":"gap_reason=Unattached","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"crossings_unknown","input_sha256":"6ac8e4bd01881ad0ab3478ebadcc4028c8e676c67f8323c8ebd0c36e23a1af39","expected":"outside_mirror=true","observed":"outside_mirror=true no_crossing_cert=true","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"seal_load","input_sha256":"2cacd2c57e55bcacfcbf4fdf84fba85233ca0206dbf2248adf308acea87bcf8d","expected":"receipts=10","observed":"loaded=1600b654db2a53b931e5cda22e4a38ebb780b1e2ab083ee2860083846c4cd535 tiles=1 receipts=10","verdict":"pass","exit_code":0}
+=== STEP_OK: e2e_geo_terrain_topology_13_steps ===
+=== STEP: fforest-geo_clippy_all_targets ===
++ cargo clippy -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-geo --all-targets -- -D warnings
+    Checking fforest-geo v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-geo)
+    Finished `dev` profile [unoptimized] target(s) in 4.00s
+=== STEP_OK: fforest-geo_clippy_all_targets ===
+=== STEP: fforest-ingest_clippy_all_targets ===
++ cargo clippy -j 1 --locked --manifest-path ingest/Cargo.toml -p fforest-ingest --all-targets -- -D warnings
+    Checking fforest-ingest v0.0.0 (/data/tmp/rch/offroot/c65fdf245b852fe5/franken_forestry/ingest/crates/fforest-ingest)
+    Finished `dev` profile [unoptimized] target(s) in 11.56s
+=== STEP_OK: fforest-ingest_clippy_all_targets ===
+=== ALL_BD138_STEPS_PASSED ===
+
+=== E2E_NDJSON: e2e/geo_terrain_topology.sh ===
+{"ts":"2026-12-29T10:54:10Z","bead":"BD-138","step":"horn_planes","input_sha256":"3fc1e5c20b37bc0bb372f721caa0ce768998cc5ed07abe03774a6bb332df870e","expected":"slope=350 aspect=Some(900)","observed":"slope=350 aspect=Some(900)","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"anisotropic_100","input_sha256":"37bf1381c6fe0fcdbb6614bf2859e8dfb1f46251566b2132839928cd495e3178","expected":"slope=100","observed":"slope=100","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"flat_no_aspect","input_sha256":"995efc6d486e2f613e71853e6c59b77a4b664f3902da4e191b4adc2d81f52997","expected":"slope=0 aspect=None","observed":"slope=0 aspect=None","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"vertical_157","input_sha256":"8924dbb0d4f113547e8c4a86902298603339ef8ad6044915070434550918fe94","expected":"FFOREST-REF-157","observed":"FFOREST-REF-157 geo.crs.vertical.source_unregistered_datum","verdict":"pass","exit_code":3}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"certificates","input_sha256":"2a51d0a64241e4da51a59c6bf93103c49a80fefe71c74644d29dc42e76eca1a1","expected":"process=terrain.slope","observed":"count=1 process=terrain.slope product=usgs.3dep.30m support_dm=300","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"face_incidence","input_sha256":"8fe48f2e9666f623b6c931db868278f99ca127ddaf053a8c1b0220a3cdceb96a","expected":"face_incidence_rows=1","observed":"face_incidence_rows=1","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:11Z","bead":"BD-138","step":"known_empty_vs_unknown","input_sha256":"b0566c126b3a139f8444cfe18472cd3abf470ea4bd2278ea740e3c6c2575667a","expected":"FFOREST-REF-136","observed":"empty=true unknown=true refusal=FFOREST-REF-136 exit=3","verdict":"pass","exit_code":3}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"external_opening","input_sha256":"00444c13a7c94604330d3dd269a433ec9969d411c26195cc8c34ae2629bc808a","expected":"area_cm2=1000000","observed":"id=EXT1 area_cm2=1000000 scale=4","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"network_snap","input_sha256":"24a9d85ce2f911fc4ea879d413a16e6752f0aa44cacdcab5c06c5982348bb9d6","expected":"nodes=3 edges=2","observed":"nodes=3 edges=2 basis=LocalTangentGround","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"route_tie","input_sha256":"10e90214a19605760b69e2c61a77448db07855ade502b6dcaa521a0bb5dca9c8","expected":"dist_mm=100000","observed":"dist_mm=100000 basis=LocalTangentGround edges=[\"E0000000000\", \"E0000000002\"]","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"route_gap","input_sha256":"2e59100256fa39ff2e53ec212ecab317c7abcf3788c21ca9423e922f95b51083","expected":"gap_reason=Unattached","observed":"gap_reason=Unattached","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"crossings_unknown","input_sha256":"6ac8e4bd01881ad0ab3478ebadcc4028c8e676c67f8323c8ebd0c36e23a1af39","expected":"outside_mirror=true","observed":"outside_mirror=true no_crossing_cert=true","verdict":"pass","exit_code":0}
+{"ts":"2026-12-29T10:54:12Z","bead":"BD-138","step":"seal_load","input_sha256":"2cacd2c57e55bcacfcbf4fdf84fba85233ca0206dbf2248adf308acea87bcf8d","expected":"receipts=10","observed":"loaded=1600b654db2a53b931e5cda22e4a38ebb780b1e2ab083ee2860083846c4cd535 tiles=1 receipts=10","verdict":"pass","exit_code":0}

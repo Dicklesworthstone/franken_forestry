@@ -43,7 +43,7 @@ const hero = (asset: (file: string) => string) => `
 /* ---------- What changes ---------- */
 const VERSUS: [job: string, usual: string, ours: string, to: string][] = [
   ["Pick the harvest year", "A yield table and a rule of thumb", "4,096 plans raced through the same futures, and the winner tested again", "#race"],
-  ["Stress-test site hazards", "Flat yield curves and static weather", "30 species on sloped terrain with phototropism, ocean cycles, storms, fire, floods and pests", "#biophysical"],
+  ["Stress-test site hazards", "Flat yield curves and static weather", "30 species on sloped terrain, leaning to the light, through ocean cycles, storms, fire, floods and pests", "#biophysical"],
   ["Compare bids", "Price per ton", "Cash you keep at three volumes, and the cash you need up front", "#bids"],
   ["Cut a stem", "By eye, the dearest log first", "Every way to cut it priced, and the best one proved", "#stem"],
   ["Route the trucks", "Last week’s list", "The best use of today’s slots, and what a closed mill would cost", "#dispatch"],

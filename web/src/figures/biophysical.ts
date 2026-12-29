@@ -23,7 +23,45 @@ import { $, $$, breathe, clamp, fit, loop, pixels, range, reduced, seg } from ".
 import { rendererFor } from "./renderer";
 
 export const DATASET = rawData as unknown as BioDataset;
-export const SCENARIOS: readonly BioScenario[] = DATASET.scenarios;
+/** Each region's title and story in plain words, from the tool's own (SPB, anoxia, serotinous regrowth), which the
+ *  data keeps as the tool wrote it. Every fact in them is the tool's. */
+export const WORDS: Record<string, { title: string; subtitle: string }> = {
+  "south-spb-hurricane": {
+    title: "US South Coastal · Gulf Stream, Pine Beetle & Hurricane",
+    subtitle:
+      "A warm Gulf Stream and a La Niña drought set off southern pine beetle, which spares longleaf and oak. Then a hurricane on wet soil blows trees down, and saplings fill the gaps.",
+  },
+  "south-polar-vortex": {
+    title: "US South Coastal · Polar Vortex Freeze & Ice",
+    subtitle: "The same pine stand in an Arctic outbreak at -19°C: fewer than 1% of the pine beetles survive the cold, but ice glazes the crowns.",
+  },
+  "gulf-bottomland-flood": {
+    title: "Gulf Bottomland · Growing-Season Flood",
+    subtitle: "El Niño keeps the Atchafalaya over its banks for 170 days of the growing season and more: yellow-poplar and loblolly drown while baldcypress thrives.",
+  },
+  "appalachian-cove-hwa": {
+    title: "Appalachian Cove · Hemlock Woolly Adelgid & Freeze",
+    subtitle: "A steep Blue Ridge cove whose walls rise 26° above the horizon: warm Gulf Stream winters feed the hemlock woolly adelgid, until an Arctic plunge below -22°C stops it.",
+  },
+  "pnw-coast-range": {
+    title: "Pacific Northwest · Steep Slopes, Shade & Gale",
+    subtitle: "A 38% slope in Oregon's Coast Range: the crowns lean toward the light of the valley to the south, and shade-tolerant western hemlock thrives beneath towering Douglas-fir.",
+  },
+  "humboldt-redwood-fog": {
+    title: "Coastal Redwood · Fog Drip & Thick Bark",
+    subtitle: "Humboldt's coastal fog belt: towering coast redwoods comb more than 150 mm of water out of the summer fog with no rain, and their thick bark shrugs off ground fires.",
+  },
+  "inland-west-wildfire": {
+    title: "Inland West · Snowpack, Beetle-Killed Fuel & Wildfire",
+    subtitle:
+      "A 42% slope in the Montana Rockies: winter snowpack, then snags killed by mountain pine beetle feed a wildfire running uphill. Thick-barked ponderosa and larch survive, and seedlings come up from cones the fire opened.",
+  },
+  "northeast-budworm-ice": {
+    title: "Northeast Acadian · Snowpack, Budworm & Ice",
+    subtitle: "Penobscot, Maine: snowpack and a warm Gulf Stream, then eastern spruce budworm strips the balsam fir and a freezing-rain storm glazes the canopy.",
+  },
+};
+export const SCENARIOS: readonly BioScenario[] = DATASET.scenarios.map((s) => ({ ...s, ...WORDS[s.id] }));
 export const DEFAULT_SCENARIO = SCENARIOS[0]!;
 export const DEFAULT_YEAR_INDEX = Math.min(5, Math.max(0, DEFAULT_SCENARIO.frames.length - 1));
 
@@ -214,7 +252,7 @@ function telemetryHtml(scenario: BioScenario, frame: BioFrame): string {
     },
     {
       label: "Light and canopy",
-      value: `${frame.lean_deg.toFixed(1)}° lean · LAI ${frame.lai.toFixed(2)}`,
+      value: `${frame.lean_deg.toFixed(1)}° lean · leaf area index ${frame.lai.toFixed(1)}`,
       note: cohortBits.join(" · "),
     },
     {
@@ -330,7 +368,7 @@ export function milestoneYears(scenario: BioScenario): BioMilestone[] {
   const last = frames[frames.length - 1]!;
   if (picked.size < 4 && !picked.has(last.year)) {
     const c = cohortBreakdown(scenario, last);
-    picked.set(last.year, c.saplings > 0 ? "Regrowth" : last.lean_deg >= 1.5 ? "Phototropic lean" : "Year 10");
+    picked.set(last.year, c.saplings > 0 ? "Regrowth" : last.lean_deg >= 1.5 ? "Leaning to the light" : "Year 10");
   }
 
   return [...picked.entries()]

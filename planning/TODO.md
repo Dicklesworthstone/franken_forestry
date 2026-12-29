@@ -1666,6 +1666,30 @@ and a zip of the source.
   checks the questions listed, the click and where the question lands.
   Removed two rules in 20-charts.css for `.card.ask`, which only the
   questions page has and which never loads that file.
+- [x] The biophysical section's region titles and stories in plain words.
+  They came from the tool's showcase output as it wrote them ("Gulf Stream,
+  SPB & Hurricane", "negative-NAO Arctic outbreak", "post-fire serotinous
+  regrowth"), on the eight buttons, the scene's title and the story under
+  it. `WORDS` in figures/biophysical.ts says each in plain words with the
+  same facts (places, temperatures, days, species, shares); the data file
+  keeps the tool's words, and the frames are the same objects. A test
+  fails if a region lacks words, if its region name differs from the
+  tool's, or if SPB, MPB, HWA, NAO, anoxia, serotinous, phototropic,
+  advection, riverine or windthrow reach the page. Also "phototropism" in
+  the comparison table ("leaning to the light"), "LAI" on the light reading
+  ("leaf area index") and the "Phototropic lean" milestone ("Leaning to the
+  light").
+- [x] `bun test` gets 30 s a test (`--timeout 30000` in the test script),
+  not its default 5 s. The tests that start Python ran out of time with the
+  machine at load 200 to 280: the calculator's three runs twice, and the
+  terminal examples' three runs once (5,008 ms). Python takes 0.7 to 1.4 s
+  just to start at that load. A hung test still fails; no assertion
+  changed.
+- [ ] `Trees.hertz` and `Trees.blow` in the machines crate are not called by
+  the page: each tree's natural frequency, and a new wind on solved trees.
+  Not wired: a sway frequency on the hero's reading card is a craft detail
+  a landowner does not use, and a wind control would be a new control on
+  the hero. Left for a figure that needs them.
 - [x] The rotation figure shows the thinned and unthinned acres with the same
   trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
   `forest_stand` example is one cohort of 220 identical trees: a thinning

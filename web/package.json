@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun src/build.ts --index && bun src/check.ts",
-    "test": "tsc && bun test src",
+    "test": "tsc && bun test --timeout 30000 src",
     "dev": "bun run build && wrangler dev",
     "wasm": "bun src/wasm.ts",
     "stills": "bun src/stills.ts",

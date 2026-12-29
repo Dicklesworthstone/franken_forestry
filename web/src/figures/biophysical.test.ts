@@ -12,9 +12,29 @@ import {
   shell,
   speciesCounts,
   summaryOf,
+  WORDS,
 } from "./biophysical";
+import { escape as escapeHtml } from "../html";
 
 describe("biophysical forest showcase (core Rust output + 3D terrain physics)", () => {
+  test("names each region in plain words on the page, and keeps the tool's own words in the data", () => {
+    const shown = shell();
+    for (const [i, s] of SCENARIOS.entries()) {
+      const tool = DATASET.scenarios[i]!;
+      expect(s.id).toBe(tool.id);
+      expect(s.frames).toBe(tool.frames);
+      expect(WORDS[s.id]).toBeDefined();
+      expect([s.title, s.subtitle]).toEqual([WORDS[s.id]!.title, WORDS[s.id]!.subtitle]);
+      // The region before the dot is the tool's.
+      expect(s.title.split(" · ")[0]).toBe(tool.title.split(" · ")[0]!);
+      for (const words of [s.title, s.subtitle]) expect(words).not.toMatch(/\b(SPB|MPB|HWA|NAO|anoxia|serotinous|phototropic|advection|riverine|windthrow)\b/i);
+    }
+    expect(shown).toContain(escapeHtml(DEFAULT_SCENARIO.subtitle));
+    expect(shown).not.toContain("SPB");
+    // The data itself is what the tool wrote.
+    expect(DATASET.scenarios[0]!.title).toBe("US South Coastal · Gulf Stream, SPB & Hurricane");
+  });
+
   test("contains all 8 US timberland scenarios with real BLAKE3 digests, 10 years, and 36-44 trees per frame", () => {
     expect(DATASET.version).toBe(2);
     expect(DATASET.evidence).toBe("Assumed");

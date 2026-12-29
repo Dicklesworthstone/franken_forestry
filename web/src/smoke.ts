@@ -295,7 +295,7 @@ async function figures() {
   assert.match(await said("fig-hold"), /Cut and replant/);
   await slide(page, "fig-hold", "price", 230);
   assert.match(await said("fig-hold"), /Hold/);
-  assert.match(await page.locator("#lidar .sec-head").innerText(), /16,781.*22,156.*Mean cell P95/s);
+  assert.match(await page.locator("#lidar .sec-head").innerText(), /16,781.*22,156.*Canopy height, averaged over the cells/s);
   assert.match(await said("fig-map"), /1,277 of 2,748/);
   await page.locator("#fig-map [data-seg=measure] button", { hasText: "Removals" }).click();
   await page.locator("#fig-map .answer", { hasText: /14 of 2,748 reporting areas.*annual removals/ }).waitFor();

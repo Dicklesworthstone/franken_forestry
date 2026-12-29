@@ -1679,6 +1679,14 @@ and a zip of the source.
   the comparison table ("leaning to the light"), "LAI" on the light reading
   ("leaf area index") and the "Phototropic lean" milestone ("Leaning to the
   light").
+- [x] The laser-survey section's headline said "Mean cell P95 height" and
+  its two readings "P95 height". Now "Canopy height, averaged over the
+  cells" and "Canopy height"; the note under the figure keeps the exact
+  definition, with P95, for a reader who knows lidar. A sweep of the home
+  page's visible text (7,146 words, every figure started) for capitals
+  found nothing else to change: the rest are agency names in the credits,
+  Texas road names (FM 2784), truck and trial labels shown with their names,
+  and the refusal codes the agent chapter is about.
 - [x] `bun test` gets 30 s a test (`--timeout 30000` in the test script),
   not its default 5 s. The tests that start Python ran out of time with the
   machine at load 200 to 280: the calculator's three runs twice, and the

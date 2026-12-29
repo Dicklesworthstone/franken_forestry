@@ -496,7 +496,7 @@ ${host(rotation.chart(bake.rotations, rotation.OPEN), "drag")}<ul class="swatche
       id: "lidar",
       eyebrow: "Sabine National Forest, Texas",
       title: "One thinning, *surveyed twice*.",
-      kicker: `Both surveys measured ${ft(cells)} of the area’s ${ft(centers)} three-metre cells. Between them, average cover above 5 metres went from ${metres(before.cover5_pct)}% to ${metres(after.cover5_pct)}%. Mean cell P95 height went from ${metres(before.p95_m)} to ${metres(after.p95_m)} metres.`,
+      kicker: `Both surveys measured ${ft(cells)} of the area’s ${ft(centers)} three-metre cells. Between them, average cover above 5 metres went from ${metres(before.cover5_pct)}% to ${metres(after.cover5_pct)}%. Canopy height, averaged over the cells, went from ${metres(before.p95_m)} to ${metres(after.p95_m)} metres.`,
       body: figure({
         name: "lidar",
         finding: "Every dot is *one laser return* from an aircraft.",
@@ -505,8 +505,8 @@ ${host(rotation.chart(bake.rotations, rotation.OPEN), "drag")}<ul class="swatche
         className: "scene",
         files: [["field guide", "docs/timberland/README.md"]],
         ref,
-        note: `USGS 3DEP returns in a 160 m square inside FACTS activity 4872222010602, recorded complete on February 3, 2018. P95 is the height at or below which 95% of the cell’s first returns fall. [See the survey comparison](https://github.com/Dicklesworthstone/franken_forestry/blob/main/docs/timberland/README.md#where-a-second-survey-can-help).`,
-        body: `<div class="scene-view"><canvas tabindex="0" role="img" aria-label="Two laser surveys of a pine stand. The earlier survey on the left shows a denser canopy. The later survey on the right shows open rows."></canvas><div class="hud-card hud-tl"><p class="micro">Before</p><p>March 2016 to October 2017</p><dl><dt>Cover above 5 m</dt><dd>${metres(before.cover5_pct)}%</dd><dt>P95 height</dt><dd>${metres(before.p95_m)} m</dd></dl></div><div class="hud-card hud-tr"><p class="micro">After</p><p>March 2018</p><dl><dt>Cover above 5 m</dt><dd>${metres(after.cover5_pct)}%</dd><dt>P95 height</dt><dd>${metres(after.p95_m)} m</dd></dl></div></div><div class="scene-bar">${range("wipe", "Before and after", 0, 100, 1, 50, "50% before")}<ul class="legend"><li style="--k:#6b5440">Ground</li><li style="--k:#4f8a63">Mid-height</li><li style="--k:#edf299">Tree tops</li></ul></div>`,
+        note: `USGS 3DEP returns in a 160 m square inside FACTS activity 4872222010602, recorded complete on February 3, 2018. Canopy height is the height at or below which 95% of a cell’s first returns fall (P95). [See the survey comparison](https://github.com/Dicklesworthstone/franken_forestry/blob/main/docs/timberland/README.md#where-a-second-survey-can-help).`,
+        body: `<div class="scene-view"><canvas tabindex="0" role="img" aria-label="Two laser surveys of a pine stand. The earlier survey on the left shows a denser canopy. The later survey on the right shows open rows."></canvas><div class="hud-card hud-tl"><p class="micro">Before</p><p>March 2016 to October 2017</p><dl><dt>Cover above 5 m</dt><dd>${metres(before.cover5_pct)}%</dd><dt>Canopy height</dt><dd>${metres(before.p95_m)} m</dd></dl></div><div class="hud-card hud-tr"><p class="micro">After</p><p>March 2018</p><dl><dt>Cover above 5 m</dt><dd>${metres(after.cover5_pct)}%</dd><dt>Canopy height</dt><dd>${metres(after.p95_m)} m</dd></dl></div></div><div class="scene-bar">${range("wipe", "Before and after", 0, 100, 1, 50, "50% before")}<ul class="legend"><li style="--k:#6b5440">Ground</li><li style="--k:#4f8a63">Mid-height</li><li style="--k:#edf299">Tree tops</li></ul></div>`,
       }),
     }),
   map: (ref) =>

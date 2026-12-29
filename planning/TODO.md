@@ -411,6 +411,15 @@ and a zip of the source.
       of text and SVG, not the page relaid. Shorter steps would mean laying a
       section out in parts, inside the reader-place code above; not tried.
       First paint 1.55 s, largest paint 1.9 s, no layout shift.
+      Re-measured 2026-12-28 at 390x844, the idle pass held off and each
+      section laid out alone (style, then layout): unslowed, the 34
+      sections take 135 ms in all and 10 ms at most (dispatch 10, race 9,
+      the rest 1 to 8). At "4x" the same steps took 1,505 ms, eleven
+      times as long, because the slowdown compounds with this host's load
+      (240). So the 15 to 103 ms steps above, and most of the 700 to
+      960 ms, are this host's: a phone four to six times slower than it
+      would take 40 to 60 ms for the two biggest and under 50 for the
+      rest. Not changed. Settling it needs a real phone or an idle host.
     - [x] The straw tile, the grass tufts and the needle cells are the same
       seeded shapes in every scene that bakes them: made once and kept now.
       The clearing went from 39 to 14 ms, the forests from 32 to 17 and 16;
@@ -1687,6 +1696,21 @@ and a zip of the source.
   found nothing else to change: the rest are agency names in the credits,
   Texas road names (FM 2784), truck and trial labels shown with their names,
   and the refusal codes the agent chapter is about.
+- [x] An accessibility sweep with axe-core 4.14 (WCAG 2.2 A and AA rules,
+  every section laid out and every figure started) of the home page, the
+  questions page, the plan index, a plan entry and a search, at 1440x900
+  and 390x844. One rule failed: the twelve truck chips on the haul board
+  (WCAG 2.5.3, label in name). Each showed "T01 $690" but was named "T01,
+  Chip-n-saw, 25.5 tons, earns $689.52 at Ridge", so a reader using voice
+  control who says what they see could not press it. Each is named now
+  from what it shows, then the rest ("T01 $690 at Ridge, 25.5 tons of
+  chip-n-saw"). A test in links.test.ts reads every named button and link
+  on the server's home page (15, the twelve chips among them) and fails if
+  a name leaves out the words shown; it fails on the old names. After
+  the fix axe reports nothing on the home page at either size. The 404
+  axe flagged was the local file server's own, not the site's. axe checks
+  only what a rule can find; a screen reader and keyboard pass were not
+  part of it.
 - [x] `bun test` gets 30 s a test (`--timeout 30000` in the test script),
   not its default 5 s. The tests that start Python ran out of time with the
   machine at load 200 to 280: the calculator's three runs twice, and the

@@ -141,8 +141,10 @@ function board(s: State) {
     const chips = list.map((l) => {
       const [, kind, name] = about(l.product);
       const gain = worth(l.id, m.name);
-      const status = shut ? `waiting at ${m.name}, closed` : `earns ${dollars(gain)} at ${m.name}`;
-      return `<button type="button" class="wb-truck ${kind}${s.plan[l.id] === crew[l.id] ? "" : " moved"}" data-load="${l.id}" aria-pressed="${s.held === l.id}" aria-label="${l.id}, ${name}, ${tons(l.quantity)} tons, ${status}"><b>${l.id}</b><span>${shut ? "Waiting" : dollars(gain, 0)}</span></button>`;
+      // Spoken, it starts with what the chip shows (WCAG 2.5.3), so a reader who says what they see presses it.
+      const shows = shut ? "Waiting" : dollars(gain, 0);
+      const said = `${l.id} ${shows} at ${m.name}${shut ? ", closed" : ""}, ${tons(l.quantity)} tons of ${name.toLowerCase()}`;
+      return `<button type="button" class="wb-truck ${kind}${s.plan[l.id] === crew[l.id] ? "" : " moved"}" data-load="${l.id}" aria-pressed="${s.held === l.id}" aria-label="${said}"><b>${l.id}</b><span>${shows}</span></button>`;
     });
     while (chips.length < m.slots) chips.push(`<i class="wb-free" aria-hidden="true"></i>`);
     const text = o.open ? `Send ${s.held} here for ${dollars(o.earns, 0)}` : o.why;

@@ -101,7 +101,7 @@ async function dispatch(page: Page) {
   await figure.locator("[data-gate=Ridge]").click();
   await total("");
   assert.match(await truck.innerText(), /Waiting/);
-  assert.match((await truck.getAttribute("aria-label"))!, /waiting at Ridge, closed/);
+  assert.match((await truck.getAttribute("aria-label"))!, /^T01 Waiting at Ridge, closed, [\d.,]+ tons of [a-z]/);
   await best.click();
   await total(761351);
   await reset.click();

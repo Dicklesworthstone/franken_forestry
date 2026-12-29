@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { bucked } from "./engine/bake";
 import { best, cuts, greedy } from "./figures/cut";
+import { trucks } from "./figures/haul";
 import { PRODUCTS, specs, start } from "./figures/stem";
 import { home } from "./home";
 import { escape, keep } from "./html";
@@ -12,6 +13,24 @@ const page = keep(home({ ref, sections: entries.length - 1, words: "100,000", as
 const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
 const examples = [106, 122, 223, 703, 116, 325];
 const registry = (file: string) => Bun.TOML.parse(readFileSync(join(import.meta.dir, "../../registries", file), "utf8")) as Record<string, unknown>;
+
+test("a button or link with a spoken name says what it shows, so a reader who says what they see can press it", () => {
+  // WCAG 2.5.3, as axe-core checks it: the visible words, in order, inside the name, punctuation and case aside.
+  const words = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/&(amp|lt|gt|quot|#39);/g, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const hidden = /<(svg|span|i|b|em|small)\b[^>]*(?:aria-hidden="true"|class="sr")[^>]*>[\s\S]*?<\/\1>/g;
+  const named = [...page.matchAll(/<(button|a)\b[^>]*\saria-label="([^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)];
+  const wrong = named
+    .map(([, , label, inner]) => [words(inner!.replace(hidden, " ").replace(/<[^>]+>/g, " ")), words(label!)])
+    .filter(([seen, said]) => seen && !` ${said} `.includes(` ${seen} `));
+  // The board's truck chips, each named for listeners, are among them.
+  expect(named.filter(([whole]) => whole.includes(" data-load=")).length).toBe(trucks.length);
+  expect(wrong).toEqual([]);
+});
 
 test("bookmarks from the earlier home page still have unique destinations", () => {
   const sections = ["cut", "rotation", "refusals", "milestones"];

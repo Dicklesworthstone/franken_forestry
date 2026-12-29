@@ -395,14 +395,6 @@ html:not(.js) .ask-panel {
   }
 }
 
-/* ---------- Questions ---------- */
-.card.ask strong {
-  text-wrap: balance;
-}
-.card.ask .row {
-  margin-top: auto;
-}
-
 /* ---------- Mistakes it catches ---------- */
 .catches {
   padding-block: clamp(4.5rem, 9vw, 8rem);

@@ -1346,11 +1346,21 @@ a.tag:hover {
   border-color: var(--part);
   translate: 3px 0;
 }
-.card.ask strong {
+.card.ask h3 {
   font-size: 0.99rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: #fff;
+  /* A search hit opens the page at the question: clear of the header and the stuck filter. */
+  scroll-margin-top: 5rem;
 }
-.card.ask:hover strong {
+.card.ask:hover h3,
+.card.ask:has(:target) h3 {
   color: color-mix(in srgb, var(--part) 60%, #fff);
+}
+.card.ask:has(:target)::after {
+  border-color: var(--part);
 }
 .card.ask p {
   -webkit-line-clamp: 2;

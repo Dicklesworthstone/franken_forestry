@@ -1652,6 +1652,20 @@ and a zip of the source.
   fails on any card that opens with No, Not, Never, Nothing or None: it
   caught the old lead with the override switched off. The guide itself is
   unchanged. Of the other 119 cards, none open that way.
+- [x] Search named no question: Pagefind splits a page into sections only at
+  headings with an id, and the questions page had none, so "truck" gave the
+  page once, headed "What do you need to know?". Each card's question is
+  now an `h3` with an id (`q-` and its words; the job headings carry ids
+  too, so their text no longer falls into the question above), and a
+  search lists up to six questions that matched (three in the palette),
+  best first. Opening one lands on it below the stuck filter, marked in its
+  job's colour. Every page's hit also opens at its best-scoring section
+  rather than its first: "truck" now opens §17 at 17.7 (1,280) rather than
+  17.6 (512), "thinning" §15 at 15.3 rather than 15.1. "truck" went from 4
+  hits to 9: six questions by name, then §17, §23 and §42. The smoke
+  checks the questions listed, the click and where the question lands.
+  Removed two rules in 20-charts.css for `.card.ask`, which only the
+  questions page has and which never loads that file.
 - [x] The rotation figure shows the thinned and unthinned acres with the same
   trunk diameter (11.4 in in 2036, really 11.45 and 11.35), because the
   `forest_stand` example is one cohort of 220 identical trees: a thinning

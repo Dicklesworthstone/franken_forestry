@@ -348,6 +348,22 @@ async function pages() {
   await page.locator("#results mark").first().waitFor({ timeout: 20_000 });
   await page.locator("#results a").first().click();
   await page.waitForURL((u) => /^\/plan\/.+/.test(u.pathname));
+  // The questions page gives one hit per question that matched, and opens at the one picked, below the stuck filter.
+  await page.goto("/search/?q=truck");
+  const asked = page.locator('#results a.hit[href*="/questions/#q-"]');
+  await asked.nth(1).waitFor({ timeout: 20_000 });
+  assert((await asked.count()) <= 6, `${await asked.count()} questions for one search`);
+  const [question] = await asked.first().locator("strong").allTextContents();
+  await asked.first().click();
+  await page.waitForURL((u) => u.pathname === "/questions/" && u.hash.startsWith("#q-"));
+  await page.waitForFunction(() => document.querySelector(".filter.stuck"));
+  const opened = await page.evaluate(() => {
+    const target = document.querySelector(":target")!;
+    const box = target.getBoundingClientRect();
+    return { text: target.textContent, clear: box.top >= document.querySelector(".filter")!.getBoundingClientRect().bottom && box.bottom <= innerHeight };
+  });
+  assert.equal(opened.text, question);
+  assert(opened.clear, `“${question}” opened under the filter or off screen`);
   await page.goto('/search/?q="jzqxvfjzqxvf"');
   await page.getByRole("status").filter({ hasText: /no (matching|sections)/i }).waitFor({ timeout: 20_000 });
   assert.equal((await page.goto("/no-such-page/"))!.status(), 404);

@@ -142,8 +142,16 @@ function excerpt(html) {
   }
   return fragment;
 }
-function hit(doc) {
-  const best = doc.sub_results?.[0];
+// Pagefind returns a page's sections in page order; each one's score is the sum of its words' balanced scores.
+const score = (sub) => (sub.weighted_locations ?? []).reduce((n, w) => n + w.balanced_score, 0);
+/** A page's hits, best section first. The questions page holds every worked example, so it gives each question that
+ *  matched, up to `most`; any other page gives its best section. */
+function hits(doc, most) {
+  const ranked = [...(doc.sub_results ?? [])].sort((a, b) => score(b) - score(a));
+  const asked = ranked.filter((s) => s.url.includes("#q-")).slice(0, most);
+  return (asked.length ? asked : ranked.slice(0, 1)).map((best) => hit(doc, best));
+}
+function hit(doc, best) {
   const heading = best?.title && best.title !== doc.meta.title ? best.title : doc.meta.title;
   const text = el("p");
   text.append(excerpt(best?.excerpt || doc.excerpt));
@@ -244,7 +252,7 @@ function buildPalette() {
       const results = await find(term);
       const docs = await load(results, 0, 10);
       if (mine !== revision) return;
-      const nodes = [...quick, ...docs.map(hit)];
+      const nodes = [...quick, ...docs.flatMap((d) => hits(d, 3))];
       show(nodes.length ? nodes : [el("p", { class: "note" }, "Nothing matches. Try a shorter phrase.")]);
     } catch {
       if (mine === revision) show([...quick, failure(run)]);
@@ -324,13 +332,17 @@ if (query) {
       if (mine !== revision) return;
       results.replaceChildren(...quick);
       let offset = 0;
+      let shown = 0;
       const more = async () => {
         const docs = await load(list, offset, offset + 12);
         if (mine !== revision) return;
-        results.append(...docs.map(hit));
+        const found = docs.flatMap((d) => hits(d, 6));
+        results.append(...found);
         offset += docs.length;
+        shown += found.length;
+        // Each page still to load gives one section; only the questions page gives more, and it is counted once loaded.
         status.textContent = list.length
-          ? `${offset} of ${list.length} matching sections`
+          ? `${shown} of ${shown + list.length - offset} matching sections`
           : "No matching sections. Try a shorter phrase, or browse the library.";
         if (offset < list.length) {
           const button = el("button", { type: "button", class: "btn" }, "Show more");

@@ -1337,10 +1337,18 @@ and a zip of the source.
   of the screen not wholly shown: 135 sightings on the build before, none on
   this one. It passed in all three browsers' smoke (the check runs in
   Chrome only: it needs the compositor's own scroll gesture).
-  - [ ] The place left: for a moment at 27,800 px the loader's card was cut
-    straight across mid-slider and the screen below it blank, as the loader
-    scene was built (the page's longest start). Chrome had not yet painted
-    below; one recording, host at load 230. Settle it on a real phone.
+  - [x] Live (ec744a3f, smoke passed in all three browsers): the whole page
+    at phone size, no such place and no flat or flickering canvas in 5,621
+    frames (host at load 235), against 82 and 84 this morning on the build
+    before. At 1440x900, 2 places, and no canvas.
+  - [ ] What is left is Chrome not yet having painted, not the entrances:
+    for a moment at 27,800 px the loader's card was cut straight across
+    mid-slider, the screen below blank, as the loader scene was built (one
+    local recording, load 230); and in the first half second of a scroll
+    begun 1.5 s after load, below the first screen, while the hero and its
+    engine start (live, at both sizes in some runs, load 235 to 400; the
+    hero had grown 1,680 of its 481,474 tree-years). Settle both on a real
+    phone or an idle host before changing anything.
 - [x] Fade the race grid's picture as its first race starts. The finished
   race drawn at build time sat under the canvas and went at once when the
   page's own race came in, which starts from an empty grid: the grid was

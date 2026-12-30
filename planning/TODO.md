@@ -1356,6 +1356,22 @@ and a zip of the source.
   the page). It now fades over 0.45 s as the first plans come in, and at
   once with reduced motion. The grid's largest drop in brightness between
   two frames went from 13 to 4 (of 255).
+- [x] Bring the header's background on with the scroll itself. The header
+  is clear over the hero and draws its dark glass once site.js sets
+  `scrolled`, from a scroll listener, at 24 px; on a page busy starting its
+  scenes the class came frames late, and the hero's labels slid under a
+  clear header meanwhile. Recording every compositor frame of a flick from
+  the top in Chrome, the page showed through the header in 18 of 21 frames
+  past 40 px at phone size and 13 of 26 at 1440x900 (live, the build
+  before). Where the browser has scroll timelines (Chrome, Safari and
+  Firefox all do now), a layer under the header fades in over the scroll's
+  first 24 px, with the scroll and not after it (`solid-top` in site.css);
+  elsewhere the class still draws it, and it still sets the progress line.
+  The same recording of the build: none of 44 and none of 34 frames. At
+  rest the header is the same as live in all three browsers at both sizes,
+  at the top and scrolled, with the phone menu open, and on the plan (a
+  solid page), but for antialiasing at the edge of the search icon. With
+  reduced motion the layer follows the scroll the same way.
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

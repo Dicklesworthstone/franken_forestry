@@ -1372,6 +1372,10 @@ and a zip of the source.
   at the top and scrolled, with the phone menu open, and on the plan (a
   solid page), but for antialiasing at the edge of the search icon. With
   reduced motion the layer follows the scroll the same way.
+  - [x] Live (8eb40f8c, smoke passed in all three browsers): none of 7
+    frames at phone size and none of 9 at 1440x900 (fewer frames caught,
+    the host at load 350). Built from an export outside the SSD, which
+    renamed every script once: the bundler's chunks depend on the folder.
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

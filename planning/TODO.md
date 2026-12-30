@@ -1299,6 +1299,14 @@ and a zip of the source.
   hero's but for 53 pixels of its timing readout. A test fails on a plain
   copy. The sweep found nothing else on either size: no page errors, failed
   requests or sideways scrolling.
+  - [ ] The live smoke of that build (3ecd4c37) failed once in Firefox,
+    "Field chart labels must fit with at least 2px between them at 320px",
+    and passed on a rerun; it is the first such failure in 30 Firefox runs
+    (host load about 200). Not reproduced: the same check in Firefox at 320
+    px fit in 6 of 6 runs, at the moment the figure had grown and 3 s later,
+    and in 2 of 2 with the web fonts blocked. The labels sit at fixed places
+    from the chart's width. If it comes back, keep what the check saw.
+    The check stays as strict as it is.
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

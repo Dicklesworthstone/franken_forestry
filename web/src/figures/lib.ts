@@ -289,7 +289,10 @@ export function fit(
   let last = "";
   const apply = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
-    if (!w || !h) return;
+    // A window can report itself a pixel square for a moment (Chrome did, while a screenshot resized it). A renderer
+    // at less than full resolution floors that to a drawing buffer of no pixels, every drawing into it then fails, and
+    // the hero takes the odd shape for a new one and drops the still's lens. The figure keeps the size it had.
+    if (w < 2 || h < 2) return;
     const ratio = Math.min(maxRatio, devicePixelRatio || 1);
     const pw = Math.round(w * ratio);
     const ph = Math.round(h * ratio);

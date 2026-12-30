@@ -33,6 +33,7 @@ import {
   type InstancedMesh,
   type Material,
   type Object3D,
+  type ShaderMaterial,
   type Texture,
   type WebGLRenderer,
 } from "three";
@@ -255,7 +256,7 @@ export async function compileShadows(renderer: WebGLRenderer, scene: Scene, came
     const m = material as Material & { map?: { uuid: string } | null; alphaMap?: { uuid: string } | null };
     const key = `${m.uuid} ${m.side} ${m.map?.uuid} ${m.alphaMap?.uuid} ${m.alphaTest} ${kindOf(object)}`;
     // three.js sets one material up afresh for each shape, so a copy keeps how it was for this one.
-    if (!stands.has(key)) stands.set(key, Object.create(object, { children: { value: [] }, material: { value: m.clone() } }));
+    if (!stands.has(key)) stands.set(key, Object.create(object, { children: { value: [] }, material: { value: copy(m) } }));
   };
   const all: Mesh[] = [];
   scene.traverseVisible((o) => {
@@ -289,6 +290,25 @@ export async function compileShadows(renderer: WebGLRenderer, scene: Scene, came
   pass(batch);
   await build(renderer, [...stands.values()], eye, scene, into);
   into.dispose();
+}
+
+/**
+ * A material as it is set up now, to build its program from. A shader's copy shares its uniforms: three.js cannot copy
+ * a picture drawn on the graphics card (the stand's baked trees are), so it left that out with a warning. Building a
+ * program reads none of them.
+ */
+export function copy(m: Material) {
+  const shader = m as ShaderMaterial;
+  if (!shader.isShaderMaterial) return m.clone();
+  const uniforms = shader.uniforms;
+  shader.uniforms = {};
+  try {
+    const made = shader.clone();
+    made.uniforms = uniforms;
+    return made;
+  } finally {
+    shader.uniforms = uniforms;
+  }
 }
 
 /** What else about an object picks the program for its material. three.js calls an instanced or batched mesh a "Mesh"

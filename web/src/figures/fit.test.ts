@@ -39,6 +39,24 @@ test("a figure is sized once for each size, not again when its observer reports 
   expect(sizes).toEqual(["390x300@2", "844x360@2", "390x300@2", "390x300@1"]);
 });
 
+test("a canvas squeezed for a moment to a pixel keeps the size it had", () => {
+  const { canvas, report } = page(600, 400);
+  const sizes: string[] = [];
+  fit(canvas, (w, h) => sizes.push(`${w}x${h}`));
+  Object.assign(canvas, { clientWidth: 1, clientHeight: 1 });
+  report();
+  expect(sizes).toEqual(["600x400"]);
+  expect([canvas.width, canvas.height]).toEqual([1200, 800]);
+  // Back to its size, it is not drawn again.
+  Object.assign(canvas, { clientWidth: 600, clientHeight: 400 });
+  report();
+  expect(sizes).toEqual(["600x400"]);
+  // Two pixels across is a size, if a small one.
+  Object.assign(canvas, { clientWidth: 2, clientHeight: 2 });
+  report();
+  expect(sizes).toEqual(["600x400", "2x2"]);
+});
+
 test("a canvas with no size yet is sized when it gets one", () => {
   const { canvas, report } = page(0, 0);
   const sizes: string[] = [];

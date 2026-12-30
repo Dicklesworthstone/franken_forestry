@@ -1282,6 +1282,23 @@ and a zip of the source.
   haul in WebKit, with no errors. The smoke now does the same to the hero,
   checks that its canvas stands aside, and runs the stand's controls again
   after; it passed in Chrome, WebKit and Firefox.
+- [x] Keep a 3D figure's size when the window reports one pixel. In a sweep
+  of the live page at 1440x900, Chrome once reported the window 1x1 for a
+  moment; the hero floored that to a canvas of 0x0, 256 WebGL errors
+  followed (drawing into a framebuffer of no pixels), and the hero took the
+  odd shape for a new one and dropped the still's lens. `fit` now keeps the
+  size a canvas had below 2 CSS px. With the window squeezed to 1x1 for a
+  second on purpose, the live page gives those 256 errors and the build none,
+  its canvas staying 1440x900. A test in fit.test.ts fails on the old floor.
+- [x] Stop the shadow warmup's warning ("Textures of render targets cannot
+  be cloned"), on every page that draws the stand. `compileShadows` copied
+  each shadow material to build its program, and three.js leaves a baked
+  picture out of a copy, with that warning; the copy now shares the
+  shader's uniforms (`copy` in nature/light.ts). Programs do not depend on
+  them: the truck's reduced-motion picture is the same to the pixel, the
+  hero's but for 53 pixels of its timing readout. A test fails on a plain
+  copy. The sweep found nothing else on either size: no page errors, failed
+  requests or sideways scrolling.
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

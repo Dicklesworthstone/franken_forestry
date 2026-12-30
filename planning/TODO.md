@@ -1349,6 +1349,16 @@ and a zip of the source.
     engine start (live, at both sizes in some runs, load 235 to 400; the
     hero had grown 1,680 of its 481,474 tree-years). Settle both on a real
     phone or an idle host before changing anything.
+    - [ ] Main-thread waits on the graphics process, at desktop size.
+      Scrolling the home page to the bottom at 1440x900 in screen-sized
+      steps every 220 ms, Chrome ran 0 to 17 tasks over 100 ms a run (the
+      longest 1.25 s; host at load 130 to 350): shader programs linking as
+      a figure first draws (three.js reading the link back), a figure's
+      new WebGL context starting (its first extension lookup), and copying
+      a finished bake (`copyTextureToTexture`, in `shed`). The longest at
+      phone size was 159 ms. Each waits on the graphics process, which
+      other sessions share here; measure on an idle host before moving
+      any of it.
 - [x] Fade the race grid's picture as its first race starts. The finished
   race drawn at build time sat under the canvas and went at once when the
   page's own race came in, which starts from an empty grid: the grid was
@@ -1376,6 +1386,11 @@ and a zip of the source.
     frames at phone size and none of 9 at 1440x900 (fewer frames caught,
     the host at load 350). Built from an export outside the SSD, which
     renamed every script once: the bundler's chunks depend on the folder.
+- [x] Look for layout shift on every kind of page: the home page, the plan,
+  two reader pages, the questions, search and the 404, each loaded and then
+  scrolled to the bottom and back, live, in Chrome at phone size and at
+  1440x900. None, but one of 0.0005 on the home page at desktop size, 1 s
+  after load (an `i.joint` and a `span.meter` moved).
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

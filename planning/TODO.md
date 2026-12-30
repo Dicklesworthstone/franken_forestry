@@ -252,6 +252,17 @@ and a zip of the source.
             1.07 and 0.81), peeled 8.31 and 5.60. Neither is a tip that has
             bitten in. A source for the bite still has to come from tests of
             grapples or of a blunt edge pressed into green wood.
+            A third search (2026-12-29) looked at how crane simulations set
+            the grapple's hold. Andersson (Simulation-Driven Machine Learning
+            Control of a Forestry Crane Manipulator, Uppsala IT 20 083, 2020,
+            p. 51, read in the PDF) gives the claws on a log a friction of 0.7
+            in AGX Dynamics, set for the model with no measurement or source
+            behind it; a contact-solver benchmark of a forwarder's grasp is
+            said to use 1.0 (not read). Modelling practice is near the
+            shipped 0.807, so nothing supports F's 0.45, which stays off. The
+            ideas still untried (jaws closed part way on small logs, a whole
+            row to spare, the pile on two bearer logs) each need a physics
+            build and the full judge.
     - [x] The hill test asked for 16-38 mph on a 5% grade, a guess; the truck
       settles at 38.2 mph making 543 hp, which the road takes at 38.0 mph.
       Check it against the speed the power matches, worked out. Done: it

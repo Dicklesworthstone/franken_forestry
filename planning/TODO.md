@@ -1318,6 +1318,36 @@ and a zip of the source.
     and in 2 of 2 with the web fonts blocked. The labels sit at fixed places
     from the chart's width. If it comes back, keep what the check saw.
     The check stays as strict as it is.
+- [x] Bring blocks in whole on a flick. Every block on the home page
+  (headings, openers, tiles, figures) rose 26 px and faded in over 0.9 s once
+  an observer saw it 6% above the bottom of the screen. A flick crosses more
+  than a phone's screen in that time, and the observer runs on the main
+  thread, late while scenes are built. Recording every compositor frame
+  while the whole page scrolled at 1,400 px/s at phone size, twice (a
+  screencast placed by its own scroll offsets), the first scroll showed up
+  to half the screen's rows blank at 55 to 84 places the second showed
+  full. With scripts off there were none; with the section skipping off,
+  80; with the recording's own frame log off, 84: it was the entrances.
+  While the page scrolls faster than 900 px/s, every block within a screen
+  of the view is now put in place at once (client/home.ts, `swift` in
+  home.css). At 300 and 600 px/s none is, and blocks rise as before. The
+  same recording of the build left 1 such place, against 55 for the build
+  before on the same server. A new smoke check in Chrome flicks 5,300 px at
+  2,000 px/s and looks at every frame for a block over the top four fifths
+  of the screen not wholly shown: 135 sightings on the build before, none on
+  this one. It passed in all three browsers' smoke (the check runs in
+  Chrome only: it needs the compositor's own scroll gesture).
+  - [ ] The place left: for a moment at 27,800 px the loader's card was cut
+    straight across mid-slider and the screen below it blank, as the loader
+    scene was built (the page's longest start). Chrome had not yet painted
+    below; one recording, host at load 230. Settle it on a real phone.
+- [x] Fade the race grid's picture as its first race starts. The finished
+  race drawn at build time sat under the canvas and went at once when the
+  page's own race came in, which starts from an empty grid: the grid was
+  black for a frame (the recording above found it as the one flat canvas on
+  the page). It now fades over 0.45 s as the first plans come in, and at
+  once with reduced motion. The grid's largest drop in brightness between
+  two frames went from 13 to 4 (of 255).
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

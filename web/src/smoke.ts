@@ -747,6 +747,41 @@ async function noWebGL() {
   }
 }
 
+/** A flick down the page, as a finger scrolls (on the compositor, so in Chrome only), brings every block in whole: none
+ *  crosses the screen blank or still rising (home.css `.reveal`, client/home.ts entrances). Every frame of the flick is
+ *  looked at, since a block that rose as it passed is in place by the end. */
+async function flick() {
+  if (name !== "chrome") return;
+  const context = await browser.newContext({ baseURL: base, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await watch(await context.newPage());
+  await page.goto("/");
+  /** Blocks over the top four fifths of the screen that are not wholly shown, each by its place among the blocks. */
+  const faint = () => {
+    const out: string[] = [];
+    document.querySelectorAll(".reveal").forEach((e, i) => {
+      const r = e.getBoundingClientRect();
+      if (r.height > 0 && r.bottom > 0 && r.top < innerHeight * 0.8 && Number(getComputedStyle(e).opacity) < 0.99) out.push(`block ${i} (${e.className})`);
+    });
+    return out;
+  };
+  // The first screen's blocks rise in as the page opens.
+  await page.waitForFunction(`(${faint})().length === 0`, undefined, { timeout: 10_000 });
+  await page.evaluate(`(() => {
+    const found = (window.faintFound = new Set());
+    const look = () => { for (const f of (${faint})()) found.add(f); requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  })()`);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.synthesizeScrollGesture", {
+    x: 195, y: 640, yDistance: -590, speed: 2000, gestureSourceType: "touch", preventFling: true, repeatCount: 9, repeatDelayMs: 0,
+  });
+  await page.waitForTimeout(150);
+  assert((await page.evaluate(() => scrollY)) > 3000, "The flick did not scroll the page");
+  const found = (await page.evaluate("[...window.faintFound]")) as string[];
+  assert.deepEqual(found, [], "A flick brought blocks in blank or still rising");
+  await context.close();
+}
+
 /** Visitors who ask for less motion get a still stand that the slider moves. */
 async function calm() {
   const context = await browser.newContext({ reducedMotion: "reduce", baseURL: base, viewport: { width: 1280, height: 800 } });
@@ -766,6 +801,7 @@ try {
   await binaryType();
   await engineLost();
   await contextBack();
+  await flick();
   await noWebGL();
   assert.deepEqual(errors, []);
   console.log(`${base} passed figures, search, share cards, phones, no-JavaScript and reduced-motion checks in ${name}, plus Chrome without WebGL. Beacons answered here: ${beacons}.`);

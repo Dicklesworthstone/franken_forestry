@@ -11,6 +11,10 @@
     opacity: 1;
     transform: none;
   }
+  /* Brought in by a fast scroll (client/home.ts): in place at once. */
+  .js .reveal.swift {
+    transition: none;
+  }
 }
 
 /* ---------- Hero ---------- */

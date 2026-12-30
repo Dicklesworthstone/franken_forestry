@@ -251,7 +251,7 @@ function restart(old: HTMLElement, drawn: HTMLElement) {
   const fresh = drawn.cloneNode(true) as HTMLElement;
   // Already shown, it does not come in again.
   if (old.classList.contains("seen")) fresh.classList.add("seen");
-  else shown.observe(fresh);
+  else entrance(fresh);
   old.replaceWith(fresh);
   (big(fresh) ? far : near).observe(fresh);
 }
@@ -265,17 +265,64 @@ for (const tabs of document.querySelectorAll<HTMLElement>("[data-tabs]"))
     for (const run of tabs.querySelectorAll(".term-run")) run.classList.toggle("on", run.id === `run-${picked.dataset.tab}`);
   });
 
+/* ---------- Entrances ---------- */
+// Each block rises into place as it comes in (home.css `.reveal`), over 0.9 s, which suits a reader moving at reading
+// pace. A flick crosses more than a phone's screen in that time, and the observer that starts it waits on the main
+// thread, frames late while scenes are being built: blocks came in blank and crossed the screen half faded. Scrolling
+// the whole page in Chrome at phone size at 1,400 px/s, as a finger does, up to half the screen's rows were blank at
+// places the same scroll a second time showed full. So while the page scrolls faster than reading, a block within a
+// screen of the view is put in place at once, before it gets there: those already that close when the scroll turns
+// fast as well, for they come in no later than the rest.
+const FAST = 900;
+const marks: [number, number][] = [];
+/** How fast the page has scrolled over the last 150 ms, in pixels a second: nothing once it has stopped. */
+const pace = () => {
+  const now = performance.now();
+  const recent = marks.filter(([t]) => now - t < 150);
+  if (recent.length < 2) return 0;
+  const [t0, y0] = recent[0]!;
+  const [t1, y1] = recent.at(-1)!;
+  return t1 > t0 ? (Math.abs(y1 - y0) * 1000) / (t1 - t0) : 0;
+};
+/** Blocks not yet shown within a screen of the view. */
+const nearby = new Set<Element>();
+addEventListener(
+  "scroll",
+  () => {
+    marks.push([performance.now(), scrollY]);
+    if (marks.length > 24) marks.shift();
+    if (nearby.size && pace() > FAST) for (const el of [...nearby]) show(el, true);
+  },
+  { passive: true },
+);
+const show = (el: Element, now: boolean) => {
+  shown.unobserve(el);
+  ahead.unobserve(el);
+  nearby.delete(el);
+  if (now) el.classList.add("swift");
+  el.classList.add("seen");
+};
 const shown = new IntersectionObserver(
   (entries) => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      shown.unobserve(e.target);
-      e.target.classList.add("seen");
-    }
+    for (const e of entries) if (e.isIntersecting) show(e.target, pace() > FAST);
   },
   { rootMargin: "0px 0px -6% 0px", threshold: 0.02 },
 );
-for (const el of document.querySelectorAll(".reveal, .fig")) shown.observe(el);
+const ahead = new IntersectionObserver(
+  (entries) => {
+    const fast = pace() > FAST;
+    for (const e of entries)
+      if (!e.isIntersecting) nearby.delete(e.target);
+      else if (fast) show(e.target, true);
+      else nearby.add(e.target);
+  },
+  { rootMargin: "100% 0px" },
+);
+function entrance(el: Element) {
+  shown.observe(el);
+  ahead.observe(el);
+}
+for (const el of document.querySelectorAll(".reveal, .fig")) entrance(el);
 
 // Marks the chapter being read, in the header and in the dock.
 const spies = [...document.querySelectorAll<HTMLElement>("[data-spy]")];

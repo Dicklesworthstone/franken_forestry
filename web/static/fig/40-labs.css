@@ -542,11 +542,23 @@
   width: 100%;
   aspect-ratio: 1;
   border-radius: 0.5rem;
+}
+/* The finished race, drawn at build time, under the canvas until the page runs its own. That starts from an empty grid,
+   so the picture fades as the first plans come in rather than going at once (it left the grid black for a frame). */
+.race-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--grid) 10px 10px / calc(100% - 20px) calc(100% - 20px) no-repeat;
   image-rendering: pixelated;
 }
-[data-raced] .race-grid {
-  background: none;
+[data-raced] .race-grid::before {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .race-grid::before {
+    transition: opacity 0.45s var(--ease);
+  }
 }
 .race-grid canvas {
   cursor: crosshair;

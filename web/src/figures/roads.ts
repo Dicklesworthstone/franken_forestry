@@ -27,10 +27,12 @@ export const MILLS = ["Pineland", "Hemphill", "Milam"];
 export const start = { x: 16_092, y: 18_440, month: 6, wet: true };
 export const LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export const nearest = (c: County, x: number, y: number) => {
+/** The junction nearest a point, leaving out `skip`. */
+export const nearest = (c: County, x: number, y: number, skip: readonly number[] = []) => {
   let best = 0;
   let least = Infinity;
   for (let i = 0; i < c.nodes.length; i += 2) {
+    if (skip.includes(i / 2)) continue;
     const d = (c.nodes[i]! - x) ** 2 + (c.nodes[i + 1]! - y) ** 2;
     if (d < least) [least, best] = [d, i / 2];
   }
@@ -330,9 +332,9 @@ export default async function (root: HTMLElement) {
     root.dataset.miles = routes.map((r) => (r.metres[s.month]! < 0 ? "none" : miles(r.metres[s.month]!).toFixed(2))).join(" ");
     anim.poke();
   };
-  // The tract and shut roads the engine last answered for. It refuses a search that would hold more paths than it
-  // allows, as from parts of the far south of the county; the tract then goes back to the last one answered, unless
-  // the reader has already moved on, so the mark never stands away from the roads drawn from it.
+  // The tract and shut roads the engine last answered for. Should it refuse a search, the tract goes back to the last
+  // one answered, unless the reader has already moved on, so the mark never stands away from the roads drawn from it.
+  // Every junction but the mills' own is answered (a tract is never put on a mill: there is no haul to price there).
   let answered = { tract: s.tract, shut: [] as number[] };
   const go = latest(
     (o: { tract: number; month: number; wet: boolean; shut: number[] }) =>
@@ -358,7 +360,7 @@ export default async function (root: HTMLElement) {
 
   canvas.addEventListener("click", (event) => {
     const b = canvas.getBoundingClientRect();
-    s.tract = nearest(c, (event.clientX - b.left - view.ox) / view.scale, (event.clientY - b.top - view.oy) / view.scale);
+    s.tract = nearest(c, (event.clientX - b.left - view.ox) / view.scale, (event.clientY - b.top - view.oy) / view.scale, to);
     again();
   });
   canvas.addEventListener("keydown", (event) => {
@@ -370,6 +372,7 @@ export default async function (root: HTMLElement) {
     let best = s.tract;
     let least = Infinity;
     for (let i = 0; i < c.nodes.length / 2; i++) {
+      if (to.includes(i)) continue;
       const [dx, dy] = [c.nodes[i * 2]! - x, c.nodes[i * 2 + 1]! - y];
       const on = dx * step[0]! + dy * step[1]!;
       const off = Math.abs(dx * step[1]!) + Math.abs(dy * step[0]!);

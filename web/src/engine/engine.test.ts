@@ -10,6 +10,7 @@ import { LOADS, tickets } from "../figures/scale";
 import { ask as cutUp, specs, start as pine } from "../figures/stem";
 import { ask as acre, remeasured, START } from "../model/acre";
 import * as bake from "./bake";
+import { Refused } from "./core";
 import { attempt, land, planOf, PLANS, route, sum, watchOpen, watchSee } from "./jobs";
 
 test("the acre: trees only leave, and a thinning leaves what it was told to", () => {
@@ -151,8 +152,10 @@ function shortest(c: County, from: number, open: (kind: number, edge: number) =>
 }
 test("routes are the shortest, wet months and shut roads included", () => {
   const c = bake.sabine;
-  for (const [x, y] of [[11_900, 25_300], [30_000, 12_000], [22_000, 47_000]] as const) {
-    const tract = nearest(c, x, y);
+  // Junctions 115 (the far south-west) and 2387 (the longest haul in the county, 34.5 miles) were refused by the engine
+  // shipped until 2026-12-29, whose search ran out of room for its paths: 246 of the 2,389 junctions were.
+  const tracts = [...([[11_900, 25_300], [30_000, 12_000], [22_000, 47_000]] as const).map(([x, y]) => nearest(c, x, y)), 115, 2387];
+  for (const tract of tracts) {
     const [first] = bake.answer(route(tract, 2, true, bake.mills));
     const shut = first!.roads.slice(0, 1);
     for (const closed of [[], shut]) {
@@ -168,7 +171,20 @@ test("routes are the shortest, wet months and shut roads included", () => {
       });
     }
   }
-  // Twelve searches of the whole road network take longer than the usual 5 s on a busy machine.
+  // Twenty searches of the whole road network take longer than the usual 5 s on a busy machine.
+}, 120_000);
+
+test("a tap on a mill puts the tract on the nearest junction that is not a mill", () => {
+  const c = bake.sabine;
+  for (const mill of bake.mills) {
+    const [x, y] = [c.nodes[mill * 2]!, c.nodes[mill * 2 + 1]!];
+    expect(nearest(c, x, y)).toBe(mill);
+    const tract = nearest(c, x, y, bake.mills);
+    expect(bake.mills).not.toContain(tract);
+    // The engine has no haul to price from a mill to itself, and answers from the junction next to it.
+    expect(() => bake.answer(route(mill, 1, false, bake.mills))).toThrow(Refused);
+    expect(bake.answer(route(tract, 1, false, bake.mills))).toHaveLength(3);
+  }
 }, 60_000);
 
 // The page keeps the room of the tallest of these shapes; an answer of another shape could take another line.

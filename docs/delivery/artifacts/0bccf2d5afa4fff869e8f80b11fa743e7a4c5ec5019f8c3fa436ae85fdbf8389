@@ -1,0 +1,109 @@
+ff-wk6h: every Sabine County junction's routes, from the browser engine shipped until 2026-12-29 and from the
+engine rebuilt with fforest-landbase from 7728ec05 (the other five libraries still from 64c66e95).
+
+command: python3 -I compare.py routes-old-all.tsv routes-new-all.tsv
+exit: 0
+stdout:
+4778 asks (junction x season): {'same': 4280, 'answered now': 492, 'still refused': 6}
+longest route among the newly answered: 34.5 miles
+refusals left: {'route input or arithmetic error: MissingDistanceBasis { unit: UnitId(1), node: MarketNodeId("mill-0") }': 2, 'route input or arithmetic error: MissingDistanceBasis { unit: UnitId(1), node: MarketNodeId("mill-1") }': 2, 'route input or arithmetic error: MissingDistanceBasis { unit: UnitId(1), node: MarketNodeId("mill-2") }': 2}
+first changed or regressed: []
+stderr:
+
+Each table is `bun allroutes.ts ENGINE.wasm OUT.tsv` (source below): month 1, dry and wet, every one of the 2,389
+junctions, the three mills (junctions 399, 989, 1467) as the page asks. A line is "tract wet ok <metres by mill and
+month> | <roads by mill>" or "tract wet refused <message>".
+
+SHA-256 of the inputs:
+6037bcd6a05f3d10c3552afc396c5f5a070195d90ba1761c68d98afca8719e88  routes-old-all.tsv
+680fe57ddfdf322406637317f29cc645c588d467fb0452b4114be0f0ab4ca230  routes-new-all.tsv
+54c435c02564aa33e54404e71c4a1d7e2293a1dcd8d76632bc1df7ade12fa7b4  web/wasm/data/roads.json (the county the engines search)
+b1e46e9f6298314f25727c2d96d6c4bed91ee30e6810f4093af104f6d043b101  engine shipped until 2026-12-29 (old)
+44c55c5c896490309ad1d6663693feb74cbcc5372e4e66362b47f9705f40048d  engine rebuilt (new), web/wasm/engine.wasm
+
+The new engine's Rust output (SHA-256 4e022e228bc92bcfad673e90ac2903668a1aae7385f34253910a1e7dbf64f4e5) came from
+an RCH job on vmi1149989 (`cargo rustc ... --release --target wasm32-unknown-unknown`, as web/src/wasm.ts runs it),
+and wasm-opt 125 with the release's flags gives the bytes above. The control, the pinned kit through
+`bun run wasm --rebuild` on vmi1153651, gave the shipped engine byte for byte.
+
+--- compare.py ---
+"""python3 -I compare.py OLD.tsv NEW.tsv : every junction's routes from two engines, side by side.
+
+A line is "tract wet ok <metres>|<roads>" or "tract wet refused <message>". Answers the old engine gave must
+come back the same, to the metre and the road; refusals are either answered now or still refused."""
+import sys
+from collections import Counter
+
+
+def read(path):
+    out = {}
+    for line in open(path):
+        tract, wet, kind, *rest = line.rstrip("\n").split(" ", 3)
+        out[(int(tract), int(wet))] = (kind, rest[0] if rest else "")
+    return out
+
+
+old, new = read(sys.argv[1]), read(sys.argv[2])
+assert old.keys() == new.keys(), (len(old), len(new))
+tally = Counter()
+changed, longest = [], 0
+for key in sorted(old):
+    (a, ra), (b, rb) = old[key], new[key]
+    if a == "ok" and b == "ok":
+        tally["same" if ra == rb else "changed"] += 1
+        if ra != rb:
+            changed.append(key)
+    elif a == "refused" and b == "ok":
+        tally["answered now"] += 1
+        metres = [float(m) for part in rb.split(" | ")[0].split(";") for m in part.split(",") if m]
+        longest = max([longest] + [m for m in metres if m >= 0])
+    elif a == "ok" and b == "refused":
+        tally["refused now"] += 1
+        changed.append(key)
+    else:
+        tally["still refused"] += 1
+reasons = Counter(rb for (b, rb) in new.values() if b == "refused")
+print(f"{len(old)} asks (junction x season): {dict(tally)}")
+print(f"longest route among the newly answered: {longest / 1609.344:.1f} miles")
+print(f"refusals left: {dict(reasons)}")
+print(f"first changed or regressed: {changed[:10]}")
+sys.exit(1 if changed else 0)
+
+--- allroutes.ts (W set to the site's web folder) ---
+/**
+ * bun allroutes.ts ENGINE.wasm OUT.tsv [STEP] : asks the engine for the routes to the three Sabine mills from every
+ * STEP-th junction (default 1, all 2,389), month 1, dry and wet, as the page does. One line per junction and season:
+ * "tract wet ok <metres by mill and month> | <roads by mill>" or "tract wet refused <message>". The module is read as
+ * given (raw or optimised), without the release hash check.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+const W = "<the site's web folder>";
+const { Engine, Refused } = await import(`${W}/src/engine/core.ts`);
+const { roadsOpen, route } = await import(`${W}/src/engine/jobs.ts`);
+const roads = await import(`${W}/src/figures/roads.ts`);
+const county = JSON.parse(readFileSync(`${W}/wasm/data/roads.json`, "utf8"));
+
+const [path, out, stepArg] = process.argv.slice(2);
+const step = Number(stepArg ?? 1);
+const engine = new Engine(new WebAssembly.Instance(new WebAssembly.Module(readFileSync(path!)), {}));
+const answer = <T>(job: { read: (o: unknown) => T }) => job.read(engine.call(job as never));
+const mills: number[] = roads.mills(county);
+const nodes = county.nodes.length / 2;
+answer(roadsOpen(nodes, county.edges));
+const lines: string[] = [];
+let refused = 0;
+const t0 = performance.now();
+for (let tract = 0; tract < nodes; tract += step) {
+  for (const wet of [false, true]) {
+    try {
+      const r = answer(route(tract, 1, wet, mills)) as { metres: number[]; roads: number[] }[];
+      lines.push(`${tract} ${Number(wet)} ok ${r.map((m) => m.metres.join(",")).join(";")} | ${r.map((m) => m.roads.join(",")).join(";")}`);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      refused++;
+      lines.push(`${tract} ${Number(wet)} refused ${(e as Error).message.split("\n")[0]}`);
+    }
+  }
+}
+writeFileSync(out!, lines.join("\n") + "\n");
+console.log(`${path}: ${lines.length} asks, ${refused} refused, mills ${mills.join(",")}, ${((performance.now() - t0) / 1000).toFixed(1)} s`);

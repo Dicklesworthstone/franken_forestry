@@ -1490,12 +1490,28 @@ and a zip of the source.
   - [x] The smoke answers the beacon itself, so a check of the live site
     counts no visits (it opens about 35 pages a browser). Live checks before
     2026-12-28 02:30 EST were counted.
-- [ ] Rebuild the browser engine with the road search that answers long
+- [x] Rebuild the browser engine with the road search that answers long
   routes (ff-wk6h). Asked from every junction, the shipped engine refuses
   498 of 4,778 routes (dry and wet, month 1), so a tap at about one junction
   in ten does nothing. Only `fforest-landbase` changes
-  (from `7728ec05`); the other five libraries stay at `64c66e95`. The control
-  rebuild and the new one wait on RCH; then compare every junction's routes.
+  (from `7728ec05`); the other five libraries stay at `64c66e95`.
+  - [x] Both built on RCH (2026-12-29, after two six-hour waits for disk on
+    the workers). The control, the pinned kit through `bun run wasm
+    --rebuild`, gave the shipped engine byte for byte; the new kit's Rust
+    output through the same wasm-opt gives the new engine, and the site's
+    verifier checks that chain against the new pins.
+  - [x] Every junction's routes from both engines: the 4,280 the old one
+    answered are the same to the metre and the road; the 492 it refused for
+    room are answered (246 junctions, the longest 34.5 miles); six asks are
+    still refused, the three mills' own junctions, where there is no haul to
+    price. The whole county takes 1,230 s against 2,098 s.
+  - [x] The page never puts the tract on a mill: a tap or an arrow key skips
+    the three mills' junctions. Tested in engine.test.ts, with junctions 115
+    and 2387 (refused before) added to the test of routes against a search
+    done a second way. The smoke taps 2387 and needs a haul past 30 miles;
+    with the old engine both fail.
+  - [x] The source download's README names the landbase commit, as
+    release.json does now (`landbaseCommit`); the release test checks both.
 - [x] Name scripts by what they hold. Bun's own hash also takes in the folder
   the build runs in, so a build of the same commit elsewhere renamed every
   script and returning visitors fetched them all again. Each name now comes

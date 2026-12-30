@@ -160,6 +160,19 @@ async function labs(page: Page) {
   await page.locator("#fig-roads[data-miles]").waitFor();
   await changes("fig-roads", () => page.locator("#fig-roads [data-shut]").first().click(), "[data-mills]");
   await changes("fig-roads", () => page.locator("#fig-roads [data-open]").click(), "[data-mills]");
+  // Junction 2387, in the south-east, 34.5 miles by road from the farthest mill: the engine shipped until 2026-12-29
+  // refused it, and the page then kept the routes it had.
+  const near = await page.locator("#fig-roads").getAttribute("data-miles");
+  const far = await page.evaluate(async () => {
+    const c = (await (await fetch("/data/sabine-roads.json")).json()) as { size: [number, number]; nodes: number[] };
+    const b = document.querySelector("#fig-roads canvas")!.getBoundingClientRect();
+    const scale = Math.min((b.width - 28) / c.size[0], (b.height - 28) / c.size[1]);
+    return { x: (b.width - c.size[0] * scale) / 2 + c.nodes[2 * 2387]! * scale, y: (b.height - c.size[1] * scale) / 2 + c.nodes[2 * 2387 + 1]! * scale };
+  });
+  await page.locator("#fig-roads canvas").click({ position: far });
+  await expectSoon(async () => (await page.locator("#fig-roads").getAttribute("data-miles")) !== near, "A tap far out on the roads got no route");
+  const hauls = (await page.locator("#fig-roads").getAttribute("data-miles"))!.split(" ").map(Number);
+  assert(Math.max(...hauls) > 30, `The far tract's hauls: ${hauls.join(", ")} miles`);
   await slide(page, "fig-scale", "light", 0);
   await expectSoon(async () => /honest scale|false alarm/i.test(await text("fig-scale")), "The scale did not answer");
   await slide(page, "fig-scale", "light", 3);

@@ -6,9 +6,12 @@ use, and the licence. It depends on the six local FrankenForestry libraries
 named in its manifest. There are no third-party Cargo dependencies in the client.
 
 The library source comes from FrankenForestry commit
-`64c66e9507af8eb549e6a47d102fe3e8d3325188`. Keep the client outside the
-forestry checkout. It has its own Cargo workspace and is not a member of the
-M0 product graph.
+`64c66e9507af8eb549e6a47d102fe3e8d3325188`, except the road network library,
+`fforest-landbase`, which comes from commit
+`7728ec05f20a573432cce99dee9e55ed7d40c1e0`. That commit changes only the
+library's road search, so that it answers long routes, and its tests. Keep the
+client outside the forestry checkout. It has its own Cargo workspace and is not
+a member of the M0 product graph.
 
 ## Rebuild
 
@@ -18,12 +21,15 @@ client and its data. No additional Git checkout is needed.
 
 ```sh
 base=64c66e9507af8eb549e6a47d102fe3e8d3325188
+roads=7728ec05f20a573432cce99dee9e55ed7d40c1e0
 dest=$(mktemp -d)
 unzip web/static/downloads/fforest-web-source.zip -d "$dest"
 client="$dest/fforest-web"
 git archive "$base" Cargo.toml Cargo.lock franken-stack.lock crates registries \
-  corpus tests docs/delivery ingest/crates/fforest-ingest/tests |
+  corpus tests docs/delivery ingest/crates/fforest-ingest/tests \
+  ':(exclude)crates/fforest-landbase' |
   tar -x -C "$client/forestry"
+git archive "$roads" crates/fforest-landbase | tar -x -C "$client/forestry"
 ```
 
 Keep the supplied client manifest and lockfile at the root. Place the

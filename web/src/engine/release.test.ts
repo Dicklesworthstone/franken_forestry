@@ -34,6 +34,7 @@ with zipfile.ZipFile(root / "static/downloads/fforest-web-source.zip") as kit:
     assert kit.read(prefix + "README.md") == (root / "wasm/SOURCE.md").read_bytes()
     assert kit.read(prefix + "LICENSE") == (root.parent / "LICENSE").read_bytes()
     assert pins["forestryCommit"].encode() in kit.read(prefix + "README.md")
+    assert pins["landbaseCommit"].encode() in kit.read(prefix + "README.md")
 `], { cwd: resolve(import.meta.dir, "../..") });
   expect(check.exitCode, check.stderr.toString()).toBe(0);
 });

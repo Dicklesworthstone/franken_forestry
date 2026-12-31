@@ -219,15 +219,20 @@ storms (`218`), USDM-as-hurricane cross-consumption (`256`), pre-2000 USDM backc
 synthetic promotion to real event sets (`259`), while holding unapproved T3 USDM
 cleanly so storm-only runs proceed without restricted payload leakage (`264`).
 
-### Owned `Producer::FforestGeo` stages 1–5 and stage-10 seal (`BD-137`)
+### Owned `Producer::FforestGeo` stages 1–10 and disk loader (`BD-137`, `BD-138`)
 
-`compile::geo` runs stages 1 (`admit`), 2 (`parse`), 3 (`validate`), 4 (`project`), 5 (`overlay`), and 10
-(`seal`) strictly in-process via `fforest-geo` (`V -> V` DAG edge in `registries/layers.toml`), emitting
-sealed `FMT-LB-1` artifacts tagged `Producer::FforestGeo { version }` with `EvidenceClass::Derived` (tag `0`)
-on `areas` and `harvest_units`, exact per-Stand `ExactFaces` `footprints`, sorted stage receipts (`1..=5`, `10`),
-per-tile `--base/--ops` recompile support (refusing `110`/exit 2 pre-I/O when mixing with an `ExternalOracle`
-base), and atomic staging under `staging/FMT-LB-1/<root>/`. Coverage-only seals leave `knownness` empty so
-terrain/openings/topology read `Unknown(NoEvidence)` (`BD-138` adds stages 6–9).
+`compile::geo` runs stages 1 (`admit`), 2 (`parse`), 3 (`validate`), 4 (`project`), 5 (`overlay`),
+6 (`terrain`), 7 (`topology`), 8 (`openings`), 9 (`routes`), and 10 (`seal`) strictly in-process
+via `fforest-geo` (`V -> V` DAG edge in `registries/layers.toml`), emitting sealed `FMT-LB-1`
+artifacts tagged `Producer::FforestGeo { version }` with `EvidenceClass::Derived` (tag `0`),
+exact per-Stand `ExactFaces` `footprints`, sorted stage receipts (`1..=5, 10` for coverage-only
+seals; `1..=10` when stage 6–9 inputs/flags are present), per-tile `--base/--ops` recompile
+support (refusing `110`/exit 2 pre-I/O when mixing with an `ExternalOracle` base), and atomic
+staging under `staging/FMT-LB-1/<root>/`. `compile::geo::disk_load` decodes on-disk GeoTIFF/COG
+DEMs (validating horizontal CRS `132` and vertical reference `157`, zero pre-resampling), sparse
+10 m tiles, FBFM40 fuel rasters, road & hydro polylines (projected via `fforest_geo::crs::project_layer`),
+openings CSVs, eco-subsections, and unit landings from `--source-dir` into `compile_geo_full`
+when invoked via `fforest-ingest landbase compile --producer fforest-geo [--terrain-subgrid smz,cable]`.
 
 ### Public US government biophysical survey compilers (`compile::biophysical`)
 

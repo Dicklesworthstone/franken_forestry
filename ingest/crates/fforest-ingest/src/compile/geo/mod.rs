@@ -9,10 +9,12 @@
 //! self-verifies via `fforest_landbase::load`, and stages atomically under
 //! `<root>/staging/FMT-LB-1/<root_hex>/`.
 
+mod disk_load;
 pub mod stages_6_9;
 #[cfg(test)]
 mod tests;
 
+pub use disk_load::{LoadedGeoStage6To9, load_geo_stage6_to_9_inputs_from_dir};
 pub use stages_6_9::{
     DemLayerInput, ExternalOpeningInput, FuelGridInput, GeoStage6To9Inputs, OpeningInput,
     compile_geo_full,
@@ -1672,6 +1674,14 @@ pub fn load_geo_inputs_from_dir(
 ) -> Result<GeoCompileInputs, Refusal> {
     let mut out = GeoCompileInputs::default();
     for src in &lbsrc.sources {
+        // Non-polygon roles (DEM/Eco/Hydro) and polyline Road centerlines load via stage 6–9
+        // (`load_geo_stage6_to_9_inputs_from_dir`), not stage-5 polygon coverage slots.
+        if matches!(src.role, LbsrcRole::Dem | LbsrcRole::Eco | LbsrcRole::Hydro) {
+            continue;
+        }
+        if src.role == LbsrcRole::Road && disk_load::road_file_is_polyline(source_dir, src) {
+            continue;
+        }
         let base_shp = source_dir.join(format!("{}.shp", src.source_id));
         let base_wkt = source_dir.join(format!("{}.wkt.csv", src.source_id));
         if base_shp.is_file() {

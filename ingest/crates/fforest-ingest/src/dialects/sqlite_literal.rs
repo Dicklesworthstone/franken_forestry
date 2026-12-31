@@ -321,8 +321,9 @@ pub fn parse_rfc4180_csv(bytes: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>)
             if i < raw.len() {
                 if raw[i] == b',' {
                     i += 1;
-                    // Trailing comma yields an empty field at EOL/EOF.
-                    if i == raw.len() || raw[i] == b'\r' || raw[i] == b'\n' {
+                    // Trailing comma at EOF yields an empty field; before CR/LF the next iteration
+                    // emits that empty field and terminates the record.
+                    if i == raw.len() {
                         cur_row.push(String::new());
                     }
                 } else if raw[i] == b'\r' {
@@ -352,7 +353,7 @@ pub fn parse_rfc4180_csv(bytes: &[u8]) -> Result<(Vec<String>, Vec<Vec<String>>)
             if i < raw.len() {
                 if raw[i] == b',' {
                     i += 1;
-                    if i == raw.len() || raw[i] == b'\r' || raw[i] == b'\n' {
+                    if i == raw.len() {
                         cur_row.push(String::new());
                     }
                 } else if raw[i] == b'\r' {
@@ -421,4 +422,27 @@ pub fn reframe_sqlite_literal_csv_fsql02(
 pub fn frame_sqlite_literal_field(raw: &str) -> Result<Vec<u8>, Refusal> {
     let lit = parse_sqlite_literal(raw)?;
     Ok(frame_cell(lit.tag(), raw.as_bytes()))
+}
+
+#[cfg(test)]
+mod trailing_comma_tests {
+    use super::*;
+
+    #[test]
+    fn parse_rfc4180_csv_preserves_trailing_empty_fields_before_lf_crlf_and_eof() {
+        let lf = b"a,b,c\n1,2,\n\"x\",\"y\",\n";
+        let (hdr, rows) = parse_rfc4180_csv(lf).expect("LF trailing comma");
+        assert_eq!(hdr, vec!["a", "b", "c"]);
+        assert_eq!(rows, vec![vec!["1", "2", ""], vec!["x", "y", ""]]);
+
+        let crlf = b"a,b,c\r\n1,2,\r\n\"x\",,\r\n";
+        let (hdr2, rows2) = parse_rfc4180_csv(crlf).expect("CRLF trailing comma");
+        assert_eq!(hdr2, vec!["a", "b", "c"]);
+        assert_eq!(rows2, vec![vec!["1", "2", ""], vec!["x", "", ""]]);
+
+        let eof = b"a,b,c\n1,2,";
+        let (hdr3, rows3) = parse_rfc4180_csv(eof).expect("EOF trailing comma");
+        assert_eq!(hdr3, vec!["a", "b", "c"]);
+        assert_eq!(rows3, vec![vec!["1", "2", ""]]);
+    }
 }

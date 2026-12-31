@@ -30,8 +30,9 @@ use crate::bin_dispatch::{LeafFn, staging_dir};
 use crate::clock::host_now;
 use crate::compile::corpus::{CorpusAuditFlags, audit_corpus_bytes, corpus_id_for, list_promoted_landbase_roots};
 use crate::compile::geo::{
-    GeoCompileOptions, check_geo_cli_flags, compile_geo_coverage_seal, load_geo_inputs_from_dir,
-    stage_geo_artifact, touched_tiles_for_amendment,
+    GeoCompileOptions, check_geo_cli_flags, compile_geo_coverage_seal, compile_geo_full,
+    load_geo_inputs_from_dir, load_geo_stage6_to_9_inputs_from_dir, stage_geo_artifact,
+    touched_tiles_for_amendment,
 };
 use crate::compile::lbsrc::parse_lbsrc_toml;
 use crate::compile::oracle::{
@@ -1176,14 +1177,30 @@ pub fn landbase_compile_with(
             .map(PathBuf::from)
             .or_else(|| sources_path.parent().map(Path::to_path_buf))
             .unwrap_or_else(|| PathBuf::from("."));
-        let geo_inputs = load_geo_inputs_from_dir(&source_dir, &lbsrc)?;
+        let mut geo_inputs = load_geo_inputs_from_dir(&source_dir, &lbsrc)?;
         let only_tiles = base_ops.as_ref().map(|r| r.touched_tiles.clone());
         let opts = GeoCompileOptions {
             crs_registry,
             only_tiles,
             ..GeoCompileOptions::default()
         };
-        let compiled = compile_geo_coverage_seal(&lbsrc, &corpus, &corpus_root, &geo_inputs, &opts)?;
+        let stage6_to_9 =
+            load_geo_stage6_to_9_inputs_from_dir(&source_dir, &lbsrc, &subgrid, &opts)?;
+        for (sid, cas_root) in stage6_to_9.extra_cas_roots {
+            geo_inputs.source_cas_roots.entry(sid).or_insert(cas_root);
+        }
+        let compiled = if stage6_to_9.has_stage6_to_9 {
+            compile_geo_full(
+                &lbsrc,
+                &corpus,
+                &corpus_root,
+                &geo_inputs,
+                &stage6_to_9.inputs,
+                &opts,
+            )?
+        } else {
+            compile_geo_coverage_seal(&lbsrc, &corpus, &corpus_root, &geo_inputs, &opts)?
+        };
         let _staged = stage_geo_artifact(staging, &compiled, StageFault::None)?;
         return Ok(vec![("FMT-LB-1".to_owned(), compiled.sealed.id.0)]);
     }

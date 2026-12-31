@@ -877,3 +877,100 @@ fn prop_bowties_always_refused() {
         assert_ref_131(&err, case, 3);
     }
 }
+
+/// Independent exact `i128` shoelace doubled-area routine (`BD-142` unit oracle check).
+fn exact_ring_signed_area2_mm2(ring: &[[i64; 2]]) -> i128 {
+    let mut sum = 0i128;
+    for w in ring.windows(2) {
+        sum += i128::from(w[0][0]) * i128::from(w[1][1])
+            - i128::from(w[1][0]) * i128::from(w[0][1]);
+    }
+    sum
+}
+
+fn exact_polygon_area_mm2_x2(poly: &PolygonMm) -> i128 {
+    let mut total = exact_ring_signed_area2_mm2(&poly.exterior.0).abs();
+    for h in &poly.holes {
+        total -= exact_ring_signed_area2_mm2(&h.0).abs();
+    }
+    total
+}
+
+#[test]
+fn exact_shoelace_mm2_matches_integer_oracle() {
+    // Hand-computed concave notched polygon shifted to realistic EPSG:5070 mm coordinates
+    // (~2.5e9 mm, where cross products exceed f64's exact 2^53 range!) with two interior holes:
+    //   Outer box 100 m × 80 m = 8,000 m² = 8,000,000,000 mm²
+    //   minus concave notch [40..60 m] × [50..80 m] (20 m × 30 m = 600 m² = 600,000,000 mm²)
+    //   minus hole 1 [10..25 m] × [10..30 m] (15 m × 20 m = 300 m² = 300,000,000 mm²)
+    //   minus hole 2 [70..90 m] × [15..45 m] (20 m × 30 m = 600 m² = 600,000,000 mm²)
+    //   Exact analytic area = 6,500 m² = 6,500,000,000 mm² = 65,000,000 cm².
+    let ox = 2_450_000_000_i64;
+    let oy = 1_350_000_000_i64;
+    let p = |x_m: i64, y_m: i64| [ox + x_m * 1_000, oy + y_m * 1_000];
+    let poly = PolygonMm {
+        exterior: RingMm(vec![
+            p(0, 0),
+            p(100, 0),
+            p(100, 80),
+            p(60, 80),
+            p(60, 50),
+            p(40, 50),
+            p(40, 80),
+            p(0, 80),
+            p(0, 0),
+        ]),
+        holes: vec![
+            RingMm(vec![p(10, 10), p(10, 30), p(25, 30), p(25, 10), p(10, 10)]),
+            RingMm(vec![p(70, 15), p(70, 45), p(90, 45), p(90, 15), p(70, 15)]),
+        ],
+    };
+
+    validate_quantized(
+        &GeometryMm::Polygon(poly.clone()),
+        &FeatureRef::stage3("exact_shoelace_kat", 1, true),
+    )
+    .expect("notched holed polygon is OGC SF 1.2.1 valid");
+
+    let area_x2 = exact_polygon_area_mm2_x2(&poly);
+    assert_eq!(area_x2 % 2, 0);
+    let area_mm2 = area_x2 / 2;
+    assert_eq!(area_mm2, 6_500_000_000_i128);
+    assert_eq!(area_mm2 / 100, 65_000_000_i128);
+
+    // Cross-check against exact rational overlay_grid on a 30 m grid (origin at (ox, oy)).
+    let grid = super::GridSpec {
+        cell_m: 30,
+        tile_cells: 16,
+        grid_origin_mm: [ox, oy],
+    };
+    let ov = super::overlay_grid(
+        &grid,
+        &[super::OverlayPolygon {
+            layer: 0,
+            unit_key: "KAT".to_owned(),
+            source_id: "kat".to_owned(),
+            fid: 1,
+            polygon: poly,
+        }],
+        &[],
+    )
+    .expect("overlay notched holed polygon");
+    let overlay_cm2: u128 = ov
+        .cells
+        .iter()
+        .flat_map(|c| c.faces.iter())
+        .filter(|f| f.slots[0].contains("KAT"))
+        .map(|f| u128::from(f.area_cm2))
+        .sum();
+    let n_atoms: u128 = ov
+        .cells
+        .iter()
+        .flat_map(|c| c.faces.iter())
+        .filter(|f| f.slots[0].contains("KAT"))
+        .count() as u128;
+    assert!(
+        overlay_cm2.abs_diff(65_000_000) <= n_atoms,
+        "overlay {overlay_cm2} cm² differs from exact 65,000,000 cm² by more than {n_atoms} atoms"
+    );
+}

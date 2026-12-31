@@ -14,14 +14,18 @@ Owns (§31.4 atlas): CRS subset and formats; modules crs, vector, raster, cog, g
 call only these, never a float orientation test (B3D-WP-04-12). The predicates are FrankenSim's, lifted (L-05); this
 crate adds no predicate of its own.
 
-### raster and cog (partial BD-134, ADR-LB-06)
+### raster, cog, terrain, and lcms (partial BD-134, BD-138, BD-146, ADR-LB-06)
 
 `raster` owns the std-only Classic GeoTIFF/COG container parser, strip/tile decoders (None, TIFF 6.0 LZW, zlib
 DEFLATE with Adler-32, PackBits), predictors 1/2/3, GeoKey extraction and declared CRS/vertical checks, strict
-nodata decoding (`None`, never `0`), and `Nearest` / `AreaWeighted` resampling. `cog` owns IFD overview chain
-validation, overview selection, and optional ghost-header inspection. No GeoTIFF writer exists in production code;
-`fforest-geo` performs no filesystem, network, process, or clock I/O. Live `FF-ORA-GDAL` 3DEP/LANDFIRE/TreeMap
-oracle captures and the owner's `OPEN-GEO-TIFF` decision-log entry remain open.
+nodata decoding (`None`, never `0`), `Nearest` / `AreaWeighted` resampling, stage-6 native-support terrain and
+fuel-connectivity derivations (`raster::terrain`), and native-grid 8-connected LCMS fast-loss patch extraction
+(`raster::lcms`, `>= 5` pixels kept across tile boundaries, smaller dropped and counted, `BET-LB-1` / `BD-146`).
+`cog` owns IFD overview chain validation, overview selection, and optional ghost-header inspection. No GeoTIFF
+writer exists in production code; `fforest-geo` library code performs no filesystem, network, process, or clock
+I/O and stays strictly neutral (zero production dependency on `fforest-landbase`; dev-only path dependency for
+`BD-145`/`BD-146` gate harnesses). Live `FF-ORA-GDAL` / `FF-ORA-PROJ` oracle captures and the owner's
+`OPEN-GEO-TIFF` decision-log entry remain open.
 
 ### vector and shp (partial BD-135, ADR-LB-02, B3D-WP-04-61/-63/-66/-67)
 
@@ -71,12 +75,14 @@ in-cell face ordering, 64-bit `FaceId` packing/unpacking, 8-connected ≥5-pixel
 
 The origin names, signatures and bytes are kept.
 
-### raster and cog (partial BD-134)
+### raster, cog, terrain, and lcms (partial BD-134, BD-138, BD-146)
 
 - `raster`: `Tiff<'a>`, `open(&[u8]) -> Result<Tiff<'_>, Refusal>`, `SampleKind`, `Layout`, `NoData`,
   `RasterType`, `KeyValue`, `GeoKeys`, `LevelInfo`, `Band`, `Resample { Nearest, AreaWeighted }`,
   `LayerKind { Continuous, Categorical }`, `TargetGrid`, `ToSourcePixel`, `Resampled`, `resample`,
-  `resampling_for(role)`, `check_declared_crs` (132), and `check_declared_vertical` (157).
+  `resampling_for(role)`, `check_declared_crs` (132), `check_declared_vertical` (157),
+  `raster::lcms::{LCMS_MIN_PATCH_PIXELS, LcmsTileGrid, LcmsPatchRecord, LcmsExtraction, lcms_fast_loss_patches,
+  lcms_fast_loss_patches_detailed}`, and `raster::terrain::*`.
 - `cog`: `CogLayout`, `levels`, `select_overview`, and `inspect_layout`.
 
 ### vector and shp (partial BD-135)
@@ -273,6 +279,19 @@ tie-breaking to lower `idx`, disjoint same-tuple preservation, 0 cm² sliver ret
 overlap KAT, canonical face order, `FaceId` packing & overflow `130`, 5-pixel/4-pixel opening split & stage-5
 receipt, `131` bowtie refusal, zero-float source scan `predicates_from_l05_only`, and the 1,000-scene Philox
 `coverage_sums_to_cell_area` property test).
+
+### WP-04 verification gate harnesses (partial BD-142, BD-143, BD-145, BD-146)
+
+`cargo test --manifest-path ingest/Cargo.toml -p fforest-geo` additionally executes `vector::tests::exact_shoelace_mm2_matches_integer_oracle`,
+`raster::tests::{lcms_patch_records, random_raster_patch_partition}`, and the integration/property suites
+`tests/gate_geo_01.rs` (`SeedRoot("GATE-GEO-01/v1")` 200 stands + 50 SMZ strips + 10/10/15 KAT),
+`tests/gate_geo_02.rs` (`SeedRoot("GATE-GEO-02/v1")` 10⁴-point round-trip, EPSG:1188 shift/metadata, vertical
+`157` vs horizontal `132`, testpit `218`/`526`), `tests/gate_lb_04.rs` (360 planted planes, cone, flat, north
+straddle, anisotropic `100‰`, straddling `Indeterminate`, 100 polygon-pair bearings, enclosed `None`, 3 route
+tie-breaks, double crossing, 8 FS-02 convergence certificates + hidden-flip failure), and `tests/bet_lb_1.rs`
+(all 18 `BET-LB-1` 30-year replay tests). `e2e/gate_geo_01.sh`, `e2e/gate_geo_02.sh`, `e2e/gate_lb_04.sh`, and
+`e2e/kill_geo_1_bet_lb_1.sh` report `Pending` (exit 5) whenever external `BD-139` FS-1 artifacts, 30-year corpus
+mirrors, or `FF-ORA-PROJ` lab captures are absent.
 
 ## Split or retirement
 

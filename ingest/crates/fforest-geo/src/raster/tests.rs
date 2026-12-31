@@ -1620,3 +1620,176 @@ fn prop_decode_inverts_reference_encoder() {
         }
     }
 }
+
+#[test]
+fn lcms_patch_records() {
+    let origin = [100_000_000_i64, 500_000_000_i64];
+    let pix = [30_000_i64, 30_000_i64];
+
+    // 1. 5-pixel diagonal chain is ONE kept 8-connected record (under 4-connectivity it would be
+    // 5 dropped singletons!).
+    let mut diag = vec![false; 6 * 6];
+    for k in 0..5 {
+        diag[k * 6 + k] = true;
+    }
+    let diag_tile = LcmsTileGrid {
+        tile_row_offset: 0,
+        tile_col_offset: 0,
+        width: 6,
+        height: 6,
+        grid_origin_mm: origin,
+        pixel_mm: pix,
+        fast_loss: diag,
+    };
+    let (recs, dropped) = lcms_fast_loss_patches(&[diag_tile], 2020).expect("diag");
+    assert_eq!(recs.len(), 1);
+    assert_eq!(dropped, 0);
+    assert_eq!(recs[0].pixel_count, 5);
+    assert_eq!(recs[0].year, 2020);
+    assert_eq!(recs[0].polygons.len(), 5); // 5 OGC-valid 4-connected squares sharing one record
+
+    // 2. 4-pixel blob is dropped and counted; two corner-touching 3-pixel blobs form ONE 6-px record.
+    let mut mask = vec![false; 8 * 8];
+    // 2×2 = 4-pixel blob at (0,0)..(1,1) -> dropped!
+    for r in 0..2 {
+        for c in 0..2 {
+            mask[r * 8 + c] = true;
+        }
+    }
+    // Blob A (3 px): (4,1), (4,2), (5,1); Blob B (3 px) touching only at corner (6,2): (6,2), (6,3), (7,2).
+    // Wait: (5,1) and (6,2) are diagonal 8-neighbors!
+    for &(r, c) in &[(4, 1), (4, 2), (5, 1), (6, 2), (6, 3), (7, 2)] {
+        mask[r * 8 + c] = true;
+    }
+    let tile = LcmsTileGrid {
+        tile_row_offset: 0,
+        tile_col_offset: 0,
+        width: 8,
+        height: 8,
+        grid_origin_mm: origin,
+        pixel_mm: pix,
+        fast_loss: mask,
+    };
+    let ext = lcms_fast_loss_patches_detailed(&[tile.clone()], 2021).expect("blobs");
+    assert_eq!(ext.records.len(), 1);
+    assert_eq!(ext.records[0].pixel_count, 6);
+    assert_eq!(ext.dropped_components, 1);
+    assert_eq!(ext.dropped_pixels, 4);
+    assert_eq!(ext.kept_pixels + ext.dropped_pixels, 10);
+
+    // 3. Same pixels in two distinct years produce two distinct records (different year & key).
+    let (r_y1, _) = lcms_fast_loss_patches(&[tile.clone()], 2021).expect("y1");
+    let (r_y2, _) = lcms_fast_loss_patches(&[tile], 2022).expect("y2");
+    assert_eq!(r_y1.len(), 1);
+    assert_eq!(r_y2.len(), 1);
+    assert_ne!(r_y1[0].year, r_y2[0].year);
+    assert_ne!(r_y1[0].record_key, r_y2[0].record_key);
+
+    // 4. Patch crossing an LCMS tile boundary (3 pixels in left tile, 3 pixels in right tile,
+    // touching across col=3 | col=4) is strictly ONE whole record of 6 pixels!
+    let mut left = vec![false; 4 * 4];
+    left[4 + 3] = true;
+    left[2 * 4 + 2] = true;
+    left[2 * 4 + 3] = true;
+    let mut right = vec![false; 4 * 4];
+    right[4] = true;
+    right[2 * 4] = true;
+    right[2 * 4 + 1] = true;
+    let t_left = LcmsTileGrid {
+        tile_row_offset: 0,
+        tile_col_offset: 0,
+        width: 4,
+        height: 4,
+        grid_origin_mm: origin,
+        pixel_mm: pix,
+        fast_loss: left,
+    };
+    let t_right = LcmsTileGrid {
+        tile_row_offset: 0,
+        tile_col_offset: 4,
+        width: 4,
+        height: 4,
+        grid_origin_mm: origin,
+        pixel_mm: pix,
+        fast_loss: right,
+    };
+    let ext_cross = lcms_fast_loss_patches_detailed(&[t_left, t_right], 2023).expect("cross-tile");
+    assert_eq!(ext_cross.records.len(), 1);
+    assert_eq!(ext_cross.dropped_components, 0);
+    assert_eq!(ext_cross.records[0].pixel_count, 6);
+    assert_eq!(ext_cross.kept_pixels + ext_cross.dropped_pixels, 6);
+}
+
+#[test]
+fn random_raster_patch_partition() {
+    let (_, pk) = seed_root("BET-LB-1/random_raster_patch_partition/v1", 146);
+    let key2 = [pk.seed as u32, (pk.seed >> 32) as u32];
+    let origin = [0_i64, 1_000_000_i64];
+    let pix = [30_000_i64, 30_000_i64];
+
+    for case in 0u32..128 {
+        let w = 12u32;
+        let h = 12u32;
+        let mut mask = vec![false; (w * h) as usize];
+        let mut total_loss = 0u64;
+        for (idx, cell) in mask.iter_mut().enumerate() {
+            let word = philox4x32_10([case, idx as u32, pk.tile, 0xBE71], key2)[0];
+            // ~28% density yields a rich mix of >= 5 kept patches and < 5 dropped components.
+            if (word % 100) < 28 {
+                *cell = true;
+                total_loss += 1;
+            }
+        }
+        // Split each 12×12 raster across two 6×12 tiles to verify tile-boundary invariance too!
+        let mut left = vec![false; 6 * 12];
+        let mut right = vec![false; 6 * 12];
+        for r in 0..12usize {
+            for c in 0..6usize {
+                left[r * 6 + c] = mask[r * 12 + c];
+                right[r * 6 + c] = mask[r * 12 + (c + 6)];
+            }
+        }
+        let whole = LcmsTileGrid {
+            tile_row_offset: 0,
+            tile_col_offset: 0,
+            width: w,
+            height: h,
+            grid_origin_mm: origin,
+            pixel_mm: pix,
+            fast_loss: mask,
+        };
+        let split_l = LcmsTileGrid {
+            tile_row_offset: 0,
+            tile_col_offset: 0,
+            width: 6,
+            height: 12,
+            grid_origin_mm: origin,
+            pixel_mm: pix,
+            fast_loss: left,
+        };
+        let split_r = LcmsTileGrid {
+            tile_row_offset: 0,
+            tile_col_offset: 6,
+            width: 6,
+            height: 12,
+            grid_origin_mm: origin,
+            pixel_mm: pix,
+            fast_loss: right,
+        };
+
+        let ext_whole = lcms_fast_loss_patches_detailed(&[whole], 2024).expect("whole");
+        let ext_split = lcms_fast_loss_patches_detailed(&[split_l, split_r], 2024).expect("split");
+
+        // Exact partition + tile-boundary invariance + >= 5 pixel floor on every kept record.
+        assert_eq!(ext_whole.kept_pixels + ext_whole.dropped_pixels, total_loss);
+        assert_eq!(ext_whole, ext_split, "tile split changed patch partition on case {case}");
+        let mut seen = std::collections::BTreeSet::new();
+        for rec in &ext_whole.records {
+            assert!(rec.pixel_count >= LCMS_MIN_PATCH_PIXELS as u64);
+            assert_eq!(rec.pixels.len() as u64, rec.pixel_count);
+            for &p in &rec.pixels {
+                assert!(seen.insert(p), "duplicate pixel across kept patches");
+            }
+        }
+    }
+}

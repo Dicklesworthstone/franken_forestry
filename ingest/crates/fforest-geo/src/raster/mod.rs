@@ -9,6 +9,7 @@
 
 mod decode;
 mod geokeys;
+pub mod lcms;
 mod resample;
 pub mod terrain;
 #[cfg(test)]
@@ -20,6 +21,10 @@ use fforest_core::ids::Digest32;
 use fforest_core::refusal::{REF_158, Refusal};
 
 pub use geokeys::{GeoKeys, KeyValue, RasterType, check_declared_crs, check_declared_vertical};
+pub use lcms::{
+    LCMS_MIN_PATCH_PIXELS, LcmsExtraction, LcmsPatchRecord, LcmsTileGrid, lcms_fast_loss_patches,
+    lcms_fast_loss_patches_detailed,
+};
 pub use resample::{
     LayerKind, Resample, Resampled, TargetGrid, ToSourcePixel, resample, resampling_for,
 };

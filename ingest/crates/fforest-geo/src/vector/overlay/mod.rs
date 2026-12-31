@@ -772,6 +772,47 @@ fn overlay_single_cell(
         }
     }
 
+    // Exact interior-cell fast path: when zero polygon or opening edges enter the cell interior,
+    // the entire cell is a single uncut rectangle whose exact area is `cell_area_cm2` and whose
+    // exact center is strictly interior to every candidate polygon/opening. Output is bit-for-bit
+    // identical to the general DCEL path below.
+    if segs.len() == 4 {
+        let face_id = pack_face_id(cell.tile_y, cell.tile_x, cell.row, cell.col, 0)?;
+        let witness = RatPoint {
+            x: c00.x.add_ref(&c11.x).div_u64(2),
+            y: c00.y.add_ref(&c11.y).div_u64(2),
+        };
+        let mut slots: [BTreeSet<String>; NUM_COVERAGE_SLOTS] = Default::default();
+        for poly in polys {
+            if point_in_mm_polygon(&witness, &poly.polygon) {
+                slots[poly.layer].insert(poly.unit_key.clone());
+            }
+        }
+        let mut op_set = BTreeSet::new();
+        for op in openings {
+            if point_in_mm_polygon(&witness, &op.polygon) {
+                op_set.insert(op.opening_id.clone());
+            }
+        }
+        let area_cm2 = u32::try_from(cell_area_cm2)
+            .map_err(|_| ref_130("geo.overlay.fast_path.area_overflow"))?;
+        let exact_area_cm2 = BigRat::from_i64(i64::from(area_cm2));
+        return Ok(OverlayCell {
+            cell,
+            faces: vec![OverlayFace {
+                idx: 0,
+                face_id,
+                outer: vec![c00.clone(), c10, c11, c01, c00],
+                holes: Vec::new(),
+                exact_area_cm2,
+                area_cm2,
+                slots,
+                openings: op_set,
+            }],
+            zero_area_faces: u64::from(area_cm2 == 0),
+        });
+    }
+
     // 2. Pairwise exact segment splitting (collect parametric split t in (0, 1) per segment).
     let n_segs = segs.len();
     let bboxes: Vec<(RatPoint, RatPoint)> = segs.iter().map(seg_bbox).collect();

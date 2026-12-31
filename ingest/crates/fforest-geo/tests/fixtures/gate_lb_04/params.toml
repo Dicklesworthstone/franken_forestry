@@ -1,0 +1,21 @@
+# Frozen battery parameters for GATE-LB-04 (BD-145, B3D-WP-04-83/-84/-85/-90, §30.6 TOML subset).
+domain = "GATE-LB-04/v1"
+pairs_stream = "pairs"
+pairs_count = 100
+slopes_permille = [50, 200, 350, 500, 700]
+aspects_deg = [0, 45, 90, 135, 180, 225, 270, 315]
+latitudes_deg = [30, 45, 55]
+headings_deg = [0, 30, 60]
+cone_apex_m = 100
+cone_radius_m = 1000
+flat_area_km2 = 1
+anisotropic_expected_permille = 100
+anisotropic_naive_permille = 50
+slope_tolerance_permille = 1
+aspect_tolerance_ddeg = 10
+bearing_tolerance_ddeg = 1
+sim_terrain_thresholds_permille = [350, 500, 700]
+opening_fixtures_total = 20
+convergence_processes = ["terrain.slope", "smz.retention", "network.crossing", "fuel.connectivity"]
+convergence_resolutions_m = [30, 10, 1]
+route_tie_cases = 3

@@ -1,0 +1,22 @@
+# Frozen generator specification for GATE-GEO-01 (BD-142, B3D-WP-04-80, §30.6 TOML subset).
+domain = "GATE-GEO-01/v1"
+crs = "EPSG:5070"
+stands_stream = "stands"
+smz_stream = "smz"
+stands_total = 200
+stands_convex = 100
+stands_concave = 60
+stands_holed = 40
+stands_min_ac = 5
+stands_max_ac = 200
+stands_min_vertices = 4
+stands_max_vertices = 64
+smz_total = 50
+smz_min_segments = 2
+smz_max_segments = 8
+smz_min_len_m = 200
+smz_max_len_m = 2000
+smz_widths_mm = [15240, 30480]
+cell_m = 30
+cell_area_cm2 = 9000000
+atom_tolerance_cm2 = 1

@@ -7,3 +7,7 @@ publish.workspace = true
 [dependencies]
 # §30.5: ingest reaches only asupersync-free S0/K0 crates by path; L-05 ports onto fforest-core::lift::eft.
 fforest-core = { path = "../../../crates/fforest-core" }
+
+[dev-dependencies]
+# Dev/gate harnesses only (BD-145/BD-146; library stays strictly neutral per OPEN-LB-1).
+fforest-landbase = { path = "../../../crates/fforest-landbase" }

@@ -1358,7 +1358,13 @@ and a zip of the source.
       a finished bake (`copyTextureToTexture`, in `shed`). The longest at
       phone size was 159 ms. Each waits on the graphics process, which
       other sessions share here; measure on an idle host before moving
-      any of it.
+      any of it. Again 2027-01-01, live, host at load 78 and 89: one task
+      over 100 ms in the first run (267 ms at load, in Chrome itself),
+      eight in the second (link readbacks and a 314 ms `shed` copy, at the
+      truck and loader). Ruled out: warming the Studio's programs for the
+      canvas while it draws into `main`. The output colour space is in a
+      program's key only for non-raw materials, and every material the
+      Studio scenes draw is a `RawShaderMaterial`.
 - [x] Fade the race grid's picture as its first race starts. The finished
   race drawn at build time sat under the canvas and went at once when the
   page's own race came in, which starts from an empty grid: the grid was

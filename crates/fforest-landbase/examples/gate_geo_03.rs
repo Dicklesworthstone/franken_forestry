@@ -31,7 +31,7 @@ fn decode_hex_bytes(s: &str) -> Result<Vec<u8>, String> {
         return Err("odd hex length".to_owned());
     }
     let mut out = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().chunks_exact(2) {
+    for pair in trimmed.as_bytes().as_chunks::<2>().0 {
         let hi = (pair[0] as char)
             .to_digit(16)
             .ok_or_else(|| "invalid hex".to_owned())?;

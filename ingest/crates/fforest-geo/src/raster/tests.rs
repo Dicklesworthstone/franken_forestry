@@ -1670,7 +1670,7 @@ fn lcms_patch_records() {
         pixel_mm: pix,
         fast_loss: mask,
     };
-    let ext = lcms_fast_loss_patches_detailed(&[tile.clone()], 2021).expect("blobs");
+    let ext = lcms_fast_loss_patches_detailed(std::slice::from_ref(&tile), 2021).expect("blobs");
     assert_eq!(ext.records.len(), 1);
     assert_eq!(ext.records[0].pixel_count, 6);
     assert_eq!(ext.dropped_components, 1);
@@ -1678,7 +1678,7 @@ fn lcms_patch_records() {
     assert_eq!(ext.kept_pixels + ext.dropped_pixels, 10);
 
     // 3. Same pixels in two distinct years produce two distinct records (different year & key).
-    let (r_y1, _) = lcms_fast_loss_patches(&[tile.clone()], 2021).expect("y1");
+    let (r_y1, _) = lcms_fast_loss_patches(std::slice::from_ref(&tile), 2021).expect("y1");
     let (r_y2, _) = lcms_fast_loss_patches(&[tile], 2022).expect("y2");
     assert_eq!(r_y1.len(), 1);
     assert_eq!(r_y2.len(), 1);

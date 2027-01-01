@@ -729,10 +729,14 @@ pub fn all_sim_straddles_indeterminate() -> bool {
         == Known::Is(TerrainRead::Class(TerrainClass::Ground))
 }
 
+/// One planted control entry for `FFOREST_GATE_MEASURE`:
+/// `(fixture, expected_code, observed_code, exit_code, blake3_hex)`.
+pub type ControlRow<'a> = (&'a str, Option<&'a str>, Option<&'a str>, u8, &'a str);
+
 /// Build the canonical `B3D-WP-00-12` `FFOREST_GATE_MEASURE` P-8 document for `GATE-LB-04`.
 pub fn build_measure_doc(
     results: &[(&str, String, bool)],
-    controls: &[(&str, Option<&str>, Option<&str>, u8, &str)],
+    controls: &[ControlRow<'_>],
     geod_captures_present: bool,
 ) -> Vec<u8> {
     let inputs = Value::Array(vec![

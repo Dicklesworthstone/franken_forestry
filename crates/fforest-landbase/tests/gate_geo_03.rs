@@ -438,7 +438,7 @@ fn decode_hex_bytes(s: &str) -> Vec<u8> {
     let trimmed = s.trim();
     assert!(trimmed.len().is_multiple_of(2), "odd hex length");
     let mut out = Vec::with_capacity(trimmed.len() / 2);
-    for pair in trimmed.as_bytes().chunks_exact(2) {
+    for pair in trimmed.as_bytes().as_chunks::<2>().0 {
         let hi = (pair[0] as char).to_digit(16).expect("hex hi");
         let lo = (pair[1] as char).to_digit(16).expect("hex lo");
         out.push(((hi << 4) | lo) as u8);

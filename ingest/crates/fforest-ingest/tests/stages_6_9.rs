@@ -442,7 +442,7 @@ haul_cell = [0, 0, 0, 3]
 // road & hydro polylines, eco-subsections, and negative CRS/vertical checks).
 // ---------------------------------------------------------------------------
 
-fn encode_geotiff_f32_le(
+struct GeoTiffSpec<'a> {
     width: u32,
     height: u32,
     origin_x: f64,
@@ -451,8 +451,21 @@ fn encode_geotiff_f32_le(
     epsg_projected: u16,
     vcs_epsg: u16,
     vunits_epsg: u16,
-    pixels: &[f32],
-) -> Vec<u8> {
+    pixels: &'a [f32],
+}
+
+fn encode_geotiff_f32_le(spec: &GeoTiffSpec<'_>) -> Vec<u8> {
+    let GeoTiffSpec {
+        width,
+        height,
+        origin_x,
+        origin_y,
+        pix,
+        epsg_projected,
+        vcs_epsg,
+        vunits_epsg,
+        pixels,
+    } = *spec;
     assert_eq!(pixels.len(), (width * height) as usize);
     let mut pixel_bytes = Vec::with_capacity(pixels.len() * 4);
     for &p in pixels {
@@ -687,28 +700,30 @@ fn write_disk_basket_fixture(
         200_015_000i64, 900_015_000i64, 200_045_000i64, 900_015_000i64
     );
 
-    let dem30_bytes = encode_geotiff_f32_le(
-        4,
-        4,
-        ox,
-        oy + 120.0,
-        30.0,
-        dem_epsg,
-        dem_vcs,
-        9001,
-        &sloped_pixels_f32(ox, oy + 120.0, 4, 4, 30.0, ox, -0.2),
-    );
-    let dem10_bytes = encode_geotiff_f32_le(
-        12,
-        12,
-        ox,
-        oy + 120.0,
-        10.0,
-        dem_epsg,
-        dem_vcs,
-        9001,
-        &sloped_pixels_f32(ox, oy + 120.0, 12, 12, 10.0, ox, -0.2),
-    );
+    let dem30_pixels = sloped_pixels_f32(ox, oy + 120.0, 4, 4, 30.0, ox, -0.2);
+    let dem30_bytes = encode_geotiff_f32_le(&GeoTiffSpec {
+        width: 4,
+        height: 4,
+        origin_x: ox,
+        origin_y: oy + 120.0,
+        pix: 30.0,
+        epsg_projected: dem_epsg,
+        vcs_epsg: dem_vcs,
+        vunits_epsg: 9001,
+        pixels: &dem30_pixels,
+    });
+    let dem10_pixels = sloped_pixels_f32(ox, oy + 120.0, 12, 12, 10.0, ox, -0.2);
+    let dem10_bytes = encode_geotiff_f32_le(&GeoTiffSpec {
+        width: 12,
+        height: 12,
+        origin_x: ox,
+        origin_y: oy + 120.0,
+        pix: 10.0,
+        epsg_projected: dem_epsg,
+        vcs_epsg: dem_vcs,
+        vunits_epsg: 9001,
+        pixels: &dem10_pixels,
+    });
 
     std::fs::write(src_dir.join("b.stands.wkt.csv"), &stands_csv).expect("write stands");
     std::fs::write(src_dir.join("b.smz.wkt.csv"), &smz_csv).expect("write smz");

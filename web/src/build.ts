@@ -130,7 +130,13 @@ page({
   path: "/",
   share: share("home", ""),
   title: "FrankenForestry · Cut the forest here first",
-  body: keep(home({ ref, sections: entries.length - 1, words: round(words), asset })),
+  // The machine scenes' stills (figures/lib `rigStill`) are written into the figures' markup, which the browser runs too,
+  // so they name media/ as it is; here they get the copies named for their content, which a browser keeps a year
+  // instead of asking about again on each visit.
+  body: keep(home({ ref, sections: entries.length - 1, words: round(words), asset })).replace(
+    /\b(src|srcset)="(\/media\/[\w-]+\.(?:avif|webp))"/g,
+    (_, attr: string, file: string) => `${attr}="${asset(file)}"`,
+  ),
   nav: homeNav,
   head: `${js}${later}<meta name="ff-engine" content="${engine}" data-worker="${worker}"><meta name="ff-machines" content="${machines}" data-worker="${stepper}"><link rel="stylesheet" href="${asset("/home.css")}"><link rel="modulepreload" href="${client}"><script type="module" src="${client}" onerror="document.documentElement.classList.remove('js','later')"></script>`,
 });

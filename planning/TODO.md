@@ -1391,6 +1391,15 @@ and a zip of the source.
   scrolled to the bottom and back, live, in Chrome at phone size and at
   1440x900. None, but one of 0.0005 on the home page at desktop size, 1 s
   after load (an `i.joint` and a `span.meter` moved).
+- [x] Give the loader's and the truck's stills names by content. Their
+  markup (figures/lib `rigStill`) named media/ as it is, served with
+  `max-age=0, must-revalidate`, so a returning visitor's browser asked about
+  each again (a 304) before it showed the picture over an empty scene box.
+  The build now points all 12 at their copies under /assets/media/ (a year,
+  immutable), and check.ts refuses any `img`/`source` under /media/; run on
+  the build before the change, it did. Live (eb4200e7, smoke passed in all
+  three browsers): no page links a picture under /media/, the 12 copies are
+  served immutable, the old addresses still answer. Scripts kept their names.
 - [x] Let go of what a bake no longer needs. Adding up each WebGL context's
   textures, renderbuffers and buffers at an iPhone's 390x844 at 3x, the five
   scenes held about 750 MB once all were built. The straw, grass and needle

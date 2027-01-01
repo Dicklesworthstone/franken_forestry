@@ -33,6 +33,15 @@ for (const path of new Bun.Glob("**/*.html").scanSync({ cwd: out })) {
         links.add((el.getAttribute("href") ?? el.getAttribute("src"))!);
       },
     })
+    // A picture in media/ as it is (not a copy under /assets/ named for its content) is asked about again on each visit.
+    .on("img[src], source[srcset]", {
+      element(el) {
+        for (const at of [el.getAttribute("src"), ...(el.getAttribute("srcset") ?? "").split(",")]) {
+          const file = at?.trim().split(/\s+/)[0];
+          assert(!file?.startsWith("/media/"), url + " shows " + file + " under its own name, not a copy in /assets/");
+        }
+      },
+    })
     .on("meta[property], meta[name]", {
       element(el) {
         cards.set((el.getAttribute("property") ?? el.getAttribute("name"))!, el.getAttribute("content") ?? "");

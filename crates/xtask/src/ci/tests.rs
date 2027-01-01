@@ -390,6 +390,7 @@ fn step_order_matches_31_10() {
             "check-claims",
             "check-dry-run",
             "check-mcp-clusters",
+            "check-parity",
             "check-partners",
             "check-artifacts",
             "check-programs",
@@ -503,9 +504,10 @@ fn registered_later_step_takes_bead_position() {
     assert_eq!(at("wp08-planted-exploits"), at("check-claims") + 2);
     assert_eq!(at("check-dry-run"), at("check-claims") + 3);
     assert_eq!(at("check-mcp-clusters"), at("check-claims") + 4);
-    assert_eq!(at("check-partners"), at("check-claims") + 5);
-    assert_eq!(at("check-artifacts"), at("check-claims") + 6);
-    assert_eq!(at("check-programs"), at("check-claims") + 7);
+    assert_eq!(at("check-parity"), at("check-claims") + 5);
+    assert_eq!(at("check-partners"), at("check-claims") + 6);
+    assert_eq!(at("check-artifacts"), at("check-claims") + 7);
+    assert_eq!(at("check-programs"), at("check-claims") + 8);
     // A cargo row runs its own command line, not `xtask cargo …`.
     let kat = Step::of(ordered[at("wp08-power-kat")]);
     assert_eq!(

@@ -298,7 +298,7 @@ idempotency = "tier+sources"
 dry_run = "available"
 confirm_digest_required = false
 examples = ["fforest data corpus build --tier mvc0 --out <manifest> --json"]
-mistakes = ["Expecting data corpus build to run landbase compile or select held-out draws (INV-DATA-7)."]
+mistakes = ["Expecting data corpus build to compile landbases or select held-out draws (INV-DATA-7)."]
 dont = ["Admit T4Banned sources into a PublicCore MVC manifest (251)."]
 next_action = "fforest data corpus audit --manifest <p> --check-evalid --check-gaps"
 [verb.mcp]
@@ -1182,7 +1182,7 @@ idempotency = ""
 dry_run = "n/a"
 confirm_digest_required = false
 examples = ["fforest forest growth project --stand <id> --cut <id> --regime <id> --horizon 30y --currency cubic --world shadow:<tenant> --json"]
-mistakes = ["Passing a priced currency such as dollars or lev to growth project instead of forest regime compare, or supplying unlabelled board feet (705)."]
+mistakes = ["Passing a priced currency such as dollars or lev to growth project instead of a priced regime comparison, or supplying unlabelled board feet (705)."]
 dont = ["Edit projections or submit cached projections as evidence (706), or set site index / PLANT / MANAGED / SDImax (621)."]
 next_action = "fforest forest growth family show --axis diameter"
 [verb.mcp]

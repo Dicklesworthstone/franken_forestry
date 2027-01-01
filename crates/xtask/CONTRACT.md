@@ -67,6 +67,24 @@ of the 18 rows in `planning/plan_parts/P7_lead.md` §40.7 with SHA-256, translat
 `FFOREST-REF-218`), and emit deterministic sorted §30.6 TOML at `registries/claim_ceiling.toml`
 (excluding the six constant-false no-claim flags row; `FFOREST-REF-528` exit 8 on drift).
 
+### Agent task templates and harness (`BD-313`, `BD-314`, `GATE-AGENT-01`)
+
+`xtask check-agent-templates` validates canonical P-8 `tests/agent/templates/<id>.json`, sorted
+`tests/agent/templates/set.json` BLAKE3 digests, M1..M4 slice allocations (`72/24/48`) and equal
+4-class probe strata, M1-only verbs with `B3D-WP-09-37` WP-09 split-seal oracles, and the
+`FMT-ORALIC-1` block in `docs/delivery/OPEN-SURF-3.md` (`FFOREST-REF-218` exit 8 on mismatch).
+`xtask gate-agent` runs the `AgentDriver` recording-shim harness, bare/raw harness-side filters,
+BLAKE3 XOF Fisher–Yates randomization, exact §29.12 binomial pass probabilities, template-clustered
+Hoeffding intervals (`KILL-SURF-ERGO`), and scripted reference drivers (`ref-perfect`, `ref-invent`,
+`ref-attempt`).
+
+### Surface parity check (`BD-320`, `GATE-PARITY-01`, `INV-SURF-1`)
+
+`xtask check-parity --allowlist M0 --allowlist M1` verifies generated CLI dispatch table parity,
+`< 80`-line `--help` + footer parity, `robot-docs` parity, `LOCKED_ABOVE_CEILING` / allowlist
+compliance, `check-mcp-clusters` caps, and `check-generated` / `check-verbs` freshness, emitting a
+canonical `FFOREST_GATE_MEASURE` document when run under `xtask gate record`.
+
 ## Split or retirement
 
 No split planned through M4 (§31.4).

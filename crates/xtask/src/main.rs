@@ -3,10 +3,10 @@
 
 use std::process::ExitCode;
 use xtask::{
-    allowlist, api_listing, artifacts, caps, cards, check_dry_run, ci, claims, close_reasons,
-    contracts, crossings, deny, det, drift, features, formats, gates, r#gen, layers, licences,
-    lifts, mcp_clusters, names, partners, pins, planted, programs, refusals, registries,
-    runtime_ids, schedule, seal, stack, verbs,
+    allowlist, api_listing, artifacts, caps, cards, check_agent_templates, check_dry_run,
+    check_parity, ci, claims, close_reasons, contracts, crossings, deny, det, drift, features,
+    formats, gate_agent, gates, r#gen, layers, licences, lifts, mcp_clusters, names, partners,
+    pins, planted, programs, refusals, registries, runtime_ids, schedule, seal, stack, verbs,
 };
 
 const USAGE: &str = "usage: xtask <command> [options]
@@ -38,6 +38,9 @@ commands:
   check-verbs     --static [--root <dir>] [--registry <path>] [--drift-record <path> --drift-probe <path>]
   check-dry-run   [--root <dir>] [--registry <path>] [--skip-generated]
   check-mcp-clusters [--root <dir>] [--registry <path>] [--all-milestones] [--json]
+  check-agent-templates [--root <dir>] [--templates-dir <dir>] [--open-surf-3 <path>] [--print-set-digest] [--write-m1]
+  gate-agent      run --set <digest> --family <id> --arm full|bare|raw | arith-check
+  check-parity    [--root <dir>] [--allowlist M0|M1]...
   check-claims    [--root <dir>]
   check-partners  [--root <dir>] [--registry <path>] [--beads <path>] [--capabilities <path>]
   check-programs  [--root <dir>]
@@ -85,6 +88,9 @@ fn main() -> ExitCode {
         Some("check-verbs") => verbs::check_command(&args[1..]),
         Some("check-dry-run") => check_dry_run::check_command(&args[1..]),
         Some("check-mcp-clusters") => mcp_clusters::check_command(&args[1..]),
+        Some("check-agent-templates") => check_agent_templates::check_command(&args[1..]),
+        Some("gate-agent") => gate_agent::command(&args[1..]),
+        Some("check-parity") => check_parity::check_command(&args[1..]),
         Some("check-claims") => claims::check_command(&args[1..]),
         Some("check-partners") => partners::check_command(&args[1..]),
         Some("check-programs") => programs::check_command(&args[1..]),

@@ -2867,3 +2867,219 @@ fn register_legal01_run_slot() {
     assert!(dup.message.contains("duplicate row"), "{dup}");
     assert_eq!(fs::read(fx.root.join(GATES_TOML)).unwrap(), rewritten);
 }
+
+/// BD-320 (`GATE-PARITY-01`, `B3D-WP-00F-a`, `B3D-WP-09-23`): registering the M1 slot
+/// `cli+help+robot-docs@M1` onto BD-007's seeded `GATE-PARITY-01` row (`runs = []`) returns
+/// `RunsAppended`, rewrites `registries/gates.toml` canonically without recording, and refuses
+/// duplicates, an `argv` key, a mismatched id, or a changed `threshold` with `FFOREST-REF-240`.
+#[test]
+fn parity_register_run_slot() {
+    let rows = committed();
+    let mut seeded = find(&rows, "GATE-PARITY-01").clone();
+    seeded.runs.clear();
+    assert_eq!(seeded.claim, ClaimType::Discipline);
+    assert_eq!(seeded.owner, "29.12");
+
+    let mut slotted = seeded.clone();
+    slotted
+        .runs
+        .push(GateRun::new(Milestone::M1, "cli+help+robot-docs@M1"));
+
+    let fx = Fx::new("parity01-slot", std::slice::from_ref(&seeded));
+    let row_text = String::from_utf8(to_toml(std::slice::from_ref(&slotted))).unwrap();
+    let row_path = fx.root.join("parity01_slot.toml");
+    fs::write(&row_path, row_text.as_bytes()).unwrap();
+
+    let outcome = register_file(&fx.root, "GATE-PARITY-01", &row_path).unwrap();
+    assert_eq!(
+        outcome,
+        RegisterOutcome::RunsAppended(vec![GateRun::new(
+            Milestone::M1,
+            "cli+help+robot-docs@M1"
+        )])
+    );
+    let rewritten = fs::read(fx.root.join(GATES_TOML)).unwrap();
+    assert_eq!(rewritten, to_toml(std::slice::from_ref(&slotted)));
+    assert!(!fx.root.join(EXPORT_DIR).join("GATE-PARITY-01").exists());
+
+    // Duplicate registration refuses 240.
+    let dup = refusal(register_file(&fx.root, "GATE-PARITY-01", &row_path));
+    assert_eq!(dup.code, 240);
+
+    // Row with an `argv` key refuses 240.
+    let argv_path = fx.root.join("parity01_argv.toml");
+    fs::write(&argv_path, format!("{row_text}argv = [\"xtask\"]\n")).unwrap();
+    assert_eq!(refusal(register_file(&fx.root, "GATE-PARITY-01", &argv_path)).code, 240);
+
+    // Row with wrong id refuses 240.
+    let wrong_id = fx.root.join("parity01_wrong_id.toml");
+    fs::write(&wrong_id, row_text.replace("GATE-PARITY-01", "GATE-ENV-01")).unwrap();
+    assert_eq!(refusal(register_file(&fx.root, "GATE-PARITY-01", &wrong_id)).code, 240);
+
+    // Row with changed threshold refuses 240.
+    let mut bad_thresh = slotted.clone();
+    bad_thresh.threshold.push_str(" mutated");
+    let bad_path = fx.root.join("parity01_bad_thresh.toml");
+    fs::write(&bad_path, to_toml(std::slice::from_ref(&bad_thresh))).unwrap();
+    assert_eq!(refusal(register_file(&fx.root, "GATE-PARITY-01", &bad_path)).code, 240);
+}
+
+/// BD-320 (`GATE-PARITY-01`): recording on a clean fixture checkout yields every §36.1 field,
+/// `cargo_lock_sha256` equal to SHA-256 of `Cargo.lock`, milestone M1, scope
+/// `cli+help+robot-docs@M1`, bead `BD-320`, verifiable GateRecordId, and refuses dirty trees 240.
+#[test]
+fn parity_record_fields() {
+    let rows = committed();
+    let mut def = find(&rows, "GATE-PARITY-01").clone();
+    def.runs = vec![GateRun::new(Milestone::M1, "cli+help+robot-docs@M1")];
+
+    let fx = Fx::new("parity01-record", std::slice::from_ref(&def));
+    let doc = String::from_utf8(encode_measure_doc(&MeasureDoc {
+        inputs: vec!["Cargo.lock".to_owned()],
+        thresholds: vec![("cli_tree_equals_registry".to_owned(), "exact".to_owned())],
+        results: vec![("surface_parity_M1".to_owned(), "90 checks".to_owned(), true)],
+        controls: Vec::new(),
+        n: 90,
+        n_eff: None,
+        synthetic: false,
+        verdict: None,
+        applicability_evidence: None,
+        alpha_run: None,
+        dispositions: Vec::new(),
+    }))
+    .unwrap();
+    let mut req = fx.req("GATE-PARITY-01", check(&doc, ""));
+    req.milestone = Some(Milestone::M1);
+    req.scope = Some("cli+help+robot-docs@M1".to_owned());
+    req.bead = "BD-320".to_owned();
+
+    let out = record(&req).unwrap();
+    let (raw, rec) = fx.export(&out);
+    let expected_lock = sha256::digest(&fs::read(fx.root.join("Cargo.lock")).unwrap());
+    assert_eq!(rec.gate, "GATE-PARITY-01");
+    assert_eq!(rec.milestone, Milestone::M1);
+    assert_eq!(rec.scope, "cli+help+robot-docs@M1");
+    assert_eq!(rec.bead, "BD-320");
+    assert_eq!(rec.cargo_lock_sha256, expected_lock);
+    assert_eq!(rec.verdict, Verdict::Pass);
+    assert_eq!(rec.command, req.argv);
+    assert_eq!(raw, encode_record(&rec));
+
+    let RecordOutcome::Written { id, path, .. } = out else {
+        panic!("expected Written");
+    };
+    assert_eq!(record_id(&raw), id);
+    verify_record(&path).unwrap();
+
+    // Dirty tree refuses 240 with no new export.
+    fs::write(fx.root.join("dirty.tmp"), b"uncommitted").unwrap();
+    assert_eq!(refusal(record(&req)).code, 240);
+}
+
+/// BD-321 (`GATE-ENV-01`, `B3D-WP-00F-a`, `B3D-WP-09-23`): registering the M1 slot
+/// `envelope+stdout+fix_cmd@M1` onto BD-007's seeded `GATE-ENV-01` row (`runs = []`) returns
+/// `RunsAppended`, rewrites `registries/gates.toml` canonically without recording, and refuses
+/// duplicates, an `argv` key, or a changed `claim` with `FFOREST-REF-240`.
+#[test]
+fn env_register_run_slot() {
+    let rows = committed();
+    let mut seeded = find(&rows, "GATE-ENV-01").clone();
+    seeded.runs.clear();
+    assert_eq!(seeded.claim, ClaimType::Discipline);
+    assert_eq!(seeded.owner, "29.12");
+
+    let mut slotted = seeded.clone();
+    slotted
+        .runs
+        .push(GateRun::new(Milestone::M1, "envelope+stdout+fix_cmd@M1"));
+
+    let fx = Fx::new("env01-slot", std::slice::from_ref(&seeded));
+    let row_text = String::from_utf8(to_toml(std::slice::from_ref(&slotted))).unwrap();
+    let row_path = fx.root.join("env01_slot.toml");
+    fs::write(&row_path, row_text.as_bytes()).unwrap();
+
+    let outcome = register_file(&fx.root, "GATE-ENV-01", &row_path).unwrap();
+    assert_eq!(
+        outcome,
+        RegisterOutcome::RunsAppended(vec![GateRun::new(
+            Milestone::M1,
+            "envelope+stdout+fix_cmd@M1"
+        )])
+    );
+    let rewritten = fs::read(fx.root.join(GATES_TOML)).unwrap();
+    assert_eq!(rewritten, to_toml(std::slice::from_ref(&slotted)));
+    assert!(!fx.root.join(EXPORT_DIR).join("GATE-ENV-01").exists());
+
+    // Duplicate registration refuses 240.
+    assert_eq!(refusal(register_file(&fx.root, "GATE-ENV-01", &row_path)).code, 240);
+
+    // Row with `argv` refuses 240.
+    let argv_path = fx.root.join("env01_argv.toml");
+    fs::write(&argv_path, format!("{row_text}argv = [\"cargo\"]\n")).unwrap();
+    assert_eq!(refusal(register_file(&fx.root, "GATE-ENV-01", &argv_path)).code, 240);
+
+    // Row with changed `claim` refuses 240.
+    let mut bad_claim = slotted.clone();
+    bad_claim.claim = ClaimType::Parity;
+    let bad_path = fx.root.join("env01_bad_claim.toml");
+    fs::write(&bad_path, to_toml(std::slice::from_ref(&bad_claim))).unwrap();
+    assert_eq!(refusal(register_file(&fx.root, "GATE-ENV-01", &bad_path)).code, 240);
+}
+
+/// BD-321 (`GATE-ENV-01`): recording on a clean fixture checkout yields every §36.1 field,
+/// milestone M1, scope `envelope+stdout+fix_cmd@M1`, bead `BD-321`, `cargo_lock_sha256`,
+/// verifiable GateRecordId, and refuses dirty trees 240.
+#[test]
+fn env_record_fields() {
+    let rows = committed();
+    let mut def = find(&rows, "GATE-ENV-01").clone();
+    def.runs = vec![GateRun::new(Milestone::M1, "envelope+stdout+fix_cmd@M1")];
+
+    let fx = Fx::new("env01-record", std::slice::from_ref(&def));
+    let doc = String::from_utf8(encode_measure_doc(&MeasureDoc {
+        inputs: vec!["Cargo.lock".to_owned()],
+        thresholds: vec![
+            ("fuzz_exit_1".to_owned(), "0".to_owned()),
+            ("probe_intended_rate".to_owned(), ">=90%".to_owned()),
+        ],
+        results: vec![
+            ("fuzz_100k".to_owned(), "0 exit 1".to_owned(), true),
+            ("probes_50".to_owned(), "50/50 (100%)".to_owned(), true),
+        ],
+        controls: Vec::new(),
+        n: 100_050,
+        n_eff: None,
+        synthetic: true,
+        verdict: None,
+        applicability_evidence: None,
+        alpha_run: None,
+        dispositions: Vec::new(),
+    }))
+    .unwrap();
+    let mut req = fx.req("GATE-ENV-01", check(&doc, ""));
+    req.milestone = Some(Milestone::M1);
+    req.scope = Some("envelope+stdout+fix_cmd@M1".to_owned());
+    req.bead = "BD-321".to_owned();
+
+    let out = record(&req).unwrap();
+    let (raw, rec) = fx.export(&out);
+    let expected_lock = sha256::digest(&fs::read(fx.root.join("Cargo.lock")).unwrap());
+    assert_eq!(rec.gate, "GATE-ENV-01");
+    assert_eq!(rec.milestone, Milestone::M1);
+    assert_eq!(rec.scope, "envelope+stdout+fix_cmd@M1");
+    assert_eq!(rec.bead, "BD-321");
+    assert_eq!(rec.cargo_lock_sha256, expected_lock);
+    assert_eq!(rec.verdict, Verdict::Pass);
+    assert_eq!(rec.command, req.argv);
+    assert_eq!(raw, encode_record(&rec));
+
+    let RecordOutcome::Written { id, path, .. } = out else {
+        panic!("expected Written");
+    };
+    assert_eq!(record_id(&raw), id);
+    verify_record(&path).unwrap();
+
+    // Dirty tree refuses 240.
+    fs::write(fx.root.join("dirty.tmp"), b"uncommitted").unwrap();
+    assert_eq!(refusal(record(&req)).code, 240);
+}

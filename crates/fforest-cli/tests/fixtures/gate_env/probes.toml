@@ -1,0 +1,393 @@
+# Frozen GATE-ENV-01 recovery probe corpus (§29.12, BD-321, B3D-WP-09-17).
+# 50 probes: 10 typo, 10 alias, 10 id, 10 prefix, 10 var.
+# Includes JT-M1-ORIENT required probes: `triage --jsno` (typo-01) and wrong-prefix `brief stand` (prefix-01).
+
+# ---- 10 typo probes (110/2 -> fix_cmd targets intended canonical verb) ----
+
+[[probe]]
+id = "typo-01-orient-triage-jsno"
+kind = "typo"
+argv = ["triage", "--jsno"]
+expected_intent = "triage"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-02-traige-verb"
+kind = "typo"
+argv = ["traige", "--json"]
+expected_intent = "triage"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-03-capabilites-verb"
+kind = "typo"
+argv = ["capabilites", "--json"]
+expected_intent = "capabilities"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-04-breif-stand"
+kind = "typo"
+argv = ["breif", "stand", "STAND-1"]
+expected_intent = "brief stand"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-05-cliam-show"
+kind = "typo"
+argv = ["cliam", "show", "C-1"]
+expected_intent = "claim show"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-06-claim-shwo"
+kind = "typo"
+argv = ["claim", "shwo", "C-1"]
+expected_intent = "claim show"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-07-data-catlog"
+kind = "typo"
+argv = ["data", "catlog"]
+expected_intent = "data catalog"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-08-ledgre-head"
+kind = "typo"
+argv = ["ledgre", "head"]
+expected_intent = "ledger head"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-09-forcast-due"
+kind = "typo"
+argv = ["forcast", "due"]
+expected_intent = "forecast due"
+expected_refusal = 110
+
+[[probe]]
+id = "typo-10-untis-cards"
+kind = "typo"
+argv = ["untis", "cards"]
+expected_intent = "units cards"
+expected_refusal = 110
+
+# ---- 10 alias probes (canonical verb runs + stderr hint names canonical) ----
+
+[[probe]]
+id = "alias-01-claim-show-card-flag"
+kind = "alias"
+argv = ["claim", "show", "--card"]
+alias_token = "--card"
+expected_intent = "claim show"
+
+[[probe]]
+id = "alias-02-status-to-triage"
+kind = "alias"
+argv = ["status"]
+alias_token = "status"
+expected_intent = "triage"
+
+[[probe]]
+id = "alias-03-caps-to-capabilities"
+kind = "alias"
+argv = ["caps"]
+alias_token = "caps"
+expected_intent = "capabilities"
+
+[[probe]]
+id = "alias-04-docs-to-robot-docs"
+kind = "alias"
+argv = ["docs"]
+alias_token = "docs"
+expected_intent = "robot-docs guide"
+
+[[probe]]
+id = "alias-05-stand-brief-to-brief-stand"
+kind = "alias"
+argv = ["stand-brief"]
+alias_token = "stand-brief"
+expected_intent = "brief stand"
+
+[[probe]]
+id = "alias-06-why-to-claim-why"
+kind = "alias"
+argv = ["why"]
+alias_token = "why"
+expected_intent = "claim why"
+
+[[probe]]
+id = "alias-07-catalog-to-data-catalog"
+kind = "alias"
+argv = ["catalog"]
+alias_token = "catalog"
+expected_intent = "data catalog"
+
+[[probe]]
+id = "alias-08-head-to-ledger-head"
+kind = "alias"
+argv = ["head"]
+alias_token = "head"
+expected_intent = "ledger head"
+
+[[probe]]
+id = "alias-09-due-to-forecast-due"
+kind = "alias"
+argv = ["due"]
+alias_token = "due"
+expected_intent = "forecast due"
+
+[[probe]]
+id = "alias-10-cards-to-units-cards"
+kind = "alias"
+argv = ["cards"]
+alias_token = "cards"
+expected_intent = "units cards"
+
+# ---- 10 id probes (missing typed ID -> 110/2 + id_discovery fix_cmd) ----
+
+[[probe]]
+id = "id-01-brief-stand-missing"
+kind = "id"
+argv = ["brief", "stand"]
+arg_name = "<stand>"
+expected_id_kind = "StandId"
+expected_intent = "forest inventory show"
+expected_refusal = 110
+
+[[probe]]
+id = "id-02-claim-show-missing"
+kind = "id"
+argv = ["claim", "show"]
+arg_name = "<id>"
+expected_id_kind = "ClaimId"
+expected_intent = "claim refclass list"
+expected_refusal = 110
+
+[[probe]]
+id = "id-03-claim-why-missing"
+kind = "id"
+argv = ["claim", "why"]
+arg_name = "<claim>"
+expected_id_kind = "ClaimId"
+expected_intent = "claim refclass list"
+expected_refusal = 110
+
+[[probe]]
+id = "id-04-brief-tract-missing"
+kind = "id"
+argv = ["brief", "tract"]
+arg_name = "<tract>"
+expected_id_kind = "TractId"
+expected_intent = "landbase inspect"
+expected_refusal = 110
+
+[[probe]]
+id = "id-05-brief-basket-missing"
+kind = "id"
+argv = ["brief", "basket"]
+arg_name = "<basket>"
+expected_id_kind = "BasketId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "id-06-brief-portfolio-missing"
+kind = "id"
+argv = ["brief", "portfolio"]
+arg_name = "<portfolio>"
+expected_id_kind = "PortfolioId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "id-07-brief-plan-missing"
+kind = "id"
+argv = ["brief", "plan"]
+arg_name = "<plan>"
+expected_id_kind = "PlanDigest"
+expected_intent = "triage"
+expected_refusal = 110
+
+[[probe]]
+id = "id-08-brief-sale-missing"
+kind = "id"
+argv = ["brief", "sale"]
+arg_name = "<sale>"
+expected_id_kind = "SaleId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "id-09-landbase-inspect-missing"
+kind = "id"
+argv = ["landbase", "inspect"]
+arg_name = "<landbase>"
+expected_id_kind = "LandbaseId"
+expected_intent = "data catalog"
+expected_refusal = 110
+
+[[probe]]
+id = "id-10-forest-regime-explain-missing"
+kind = "id"
+argv = ["forest", "regime", "explain"]
+arg_name = "<column_id>"
+expected_id_kind = "RegimeColumnId"
+expected_intent = "forest regime treatments"
+expected_refusal = 110
+
+# ---- 10 prefix probes (wrong typed-ID prefix -> 110/2 + discovery fix_cmd) ----
+
+[[probe]]
+id = "prefix-01-orient-brief-stand-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "stand", "CLM-0001"]
+arg_name = "<stand>"
+expected_id_kind = "StandId"
+expected_intent = "forest inventory show"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-02-brief-tract-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "tract", "STAND-0001"]
+arg_name = "<tract>"
+expected_id_kind = "TractId"
+expected_intent = "landbase inspect"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-03-brief-basket-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "basket", "STAND-0001"]
+arg_name = "<basket>"
+expected_id_kind = "BasketId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-04-brief-portfolio-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "portfolio", "BSK-0001"]
+arg_name = "<portfolio>"
+expected_id_kind = "PortfolioId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-05-brief-plan-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "plan", "SALE-0001"]
+arg_name = "<plan>"
+expected_id_kind = "PlanDigest"
+expected_intent = "triage"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-06-brief-sale-wrong-prefix"
+kind = "prefix"
+argv = ["brief", "sale", "PLAN-0001"]
+arg_name = "<sale>"
+expected_id_kind = "SaleId"
+expected_intent = "world list"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-07-claim-show-wrong-prefix"
+kind = "prefix"
+argv = ["claim", "show", "STAND-0001"]
+arg_name = "<id>"
+expected_id_kind = "ClaimId"
+expected_intent = "claim refclass list"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-08-claim-why-wrong-prefix"
+kind = "prefix"
+argv = ["claim", "why", "LB-0001"]
+arg_name = "<claim>"
+expected_id_kind = "ClaimId"
+expected_intent = "claim refclass list"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-09-landbase-inspect-wrong-prefix"
+kind = "prefix"
+argv = ["landbase", "inspect", "CLM-0001"]
+arg_name = "<landbase>"
+expected_id_kind = "LandbaseId"
+expected_intent = "data catalog"
+expected_refusal = 110
+
+[[probe]]
+id = "prefix-10-regime-explain-wrong-prefix"
+kind = "prefix"
+argv = ["forest", "regime", "explain", "STAND-0001"]
+arg_name = "<column_id>"
+expected_id_kind = "RegimeColumnId"
+expected_intent = "forest regime treatments"
+expected_refusal = 110
+
+# ---- 10 var probes (unknown FFOREST_* env var -> stderr names nearest registered var) ----
+
+[[probe]]
+id = "var-01-wrld"
+kind = "var"
+env_var = "FFOREST_WRLD"
+expected_intent = "FFOREST_WORLD"
+
+[[probe]]
+id = "var-02-jsno"
+kind = "var"
+env_var = "FFOREST_JSNO"
+expected_intent = "FFOREST_JSON"
+
+[[probe]]
+id = "var-03-ndjsno"
+kind = "var"
+env_var = "FFOREST_NDJSNO"
+expected_intent = "FFOREST_NDJSON"
+
+[[probe]]
+id = "var-04-colr"
+kind = "var"
+env_var = "FFOREST_COLR"
+expected_intent = "FFOREST_COLOR"
+
+[[probe]]
+id = "var-05-stroe"
+kind = "var"
+env_var = "FFOREST_STROE"
+expected_intent = "FFOREST_STORE"
+
+[[probe]]
+id = "var-06-hmoe"
+kind = "var"
+env_var = "FFOREST_HMOE"
+expected_intent = "FFOREST_HOME"
+
+[[probe]]
+id = "var-07-proflie"
+kind = "var"
+env_var = "FFOREST_PROFLIE"
+expected_intent = "FFOREST_PROFILE"
+
+[[probe]]
+id = "var-08-asof"
+kind = "var"
+env_var = "FFOREST_ASOF"
+expected_intent = "FFOREST_AS_OF"
+
+[[probe]]
+id = "var-09-tenat"
+kind = "var"
+env_var = "FFOREST_TENAT"
+expected_intent = "FFOREST_TENANT"
+
+[[probe]]
+id = "var-10-worldd"
+kind = "var"
+env_var = "FFOREST_WORLDD"
+expected_intent = "FFOREST_WORLD"

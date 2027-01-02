@@ -667,9 +667,23 @@ const NETWORK: &[&str] = &[
     "transport '",
 ];
 
+/// What git sets for a hook (and a caller may export) to name one repository. A command aimed at another repository
+/// with `-C` still obeys them, so a fixture's `git add` would stage into the caller's index.
+const ONE_REPOSITORY: [&str; 6] = [
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_WORK_TREE",
+];
+
 impl Git {
     pub fn cmd(&self) -> Command {
         let mut c = Command::new("git");
+        for name in ONE_REPOSITORY {
+            c.env_remove(name);
+        }
         c.env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")

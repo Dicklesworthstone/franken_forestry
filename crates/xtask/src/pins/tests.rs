@@ -1252,3 +1252,15 @@ fn real_tree_offline_ff_sim_00_unchecked_and_passes_p1() {
     );
     assert_eq!(o.exit(), 5);
 }
+
+#[test]
+fn git_commands_ignore_the_callers_repository() {
+    let cmd = Git::default().cmd();
+    for name in ONE_REPOSITORY {
+        assert!(
+            cmd.get_envs()
+                .any(|(key, value)| key == name && value.is_none()),
+            "{name}"
+        );
+    }
+}

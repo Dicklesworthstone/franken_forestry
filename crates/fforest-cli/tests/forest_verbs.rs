@@ -2006,9 +2006,7 @@ fn process_evidence_cut_rejects_a_valid_cas_object_with_the_wrong_schema() {
         CELL_EVID,
         sim_world_obj(),
         StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-                evidence: Digest32([0xee; 32]),
-            },
+            storage_model: StorageModel::for_host(Digest32([0xee; 32])),
             ..Default::default()
         },
     )
@@ -2668,9 +2666,7 @@ fn inventory_verbs_append_evidence_to_cell_evid() {
         dir.path(),
         world.clone(),
         StoreOptions {
-            storage_model: fforest_ledger::ledger::store::StorageModel::RecordedExt4LinuxX86_64 {
-                evidence,
-            },
+            storage_model: fforest_ledger::ledger::store::StorageModel::for_host(evidence),
             ..Default::default()
         },
         rec1_digest,

@@ -1139,9 +1139,7 @@ mod tests {
 
     fn write_opts() -> StoreOptions {
         StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-                evidence: Digest32([0xee; 32]),
-            },
+            storage_model: StorageModel::for_host(Digest32([0xee; 32])),
             ..StoreOptions::default()
         }
     }

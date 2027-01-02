@@ -213,16 +213,39 @@ impl CasStore {
         root: Digest32,
         max_payload_len: u64,
     ) -> Result<CasObject, StoreError> {
+        let object = self.push_tree(root, max_payload_len)?;
+        self.flush()?;
+        Ok(object)
+    }
+    /// The first half of [`Self::ensure_durable`], for a caller with many roots: verify one tree and push its objects.
+    /// Nothing is durable, and nothing may be acknowledged, before [`Self::flush`] returns.
+    pub(crate) fn push_tree(
+        &self,
+        root: Digest32,
+        max_payload_len: u64,
+    ) -> Result<CasObject, StoreError> {
+        self.quarantining(|| {
+            let tree = cas::verify_tree(root, max_payload_len, |id, max| self.read_object(id, max))
+                .map_err(map_verify)?;
+            self.push_objects(&tree.objects)?;
+            Ok(tree.object)
+        })
+    }
+    /// Make everything pushed so far durable.
+    pub(crate) fn flush(&self) -> Result<(), StoreError> {
+        self.quarantining(|| {
+            sync_directory(&self.directory)?;
+            sync_directory(&self.base)
+        })
+    }
+    fn quarantining<T>(
+        &self,
+        operation: impl FnOnce() -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
         if !self.is_writable() {
             return Err(StoreError::Unwritable);
         }
-        let result = (|| {
-            let tree = cas::verify_tree(root, max_payload_len, |id, max| self.read_object(id, max))
-                .map_err(map_verify)?;
-            self.sync_descendants(&tree.objects, root)?;
-            self.sync_object(root)?;
-            Ok(tree.object)
-        })();
+        let result = operation();
         if matches!(result, Err(StoreError::Io { .. })) {
             self.unwritable.store(true, Ordering::Relaxed);
         }
@@ -331,8 +354,8 @@ impl CasStore {
             if previous != plan.object {
                 return Err(CasError::Node("existing root has different content").into());
             }
-            self.sync_descendants(&tree.objects, plan.object.root)?;
-            self.sync_object(plan.object.root)?;
+            self.push_objects(&tree.objects)?;
+            self.flush()?;
             return Ok(previous);
         }
         for object in &mut staged {
@@ -351,7 +374,12 @@ impl CasStore {
                     }
                 })
                 .map_err(map_verify)?;
-                self.sync_descendants(&tree.objects, plan.object.root)?;
+                // Reused content may have been left by an interrupted publisher. Make
+                // its durability explicit before exposing a new referencing root.
+                let mut descendants = tree.objects;
+                descendants.remove(&plan.object.root);
+                self.push_objects(&descendants)?;
+                self.flush()?;
             }
             if self.contains(node.digest)? {
                 let existing = self.read_object(node.digest, cas::MAX_NODE_SIZE)?;
@@ -367,23 +395,14 @@ impl CasStore {
         Ok(plan.object)
     }
 
-    fn sync_descendants(
-        &self,
-        objects: &BTreeSet<Digest32>,
-        root: Digest32,
-    ) -> Result<(), StoreError> {
-        // Reused content may have been left by an interrupted publisher. Make
-        // its durability explicit before exposing a new referencing root.
+    fn push_objects(&self, objects: &BTreeSet<Digest32>) -> Result<(), StoreError> {
         for id in objects {
-            if *id != root {
-                self.sync_object(*id)?;
-            }
+            self.push_object(*id)?;
         }
-        sync_directory(&self.directory)?;
-        sync_directory(&self.base)
+        Ok(())
     }
 
-    fn sync_object(&self, id: Digest32) -> Result<(), StoreError> {
+    fn push_object(&self, id: Digest32) -> Result<(), StoreError> {
         let path = self.object_path(id);
         #[cfg(test)]
         if let Some(remaining) = self.fail_sync_after.get() {
@@ -396,10 +415,9 @@ impl CasStore {
             }
             self.fail_sync_after.set(Some(remaining - 1));
         }
-        File::open(&path)
-            .and_then(|file| file.sync_all())
-            .map_err(|e| io_error("sync existing object", &path, e))?;
-        sync_directory(path.parent().expect("CAS shard"))
+        push(&path, &self.directory).map_err(|e| io_error("sync existing object", &path, e))?;
+        let shard = path.parent().expect("CAS shard");
+        push(shard, &self.directory).map_err(|e| io_error("sync directory", shard, e))
     }
 
     fn stage(
@@ -595,6 +613,22 @@ fn ensure_directory(path: &Path) -> Result<(), StoreError> {
         }
         Err(e) => Err(io_error("create directory", path, e)),
     }
+}
+/// Start making `path` durable; a sync of `flushed` must follow. Linux finishes here, where fsync also flushes the
+/// drive and costs little when nothing changed. On macOS every full sync flushes the drive, in milliseconds, so the
+/// one on `flushed` serves for all its volume; only a path on another volume gets its own.
+fn push(path: &Path, flushed: &Path) -> io::Result<()> {
+    let file = File::open(path)?;
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if file.metadata()?.dev() == fs::metadata(flushed)?.dev() {
+            return crate::ledger::apfs::push(&file);
+        }
+    }
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    let _ = flushed;
+    file.sync_all()
 }
 fn sync_directory(path: &Path) -> Result<(), StoreError> {
     File::open(path)

@@ -129,7 +129,7 @@ fn store_options_from_env(writable: bool) -> Result<StoreOptions, Failure> {
     {
         let evidence = parse_digest(&hex)?;
         return Ok(StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence },
+            storage_model: StorageModel::for_host(evidence),
             ..StoreOptions::default()
         });
     }

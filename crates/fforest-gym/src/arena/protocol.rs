@@ -440,13 +440,13 @@ impl<C: SealerClock> SealerService<C> {
         let cas = CasStore::open(&layout.store_dir)
             .map_err(|_| Refusal::at(REF_245, "sealer.cas.open").expect("245"))?;
 
-        // Open CELL-GYM through BD-082's dedicated sealer-owned writer when on admitted ext4.
+        // Open CELL-GYM through BD-082's dedicated sealer-owned writer when its storage is admitted.
         let world = WorldKind::Shadow {
             tenant: TenantId::new("sealer-cell-gym").expect("valid tenant"),
         };
-        let evidence = Digest32::derive("FFOREST-SEALER-CELL-GYM-1", b"m0-sealer-ext4");
+        let evidence = Digest32::derive("FFOREST-SEALER-CELL-GYM-1", b"m0-sealer");
         let opts = StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence },
+            storage_model: StorageModel::for_host(evidence),
             ..StoreOptions::default()
         };
         let (journal, journal_head) = match CellJournal::open_sealer(&layout.store_dir, world, opts)

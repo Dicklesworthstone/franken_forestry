@@ -526,6 +526,7 @@ dependencies = [
  "fforest-core",
  "fforest-runtime",
  "fforest-verify",
+ "nix",
 ]
 
 [[package]]

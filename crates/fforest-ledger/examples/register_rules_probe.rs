@@ -47,9 +47,7 @@ fn open_reg(dir: &Path, clock: TimeBounds) -> FcstRegistry {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).unwrap();
     let opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: EXT4_EVIDENCE,
-        },
+        storage_model: StorageModel::for_host(EXT4_EVIDENCE),
         ..StoreOptions::default()
     };
     let mut reg = FcstRegistry::open(dir, public_real_world(), opts).unwrap();

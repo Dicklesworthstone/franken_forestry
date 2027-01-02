@@ -103,11 +103,9 @@ fn sample_forecaster(tools_byte: u8) -> ForecasterIdentity {
     )
 }
 
-fn writable_ext4_options(custom_required: BTreeSet<u16>) -> StoreOptions {
+fn writable_options(custom_required: BTreeSet<u16>) -> StoreOptions {
     StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0x77; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0x77; 32])),
         author_required_custom_kinds: custom_required,
         ..StoreOptions::default()
     }
@@ -121,7 +119,7 @@ fn try_open_writable(
     let world = WorldKind::Shadow {
         tenant: TenantId::new("syn-bd065").unwrap(),
     };
-    let j = CellJournal::open(dir, cell, world, writable_ext4_options(custom_required)).ok()?;
+    let j = CellJournal::open(dir, cell, world, writable_options(custom_required)).ok()?;
     j.check_write_admission().ok()?;
     Some(j)
 }
@@ -257,7 +255,7 @@ fn assert_missing_author_235(
         refusal.where_().as_str()
     );
 
-    // 2. When running on admitted Linux ext4 (e.g. rch workers), also assert live CellJournal::append
+    // 2. When running on admitted storage, also assert live CellJournal::append
     // refuses 235 and leaves the committed head completely unchanged.
     if let Some(mut journal) = try_open_writable(&dir, cell, custom_required) {
         let genesis = journal.genesis().unwrap();

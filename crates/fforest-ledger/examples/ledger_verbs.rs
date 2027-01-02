@@ -65,13 +65,13 @@ fn main() -> ExitCode {
         tenant: TenantId::new("syn-bd070-probe").unwrap(),
     };
     let opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence: EVIDENCE },
+        storage_model: StorageModel::for_host(EVIDENCE),
         ..StoreOptions::default()
     };
 
     let mut all_ok = true;
 
-    // 1. act digest (works on every OS without ext4 writes)
+    // 1. act digest (works on every OS, without writes)
     let (hpk, hkey_id) = fforest_ledger::humanact::synthetic_keypair(&HUMAN_SEED);
     let actor = Principal::Human {
         person: PersonId::new("owner-01").unwrap(),
@@ -277,7 +277,7 @@ fn main() -> ExitCode {
         gym_err.exit,
     );
 
-    // 4. Write-path checks if ext4 Linux x86_64 storage is admitted.
+    // 4. Write-path checks if the storage is admitted.
     if let Ok(mut j_evid) = CellJournal::open(&scratch, CELL_EVID, world.clone(), opts.clone())
         && j_evid.check_write_admission().is_ok()
     {

@@ -283,12 +283,6 @@ pub const WITHHELD: &[(&str, &str, &str, &str)] = &[
         "GitPin.tree: the owner's tree id (B3D-WP-00-31 (2), B3D-WP-02a-28)",
     ),
     (
-        "FF-NIX-00",
-        "Consume",
-        "Main",
-        "Pin::CratesIo.exact: the owner's M0-freeze pin (B3D-WP-00-46)",
-    ),
-    (
         "FF-ED25519-00",
         "Consume",
         "Main",

@@ -1113,9 +1113,7 @@ fn forecast_m0_adapters_call_verbs() {
     let t = |days: i64| ForestTime::from_micros((1_767_225_600 + days * 86_400) * 1_000_000);
     let evidence_hex = Digest32([0xee; 32]).to_hex();
     let write_opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0xee; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0xee; 32])),
         ..StoreOptions::default()
     };
     let public_world = WorldKind::Real {
@@ -1547,9 +1545,7 @@ fn forecast_trust_boundaries_clock_principal_procedure_and_info_set() {
     let t = |days: i64| ForestTime::from_micros((1_767_225_600 + days * 86_400) * 1_000_000);
     let evidence_hex = Digest32([0xee; 32]).to_hex();
     let write_opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0xee; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0xee; 32])),
         ..StoreOptions::default()
     };
     let shadow_world = WorldKind::Shadow {

@@ -10,8 +10,8 @@
 //! (direct and through a re-export), S0/K I/O (env, fs aliased, net, test-only network, production fixture read),
 //! the four B3D-WP-00-33 predicates as planted and clean pairs (fixture reads; entropy providers; build scripts;
 //! threads, whose clean side is fforest-runtime), the three fforest-claim capability paths (planted and clean), and
-//! fsqlite, nix, Ed25519 and fnx confinement (planted and clean). FF-NIX-00 and FF-ED25519-00 are fixture rows (the
-//! lock has none yet); fnx runs against the real FF-NX-00 row.
+//! fsqlite, nix, Ed25519 and fnx confinement (planted and clean). FF-ED25519-00 is a fixture row (the lock has none
+//! yet); nix and fnx run against the real FF-NIX-00 and FF-NX-00 rows.
 //!
 //! Each step prints one `CAPS-E2E <json>` line; `bash e2e/check_caps.sh` collects them into
 //! `${E2E_LOG_DIR:-target/e2e}/check_caps.ndjson`. `input_sha256` is the SHA-256 over the case's fixture files
@@ -263,7 +263,7 @@ const FSQLITE_REFUSED: &[&str] = &[
     "ingest/crates/fforest-ingest/src/mirror.rs:3: `fsqlite::Connection::open_in_memory` (written `sql::Connection::open_in_memory`) in fforest-ingest::mirror (V): confined:FF-SQL-00",
 ];
 const NIX_REFUSED: &[&str] = &[
-    "crates/fforest-gym/src/arena.rs:2: `nix::unistd::getpid` (written `nix::unistd::getpid`) in fforest-gym::arena (E): confined:FF-NIX-00: outside its confined_to [fforest-gym::peer]",
+    "crates/fforest-gym/src/arena.rs:2: `nix::unistd::getpid` (written `nix::unistd::getpid`) in fforest-gym::arena (E): confined:FF-NIX-00: outside its confined_to [fforest-gym::peer, fforest-ledger::ledger::apfs]",
 ];
 const ED25519_REFUSED: &[&str] = &[
     "crates/fforest-ledger/src/store.rs:2: `ed25519-dalek::VerifyingKey::from_bytes` (written `ed25519_dalek::VerifyingKey::from_bytes`) in fforest-ledger::store (S1): confined:FF-ED25519-00: outside its confined_to [fforest-gym::arena, fforest-ledger::witness, fforest-ledger::humanact, fforest-ledger::recovery_drill]",

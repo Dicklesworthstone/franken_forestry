@@ -60,9 +60,7 @@ fn run_drill() -> Value {
         tenant: TenantId::new("syn-bd652-drill").unwrap(),
     };
     let opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0x5E; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0x5E; 32])),
         ..StoreOptions::default()
     };
     let cut = ForestTime::from_micros(1_780_000_000_000_000);

@@ -663,7 +663,6 @@ fn unknown_fields_listed() {
     for id in [
         "FF-SIM-00",
         "FF-FA-00",
-        "FF-NIX-00",
         "FF-ED25519-00",
         "FF-ORA-CURL",
         "FF-ORA-FVS",
@@ -694,6 +693,7 @@ fn row_set_matches_decision() {
             k("FF-SQL-00", Consume, Ingest),
             k("FF-SIM-00", Lift, Main),
             k("FF-SIM-00", Lift, Ingest),
+            k("FF-NIX-00", Consume, Main),
             k("FF-MCP-00", Consume, Mcp),
         ]
     );
@@ -744,12 +744,13 @@ fn exit_condition_by_closure() {
 fn licence_ruling_null() {
     for r in &real().foundations {
         assert_eq!(r.licence_ruling, None, "{}", r.label());
-        assert_eq!(
-            r.licence_text_header,
-            "MIT License (with OpenAI/Anthropic Rider)",
-            "{}",
-            r.label()
-        );
+        // nix is the one row from outside the suite; its LICENSE has no rider.
+        let header = if r.id == "FF-NIX-00" {
+            "The MIT License (MIT)"
+        } else {
+            "MIT License (with OpenAI/Anthropic Rider)"
+        };
+        assert_eq!(r.licence_text_header, header, "{}", r.label());
     }
 }
 
@@ -821,14 +822,33 @@ fn golden_ff_ed25519_00_round_trips() {
 
 #[test]
 fn ff_nix_00_absent_until_owner_pin() {
-    // FF-SIM-00's Lift rows are in (the owner's pin is on FrankenSim's `main`, approved 2026-12-01); these still wait.
+    // FF-SIM-00's Lift rows are in (the owner's pin is on FrankenSim's `main`, approved 2026-12-01), and so is
+    // FF-NIX-00 (approved 2027-01-02); these still wait.
     for r in &real().foundations {
         assert!(
-            !["FF-NIX-00", "FF-ED25519-00", "FF-FA-00"].contains(&r.id.as_str()),
+            !["FF-ED25519-00", "FF-FA-00"].contains(&r.id.as_str()),
             "{}",
             r.label()
         );
     }
+}
+
+#[test]
+fn ff_nix_00_is_what_the_owner_approved() {
+    let lock = real();
+    let nix: Vec<_> = lock
+        .foundations
+        .iter()
+        .filter(|r| r.id == "FF-NIX-00")
+        .collect();
+    assert_eq!(nix.len(), 1);
+    assert_eq!(nix[0].crates, ["nix"]);
+    assert_eq!(nix[0].features, ["fs", "socket", "user"]);
+    assert_eq!(
+        nix[0].confined_to,
+        ["fforest-gym::peer", "fforest-ledger::ledger::apfs"]
+    );
+    assert!(matches!(&nix[0].pin, Pin::CratesIo { exact } if exact == "=0.31.4"));
 }
 
 #[test]

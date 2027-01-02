@@ -7,8 +7,9 @@
 //!
 //! Storage admission is explicit input from the caller's recorded storage
 //! model. This module also checks the observed mount, but does not manufacture
-//! a gate receipt or runtime capability. Linux x86_64 ext4 is implemented;
-//! other models, including APFS pending a full-sync adapter, remain read-only.
+//! a gate receipt or runtime capability. Linux x86_64 ext4 and Apple silicon
+//! macOS APFS are implemented; every other platform remains read-only. Each
+//! sync is `File::sync_all`, which on macOS is `fcntl(F_FULLFSYNC)`.
 //! No function reads a clock, obtains entropy, spawns a thread or a process.
 //!
 //! Append requires an additional semantic guard under the writer lock. The
@@ -67,6 +68,36 @@ pub enum StorageModel {
     RecordedApfsDarwinAarch64 {
         evidence: Digest32,
     },
+}
+
+impl StorageModel {
+    /// The implemented model for the platform this program was built for, with the caller's recorded evidence.
+    /// Naming a model admits nothing by itself: the observed mounts must match it at every write.
+    pub fn for_host(evidence: Digest32) -> Self {
+        if cfg!(target_os = "macos") {
+            Self::RecordedApfsDarwinAarch64 { evidence }
+        } else {
+            Self::RecordedExt4LinuxX86_64 { evidence }
+        }
+    }
+
+    /// The filesystem type this model admits, when this build implements it and evidence is named.
+    fn admitted_filesystem(self) -> Option<&'static str> {
+        let (kind, implemented, evidence) = match self {
+            Self::ReadOnly => return None,
+            Self::RecordedExt4LinuxX86_64 { evidence } => (
+                "ext4",
+                cfg!(all(target_os = "linux", target_arch = "x86_64")),
+                evidence,
+            ),
+            Self::RecordedApfsDarwinAarch64 { evidence } => (
+                "apfs",
+                cfg!(all(target_os = "macos", target_arch = "aarch64")),
+                evidence,
+            ),
+        };
+        (implemented && evidence != Digest32([0; 32])).then_some(kind)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -164,7 +195,7 @@ impl StoreError {
             locator: None,
         }
     }
-    fn io(context: &str, error: io::Error) -> Self {
+    pub(super) fn io(context: &str, error: io::Error) -> Self {
         Self::unwritable(format!("{context}: {error}"))
     }
 }
@@ -429,24 +460,22 @@ impl CellJournal {
         self.require_storage(false)?;
         let cas = self.base.join("cas");
         check_directory_if_present(&cas)?;
-        #[cfg(target_os = "linux")]
+        if let Some(kind) = self.options.storage_model.admitted_filesystem()
+            && self.cas_tree_admitted(&cas, kind)?
         {
-            #[cfg(test)]
-            let mountinfo = match &self.cas_mountinfo {
-                Some(value) => value.clone(),
-                None => fs::read_to_string("/proc/self/mountinfo")
-                    .map_err(|e| StoreError::io("inspect CAS staging admission", e))?,
-            };
-            #[cfg(not(test))]
-            let mountinfo = fs::read_to_string("/proc/self/mountinfo")
-                .map_err(|e| StoreError::io("inspect CAS staging admission", e))?;
-            if cas_mounts_admitted(&cas, &mountinfo) {
-                return Ok(());
-            }
+            return Ok(());
         }
         Err(StoreError::unwritable(
             "CAS contains a mount outside the recorded storage model",
         ))
+    }
+
+    fn cas_tree_admitted(&self, cas: &Path, kind: &str) -> Result<bool, StoreError> {
+        #[cfg(test)]
+        if let Some(mountinfo) = &self.cas_mountinfo {
+            return Ok(cas_mounts_admitted(cas, mountinfo, kind));
+        }
+        observed_tree_admitted(cas, kind)
     }
 
     fn cell_dir(&self) -> PathBuf {
@@ -470,32 +499,26 @@ impl CellJournal {
                 "cell requires recovery after an interrupted or failed write",
             ));
         }
-        match self.options.storage_model {
-            StorageModel::RecordedExt4LinuxX86_64 { evidence }
-                if cfg!(all(target_os = "linux", target_arch = "x86_64"))
-                    && evidence != Digest32([0; 32]) =>
-            {
-                let paths = [
-                    self.base.clone(),
-                    self.base.join("ledger"),
-                    self.cell_dir(),
-                    self.segments_dir(),
-                    self.cell_dir().join("orphans"),
-                    self.cell_dir().join("writer.lock"),
-                    self.head_path(),
-                ];
-                let mut admitted = true;
-                for path in paths {
-                    if observed_filesystem(&path)?.as_deref() != Some("ext4") {
-                        admitted = false;
-                        break;
-                    }
-                }
-                if admitted {
-                    return Ok(());
+        if let Some(kind) = self.options.storage_model.admitted_filesystem() {
+            let paths = [
+                self.base.clone(),
+                self.base.join("ledger"),
+                self.cell_dir(),
+                self.segments_dir(),
+                self.cell_dir().join("orphans"),
+                self.cell_dir().join("writer.lock"),
+                self.head_path(),
+            ];
+            let mut admitted = true;
+            for path in paths {
+                if observed_filesystem(&path)?.as_deref() != Some(kind) {
+                    admitted = false;
+                    break;
                 }
             }
-            _ => {}
+            if admitted {
+                return Ok(());
+            }
         }
         Err(StoreError::unwritable(
             "filesystem is outside the implemented recorded storage model",
@@ -1064,10 +1087,7 @@ impl CellJournal {
     ) -> Result<(), StoreError> {
         let dependencies = self.record_dependencies(initial)?;
         let cas = self.cas()?;
-        for root in dependencies.roots {
-            self.ensure_cas_durable(&cas, root)?;
-        }
-        Ok(())
+        self.ensure_cas_durable(&cas, &dependencies.roots)
     }
 
     fn record_dependencies(
@@ -1129,7 +1149,23 @@ impl CellJournal {
         })
     }
 
-    fn ensure_cas_durable(&self, cas: &CasStore, root: Digest32) -> Result<(), StoreError> {
+    /// Verify the closures of `roots` and re-establish their durability with one flush for all of them.
+    fn ensure_cas_durable(
+        &self,
+        cas: &CasStore,
+        roots: &BTreeSet<Digest32>,
+    ) -> Result<(), StoreError> {
+        if roots.is_empty() {
+            return Ok(());
+        }
+        for &root in roots {
+            self.push_cas_closure(cas, root)?;
+        }
+        cas.flush()
+            .map_err(|e| cas_error("flush CAS dependencies", e))
+    }
+
+    fn push_cas_closure(&self, cas: &CasStore, root: Digest32) -> Result<(), StoreError> {
         // Admission of the ledger directory cannot admit a child mount used
         // by CAS. Verify the entire tree and check every containing directory
         // and object mount before treating any fsync as durable storage.
@@ -1151,6 +1187,7 @@ impl CellJournal {
             );
             paths.insert(path);
         }
+        let admitted = self.options.storage_model.admitted_filesystem();
         for path in paths {
             #[cfg(test)]
             let filesystem = if let Some(mountinfo) = &self.cas_mountinfo {
@@ -1160,14 +1197,14 @@ impl CellJournal {
             };
             #[cfg(not(test))]
             let filesystem = observed_filesystem(&path)?;
-            if filesystem.as_deref() != Some("ext4") {
+            if admitted.is_none() || filesystem.as_deref() != admitted {
                 return Err(StoreError::unwritable(format!(
                     "CAS dependency path {} is outside the recorded storage model",
                     path.display()
                 )));
             }
         }
-        cas.ensure_durable(root, self.options.max_cas_payload_len)
+        cas.push_tree(root, self.options.max_cas_payload_len)
             .map(|_| ())
             .map_err(|e| cas_error(&format!("CAS dependency {}", root.to_hex()), e))
     }
@@ -1196,7 +1233,7 @@ impl CellJournal {
                 )));
             }
             if verified.insert(record.body) {
-                self.ensure_cas_durable(&cas, record.body)?;
+                self.push_cas_closure(&cas, record.body)?;
             }
             for &cite in &record.cites {
                 if let Some(target_record) = anchored.get(&cite) {
@@ -1219,9 +1256,13 @@ impl CellJournal {
                     )));
                 }
                 if verified.insert(cite) {
-                    self.ensure_cas_durable(&cas, cite)?;
+                    self.push_cas_closure(&cas, cite)?;
                 }
             }
+        }
+        if !verified.is_empty() {
+            cas.flush()
+                .map_err(|e| cas_error("flush CAS dependencies", e))?;
         }
         self.ensure_record_dependencies(cited_records)?;
         for record in records {
@@ -1836,7 +1877,8 @@ fn hash_file(path: &Path) -> Result<Digest32, StoreError> {
     }
 }
 
-/// Inspect Linux's mount table without shell commands or environment variables.
+/// The type of the filesystem that holds `path`, or `read-only`, without shell commands or environment variables:
+/// Linux's mount table, or what macOS answers for the path. Other platforms observe nothing.
 fn observed_filesystem(path: &Path) -> Result<Option<String>, StoreError> {
     #[cfg(target_os = "linux")]
     {
@@ -1844,13 +1886,37 @@ fn observed_filesystem(path: &Path) -> Result<Option<String>, StoreError> {
             .map_err(|e| StoreError::io("inspect filesystem admission", e))?;
         Ok(filesystem_from_mountinfo(path, &mountinfo))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        super::apfs::filesystem(path)
+    }
+    #[cfg(not(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64"))))]
     {
         let _ = path;
         Ok(None)
     }
 }
 
+/// Whether `cas` and every mount below it are writable filesystems of type `kind`.
+fn observed_tree_admitted(cas: &Path, kind: &str) -> Result<bool, StoreError> {
+    #[cfg(target_os = "linux")]
+    {
+        let mountinfo = fs::read_to_string("/proc/self/mountinfo")
+            .map_err(|e| StoreError::io("inspect CAS staging admission", e))?;
+        Ok(cas_mounts_admitted(cas, &mountinfo, kind))
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+        Ok(kind == super::apfs::APFS && super::apfs::mounts_admitted(cas)?)
+    }
+    #[cfg(not(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64"))))]
+    {
+        let _ = (cas, kind);
+        Ok(false)
+    }
+}
+
+#[cfg(any(target_os = "linux", test))]
 fn filesystem_from_mountinfo(path: &Path, mountinfo: &str) -> Option<String> {
     let mut best: Option<(usize, String)> = None;
     for line in mountinfo.lines() {
@@ -1885,8 +1951,9 @@ fn filesystem_from_mountinfo(path: &Path, mountinfo: &str) -> Option<String> {
     best.map(|(_, kind)| kind)
 }
 
-fn cas_mounts_admitted(cas: &Path, mountinfo: &str) -> bool {
-    if filesystem_from_mountinfo(cas, mountinfo).as_deref() != Some("ext4") {
+#[cfg(any(target_os = "linux", test))]
+fn cas_mounts_admitted(cas: &Path, mountinfo: &str, kind: &str) -> bool {
+    if filesystem_from_mountinfo(cas, mountinfo).as_deref() != Some(kind) {
         return false;
     }
     for line in mountinfo.lines() {
@@ -1900,7 +1967,7 @@ fn cas_mounts_admitted(cas: &Path, mountinfo: &str) -> bool {
             continue;
         };
         if mount.starts_with(cas)
-            && filesystem_from_mountinfo(&mount, mountinfo).as_deref() != Some("ext4")
+            && filesystem_from_mountinfo(&mount, mountinfo).as_deref() != Some(kind)
         {
             return false;
         }
@@ -1908,6 +1975,7 @@ fn cas_mounts_admitted(cas: &Path, mountinfo: &str) -> bool {
     true
 }
 
+#[cfg(any(target_os = "linux", test))]
 fn unescape_mount_path(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -1941,7 +2009,7 @@ mod tests {
     struct TestDir(PathBuf);
     impl TestDir {
         fn new() -> Self {
-            // ext4 scratch storage, not /tmp (which may be tmpfs). This is an
+            // The build disk, not /tmp (which may be tmpfs). This is an
             // integration fixture's model reference, not a production gate.
             let parent =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/ledger-store-tests");
@@ -1968,11 +2036,16 @@ mod tests {
         }
     }
 
+    /// The type a mount must have to be admitted here.
+    const HOST_FS: &str = if cfg!(target_os = "macos") {
+        "apfs"
+    } else {
+        "ext4"
+    };
+
     fn options() -> StoreOptions {
         StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-                evidence: Digest32([0x6d; 32]),
-            },
+            storage_model: StorageModel::for_host(Digest32([0x6d; 32])),
             ..StoreOptions::default()
         }
     }
@@ -1995,7 +2068,7 @@ mod tests {
                 assert!(store.records().unwrap().is_empty());
                 assert!(!dir.0.join("ledger").exists());
                 eprintln!(
-                    "read-only storage behavior verified; positive journal write cases require an observed ext4 Linux x86_64 fixture and were not exercised on this host"
+                    "read-only storage behavior verified; positive journal write cases require an admitted {HOST_FS} fixture and were not exercised on this host"
                 );
                 None
             }
@@ -2357,14 +2430,19 @@ mod tests {
     #[test]
     fn default_read_only_and_unsupported_models_never_provision() {
         let dir = TestDir::new();
-        for model in [
-            StorageModel::ReadOnly,
+        let other_platform = if cfg!(target_os = "macos") {
+            StorageModel::RecordedExt4LinuxX86_64 {
+                evidence: Digest32([1; 32]),
+            }
+        } else {
             StorageModel::RecordedApfsDarwinAarch64 {
                 evidence: Digest32([1; 32]),
-            },
-            StorageModel::RecordedExt4LinuxX86_64 {
-                evidence: Digest32([0; 32]),
-            },
+            }
+        };
+        for model in [
+            StorageModel::ReadOnly,
+            other_platform,
+            StorageModel::for_host(Digest32([0; 32])),
         ] {
             let mut store = CellJournal::open(
                 &dir.0,
@@ -3105,7 +3183,7 @@ mod tests {
             (cas_dir.clone(), "tmpfs", "rw"),
             (root_path.parent().unwrap().to_owned(), "nfs", "rw"),
             (root_path, "tmpfs", "rw"),
-            (leaf_path.parent().unwrap().to_owned(), "ext4", "ro"),
+            (leaf_path.parent().unwrap().to_owned(), HOST_FS, "ro"),
             (leaf_path, "nfs", "rw"),
         ];
         for (path, kind, options) in cases {
@@ -3116,7 +3194,7 @@ mod tests {
                 .replace('\\', "\\134")
                 .replace(' ', "\\040");
             store.cas_mountinfo = Some(format!(
-                "1 0 1:1 / / rw - ext4 disk rw\n2 1 1:2 / {mount} {options} - {kind} child {options}\n"
+                "1 0 1:1 / / rw - {HOST_FS} disk rw\n2 1 1:2 / {mount} {options} - {kind} child {options}\n"
             ));
             assert_eq!(code(store.check_write_admission().unwrap_err()), Some(245));
             let error = store
@@ -3141,7 +3219,7 @@ mod tests {
             .replace('\\', "\\134")
             .replace(' ', "\\040");
         staging.cas_mountinfo = Some(format!(
-            "1 0 1:1 / / rw - ext4 disk rw\n2 1 1:2 / {mount} rw - tmpfs tmpfs rw\n"
+            "1 0 1:1 / / rw - {HOST_FS} disk rw\n2 1 1:2 / {mount} rw - tmpfs tmpfs rw\n"
         ));
         assert_eq!(
             code(staging.check_write_admission().unwrap_err()),
@@ -3155,7 +3233,7 @@ mod tests {
             .replace('\\', "\\134")
             .replace(' ', "\\040");
         changed_mount.cas_mountinfo = Some(format!(
-            "1 0 1:1 / / rw - ext4 disk rw\n2 1 1:2 / {mount} rw - tmpfs tmpfs rw\n"
+            "1 0 1:1 / / rw - {HOST_FS} disk rw\n2 1 1:2 / {mount} rw - tmpfs tmpfs rw\n"
         ));
         assert_eq!(
             code(

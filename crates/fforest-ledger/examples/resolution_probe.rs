@@ -73,9 +73,7 @@ fn agent_author() -> Principal {
 
 fn opts() -> StoreOptions {
     StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: EXT4_EVIDENCE,
-        },
+        storage_model: StorageModel::for_host(EXT4_EVIDENCE),
         ..StoreOptions::default()
     }
 }

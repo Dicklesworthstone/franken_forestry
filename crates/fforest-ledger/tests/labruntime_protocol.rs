@@ -85,11 +85,9 @@ fn scratch_world() -> WorldKind {
     }
 }
 
-fn ext4_options() -> StoreOptions {
+fn writable_options() -> StoreOptions {
     StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0x6d; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0x6d; 32])),
         ..StoreOptions::default()
     }
 }
@@ -398,8 +396,8 @@ fn count_uncommitted_head_temps(base: &Path) -> usize {
 }
 
 fn init_journal_genesis(base: &Path) -> CommittedHead {
-    let mut journal =
-        CellJournal::open(base, CELL_PLAN, scratch_world(), ext4_options()).expect("open journal");
+    let mut journal = CellJournal::open(base, CELL_PLAN, scratch_world(), writable_options())
+        .expect("open journal");
     journal.genesis().expect("genesis head")
 }
 
@@ -490,8 +488,8 @@ where
         None
     };
 
-    let mut journal =
-        CellJournal::open(base, CELL_PLAN, scratch_world(), ext4_options()).expect("open journal");
+    let mut journal = CellJournal::open(base, CELL_PLAN, scratch_world(), writable_options())
+        .expect("open journal");
     let append_res = journal.append_observed(
         expected_head,
         &Anchor::default(),
@@ -523,7 +521,7 @@ where
 
     // Reopen fresh journal and run recovery (`BD-062`).
     let mut reopened =
-        CellJournal::open(base, CELL_PLAN, scratch_world(), ext4_options()).expect("reopen");
+        CellJournal::open(base, CELL_PLAN, scratch_world(), writable_options()).expect("reopen");
     let recovered = reopened.recover().expect("recover");
     let uncommitted_heads = count_uncommitted_head_temps(base);
 
@@ -629,11 +627,6 @@ mod labruntime {
 
     #[test]
     fn protocol_seeds_0_999() {
-        if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-            // StorageModel::RecordedExt4LinuxX86_64 requires Linux x86_64 ext4; on rch workers
-            // this always executes in full.
-            panic!("BD-074 full ledger protocol must run on Linux x86_64 ext4");
-        }
         let plan = make_plan();
         let (reference_ids, reference_digest) = compute_reference(&plan);
         let kernel = Arc::new(ToyKernel);
@@ -812,7 +805,7 @@ mod labruntime {
         );
         assert!(v.passed());
         let journal =
-            CellJournal::open(&base, CELL_PLAN, scratch_world(), ext4_options()).expect("open");
+            CellJournal::open(&base, CELL_PLAN, scratch_world(), writable_options()).expect("open");
         let records = journal.records().expect("records");
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].kind, RecordKind::Custom(CHECKPOINT_CUSTOM_KIND));

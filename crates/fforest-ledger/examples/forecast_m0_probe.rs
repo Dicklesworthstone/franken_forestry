@@ -185,9 +185,7 @@ fn open_store(store: &Path) -> FcstRegistry {
     fs::create_dir_all(store).unwrap();
     let keys = write_keys_toml(store);
     let opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0xee; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0xee; 32])),
         ..StoreOptions::default()
     };
     let mut reg = FcstRegistry::open(store, public_real_world(), opts).unwrap();

@@ -89,9 +89,7 @@ fn witness_keys() -> WitnessKeys {
 fn open_reg(dir: &Path, world: WorldKind) -> FcstRegistry {
     std::fs::create_dir(dir).expect("use a fresh scratch directory");
     let opts = StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: EXT4_EVIDENCE,
-        },
+        storage_model: StorageModel::for_host(EXT4_EVIDENCE),
         ..StoreOptions::default()
     };
     let mut reg = FcstRegistry::open(dir, world, opts).unwrap();

@@ -138,7 +138,7 @@ fn run(inputs: ImportInputs) -> ExitCode {
             return ExitCode::from(2);
         };
         StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence },
+            storage_model: StorageModel::for_host(evidence),
             ..StoreOptions::default()
         }
     } else {

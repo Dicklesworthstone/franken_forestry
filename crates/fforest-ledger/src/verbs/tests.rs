@@ -65,7 +65,7 @@ mod lib {
 
     fn write_opts() -> StoreOptions {
         StoreOptions {
-            storage_model: StorageModel::RecordedExt4LinuxX86_64 { evidence: EVIDENCE },
+            storage_model: StorageModel::for_host(EVIDENCE),
             ..StoreOptions::default()
         }
     }

@@ -14,6 +14,9 @@ use std::fmt;
 pub const FORMAT_VERSION: u16 = 1;
 pub const HEAD_BYTES: usize = 56;
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+#[path = "ledger/apfs.rs"]
+pub(crate) mod apfs;
 #[path = "ledger/guard.rs"]
 pub mod guard;
 #[path = "ledger/store.rs"]

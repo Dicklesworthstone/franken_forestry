@@ -11040,7 +11040,7 @@ retain bytes in CAS. Converging runtime ids never authorizes collapsing processe
 | FF-FK-00 | franken-kernel/-evidence/-decision | Pattern (via FF-AS-00) | main | `=0.7.0`, asupersync's | named by no forestry crate | OPEN-SUB-FK |
 | FF-SQL-00 | frankensqlite | Consume | ingest | `=0.5.1` | `fforest-geo::gpkg`, `fforest-ingest::sources` | M0 |
 | FF-SIM-00 | frankensim | Lift + Data + Worker | main, worker-fsim | `f2cc89fb856c8a187c5ff93f786ab399ffb9fa87` (local only; P-10 pending) + exported constellation sibling revs matching `Cargo.lock` [U: a constellation set that builds `--locked`] | §31.7 targets; `cards`; worker | M0 / M2 |
-| FF-NIX-00 | nix | Consume | main | exact crates.io pin, version set by the owner at the M0 freeze (B3D-LEAD-09); crates `nix`; features `user`, `socket` | `fforest-gym::peer` | M0 |
+| FF-NIX-00 | nix | Consume | main | `=0.31.4` (set by the owner 2027-01-02, B3D-LEAD-09); crates `nix`; features `user`, `socket` and `fs` | `fforest-gym::peer` (`user`, `socket`), `fforest-ledger::ledger::apfs` (`fs`, Apple silicon macOS only) | M0 |
 | FF-ED25519-00 | the Ed25519 crate the owner names | Consume | main | exact crates.io pin, crate and version set by the owner at the M0 freeze (B3D-WP-02b-03) | `fforest-gym::arena`, `fforest-ledger::witness`, `fforest-ledger::humanact`, the recovery drill (BD-652) | M0 |
 | FF-MCP-00 | fastmcp_rust | Consume | mcp | `=0.14.0` | `fforest-mcp` | M2 |
 | FF-FA-00 | FA | Worker (binary) | FA | git rev + binary digest + exit-table digest (§34.2; read `b91345bc593669140b3b748cac98781b3ece8c92`, local only; P-10 pending) | `fforest-fa-bridge` | M4 |
@@ -11051,7 +11051,9 @@ Allowlists are per closure (main permits FF-AS-00 lock deps, §30.6 suite rows, 
 OPEN-AUTH-1, plus an M0 Ed25519 crate row confined to `fforest-gym::arena`, `fforest-ledger::witness`,
 `fforest-ledger::humanact` and the recovery drill, and from M2 to `fforest-authd` (Sim and Shadow signing)
 and `fforest-authz` (verification only); peer credentials: an M0 `nix` row (features `user`, `socket`;
-getuid, getpeereid, SO_PEERCRED) confined to `fforest-gym::peer` and, from M2, `fforest-authd::peer`;
+getuid, getpeereid, SO_PEERCRED) confined to `fforest-gym::peer` and, from M2, `fforest-authd::peer`, whose feature
+`fs` (statfs, statvfs and fsync, for BD-062's APFS admission and batched durability) is confined to
+`fforest-ledger::ledger::apfs`;
 TIFF: P3A OPEN-GEO-TIFF). Ingest tools (unpinned tool → 526; outputs enter quarantine `Transferred`):
 
 | Need | Posture | Home | Known answer |

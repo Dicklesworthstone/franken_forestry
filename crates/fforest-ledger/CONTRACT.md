@@ -471,8 +471,10 @@ an orphan, or re-establishes durability with fsync. Bytes above the captured
 committed head remain uncommitted and untouched. Complete explicit dependency
 closure is required; unreferenced CAS objects are outside the check.
 
-Write operations require the recorded, observed ext4 Linux x86_64 storage model
-and a nonzero evidence reference. Other models remain read-only. Publication
+Write operations require a recorded storage model that matches the observed mounts, and a nonzero evidence
+reference: ext4 on Linux x86_64 or APFS on Apple silicon macOS. Other platforms, other filesystems and read-only
+mounts remain read-only. Each sync is `File::sync_all`, which on macOS is `fcntl(F_FULLFSYNC)`; re-establishing
+many existing CAS objects there pushes each with `fsync` and flushes the volume once before returning. Publication
 uses the permanent cell `writer.lock`, expected-head fencing, durable CAS,
 synced frames, atomic head rename and directory sync. An interrupted write
 quarantines its handle until local recovery. Immutable retries look up already
@@ -515,7 +517,8 @@ Other storage and codec refusals preserve their registered codes and exits.
 
 This work does not close M0, BD-064's complete acceptance evidence, or GATE-LEDGER-01. Read-only fixtures
 exercise the real reader/projection path on any filesystem; they do not admit a filesystem for production
-writes. Existing positive writer tests require the admitted ext4 Linux x86_64 fixture.
+writes. Positive writer tests require an admitted fixture: ext4 on Linux x86_64 or APFS on Apple silicon macOS. No
+crash or remount has been tested on either filesystem; BD-651 owns those fixtures and the storage-model record.
 
 Projections do not authenticate an external witness, establish wall-clock truth, supply cross-cell atomic
 snapshots, validate application-specific CAS body meaning, or replace domain admission guards. A caller

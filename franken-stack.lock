@@ -119,6 +119,19 @@ kind = "RemoteRef"
 remote = "https://github.com/Dicklesworthstone/frankensim.git"
 refname = "refs/heads/main"
 [[foundation]]
+id = "FF-NIX-00"
+repo = "nix"
+posture = "Consume"
+closure = "Main"
+crates = ["nix"]
+features = ["fs", "socket", "user"]
+confined_to = ["fforest-gym::peer", "fforest-ledger::ledger::apfs"]
+licence_text_header = "The MIT License (MIT)"
+exit_condition = "permanent"
+[foundation.pin]
+kind = "CratesIo"
+exact = "=0.31.4"
+[[foundation]]
 id = "FF-MCP-00"
 repo = "fastmcp_rust"
 posture = "Consume"

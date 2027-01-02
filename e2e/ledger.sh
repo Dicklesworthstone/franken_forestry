@@ -90,11 +90,12 @@ with (log_dir / "ledger.ndjson").open("w") as evidence:
             admission = subprocess.run([executable, "init", str(admitted), fixture_evidence], capture_output=True, text=True, timeout=30)
             if admission.returncode == 5:
                 decode(admission, 5, 245)
-                emit("storage-admission", verdict="skip", reason="write cases require observed ext4 on Linux x86_64", code=245, exit_code=5)
+                emit("storage-admission", verdict="skip", reason="write cases require ext4 on Linux x86_64 or APFS on Apple silicon macOS", code=245, exit_code=5)
                 sys.exit(5)
             head = decode(admission)
             assert int(head["epoch"]) == 1 and int(head["seq"]) == 0 and head["digest"] == zero
-            emit("storage-admission", model="ext4-linux-x86_64-fixture", exit_code=0)
+            model = "apfs-darwin-aarch64" if sys.platform == "darwin" else "ext4-linux-x86_64"
+            emit("storage-admission", model=f"{model}-fixture", exit_code=0)
 
             boundaries = [
                 ("cas-durable", 0), ("frame-appended", 0), ("segment-synced", 0),

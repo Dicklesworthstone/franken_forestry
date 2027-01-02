@@ -55,9 +55,7 @@ fn shadow_world() -> WorldKind {
 
 fn test_store_options() -> StoreOptions {
     StoreOptions {
-        storage_model: StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: Digest32([0x5E; 32]),
-        },
+        storage_model: StorageModel::for_host(Digest32([0x5E; 32])),
         ..StoreOptions::default()
     }
 }

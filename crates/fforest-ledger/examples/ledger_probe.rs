@@ -4,7 +4,7 @@
 //! caller guard admitting Custom(65535) fixture records. Recorded time is the
 //! fixed fixture point 1000us so retries reproduce immutable record identities.
 //! It does not issue a storage-admission certificate or claim real-world authority.
-//! Write commands require the caller's recorded ext4 storage-evidence digest.
+//! Write commands require the caller's recorded storage-evidence digest.
 //!
 //! ledger_probe head STORE
 //! ledger_probe records STORE
@@ -144,9 +144,7 @@ fn run(args: &[String]) -> Result<Value, Failure> {
     }
     let mut options = StoreOptions::default();
     if !matches!(operation, "head" | "records") {
-        options.storage_model = StorageModel::RecordedExt4LinuxX86_64 {
-            evidence: digest(&args[2])?,
-        };
+        options.storage_model = StorageModel::for_host(digest(&args[2])?);
     }
     let mut journal = CellJournal::open(&args[1], CELL_EVID, world(), options)?;
     match operation {

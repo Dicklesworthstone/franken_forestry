@@ -10,6 +10,10 @@ fforest-core = { path = "../fforest-core" }
 fforest-runtime = { path = "../fforest-runtime" }
 fforest-verify = { path = "../fforest-verify" }
 
+# FF-NIX-00: the filesystem type under a path, for APFS write admission (`ledger::apfs` only).
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+nix = { version = "=0.31.4", default-features = false, features = ["fs"] }
+
 # Run the embedded tests in the default Cargo suite.
 [[example]]
 name = "bootchain_import"

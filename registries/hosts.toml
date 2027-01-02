@@ -8,3 +8,9 @@ id = "mac-arm64-01"
 kind = "local"
 os = "macos"
 arch = "aarch64"
+
+[[host]]
+id = "mac-arm64-02"
+kind = "build"
+os = "macos"
+arch = "aarch64"

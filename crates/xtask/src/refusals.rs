@@ -5,14 +5,17 @@
 //! (App. I's § column), `alt_exits` and the retired pointer `retired_by`. The other seven fields (`retryable`,
 //! `retry_after_s`, `fix_cmd`, `docs`, `what`, `fix_hint`, `alternatives`) belong to the owner beads (B3D-WP-00-07,
 //! B3D-WP-09-12). The import leaves them absent and keeps them once written; check-refusals checks their types once
-//! present. An absent `retryable` takes the §11.4 default: true on exit 5 and false otherwise. A "refreshed 6" row is
-//! retryable once its owner bead writes `retryable = true`.
+//! present and [`owned`] holds the completed rows to their rules. An absent `retryable` takes the §11.4 default: true on
+//! exit 5 and false otherwise. A "refreshed 6" row is retryable once its owner bead writes `retryable = true`.
 
 use crate::sha256;
 use crate::toml::{self, Document, Table, Value};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
+use std::path::Path;
+
+pub mod owned;
 
 /// The exits a refusal may carry (spine §S10, §11.4). Never 1.
 pub const EXITS: [u8; 9] = [0, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -219,6 +222,12 @@ pub enum Rule {
     Exit,
     /// A row disagrees with, or is missing from, the App. I catalogue.
     Appendix,
+    /// A completed row lacks a field or has the wrong value (BD-040).
+    Fields,
+    /// A `fix_cmd` or alternative is malformed, or names a verb that changes state.
+    Template,
+    /// The `fforest-core` table is not what the registry generates.
+    Generated,
 }
 
 /// One reason check-refusals exits 8. `Display` starts with the offending code when there is one.
@@ -972,25 +981,46 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
-/// `xtask check-refusals [--registry <path>] [--appendix <path>]`: 0 clean, 8 findings, 5 unreadable input, 2 usage.
+/// `xtask check-refusals [--root <dir>] [--registry <path>] [--appendix <path>]`: 0 clean, 8 findings, 5 unreadable
+/// input, 2 usage. Paths default to their places under the root; the verb registry and the generated rows are always
+/// the root's.
 pub fn check_command(args: &[String]) -> u8 {
-    let opts = match options(args, &["--registry", "--appendix"]) {
+    let opts = match options(args, &["--root", "--registry", "--appendix"]) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("check-refusals: {e}");
             return 2;
         }
     };
-    let registry_path = opts.get("--registry").map_or(REGISTRY, String::as_str);
-    let appendix_path = opts.get("--appendix").map_or(APPENDIX, String::as_str);
-    let (registry, appendix) = match (read(registry_path), read(appendix_path)) {
-        (Ok(r), Ok(a)) => (r, String::from_utf8_lossy(&a).into_owned()),
-        (Err(e), _) | (_, Err(e)) => {
+    let root = opts.get("--root").map_or(".", String::as_str);
+    let under = |rel: &str| Path::new(root).join(rel).display().to_string();
+    let path = |flag: &str, rel: &str| opts.get(flag).cloned().unwrap_or_else(|| under(rel));
+    let registry_path = path("--registry", REGISTRY);
+    let appendix_path = path("--appendix", APPENDIX);
+    let files = [
+        &registry_path,
+        &appendix_path,
+        &under(owned::VERBS),
+        &under(owned::ROWS),
+    ]
+    .map(|p| read(p));
+    let [Ok(registry), Ok(appendix), Ok(verbs), Ok(rows)] = &files else {
+        for e in files.iter().filter_map(|f| f.as_ref().err()) {
             eprintln!("check-refusals: {e}");
-            return 5;
         }
+        return 5;
     };
-    let (code, findings) = run_check(registry_path, &registry, &appendix);
+    let appendix = String::from_utf8_lossy(appendix);
+    let (mut code, mut findings) = run_check(&registry_path, registry, &appendix);
+    if let Some(reg) = toml::parse(&registry_path, registry)
+        .ok()
+        .and_then(|d| decode(&d).ok())
+    {
+        findings.extend(owned::check_files(&reg, verbs, rows));
+    }
+    if !findings.is_empty() {
+        code = 8;
+    }
     for f in &findings {
         eprintln!("{f}");
     }
@@ -1003,6 +1033,45 @@ pub fn check_command(args: &[String]) -> u8 {
         );
     }
     code
+}
+
+/// `xtask gen refusals [--root <dir>] [--print]`: write [`owned::ROWS`] from the registry, or with `--print` send it to
+/// stdout (a remote build worker's writes do not land here). 0 ok, 8 bad registry, 5 file error, 2 usage.
+pub fn gen_command(args: &[String]) -> u8 {
+    let (print, rest): (Vec<_>, Vec<_>) = args.iter().cloned().partition(|a| a == "--print");
+    let opts = match options(&rest, &["--root"]) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("gen refusals: {e}");
+            return 2;
+        }
+    };
+    let root = Path::new(opts.get("--root").map_or(".", String::as_str));
+    let registry = match read(&root.join(REGISTRY).display().to_string()) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            eprintln!("gen refusals: {e}");
+            return 5;
+        }
+    };
+    let Some(reg) = toml::parse(REGISTRY, &registry)
+        .ok()
+        .and_then(|d| decode(&d).ok())
+    else {
+        eprintln!("gen refusals: {REGISTRY} does not decode; run xtask check-refusals");
+        return 8;
+    };
+    let text = owned::render(&reg);
+    if !print.is_empty() {
+        print!("{text}");
+        return 0;
+    }
+    if let Err(e) = fs::write(root.join(owned::ROWS), text) {
+        eprintln!("gen refusals: cannot write {}: {e}", owned::ROWS);
+        return 5;
+    }
+    println!("gen refusals: wrote {}", owned::ROWS);
+    0
 }
 
 /// `xtask import-refusals [--plan <path>] [--appendix <path>] [--registry <path>] [--print appendix|registry]`:

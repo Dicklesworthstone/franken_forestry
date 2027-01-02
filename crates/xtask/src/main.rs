@@ -14,8 +14,9 @@ const USAGE: &str = "usage: xtask <command> [options]
 commands:
   gen verbs [--root <dir>]
   gen claim-ceiling [--root <dir>]
+  gen refusals [--root <dir>] [--print]
   check-generated [--root <dir>] [--claim-ceiling-only]
-  check-refusals  [--registry <path>] [--appendix <path>]
+  check-refusals  [--root <dir>] [--registry <path>] [--appendix <path>]
   import-refusals [--plan <path>] [--appendix <path>] [--registry <path>] [--print appendix|registry]
   check-stack     [--lock <path>] [--root <dir>] [--tool-path <dir:dir...>]
   check-allowlist [--root <dir>]
@@ -64,6 +65,9 @@ fn main() -> ExitCode {
         }
         Some("gen") if args.get(1).map(String::as_str) == Some("claim-ceiling") => {
             r#gen::claim_ceiling_command(&args[2..], false)
+        }
+        Some("gen") if args.get(1).map(String::as_str) == Some("refusals") => {
+            refusals::gen_command(&args[2..])
         }
         Some("check-generated") => r#gen::command(&args[1..], true),
         Some("check-refusals") => refusals::check_command(&args[1..]),

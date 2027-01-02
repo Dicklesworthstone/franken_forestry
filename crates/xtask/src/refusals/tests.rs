@@ -2,7 +2,8 @@
 //! cases mutate in-memory copies and run the same `check` / `run_check` the command runs.
 
 use super::*;
-use std::path::{Path, PathBuf};
+use crate::verbs::Kind;
+use std::path::PathBuf;
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1074,4 +1075,136 @@ fn registry_order_independence() {
     );
     let encoded_twice = toml::to_canonical(&encode(&decoded));
     assert_eq!(encoded_once, encoded_twice);
+}
+
+// ---- the completed rows (BD-040): fields, templates, generated table ----
+
+fn verbs() -> Vec<crate::verbs::Verb> {
+    let bytes = read_text(owned::VERBS);
+    let parsed = crate::verbs::parse(owned::VERBS, bytes.as_bytes());
+    parsed.unwrap_or_else(|f| panic!("{f:?}")).verbs
+}
+
+/// The registry changed by `edit` fires `rule` for `code`, and the finding names the code.
+fn assert_owned(code: u16, rule: Rule, edit: impl FnOnce(&mut RefusalRow)) {
+    let mut reg = registry();
+    edit(row_mut(&mut reg, code));
+    let found = owned::check(&reg, &verbs(), &owned::render(&reg));
+    assert!(
+        found
+            .iter()
+            .any(|f| f.rule == rule && f.to_string().starts_with(&code_str(code))),
+        "{rule:?} for {}: {found:#?}",
+        code_str(code)
+    );
+}
+
+#[test]
+fn completed_rows_are_clean_and_generated() {
+    let (reg, rows) = (registry(), read_text(owned::ROWS));
+    assert_eq!(owned::check(&reg, &verbs(), &rows), Vec::new());
+}
+
+#[test]
+fn fix_cmd_resolves_against_verbs() {
+    let verbs = verbs();
+    let hint = |t: &str| owned::resolve(t, &verbs, false).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(hint("fforest units cards --from <from> --to <to>"), None);
+    let absent = hint("fforest planted verb --from <from>").expect("null with a hint");
+    assert!(absent.contains("planted verb"), "{absent}");
+    let flag = hint("fforest units cards --planted <from>").expect("null with a hint");
+    assert!(
+        flag.contains("units cards") && flag.contains("--planted"),
+        "{flag}"
+    );
+}
+
+#[test]
+fn malformed_template_exit_8() {
+    for template in [
+        "units cards",
+        "fforest units cards --from <from",
+        "fforest units cards --from {From}",
+        "fforest units cards --from <a b>",
+        "fforest units cards --from {}",
+        "fforest units cards  --from <from>",
+        "fforest --from <from>",
+    ] {
+        assert_owned(105, Rule::Template, |r| r.fix_cmd = Some(template.into()));
+        assert_owned(105, Rule::Template, |r| {
+            r.alternatives = Some(vec![template.into()]);
+        });
+    }
+}
+
+#[test]
+fn placeholder_not_after_flag_exit_8() {
+    for template in [
+        "fforest forecast register {question}",
+        "fforest forecast register --planted {question}",
+    ] {
+        assert_owned(221, Rule::Template, |r| r.fix_cmd = Some(template.into()));
+    }
+}
+
+#[test]
+fn mutating_fix_cmd_exit_8() {
+    let all = verbs();
+    for kind in [Kind::Commit, Kind::Execute, Kind::Admin] {
+        let Some(verb) = all.iter().find(|v| v.kind == kind) else {
+            continue;
+        };
+        let template = format!("fforest {}", verb.name);
+        assert!(owned::resolve(&template, &all, false).is_err(), "{kind}");
+        assert_owned(105, Rule::Template, |r| r.fix_cmd = Some(template.clone()));
+        // The five rows the plan points at a commit verb still may not point at an execute or admin one.
+        let may_commit = owned::resolve(&template, &all, true).is_ok();
+        assert_eq!(may_commit, kind == Kind::Commit, "{kind}");
+    }
+}
+
+#[test]
+fn empty_what_exit_8() {
+    for text in [None, Some(String::new()), Some(" padded".to_owned())] {
+        assert_owned(218, Rule::Fields, |r| r.what = text.clone());
+        assert_owned(218, Rule::Fields, |r| r.fix_hint = text.clone());
+    }
+    assert_owned(218, Rule::Fields, |r| r.alternatives = None);
+}
+
+#[test]
+fn decided_values_exit_8() {
+    assert_owned(217, Rule::Fields, |r| r.retryable = Some(true));
+    assert_owned(214, Rule::Fields, |r| r.retryable = Some(false));
+    assert_owned(217, Rule::Fields, |r| r.retry_after_s = Some(1));
+    assert_owned(214, Rule::Fields, |r| {
+        r.docs = Some("robot-docs#stale".into())
+    });
+}
+
+#[test]
+fn stale_generated_rows_exit_8() {
+    let (mut reg, rows) = (registry(), read_text(owned::ROWS));
+    row_mut(&mut reg, 218).fix_hint = Some("Planted hint.".into());
+    let found = owned::check(&reg, &verbs(), &rows);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_eq!((found[0].rule, found[0].code), (Rule::Generated, Some(218)));
+}
+
+#[test]
+fn missing_part_ii_row_exit_8() {
+    for code in [238, 246, 248, 329] {
+        let mut reg = registry();
+        reg.refusals.retain(|r| r.code != code);
+        assert_fires(&reg, &appendix(), Rule::Appendix, code);
+    }
+}
+
+#[test]
+fn wrong_exit_exit_8() {
+    for code in [218, 245, 247] {
+        let mut reg = registry();
+        row_mut(&mut reg, code).exit = 3;
+        assert_fires(&reg, &appendix(), Rule::Appendix, code);
+    }
 }

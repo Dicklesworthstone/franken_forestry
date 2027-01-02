@@ -26,6 +26,7 @@ mod forecast;
 mod landbase;
 mod logrule;
 mod read_moves;
+#[rustfmt::skip]
 mod rows;
 mod uu;
 pub use conservation::{ConservationContext, ConservationKind};

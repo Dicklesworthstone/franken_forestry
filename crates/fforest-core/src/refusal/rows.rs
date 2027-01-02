@@ -1,15 +1,16 @@
-//! Generated BD-040 row data from registries/refusals.toml; source agreement is tested.
+//! Generated from registries/refusals.toml by `xtask gen refusals`; do not edit.
 use super::{DocAnchor, ExitCode, RefusalCode, RefusalRow};
 
 pub const OWNED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
-    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 157, 158, 159, 160, 161, 165, 167, 210, 211, 212, 213,
-    214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
-    233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253,
-    254, 255, 256, 257, 258, 259, 260, 261, 262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273,
-    274, 275, 276, 304, 308, 314, 316, 319, 322, 323, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531,
-    532, 533, 537, 538, 539, 553, 613, 618, 620, 621, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708,
-    709, 710, 711, 712, 714, 715, 717, 718,
+    121, 122, 123, 130, 131, 132, 134, 135, 136, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147,
+    157, 158, 159, 160, 161, 165, 167, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221,
+    222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240,
+    241, 242, 243, 244, 245, 246, 247, 248, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261,
+    262, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 304, 308, 314, 316, 319,
+    322, 323, 325, 329, 330, 410, 490, 491, 492, 526, 527, 529, 530, 531, 532, 533, 537, 538, 539,
+    553, 613, 618, 620, 621, 625, 626, 627, 629, 700, 701, 702, 703, 704, 706, 708, 709, 710, 711,
+    712, 714, 715, 717, 718,
 ];
 pub(super) const REGISTERED_CODES: &[u16] = &[
     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120,
@@ -168,7 +169,14 @@ pub const REF_537: RefusalCode = RefusalCode(537);
 pub const REF_538: RefusalCode = RefusalCode(538);
 pub const REF_539: RefusalCode = RefusalCode(539);
 pub const REF_553: RefusalCode = RefusalCode(553);
+pub const REF_613: RefusalCode = RefusalCode(613);
+pub const REF_618: RefusalCode = RefusalCode(618);
+pub const REF_620: RefusalCode = RefusalCode(620);
 pub const REF_621: RefusalCode = RefusalCode(621);
+pub const REF_625: RefusalCode = RefusalCode(625);
+pub const REF_626: RefusalCode = RefusalCode(626);
+pub const REF_627: RefusalCode = RefusalCode(627);
+pub const REF_629: RefusalCode = RefusalCode(629);
 pub const REF_700: RefusalCode = RefusalCode(700);
 pub const REF_701: RefusalCode = RefusalCode(701);
 pub const REF_702: RefusalCode = RefusalCode(702);

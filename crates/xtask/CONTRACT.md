@@ -59,6 +59,18 @@ on staleness. `xtask check-verbs --static` additionally verifies non-empty `exam
 on every `registries/verbs.toml` row and resolves every `robot-docs#<anchor>` reference across
 `registries/refusals.toml` and `registries/verbs.toml` (`FFOREST-REF-218`, exit 8).
 
+### Completed refusal rows (`BD-040`, `§11.4`, `§29.7`)
+
+Once an owner bead has filled a `registries/refusals.toml` row, `xtask check-refusals [--root <dir>]` also requires
+non-empty `what` and `fix_hint`, the row's own `docs` anchor, the decided Part II retry values, and well-formed `fix_cmd`
+and `alternatives` templates. A `{x}` must follow a flag its verb declares. A template whose verb or flag is not
+registered yet passes, because `fforest-core` renders it as null with a hint. One that names a `commit`, `execute` or
+`admin` verb exits 8, except rows 135, 136, 138, 221 and 224: the plan gives those a `commit` verb, and they always
+render as null.
+
+`xtask gen refusals [--root <dir>] [--print]` writes `crates/fforest-core/src/refusal/rows.rs` from the registry, and
+`check-refusals` exits 8 naming the first stale row. A new constant there also changes `fforest-core`'s API listing.
+
 ### Claim-ceiling registry generator (`BD-315`, `§40.1`, `§40.7`)
 
 `xtask gen claim-ceiling` and `xtask check-generated` (including `--claim-ceiling-only`) hash each

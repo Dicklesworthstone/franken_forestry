@@ -14,7 +14,7 @@
 use crate::toml;
 use crate::verbs::{self, DryRun, Kind, VerbRegistry};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// One `INV-SURF-6` violation emitted by `xtask check-dry-run`.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -220,11 +220,13 @@ pub fn check_command(args: &[String]) -> u8 {
     }
 }
 
-/// Convenience helper for repo-root checks in tests.
+/// The repo root, for tests. Only tests may bake in the checkout path: in the shipped binary it would make the
+/// canonical build's bytes depend on where the tree sits (BD-021).
+#[cfg(test)]
 pub fn repo_root_from_manifest() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .and_then(Path::parent)
+        .and_then(std::path::Path::parent)
         .expect("workspace root")
         .to_path_buf()
 }

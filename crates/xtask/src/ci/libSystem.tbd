@@ -1,0 +1,36 @@
+--- !tapi-tbd
+# The libSystem symbols the canonical macOS xtask links against (ci.rs, build_xtask), so that its bytes do not
+# depend on the installed Xcode. If that link reports an undefined symbol, add the name here.
+tbd-version:     4
+targets:         [ arm64-macos ]
+install-name:    '/usr/lib/libSystem.B.dylib'
+exports:
+  - targets:         [ arm64-macos ]
+    symbols:         [ dyld_stub_binder, _CCRandomGenerateBytes, __NSGetArgc, __NSGetArgv, __NSGetEnviron, __NSGetExecutablePath,
+                       __Unwind_Backtrace, __Unwind_DeleteException, __Unwind_GetDataRelBase, __Unwind_GetIP, __Unwind_GetIPInfo,
+                       __Unwind_GetLanguageSpecificData, __Unwind_GetRegionStart, __Unwind_GetTextRelBase, __Unwind_RaiseException, __Unwind_Resume,
+                       __Unwind_SetGR, __Unwind_SetIP, ___error, __dyld_get_image_header, __dyld_get_image_name,
+                       __dyld_get_image_vmaddr_slide, __dyld_image_count, __exit, __tlv_atexit, __tlv_bootstrap,
+                       _abort, _bzero, _calloc, _chdir, _chroot,
+                       _clock_gettime, _close, _closedir, _confstr, _copyfile_state_alloc,
+                       _copyfile_state_free, _copyfile_state_get, _dirfd, _dispatch_release, _dispatch_semaphore_create,
+                       _dispatch_semaphore_signal, _dispatch_semaphore_wait, _dlsym, _dup, _dup2,
+                       _execvp, _exp, _fchmod, _fclonefileat, _fcntl,
+                       _fcopyfile, _fdopendir, _fork, _free, _fsetattrlist,
+                       _fstat, _fstatat, _getcwd, _getenv, _getpid,
+                       _ioctl, _kill, _linkat, _log, _lstat,
+                       _malloc, _memcmp, _memcpy, _memmove, _memset,
+                       _memset_pattern16, _mkdir, _mmap, _mprotect, _munmap,
+                       _nanosleep, _open, _openat, _opendir, _pause,
+                       _pipe, _poll, _posix_memalign, _posix_spawn_file_actions_adddup2, _posix_spawn_file_actions_destroy,
+                       _posix_spawn_file_actions_init, _posix_spawnattr_destroy, _posix_spawnattr_init, _posix_spawnattr_setflags, _posix_spawnattr_setpgroup,
+                       _posix_spawnattr_setsigdefault, _posix_spawnp, _pthread_get_stackaddr_np, _pthread_get_stacksize_np, _pthread_mutex_destroy,
+                       _pthread_mutex_init, _pthread_mutex_lock, _pthread_mutex_trylock, _pthread_mutex_unlock, _pthread_mutexattr_destroy,
+                       _pthread_mutexattr_init, _pthread_mutexattr_settype, _pthread_self, _pthread_setname_np, _pthread_threadid_np,
+                       _read, _readdir, _readlink, _realloc, _realpath$DARWIN_EXTSN,
+                       _rename, _rmdir, _setgid, _setgroups, _setpgid,
+                       _setsid, _setuid, _sigaction, _sigaddset, _sigaltstack,
+                       _sigemptyset, _signal, _stat, _strerror_r, _strlen,
+                       _sysconf, _unlink, _unlinkat, _waitpid, _write,
+                       _writev ]
+...

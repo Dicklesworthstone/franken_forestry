@@ -104,8 +104,11 @@ automatically starts a second job.
 Every receipt binds the SHA-256 of the xtask binary that ran its steps, and `compare` treats it as a bound field.
 After validating the checkout and host, `xtask ci` builds the canonical xtask with `cargo build -p xtask --locked` into
 `target/ci/xtask` with `profile.dev.debug=0`, `strip=true` and `incremental=false`, `CARGO_ENCODED_RUSTFLAGS` set
-empty (no rustflags from the environment or any cargo config) and `CARGO_INCREMENTAL`/`CARGO_BUILD_TARGET` removed. It
-runs every xtask step with that binary and binds its digest. A plain dev build embeds its checkout and target paths
+to fixed flags (none from the environment or any cargo config) and `CARGO_INCREMENTAL`/`CARGO_BUILD_TARGET` removed. It
+runs every xtask step with that binary and binds its digest. On Apple silicon macOS the fixed flags link with the
+toolchain's `rust-lld` against `crates/xtask/src/ci/libSystem.tbd`, so the bytes do not depend on the installed Xcode.
+If xtask starts using another system function, that build fails with `undefined symbol: <name>`; add the name to the
+file. A plain dev build embeds its checkout and target paths
 through debug info; the canonical build does not, so one tree builds the same bytes at any path (ci_e2e step
 `canonical_xtask_is_path_independent`, with the planted `plain_dev_build_embeds_its_path` showing the plain build
 does differ).
@@ -118,8 +121,8 @@ there. Receipts from another os/arch or toolchain, or ones the rebuild failed fo
 do not count.
 
 Limits:
-- Bytes still depend on the platform's linker and C runtime objects, so two hosts of one os/arch agree only when
-  those match. When they don't, `compare` reports the xtask digest.
+- Off macOS, bytes still depend on the platform's linker and C runtime objects, so two hosts of one os/arch agree
+  only when those match. When they don't, `compare` reports the xtask digest.
 - The default branch's pre-receive host must be able to build xtask with the same toolchain as a passing receipt
   of its own os/arch.
 - On this macOS machine, rch builds only on Linux workers and refuses a foreign artifact (RCH-E327). The one darwin

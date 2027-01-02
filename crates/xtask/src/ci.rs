@@ -22,7 +22,7 @@
 //! `xtask ci verify-receipt <old> <new>` is the default branch's pre-receive gate.
 //!
 //! Before any step, `xtask ci` builds the checkout's canonical xtask ([`build_xtask`]: no debug info, stripped, no
-//! incremental state, no rustflags, so the bytes do not depend on the checkout or target path) and runs every xtask
+//! incremental state, fixed rustflags, so the bytes do not depend on the checkout or target path) and runs every xtask
 //! step with it; the header binds that binary's SHA-256. `verify-receipt` rebuilds it at each commit ([`rebuild_at`],
 //! from a `git archive` export) and requires the digest of a same-platform, same-toolchain receipt to match.
 
@@ -975,8 +975,8 @@ pub const XTASK_BUILD_DIR: &str = "target/ci/xtask";
 
 /// The `cargo` arguments of the canonical xtask build: the dev profile with no debug info, symbols stripped and no
 /// incremental state. Debug info is what carries the checkout and target paths into a plain dev binary (DWARF
-/// `comp_dir`; on macOS the object-file stabs), so without it the bytes depend only on the tree, the toolchain and
-/// the platform's linker and C runtime.
+/// `comp_dir`; on macOS the object-file stabs), so without it the bytes depend only on the tree, the toolchain
+/// and, off macOS, the platform's linker and C runtime.
 pub const XTASK_BUILD_ARGS: &[&str] = &[
     "build",
     "-q",
@@ -991,19 +991,76 @@ pub const XTASK_BUILD_ARGS: &[&str] = &[
     "profile.dev.incremental=false",
 ];
 
+/// The canonical build's rustflags on every host. Without this one, std's panic locations read `/rustc/<commit>/…` or
+/// a path under the home directory, depending on whether the host has the optional `rust-src` component.
+const XTASK_RUSTFLAGS: &[&str] = &["-Ztranslate-remapped-path-to-local-path=no"];
+
+/// Added on Apple silicon macOS: link with the toolchain's own `rust-lld` instead of Xcode's `ld`, whose version and
+/// SDK are written into the binary. `-S` leaves out the debug map, whose object paths feed the linker's `LC_UUID`.
+const XTASK_MACOS_RUSTFLAGS: &[&str] = &[
+    "-Clinker=rust-lld",
+    "-Clinker-flavor=ld64.lld",
+    "-Clink-arg=-S",
+];
+
+/// What the macOS link uses in place of an Apple SDK: the libSystem symbols that xtask and std import.
+const LIBSYSTEM_TBD: &str = include_str!("ci/libSystem.tbd");
+
+/// Write the stub SDK (`usr/lib/lib{System,c,m}.tbd`) under `target` and return its root, for `SDKROOT`.
+fn write_stub_sdk(target: &Path) -> Result<PathBuf, String> {
+    let sdk = target.join("sdk");
+    let lib = sdk.join("usr/lib");
+    fs::create_dir_all(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    for name in ["libSystem.tbd", "libc.tbd", "libm.tbd"] {
+        let path = lib.join(name);
+        fs::write(&path, LIBSYSTEM_TBD).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    fs::canonicalize(&sdk).map_err(|e| format!("{}: {e}", sdk.display()))
+}
+
+/// The `lib` directory of the toolchain that `rustc` resolves to in `src`: `rust-lld` loads `libLLVM.dylib` from it.
+fn toolchain_lib(src: &Path) -> Result<PathBuf, String> {
+    let out = Command::new("rustc")
+        .args(["--print", "sysroot"])
+        .current_dir(src)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run `rustc --print sysroot`: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("`rustc --print sysroot` exited {}", out.status));
+    }
+    Ok(Path::new(String::from_utf8_lossy(&out.stdout).trim()).join("lib"))
+}
+
 /// Build the canonical xtask of the source tree at `src` into `src/`[`XTASK_BUILD_DIR`] and return the binary's
-/// path. `CARGO_ENCODED_RUSTFLAGS` is set empty, which outranks `RUSTFLAGS` and every `build`/`target` rustflags
-/// config, so no flag from the environment or a cargo config reaches rustc; `CARGO_INCREMENTAL` and
-/// `CARGO_BUILD_TARGET` are removed. `xtask ci` runs and binds this binary; `verify-receipt` rebuilds it at a commit
-/// to re-derive a receipt's `xtask_sha256` (BD-021).
+/// path. `CARGO_ENCODED_RUSTFLAGS` is set to the fixed flags above, which outranks `RUSTFLAGS` and every
+/// `build`/`target` rustflags config, so no flag from the environment or a cargo config reaches rustc;
+/// `CARGO_INCREMENTAL` and `CARGO_BUILD_TARGET` are removed. On Apple silicon macOS the link uses only the toolchain
+/// and the stub SDK, so Macs with different Xcodes build the same bytes. `xtask ci` runs and binds this binary;
+/// `verify-receipt` rebuilds it at a commit to re-derive a receipt's `xtask_sha256` (BD-021).
 pub fn build_xtask(cargo: &str, src: &Path) -> Result<PathBuf, String> {
     let target = src.join(XTASK_BUILD_DIR);
     let shown = format!("{cargo} {}", XTASK_BUILD_ARGS.join(" "));
-    let out = Command::new(cargo)
+    let mut build = Command::new(cargo);
+    let mut flags = XTASK_RUSTFLAGS.to_vec();
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        flags.extend(XTASK_MACOS_RUSTFLAGS);
+        // Both tools must run before the stub SDK is written: a refused build leaves no run directory behind.
+        Command::new(cargo)
+            .arg("--version")
+            .current_dir(src)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("cannot run `{shown}`: {e}"))?;
+        build
+            .env("DYLD_FALLBACK_LIBRARY_PATH", toolchain_lib(src)?)
+            .env("SDKROOT", write_stub_sdk(&target)?);
+    }
+    let out = build
         .args(XTASK_BUILD_ARGS)
         .current_dir(src)
         .env("CARGO_TARGET_DIR", &target)
-        .env("CARGO_ENCODED_RUSTFLAGS", "")
+        .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"))
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_INCREMENTAL")
         .env_remove("CARGO_BUILD_TARGET")
@@ -1012,10 +1069,11 @@ pub fn build_xtask(cargo: &str, src: &Path) -> Result<PathBuf, String> {
         .map_err(|e| format!("cannot run `{shown}`: {e}"))?;
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
+        // An undefined symbol is the cause to report (on macOS, one to add to `ci/libSystem.tbd`), not cargo's last line.
         let last = stderr
             .lines()
-            .rev()
-            .find(|l| !l.trim().is_empty())
+            .find(|l| l.contains("undefined symbol"))
+            .or_else(|| stderr.lines().rev().find(|l| !l.trim().is_empty()))
             .unwrap_or("");
         return Err(format!(
             "`{shown}` in {} exited {}: {}",

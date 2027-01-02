@@ -1744,12 +1744,17 @@ mod tests {
             use std::os::unix::{ffi::OsStringExt, fs::symlink};
             let invalid = root.join("invalid");
             fs::create_dir(&invalid).unwrap();
-            fs::write(
+            let written = fs::write(
                 invalid.join(std::ffi::OsString::from_vec(vec![0xff])),
                 b"data",
-            )
-            .unwrap();
-            assert_eq!(check(&invalid).unwrap_err().code(), REF_218);
+            );
+            if cfg!(target_os = "macos") && written.is_err() {
+                // APFS refuses a name that is not UTF-8, so no tree there can hold such a member.
+                assert_eq!(fs::read_dir(&invalid).unwrap().count(), 0);
+            } else {
+                written.unwrap();
+                assert_eq!(check(&invalid).unwrap_err().code(), REF_218);
+            }
             let links = root.join("links");
             fs::create_dir(&links).unwrap();
             symlink(&tree, links.join("subdir")).unwrap();

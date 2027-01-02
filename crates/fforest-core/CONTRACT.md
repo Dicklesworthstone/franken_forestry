@@ -354,7 +354,7 @@ P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:a7b0a6a55744ec1491b5b5250bec7810f11473276bd9336347b3f3dbe73292cb`
+- `api-listing fforest-core sha256:f0c4353a5c4113929efa218543e36960aaef829394774703aca013bfab9f821e`
 
 ```api-listing
 const fforest_core::assurance::ADVCASE_FAILURE_MODES const: [&str; 9]

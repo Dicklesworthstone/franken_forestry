@@ -35,7 +35,7 @@ remains `None` and no authority or key material is introduced.
 The 122 authorization items below are part of the M0 public API emitted by
 `xtask api-listing fforest-core`. Use `xtask api-listing --check` to verify both digests and the listing.
 
-- `api-listing fforest-core sha256:a7b0a6a55744ec1491b5b5250bec7810f11473276bd9336347b3f3dbe73292cb`
+- `api-listing fforest-core sha256:f0c4353a5c4113929efa218543e36960aaef829394774703aca013bfab9f821e`
 - `api-listing fforest-core::authz sha256:8080f519fbdfe3de7e31732f0c811d8bdcf00dd92277b01272a5fee349bbb23d`
 
 ```api-listing

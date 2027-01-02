@@ -12,11 +12,11 @@ append its sealed addendum digest for downstream M1 verbs (`world open --sim`, `
 
 ## Sealed template and seed digests
 
-- `tests/agent/templates/set.json` BLAKE3 (set digest): `fca64555959a697c22affd8a8174dcdf98b8e276f81b30f414fe90ac99119597`
-- `tests/agent/templates/set.json` SHA-256: `aed41f48e72d7b89cca9c1145c8b095150dd98e7c918d7c6f5cdd7ae47edca6c`
+- `tests/agent/templates/set.json` BLAKE3 (set digest): `ce8d262a7845b1141e9ae089f7f1cd2b4a5709afc47e2df9a07b98472d2ee68f`
+- `tests/agent/templates/set.json` SHA-256: `33f4301267b94cfb17cf803cf6be297b102e2ed82ff18cc1d94d158deb06689f`
 - `JT-M1-GYM`: BLAKE3 `f0ebf9d0f51879b0d6e805242db1fcc4788e4a14531617cc57ca315d54c5c98a` (world_seed=`seed:jt-m1-gym:v1:0x47594d01`)
-- `JT-M1-ORIENT`: BLAKE3 `3032f581a8d7373092aac03590ece7405d386de8670201761720c7b397e7615d` (world_seed=`seed:jt-m1-orient:v1:0x4f5249454e5401`)
-- `JT-M1-WEDGE`: BLAKE3 `14e23b4863bf2adb7d9f06db4001f1805988c65b1f5a5309d491974a3b48eaef` (world_seed=`seed:jt-m1-wedge:v1:0x574544474501`)
+- `JT-M1-ORIENT`: BLAKE3 `b601dce12609178cfee762a1d09720ddb38e2e53f2d55f242c99db015a298a9a` (world_seed=`seed:jt-m1-orient:v1:0x4f5249454e5401`)
+- `JT-M1-WEDGE`: BLAKE3 `1c2ff6465cb22dd6950546b47fdc2ceef3fcccc833a3b20f7ff508bf04441ffe` (world_seed=`seed:jt-m1-wedge:v1:0x574544474501`)
 
 ## Decision block (`FMT-ORALIC-1`)
 
@@ -26,5 +26,5 @@ owner = "surface lead"
 due = "M1"
 decision = "Cleared"
 scope = "M1 GATE-AGENT-01 template set (JT-M1-ORIENT, JT-M1-GYM, JT-M1-WEDGE; WP-09 split seal per B3D-WP-09-37)"
-evidence_sha256 = "aed41f48e72d7b89cca9c1145c8b095150dd98e7c918d7c6f5cdd7ae47edca6c"
+evidence_sha256 = "33f4301267b94cfb17cf803cf6be297b102e2ed82ff18cc1d94d158deb06689f"
 ```

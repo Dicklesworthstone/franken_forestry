@@ -10,12 +10,15 @@
 
 use crate::handlers::{parse_p8_value, repo_root, store_root, validate_selector_against_store};
 use crate::{Failure, Invocation};
-use fforest_core::assurance::{CardPin, GitObjectId};
-use fforest_core::canonical::{self, Value, obj};
+use fforest_core::assurance::{CardPin, GitObjectId, OracleCaptureRecord};
+use fforest_core::canonical::{self, Canonical, Value, obj};
 use fforest_core::card_conventions::load_card_conventions;
+use fforest_core::ids::Principal;
 use fforest_core::registry::{self, Table, Value as TomlValue};
+use fforest_core::units::MeasUnit;
 use fforest_growth::cards::{
-    ACTIVE_FF_SIM_REV, CardCorpus, asks as card_asks, read_pinned, verbs as card_verbs,
+    ACTIVE_FF_SIM_REV, CardCorpus, DraftInputs, FixtureOracleCheck, MaterialQty, OUTBOX_REL_ROOT,
+    asks as card_asks, prepare_contribution, read_pinned, verbs as card_verbs,
 };
 use std::collections::BTreeMap;
 use std::fs;
@@ -641,4 +644,225 @@ pub fn card_verify(args: &Invocation) -> Result<Value, Failure> {
     )
     .map_err(Failure::from)?;
     parse_p8_value(&p8_bytes)
+}
+
+// --------------------------------------------------------------------------- M1 Card Contribute (BD-452, INV-UA-1)
+
+fn parse_oracle_checks_json(bytes: &[u8]) -> Result<Vec<FixtureOracleCheck>, Failure> {
+    let doc = canonical::decode(bytes)
+        .map_err(|e| Failure::refused(218, 8, format!("oracle_capture.json: {e}")))?;
+    let Some(items) = doc.get("checks").and_then(Value::as_array) else {
+        return Err(Failure::refused(
+            218,
+            8,
+            "oracle_capture.json missing `checks` array",
+        ));
+    };
+    let mut checks = Vec::with_capacity(items.len());
+    for item in items {
+        let property = item
+            .get("property")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Failure::refused(218, 8, "oracle check missing `property`"))?
+            .to_owned();
+        let capture_val = item
+            .get("capture")
+            .ok_or_else(|| Failure::refused(218, 8, "oracle check missing `capture`"))?;
+        let capture = OracleCaptureRecord::from_value(capture_val)
+            .map_err(|e| Failure::refused(218, 8, format!("oracle capture decode: {e}")))?;
+        let author_val = item
+            .get("twin_author")
+            .ok_or_else(|| Failure::refused(218, 8, "oracle check missing `twin_author`"))?;
+        let twin_author = Principal::from_value(author_val)
+            .map_err(|e| Failure::refused(218, 8, format!("twin_author decode: {e}")))?;
+        let ind = item
+            .get("independent")
+            .ok_or_else(|| Failure::refused(218, 8, "oracle check missing `independent`"))?;
+        let si = ind
+            .get("si")
+            .and_then(|v| match v {
+                Value::Float(f) => Some(*f),
+                Value::Int(n) => Some(*n as f64),
+                _ => None,
+            })
+            .ok_or_else(|| Failure::refused(218, 8, "oracle independent missing numeric `si`"))?;
+        let unit_id = ind
+            .get("unit_id")
+            .and_then(Value::as_int)
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| Failure::refused(218, 8, "oracle independent missing `unit_id`"))?;
+        let source_unit = ind
+            .get("source_unit")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Failure::refused(218, 8, "oracle independent missing `source_unit`"))?
+            .to_owned();
+        checks.push(FixtureOracleCheck {
+            property,
+            capture,
+            twin_author,
+            independent: MaterialQty {
+                si,
+                unit: MeasUnit(unit_id),
+                source_unit,
+            },
+        });
+    }
+    Ok(checks)
+}
+
+fn find_optional_draft_file(
+    dir: &Path,
+    prefix: &str,
+    suffix: &str,
+) -> Result<Option<(String, Vec<u8>)>, Failure> {
+    let mut matches: Vec<PathBuf> = fs::read_dir(dir)
+        .map_err(|e| Failure::io(format!("{}: {e}", dir.display())))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.is_file()
+                && p.file_name()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|n| n.starts_with(prefix) && n.ends_with(suffix))
+        })
+        .collect();
+    matches.sort();
+    let Some(first) = matches.into_iter().next() else {
+        return Ok(None);
+    };
+    let name = first
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| Failure::refused(218, 8, "non-UTF-8 draft filename"))?
+        .to_owned();
+    let bytes = fs::read(&first).map_err(|e| Failure::io(format!("{}: {e}", first.display())))?;
+    Ok(Some((name, bytes)))
+}
+
+/// M1 `prepare` handler for `fforest substrate card contribute --prepare <pack>` (`BD-452`).
+///
+/// Enforces `INV-UA-1`: zero network calls, zero subprocesses (never `git push`/`send-email`/`gh`),
+/// zero writes outside `outbox/upstream/frankensim/<ask_id>/<patch_sha256>.patch` (never mutates
+/// `registries/`, `corpus/fsim-seed-v1/`, `corpus/twins/`, or any sibling repo), and never sets
+/// status `Sent`.
+pub fn card_contribute(args: &Invocation) -> Result<Value, Failure> {
+    // Reject any attempt to pass Sent/status/push flags (INV-UA-1, prepare_never_sets_sent).
+    for key in args.flags.keys() {
+        if !matches!(
+            key.as_str(),
+            "--prepare" | "--ask" | "--draft" | "--dry-run" | "--json" | "--store"
+        ) {
+            return Err(Failure::usage(format!(
+                "unsupported flag `{key}` on substrate card contribute"
+            )));
+        }
+    }
+
+    let base = store_root(args);
+    let _ = validate_selector_against_store(args, &base)?;
+
+    let pack_id = args.required("--prepare")?;
+    let ask_id = args.flags.get("--ask").map(String::as_str);
+    let dry_run = args.flags.get("--dry-run").is_some_and(|v| v != "false");
+
+    let root_dir = repo_root();
+    let pin_rev = active_fsim_pin(&root_dir);
+
+    // Explicitly validate registries read by this verb with §30.6 TOML subset first so
+    // FFOREST-REF-527 names file, line, and construct verbatim (prepare_registry_outside_subset_refuses_527).
+    let asks_path = root_dir.join("registries/upstream_asks.toml");
+    let asks_bytes =
+        fs::read(&asks_path).map_err(|e| Failure::io(format!("{}: {e}", asks_path.display())))?;
+    registry::parse("registries/upstream_asks.toml", &asks_bytes)
+        .map_err(|v| Failure::refused(v.code, registry::EXIT_CODE as u8, v.to_string()))?;
+
+    let conv_path = root_dir.join("registries/card_conventions.toml");
+    let conv_bytes =
+        fs::read(&conv_path).map_err(|e| Failure::io(format!("{}: {e}", conv_path.display())))?;
+    registry::parse("registries/card_conventions.toml", &conv_bytes)
+        .map_err(|v| Failure::refused(v.code, registry::EXIT_CODE as u8, v.to_string()))?;
+
+    let bundle = load_pin_bundle(&root_dir, &pin_rev)?;
+
+    let draft_dir = match args.flags.get("--draft") {
+        Some(custom) => PathBuf::from(custom),
+        None => root_dir
+            .join("corpus/twins")
+            .join(format!("{pack_id}-twin")),
+    };
+    let manifest_path = draft_dir.join("manifest.tsv");
+    let props_path = draft_dir.join("properties.tsv");
+    if !manifest_path.is_file() || !props_path.is_file() {
+        return Err(Failure::usage(format!(
+            "draft twin pack not found for `{pack_id}` at {}; inspect candidates with `fforest substrate ask list`",
+            draft_dir.display()
+        )));
+    }
+    let manifest_bytes = fs::read(&manifest_path)
+        .map_err(|e| Failure::io(format!("{}: {e}", manifest_path.display())))?;
+    let props_bytes =
+        fs::read(&props_path).map_err(|e| Failure::io(format!("{}: {e}", props_path.display())))?;
+
+    let opt_guide = find_optional_draft_file(&draft_dir, "FORESTRY_", ".md")?;
+    let opt_fixture = find_optional_draft_file(&draft_dir, "forestry_", ".rs")?;
+    let oracle_path = draft_dir.join("oracle_capture.json");
+    let oracle_checks = if oracle_path.is_file() {
+        let raw = fs::read(&oracle_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", oracle_path.display())))?;
+        parse_oracle_checks_json(&raw)?
+    } else {
+        Vec::new()
+    };
+
+    let inputs = DraftInputs {
+        pack_id,
+        ask_id,
+        pin_rev: &pin_rev,
+        cardpin_bytes: &bundle.cardpin_bytes,
+        cached_files: &bundle.cached_files,
+        conventions_toml: &bundle.conv_bytes,
+        asks_toml: &asks_bytes,
+        twin_manifest_tsv: &manifest_bytes,
+        twin_properties_tsv: &props_bytes,
+        draft_guide_md: opt_guide.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())),
+        draft_fixture_rs: opt_fixture
+            .as_ref()
+            .map(|(n, b)| (n.as_str(), b.as_slice())),
+        oracle_checks: &oracle_checks,
+    };
+
+    let prepared = prepare_contribution(&inputs).map_err(Failure::from)?;
+
+    if dry_run {
+        return Ok(prepared.receipt_value(false, true));
+    }
+
+    // Strict INV-UA-1 outbox confinement: ONLY outbox/upstream/frankensim/<ask_id>/<sha256>.patch.
+    let outbox_ask_dir = root_dir.join(OUTBOX_REL_ROOT).join(&prepared.ask_id);
+    let patch_path = outbox_ask_dir.join(format!("{}.patch", prepared.patch_sha256));
+
+    // Idempotency ("pack+pin"): identical bytes already at destination return prior receipt
+    // without writing anything new.
+    if patch_path.is_file() {
+        let existing = fs::read(&patch_path)
+            .map_err(|e| Failure::io(format!("{}: {e}", patch_path.display())))?;
+        if existing == prepared.patch_bytes {
+            return Ok(prepared.receipt_value(true, false));
+        }
+        return Err(Failure::refused(
+            218,
+            8,
+            format!(
+                "existing outbox patch at {} disagrees with computed SHA-256 {}",
+                patch_path.display(),
+                prepared.patch_sha256
+            ),
+        ));
+    }
+
+    fs::create_dir_all(&outbox_ask_dir)
+        .map_err(|e| Failure::io(format!("{}: {e}", outbox_ask_dir.display())))?;
+    fs::write(&patch_path, &prepared.patch_bytes)
+        .map_err(|e| Failure::io(format!("{}: {e}", patch_path.display())))?;
+
+    Ok(prepared.receipt_value(false, false))
 }

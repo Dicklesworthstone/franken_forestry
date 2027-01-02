@@ -91,4 +91,5 @@ pub static LOCKED_ABOVE_CEILING: &[(&str, &str)] = &[
     ("robot-docs guide", "M1"),
     ("robot-docs refusals", "M1"),
     ("robot-docs schema", "M1"),
+    ("substrate card contribute", "M1"),
 ];

@@ -2656,6 +2656,44 @@ cluster = "substrate.read.1"
 name = "--repo"
 grant_flag = false
 [[verb]]
+name = "substrate card contribute"
+aliases = []
+cluster = "substrate"
+milestone = "M1"
+kind = "prepare"
+action_class = ""
+worlds = ["sim", "replay", "shadow", "real"]
+caveats = []
+input_schema = "substrate card contribute"
+output_schema = "substrate card contribute"
+latency_class = "bounded_sync"
+default_timeout_s = 30
+pagination_supported = false
+batch_stdin_supported = false
+refusals = ["FFOREST-REF-110", "FFOREST-REF-527", "FFOREST-REF-530", "FFOREST-REF-538", "FFOREST-REF-539"]
+exits = [0, 2, 3, 6, 8]
+idempotency = "pack+pin"
+dry_run = "available"
+confirm_digest_required = false
+examples = ["fforest substrate card contribute --prepare pine-loblolly-fpl-gtr282 --json"]
+mistakes = ["Expecting card contribute --prepare to push upstream, mutate registries/upstream_asks.toml, or mark an ask Sent instead of writing an UNCOMPILED outbox patch."]
+dont = ["post the patch upstream (INV-UA-1)"]
+next_action = ""
+[verb.id_discovery]
+pack = "fforest substrate ask list"
+[verb.mcp]
+profile = "core"
+cluster = "substrate.act"
+[[verb.arg]]
+name = "--prepare"
+grant_flag = false
+[[verb.arg]]
+name = "--ask"
+grant_flag = false
+[[verb.arg]]
+name = "--draft"
+grant_flag = false
+[[verb]]
 name = "substrate card explain"
 aliases = []
 cluster = "substrate"

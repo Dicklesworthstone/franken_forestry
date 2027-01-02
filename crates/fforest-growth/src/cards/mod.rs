@@ -9,6 +9,7 @@
 //! environment, or network I/O (`xtask check-caps` clean).
 
 pub mod asks;
+pub mod contribute;
 pub mod elicit;
 pub mod growth;
 pub mod law;
@@ -23,6 +24,10 @@ pub(crate) mod embedded_corpus;
 mod tests;
 
 pub use asks::{AskRow, ask_list, decode_asks_toml, encode_asks_canonical};
+pub use contribute::{
+    DraftInputs, FixtureOracleCheck, OUTBOX_REL_ROOT, PATCH_AUTHOR, PATCH_DATE,
+    PreparedContribution, prepare_contribution, render_uncompiled_format_patch,
+};
 pub use elicit::{
     BET_REG_1_ENTRY_DOMAIN, BetReg1DecisionEntry, BetReg1Outcome, BetReg1SourceRow, BetReg1Status,
     BetReg1TreatmentRecord, CardLineage, ELICITATION_PROTOCOLS_PATH, ElicitationProtocol,

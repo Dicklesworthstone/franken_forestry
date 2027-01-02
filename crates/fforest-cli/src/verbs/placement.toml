@@ -292,6 +292,10 @@ name = "substrate ask list"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]
 [[verb]]
+name = "substrate card contribute"
+milestone = "M1"
+built = ["locked-name"]
+[[verb]]
 name = "substrate card explain"
 milestone = "M0"
 built = ["dispatch", "discovery", "robot-docs"]

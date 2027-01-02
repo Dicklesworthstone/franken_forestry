@@ -79,7 +79,7 @@ pub(crate) fn store_root(args: &Invocation) -> PathBuf {
 }
 
 pub(crate) fn repo_root() -> PathBuf {
-    if let Ok(p) = std::env::var("FFOREST_ROOT")
+    if let Some(p) = crate::env_var("FFOREST_ROOT")
         && !p.is_empty()
     {
         return PathBuf::from(p);

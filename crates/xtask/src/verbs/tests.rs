@@ -63,8 +63,9 @@ const BUILT_ROBOT_DOCS: [&str; 8] = [
     "robot-docs schema",
 ];
 
-const BUILT_SUBSTRATE_CARDS: [&str; 4] = [
+const BUILT_SUBSTRATE_CARDS: [&str; 5] = [
     "substrate ask list",
+    "substrate card contribute",
     "substrate card explain",
     "substrate card show",
     "substrate card verify",
@@ -913,14 +914,14 @@ fn lift_list_output_schema_is_fmt_lift_1() {
 
 #[test]
 fn mcp_cluster_recomputed_from_packing() {
-    // Live registry has 10 MCP substrate rows (> 7): any row keeping unsplit `substrate` is stale.
+    // Live registry has 11 MCP substrate rows (> 7): any row keeping unsplit `substrate` is stale.
     let stale = row_text("substrate host list", "substrate", "");
     let f = validate_with(&stale);
     assert_eq!(f.len(), 1, "unsplit `substrate` row is stale: {f:#?}");
     has(
         &f,
         218,
-        "verb `substrate host list`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 11 rows (> 7)",
+        "verb `substrate host list`: [verb.mcp] cluster is `substrate`, but the MCP `substrate` bucket holds 12 rows (> 7)",
     );
     // On a 6-row staged subset (≤ 7), the packing gives exactly `substrate` and rejects `substrate.read`.
     let mut staged_only = real();
@@ -995,7 +996,7 @@ fn drift_record_mcp_excluded() {
         .iter()
         .filter(|v| v.cluster == "substrate" && matches!(v.mcp, Mcp::Tool { .. }))
         .count();
-    assert_eq!(bucket, 10, "drift record is left out of the packing");
+    assert_eq!(bucket, 11, "drift record is left out of the packing");
 }
 
 #[test]
@@ -1295,7 +1296,7 @@ fn real_tree_static_passes_with_three_probes() {
         );
     }
     assert!(report(&o).ends_with(
-        "check-verbs --static: ok: 90 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
+        "check-verbs --static: ok: 91 rows (7 of 7 staged substrate rows), 0 refusals, 0 unchecked\n"
     ));
 }
 
@@ -1827,6 +1828,125 @@ fn mcp_read_clusters() {
         Mcp::Tool {
             profile: "gym".to_owned(),
             cluster: "ledger.read.2".to_owned()
+        }
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ BD-452 substrate card contribute registry tests
+
+#[test]
+fn verbs_row_card_contribute_fields() {
+    let reg = real();
+    let matches: Vec<&Verb> = reg
+        .verbs
+        .iter()
+        .filter(|v| v.name == "substrate card contribute")
+        .collect();
+    assert_eq!(
+        matches.len(),
+        1,
+        "exactly one substrate card contribute row"
+    );
+    let row = matches[0];
+    assert_eq!(row.cluster, "substrate");
+    assert_eq!(row.milestone, Milestone::M1);
+    assert_eq!(row.kind, Kind::Prepare);
+    assert!(row.aliases.is_empty());
+    assert!(row.action_class.is_empty());
+    assert_eq!(
+        row.worlds,
+        vec![World::Sim, World::Replay, World::Shadow, World::Real]
+    );
+    assert!(row.runs_as.as_deref().unwrap_or(&[]).is_empty());
+    assert!(row.caveats.is_empty());
+    assert_eq!(row.input_schema, "substrate card contribute");
+    assert_eq!(row.output_schema, "substrate card contribute");
+    assert_eq!(row.latency_class, Latency::BoundedSync);
+    assert_eq!(row.default_timeout_s, 30);
+    assert!(!row.pagination_supported);
+    assert!(!row.batch_stdin_supported);
+    assert!(!row.confirm_digest_required);
+    assert_eq!(row.idempotency, "pack+pin");
+    assert_eq!(row.dry_run, DryRun::Available);
+    assert_eq!(row.dont, vec!["post the patch upstream (INV-UA-1)"]);
+    assert!(row.next_action.is_empty());
+    assert_eq!(
+        row.id_discovery
+            .iter()
+            .find(|(k, _)| k == "pack")
+            .map(|(_, v)| v.as_str()),
+        Some("fforest substrate ask list")
+    );
+    assert_eq!(
+        row.examples,
+        vec!["fforest substrate card contribute --prepare pine-loblolly-fpl-gtr282 --json"]
+    );
+    assert!(
+        row.args
+            .iter()
+            .any(|a| a.name == "--prepare" && !a.grant_flag)
+    );
+    assert!(row.args.iter().all(|a| !a.grant_flag));
+}
+
+#[test]
+fn verbs_row_contribute_exits_match_refusals() {
+    let reg = real();
+    let row = reg
+        .verbs
+        .iter()
+        .find(|v| v.name == "substrate card contribute")
+        .expect("substrate card contribute row");
+    assert_eq!(
+        row.refusals,
+        vec![
+            "FFOREST-REF-110",
+            "FFOREST-REF-527",
+            "FFOREST-REF-530",
+            "FFOREST-REF-538",
+            "FFOREST-REF-539",
+        ]
+    );
+    assert_eq!(row.exits, vec![0, 2, 3, 6, 8]);
+}
+
+#[test]
+fn check_verbs_static_passes() {
+    let reg = real();
+    assert_eq!(validate(REGISTRY, &reg, &codes()), Vec::new());
+}
+
+#[test]
+fn mcp_packing_recomputed() {
+    let reg = real();
+    let computed = crate::mcp_clusters::compute_buckets(&reg.verbs);
+    let mut sub_count = 0usize;
+    for v in &reg.verbs {
+        if v.cluster != "substrate" {
+            continue;
+        }
+        if let Mcp::Tool { profile, cluster } = &v.mcp {
+            sub_count += 1;
+            assert_eq!(profile, "core", "{}", v.name);
+            assert_eq!(
+                computed.get(&v.name).map(String::as_str),
+                Some(cluster.as_str()),
+                "stale mcp.cluster on {}",
+                v.name
+            );
+        }
+    }
+    assert_eq!(sub_count, 11);
+    let row = reg
+        .verbs
+        .iter()
+        .find(|v| v.name == "substrate card contribute")
+        .expect("contribute row");
+    assert_eq!(
+        row.mcp,
+        Mcp::Tool {
+            profile: "core".to_owned(),
+            cluster: "substrate.act".to_owned(),
         }
     );
 }

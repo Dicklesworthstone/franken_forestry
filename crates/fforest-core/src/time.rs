@@ -32,7 +32,8 @@ pub use day_count::{DayCount, DayCountError};
 pub mod calendar;
 pub use calendar::{
     AggregatePeriod, CalendarRef, DayOfYear, GrowthCalendar, GrowthTicks, PeriodRule,
-    ReportingCalendar, ReportingPeriod, SiteCalendar, ZoneRulesRef, check_aggregate_boundary,
+    ReportingCalendar, ReportingPeriod, SiteCalendar, ZoneRules, ZoneRulesRef,
+    check_aggregate_boundary,
 };
 
 #[path = "time/evidence.rs"]
@@ -48,7 +49,7 @@ pub use temporal::{
 
 #[path = "time/tzif.rs"]
 pub mod tzif;
-pub use tzif::{TzifZone, ZoneInstantInfo};
+pub use tzif::{LocalInstant, TzifZone, ZoneInstantInfo};
 
 /// Every UTC civil day has this many microseconds (no leap seconds).
 pub const MICROS_PER_DAY: u64 = 86_400_000_000;
@@ -66,6 +67,7 @@ pub enum TimeError {
     CustomPeriodsDoNotTile,
     InvalidCalendar,
     InvalidTzif,
+    ZoneRulesMismatch,
     CalendarBoundaryMismatch,
     DayOffsetOutOfRange { secs: u32 },
     DenominatorOutsideL { den: u64 },
@@ -95,6 +97,9 @@ impl fmt::Display for TimeError {
             }
             Self::InvalidCalendar => f.write_str("calendar source or region identity is invalid"),
             Self::InvalidTzif => f.write_str("invalid RFC 8536 TZif v2/v3 time-zone data"),
+            Self::ZoneRulesMismatch => {
+                f.write_str("zone rules differ from the release and zone the site calendar names")
+            }
             Self::CalendarBoundaryMismatch => {
                 f.write_str("period belongs to another source or calendar boundary")
             }

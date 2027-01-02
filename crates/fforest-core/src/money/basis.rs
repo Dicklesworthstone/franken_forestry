@@ -92,24 +92,33 @@ impl MoneyBasisBook {
             return Ok(());
         }
         let mut fields = Vec::new();
-        if a.level != b.level {
-            fields.push("level (requires a deflator claim)");
-        }
-        if a.tax != b.tax {
-            fields.push("tax (requires a tax claim)");
-        }
-        if a.financing != b.financing {
-            fields.push("financing");
+        let mut needs = Vec::new();
+        for (differs, field, need) in [
+            (
+                a.level != b.level,
+                "level",
+                "level (requires a deflator claim)",
+            ),
+            (a.tax != b.tax, "tax", "tax (requires a tax claim)"),
+            (a.financing != b.financing, "financing", "financing"),
+        ] {
+            if differs {
+                fields.push(field);
+                needs.push(need);
+            }
         }
         Err(MoneyError::new(
             refusal::code(115),
-            "money.basis",
+            &format!("money.basis[{}]", fields.join(",")),
             format!(
                 "incompatible bases {} and {}: {}",
                 left.0,
                 right.0,
-                fields.join(", ")
+                needs.join(", ")
             ),
         ))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -161,6 +161,18 @@ impl UnitRegistry {
                     "log scale is a contract estimate, not physical volume",
                 ));
             }
+            if dimension == QuantityKind::LumberBoardFeet
+                && si.is_some()
+                && units
+                    .values()
+                    .any(|u: &UnitRow| u.dimension == dimension && u.si.is_some())
+            {
+                return Err(error(
+                    &label,
+                    "si",
+                    "only the actual board foot is a volume; a nominal tally has no SI factor",
+                ));
+            }
             let mut bases = BTreeSet::new();
             match t.get("bases") {
                 Some(Value::Array(values)) => {
@@ -423,6 +435,44 @@ impl UnitRegistry {
             .ok_or(UnitsError::UndeclaredUnitOrBasis)?;
         validate_bases(row, &value.bases)
     }
+    /// Admit both values and refuse a pair that no sum, difference or comparison may mix.
+    pub(super) fn require_combinable(&self, a: &QtyValue, b: &QtyValue) -> Result<(), UnitsError> {
+        self.validate_value(a)?;
+        self.validate_value(b)?;
+        let row = |value: &QtyValue| {
+            self.row(value.unit)
+                .ok_or(UnitsError::UndeclaredUnitOrBasis)
+        };
+        require_same_measure((row(a)?, &a.bases), (row(b)?, &b.bases))
+    }
+}
+/// G-UNIT-1 and G-UNIT-2: another kind or measurement basis is a basis mix (105), another log rule
+/// or merchandising specification is a rule mix (106), and another unit of the same kind needs a
+/// registered conversion (109).
+pub(super) fn require_same_measure(
+    a: (&UnitRow, &BasisSet),
+    b: (&UnitRow, &BasisSet),
+) -> Result<(), UnitsError> {
+    if a.0.dimension != b.0.dimension {
+        return Err(UnitsError::BasisMismatch);
+    }
+    if a.1 != b.1 {
+        let rule_tags = |bases: &BasisSet| {
+            bases
+                .iter()
+                .filter(|tag| matches!(tag, BasisTag::Rule(_) | BasisTag::Merch(_)))
+                .cloned()
+                .collect::<BasisSet>()
+        };
+        if rule_tags(a.1) != rule_tags(b.1) {
+            return Err(UnitsError::LogRuleMix);
+        }
+        return Err(UnitsError::BasisMismatch);
+    }
+    if a.0 != b.0 {
+        return Err(UnitsError::UnregisteredConversion);
+    }
+    Ok(())
 }
 pub(super) fn check_basis_groups(bases: &BasisSet) -> Result<(), UnitsError> {
     let groups = [
@@ -544,14 +594,12 @@ impl QtyValue {
         Qty::from_value(self, registry)
     }
     pub fn checked_add_in(&self, rhs: &Self, registry: &UnitRegistry) -> Result<Self, UnitsError> {
-        registry.validate_value(self)?;
-        registry.validate_value(rhs)?;
-        self.combine_checked(rhs, false)
+        registry.require_combinable(self, rhs)?;
+        self.combine_admitted(rhs, false)
     }
     pub fn checked_sub_in(&self, rhs: &Self, registry: &UnitRegistry) -> Result<Self, UnitsError> {
-        registry.validate_value(self)?;
-        registry.validate_value(rhs)?;
-        self.combine_checked(rhs, true)
+        registry.require_combinable(self, rhs)?;
+        self.combine_admitted(rhs, true)
     }
 }
 
@@ -623,6 +671,61 @@ mod tests {
             "{base}\n[[constant]]\nid = \"nominal-to-actual\"\nfrom = 15\nto = 14\nfactor = \"1/1\"\n"
         );
         assert!(UnitRegistry::parse(source.as_bytes()).is_err());
+    }
+    #[test]
+    fn planted_catalogue_errors_name_their_row_and_field() {
+        let source = include_str!("../../../../registries/units.toml");
+        let nominal = "id = 15\ndimension = \"LumberBoardFeet\"";
+        let log_scale = "id = 16\ndimension = \"LogScaleBoardFeet\"";
+        let edition = "rule_edition = \"ipcc-ar6-molar-44-12\"";
+        for (from, to, row, field, code) in [
+            ("id = 2", "id = 1", "unit[1]", "id", None),
+            ("\"Length\"", "\"length\"", "unit[4]", "dimension", None),
+            ("[\"Stacked\"]", "[\"stacked\"]", "unit[11]", "bases", None),
+            ("si = \"1/1\"", "si = \"0/1\"", "unit[0]", "si", None),
+            ("si = \"1/1\"", "si = \"2/4\"", "unit[0]", "si", Some(218)),
+            (nominal, "si = \"1/400\"", "unit[14]", "si", None),
+            (log_scale, "si = \"1/400\"", "unit[15]", "si", None),
+            ("from = 6", "from = 999", "constant[0]", "from", None),
+            ("to = 5", "to = 999", "constant[0]", "to", None),
+            ("\"lb-to-kg\"", "\"ft-to-m\"", "constant[1]", "id", None),
+            ("\"11/3\"", "\"44/12\"", "constant[4]", "factor", Some(218)),
+            ("\"11/3\"", "\"0/1\"", "constant[4]", "factor", None),
+            ("\"11/3\"", "\"-11/3\"", "constant[4]", "factor", None),
+            (edition, "", "constant[4]", "rule_edition", None),
+        ] {
+            assert!(source.contains(from), "{from}");
+            let to = if from.starts_with("id = 1") {
+                format!("{from}\n{to}")
+            } else {
+                to.to_owned()
+            };
+            let err = UnitRegistry::parse(source.replacen(from, &to, 1).as_bytes()).unwrap_err();
+            assert_eq!(
+                (err.row.as_str(), err.field.as_str(), err.code),
+                (row, field, code.map(crate::refusal::RefusalCode)),
+                "{from} -> {to}: {err}"
+            );
+        }
+        let outside_subset = format!("{source}\nwhen = 1979-05-27\n");
+        let err = UnitRegistry::parse(outside_subset.as_bytes()).unwrap_err();
+        assert_eq!(err.field, "syntax");
+        assert_eq!(err.code, Some(crate::refusal::RefusalCode(527)));
+    }
+    #[test]
+    fn committed_constants_are_from_to_slugs_of_exact_definitions() {
+        let r = UnitRegistry::embedded().unwrap();
+        let slug = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric());
+        for (id, row) in &r.constants {
+            let (from, to) = id.split_once("-to-").expect("a from-to slug");
+            assert!(slug(from) && slug(to) && *id == id.to_lowercase(), "{id}");
+            assert!(row.factor > Ratio::ZERO && row.from != row.to, "{id}");
+        }
+        // OPEN-UNIT-2: the US survey foot is not in the catalogue.
+        let survey = Ratio::new(1200, 3937).unwrap();
+        assert!(r.units().all(|u| u.si != Some(survey)));
+        let inch = r.constant("in-to-ft").unwrap().factor;
+        assert_eq!(inch.checked_mul(inch), Some(Ratio::new(1, 144).unwrap()));
     }
     #[test]
     fn malformed_catalogues_fail_closed() {

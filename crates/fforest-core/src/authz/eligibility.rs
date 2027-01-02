@@ -345,26 +345,26 @@ mod tests {
         time::ForestTime,
     };
 
-    fn tenant(name: &str) -> TenantId {
+    pub(super) fn tenant(name: &str) -> TenantId {
         TenantId::new(name).unwrap()
     }
-    fn real(name: &str) -> WorldKind {
+    pub(super) fn real(name: &str) -> WorldKind {
         WorldKind::Real {
             tenant: tenant(name),
         }
     }
-    fn shadow(name: &str) -> WorldKind {
+    pub(super) fn shadow(name: &str) -> WorldKind {
         WorldKind::Shadow {
             tenant: tenant(name),
         }
     }
-    fn replay() -> WorldKind {
+    pub(super) fn replay() -> WorldKind {
         let anchor = Anchor::new(vec![(CELL_EVID, 1, Digest32([0xaa; 32]))]).unwrap();
         WorldKind::Replay {
             as_of: AnchorRef::new(AnchorPoint::new(ForestTime::EPOCH, anchor, None)),
         }
     }
-    fn sim() -> WorldKind {
+    pub(super) fn sim() -> WorldKind {
         WorldKind::Sim {
             world: WorldId(Digest32([0x01; 32])),
             truth: TruthCommitment::new(
@@ -382,13 +382,13 @@ mod tests {
             role: RoleId("owner".into()),
         }
     }
-    fn at(secs: i64) -> AnchoredTime {
+    pub(super) fn at(secs: i64) -> AnchoredTime {
         AnchoredTime {
             at: ForestTime::from_micros(secs * 1_000_000),
             witness: Some(Digest32([0x55; 32])),
         }
     }
-    fn scope_for(t: &str, purpose: &str, subject: EligibilitySubject) -> Digest32 {
+    pub(super) fn scope_for(t: &str, purpose: &str, subject: EligibilitySubject) -> Digest32 {
         EligibilityScope {
             tenant: tenant(t),
             purpose: purpose.into(),
@@ -397,7 +397,7 @@ mod tests {
         .digest()
         .unwrap()
     }
-    fn decision(kind: RealEligibility, scope: Digest32, world: WorldKind) -> EligibilityDecision {
+    pub(super) fn decision(kind: RealEligibility, scope: Digest32, world: WorldKind) -> EligibilityDecision {
         EligibilityDecision {
             kind,
             scope,
@@ -408,7 +408,7 @@ mod tests {
             verdict: EligibilityVerdict::Eligible,
         }
     }
-    fn ok_use<'a>(
+    pub(super) fn ok_use<'a>(
         kind: RealEligibility,
         scope: Digest32,
         world: &'a WorldKind,
@@ -635,3 +635,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod props;

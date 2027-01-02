@@ -386,7 +386,7 @@ fn run_zdump_day_boundary() -> (usize, usize) {
 
     // Verify 03:59 ticket at 04:00 business-day boundary across BOTH spring-forward and fall-back DST!
     let site = SiteCalendar::new(
-        ZoneRulesRef::new("2022g", "America/New_York").unwrap(),
+        ZoneRulesRef::new("2026f", "America/New_York").unwrap(),
         DayOffset::new(4 * 3600).unwrap(),
     )
     .unwrap();
@@ -563,7 +563,7 @@ fn run_neg_year_end() {
 fn run_neg_day_boundary() -> Refusal {
     let ny = TzifZone::parse(TZIF_NY).unwrap();
     let site = SiteCalendar::new(
-        ZoneRulesRef::new("2022g", "America/New_York").unwrap(),
+        ZoneRulesRef::new("2026f", "America/New_York").unwrap(),
         DayOffset::new(4 * 3600).unwrap(),
     )
     .unwrap();

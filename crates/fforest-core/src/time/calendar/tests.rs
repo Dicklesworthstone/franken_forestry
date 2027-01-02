@@ -293,3 +293,72 @@ fn canonical_calendar_shapes_are_strict_and_round_trip() {
         assert_eq!(from_bytes::<CivilDate>(&to_bytes(&d).unwrap()).unwrap(), d);
     }
 }
+
+#[test]
+fn phase_tables() {
+    let first_days: [(PeriodRule, &[u8]); 4] = [
+        (
+            PeriodRule::Monthly,
+            &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        ),
+        (PeriodRule::Bimonthly, &[1, 3, 5, 7, 9, 11]),
+        (PeriodRule::Quarterly, &[1, 4, 7, 10]),
+        (PeriodRule::Annual, &[1]),
+    ];
+    for (rule, months) in first_days {
+        let calendar = reporting(rule);
+        for year in 2024..=2027 {
+            let mut day = date(year, 1, 1);
+            for &month in months {
+                let period = calendar.period_of(day).unwrap();
+                assert_eq!(period.start(), date(year, month, 1));
+                day = period.end().checked_add_days(1).unwrap();
+            }
+            assert_eq!(day, date(year + 1, 1, 1));
+        }
+    }
+}
+
+#[test]
+fn golden_forms_roundtrip() {
+    fn check<T: Canonical + PartialEq + std::fmt::Debug>(value: T, golden: &str) {
+        assert_eq!(
+            String::from_utf8(to_bytes(&value).unwrap()).unwrap(),
+            golden
+        );
+        assert_eq!(from_bytes::<T>(golden.as_bytes()).unwrap(), value);
+    }
+    let halves = PeriodRule::custom(vec![
+        (boundary(1, 1), boundary(7, 1)),
+        (boundary(7, 1), boundary(1, 1)),
+    ])
+    .unwrap();
+    check(
+        ZoneRulesRef::new("2026f", "America/Chicago").unwrap(),
+        include_str!("../../../tests/golden/calendar/zone_rules_ref.json"),
+    );
+    check(
+        boundary(3, 1),
+        include_str!("../../../tests/golden/calendar/day_of_year.json"),
+    );
+    check(
+        PeriodRule::Monthly,
+        include_str!("../../../tests/golden/calendar/period_rule_monthly.json"),
+    );
+    check(
+        PeriodRule::Bimonthly,
+        include_str!("../../../tests/golden/calendar/period_rule_bimonthly.json"),
+    );
+    check(
+        PeriodRule::Quarterly,
+        include_str!("../../../tests/golden/calendar/period_rule_quarterly.json"),
+    );
+    check(
+        PeriodRule::Annual,
+        include_str!("../../../tests/golden/calendar/period_rule_annual.json"),
+    );
+    check(
+        halves,
+        include_str!("../../../tests/golden/calendar/period_rule_custom.json"),
+    );
+}

@@ -1199,30 +1199,27 @@ fn every_order_gives_the_same_union_and_checked_u64_total() {
     }
 }
 
+/// Exact numerator and denominator of a mean over the area weights that `check` returned.
+fn mean_parts(inputs: &[Input], values: &[i128], target: &Support, atoms: &Atoms) -> (i128, i128) {
+    let checked = lawful(check(
+        &operands(inputs),
+        SupportOp::Mean,
+        Some(target),
+        atoms,
+        None,
+    ));
+    let coverage = checked.coverage().unwrap();
+    let numerator = coverage
+        .input_areas_cm2()
+        .iter()
+        .zip(values)
+        .map(|(area, value)| i128::from(*area) * value)
+        .sum();
+    (numerator, i128::from(coverage.area_cm2()))
+}
+
 #[test]
 fn returned_area_weights_preserve_the_hand_calculated_split_merge_mean() {
-    fn mean_parts(
-        inputs: &[Input],
-        values: &[i128],
-        target: &Support,
-        atoms: &Atoms,
-    ) -> (i128, i128) {
-        let checked = lawful(check(
-            &operands(inputs),
-            SupportOp::Mean,
-            Some(target),
-            atoms,
-            None,
-        ));
-        let coverage = checked.coverage().unwrap();
-        let numerator = coverage
-            .input_areas_cm2()
-            .iter()
-            .zip(values)
-            .map(|(area, value)| i128::from(*area) * value)
-            .sum();
-        (numerator, i128::from(coverage.area_cm2()))
-    }
     let mut inputs = vec![Input::new(stand("A")), Input::new(stand("B"))];
     for input in &mut inputs {
         input.additivity = Additivity::Intensive {
@@ -1440,4 +1437,73 @@ fn empty_operations_and_unproved_nonspatial_arithmetic_fail_closed() {
         )
         .is_ok()
     );
+}
+
+#[test]
+fn splitting_or_merging_random_units_keeps_the_area_weighted_mean() {
+    // INV-UNIT-3, over cases drawn from BLAKE3 in counter mode.
+    let target = target();
+    for case in 0..10_000_u64 {
+        let words: Vec<u64> = (10 * case..10 * case + 10)
+            .flat_map(|n| Digest32::derive("WP01-TEST/inv-unit-3", &n.to_le_bytes()).0)
+            .collect::<Vec<u8>>()
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|word| u64::from_le_bytes(*word))
+            .collect();
+        let pick = |word: usize, bound: usize| (words[word] % bound as u64) as usize;
+        // Every unit has two atoms of at most one hectare, so any of them can be split.
+        let n = 2 + pick(0, 11);
+        let all: Vec<_> = (0..2 * n)
+            .map(|a| atom(a as u16, 1 + pick(1 + a, 100_000_000) as u32))
+            .collect();
+        let values: Vec<i128> = (0..n)
+            .map(|u| pick(25 + u, 2_000_001) as i128 - 1_000_000)
+            .collect();
+        let rows = |u: usize| all[2 * u..2 * u + 2].to_vec();
+        let area = |u: usize| rows(u).iter().map(|a| i128::from(a.2)).sum::<i128>();
+
+        let mut atoms = Atoms::default();
+        atoms.add(&target, all.clone());
+        let mut unit = |name: String, rows: Vec<(CellId, u16, u32)>| {
+            let mut input = Input::new(stand(&name));
+            input.additivity = Additivity::Intensive {
+                weight: WeightKind::Area,
+            };
+            atoms.add(&input.support, rows);
+            input
+        };
+        let units: Vec<Input> = (0..n).map(|u| unit(format!("U{u}"), rows(u))).collect();
+        let cut = pick(37, n);
+        let halves = [
+            unit("left".into(), rows(cut)[..1].to_vec()),
+            unit("right".into(), rows(cut)[1..].to_vec()),
+        ];
+        let i = pick(38, n);
+        let j = (i + 1 + pick(39, n - 1)) % n;
+        let merged = unit("merged".into(), [rows(i), rows(j)].concat());
+
+        let (top, bottom) = mean_parts(&units, &values, &target, &atoms);
+        let equal = |(a, b): (i128, i128), (c, d): (i128, i128)| {
+            a.checked_mul(d).unwrap() == c.checked_mul(b).unwrap()
+        };
+
+        let keep = |gone: [usize; 2]| (0..n).filter(move |u| !gone.contains(u));
+        let mut inputs: Vec<_> = keep([cut, cut]).map(|u| units[u].clone()).collect();
+        let mut weights: Vec<_> = keep([cut, cut]).map(|u| values[u]).collect();
+        inputs.extend(halves);
+        weights.extend([values[cut]; 2]);
+        let split = mean_parts(&inputs, &weights, &target, &atoms);
+        assert!(equal((top, bottom), split), "split, case {case}");
+
+        // The merged unit's value is a fraction, so every value is scaled by its denominator.
+        let scale = area(i) + area(j);
+        let mut inputs: Vec<_> = keep([i, j]).map(|u| units[u].clone()).collect();
+        let mut weights: Vec<_> = keep([i, j]).map(|u| values[u] * scale).collect();
+        inputs.push(merged);
+        weights.push(area(i) * values[i] + area(j) * values[j]);
+        let joined = mean_parts(&inputs, &weights, &target, &atoms);
+        assert!(equal((top * scale, bottom), joined), "merge, case {case}");
+    }
 }

@@ -86,6 +86,30 @@ fn checked_registry_and_cli_dispatch() {
     assert!(parse_typed("JOB- bad ", &rows).is_err());
 }
 
+/// Every digest, string and u32 id type has one registry row of its own storage, and no row names anything else.
+#[test]
+fn registry_rows_match_the_wrapped_types() {
+    let source = include_str!("../ids.rs");
+    let named = |list: &str| -> BTreeSet<String> {
+        let start = source.find(&format!("\n{list}!(\n")).expect("the list") + list.len() + 4;
+        let end = start + source[start..].find(");").expect("the end of the list");
+        let names = source[start..end].split(',').map(|n| n.trim().to_owned());
+        names.filter(|n| !n.is_empty()).collect()
+    };
+    let rows = load_id_rows(REGISTRY).unwrap();
+    let stored = |storage: IdStorage| -> BTreeSet<String> {
+        let rows = rows.iter().filter(|r| r.storage == storage);
+        rows.map(|r| r.type_name.clone()).collect()
+    };
+    assert_eq!(stored(IdStorage::Digest), named("digest_ids"));
+    assert_eq!(stored(IdStorage::Utf8), named("string_ids"));
+    // `UnitId` is an index inside one landbase artifact (§13.4), not a §12.4 id.
+    assert_eq!(
+        stored(IdStorage::U32),
+        BTreeSet::from(["RealizationIdx".to_owned()])
+    );
+}
+
 #[test]
 fn malformed_id_registries_never_silently_override_rows() {
     let row = "[[id]]\ntype_name = \"ClaimId\"\nstorage = \"digest\"\ngrammar = \"hex\"\nprefix = \"C\"\n";
@@ -239,6 +263,61 @@ fn anchor_binary_layout_and_high_water_marks() {
     ));
 }
 
+/// Bytes written from the format's text and hashed with the `b3sum` CLI, not with this crate.
+#[test]
+fn anchor_goldens() {
+    let bytes = |hex: &str| -> Vec<u8> {
+        let hex = hex.trim_end();
+        let pairs = (0..hex.len()).step_by(2);
+        pairs
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    };
+    macro_rules! golden {
+        ($name:literal) => {
+            include_str!(concat!("../../tests/golden/anchor/", $name))
+        };
+    }
+    let (d1, d2, d3) = (
+        Digest32([0xaa; 32]),
+        Digest32([0xbb; 32]),
+        Digest32([0xcc; 32]),
+    );
+    let (evid, fcst, obl) = (
+        (CELL_EVID, 0x0807060504030201, d1),
+        (CELL_FCST, 7, d2),
+        (CELL_OBL, u64::MAX, d3),
+    );
+    let digests = golden!("digests.txt");
+    for (name, rows, hex) in [
+        ("empty", vec![], golden!("empty.hex")),
+        (
+            "sorted_three_rows",
+            vec![evid, fcst, obl],
+            golden!("sorted_three_rows.hex"),
+        ),
+    ] {
+        let anchor = Anchor::new(rows).unwrap();
+        assert_eq!(anchor.encode(), bytes(hex), "{name}");
+        assert_eq!(Anchor::decode(&bytes(hex)).unwrap(), anchor, "{name}");
+        let line = format!("{name} {}", anchor.digest().to_hex());
+        assert!(digests.lines().any(|l| l == line), "{line}");
+    }
+    for (name, hex) in [
+        ("noncanonical_order", golden!("noncanonical_order.hex")),
+        ("duplicate_cell", golden!("duplicate_cell.hex")),
+        ("short", golden!("short.hex")),
+        ("trailing", golden!("trailing.hex")),
+        ("cell_zero", golden!("cell_zero.hex")),
+    ] {
+        let error = Anchor::decode(&bytes(hex)).unwrap_err();
+        assert_eq!(error.code(), RefusalCode(218), "{name}");
+    }
+    for rows in [vec![fcst, evid, obl], vec![evid, evid, obl]] {
+        assert_eq!(Anchor::new(rows).unwrap_err().code(), RefusalCode(218));
+    }
+}
+
 #[test]
 fn anchor_rejects_bad_lengths_and_cells_before_allocation() {
     let good = Anchor::new(vec![(CELL_EVID, 3, Digest32([1; 32]))])
@@ -309,5 +388,47 @@ fn spatial_ids_have_row_major_order() {
             col: 0
         }
     );
-    assert!(Milestone::M0 < Milestone::M4);
+    for pair in Milestone::ALL.windows(2) {
+        assert!(pair[0] < pair[1]);
+    }
+    for m in Milestone::ALL {
+        assert_eq!(m.as_str().parse::<Milestone>().unwrap(), *m);
+    }
+    assert!("M5".parse::<Milestone>().is_err());
+}
+
+#[test]
+fn footprints_and_oracles_differ_in_every_field() {
+    let (a, b) = (Digest32([1; 32]), Digest32([2; 32]));
+    let footprint = |landbase, atoms, granularity| FootprintRef {
+        landbase: LandbaseId(landbase),
+        atoms,
+        granularity,
+    };
+    let exact = |faces| FootprintGranularity::ExactFaces { faces };
+    let envelope = |faces, area_slack_cm2| FootprintGranularity::ConservativeEnvelope {
+        faces,
+        area_slack_cm2,
+    };
+    let all = [
+        footprint(a, a, exact(a)),
+        footprint(b, a, exact(a)),
+        footprint(a, b, exact(a)),
+        footprint(a, a, exact(b)),
+        footprint(a, a, envelope(a, 0)),
+        footprint(a, a, envelope(b, 0)),
+        footprint(a, a, envelope(a, 1)),
+    ];
+    for (i, x) in all.iter().enumerate() {
+        for (j, y) in all.iter().enumerate() {
+            assert_eq!(x == y, i == j, "{i} {j}");
+        }
+    }
+    let tool = OracleId::Tool {
+        row: "FF-ORA-00".into(),
+    };
+    let published = OracleId::Published {
+        source: SourceId::new("FF-ORA-00").unwrap(),
+    };
+    assert_ne!(tool, published);
 }

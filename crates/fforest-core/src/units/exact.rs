@@ -579,6 +579,90 @@ mod tests {
             Ok(ExactQty::new(0, 37, u))
         );
     }
+    /// Round `value` from its exact decimal expansion, or `None` outside i128. A finite f64
+    /// `m * 2^-k` has exactly `k` fractional decimal digits, so that precision prints it in full.
+    fn rounded_expansion(value: f64, scale: usize, rule: RoundingRule) -> Option<i128> {
+        let exponent = ((value.to_bits() >> 52) & 0x7ff).max(1) as usize;
+        let digits = 1075_usize.saturating_sub(exponent);
+        let text = format!("{:.digits$}", value.abs());
+        let (whole, fraction) = text.split_once('.').unwrap_or((&text, ""));
+        let (kept, rest) = fraction.split_at(scale.min(fraction.len()));
+        let truncated = format!("{whole}{kept}{}", "0".repeat(scale - kept.len()));
+        let inexact = rest.bytes().any(|b| b != b'0');
+        let half = match rest.as_bytes() {
+            [b'5', tail @ ..] if tail.iter().all(|&b| b == b'0') => Ordering::Equal,
+            [b'5'..=b'9', ..] => Ordering::Greater,
+            _ => Ordering::Less,
+        };
+        let negative = value.is_sign_negative();
+        let away = match rule {
+            RoundingRule::HalfUp => half.is_gt() || half.is_eq() && !negative,
+            RoundingRule::HalfDown => half.is_gt() || half.is_eq() && negative,
+            RoundingRule::HalfEven => {
+                half.is_gt() || half.is_eq() && truncated.ends_with(['1', '3', '5', '7', '9'])
+            }
+            RoundingRule::HalfAwayFromZero => half.is_ge(),
+            RoundingRule::HalfTowardZero => half.is_gt(),
+            RoundingRule::Ceiling => inexact && !negative,
+            RoundingRule::Floor => inexact && negative,
+            RoundingRule::TowardZero => false,
+            RoundingRule::AwayFromZero => inexact,
+        };
+        let magnitude = truncated
+            .parse::<u128>()
+            .ok()?
+            .checked_add(u128::from(away))?;
+        if negative {
+            0_i128.checked_sub_unsigned(magnitude)
+        } else {
+            i128::try_from(magnitude).ok()
+        }
+    }
+    #[test]
+    fn from_f64_matches_the_exact_decimal_expansion_100k() {
+        let mut s: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = || -> u64 {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        };
+        let (mut rounded, mut overflowed) = (0_u32, 0_u32);
+        for i in 0..100_000_usize {
+            let bits = next();
+            let value = match i % 4 {
+                // Any finite bit pattern: subnormals, both zeros and values far beyond i128.
+                0 if i % 1_000 == 0 => f64::from_bits(bits & (1 << 63)),
+                0 if i % 100 == 0 => f64::from_bits(bits & !(0x7ff << 52)),
+                0 => f64::from_bits(bits),
+                // Ties: a few odd sixteenths.
+                1 => ((bits % 4_001) as f64 - 2_000.0) / 16.0,
+                // Magnitudes from 2^-70 to 2^129.
+                _ => {
+                    let exponent = 1023 - 70 + next() % 200;
+                    f64::from_bits(bits & !(0x7ff << 52) | exponent << 52)
+                }
+            };
+            if !value.is_finite() {
+                continue;
+            }
+            let rule = RoundingRule::ALL[(next() % 9) as usize];
+            let scale = (next() % 25) as u8;
+            let got = ExactQty::from_f64(value, MeasUnit(21), Some(&policy(rule, scale)));
+            if let Some(mantissa) = rounded_expansion(value, usize::from(scale), rule) {
+                let expected = ExactQty::new(mantissa, scale, MeasUnit(21));
+                assert_eq!(got.unwrap().0, expected, "{value:e} {rule:?} at {scale}");
+                rounded += 1;
+            } else {
+                assert_eq!(got, Err(UnitsError::Overflow), "{value:e} at {scale}");
+                overflowed += 1;
+            }
+        }
+        assert!(
+            rounded > 70_000 && overflowed > 5_000,
+            "{rounded} {overflowed}"
+        );
+    }
     #[test]
     fn dyadic_values_match_an_independent_i128_rounding_oracle() {
         for n in -100_i128..=100 {

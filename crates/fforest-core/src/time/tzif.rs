@@ -5,7 +5,7 @@
 //! Leap-second records are skipped because `ForestTime` uses exact 86,400 s
 //! days without leap seconds (§8.5).
 
-use super::{CivilDate, ForestTime, MICROS_PER_DAY, TimeError, days_in_month};
+use super::{CivilDate, DayOffset, ForestTime, MICROS_PER_DAY, TimeError, days_in_month};
 
 /// Local-time offset and DST flag active at a UTC instant in a parsed TZif zone.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -14,6 +14,26 @@ pub struct ZoneInstantInfo {
     pub utoff_secs: i32,
     /// True when daylight-saving time is in effect.
     pub is_dst: bool,
+}
+
+/// The instants at which a zone's clocks show one local date and time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LocalInstant {
+    /// The clocks show it once.
+    Single(ForestTime),
+    /// The clocks are set back over it: the first and last instants that show it.
+    Ambiguous { first: ForestTime, last: ForestTime },
+    /// The clocks jump over it: the first instant after the jump.
+    Gap { next: ForestTime },
+}
+
+impl LocalInstant {
+    /// The first instant at which the clocks show the local time or a later one.
+    pub const fn earliest(self) -> ForestTime {
+        match self {
+            Self::Single(at) | Self::Ambiguous { first: at, .. } | Self::Gap { next: at } => at,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -81,7 +101,7 @@ impl TzifZone {
         if h1.version != b'2' && h1.version != b'3' {
             return Err(TimeError::InvalidTzif);
         }
-        let v1_len = v1_data_len(&h1).ok_or(TimeError::InvalidTzif)?;
+        let v1_len = data_len(&h1, 4).ok_or(TimeError::InvalidTzif)?;
         let v2_off = 44usize.checked_add(v1_len).ok_or(TimeError::InvalidTzif)?;
         let h2 = parse_header(bytes, v2_off)?;
         if h2.version != h1.version || h2.typecnt == 0 || h2.charcnt == 0 {
@@ -94,6 +114,11 @@ impl TzifZone {
         }
 
         let mut pos = v2_off.checked_add(44).ok_or(TimeError::InvalidTzif)?;
+        // The counts size allocations below, so the bytes they promise must exist.
+        let v2_len = data_len(&h2, 8).ok_or(TimeError::InvalidTzif)?;
+        if bytes.len() - pos < v2_len {
+            return Err(TimeError::InvalidTzif);
+        }
         let mut transitions = Vec::with_capacity(h2.timecnt);
         let mut prev_t: Option<i64> = None;
         for _ in 0..h2.timecnt {
@@ -215,6 +240,91 @@ impl TzifZone {
         let days_i64 = i64::try_from(days).map_err(|_| TimeError::Overflow)?;
         let date = CivilDate::from_days_from_epoch(days_i64)?;
         Ok((date, micros_of_day, info))
+    }
+
+    /// The instants at which this zone's clocks show `time` on `date`.
+    pub fn local_to_utc(
+        &self,
+        date: CivilDate,
+        time: DayOffset,
+    ) -> Result<LocalInstant, TimeError> {
+        // RFC 8536 keeps offsets within 26 h of UTC, so every answer lies within two days of `local`.
+        const REACH: i64 = 2 * 86_400;
+        let local = date
+            .days_from_epoch()
+            .checked_mul(86_400)
+            .and_then(|s| s.checked_add(i64::from(time.seconds())))
+            .ok_or(TimeError::Overflow)?;
+        let (lo, hi) = (local - REACH, local + REACH);
+        let mut starts = vec![lo];
+        starts.extend(self.changes_between(lo, hi)?);
+
+        let (mut first, mut last, mut next) = (None, None, None);
+        // Local time at which the previous stretch of constant offset ended.
+        let mut ended: Option<i64> = None;
+        for (i, &start) in starts.iter().enumerate() {
+            let end = starts.get(i + 1).copied().unwrap_or(hi);
+            let utoff = i64::from(self.info_at_utc_secs(start)?.0.utoff_secs);
+            let at = local - utoff;
+            if (start..end).contains(&at) {
+                first = first.or(Some(at));
+                last = Some(at);
+            }
+            if next.is_none() && ended.is_some_and(|e| e <= local) && local < start + utoff {
+                next = Some(start);
+            }
+            ended = Some(end + utoff);
+        }
+        let instant = |secs: i64| {
+            secs.checked_mul(1_000_000)
+                .map(ForestTime::from_micros)
+                .ok_or(TimeError::Overflow)
+        };
+        match (first, last, next) {
+            (Some(a), Some(b), _) if a == b => Ok(LocalInstant::Single(instant(a)?)),
+            (Some(a), Some(b), _) => Ok(LocalInstant::Ambiguous {
+                first: instant(a)?,
+                last: instant(b)?,
+            }),
+            (_, _, Some(next)) => Ok(LocalInstant::Gap {
+                next: instant(next)?,
+            }),
+            // Only an offset of more than two days leaves the local time unreachable.
+            _ => Err(TimeError::InvalidTzif),
+        }
+    }
+
+    /// UTC seconds strictly between `lo` and `hi` at which the offset may change, in order.
+    fn changes_between(&self, lo: i64, hi: i64) -> Result<Vec<i64>, TimeError> {
+        let from = self.transitions.partition_point(|&t| t <= lo);
+        let mut changes: Vec<i64> = self.transitions[from..]
+            .iter()
+            .copied()
+            .take_while(|&t| t < hi)
+            .collect();
+        if let Some(PosixTz {
+            std_utoff_secs,
+            dst: Some(dst),
+            ..
+        }) = &self.footer
+        {
+            let year = |secs: i64| {
+                CivilDate::from_days_from_epoch(secs.div_euclid(86_400)).map(CivilDate::year)
+            };
+            for y in year(lo)?.saturating_sub(1)..=year(hi)?.saturating_add(1) {
+                for t in [
+                    transition_utc(y, dst.start, *std_utoff_secs)?,
+                    transition_utc(y, dst.end, dst.utoff_secs)?,
+                ] {
+                    if i128::from(lo) < t && t < i128::from(hi) {
+                        changes.push(t as i64);
+                    }
+                }
+            }
+            changes.sort_unstable();
+            changes.dedup();
+        }
+        Ok(changes)
     }
 
     fn info_at_utc_secs(&self, utc_secs: i64) -> Result<(ZoneInstantInfo, &str), TimeError> {
@@ -560,12 +670,13 @@ fn parse_header(bytes: &[u8], off: usize) -> Result<Header, TimeError> {
     })
 }
 
-fn v1_data_len(h: &Header) -> Option<usize> {
+/// Length of the data block after `h`, whose times take `time_len` bytes each.
+fn data_len(h: &Header, time_len: usize) -> Option<usize> {
     h.timecnt
-        .checked_mul(5)?
+        .checked_mul(time_len + 1)?
         .checked_add(h.typecnt.checked_mul(6)?)?
         .checked_add(h.charcnt)?
-        .checked_add(h.leapcnt.checked_mul(8)?)?
+        .checked_add(h.leapcnt.checked_mul(time_len + 4)?)?
         .checked_add(h.isstdcnt)?
         .checked_add(h.isutcnt)
 }
@@ -601,3 +712,7 @@ fn read_i64_be(bytes: &[u8], pos: &mut usize) -> Result<i64, TimeError> {
     *pos = end;
     Ok(i64::from_be_bytes(slice))
 }
+
+#[cfg(test)]
+#[path = "tzif/tests.rs"]
+mod tests;

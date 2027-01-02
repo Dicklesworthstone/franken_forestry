@@ -3,10 +3,12 @@
 //! compare, convert, exact or typed operation refuses FFOREST-REF-107 naming the missing
 //! declarations. Includes the OPEN-UNIT-2 default for an undeclared foot.
 
-use super::{Basis, Dim, ExactConversion, ExactValue, Qty, QtyValue, UnitRegistry, UnitsError};
+use super::{
+    Basis, BasisTag, Dim, ExactConversion, ExactValue, Qty, QtyValue, UnitRegistry, UnitsError,
+};
 use crate::data_contract::Untrusted;
 use crate::money::Rounding;
-use crate::refusal::{REF_107, Refusal};
+use crate::refusal::{REF_105, REF_107, Refusal};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
@@ -89,6 +91,36 @@ fn units_err_to_refusal(err: UnitsError, op: &str) -> Refusal {
     Refusal::at(code, format!("units.import.{op}")).expect("registered unit refusal")
 }
 
+/// The refusal of combining `a` with `b`. A basis mix names the kind and bases of both sides.
+fn combine_refusal(
+    err: UnitsError,
+    op: &str,
+    a: &QtyValue,
+    b: &QtyValue,
+    reg: &UnitRegistry,
+) -> Refusal {
+    if err != UnitsError::BasisMismatch {
+        return units_err_to_refusal(err, op);
+    }
+    let side = |value: &QtyValue| {
+        let kind = reg
+            .row(value.unit)
+            .map_or("undeclared", |row| row.dimension.as_str());
+        // Rule and merchandising keys are source text, and their mix has its own refusal.
+        let tags = value
+            .bases
+            .iter()
+            .filter(|tag| !matches!(tag, BasisTag::Rule(_) | BasisTag::Merch(_)))
+            .map(ToString::to_string);
+        std::iter::once(kind.to_owned())
+            .chain(tags)
+            .collect::<Vec<_>>()
+            .join(":")
+    };
+    let where_ = format!("units.import.{op}.bases[{},{}]", side(a), side(b));
+    Refusal::at(REF_105, where_).expect("registered refusal 105")
+}
+
 impl ImportedQty {
     pub fn registered(value: QtyValue) -> Self {
         Self::Registered(value)
@@ -109,32 +141,21 @@ impl ImportedQty {
         let a = self.require_registered("add")?;
         let b = rhs.require_registered("add")?;
         a.checked_add(b, reg)
-            .map_err(|e| units_err_to_refusal(e, "add"))
+            .map_err(|e| combine_refusal(e, "add", a, b, reg))
     }
 
     pub fn checked_sub(&self, rhs: &Self, reg: &UnitRegistry) -> Result<QtyValue, Refusal> {
         let a = self.require_registered("sub")?;
         let b = rhs.require_registered("sub")?;
         a.checked_sub(b, reg)
-            .map_err(|e| units_err_to_refusal(e, "sub"))
+            .map_err(|e| combine_refusal(e, "sub", a, b, reg))
     }
 
     pub fn compare(&self, rhs: &Self, reg: &UnitRegistry) -> Result<Ordering, Refusal> {
         let a = self.require_registered("compare")?;
         let b = rhs.require_registered("compare")?;
-        reg.validate_value(a)
-            .map_err(|e| units_err_to_refusal(e, "compare"))?;
-        reg.validate_value(b)
-            .map_err(|e| units_err_to_refusal(e, "compare"))?;
-        if a.bases != b.bases {
-            return Err(units_err_to_refusal(UnitsError::BasisMismatch, "compare"));
-        }
-        if a.unit != b.unit {
-            return Err(units_err_to_refusal(
-                UnitsError::UnregisteredConversion,
-                "compare",
-            ));
-        }
+        reg.require_combinable(a, b)
+            .map_err(|e| combine_refusal(e, "compare", a, b, reg))?;
         a.v.partial_cmp(&b.v)
             .ok_or_else(|| units_err_to_refusal(UnitsError::NonFinite, "compare"))
     }
@@ -209,6 +230,103 @@ mod tests {
             assert_eq!(err.exit().0, 3);
             assert!(err.where_().as_str().contains("basis"), "{}", err.where_().as_str());
             assert!(err.where_().as_str().contains("support"), "{}", err.where_().as_str());
+        }
+    }
+
+    fn declared(v: f64, unit: u32, tags: &[BasisTag]) -> ImportedQty {
+        ImportedQty::registered(QtyValue {
+            v,
+            unit: MeasUnit(unit),
+            bases: tags.iter().cloned().collect(),
+        })
+    }
+
+    fn combine_refusals(a: &ImportedQty, b: &ImportedQty) -> [(&'static str, Refusal); 3] {
+        let reg = UnitRegistry::embedded().unwrap();
+        [
+            ("add", a.checked_add(b, &reg).unwrap_err()),
+            ("sub", a.checked_sub(b, &reg).unwrap_err()),
+            ("compare", a.compare(b, &reg).unwrap_err()),
+        ]
+    }
+
+    #[test]
+    fn planted_mixed_basis_refuses_105() {
+        use BasisTag::*;
+        let (kg, m3, number) = (1, 11, 21);
+        for (unit, a, b, sides) in [
+            (kg, Green, OvenDry, "Mass:Green,Mass:OvenDry"),
+            (kg, Green, AtMoisture, "Mass:Green,Mass:AtMoisture"),
+            (m3, Solid, Stacked, "Volume:Solid,Volume:Stacked"),
+            (
+                number,
+                WetBasis,
+                DryBasis,
+                "Dimensionless:WetBasis,Dimensionless:DryBasis",
+            ),
+            (
+                number,
+                SgBasic,
+                SgOvenDryVolume,
+                "Dimensionless:SgBasic,Dimensionless:SgOvenDryVolume",
+            ),
+        ] {
+            let (a, b) = (declared(1.0, unit, &[a]), declared(1.0, unit, &[b]));
+            for (op, err) in combine_refusals(&a, &b) {
+                let row = crate::refusal::row(REF_105).unwrap();
+                assert_eq!((err.code(), err.exit().0), (REF_105, 3));
+                assert_eq!(err.retryable(), row.retryable);
+                assert_eq!(err.docs(), &row.docs);
+                assert!(err.fix_hint().contains("moisture"), "{}", err.fix_hint());
+                assert!(err.fix_hint().contains("gravity"), "{}", err.fix_hint());
+                let expected = format!("units.import.{op}.bases[{sides}]");
+                assert_eq!(err.where_().as_str(), expected);
+            }
+        }
+    }
+
+    #[test]
+    fn another_kind_refuses_105_and_another_unit_109() {
+        use BasisTag::*;
+        // Mass and volume, and two kinds that carry no basis at all.
+        for (a, b, sides) in [
+            (
+                declared(1.0, 1, &[Green]),
+                declared(1.0, 11, &[Solid]),
+                "Mass:Green,Volume:Solid",
+            ),
+            (declared(1.0, 5, &[]), declared(1.0, 8, &[]), "Length,Area"),
+        ] {
+            for (op, err) in combine_refusals(&a, &b) {
+                assert_eq!((err.code(), err.exit().0), (REF_105, 3));
+                let expected = format!("units.import.{op}.bases[{sides}]");
+                assert_eq!(err.where_().as_str(), expected);
+            }
+        }
+        for (a, b) in [
+            (declared(1.0, 2, &[Green]), declared(1.0, 1, &[Green])),
+            (declared(1.0, 6, &[]), declared(1.0, 5, &[])),
+            // tC and tCO2e are both carbon; only the accounting constant joins them.
+            (declared(1.0, 19, &[]), declared(1.0, 20, &[])),
+        ] {
+            for (_, err) in combine_refusals(&a, &b) {
+                assert_eq!((err.code(), err.exit().0), (crate::refusal::REF_109, 3));
+                assert!(err.fix_hint().contains("conversion"), "{}", err.fix_hint());
+            }
+        }
+    }
+
+    #[test]
+    fn another_log_rule_refuses_106_in_every_operation() {
+        let scaled = |rule: &str| {
+            let tags = [
+                BasisTag::Rule(crate::units::RuleEditionId(rule.into())),
+                BasisTag::Merch(crate::units::MerchSpecId("logs.16ft".into())),
+            ];
+            declared(100.0, 16, &tags)
+        };
+        for (_, err) in combine_refusals(&scaled("doyle.v1"), &scaled("scribner.v1")) {
+            assert_eq!((err.code(), err.exit().0), (crate::refusal::REF_106, 3));
         }
     }
 

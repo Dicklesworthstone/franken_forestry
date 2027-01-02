@@ -59,13 +59,10 @@ impl ExactValue {
         (self.value, self.bases)
     }
     fn compatible(&self, rhs: &Self) -> Result<(), UnitsError> {
-        if self.bases != rhs.bases {
-            return Err(UnitsError::BasisMismatch);
-        }
-        if self.definition != rhs.definition {
-            return Err(UnitsError::UnregisteredConversion);
-        }
-        Ok(())
+        super::unit_registry::require_same_measure(
+            (&self.definition, &self.bases),
+            (&rhs.definition, &rhs.bases),
+        )
     }
     pub fn checked_add(&self, rhs: &Self) -> Result<Self, UnitsError> {
         self.compatible(rhs)?;

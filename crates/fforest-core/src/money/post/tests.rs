@@ -167,3 +167,154 @@ fn insufficient_work_returns_no_partial_allocation() {
     let err = run(&mut WorkBudget::new(budget.used() - 1).unwrap()).unwrap_err();
     assert!(matches!(err, PostingError::Money(e) if e.code().0 == 242));
 }
+
+fn xorshift(state: &mut u64) -> u64 {
+    *state ^= *state << 13;
+    *state ^= *state >> 7;
+    *state ^= *state << 17;
+    *state
+}
+
+/// Random amounts count hundred-millionths of a dollar, so one cent is a million of them.
+const CENT: i128 = 1_000_000;
+fn exact(id: u32, value: i64) -> (LegId, WideFrac) {
+    let dollars = Ratio::new(value, 100_000_000).unwrap();
+    (LegId(id), WideFrac::from_ratio(dollars))
+}
+fn half_even_cents(value: i128) -> i128 {
+    let (floor, rest) = (value.div_euclid(CENT), value.rem_euclid(CENT));
+    match (2 * rest).cmp(&CENT) {
+        Ordering::Less => floor,
+        Ordering::Equal => floor + floor.rem_euclid(2),
+        Ordering::Greater => floor + 1,
+    }
+}
+
+#[test]
+fn a_hundred_thousand_random_postings_allocate_by_same_sign_largest_remainder() {
+    // Coarse steps make whole cents, equal remainders and half-cent ties common.
+    const STEPS: [i64; 8] = [1, 10, 100, 1_000, 10_000, 100_000, 500_000, 1_000_000];
+    let f = Fixture::new(2);
+    let mut state = 0x5EED_0039;
+    for _ in 0..100_000 {
+        let n = 1 + (xorshift(&mut state) % 12) as u32;
+        // Ids fall as the input order rises.
+        let legs: Vec<(u32, i64)> = (0..n)
+            .map(|i| {
+                let step = STEPS[(xorshift(&mut state) % 8) as usize];
+                let value = (xorshift(&mut state) % 2_000_000_001) as i64 - 1_000_000_000;
+                (100 - i, value / step * step)
+            })
+            .collect();
+        let total = half_even_cents(legs.iter().map(|&(_, v)| i128::from(v)).sum());
+        let mut expected: BTreeMap<LegId, i128> = legs
+            .iter()
+            .map(|&(id, v)| (LegId(id), i128::from(v) / CENT))
+            .collect();
+        let units = total - expected.values().sum::<i128>();
+        let mut ranked: Vec<(i128, u32)> = legs
+            .iter()
+            .map(|&(id, v)| ((i128::from(v) % CENT) * units.signum(), id))
+            .filter(|&(remainder, _)| remainder > 0)
+            .collect();
+        ranked.sort_by_key(|&(remainder, id)| (-remainder, id));
+        for &(_, id) in &ranked[..units.unsigned_abs() as usize] {
+            *expected.get_mut(&LegId(id)).unwrap() += units.signum();
+        }
+        assert_eq!(expected.values().sum::<i128>(), total);
+
+        // Negating every leg negates the total and the allocation.
+        for sign in [1, -1] {
+            let input: Vec<_> = legs.iter().map(|&(id, v)| exact(id, sign * v)).collect();
+            let posting = f.post(&input).unwrap();
+            let sign = i128::from(sign);
+            assert_eq!(posting.rounding.output.mantissa, sign * total, "{legs:?}");
+            let posted: BTreeMap<_, _> = posting
+                .legs
+                .iter()
+                .map(|(id, money)| (*id, sign * money.mantissa))
+                .collect();
+            assert_eq!(posted, expected, "{legs:?}");
+        }
+    }
+}
+
+#[test]
+fn splitting_or_merging_legs_before_rounding_keeps_the_total() {
+    let f = Fixture::new(2);
+    let mut state = 0x5EED_0039;
+    let total = |legs: &[(LegId, WideFrac)]| f.post(legs).unwrap().rounding;
+    for _ in 0..10_000 {
+        let mut value = || (xorshift(&mut state) % 20_000_001) as i64 - 10_000_000;
+        let (a, b, part) = (value(), value(), value());
+        let whole = total(&[exact(1, a), exact(2, b)]);
+        assert_eq!(
+            whole.output.mantissa,
+            half_even_cents(i128::from(a) + i128::from(b))
+        );
+        let split = [exact(1, part), exact(2, b), exact(3, a - part)];
+        assert_eq!(whole, total(&split));
+        assert_eq!(whole, total(&[exact(9, a + b)]));
+    }
+}
+
+#[test]
+fn mandated_lines_keep_their_own_records_and_leave_a_recorded_residual() {
+    let f = Fixture::new(2);
+    let declared = |rule, site: &str| {
+        Some(Rounding {
+            rule,
+            scale: 2,
+            site: RoundingSiteId::new(site).unwrap(),
+        })
+    };
+    let run = |lines: &[MandatedLine]| {
+        post_mandated_lines(
+            lines,
+            &f.unit,
+            f.basis,
+            RoundingSiteId::new("fixture.total").unwrap(),
+            &f.book,
+            &f.fa,
+            &mut WorkBudget::default(),
+        )
+    };
+    // Three lines of 0.4 cents each round up to 1 cent, while their 1.2 cent total rounds to 1.
+    let mut lines: Vec<_> = (1..=3)
+        .map(|id| {
+            let (id, amount) = mill(id, 4);
+            MandatedLine {
+                id,
+                amount,
+                rounding: declared(RoundingRule::Ceiling, "fixture.tax-line"),
+            }
+        })
+        .collect();
+    let posting = run(&lines).unwrap();
+    assert_eq!(posting.total.output.mantissa, 1);
+    assert_eq!(posting.total.rounding.rule, RoundingRule::HalfEven);
+    assert_eq!(posting.total.rounding.site.as_str(), "fixture.total");
+    assert_eq!(posting.residual.mantissa, -2);
+    assert_eq!(posting.residual.basis, f.basis);
+    assert_eq!(posting.lines.len(), 3);
+    for (line, record) in lines.iter().zip(posting.lines.values()) {
+        assert_eq!(Some(&record.rounding), line.rounding.as_ref());
+        assert_eq!(record.input, line.amount.to_bytes());
+        assert_eq!(record.output.mantissa, 1);
+    }
+    // A line may declare another rule than its neighbours.
+    lines[1].rounding = declared(RoundingRule::Floor, "fixture.fee-line");
+    assert_eq!(run(&lines).unwrap().residual.mantissa, -1);
+
+    lines[2].rounding = None;
+    let err = run(&lines).unwrap_err();
+    assert!(matches!(err, PostingError::Money(e) if e.code().0 == 121));
+    lines[2] = lines[0].clone();
+    assert_eq!(
+        run(&lines),
+        Err(PostingError::DuplicateLegId { leg: LegId(1) })
+    );
+    let empty = run(&[]).unwrap();
+    assert_eq!(empty.total.output.mantissa, 0);
+    assert_eq!(empty.residual.mantissa, 0);
+}

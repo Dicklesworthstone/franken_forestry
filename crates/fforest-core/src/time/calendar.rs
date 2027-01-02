@@ -1,12 +1,18 @@
 //! Pure civil reporting periods and regional growth years (BD-038).
 //! Period ends are inclusive dates. Custom boundaries are half-open and must
 //! tile a civil year once. Growth ticks are streamed, never allocated for an
-//! unbounded span. Site zones and TZif interpretation remain a separate input.
+//! unbounded span. A site's zone rules are an input (`ZoneRules`), never read
+//! from the host.
 
 use super::{CivilDate, DayOffset, TimeError, TimeInterval, days_in_month};
 use crate::canonical::{self, Canonical, Error, Value, obj, require_fields};
 use crate::ids::{RegionId, SourceId};
 use crate::refusal::Refusal;
+
+#[path = "calendar/site.rs"]
+mod site;
+pub(crate) use site::SiteBounds;
+pub use site::ZoneRules;
 
 /// A boundary date that exists in every Gregorian year.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -281,8 +287,8 @@ impl Iterator for GrowthTicks {
 }
 impl std::iter::FusedIterator for GrowthTicks {}
 
-/// A declared aggregate; Dates are inclusive. Instants cannot be assigned a
-/// civil calendar boundary without an explicit site zone, and are refused here.
+/// A declared aggregate; Dates are inclusive. Instants have a civil boundary only
+/// at a site, so a calendar without one refuses them.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AggregatePeriod {
     Instants(TimeInterval),
@@ -291,19 +297,93 @@ pub enum AggregatePeriod {
 
 #[derive(Clone, Copy, Debug)]
 pub enum CalendarRef<'a> {
+    /// A site's own days.
+    Site(&'a SiteCalendar, &'a ZoneRules),
     Reporting(&'a ReportingCalendar),
     Growth(&'a GrowthCalendar),
+    /// A source's periods, each running from its first site day to its last.
+    ReportingAtSite(&'a ReportingCalendar, &'a SiteCalendar, &'a ZoneRules),
 }
 
-impl CalendarRef<'_> {
-    pub(crate) fn to_value(self) -> Value {
+impl<'a> CalendarRef<'a> {
+    /// What the zone rules say about instants declared at a site; None when no rules are needed.
+    pub(crate) fn site_bounds(self, declared: &AggregatePeriod) -> Option<SiteBounds> {
+        let AggregatePeriod::Instants(range) = declared else {
+            return None;
+        };
         match self {
+            Self::Site(site, rules) => Some(SiteBounds::of(None, site, rules, *range)),
+            Self::ReportingAtSite(cal, site, rules) => {
+                Some(SiteBounds::of(Some(cal), site, rules, *range))
+            }
+            Self::Reporting(_) | Self::Growth(_) => None,
+        }
+    }
+    /// This calendar as a refusal records it, with the answer of [`Self::site_bounds`].
+    pub(crate) fn context(self, bounds: Option<&'a SiteBounds>) -> CalendarContext<'a> {
+        match self {
+            Self::Site(site, _) => CalendarContext::Site(site, bounds),
+            Self::Reporting(cal) => CalendarContext::Reporting(cal),
+            Self::Growth(cal) => CalendarContext::Growth(cal),
+            Self::ReportingAtSite(cal, site, _) => {
+                CalendarContext::ReportingAtSite(cal, site, bounds)
+            }
+        }
+    }
+}
+
+/// The calendar of a G-TIME-1 refusal: a [`CalendarRef`] with the zone rules' answer in place of
+/// the rules. The answer is absent for an aggregate declared as civil dates.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum CalendarContext<'a> {
+    Site(&'a SiteCalendar, Option<&'a SiteBounds>),
+    Reporting(&'a ReportingCalendar),
+    Growth(&'a GrowthCalendar),
+    ReportingAtSite(
+        &'a ReportingCalendar,
+        &'a SiteCalendar,
+        Option<&'a SiteBounds>,
+    ),
+}
+
+impl CalendarContext<'_> {
+    pub(crate) fn to_value(self) -> Value {
+        let bounds = |b: Option<&SiteBounds>| b.map_or(Value::Null, Canonical::to_value);
+        match self {
+            Self::Site(site, b) => obj([(
+                "Site",
+                obj([("bounds", bounds(b)), ("site", site.to_value())]),
+            )]),
             Self::Reporting(cal) => obj([("Reporting", cal.to_value())]),
             Self::Growth(cal) => obj([("Growth", cal.to_value())]),
+            Self::ReportingAtSite(cal, site, b) => obj([(
+                "ReportingAtSite",
+                obj([
+                    ("bounds", bounds(b)),
+                    ("reporting", cal.to_value()),
+                    ("site", site.to_value()),
+                ]),
+            )]),
         }
     }
     fn label(self) -> String {
         match self {
+            Self::Site(site, _) => {
+                let secs = site.day_boundary.seconds();
+                format!(
+                    "site days of {} (tzdata {}) beginning {:02}:{:02}:{:02}",
+                    site.zone.zone,
+                    site.zone.tzdata_release,
+                    secs / 3600,
+                    secs / 60 % 60,
+                    secs % 60
+                )
+            }
+            Self::ReportingAtSite(cal, site, b) => format!(
+                "{} over {}",
+                Self::Reporting(cal).label(),
+                Self::Site(site, b).label()
+            ),
             Self::Reporting(cal) => {
                 let rule = String::from_utf8(
                     canonical::to_bytes(&cal.periods).expect("validated reporting rule"),
@@ -317,8 +397,14 @@ impl CalendarRef<'_> {
             ),
         }
     }
+    /// Why `declared` breaks G-TIME-1 and how to repair it; None when it is aligned.
     pub(crate) fn boundary_teaching(self, declared: &AggregatePeriod) -> Option<(String, String)> {
         let label = self.label();
+        if let Self::Site(site, bounds) | Self::ReportingAtSite(_, site, bounds) = self
+            && let AggregatePeriod::Instants(range) = declared
+        {
+            return bounds?.teaching(&label, &site.zone, *range);
+        }
         let AggregatePeriod::Dates { start, end } = declared else {
             return Some((
                 format!("Instant aggregate has no explicit site-zone mapping for {label}."),
@@ -334,7 +420,9 @@ impl CalendarRef<'_> {
             ));
         }
         let containing = match self {
-            Self::Reporting(cal) => cal
+            // Civil dates name whole site days.
+            Self::Site(..) => return None,
+            Self::Reporting(cal) | Self::ReportingAtSite(cal, ..) => cal
                 .period_of(*start)
                 .and_then(|a| cal.period_of(*end).map(|b| (a.start, b.end))),
             Self::Growth(cal) => cal.growth_year_of(*start).and_then(|a| {
@@ -360,13 +448,15 @@ impl CalendarRef<'_> {
     }
 }
 
-/// G-TIME-1: a reporting or growth aggregate must be a whole union of periods.
-/// A typed context binds the teaching text to the calendar and declared dates.
+/// G-TIME-1: an aggregate must be a whole union of its calendar's own periods.
+/// A typed context binds the teaching text to the calendar and declared period.
 pub fn check_aggregate_boundary(
     calendar: CalendarRef<'_>,
     declared: &AggregatePeriod,
 ) -> Result<(), Refusal> {
-    if calendar.boundary_teaching(declared).is_none() {
+    let bounds = calendar.site_bounds(declared);
+    let context = calendar.context(bounds.as_ref());
+    if context.boundary_teaching(declared).is_none() {
         return Ok(());
     }
     Err(Refusal::calendar_boundary_mismatch(calendar, declared)
@@ -554,9 +644,7 @@ impl ZoneRulesRef {
     ) -> Result<Self, TimeError> {
         let tzdata_release = tzdata_release.into();
         let zone = zone.into();
-        let valid = |s: &str| {
-            !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control)
-        };
+        let valid = |s: &str| !s.is_empty() && s.trim() == s && !s.chars().any(char::is_control);
         if !valid(&tzdata_release) || !valid(&zone) {
             return Err(TimeError::InvalidCalendar);
         }
@@ -611,23 +699,6 @@ impl SiteCalendar {
     }
     pub const fn day_boundary(&self) -> DayOffset {
         self.day_boundary
-    }
-    /// Resolve `instant` into its site business day using pinned RFC 8536 TZif `zone` bytes.
-    ///
-    /// A local wall-clock time strictly earlier than `self.day_boundary` belongs to the
-    /// preceding local civil day, including across DST spring-forward and fall-back transitions.
-    pub fn business_day_of(
-        &self,
-        instant: super::ForestTime,
-        zone: &super::TzifZone,
-    ) -> Result<CivilDate, TimeError> {
-        let (local_date, local_micros, _) = zone.local_civil(instant)?;
-        let boundary_micros = u64::from(self.day_boundary.seconds()) * 1_000_000;
-        if local_micros < boundary_micros {
-            local_date.checked_add_days(-1).ok_or(TimeError::Overflow)
-        } else {
-            Ok(local_date)
-        }
     }
 }
 

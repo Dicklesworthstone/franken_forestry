@@ -23,10 +23,10 @@ requires an explicitly admitted immutable FA unit scale; the external FA pin rem
 
 BD-037 now supplies quad-temporal evidence stamps, anchor-bounded queries, document references
 and immutable publication snapshots.
-BD-038 now supplies checked civil reporting periods, regional growth years, G-TIME-1 boundary
-validation, and pure RFC 8536 TZif v2/v3 evaluation (`TzifZone`, `ZoneInstantInfo`,
-`SiteCalendar::business_day_of`) over caller-supplied compiled zone bytes; instant-to-civil
-mapping is never guessed and no host timezone database or clock is ever read.
+BD-038 now supplies checked civil reporting periods, regional growth years, site days, G-TIME-1
+boundary validation for all four calendars, and pure RFC 8536 TZif v2/v3 evaluation over
+caller-supplied compiled zone bytes; the mapping between instants and civil dates is never guessed
+and no host timezone database or clock is ever read.
 Ledger I/O, system clocks, growth models, runtime admission and financial policy stay outside this crate.
 
 BD-042 adds checked evidence/distribution DTOs, explicit validity domains and immutable
@@ -145,8 +145,15 @@ registration (`109`), identity (`105` basis/log-rule, `106` method-only, `109` o
 input range (`210` at `domain.input`), then evaluates constants or exact linear segments with no extrapolation.
 `ZoneRulesRef` and `SiteCalendar` carry pinned IANA tzdata release, zone name, and local `DayOffset`
 boundary as pure P-8 DTOs (§8.5); `TzifZone::parse` evaluates caller-supplied RFC 8536 v2/v3 bytes
-(transitions and POSIX TZ footer) so `SiteCalendar::business_day_of` maps instants to site business
-days across DST without reading host files. `CivilDate::{weekday, day_of_year}` supply pure Gregorian
+(transitions and POSIX TZ footer) without reading host files. `TzifZone::local_to_utc` answers
+`Single`, `Ambiguous` or `Gap`, never a guessed instant. A site day starts at the first instant at
+which local clocks reach the day boundary, so site days partition time even when the clocks are set
+back over the boundary. `ZoneRules` binds the parsed bytes to their release and zone name;
+`SiteCalendar::{site_day, day_interval}` refuse other rules (`ZoneRulesMismatch`), while
+`business_day_of` takes a bare zone and leaves that check to its caller. `CalendarRef::Site` and
+`ReportingAtSite` carry the rules, so an aggregate declared as instants is checked against site days
+or against a source's periods at the site; the `118` refusal records the enclosing boundaries,
+because its text is rebuilt on decode without the rules. `CivilDate::{weekday, day_of_year}` supply pure Gregorian
 weekday (`0..=6`) and ordinal day (`1..=366`). `CardEvaluation` retains the full binding and CardRef. Table
 knots remain exact decimal values; binary64 inputs/curves retain their exact bit values and
 always require a declared, logged rounding policy at decimal export. Work/range exhaustion
@@ -188,6 +195,10 @@ money::post::post takes exact major-unit legs for one admitted unit and economic
 the HalfEven rounding of their exact sum, truncates each leg toward zero, and distributes the
 residual one minor unit per eligible leg in descending same-sign fractional magnitude, ties by
 ascending LegId. Duplicate IDs fail before arithmetic. A total or leg outside i128 refuses 111.
+money::post::post_mandated_lines covers lines that a contract or tax pack rounds separately: each line
+keeps its own declared rule, site and record, the exact sum is still rounded once by HalfEven, and the
+difference is returned as a residual for the caller to post. A line with no declared rule refuses 121.
+Money of different bases refuses 115, and the refusal's place names every field that differs.
 The record codec checks the exact input proves the rounded mantissa; external FA admission still
 belongs to the caller. The existing quantity RoundingRecord remains separate.
 
@@ -354,7 +365,7 @@ P-8 goldens and `SHA256SUMS` under `tests/golden/data_contract/`.
 
 Pinned toolchain rustdoc JSON listing (`xtask api-listing fforest-core`, B3D-WP-01b-18):
 
-- `api-listing fforest-core sha256:f0c4353a5c4113929efa218543e36960aaef829394774703aca013bfab9f821e`
+- `api-listing fforest-core sha256:2d5b7255b75cb6a531f20d0ae3dd879e078f891855825afe63bac171f94d2fa6`
 
 ```api-listing
 const fforest_core::assurance::ADVCASE_FAILURE_MODES const: [&str; 9]
@@ -580,7 +591,14 @@ const fforest_core::refusal::REF_537 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_538 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_539 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_553 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_613 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_618 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_620 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_621 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_625 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_626 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_627 const: fforest_core::refusal::RefusalCode
+const fforest_core::refusal::REF_629 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_700 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_701 const: fforest_core::refusal::RefusalCode
 const fforest_core::refusal::REF_702 const: fforest_core::refusal::RefusalCode
@@ -725,18 +743,20 @@ enum fforest_core::registry::Construct enum { InlineTable, MultilineString, Date
 enum fforest_core::registry::Value enum { Str(alloc::string::String), Int(i64), Float(f64), Bool(bool), Array(alloc::vec::Vec<fforest_core::registry::Value>), Table(fforest_core::registry::Table) }
 enum fforest_core::snapshot::DocRef enum { Stored { cas: fforest_core::ids::Digest32, locator: fforest_core::ids::Url, licence: fforest_core::data_contract::LicenceTier }, ReferenceOnly { sha256: fforest_core::ids::Sha256, locator: fforest_core::ids::Url, licence: fforest_core::data_contract::LicenceTier } }
 enum fforest_core::time::AggregatePeriod enum { Instants(fforest_core::time::TimeInterval), Dates { start: fforest_core::time::CivilDate, end: fforest_core::time::CivilDate } }
-enum fforest_core::time::CalendarRef enum<'a> { Reporting(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar) }
+enum fforest_core::time::CalendarRef enum<'a> { Site(&'a fforest_core::time::calendar::SiteCalendar, &'a fforest_core::time::calendar::site::ZoneRules), Reporting(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar), ReportingAtSite(&'a fforest_core::time::calendar::ReportingCalendar, &'a fforest_core::time::calendar::SiteCalendar, &'a fforest_core::time::calendar::site::ZoneRules) }
 enum fforest_core::time::DayCount enum { Act365Fixed, Act360, Act366, ActAct, Thirty360 }
 enum fforest_core::time::DayCountError enum { SubDayNotSupported { convention: fforest_core::time::day_count::DayCount }, Time(fforest_core::time::TimeError) }
+enum fforest_core::time::LocalInstant enum { Single(fforest_core::time::ForestTime), Ambiguous { first: fforest_core::time::ForestTime, last: fforest_core::time::ForestTime }, Gap { next: fforest_core::time::ForestTime } }
 enum fforest_core::time::PeriodKind enum { Month(u8), Quarter(u8), Year }
 enum fforest_core::time::PeriodRule enum { Monthly, Bimonthly, Quarterly, Annual, Custom(alloc::vec::Vec<(fforest_core::time::calendar::DayOfYear, fforest_core::time::calendar::DayOfYear)>) }
 enum fforest_core::time::SubMicroSide enum { Registration, Witness, Availability, ValidStart }
-enum fforest_core::time::TimeError enum { EmptyInterval, InvertedInterval, InvalidDate { year: i32, month: u8, day: u8 }, InvalidPeriod, BadDayOfYear { month: u8, day: u8 }, CustomPeriodsDoNotTile, InvalidCalendar, InvalidTzif, CalendarBoundaryMismatch, DayOffsetOutOfRange { secs: u32 }, DenominatorOutsideL { den: u64 }, InvalidTimestamp, NonCanonicalInteger, NonCanonicalFraction, Overflow }
+enum fforest_core::time::TimeError enum { EmptyInterval, InvertedInterval, InvalidDate { year: i32, month: u8, day: u8 }, InvalidPeriod, BadDayOfYear { month: u8, day: u8 }, CustomPeriodsDoNotTile, InvalidCalendar, InvalidTzif, ZoneRulesMismatch, CalendarBoundaryMismatch, DayOffsetOutOfRange { secs: u32 }, DenominatorOutsideL { den: u64 }, InvalidTimestamp, NonCanonicalInteger, NonCanonicalFraction, Overflow }
 enum fforest_core::time::TimeSource enum { HostClock, Witness, Publisher, Mirror }
 enum fforest_core::time::YearBasis enum { D360, D365, D366 }
 enum fforest_core::time::calendar::AggregatePeriod enum { Instants(fforest_core::time::TimeInterval), Dates { start: fforest_core::time::CivilDate, end: fforest_core::time::CivilDate } }
-enum fforest_core::time::calendar::CalendarRef enum<'a> { Reporting(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar) }
+enum fforest_core::time::calendar::CalendarRef enum<'a> { Site(&'a fforest_core::time::calendar::SiteCalendar, &'a fforest_core::time::calendar::site::ZoneRules), Reporting(&'a fforest_core::time::calendar::ReportingCalendar), Growth(&'a fforest_core::time::calendar::GrowthCalendar), ReportingAtSite(&'a fforest_core::time::calendar::ReportingCalendar, &'a fforest_core::time::calendar::SiteCalendar, &'a fforest_core::time::calendar::site::ZoneRules) }
 enum fforest_core::time::calendar::PeriodRule enum { Monthly, Bimonthly, Quarterly, Annual, Custom(alloc::vec::Vec<(fforest_core::time::calendar::DayOfYear, fforest_core::time::calendar::DayOfYear)>) }
+enum fforest_core::time::tzif::LocalInstant enum { Single(fforest_core::time::ForestTime), Ambiguous { first: fforest_core::time::ForestTime, last: fforest_core::time::ForestTime }, Gap { next: fforest_core::time::ForestTime } }
 enum fforest_core::units::AxisBound enum { Range { lo: fforest_core::units::exact::ExactQty, hi: fforest_core::units::exact::ExactQty }, Codes(alloc::collections::btree::set::BTreeSet<fforest_core::ids::CodeId>) }
 enum fforest_core::units::AxisFailureKind enum { Missing, Outside }
 enum fforest_core::units::AxisKey enum { Measurand(fforest_core::units::measurand::MeasurandId), Code(fforest_core::ids::CodeClassId) }
@@ -1548,6 +1568,7 @@ fn fforest_core::money::fx::discover_continuous fn(cash: &fforest_core::money::a
 fn fforest_core::money::fx::rebase_fx fn(cash: &fforest_core::money::amount::DatedCash, fx: &fforest_core::money::fx::FxClaim, rounding: core::option::Option<&fforest_core::money::Rounding>, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<(fforest_core::money::amount::DatedCash, fforest_core::money::amount::MoneyRoundingRecord), fforest_core::money::MoneyError>
 fn fforest_core::money::fx::round_interval_outward fn(lo: &fforest_core::money::wide::WideFrac, hi: &fforest_core::money::wide::WideFrac, unit: &fforest_core::money::amount::FaUnitRef, basis: fforest_core::money::basis::MoneyBasisId, site: fforest_core::ids::RoundingSiteId, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<(fforest_core::money::amount::Money, fforest_core::money::amount::Money, fforest_core::money::amount::MoneyRoundingRecord, fforest_core::money::amount::MoneyRoundingRecord), fforest_core::money::MoneyError>
 fn fforest_core::money::post::post fn(legs: &[(fforest_core::money::post::LegId, fforest_core::money::wide::WideFrac)], unit: &fforest_core::money::amount::FaUnitRef, basis: fforest_core::money::basis::MoneyBasisId, site: fforest_core::ids::RoundingSiteId, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_core::money::post::Posting, fforest_core::money::post::PostingError>
+fn fforest_core::money::post::post_mandated_lines fn(lines: &[fforest_core::money::post::MandatedLine], unit: &fforest_core::money::amount::FaUnitRef, basis: fforest_core::money::basis::MoneyBasisId, total_site: fforest_core::ids::RoundingSiteId, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<fforest_core::money::post::MandatedPosting, fforest_core::money::post::PostingError>
 fn fforest_core::money::rebase_fx fn(cash: &fforest_core::money::amount::DatedCash, fx: &fforest_core::money::fx::FxClaim, rounding: core::option::Option<&fforest_core::money::Rounding>, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<(fforest_core::money::amount::DatedCash, fforest_core::money::amount::MoneyRoundingRecord), fforest_core::money::MoneyError>
 fn fforest_core::money::round_interval_outward fn(lo: &fforest_core::money::wide::WideFrac, hi: &fforest_core::money::wide::WideFrac, unit: &fforest_core::money::amount::FaUnitRef, basis: fforest_core::money::basis::MoneyBasisId, site: fforest_core::ids::RoundingSiteId, book: &fforest_core::money::basis::MoneyBasisBook, fa: &fforest_core::money::amount::FaUnitScales, work: &mut fforest_core::money::wide::WorkBudget) -> core::result::Result<(fforest_core::money::amount::Money, fforest_core::money::amount::Money, fforest_core::money::amount::MoneyRoundingRecord, fforest_core::money::amount::MoneyRoundingRecord), fforest_core::money::MoneyError>
 fn fforest_core::money::wide::WideError::code const fn(&self) -> fforest_core::refusal::RefusalCode
@@ -1730,6 +1751,7 @@ fn fforest_core::time::GrowthCalendar::growth_year_range fn(&self, year: i32) ->
 fn fforest_core::time::GrowthCalendar::new fn(year_boundary: fforest_core::time::calendar::DayOfYear, region: fforest_core::ids::RegionId) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::time::GrowthCalendar::region fn(&self) -> &fforest_core::ids::RegionId
 fn fforest_core::time::GrowthCalendar::year_boundary const fn(&self) -> fforest_core::time::calendar::DayOfYear
+fn fforest_core::time::LocalInstant::earliest const fn(self) -> fforest_core::time::ForestTime
 fn fforest_core::time::PeriodId::is_month const fn(self) -> bool
 fn fforest_core::time::PeriodId::month fn(year: u16, month: u8) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::time::PeriodId::quarter fn(year: u16, quarter: u8) -> core::result::Result<Self, fforest_core::time::TimeError>
@@ -1753,7 +1775,9 @@ fn fforest_core::time::SeasonMask::contains_month const fn(self, month: u8) -> b
 fn fforest_core::time::SeasonMask::is_valid const fn(self) -> bool
 fn fforest_core::time::SiteCalendar::business_day_of fn(&self, instant: fforest_core::time::ForestTime, zone: &fforest_core::time::tzif::TzifZone) -> core::result::Result<fforest_core::time::CivilDate, fforest_core::time::TimeError>
 fn fforest_core::time::SiteCalendar::day_boundary const fn(&self) -> fforest_core::time::DayOffset
+fn fforest_core::time::SiteCalendar::day_interval fn(&self, rules: &fforest_core::time::calendar::site::ZoneRules, date: fforest_core::time::CivilDate) -> core::result::Result<fforest_core::time::TimeInterval, fforest_core::time::TimeError>
 fn fforest_core::time::SiteCalendar::new fn(zone: fforest_core::time::calendar::ZoneRulesRef, day_boundary: fforest_core::time::DayOffset) -> core::result::Result<Self, fforest_core::time::TimeError>
+fn fforest_core::time::SiteCalendar::site_day fn(&self, rules: &fforest_core::time::calendar::site::ZoneRules, instant: fforest_core::time::ForestTime) -> core::result::Result<fforest_core::time::CivilDate, fforest_core::time::TimeError>
 fn fforest_core::time::SiteCalendar::zone fn(&self) -> &fforest_core::time::calendar::ZoneRulesRef
 fn fforest_core::time::Stamped::stamp fn(&self) -> &fforest_core::time::temporal::TemporalStamp
 fn fforest_core::time::TimeBounds::from_nanos fn(lo_ns: i128, hi_ns: i128, evidence: fforest_core::time::evidence::TimeEvidence) -> core::result::Result<Self, fforest_core::time::TimeError>
@@ -1770,6 +1794,7 @@ fn fforest_core::time::TimeInterval::start const fn(self) -> fforest_core::time:
 fn fforest_core::time::TzifZone::designation_at fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<&str, fforest_core::time::TimeError>
 fn fforest_core::time::TzifZone::info_at fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<fforest_core::time::tzif::ZoneInstantInfo, fforest_core::time::TimeError>
 fn fforest_core::time::TzifZone::local_civil fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<(fforest_core::time::CivilDate, u64, fforest_core::time::tzif::ZoneInstantInfo), fforest_core::time::TimeError>
+fn fforest_core::time::TzifZone::local_to_utc fn(&self, date: fforest_core::time::CivilDate, time: fforest_core::time::DayOffset) -> core::result::Result<fforest_core::time::tzif::LocalInstant, fforest_core::time::TimeError>
 fn fforest_core::time::TzifZone::parse fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::time::YearBasis::days const fn(self) -> u64
 fn fforest_core::time::YearFraction::act fn(span_micros: i64, basis: fforest_core::time::YearBasis) -> Self
@@ -1782,6 +1807,9 @@ fn fforest_core::time::YearFraction::new_checked fn(num: i128, den: u64) -> core
 fn fforest_core::time::YearFraction::num const fn(self) -> i128
 fn fforest_core::time::YearFraction::to_f64_lossy fn(self) -> f64
 fn fforest_core::time::YearFraction::whole_days fn(days: i64, basis: fforest_core::time::YearBasis) -> Self
+fn fforest_core::time::ZoneRules::from_tzif fn(rules_ref: fforest_core::time::calendar::ZoneRulesRef, bytes: &[u8]) -> core::result::Result<Self, fforest_core::time::TimeError>
+fn fforest_core::time::ZoneRules::rules_ref fn(&self) -> &fforest_core::time::calendar::ZoneRulesRef
+fn fforest_core::time::ZoneRules::zone fn(&self) -> &fforest_core::time::tzif::TzifZone
 fn fforest_core::time::ZoneRulesRef::new fn(tzdata_release: impl core::convert::Into<alloc::string::String>, zone: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::time::as_of_decision fn<'a, R: fforest_core::time::temporal::Stamped>(records: &'a [R], decision: fforest_core::time::ForestTime, anchor: &fforest_core::ids::Anchor) -> fforest_core::time::temporal::AsOf<'a, R>
 fn fforest_core::time::as_published fn<'a, R: fforest_core::time::temporal::Stamped>(records: &'a [R], source: &fforest_core::ids::SourceId, vintage: &fforest_core::time::temporal::VintageRef, anchor: &fforest_core::ids::Anchor) -> fforest_core::time::temporal::AsOf<'a, R>
@@ -1809,8 +1837,13 @@ fn fforest_core::time::calendar::ReportingPeriod::source fn(&self) -> &fforest_c
 fn fforest_core::time::calendar::ReportingPeriod::start const fn(&self) -> fforest_core::time::CivilDate
 fn fforest_core::time::calendar::SiteCalendar::business_day_of fn(&self, instant: fforest_core::time::ForestTime, zone: &fforest_core::time::tzif::TzifZone) -> core::result::Result<fforest_core::time::CivilDate, fforest_core::time::TimeError>
 fn fforest_core::time::calendar::SiteCalendar::day_boundary const fn(&self) -> fforest_core::time::DayOffset
+fn fforest_core::time::calendar::SiteCalendar::day_interval fn(&self, rules: &fforest_core::time::calendar::site::ZoneRules, date: fforest_core::time::CivilDate) -> core::result::Result<fforest_core::time::TimeInterval, fforest_core::time::TimeError>
 fn fforest_core::time::calendar::SiteCalendar::new fn(zone: fforest_core::time::calendar::ZoneRulesRef, day_boundary: fforest_core::time::DayOffset) -> core::result::Result<Self, fforest_core::time::TimeError>
+fn fforest_core::time::calendar::SiteCalendar::site_day fn(&self, rules: &fforest_core::time::calendar::site::ZoneRules, instant: fforest_core::time::ForestTime) -> core::result::Result<fforest_core::time::CivilDate, fforest_core::time::TimeError>
 fn fforest_core::time::calendar::SiteCalendar::zone fn(&self) -> &fforest_core::time::calendar::ZoneRulesRef
+fn fforest_core::time::calendar::ZoneRules::from_tzif fn(rules_ref: fforest_core::time::calendar::ZoneRulesRef, bytes: &[u8]) -> core::result::Result<Self, fforest_core::time::TimeError>
+fn fforest_core::time::calendar::ZoneRules::rules_ref fn(&self) -> &fforest_core::time::calendar::ZoneRulesRef
+fn fforest_core::time::calendar::ZoneRules::zone fn(&self) -> &fforest_core::time::tzif::TzifZone
 fn fforest_core::time::calendar::ZoneRulesRef::new fn(tzdata_release: impl core::convert::Into<alloc::string::String>, zone: impl core::convert::Into<alloc::string::String>) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::time::calendar::check_aggregate_boundary fn(calendar: fforest_core::time::calendar::CalendarRef<'_>, declared: &fforest_core::time::calendar::AggregatePeriod) -> core::result::Result<(), fforest_core::refusal::Refusal>
 fn fforest_core::time::ceil_to_micros fn(nanos: i128) -> core::option::Option<fforest_core::time::ForestTime>
@@ -1826,9 +1859,11 @@ fn fforest_core::time::temporal::as_of_decision fn<'a, R: fforest_core::time::te
 fn fforest_core::time::temporal::as_published fn<'a, R: fforest_core::time::temporal::Stamped>(records: &'a [R], source: &fforest_core::ids::SourceId, vintage: &fforest_core::time::temporal::VintageRef, anchor: &fforest_core::ids::Anchor) -> fforest_core::time::temporal::AsOf<'a, R>
 fn fforest_core::time::temporal::for_period fn<'a, R: fforest_core::time::temporal::Stamped>(records: &'a [R], period: fforest_core::time::TimeInterval, anchor: &fforest_core::ids::Anchor) -> fforest_core::time::temporal::AsOf<'a, R>
 fn fforest_core::time::temporal::require_available_by fn<R: fforest_core::time::temporal::Stamped>(inputs: &[R], decision: fforest_core::time::ForestTime) -> core::result::Result<(), fforest_core::refusal::Refusal>
+fn fforest_core::time::tzif::LocalInstant::earliest const fn(self) -> fforest_core::time::ForestTime
 fn fforest_core::time::tzif::TzifZone::designation_at fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<&str, fforest_core::time::TimeError>
 fn fforest_core::time::tzif::TzifZone::info_at fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<fforest_core::time::tzif::ZoneInstantInfo, fforest_core::time::TimeError>
 fn fforest_core::time::tzif::TzifZone::local_civil fn(&self, instant: fforest_core::time::ForestTime) -> core::result::Result<(fforest_core::time::CivilDate, u64, fforest_core::time::tzif::ZoneInstantInfo), fforest_core::time::TimeError>
+fn fforest_core::time::tzif::TzifZone::local_to_utc fn(&self, date: fforest_core::time::CivilDate, time: fforest_core::time::DayOffset) -> core::result::Result<fforest_core::time::tzif::LocalInstant, fforest_core::time::TimeError>
 fn fforest_core::time::tzif::TzifZone::parse fn(bytes: &[u8]) -> core::result::Result<Self, fforest_core::time::TimeError>
 fn fforest_core::units::Basis::admits fn(kind: fforest_core::units::QuantityKind) -> bool
 fn fforest_core::units::Basis::tags fn() -> fforest_core::units::BasisSet
@@ -2504,6 +2539,8 @@ struct fforest_core::money::fx::DiscoveryEstimate struct(_);
 struct fforest_core::money::fx::FxClaim struct { pub pair: (fforest_core::money::amount::FaUnitRef, fforest_core::money::amount::FaUnitRef), pub rate: fforest_core::units::exact::ExactQty, pub rate_type: fforest_core::money::fx::FxRateTypeId, pub date: fforest_core::time::ForestTime, pub source: fforest_core::snapshot::DocRef }
 struct fforest_core::money::fx::FxRateTypeId struct(pub alloc::string::String);
 struct fforest_core::money::post::LegId struct(pub u32);
+struct fforest_core::money::post::MandatedLine struct { pub id: fforest_core::money::post::LegId, pub amount: fforest_core::money::wide::WideFrac, pub rounding: core::option::Option<fforest_core::money::Rounding> }
+struct fforest_core::money::post::MandatedPosting struct { pub total: fforest_core::money::amount::MoneyRoundingRecord, pub lines: alloc::collections::btree::map::BTreeMap<fforest_core::money::post::LegId, fforest_core::money::amount::MoneyRoundingRecord>, pub residual: fforest_core::money::amount::Money }
 struct fforest_core::money::post::Posting struct { pub rounding: fforest_core::money::amount::MoneyRoundingRecord, pub legs: alloc::collections::btree::map::BTreeMap<fforest_core::money::post::LegId, fforest_core::money::amount::Money> }
 struct fforest_core::money::wide::WideFrac struct { .. }
 struct fforest_core::money::wide::WideInt struct { .. }
@@ -2554,6 +2591,7 @@ struct fforest_core::time::TzifZone struct { .. }
 struct fforest_core::time::VintageRef struct { pub source: fforest_core::ids::SourceId, pub tag: alloc::string::String }
 struct fforest_core::time::YearFraction struct { .. }
 struct fforest_core::time::ZoneInstantInfo struct { pub utoff_secs: i32, pub is_dst: bool }
+struct fforest_core::time::ZoneRules struct { .. }
 struct fforest_core::time::ZoneRulesRef struct { pub tzdata_release: alloc::string::String, pub zone: alloc::string::String }
 struct fforest_core::time::calendar::DayOfYear struct { .. }
 struct fforest_core::time::calendar::GrowthCalendar struct { .. }
@@ -2561,6 +2599,7 @@ struct fforest_core::time::calendar::GrowthTicks struct { .. }
 struct fforest_core::time::calendar::ReportingCalendar struct { .. }
 struct fforest_core::time::calendar::ReportingPeriod struct { .. }
 struct fforest_core::time::calendar::SiteCalendar struct { pub zone: fforest_core::time::calendar::ZoneRulesRef, pub day_boundary: fforest_core::time::DayOffset }
+struct fforest_core::time::calendar::ZoneRules struct { .. }
 struct fforest_core::time::calendar::ZoneRulesRef struct { pub tzdata_release: alloc::string::String, pub zone: alloc::string::String }
 struct fforest_core::time::temporal::AsOf struct<'a, R> { pub records: alloc::vec::Vec<&'a R>, pub high_water: fforest_core::ids::Anchor }
 struct fforest_core::time::temporal::RecordRef struct { pub cell: fforest_core::ids::LedgerCell, pub seq: u64, pub at: fforest_core::time::evidence::RecordTime }

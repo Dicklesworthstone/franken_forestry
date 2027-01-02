@@ -347,26 +347,8 @@ impl QtyValue {
     pub fn checked_sub(&self, rhs: &Self, registry: &UnitRegistry) -> Result<Self, UnitsError> {
         self.checked_sub_in(rhs, registry)
     }
-    pub(super) fn combine_checked(&self, rhs: &Self, subtract: bool) -> Result<Self, UnitsError> {
-        if !self.v.is_finite() || !rhs.v.is_finite() {
-            return Err(UnitsError::NonFinite);
-        }
-        if self.bases != rhs.bases {
-            let rule_tags = |bases: &BasisSet| {
-                bases
-                    .iter()
-                    .filter(|tag| matches!(tag, BasisTag::Rule(_) | BasisTag::Merch(_)))
-                    .cloned()
-                    .collect::<BasisSet>()
-            };
-            if rule_tags(&self.bases) != rule_tags(&rhs.bases) {
-                return Err(UnitsError::LogRuleMix);
-            }
-            return Err(UnitsError::BasisMismatch);
-        }
-        if self.unit != rhs.unit {
-            return Err(UnitsError::UnregisteredConversion);
-        }
+    /// Arithmetic on two values that [`UnitRegistry::require_combinable`] has admitted.
+    pub(super) fn combine_admitted(&self, rhs: &Self, subtract: bool) -> Result<Self, UnitsError> {
         let v = if subtract {
             self.v - rhs.v
         } else {
@@ -386,6 +368,7 @@ impl QtyValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::{MerchSpecId, RuleEditionId};
     #[test]
     fn typed_values_stay_finite() {
         assert_eq!(GreenTons::new(f64::NAN), Err(UnitsError::NonFinite));
@@ -496,6 +479,85 @@ mod tests {
         assert_eq!(a.checked_sub(same).unwrap().value().mantissa, 0);
     }
 
+    #[test]
+    fn typed_values_round_trip_through_their_wire_value() {
+        fn check<D: Dim, B: Basis>(si: MeasUnit, other: BasisTag, reg: &UnitRegistry) {
+            let q = Qty::<D, B>::new(12.25).unwrap();
+            let wire = q.to_value(si, reg).unwrap();
+            assert_eq!((wire.v, &wire.bases), (12.25, &B::tags()));
+            assert_eq!(wire.to_typed::<D, B>(reg).unwrap().value(), 12.25);
+            let bases = [other].into_iter().collect();
+            let wrong = QtyValue {
+                bases,
+                ..wire.clone()
+            };
+            assert_eq!(
+                wrong.to_typed::<D, B>(reg).err(),
+                Some(UnitsError::BasisMismatch)
+            );
+            let bases = BasisSet::new();
+            let undeclared = QtyValue { bases, ..wire };
+            assert_eq!(
+                undeclared.to_typed::<D, B>(reg).err(),
+                Some(UnitsError::UndeclaredUnitOrBasis)
+            );
+        }
+        let reg = UnitRegistry::embedded().unwrap();
+        check::<Mass, MassGreen>(MeasUnit(1), BasisTag::OvenDry, &reg);
+        check::<Mass, MassOvenDry>(MeasUnit(1), BasisTag::Green, &reg);
+        check::<Volume, VolSolid>(MeasUnit(11), BasisTag::Stacked, &reg);
+        check::<Volume, VolStacked>(MeasUnit(11), BasisTag::Solid, &reg);
+    }
+    #[test]
+    fn pound_and_kilogram_inputs_add_as_kilograms() {
+        let reg = UnitRegistry::embedded().unwrap();
+        let green = |unit| {
+            let bases = MassGreen::tags();
+            QtyValue {
+                v: 1.0,
+                unit,
+                bases,
+            }
+            .to_typed::<Mass, MassGreen>(&reg)
+            .unwrap()
+        };
+        let sum = (green(MeasUnit(2)) + green(MeasUnit(1))).unwrap();
+        assert!((sum.value() - 1.453_592_37).abs() <= f64::EPSILON * 2.0);
+        let pounds = sum.to_value(MeasUnit(2), &reg).unwrap().v;
+        assert!((pounds - (1.0 + 1.0 / 0.453_592_37)).abs() <= 1e-14);
+    }
+    #[test]
+    fn a_unit_without_an_si_factor_never_becomes_a_typed_quantity() {
+        let reg = UnitRegistry::embedded().unwrap();
+        let one = |unit, bases| {
+            let value = QtyValue {
+                v: 1.0,
+                unit: MeasUnit(unit),
+                bases,
+            };
+            reg.validate_value(&value).unwrap();
+            value
+        };
+        // tCO2e has a typed dimension and no factor.
+        assert_eq!(
+            one(20, BasisSet::new()).to_typed::<Carbon, Unbased>(&reg),
+            Err(UnitsError::UnregisteredConversion)
+        );
+        // Nominal lumber and log scale have no typed dimension, so each is another kind than volume.
+        let log_scale = [
+            BasisTag::Rule(RuleEditionId("doyle.v1".into())),
+            BasisTag::Merch(MerchSpecId("logs.16ft".into())),
+        ];
+        for value in [
+            one(15, BasisSet::new()),
+            one(16, log_scale.into_iter().collect()),
+        ] {
+            assert_eq!(
+                value.to_typed::<Volume, VolSolid>(&reg),
+                Err(UnitsError::BasisMismatch)
+            );
+        }
+    }
     #[test]
     fn no_cross_basis_output_10k() {
         let reg = UnitRegistry::embedded().unwrap();

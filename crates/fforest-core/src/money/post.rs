@@ -126,6 +126,67 @@ pub fn post(
     })
 }
 
+/// One line that a contract or tax pack requires to be rounded on its own, with the rule it declares.
+#[derive(Debug, Clone)]
+pub struct MandatedLine {
+    pub id: LegId,
+    pub amount: WideFrac,
+    pub rounding: Option<Rounding>,
+}
+
+/// Separately rounded lines, beside the once-rounded total they need not sum to (§8.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MandatedPosting {
+    /// The exact sum of the lines, rounded once under the ordinary posting rule.
+    pub total: MoneyRoundingRecord,
+    /// Each line's own rule, site, exact input and rounded amount.
+    pub lines: BTreeMap<LegId, MoneyRoundingRecord>,
+    /// The rounded total less the sum of the rounded lines, for the caller to post as its own amount.
+    pub residual: Money,
+}
+
+/// Round every line by its own declared rule and record what that leaves against the total.
+/// A line without a declared rule refuses 121, and nothing is posted.
+pub fn post_mandated_lines(
+    lines: &[MandatedLine],
+    unit: &FaUnitRef,
+    basis: MoneyBasisId,
+    total_site: RoundingSiteId,
+    book: &MoneyBasisBook,
+    fa: &FaUnitScales,
+    work: &mut WorkBudget,
+) -> Result<MandatedPosting, PostingError> {
+    work.debit(lines.len())?;
+    let mut sum = WideFrac::integer(0);
+    let mut rounded = WideInt::from_i128(0);
+    let mut records = BTreeMap::new();
+    for line in lines {
+        let declared = line.rounding.as_ref();
+        let (money, record) =
+            Money::from_fraction(&line.amount, unit.clone(), basis, declared, book, fa, work)?;
+        if records.insert(line.id, record).is_some() {
+            return Err(PostingError::DuplicateLegId { leg: line.id });
+        }
+        sum = sum.add(&line.amount, work)?;
+        rounded = rounded.add(&WideInt::from_i128(money.mantissa), work)?;
+    }
+    let rounding = Rounding {
+        site: total_site,
+        rule: RoundingRule::HalfEven,
+        scale: fa.scale(unit)?,
+    };
+    let (total, record) =
+        Money::from_fraction(&sum, unit.clone(), basis, Some(&rounding), book, fa, work)?;
+    let mantissa = WideInt::from_i128(total.mantissa)
+        .sub(&rounded, work)?
+        .to_i128()?;
+    Ok(MandatedPosting {
+        total: record,
+        lines: records,
+        residual: Money { mantissa, ..total },
+    })
+}
+
 // Fallible merge sort. Exact comparisons consume the caller's work budget;
 // a regular sort comparator cannot propagate an exhausted budget.
 fn rank(

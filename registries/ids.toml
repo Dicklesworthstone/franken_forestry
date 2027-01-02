@@ -475,6 +475,11 @@ storage = "digest"
 grammar = "hex"
 
 [[id]]
+type_name = "LotId"
+storage = "digest"
+grammar = "hex"
+
+[[id]]
 type_name = "MandateId"
 storage = "digest"
 grammar = "hex"

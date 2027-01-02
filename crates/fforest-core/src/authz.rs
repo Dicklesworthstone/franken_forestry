@@ -387,7 +387,7 @@ mod tests {
             }
             l
         };
-        for _ in 0..2_000 {
+        for _ in 0..10_000 {
             let a = mk(&mut s);
             let b = mk(&mut s);
             let c = mk(&mut s);

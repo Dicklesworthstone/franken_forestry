@@ -86,3 +86,22 @@ or replace the separate bootstrap input and witness checks.
 | SSURGO survey areas, East TX + W. LA wedge | survey-area list is the Data Lead's; OPEN-DATA-1's county list (week 3) only narrows use later |
 | WA DNR archived pre-sale packages | package URLs not in E.7 |
 | MVC-0 driver release labels | the Data Lead names them |
+
+### Proposed URLs for these families (found by an agent on 2027-01-02)
+
+For the Data Lead to accept or correct. None is a row, a decision or a verification date, and no data file was
+downloaded: "answers" means the publisher's server returned 200 to a header request or the first bytes of the file.
+
+| Family | Proposed URL or item | Checked |
+|---|---|---|
+| FIADB state SQLite | `https://apps.fs.usda.gov/fia/datamart/Databases/SQLite_FIADB_<ST>.zip` | answers for all seven states; 0.4 to 1.2 GB each, 5.4 GB together; last modified 2026-12-30 or -31 |
+| POP_EVAL CSVs | `https://apps.fs.usda.gov/fia/datamart/CSV/<ST>_POP_EVAL.csv` | answers for all seven states; 8 to 25 KB each; same dates, so the two files of a state come from one refresh |
+| GHGRP subpart AA facility data | `https://www.epa.gov/system/files/other-files/2024-10/emissions_by_unit_and_fuel_type_c_d_aa.zip` and `.../2024-10/2023_data_summary_spreadsheets.zip`, both linked from `https://www.epa.gov/ghgreporting/data-sets` | both answer (11 MB and 28 MB, October 2024); the page links no newer reporting year |
+| Two loblolly RDA trials | RDS-2021-0105, Hitchiti growing-space study, GA (72 thinned plots, 1949 to 2002); RDS-2022-0023, sudden sawlog study, Crossett, AR (12 plots, ages 10 to 57) | catalog entries seen through a search index only |
+| SSURGO survey areas | `https://websoilsurvey.sc.egov.usda.gov/DSD/Download/Cache/SSA/wss_SSA_<AREA>_[<saverest>].zip`, with each area's `saverest` date from Soil Data Access `sacatalog` | answers for TX005, TX616 and LA115; the area list is still the Data Lead's |
+| IDS layers | `https://www.fs.usda.gov/science-technology/data-tools-products/fhp-mapping-reporting/detection-surveys` (zips per region and year) | page seen through a search index only; no zip URL confirmed |
+| WA DNR pre-sale packages | `https://dnr.wa.gov/product-sales-and-leasing/timber-sales/timber-auction-packets/previous-timber-auctions` | page answers; DNR says full packets from 2005 on are sent on request; the address is on that page |
+| BCTS results | `https://www2.gov.bc.ca/gov/content/industry/forestry/bc-timber-sales/economic-prosperity/business-plans-performance-reports` | quarterly PDF reports list each sale; no bulk CSV export was found |
+
+`www.fs.usda.gov` refused scripted requests with 403 that day, including the RDA archive. The `usfs.rda` row above uses
+that host, so its capture may be refused too; the RDA datasets may need a manual download or the publisher's consent.

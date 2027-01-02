@@ -2714,14 +2714,22 @@ fn in_process<'a>(
 /// check-lifts over a fixture tree as the recorder runs it (offline, `FFOREST_GATE_MEASURE` = `<root>/measure.json`):
 /// (exit, stdout, stderr, the document's bytes when one was written).
 fn measure(t: &Tree, golden: GoldenFn, fixtures: &[&str]) -> (u8, String, String, Option<Vec<u8>>) {
+    measure_with(t, golden, fixtures, &in_process(golden))
+}
+
+fn measure_with(
+    t: &Tree,
+    golden: GoldenFn,
+    fixtures: &[&str],
+    invoke: &controls::Invoke<'_>,
+) -> (u8, String, String, Option<Vec<u8>>) {
     let doc = t.root.join("measure.json");
     let args = vec![
         "--root".to_owned(),
         t.root.display().to_string(),
         "--offline".to_owned(),
     ];
-    let invoke = in_process(golden);
-    let (code, out, err) = command_at(&args, Some(&doc), golden, &invoke, fixtures);
+    let (code, out, err) = command_at(&args, Some(&doc), golden, invoke, fixtures);
     (code, out, err, fs::read(&doc).ok())
 }
 
@@ -3053,7 +3061,19 @@ fn control_fixtures_observe_519_and_hold() {
     let fixtures = plant_controls(&t, 0);
     let calls = std::cell::RefCell::new(Vec::new());
     let g = cases_golden(&calls, &same_owen);
-    let (code, out, err, bytes) = measure(&t, &g, &fixtures);
+    // Each control scratch borrows the clean run's mirror instead of fetching.
+    let mirror = Path::new(ORIGINS).join("frankensim.git/objects");
+    let check = in_process(&g);
+    let invoke = |scratch: &Path, args: &[String]| {
+        let objects = fs::canonicalize(t.root.join(&mirror)).expect("mirror");
+        let alternates = scratch.join(&mirror).join("info/alternates");
+        assert_eq!(
+            fs::read_to_string(alternates).expect("alternates"),
+            format!("{}\n", objects.display())
+        );
+        check(scratch, args)
+    };
+    let (code, out, err, bytes) = measure_with(&t, &g, &fixtures, &invoke);
     assert_eq!(code, 0, "{out}{err}");
     let doc = doc_of(&bytes);
     let shape: Vec<(&str, i64, Option<i64>, i64)> = doc
@@ -3079,17 +3099,16 @@ fn control_fixtures_observe_519_and_hold() {
         let log = fs::read(runs[0].join(format!("{}.log", c.fixture))).expect("log");
         assert_eq!(blake3::hash_bytes(&log).0, c.digest, "{}", c.fixture);
     }
-    // Each control scratch borrowed the clean run's mirror instead of fetching.
-    let alt = runs[0]
-        .join("fx-drift")
-        .join(ORIGINS)
-        .join("frankensim.git/objects/info/alternates");
-    let objects =
-        fs::canonicalize(t.root.join(ORIGINS).join("frankensim.git/objects")).expect("mirror");
-    assert_eq!(
-        fs::read_to_string(alt).expect("alternates"),
-        format!("{}\n", objects.display())
-    );
+    // Only the logs stay on disk.
+    let mut kept: Vec<String> = fs::read_dir(&runs[0])
+        .expect("control run")
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    kept.sort();
+    let mut logs: Vec<String> = fixtures.iter().map(|f| format!("{f}.log")).collect();
+    logs.sort();
+    assert_eq!(kept, logs);
     assert_eq!(
         gates::base_verdict(0, &doc.controls, &doc.results),
         gates::Verdict::Pass

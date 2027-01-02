@@ -4,9 +4,9 @@
 //! fresh repository), runs itself on the copy, and records one [`Control`]: `[fixture, expected code, observed code or
 //! null, exit, BLAKE3 of stdout ‖ stderr]`. Planted negatives are controls of the one clean record, not records.
 //!
-//! The copies live under `<root>/target/gate-controls/<run>/<fixture>/`, ignored build output left in place (as
-//! `xtask planted` leaves its own), with each run's stdout ‖ stderr beside it as `<fixture>.log`. The run directory is
-//! never printed, so a record that binds the controls' digests is reproduced exactly by a re-run at the same commit.
+//! The copies live under `<root>/target/gate-controls/<run>/<fixture>/`, ignored build output. Each is removed once its
+//! run's stdout ‖ stderr is kept beside it as `<fixture>.log`, so repeated records stay small on disk. The run directory
+//! is never printed, so a record that binds the controls' digests is reproduced exactly by a re-run at the same commit.
 //!
 //! The observed code is the planted item's: the first `FFOREST-REF-nnn` on an output line that names the fixture's
 //! `needle` (any line when it has none), or null when the run exits 0 or no such line exists. A run that refuses
@@ -126,7 +126,8 @@ pub fn run(
         }
         let scratch = dir.join(id);
         planted::copy_tree(root, &scratch)?;
-        let subst = planted::build_origin(fx, &dir.join(format!("{id}.origin")))?;
+        let origin = dir.join(format!("{id}.origin"));
+        let subst = planted::build_origin(fx, &origin)?;
         planted::apply(fx, &scratch, &subst)?;
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
         for ws in &e.relock {
@@ -143,6 +144,9 @@ pub fn run(
         both.extend_from_slice(&ran.stderr);
         fs::write(dir.join(format!("{id}.log")), &both)
             .map_err(|e| format!("{}: {e}", dir.join(format!("{id}.log")).display()))?;
+        for done in [&scratch, &origin] {
+            let _ = fs::remove_dir_all(done);
+        }
         out.push(Control {
             fixture: (*id).to_owned(),
             expected: i64::from(*expected),

@@ -1289,6 +1289,46 @@ fn scratch_copy_is_the_clean_tree_less_archives() {
 }
 
 #[test]
+fn a_fixture_repository_stores_only_what_the_fixture_changed() {
+    let base = temp("shared-objects");
+    let root = base.join("root");
+    write(&root.join(BEADS), "{}\n");
+    write(&root.join("kept.txt"), "kept\n");
+    write(&root.join("edited.txt"), "before\n");
+    let (clean, _) = commit_all(&root, true, "clean tree").expect("the clean tree's commit");
+    let dir = base.join("fixture");
+    write(&dir.join("edited.txt.plant"), "after\n");
+    let runner = Runner {
+        beads: root.join(BEADS),
+        root,
+        xtask: PathBuf::from("/nonexistent/xtask"),
+        cargo: "/nonexistent/cargo".to_owned(),
+        scratch: base.join("scratch"),
+    };
+    let fx = Fixture {
+        id: "shared".to_owned(),
+        dir,
+        expect: Expect::default(),
+    };
+    let (tree, _, _) = runner.prepare(&fx).expect("prepare");
+    let stored = |path: &str| {
+        let id = git(&tree, &["rev-parse", &format!("HEAD:{path}")]).expect(path);
+        let (dir, file) = id.split_at(2);
+        tree.join(".git/objects").join(dir).join(file).is_file()
+    };
+    assert!(stored("edited.txt"), "the planted file is new");
+    assert!(
+        !stored("kept.txt"),
+        "an unchanged file is not written again"
+    );
+    for (path, text) in [("edited.txt", "after"), ("kept.txt", "kept")] {
+        let shown = git(&tree, &["show", &format!("HEAD:{path}")]).expect(path);
+        assert_eq!(shown, text);
+    }
+    git(&tree, &["cat-file", "-e", &clean]).expect("the clean tree's history resolves");
+}
+
+#[test]
 fn origin_ids_are_deterministic() {
     let f = fixture("unreachable-pin");
     let (one, two) = (temp("origin-a"), temp("origin-b"));

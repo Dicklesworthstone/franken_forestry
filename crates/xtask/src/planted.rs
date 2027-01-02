@@ -1052,8 +1052,10 @@ impl Runner {
         for ws in &fx.expect.relock {
             self.relock(&tree, ws, home.as_deref())?;
         }
-        commit_all(&tree, true, &format!("planted fixture {}", fx.id))?;
+        // History first: `git add` then finds every unchanged file in the alternate and writes no second copy of it.
+        git(&tree, &["init", "-q", "-b", "main"])?;
         attach_history(&self.root, &tree)?;
+        commit_all(&tree, false, &format!("planted fixture {}", fx.id))?;
         // Seed already-fetched bare lift-origin mirrors into the ignored target/lifts/origins dir when the fixture
         // does not touch stack pins, lifts.toml, or patches/, avoiding 50+ redundant network clones while keeping
         // fill_mirror's commit and retrieval verification intact.
